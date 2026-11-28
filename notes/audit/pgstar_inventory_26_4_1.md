@@ -20,17 +20,17 @@ Cases enabling the panel (window or file output), split by suite; `win`/`file` c
 | Family | Cases | star | binary | astero | win | file | Coverage status | Builders |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: | :--- | :--- |
 | `grid<N>` | 59 | 51 | 3 | 5 | 52 | 27 | partial | plot_pgstar_grid, plot_pgbinary_panels, plot_case_comparison |
-| `hr` | 9 | 9 | 0 | 0 | 8 | 3 | equivalent | plot_hr_diagram, plot_history_track, plot_case_comparison |
-| `kipp` | 8 | 8 | 0 | 0 | 8 | 4 | equivalent | plot_history_kippenhahn, plot_profile_kippenhahn, plot_kippenhahn |
-| `profile_panels<N>` | 8 | 8 | 0 | 0 | 6 | 4 | equivalent | plot_profile_custom_panels, plot_profile_panels |
-| `trho_profile` | 7 | 7 | 0 | 0 | 7 | 0 | equivalent | plot_trho_profile, plot_profile_panels |
-| `abundance` | 5 | 5 | 0 | 0 | 2 | 4 | equivalent | plot_abundance_profile, plot_profile_panels |
-| `logg_teff` | 5 | 0 | 0 | 5 | 5 | 0 | equivalent | plot_history_track |
-| `history_panels<N>` | 2 | 2 | 0 | 0 | 2 | 0 | equivalent | plot_pgbinary_panels, plot_history_panels, plot_binary_evolution, plot_case_comparison |
-| `history_track<N>` | 2 | 2 | 0 | 0 | 2 | 1 | equivalent | plot_history_track, plot_pgbinary_panels, plot_case_comparison |
+| `hr` | 9 | 9 | 0 | 0 | 8 | 3 | approximate | plot_hr_diagram, plot_history_track, plot_case_comparison |
+| `kipp` | 8 | 8 | 0 | 0 | 8 | 4 | approximate | plot_history_kippenhahn, plot_profile_kippenhahn, plot_kippenhahn |
+| `profile_panels<N>` | 8 | 8 | 0 | 0 | 6 | 4 | approximate | plot_profile_custom_panels, plot_profile_panels |
+| `trho_profile` | 7 | 7 | 0 | 0 | 7 | 0 | approximate | plot_trho_profile, plot_profile_panels |
+| `abundance` | 5 | 5 | 0 | 0 | 2 | 4 | approximate | plot_abundance_profile, plot_profile_panels |
+| `logg_teff` | 5 | 0 | 0 | 5 | 5 | 0 | approximate | plot_history_track |
+| `history_panels<N>` | 2 | 2 | 0 | 0 | 2 | 0 | approximate | plot_pgbinary_panels, plot_history_panels, plot_binary_evolution, plot_case_comparison |
+| `history_track<N>` | 2 | 2 | 0 | 0 | 2 | 1 | approximate | plot_history_track, plot_pgbinary_panels, plot_case_comparison |
 | `mixing` | 2 | 2 | 0 | 0 | 2 | 0 | partial | plot_mixing_profile, plot_profile_panels |
 | `orbit` | 2 | 0 | 2 | 0 | 2 | 0 | partial | plot_pgbinary_orbit, plot_pgbinary_panels |
-| `trho` | 2 | 2 | 0 | 0 | 1 | 1 | equivalent | plot_tc_rhoc_diagram, plot_history_track, plot_case_comparison |
+| `trho` | 2 | 2 | 0 | 0 | 1 | 1 | approximate | plot_tc_rhoc_diagram, plot_history_track, plot_case_comparison |
 
 ## Panels placed in enabled `Grid<N>` windows
 

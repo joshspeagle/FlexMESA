@@ -2,7 +2,7 @@
 """Upstream ``pgstar`` / ``pgbinary`` / ``astero_pgstar`` coverage catalog.
 
 Parses MESA ``26.4.1`` plotting ``*.defaults`` schemas and maps each upstream
-``*_win_flag`` panel family onto ``flexmesa.plotting`` equivalents (``#173``).
+``*_win_flag`` panel family onto ``flexmesa.plotting`` builders (``#173``).
 """
 
 from __future__ import annotations
@@ -29,8 +29,10 @@ class PgstarPanelStatus:
             ``"History_Panels<N>"``).
         window_count: Number of distinct ``*_win_flag`` instances in upstream
             ``.defaults``.
-        status: Implementation tier (``"equivalent"``, ``"partial"``, or
-            ``"absent"``).
+        status: Implementation tier: ``"approximate"`` (draws the
+            intended quantities; controls not compared against the upstream
+            ``pgstar_*.f90`` or ``pgbinary_*.f90`` definition),
+            ``"partial"`` (known gaps stated in ``notes``), or ``"absent"``.
         flexmesa_builders: Comma-separated ``flexmesa.plotting`` entry points
             covering this panel family (or ``"-"`` when absent).
         issue: Tracking GitHub issue reference (``"#173"``, etc.).
@@ -65,7 +67,7 @@ class PgstarCoverageReport:
 
 _FAMILY_SPECS: dict[tuple[str, str], tuple[str, str, str, str]] = {
     ("pgstar", "TRho_Profile"): (
-        "equivalent",
+        "approximate",
         "plot_trho_profile, plot_profile_panels",
         "#173",
         (
@@ -74,13 +76,13 @@ _FAMILY_SPECS: dict[tuple[str, str], tuple[str, str, str, str]] = {
         ),
     ),
     ("pgstar", "Abundance"): (
-        "equivalent",
+        "approximate",
         "plot_abundance_profile, plot_profile_panels",
         "#173",
         "Ranked multi-isotope log mass fractions with mixing spine bar.",
     ),
     ("pgstar", "Power"): (
-        "equivalent",
+        "approximate",
         "plot_power_profile, plot_profile_panels",
         "#173",
         "22-category nuclear specific power breakdown from profileN.data.",
@@ -109,31 +111,31 @@ _FAMILY_SPECS: dict[tuple[str, str], tuple[str, str, str, str]] = {
         ),
     ),
     ("pgstar", "Mode_Prop"): (
-        "equivalent",
+        "approximate",
         "plot_propagation_diagram",
         "#173",
         "Brunt-Vaisala N and Lamb S_l propagation diagram.",
     ),
     ("pgstar", "Summary_Burn"): (
-        "equivalent",
+        "approximate",
         "plot_summary_burn_profile, plot_case_comparison",
         "#173",
         "Radial logT/logRho/eps_nuc/eps_neu with peak category labels.",
     ),
     ("pgstar", "Summary_Profile"): (
-        "equivalent",
+        "approximate",
         "plot_summary_profile, plot_profile_panels",
         "#173",
         "Normalized [0, 1] 11-quantity interior summary and 4-panel structure.",
     ),
     ("pgstar", "Summary_History"): (
-        "equivalent",
+        "approximate",
         "plot_summary_history, plot_case_comparison",
         "#173",
         "Normalized [0, 1] star history summary and MESA 26.4.1 comparison.",
     ),
     ("pgstar", "Kipp"): (
-        "equivalent",
+        "approximate",
         "plot_history_kippenhahn, plot_profile_kippenhahn, plot_kippenhahn",
         "#173",
         (
@@ -153,85 +155,85 @@ _FAMILY_SPECS: dict[tuple[str, str], tuple[str, str, str, str]] = {
         ),
     ),
     ("pgstar", "TRho"): (
-        "equivalent",
+        "approximate",
         "plot_tc_rhoc_diagram, plot_history_track, plot_case_comparison",
         "#173",
         "Central log_center_Rho vs log_center_T evolutionary track.",
     ),
     ("pgstar", "TmaxRho"): (
-        "equivalent",
+        "approximate",
         "plot_history_track",
         "#173",
         "log_center_Rho vs log_max_T track with psi4 degeneracy guide.",
     ),
     ("pgstar", "HR"): (
-        "equivalent",
+        "approximate",
         "plot_hr_diagram, plot_history_track, plot_case_comparison",
         "#173",
         "Inverted log_Teff vs log_L Hertzsprung-Russell track.",
     ),
     ("pgstar", "logL_Teff"): (
-        "equivalent",
+        "approximate",
         "plot_hr_diagram, plot_history_track, plot_case_comparison",
         "#173",
         "HR coordinate variant matching log_Teff vs log_L.",
     ),
     ("pgstar", "logL_R"): (
-        "equivalent",
+        "approximate",
         "plot_history_track",
         "#173",
         "Radius vs log_L evolutionary track preset.",
     ),
     ("pgstar", "logL_v"): (
-        "equivalent",
+        "approximate",
         "plot_history_track",
         "#173",
         "Surface velocity vs log_L evolutionary track preset.",
     ),
     ("pgstar", "L_Teff"): (
-        "equivalent",
+        "approximate",
         "plot_history_track",
         "#173",
         "Inverted linear Teff vs luminosity track preset.",
     ),
     ("pgstar", "L_v"): (
-        "equivalent",
+        "approximate",
         "plot_history_track",
         "#173",
         "Surface velocity vs linear luminosity track preset.",
     ),
     ("pgstar", "L_R"): (
-        "equivalent",
+        "approximate",
         "plot_history_track",
         "#173",
         "Radius vs linear luminosity track preset.",
     ),
     ("pgstar", "R_Teff"): (
-        "equivalent",
+        "approximate",
         "plot_history_track",
         "#173",
         "Inverted Teff vs radius evolutionary track preset.",
     ),
     ("pgstar", "R_L"): (
-        "equivalent",
+        "approximate",
         "plot_history_track",
         "#173",
         "Luminosity vs radius evolutionary track preset.",
     ),
     ("pgstar", "logg_Teff"): (
-        "equivalent",
+        "approximate",
         "plot_history_track",
         "#173",
         "Spectroscopic Kiel diagram (inverted Teff and log_g).",
     ),
     ("pgstar", "logg_logT"): (
-        "equivalent",
+        "approximate",
         "plot_history_track",
         "#173",
         "Logarithmic Kiel diagram (inverted log_Teff and log_g).",
     ),
     ("pgstar", "dPg_dnu"): (
-        "equivalent",
+        "approximate",
         "plot_dpg_dnu, plot_history_track, plot_pgstar_grid",
         "#173",
         (
@@ -263,19 +265,19 @@ _FAMILY_SPECS: dict[tuple[str, str], tuple[str, str, str, str]] = {
         ),
     ),
     ("pgstar", "Profile_Panels<N>"): (
-        "equivalent",
+        "approximate",
         "plot_profile_custom_panels, plot_profile_panels",
         "#173",
         "Multi-row dual-axis profile column stack and 4-panel default.",
     ),
     ("pgstar", "History_Track<N>"): (
-        "equivalent",
+        "approximate",
         "plot_history_track, plot_case_comparison",
         "#173",
         "Arbitrary two-column history track with MESA 26.4.1 overlay.",
     ),
     ("pgstar", "History_Panels<N>"): (
-        "equivalent",
+        "approximate",
         "plot_history_panels, plot_case_comparison",
         "#173",
         "Multi-row dual-axis history column stack vs model_number or age.",
@@ -311,7 +313,7 @@ _FAMILY_SPECS: dict[tuple[str, str], tuple[str, str, str, str]] = {
         ),
     ),
     ("pgbinary", "Summary_History"): (
-        "equivalent",
+        "approximate",
         (
             "plot_pgbinary_summary_history, plot_pgbinary_panels, "
             "plot_case_comparison"
@@ -320,13 +322,13 @@ _FAMILY_SPECS: dict[tuple[str, str], tuple[str, str, str, str]] = {
         "Normalized [0, 1] binary summary and 6-panel comparison figure.",
     ),
     ("pgbinary", "History_Track<N>"): (
-        "equivalent",
+        "approximate",
         "plot_history_track, plot_pgbinary_panels, plot_case_comparison",
         "#173",
         "Arbitrary binary two-column track with MESA 26.4.1 overlay.",
     ),
     ("pgbinary", "History_Panels<N>"): (
-        "equivalent",
+        "approximate",
         (
             "plot_pgbinary_panels, plot_history_panels, "
             "plot_binary_evolution, plot_case_comparison"
@@ -355,7 +357,7 @@ _FAMILY_SPECS: dict[tuple[str, str], tuple[str, str, str, str]] = {
         ),
     ),
     ("pgbinary", "Star<N>"): (
-        "equivalent",
+        "approximate",
         "plot_pgbinary_star, plot_pgstar_grid, plot_pgbinary_panels",
         "#173",
         (
@@ -376,13 +378,13 @@ _FAMILY_SPECS: dict[tuple[str, str], tuple[str, str, str, str]] = {
         ),
     ),
     ("astero_pgstar", "echelle"): (
-        "equivalent",
+        "approximate",
         "plot_echelle_diagram",
         "#173",
         "Echelle diagram for observed and model oscillation modes.",
     ),
     ("astero_pgstar", "ratios"): (
-        "equivalent",
+        "approximate",
         "plot_separation_ratios",
         "#173",
         "Roxburgh & Vorontsov r_010 and r_02 separation ratios.",
@@ -443,7 +445,7 @@ def build_pgstar_coverage_report(
                     f"uncatalogued upstream plotting panel family {key!r}"
                 )
             status, builders, issue, notes = _FAMILY_SPECS[key]
-            if status not in ("equivalent", "partial", "absent"):
+            if status not in ("approximate", "partial", "absent"):
                 raise ValueError(f"unknown coverage status {status!r}")
             if builders != "-":
                 plotting_pkg = importlib.import_module("flexmesa.plotting")

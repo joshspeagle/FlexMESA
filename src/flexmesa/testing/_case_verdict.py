@@ -411,22 +411,7 @@ def load_full_reference_history(
         ValueError: If the files do not share one column set.
     """
     tables = [history_compare.load_history_file(p) for p in paths]
-    first = tables[0]
-    if len(tables) == 1:
-        return first
-    for tbl in tables[1:]:
-        if list(tbl.columns) != list(first.columns):
-            raise ValueError("history files of one run differ in columns")
-    cols = {
-        name: np.concatenate([t.columns[name] for t in tables])
-        for name in first.columns
-    }
-    return history_compare.HistoryTable(
-        columns=cols,
-        num_rows=sum(t.num_rows for t in tables),
-        provenance_comment=first.provenance_comment,
-        mesa_version_number=first.mesa_version_number,
-    )
+    return history_compare.join_history_tables(tables)
 
 
 TRACK_REFERENCE_RE = re.compile(r"^track_(\d{4})\.data$")
@@ -956,9 +941,7 @@ def evaluate_case_record(
         # the reference at reference_path (#430).
         if outcome.history_path is not None and not spec.track_reference_dir:
             try:
-                run_tbl = history_compare.load_history_file(
-                    outcome.history_path
-                )
+                run_tbl = history_compare.load_run_history(outcome.history_path)
                 if run_iters is None:
                     r_stats = history_compare.extract_history_run_stats(
                         run_tbl, spec.suite
@@ -977,7 +960,7 @@ def evaluate_case_record(
         and outcome.history_path.is_file()
     ):
         try:
-            r_tbl = history_compare.load_history_file(outcome.history_path)
+            r_tbl = history_compare.load_run_history(outcome.history_path)
             r_stats = history_compare.extract_history_run_stats(
                 r_tbl, spec.suite
             )

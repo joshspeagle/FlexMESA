@@ -858,9 +858,13 @@ pub enum StartOfStepCall {
 /// [`set_vars_for_new_step`] or [`set_vars_for_new_try`] for the
 /// `have_new_generation` of each call; `edv = 0` (`:1771`);
 /// `set_luminosity_by_category` and `do_report` (`:1772, 1774`), whose
-/// results `FlexMESA` evaluates on demand from the model arrays
-/// (`report_utils`, `eval_lum_by_category_erg_s`), so no stored state
-/// corresponds to them; and `total_angular_momentum` (`:1773`), stored for
+/// report values `FlexMESA` evaluates on demand from the model arrays
+/// (`report_utils`, `eval_lum_by_category_erg_s`); but `do_report` also
+/// changes model state with rotation on (`set_surf_avg_rotation_info`,
+/// `report.f90:211`, runs `set_rotation_info(s, .true.)`,
+/// `hydro_rotation.f90:617`, refreshing `i_rot`, `omega`, `fp_rot` and
+/// `ft_rot`), which is not done here yet (issue #782); and
+/// `total_angular_momentum` (`:1773`), stored for
 /// `new_generation` to copy into `total_angular_momentum_old`
 /// (`evolve_support.f90:93`). `do_report` does not set the `power_*` values
 /// that `new_generation` copies (`evolve_support.f90:94-98`): those come

@@ -13,10 +13,11 @@ that match MESA at 0 ULP:
 * ADIPLS (``astero/example_astero``, ``astero/fast_scan_grid``,
   ``astero/fast_simplex``, ``astero/astero_adipls``,
   ``astero/surface_effects``): the A0 glue-tap captures under
-  ``FLEXMESA_ADIPLS_CAPTURES`` (``<case>/a0tap``), replayed by
-  ``crates/flexmesa-adipls/examples/g1_measure_captures.rs``. Their
-  provenance is read from ``PROVENANCE.toml`` in that directory. Without the
-  captures the ADIPLS rows read "captures pending".
+  ``mesa_adipls_captures`` bundle (``<case>/a0tap``; fetched under the
+  FlexMESA data directory, or ``FLEXMESA_ADIPLS_CAPTURES`` to override),
+  replayed by ``crates/flexmesa-adipls/examples/g1_measure_captures.rs``.
+  Their provenance is read from the bundle's ``PROVENANCE.json``. Without
+  the captures the ADIPLS rows read "captures pending".
 
 Outputs ``notes/audit/gyre_adipls_measurement.json`` and ``.md``.
 
@@ -76,6 +77,35 @@ def _histories_dir() -> pathlib.Path:
     sys.modules[spec.name] = mod
     spec.loader.exec_module(mod)
     return pathlib.Path(mod.resolve_mesa_histories_dir())
+
+
+def _adipls_captures_dir() -> pathlib.Path | None:
+    """The ``mesa_adipls_captures`` bundle root, or ``None`` if absent.
+
+    ``FLEXMESA_ADIPLS_CAPTURES`` overrides; otherwise the bundle fetched
+    under the FlexMESA data directory (``flexmesa data fetch --bundle
+    mesa_adipls_captures``).
+    """
+    env = os.environ.get("FLEXMESA_ADIPLS_CAPTURES", "").strip()
+    if env:
+        return pathlib.Path(env)
+    path = REPO_ROOT / "src" / "flexmesa" / "data" / "fetch.py"
+    spec = importlib.util.spec_from_file_location("_g1_fetch", path)
+    assert spec is not None and spec.loader is not None
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = mod
+    spec.loader.exec_module(mod)
+    root = pathlib.Path(mod.resolve_data_dir()) / "mesa_adipls_captures"
+    return root if (root / "PROVENANCE.json").is_file() else None
+
+
+def _bundle_archive_sha256(name: str) -> str:
+    """``archive_sha256`` of bundle ``name`` in ``bundles.toml``."""
+    path = REPO_ROOT / "src" / "flexmesa" / "data" / "bundles.toml"
+    for b in tomllib.loads(path.read_text())["bundles"]:
+        if b["name"] == name:
+            return str(b["archive_sha256"])
+    raise SystemExit(f"bundle {name} not in bundles.toml")
 
 
 def _sha256(path: pathlib.Path) -> str:
@@ -146,11 +176,11 @@ def _gyre_facts(histories: pathlib.Path) -> dict[str, Any]:
 
 
 def _adipls_provenance(root: pathlib.Path) -> dict[str, Any] | None:
-    """Read ``PROVENANCE.toml`` next to the captures; verify its hashes."""
-    toml_path = root / "PROVENANCE.toml"
-    if not toml_path.is_file():
+    """Read the bundle's ``PROVENANCE.json``; verify its hashes."""
+    json_path = root / "PROVENANCE.json"
+    if not json_path.is_file():
         return None
-    prov = tomllib.loads(toml_path.read_text())
+    prov = json.loads(json_path.read_text())
     cases: dict[str, Any] = {}
     for case in ADIPLS_CASES:
         rec = prov["cases"][case]
@@ -161,7 +191,7 @@ def _adipls_provenance(root: pathlib.Path) -> dict[str, Any] | None:
             got = _sha256(root / case / "a0tap" / f"{name}.tsv")
             if got != rec[f"{name}_tsv_sha256"]:
                 raise SystemExit(
-                    f"{case}/a0tap/{name}.tsv does not match PROVENANCE.toml"
+                    f"{case}/a0tap/{name}.tsv does not match PROVENANCE.json"
                 )
         cases[case] = {
             "calls_tsv_sha256": rec["calls_tsv_sha256"],
@@ -170,6 +200,8 @@ def _adipls_provenance(root: pathlib.Path) -> dict[str, Any] | None:
             "calls_with_zero_modes": sum(r[0] not in with_modes for r in calls),
         }
     return {
+        "bundle": prov["bundle"],
+        "archive_sha256": _bundle_archive_sha256("mesa_adipls_captures"),
         "mesa_release": prov["mesa"]["release"],
         "mesa_git_commit": prov["mesa"]["git_commit"],
         "mesasdk_version": prov["sdk_and_compiler"]["mesasdk_version"],
@@ -177,9 +209,9 @@ def _adipls_provenance(root: pathlib.Path) -> dict[str, Any] | None:
         "compiler_note": prov["sdk_and_compiler"]["compiler_note"],
         "build_recipe": prov["recipe"]["build"],
         "run_recipe": prov["recipe"]["run"],
-        "omp_num_threads": prov["recipe"]["OMP_NUM_THREADS"],
-        "mesa_skip_optional": prov["recipe"]["MESA_SKIP_OPTIONAL"],
-        "date": prov["recipe"]["date"],
+        "omp_num_threads": prov["run_configuration"]["OMP_NUM_THREADS"],
+        "mesa_skip_optional": prov["run_configuration"]["MESA_SKIP_OPTIONAL"],
+        "date": prov["date"],
         "cases": cases,
     }
 
@@ -190,9 +222,9 @@ def _provenance(histories: pathlib.Path) -> dict[str, Any]:
     for case in GYRE_CASES:
         rel = f"runs/{case}/pulse_tap/modes.tsv"
         captures[rel] = _sha256(histories / rel)
-    adipls_root = os.environ.get("FLEXMESA_ADIPLS_CAPTURES", "").strip()
+    adipls_root = _adipls_captures_dir()
     adipls = (
-        _adipls_provenance(pathlib.Path(adipls_root)) if adipls_root else None
+        _adipls_provenance(adipls_root) if adipls_root is not None else None
     )
     status = _git("status", "--porcelain", "--", "crates")
     return {
@@ -242,7 +274,8 @@ def _fmt_adipls_prov(p: dict[str, Any]) -> list[str]:
     if a is None:
         return [
             "- **ADIPLS provenance:** captures not present "
-            "(`FLEXMESA_ADIPLS_CAPTURES` unset or no `PROVENANCE.toml`); "
+            "(bundle `mesa_adipls_captures` not fetched and "
+            "`FLEXMESA_ADIPLS_CAPTURES` unset); "
             "ADIPLS rows are not measured."
         ]
     hashes = ", ".join(
@@ -251,8 +284,9 @@ def _fmt_adipls_prov(p: dict[str, Any]) -> list[str]:
         for c, v in sorted(a["cases"].items())
     )
     return [
-        "- **ADIPLS provenance** (from `PROVENANCE.toml` next to the "
-        f"captures, {a['date']}): MESA {a['mesa_release']} "
+        "- **ADIPLS provenance** (from the `PROVENANCE.json` of bundle "
+        f"`{a['bundle']}`, archive sha256 `{a['archive_sha256']}`, "
+        f"{a['date']}): MESA {a['mesa_release']} "
         f"(`{a['mesa_git_commit'][:12]}`), SDK `{a['mesasdk_version']}`, "
         f"compiler {a['compiler']} ({a['compiler_note']}); recipe "
         f"`{a['build_recipe']}` then `{a['run_recipe']}` with "
@@ -445,6 +479,9 @@ def main(argv: list[str] | None = None) -> int:
     env = dict(os.environ)
     env["FLEXMESA_REQUIRE_ZERO_SKIPS"] = "1"
     env["FLEXMESA_HISTORIES_DIR"] = str(histories)
+    captures = _adipls_captures_dir()
+    if captures is not None:
+        env["FLEXMESA_ADIPLS_CAPTURES"] = str(captures)
     rows = _run_example("flexmesa-gyre", "g1_measure_pulse_taps", env)
     rows += _run_example("flexmesa-adipls", "g1_measure_captures", env)
     doc = {"provenance": _provenance(histories), "cases": _order(rows)}

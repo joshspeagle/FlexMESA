@@ -99,6 +99,7 @@ MESA_ORIGIN_BUNDLES: dict[str, tuple[str, ...]] = {
     "mesa_replay": ("replay",),
     "mesa_astero_tracks": ("astero_tracks", "astero-tracks"),
     "mesa_pulse_export": ("pulse_export",),
+    "mesa_adipls_captures": ("adipls_captures", "ADIPLS_CAPTURES"),
 }
 
 _VERSION_HDR_RE = re.compile(r"\br?26\.4\.1\b")

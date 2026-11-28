@@ -172,9 +172,10 @@ class DoubleBhBinaryExtras:
             w = alfa * vink_wind + (1.0 - alfa) * hamann_wind
 
         # Upstream's `other_wind` returns `w` in Msun/yr and `set_mdot`
-        # converts it once, `wind*Msun/secyer` (`star/private/winds.f90:186-189`).
-        # The adapter contract is a signed rate (mass loss negative) in Msun/yr,
-        # so no g/s round trip changes the last bit.
+        # converts it once, `wind*Msun/secyer`
+        # (`star/private/winds.f90:186-189`). The adapter contract is a
+        # signed rate (mass loss negative) in Msun/yr, so no g/s round trip
+        # changes the last bit.
         return -w
 
     def finish_step(

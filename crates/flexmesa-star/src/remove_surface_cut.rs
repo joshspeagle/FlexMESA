@@ -199,6 +199,12 @@ pub fn do_relax_to_star_cut(
     }
 
     // State that upstream keeps in `s` across `load_zams_model`.
+    // `other_star_info` is nullified only when the star is created
+    // (`star/private/init.f90:265`); `load_zams_model` allocates new arrays
+    // for `s` and leaves it alone, so the next remesh still receives the
+    // array the last remesh before the cut stored (`adjust_mesh.f90:306-319`,
+    // `DECISIONS #83`).
+    new.aux.remesh_omega_buffer = model.aux.remesh_omega_buffer.take();
     new.eos_config = model.eos_config;
     new.kap_config = model.kap_config.clone();
     new.star_age = model.star_age;
@@ -409,6 +415,34 @@ mod tests {
         .expect("composition-only cut");
         assert!(model.aux.relax_entropy.is_none());
         assert!(!model.controls.use_other_energy);
+    }
+
+    /// `load_zams_model` leaves `other_star_info` alone (it is nullified only
+    /// when the star is created, `star/private/init.f90:265`), so the array
+    /// the last remesh before the cut stored is still what the next remesh
+    /// reads (`DECISIONS #83`). With remeshing off during the relaxes, it
+    /// comes through the cut unchanged.
+    #[test]
+    fn cut_keeps_the_recycled_omega_storage() {
+        let mut model = graded_zams_model();
+        model.controls.okay_to_remesh = false;
+        prepare_new_model_for_relax(&mut model, &mut DefaultStarExtras)
+            .expect("prepare");
+        let held: Vec<f64> = (0..model.nz)
+            .map(|k| 1.0e-6 * (1.0 + f64::from(u32::try_from(k).expect("k"))))
+            .collect();
+        model.aux.remesh_omega_buffer = Some(held.clone());
+        do_relax_to_star_cut(
+            &mut model,
+            300,
+            false,
+            false,
+            false,
+            None,
+            &mut DefaultStarExtras,
+        )
+        .expect("composition-only cut");
+        assert_eq!(model.aux.remesh_omega_buffer.as_deref(), Some(&held[..]));
     }
 
     #[test]

@@ -138,8 +138,15 @@ pub struct BinarySystem {
     /// `rl_relative_gap` as `binarydata_init` stored it in
     /// `rl_relative_gap_old` (its closing `binary_finish_step`,
     /// `binary/private/binary_evolve.f90:185, 533-534`), from the photosphere
-    /// radii before the initial orbit sync (`run_binary_support.f90:299-339`).
-    /// The first step's timestep limits read it.
+    /// radii before the initial orbit sync (`run_binary_support.f90:299-339`),
+    /// in `[donor, accretor]` order. Two readers see it on the first step:
+    /// `set_donor_star` at the start of the step (`binary_evolve.f90:218-237`,
+    /// called at `run_binary_support.f90:409`), and the accretor's `fr` limit
+    /// in `binary_pick_next_timestep`, which is not gated on
+    /// `doing_first_model_of_run` (`binary_timestep.f90:203-204`; the donor's
+    /// reads at `:128-157` are). From the second step on, `rl_relative_gap_old`
+    /// equals the `rl_relative_gap` that `binary_finish_step` stored
+    /// (`binary_evolve.f90:533-534`).
     pub init_rl_relative_gap_old: [f64; 2],
     /// Current mass transfer rate $\dot{M}_{\mathrm{tr}} \le 0$ ($\mathrm{g\,s^{-1}}$).
     pub mtransfer_rate: f64,
@@ -1039,10 +1046,21 @@ impl BinarySystem {
             self.donor_i = 3 - self.donor_i;
             self.rl.swap(0, 1);
             self.rl_relative_gap.swap(0, 1);
+            self.init_rl_relative_gap_old.swap(0, 1);
             self.refresh_tidal_deformation_hooks(false)?;
             return Ok(true);
         }
         Ok(false)
+    }
+
+    /// Upstream's `rl_relative_gap_old` at the start of a step, in
+    /// `[donor, accretor]` order (see [`BinarySystem::init_rl_relative_gap_old`]).
+    pub(crate) fn rl_relative_gap_old_at_step_start(&self) -> [f64; 2] {
+        if self.model_number == 0 {
+            self.init_rl_relative_gap_old
+        } else {
+            self.rl_relative_gap
+        }
     }
 
     pub(crate) fn maybe_switch_donor_at_step_start(
@@ -1062,12 +1080,17 @@ impl BinarySystem {
             return Ok(());
         }
         let tol = self.controls.implicit_scheme_tolerance;
+        // `set_donor_star` compares `rl_relative_gap_old`
+        // (`binary/private/binary_evolve.f90:218-237`). Before the first step
+        // that is the value `binarydata_init` stored before the initial orbit
+        // sync; later it is the `rl_relative_gap` of the previous step.
+        let gap_old = self.rl_relative_gap_old_at_step_start();
         if (self.controls.mdot_scheme.eq_ignore_ascii_case("roche_lobe")
-            && self.rl_relative_gap[1] > self.rl_relative_gap[0])
+            && gap_old[1] > gap_old[0])
             || (is_contact
-                && self.rl_relative_gap[1] > self.rl_relative_gap[0]
-                && self.rl_relative_gap[1] < -tol
-                && self.rl_relative_gap[0] < -tol)
+                && gap_old[1] > gap_old[0]
+                && gap_old[1] < -tol
+                && gap_old[0] < -tol)
         {
             let _ = self.swap_donor_and_accretor()?;
         }

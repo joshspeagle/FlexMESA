@@ -367,8 +367,11 @@ impl StarExtras for StarWindExtrasAdapter<'_> {
         )?;
         // The hook returns upstream's `-w` in Msun/yr; `set_mdot` applies
         // `wind*Msun/secyer` once (`star/private/winds.f90:186-189`), so a
-        // g/s round trip here would change the last bit.
-        Ok(opt.map(|w| (-w).max(0.0)))
+        // g/s round trip here would change the last bit. Upstream does not
+        // clamp `w`: a negative value only fails the `wind*Msun/secyer >
+        // abs(wind_mdot)` test (`winds.f90:186`) or enters the hot/cool blend
+        // (`:172-184`) as it is.
+        Ok(opt.map(|w| -w))
     }
 }
 
@@ -1394,5 +1397,44 @@ mod tests {
                 / expected_sys.abs()
                 < 1.0e-12
         );
+    }
+
+    /// The adapter hands the star upstream's `w` unclamped: the binary hook's
+    /// `-w`, negated, with no `max(0)` (`star/private/winds.f90:172-189`).
+    #[test]
+    fn test_wind_adapter_passes_negative_w_unclamped() {
+        struct SignedWind(f64);
+        impl crate::extras::BinaryExtras for SignedWind {
+            fn other_wind_msun_yr(
+                &mut self,
+                _star: &StarModel,
+                _star_idx: usize,
+                _ignore_rlof_flag: bool,
+            ) -> Result<Option<f64>, StarError> {
+                Ok(Some(self.0))
+            }
+        }
+        let star = flexmesa_star::load_zams_model(
+            flexmesa_star::StarControls {
+                initial_mass: 1.0,
+                zbase: 0.02,
+                ..flexmesa_star::StarControls::default()
+            },
+            flexmesa_star::StarJobControls::default(),
+        )
+        .expect("ZAMS");
+        for hook_value in [-2.5e-6, 0.0, 3.0e-7] {
+            let mut extras = SignedWind(hook_value);
+            let adapter = StarWindExtrasAdapter {
+                extras: RefCell::new(&mut extras),
+                star_idx: 1,
+                ignore_rlof: false,
+            };
+            let w = adapter
+                .other_wind(&star, 1.0, 1.0, 1.0, 1.0)
+                .expect("other_wind")
+                .expect("some");
+            assert_eq!(w.to_bits(), (-hook_value).to_bits(), "hook {hook_value}");
+        }
     }
 }

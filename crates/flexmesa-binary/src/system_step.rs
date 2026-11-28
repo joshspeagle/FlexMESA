@@ -1799,12 +1799,11 @@ impl BinarySystem {
         let m_d_old = self.donor.mstar;
         let m_a_old = skip_acc
             .map_or_else(|| self.accretor_mass_g(), |s| s.m_a_old);
-        let (j_old, a_old, p_old, e_old, gap_old) = (
+        let (j_old, a_old, p_old, e_old) = (
             self.angular_momentum_j,
             self.separation,
             self.period,
             self.eccentricity,
-            self.rl_relative_gap,
         );
         // `b% env(b% d_i) = s% star_mass - s% he_core_mass`, with no clamp
         // (`binary/private/binary_timestep.f90:123`).
@@ -1817,12 +1816,10 @@ impl BinarySystem {
         // `rl_relative_gap_old` from the photosphere radii at that point, and
         // `env_old = 0`, since `b% env` is first set by
         // `binary_pick_next_timestep` (`binary_timestep.f90:123-126`).
-        let gap_old = if doing_first_model_of_run {
+        if doing_first_model_of_run {
             env_d_old = 0.0;
-            self.init_rl_relative_gap_old
-        } else {
-            gap_old
-        };
+        }
+        let gap_old = self.rl_relative_gap_old_at_step_start();
 
         let donor_id = self.donor_i;
         let ignore_rlof = self.ignore_rlof_flag;

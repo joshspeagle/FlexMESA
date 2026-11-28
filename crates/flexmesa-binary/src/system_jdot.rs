@@ -1607,4 +1607,48 @@ mod tests {
             bin.init_rl_relative_gap_old.map(f64::to_bits)
         );
     }
+
+    /// `set_donor_star` reads `rl_relative_gap_old` (`binary_evolve.f90:218-237`,
+    /// called before each step at `run_binary_support.f90:409`): before the
+    /// first step that is the pre-orbit-sync value `binarydata_init` stored,
+    /// afterwards the previous step's `rl_relative_gap`. A swap exchanges it
+    /// with the stars.
+    #[test]
+    fn test_donor_switch_reads_pre_sync_gap_old_on_first_step_only() {
+        let make = || {
+            let d = rotating_zams_star(2.0, 0.0);
+            let a = rotating_zams_star(1.5, 0.0);
+            let bctrl = crate::inlist::BinaryInlistControls {
+                evolve_both_stars: true,
+                m1_msun: 2.0,
+                m2_msun: 1.5,
+                initial_period_in_days: 5.0,
+                terminate_if_initial_overflow: false,
+                mdot_scheme: String::from("roche_lobe"),
+                ..crate::inlist::BinaryInlistControls::default()
+            };
+            let mut bin =
+                crate::system::BinarySystem::from_controls_two_stars(d, a, bctrl)
+                    .expect("two-star binary");
+            bin.ignore_rlof_flag = false;
+            bin.controls.keep_donor_fixed = false;
+            bin.mtransfer_rate = 0.0;
+            // Current gaps say keep the donor; the stored pre-sync gaps say
+            // the accretor is closer to its Roche lobe.
+            bin.rl_relative_gap = [-0.2, -0.5];
+            bin.init_rl_relative_gap_old = [-0.5, -0.2];
+            bin
+        };
+        let mut first = make();
+        let donor_before = first.donor_i;
+        first.maybe_switch_donor_at_step_start().expect("switch");
+        assert_ne!(first.donor_i, donor_before, "first step reads the pre-sync gaps");
+        assert_eq!(first.init_rl_relative_gap_old, [-0.2, -0.5], "swapped with the stars");
+
+        let mut later = make();
+        later.model_number = 1;
+        let donor_before = later.donor_i;
+        later.maybe_switch_donor_at_step_start().expect("switch");
+        assert_eq!(later.donor_i, donor_before, "later steps read the stored gaps");
+    }
 }

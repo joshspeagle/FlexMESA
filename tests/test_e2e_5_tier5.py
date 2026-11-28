@@ -126,7 +126,9 @@ def test_e2e_5_test_side_binary_extras_hooks() -> None:
     r_surf = 15.0 * constants.RSUN
     wind_state = {"surface_h1": 0.70, "zbase": 0.02}
     assert (
-        dbh.other_wind_msun_yr(wind_state, 1, True, l_surf, m_surf, r_surf, 4.5e4)
+        dbh.other_wind_msun_yr(
+            wind_state, 1, True, l_surf, m_surf, r_surf, 4.5e4
+        )
         == 0.0
     )
     # Upstream reads `s% xa(h1,1)` and `Zbase` before anything else; a

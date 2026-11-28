@@ -8,6 +8,7 @@ Produces deterministic, non-hand-typed case tables and headline summaries from
 from __future__ import annotations
 
 import dataclasses
+import functools
 import json
 import math
 import pathlib
@@ -19,6 +20,7 @@ from flexmesa.testing import (
     case_manifest,
     harness_runner,
     history_compare,
+    stage_steps,
 )
 
 GENERATED_HEADER = (
@@ -338,7 +340,31 @@ def _fmt_abs_sci(val: float | None) -> str:
     return f"{val:.3e}"
 
 
+def _fmt_stage_list(stages: tuple[int, ...]) -> str:
+    return "[" + ", ".join(str(n) for n in stages) + "]"
+
+
 def _fmt_steps_pair(rec: harness_runner.CaseHarnessRecord) -> str:
+    """Format the `Steps (MESA)` cell with the same quantity on both sides.
+
+    `rec.steps` is FlexMESA's step total over every stage, while
+    `rec.mesa_steps` spans only the stored reference history, which is the
+    last stage. They agree for a single stage. When either side has more
+    than one stage, the cell instead pairs the model number at the end of
+    each stage, the counts a pass must match (`DECISIONS #70`).
+    """
+    if len(rec.stage_steps) > 1 or len(rec.mesa_stage_steps) > 1:
+        f_stages = (
+            _fmt_stage_list(rec.stage_steps)
+            if rec.executed and rec.stage_steps
+            else "-"
+        )
+        m_stages = (
+            _fmt_stage_list(rec.mesa_stage_steps)
+            if rec.mesa_stage_steps
+            else "-"
+        )
+        return f"{f_stages} ({m_stages})"
     f_str = str(rec.steps) if rec.executed else "-"
     m_str = str(rec.mesa_steps) if rec.mesa_steps is not None else "-"
     if f_str == "-" and m_str == "-":
@@ -346,9 +372,27 @@ def _fmt_steps_pair(rec: harness_runner.CaseHarnessRecord) -> str:
     return f"{f_str} ({m_str})"
 
 
+@functools.cache
+def _mesa_stage_retries_table() -> dict[tuple[str, str], tuple[int, ...]]:
+    return stage_steps.load_mesa_stage_retries()
+
+
 def _fmt_retries_pair(rec: harness_runner.CaseHarnessRecord) -> str:
+    """Format the `Retries (MESA)` cell as all-stage totals on both sides.
+
+    `rec.retries` sums the retries of every FlexMESA stage, while
+    `rec.mesa_retries` is `num_retries` in the last row of the reference
+    history, the last stage only. For a case with more than one MESA stage
+    the MESA side is instead the sum of `num_retries` at the end of each
+    stage (`mesa_stage_steps.json`). Each stage starts the count at
+    `initial_number_retries = 0` because `set_initial_number_retries`
+    defaults to true (`star/job/run_star_support.f90:2009-2012`).
+    """
     f_str = str(rec.retries) if rec.executed else "-"
     m_str = str(rec.mesa_retries) if rec.mesa_retries is not None else "-"
+    if len(rec.mesa_stage_steps) > 1:
+        per_stage = _mesa_stage_retries_table().get((rec.suite, rec.case))
+        m_str = str(sum(per_stage)) if per_stage is not None else "-"
     if f_str == "-" and m_str == "-":
         return "-"
     return f"{f_str} ({m_str})"
@@ -927,9 +971,21 @@ def render_case_table_markdown(
         "that sets any, and the case was rerun with unsupported controls "
         "ignored. A diagnostic run did not do what the inlist asks, so its "
         "numbers show where the engine stands and can never give a `pass`. "
-        "`Steps (MESA)` and `Retries (MESA)` report FlexMESA final-stage "
-        "steps and cumulative retries followed in parentheses by the stored "
-        "MESA `26.4.1` reference counts (`#152`). `Iters (MESA)` reports mean "
+        "`Steps (MESA)` reports, for a single-stage case, FlexMESA steps "
+        "followed in parentheses by the steps spanned by the stored MESA "
+        "`26.4.1` reference history (`#152`). For a case with more than one "
+        "stage it reports the model number at the end of each stage, "
+        "`[n1, n2, ...]`, for FlexMESA followed in parentheses by MESA's "
+        "(`DECISIONS #70`), because FlexMESA's step total covers every stage "
+        "while the reference history covers only the last. `Retries (MESA)` "
+        "reports FlexMESA retries summed over every stage followed in "
+        "parentheses by the MESA `26.4.1` count over the same stages: the "
+        "last reference-history row for a single-stage case, and for a case "
+        "with more than one stage the sum of `num_retries` at the end of "
+        "each stage in `mesa_stage_steps.json` (`#152`; every stage starts "
+        "from `initial_number_retries = 0`). `Iters (MESA)` covers the last "
+        "stage on both sides, the span of each side's history file, and "
+        "reports mean "
         "Newton solver iterations per logged step with cumulative sum "
         "`[total]` for FlexMESA (logged every step) followed in parentheses "
         "by MESA `26.4.1` mean iterations per logged row with `[total]` when "

@@ -2,21 +2,33 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Window-test planner and manifest generator for ``#684`` W1.
 
-Implements ``.coordination/triage/window-rules.md`` sections 2, 3, 4.3 and 4.3a:
+Implements the window-test rules of issue ``#684`` (rules v3): start points
+and short stages (rule 2, with 2.1 as below), the window length ``W``
+(rule 3), and the snapshot checks of rules 4.2, 4.3 and 4.3a.
 
+* **Point 1 (rule 2.1)** is the stage's start model ``m0``: its first model
+  after the ``star_job`` actions, relax phases included, and before its
+  first step. A stage that loads the previous stage's saved model, with no
+  relax action, starts from that model file (``<case>_<stage>_loaded.mod``,
+  copied out of the case work directory) and needs no snapshot. Every other
+  stage starts from a snapshot written at ``m0`` before the first step
+  (overlay hook mode 1, ``<case>_<stage>_<m0>.mod``).
 * **Pass 1 (no clock yet):** reads ``mesa_stage_steps.json`` plus MESA stage
   inlists / ``rn`` scripts (when ``--mesa-dir`` is provided) and reference
   histories to compute deterministic stage start points (CRC32 seed per
   ``star/<case>/<stage>``, point 1 + 25/50/75% ±5% + 95%, or point 1 only for
   short stages of ``<= 60`` models) and write per-case overlay snapshot specs
   ``<case>.spec`` (``<stage> <model>`` lines).
-* **Pass 2 (after MESA overlay runs):** reads per-step wall clocks
-  ``<case>.clock.tsv`` and ``<case>_<stage>_<model>.mod`` snapshots, computes
-  ``W = clamp(steps_60s, 20, 300)`` from exact per-step wall times, removes
-  duplicates within ``W`` (keeping the earlier point), checks ``.mod`` headers
-  against Rule 4.2 (`prev_model` / `no-prev-model`) and Rule 4.3 (`net_name`,
-  `initial_z`, `M/Msun`), computes snapshot SHA-256 hashes, and writes
-  ``benchmarks/history_harness/windows_e2e.toml``.
+* **Pass 2 (after MESA overlay runs; needs ``--mesa-dir``):** reads per-step
+  wall clocks ``<case>.clock.tsv`` and the ``.mod`` snapshots (searched in
+  each ``--snapshot-dir`` in turn), computes ``W = clamp(steps_60s, 20,
+  300)`` from exact per-step wall times, removes duplicates within ``W``
+  (keeping the earlier point), checks ``.mod`` headers against Rule 4.2
+  (`prev_model` / `no-prev-model`) and Rule 4.3 (`net_name`, `initial_z`,
+  rotation), computes snapshot SHA-256 hashes, and writes
+  ``benchmarks/history_harness/windows_e2e.toml``. Rule 4.3 needs the stage
+  inlists, so Pass 2 refuses to run without ``--mesa-dir`` rather than write
+  ``rule43_ok`` for an unchecked window.
 
 ``--check`` verifies determinism and zero machine paths, regenerating and
 comparing ``windows_e2e.toml`` byte-for-byte when ``--clock-dir`` and
@@ -53,7 +65,10 @@ TARGET_WALL_SEC = 60.0
 MIN_WINDOW_STEPS = 20
 MAX_WINDOW_STEPS = 300
 EMPTY_STAGE_REASON = "window not built (no MESA stage steps)"
-FORBIDDEN_PATH_TOKENS = ("/home/", "/tmp/", "/mnt/", "/Users/")
+# Absolute-path prefixes that must never reach the committed manifest.
+FORBIDDEN_PATH_TOKENS = tuple(
+    f"/{root}/" for root in ("home", "tmp", "mnt", "Users")
+)
 
 # MESA write_model.f90 / read_model.f90 file_type bit indices.
 BIT_FOR_2MODELS = 2
@@ -84,8 +99,8 @@ _EXTRA_INLIST_RE = re.compile(
 class NotBuiltWindow:
     """A planned window whose snapshot fails a Rule 4.3 check.
 
-    Rule 4.3 leaves such a window unbuilt until claude-a rules on it; the
-    manifest records it as ``window not built (<reason>)``.
+    Rule 4.3 leaves such a window unbuilt until the window rules cover it;
+    the manifest records it as ``window not built (<reason>)``.
     """
 
     window_id: str
@@ -172,16 +187,21 @@ def case_stage_steps(case: str, row: dict[str, Any]) -> list[int]:
 
 @dataclasses.dataclass(frozen=True)
 class StagePlanInput:
-    """Metadata describing one stage of a ``star/<case>``."""
+    """Metadata describing one stage of a ``star/<case>``.
+
+    ``m0`` is the stage's start model (rule 2.1 point 1, before its first
+    step); ``m_last`` is its end model; ``stage_len = m_last - m0`` steps.
+    """
 
     case: str
     stage: int
-    m_first: int
+    m0: int
     m_last: int
     stage_len: int
     loads_prev_stage_cleanly: bool
     has_relax: bool
     inlist_name: str
+    loaded_model_file: str | None = None
     expected_net_name: str | None = None
     expected_initial_z: float | None = None
     expected_mass_msun: float | None = None
@@ -239,6 +259,17 @@ class StageEndRecord:
 
 
 @dataclasses.dataclass(frozen=True)
+class StageStartRecord:
+    """Parsed ``STAGE_START`` line (hook mode 1) from ``<case>.clock.tsv``."""
+
+    stage: int
+    star_id: int
+    model_number: int
+    load_saved_model: bool
+    load_model_filename: str
+
+
+@dataclasses.dataclass(frozen=True)
 class ClockData:
     """All records parsed from ``<case>.clock.tsv``."""
 
@@ -246,6 +277,9 @@ class ClockData:
     steps: dict[int, list[StepRecord]]
     snaps: dict[tuple[int, int], SnapRecord]
     stage_ends: dict[int, StageEndRecord]
+    stage_starts: dict[int, StageStartRecord] = dataclasses.field(
+        default_factory=dict
+    )
 
 
 @dataclasses.dataclass(frozen=True)
@@ -279,7 +313,7 @@ class PlannedWindow:
     stage: int
     point_kind: str
     seed: int
-    stage_m_first: int
+    stage_m0: int
     stage_m_last: int
     start_model: int
     window_w: int
@@ -295,6 +329,8 @@ class PlannedWindow:
     initial_z: float
     rotation_flag: bool
     rule43_ok: bool
+    start_source: str = "snapshot"
+    loaded_model_file: str = ""
 
 
 def stage_seed(case: str, stage: int, suite: str = "star") -> int:
@@ -474,11 +510,43 @@ def _history_first_last_model(hist: pathlib.Path) -> tuple[int, int] | None:
     return first_m, last_m
 
 
-def _inlist_has_relax(kv: dict[str, Any]) -> bool:
-    return any(
-        k.startswith(("relax_", "relax_initial_")) and v is True
+# One-time ``star_job`` edits applied to a loaded model before the first
+# step, which rule 4.2 turns off in the window because a snapshot at m0
+# already reflects them: removals, composition and element replacements,
+# and the ``set_initial_*`` resets. A stage that loads the previous stage's
+# model and applies one of these starts from a hook-mode-1 snapshot, not from
+# the loaded file, which does not reflect the edit.
+_ONE_TIME_EDIT_RE = re.compile(
+    r"^(remove_(initial_center|center|surface)_\w+|replace_\w+"
+    r"|set_uniform_initial_composition|set_initial_\w+|set_tau_factor"
+    r"|set_to_this_tau_factor|change_initial_z|set_nzlo)$"
+)
+
+
+def _inlist_one_time_edits(kv: dict[str, Any]) -> list[str]:
+    """Return the active one-time model edits of a stage inlist chain.
+
+    A key is active when it is ``.true.`` or a positive number (the
+    ``remove_*_by_*`` thresholds are off at their default 0).
+    """
+    return sorted(
+        k
         for k, v in kv.items()
+        if _ONE_TIME_EDIT_RE.match(k)
+        and (
+            v is True
+            or (
+                isinstance(v, (int, float))
+                and not isinstance(v, bool)
+                and v > 0
+            )
+        )
     )
+
+
+def _inlist_has_relax(kv: dict[str, Any]) -> bool:
+    """Whether a ``star_job`` relax action is on (rule 4.6 substring rule)."""
+    return any("relax" in k and v is True for k, v in kv.items())
 
 
 def plan_case_stages(
@@ -487,12 +555,20 @@ def plan_case_stages(
     mesa_dir: pathlib.Path | None,
     ref_hist_dir: pathlib.Path = DEFAULT_REF_HIST_DIR,
 ) -> list[StagePlanInput]:
-    """Infer ``(m_first, m_last, loads_prev_stage_cleanly)`` per stage."""
+    """Infer ``(m0, m_last, loads_prev_stage_cleanly)`` per stage.
+
+    Raises:
+        SystemExit: ``mesa_dir`` is given but has no such test-suite case
+            (its stage inlists could not be read, so no Rule 4.3 check could
+            run).
+    """
     case_dir = (
         mesa_dir / "star" / "test_suite" / case
         if mesa_dir is not None
         else None
     )
+    if case_dir is not None and not case_dir.is_dir():
+        raise SystemExit(f"{case}: no test-suite case directory {case_dir}")
     rn_stages: list[tuple[str, str | None]] = []
     skipped_copies: dict[str, str] = {}
     if case_dir is not None and case_dir.is_dir():
@@ -516,6 +592,7 @@ def plan_case_stages(
         )
         has_relax = _inlist_has_relax(kv)
         loads_prev_cleanly = False
+        loaded_file: str | None = None
         m_0 = 0
         if kv.get("set_initial_model_number") is True:
             m_0 = int(kv.get("initial_model_number", 0))
@@ -523,8 +600,9 @@ def plan_case_stages(
             lfile = str(kv.get("load_model_filename", ""))
             if lfile in saved_models:
                 m_0 = saved_models[lfile]
-                if not has_relax:
+                if not has_relax and not _inlist_one_time_edits(kv):
                     loads_prev_cleanly = True
+                    loaded_file = lfile
             elif case_dir is not None:
                 src_name = skipped_copies.get(lfile, lfile)
                 mod_path = case_dir / src_name
@@ -544,10 +622,7 @@ def plan_case_stages(
         elif case_dir is None and s_idx > 1 and m_last > stage_steps[s_idx - 2]:
             m_0 = stage_steps[s_idx - 2]
 
-        m_first = m_0 + 1
         stage_len = max(1, m_last - m_0)
-        if m_first > m_last:
-            m_first = m_last
         if out_mod:
             saved_models[out_mod] = m_last
 
@@ -582,12 +657,13 @@ def plan_case_stages(
             StagePlanInput(
                 case=case,
                 stage=s_idx,
-                m_first=m_first,
+                m0=min(m_0, m_last),
                 m_last=m_last,
                 stage_len=stage_len,
                 loads_prev_stage_cleanly=loads_prev_cleanly,
                 has_relax=has_relax,
                 inlist_name=inlist_name,
+                loaded_model_file=loaded_file,
                 expected_net_name=exp_net,
                 net_chain=net_chain,
                 expected_initial_z=exp_z,
@@ -600,13 +676,29 @@ def plan_case_stages(
 def candidate_points_for_stage(
     case: str,
     stage: int,
-    m_first: int,
+    m0: int,
     m_last: int,
     loads_prev_stage_cleanly: bool = False,
 ) -> list[CandidatePoint]:
-    """Return Rule-2 candidate start points for one stage."""
-    stage_len = max(1, m_last - m_first + 1)
+    """Return Rule-2 candidate start points for one stage.
+
+    Args:
+        case: Test-suite case name.
+        stage: 1-based stage index.
+        m0: The stage's start model (rule 2.1 point 1): the model after its
+            relax phase and before its first step.
+        m_last: The stage's end model.
+        loads_prev_stage_cleanly: The stage loads the previous stage's saved
+            model with no relax action, so point 1 needs no snapshot.
+
+    Returns:
+        Point 1 at ``m0``, then, for a stage of more than 60 models, the
+        seeded 25/50/75% points and the 95% point, each a model in
+        ``[m0 + 1, m_last - 1]`` (``stage_len = m_last - m0`` steps).
+    """
+    stage_len = max(1, m_last - m0)
     seed = stage_seed(case, stage)
+    m_first = m0 + 1
     max_start = m_last if m_first >= m_last else m_last - 1
 
     if stage_len <= SHORT_STAGE_MAX_MODELS:
@@ -614,7 +706,7 @@ def candidate_points_for_stage(
             CandidatePoint(
                 stage=stage,
                 kind="short_stage",
-                start_model=m_first,
+                start_model=m0,
                 seed=seed,
                 needs_overlay_snapshot=not loads_prev_stage_cleanly,
             )
@@ -625,12 +717,12 @@ def candidate_points_for_stage(
         CandidatePoint(
             stage=stage,
             kind="start",
-            start_model=m_first,
+            start_model=m0,
             seed=seed,
             needs_overlay_snapshot=not loads_prev_stage_cleanly,
         )
     ]
-    base = m_first - 1
+    base = m0
     for kind, frac in (("frac_25", 0.25), ("frac_50", 0.50), ("frac_75", 0.75)):
         offset = float(rng.uniform(-0.05 * stage_len, 0.05 * stage_len))
         raw = base + round(frac * stage_len + offset)
@@ -683,36 +775,34 @@ def prune_case_snapshots(
 
     Raises before deleting any file if a kept snapshot is missing or the clock
     contains no ``STEP`` records, and uses an exact ``<case>_<stage>_<model>``
-    pattern so prefix-sharing cases are never touched.
+    pattern so prefix-sharing cases are never touched. A point-1 snapshot at
+    ``m0`` is kept when present but not required: a stage that loads the
+    previous stage's model has none (rule 2.1).
     """
     cdata = parse_clock_tsv(clock_path)
     if not cdata.steps:
         raise ValueError(f"{case}: no STEP records in {clock_path}")
     kept_names: set[str] = set()
+    required: set[str] = set()
     for stage, st_records in sorted(cdata.steps.items()):
-        emp_first = st_records[0].model_number
+        m0 = stage_start_model(cdata, stage)
         emp_last = st_records[-1].model_number
-        cands = candidate_points_for_stage(
-            case,
-            stage,
-            emp_first,
-            emp_last,
-            loads_prev_stage_cleanly=False,
-        )
+        cands = candidate_points_for_stage(case, stage, m0, emp_last)
         with_w: list[tuple[CandidatePoint, int]] = []
         for cand in cands:
             w, _, _ = compute_window_w(st_records, cand.start_model)
             with_w.append((cand, w))
         kept = deduplicate_stage_candidates(with_w)
         for cand, _ in kept:
-            kept_names.add(f"{case}_{stage}_{cand.start_model}.mod")
+            name = f"{case}_{stage}_{cand.start_model}.mod"
+            kept_names.add(name)
+            if cand.start_model != m0:
+                required.add(name)
 
     if not kept_names:
         raise ValueError(f"{case}: zero kept snapshots computed")
     missing = [
-        name
-        for name in sorted(kept_names)
-        if not (snapshot_dir / name).is_file()
+        name for name in sorted(required) if not (snapshot_dir / name).is_file()
     ]
     if missing:
         raise FileNotFoundError(
@@ -738,6 +828,7 @@ def parse_clock_tsv(path: pathlib.Path) -> ClockData:
     steps: dict[int, list[StepRecord]] = {}
     snaps: dict[tuple[int, int], SnapRecord] = {}
     stage_ends: dict[int, StageEndRecord] = {}
+    stage_starts: dict[int, StageStartRecord] = {}
     for line in path.read_text(encoding="utf-8").splitlines():
         if not line:
             continue
@@ -776,9 +867,49 @@ def parse_clock_tsv(path: pathlib.Path) -> ClockData:
                 result_reason=parts[5],
             )
             stage_ends[erec.stage] = erec
+        elif tag == "STAGE_START":
+            brec = StageStartRecord(
+                stage=int(parts[1]),
+                star_id=int(parts[2]),
+                model_number=int(parts[3]),
+                load_saved_model=parts[7].strip().upper() == "T",
+                load_model_filename=parts[8].strip(),
+            )
+            stage_starts[brec.stage] = brec
     return ClockData(
-        header=header, steps=steps, snaps=snaps, stage_ends=stage_ends
+        header=header,
+        steps=steps,
+        snaps=snaps,
+        stage_ends=stage_ends,
+        stage_starts=stage_starts,
     )
+
+
+def stage_start_model(cdata: ClockData, stage: int) -> int:
+    """Return the stage's start model ``m0`` (rule 2.1 point 1).
+
+    Args:
+        cdata: Parsed clock log.
+        stage: 1-based stage index with ``STEP`` records.
+
+    Returns:
+        The ``STAGE_START`` model number, which hook mode 1 records after the
+        ``star_job`` actions and before the first step; without a
+        ``STAGE_START`` record, one less than the first ``STEP`` model.
+
+    Raises:
+        SystemExit: The first ``STEP`` model is not ``m0 + 1``.
+    """
+    first = cdata.steps[stage][0].model_number
+    start = cdata.stage_starts.get(stage)
+    if start is None:
+        return first - 1
+    if first != start.model_number + 1:
+        raise SystemExit(
+            f"stage {stage}: first STEP model {first} is not STAGE_START "
+            f"model {start.model_number} + 1"
+        )
+    return start.model_number
 
 
 def compute_window_w(
@@ -902,12 +1033,14 @@ def write_case_specs(
             cands = candidate_points_for_stage(
                 case,
                 st.stage,
-                st.m_first,
+                st.m0,
                 st.m_last,
                 loads_prev_stage_cleanly=st.loads_prev_stage_cleanly,
             )
             seen_models: set[int] = set()
             for c in cands:
+                if not c.needs_overlay_snapshot:
+                    continue
                 if c.start_model not in seen_models:
                     seen_models.add(c.start_model)
                     spec_lines.append(f"{st.stage} {c.start_model}")
@@ -917,12 +1050,33 @@ def write_case_specs(
     return planned
 
 
+def _find_snapshot(
+    name: str, snapshot_dirs: list[pathlib.Path]
+) -> pathlib.Path | None:
+    """Return ``name`` from the first snapshot directory holding it.
+
+    Raises:
+        SystemExit: Two directories hold different files of that name.
+    """
+    found = [d / name for d in snapshot_dirs if (d / name).is_file()]
+    if not found:
+        return None
+    digests = {hashlib.sha256(f.read_bytes()).hexdigest() for f in found}
+    if len(digests) > 1:
+        raise SystemExit(
+            f"{name}: differs between snapshot directories "
+            f"{', '.join(str(f.parent) for f in found)}"
+        )
+    return found[0]
+
+
 def build_windows_from_clocks(
     stage_steps_path: pathlib.Path,
     mesa_dir: pathlib.Path | None,
     clock_dir: pathlib.Path,
-    snapshot_dir: pathlib.Path,
+    snapshot_dirs: pathlib.Path | list[pathlib.Path],
     cases: list[str] | None = None,
+    missing_point1_not_built: bool = False,
 ) -> tuple[
     list[PlannedWindow],
     list[tuple[str, str]],
@@ -931,12 +1085,46 @@ def build_windows_from_clocks(
 ]:
     """Build Pass-2 windows from overlay clock TSVs and ``.mod`` snapshots.
 
+    Point 1 of each stage (rule 2.1) starts at the stage's start model
+    ``m0``: from ``<case>_<stage>_loaded.mod`` (the previous stage's saved
+    model) for a stage that loads it with no relax action, otherwise from
+    the hook-mode-1 snapshot ``<case>_<stage>_<m0>.mod``.
+
+    Args:
+        stage_steps_path: ``mesa_stage_steps.json``.
+        mesa_dir: MESA tree whose test-suite stage inlists drive the
+            Rule 4.3 checks. Required.
+        clock_dir: Directory of ``<case>.clock.tsv`` files from the full
+            overlay run.
+        snapshot_dirs: Snapshot directories, searched in order; a file
+            present in more than one must be identical in each.
+        cases: Restrict to these cases.
+        missing_point1_not_built: Record a point 1 whose start file is
+            absent as ``window not built (Rule 2.1: ... not captured)``
+            instead of raising. Every other missing snapshot still raises.
+
     Returns:
         ``(windows, skipped, meta_hdr, not_built)``: the built windows,
         ``(case, reason)`` for cases without MESA stage steps, MESA version
-        metadata from the clock headers, and the windows whose snapshot
-        fails a Rule 4.3 check.
+        metadata from the clock headers, and the windows whose start model
+        fails a Rule 2.1 or Rule 4.3 check.
+
+    Raises:
+        ValueError: ``mesa_dir`` is ``None``: without the stage inlists no
+            Rule 4.3 check can run (``#147``).
+        SystemExit: A clock log, a snapshot or a stage record is missing or
+            inconsistent.
     """
+    if mesa_dir is None:
+        raise ValueError(
+            "Pass 2 needs the MESA tree (--mesa-dir): Rule 4.3 reads the "
+            "stage inlists"
+        )
+    dirs = (
+        [snapshot_dirs]
+        if isinstance(snapshot_dirs, pathlib.Path)
+        else list(snapshot_dirs)
+    )
     raw_json = json.loads(stage_steps_path.read_text(encoding="utf-8"))
     ref_cases = raw_json["cases"]
     windows: list[PlannedWindow] = []
@@ -969,7 +1157,7 @@ def build_windows_from_clocks(
                 raise SystemExit(
                     f"{case} stage {st.stage}: no STEP records in {clock_path}"
                 )
-            emp_first = st_records[0].model_number
+            m0 = stage_start_model(cdata, st.stage)
             emp_last = st_records[-1].model_number
             if emp_last != st.m_last:
                 raise SystemExit(
@@ -979,9 +1167,9 @@ def build_windows_from_clocks(
             cands = candidate_points_for_stage(
                 case,
                 st.stage,
-                emp_first,
+                m0,
                 emp_last,
-                loads_prev_stage_cleanly=False,
+                loads_prev_stage_cleanly=st.loads_prev_stage_cleanly,
             )
             with_w: list[tuple[CandidatePoint, int]] = []
             w_info: dict[int, tuple[int, int, float]] = {}
@@ -996,22 +1184,60 @@ def build_windows_from_clocks(
             )
             for cand, _ in kept:
                 w, m_steps, mean_s = w_info[cand.start_model]
-                snap_name = f"{case}_{st.stage}_{cand.start_model}.mod"
-                snap_path = snapshot_dir / snap_name
-                if not snap_path.is_file():
+                loaded = not cand.needs_overlay_snapshot
+                snap_name = (
+                    f"{case}_{st.stage}_loaded.mod"
+                    if loaded
+                    else f"{case}_{st.stage}_{cand.start_model}.mod"
+                )
+                snap_path = _find_snapshot(snap_name, dirs)
+                wid = f"{case}_s{st.stage}_m{cand.start_model}"
+                if (
+                    snap_path is None
+                    and missing_point1_not_built
+                    and cand.start_model == m0
+                ):
+                    not_built.append(
+                        NotBuiltWindow(
+                            window_id=wid,
+                            case=case,
+                            stage=st.stage,
+                            start_model=cand.start_model,
+                            snapshot_file=snap_name,
+                            snapshot_sha256="",
+                            reason=(
+                                "window not built (Rule 2.1: point-1 start "
+                                f"file {snap_name} not captured)"
+                            ),
+                        )
+                    )
+                    continue
+                if snap_path is None:
                     raise SystemExit(
                         f"{case} stage {st.stage} model {cand.start_model}: "
-                        f"missing snapshot {snap_path}"
+                        f"missing snapshot {snap_name} in "
+                        f"{', '.join(str(d) for d in dirs)}"
                     )
                 hdr = parse_mod_header(snap_path)
+                issues: list[str] = []
                 if hdr.model_number != cand.start_model:
-                    raise SystemExit(
-                        f"{snap_name}: header model {hdr.model_number} != "
+                    if not loaded:
+                        raise SystemExit(
+                            f"{snap_name}: header model {hdr.model_number} "
+                            f"!= {cand.start_model}"
+                        )
+                    # The stage resets the model number after loading
+                    # (set_initial_model_number), which rule 4.2 turns off
+                    # in the window, so the window would not start at m0.
+                    issues.append(
+                        f"Rule 2.1: loaded model {st.loaded_model_file} has "
+                        f"model_number {hdr.model_number}, stage starts at "
                         f"{cand.start_model}"
                     )
                 snap_rec = cdata.snaps.get((st.stage, cand.start_model))
                 if (
-                    snap_rec is not None
+                    not loaded
+                    and snap_rec is not None
                     and snap_rec.prev_flag != hdr.prev_model
                 ):
                     raise SystemExit(
@@ -1019,8 +1245,9 @@ def build_windows_from_clocks(
                         f"!= .mod file_type prev_model {hdr.prev_model}"
                     )
                 r43_ok, r43_issues = check_rule43(hdr, st)
-                wid = f"{case}_s{st.stage}_m{cand.start_model}"
-                if not r43_ok:
+                if r43_issues:
+                    issues.append("Rule 4.3: " + "; ".join(r43_issues))
+                if issues:
                     not_built.append(
                         NotBuiltWindow(
                             window_id=wid,
@@ -1030,9 +1257,7 @@ def build_windows_from_clocks(
                             snapshot_file=snap_name,
                             snapshot_sha256=hdr.sha256,
                             reason=(
-                                "window not built (Rule 4.3: "
-                                + "; ".join(r43_issues)
-                                + ")"
+                                "window not built (" + "; ".join(issues) + ")"
                             ),
                         )
                     )
@@ -1045,7 +1270,7 @@ def build_windows_from_clocks(
                         stage=st.stage,
                         point_kind=cand.kind,
                         seed=cand.seed,
-                        stage_m_first=emp_first,
+                        stage_m0=m0,
                         stage_m_last=emp_last,
                         start_model=cand.start_model,
                         window_w=w,
@@ -1061,6 +1286,10 @@ def build_windows_from_clocks(
                         initial_z=hdr.initial_z,
                         rotation_flag=hdr.rotation_flag,
                         rule43_ok=r43_ok,
+                        start_source="loaded_model" if loaded else "snapshot",
+                        loaded_model_file=(
+                            st.loaded_model_file or "" if loaded else ""
+                        ),
                     )
                 )
     return windows, skipped, meta_hdr, not_built
@@ -1095,7 +1324,7 @@ def render_windows_toml(
         "# recipe: scripts/windows/plan_windows.py",
         "",
         "[metadata]",
-        'schema = "windows_e2e_v1"',
+        'schema = "windows_e2e_v2"',
         f"window_count = {len(windows)}",
         f"skipped_case_count = {len(skipped)}",
         f"not_built_window_count = {len(not_built or [])}",
@@ -1155,9 +1384,15 @@ def render_windows_toml(
                 f"stage = {w.stage}",
                 f'point_kind = "{w.point_kind}"',
                 f"seed = {w.seed}",
-                f"stage_m_first = {w.stage_m_first}",
+                f"stage_m0 = {w.stage_m0}",
                 f"stage_m_last = {w.stage_m_last}",
                 f"start_model = {w.start_model}",
+                f'start_source = "{w.start_source}"',
+                *(
+                    [f'loaded_model_file = "{w.loaded_model_file}"']
+                    if w.loaded_model_file
+                    else []
+                ),
                 f"window_w = {w.window_w}",
                 f"mesa_window_steps = {w.mesa_window_steps}",
                 f'mesa_stop_reason = "{w.mesa_stop_reason}"',
@@ -1202,12 +1437,23 @@ def check_committed_toml(toml_path: pathlib.Path) -> tuple[int, int]:
             raise SystemExit(f"{toml_path}: bad sha256 on {wid}")
         if not (MIN_WINDOW_STEPS <= int(w["window_w"]) <= MAX_WINDOW_STEPS):
             raise SystemExit(f"{toml_path}: window_w out of bounds on {wid}")
+        if w.get("rule43_ok") is not True:
+            raise SystemExit(f"{toml_path}: built window {wid} lacks rule43_ok")
+        source = w.get("start_source")
+        if source not in ("snapshot", "loaded_model"):
+            raise SystemExit(f"{toml_path}: bad start_source on {wid}")
+        if (source == "loaded_model") != ("loaded_model_file" in w):
+            raise SystemExit(
+                f"{toml_path}: loaded_model_file inconsistent on {wid}"
+            )
     for nb in parsed.get("windows_not_built", []):
         wid = str(nb.get("id", ""))
         if not wid or wid in seen_ids:
             raise SystemExit(f"{toml_path}: bad or duplicate window id {wid!r}")
         seen_ids.add(wid)
-        if len(str(nb.get("snapshot_sha256", ""))) != 64:
+        sha_nb = str(nb.get("snapshot_sha256", ""))
+        uncaptured = "not captured)" in str(nb.get("reason", ""))
+        if len(sha_nb) != 64 and not (uncaptured and sha_nb == ""):
             raise SystemExit(f"{toml_path}: bad sha256 on {wid}")
         if not str(nb.get("reason", "")).startswith("window not built ("):
             raise SystemExit(f"{toml_path}: missing not-built reason on {wid}")
@@ -1254,7 +1500,11 @@ def estimate_full_star_workload(
         for st in stages:
             n_candidates += len(
                 candidate_points_for_stage(
-                    case, st.stage, st.m_first, st.m_last
+                    case,
+                    st.stage,
+                    st.m0,
+                    st.m_last,
+                    loads_prev_stage_cleanly=st.loads_prev_stage_cleanly,
                 )
             )
         total_sec += wall_by_case.get(case, 0.0)
@@ -1270,7 +1520,14 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--mesa-dir", type=pathlib.Path, default=None)
     parser.add_argument("--spec-dir", type=pathlib.Path, default=None)
     parser.add_argument("--clock-dir", type=pathlib.Path, default=None)
-    parser.add_argument("--snapshot-dir", type=pathlib.Path, default=None)
+    parser.add_argument(
+        "--snapshot-dir",
+        type=pathlib.Path,
+        action="append",
+        default=None,
+        help="Snapshot directory; repeat to search several in order (Pass 2). "
+        "--prune-case takes exactly one.",
+    )
     parser.add_argument("--cases", nargs="*", default=None)
     parser.add_argument("--plan-only", action="store_true")
     parser.add_argument(
@@ -1282,6 +1539,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--out", type=pathlib.Path, default=DEFAULT_OUT_TOML)
     parser.add_argument("--write-toml", action="store_true")
     parser.add_argument("--check", action="store_true")
+    parser.add_argument(
+        "--missing-point1-not-built",
+        action="store_true",
+        help="Pass 2: record an uncaptured point-1 start file as a window "
+        "not built instead of failing.",
+    )
     args = parser.parse_args(argv)
 
     if args.prune_case is not None:
@@ -1289,10 +1552,12 @@ def main(argv: list[str] | None = None) -> int:
             parser.error(
                 "--prune-case requires both --clock-dir and --snapshot-dir"
             )
+        if len(args.snapshot_dir) != 1:
+            parser.error("--prune-case takes exactly one --snapshot-dir")
         kept, deleted = prune_case_snapshots(
             args.prune_case,
             args.clock_dir / f"{args.prune_case}.clock.tsv",
-            args.snapshot_dir,
+            args.snapshot_dir[0],
         )
         print(
             f"{args.prune_case}: kept {len(kept)} snapshot(s), "
@@ -1320,13 +1585,24 @@ def main(argv: list[str] | None = None) -> int:
         )
         return 0
 
+    if args.write_toml and (
+        args.clock_dir is None or args.snapshot_dir is None
+    ):
+        parser.error("--write-toml requires --clock-dir and --snapshot-dir")
     if args.clock_dir is not None and args.snapshot_dir is not None:
+        if args.mesa_dir is None:
+            parser.error(
+                "Pass 2 (--clock-dir/--snapshot-dir, with --write-toml, "
+                "--check or to stdout) requires --mesa-dir: Rule 4.3 reads "
+                "the stage inlists"
+            )
         wins, skipped, hdr, not_built = build_windows_from_clocks(
             args.stage_steps,
             args.mesa_dir,
             args.clock_dir,
             args.snapshot_dir,
             args.cases,
+            missing_point1_not_built=args.missing_point1_not_built,
         )
         used_cases = {w.case for w in wins}
         applied = {

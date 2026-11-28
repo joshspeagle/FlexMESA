@@ -17,6 +17,22 @@ is set and non-empty:
 * ``FLEXMESA_SNAPSHOT_DIR``: directory where ``<case>_<stage>_<model>.mod``
   snapshots are written.
 * ``FLEXMESA_SNAPSHOT_CASE``: case name prefix used in snapshot filenames.
+* ``FLEXMESA_SNAPSHOT_STOP_WHEN_DONE``: when set and non-empty, the process
+  stops (Fortran ``stop``, after a ``STOP`` log record) as soon as no request
+  for the current or a later stage is left. Only for snapshot-only reruns:
+  the run is cut short, so its clocks are not a full-run record.
+
+A request is served at the first hook point whose ``(stage, model_number)``
+matches it:
+
+* **hook mode 1** (``STAGE_START``), before the stage's first step: after
+  ``star_job`` actions (relax included) and ``extras_startup``, at the
+  stage's start model ``m0``. The model is written as MESA's own
+  ``save_model_number`` path before the evolve loop writes it
+  (``star_set_vars`` then ``star_write_model``). This is window rule 2.1's
+  point 1 for a stage that does not load the previous stage's model;
+* **hook mode 2** (``STEP``), after a step's ``do_saves``, at models
+  ``m0 + 1`` onwards.
 
 Usage::
 
@@ -77,6 +93,7 @@ HELPER = f"""
          integer(int64), save :: t_prev(max_ids) = 0_int64, t_rate = 0_int64
          integer, save :: req_stage(max_req) = 0, req_model(max_req) = 0
          logical, save :: req_done(max_req) = .false.
+         logical, save :: stop_when_done = .false.
          character(len=1024), save :: snap_dir = '', snap_case = ''
          character(len=1024) :: log_path, spec_path, line, snap_path
          character(len=128) :: tcode, rcode
@@ -131,6 +148,9 @@ HELPER = f"""
                      close(cu)
                   end if
                end if
+               call get_environment_variable( &
+                  'FLEXMESA_SNAPSHOT_STOP_WHEN_DONE', line, status=st)
+               stop_when_done = (st == 0 .and. len_trim(line) > 0)
                call system_clock(count_rate=t_rate)
             end if
          end if
@@ -151,7 +171,29 @@ HELPER = f"""
                s% job% load_saved_model, achar(9), &
                trim(s% job% load_model_filename), achar(9), &
                trim(s% inlist_fname)
+            prev_flag = (s% nz_old == s% nz .and. s% generations > 1)
+            if (len_trim(snap_dir) > 0) then
+               do k = 1, n_req
+                  if (req_done(k)) cycle
+                  if (req_stage(k) == id_stage(id) .and. &
+                        req_model(k) == s% model_number) then
+                     write(snap_path, '(A,A,A,A,I0,A,I0,A)') &
+                        trim(snap_dir), '/', trim(snap_case), '_', &
+                        id_stage(id), '_', s% model_number, '.mod'
+                     call star_set_vars(id, 0d0, ierr)
+                     if (ierr /= 0) return
+                     call star_write_model(id, trim(snap_path), ierr)
+                     if (ierr /= 0) return
+                     req_done(k) = .true.
+                     write(snap_u, '(A,I0,A,I0,A,L1,A,A)') &
+                        'SNAP' // achar(9), id_stage(id), achar(9), &
+                        s% model_number, achar(9), prev_flag, achar(9), &
+                        trim(snap_path)
+                  end if
+               end do
+            end if
             flush(snap_u)
+            call flexmesa_snap_stop_if_done()
             call system_clock(t_prev(id))
          else if (mode == 2) then
             if (.not. in_evolve(id)) return
@@ -187,6 +229,7 @@ HELPER = f"""
                end do
             end if
             flush(snap_u)
+            call flexmesa_snap_stop_if_done()
             call system_clock(t_prev(id))
          else if (mode == 3) then
             if (.not. in_evolve(id)) return
@@ -208,6 +251,22 @@ HELPER = f"""
             flush(snap_u)
             in_evolve(id) = .false.
          end if
+
+      contains
+
+         subroutine flexmesa_snap_stop_if_done()
+            integer :: kk
+            if (.not. stop_when_done) return
+            do kk = 1, n_req
+               if (.not. req_done(kk) .and. &
+                     req_stage(kk) >= id_stage(id)) return
+            end do
+            write(snap_u, '(A,I0,A,I0)') 'STOP' // achar(9), &
+               id_stage(id), achar(9), s% model_number
+            flush(snap_u)
+            stop
+         end subroutine flexmesa_snap_stop_if_done
+
       end subroutine flexmesa_snap_hook
 
 """

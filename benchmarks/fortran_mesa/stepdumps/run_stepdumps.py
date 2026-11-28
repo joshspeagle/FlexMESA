@@ -255,6 +255,75 @@ def _header(
     return lines
 
 
+#: Prefix of the status of a snapshot run that did not finish as asked;
+#: ``main`` exits nonzero when any case reports it.
+FAILED = "FAILED"
+
+
+def snapshot_run_failure(
+    status: str,
+    clock_lines: list[str],
+    requests: list[tuple[int, int]],
+    out_text: str | None,
+) -> str | None:
+    """Return why a snapshot run did not finish as asked, or ``None``.
+
+    The reference runner never fails on its own: it appends ``rn exit N``
+    to ``out.txt`` and exits 0. A run is good when every requested
+    ``(stage, model)`` has a ``SNAP`` record and either
+
+    * the runner exited 0, ``out.txt`` has no ``rn exit`` and no ``failed
+      to create`` line and records a ``termination code``, or
+    * the run was stopped on purpose (a ``STOP`` record, which the overlay
+      writes only once no request is left). ``rn`` then fails on the
+      missing output model of the stopped stage, which is expected.
+
+    Args:
+        status: The runner status from ``_run`` (``rc=N`` or ``timeout``).
+        clock_lines: Raw clock-log lines of the run.
+        requests: The ``(stage, model)`` pairs of the run's spec.
+        out_text: Contents of the case's ``out.txt``, or ``None`` if absent.
+
+    Returns:
+        ``None`` for a good run, otherwise a one-line reason.
+    """
+    if status != "rc=0":
+        return f"runner status {status}"
+    snapped = set()
+    for ln in clock_lines:
+        if ln.startswith("SNAP\t"):
+            parts = ln.split("\t")
+            snapped.add((int(parts[1]), int(parts[2])))
+    missing = [r for r in requests if r not in snapped]
+    if missing:
+        names = ", ".join(f"{s}/{m}" for s, m in missing)
+        return f"requested snapshot(s) not written: {names}"
+    if any(ln.startswith("STOP\t") for ln in clock_lines):
+        return None
+    if out_text is None:
+        return "no out.txt"
+    for ln in out_text.splitlines():
+        if ln.startswith("rn exit"):
+            return f"rn failed ({ln.strip()})"
+        if "failed to create" in ln:
+            return ln.strip()
+    if "termination code:" not in out_text:
+        return "out.txt records no termination code"
+    return None
+
+
+def _read_spec(path: str) -> list[tuple[int, int]]:
+    """Return the ``(stage, model)`` pairs of a snapshot spec file."""
+    if not path:
+        return []
+    pairs = []
+    for ln in pathlib.Path(path).read_text(encoding="utf-8").splitlines():
+        if ln.split():
+            stage, model = ln.split()[:2]
+            pairs.append((int(stage), int(model)))
+    return pairs
+
+
 def _run_snapshot_case(
     ident: str,
     env: dict[str, str],
@@ -296,11 +365,16 @@ def _run_snapshot_case(
         "FLEXMESA_SNAPSHOT_DIR": str(snap_dir),
         "FLEXMESA_SNAPSHOT_CASE": case,
         "FLEXMESA_SNAPSHOT_SPEC": spec_path,
+        "FLEXMESA_SNAPSHOT_STOP_WHEN_DONE": (
+            "1" if meta.get("snapshot_stop_when_done") else ""
+        ),
     }
     status = _run(ident, run_env, timeout_sec)
     if not raw_clock.exists():
-        return f"{ident}: {status}, no clock log"
+        return f"{FAILED} {ident}: {status}, no clock log"
     lines = raw_clock.read_text(encoding="utf-8").splitlines()
+    if meta.get("snapshot_copy_loaded"):
+        lines += _copy_loaded_models(case, lines, case_root / case, snap_dir)
     hdr = [
         f"# case: {ident}",
         f"# mesa_version: {meta['mesa_version']}",
@@ -312,12 +386,70 @@ def _run_snapshot_case(
     n_steps = sum(1 for ln in lines if ln.startswith("STEP\t"))
     n_snaps = sum(1 for ln in lines if ln.startswith("SNAP\t"))
     n_stages = sum(1 for ln in lines if ln.startswith("STAGE_END\t"))
+    out_txt = case_root / case / "out.txt"
+    failure = snapshot_run_failure(
+        status,
+        lines,
+        _read_spec(spec_path),
+        out_txt.read_text(encoding="utf-8", errors="replace")
+        if out_txt.is_file()
+        else None,
+    )
     if meta.get("clean_case_work") and (case_root / case).exists():
         shutil.rmtree(case_root / case)
-    return (
+    summary = (
         f"{ident}: {status}, stages={n_stages}, steps={n_steps}, "
         f"snaps={n_snaps}"
     )
+    return summary if failure is None else f"{FAILED} {summary}: {failure}"
+
+
+def _copy_loaded_models(
+    case: str,
+    lines: list[str],
+    case_dir: pathlib.Path,
+    snap_dir: pathlib.Path,
+) -> list[str]:
+    """Copies each stage's loaded ``.mod`` file out of the case work dir.
+
+    Window rule 2.1 starts a stage that loads the previous stage's saved
+    model from that model file. The file lives in the case work directory
+    only, so it is copied to ``<snap_dir>/<case>_<stage>_loaded.mod``. The
+    copy is taken after the run, so a stage whose loaded file a later stage
+    overwrote is copied with the later content; the planner rejects such a
+    copy by its header model number.
+
+    Args:
+        case: Case name.
+        lines: Raw clock-log lines of the run.
+        case_dir: The case's work directory.
+        snap_dir: Snapshot output directory.
+
+    Returns:
+        One ``LOADED`` record per copied file (stage, loaded file name, copy
+        path) and one ``LOADED_MISSING`` record per file not found.
+
+    Raises:
+        SystemExit: If a ``STAGE_START`` record is malformed.
+    """
+    out: list[str] = []
+    for ln in lines:
+        if not ln.startswith("STAGE_START\t"):
+            continue
+        parts = ln.split("\t")
+        if len(parts) < 9:
+            raise SystemExit(f"{case}: malformed STAGE_START record {ln!r}")
+        stage, loaded, name = parts[1], parts[7].strip(), parts[8].strip()
+        if loaded != "T":
+            continue
+        src = case_dir / name
+        if not src.is_file():
+            out.append(f"LOADED_MISSING\t{stage}\t{name}")
+            continue
+        dest = snap_dir / f"{case}_{stage}_loaded.mod"
+        shutil.copyfile(src, dest)
+        out.append(f"LOADED\t{stage}\t{name}\t{dest}")
+    return out
 
 
 def run_case(
@@ -401,7 +533,9 @@ def run_case(
         status = _run(ident, run_env, timeout_sec, raw, watch)
     if not raw.exists():
         return f"{ident}: {status}, no dump"
-    out = _write_dump(ident, raw, dest, case_root / case, steps, meta, status)
+    result = _write_dump(
+        ident, raw, dest, case_root / case, steps, meta, status
+    )
     if meta.get("xtra_binary_models") and xtra_raw.exists():
         header = _header(case_root / case, ident, steps, meta)
         xtra_dest = dest.with_suffix(".xtra")
@@ -412,8 +546,8 @@ def run_case(
             + "\n",
             encoding="utf-8",
         )
-        out += f"; {xtra_dest.name} written"
-    return out
+        result += f"; {xtra_dest.name} written"
+    return result
 
 
 def _case_root(
@@ -644,6 +778,18 @@ def main() -> None:
         help="Output directory for <case>_<stage>_<model>.mod snapshots.",
     )
     parser.add_argument(
+        "--snapshot-stop-when-done",
+        action="store_true",
+        help="Stop each run once no snapshot request for the current or a "
+        "later stage is left (snapshot-only reruns; clocks are then partial).",
+    )
+    parser.add_argument(
+        "--snapshot-copy-loaded",
+        action="store_true",
+        help="Copy each stage's loaded .mod file to "
+        "<snapshot-dir>/<case>_<stage>_loaded.mod after the run.",
+    )
+    parser.add_argument(
         "--overwrite-snapshots",
         action="store_true",
         help="Re-run even when <case>.clock.tsv already has STAGE_END.",
@@ -703,6 +849,10 @@ def main() -> None:
             meta["snapshot_spec_dir"] = str(args.snapshot_spec_dir.resolve())
         if args.overwrite_snapshots:
             meta["overwrite_snapshots"] = "1"
+        if args.snapshot_stop_when_done:
+            meta["snapshot_stop_when_done"] = "1"
+        if args.snapshot_copy_loaded:
+            meta["snapshot_copy_loaded"] = "1"
         if args.clean_case_work:
             meta["clean_case_work"] = "1"
     if args.occurrence < 1 or (args.stage is not None and args.stage < 1):
@@ -735,11 +885,16 @@ def main() -> None:
             )
             for c in cases
         ]
+        failed = 0
         for job in futures.as_completed(jobs):
             try:
-                print(job.result(), flush=True)
+                result = job.result()
             except Exception as exc:
-                print(f"error: {exc!r}", flush=True)
+                result = f"{FAILED} error: {exc!r}"
+            failed += result.startswith(FAILED)
+            print(result, flush=True)
+    if failed:
+        raise SystemExit(f"{failed} case(s) failed")
 
 
 if __name__ == "__main__":

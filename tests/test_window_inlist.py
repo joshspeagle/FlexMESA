@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Unit tests of the window-inlist constructor (#684 W2).
 
-Each row of the rule tables in ``.coordination/triage/window-rules.md``
+Each row of the rule tables of the ``#684`` window-test rules
 (sections 4.1 to 4.5) has a test, plus the chain reader, the snapshot header
 reader, the loud failures (uncovered key, unmet change action) and the
 dry-run reports. The cases are synthetic inlists written to ``tmp_path``, so

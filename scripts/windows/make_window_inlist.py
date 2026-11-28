@@ -4,9 +4,9 @@
 
 A window runs a stage's own inlists from a MESA-written ``.mod`` snapshot for
 a bounded number of steps. The window inlist is a mechanical function of
-three inputs: the stage's inlist chain, the snapshot header, and the rules in
-``.coordination/triage/window-rules.md`` (sections 4 and 5, referred to below
-by their rule numbers 4.1 to 4.5). The same file is used for MESA and for
+three inputs: the stage's inlist chain, the snapshot header, and the
+window-test rules of issue ``#684`` (sections 4 and 5, referred to below by
+their rule numbers 4.1 to 4.6). The same file is used for MESA and for
 FlexMESA.
 
 Reading the chain
@@ -948,8 +948,8 @@ def extras_state_use(extras_path: pathlib.Path) -> dict[str, int]:
     """Count the uses of the saved-state arrays in a ``run_star_extras``.
 
     Rule 5 names ``s% xtra*`` and ``s% ixtra*``. ``s% lxtra*`` (the logical
-    array of the same kind, saved the same way) is counted separately so that
-    claude-a can rule on it. Comment text after ``!`` is ignored.
+    array of the same kind, saved the same way) is counted separately; rule
+    4.6 (d) covers it. Comment text after ``!`` is ignored.
 
     Returns:
         ``{"xtra": n, "ixtra": n, "lxtra": n}`` with only non-zero entries.

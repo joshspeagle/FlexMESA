@@ -248,7 +248,12 @@ python run_stepdumps.py --mesa-dir "$MESA_DIR" --mesasdk-root "$MESASDK_ROOT" \
 Reusing an already-built `--snapshots` overlay passes `--reuse-overlay` alongside
 `--snapshot-spec-dir` / `--snapshot-dir`. Outputs are `<out>/star/<case>.clock.tsv`
 (`STAGE_START`, per-step `STEP` with wall time and `prev_flag`, `SNAP`, `STAGE_END`)
-and `<snapshot-dir>/<case>_<stage>_<model>.mod`. See `scripts/windows/README.md`.
+and `<snapshot-dir>/<case>_<stage>_<model>.mod`. A request at a stage's start
+model `m0` is written at hook mode 1, before the first step (window rule 2.1
+point 1). `--snapshot-copy-loaded` also copies each stage's loaded model as
+`<case>_<stage>_loaded.mod`, and `--snapshot-stop-when-done` ends a
+snapshot-only rerun once no request for the current or a later stage is left.
+See `scripts/windows/README.md`.
 
 ## Causal checks with a private copy of a case
 

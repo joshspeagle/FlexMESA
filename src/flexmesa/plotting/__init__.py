@@ -18,6 +18,7 @@ from flexmesa.plotting import (
     kippenhahn,
     live,
     pgbinary_panels,
+    pgstar_case,
     pgstar_coverage,
     pgstar_extra,
     pgstar_grid,
@@ -32,12 +33,16 @@ from flexmesa.plotting import (
 AASTEX_COLUMN_WIDTH_IN = style.AASTEX_COLUMN_WIDTH_IN
 AASTEX_TEXT_WIDTH_IN = style.AASTEX_TEXT_WIDTH_IN
 ColorMagnitudeSpec = pgstar_extra.ColorMagnitudeSpec
+EnabledPanel = pgstar_case.EnabledPanel
 GridPanelSpec = pgstar_grid.GridPanelSpec
 LiveEvolutionPlotter = live.LiveEvolutionPlotter
 LiveFrameRecord = live.LiveFrameRecord
 OKABE_ITO = style.OKABE_ITO
+PanelResult = pgstar_case.PanelResult
 ProfileTable = compare.ProfileTable
 TextSummarySpec = pgstar_text.TextSummarySpec
+case_inlist_paths = pgstar_case.case_inlist_paths
+enabled_panels = pgstar_case.enabled_panels
 figsize = style.figsize
 format_cmd_label = pgstar_extra.format_cmd_label
 load_profile_file = compare.load_profile_file
@@ -78,6 +83,7 @@ plot_summary_history = pgstar_grid.plot_summary_history
 plot_summary_profile = pgstar_summary.plot_summary_profile
 plot_tc_rhoc_diagram = stellar_plots.plot_tc_rhoc_diagram
 plot_text_summary = pgstar_text.plot_text_summary
+render_case_panels = pgstar_case.render_case_panels
 plot_trho_profile = pgstar_panels.plot_trho_profile
 resolve_case_entry = compare.resolve_case_entry
 use_mesa_plot_style = style.use_mesa_plot_style
@@ -88,13 +94,17 @@ __all__ = [
     "AASTEX_TEXT_WIDTH_IN",
     "OKABE_ITO",
     "ColorMagnitudeSpec",
+    "EnabledPanel",
     "GridPanelSpec",
     "LiveEvolutionPlotter",
     "LiveFrameRecord",
+    "PanelResult",
     "ProfileTable",
     "TextSummarySpec",
     "astero_binary_plots",
+    "case_inlist_paths",
     "compare",
+    "enabled_panels",
     "figsize",
     "format_cmd_label",
     "kippenhahn",
@@ -105,6 +115,7 @@ __all__ = [
     "parse_inlist_grid_spec",
     "parse_inlist_text_summary_spec",
     "pgbinary_panels",
+    "pgstar_case",
     "pgstar_coverage",
     "pgstar_extra",
     "pgstar_grid",
@@ -146,6 +157,7 @@ __all__ = [
     "plot_tc_rhoc_diagram",
     "plot_text_summary",
     "plot_trho_profile",
+    "render_case_panels",
     "resolve_case_entry",
     "stellar_plots",
     "style",

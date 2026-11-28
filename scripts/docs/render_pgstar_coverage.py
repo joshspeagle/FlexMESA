@@ -41,7 +41,7 @@ def render_pgstar_coverage_markdown(repo_root: pathlib.Path) -> str:
 
     eq_fams = part_fams = abs_fams = eq_wins = part_wins = 0
     for p in report.panels:
-        if p.status == "equivalent":
+        if p.status == "approximate":
             eq_fams += 1
             eq_wins += p.window_count
         elif p.status == "partial":
@@ -67,9 +67,11 @@ def render_pgstar_coverage_markdown(repo_root: pathlib.Path) -> str:
         "`flexmesa.plotting.pgstar_coverage` from a reading of the upstream "
         "window source. The generator checks only that every upstream window "
         "family has a row and that each named builder exists. No figure has "
-        "been compared with a PGSTAR or PGBINARY rendering, so `equivalent` "
-        "means the builder is intended to draw the same quantities, and "
-        "`partial` rows say what is known to be missing.",
+        "been compared with a PGSTAR or PGBINARY rendering, and no family has "
+        "been compared control by control against its `pgstar_*.f90` or "
+        "`pgbinary_*.f90` definition. `approximate` means the builder is "
+        "intended to draw the same quantities with unverified control "
+        "handling, and `partial` rows say what is known to be missing.",
         "",
         "## Headline Summary",
         "",
@@ -84,7 +86,7 @@ def render_pgstar_coverage_markdown(repo_root: pathlib.Path) -> str:
             f"`{report.total_windows}` |"
         ),
         (
-            "| Families whose builder is classed `equivalent` | "
+            "| Families whose builder is classed `approximate` | "
             f"`{eq_fams}` (`{eq_wins}` windows) |"
         ),
         (

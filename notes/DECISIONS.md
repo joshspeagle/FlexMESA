@@ -37,7 +37,7 @@ Scope and the `v0.1.0` definition are in [`SCOPE.md`](SCOPE.md). Work is tracked
 | 20 | History-Harness Tolerances for Strict Mode | In force | below |
 | 21 | Packages Are Closed on Evidence by the Authoring Agent | In force; replaces the "ready for verification" hand-off in decision 17 | below |
 | 22 | Upstream Reference Pinned to MESA Release 26.4.1 and Release-Upgrade Policy | In force; supersedes the pre-rebaseline test-input bundle in decision 13 | below |
-| 23 | Single-Source Strict/Fast Numerics Layer, Vendored `crlibm` FFI Exception, and Platform-Intrinsic `RN` Routing (`#165`, `#196`, `#198`) | In force | below |
+| 23 | Single-Source Strict/Fast Numerics Layer, Vendored `crlibm` FFI Exception, and Platform-Intrinsic `RN` Routing (`#165`, `#196`, `#198`) | In force; `#198` `log` and `log10` routing amended by decision 82 | below |
 | 24 | Evidence-Gated Port Manifest and Script-Generated Progress Dashboard (`#174`) | In force; coverage scheduling amended by decision 53 | below |
 | 25 | Headless Validation and No-Op Behavior for `&pgstar`, `&pgbinary` and `&astero_pgstar_controls` (`#147`, `#173`) | In force | below |
 | 26 | Diagnostic Harness Runs and Terminal-Output Controls (`#147`) | In force | below |
@@ -95,6 +95,7 @@ Scope and the `v0.1.0` definition are in [`SCOPE.md`](SCOPE.md). Work is tracked
 | 79 | A Reviewed Routine Map Evidences a Raise from `absent` to `partial` (`#610`, `#174`) | In force | below |
 | 80 | An Oracle Claim Names Its MESA Artifact and Is Checked per Routine; Only 0-ULP Evidence Raises the Ceiling (`#563`, `#174`) | In force | below |
 | 81 | Tiered Testing: Trains Merge on Per-Push CI and a Canary; the Full Campaign Runs Nightly When `main` Moved (`#682`) | In force | below |
+| 82 | Strict Mode Reproduces the Reference Build's glibc 2.39 `log` and `log10` at the `#198` Sites Until `v0.2.0` (`#198`) | In force; amends decision 23 | below |
 
 ## Pre-audit decisions still in force
 
@@ -1080,3 +1081,13 @@ The text of these four entries predates the audit of 2026-11-16. The decisions s
   - *Keep the full campaign as the train gate (`DECISIONS #73`)*: it serialises development on the slowest cases.
   - *A nightly campaign every day regardless of changes*: it spends runner time on an unchanged `main`.
   - *Treat stale gaps as success*: an improvement must still update the ledger, so it is reported, but not as a regression.
+
+## DECISIONS #82: Strict Mode Reproduces the Reference Build's glibc 2.39 `log` and `log10` at the `#198` Sites Until `v0.2.0` (`#198`)
+
+- **Date**: 2026-11-28 (project lead)
+- **Decision**: Amends decision 23, item 3, for the `#198` call sites of Fortran `dlog`/`log` and `dlog10`/`log10` (`star/private/rsp_{lina,relax_env,build}.f90`, `colors/private/{linear_interp,bolometric,synthetic}.f90`). In strict mode these call `flexmesa_math::{libm_log, libm_log10}`, which evaluate `flexmesa_math::glibc`, a Safe Rust transcription of glibc 2.39's `log` as the reference host selects it (`x86_64` with FMA and AVX2, `__log_fma`, one fused multiply-add per `vfmadd` of the compiled routine) and of its `log10`, which calls that `log`. The transcription is deterministic, so strict mode stays bit-identical across machines. Fast mode, ADIPLS (decision 60), and the `#198` `exp`, `pow` and `atan2` sites are unchanged; they still use `crlibm` round-to-nearest. The transcription is removed in `v0.2.0`, when FlexMESA unpins from MESA `26.4.1` and its reference libm.
+- **Why**: The reference build calls the platform libm at these sites, and glibc's `log` is not correctly rounded. `star/rsp_Type_II_Cepheid` first diverges from MESA at one such call (`rsp_relax_env.f90:1020`, zone 197) with bit-identical inputs: glibc returns `0xBFBD62091D70B7D8`, `crlibm` the correctly rounded `...D9`. On 10,000,000 seeded inputs `crlibm` RN differs from the host glibc in 3,493 `log` results (about 1 in 1,000 for arguments near 1, the RSP quotients) and in 1,431,322 `log10` results, and it misses 16 and 24 of the 10,067 `dlog10` and `intrinsic_log10` MESA reference vectors. The transcription matches the host glibc on all 10,000,000 inputs for both functions and on all 30,201 `dlog`, `dlog10` and `intrinsic_log10` reference vectors.
+- **Alternatives Rejected**:
+  - *Keep `crlibm` and declare the gap*: the trajectory keeps departing from MESA at that call, for a difference that lies in the reference build's libm rather than in the physics.
+  - *Inject the platform libm into strict mode*: reproduces the reference only on a machine with the same glibc and CPU dispatch path, and breaks cross-machine bit identity (Level 1).
+  - *Emulate `exp`, `pow` and `atan2` as well, now*: `crlibm` RN matches every `intrinsic_exp` reference vector and all but 3 of 10,294 `intrinsic_pow` vectors, and `atan2` needs glibc's IBM tables; these are measured separately and left for a separate ruling.

@@ -327,12 +327,15 @@ fn test_mesa_26_4_1_hex_reference_vectors_match_bit_for_bit_in_strict_mode() {
                 "function `{fname}` has only {count} vectors (expected >= 10,050)"
             );
         }
-        // Pin the measured RN vs RZ bit-match counts on all 7 platform-intrinsic
-        // sections (`#196`, `#198`).
+        // Pin the measured bit-match counts of the strict implementation
+        // against RZ on all 7 platform-intrinsic sections (`#196`, `#198`):
+        // `crlibm` RN, except the glibc 2.39 transcription for the `dlog`,
+        // `dlog10` and `intrinsic_log10` sections (`DECISIONS #82`; `crlibm`
+        // RN matched 10,067, 10,051 and 10,043 of them).
         for (sec, exp_total, expected_trunc, expected_nearest) in [
             ("dlog", 10_067_usize, 6_233_usize, 10_067_usize),
-            ("dlog10", 10_067, 6_326, 10_051),
-            ("intrinsic_log10", 10_067, 6_186, 10_043),
+            ("dlog10", 10_067, 6_326, 10_067),
+            ("intrinsic_log10", 10_067, 6_186, 10_067),
             ("intrinsic_exp", 10_067, 5_091, 10_067),
             ("atan2", 10_121, 7_011, 9_455),
             ("datan2", 10_121, 6_985, 9_473),
@@ -467,6 +470,8 @@ fn test_function_mapping_toml_covers_all_math_lib_crmath_public_symbols() {
         "atan2",
         "intrinsic_log",
         "intrinsic_log10",
+        "libm_log",
+        "libm_log10",
         "intrinsic_exp",
         "intrinsic_pow",
         "hypot",

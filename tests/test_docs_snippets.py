@@ -399,3 +399,61 @@ def test_upstream_mesa_26_4_1_citations_and_defaults_diff_resolve() -> None:
         REPO_ROOT / "notes" / "audit" / "defaults_diff_26_4_1.md"
     ).read_text(encoding="utf-8")
     assert actual_md == expected_md
+
+
+def test_glibc_2_39_citations_resolve_against_sources_manifest() -> None:
+    """Check `sysdeps/...` and `math/...` glibc 2.39 line citations (#198).
+
+    `crates/flexmesa-math/src/glibc.rs` transcribes glibc 2.39 and cites it
+    as `<path>:<lines>` with paths relative to the glibc source tree. Every
+    such citation must name a file listed, with its line count and SHA-256,
+    in `crates/flexmesa-math/tests/data/glibc_2_39/SOURCES.tsv`, and stay
+    within that file's lines.
+    """
+    manifest = (
+        REPO_ROOT
+        / "crates"
+        / "flexmesa-math"
+        / "tests"
+        / "data"
+        / "glibc_2_39"
+        / "SOURCES.tsv"
+    )
+    glibc_lines: dict[str, int] = {}
+    for row in manifest.read_text(encoding="utf-8").splitlines():
+        if not row or row.startswith("#"):
+            continue
+        path, n_lines, sha256 = row.split("\t")
+        assert re.fullmatch(r"[0-9a-f]{64}", sha256), row
+        glibc_lines[path] = int(n_lines)
+    assert glibc_lines
+
+    cite_re = re.compile(
+        r"\b((?:math|sysdeps)/[A-Za-z0-9_./-]+\.[ch]"
+        r"|sysdeps/[A-Za-z0-9_./-]+/Makefile):"
+        r"(\d+)(?:[-\u2013](\d+))?"
+    )
+    scan_paths = [
+        REPO_ROOT / "notes" / "DECISIONS.md",
+        *sorted((REPO_ROOT / "crates").rglob("*.rs")),
+    ]
+    checked = 0
+    for src_path in scan_paths:
+        rel_src = src_path.relative_to(REPO_ROOT)
+        for lno, line in enumerate(
+            src_path.read_text(encoding="utf-8").splitlines(), start=1
+        ):
+            for match in cite_re.finditer(line):
+                path = match.group(1)
+                assert path in glibc_lines, (
+                    f"{rel_src}:{lno}: glibc citation {match.group(0)!r} "
+                    "names a file missing from SOURCES.tsv"
+                )
+                lo = int(match.group(2))
+                hi = int(match.group(3)) if match.group(3) else lo
+                assert 1 <= lo <= hi <= glibc_lines[path], (
+                    f"{rel_src}:{lno}: glibc citation {match.group(0)!r} out "
+                    f"of bounds (1..={glibc_lines[path]})"
+                )
+                checked += 1
+    assert checked >= 20

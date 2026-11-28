@@ -312,15 +312,27 @@ flexmesa_math = "flexmesa_math::atan2"
 
 [[ruling_extensions]]
 name = "intrinsic_log"
-upstream_context = "Fortran `dlog`/`log` bypasses in colors/private/linear_interp.f90 and star/private/rsp_{lina,relax_env,build}.f90 (`#198`)"
+upstream_context = "Fortran `log` in ADIPLS (`DECISIONS #60`); the `#198` sites call libm_log"
 crlibm_symbol = "log_rn (100.00% bit match on 10,067 vectors)"
 flexmesa_math = "flexmesa_math::intrinsic_log"
 
 [[ruling_extensions]]
 name = "intrinsic_log10"
-upstream_context = "Fortran `dlog10`/`log10` bypasses in colors/private/{bolometric,synthetic}.f90, kap/private/op_eval_mombarg.f90, and star/private/rsp_{lina,relax_env,build}.f90 (`#198`)"
+upstream_context = "Fortran `dlog10`/`log10` bypass in kap/private/op_eval_mombarg.f90 (`#198`, not yet ported, `#156`); the ported `#198` sites call libm_log10"
 crlibm_symbol = "log10_rn (99.84%/99.76% bit match, max_ulp = 1)"
 flexmesa_math = "flexmesa_math::intrinsic_log10"
+
+[[ruling_extensions]]
+name = "libm_log"
+upstream_context = "Fortran `dlog`/`log` bypasses in colors/private/linear_interp.f90 and star/private/rsp_{lina,relax_env,build}.f90 (`#198`, `DECISIONS #82`, until v0.2.0)"
+crlibm_symbol = "none: glibc 2.39 `__log_fma` transcription (flexmesa_math::glibc::log; 10,067/10,067 dlog vectors, 0 mismatches on 10,000,000 host glibc inputs)"
+flexmesa_math = "flexmesa_math::libm_log"
+
+[[ruling_extensions]]
+name = "libm_log10"
+upstream_context = "Fortran `dlog10`/`log10` bypasses in colors/private/{bolometric,synthetic}.f90 and star/private/rsp_{lina,relax_env}.f90 (`#198`, `DECISIONS #82`, until v0.2.0)"
+crlibm_symbol = "none: glibc 2.39 `__ieee754_log10` over `__log_fma` transcription (flexmesa_math::glibc::log10; 10,067/10,067 dlog10 and intrinsic_log10 vectors)"
+flexmesa_math = "flexmesa_math::libm_log10"
 
 [[ruling_extensions]]
 name = "intrinsic_exp"

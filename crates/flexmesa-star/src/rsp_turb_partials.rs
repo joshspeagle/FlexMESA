@@ -205,8 +205,8 @@ impl RspTurbPartials {
             let pom2 = 0.5 * (mc.p[i + 1] - mc.p[i]);
             // `star/private/{rsp_lina.f90:289, rsp_relax_env.f90:599}` call `dlog` (#198).
             let igr1 = pom * (mc.p[i + 1] - mc.p[i])
-                - (flexmesa_math::intrinsic_log(grid.t[i + 1])
-                    - flexmesa_math::intrinsic_log(grid.t[i]));
+                - (flexmesa_math::libm_log(grid.t[i + 1])
+                    - flexmesa_math::libm_log(grid.t[i]));
             let igr1x0 = pom2
                 * ((mc.dqq_dr_00[i] - qc_i * mc.dcp_dr_00[i]) / mc.cps[i]
                     + (mc.dqq_dr_in[i + 1] - qc_ip1 * mc.dcp_dr_in[i + 1])

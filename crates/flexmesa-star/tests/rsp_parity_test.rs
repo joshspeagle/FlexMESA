@@ -264,8 +264,8 @@ fn test_rsp_turb_partials_lina_preserves_ibotom_lt_and_eval_order() {
     let qc_i = mc.qqs[i_chk] / mc.cps[i_chk];
     let qc_p = mc.qqs[i_chk + 1] / mc.cps[i_chk + 1];
     let igr1 = f64::midpoint(qc_i, qc_p) * (mc.p[i_chk + 1] - mc.p[i_chk])
-        - (flexmesa_math::intrinsic_log(grid.t[i_chk + 1])
-            - flexmesa_math::intrinsic_log(grid.t[i_chk]));
+        - (flexmesa_math::libm_log(grid.t[i_chk + 1])
+            - flexmesa_math::libm_log(grid.t[i_chk]));
     let igr2 = 4.0
         * PI
         * (grid.r[i_chk] * grid.r[i_chk])

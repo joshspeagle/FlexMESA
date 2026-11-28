@@ -388,7 +388,7 @@ impl ColorsContext {
             let zp = filt.zero_point(self.mag_system);
             if zp > 0.0 && syn_flux > 0.0 {
                 filter_mags
-                    .push(-2.5 * flexmesa_math::intrinsic_log10(syn_flux / zp));
+                    .push(-2.5 * flexmesa_math::libm_log10(syn_flux / zp));
             } else {
                 filter_mags.push(f64::MAX);
             }

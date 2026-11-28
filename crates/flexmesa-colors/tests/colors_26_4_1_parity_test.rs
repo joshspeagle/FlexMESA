@@ -19,8 +19,8 @@ use flexmesa_colors::{
 };
 use flexmesa_const::{BOLTZ_SIGMA, RSUN};
 use flexmesa_math::{
-    intrinsic_exp, intrinsic_log, intrinsic_log10, pow2, pow4,
-    with_numerics_mode, NumericsMode,
+    intrinsic_exp, libm_log, libm_log10, pow2, pow4, with_numerics_mode,
+    NumericsMode,
 };
 
 static TEST_TMP_COUNTER: AtomicUsize = AtomicUsize::new(0);
@@ -813,7 +813,7 @@ fn test_incomplete_disk_atm_dot_instrument_vega_ab_st_csv_and_sentinels() {
                 true,
             )
             .expect("eval ST with CSV should succeed");
-        let expected_st_mag = -2.5 * intrinsic_log10(1.0 / 3.63e-9);
+        let expected_st_mag = -2.5 * libm_log10(1.0 / 3.63e-9);
         assert_rel_close(
             out_st.filter_mags[0],
             expected_st_mag,
@@ -885,7 +885,7 @@ fn test_incomplete_disk_atm_dot_instrument_vega_ab_st_csv_and_sentinels() {
             &ctx_ab.filters[0].transmission,
         )
         .expect("compute_ab_zero_point");
-        let expected_ab_mag = -2.5 * intrinsic_log10(1.0 / ab_zp);
+        let expected_ab_mag = -2.5 * libm_log10(1.0 / ab_zp);
         assert_rel_close(
             out_ab.filter_mags[0],
             expected_ab_mag,
@@ -1109,9 +1109,8 @@ fn test_linear_log_fallback_bolometric_cleaning_zero_flux_and_binary_validation(
         let sed =
             cube.eval_sed(4500.0, 3.0, -0.5, 1.0, 1.0, SedInterpMethod::Linear);
         assert_eq!(sed[0].to_bits(), 1.0e-10_f64.to_bits());
-        let expected_geo = intrinsic_exp(
-            0.5 * intrinsic_log(1.0) + 0.5 * intrinsic_log(100.0),
-        );
+        let expected_geo =
+            intrinsic_exp(0.5 * libm_log(1.0) + 0.5 * libm_log(100.0));
         assert_eq!(sed[1].to_bits(), expected_geo.to_bits());
 
         // All-zero SED must return `Mag_bol = 99.0` and `f64::MAX` for all
@@ -1156,7 +1155,7 @@ fn test_linear_log_fallback_bolometric_cleaning_zero_flux_and_binary_validation(
         assert_eq!(flux_c.to_bits(), flux_expected.to_bits());
         assert_rel_close(
             mag_c,
-            -2.5 * intrinsic_log10(flux_expected),
+            -2.5 * libm_log10(flux_expected),
             1.0e-14,
             0.0,
             "cleaned Mag_bol",

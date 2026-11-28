@@ -338,7 +338,7 @@ impl SedCube {
             let mut val = blend(corners);
             if val > TINY {
                 // `colors/private/linear_interp.f90:237-240,249` omits `use math_lib` (#198).
-                let log_v = blend(corners.map(flexmesa_math::intrinsic_log));
+                let log_v = blend(corners.map(flexmesa_math::libm_log));
                 if log_v.is_finite() {
                     val = flexmesa_math::intrinsic_exp(log_v);
                 }

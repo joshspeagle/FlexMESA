@@ -100,8 +100,8 @@ impl StahStepVars {
         self.igr_0 = pom
             * ((self.qq_0 / self.cp_0 + self.qq_1 / self.cp_1) / 2.0
                 * (self.p_1 - self.p_0)
-                - (flexmesa_math::intrinsic_log(self.t_1)
-                    - flexmesa_math::intrinsic_log(self.t_0)));
+                - (flexmesa_math::libm_log(self.t_1)
+                    - flexmesa_math::libm_log(self.t_0)));
         let ff = (2.0_f64 / 3.0).sqrt()
             * 0.5
             * ((self.e_0 + self.p_0 * self.v_0) / self.t_0
@@ -152,14 +152,12 @@ impl StahStepVars {
             / (3.0 * self.dm_bar_0 * l);
         self.t4_0 = flexmesa_math::powi_f90(self.t_0, 4);
         // `star/private/rsp_build.f90:639` calls `dlog` (#198).
-        let dlnt4 = flexmesa_math::intrinsic_log(self.t4_0 / self.t4_1);
+        let dlnt4 = flexmesa_math::libm_log(self.t4_0 / self.t4_1);
         self.lr_0 = if dlnt4 == 0.0 {
             0.0
         } else {
             tt * (self.t4_0 / self.op_0 - self.t4_1 / self.op_1)
-                / (1.0
-                    - flexmesa_math::intrinsic_log(self.op_0 / self.op_1)
-                        / dlnt4)
+                / (1.0 - flexmesa_math::libm_log(self.op_0 / self.op_1) / dlnt4)
                 * l
         };
         Ok((self.lr_0 + self.lc_0) / l - 1.0)
@@ -501,8 +499,8 @@ fn solve_stah_zone_t(
         / (3.0 * s.dm_bar_0 * l);
     s.lr_0 = tt * (s.t4_0 / s.op_0 - s.t4_1 / s.op_1)
         / (1.0
-            - flexmesa_math::intrinsic_log(s.op_0 / s.op_1)
-                / flexmesa_math::intrinsic_log(s.t4_0 / s.t4_1))
+            - flexmesa_math::libm_log(s.op_0 / s.op_1)
+                / flexmesa_math::libm_log(s.t4_0 / s.t4_1))
         * l;
     let mut f1 = (s.lr_0 + s.lc_0) / l - 1.0;
     let mut d = s.t4_0 / 1.0e3;
@@ -530,8 +528,8 @@ fn solve_stah_zone_t(
         }
         s.lr_0 = tt * (s.t4_0 / s.op_0 - s.t4_1 / s.op_1)
             / (1.0
-                - flexmesa_math::intrinsic_log(s.op_0 / s.op_1)
-                    / flexmesa_math::intrinsic_log(s.t4_0 / s.t4_1))
+                - flexmesa_math::libm_log(s.op_0 / s.op_1)
+                    / flexmesa_math::libm_log(s.t4_0 / s.t4_1))
             * l;
         let f2 = (s.lr_0 + s.lc_0) / l - 1.0;
         if f2.abs() < 1.0e-10 || f2 == f1 {

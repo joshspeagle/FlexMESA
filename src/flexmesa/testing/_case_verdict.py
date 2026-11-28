@@ -767,6 +767,38 @@ def first_step_difference(run: tuple[int, ...], mesa: tuple[int, ...]) -> str:
     return ""
 
 
+def enforced_step_difference(
+    run: tuple[int, ...], mesa: tuple[int, ...]
+) -> str:
+    """Describe why a run fails the exact step-count gate (``DECISIONS #70``).
+
+    Unlike :func:`first_step_difference`, which only reports, the gate
+    fails closed: every MESA stage must have a FlexMESA stage that ends at
+    the same model number, so missing counts on either side and a different
+    number of stages are failures.
+
+    Args:
+        run: FlexMESA's model number at the end of each stage.
+        mesa: MESA's model number at the end of each stage.
+
+    Returns:
+        The first difference, or ``""`` when both list the same stages and
+        every stage ends at MESA's model number.
+    """
+    if not mesa:
+        return "no MESA stage step count to compare with"
+    if not run:
+        return "no FlexMESA stage step count to compare with MESA"
+    diff = first_step_difference(run, mesa)
+    if diff:
+        return diff
+    if len(run) != len(mesa):
+        return (
+            f"stage count differs from MESA ({len(run)} vs {len(mesa)} stages)"
+        )
+    return ""
+
+
 @functools.cache
 def _mesa_stage_table() -> dict[tuple[str, str], tuple[int, ...]]:
     return stage_steps_mod.load_mesa_stage_steps()
@@ -807,8 +839,10 @@ def evaluate_case_record(
     """Combine manifest metadata, run outcome, and comparison into a verdict.
 
     With ``enforce_step_counts`` a run that would pass but ends a stage at
-    another model number than MESA is ``fail (step count)`` (``DECISIONS
-    #70``). Without it the difference is only reported (``DECISIONS #69``).
+    another model number than MESA, reports another number of stages, or
+    has no per-stage counts on either side is ``fail (step count)``
+    (``DECISIONS #70``, :func:`enforced_step_difference`). Without it the
+    difference is only reported (``DECISIONS #69``).
 
     An ``astero`` search case with a manifest ``track_reference_dir`` is
     compared track by track (:func:`compare_search_tracks`, ``#430``): the
@@ -1100,6 +1134,17 @@ def evaluate_case_record(
     if enforce_step_counts and step_diff and step_diff not in comp_err:
         # Idempotent: a stored row already carries the note from its run.
         comp_err = "; ".join(filter(None, [comp_err, step_diff]))
+    # The enforced gate fails closed: missing stage counts or a different
+    # number of stages cannot pass. An artifact case has its own exact step
+    # check (``artifact.required_steps``).
+    step_gate = (
+        enforced_step_difference(run_stages, mesa_stages)
+        if enforce_step_counts
+        and outcome.status == "ok"
+        and max_steps is None
+        and spec.reference_status == "mesa_26_4_1"
+        else ""
+    )
     is_undeclared = False
     is_stale_gap = False
 
@@ -1139,9 +1184,12 @@ def evaluate_case_record(
                 else:
                     verdict = "fail (undeclared)"
                     is_undeclared = True
-            elif enforce_step_counts and step_diff:
-                # Within every tolerance but another step count than MESA
-                # (DECISIONS #70): not a pass.
+            elif step_gate:
+                # Within every tolerance but another step count than MESA,
+                # or no per-stage counts to compare (DECISIONS #70): not a
+                # pass.
+                if step_gate not in comp_err:
+                    comp_err = "; ".join(filter(None, [comp_err, step_gate]))
                 if gap is not None:
                     verdict = f"declared gap ({gap.issue})"
                 else:

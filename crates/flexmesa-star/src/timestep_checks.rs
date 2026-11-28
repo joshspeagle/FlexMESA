@@ -89,38 +89,6 @@ pub(crate) fn check_integer_limit(
     Ok(if r <= 1.0 { 0.0 } else { r })
 }
 
-/// Collects mixing-region boundary mass fractions `mix_bdy_q` in increasing `q`
-/// order from center outward (`locate_mixing_boundaries` in
-/// `star/private/mix_info.f90:799-855`).
-pub(crate) fn collect_mixing_boundary_qs(model: &StarModel) -> Vec<f64> {
-    let nz = model.nz;
-    if nz < 2 {
-        return Vec::new();
-    }
-    let mut qs = Vec::new();
-    let mut in_mix = model.mixing_type[nz - 1] != MixingType::NoMixing;
-    for k in (1..(nz - 1)).rev() {
-        let is_mix = model.mixing_type[k] != MixingType::NoMixing;
-        if in_mix {
-            if !is_mix {
-                let dq_off =
-                    model.aux.mixing.cz_bdy_dq.get(k).copied().unwrap_or(0.0);
-                qs.push(model.q[k] - dq_off);
-                in_mix = false;
-            }
-        } else if is_mix {
-            let dq_off =
-                model.aux.mixing.cz_bdy_dq.get(k).copied().unwrap_or(0.0);
-            qs.push(model.q[k] - dq_off);
-            in_mix = true;
-        }
-    }
-    if in_mix {
-        qs.push(1.0);
-    }
-    qs
-}
-
 /// Collects 0-based zone indices of convective-region boundaries from center
 /// outward (`locate_convection_boundaries` in `star/private/mix_info.f90:580-624`).
 fn collect_conv_boundary_locs(model: &StarModel) -> Vec<usize> {
@@ -148,10 +116,39 @@ fn collect_conv_boundary_locs(model: &StarModel) -> Vec<usize> {
     locs
 }
 
+/// The first `n_mix_bdy` entries of `mix_bdy_q`, the part upstream's
+/// `binary_search(n_mix_bdy, mix_bdy_q, ...)` reads
+/// (`num/private/num_binary_search.dek`). Upstream allocates `s% mix_bdy_q`
+/// with at least `s% num_mix_boundaries` entries (`star/private/mix_info.f90:814-836`);
+/// a shorter slice is reported as a fatal inconsistency rather than read out
+/// of bounds.
+fn mix_bdy_prefix<'q>(
+    mix_bdy_q: &'q [f64],
+    n_mix_bdy: usize,
+    caller: &str,
+) -> Result<&'q [f64], CheckFailure> {
+    mix_bdy_q.get(..n_mix_bdy).ok_or_else(|| {
+        CheckFailure::Fatal(StarError::InvalidInput(format!(
+            "{caller}: num_mix_boundaries = {n_mix_bdy} exceeds the {} stored mix_bdy_q entries",
+            mix_bdy_q.len()
+        )))
+    })
+}
+
+/// `check_dX` (`star/private/timestep.f90:476-673`).
+///
+/// `n_mix_bdy`, `mix_bdy_loc` and `mix_bdy_q` are `s% num_mix_boundaries`,
+/// `s% mix_bdy_loc` and `s% mix_bdy_q` as `do_timestep_limits` passes them
+/// (`timestep.f90:122-124, 156-158`): the list `locate_mixing_boundaries` left
+/// before `add_overshooting` (`mix_info.f90:220-223`). Upstream declares
+/// `mix_bdy_loc` but does not read it in `check_dX`; it is kept in the
+/// signature to match the call.
 #[allow(clippy::too_many_lines)]
 pub(crate) fn check_dx_limits(
     model: &StarModel,
     skip_hard_limit: bool,
+    n_mix_bdy: usize,
+    _mix_bdy_loc: &[usize],
     mix_bdy_q: &[f64],
     log_max_t: f64,
 ) -> Result<(f64, f64), CheckFailure> {
@@ -165,6 +162,7 @@ pub(crate) fn check_dx_limits(
     {
         return Ok((0.0, 0.0));
     }
+    let mix_bdy_q = mix_bdy_prefix(mix_bdy_q, n_mix_bdy, "check_dX")?;
     let catalog = NuclideCatalog::builtin_ref();
     let cz_dist_limit = ts.dx_mix_dist_limit * M_SUN;
     let d_mix_cutoff = if c.mix_wind.set_min_d_mix
@@ -210,8 +208,9 @@ pub(crate) fn check_dx_limits(
             {
                 continue;
             }
+            // `timestep.f90:551-559`.
             bdy = binary_search_1based(mix_bdy_q, model.q[k], bdy);
-            if bdy > 0 && bdy < mix_bdy_q.len() {
+            if bdy > 0 && bdy < n_mix_bdy {
                 let bdy_dist_dm =
                     model.xmstar * (model.q[k] - mix_bdy_q[bdy - 1]).abs();
                 if bdy_dist_dm < cz_dist_limit {
@@ -390,8 +389,16 @@ pub(crate) struct LimitCtx<'a> {
     pub skip: bool,
     /// `s% log_max_temperature`.
     pub log_max_t: f64,
-    /// `s% mix_bdy_q`.
-    pub mix_bdy_q: Vec<f64>,
+    /// `s% num_mix_boundaries` (`timestep.f90:122`). The Rust store keeps
+    /// exactly that many entries in `model.aux.mixing.mix_bdy_q` and
+    /// `mix_bdy_loc` (`locate_mixing_boundaries_in_place` pushes one per
+    /// boundary), so the count is read from there once, here.
+    pub num_mix_boundaries: usize,
+    /// `s% mix_bdy_loc` (`timestep.f90:124`), 0-based cell indices.
+    pub mix_bdy_loc: &'a [usize],
+    /// `s% mix_bdy_q` (`timestep.f90:123`), as `locate_mixing_boundaries`
+    /// left it before `add_overshooting` (`mix_info.f90:220-223`).
+    pub mix_bdy_q: &'a [f64],
     /// Burning power categories from the report routine (`report.f90:76-113`).
     pub power: PowerCategories,
 }
@@ -409,7 +416,9 @@ impl<'a> LimitCtx<'a> {
             model,
             skip,
             log_max_t,
-            mix_bdy_q: collect_mixing_boundary_qs(model),
+            num_mix_boundaries: model.aux.mixing.mix_bdy_q.len(),
+            mix_bdy_loc: &model.aux.mixing.mix_bdy_loc,
+            mix_bdy_q: &model.aux.mixing.mix_bdy_q,
             power: compute_power_categories(model),
         }
     }
@@ -628,11 +637,17 @@ pub(crate) fn check_lgl_nuc_cat_change(
 ) -> CheckResult {
     let model = ctx.model;
     let ts = &model.controls.ts_stop;
-    let mix_bdy_q = &ctx.mix_bdy_q;
     if (ts.delta_lgl_nuc_cat_limit > 0.0
         || ts.delta_lgl_nuc_cat_hard_limit > 0.0)
         && model.lum_by_category_start.len() == model.nz
     {
+        // `n_mix_bdy` and `mix_bdy_q` as passed at `timestep.f90:185-187`; the
+        // boundary skip is `timestep.f90:1197-1202`.
+        let mix_bdy_q = mix_bdy_prefix(
+            ctx.mix_bdy_q,
+            ctx.num_mix_boundaries,
+            "check_lgL_nuc_cat_change",
+        )?;
         let cat_burn_min = flexmesa_math::exp10(ts.lgl_nuc_cat_burn_min);
         let lum_cat = eval_lum_by_category_erg_s(model);
         let mut max_diff = 0.0_f64;
@@ -1677,6 +1692,101 @@ mod tests {
         model.mstar_dot = mdot;
         model.aux.step_hist.mstar_dot_old = mdot_old;
         model
+    }
+
+    /// Eight-zone, h1-only model with one convective shell at `k = 5`
+    /// (0-based), whose mixing boundaries `locate_mixing_boundaries` stores
+    /// as `mix_bdy_q = [0.30, 0.42]`. Zone `k = 3` (`q = 0.45`, `D_mix = 0`)
+    /// carries the only abundance change, `dX/X = 0.4/0.3`.
+    fn mix_bdy_dx_model() -> StarModel {
+        let nz = 8;
+        let ih1 = NuclideCatalog::builtin_ref()
+            .get_nuclide_index("h1")
+            .expect("h1");
+        let mut controls = StarControls::default();
+        controls.ts_stop.time_delta_coeff = 1.0;
+        controls.ts_stop.dx_mix_dist_limit = 0.05;
+        let mut model =
+            StarModel::new(nz, vec![ih1], StarJobControls::default(), controls);
+        model.nz = nz;
+        model.xmstar = M_SUN;
+        model.q = vec![1.0, 0.9, 0.7, 0.45, 0.42, 0.3, 0.2, 0.1];
+        model.ln_t = vec![15.0; nz];
+        model.xh_mass = vec![0.7; nz];
+        model.yhe_mass = vec![0.28; nz];
+        model.ye = vec![0.85; nz];
+        model.aux.mixing.cz_bdy_dq = vec![0.0; nz];
+        model.mixing_type = vec![MixingType::NoMixing; nz];
+        model.mixing_type[5] = MixingType::ConvectiveMixing;
+        model.d_mix = vec![0.0; nz];
+        model.d_mix[5] = 1.0e10;
+        model.xa_old = vec![0.7; nz];
+        model.xa = vec![0.7; nz];
+        model.xa[3] = 0.3;
+        model
+    }
+
+    #[test]
+    fn test_check_dx_uses_stored_pre_overshoot_mix_bdy_not_final_mixing_type()
+    {
+        let mut model = mix_bdy_dx_model();
+        // `mix_info.f90:220-223`: boundaries are located, then a later step
+        // (here a detached overshoot zone at `k = 1`) changes `mixing_type`
+        // without touching `s% mix_bdy_q`.
+        crate::mix_info::locate_mixing_boundaries_in_place(&mut model);
+        assert_eq!(model.aux.mixing.mix_bdy_q, vec![0.3, 0.42]);
+        assert_eq!(model.aux.mixing.mix_bdy_loc, vec![6, 4]);
+        model.mixing_type[1] = MixingType::OvershootMixing;
+        model.d_mix[1] = 1.0e8;
+
+        let ctx = LimitCtx::new(&model, false);
+        assert_eq!(ctx.num_mix_boundaries, 2);
+        assert_eq!(ctx.mix_bdy_q, [0.3, 0.42]);
+        assert_eq!(ctx.mix_bdy_loc, [6, 4]);
+
+        // Upstream loop (`timestep.f90:540-559`) with `n_mix_bdy = 2`:
+        // `q = 0.45 >= mix_bdy_q(2)` gives `bdy = 2 = n_mix_bdy`, so zone 3 is
+        // not tested against any boundary and is checked. Zones 0-2 and 6-7
+        // have `delta_X = 0`; zones 1, 4, 5 are skipped by `D_mix`.
+        // `dX_div_X_limit(1) = 0.9` (h1, `controls.defaults`), `dX_limit = 1d99`.
+        let (dx, dx_div_x) = check_dx_limits(
+            &model,
+            false,
+            ctx.num_mix_boundaries,
+            ctx.mix_bdy_loc,
+            ctx.mix_bdy_q,
+            7.0,
+        )
+        .expect("check_dX");
+        assert_eq!(dx, 0.0);
+        assert_eq!(dx_div_x, ((0.7 - 0.3) / 0.3) / 0.9);
+
+        // The list rebuilt from the final `mixing_type` would add boundaries
+        // `0.9` and `1.0`; then zone 3 has `bdy = 2 < 4` at distance
+        // `0.03 Msun < dX_mix_dist_limit = 0.05 Msun` and is skipped, so the
+        // fixture distinguishes the two lists.
+        let rebuilt_q = [0.3, 0.42, 0.9, 1.0];
+        let rebuilt_loc = [6, 4, 1, 0];
+        let (_, dx_div_x_rebuilt) =
+            check_dx_limits(&model, false, 4, &rebuilt_loc, &rebuilt_q, 7.0)
+                .expect("check_dX rebuilt list");
+        assert_eq!(dx_div_x_rebuilt, 0.0);
+    }
+
+    #[test]
+    fn test_check_dx_reads_only_first_num_mix_boundaries_entries() {
+        let model = mix_bdy_dx_model();
+        // `binary_search(n_mix_bdy, mix_bdy_q, ...)` reads `mix_bdy_q(1:n)`
+        // only; a trailing entry beyond `n_mix_bdy` must not move zone 3 off
+        // the outermost boundary.
+        let q = [0.3, 0.42, 0.9];
+        let loc = [6, 4, 1];
+        let (_, dx_div_x) = check_dx_limits(&model, false, 2, &loc, &q, 7.0)
+            .expect("check_dX");
+        assert_eq!(dx_div_x, ((0.7 - 0.3) / 0.3) / 0.9);
+        let err = check_dx_limits(&model, false, 4, &loc, &q, 7.0)
+            .expect_err("num_mix_boundaries beyond the stored entries");
+        assert!(matches!(err, CheckFailure::Fatal(_)));
     }
 
     #[test]

@@ -485,14 +485,24 @@ def plot_history_panels(
         )
     if xaxis not in tbl.columns:
         raise KeyError(f"xaxis column {xaxis!r} not found in history")
+
+    def _resolve(name: str, role: str) -> str:
+        actual = _plot_support.resolve_history_column(tbl.columns, name)
+        if actual is None:
+            raise KeyError(f"{role} {name!r} not found in history")
+        return actual
+
+    resolved: list[str | tuple[str, str | None]] = []
     for item in panels:
         y_col, y2_col = (item, None) if isinstance(item, str) else item
-        if y_col not in tbl.columns:
-            raise KeyError(f"history column {y_col!r} not found in history")
-        if y2_col is not None and y2_col not in tbl.columns:
-            raise KeyError(
-                f"secondary history column {y2_col!r} not found in history"
-            )
+        y_act = _resolve(y_col, "history column")
+        y2_act = (
+            None
+            if y2_col is None
+            else _resolve(y2_col, "secondary history column")
+        )
+        resolved.append(y_act if isinstance(item, str) else (y_act, y2_act))
+    panels = resolved
 
     x_raw = tbl.columns[xaxis]
     scale, x_lbl = _compare_panels.age_scale_and_label(

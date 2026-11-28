@@ -355,8 +355,8 @@
       "draft": false
     },
     {
-      "number": 783,
-      "title": "plotting: pgstar panel inventory of the test inlists and a case panel renderer (D1)",
+      "number": 786,
+      "title": "net: approx21 dfdy ineut/iprot rows in upstream's left-to-right order (#735, A1 zams_to_cc_80)",
       "draft": false
     }
   ],

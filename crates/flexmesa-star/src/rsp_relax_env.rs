@@ -177,8 +177,8 @@ pub fn relax_env(
                         let arg = 1.0 - (summ / aone) * (1.0 - haha);
                         // `star/private/rsp_relax_env.f90:471-478` calls `dlog10` and `10.d0**POM` (#198).
                         let pom = (1.0 / (n_anchor as f64))
-                            * flexmesa_math::intrinsic_log10(arg);
-                        let next_h = flexmesa_math::intrinsic_pow(10.0, pom);
+                            * flexmesa_math::libm_log10(arg);
+                        let next_h = flexmesa_math::libm_pow(10.0, pom);
                         if (haha - next_h).abs() < 1.0e-10 {
                             haha = next_h;
                             converged_h = true;
@@ -226,7 +226,7 @@ pub fn relax_env(
                 mc.dvr[i] = 3.0 * t1 * flexmesa_math::pow2(grid.r[i]);
                 if i == nzn {
                     // `star/private/rsp_relax_env.f90:516` calls `**0.25d0` (#198).
-                    grid.t[nzn] = flexmesa_math::intrinsic_pow(
+                    grid.t[nzn] = flexmesa_math::libm_pow(
                         0.5 * l0
                             / (4.0
                                 * PI
@@ -283,9 +283,8 @@ pub fn relax_env(
                     let w_00 = flexmesa_math::powi_f90(grid.t[i], 4);
                     let w_out = flexmesa_math::powi_f90(grid.t[i + 1], 4);
                     // `star/private/rsp_relax_env.f90:1019-1020` calls `dlog` (#198).
-                    let bw = flexmesa_math::intrinsic_log(w_out / w_00);
-                    let bk =
-                        flexmesa_math::intrinsic_log(mc.k[i + 1] / mc.k[i]);
+                    let bw = flexmesa_math::libm_log(w_out / w_00);
+                    let bk = flexmesa_math::libm_log(mc.k[i + 1] / mc.k[i]);
                     let t1 = -dc.cl * flexmesa_math::powi_f90(grid.r[i], 4)
                         / grid.dm_bar[i];
                     let t2 = (w_out / mc.k[i + 1] - w_00 / mc.k[i])

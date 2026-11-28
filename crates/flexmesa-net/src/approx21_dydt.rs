@@ -36,7 +36,10 @@ fn eval_fe56ec_fake_factor(
 }
 
 #[cold]
-fn reaction_name_at(idx: &Approx21Indices, slot: usize) -> &'static str {
+pub(crate) fn reaction_name_at(
+    idx: &Approx21Indices,
+    slot: usize,
+) -> &'static str {
     if idx.plus_co56 && slot == idx.irco56ec {
         return "r_co56_wk_fe56";
     }

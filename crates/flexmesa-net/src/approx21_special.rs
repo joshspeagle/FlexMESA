@@ -2,14 +2,20 @@
 //! Steady-state equilibrium links and beta-decay rate caps for `approx21`
 //! (`approx21_special_reactions` in `net/private/net_approx21.f90` lines 352–923).
 
+use std::fmt::Write as _;
 use std::sync::OnceLock;
 
 use flexmesa_chem::NuclideCatalog;
+use flexmesa_utils::is_bad;
 
 use crate::approx21::Approx21Indices;
+use crate::approx21_dydt::reaction_name_at;
 use crate::derivs_support::fl_epsnuc_3alf_with_derivs;
 use crate::reaction_synth::synthesize_reaction_info;
-use crate::types::NetGeneralInfo;
+use crate::types::{
+    NetError, NetGeneralInfo, APPROX21_CO56_NUM_MESA_REACTIONS,
+    APPROX21_NUM_MESA_REACTIONS,
+};
 
 /// Cached standard reaction $Q$ and $Q_\nu$ values used by `approx21_eps_info`.
 #[derive(Debug, Clone, Copy)]
@@ -218,6 +224,13 @@ pub(crate) fn get_qs_rfe56ec(g: &NetGeneralInfo) -> (f64, f64) {
 }
 
 /// Evaluates `approx21_special_reactions` (`net/private/net_approx21.f90` lines 352–923).
+///
+/// # Errors
+///
+/// Returns [`NetError::IntegrationError`] where upstream stops the run: when
+/// any `ratdum(i) < 0` for `i <= num_mesa_reactions` (`mesa_error`,
+/// `net_approx21.f90:393-402`), or when `dratdumdy1(iralf2)` is `NaN` or
+/// infinite (`stop`, `net_approx21.f90:835-849`).
 #[allow(clippy::too_many_arguments, clippy::similar_names)]
 pub fn approx21_special_reactions(
     idx: &Approx21Indices,
@@ -233,7 +246,7 @@ pub fn approx21_special_reactions(
     dratdumdd: &mut [f64],
     dratdumdy1: &mut [f64],
     dratdumdy2: &mut [f64],
-) {
+) -> Result<(), NetError> {
     const TINY_DENOM: f64 = 1.0e-50;
     const TINY_Y: f64 = 1.0e-30;
 
@@ -255,6 +268,32 @@ pub fn approx21_special_reactions(
             dratdumdt[idx.ir3a] = dfl_dt / xx;
             dratdumdd[idx.ir3a] = dfl_drho / xx;
         }
+    }
+
+    // `net/private/net_approx21.f90:393-402`: a negative rate is a missing
+    // rate, and upstream stops with `mesa_error` after listing every one.
+    let num_mesa_reactions = if idx.plus_co56 {
+        APPROX21_CO56_NUM_MESA_REACTIONS
+    } else {
+        APPROX21_NUM_MESA_REACTIONS
+    };
+    let mut missing = String::new();
+    for (i, &r) in ratdum.iter().enumerate().take(num_mesa_reactions) {
+        if r < 0.0 {
+            let _ = write!(
+                missing,
+                "\napprox21 missing rate for {} {} {r} {btemp} {} {bden} {}",
+                reaction_name_at(idx, i),
+                i + 1,
+                flexmesa_math::log10(btemp),
+                flexmesa_math::log10(bden),
+            );
+        }
+    }
+    if !missing.is_empty() {
+        return Err(NetError::IntegrationError(format!(
+            "approx21_special_reactions: negative rate{missing}"
+        )));
     }
 
     let set_eq_link_2 = |ir: usize,
@@ -490,6 +529,15 @@ pub fn approx21_special_reactions(
             * zz
             * (ratdum[idx.irheng] * ratdum[idx.irdgn]
                 + y[idx.iprot] * ratdum[idx.irheng] * ratdum[idx.irdpg]);
+        // `net/private/net_approx21.f90:835-849`: upstream prints the terms
+        // of `denom` and stops.
+        if is_bad(dratdumdy1[idx.iralf2]) {
+            return Err(NetError::IntegrationError(format!(
+                "approx21_special_reactions: bad dratdumdy1(iralf2) = {} \
+                 (denom = {denom}, zz = {zz}, y(ineut) = {}, y(iprot) = {})",
+                dratdumdy1[idx.iralf2], y[idx.ineut], y[idx.iprot],
+            )));
+        }
         dratdumdy2[idx.iralf2] = -ratdum[idx.iralf2]
             * zz
             * y[idx.ineut]
@@ -537,4 +585,5 @@ pub fn approx21_special_reactions(
         apply_beta_cap(idx.irnpg, y[idx.ih1], 5.68e-3 / (y[idx.ih1] * 1.57));
         apply_beta_cap(idx.iropg, y[idx.ih1], 0.0105 / y[idx.ih1]);
     }
+    Ok(())
 }

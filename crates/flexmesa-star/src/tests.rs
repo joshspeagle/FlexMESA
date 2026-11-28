@@ -657,6 +657,163 @@ fn test_verify_photo_restart_parity_succeeds_after_max_age_termination() {
     assert_eq!(s1, s2);
 }
 
+/// With `okay_to_remesh` and not the first model of the run, upstream calls
+/// `set_start_of_step_info(s, 'before do_mesh')` (`star/private/evolve.f90:
+/// 1882-1885`), whose `set_gradT_excess_alpha` (`evolve.f90:1790-1793`)
+/// smooths against the previous `gradT_excess_alpha_old`; `new_generation`
+/// then stores that result as `gradT_excess_alpha_old`
+/// (`evolve_support.f90:104`), and the try's `set_start_of_step_info`
+/// (`evolve.f90:409`) smooths once more.
+///
+/// The controls `gradT_excess_lambda1 = 0` and `gradT_excess_beta1 = 1d3`
+/// put every model in the `lambda >= lambda1`, `beta <= beta1` branch, so
+/// the unsmoothed alpha is 1 (`turb_info.f90:472-474`). With
+/// `gradT_excess_age_fraction = f = 0.5` and no `gradT_excess_max_change`,
+/// each call gives `alpha = (1 - f) + f*alpha_old` from the stored
+/// `alpha_old`, not from the current alpha (`turb_info.f90:501-504`).
+/// Starting from `alpha = 0`, `alpha_old = 0.5`: step A, before `do_mesh`
+/// `0.5 + 0.5*0.5 = 0.75`, stored as `alpha_old`, then
+/// `0.5 + 0.5*0.75 = 0.875`; step B, before `do_mesh`
+/// `0.5 + 0.5*0.75 = 0.875`, stored as `alpha_old`, then
+/// `0.5 + 0.5*0.875 = 0.9375`. All values are exact in binary. Without the
+/// `before do_mesh` call `new_generation` would store the alpha of the
+/// previous try, so step A would give `alpha_old = 0` and `alpha = 0.5`.
+#[test]
+fn test_gradt_excess_alpha_old_takes_before_do_mesh_alpha_over_two_steps() {
+    let controls = StarControls {
+        initial_mass: 4.0,
+        initial_z: 0.02,
+        zbase: 0.02,
+        okay_to_remesh: true,
+        ..StarControls::default()
+    };
+    let mut model = load_zams_model(controls, StarJobControls::default())
+        .expect("4 Msun ZAMS");
+    set_hydro_vars(&mut model, false, false).expect("init hydro");
+    star_evolve_step(&mut model, true, false, true).expect("first step");
+    assert_eq!(model.generations, 2);
+    assert!(!model.doing_first_model_of_run);
+
+    let mw = &mut model.controls.mix_wind;
+    mw.okay_to_reduce_gradt_excess = true;
+    mw.gradt_excess_max_center_h1 = 1.0;
+    mw.gradt_excess_min_center_he4 = 0.0;
+    mw.gradt_excess_lambda1 = 0.0;
+    mw.gradt_excess_beta1 = 1.0e3;
+    mw.gradt_excess_age_fraction = 0.5;
+    mw.gradt_excess_max_change = -1.0;
+    model.aux.mixing.gradt_excess_alpha = 0.0;
+    model.aux.mixing.gradt_excess_alpha_old = 0.5;
+
+    for (step, (want_old, want_alpha)) in
+        [(0.75_f64, 0.875_f64), (0.875, 0.9375)].into_iter().enumerate()
+    {
+        let rep = star_evolve_step(&mut model, true, false, true)
+            .unwrap_or_else(|e| panic!("step {step}: {e}"));
+        // A retry restarts the smoothing from a different `alpha_old`
+        // (`evolve_support.rs`, `apply_step_pre_physics_with_extras`).
+        assert_eq!(rep.retries, 0, "step {step} must not retry");
+        assert_eq!(
+            model.aux.mixing.gradt_excess_alpha_old.to_bits(),
+            want_old.to_bits(),
+            "step {step}: alpha_old"
+        );
+        assert_eq!(
+            model.aux.mixing.gradt_excess_alpha.to_bits(),
+            want_alpha.to_bits(),
+            "step {step}: alpha"
+        );
+    }
+}
+
+/// `set_start_of_step_info(s, 'before do_mesh')` (`star/private/evolve.f90:
+/// 1757-1800, 1884`) stores `total_angular_momentum` on the mesh before
+/// `do_mesh` (`:1773`), and `new_generation` copies that value into
+/// `total_angular_momentum_old` (`evolve_support.f90:93`); the same call
+/// zeroes `edv` (`:1771`) and stores `starting_T_center` and `prev_Ledd`
+/// (`:1784, 1787`). It leaves `power_he_burn` alone: `do_report` does not
+/// call `set_power_info` (`report.f90:139-732`), so `power_he_burn_old`
+/// (read by the `delta_lgL_He_limit` check, `timestep.f90:1046`) keeps the
+/// end-of-step value of the previous step (`evolve.f90:715`).
+///
+/// In a run the end-of-step `total_angular_momentum` (`evolve.f90:717`)
+/// holds the same value on the same mesh; the test clears it so that only
+/// the `before do_mesh` call can supply the pre-remesh value. Without that
+/// call `new_generation` would store the total on the remeshed mesh, which
+/// differs because the remesh conserves J only to `1d-2`
+/// (`adjust_mesh.f90:497-498`).
+#[test]
+fn test_before_do_mesh_start_of_step_info_sets_total_angular_momentum_old_from_pre_remesh_mesh(
+) {
+    let controls = StarControls {
+        initial_mass: 4.0,
+        initial_z: 0.02,
+        zbase: 0.02,
+        rotation_flag: true,
+        okay_to_remesh: true,
+        ..StarControls::default()
+    };
+    let mut model = load_zams_model(controls, StarJobControls::default())
+        .expect("4 Msun ZAMS");
+    let denom = f64::from(u32::try_from(model.nz - 1).expect("nz"));
+    for (k, om) in model.omega.iter_mut().enumerate() {
+        let frac = f64::from(u32::try_from(k).expect("k")) / denom;
+        *om = 1.2e-4 * (1.0 + 1.5 * frac);
+    }
+    crate::hydro_rotation::use_xh_to_update_i_rot_and_j_rot(&mut model);
+    set_hydro_vars(&mut model, false, false).expect("init hydro");
+    let rep =
+        star_evolve_step(&mut model, true, false, true).expect("first step");
+    assert_eq!(rep.retries, 0, "first step must not retry");
+    assert!(!model.doing_first_model_of_run);
+
+    let j_pre = crate::hydro_rotation::total_angular_momentum(&model);
+    assert!(j_pre > 0.0);
+    let t_center_pre = model.t[model.nz - 1];
+    let power_he_burn_pre = model.aux.step_hist.power_he_burn;
+    model.aux.step_hist.total_angular_momentum = None;
+    model.aux.step_hist.starting_t_center = None;
+    model.aux.step_hist.prev_ledd = None;
+    model.aux.edv.resize(model.nz * model.species, 1.0);
+    model.aux.edv.fill(1.0);
+
+    // Finer mesh so `do_mesh` splits cells.
+    model.controls.mesh_delta_coeff = 0.5;
+    let dt_prev = model.dt;
+    let (ns, nm, _) =
+        crate::evolve_support::remesh_star_before_step(&mut model, dt_prev)
+            .expect("remesh");
+    assert!(ns + nm > 0, "the remesh must change the mesh");
+    let j_post = crate::hydro_rotation::total_angular_momentum(&model);
+    assert_ne!(
+        j_post.to_bits(),
+        j_pre.to_bits(),
+        "precondition: the remesh changes the total angular momentum"
+    );
+
+    let sh = &model.aux.step_hist;
+    assert_eq!(
+        sh.total_angular_momentum.map(f64::to_bits),
+        Some(j_pre.to_bits())
+    );
+    assert_eq!(
+        sh.starting_t_center.map(f64::to_bits),
+        Some(t_center_pre.to_bits())
+    );
+    assert!(sh.prev_ledd.is_some_and(|l| l > 0.0));
+    assert!(model.aux.edv.iter().all(|&v| v == 0.0));
+    assert_eq!(sh.power_he_burn.to_bits(), power_he_burn_pre.to_bits());
+
+    model.save_old_values();
+    let sh = &model.aux.step_hist;
+    assert_eq!(
+        sh.total_angular_momentum_old.map(f64::to_bits),
+        Some(j_pre.to_bits()),
+        "new_generation must copy the before-do_mesh total"
+    );
+    assert_eq!(sh.power_he_burn_old.to_bits(), power_he_burn_pre.to_bits());
+}
+
 /// `set_vars_if_needed` at the end of `prepare_for_new_step`
 /// (`star/private/evolve.f90:1891`) recomputes `rho = exp(lnd)` after the
 /// `use_xh_to_set_rho_to_dm_div_dV` reset has changed `lnd` only, so

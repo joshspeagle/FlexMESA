@@ -136,6 +136,18 @@ pub struct StepHistoryScalars {
     pub prev_ledd: Option<f64>,
     /// Start-of-step central temperature in K (`starting_T_center`, `evolve.f90:1784`).
     pub starting_t_center: Option<f64>,
+    /// Total angular momentum in $\mathrm{g\,cm^2\,s^{-1}}$ as last stored
+    /// (`total_angular_momentum`, `star/private/star_utils.f90:1838-1846`):
+    /// by `set_start_of_step_info` (`star/private/evolve.f90:1773`), at the
+    /// end of a step (`evolve.f90:717`) and by `set_current_to_old`
+    /// (`evolve_support.f90:166, 219`). `None` until first stored.
+    #[serde(default)]
+    pub total_angular_momentum: Option<f64>,
+    /// `total_angular_momentum` stored by `new_generation`
+    /// (`total_angular_momentum_old`, `star/private/evolve_support.f90:93`),
+    /// in $\mathrm{g\,cm^2\,s^{-1}}$. `None` before the first `new_generation`.
+    #[serde(default)]
+    pub total_angular_momentum_old: Option<f64>,
     /// Super-Eddington wind rate $\dot{M}_{\mathrm{sEdd}} \ge 0$ in $\mathrm{g\,s^{-1}}$ (`super_eddington_wind_mdot`, `winds.f90:653`).
     pub super_eddington_wind_mdot: f64,
     /// Whether single-star RLO wind is active on the current step (`doing_rlo_wind`, `winds.f90:110`).
@@ -231,6 +243,8 @@ impl Default for StepHistoryScalars {
             cumulative_energy_error_old: 0.0,
             prev_ledd: None,
             starting_t_center: None,
+            total_angular_momentum: None,
+            total_angular_momentum_old: None,
             super_eddington_wind_mdot: 0.0,
             doing_rlo_wind: false,
             explicit_mstar_dot: 0.0,

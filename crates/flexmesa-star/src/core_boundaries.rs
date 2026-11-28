@@ -557,7 +557,19 @@ pub fn snapshot_step_history_old(model: &mut StarModel) {
     model.aux.omega_old.clone_from(&model.omega);
     model.aux.j_rot_old.clone_from(&model.j_rot);
     model.aux.eps_mdot_old.clone_from(&model.eps_mdot);
+    // `total_angular_momentum_old = total_angular_momentum`
+    // (`star/private/evolve_support.f90:93`): the value stored by the
+    // `set_start_of_step_info(s, 'before do_mesh')` of this step
+    // (`evolve.f90:1773, 1884`), on the mesh before `do_mesh`, or else the
+    // end-of-step value of the previous step (`evolve.f90:717`). Before any
+    // value is stored it is the one `finish_load_model` sets on the loaded
+    // mesh (`read_model.f90:174`), which is the current mesh.
+    let j_tot = match model.aux.step_hist.total_angular_momentum {
+        Some(j) => j,
+        None => crate::hydro_rotation::total_angular_momentum(model),
+    };
     let sh = &mut model.aux.step_hist;
+    sh.total_angular_momentum_old = Some(j_tot);
     sh.teff_old = teff;
     sh.l_surf_old = l_surf;
     sh.mstar_dot_old = mdot;

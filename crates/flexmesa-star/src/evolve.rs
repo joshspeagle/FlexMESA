@@ -11,8 +11,9 @@ use crate::controls::{StarError, StepFailureInfo};
 pub use crate::evolve_support::snapshot_step_old_extras;
 use crate::evolve_support::{
     apply_step_pre_physics_with_extras, record_start_of_step_energy_integrals,
-    remesh_star_before_step, set_vars_for_new_step, set_vars_for_new_try,
+    remesh_star_before_step, set_start_of_step_info, set_vars_for_new_step,
     snapshot_step_start_extras, update_step_energy_conservation,
+    StartOfStepCall,
 };
 use crate::hydro_vars::set_hydro_vars;
 use crate::inlist_runner::{DefaultStarExtras, ExtrasDirective, StarExtras};
@@ -187,6 +188,8 @@ pub fn restore_from_old(model: &mut StarModel) -> Result<(), StarError> {
     sh.power_z_burn = sh.power_z_burn_old;
     sh.power_photo = sh.power_photo_old;
     sh.power_nuc_burn = sh.power_nuc_burn_old;
+    // `star/private/evolve_support.f90:166`.
+    sh.total_angular_momentum = sh.total_angular_momentum_old;
     model.aux.total_energy = model.aux.step_hist.total_energy_old;
     model.aux.cumulative_energy_error =
         model.aux.step_hist.cumulative_energy_error_old;
@@ -207,6 +210,9 @@ pub fn restore_from_old(model: &mut StarModel) -> Result<(), StarError> {
             // control here, so the value is kept as computed.
             model.omega[k] = model.j_rot[k] / model.aux.i_rot[k];
         }
+        // `star/private/evolve_support.f90:219`.
+        model.aux.step_hist.total_angular_momentum =
+            Some(crate::hydro_rotation::total_angular_momentum(model));
     }
     set_hydro_vars(model, false, false)?;
     model.mlt_vc.clone_from(&model.aux.mlt_vc_old);
@@ -517,20 +523,13 @@ pub fn star_evolve_step_part1(
     model.aux.solver_iter = 0;
     // `need_to_setvars = .true.  ! always start fresh` and
     // `set_current_to_old` (`star/private/evolve.f90:319, 401`), then
-    // `set_start_of_step_info`'s `set_vars_if_needed` (`evolve.f90:409`).
+    // `set_start_of_step_info` (`evolve.f90:409`).
     model.aux.need_to_setvars = true;
-    if !model.controls.rsp_flag {
-        if let Err(e) = set_vars_for_new_try(model) {
-            model.model_number = model.model_number_old;
-            return Err(e);
-        }
-    }
-
-    // `set_start_of_step_info` (`star/private/evolve.f90:1784-1787`)
-    if model.nz > 0 {
-        model.aux.step_hist.starting_t_center = Some(model.t[model.nz - 1]);
-        model.aux.step_hist.prev_ledd =
-            Some(crate::report_utils::eval_ledd_erg_s(model));
+    if let Err(e) =
+        set_start_of_step_info(model, StartOfStepCall::AfterPrepareForNewTry)
+    {
+        model.model_number = model.model_number_old;
+        return Err(e);
     }
     if let Err(e) = set_step_mdot(model, explicit_step_mdot, extras) {
         model.controls.mix_wind.accreted_material_j = saved.accreted_material_j;
@@ -800,6 +799,9 @@ pub fn star_evolve_step_part2(
             // `star/private/evolve.f90:715`: update persisted end-of-step
             // burning powers after convergence (`set_power_info`).
             crate::core_boundaries::set_power_info(model);
+            // `star/private/evolve.f90:717`.
+            model.aux.step_hist.total_angular_momentum =
+                Some(crate::hydro_rotation::total_angular_momentum(model));
             return Ok(StarStepAttemptOutcome::Converged(StarStepConverged {
                 solver_report: rep,
                 dt: dt_try,
@@ -1065,6 +1067,9 @@ pub(crate) fn star_evolve_step_outcome_checked(
         sh.error_in_energy_conservation = err_e;
         sh.total_energy_sources_and_sinks = -total_radiation;
         crate::core_boundaries::set_power_info(model);
+        // `star/private/evolve.f90:717`.
+        model.aux.step_hist.total_angular_momentum =
+            Some(crate::hydro_rotation::total_angular_momentum(model));
 
         let check_term = match extras.extras_check_model(model) {
             ExtrasDirective::Terminate(reason) => Some(reason),
@@ -1284,21 +1289,14 @@ pub(crate) fn star_evolve_step_outcome_checked(
         // try, including retries and redos, computes model
         // `model_number_old + 1`, and every check inside the step sees it.
         model.model_number = target_mod;
-        // `set_start_of_step_info` starts with `set_vars_if_needed`
-        // (`star/private/evolve.f90:409, 1768-1771`).
-        if !model.controls.rsp_flag {
-            if let Err(e) = set_vars_for_new_try(model) {
-                model.model_number = model.model_number_old;
-                return Err(e);
-            }
-        }
-        // `set_start_of_step_info` (`star/private/evolve.f90:1784-1787`):
-        // snapshot start-of-step `starting_T_center` and optical-depth-averaged
-        // `prev_Ledd` before evaluating `set_mdot`.
-        if model.nz > 0 {
-            model.aux.step_hist.starting_t_center = Some(model.t[model.nz - 1]);
-            model.aux.step_hist.prev_ledd =
-                Some(crate::report_utils::eval_ledd_erg_s(model));
+        // `set_start_of_step_info` (`star/private/evolve.f90:409`), before
+        // `set_mdot` (`evolve.f90:427`).
+        if let Err(e) = set_start_of_step_info(
+            model,
+            StartOfStepCall::AfterPrepareForNewTry,
+        ) {
+            model.model_number = model.model_number_old;
+            return Err(e);
         }
         if let Err(e) = set_step_mdot(model, explicit_step_mdot, extras) {
             model.controls.mix_wind.accreted_material_j =
@@ -1466,6 +1464,9 @@ pub(crate) fn star_evolve_step_outcome_checked(
                 // `star/private/evolve.f90:715`: update persisted end-of-step
                 // burning powers after convergence (`set_power_info`).
                 crate::core_boundaries::set_power_info(model);
+                // `star/private/evolve.f90:717`.
+                model.aux.step_hist.total_angular_momentum =
+                    Some(crate::hydro_rotation::total_angular_momentum(model));
 
                 // Upstream runs `do_check_limits` before `extras_check_model`
                 // and `pick_next_timestep` (`run_star_support.f90:211-213`);

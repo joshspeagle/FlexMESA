@@ -322,6 +322,82 @@ def load_history_file(path: pathlib.Path | str) -> HistoryTable:
     )
 
 
+MAP_HISTORY_NAME = "map_history.data"
+
+
+def join_history_tables(tables: list[HistoryTable]) -> HistoryTable:
+    """Join the history tables one MESA run wrote to several files, in order.
+
+    Same rule as ``scripts/data/build_mesa_histories.py`` (DECISIONS #78).
+    RSP runs with ``RSP_write_map`` switch ``star_history_name`` to the map
+    history when the map period starts (MESA ``star/private/rsp.f90:534-535``).
+    The files are concatenated in the given order, the columns must be
+    identical, and the model numbers must increase across each boundary.
+
+    Args:
+        tables: Non-empty tables in file order, columns of shape
+            ``(n_models,)``.
+
+    Returns:
+        One table; ``tables[0]`` itself when there is only one.
+
+    Raises:
+        ValueError: If the columns differ or a later file's first model does
+            not follow the last model of the rows before it.
+    """
+    first = tables[0]
+    if len(tables) == 1:
+        return first
+    for tbl in tables[1:]:
+        if list(tbl.columns) != list(first.columns):
+            raise ValueError("history files of one run differ in columns")
+    if "model_number" in first.columns:
+        last = float(first.columns["model_number"][-1])
+        for tbl in tables[1:]:
+            head = float(tbl.columns["model_number"][0])
+            if head <= last:
+                raise ValueError(
+                    f"history file starts at model {head:g}, which does not "
+                    f"follow model {last:g} of the file before it"
+                )
+            last = float(tbl.columns["model_number"][-1])
+    cols = {
+        name: np.concatenate([t.columns[name] for t in tables])
+        for name in first.columns
+    }
+    return HistoryTable(
+        columns=cols,
+        num_rows=sum(t.num_rows for t in tables),
+        provenance_comment=first.provenance_comment,
+        mesa_version_number=first.mesa_version_number,
+    )
+
+
+def load_run_history(path: pathlib.Path | str) -> HistoryTable:
+    """Load a run's ``history.data``, joined with a sibling map history.
+
+    RSP runs with ``RSP_write_map`` write later models to
+    ``map_history.data`` beside ``history.data``; the MESA reference joins
+    both, so the run side must too. Other history files load unchanged.
+
+    Args:
+        path: Path to the run's history file.
+
+    Returns:
+        The joined table, see `join_history_tables`.
+
+    Raises:
+        FileNotFoundError: If ``path`` does not exist.
+        ValueError: If a file is malformed or the two files do not join.
+    """
+    fpath = pathlib.Path(path)
+    table = load_history_file(fpath)
+    extra = fpath.parent / MAP_HISTORY_NAME
+    if fpath.name != "history.data" or not extra.is_file():
+        return table
+    return join_history_tables([table, load_history_file(extra)])
+
+
 def _collapse_nondecreasing(
     x_arr: np.ndarray,
     cols_subset: dict[str, np.ndarray],

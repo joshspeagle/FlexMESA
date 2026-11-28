@@ -340,18 +340,13 @@
   ],
   "open_pull_requests": [
     {
-      "number": 759,
-      "title": "star, binary: remove j_rot bootstrap guards and the Wave-5 rotation stubs (#633 items 4a, 4b)",
+      "number": 774,
+      "title": "windows: W1 MESA snapshot run, window planner and windows_e2e.toml (#684 W1, C1)",
       "draft": false
     },
     {
-      "number": 760,
-      "title": "star: inlist includes follow MESA's in-place slot reset (#705)",
-      "draft": false
-    },
-    {
-      "number": 762,
-      "title": "star, mtx, binary: DECISIONS #43 errors where upstream is undefined (#566, #674, #717)",
+      "number": 775,
+      "title": "audit: G1, every captured GYRE and ADIPLS call bit-identical to MESA 26.4.1 (stream G)",
       "draft": false
     }
   ],
@@ -953,7 +948,7 @@
       "title": "[Deferred bug] get_xa_for_accretion reads accretion_species arrays out of bounds when num_accretion_species > 250",
       "state": "open",
       "kind": "upstream-bug",
-      "parity_pending": true,
+      "parity_pending": false,
       "needs_confirmation": false
     },
     {
@@ -1137,7 +1132,7 @@
       "title": "[Deferred bug] Kolb thick mass transfer reads r(nz+1) when the whole donor is outside its Roche lobe (binary_mdot.f90:776-778)",
       "state": "open",
       "kind": "upstream-bug",
-      "parity_pending": true,
+      "parity_pending": false,
       "needs_confirmation": false
     },
     {

@@ -864,6 +864,12 @@ kind = "oracle"
 provenance = "Upstream MESA 26.4.1 mtx/test/test_output (test_square1, test_square2, banded)"
 
 [[tests]]
+path = "crates/flexmesa-net/tests/approx21_735_test.rs"
+language = "rust"
+module = "net"
+kind = "invariant"
+
+[[tests]]
 path = "crates/flexmesa-net/tests/burn_simpr_161_test.rs"
 language = "rust"
 module = "net"

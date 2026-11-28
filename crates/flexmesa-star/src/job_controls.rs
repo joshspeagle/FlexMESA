@@ -258,6 +258,10 @@ pub struct VarLayout {
     pub i_hp: Option<usize>,
     /// Optional cell-centered Rayleigh-Taylor instability amplitude $\alpha_{\mathrm{RTI}}$ slot (`RTI_flag`).
     pub i_alpha_rti: Option<usize>,
+    /// Optional face-centered $\omega/\omega_{\mathrm{crit}}$ slot
+    /// (`i_w_div_wc`, `w_div_wc_flag`; `star/private/alloc.f90:2359-2363`).
+    #[serde(default)]
+    pub i_w_div_wc: Option<usize>,
     /// Number of hydrodynamic variables per zone (`4` in hydrostatic mode, `5`
     /// with velocity, `6` with velocity + `RTI_flag`, `7` with velocity + `RSP2_flag`).
     pub nvar_hydro: usize,
@@ -281,6 +285,10 @@ pub struct VarLayout {
     pub i_equ_hp: Option<usize>,
     /// Optional Rayleigh-Taylor amplitude transport equation slot (`i_dalpha_RTI_dt`).
     pub i_dalpha_rti_dt: Option<usize>,
+    /// Optional $\omega/\omega_{\mathrm{crit}}$ algebraic equation slot
+    /// (`i_equ_w_div_wc = i_w_div_wc`, `star/private/alloc.f90:2394`).
+    #[serde(default)]
+    pub i_equ_w_div_wc: Option<usize>,
 }
 
 impl VarLayout {
@@ -364,6 +372,7 @@ impl VarLayout {
             i_w,
             i_hp,
             i_alpha_rti,
+            i_w_div_wc: None,
             nvar_hydro,
             species,
             nvar_total: nvar_hydro + species,
@@ -375,7 +384,43 @@ impl VarLayout {
             i_turbulent_energy: i_w,
             i_equ_hp: i_hp,
             i_dalpha_rti_dt: i_alpha_rti,
+            i_equ_w_div_wc: None,
         }
+    }
+
+    /// Appends the `w_div_wc` variable and its equation when `w_div_wc_flag`
+    /// is set. Upstream numbers it after the `RTI` and `RSP2` variables
+    /// (`star/private/alloc.f90:2359-2363`) and pairs the equation with it
+    /// (`i_equ_w_div_wc = i_w_div_wc`, `alloc.f90:2394`). Neither `RSP` nor
+    /// `j_rot_flag` is supported, so the slot is always the last hydro slot.
+    #[must_use]
+    pub const fn with_w_div_wc(mut self, w_div_wc_flag: bool) -> Self {
+        if w_div_wc_flag && self.i_w_div_wc.is_none() {
+            let idx = self.nvar_hydro;
+            self.i_w_div_wc = Some(idx);
+            self.i_equ_w_div_wc = Some(idx);
+            self.nvar_hydro += 1;
+            self.nvar_total = self.nvar_hydro + self.species;
+        }
+        self
+    }
+
+    /// Builds the layout implied by `controls` for `species` isotopes:
+    /// [`Self::with_flags`] followed by [`Self::with_w_div_wc`]
+    /// (`set_var_info`, `star/private/alloc.f90:2301-2437`).
+    #[must_use]
+    pub fn from_controls(
+        species: usize,
+        controls: &crate::controls::StarControls,
+    ) -> Self {
+        Self::with_flags(
+            species,
+            controls.v_flag,
+            controls.u_flag,
+            controls.rsp2_flag,
+            controls.rti_flag,
+        )
+        .with_w_div_wc(controls.w_div_wc_flag)
     }
 
     /// Returns the solver variable index (`0..nvar_total`) for species `j`
@@ -429,6 +474,9 @@ impl VarLayout {
         if self.i_dalpha_rti_dt == Some(equ_idx) {
             return String::from("dalpha_RTI_dt");
         }
+        if self.i_equ_w_div_wc == Some(equ_idx) {
+            return String::from("equ_w_div_wc");
+        }
         if equ_idx >= self.nvar_hydro {
             let j = equ_idx - self.nvar_hydro;
             return iso_names.get(j).map_or_else(
@@ -472,6 +520,9 @@ impl VarLayout {
         }
         if self.i_alpha_rti == Some(var_idx) {
             return String::from("alpha_RTI");
+        }
+        if self.i_w_div_wc == Some(var_idx) {
+            return String::from("w_div_wc");
         }
         if var_idx >= self.nvar_hydro {
             let j = var_idx - self.nvar_hydro;
@@ -532,6 +583,9 @@ impl VarLayout {
         }
         if self.i_dalpha_rti_dt == Some(equ_idx) {
             return String::from("alpha_RTI");
+        }
+        if self.i_equ_w_div_wc == Some(equ_idx) {
+            return String::from("w_div_wc");
         }
         if equ_idx >= self.nvar_hydro {
             let j = equ_idx - self.nvar_hydro;
@@ -1125,6 +1179,20 @@ pub struct StarJobControls {
     pub change_initial_rti_flag: bool,
     /// Target RTI flag (`new_RTI_flag`).
     pub new_rti_flag: bool,
+    /// Whether to set `w_div_wc_flag` to [`Self::new_w_div_wc_flag`] at
+    /// every start, restarts included (`change_w_div_wc_flag`,
+    /// `star/defaults/star_job_dev.defaults:62`, default `.false.`).
+    #[serde(default)]
+    pub change_w_div_wc_flag: bool,
+    /// Whether to set `w_div_wc_flag` to [`Self::new_w_div_wc_flag`] when not
+    /// restarting (`change_initial_w_div_wc_flag`,
+    /// `star/defaults/star_job_dev.defaults:63`, default `.false.`).
+    #[serde(default)]
+    pub change_initial_w_div_wc_flag: bool,
+    /// Target `w_div_wc_flag` (`new_w_div_wc_flag`,
+    /// `star/defaults/star_job_dev.defaults:64`, default `.false.`).
+    #[serde(default)]
+    pub new_w_div_wc_flag: bool,
     /// Termination codes accepted by `test_suite` verification, in subscript
     /// order (`required_termination_code_string(1:9)`,
     /// `star_data/public/star_data_def.inc:369`). An unsubscripted
@@ -1414,6 +1482,9 @@ impl Default for StarJobControls {
             num_timescales_for_relax_entropy: 100.0,
             change_initial_rti_flag: false,
             new_rti_flag: false,
+            change_w_div_wc_flag: false,
+            change_initial_w_div_wc_flag: false,
+            new_w_div_wc_flag: false,
             required_termination_code_string: Vec::new(),
             steps_to_take_before_terminate: -1,
             remove_initial_center_by_temperature: 0.0,

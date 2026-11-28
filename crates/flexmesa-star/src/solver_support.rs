@@ -287,6 +287,7 @@ pub fn set_vars_for_solver(
     let i_w = model.layout.i_w;
     let i_hp = model.layout.i_hp;
     let i_alpha_rti = model.layout.i_alpha_rti;
+    let i_w_div_wc = model.layout.i_w_div_wc;
 
     for k in 0..nz {
         let h_base = k * nvar_hydro;
@@ -412,6 +413,18 @@ pub fn set_vars_for_solver(
             let a_k = raw_a.max(0.0);
             model.xh[h_base + ia] = a_k;
             model.aux.alpha_rti[k] = a_k;
+        }
+
+        // Optional `w_div_wc` (`solver_support.f90:1276-1293`): the clip to
+        // `[-0.99, 0.99]` applies to `w_div_w_crit_roche`, not to `x`.
+        if let Some(iwc) = i_w_div_wc {
+            let w_k = model.xh[h_base + iwc].clamp(-0.99, 0.99);
+            if !w_k.is_finite() {
+                return Err(StarError::ConvergenceFailure(format!(
+                    "bad num for w_div_w_crit_roche at zone {k}"
+                )));
+            }
+            model.aux.w_div_wc[k] = w_k;
         }
 
         // `lnR` check (`solver_support.f90:1308-1323`).

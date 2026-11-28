@@ -317,7 +317,19 @@ pub(crate) fn do1_mlt_2(
             "non-finite gradr_factor at face {k}: {gradr_factor}"
         )));
     }
-    let gradr_ad = gradr_base * gradr_factor;
+    let gradr_ad = if model.controls.w_div_wc_flag
+        && model.controls.rotation_flag
+        && model.controls.mix_wind.mlt_use_rotation_correction
+    {
+        // With `w_div_wc_flag`, `ft_rot` and `fp_rot` carry `i_w_div_wc_00`
+        // partials (`star/private/hydro_rotation.f90:801-804`) that
+        // `gradr_ad*gradr_factor` passes on (`turb_info.f90:125-134`).
+        let fp = crate::hydro_rotation::wrap_fp_rot_00(model, k);
+        let ft = crate::hydro_rotation::wrap_ft_rot_00(model, k);
+        gradr_base * ((ft * fp.powm1()) * base_gradr_fac)
+    } else {
+        gradr_base * gradr_factor
+    };
 
     let mw = &model.controls.mix_wind;
 

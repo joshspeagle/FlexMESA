@@ -25,7 +25,8 @@ use crate::model::StarModel;
 use crate::star_ad::{
     StarAdExt, StarAdOrder1, I_HP_00, I_HP_M1, I_HP_P1, I_LND_00, I_LND_M1,
     I_LND_P1, I_LNR_00, I_LNR_M1, I_LNR_P1, I_LNT_00, I_LNT_M1, I_LNT_P1,
-    I_L_00, I_L_M1, I_L_P1, I_V_00, I_V_M1, I_V_P1, I_W_00, I_W_M1, I_W_P1,
+    I_L_00, I_L_M1, I_L_P1, I_V_00, I_V_M1, I_V_P1, I_W_00, I_W_DIV_WC_00,
+    I_W_DIV_WC_M1, I_W_DIV_WC_P1, I_W_M1, I_W_P1,
 };
 
 /// Assembled 1D Henyey residual vector and scaled block-tridiagonal Jacobian
@@ -136,6 +137,13 @@ impl HenyeySystem {
             (layout.i_v.or(layout.i_u), I_V_M1, I_V_00, I_V_P1),
             (layout.i_w, I_W_M1, I_W_00, I_W_P1),
             (layout.i_hp, I_HP_M1, I_HP_00, I_HP_P1),
+            // `unpack1(s% i_w_div_wc, ...)` (`star/private/star_utils.f90:1657`).
+            (
+                layout.i_w_div_wc,
+                I_W_DIV_WC_M1,
+                I_W_DIV_WC_00,
+                I_W_DIV_WC_P1,
+            ),
         ];
         for (j_opt, m1_slot, d0_slot, p1_slot) in slots {
             if let Some(j_var) = j_opt {
@@ -220,6 +228,19 @@ pub fn compute_x_scale_into(
                 })
                 .abs();
             x_scale[base + ia] = a_s.max(1.0);
+        }
+        // `x_scale = max(xscale_min, abs(xh_start))` with `xscale_min = 1`
+        // (`star/private/solver_support.f90:58-64`).
+        if let Some(iwc) = layout.i_w_div_wc {
+            let w_s = model
+                .xh_start
+                .get(k * layout.nvar_hydro + iwc)
+                .copied()
+                .unwrap_or_else(|| {
+                    model.aux.w_div_wc.get(k).copied().unwrap_or(0.0)
+                })
+                .abs();
+            x_scale[base + iwc] = w_s.max(1.0);
         }
         if include_chem {
             let xa_min = model.controls.xa_scale;
@@ -916,6 +937,11 @@ pub fn assemble_henyey_system(
         }
         if model.controls.rti_flag {
             crate::hydro_rti::do1_dalpha_rti_dt_eqn(model, k, sys);
+        }
+        // `if (do_w_div_wc) call do1_w_div_wc_eqn(s, k, nvar, op_err)`
+        // (`star/private/hydro_eqns.f90:108, 210-216`).
+        if model.layout.i_equ_w_div_wc.is_some() {
+            crate::hydro_rotation::do1_w_div_wc_eqn(model, k, sys);
         }
         if include_chem {
             do1_chem_eqns(model, k, sys);

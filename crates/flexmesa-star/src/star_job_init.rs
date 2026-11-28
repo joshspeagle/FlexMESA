@@ -110,13 +110,7 @@ pub(crate) fn finish_load_model(
             "finish_load_model: RSP_setup_part1 is not ported on the load_saved_model path (star/private/read_model.f90:150-156)",
         )));
     }
-    model.layout = VarLayout::with_flags(
-        model.species,
-        model.controls.v_flag,
-        model.controls.u_flag,
-        model.controls.rsp2_flag,
-        model.controls.rti_flag,
-    );
+    model.layout = VarLayout::from_controls(model.species, &model.controls);
     model.sync_mesh_and_pack()?;
 
     // `read_model.f90:102-129`.
@@ -218,13 +212,7 @@ pub(crate) fn prepare_new_model_for_relax(
     model: &mut StarModel,
     extras: &mut dyn StarExtras,
 ) -> Result<(), StarError> {
-    model.layout = VarLayout::with_flags(
-        model.species,
-        model.controls.v_flag,
-        model.controls.u_flag,
-        model.controls.rsp2_flag,
-        model.controls.rti_flag,
-    );
+    model.layout = VarLayout::from_controls(model.species, &model.controls);
     model.time_sec = model.star_age * SECYER;
     model.time_old_sec = model.star_age_old * SECYER;
     model.init_model_number = model.model_number as isize;
@@ -902,7 +890,23 @@ fn init_or_update_model_impl(
         model.aux.am_nu_rot.resize(nz, 0.0);
         model.aux.am_nu_rot[..nz].fill(0.0);
     }
+    // `star_set_w_div_wc_flag` (`star/job/run_star_support.f90:2105-2110`,
+    // `star/private/set_flags.f90:578-645`). The new variable slot gets its
+    // value from `w_div_w_crit_roche` when `xh` is packed at the start of
+    // each solve (`star/private/struct_burn_mix.f90:150-152`), so only the
+    // flag and the layout change here.
+    if job.change_w_div_wc_flag
+        || (job.change_initial_w_div_wc_flag && !restart)
+    {
+        model.controls.w_div_wc_flag = job.new_w_div_wc_flag;
+    }
+    // Upstream changes `w_div_wc_flag` before `rotation_flag`
+    // (`run_star_support.f90:2105-2136`), and turning rotation off turns
+    // `w_div_wc_flag` off too (`star/private/set_flags.f90:766-772`).
     if job.change_rotation_flag {
+        if model.controls.rotation_flag && !job.new_rotation_flag {
+            model.controls.w_div_wc_flag = false;
+        }
         model.controls.rotation_flag = job.new_rotation_flag;
         if job.new_rotation_flag && model.omega.len() != model.nz {
             model.omega.resize(model.nz, 0.0);
@@ -924,13 +928,7 @@ fn init_or_update_model_impl(
         model.controls.rsp_flag = false;
     }
 
-    model.layout = VarLayout::with_flags(
-        model.species,
-        model.controls.v_flag,
-        model.controls.u_flag,
-        model.controls.rsp2_flag,
-        model.controls.rti_flag,
-    );
+    model.layout = VarLayout::from_controls(model.species, &model.controls);
 
     if model.controls.v_flag && model.v.len() != model.nz {
         model.v.resize(model.nz, 0.0);
@@ -951,13 +949,7 @@ fn init_or_update_model_impl(
             model.aux.alpha_rti_old.resize(model.nz, 0.0);
         }
     }
-    model.layout = VarLayout::with_flags(
-        model.species,
-        model.controls.v_flag,
-        model.controls.u_flag,
-        model.controls.rsp2_flag,
-        model.controls.rti_flag,
-    );
+    model.layout = VarLayout::from_controls(model.species, &model.controls);
 
     // Uniform rotation (`star_set_uniform_omega`), after the flag changes and
     // before the composition changes and relaxes, in upstream's order

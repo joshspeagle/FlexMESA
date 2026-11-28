@@ -507,7 +507,7 @@ fn measure_case(
     )
 }
 
-/// Root of the `mesa_adipls_captures` bundle under the FlexMESA data
+/// Root of the `mesa_adipls_captures` bundle under the data
 /// directory (`FLEXMESA_DATA_DIR`, else `$XDG_CACHE_HOME/flexmesa/data`, else
 /// `~/.cache/flexmesa/data`), if it has been fetched.
 fn fetched_captures_dir() -> Option<PathBuf> {

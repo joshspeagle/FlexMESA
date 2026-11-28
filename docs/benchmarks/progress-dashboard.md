@@ -13,7 +13,7 @@ Generated mechanically by `flexmesa dashboard render` from [`port_manifest.toml`
 | Strict mode bit-identical across machines (`#165`) | gated in CI by scripts/check_strict_determinism.py (x86_64 vs aarch64, 1 vs 4 threads; 474,062 math vectors + uncapped star/1.3M_ms_high_Z + binary/jdot_gr_check run with unsupported controls ignored; a bit-identity check, not a comparison with MESA) | [#165](https://github.com/joshspeagle/FlexMESA/issues/165) |
 | Strict-mode kernels bit-identical to MESA `26.4.1` (`#165`) | math: 403,258/403,258 CRMATH 0 ULP (70,804 libm <= 1 ULP); 305,966/305,967 probed module hex 0 ULP (12 with every probed value at 0 ULP, 16 non-math probed) | [#165](https://github.com/joshspeagle/FlexMESA/issues/165) |
 | Test line coverage (Rust `llvm-cov` / Python `pytest --cov`) | 77.0% (110,497/143,539) / 87.8% (23,723/27,031) | [`coverage_summary.json`](https://github.com/joshspeagle/FlexMESA/blob/main/benchmarks/dashboard/coverage_summary.json) |
-| Road-to-`v0.1.0` packages ([#140](https://github.com/joshspeagle/FlexMESA/issues/140)) & open PRs | 35 closed, 21 open; 2 open PR(s) | [`github_snapshot.json`](https://github.com/joshspeagle/FlexMESA/blob/main/benchmarks/dashboard/github_snapshot.json) |
+| Road-to-`v0.1.0` packages ([#140](https://github.com/joshspeagle/FlexMESA/issues/140)) & open PRs | 35 closed, 21 open; 4 open PR(s) | [`github_snapshot.json`](https://github.com/joshspeagle/FlexMESA/blob/main/benchmarks/dashboard/github_snapshot.json) |
 | Deferred upstream-divergence backlog ([#169](https://github.com/joshspeagle/FlexMESA/issues/169)) | 103 open (97 upstream bugs, 6 enhancements, 8 `parity-pending`) | [`github_snapshot.json`](https://github.com/joshspeagle/FlexMESA/blob/main/benchmarks/dashboard/github_snapshot.json) |
 
 ### 1. Port Coverage by Module (MESA `26.4.1`)
@@ -121,7 +121,7 @@ Full scalar diff: [`notes/audit/defaults_diff_26_4_1.md`](https://github.com/jos
 - **Python package statement coverage (`pytest --cov`)**: **87.8%** (`23,723` / `27,031` statements across `27` subpackages).
 - **Ignored / skipped tests**: `15` Rust `#[ignore]` ([#143](https://github.com/joshspeagle/FlexMESA/issues/143), [#154](https://github.com/joshspeagle/FlexMESA/issues/154), [#160](https://github.com/joshspeagle/FlexMESA/issues/160), [#162](https://github.com/joshspeagle/FlexMESA/issues/162), [#518](https://github.com/joshspeagle/FlexMESA/issues/518), [#530](https://github.com/joshspeagle/FlexMESA/issues/530)) and `24` Python `xfail`/`skip` ([#43](https://github.com/joshspeagle/FlexMESA/issues/43), [#154](https://github.com/joshspeagle/FlexMESA/issues/154), [#156](https://github.com/joshspeagle/FlexMESA/issues/156), [#161](https://github.com/joshspeagle/FlexMESA/issues/161), [#291](https://github.com/joshspeagle/FlexMESA/issues/291), [#295](https://github.com/joshspeagle/FlexMESA/issues/295), [#340](https://github.com/joshspeagle/FlexMESA/issues/340), [#349](https://github.com/joshspeagle/FlexMESA/issues/349), [#358](https://github.com/joshspeagle/FlexMESA/issues/358), [#402](https://github.com/joshspeagle/FlexMESA/issues/402), [#413](https://github.com/joshspeagle/FlexMESA/issues/413), [#420](https://github.com/joshspeagle/FlexMESA/issues/420), [#433](https://github.com/joshspeagle/FlexMESA/issues/433), [#672](https://github.com/joshspeagle/FlexMESA/issues/672), [#680](https://github.com/joshspeagle/FlexMESA/issues/680); `0` unlinked).
 - **Static & documentation gates**: `cargo clippy --all-targets -- -D warnings`, `RUSTDOCFLAGS='-D warnings' cargo doc`, `ruff check`, `ruff format --check`, `mypy --strict`, `mkdocs build --strict`, and MESA `26.4.1` `file:line` citation resolution enforced in CI.
-- **Test classification & listed routine oracles (`W4`, `#563`)**: `134` oracle files, `204` invariant files, `2` regression files (out of `340` test files totaling `2,074` test functions); `2` tracked mislabeled files; `67` / `2297` mapped MESA routines (`2.9%`) have a listed oracle test.
+- **Test classification & listed routine oracles (`W4`, `#563`)**: `134` oracle files, `205` invariant files, `2` regression files (out of `341` test files totaling `2,096` test functions); `2` tracked mislabeled files; `67` / `2297` mapped MESA routines (`2.9%`) have a listed oracle test.
 
 #### Test Classification & Routines with a Listed Oracle Test (W4)
 
@@ -151,7 +151,7 @@ Full scalar diff: [`notes/audit/defaults_diff_26_4_1.md`](https://github.com/jos
 | `gyre` | `8` | `3` | `0` | `0` | `0/283` (`0.0%`) |
 | `adipls` | `3` | `4` | `0` | `0` | `0/46` (`0.0%`) |
 | `plotting` | `0` | `3` | `0` | `0` | `-` |
-| `tooling` | `2` | `44` | `1` | `0` | `-` |
+| `tooling` | `2` | `45` | `1` | `0` | `-` |
 
 #### Rust Line Coverage by Crate (`cargo llvm-cov`)
 
@@ -230,7 +230,7 @@ Full scalar diff: [`notes/audit/defaults_diff_26_4_1.md`](https://github.com/jos
 | Phase E | 1 | 1 | [#173](https://github.com/joshspeagle/FlexMESA/issues/173) |
 | Deferred scope | 0 | 1 | [#477](https://github.com/joshspeagle/FlexMESA/issues/477) |
 
-- **Open pull requests (2)**: [#774](https://github.com/joshspeagle/FlexMESA/pull/774), [#775](https://github.com/joshspeagle/FlexMESA/pull/775).
+- **Open pull requests (4)**: [#775](https://github.com/joshspeagle/FlexMESA/pull/775), [#779](https://github.com/joshspeagle/FlexMESA/pull/779), [#780](https://github.com/joshspeagle/FlexMESA/pull/780), [#783](https://github.com/joshspeagle/FlexMESA/pull/783).
 - **Deferred upstream-divergence backlog ([#169](https://github.com/joshspeagle/FlexMESA/issues/169))**: `103` open issues (`97` `upstream-bug`, `6` `enhancement`; `8` marked `parity-pending` for upstream restoration before `v0.1.0`).
 
 ### 7. Headline History Across Merges
@@ -376,4 +376,5 @@ Full scalar diff: [`notes/audit/defaults_diff_26_4_1.md`](https://github.com/jos
 | `2026-11-28` | `cd7dd193` | main merge | 31.1% | 1.1% | 63/106 | 77.0% | 87.8% | 35/56 | 103 |
 | `2026-11-28` | `e59e923a` | main merge | 31.1% | 1.1% | 63/106 | 77.0% | 87.8% | 35/56 | 103 |
 | `2026-11-28` | `ce8e347b` | main merge | 31.1% | 1.1% | 63/106 | 77.0% | 87.8% | 35/56 | 103 |
+| `2026-11-28` | `b20319d7` | main merge | 31.1% | 1.1% | 63/106 | 77.0% | 87.8% | 35/56 | 103 |
 <!-- END GENERATED DASHBOARD -->

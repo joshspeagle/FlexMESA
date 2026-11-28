@@ -262,12 +262,9 @@ pub fn do_relax_to_star_cut(
         model.u = vec![0.0; nz_new];
         model.u_start = vec![0.0; nz_new];
     }
-    model.layout = crate::controls::VarLayout::with_flags(
+    model.layout = crate::controls::VarLayout::from_controls(
         model.species,
-        model.controls.v_flag,
-        model.controls.u_flag,
-        model.controls.rsp2_flag,
-        model.controls.rti_flag,
+        &model.controls,
     );
 
     // `remove_shells.f90:1384-1402`.

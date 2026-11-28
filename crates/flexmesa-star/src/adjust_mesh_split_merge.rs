@@ -1266,8 +1266,7 @@ pub(crate) fn remesh_split_merge_with(
                 model.cgrav[k],
                 max_w,
                 max_w2,
-                // Deferred #505: `w_div_wc_flag` not yet on `StarControls`.
-                false,
+                model.controls.w_div_wc_flag,
             );
             crate::hydro_rotation::update1_i_rot_from_xh(model, k);
             model.omega[k] = model.j_rot[k] / model.aux.i_rot[k];

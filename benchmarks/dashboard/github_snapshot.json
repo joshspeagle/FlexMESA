@@ -340,13 +340,23 @@
   ],
   "open_pull_requests": [
     {
-      "number": 774,
-      "title": "windows: W1 MESA snapshot run, window planner and windows_e2e.toml (#684 W1, C1)",
+      "number": 775,
+      "title": "audit: G1, every captured GYRE and ADIPLS call bit-identical to MESA 26.4.1 (stream G)",
       "draft": false
     },
     {
-      "number": 775,
-      "title": "audit: G1, every captured GYRE and ADIPLS call bit-identical to MESA 26.4.1 (stream G)",
+      "number": 779,
+      "title": "star: ccsn_IIp fallback controls (remove_fallback_at_each_step and friends) (A2)",
+      "draft": false
+    },
+    {
+      "number": 780,
+      "title": "star: split_burn_big_net and conserve_angular_momentum step-driver fixes (A1, batch 3)",
+      "draft": false
+    },
+    {
+      "number": 783,
+      "title": "plotting: pgstar panel inventory of the test inlists and a case panel renderer (D1)",
       "draft": false
     }
   ],

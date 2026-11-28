@@ -68,28 +68,42 @@ pub fn do1_riemann_momentum_eqn(
         p_cell * (area_00 - area_p1)
     };
 
-    let fp_00 = if model.controls.rotation_flag
-        && model.controls.use_gravity_rotation_correction
-    {
-        model.aux.fp_rot.get(k).copied().unwrap_or(1.0)
-    } else {
-        1.0
-    };
+    let rot_grav = model.controls.rotation_flag
+        && model.controls.use_gravity_rotation_correction;
     let dm_half = 0.5 * model.dm[k];
     // `setup_gravity_source` (`hydro_riemann.f90:235-249`): uses `s% m(k)` and
     // `s% m(k+1)` (`gsL = 0` at `k == nz`).
-    let gs_r = inv_r2_00 * (-model.cgrav[k] * fp_00 * model.m[k] * dm_half);
-    let gs_l = if k + 1 < nz {
-        let fp_p1 = if model.controls.rotation_flag
-            && model.controls.use_gravity_rotation_correction
-        {
-            model.aux.fp_rot.get(k + 1).copied().unwrap_or(1.0)
+    let (gs_r, gs_l) = if rot_grav && model.controls.w_div_wc_flag {
+        // `get_G` with the `i_w_div_wc_00` partial of `fp_rot`, and
+        // `Gp1 = shift_p1(Gp1)` (`hydro_riemann.f90:241-247, 305-314`).
+        let fp_00 = crate::hydro_rotation::wrap_fp_rot_00(model, k);
+        let gs_r = inv_r2_00 * (-model.cgrav[k] * fp_00 * model.m[k] * dm_half);
+        let gs_l = if k + 1 < nz {
+            let fp_p1 =
+                crate::hydro_rotation::wrap_fp_rot_00(model, k + 1).shift_p1();
+            inv_r2_p1 * (-model.cgrav[k + 1] * fp_p1 * model.m[k + 1] * dm_half)
+        } else {
+            StarAdOrder1::ZERO
+        };
+        (gs_r, gs_l)
+    } else {
+        let fp_00 = if rot_grav {
+            model.aux.fp_rot.get(k).copied().unwrap_or(1.0)
         } else {
             1.0
         };
-        inv_r2_p1 * (-model.cgrav[k + 1] * fp_p1 * model.m[k + 1] * dm_half)
-    } else {
-        StarAdOrder1::ZERO
+        let gs_r = inv_r2_00 * (-model.cgrav[k] * fp_00 * model.m[k] * dm_half);
+        let gs_l = if k + 1 < nz {
+            let fp_p1 = if rot_grav {
+                model.aux.fp_rot.get(k + 1).copied().unwrap_or(1.0)
+            } else {
+                1.0
+            };
+            inv_r2_p1 * (-model.cgrav[k + 1] * fp_p1 * model.m[k + 1] * dm_half)
+        } else {
+            StarAdOrder1::ZERO
+        };
+        (gs_r, gs_l)
     };
     let gravity_source = gs_l + gs_r;
 

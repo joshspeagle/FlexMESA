@@ -509,8 +509,8 @@ pub use solver::{
 pub use star_ad::{
     StarAdExt, StarAdOrder1, I_HP_00, I_HP_M1, I_HP_P1, I_LND_00, I_LND_M1,
     I_LND_P1, I_LNR_00, I_LNR_M1, I_LNR_P1, I_LNT_00, I_LNT_M1, I_LNT_P1,
-    I_L_00, I_L_M1, I_L_P1, I_OMEGA_00, I_OMEGA_M1, I_OMEGA_P1, I_V_00, I_V_M1,
-    I_V_P1, I_W_00, I_W_M1, I_W_P1, NUM_STAR_AD_VARS,
+    I_L_00, I_L_M1, I_L_P1, I_V_00, I_V_M1, I_V_P1, I_W_00, I_W_DIV_WC_00,
+    I_W_DIV_WC_M1, I_W_DIV_WC_P1, I_W_M1, I_W_P1, NUM_STAR_AD_VARS,
 };
 pub use star_job_init::{
     init_model_from_zams_seed, init_or_update_model_from_bundle,

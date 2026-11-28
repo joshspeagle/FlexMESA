@@ -666,7 +666,7 @@ fn test_147_inventory_parity_and_excluded_keys_still_rejected() {
         "&controls\n  fill_arrays_with_nans = .true.\n/\n",
         "&star_job\n  electron_coulomb_corrections = 'Itoh2002'\n/\n",
         "&star_job\n  ion_coulomb_corrections = 'PCR2009'\n/\n",
-        "&star_job\n  new_w_div_wc_flag = .true.\n/\n",
+        "&star_job\n  use_w_div_wc_flag_with_rotation = .true.\n/\n",
     ]
     .iter()
     .enumerate()

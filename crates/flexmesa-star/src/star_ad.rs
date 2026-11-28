@@ -51,12 +51,15 @@ pub const I_V_00: usize = 13;
 /// Directional derivative slot for $v_{k+1}$ or $u_{k+1}$ (`i_v_p1`).
 pub const I_V_P1: usize = 14;
 
-/// Directional derivative slot for $\Omega_{k-1}$ (`i_omega_m1`).
-pub const I_OMEGA_M1: usize = 15;
-/// Directional derivative slot for $\Omega_k$ (`i_omega_00`).
-pub const I_OMEGA_00: usize = 16;
-/// Directional derivative slot for $\Omega_{k+1}$ (`i_omega_p1`).
-pub const I_OMEGA_P1: usize = 17;
+/// Directional derivative slot for $(\omega/\omega_{\mathrm{crit}})_{k-1}$
+/// (`i_w_div_wc_m1`, `star_data/public/star_data_def.inc:276`).
+pub const I_W_DIV_WC_M1: usize = 15;
+/// Directional derivative slot for $(\omega/\omega_{\mathrm{crit}})_k$
+/// (`i_w_div_wc_00`, `star_data/public/star_data_def.inc:277`).
+pub const I_W_DIV_WC_00: usize = 16;
+/// Directional derivative slot for $(\omega/\omega_{\mathrm{crit}})_{k+1}$
+/// (`i_w_div_wc_p1`, `star_data/public/star_data_def.inc:278`).
+pub const I_W_DIV_WC_P1: usize = 17;
 
 /// Directional derivative slot for turbulent velocity $w_{k-1}$ (`i_w_m1`).
 pub const I_W_M1: usize = 18;

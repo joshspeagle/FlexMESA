@@ -508,13 +508,7 @@ impl StarModel {
                 net_iso[cid] = Some(j);
             }
         }
-        let layout = VarLayout::with_flags(
-            species,
-            controls.v_flag,
-            controls.u_flag,
-            controls.rsp2_flag,
-            controls.rti_flag,
-        );
+        let layout = VarLayout::from_controls(species, &controls);
         let mstar = controls.initial_mass * M_SUN;
         let kap_config = KapConfig {
             zbase: controls.zbase,
@@ -977,7 +971,8 @@ impl StarModel {
             if v_flag { false } else { self.controls.u_flag },
             self.controls.rsp2_flag,
             self.controls.rti_flag,
-        );
+        )
+        .with_w_div_wc(self.controls.w_div_wc_flag);
 
         if v_flag {
             let i_v = new_layout.i_v.ok_or_else(|| {

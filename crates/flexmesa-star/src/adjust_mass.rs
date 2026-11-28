@@ -1014,7 +1014,7 @@ fn set1_irot(model: &mut StarModel, k: usize, jrot_known: bool) {
             model.cgrav[k],
             max_w,
             max_w2,
-            false,
+            model.controls.w_div_wc_flag,
         )
     } else {
         w_div_w_roche_omega(
@@ -1024,7 +1024,7 @@ fn set1_irot(model: &mut StarModel, k: usize, jrot_known: bool) {
             model.cgrav[k],
             max_w,
             max_w2,
-            false,
+            model.controls.w_div_wc_flag,
         )
     };
     // `w_div_wcrit_roche` is local to `set1_irot` (`adjust_mass.f90:1238,

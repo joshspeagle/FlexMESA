@@ -1825,6 +1825,12 @@ module = "star"
 kind = "invariant"
 
 [[tests]]
+path = "crates/flexmesa-star/tests/w_div_wc_test.rs"
+language = "rust"
+module = "star"
+kind = "invariant"
+
+[[tests]]
 path = "crates/flexmesa-star/tests/wave5_integration_test.rs"
 language = "rust"
 module = "star"
@@ -2555,6 +2561,12 @@ kind = "regression"
 
 [[tests]]
 path = "tests/test_window_inlist.py"
+language = "python"
+module = "tooling"
+kind = "invariant"
+
+[[tests]]
+path = "tests/test_window_planner.py"
 language = "python"
 module = "tooling"
 kind = "invariant"

@@ -261,6 +261,13 @@ pub struct StarControls {
     pub u_flag: bool,
     /// Whether rotation $\Omega_k$ is active (`rotation_flag`).
     pub rotation_flag: bool,
+    /// Whether $\omega/\omega_{\mathrm{crit}}$ (`w_div_w_crit_roche`) is a
+    /// solver variable with its own equation (`s% w_div_wc_flag`,
+    /// `star_data/public/star_data_step_input.inc:199`; set by `&star_job`
+    /// `change_w_div_wc_flag`, `star/private/set_flags.f90:578-645`; `.false.`
+    /// at `star/private/init.f90:531`).
+    #[serde(default)]
+    pub w_div_wc_flag: bool,
     /// Whether rotational chemical mixing and, by default, `am_nu_rot` use
     /// the smoothed and mixed `D_omega` (`s% D_omega_flag`; set from
     /// `&star_job` `change_D_omega_flag`, `star/private/set_flags.f90:718-730`).

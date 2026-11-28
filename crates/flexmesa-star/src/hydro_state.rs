@@ -761,6 +761,17 @@ pub struct HydroAuxState {
     pub ft_rot: Vec<f64>,
     /// Logarithmic radius derivative $\partial f_{T,\mathrm{rot},k} / \partial \ln r_k$ (`d_ft_rot_dlnR`).
     pub d_ft_rot_dlnr: Vec<f64>,
+    /// $\partial f_{P,\mathrm{rot},k} / \partial |\omega/\omega_{\mathrm{crit}}|_k$,
+    /// the `fp_rot(k)% d1Array(i_w_div_wc_00)` partial that `eval_fp_ft`
+    /// sets only with `w_div_wc_flag` (`star/private/hydro_rotation.f90:799-804`);
+    /// zero otherwise.
+    #[serde(default)]
+    pub d_fp_rot_dw_div_wc: Vec<f64>,
+    /// $\partial f_{T,\mathrm{rot},k} / \partial |\omega/\omega_{\mathrm{crit}}|_k$
+    /// (`ft_rot(k)% d1Array(i_w_div_wc_00)`, `hydro_rotation.f90:799-804`);
+    /// zero without `w_div_wc_flag`.
+    #[serde(default)]
+    pub d_ft_rot_dw_div_wc: Vec<f64>,
     /// Face specific moment of inertia $i_{\mathrm{rot},k}$ in $\mathrm{cm^2}$ (`i_rot`).
     pub i_rot: Vec<f64>,
     /// Logarithmic radius derivative $\partial i_{\mathrm{rot},k} / \partial \ln r_k$ (`d_i_rot_dlnR`).
@@ -997,6 +1008,8 @@ impl HydroAuxState {
             d_fp_rot_dlnr: vec![0.0; nz],
             ft_rot: vec![1.0; nz],
             d_ft_rot_dlnr: vec![0.0; nz],
+            d_fp_rot_dw_div_wc: vec![0.0; nz],
+            d_ft_rot_dw_div_wc: vec![0.0; nz],
             i_rot: vec![0.0; nz],
             d_i_rot_dlnr: vec![0.0; nz],
             tidal_deformation: None,
@@ -1106,6 +1119,8 @@ impl HydroAuxState {
             &mut self.w_div_wc,
             &mut self.d_fp_rot_dlnr,
             &mut self.d_ft_rot_dlnr,
+            &mut self.d_fp_rot_dw_div_wc,
+            &mut self.d_ft_rot_dw_div_wc,
             &mut self.i_rot,
             &mut self.d_i_rot_dlnr,
             &mut self.am_nu_non_rot,

@@ -456,7 +456,7 @@
     },
     "infrastructure_lines": {
       "rust_bridge_testing_bench": 23032,
-      "python_testing_bench": 26525
+      "python_testing_bench": 26609
     }
   },
   "numerics": {
@@ -593,12 +593,12 @@
         "total": 90,
         "mesa_26_4_1_ref": 87,
         "no_reference_yet": 3,
-        "strict_validated": 78,
-        "diagnostic_runs": 12,
-        "reached_termination": 75,
-        "within_numeric_tol": 59,
-        "passing": 56,
-        "declared_gaps": 30,
+        "strict_validated": 79,
+        "diagnostic_runs": 11,
+        "reached_termination": 78,
+        "within_numeric_tol": 64,
+        "passing": 63,
+        "declared_gaps": 23,
         "undeclared_failures": 0
       },
       "binary": {
@@ -608,9 +608,9 @@
         "strict_validated": 8,
         "diagnostic_runs": 0,
         "reached_termination": 8,
-        "within_numeric_tol": 5,
-        "passing": 4,
-        "declared_gaps": 4,
+        "within_numeric_tol": 7,
+        "passing": 7,
+        "declared_gaps": 1,
         "undeclared_failures": 0
       },
       "astero": {
@@ -619,43 +619,20 @@
         "no_reference_yet": 0,
         "strict_validated": 8,
         "diagnostic_runs": 0,
-        "reached_termination": 7,
-        "within_numeric_tol": 7,
-        "passing": 3,
-        "declared_gaps": 2,
+        "reached_termination": 8,
+        "within_numeric_tol": 8,
+        "passing": 4,
+        "declared_gaps": 0,
         "undeclared_failures": 0
       }
     },
-    "within_tol_non_pass": [
-      {
-        "suite": "star",
-        "case": "make_planets",
-        "issue": "#587"
-      },
-      {
-        "suite": "star",
-        "case": "ns_h",
-        "issue": "#587"
-      },
-      {
-        "suite": "binary",
-        "case": "wind_fed_bhhmxb",
-        "issue": "#587"
-      },
-      {
-        "suite": "astero",
-        "case": "fast_newuoa",
-        "issue": "#162"
-      }
-    ],
+    "within_tol_non_pass": [],
     "gaps_by_issue": {
-      "#161": 13,
-      "#162": 8,
-      "#154": 5,
-      "#157": 5,
+      "#161": 12,
+      "#162": 7,
+      "#154": 3,
+      "#157": 3,
       "#158": 3,
-      "#587": 3,
-      "#160": 2,
       "#231": 1
     },
     "comparison_figures_count": 0
@@ -1300,7 +1277,7 @@
   },
   "test_taxonomy": {
     "total_files": 346,
-    "total_tests": 2138,
+    "total_tests": 2141,
     "by_kind": {
       "oracle": {
         "files": 134
@@ -1319,7 +1296,7 @@
       },
       "python": {
         "files": 105,
-        "tests": 896
+        "tests": 899
       }
     },
     "mislabeled_count": 2,
@@ -1704,7 +1681,7 @@
         "invariant_files": 45,
         "regression_files": 1,
         "total_files": 48,
-        "total_tests": 483,
+        "total_tests": 486,
         "mislabeled_files": 0,
         "mapped_routines": 0,
         "listed_oracle_routines": 0,
@@ -4758,6 +4735,19 @@
       "engine_ported_pct": "31.1",
       "all_verified_pct": "1.1",
       "cases_passing": "63",
+      "rust_cov_pct": "77.0",
+      "python_cov_pct": "87.8",
+      "closed_140": "35",
+      "total_140": "56",
+      "deferred_169": "103"
+    },
+    {
+      "date_utc": "2026-11-28",
+      "commit": "c05f636d",
+      "event": "main merge",
+      "engine_ported_pct": "31.1",
+      "all_verified_pct": "1.1",
+      "cases_passing": "74",
       "rust_cov_pct": "77.0",
       "python_cov_pct": "87.8",
       "closed_140": "35",

@@ -134,8 +134,8 @@ pub fn do_lina(
             let w_00 = flexmesa_math::powi_f90(grid.t[i], 4);
             let w_out = flexmesa_math::powi_f90(grid.t[i + 1], 4);
             // `star/private/rsp_lina.f90:712-713` calls `dlog` (#198).
-            let bw = flexmesa_math::intrinsic_log(w_out / w_00);
-            let bk = flexmesa_math::intrinsic_log(mc.k[i + 1] / mc.k[i]);
+            let bw = flexmesa_math::libm_log(w_out / w_00);
+            let bk = flexmesa_math::libm_log(mc.k[i + 1] / mc.k[i]);
             let t1 =
                 -dc.cl * flexmesa_math::powi_f90(grid.r[i], 4) / grid.dm_bar[i];
             let t2 = (w_out / mc.k[i + 1] - w_00 / mc.k[i]) / (1.0 - bk / bw);

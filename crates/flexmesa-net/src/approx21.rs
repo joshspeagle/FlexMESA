@@ -321,64 +321,72 @@ impl Approx21Indices {
 }
 
 /// Evaluates `(p,a)/(p,g)` branching fractions in `ratraw`, `dratrawdt`, and
-/// `dratrawdd` (`approx21_pa_pg_fractions` in `net/private/net_approx21.f90`).
+/// `dratrawdd` (`approx21_pa_pg_fractions` in `net/private/net_approx21.f90`
+/// lines 225–280).
 pub fn approx21_pa_pg_fractions(
     idx: &Approx21Indices,
     ratraw: &mut [f64],
     dratrawdt: &mut [f64],
     dratrawdd: &mut [f64],
 ) {
-    {
-        let mut set1 = |ifa: usize, irpg: usize, irpa: usize| {
-            let ifg = ifa + 1;
-            let ff1 = ratraw[irpg] + ratraw[irpa];
-            let dff1dt = dratrawdt[irpg] + dratrawdt[irpa];
-            let dff1dd = dratrawdd[irpg] + dratrawdd[irpa];
-            if ff1 > 1.0e-30 {
-                let ff2 = 1.0 / ff1;
-                ratraw[ifa] = ratraw[irpa] * ff2;
-                ratraw[ifg] = 1.0 - ratraw[ifa];
-                dratrawdt[ifa] =
-                    dratrawdt[irpa] * ff2 - ratraw[ifa] * ff2 * dff1dt;
-                dratrawdd[ifa] =
-                    dratrawdd[irpa] * ff2 - ratraw[ifa] * ff2 * dff1dd;
-                dratrawdt[ifg] = -dratrawdt[ifa];
-                dratrawdd[ifg] = -dratrawdd[ifa];
-            } else {
-                ratraw[ifa] = 0.0;
-                ratraw[ifg] = 1.0;
-                dratrawdt[ifa] = 0.0;
-                dratrawdd[ifa] = 0.0;
-                dratrawdt[ifg] = 0.0;
-                dratrawdd[ifg] = 0.0;
-            }
-        };
-        set1(idx.ifa, idx.irn15pg, idx.irn15pa);
+    // `net/private/net_approx21.f90:233-237`: `ifg` is set after `set1`, so on
+    // the `tot <= 1d-30` branch `dratrawdt(ifg) = -dratrawdt(ifa)` is `-0.0`.
+    set1(
+        ratraw,
+        dratrawdt,
+        dratrawdd,
+        idx.ifa,
+        idx.irn15pg,
+        idx.irn15pa,
+    );
+    ratraw[idx.ifg] = 1.0 - ratraw[idx.ifa];
+    dratrawdt[idx.ifg] = -dratrawdt[idx.ifa];
+    dratrawdd[idx.ifg] = -dratrawdd[idx.ifa];
+
+    // `net/private/net_approx21.f90:239-245`
+    for (ifa, irpg, irpa) in [
+        (idx.irr1, idx.iralpg, idx.iralpa),
+        (idx.irs1, idx.irppg, idx.irppa),
+        (idx.irt1, idx.irclpg, idx.irclpa),
+        (idx.iru1, idx.irkpg, idx.irkpa),
+        (idx.irv1, idx.irscpg, idx.irscpa),
+        (idx.irw1, idx.irvpg, idx.irvpa),
+        (idx.irx1, idx.irmnpg, idx.irmnpa),
+    ] {
+        set1(ratraw, dratrawdt, dratrawdd, ifa, irpg, irpa);
     }
-    let mut set2 = |irr1: usize, irpg: usize, irpa: usize| {
-        let ff1 = ratraw[irpg] + ratraw[irpa];
-        let dff1dt = dratrawdt[irpg] + dratrawdt[irpa];
-        let dff1dd = dratrawdd[irpg] + dratrawdd[irpa];
-        if ff1 > 1.0e-30 {
-            let ff2 = 1.0 / ff1;
-            ratraw[irr1] = ratraw[irpa] * ff2;
-            dratrawdt[irr1] =
-                dratrawdt[irpa] * ff2 - ratraw[irr1] * ff2 * dff1dt;
-            dratrawdd[irr1] =
-                dratrawdd[irpa] * ff2 - ratraw[irr1] * ff2 * dff1dd;
-        } else {
-            ratraw[irr1] = 0.0;
-            dratrawdt[irr1] = 0.0;
-            dratrawdd[irr1] = 0.0;
-        }
-    };
-    set2(idx.irr1, idx.iralpg, idx.iralpa);
-    set2(idx.irs1, idx.irppg, idx.irppa);
-    set2(idx.irt1, idx.irclpg, idx.irclpa);
-    set2(idx.iru1, idx.irkpg, idx.irkpa);
-    set2(idx.irv1, idx.irscpg, idx.irscpa);
-    set2(idx.irw1, idx.irvpg, idx.irvpa);
-    set2(idx.irx1, idx.irmnpg, idx.irmnpa);
+}
+
+/// Contained `set1` of `approx21_pa_pg_fractions`
+/// (`net/private/net_approx21.f90:250-278`): the `(p,a)` fraction of the
+/// `(p,g) + (p,a)` total and its `T` and `Rho` derivatives.
+fn set1(
+    ratraw: &mut [f64],
+    dratrawdt: &mut [f64],
+    dratrawdd: &mut [f64],
+    ifa: usize,
+    irpg: usize,
+    irpa: usize,
+) {
+    let ff1 = ratraw[irpg];
+    let dff1dt = dratrawdt[irpg];
+    let dff1dd = dratrawdd[irpg];
+    let ff2 = ratraw[irpa];
+    let dff2dt = dratrawdt[irpa];
+    let dff2dd = dratrawdd[irpa];
+    let tot = ff1 + ff2;
+    let dtotdt = dff1dt + dff2dt;
+    let dtotdd = dff1dd + dff2dd;
+    if tot > 1.0e-30 {
+        let invtot = 1.0 / tot;
+        ratraw[ifa] = ff2 * invtot;
+        dratrawdt[ifa] = dff2dt * invtot - ff2 * invtot * invtot * dtotdt;
+        dratrawdd[ifa] = dff2dd * invtot - ff2 * invtot * invtot * dtotdd;
+    } else {
+        ratraw[ifa] = 0.0;
+        dratrawdt[ifa] = 0.0;
+        dratrawdd[ifa] = 0.0;
+    }
 }
 
 /// Evaluates `approx21_weak_rates` (`net/private/net_approx21.f90` lines 284–348).

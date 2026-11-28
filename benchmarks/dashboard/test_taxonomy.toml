@@ -798,6 +798,18 @@ kind = "oracle"
 provenance = "mesa-module-hex-v1.tar.zst bundle (MESA 26.4.1 kap IEEE-754 hex outputs)"
 
 [[tests]]
+path = "crates/flexmesa-math/tests/glibc_exp_pow_vectors.rs"
+language = "rust"
+module = "math"
+kind = "invariant"
+
+[[tests]]
+path = "crates/flexmesa-math/tests/glibc_log_vectors.rs"
+language = "rust"
+module = "math"
+kind = "invariant"
+
+[[tests]]
 path = "crates/flexmesa-math/tests/math_tests.rs"
 language = "rust"
 module = "math"
@@ -862,6 +874,12 @@ language = "rust"
 module = "mtx"
 kind = "oracle"
 provenance = "Upstream MESA 26.4.1 mtx/test/test_output (test_square1, test_square2, banded)"
+
+[[tests]]
+path = "crates/flexmesa-net/tests/approx21_735_test.rs"
+language = "rust"
+module = "net"
+kind = "invariant"
 
 [[tests]]
 path = "crates/flexmesa-net/tests/burn_simpr_161_test.rs"
@@ -1653,6 +1671,12 @@ provenance = "MESA 26.4.1 star/private/relax.f90:3536-3873 relax_initial_Z / rel
 
 [[tests]]
 path = "crates/flexmesa-star/tests/remove_center_test.rs"
+language = "rust"
+module = "star"
+kind = "invariant"
+
+[[tests]]
+path = "crates/flexmesa-star/tests/remove_fallback_test.rs"
 language = "rust"
 module = "star"
 kind = "invariant"

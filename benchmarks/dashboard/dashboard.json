@@ -21,7 +21,7 @@
         "verified_total": 5640,
         "pct_ported": 35.6,
         "pct_verified": 4.7,
-        "rust_lines": 116058,
+        "rust_lines": 116622,
         "python_jax_lines": 3985
       },
       {
@@ -55,7 +55,7 @@
         "verified_total": 0,
         "pct_ported": 18.7,
         "pct_verified": 0.0,
-        "rust_lines": 14840,
+        "rust_lines": 14867,
         "python_jax_lines": 1244
       },
       {
@@ -123,7 +123,7 @@
         "verified_total": 0,
         "pct_ported": 0.0,
         "pct_verified": 0.0,
-        "rust_lines": 12989,
+        "rust_lines": 13129,
         "python_jax_lines": 728
       },
       {
@@ -344,7 +344,7 @@
         "verified_total": 0,
         "pct_ported": 0.0,
         "pct_verified": 0.0,
-        "rust_lines": 2745,
+        "rust_lines": 4003,
         "python_jax_lines": 577
       },
       {
@@ -455,14 +455,14 @@
       "upstream_panel_modules": 46
     },
     "infrastructure_lines": {
-      "rust_bridge_testing_bench": 23025,
+      "rust_bridge_testing_bench": 23032,
       "python_testing_bench": 26525
     }
   },
   "numerics": {
     "has_165_ci": true,
     "strict_cross_machine_identical": "gated in CI by scripts/check_strict_determinism.py (x86_64 vs aarch64, 1 vs 4 threads; 474,062 math vectors + uncapped star/1.3M_ms_high_Z + binary/jdot_gr_check run with unsupported controls ignored; a bit-identity check, not a comparison with MESA)",
-    "strict_kernels_bit_identical": "math: 403,258/403,258 CRMATH 0 ULP (70,804 libm <= 1 ULP); 305,966/305,967 probed module hex 0 ULP (12 with every probed value at 0 ULP, 16 non-math probed)",
+    "strict_kernels_bit_identical": "math: 403,258/403,258 CRMATH 0 ULP (70,804 libm <= 1 ULP); 305,967/305,967 probed module hex 0 ULP (12 with every probed value at 0 ULP, 16 non-math probed)",
     "total_upstream_hex_values": 348321,
     "modules": [
       {
@@ -513,7 +513,7 @@
       {
         "module": "colors",
         "upstream_exact_values": 234,
-        "exact_strict_compared": "9/10 0 ULP (max 1 ULP, 234 total)"
+        "exact_strict_compared": "10/234 (0 ULP partial)"
       },
       {
         "module": "eos",
@@ -674,12 +674,12 @@
     {
       "namelist": "star &star_job",
       "upstream_scalars": 455,
-      "matched_in_flexmesa": 210,
-      "defaults_agree": 210,
+      "matched_in_flexmesa": 213,
+      "defaults_agree": 213,
       "value_mismatch": 0,
       "disabled_limit_none": 0,
       "skipped_unparseable_rust": 1,
-      "unimplemented": 244
+      "unimplemented": 241
     },
     {
       "namelist": "binary &binary_controls + &binary_job",
@@ -1299,14 +1299,14 @@
     "unlinked_locations": []
   },
   "test_taxonomy": {
-    "total_files": 342,
-    "total_tests": 2117,
+    "total_files": 346,
+    "total_tests": 2138,
     "by_kind": {
       "oracle": {
         "files": 134
       },
       "invariant": {
-        "files": 206
+        "files": 210
       },
       "regression": {
         "files": 2
@@ -1314,12 +1314,12 @@
     },
     "by_language": {
       "rust": {
-        "files": 237,
-        "tests": 1222
+        "files": 241,
+        "tests": 1242
       },
       "python": {
         "files": 105,
-        "tests": 895
+        "tests": 896
       }
     },
     "mislabeled_count": 2,
@@ -1413,10 +1413,10 @@
       {
         "module": "star",
         "oracle_files": 39,
-        "invariant_files": 87,
+        "invariant_files": 88,
         "regression_files": 1,
-        "total_files": 127,
-        "total_tests": 765,
+        "total_files": 128,
+        "total_tests": 770,
         "mislabeled_files": 2,
         "mapped_routines": 1197,
         "listed_oracle_routines": 20,
@@ -1473,10 +1473,10 @@
       {
         "module": "net",
         "oracle_files": 7,
-        "invariant_files": 5,
+        "invariant_files": 6,
         "regression_files": 0,
-        "total_files": 12,
-        "total_tests": 44,
+        "total_files": 13,
+        "total_tests": 49,
         "mislabeled_files": 0,
         "mapped_routines": 119,
         "listed_oracle_routines": 0,
@@ -1629,10 +1629,10 @@
       {
         "module": "math",
         "oracle_files": 3,
-        "invariant_files": 4,
+        "invariant_files": 6,
         "regression_files": 0,
-        "total_files": 7,
-        "total_tests": 45,
+        "total_files": 9,
+        "total_tests": 55,
         "mislabeled_files": 0,
         "mapped_routines": 0,
         "listed_oracle_routines": 0,
@@ -1704,7 +1704,7 @@
         "invariant_files": 45,
         "regression_files": 1,
         "total_files": 48,
-        "total_tests": 482,
+        "total_tests": 483,
         "mislabeled_files": 0,
         "mapped_routines": 0,
         "listed_oracle_routines": 0,
@@ -2059,18 +2059,8 @@
         "draft": false
       },
       {
-        "number": 779,
-        "title": "star: ccsn_IIp fallback controls (remove_fallback_at_each_step and friends) (A2)",
-        "draft": false
-      },
-      {
-        "number": 780,
-        "title": "star: split_burn_big_net and conserve_angular_momentum step-driver fixes (A1, batch 3)",
-        "draft": false
-      },
-      {
-        "number": 786,
-        "title": "net: approx21 dfdy ineut/iprot rows in upstream's left-to-right order (#735, A1 zams_to_cc_80)",
+        "number": 792,
+        "title": "star/binary: rotation and tidal departures from double_bh and high_rot_darkening, with the w_div_wc port (A-rotation)",
         "draft": false
       }
     ],
@@ -4751,6 +4741,19 @@
     {
       "date_utc": "2026-11-28",
       "commit": "cd468dbb",
+      "event": "main merge",
+      "engine_ported_pct": "31.1",
+      "all_verified_pct": "1.1",
+      "cases_passing": "63",
+      "rust_cov_pct": "77.0",
+      "python_cov_pct": "87.8",
+      "closed_140": "35",
+      "total_140": "56",
+      "deferred_169": "103"
+    },
+    {
+      "date_utc": "2026-11-28",
+      "commit": "a72705b9",
       "event": "main merge",
       "engine_ported_pct": "31.1",
       "all_verified_pct": "1.1",

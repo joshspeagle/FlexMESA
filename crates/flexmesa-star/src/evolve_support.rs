@@ -404,6 +404,10 @@ pub fn apply_step_pre_physics_with_extras(
     model.aux.mixing.okay_to_set_mixing_info = true;
     model.aux.mixing.have_new_cz_bdy_info = false;
     model.aux.phase_sep_mixing_mass = -1.0;
+    // Upstream copies these two `*_old` values once per step, in
+    // `new_generation` (`star/private/evolve_support.f90:104-105`), and
+    // restores them in `set_current_to_old` (`evolve_support.f90:177-178`);
+    // copying them here on every try, after the mass change, is issue #777.
     model.aux.mixing.gradt_excess_alpha_old =
         model.aux.mixing.gradt_excess_alpha;
     model.aux.mixing.crystal_core_boundary_mass_old =
@@ -833,6 +837,78 @@ pub fn set_vars_for_new_try(model: &mut StarModel) -> Result<(), StarError> {
     Ok(())
 }
 
+/// The two calls of `set_start_of_step_info` in a step
+/// (`star/private/evolve.f90:1757-1800`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum StartOfStepCall {
+    /// `set_start_of_step_info(s, 'before do_mesh')` in
+    /// `prepare_for_new_step` (`star/private/evolve.f90:1884`), before
+    /// `new_generation`, with `have_new_generation = .false.`
+    /// (`evolve.f90:377`).
+    BeforeDoMesh,
+    /// `set_start_of_step_info(s, 'after prepare_for_new_try')` on every try
+    /// (`star/private/evolve.f90:409`), after `set_current_to_old`.
+    AfterPrepareForNewTry,
+}
+
+/// `set_start_of_step_info` (`star/private/evolve.f90:1757-1800`), in
+/// upstream order.
+///
+/// Without RSP: `set_vars_if_needed` (`:1768-1769`), here
+/// [`set_vars_for_new_step`] or [`set_vars_for_new_try`] for the
+/// `have_new_generation` of each call; `edv = 0` (`:1771`);
+/// `set_luminosity_by_category` and `do_report` (`:1772, 1774`), whose
+/// results `FlexMESA` evaluates on demand from the model arrays
+/// (`report_utils`, `eval_lum_by_category_erg_s`), so no stored state
+/// corresponds to them; and `total_angular_momentum` (`:1773`), stored for
+/// `new_generation` to copy into `total_angular_momentum_old`
+/// (`evolve_support.f90:93`). `do_report` does not set the `power_*` values
+/// that `new_generation` copies (`evolve_support.f90:94-98`): those come
+/// from `set_power_info` at the end of the previous step (`evolve.f90:715`,
+/// `report.f90:54-136`).
+///
+/// Then `starting_T_center` and `prev_Ledd = eval_Ledd` (`:1784, 1787`).
+/// `surf_r_equatorial`, `surf_csound` and `surf_rho` (`:1779-1786`) have
+/// no counterpart: nothing in MESA 26.4.1 reads them.
+///
+/// Last, without RSP, `set_gradT_excess_alpha` (`:1790-1793`), for
+/// [`StartOfStepCall::BeforeDoMesh`] only. The try's call runs it later, in
+/// [`apply_step_pre_physics_with_extras`], after the mass change
+/// (issue #777).
+///
+/// # Errors
+///
+/// Returns the [`StarError`] of the `set_vars` call.
+pub fn set_start_of_step_info(
+    model: &mut StarModel,
+    call: StartOfStepCall,
+) -> Result<(), StarError> {
+    if !model.controls.rsp_flag {
+        match call {
+            StartOfStepCall::BeforeDoMesh => set_vars_for_new_step(model)?,
+            StartOfStepCall::AfterPrepareForNewTry => {
+                set_vars_for_new_try(model)?;
+            }
+        }
+        // `s% edv(1:s% species, 1:s% nz) = 0` (`evolve.f90:1771`).
+        model.aux.edv.fill(0.0);
+        // `evolve.f90:1773`.
+        model.aux.step_hist.total_angular_momentum =
+            Some(crate::hydro_rotation::total_angular_momentum(model));
+    }
+    // `evolve.f90:1784, 1787`.
+    if model.nz > 0 {
+        model.aux.step_hist.starting_t_center = Some(model.t[model.nz - 1]);
+        model.aux.step_hist.prev_ledd =
+            Some(crate::report_utils::eval_ledd_erg_s(model));
+    }
+    if !model.controls.rsp_flag && call == StartOfStepCall::BeforeDoMesh {
+        // `evolve.f90:1790-1793`.
+        crate::mix_info::set_gradt_excess_alpha(model);
+    }
+    Ok(())
+}
+
 /// Executes pre-step adaptive remeshing (`set_start_of_step_info(s,
 /// 'before do_mesh')` and `do_mesh` in
 /// `star/private/evolve.f90:1882-1889, 1961-1989`), returning
@@ -854,6 +930,9 @@ pub fn remesh_star_before_step(
             },
         );
     let min_remesh_dt = mw.remesh_dt_limit;
+    // `remesh` returns when `s% dt < s% remesh_dt_limit`
+    // (`star/private/adjust_mesh.f90:99`); `remesh_split_merge` has no such
+    // check, but this gate also skips it (issue #778).
     let dt_remesh_ok = dt_prev <= 0.0 || dt_prev >= min_remesh_dt;
     let allow_first =
         model.controls.rsp_flag || !model.doing_first_model_of_run;
@@ -862,22 +941,17 @@ pub fn remesh_star_before_step(
         return Ok((0, 0, None));
     }
     // `set_start_of_step_info(s, 'before do_mesh')`, called before `do_mesh`
-    // checks its own conditions (`star/private/evolve.f90:1882-1885`).
-    // Without RSP it starts with `set_vars_if_needed`
-    // (`evolve.f90:1768-1769`), here with `have_new_generation = .false.`
-    // (`evolve.f90:377`), and ends with `set_gradT_excess_alpha`
+    // checks its own conditions (`star/private/evolve.f90:1882-1885`). Two
+    // of its values outlive the remesh: `new_generation` stores its
+    // `total_angular_momentum` (`evolve.f90:1773`), on the mesh before
+    // `do_mesh`, as `total_angular_momentum_old`
+    // (`evolve_support.f90:93`), and its `set_gradT_excess_alpha`
     // (`evolve.f90:1790-1793`), which smooths against the
-    // `gradT_excess_alpha_old` of the previous `new_generation`; the
-    // `new_generation` of this step then stores the result as
-    // `gradT_excess_alpha_old` (`evolve_support.f90:104`). Its other values
-    // (`edv`, `do_report`, the surface and centre start values and
-    // `prev_Ledd`, `evolve.f90:1771-1788`) are set again by the
-    // `set_start_of_step_info` of every try (`evolve.f90:409`) before they
-    // are read.
-    if !model.controls.rsp_flag {
-        set_vars_for_new_step(model)?;
-        crate::mix_info::set_gradt_excess_alpha(model);
-    }
+    // `gradT_excess_alpha_old` of the previous `new_generation`, as
+    // `gradT_excess_alpha_old` (`evolve_support.f90:104`). The try's
+    // `set_start_of_step_info` (`evolve.f90:409`) sets `edv`,
+    // `starting_T_center` and `prev_Ledd` again before they are read.
+    set_start_of_step_info(model, StartOfStepCall::BeforeDoMesh)?;
     // `do_mesh` returns without remeshing while the mesh is held after a
     // retry, and otherwise sets `need_to_setvars = .true.` before remeshing
     // (`evolve.f90:1971-1973`).

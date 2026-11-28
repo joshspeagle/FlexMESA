@@ -2,23 +2,30 @@
 
 # GYRE and ADIPLS: every captured call, bit for bit (G1)
 
+## Scope
+
+This table covers the GYRE and ADIPLS calls MESA made, replayed through the FlexMESA ports **given MESA's captured inputs** (MESA's own pulsation files for GYRE, MESA's own AMDL arrays and call controls for ADIPLS). It does not cover the cases end to end: GYRE and ADIPLS fed by FlexMESA's own star model (G14) are not measured. `--check` only re-renders this file from the committed .json; nothing is replayed in CI.
+
+## Provenance
+
 - **Generator:** `scripts/audit/gyre_adipls_measurement.py`, with `FLEXMESA_REQUIRE_ZERO_SKIPS=1`.
-- **MESA:** 26.4.1 (`c8c202662922`), SDK `x86_64-linux-26.6.1`.
-- **GYRE captures:** `pulse_tap` of bundle `mesa-histories-v1` (2026-11-16); `modes.tsv` sha256 `fast_from_file` `eb3bfd27d41f`, `gyre_in_mesa_wd` `8220103a179d`.
-- **ADIPLS captures:** A0 glue-tap captures (adipls_oracles/run_mesa_captures.sh); sha256 `example_astero/a0tap/calls.tsv` `15169eecfec5`, `example_astero/a0tap/modes.tsv` `5247bbe845cc`, `fast_scan_grid/a0tap/calls.tsv` `0a07cdce353f`, `fast_scan_grid/a0tap/modes.tsv` `780366d6868b`, `fast_simplex/a0tap/calls.tsv` `03d5fde8db16`, `fast_simplex/a0tap/modes.tsv` `a146dd0059b6`.
-- **FlexMESA:** `12c7627124c0`.
+- **GYRE provenance** (from the `PROVENANCE.json` of bundle `mesa-histories-v1`, 2026-11-16): MESA 26.4.1 (`c8c202662922`), SDK `x86_64-linux-26.6.1`, compiler GNU Fortran (GCC) 15.2.0, math backend CRMATH (MESASDK_MATH_SLOT=crmath: libcrmath + libcrlibm + math-slots/crmath BLAS/LAPACK), `OMP_NUM_THREADS=4`; `pulse_tap/modes.tsv` sha256 `fast_from_file` `eb3bfd27d41f`, `gyre_in_mesa_wd` `8220103a179d`.
+- **ADIPLS provenance** (from `PROVENANCE.toml` next to the captures, 2026-11-28): MESA 26.4.1 (`c8c202662922`), SDK `x86_64-linux-26.6.1`, compiler GNU Fortran (GCC) 15.2.0 (output of `mesasdk-26.6.1/bin/gfortran --version | head -1` taken after the runs from the same SDK install; the math backend (MESASDK_MATH_SLOT) used by the capture runs was not recorded); recipe `benchmarks/fortran_mesa/adipls_oracles/build_mesa_overlay.sh` then `benchmarks/fortran_mesa/adipls_oracles/run_mesa_captures.sh <case>` with `OMP_NUM_THREADS=4`, `MESA_SKIP_OPTIONAL=t`; sha256 `astero_adipls` calls `1f4ee739f5e4` modes `36b2d09b9e70`, `example_astero` calls `15169eecfec5` modes `5247bbe845cc`, `fast_scan_grid` calls `0a07cdce353f` modes `780366d6868b`, `fast_simplex` calls `03d5fde8db16` modes `a146dd0059b6`, `surface_effects` calls `cc8a0da3c1eb` modes `77b6e49a5b4e`.
+- **FlexMESA:** `8b97adbe6a0f` with uncommitted crate changes.
 
 A call is one `get_modes(l)` (GYRE) or one per-model `adipls` call (ADIPLS). A call is fully bit-identical when it returns the same number of modes as MESA and every compared quantity of every mode has MESA's 64 bits. ULP distances are over binary64 bit patterns; for integer quantities the column gives the absolute difference.
 
 ## Per case
 
-| Case | Code | Calls | Bit-identical calls | Mode-count mismatches | Errors | Modes (MESA / FlexMESA) | First differing record |
-| :--- | :--- | ---: | ---: | ---: | ---: | :--- | :--- |
-| `astero/fast_from_file` | GYRE | 702 | 702 | 0 | 0 | 5,508 / 5,508 | none |
-| `star/gyre_in_mesa_wd` | GYRE | 52 | 52 | 0 | 0 | 413 / 413 | none |
-| `astero/example_astero` | ADIPLS | 65 | 65 | 0 | 0 | 1,079 / 1,079 | none |
-| `astero/fast_scan_grid` | ADIPLS | 1,107 | 1,107 | 0 | 0 | 16,301 / 16,301 | none |
-| `astero/fast_simplex` | ADIPLS | 979 | 979 | 0 | 0 | 9,779 / 9,779 | none |
+| Case | Code | Calls | Bit-identical calls | Mode-count mismatches | Errors | Control-input mismatches | Modes (MESA / FlexMESA) | First differing record |
+| :--- | :--- | ---: | ---: | ---: | ---: | ---: | :--- | :--- |
+| `astero/fast_from_file` | GYRE | 702 | 702 | 0 | 0 | not checked | 5,508 / 5,508 | none |
+| `star/gyre_in_mesa_wd` | GYRE | 52 | 52 | 0 | 0 | not checked | 413 / 413 | none |
+| `astero/example_astero` | ADIPLS | 65 | 65 | 0 | 0 | 0 | 1,079 / 1,079 | none |
+| `astero/fast_scan_grid` | ADIPLS | 1,107 | 1,107 | 0 | 0 | 0 | 16,301 / 16,301 | none |
+| `astero/fast_simplex` | ADIPLS | 979 | 979 | 0 | 0 | 0 | 9,779 / 9,779 | none |
+| `astero/astero_adipls` | ADIPLS | 10 | 10 | 0 | 0 | 0 | 92 / 92 | none |
+| `astero/surface_effects` | ADIPLS | 4 | 4 | 0 | 0 | 0 | 110 / 110 | none |
 
 ## Per quantity
 
@@ -66,3 +73,32 @@ Records compared are the modes present in both MESA and FlexMESA for a call (tim
 | `astero/fast_simplex` | `obs_st(1:10)` | 97,790 | 97,790 | 0 | 0 | 0 |  |
 | `astero/fast_simplex` | `csummm(1:38)` | 371,602 | 371,602 | 0 | 0 | 0 |  |
 | `astero/fast_simplex` | `csummm(39:50)` | 117,348 | 117,348 | 0 | 0 | 0 |  |
+| `astero/astero_adipls` | `degree` | 92 | 92 | 0 | 0 | 0 |  |
+| `astero/astero_adipls` | `order` | 92 | 92 | 0 | 0 | 0 |  |
+| `astero/astero_adipls` | `em` | 92 | 92 | 0 | 0 | 0 |  |
+| `astero/astero_adipls` | `cyclic_freq_uHz` | 92 | 92 | 0 | 0 | 0 |  |
+| `astero/astero_adipls` | `inertia` | 92 | 92 | 0 | 0 | 0 |  |
+| `astero/astero_adipls` | `obs_st(1:10)` | 920 | 920 | 0 | 0 | 0 |  |
+| `astero/astero_adipls` | `csummm(1:38)` | 3,496 | 3,496 | 0 | 0 | 0 |  |
+| `astero/astero_adipls` | `csummm(39:50)` | 1,104 | 1,104 | 0 | 0 | 0 |  |
+| `astero/surface_effects` | `degree` | 110 | 110 | 0 | 0 | 0 |  |
+| `astero/surface_effects` | `order` | 110 | 110 | 0 | 0 | 0 |  |
+| `astero/surface_effects` | `em` | 110 | 110 | 0 | 0 | 0 |  |
+| `astero/surface_effects` | `cyclic_freq_uHz` | 110 | 110 | 0 | 0 | 0 |  |
+| `astero/surface_effects` | `inertia` | 110 | 110 | 0 | 0 | 0 |  |
+| `astero/surface_effects` | `obs_st(1:10)` | 1,100 | 1,100 | 0 | 0 | 0 |  |
+| `astero/surface_effects` | `csummm(1:38)` | 4,180 | 4,180 | 0 | 0 | 0 |  |
+| `astero/surface_effects` | `csummm(39:50)` | 1,320 | 1,320 | 0 | 0 | 0 |  |
+
+## What the table does not show
+
+- **Zero-mode calls.** GYRE: the captured call list is rebuilt from `modes.tsv`, so a `get_modes` call that returned no modes has no row and is not replayed; the bundle holds no separate call list, so how many such calls MESA made is not known. ADIPLS: the call list is `calls.tsv` (one line per call), so every call is replayed; calls in `calls.tsv` with no row in `modes.tsv`: `astero_adipls` 0 of 10, `example_astero` 0 of 65, `fast_scan_grid` 0 of 1,107, `fast_simplex` 0 of 979, `surface_effects` 0 of 4.
+- **GYRE growth rates are zero in MESA's records.** Records with nonzero `growth_rate_rad_s` in `modes.tsv`: `astero/fast_from_file` 0 of 5,508, `star/gyre_in_mesa_wd` 0 of 413. The 0 ULP match of the two growth-rate rows therefore does not test a nonzero value.
+- **GYRE `m` is not compared.** Records with `m` other than 0 in `modes.tsv`: `astero/fast_from_file` 0, `star/gyre_in_mesa_wd` 0.
+- **ADIPLS control inputs.** The 14 controls `set_adipls_controls` writes are taken from the captured call row. The remaining captured inputs (`dfsig1`, `dfsig2`, `eltrw1/2`, `sgtrw1/2`, `nsig1`, `nsig2`, `istsig`, `inomd1`) come from the pruned ADIPLS input; the driver compares them with the captured row of every call (column "Control-input mismatches" above).
+
+## Cases with GYRE or ADIPLS calls that are not in the table
+
+- `astero/fast_newuoa` reaches only `init_gyre` (no `get_modes` call, `nl = 0`), so there is no call to replay.
+- `star/rsp_check_2nd_crossing` makes no GYRE or ADIPLS call.
+- `astero/astero_adipls` (ADIPLS through the MESA astero module) and `astero/surface_effects` (surface-effect corrections applied to ADIPLS frequencies) are ADIPLS-calling cases outside the seven class-I cases; they are in the table, replayed like the others.

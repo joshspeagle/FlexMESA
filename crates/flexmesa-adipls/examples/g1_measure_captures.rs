@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Package G1 measurement driver: replay every per-model ADIPLS call that
-//! MESA 26.4.1 made in `astero/{example_astero,fast_scan_grid,fast_simplex}`
-//! (the A0 glue-tap captures `<case>/a0tap/{calls.tsv,modes.tsv,*.amdl.bin}`
+//! MESA 26.4.1 made in `astero/{example_astero,fast_scan_grid,fast_simplex,
+//! astero_adipls,surface_effects}` (the A0 glue-tap captures `<case>/a0tap/{calls.tsv,modes.tsv,*.amdl.bin}`
 //! under `FLEXMESA_ADIPLS_CAPTURES`) through [`AdiplsSolver::run_call`] and
 //! count, per call and per quantity, the records that match MESA at 0 ULP.
 //!
@@ -17,7 +17,14 @@
 //! and are not part of any fetchable bundle).
 //!
 //! Usage: `cargo run --profile ci -p flexmesa-adipls --example
-//! g1_measure_captures [-- <case> ...]` (default: the three cases above).
+//! g1_measure_captures [-- <case> ...]` (default: the five cases above).
+//!
+//! The 14 controls `set_adipls_controls` writes come from the captured call
+//! row. The other captured control inputs (`dfsig1`, `dfsig2`, `eltrw1/2`,
+//! `sgtrw1/2`, `nsig1`, `nsig2`, `istsig`, `inomd1`) come from the pruned
+//! input; the driver compares them with the captured row of every call and
+//! reports the number of calls where any differs
+//! (`control_input_mismatch_calls`).
 
 #![forbid(unsafe_code)]
 #![allow(
@@ -63,8 +70,13 @@ mod.osc.cst.int.out
 ,,,,,-5000,100,,,,,,,,,,,,,,,,,,,,,,,,
 ";
 
-const DEFAULT_CASES: [&str; 3] =
-    ["example_astero", "fast_scan_grid", "fast_simplex"];
+const DEFAULT_CASES: [&str; 5] = [
+    "example_astero",
+    "fast_scan_grid",
+    "fast_simplex",
+    "astero_adipls",
+    "surface_effects",
+];
 
 /// Quantity groups: `(name, is_integer_or_raw_bits)`.
 const QUANTITIES: [(&str, bool); 8] = [
@@ -96,6 +108,11 @@ struct CallRow {
     nprtkr: i32,
     igm1kr: i32,
     npgmkr: i32,
+    /// Captured `para_dfsig1, para_dfsig2, para_eltrw1, para_eltrw2,
+    /// para_sgtrw1, para_sgtrw2` (bits).
+    unreplayed_reals: [u64; 6],
+    /// Captured `ipara_nsig1, nsig2, istsig, inomd1`.
+    unreplayed_ints: [i32; 4],
 }
 
 struct ExpectedMode {
@@ -152,6 +169,8 @@ fn read_calls(path: &Path) -> Vec<CallRow> {
             nprtkr: pi(31),
             igm1kr: pi(32),
             npgmkr: pi(33),
+            unreplayed_reals: [13, 14, 18, 19, 20, 21].map(|k| hex_u64(c[k])),
+            unreplayed_ints: [23, 24, 27, 28].map(pi),
         });
     }
     out
@@ -302,6 +321,7 @@ fn measure_case(
     let mut calls_identical = 0usize;
     let mut calls_count_mismatch = 0usize;
     let mut calls_error = 0usize;
+    let mut control_mismatch = 0usize;
     let mut first_call: Option<String> = None;
     let mut n_got = 0usize;
     let mut cached = String::new();
@@ -333,6 +353,18 @@ fn measure_case(
             row.igm1kr,
             row.npgmkr,
         );
+        let cp = &controls.cadr_param;
+        let ci = &controls.cadi_param;
+        let used_reals = [
+            cp.dfsig1, cp.dfsig2, cp.eltrw1, cp.eltrw2, cp.sgtrw1, cp.sgtrw2,
+        ]
+        .map(f64::to_bits);
+        let used_ints = [ci.nsig1, ci.nsig2, ci.istsig, ci.inomd1];
+        if used_reals != row.unreplayed_reals
+            || used_ints != row.unreplayed_ints
+        {
+            control_mismatch += 1;
+        }
         let exp: Vec<&ExpectedMode> =
             want.iter().filter(|m| m.call_id == row.call_id).collect();
         let tag = format!("call {}", row.call_id);
@@ -459,7 +491,8 @@ fn measure_case(
         "{{\"case\":{},\"code\":\"ADIPLS\",\"status\":\"measured\",\
          \"calls\":{},\"calls_identical\":{calls_identical},\
          \"calls_mode_count_mismatch\":{calls_count_mismatch},\
-         \"calls_error\":{calls_error},\"modes_mesa\":{},\
+         \"calls_error\":{calls_error},\
+         \"control_input_mismatch_calls\":{control_mismatch},\"modes_mesa\":{},\
          \"modes_flexmesa\":{n_got},\"first_differing_call\":{},\
          \"quantities\":[{}]}}",
         json_str(&format!("astero/{case}")),

@@ -447,7 +447,7 @@
         "pct_ported": 0.0,
         "pct_verified": 0.0,
         "rust_lines": 0,
-        "python_jax_lines": 12095
+        "python_jax_lines": 12490
       }
     ],
     "plotting_panels": {
@@ -1299,14 +1299,14 @@
     "unlinked_locations": []
   },
   "test_taxonomy": {
-    "total_files": 341,
-    "total_tests": 2096,
+    "total_files": 342,
+    "total_tests": 2106,
     "by_kind": {
       "oracle": {
         "files": 134
       },
       "invariant": {
-        "files": 205
+        "files": 206
       },
       "regression": {
         "files": 2
@@ -1318,8 +1318,8 @@
         "tests": 1222
       },
       "python": {
-        "files": 104,
-        "tests": 874
+        "files": 105,
+        "tests": 884
       }
     },
     "mislabeled_count": 2,
@@ -1689,10 +1689,10 @@
       {
         "module": "plotting",
         "oracle_files": 0,
-        "invariant_files": 3,
+        "invariant_files": 4,
         "regression_files": 0,
-        "total_files": 3,
-        "total_tests": 35,
+        "total_files": 4,
+        "total_tests": 45,
         "mislabeled_files": 0,
         "mapped_routines": 0,
         "listed_oracle_routines": 0,
@@ -2069,8 +2069,8 @@
         "draft": false
       },
       {
-        "number": 783,
-        "title": "plotting: pgstar panel inventory of the test inlists and a case panel renderer (D1)",
+        "number": 784,
+        "title": "harness: --enforce-step-counts fails closed on missing or differently staged step counts (I1)",
         "draft": false
       }
     ],
@@ -4712,6 +4712,19 @@
     {
       "date_utc": "2026-11-28",
       "commit": "b20319d7",
+      "event": "main merge",
+      "engine_ported_pct": "31.1",
+      "all_verified_pct": "1.1",
+      "cases_passing": "63",
+      "rust_cov_pct": "77.0",
+      "python_cov_pct": "87.8",
+      "closed_140": "35",
+      "total_140": "56",
+      "deferred_169": "103"
+    },
+    {
+      "date_utc": "2026-11-28",
+      "commit": "190d0323",
       "event": "main merge",
       "engine_ported_pct": "31.1",
       "all_verified_pct": "1.1",

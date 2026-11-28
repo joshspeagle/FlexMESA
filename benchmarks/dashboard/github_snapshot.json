@@ -355,8 +355,8 @@
       "draft": false
     },
     {
-      "number": 783,
-      "title": "plotting: pgstar panel inventory of the test inlists and a case panel renderer (D1)",
+      "number": 784,
+      "title": "harness: --enforce-step-counts fails closed on missing or differently staged step counts (I1)",
       "draft": false
     }
   ],

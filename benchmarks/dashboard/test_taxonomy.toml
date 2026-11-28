@@ -798,6 +798,18 @@ kind = "oracle"
 provenance = "mesa-module-hex-v1.tar.zst bundle (MESA 26.4.1 kap IEEE-754 hex outputs)"
 
 [[tests]]
+path = "crates/flexmesa-math/tests/glibc_exp_pow_vectors.rs"
+language = "rust"
+module = "math"
+kind = "invariant"
+
+[[tests]]
+path = "crates/flexmesa-math/tests/glibc_log_vectors.rs"
+language = "rust"
+module = "math"
+kind = "invariant"
+
+[[tests]]
 path = "crates/flexmesa-math/tests/math_tests.rs"
 language = "rust"
 module = "math"

@@ -191,23 +191,6 @@ fn load_module_hex_rows(path: &Path) -> Vec<HexRow> {
     rows
 }
 
-/// The 8 rows out of 234 in `colors/exact_tested_values.tsv` where `Strict`
-/// `crlibm::log10_rn` differs by 1-2 ULP from MESA `26.4.1`'s glibc `libm`
-/// `log10` (`colors/private/synthetic.f90:111` omits `use math_lib`; tracked
-/// in `#198`).
-///
-/// Tuple fields: `(tsv_row_idx, label, crlibm_exact_bits, max_expected_ulp)`.
-const LOG10_CRLIBM_GAPS: [(usize, &str, u64, u64); 8] = [
-    (6, "J", 0x400d_3c59_0bb4_5389, 1), // Group 1 solar (#198)
-    (47, "I", 0x4010_519d_ad18_55c5, 1), // Group 2a [M/H]=-1.0 (#198)
-    (59, "J", 0x400d_3c59_0bb4_5389, 1), // Group 2a [M/H]=0.0 solar (#198)
-    (71, "M", 0x400a_4f6a_8a72_a45e, 1), // Group 2a [M/H]=0.5 (#198)
-    (83, "R", 0x4011_30c2_1c09_e0ac, 1), // Group 2b logg=1.0 (#198)
-    (92, "J", 0x400d_313a_9ec8_fe1f, 1), // Group 2b logg=2.5 (#198)
-    (104, "M", 0x400a_3bfe_241f_8fed, 1), // Group 2b logg=4.0 (#198)
-    (114, "J", 0x400d_3877_4afd_f3d2, 2), // Group 2b logg=5.0 (#198)
-];
-
 #[derive(Default)]
 struct CheckStats {
     checked: usize,
@@ -232,29 +215,6 @@ fn check_row(
     let ulp = ulp_distance(actual, row.raw_bits);
     stats.checked += 1;
     stats.max_ulp = stats.max_ulp.max(ulp);
-    if let Some(&(_, gap_label, crlibm_bits, max_expected_ulp)) =
-        LOG10_CRLIBM_GAPS.iter().find(|&&(r, ..)| r == idx)
-    {
-        if row.label != gap_label
-            || actual.to_bits() != crlibm_bits
-            || ulp == 0
-            || ulp > max_expected_ulp
-        {
-            stats.failures.push(format!(
-                "row {idx} (record {}, val {}, {}, `{}` #198 gap): \
-                 got {:#018x} ({actual:.17e}), expected crlibm {:#018x}, \
-                 mesa {:#018x}, ulp={ulp} (max {max_expected_ulp})",
-                row.record_idx,
-                row.val_idx,
-                row.src_loc,
-                row.label,
-                actual.to_bits(),
-                crlibm_bits,
-                row.raw_bits,
-            ));
-        }
-        return;
-    }
     if ulp == 0 {
         stats.zeros += 1;
     } else {
@@ -276,24 +236,22 @@ fn check_row(
 #[test]
 fn test_solar_eval_colors_strict_bit_exact_hex() {
     // Upstream MESA `26.4.1` outputs (`colors/test/src/test_colors.f90:183-197`).
-    // All 9 non-`J` columns match at 0 ULP; `J` uses exact `crlibm::log10_rn`
-    // (`0x400d_3c59_0bb4_5389`, 1 ULP from MESA's
-    // `colors/private/synthetic.f90:111` un-imported glibc `libm` `log10`, #198).
+    // All 10 columns match at 0 ULP. `J` goes through
+    // `colors/private/synthetic.f90:111`, which calls the platform `log10`
+    // (#198); strict mode reproduces glibc 2.39's (`DECISIONS #82`), where
+    // `crlibm::log10_rn` gave `0x400d_3c59_0bb4_5389`, 1 ULP away.
     let mesa_expected: [u64; NUM_COLORS_OUT] = [
         0x4030_3bd9_4058_0275, // Mag_bol
         0x3e95_8a80_b289_f0bc, // Flux_bol
         0x3f88_9b5f_2f5a_6e1e, // Interp_rad
         0x4015_bb38_2edc_bf58, // B
         0x4010_18f2_ad65_6265, // I
-        // J: MESA glibc `libm` (`crlibm::log10_rn` = 0x400d_3c59_0bb4_5389)
-        0x400d_3c59_0bb4_538a,
+        0x400d_3c59_0bb4_538a, // J
         0x400a_3c38_2e3e_8e42, // M
         0x4011_5437_5640_16fe, // R
         0x4016_231d_a7c6_9e08, // U
         0x4013_1ba0_f14c_7a97, // V
     ];
-    let solar_j_crlibm_bits: u64 = 0x400d_3c59_0bb4_5389;
-
     let cube = builtin_sed_cube();
     with_numerics_mode(NumericsMode::Strict, || {
         let got = cube
@@ -313,17 +271,7 @@ fn test_solar_eval_colors_strict_bit_exact_hex() {
             got.iter().zip(mesa_expected.iter()).enumerate()
         {
             let got_bits = val.to_bits();
-            if idx == 5 {
-                let mesa_ulp = ulp_distance(val, mesa_bits);
-                if got_bits != solar_j_crlibm_bits || mesa_ulp != 1 {
-                    mismatches.push(format!(
-                        "{}: got 0x{got_bits:016x} ({val:.17e}), \
-                         expected crlibm 0x{solar_j_crlibm_bits:016x} \
-                         (mesa_ulp={mesa_ulp} vs 0x{mesa_bits:016x})",
-                        COLOR_COLUMN_NAMES[idx],
-                    ));
-                }
-            } else if got_bits != mesa_bits {
+            if got_bits != mesa_bits {
                 mismatches.push(format!(
                     "{}: got 0x{got_bits:016x} ({val:.17e}), \
                      expected 0x{mesa_bits:016x} ({:.17e}), ulp={}",
@@ -549,21 +497,14 @@ fn test_colors_all_234_module_hex_zero_ulp() {
             stats.checked,
             stats.failures.join("\n")
         );
+        // All 234 rows at 0 ULP. The 8 `log10` rows (6, 47, 59, 71, 83, 92,
+        // 104, 114) differed by 1 to 2 ULP under `crlibm::log10_rn` and match
+        // through the glibc 2.39 transcription (#198, `DECISIONS #82`).
         assert_eq!(
-            stats.zeros, 226,
-            "expected 226/234 rows at 0 ULP, got {}/{}",
+            stats.zeros, 234,
+            "expected 234/234 rows at 0 ULP, got {}/{}",
             stats.zeros, stats.checked
         );
-        assert_eq!(
-            stats.checked - stats.zeros,
-            LOG10_CRLIBM_GAPS.len(),
-            "expected exactly {} #198 crlibm::log10_rn gap rows",
-            LOG10_CRLIBM_GAPS.len()
-        );
-        assert!(
-            stats.max_ulp <= 2,
-            "expected max_ulp <= 2 across all 234 rows, got {}",
-            stats.max_ulp
-        );
+        assert_eq!(stats.max_ulp, 0, "expected max_ulp = 0 across all rows");
     });
 }

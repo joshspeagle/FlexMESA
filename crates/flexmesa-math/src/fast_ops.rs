@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Isolated `std` `f64` platform math operations used exclusively by
-//! [`crate::NumericsMode::Fast`].
+//! Isolated `std` `f64` platform math operations used by
+//! [`crate::NumericsMode::Fast`], plus the one fused multiply-add that the
+//! strict-mode glibc transcription ([`crate::glibc`]) needs.
 //!
 //! This private module is the **only** source file in `flexmesa-math` permitted
 //! to suppress `clippy::disallowed_methods`.
@@ -9,6 +10,17 @@
 
 #[inline]
 pub(crate) fn mul_add(a: f64, b: f64, c: f64) -> f64 {
+    a.mul_add(b, c)
+}
+
+/// IEEE-754 `fusedMultiplyAdd(a, b, c)`: `a * b + c` with a single rounding.
+///
+/// `f64::mul_add` is specified to round once on every target (a hardware FMA
+/// instruction or a correctly rounded software `fma`), so the result does not
+/// depend on the machine. [`crate::glibc`] uses it to reproduce the `vfmadd`
+/// instructions of glibc's FMA build in both numerics modes (`#198`).
+#[inline]
+pub(crate) fn fused_mul_add(a: f64, b: f64, c: f64) -> f64 {
     a.mul_add(b, c)
 }
 

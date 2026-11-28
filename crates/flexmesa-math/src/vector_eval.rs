@@ -7,11 +7,10 @@ use std::time::Instant;
 
 use crate::{
     acos, acosh, acospi, asin, asinh, asinpi, atan, atan2, atanh, atanpi, cos,
-    cosh, cospi, exp, exp10, expm1, fma, hypot, intrinsic_exp, intrinsic_log,
-    intrinsic_log10, intrinsic_pow, log, log10, log1p, log2, pow, pow2, pow3,
-    pow4, pow5, pow6, pow7, pow8, powi, powi_f90, powm1, safe_log, safe_log10,
-    safe_sqrt, sin, sinh, sinpi, tan, tanh, tanpi, with_numerics_mode,
-    NumericsMode,
+    cosh, cospi, exp, exp10, expm1, fma, hypot, libm_exp, libm_log, libm_log10,
+    libm_pow, log, log10, log1p, log2, pow, pow2, pow3, pow4, pow5, pow6, pow7,
+    pow8, powi, powi_f90, powm1, safe_log, safe_log10, safe_sqrt, sin, sinh,
+    sinpi, tan, tanh, tanpi, with_numerics_mode, NumericsMode,
 };
 
 /// Canonicalize `NaN` bit patterns to IEEE-754 positive quiet `NaN`
@@ -70,9 +69,10 @@ pub fn eval_unary_section(section: &str, x: f64) -> Result<f64, String> {
         "acosh" => acosh(x),
         "asinh" => asinh(x),
         "atanh" => atanh(x),
-        "dlog" => intrinsic_log(x),
-        "dlog10" | "intrinsic_log10" => intrinsic_log10(x),
-        "intrinsic_exp" => intrinsic_exp(x),
+        // The `#198` sites call the glibc transcription (`DECISIONS #82`).
+        "dlog" => libm_log(x),
+        "dlog10" | "intrinsic_log10" => libm_log10(x),
+        "intrinsic_exp" => libm_exp(x),
         other => return Err(format!("unknown unary section: {other}")),
     };
     Ok(val)
@@ -91,7 +91,7 @@ pub fn eval_binary_f64_section(
 ) -> Result<f64, String> {
     let val = match section {
         "pow" => pow(a, b),
-        "intrinsic_pow" => intrinsic_pow(a, b),
+        "intrinsic_pow" => libm_pow(a, b),
         "atan2" | "datan2" => atan2(a, b),
         "hypot" => hypot(a, b),
         other => return Err(format!("unknown binary_f64 section: {other}")),

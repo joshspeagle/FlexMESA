@@ -940,9 +940,11 @@ fn run_inlist_stage_with_logs_inner(
             if model.job.auto_extend_net {
                 crate::extend_net::extend_net(model, &bundle.case_dir)?;
             }
-            // `before_step_loop` (`star/job/run_star_support.f90:596-599`),
+            // `before_step_loop` (`star/job/run_star_support.f90:596-599`).
             // Upstream runs it after `do_remove_surface` (`:585-594`), whose
-            // `remove_surface_*` selectors are not read here.
+            // `remove_surface_*` selectors are not read here: at their
+            // defaults (`star_job.defaults:2287-2299`) every branch is a
+            // no-op, and setting one is an unsupported control.
             if model.job.remove_fallback_at_each_step {
                 crate::remove_center::do_remove_fallback(model, extras)?;
             }

@@ -21,7 +21,11 @@
 //!   directly (`#196`, `#198`, `DECISIONS #23`), [`atan2`] and
 //!   [`intrinsic_log`], [`intrinsic_log10`], [`intrinsic_exp`], and
 //!   [`intrinsic_pow`] route through `crlibm`'s round-to-nearest (`*_rn`) entry
-//!   points. This contract is specified at the bit level so a future pure-Rust
+//!   points, except that the `#198` `log`, `log10`, `exp` and `pow` sites
+//!   call [`libm_log`], [`libm_log10`], [`libm_exp`] and [`libm_pow`], a
+//!   deterministic transcription of the reference
+//!   build's glibc 2.39 ([`glibc`], `DECISIONS #82`, until `v0.2.0`). This
+//!   contract is specified at the bit level so a future pure-Rust
 //!   correctly rounded backend can replace `flexmesa-crlibm-sys` and be
 //!   verified bit for bit against it.
 //! - **[`NumericsMode::Fast`]**: Evaluates Rust `std` `f64` intrinsics and
@@ -32,6 +36,9 @@
 #![forbid(unsafe_code)]
 
 mod fast_ops;
+pub mod glibc;
+mod glibc_exp_pow_data;
+mod glibc_log_data;
 pub mod io;
 pub mod mode;
 pub mod pre_z;
@@ -455,6 +462,38 @@ pub fn intrinsic_log(x: f64) -> f64 {
     }
 }
 
+/// Compute $\ln(x)$ as the MESA `26.4.1` reference build's glibc 2.39 `log`
+/// does ([`glibc::log`]) in [`NumericsMode::Strict`], for the upstream call
+/// sites that bypass `math_lib` into Fortran's `dlog`/`log` intrinsic (`#198`,
+/// `DECISIONS #82`). glibc's `log` is not correctly rounded, so `crlibm`'s
+/// [`intrinsic_log`] differs from the reference build on about 1 in 1,000
+/// arguments near 1. Removed in `v0.2.0`, when the libm pin is lifted.
+#[must_use]
+#[inline]
+pub fn libm_log(x: f64) -> f64 {
+    if is_strict() {
+        glibc::log(x)
+    } else {
+        fast_ops::ln(x)
+    }
+}
+
+/// Compute $\log_{10}(x)$ as the MESA `26.4.1` reference build's glibc 2.39
+/// `log10` does ([`glibc::log10`]) in [`NumericsMode::Strict`], for the
+/// upstream call sites that bypass `math_lib` into Fortran's `dlog10`/`log10`
+/// intrinsic (`#198`, `DECISIONS #82`; `crlibm`'s [`intrinsic_log10`] misses
+/// 16 and 24 of the 10,067 `dlog10` and `intrinsic_log10` reference vectors).
+/// Removed in `v0.2.0`, when the libm pin is lifted.
+#[must_use]
+#[inline]
+pub fn libm_log10(x: f64) -> f64 {
+    if is_strict() {
+        glibc::log10(x)
+    } else {
+        fast_ops::log10(x)
+    }
+}
+
 /// Compute $\log_{10}(x)$ via `crlibm::log10_rn` (round-to-nearest) in
 /// [`NumericsMode::Strict`] for upstream MESA `26.4.1` call sites that bypass
 /// `math_lib` into Fortran's `dlog10`/`log10` intrinsic (`#198`; `99.84%` /
@@ -466,6 +505,36 @@ pub fn intrinsic_log10(x: f64) -> f64 {
         flexmesa_crlibm_sys::log10_rn(x)
     } else {
         fast_ops::log10(x)
+    }
+}
+
+/// Compute $\exp(x)$ as the MESA `26.4.1` reference build's glibc 2.39 `exp`
+/// does ([`glibc::exp`]) in [`NumericsMode::Strict`], for the upstream call
+/// sites that bypass `math_lib` into Fortran's `exp` intrinsic (`#198`,
+/// `DECISIONS #82`). Removed in `v0.2.0`, when the libm pin is lifted.
+#[must_use]
+#[inline]
+pub fn libm_exp(x: f64) -> f64 {
+    if is_strict() {
+        glibc::exp(x)
+    } else {
+        fast_ops::exp(x)
+    }
+}
+
+/// Compute $x^{y}$ as the MESA `26.4.1` reference build's glibc 2.39 `pow`
+/// does ([`glibc::pow`]) in [`NumericsMode::Strict`], for the upstream call
+/// sites where Fortran's `real(dp) ** real(dp)` operator compiles to a `pow`
+/// call (`#198`, `DECISIONS #82`; `crlibm`'s [`intrinsic_pow`] misses 3 of
+/// the 10,294 `intrinsic_pow` reference vectors). Removed in `v0.2.0`, when
+/// the libm pin is lifted.
+#[must_use]
+#[inline]
+pub fn libm_pow(x: f64, y: f64) -> f64 {
+    if is_strict() {
+        glibc::pow(x, y)
+    } else {
+        fast_ops::powf(x, y)
     }
 }
 

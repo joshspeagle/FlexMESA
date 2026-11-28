@@ -158,11 +158,9 @@ fn test_builtin_solar_johnson_history_columns() {
         // Upstream MESA `26.4.1` Group 1 Solar outputs
         // (`colors/test/src/test_colors.f90:183-197`, `mesa-module-hex-v1`
         // `colors/exact_tested_values.tsv` records `6..15`).
-        // In `Strict` mode the 9 non-`J` columns match MESA at 0 ULP, whereas
-        // `J` checks a pinned 1-ULP difference vs MESA (`0x400d_3c59_0bb4_5389`
-        // vs MESA `0x400d_3c59_0bb4_538a`, tracked in `#198` around
-        // `colors/private/synthetic.f90:111`), not agreement with MESA.
-        let pinned_j_diff_bits_198: u64 = 0x400d_3c59_0bb4_5389;
+        // In `Strict` mode all 10 columns match MESA at 0 ULP. `J` goes through
+        // `colors/private/synthetic.f90:111`, the platform `log10` (#198),
+        // which strict mode reproduces from glibc 2.39 (`DECISIONS #82`).
         let expected = [
             ("Mag_bol", 0x4030_3bd9_4058_0275_u64),
             ("Flux_bol", 0x3e95_8a80_b289_f0bc_u64),
@@ -184,19 +182,7 @@ fn test_builtin_solar_johnson_history_columns() {
                 .1
                 .as_f64();
             let got_bits = val.to_bits();
-            if col == "J" {
-                // Pinned 1-ULP difference vs MESA tracked in `#198` (not an
-                // agreement check with MESA).
-                let mesa_ulp = ulp_distance(val, mesa_bits);
-                if got_bits != pinned_j_diff_bits_198 || mesa_ulp != 1 {
-                    mismatches.push(format!(
-                        "{col}: got 0x{got_bits:016x} ({val:.17e}), \
-                         expected pinned #198 diff bits \
-                         0x{pinned_j_diff_bits_198:016x} \
-                         (mesa_ulp={mesa_ulp} vs MESA 0x{mesa_bits:016x})"
-                    ));
-                }
-            } else if got_bits != mesa_bits {
+            if got_bits != mesa_bits {
                 mismatches.push(format!(
                     "{col}: got 0x{got_bits:016x} ({val:.17e}), \
                      expected 0x{mesa_bits:016x} ({:.17e}), ulp={}",

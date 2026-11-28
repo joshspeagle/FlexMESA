@@ -564,28 +564,61 @@ pub(crate) fn approx21_dfdy_heavy(
         2.0 * ratdum[idx.irfe56_aux1]
             - nf * fe56ec_fake_factor * ratdum[idx.irn56ec],
     );
-    let yn2 = y[idx.ineut] * y[idx.ineut];
-    let yp2 = y[idx.iprot] * y[idx.iprot];
-    let d_alf_dn = 2.0 * y[idx.ihe4] * dratdumdy1[idx.iralf1]
-        - 4.0 * y[idx.ineut] * yp2 * ratdum[idx.iralf2]
-        - 2.0 * yn2 * yp2 * dratdumdy1[idx.iralf2];
-    let d_alf_dp = 2.0 * y[idx.ihe4] * dratdumdy2[idx.iralf1]
-        - 4.0 * yn2 * y[idx.iprot] * ratdum[idx.iralf2]
-        - 2.0 * yn2 * yp2 * dratdumdy2[idx.iralf2];
-
+    // The `ineut`/`iprot` entries below are upstream's single expressions
+    // term by term, in upstream's left-to-right order, with no shared
+    // subexpressions (`#735`): hoisting `y(ineut)**2`, `y(iprot)**2` or the
+    // `iralf1`/`iralf2` subtotals changes the rounding of
+    // `dfdy(ineut, ineut)` and its three neighbours.
+    // `net/private/net_approx21.f90:2601-2611`
     set(
         idx.ineut,
         idx.ineut,
         2.0 * y[idx.ife54] * dratdumdy1[idx.ir1f54]
             - 4.0 * y[idx.ife52] * y[idx.ineut] * ratdum[idx.ir2f54]
-            - 2.0 * y[idx.ife52] * yn2 * dratdumdy1[idx.ir2f54]
-            + d_alf_dn
+            - 2.0
+                * y[idx.ife52]
+                * y[idx.ineut]
+                * y[idx.ineut]
+                * dratdumdy1[idx.ir2f54]
+            + 2.0 * y[idx.ihe4] * dratdumdy1[idx.iralf1]
+            - 4.0
+                * y[idx.ineut]
+                * y[idx.iprot]
+                * y[idx.iprot]
+                * ratdum[idx.iralf2]
+            - 2.0
+                * y[idx.ineut]
+                * y[idx.ineut]
+                * y[idx.iprot]
+                * y[idx.iprot]
+                * dratdumdy1[idx.iralf2]
             - ratdum[idx.irnep]
             + 2.0 * y[idx.ife56] * dratdumdy1[idx.irfe56_aux1]
             - 4.0 * y[idx.ife54] * y[idx.ineut] * ratdum[idx.irfe56_aux2]
-            - 2.0 * y[idx.ife54] * yn2 * dratdumdy1[idx.irfe56_aux2],
+            - 2.0
+                * y[idx.ife54]
+                * y[idx.ineut]
+                * y[idx.ineut]
+                * dratdumdy1[idx.irfe56_aux2],
     );
-    set(idx.ineut, idx.iprot, d_alf_dp + ratdum[idx.irpen]);
+    // `net/private/net_approx21.f90:2613-2616`
+    set(
+        idx.ineut,
+        idx.iprot,
+        2.0 * y[idx.ihe4] * dratdumdy2[idx.iralf1]
+            - 4.0
+                * y[idx.ineut]
+                * y[idx.ineut]
+                * y[idx.iprot]
+                * ratdum[idx.iralf2]
+            - 2.0
+                * y[idx.ineut]
+                * y[idx.ineut]
+                * y[idx.iprot]
+                * y[idx.iprot]
+                * dratdumdy2[idx.iralf2]
+            + ratdum[idx.irpen],
+    );
 
     set(
         idx.iprot,
@@ -595,28 +628,75 @@ pub(crate) fn approx21_dfdy_heavy(
             + 2.0 * y[idx.ife54] * ratdum[idx.irfe56_aux4],
     );
     set(idx.iprot, idx.ife52, 2.0 * y[idx.ihe4] * ratdum[idx.ir6f54]);
+    // `net/private/net_approx21.f90:2625-2627` and `:2629`
     set(
         idx.iprot,
         idx.ife54,
-        -2.0 * yp2 * ratdum[idx.ir3f54] - 2.0 * yp2 * ratdum[idx.ir5f54]
+        -2.0 * y[idx.iprot] * y[idx.iprot] * ratdum[idx.ir3f54]
+            - 2.0 * y[idx.iprot] * y[idx.iprot] * ratdum[idx.ir5f54]
             + 2.0 * y[idx.ihe4] * ratdum[idx.irfe56_aux4],
     );
-    set(idx.iprot, idx.ife56, -2.0 * yp2 * ratdum[idx.irfe56_aux3]);
+    set(
+        idx.iprot,
+        idx.ife56,
+        -2.0 * y[idx.iprot] * y[idx.iprot] * ratdum[idx.irfe56_aux3],
+    );
     set(idx.iprot, idx.ini56, 2.0 * ratdum[idx.ir4f54]);
-    set(idx.iprot, idx.ineut, d_alf_dn + ratdum[idx.irnep]);
+    // `net/private/net_approx21.f90:2633-2636`
+    set(
+        idx.iprot,
+        idx.ineut,
+        2.0 * y[idx.ihe4] * dratdumdy1[idx.iralf1]
+            - 4.0
+                * y[idx.ineut]
+                * y[idx.iprot]
+                * y[idx.iprot]
+                * ratdum[idx.iralf2]
+            - 2.0
+                * y[idx.ineut]
+                * y[idx.ineut]
+                * y[idx.iprot]
+                * y[idx.iprot]
+                * dratdumdy1[idx.iralf2]
+            + ratdum[idx.irnep],
+    );
+    // `net/private/net_approx21.f90:2638-2650`
     set(
         idx.iprot,
         idx.iprot,
         -4.0 * y[idx.ife54] * y[idx.iprot] * ratdum[idx.ir3f54]
-            - 2.0 * y[idx.ife54] * yp2 * dratdumdy1[idx.ir3f54]
+            - 2.0
+                * y[idx.ife54]
+                * y[idx.iprot]
+                * y[idx.iprot]
+                * dratdumdy1[idx.ir3f54]
             + 2.0 * y[idx.ini56] * dratdumdy1[idx.ir4f54]
             - 4.0 * y[idx.ife54] * y[idx.iprot] * ratdum[idx.ir5f54]
-            - 2.0 * y[idx.ife54] * yp2 * dratdumdy1[idx.ir5f54]
+            - 2.0
+                * y[idx.ife54]
+                * y[idx.iprot]
+                * y[idx.iprot]
+                * dratdumdy1[idx.ir5f54]
             + 2.0 * y[idx.ihe4] * y[idx.ife52] * dratdumdy1[idx.ir6f54]
-            + d_alf_dp
+            + 2.0 * y[idx.ihe4] * dratdumdy2[idx.iralf1]
+            - 4.0
+                * y[idx.ineut]
+                * y[idx.ineut]
+                * y[idx.iprot]
+                * ratdum[idx.iralf2]
+            - 2.0
+                * y[idx.ineut]
+                * y[idx.ineut]
+                * y[idx.iprot]
+                * y[idx.iprot]
+                * dratdumdy2[idx.iralf2]
             - ratdum[idx.irpen]
             - 4.0 * y[idx.ife56] * y[idx.iprot] * ratdum[idx.irfe56_aux3]
-            - 2.0 * y[idx.ife56] * yp2 * dratdumdy1[idx.irfe56_aux3]
+            - 2.0
+                * y[idx.ife56]
+                * y[idx.iprot]
+                * y[idx.iprot]
+                * dratdumdy1[idx.irfe56_aux3]
             + 2.0 * y[idx.ihe4] * y[idx.ife54] * dratdumdy1[idx.irfe56_aux4],
     );
 }

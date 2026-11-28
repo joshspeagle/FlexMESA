@@ -290,7 +290,9 @@ pub(crate) fn timestep_controller_with_extras(
             check_dx_limits(
                 model,
                 skip_hard_limit,
-                &ctx.mix_bdy_q,
+                ctx.num_mix_boundaries,
+                ctx.mix_bdy_loc,
+                ctx.mix_bdy_q,
                 ctx.log_max_t,
             )
             .map(|(dx, dx_div_x)| {

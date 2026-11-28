@@ -848,10 +848,17 @@ fn set_star_overshoot_control_scalars(
     Ok(())
 }
 
+/// `s% total_angular_momentum_old`: the value `new_generation` stored
+/// (`star/private/evolve_support.f90:93`), which is on the mesh before
+/// `do_mesh` (`star/private/evolve.f90:1773, 1884`). Before the first
+/// `new_generation` it is rebuilt from the `*_old` arrays.
 #[allow(clippy::manual_midpoint)]
 fn eval_total_angular_momentum_old(model: &StarModel) -> f64 {
     if !model.controls.rotation_flag {
         return 0.0;
+    }
+    if let Some(j_old) = model.aux.step_hist.total_angular_momentum_old {
+        return j_old;
     }
     let nz_old = model.dq_old.len();
     let xmstar_old = if model.xmstar_old > 0.0 {

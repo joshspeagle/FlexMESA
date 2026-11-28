@@ -300,6 +300,19 @@ fn test_timestep_mixing_boundary_subcell_dq_excludes_nearby_dlog_x_zone() {
         }
     }
     model.aux.mixing.cz_bdy_dq = vec![0.0; nz];
+    // `check_dX` reads `s% mix_bdy_q` as `locate_mixing_boundaries` stored it
+    // (`star/private/timestep.f90:122-124, 156-158`), not the current
+    // `mixing_type`. For this `mixing_type` that routine
+    // (`star/private/mix_info.f90:799-855`, center outward) stores the core
+    // top at `k_bdy`, the envelope bottom between cells 5 and 4, and the
+    // envelope top at the surface.
+    let set_stored_mix_bdy = |model: &mut StarModel| {
+        let cz = &model.aux.mixing.cz_bdy_dq;
+        model.aux.mixing.mix_bdy_q =
+            vec![model.q[k_bdy] - cz[k_bdy], model.q[4] - cz[4], 1.0];
+        model.aux.mixing.mix_bdy_loc = vec![k_bdy, 5, 0];
+    };
+    set_stored_mix_bdy(&mut model);
 
     // Place dx_mix_dist_limit strictly between |q[k_test] - q[k_bdy]| and
     // |q[k_test] - (q[k_bdy] - cz_bdy_dq[k_bdy])|.
@@ -328,6 +341,7 @@ fn test_timestep_mixing_boundary_subcell_dq_excludes_nearby_dlog_x_zone() {
     // Subtracting `cz_bdy_dq[k_bdy]` shifts the sub-cell boundary inward so
     // `k_test` now exceeds `dx_mix_dist_limit` and triggers a retry.
     model.aux.mixing.cz_bdy_dq[k_bdy] = shift;
+    set_stored_mix_bdy(&mut model);
     let (act1, _) = timestep_controller(&mut model);
     assert!(
         matches!(act1, TimestepAction::Retry(_)),

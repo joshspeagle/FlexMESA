@@ -192,7 +192,7 @@ pub(crate) fn eval_net_approx21_into(
         &mut w.rate_screened_drho,
         &mut dratdumdy1,
         &mut dratdumdy2,
-    );
+    )?;
 
     let mut dydt1 = vec![0.0_f64; species];
     approx21_dydt(

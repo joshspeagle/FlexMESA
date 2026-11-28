@@ -664,6 +664,15 @@ fn tidal_deformation_attaches_before_initial_orbit_sync_and_premix_runs() {
         s.controls.rotation_flag = true;
         s.dt = 2.0 * SECYER;
         s.dt_next = 2.0 * SECYER;
+        // Each star's first remesh must happen before the binary attaches
+        // `binary_other_irot` (`binary/private/run_binary_support.f90:269-275`),
+        // as in MESA's double_bh, where `relax_initial_Z` remeshes first: the
+        // initial orbit sync relax remeshes too, and a first remesh with the
+        // hook attached reads unallocated memory (`DECISIONS #43`, `#83`).
+        let cfg = flexmesa_star::MeshFunctionConfig::from_controls(&s.controls);
+        flexmesa_star::do_adjust_mesh(&mut s, &cfg)
+            .expect("first remesh before the binary");
+        assert!(s.aux.remesh_omega_buffer.is_some());
         s
     };
     let s1 = make_star(5.0);

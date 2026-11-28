@@ -362,3 +362,19 @@ fn test_equatorial_and_polar_r_use_pow4_and_pow6_of_w() {
     }
     assert!(differs_from_squares, "sweep does not discriminate");
 }
+
+/// With a binary tidal deformation hook, `roche_fp_ft` sets `r_polar` and
+/// `r_equatorial` to `r` after `eval_fp_ft`
+/// (`binary/private/binary_roche_deformation.f90:288-289`), so the history
+/// ratios read 1 (`star/private/history.f90:2141-2158`) and the surface
+/// averages use `r` (`star/private/hydro_rotation.f90:680`).
+#[test]
+fn test_tidal_hook_sets_equatorial_and_polar_radii_to_r() {
+    let mut m = rotating_model();
+    m.aux.w_div_wc[0] = 0.5;
+    let (re, rp) = crate::report_utils::equatorial_and_polar_r_cm(&m, 0);
+    assert!(re > m.r[0] && rp < m.r[0], "single-star distortion expected");
+    attach(&mut m, 0.5);
+    let (re, rp) = crate::report_utils::equatorial_and_polar_r_cm(&m, 0);
+    assert_eq!((re.to_bits(), rp.to_bits()), (m.r[0].to_bits(), m.r[0].to_bits()));
+}

@@ -404,6 +404,13 @@ pub fn equatorial_and_polar_r_cm(model: &StarModel, k: usize) -> (f64, f64) {
     if !model.controls.rotation_flag {
         return (r, r);
     }
+    // With a binary tidal deformation hook, `set_rotation_info` calls
+    // `binary_other_fp_ft` after `eval_fp_ft` (`star/private/hydro_rotation.f90:556-569`),
+    // and `roche_fp_ft` sets both radii to `r`
+    // (`binary/private/binary_roche_deformation.f90:288-289`).
+    if model.aux.tidal_deformation.is_some() {
+        return (r, r);
+    }
     let w = model.aux.w_div_wc.get(k).copied().unwrap_or(0.0).abs();
     // `w2 = pow2(w)`, `w4 = pow4(w)`, `w6 = pow6(w)` (`eval_fp_ft`,
     // `star/private/hydro_rotation.f90:778-780`), whose values are

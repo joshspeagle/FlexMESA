@@ -1572,4 +1572,39 @@ mod tests {
             bin.init_rl_relative_gap_old[0].to_bits()
         );
     }
+
+    /// Upstream's binary photo writes `rl_relative_gap_old` and `env_old`
+    /// (`binary/private/binary_photos.f90:94-95, 103-104`); the first-step
+    /// value FlexMESA keeps for it, `init_rl_relative_gap_old`, survives a
+    /// checkpoint round trip to the bit.
+    #[test]
+    fn test_init_rl_relative_gap_old_survives_checkpoint_round_trip() {
+        let donor = load_zams_model(
+            StarControls {
+                initial_mass: 1.5,
+                zbase: 0.02,
+                ..StarControls::default()
+            },
+            StarJobControls::default(),
+        )
+        .expect("ZAMS donor");
+        let bctrl = crate::inlist::BinaryInlistControls {
+            m1_msun: 1.5,
+            m2_msun: 1.4,
+            initial_period_in_days: 3.0,
+            terminate_if_initial_overflow: false,
+            ..crate::inlist::BinaryInlistControls::default()
+        };
+        let mut bin =
+            crate::system::BinarySystem::from_controls_point_mass(donor, bctrl)
+                .expect("point-mass binary");
+        bin.init_rl_relative_gap_old = [-0.123_456_789, 0.987_654_321];
+        let bytes = bin.to_checkpoint_bytes().expect("encode");
+        let back = crate::system::BinarySystem::from_checkpoint_bytes(&bytes)
+            .expect("decode");
+        assert_eq!(
+            back.init_rl_relative_gap_old.map(f64::to_bits),
+            bin.init_rl_relative_gap_old.map(f64::to_bits)
+        );
+    }
 }

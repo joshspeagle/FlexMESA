@@ -429,7 +429,7 @@ struct DoubleBhExtras {
 }
 
 impl BinaryExtras for DoubleBhExtras {
-    fn other_wind_cgs(
+    fn other_wind_msun_yr(
         &mut self,
         star: &StarModel,
         _star_idx: usize,
@@ -464,7 +464,7 @@ impl BinaryExtras for DoubleBhExtras {
             x_surf,
             z_base / 0.017,
         );
-        Ok(Some(-(w_msun_yr.max(0.0) * (MSUN / SECYER))))
+        Ok(Some(-w_msun_yr.max(0.0)))
     }
 
     fn finish_step(&mut self, bin: &mut BinarySystem) -> BinaryExtrasAction {

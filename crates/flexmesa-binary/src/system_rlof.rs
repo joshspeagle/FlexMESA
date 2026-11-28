@@ -360,12 +360,15 @@ impl StarExtras for StarWindExtrasAdapter<'_> {
         _r: f64,
         _t: f64,
     ) -> Result<Option<f64>, StarError> {
-        let opt_cgs = self.extras.borrow_mut().other_wind_cgs(
+        let opt = self.extras.borrow_mut().other_wind_msun_yr(
             model,
             self.star_idx,
             self.ignore_rlof,
         )?;
-        Ok(opt_cgs.map(|w_cgs| (-w_cgs).max(0.0) * (SECYER / MSUN)))
+        // The hook returns upstream's `-w` in Msun/yr; `set_mdot` applies
+        // `wind*Msun/secyer` once (`star/private/winds.f90:186-189`), so a
+        // g/s round trip here would change the last bit.
+        Ok(opt.map(|w| (-w).max(0.0)))
     }
 }
 
@@ -1132,7 +1135,7 @@ fn begin_single_star_attempt_core(
 }
 
 /// Runs `star_evolve_step_part1` with binary-coupled [`StarWindExtrasAdapter`]
-/// (`run_binary_support.f90:456-500`) so `extras.other_wind_cgs` applies during
+/// (`run_binary_support.f90:456-500`) so `extras.other_wind_msun_yr` applies during
 /// `part1` whenever `star.controls.use_other_wind` is enabled.
 pub(crate) fn begin_single_star_attempt_with_extras(
     star: &mut StarModel,

@@ -64,7 +64,7 @@ def test_e2e_5_test_side_star_extras_and_photo_restart() -> None:
 
 def test_e2e_5_test_side_binary_extras_hooks() -> None:
     """Verify test-side `JdotGrCheckBinaryExtras`, `JdotMlCheckBinaryExtras`,
-    and `DoubleBhBinaryExtras.other_wind_cgs` follow the upstream routines.
+    and `DoubleBhBinaryExtras.other_wind_msun_yr` follow the upstream routines.
     """
     gr = JdotGrCheckBinaryExtras()
     # `b% xtra` starts at zero, so nothing is tested before a history write.
@@ -126,14 +126,14 @@ def test_e2e_5_test_side_binary_extras_hooks() -> None:
     r_surf = 15.0 * constants.RSUN
     wind_state = {"surface_h1": 0.70, "zbase": 0.02}
     assert (
-        dbh.other_wind_cgs(wind_state, 1, True, l_surf, m_surf, r_surf, 4.5e4)
+        dbh.other_wind_msun_yr(wind_state, 1, True, l_surf, m_surf, r_surf, 4.5e4)
         == 0.0
     )
     # Upstream reads `s% xa(h1,1)` and `Zbase` before anything else; a
     # snapshot without them raises instead of using a default.
     with pytest.raises(KeyError):
-        dbh.other_wind_cgs({}, 1, True, l_surf, m_surf, r_surf, 4.5e4)
-    w_cgs = dbh.other_wind_cgs(
+        dbh.other_wind_msun_yr({}, 1, True, l_surf, m_surf, r_surf, 4.5e4)
+    w_msun_yr = dbh.other_wind_msun_yr(
         wind_state, 1, False, l_surf, m_surf, r_surf, 4.5e4
     )
     # T1 is above the jump temperature and Xs == 0.7 leaves alfa = 0
@@ -145,15 +145,16 @@ def test_e2e_5_test_side_binary_extras_hooks() -> None:
         - 2.85 * 0.70
         + 0.85 * math.log10(0.02 / 0.017)
     )
-    expected_cgs = -(hamann_msun_yr / 10.0) * constants.MSUN / constants.SECYER
-    assert w_cgs == pytest.approx(expected_cgs, rel=1.0e-12)
+    # The hook returns upstream's `-w` in Msun/yr; `set_mdot` converts it
+    # (`star/private/winds.f90:186-189`).
+    assert w_msun_yr == pytest.approx(-(hamann_msun_yr / 10.0), rel=1.0e-12)
     # The radius argument is used as given (Nieuwenhuijzen term, :186-190):
     # below the jump the wind is max(Vink, Nieuwenhuijzen), and a larger
     # `Rsurf` raises the latter.
-    w_small_r = dbh.other_wind_cgs(
+    w_small_r = dbh.other_wind_msun_yr(
         wind_state, 1, False, l_surf, m_surf, r_surf, 1.0e4
     )
-    w_large_r = dbh.other_wind_cgs(
+    w_large_r = dbh.other_wind_msun_yr(
         wind_state, 1, False, l_surf, m_surf, 1.0e3 * r_surf, 1.0e4
     )
     assert w_large_r < w_small_r < 0.0

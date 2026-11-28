@@ -32,7 +32,7 @@ struct StepVaryingWindExtras {
 }
 
 impl BinaryExtras for StepVaryingWindExtras {
-    fn other_wind_cgs(
+    fn other_wind_msun_yr(
         &mut self,
         star: &StarModel,
         star_idx: usize,
@@ -50,7 +50,7 @@ impl BinaryExtras for StepVaryingWindExtras {
             Some(_) => self.base_wind_msun_yr,
             None => self.base_wind_msun_yr * (step_num + 1.0),
         };
-        Ok(Some(-w_msun_yr * (MSUN / SECYER)))
+        Ok(Some(-w_msun_yr))
     }
 
     fn check_model(&mut self, bin: &mut BinarySystem) -> BinaryExtrasAction {

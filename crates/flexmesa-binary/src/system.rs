@@ -1314,7 +1314,10 @@ impl BinarySystem {
 }
 
 const BINARY_CHECKPOINT_MAGIC: &[u8; 8] = b"FMBINCP1";
-const BINARY_CHECKPOINT_VERSION: u32 = 2;
+// Version 3 adds `init_rl_relative_gap_old`, the `rl_relative_gap_old` that
+// upstream's binary photo carries (`binary/private/binary_photos.f90:94-95`);
+// the positional codec cannot read a version 2 payload.
+const BINARY_CHECKPOINT_VERSION: u32 = 3;
 
 fn decode_binary_checkpoint_frame(
     bytes: &[u8],

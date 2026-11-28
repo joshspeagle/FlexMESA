@@ -76,6 +76,7 @@ from concurrent import futures
 
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
+import snapshot_patch  # noqa: E402
 import stepdump_patch  # noqa: E402
 import xtra_patch  # noqa: E402
 
@@ -122,6 +123,7 @@ def build_overlay(
     env: dict[str, str],
     xtra: tuple[str, ...] = (),
     zones: tuple[list[int], list[int] | None] = ([], None),
+    snapshots: bool = False,
 ) -> None:
     """Creates and compiles the instrumented overlay of ``mesa_dir``.
 
@@ -131,6 +133,8 @@ def build_overlay(
         env: SDK environment whose ``MESA_DIR`` is ``overlay``.
         xtra: Diagnostic patches to add (members of ``xtra_patch.KINDS``).
         zones: ``(zones, corr_zones)`` for the ``star`` diagnostics.
+        snapshots: Also patch ``star/job/run_star_support.f90`` with opt-in
+            window snapshot and per-step wall-clock instrumentation.
 
     Raises:
         SystemExit: If the pristine ``libstar.a`` carries the marker.
@@ -138,7 +142,7 @@ def build_overlay(
     overlay.mkdir(parents=True)
     for entry in mesa_dir.iterdir():
         target = overlay / entry.name
-        copied = ("star", "lib", "include")
+        copied: tuple[str, ...] = ("star", "lib", "include")
         if "binary-rlo" in xtra:
             copied += ("binary",)
         if entry.name in copied:
@@ -150,6 +154,12 @@ def build_overlay(
     if "star" in xtra:
         text = xtra_patch.patch_star(text, zones[0], zones[1])
     solver.write_text(stepdump_patch.patch_text(text), encoding="utf-8")
+    if snapshots:
+        rss = overlay / "star" / "job" / "run_star_support.f90"
+        rss.write_text(
+            snapshot_patch.patch_text(rss.read_text(encoding="utf-8")),
+            encoding="utf-8",
+        )
     modules = ["star"]
     if "binary-rlo" in xtra:
         mdot = overlay / xtra_patch.BINARY_FILE
@@ -164,6 +174,8 @@ def build_overlay(
     pristine = (mesa_dir / "lib" / "libstar.a").read_bytes()
     if stepdump_patch.MARKER.encode() in pristine:
         raise SystemExit("pristine libstar.a carries the step-dump marker")
+    if snapshots and snapshot_patch.MARKER.encode() in pristine:
+        raise SystemExit("pristine libstar.a carries the snapshot marker")
 
 
 def list_cases(mesa_dir: pathlib.Path) -> list[str]:
@@ -243,6 +255,203 @@ def _header(
     return lines
 
 
+#: Prefix of the status of a snapshot run that did not finish as asked;
+#: ``main`` exits nonzero when any case reports it.
+FAILED = "FAILED"
+
+
+def snapshot_run_failure(
+    status: str,
+    clock_lines: list[str],
+    requests: list[tuple[int, int]],
+    out_text: str | None,
+) -> str | None:
+    """Return why a snapshot run did not finish as asked, or ``None``.
+
+    The reference runner never fails on its own: it appends ``rn exit N``
+    to ``out.txt`` and exits 0. A run is good when every requested
+    ``(stage, model)`` has a ``SNAP`` record and either
+
+    * the runner exited 0, ``out.txt`` has no ``rn exit`` and no ``failed
+      to create`` line and records a ``termination code``, or
+    * the run was stopped on purpose (a ``STOP`` record, which the overlay
+      writes only once no request is left). ``rn`` then fails on the
+      missing output model of the stopped stage, which is expected.
+
+    Args:
+        status: The runner status from ``_run`` (``rc=N`` or ``timeout``).
+        clock_lines: Raw clock-log lines of the run.
+        requests: The ``(stage, model)`` pairs of the run's spec.
+        out_text: Contents of the case's ``out.txt``, or ``None`` if absent.
+
+    Returns:
+        ``None`` for a good run, otherwise a one-line reason.
+    """
+    if status != "rc=0":
+        return f"runner status {status}"
+    snapped = set()
+    for ln in clock_lines:
+        if ln.startswith("SNAP\t"):
+            parts = ln.split("\t")
+            snapped.add((int(parts[1]), int(parts[2])))
+    missing = [r for r in requests if r not in snapped]
+    if missing:
+        names = ", ".join(f"{s}/{m}" for s, m in missing)
+        return f"requested snapshot(s) not written: {names}"
+    if any(ln.startswith("STOP\t") for ln in clock_lines):
+        return None
+    if out_text is None:
+        return "no out.txt"
+    for ln in out_text.splitlines():
+        if ln.startswith("rn exit"):
+            return f"rn failed ({ln.strip()})"
+        if "failed to create" in ln:
+            return ln.strip()
+    if "termination code:" not in out_text:
+        return "out.txt records no termination code"
+    return None
+
+
+def _read_spec(path: str) -> list[tuple[int, int]]:
+    """Return the ``(stage, model)`` pairs of a snapshot spec file."""
+    if not path:
+        return []
+    pairs = []
+    for ln in pathlib.Path(path).read_text(encoding="utf-8").splitlines():
+        if ln.split():
+            stage, model = ln.split()[:2]
+            pairs.append((int(stage), int(model)))
+    return pairs
+
+
+def _run_snapshot_case(
+    ident: str,
+    env: dict[str, str],
+    work: pathlib.Path,
+    out: pathlib.Path,
+    timeout_sec: int,
+    meta: dict[str, str],
+) -> str:
+    """Runs one ``star/<case>`` uncapped with snapshot & clock logging."""
+    suite, case = ident.split("/", 1)
+    if suite != "star":
+        raise SystemExit(f"{ident}: snapshot mode supports star cases only")
+    clock_dest = out / suite / f"{case}.clock.tsv"
+    if clock_dest.exists() and not meta.get("overwrite_snapshots"):
+        old = clock_dest.read_text(encoding="utf-8", errors="replace")
+        if "STAGE_END\t" in old:
+            return f"{ident}: kept existing clock log"
+    snap_dir = pathlib.Path(meta["snapshot_dir"])
+    snap_dir.mkdir(parents=True, exist_ok=True)
+    clock_dest.parent.mkdir(parents=True, exist_ok=True)
+    spec_path = ""
+    if meta.get("snapshot_spec_dir"):
+        candidate = pathlib.Path(meta["snapshot_spec_dir"]) / f"{case}.spec"
+        if not candidate.is_file():
+            raise SystemExit(f"{ident}: missing snapshot spec {candidate}")
+        spec_path = str(candidate)
+    elif meta.get("snapshot_spec"):
+        spec_path = meta["snapshot_spec"]
+    case_work = work / f"snap_{case}"
+    case_root = _case_root(env, suite, case, case_work)
+    if (case_root / case).exists() and meta.get("overwrite_snapshots"):
+        shutil.rmtree(case_root / case)
+    raw_clock = work / f"{suite}__{case}.clock.tsv"
+    raw_clock.unlink(missing_ok=True)
+    run_env = {
+        **env,
+        "OUT": str(case_root),
+        snapshot_patch.MARKER: str(raw_clock),
+        "FLEXMESA_SNAPSHOT_DIR": str(snap_dir),
+        "FLEXMESA_SNAPSHOT_CASE": case,
+        "FLEXMESA_SNAPSHOT_SPEC": spec_path,
+        "FLEXMESA_SNAPSHOT_STOP_WHEN_DONE": (
+            "1" if meta.get("snapshot_stop_when_done") else ""
+        ),
+    }
+    status = _run(ident, run_env, timeout_sec)
+    if not raw_clock.exists():
+        return f"{FAILED} {ident}: {status}, no clock log"
+    lines = raw_clock.read_text(encoding="utf-8").splitlines()
+    if meta.get("snapshot_copy_loaded"):
+        lines += _copy_loaded_models(case, lines, case_root / case, snap_dir)
+    hdr = [
+        f"# case: {ident}",
+        f"# mesa_version: {meta['mesa_version']}",
+        f"# compiler: {meta['compiler']}",
+        f"# mesa_sdk_version: {meta['mesa_sdk_version']}",
+        f"# omp_num_threads: {OMP_THREADS}",
+    ]
+    clock_dest.write_text("\n".join(hdr + lines) + "\n", encoding="utf-8")
+    n_steps = sum(1 for ln in lines if ln.startswith("STEP\t"))
+    n_snaps = sum(1 for ln in lines if ln.startswith("SNAP\t"))
+    n_stages = sum(1 for ln in lines if ln.startswith("STAGE_END\t"))
+    out_txt = case_root / case / "out.txt"
+    failure = snapshot_run_failure(
+        status,
+        lines,
+        _read_spec(spec_path),
+        out_txt.read_text(encoding="utf-8", errors="replace")
+        if out_txt.is_file()
+        else None,
+    )
+    if meta.get("clean_case_work") and (case_root / case).exists():
+        shutil.rmtree(case_root / case)
+    summary = (
+        f"{ident}: {status}, stages={n_stages}, steps={n_steps}, "
+        f"snaps={n_snaps}"
+    )
+    return summary if failure is None else f"{FAILED} {summary}: {failure}"
+
+
+def _copy_loaded_models(
+    case: str,
+    lines: list[str],
+    case_dir: pathlib.Path,
+    snap_dir: pathlib.Path,
+) -> list[str]:
+    """Copies each stage's loaded ``.mod`` file out of the case work dir.
+
+    Window rule 2.1 starts a stage that loads the previous stage's saved
+    model from that model file. The file lives in the case work directory
+    only, so it is copied to ``<snap_dir>/<case>_<stage>_loaded.mod``. The
+    copy is taken after the run, so a stage whose loaded file a later stage
+    overwrote is copied with the later content; the planner rejects such a
+    copy by its header model number.
+
+    Args:
+        case: Case name.
+        lines: Raw clock-log lines of the run.
+        case_dir: The case's work directory.
+        snap_dir: Snapshot output directory.
+
+    Returns:
+        One ``LOADED`` record per copied file (stage, loaded file name, copy
+        path) and one ``LOADED_MISSING`` record per file not found.
+
+    Raises:
+        SystemExit: If a ``STAGE_START`` record is malformed.
+    """
+    out: list[str] = []
+    for ln in lines:
+        if not ln.startswith("STAGE_START\t"):
+            continue
+        parts = ln.split("\t")
+        if len(parts) < 9:
+            raise SystemExit(f"{case}: malformed STAGE_START record {ln!r}")
+        stage, loaded, name = parts[1], parts[7].strip(), parts[8].strip()
+        if loaded != "T":
+            continue
+        src = case_dir / name
+        if not src.is_file():
+            out.append(f"LOADED_MISSING\t{stage}\t{name}")
+            continue
+        dest = snap_dir / f"{case}_{stage}_loaded.mod"
+        shutil.copyfile(src, dest)
+        out.append(f"LOADED\t{stage}\t{name}\t{dest}")
+    return out
+
+
 def run_case(
     ident: str,
     env: dict[str, str],
@@ -266,6 +475,8 @@ def run_case(
     Returns:
         A one-line status.
     """
+    if meta.get("snapshots_mode"):
+        return _run_snapshot_case(ident, env, work, out, timeout_sec, meta)
     suite, case = ident.split("/", 1)
     dest = out / suite / f"{case}.stepdump"
     window = [
@@ -322,7 +533,9 @@ def run_case(
         status = _run(ident, run_env, timeout_sec, raw, watch)
     if not raw.exists():
         return f"{ident}: {status}, no dump"
-    out = _write_dump(ident, raw, dest, case_root / case, steps, meta, status)
+    result = _write_dump(
+        ident, raw, dest, case_root / case, steps, meta, status
+    )
     if meta.get("xtra_binary_models") and xtra_raw.exists():
         header = _header(case_root / case, ident, steps, meta)
         xtra_dest = dest.with_suffix(".xtra")
@@ -333,8 +546,8 @@ def run_case(
             + "\n",
             encoding="utf-8",
         )
-        out += f"; {xtra_dest.name} written"
-    return out
+        result += f"; {xtra_dest.name} written"
+    return result
 
 
 def _case_root(
@@ -541,6 +754,51 @@ def main() -> None:
         help="Binary models written by --xtra binary-rlo (the run stops "
         "after LAST).",
     )
+    parser.add_argument(
+        "--snapshots",
+        action="store_true",
+        help="Build/run opt-in W1 window snapshot and per-step clock logging.",
+    )
+    parser.add_argument(
+        "--snapshot-spec",
+        type=pathlib.Path,
+        default=None,
+        help="Single <stage> <model> spec file for --snapshots.",
+    )
+    parser.add_argument(
+        "--snapshot-spec-dir",
+        type=pathlib.Path,
+        default=None,
+        help="Directory holding <case>.spec files for --snapshots.",
+    )
+    parser.add_argument(
+        "--snapshot-dir",
+        type=pathlib.Path,
+        default=None,
+        help="Output directory for <case>_<stage>_<model>.mod snapshots.",
+    )
+    parser.add_argument(
+        "--snapshot-stop-when-done",
+        action="store_true",
+        help="Stop each run once no snapshot request for the current or a "
+        "later stage is left (snapshot-only reruns; clocks are then partial).",
+    )
+    parser.add_argument(
+        "--snapshot-copy-loaded",
+        action="store_true",
+        help="Copy each stage's loaded .mod file to "
+        "<snapshot-dir>/<case>_<stage>_loaded.mod after the run.",
+    )
+    parser.add_argument(
+        "--overwrite-snapshots",
+        action="store_true",
+        help="Re-run even when <case>.clock.tsv already has STAGE_END.",
+    )
+    parser.add_argument(
+        "--clean-case-work",
+        action="store_true",
+        help="Remove scratch case directory after extracting clock/snapshots.",
+    )
     parser.add_argument("--jobs", type=int, default=2)
     parser.add_argument("--timeout-sec", type=int, default=1800)
     parser.add_argument("--cases", nargs="*", default=None)
@@ -561,14 +819,42 @@ def main() -> None:
     )
     if "binary-rlo" in args.xtra and not args.xtra_binary_models:
         raise SystemExit("--xtra binary-rlo needs --xtra-binary-models")
+    snap_mode = bool(
+        args.snapshots or args.snapshot_spec or args.snapshot_spec_dir
+    )
+    if (args.snapshot_spec or args.snapshot_spec_dir) and not args.snapshot_dir:
+        raise SystemExit("--snapshot-spec* requires --snapshot-dir")
     env = sdk_env(args.mesasdk_root.resolve(), overlay)
     if not args.reuse_overlay:
         if scratch.exists() and any(scratch.iterdir()):
             raise SystemExit("--scratch must be empty or absent")
         build_overlay(
-            mesa_dir, overlay, env, tuple(args.xtra), (zones, corr_zones)
+            mesa_dir,
+            overlay,
+            env,
+            tuple(args.xtra),
+            (zones, corr_zones),
+            snapshots=args.snapshots,
         )
     meta = build_meta(mesa_dir, env)
+    if snap_mode:
+        meta["snapshots_mode"] = "1"
+        if args.snapshot_dir is not None:
+            meta["snapshot_dir"] = str(args.snapshot_dir.resolve())
+        else:
+            meta["snapshot_dir"] = str(args.out.resolve() / "snapshots")
+        if args.snapshot_spec is not None:
+            meta["snapshot_spec"] = str(args.snapshot_spec.resolve())
+        if args.snapshot_spec_dir is not None:
+            meta["snapshot_spec_dir"] = str(args.snapshot_spec_dir.resolve())
+        if args.overwrite_snapshots:
+            meta["overwrite_snapshots"] = "1"
+        if args.snapshot_stop_when_done:
+            meta["snapshot_stop_when_done"] = "1"
+        if args.snapshot_copy_loaded:
+            meta["snapshot_copy_loaded"] = "1"
+        if args.clean_case_work:
+            meta["clean_case_work"] = "1"
     if args.occurrence < 1 or (args.stage is not None and args.stage < 1):
         raise SystemExit("--occurrence and --stage are 1-based")
     if args.occurrence > 1 and args.first_model is None:
@@ -599,11 +885,16 @@ def main() -> None:
             )
             for c in cases
         ]
+        failed = 0
         for job in futures.as_completed(jobs):
             try:
-                print(job.result(), flush=True)
+                result = job.result()
             except Exception as exc:
-                print(f"error: {exc!r}", flush=True)
+                result = f"{FAILED} error: {exc!r}"
+            failed += result.startswith(FAILED)
+            print(result, flush=True)
+    if failed:
+        raise SystemExit(f"{failed} case(s) failed")
 
 
 if __name__ == "__main__":

@@ -296,7 +296,12 @@ def _clear_stale_history_outputs(
         return
     if not out_target.is_dir():
         return
-    for name in ("history.data", "binary_history.data", RUN_TRACK_GLOB):
+    for name in (
+        "history.data",
+        history_compare.MAP_HISTORY_NAME,
+        "binary_history.data",
+        RUN_TRACK_GLOB,
+    ):
         for stale in out_target.rglob(name):
             if stale.is_file():
                 stale.unlink(missing_ok=True)
@@ -392,7 +397,7 @@ def _extract_run_history_telemetry(
     if hist is None or not hist.is_file():
         return 0, None, None, None
     try:
-        tbl = history_compare.load_history_file(hist)
+        tbl = history_compare.load_run_history(hist)
     except (ValueError, OSError):
         return 0, None, None, None
     stats = history_compare.extract_history_run_stats(tbl, suite)

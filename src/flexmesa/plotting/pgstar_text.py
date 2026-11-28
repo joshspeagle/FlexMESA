@@ -46,19 +46,6 @@ DEFAULT_BINARY_TEXT_SUMMARY_LAYOUT: tuple[tuple[str, ...], ...] = (
     ("rl_relative_overflow_1",),
 )
 
-_COLUMN_SYNONYMS: dict[str, tuple[str, ...]] = {
-    "log_cntr_t": ("log_cntr_T", "log_center_T"),
-    "log_center_t": ("log_center_T", "log_cntr_T"),
-    "log_cntr_rho": ("log_cntr_Rho", "log_center_Rho"),
-    "log_center_rho": ("log_center_Rho", "log_cntr_Rho"),
-    "log_cntr_p": ("log_cntr_P", "log_center_P"),
-    "log_center_p": ("log_center_P", "log_cntr_P"),
-    "jdot": ("Jdot", "jdot"),
-    "j_orb": ("J_orb", "j_orb"),
-    "age": ("age", "star_age"),
-    "star_age": ("star_age", "age"),
-}
-
 _INT_COLUMN_NAMES: frozenset[str] = frozenset(
     {
         "model_number",
@@ -190,7 +177,6 @@ def _lookup_history_scalar(
     tbl: history_compare.HistoryTable,
     raw_name: str,
     row_idx: int,
-    lower_map: dict[str, str],
 ) -> tuple[str, float] | None:
     """Resolve one history column value at ``row_idx`` without inventing data.
 
@@ -200,25 +186,11 @@ def _lookup_history_scalar(
     ``log_cntr_T`` / ``log_center_T`` are resolved when present.
     """
     cleaned = raw_name.strip()
-    if not cleaned:
+    actual = _plot_support.resolve_history_column(tbl.columns, cleaned)
+    if actual is None:
         return None
-    norm = cleaned.replace(" ", "_")
-    candidates: list[str] = [cleaned, norm]
-    norm_low = norm.lower()
-    if norm_low in _COLUMN_SYNONYMS:
-        candidates.extend(_COLUMN_SYNONYMS[norm_low])
-    for cand in candidates:
-        if cand in tbl.columns:
-            val = float(tbl.columns[cand][row_idx])
-            if math.isfinite(val):
-                return cleaned, val
-            return None
-    if norm_low in lower_map:
-        actual = lower_map[norm_low]
-        val = float(tbl.columns[actual][row_idx])
-        if math.isfinite(val):
-            return cleaned, val
-    return None
+    val = float(tbl.columns[actual][row_idx])
+    return (cleaned, val) if math.isfinite(val) else None
 
 
 def format_summary_value(name: str, value: float) -> str:
@@ -335,12 +307,14 @@ def plot_text_summary(
         raise ValueError("Text_Summary layout must be non-empty")
 
     r_idx = _select_row(tbl, model_number, row_index)
-    lower_map = {c.lower(): c for c in tbl.columns}
     resolved_cells: list[tuple[int, int, str, str]] = []
+    missing_cells: list[tuple[int, int, str, str]] = []
     for r_i, row_names in enumerate(eff_layout):
         for c_i, col_name in enumerate(row_names):
-            hit = _lookup_history_scalar(tbl, col_name, r_idx, lower_map)
+            hit = _lookup_history_scalar(tbl, col_name, r_idx)
             if hit is None:
+                if col_name.strip():
+                    missing_cells.append((r_i, c_i, col_name.strip(), "n/a"))
                 continue
             disp_name, scalar_val = hit
             resolved_cells.append(
@@ -359,6 +333,7 @@ def plot_text_summary(
             f"{history_path}"
         )
 
+    resolved_cells.extend(missing_cells)
     standalone = ax is None
     aspect = max(0.22, min(0.85, 0.08 * num_rows + 0.10))
     fig, ax = style.init_ax(ax, "double" if num_cols >= 3 else "single", aspect)

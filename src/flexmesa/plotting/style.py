@@ -83,6 +83,7 @@ def mesa_rc_params() -> dict[str, Any]:
         "ytick.major.width": 0.8,
         "xtick.minor.width": 0.6,
         "ytick.minor.width": 0.6,
+        "axes.formatter.useoffset": False,
         "legend.frameon": False,
         "savefig.dpi": 300,
         "savefig.bbox": "tight",

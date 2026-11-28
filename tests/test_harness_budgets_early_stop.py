@@ -925,6 +925,74 @@ def test_a_missing_mesa_step_count_is_not_compared() -> None:
     assert _case_verdict.first_step_difference((5,), (5,)) == ""
 
 
+def test_enforced_wrong_single_stage_count_fails() -> None:
+    key = ("star", "high_mass")
+    (mesa,) = stage_steps.load_mesa_stage_steps()[key]
+    rec = _verdict(key, (mesa - 1,), enforce=True)
+    assert rec.verdict == "fail (step count)"
+    assert f"stage 1 ({mesa - 1} vs {mesa})" in rec.error_message
+
+
+def test_enforced_correct_counts_of_a_save_and_load_case_pass() -> None:
+    # Stage 2 restarts at model 0 (set_initial_model_number), so the run's
+    # total of 7266 steps is 50 + 7216 and matches MESA stage by stage.
+    key = ("star", "rsp_save_and_load_file")
+    assert stage_steps.load_mesa_stage_steps()[key] == (50, 7216)
+    rec = _verdict(key, (50, 7216), enforce=True)
+    assert rec.verdict == "pass"
+    assert rec.steps == 7266
+
+
+def test_enforced_wrong_count_in_either_stage_of_save_and_load_fails() -> None:
+    key = ("star", "rsp_save_and_load_file")
+    first = _verdict(key, (51, 7216), enforce=True)
+    assert first.verdict == "fail (step count)"
+    assert "stage 1 (51 vs 50)" in first.error_message
+    last = _verdict(key, (50, 7266), enforce=True)
+    assert last.verdict == "fail (step count)"
+    assert "stage 2 (7266 vs 7216)" in last.error_message
+
+
+def test_enforced_run_missing_a_mesa_stage_fails_with_stage_count() -> None:
+    # Aligned from the end the one stage agrees, but MESA's first stage has
+    # no FlexMESA stage.
+    key = ("star", "make_he_wd")
+    rec = _verdict(key, (136,), enforce=True)
+    assert rec.verdict == "fail (step count)"
+    assert rec.is_undeclared_failure
+    assert "stage count differs from MESA (1 vs 2 stages)" in (
+        rec.error_message
+    )
+
+
+def test_enforced_run_without_stage_counts_cannot_pass() -> None:
+    rec = _verdict(("star", "high_mass"), (), enforce=True)
+    assert rec.verdict == "fail (step count)"
+    assert "no FlexMESA stage step count" in rec.error_message
+
+
+def test_enforced_case_without_mesa_stage_counts_cannot_pass(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    key = ("star", "high_mass")
+    mesa = stage_steps.load_mesa_stage_steps()[key]
+    monkeypatch.setattr(_case_verdict, "_mesa_stage_table", lambda: {})
+    rec = _verdict(key, mesa, enforce=True)
+    assert rec.verdict == "fail (step count)"
+    assert "no MESA stage step count" in rec.error_message
+    unenforced = _verdict(key, mesa, enforce=False)
+    assert unenforced.verdict == "pass"
+
+
+def test_enforced_step_difference_is_empty_only_for_equal_stage_lists() -> None:
+    gate = _case_verdict.enforced_step_difference
+    assert gate((50, 7216), (50, 7216)) == ""
+    assert gate((5,), ()) != ""
+    assert gate((), (5,)) != ""
+    assert gate((7216,), (50, 7216)) != ""
+    assert gate((1, 50, 7216), (50, 7216)) != ""
+
+
 def test_enforce_flag_is_off_by_default_and_recorded_for_shards() -> None:
     parser = trace_cli._build_harness_parser()
     assert not parser.parse_args(["run"]).enforce_step_counts

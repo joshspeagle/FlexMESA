@@ -2407,6 +2407,12 @@ module = "plotting"
 kind = "invariant"
 
 [[tests]]
+path = "tests/test_plotting_pgstar_case.py"
+language = "python"
+module = "plotting"
+kind = "invariant"
+
+[[tests]]
 path = "tests/test_port_parsers_rust_strip.py"
 language = "python"
 module = "tooling"

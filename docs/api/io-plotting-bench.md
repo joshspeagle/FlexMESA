@@ -138,6 +138,8 @@ print(
 
 ::: flexmesa.plotting.live
 
+::: flexmesa.plotting.pgstar_case
+
 ::: flexmesa.plotting.pgstar_coverage
 
 ::: flexmesa.plotting.cli

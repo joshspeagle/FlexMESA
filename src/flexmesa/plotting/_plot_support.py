@@ -11,7 +11,7 @@ bottom-spine mixing-region bars (`star/private/pgstar_power.f90:220-224`).
 from __future__ import annotations
 
 import pathlib
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from typing import TYPE_CHECKING, Any
 
 import matplotlib.axes as mpl_axes
@@ -534,3 +534,47 @@ def load_plotting_namelist_blocks(
     else:
         fallback = namelist_name or "pgstar"
     return namelist.parse_namelist_text(f"&{fallback}\n{text}\n/\n")
+
+
+# Names MESA gives the same history quantity (`star/private/history.f90`
+# maps `log_cntr_T`/`log_center_T`, `log_cntr_Rho`/`log_center_Rho`, and
+# `log_cntr_P`/`log_center_P` to one value). A saved `history.data` holds
+# only the spelling its `history_columns.list` selected.
+COLUMN_SYNONYMS: dict[str, tuple[str, ...]] = {
+    "log_cntr_t": ("log_cntr_T", "log_center_T"),
+    "log_center_t": ("log_center_T", "log_cntr_T"),
+    "log_cntr_rho": ("log_cntr_Rho", "log_center_Rho"),
+    "log_center_rho": ("log_center_Rho", "log_cntr_Rho"),
+    "log_cntr_p": ("log_cntr_P", "log_center_P"),
+    "log_center_p": ("log_center_P", "log_cntr_P"),
+    "jdot": ("Jdot", "jdot"),
+    "j_orb": ("J_orb", "j_orb"),
+    "age": ("age", "star_age"),
+    "star_age": ("star_age", "age"),
+}
+
+
+def resolve_history_column(columns: Mapping[str, Any], name: str) -> str | None:
+    """Find the saved column that holds the history quantity `name`.
+
+    Spaces map to underscores (`star/private/pgstar_support.f90:552-559`);
+    then the exact name, the known synonyms, and a case-insensitive match
+    are tried in that order.
+
+    Args:
+        columns: Column names present in the saved history (mapping keys).
+        name: Requested column name.
+
+    Returns:
+        The name of the column present in `columns`, or `None` when the
+        history does not hold the quantity.
+    """
+    norm = name.strip().replace(" ", "_")
+    if not norm:
+        return None
+    candidates = [name.strip(), norm, *COLUMN_SYNONYMS.get(norm.lower(), ())]
+    for cand in candidates:
+        if cand in columns:
+            return cand
+    lower = {c.lower(): c for c in columns}
+    return lower.get(norm.lower())

@@ -431,7 +431,7 @@ fn solve_stah_zone_t(
 ) -> Result<bool, StarError> {
     // `rsp_build.f90:668` evaluates `**0.25d0` via `libm` (#198), whereas
     // `log`/`exp` at `:655,669-670,691` bind to `math_lib` via `use rsp_def`.
-    let tmax = 0.99 * flexmesa_math::intrinsic_pow(3.0 * s.p_0 / CRAD, 0.25);
+    let tmax = 0.99 * flexmesa_math::libm_pow(3.0 * s.p_0 / CRAD, 0.25);
     let lnt_min = flexmesa_math::log(s.t_1);
     let lnt_max = flexmesa_math::log(tmax);
     let mut got_est = false;

@@ -329,9 +329,10 @@ fn test_mesa_26_4_1_hex_reference_vectors_match_bit_for_bit_in_strict_mode() {
         }
         // Pin the measured bit-match counts of the strict implementation
         // against RZ on all 7 platform-intrinsic sections (`#196`, `#198`):
-        // `crlibm` RN, except the glibc 2.39 transcription for the `dlog`,
-        // `dlog10` and `intrinsic_log10` sections (`DECISIONS #82`; `crlibm`
-        // RN matched 10,067, 10,051 and 10,043 of them).
+        // `crlibm` RN for `atan2` and `datan2`, and the glibc 2.39
+        // transcription for the `dlog`, `dlog10`, `intrinsic_log10`,
+        // `intrinsic_exp` and `intrinsic_pow` sections (`DECISIONS #82`;
+        // `crlibm` RN matched 10,067, 10,051, 10,043, 10,067 and 10,291).
         for (sec, exp_total, expected_trunc, expected_nearest) in [
             ("dlog", 10_067_usize, 6_233_usize, 10_067_usize),
             ("dlog10", 10_067, 6_326, 10_067),
@@ -339,7 +340,7 @@ fn test_mesa_26_4_1_hex_reference_vectors_match_bit_for_bit_in_strict_mode() {
             ("intrinsic_exp", 10_067, 5_091, 10_067),
             ("atan2", 10_121, 7_011, 9_455),
             ("datan2", 10_121, 6_985, 9_473),
-            ("intrinsic_pow", 10_294, 4_248, 10_291),
+            ("intrinsic_pow", 10_294, 4_248, 10_294),
         ] {
             assert_eq!(counts[sec], exp_total, "{sec} total count");
             assert_eq!(
@@ -474,6 +475,8 @@ fn test_function_mapping_toml_covers_all_math_lib_crmath_public_symbols() {
         "libm_log10",
         "intrinsic_exp",
         "intrinsic_pow",
+        "libm_exp",
+        "libm_pow",
         "hypot",
         "powi_f90",
         "fma",

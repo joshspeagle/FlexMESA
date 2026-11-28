@@ -29,7 +29,7 @@ use flexmesa_const::{CRAD, L_SUN, M_SUN, PI, R_SUN, SECYER};
 use flexmesa_eos::EosConfig;
 use flexmesa_kap::{KapCoOption, KapConfig, KapLowTOption, KapOption};
 use flexmesa_math::{
-    intrinsic_pow, libm_log, log, pow2, pow3, powi_f90, with_numerics_mode,
+    libm_log, libm_pow, log, pow2, pow3, powi_f90, with_numerics_mode,
     NumericsMode,
 };
 use flexmesa_schema::ControlValidationReport;
@@ -631,7 +631,7 @@ fn test_rsp_zone_micro_and_turb_partials_fd_parity() {
         assert_eq!(tp0.dltzp[nzn - 1], 0.0);
         assert_eq!(tp0.dlczp[nzn - 1], 0.0);
 
-        // Check `intrinsic_pow` and `libm_log` parity on interior face/zone.
+        // Check `libm_pow` and `libm_log` parity on interior face/zone.
         let i_chk = dc.ibotom + 3;
         let expected_lt = -(2.0 / 3.0)
             * cfg.alfa
@@ -640,8 +640,8 @@ fn test_rsp_zone_micro_and_turb_partials_fd_parity() {
             * grid0.hp_face[i_chk]
             * 0.5
             * (1.0 / pow2(grid0.vol[i_chk]) + 1.0 / pow2(grid0.vol[i_chk + 1]))
-            * (intrinsic_pow(grid0.et[i_chk + 1], 1.5)
-                - intrinsic_pow(grid0.et[i_chk], 1.5))
+            * (libm_pow(grid0.et[i_chk + 1], 1.5)
+                - libm_pow(grid0.et[i_chk], 1.5))
             / grid0.dm_bar[i_chk];
         assert!(rel_err(tp0.lt[i_chk], expected_lt) < 1.0e-14);
         let _check_log =

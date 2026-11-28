@@ -19,7 +19,7 @@ use flexmesa_colors::{
 };
 use flexmesa_const::{BOLTZ_SIGMA, RSUN};
 use flexmesa_math::{
-    intrinsic_exp, libm_log, libm_log10, pow2, pow4, with_numerics_mode,
+    libm_exp, libm_log, libm_log10, pow2, pow4, with_numerics_mode,
     NumericsMode,
 };
 
@@ -1110,7 +1110,7 @@ fn test_linear_log_fallback_bolometric_cleaning_zero_flux_and_binary_validation(
             cube.eval_sed(4500.0, 3.0, -0.5, 1.0, 1.0, SedInterpMethod::Linear);
         assert_eq!(sed[0].to_bits(), 1.0e-10_f64.to_bits());
         let expected_geo =
-            intrinsic_exp(0.5 * libm_log(1.0) + 0.5 * libm_log(100.0));
+            libm_exp(0.5 * libm_log(1.0) + 0.5 * libm_log(100.0));
         assert_eq!(sed[1].to_bits(), expected_geo.to_bits());
 
         // All-zero SED must return `Mag_bol = 99.0` and `f64::MAX` for all

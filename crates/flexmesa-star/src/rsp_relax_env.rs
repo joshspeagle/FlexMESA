@@ -178,7 +178,7 @@ pub fn relax_env(
                         // `star/private/rsp_relax_env.f90:471-478` calls `dlog10` and `10.d0**POM` (#198).
                         let pom = (1.0 / (n_anchor as f64))
                             * flexmesa_math::libm_log10(arg);
-                        let next_h = flexmesa_math::intrinsic_pow(10.0, pom);
+                        let next_h = flexmesa_math::libm_pow(10.0, pom);
                         if (haha - next_h).abs() < 1.0e-10 {
                             haha = next_h;
                             converged_h = true;
@@ -226,7 +226,7 @@ pub fn relax_env(
                 mc.dvr[i] = 3.0 * t1 * flexmesa_math::pow2(grid.r[i]);
                 if i == nzn {
                     // `star/private/rsp_relax_env.f90:516` calls `**0.25d0` (#198).
-                    grid.t[nzn] = flexmesa_math::intrinsic_pow(
+                    grid.t[nzn] = flexmesa_math::libm_pow(
                         0.5 * l0
                             / (4.0
                                 * PI

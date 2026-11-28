@@ -335,14 +335,26 @@ crlibm_symbol = "none: glibc 2.39 `__ieee754_log10` over `__log_fma` transcripti
 flexmesa_math = "flexmesa_math::libm_log10"
 
 [[ruling_extensions]]
+name = "libm_exp"
+upstream_context = "Fortran `exp` bypass in colors/private/linear_interp.f90:249 (`#198`, `DECISIONS #82`, until v0.2.0)"
+crlibm_symbol = "none: glibc 2.39 `__exp_fma` transcription (flexmesa_math::glibc::exp; 10,067/10,067 intrinsic_exp vectors)"
+flexmesa_math = "flexmesa_math::libm_exp"
+
+[[ruling_extensions]]
+name = "libm_pow"
+upstream_context = "Fortran `real(dp) ** real(dp)` compiled to `pow` in star/private/rsp_relax_env.f90:472,516,737,877, rsp_lina.f90:419,554 and rsp_build.f90:668 (`#198`, `DECISIONS #82`, until v0.2.0)"
+crlibm_symbol = "none: glibc 2.39 `__pow_fma` transcription (flexmesa_math::glibc::pow; 10,294/10,294 intrinsic_pow vectors)"
+flexmesa_math = "flexmesa_math::libm_pow"
+
+[[ruling_extensions]]
 name = "intrinsic_exp"
-upstream_context = "Fortran `exp` bypasses in colors/private/linear_interp.f90:249,331 (`#198`)"
+upstream_context = "Fortran `exp` in ADIPLS (`DECISIONS #60`); the `#198` site calls libm_exp"
 crlibm_symbol = "exp_rn (100.00% bit match on 10,067 vectors)"
 flexmesa_math = "flexmesa_math::intrinsic_exp"
 
 [[ruling_extensions]]
 name = "intrinsic_pow"
-upstream_context = "Fortran `real(dp) ** real(dp)` bypasses in star/private/rsp_{lina,relax_env,build}.f90 (`#198`)"
+upstream_context = "Fortran `real(dp) ** real(dp)` in ADIPLS (`DECISIONS #60`); the `#198` sites call libm_pow"
 crlibm_symbol = "pow_rn (99.97% bit match, max_ulp = 1 vs 41.27% for pow_r_)"
 flexmesa_math = "flexmesa_math::intrinsic_pow"
 

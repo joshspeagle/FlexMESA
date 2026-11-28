@@ -35,6 +35,10 @@
 //! non-NaN `x`, and the quieted input NaN otherwise), built from bits rather
 //! than by arithmetic so that they too are machine-independent.
 
+mod exp_pow;
+
+pub use exp_pow::{exp, pow};
+
 use crate::fast_ops::fused_mul_add;
 use crate::glibc_log_data::{LN2HI, LN2LO, POLY, POLY1, TAB};
 

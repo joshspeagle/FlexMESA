@@ -355,8 +355,8 @@
       "draft": false
     },
     {
-      "number": 784,
-      "title": "harness: --enforce-step-counts fails closed on missing or differently staged step counts (I1)",
+      "number": 785,
+      "title": "harness: join the run's map_history.data after history.data, as the reference (I2b)",
       "draft": false
     }
   ],

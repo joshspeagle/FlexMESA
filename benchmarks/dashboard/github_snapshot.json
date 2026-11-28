@@ -345,18 +345,8 @@
       "draft": false
     },
     {
-      "number": 779,
-      "title": "star: ccsn_IIp fallback controls (remove_fallback_at_each_step and friends) (A2)",
-      "draft": false
-    },
-    {
-      "number": 780,
-      "title": "star: split_burn_big_net and conserve_angular_momentum step-driver fixes (A1, batch 3)",
-      "draft": false
-    },
-    {
-      "number": 786,
-      "title": "net: approx21 dfdy ineut/iprot rows in upstream's left-to-right order (#735, A1 zams_to_cc_80)",
+      "number": 792,
+      "title": "star/binary: rotation and tidal departures from double_bh and high_rot_darkening, with the w_div_wc port (A-rotation)",
       "draft": false
     }
   ],

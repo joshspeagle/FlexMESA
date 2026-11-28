@@ -1101,6 +1101,59 @@ fn unchanged_face_for_vel(k: usize, cell_type: &[CellType]) -> bool {
         && (k == 0 || cell_type[k - 1] == CellType::Unchanged)
 }
 
+/// The value that stands for `s% omega(k)` where upstream's array holds
+/// memory FlexMESA has no record of (`DECISIONS #83`).
+pub(crate) const UNRECORDED_OMEGA_STAND_IN: f64 = 0.0;
+
+/// `s% omega(k)` as the `i_rot` update of a remesh reads it, before setting
+/// it, in the tidal blend of `set1_i_rot`
+/// (`star/private/hydro_rotation.f90:317-336`): `adjust1_omega`
+/// (`star/private/mesh_adjust.f90:2101-2103`) and the split/merge update
+/// (`star/private/adjust_mesh_split_merge.f90:165-173`). `held` is what
+/// upstream's array holds at those indices: the recycled array of the
+/// previous remesh, or the array at the start of a split/merge remesh;
+/// `None` when upstream has just allocated it (the first remesh,
+/// `star/private/alloc.f90:492-497, 1444-1460`).
+///
+/// Where `held` has no entry the memory upstream reads is uninitialized, or
+/// left from an earlier use of the same storage that FlexMESA does not
+/// record. Without a tidal deformation hook the blend is not evaluated
+/// (`binary_other_irot` is not associated, `hydro_rotation.f90:330-334`), so
+/// the value is never read and [`UNRECORDED_OMEGA_STAND_IN`] is used. The
+/// binary attaches the hook only after the stars are set up
+/// (`binary/private/run_binary_support.f90:269-275`), so a first remesh in
+/// the star's own set-up (for example a `relax_Z`) does not reach the blend.
+///
+/// # Errors
+/// Returns [`StarError::InvalidInput`] when a hook is attached at the first
+/// remesh, where upstream's blend reads uninitialized memory
+/// (`DECISIONS #43`, `#83`).
+pub(crate) fn omega_read_by_i_rot_blend(
+    model: &StarModel,
+    held: Option<&[f64]>,
+    k: usize,
+) -> Result<f64, StarError> {
+    if let Some(&omega) = held.and_then(|h| h.get(k)) {
+        return Ok(omega);
+    }
+    if model.aux.tidal_deformation.is_none() {
+        return Ok(UNRECORDED_OMEGA_STAND_IN);
+    }
+    if held.is_none() {
+        return Err(StarError::InvalidInput(format!(
+            "first remesh with a tidal deformation hook attached: adjust1_omega \
+             blends i_rot with s% omega({}) before setting it, which upstream \
+             reads from freshly allocated storage \
+             (star/private/mesh_adjust.f90:2101-2103, alloc.f90:492-497; \
+             DECISIONS #83)",
+            k + 1
+        )));
+    }
+    // An index past the stored array: upstream reads what an earlier use of
+    // the same storage left, which is not recorded (`DECISIONS #83`).
+    Ok(UNRECORDED_OMEGA_STAND_IN)
+}
+
 pub(crate) fn execute_adjust_mesh_from_plan(
     model: &mut StarModel,
     plan: StandardMeshPlan,
@@ -1183,6 +1236,15 @@ pub(crate) fn execute_adjust_mesh_from_plan_with(
     let alpha_rti_old = model.aux.alpha_rti.clone();
     let dpdr_drhodr_old = model.aux.dpdr_drhodr_info.clone();
     let j_rot_old = model.j_rot.clone();
+    // `resize_star_info_arrays` gives the star the arrays held in
+    // `other_star_info`, which keeps the current ones for the next remesh
+    // (`star/private/adjust_mesh.f90:306-319`, `alloc.f90:1444-1460`): the
+    // `omega` that `adjust1_omega` reads is the one stored here by the
+    // previous remesh, or fresh storage at the first (`alloc.f90:492-497`).
+    let omega_held = model
+        .aux
+        .remesh_omega_buffer
+        .replace(model.omega.iter().take(nz_old).copied().collect());
     let d_omega_old = model.aux.rotmix.d_omega.clone();
     let mlt_vc_old = model.mlt_vc.clone();
     let d_mix_old = model.d_mix.clone();
@@ -1659,6 +1721,11 @@ pub(crate) fn execute_adjust_mesh_from_plan_with(
                 max_w2,
                 model.controls.w_div_wc_flag,
             );
+            // `update1_i_rot_from_xh` blends with `s% omega(k)` before this
+            // routine sets it (`mesh_adjust.f90:2102-2103`,
+            // `hydro_rotation.f90:317-336`).
+            model.omega[k] =
+                omega_read_by_i_rot_blend(model, omega_held.as_deref(), k)?;
             crate::hydro_rotation::update1_i_rot_from_xh(model, k);
             model.omega[k] = model.j_rot[k] / model.aux.i_rot[k];
         }
@@ -2118,5 +2185,201 @@ mod tests {
         {
             assert_eq!(got.to_bits(), want.to_bits(), "d_omega[{k}] mismatch");
         }
+    }
+
+    // Tests of the recycled-`omega` emulation (`DECISIONS #83`).
+
+    /// A tidal hook whose blend weight depends on `omega`, as upstream's
+    /// `synchronicity` does (`binary/private/binary_roche_deformation.f90:367-411`),
+    /// recording every `(k, omega)` it is called with.
+    struct RecordingTidalHook {
+        seen: std::sync::Mutex<Vec<(usize, f64)>>,
+    }
+
+    impl crate::hydro_state::TidalDeformationHook for RecordingTidalHook {
+        fn eval_shell(
+            &self,
+            k: usize,
+            r_cm: f64,
+            omega: f64,
+        ) -> crate::hydro_state::TidalShellDeformation {
+            self.seen.lock().expect("lock").push((k, omega));
+            let f_switch = if omega.is_nan() {
+                0.0
+            } else {
+                (omega.abs() * 1.0e4).min(1.0)
+            };
+            crate::hydro_state::TidalShellDeformation {
+                fp: 0.9,
+                d_fp_dlnr: 0.01,
+                ft: 0.95,
+                d_ft_dlnr: 0.02,
+                i_rot: 0.1 * r_cm * r_cm,
+                d_irot_dlnr: 0.2 * r_cm * r_cm,
+                f_switch,
+            }
+        }
+    }
+
+    fn rotating_model_for_remesh() -> StarModel {
+        let mut model = load_zams_model(
+            StarControls {
+                initial_mass: 1.0,
+                initial_z: 0.02,
+                zbase: 0.02,
+                okay_to_remesh: true,
+                rotation_flag: true,
+                mesh_delta_coeff: 0.5,
+                ..StarControls::default()
+            },
+            StarJobControls::default(),
+        )
+        .expect("load 1 Msun ZAMS");
+        model.omega.fill(2.0e-5);
+        crate::hydro_rotation::use_xh_to_update_i_rot_and_j_rot(&mut model);
+        crate::hydro_rotation::set_rotation_info(&mut model, false);
+        set_hydro_vars(&mut model, false, false).expect("set_hydro_vars");
+        model
+    }
+
+    fn remesh_once(model: &mut StarModel) -> Result<(), StarError> {
+        let cfg = MeshFunctionConfig::from_controls(&model.controls);
+        let plan = try_plan_standard_mesh(model, &cfg)?
+            .expect("some mesh plan");
+        execute_adjust_mesh_from_plan_with(model, plan, false)
+    }
+
+    fn rotation_bits(model: &StarModel) -> Vec<[u64; 4]> {
+        (0..model.nz)
+            .map(|k| {
+                [
+                    model.omega[k].to_bits(),
+                    model.j_rot[k].to_bits(),
+                    model.aux.i_rot[k].to_bits(),
+                    model.aux.w_div_wc[k].to_bits(),
+                ]
+            })
+            .collect()
+    }
+
+    /// The first-remesh values of the stand-in demonstration: `0.0`, the
+    /// value read by MESA (`0x00007586524042F0`), the smallest and largest
+    /// denormals, `1e-300`, `1.0`, an `omega_sync` of `6.06e-5`, `-1.0` and NaN.
+    fn stand_in_sweep() -> [f64; 9] {
+        [
+            0.0,
+            f64::from_bits(0x0000_7586_5240_42F0),
+            f64::from_bits(0x1),
+            f64::from_bits(0x000F_FFFF_FFFF_FFFF),
+            f64::from_bits(0x01A5_6E1F_C2F8_F359),
+            1.0,
+            6.06e-5,
+            -1.0,
+            f64::NAN,
+        ]
+    }
+
+    #[test]
+    fn test_first_remesh_without_tidal_hook_gives_identical_rotation_for_any_held_omega()
+    {
+        let base = rotating_model_for_remesh();
+        assert!(base.aux.tidal_deformation.is_none());
+        assert!(base.aux.remesh_omega_buffer.is_none());
+        let mut reference = base.clone();
+        remesh_once(&mut reference).expect("first remesh, stand-in");
+        let want = rotation_bits(&reference);
+        for held in stand_in_sweep() {
+            let mut m = base.clone();
+            m.aux.remesh_omega_buffer = Some(vec![held; base.nz + 300]);
+            remesh_once(&mut m).expect("remesh with held omega");
+            assert_eq!(rotation_bits(&m), want, "held omega {held:e}");
+        }
+        // `omega_read_by_i_rot_blend` itself: without a hook every unheld
+        // index reads the stand-in, and a held one reads the held value.
+        assert_eq!(
+            omega_read_by_i_rot_blend(&base, None, 3).expect("no hook").to_bits(),
+            UNRECORDED_OMEGA_STAND_IN.to_bits()
+        );
+        assert_eq!(
+            omega_read_by_i_rot_blend(&base, Some(&[1.5, 2.5]), 1).expect("held"),
+            2.5
+        );
+    }
+
+    #[test]
+    fn test_held_omega_reaches_i_rot_only_through_tidal_hook_and_first_remesh_with_hook_errors()
+    {
+        // Control: with a hook attached the held value does change `i_rot`,
+        // so the sweep above is sensitive to it only through the blend.
+        let mut base = rotating_model_for_remesh();
+        base.aux.tidal_deformation =
+            Some(crate::hydro_state::TidalDeformationHandle(
+                std::sync::Arc::new(RecordingTidalHook {
+                    seen: std::sync::Mutex::new(Vec::new()),
+                }),
+            ));
+        let mut a = base.clone();
+        a.aux.remesh_omega_buffer = Some(vec![0.0; base.nz + 300]);
+        remesh_once(&mut a).expect("held 0");
+        let mut b = base.clone();
+        b.aux.remesh_omega_buffer = Some(vec![6.06e-5; base.nz + 300]);
+        remesh_once(&mut b).expect("held 6.06e-5");
+        assert_ne!(rotation_bits(&a), rotation_bits(&b));
+        // The first remesh with a hook reads freshly allocated memory
+        // upstream: an explicit error (`DECISIONS #43`, `#83`).
+        let mut c = base.clone();
+        let err = remesh_once(&mut c).expect_err("first remesh with hook");
+        assert!(err.to_string().contains("DECISIONS #83"), "{err}");
+    }
+
+    #[test]
+    fn test_retry_restores_leave_remesh_omega_buffer_and_next_remesh_reads_it() {
+        let mut model = rotating_model_for_remesh();
+        let omega_at_first_remesh = model.omega[..model.nz].to_vec();
+        remesh_once(&mut model).expect("first remesh");
+        assert_eq!(
+            model.aux.remesh_omega_buffer.as_deref(),
+            Some(&omega_at_first_remesh[..])
+        );
+        set_hydro_vars(&mut model, false, false).expect("set_hydro_vars");
+        model.save_old_values();
+        let snap = crate::PrimaryStateBuffer::from_model(&model);
+
+        // A failed try changes `omega`; the retry restores the model the way
+        // both step drivers do (`restore_from_old`, and the snapshot restore
+        // of the binary loop). Upstream's retry does not remesh or swap the
+        // recycled arrays (`star/private/evolve.f90:2176-2277`).
+        model.omega.iter_mut().for_each(|w| *w *= 3.0);
+        crate::evolve::restore_from_old(&mut model).expect("restore_from_old");
+        snap.restore_into(&mut model).expect("restore snapshot");
+        assert_eq!(
+            model.aux.remesh_omega_buffer.as_deref(),
+            Some(&omega_at_first_remesh[..])
+        );
+
+        // The next remesh blends with that array: the hook sees, at every
+        // face the previous remesh stored, the omega it stored.
+        let omega_at_second_remesh = model.omega[..model.nz].to_vec();
+        let hook = std::sync::Arc::new(RecordingTidalHook {
+            seen: std::sync::Mutex::new(Vec::new()),
+        });
+        model.aux.tidal_deformation =
+            Some(crate::hydro_state::TidalDeformationHandle(hook.clone()));
+        remesh_once(&mut model).expect("second remesh");
+        let seen = hook.seen.lock().expect("lock").clone();
+        let n_held = omega_at_first_remesh.len().min(model.nz);
+        assert!(seen.len() >= n_held);
+        for (k, &(k_seen, omega)) in seen.iter().take(n_held).enumerate() {
+            assert_eq!(k_seen, k);
+            assert_eq!(
+                omega.to_bits(),
+                omega_at_first_remesh[k].to_bits(),
+                "face {k}"
+            );
+        }
+        assert_eq!(
+            model.aux.remesh_omega_buffer.as_deref(),
+            Some(&omega_at_second_remesh[..])
+        );
     }
 }

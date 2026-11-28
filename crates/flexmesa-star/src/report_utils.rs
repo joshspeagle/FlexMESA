@@ -405,10 +405,16 @@ pub fn equatorial_and_polar_r_cm(model: &StarModel, k: usize) -> (f64, f64) {
         return (r, r);
     }
     let w = model.aux.w_div_wc.get(k).copied().unwrap_or(0.0).abs();
-    let w2 = w * w;
-    let w4 = w2 * w2;
-    let w6 = w2 * w4;
-    let re_fac = 1.0 + (1.0 / 6.0) * w2 - 0.005124 * w4 + 0.06562 * w6;
+    // `w2 = pow2(w)`, `w4 = pow4(w)`, `w6 = pow6(w)` (`eval_fp_ft`,
+    // `star/private/hydro_rotation.f90:778-780`), whose values are
+    // `x*x*x*x` and `x*x*x*x*x*x` (`math/private/math_pown.f90:94-121`,
+    // `auto_diff/private/auto_diff_real_1var_order1_module.f90:900-919`),
+    // then `re_from_rpsi_factor(w2% val, w4% val, w6% val)`
+    // (`hydro_rotation.f90:790, 882-888`).
+    let w2 = flexmesa_math::pow2(w);
+    let w4 = flexmesa_math::pow4(w);
+    let w6 = flexmesa_math::pow6(w);
+    let re_fac = crate::hydro_rotation::re_from_rpsi_factor(w2, w4, w6);
     let r_eq = (r * re_fac).max(r);
     let r_pol = (r_eq / (1.0 + 0.5 * w2)).min(r);
     (r_eq, r_pol)
@@ -831,9 +837,13 @@ pub fn eval_surf_avg_rotation_info(model: &StarModel) -> SurfAvgRotationInfo {
         }
         if tau < tau_max && dtau > 0.0 {
             if tau < tau_min {
-                dm *= (tau + dtau - tau_min) / dtau;
+                // `dm = dm*(tau + dtau - s% surf_avg_tau_min)/dtau`, left to
+                // right (`star/private/hydro_rotation.f90:644, 694`).
+                dm = dm * (tau + dtau - tau_min) / dtau;
             } else if tau + dtau > tau_max {
-                dm *= (tau_max - tau) / dtau;
+                // `dm = dm*(s% surf_avg_tau - tau)/dtau`
+                // (`star/private/hydro_rotation.f90:646, 696`).
+                dm = dm * (tau_max - tau) / dtau;
             }
         }
         dmsum += dm;
@@ -878,9 +888,13 @@ pub fn eval_surf_avg_rotation_info(model: &StarModel) -> SurfAvgRotationInfo {
         }
         if tau < tau_max && dtau > 0.0 {
             if tau < tau_min {
-                dm *= (tau + dtau - tau_min) / dtau;
+                // `dm = dm*(tau + dtau - s% surf_avg_tau_min)/dtau`, left to
+                // right (`star/private/hydro_rotation.f90:644, 694`).
+                dm = dm * (tau + dtau - tau_min) / dtau;
             } else if tau + dtau > tau_max {
-                dm *= (tau_max - tau) / dtau;
+                // `dm = dm*(s% surf_avg_tau - tau)/dtau`
+                // (`star/private/hydro_rotation.f90:646, 696`).
+                dm = dm * (tau_max - tau) / dtau;
             }
         }
         dmsum += dm;

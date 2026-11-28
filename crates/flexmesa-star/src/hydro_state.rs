@@ -848,6 +848,19 @@ pub struct HydroAuxState {
     pub rsp: crate::rsp_def::RspState,
     /// Previous-step rotational angular velocity $\Omega_{\mathrm{old},k}$ (`omega_old`).
     pub omega_old: Vec<f64>,
+    /// The contents of the `omega` array that upstream's next remesh hands
+    /// to the star, in $\mathrm{rad\,s^{-1}}$: `omega(1:nz)` as it stood when
+    /// the previous remesh of this star began, or `None` before the first
+    /// one. `remesh` swaps the star's arrays with those kept in
+    /// `other_star_info` (`star/private/adjust_mesh.f90:306-319`,
+    /// `star/private/alloc.f90:1444-1460`), and `adjust1_omega` reads
+    /// `s% omega(k)` in the tidal blend before it sets it
+    /// (`star/private/mesh_adjust.f90:2101-2103`). A retry neither remeshes
+    /// nor swaps (`star/private/evolve.f90:2176-2277`), so this is kept out
+    /// of [`crate::PrimaryStateBuffer`] and of `restore_from_old`; photos do
+    /// not carry `other_star_info` either. See `DECISIONS #83`.
+    #[serde(skip)]
+    pub remesh_omega_buffer: Option<Vec<f64>>,
     /// Previous-step specific angular momentum $j_{\mathrm{rot,old},k}$ (`j_rot_old`).
     pub j_rot_old: Vec<f64>,
     /// Previous-step mass-change heating rate $\epsilon_{\dot{M},\mathrm{old},k}$ for step retry.
@@ -1042,6 +1055,7 @@ impl HydroAuxState {
             dln_peos_dxa_for_partials: vec![0.0; nz * species],
             rsp: crate::rsp_def::RspState::new(nz),
             omega_old: vec![0.0; nz],
+            remesh_omega_buffer: None,
             j_rot_old: vec![0.0; nz],
             eps_mdot_old: vec![0.0; nz],
             opacity_start_surf: 0.0,

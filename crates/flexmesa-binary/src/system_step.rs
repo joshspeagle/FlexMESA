@@ -30,7 +30,7 @@ use crate::system::{compute_rl_and_gaps, BinaryCompanion, BinarySystem};
 use crate::system_jdot::{
     eval_coupled_edot_breakdown, eval_gated_jdot_step,
     eval_star_am_removed_post_step, eval_star_spin_j,
-    star_photosphere_radius_cm, EdotBreakdown,
+    star_photosphere_radius_cm, total_angular_momentum_old, EdotBreakdown,
 };
 use crate::system_rlof::{
     begin_single_star_attempt_with_extras, blend_explicit_mdot,
@@ -419,6 +419,14 @@ impl BinarySystem {
                 self.donor.aux.need_to_setvars = true;
                 if let BinaryCompanion::Star(ref mut s2) = self.companion {
                     s2.aux.need_to_setvars = true;
+                }
+                // The rotation block of `do_step_part1`
+                // (`star/private/evolve.f90:340-353`) precedes
+                // `prepare_for_new_step`; `star_evolve_step_part1` skips it on
+                // this first try and runs it on every later one.
+                flexmesa_star::evolve::do_step_part1_rotation(&mut self.donor);
+                if let BinaryCompanion::Star(ref mut s2) = self.companion {
+                    flexmesa_star::evolve::do_step_part1_rotation(s2);
                 }
                 let reset = set_rho_to_dm_div_dv_for_new_step(&mut self.donor)
                     .and_then(|()| match self.companion {
@@ -1798,14 +1806,22 @@ impl BinarySystem {
             self.eccentricity,
             self.rl_relative_gap,
         );
-        let env_d_old =
-            (m_d_old / MSUN - compute_core_masses_msun(&self.donor).0).max(0.0);
-
-        let s_pre_d = eval_star_spin_j(&self.donor);
-        let s_pre_a = match (skip_acc, &self.companion) {
-            (Some(saved), _) => saved.s_pre_a,
-            (None, BinaryCompanion::PointMass { .. }) => 0.0,
-            (None, BinaryCompanion::Star(s2)) => eval_star_spin_j(s2),
+        // `b% env(b% d_i) = s% star_mass - s% he_core_mass`, with no clamp
+        // (`binary/private/binary_timestep.f90:123`).
+        let mut env_d_old =
+            m_d_old / MSUN - compute_core_masses_msun(&self.donor).0;
+        // The first step reads the "old" values that `binarydata_init` stored
+        // with its closing `binary_finish_step`
+        // (`binary/private/binary_evolve.f90:185, 529-534`), before the
+        // initial orbit sync (`run_binary_support.f90:299-339`):
+        // `rl_relative_gap_old` from the photosphere radii at that point, and
+        // `env_old = 0`, since `b% env` is first set by
+        // `binary_pick_next_timestep` (`binary_timestep.f90:123-126`).
+        let gap_old = if doing_first_model_of_run {
+            env_d_old = 0.0;
+            self.init_rl_relative_gap_old
+        } else {
+            gap_old
         };
 
         let donor_id = self.donor_i;
@@ -1850,6 +1866,35 @@ impl BinarySystem {
                         }
                     }
                 }
+            }
+        };
+
+        // `default_jdot_ls` takes the change in spin angular momentum from
+        // `total_angular_momentum_old` (`binary/private/binary_jdot.f90:152-163`),
+        // which `new_generation` stores (`star/private/evolve_support.f90:93`)
+        // from the `set_start_of_step_info(s, 'before do_mesh')` value, on the
+        // mesh before `do_mesh` (`star/private/evolve.f90:1773, 1884`). Part 1
+        // has run for both stars here, so it is the value of this step.
+        let s_pre = total_angular_momentum_old(&self.donor).and_then(|s_d| {
+            let s_a = match (skip_acc, &self.companion) {
+                (Some(saved), _) => saved.s_pre_a,
+                (None, BinaryCompanion::PointMass { .. }) => 0.0,
+                (None, BinaryCompanion::Star(s2)) => {
+                    total_angular_momentum_old(s2)?
+                }
+            };
+            Ok((s_d, s_a))
+        });
+        let (s_pre_d, s_pre_a) = match s_pre {
+            Ok(pair) => pair,
+            Err(e) => {
+                donor_part1.restore_guards(&mut self.donor);
+                if let (Some(p1_a), BinaryCompanion::Star(s2)) =
+                    (acc_part1.take(), &mut self.companion)
+                {
+                    p1_a.restore_guards(s2);
+                }
+                return Err(e);
             }
         };
 
@@ -2303,8 +2348,8 @@ impl BinarySystem {
             };
         self.cumulative_j_ext += dj_non_ls_accum + ext_spin_delta;
 
-        let env_d_new =
-            (m_d_new / MSUN - compute_core_masses_msun(&self.donor).0).max(0.0);
+        // `binary/private/binary_timestep.f90:123`, with no clamp.
+        let env_d_new = m_d_new / MSUN - compute_core_masses_msun(&self.donor).0;
         let c = &self.controls;
         let ts_ctrl = BinaryTimestepControls {
             donor_time_step_yr: dt_used / SECYER,

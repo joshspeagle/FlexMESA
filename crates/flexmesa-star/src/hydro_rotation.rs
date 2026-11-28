@@ -8,7 +8,7 @@ use flexmesa_autodiff::{AutoDiffReal1VarOrder1, AutoDiffReal2VarOrder1};
 use flexmesa_const::{FOUR_PI, ONE_SIXTH, ONE_THIRD, TWO_THIRDS};
 
 use crate::model::StarModel;
-use crate::star_ad::{StarAdExt, StarAdOrder1, I_W_DIV_WC_00};
+use crate::star_ad::{StarAdExt, StarAdOrder1, I_LNR_00, I_W_DIV_WC_00};
 
 /// Exponent in `log(1 - w^5.626)` (`log_term_power` in `hydro_rotation.f90:51`).
 pub const LOG_TERM_POWER: f64 = 5.626;
@@ -315,9 +315,12 @@ pub fn eval_fp_ft_single(w_div_w_crit_roche: f64) -> (f64, f64) {
 #[must_use]
 pub fn eval_fp_ft(r: f64, w_div_w_crit_roche: f64) -> (f64, f64, f64, f64) {
     let w = w_div_w_crit_roche.abs();
-    let w2 = w * w;
-    let w4 = w2 * w2;
-    let w6 = w4 * w2;
+    // `w2% val`, `w4% val`, `w6% val` of `pow2(w)`, `pow4(w)`, `pow6(w)`
+    // (`star/private/hydro_rotation.f90:778-780, 790`,
+    // `math/private/math_pown.f90:94-121`).
+    let w2 = flexmesa_math::pow2(w);
+    let w4 = flexmesa_math::pow4(w);
+    let w6 = flexmesa_math::pow6(w);
     let (fp, ft) = eval_fp_ft_single_dual(w);
     let r_equatorial = (r * re_from_rpsi_factor(w2, w4, w6)).max(r);
     let r_polar = (r_equatorial / (1.0 + 0.5 * w2)).min(r);
@@ -535,27 +538,33 @@ pub(crate) fn apply_face_fp_ft(
     }
 }
 
-/// `s% fp_rot(k)` as an `auto_diff_real_star_order1` in cell `k`'s stencil:
-/// the value plus the `i_w_div_wc_00` partial that `eval_fp_ft` sets with
-/// `w_div_wc_flag` (`star/private/hydro_rotation.f90:799-804`). The tidal
-/// `lnR` partial is not carried, as elsewhere in FlexMESA.
+/// `s% fp_rot(k)` as the `auto_diff_real_star_order1` that upstream stores
+/// (`star_data/public/star_data_step_work.inc:153`), in cell `k`'s stencil:
+/// the value, the `lnR_00` partial that `set_rotation_info` gives it from the
+/// tidal blend (`star/private/hydro_rotation.f90:338-360, 568-573`,
+/// `binary/private/binary_roche_deformation.f90:284`), and the
+/// `i_w_div_wc_00` partial that `eval_fp_ft` sets with `w_div_wc_flag`
+/// (`hydro_rotation.f90:799-804`). Both are zero for a single star without
+/// `w_div_wc_flag`. Faces without stored values read `1` with no partials.
 #[must_use]
 pub(crate) fn wrap_fp_rot_00(model: &StarModel, k: usize) -> StarAdOrder1 {
     let mut out =
         StarAdOrder1::constant(model.aux.fp_rot.get(k).copied().unwrap_or(1.0));
     out.d1[I_W_DIV_WC_00] =
         model.aux.d_fp_rot_dw_div_wc.get(k).copied().unwrap_or(0.0);
+    out.d1[I_LNR_00] = model.aux.d_fp_rot_dlnr.get(k).copied().unwrap_or(0.0);
     out
 }
 
-/// `s% ft_rot(k)` as an `auto_diff_real_star_order1` in cell `k`'s stencil
-/// (see [`wrap_fp_rot_00`]).
+/// `s% ft_rot(k)` with its `lnR_00` and `i_w_div_wc_00` partials, as
+/// [`wrap_fp_rot_00`] (`binary/private/binary_roche_deformation.f90:285`).
 #[must_use]
 pub(crate) fn wrap_ft_rot_00(model: &StarModel, k: usize) -> StarAdOrder1 {
     let mut out =
         StarAdOrder1::constant(model.aux.ft_rot.get(k).copied().unwrap_or(1.0));
     out.d1[I_W_DIV_WC_00] =
         model.aux.d_ft_rot_dw_div_wc.get(k).copied().unwrap_or(0.0);
+    out.d1[I_LNR_00] = model.aux.d_ft_rot_dlnr.get(k).copied().unwrap_or(0.0);
     out
 }
 

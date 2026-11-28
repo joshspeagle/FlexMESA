@@ -649,7 +649,8 @@ fn do_merge(
         &mut model.tau,
         &mut model.opacity,
         &mut model.j_rot,
-        &mut model.omega,
+        // Upstream does not move `omega` with the cells
+        // (`adjust_mesh_split_merge.f90:629-667`); see `remesh_split_merge_with`.
         &mut model.aux.dpdr_drhodr_info,
         &mut model.aux.alpha_rti,
         &mut model.aux.i_rot,
@@ -861,7 +862,8 @@ fn do_split(
             &mut model.tau,
             &mut model.opacity,
             &mut model.j_rot,
-            &mut model.omega,
+            // Upstream does not move `omega` with the cells
+            // (`adjust_mesh_split_merge.f90:1015-1047`).
             &mut model.aux.dpdr_drhodr_info,
             &mut model.aux.alpha_rti,
             &mut model.aux.i_rot,
@@ -1159,6 +1161,12 @@ pub(crate) fn remesh_split_merge_with(
     let (age_old, dt_old, mstar_old) =
         (model.star_age_old, model.dt_old, model.mstar_old);
     let prev_okay_mlt_vc = model.aux.okay_to_set_mlt_vc;
+    // `do_split` and `do_merge` move `j_rot` with the cells but not `omega`
+    // (`star/private/adjust_mesh_split_merge.f90:629-667, 1015-1047`), and
+    // `reallocate_star_info_arrays` keeps the contents
+    // (`star/private/alloc.f90:1771-1785`), so the final `i_rot` update reads
+    // `s% omega(k)` of the mesh at the start of the remesh.
+    let omega_at_start = model.omega[..model.nz].to_vec();
 
     let mut has_undergone = vec![false; model.nz];
     let mut num_split = 0_usize;
@@ -1268,6 +1276,13 @@ pub(crate) fn remesh_split_merge_with(
                 max_w2,
                 model.controls.w_div_wc_flag,
             );
+            // `update1_i_rot_from_xh` blends with `s% omega(k)` before it is
+            // set (`adjust_mesh_split_merge.f90:171-172`).
+            model.omega[k] = crate::mesh_remap::omega_read_by_i_rot_blend(
+                model,
+                Some(&omega_at_start),
+                k,
+            )?;
             crate::hydro_rotation::update1_i_rot_from_xh(model, k);
             model.omega[k] = model.j_rot[k] / model.aux.i_rot[k];
         }

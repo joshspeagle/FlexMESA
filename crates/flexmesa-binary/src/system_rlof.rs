@@ -13,7 +13,7 @@ use flexmesa_const::{MSUN, RSUN, SECYER};
 use flexmesa_star::inlist_runner::{DefaultStarExtras, StarExtras};
 use flexmesa_star::winds::do_set_mdot_with_extras;
 use flexmesa_star::{
-    eval_photosphere_info, set_hydro_vars, star_evolve_step,
+    eval_photosphere_info, star_evolve_step,
     star_evolve_step_part1, star_evolve_step_part2, EvolveStepReport,
     PrimaryStateBuffer, StarError, StarModel, StarStepAttemptOutcome,
     StarStepPart1State,
@@ -1031,7 +1031,13 @@ pub(crate) fn sync_vars_for_new_step_star(
     star.aux.mixing.okay_to_set_mixing_info = true;
     let prev_have_new_gen = star.aux.mixing.have_new_generation;
     star.aux.mixing.have_new_generation = false;
-    let res = set_hydro_vars(star, false, false);
+    // `need_to_setvars` stays set, so `star_evolve_step_part1` sets the
+    // variables again (`set_vars_for_new_step`); that call is upstream's one
+    // `set_vars_if_needed` at this point (`star/private/evolve.f90:1891`), and
+    // it makes the `set_rotation_info(s, .true.)` (`hydro_vars.f90:539-543`).
+    // This one leaves the rotation information alone, since with a tidal
+    // deformation hook a second refresh moves `i_rot` and `omega`.
+    let res = flexmesa_star::hydro_vars::set_hydro_vars_keep_rotation_info(star);
     star.aux.mixing.have_new_generation = prev_have_new_gen;
     res
 }

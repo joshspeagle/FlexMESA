@@ -19,10 +19,11 @@ use flexmesa_star::{
 
 use crate::inlist::BinaryInlistControls;
 use crate::jdot_tides::{
-    check_jdot_mb_conditions, eval_edot_tidal_hut, eval_jdot_gr,
+    check_jdot_mb_conditions, eval_jdot_gr,
     eval_jdot_ls_with_am_removed, eval_jdot_mb_with_scale_mass,
     eval_jdot_missing_wind, eval_jdot_ml, eval_k_div_t_convective,
-    eval_k_div_t_radiative, eval_tsync, hut_f2, hut_f5,
+    eval_edot_tidal_hut_q, eval_tsync, hut_f2, hut_f5,
+    upstream_tidal_qratio,
 };
 use crate::mdot::eval_edot_enhancement_isotropic;
 use crate::orbit::eval_rlobe;
@@ -69,6 +70,27 @@ pub fn eval_star_spin_j(star: &StarModel) -> f64 {
             dm_k * j_k
         })
         .sum()
+}
+
+/// `s% total_angular_momentum_old` of a component star in
+/// $\mathrm{g\,cm^2\,s^{-1}}$, which `default_jdot_ls` subtracts the current
+/// spin from (`binary/private/binary_jdot.f90:152-163`). `new_generation`
+/// stores it (`star/private/evolve_support.f90:93`) from the
+/// `total_angular_momentum` of `set_start_of_step_info(s, 'before do_mesh')`,
+/// on the mesh before the remesh (`star/private/evolve.f90:1773, 1884`).
+///
+/// # Errors
+/// Returns [`StarError::InvalidInput`] if `star_evolve_step_part1` has not
+/// stored it yet.
+pub(crate) fn total_angular_momentum_old(
+    star: &StarModel,
+) -> Result<f64, StarError> {
+    star.aux.step_hist.total_angular_momentum_old.ok_or_else(|| {
+        StarError::InvalidInput(String::from(
+            "total_angular_momentum_old read before new_generation stored it \
+             (star/private/evolve_support.f90:93)",
+        ))
+    })
 }
 
 /// Evaluates dimensionless squared gyration radius $r_{\mathrm{gyr}}^2 = I_* / (M_* R_{\mathrm{phot}}^2)$
@@ -343,6 +365,7 @@ struct SyncSpinOrbitParams<'a> {
     l_phot_lsun: f64,
     omega_avg_surf: f64,
     m_companion: f64,
+    is_donor: bool,
     rl_cm: f64,
     separation: f64,
     period: f64,
@@ -359,8 +382,15 @@ fn eval_sync_spin_to_orbit_delta_j(
     validate_sync_type(p.sync_type)?;
     validate_sync_mode(p.sync_mode)?;
     let nz = star.nz;
-    let qratio = if p.m_star > 0.0 {
-        p.m_companion / p.m_star
+    // `qratio = b% m(b% a_i) / b% m(b% d_i)`, inverted for the accretor
+    // (`binary/private/binary_tides.f90:66-72, 406-414`): for the accretor
+    // this is `1/(m_a/m_d)`, which can differ from `m_d/m_a` in the last bit.
+    let qratio = if p.m_star > 0.0 && p.m_companion > 0.0 {
+        if p.is_donor {
+            upstream_tidal_qratio(p.m_star, p.m_companion, true)
+        } else {
+            upstream_tidal_qratio(p.m_companion, p.m_star, false)
+        }
     } else {
         0.0
     };
@@ -399,7 +429,7 @@ fn eval_sync_spin_to_orbit_delta_j(
             p.omega_avg_surf,
             p.sync_type,
             p.tidal_reduction,
-            p.m_companion,
+            qratio,
             p.separation,
             p.period,
         )?;
@@ -479,6 +509,8 @@ pub(crate) fn apply_tidal_spin_sync_step(
         l_phot_lsun: phot.l_lsun,
         omega_avg_surf,
         m_companion,
+        // This caller keeps its `m_companion / m_star` ratio.
+        is_donor: true,
         rl_cm: r_phot_cm,
         separation,
         period,
@@ -507,6 +539,9 @@ pub(crate) struct BinarySpinOrbitTorqueHook {
     pub do_tidal_sync: bool,
     pub doing_first_model_of_run: bool,
     pub is_star_1: bool,
+    /// Whether this star is the donor (`is_donor(b, s)`), which decides how
+    /// upstream forms `qratio` (`binary/private/binary_tides.f90:66-72`).
+    pub is_donor: bool,
     pub model_twins_flag: bool,
     pub separation: f64,
     pub period: f64,
@@ -545,6 +580,7 @@ impl BinaryOtherTorqueHook for BinarySpinOrbitTorqueHook {
             l_phot_lsun,
             omega_avg_surf: self.omega_avg_surf,
             m_companion: self.m_companion,
+            is_donor: self.is_donor,
             rl_cm: self.rlr,
             separation: self.separation,
             period: self.period,
@@ -669,14 +705,14 @@ fn eval_star_k_div_t_with_state(
     omega_surf: f64,
     prescription: &str,
     tidal_reduction: f64,
-    m_companion: f64,
+    qratio: f64,
     separation: f64,
     period: f64,
 ) -> Result<f64, StarError> {
     if prescription.eq_ignore_ascii_case("Hut_rad") {
-        Ok(eval_k_div_t_radiative(
+        Ok(crate::jdot_tides::eval_k_div_t_radiative_q(
             m_star,
-            m_companion,
+            qratio,
             r_phot_cm,
             separation,
         ))
@@ -711,7 +747,7 @@ fn eval_star_k_div_t(
     m_star: f64,
     prescription: &str,
     tidal_reduction: f64,
-    m_companion: f64,
+    qratio: f64,
     separation: f64,
     period: f64,
 ) -> Result<f64, StarError> {
@@ -726,7 +762,7 @@ fn eval_star_k_div_t(
         omega_surf,
         prescription,
         tidal_reduction,
-        m_companion,
+        qratio,
         separation,
         period,
     )
@@ -1066,22 +1102,26 @@ pub fn eval_coupled_edot_breakdown(
         };
         let r_d_phot = star_photosphere_radius_cm(donor);
         let omega_d = eval_surf_avg_rotation_info(donor).omega;
+        // `edot_tidal_Hut` and `k_div_T` form `qratio` from `b% m(b% a_i) /
+        // b% m(b% d_i)`, inverted for the accretor
+        // (`binary/private/binary_edot.f90:160-168`,
+        // `binary/private/binary_tides.f90:406-414`).
+        let q_d = upstream_tidal_qratio(m_donor, m_accretor, true);
         let kt_d = eval_star_k_div_t(
             donor,
             m_donor,
             circ_d,
             ctrl.tidal_reduction,
-            m_accretor,
+            q_d,
             separation,
             period,
         )?;
         // `#186` (`binary/private/binary_edot.f90:171-172`): `edot_tidal_Hut`
         // multiplies by `b% Ftid_1` unconditionally on both component 1 and
         // component 2 (ignoring `Ftid_2`), reproduced verbatim for MESA `26.4.1`.
-        let mut et = eval_edot_tidal_hut(
+        let mut et = eval_edot_tidal_hut_q(
             kt_d,
-            m_donor,
-            m_accretor,
+            q_d,
             r_d_phot,
             separation,
             eccentricity,
@@ -1092,19 +1132,19 @@ pub fn eval_coupled_edot_breakdown(
         if let Some(acc) = accretor_star {
             let r_a_phot = star_photosphere_radius_cm(acc);
             let omega_a = eval_surf_avg_rotation_info(acc).omega;
+            let q_a = upstream_tidal_qratio(m_donor, m_accretor, false);
             let kt_a = eval_star_k_div_t(
                 acc,
                 m_accretor,
                 circ_a,
                 ctrl.tidal_reduction,
-                m_donor,
+                q_a,
                 separation,
                 period,
             )?;
-            et += eval_edot_tidal_hut(
+            et += eval_edot_tidal_hut_q(
                 kt_a,
-                m_accretor,
-                m_donor,
+                q_a,
                 r_a_phot,
                 separation,
                 eccentricity,
@@ -1202,6 +1242,7 @@ mod tests {
             do_tidal_sync: true,
             doing_first_model_of_run: true,
             is_star_1: true,
+            is_donor: true,
             model_twins_flag: false,
             separation: osep,
             period,
@@ -1253,6 +1294,7 @@ mod tests {
             do_tidal_sync: true,
             doing_first_model_of_run: false,
             is_star_1: false,
+            is_donor: true,
             model_twins_flag: false,
             separation: osep,
             period,
@@ -1414,5 +1456,120 @@ mod tests {
                 "zone {k}: bit mismatch {a:.16e} vs {e:.16e}"
             );
         }
+    }
+
+    /// `default_jdot_ls` reads `total_angular_momentum_old`
+    /// (`binary/private/binary_jdot.f90:152-163`), the value `new_generation`
+    /// stores (`star/private/evolve_support.f90:93`), not the spin of the
+    /// remeshed model; before it is stored the read is an error.
+    #[test]
+    fn test_total_angular_momentum_old_reads_stored_value_not_current_spin() {
+        let mut star = flexmesa_star::load_zams_model(
+            flexmesa_star::StarControls {
+                initial_mass: 1.0,
+                initial_z: 0.02,
+                zbase: 0.02,
+                rotation_flag: true,
+                ..flexmesa_star::StarControls::default()
+            },
+            flexmesa_star::StarJobControls::default(),
+        )
+        .expect("1M ZAMS");
+        star.aux.step_hist.total_angular_momentum_old = None;
+        assert!(total_angular_momentum_old(&star).is_err());
+        star.omega.fill(1.0e-5);
+        flexmesa_star::hydro_rotation::use_xh_to_update_i_rot_and_j_rot(
+            &mut star,
+        );
+        let stored = 0.5 * eval_star_spin_j(&star);
+        star.aux.step_hist.total_angular_momentum_old = Some(stored);
+        assert_eq!(
+            total_angular_momentum_old(&star).expect("stored").to_bits(),
+            stored.to_bits()
+        );
+    }
+
+    /// `qratio = b% m(b% a_i)/b% m(b% d_i)` and `1d0/qratio` for the accretor
+    /// (`binary/private/binary_tides.f90:66-72, 406-414`,
+    /// `binary/private/binary_edot.f90:160-168`), to the bit, on masses where
+    /// `1/(m_a/m_d)` and `m_d/m_a` round differently.
+    #[test]
+    fn test_upstream_tidal_qratio_inverts_donor_ratio_for_accretor() {
+        let mut found = false;
+        for i in 1..400 {
+            let m_d = MSUN * (20.0 + 0.137 * f64::from(i));
+            let m_a = MSUN * (17.0 + 0.071 * f64::from(i));
+            let q = m_a / m_d;
+            assert_eq!(
+                crate::jdot_tides::upstream_tidal_qratio(m_d, m_a, true).to_bits(),
+                q.to_bits()
+            );
+            let q_acc = crate::jdot_tides::upstream_tidal_qratio(m_d, m_a, false);
+            assert_eq!(q_acc.to_bits(), (1.0 / q).to_bits());
+            found |= q_acc.to_bits() != (m_d / m_a).to_bits();
+        }
+        assert!(found, "no mass pair where the two forms differ");
+        // `edot_tidal_Hut` with that `qratio`: eq. (10) of Hut (1981) times
+        // `k/T` and the omega terms (`binary_edot.f90:170-180`).
+        let (kt, q, r, a, e, om, p, ft) =
+            (1.3e-7, 0.81, 2.0e11, 3.0e12, 0.2, 1.0e-6, 4.0e5, 1.0);
+        let one_m_e2 = 1.0 - pow2(e);
+        let want = (-27.0 * q * (1.0 + q) * flexmesa_math::pow8(r / a) * e
+            * pow(one_m_e2, -6.5)
+            * ft)
+            * kt
+            * (crate::jdot_tides::hut_f3(e)
+                - 11.0 / 18.0 * om / (2.0 * PI / p)
+                    * crate::jdot_tides::hut_f4(e)
+                    * pow(one_m_e2, 1.5));
+        let got = crate::jdot_tides::eval_edot_tidal_hut_q(kt, q, r, a, e, om, p, ft);
+        assert_eq!(got.to_bits(), want.to_bits());
+    }
+
+    /// `binarydata_init` ends with `binary_finish_step`, which stores
+    /// `rl_relative_gap_old` before the initial orbit sync
+    /// (`binary/private/binary_evolve.f90:185, 529-534`,
+    /// `run_binary_support.f90:299-339`): the first step's old gaps are the
+    /// gaps of the stars as given, not of the synchronized stars.
+    #[test]
+    fn test_init_rl_relative_gap_old_uses_radii_before_initial_orbit_sync() {
+        let d = rotating_zams_star(2.0, 0.0);
+        let a = rotating_zams_star(1.5, 0.0);
+        let bctrl = crate::inlist::BinaryInlistControls {
+            evolve_both_stars: true,
+            m1_msun: 2.0,
+            m2_msun: 1.5,
+            initial_period_in_days: 2.0,
+            terminate_if_initial_overflow: false,
+            do_initial_orbit_sync_1: true,
+            do_initial_orbit_sync_2: true,
+            ..crate::inlist::BinaryInlistControls::default()
+        };
+        let (m_d, m_a) = (d.mstar, a.mstar);
+        let period = 2.0 * SECDAY;
+        let sep = crate::orbit::separation_from_period(m_d, m_a, period);
+        let want = crate::system::compute_rl_and_gaps(
+            m_d,
+            m_a,
+            star_photosphere_radius_cm(&d),
+            star_photosphere_radius_cm(&a),
+            sep,
+            0.0,
+        )
+        .1;
+        let bin = crate::system::BinarySystem::from_controls_two_stars(d, a, bctrl)
+            .expect("two-star binary");
+        assert_eq!(
+            [
+                bin.init_rl_relative_gap_old[0].to_bits(),
+                bin.init_rl_relative_gap_old[1].to_bits()
+            ],
+            [want[0].to_bits(), want[1].to_bits()]
+        );
+        // The sync moves the radii, so the gaps after it differ.
+        assert_ne!(
+            bin.rl_relative_gap[0].to_bits(),
+            bin.init_rl_relative_gap_old[0].to_bits()
+        );
     }
 }

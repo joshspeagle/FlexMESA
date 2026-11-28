@@ -210,8 +210,9 @@ pub fn get_area_info_opt_time_center(
     }
 }
 
-/// `expected_HSE_grav_term` (`star/private/hydro_momentum.f90:327-357`):
-/// returns `(grav, area)` with `grav = -cgrav*m_grav*inv_R2[*fp_rot]`.
+/// `expected_HSE_grav_term` (`star/private/hydro_momentum.f90:335-357`):
+/// returns `(grav, area)` with `grav = -cgrav*m_grav*inv_R2[*fp_rot]`, where
+/// `fp_rot` carries its `lnR_00` partial (`wrap_fp_rot_00`).
 #[must_use]
 pub fn expected_hse_grav_and_area(
     model: &StarModel,
@@ -221,15 +222,12 @@ pub fn expected_hse_grav_and_area(
     let grav = if model.controls.rotation_flag
         && model.controls.use_gravity_rotation_correction
     {
-        if model.controls.w_div_wc_flag {
-            // `fp_rot` carries its `i_w_div_wc_00` partial
-            // (`star/private/hydro_rotation.f90:801-804`).
-            let fp = crate::hydro_rotation::wrap_fp_rot_00(model, k);
-            -(model.cgrav[k] * model.m_grav[k] * inv_r2 * fp)
-        } else {
-            let fp = model.aux.fp_rot.get(k).copied().unwrap_or(1.0);
-            -(model.cgrav[k] * model.m_grav[k] * inv_r2 * fp)
-        }
+        // `s% fp_rot(k)` is an `auto_diff_real_star_order1`
+        // (`star/private/hydro_momentum.f90:352`): its `lnR_00` partial (tidal
+        // blend) and, with `w_div_wc_flag`, its `i_w_div_wc_00` partial enter
+        // the product.
+        let fp = crate::hydro_rotation::wrap_fp_rot_00(model, k);
+        -(model.cgrav[k] * model.m_grav[k] * inv_r2 * fp)
     } else {
         -(model.cgrav[k] * model.m_grav[k] * inv_r2)
     };

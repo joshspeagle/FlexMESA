@@ -135,6 +135,12 @@ pub struct BinarySystem {
     pub rl: [f64; 2],
     /// Periastron relative Roche-lobe gaps `[gap_donor, gap_accretor]`.
     pub rl_relative_gap: [f64; 2],
+    /// `rl_relative_gap` as `binarydata_init` stored it in
+    /// `rl_relative_gap_old` (its closing `binary_finish_step`,
+    /// `binary/private/binary_evolve.f90:185, 533-534`), from the photosphere
+    /// radii before the initial orbit sync (`run_binary_support.f90:299-339`).
+    /// The first step's timestep limits read it.
+    pub init_rl_relative_gap_old: [f64; 2],
     /// Current mass transfer rate $\dot{M}_{\mathrm{tr}} \le 0$ ($\mathrm{g\,s^{-1}}$).
     pub mtransfer_rate: f64,
     /// Mass transfer rate actually applied during the most recent accepted step
@@ -413,6 +419,25 @@ impl BinarySystem {
                     )?);
             }
         }
+        // `binarydata_init` (`binary/private/binary_evolve.f90:58-68, 185`)
+        // runs before the initial orbit sync and ends with
+        // `binary_finish_step`, so the first step's `rl_relative_gap_old` uses
+        // the photosphere radii at this point.
+        let init_rl_relative_gap_old = {
+            let r_a0 = match &companion {
+                BinaryCompanion::PointMass { .. } => 0.0,
+                BinaryCompanion::Star(s2) => star_photosphere_radius_cm(s2),
+            };
+            compute_rl_and_gaps(
+                m_d,
+                m_a,
+                star_photosphere_radius_cm(&donor),
+                r_a0,
+                separation,
+                eccentricity,
+            )
+            .1
+        };
         if controls.do_initial_orbit_sync_1 && point_mass_i != 1 {
             apply_initial_orbit_sync(&mut donor, period)?;
         }
@@ -467,6 +492,7 @@ impl BinarySystem {
             angular_momentum_j: j_orb,
             rl,
             rl_relative_gap,
+            init_rl_relative_gap_old,
             mtransfer_rate: 0.0,
             step_mtransfer_rate: 0.0,
             initial_mass_msun: init_masses_msun,
@@ -613,6 +639,7 @@ impl BinarySystem {
                 do_tidal_sync: self.controls.do_tidal_sync,
                 doing_first_model_of_run: self.model_number == 0,
                 is_star_1,
+                is_donor: star_idx == self.donor_i,
                 model_twins_flag: false,
                 separation: self.separation,
                 period: self.period,

@@ -95,6 +95,7 @@ Scope and the `v0.1.0` definition are in [`SCOPE.md`](SCOPE.md). Work is tracked
 | 79 | A Reviewed Routine Map Evidences a Raise from `absent` to `partial` (`#610`, `#174`) | In force | below |
 | 80 | An Oracle Claim Names Its MESA Artifact and Is Checked per Routine; Only 0-ULP Evidence Raises the Ceiling (`#563`, `#174`) | In force | below |
 | 81 | Tiered Testing: Trains Merge on Per-Push CI and a Canary; the Full Campaign Runs Nightly When `main` Moved (`#682`) | In force | below |
+| 83 | The Remesh Reads the Recycled `omega` Array of the Previous Remesh, an Exception to Decision 43 Until `v0.2.0` | In force | below |
 
 ## Pre-audit decisions still in force
 
@@ -1080,3 +1081,18 @@ The text of these four entries predates the audit of 2026-11-16. The decisions s
   - *Keep the full campaign as the train gate (`DECISIONS #73`)*: it serialises development on the slowest cases.
   - *A nightly campaign every day regardless of changes*: it spends runner time on an unchanged `main`.
   - *Treat stale gaps as success*: an improvement must still update the ledger, so it is reported, but not as a regression.
+
+## DECISIONS #83: The Remesh Reads the Recycled `omega` Array of the Previous Remesh, an Exception to Decision 43 Until `v0.2.0`
+
+- **Date**: 2026-11-28 (ruling by the project lead)
+- **Decision**: An explicit exception to `DECISIONS #43`, revisited for `v0.2.0`.
+  - Upstream's `remesh` gives the star the arrays held in `other_star_info` and keeps the current ones there (`star/private/adjust_mesh.f90:306-319`, `star/private/alloc.f90:1444-1460`). `adjust1_omega` then blends `i_rot` with `s% omega(k)` before it sets it (`star/private/mesh_adjust.f90:2101-2103`, `star/private/hydro_rotation.f90:317-336`). So at remesh `n >= 2` it reads the `omega` array as it stood when remesh `n - 1` began, and at the first remesh freshly allocated memory (`alloc.f90:492-497`).
+  - FlexMESA keeps that array per star (`HydroAuxState::remesh_omega_buffer`) and reads it there. A retry neither remeshes nor swaps upstream (`star/private/evolve.f90:2176-2277`), so the array is not part of the snapshot or of `restore_from_old`. Photos do not carry it.
+  - Where no stored value exists (the first remesh, or a face beyond the stored array) `0.0` stands in when no tidal deformation hook is attached: the blend is then not evaluated (`hydro_rotation.f90:330-334`) and the value is never read. A first remesh with a hook attached is an explicit error. A face beyond the stored array with a hook attached also reads `0.0`; upstream reads there what an earlier use of the same storage left, which FlexMESA does not record.
+  - Split/merge remeshing does not swap the arrays and does not move `omega` with the cells (`star/private/adjust_mesh_split_merge.f90:165-173, 629-667, 1015-1047`), so its update reads the `omega` of the mesh at the start of that remesh.
+- **Why**: in `binary/double_bh` the value read at remesh `n >= 2` equals MESA's bit for bit, and in the tracer's measurement with rotation items 1-9 the run took 1,023 binary steps and 6 retries with it against MESA's 1,022 and 6, and 1,027 and 9 without it. With the full package (including the binary tidal and time-step items), both stars' histories equal MESA's bit for bit through model 98; the run then takes 1,021 steps and 8 retries, the first difference coming at model 99 after Roche-lobe overflow begins (a separate, remaining departure). The first remesh of each star happens in `relax_Z`, before the binary attaches `binary_other_irot` (`binary/private/run_binary_support.f90:269-275`); nine stand-in values, from `0.0` and the denormal MESA read to `1.0`, `omega_sync`, `-1.0` and NaN, gave byte-identical step dumps equal to MESA's.
+- **Not covered**: a binary whose first remesh happens with the hook attached (it stops with the error above); faces past the stored array with a hook attached; reallocation when `nz` outgrows the stored capacity.
+- **Alternatives Rejected**:
+  - *An error on every read of the recycled array (`DECISIONS #43`)*: the read at `n >= 2` is of defined values that change the trajectory, so the error would stop `double_bh` where MESA's result is known.
+  - *Reading the current `omega`*: not what upstream reads, and it leaves `double_bh` at 1,027 steps and 9 retries in the tracer's measurement.
+  - *Rolling the array back with the snapshot on a retry*: upstream does not.

@@ -456,7 +456,7 @@
     },
     "infrastructure_lines": {
       "rust_bridge_testing_bench": 23025,
-      "python_testing_bench": 26461
+      "python_testing_bench": 26525
     }
   },
   "numerics": {
@@ -1300,7 +1300,7 @@
   },
   "test_taxonomy": {
     "total_files": 342,
-    "total_tests": 2113,
+    "total_tests": 2117,
     "by_kind": {
       "oracle": {
         "files": 134
@@ -1319,7 +1319,7 @@
       },
       "python": {
         "files": 105,
-        "tests": 891
+        "tests": 895
       }
     },
     "mislabeled_count": 2,
@@ -1704,7 +1704,7 @@
         "invariant_files": 45,
         "regression_files": 1,
         "total_files": 48,
-        "total_tests": 478,
+        "total_tests": 482,
         "mislabeled_files": 0,
         "mapped_routines": 0,
         "listed_oracle_routines": 0,
@@ -2069,8 +2069,8 @@
         "draft": false
       },
       {
-        "number": 785,
-        "title": "harness: join the run's map_history.data after history.data, as the reference (I2b)",
+        "number": 786,
+        "title": "net: approx21 dfdy ineut/iprot rows in upstream's left-to-right order (#735, A1 zams_to_cc_80)",
         "draft": false
       }
     ],
@@ -4738,6 +4738,19 @@
     {
       "date_utc": "2026-11-28",
       "commit": "74307d71",
+      "event": "main merge",
+      "engine_ported_pct": "31.1",
+      "all_verified_pct": "1.1",
+      "cases_passing": "63",
+      "rust_cov_pct": "77.0",
+      "python_cov_pct": "87.8",
+      "closed_140": "35",
+      "total_140": "56",
+      "deferred_169": "103"
+    },
+    {
+      "date_utc": "2026-11-28",
+      "commit": "cd468dbb",
       "event": "main merge",
       "engine_ported_pct": "31.1",
       "all_verified_pct": "1.1",

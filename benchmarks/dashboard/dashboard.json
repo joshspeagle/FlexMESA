@@ -21,7 +21,7 @@
         "verified_total": 5640,
         "pct_ported": 35.6,
         "pct_verified": 4.7,
-        "rust_lines": 115878,
+        "rust_lines": 116058,
         "python_jax_lines": 3985
       },
       {
@@ -72,7 +72,7 @@
         "verified_total": 0,
         "pct_ported": 0.0,
         "pct_verified": 0.0,
-        "rust_lines": 12415,
+        "rust_lines": 12425,
         "python_jax_lines": 1295
       },
       {
@@ -106,7 +106,7 @@
         "verified_total": 0,
         "pct_ported": 0.0,
         "pct_verified": 0.0,
-        "rust_lines": 7328,
+        "rust_lines": 7196,
         "python_jax_lines": 3359
       },
       {
@@ -174,7 +174,7 @@
         "verified_total": 0,
         "pct_ported": 0.0,
         "pct_verified": 0.0,
-        "rust_lines": 2876,
+        "rust_lines": 2727,
         "python_jax_lines": 984
       },
       {
@@ -225,7 +225,7 @@
         "verified_total": 0,
         "pct_ported": 0.0,
         "pct_verified": 0.0,
-        "rust_lines": 4600,
+        "rust_lines": 4452,
         "python_jax_lines": 1033
       },
       {
@@ -259,7 +259,7 @@
         "verified_total": 0,
         "pct_ported": 0.0,
         "pct_verified": 0.0,
-        "rust_lines": 5552,
+        "rust_lines": 7215,
         "python_jax_lines": 3744
       },
       {
@@ -310,7 +310,7 @@
         "verified_total": 0,
         "pct_ported": 0.9,
         "pct_verified": 0.0,
-        "rust_lines": 2697,
+        "rust_lines": 2853,
         "python_jax_lines": 2288
       },
       {
@@ -455,7 +455,7 @@
       "upstream_panel_modules": 46
     },
     "infrastructure_lines": {
-      "rust_bridge_testing_bench": 23123,
+      "rust_bridge_testing_bench": 23025,
       "python_testing_bench": 26413
     }
   },
@@ -664,12 +664,12 @@
     {
       "namelist": "star &controls",
       "upstream_scalars": 1444,
-      "matched_in_flexmesa": 1190,
-      "defaults_agree": 1190,
+      "matched_in_flexmesa": 1201,
+      "defaults_agree": 1201,
       "value_mismatch": 0,
       "disabled_limit_none": 0,
       "skipped_unparseable_rust": 17,
-      "unimplemented": 237
+      "unimplemented": 226
     },
     {
       "namelist": "star &star_job",
@@ -1173,20 +1173,25 @@
         "issues": "#154"
       }
     ],
-    "python_xfail_or_skip_count": 21,
+    "python_xfail_or_skip_count": 24,
     "python_skips": [
       {
-        "location": "tests/test_bench.py:142",
+        "location": "tests/test_bench.py:105",
+        "reason": "pytest.mark.xfail( strict=True, reason=( \"#295: Rust interp_evbicub_db in strict mode now reproduces MESA \" \"26.4.1 fvbicub_db implicit-REAL (f32) basis scalars \" \"(interp_2d/private/bicub_db.f:24,1371-1698; #672, #680), whereas the \" \"frozen JAX twin keeps pure f64 basis scalars; measured cross-stage \" \"max_rel_err is 2.980e-8 (N=4) and 2.980e-8 (N=8) against 1.0e-12.\" ), )",
+        "issues": "#295, #672, #680"
+      },
+      {
+        "location": "tests/test_bench.py:165",
         "reason": "pytest.mark.xfail( strict=True, reason=( \"#295: Rust Fe56He4Table uses MESA 26.4.1 fvbicub_db implicit f32 \" \"basis scalars (interp_2d/private/bicub_db.f:1371-1575; #413), \" \"whereas the frozen JAX twin keeps f64 basis scalars; measured \" \"cross-stage max_rel_err is 3.250e-8 against 1.0e-12.\" ), )",
         "issues": "#295, #413"
       },
       {
-        "location": "tests/test_bench.py:175",
+        "location": "tests/test_bench.py:198",
         "reason": "pytest.mark.xfail( strict=True, reason=( \"#295: Rust PC uses the MESA 26.4.1 EXCOR7 bicubic spline table \" \"(eos/private/pc_eos.f90:1895, create_EXCOR7_table.f90:136 \" \"THETA > 0.005; #161), whereas the frozen JAX twin keeps analytical \" \"EXCOR7 (THETA > 0.04); measured cross-stage max_rel_err is \" \"3.716e-9 against 2.0e-9.\" ), )",
         "issues": "#161, #295"
       },
       {
-        "location": "tests/test_bench.py:208",
+        "location": "tests/test_bench.py:231",
         "reason": "pytest.mark.xfail( strict=True, reason=( \"#295: Rust table_atm uses MESA 26.4.1 interp_2d/private/bicub_db.f \" \"implicit f32 fvbicub_db basis scalars in strict mode (#420, #161), \" \"whereas the frozen JAX twin keeps pure f64 basis scalars per \" \"DECISIONS #43; measured cross-stage max_rel_err is 6.897e-8 (N=4) \" \"and 4.705e-6 (N=8) against 5.0e-12.\" ), )",
         "issues": "#43, #161, #295, #420"
       },
@@ -1204,6 +1209,16 @@
         "location": "tests/test_eos_wave3b1.py:807",
         "reason": "pytest.mark.xfail( strict=True, reason=( \"#295: AutoDiffReal2VarOrder3 evaluates MESA 26.4.1's auto_diff \" \"expressions (#349), which moves the cancellation-dominated de_dd \" \"of the Rust ideal-gas EOS by a few ULPs of its 5.7e10 terms; the \" \"JAX twin keeps its own rounding.\" ), )",
         "issues": "#295, #349"
+      },
+      {
+        "location": "tests/test_hybrid_bridge.py:220",
+        "reason": "pytest.mark.xfail( strict=True, reason=( \"#295: Rust interp_evbicub_db in strict mode now reproduces MESA \" \"26.4.1 fvbicub_db implicit-REAL (f32) basis scalars \" \"(interp_2d/private/bicub_db.f:24,1371-1698; #672, #680), whereas the \" \"frozen JAX twin keeps pure f64 basis scalars; measured diffs are \" \"f rel=1.800e-8 (abs=5.557e-9), df_dx rel=5.789e-10 (abs=4.896e-10), \" \"df_dy rel=2.034e-8 (abs=3.031e-9) against rtol=1e-12.\" ), )",
+        "issues": "#295, #672, #680"
+      },
+      {
+        "location": "tests/test_interp_2d.py:185",
+        "reason": "pytest.mark.xfail( strict=True, reason=( \"#295: Rust interp_evbicub_db in strict mode now reproduces MESA \" \"26.4.1 fvbicub_db implicit-REAL (f32) basis scalars \" \"(interp_2d/private/bicub_db.f:24,1371-1698; #672, #680), whereas \" \"jax.grad/jax.hessian differentiate the frozen pure-f64 JAX twin; \" \"measured diffs at (0.1, 0.2) are df_dx rel=2.112e-8 (abs=1.736e-8), \" \"df_dy rel=7.129e-9 (abs=4.157e-10), d2f_dx2 rel=3.211e-8 \" \"(abs=1.826e-8), d2f_dy2 rel=3.313e-8 (abs=4.680e-9), \" \"d2f_dxdy rel=1.844e-8 (abs=1.001e-8) against rtol=1e-13, atol=1e-14.\" ), )",
+        "issues": "#295, #672, #680"
       },
       {
         "location": "tests/test_ionization.py:89",
@@ -1284,14 +1299,14 @@
     "unlinked_locations": []
   },
   "test_taxonomy": {
-    "total_files": 337,
-    "total_tests": 2052,
+    "total_files": 340,
+    "total_tests": 2074,
     "by_kind": {
       "oracle": {
-        "files": 133
+        "files": 134
       },
       "invariant": {
-        "files": 202
+        "files": 204
       },
       "regression": {
         "files": 2
@@ -1299,12 +1314,12 @@
     },
     "by_language": {
       "rust": {
-        "files": 234,
-        "tests": 1203
+        "files": 237,
+        "tests": 1222
       },
       "python": {
         "files": 103,
-        "tests": 849
+        "tests": 852
       }
     },
     "mislabeled_count": 2,
@@ -1322,9 +1337,9 @@
         "mislabel_reason": "#563: W4 audit found no real-MESA 26.4.1 oracle comparison; rename away from restricted vocabulary under W4 (#563)"
       }
     ],
-    "mapped_routines_total": 2290,
-    "listed_oracle_routines_total": 64,
-    "listed_oracle_routines_pct": 2.8,
+    "mapped_routines_total": 2297,
+    "listed_oracle_routines_total": 67,
+    "listed_oracle_routines_pct": 2.9,
     "listed_oracle_routine_ids": [
       "const/public/const_def.f90::do_const_init",
       "const/public/const_lib.f90::const_init",
@@ -1364,6 +1379,9 @@
       "neu/private/mod_neu.f90::neutrinos",
       "neu/private/mod_neu.f90::zfermim12",
       "neu/public/neu_lib.f90::neu_get",
+      "num/private/mod_newuoa.f::BIGDEN",
+      "num/private/mod_newuoa.f::do_newuoa",
+      "num/public/num_newuoa.dek::newuoa",
       "star/private/diffusion.f90::do_solve_diffusion",
       "star/private/diffusion_support.f90::get_matrix_coeffs",
       "star/private/eps_mdot.f90::calculate_eps_mdot",
@@ -1395,10 +1413,10 @@
       {
         "module": "star",
         "oracle_files": 39,
-        "invariant_files": 86,
+        "invariant_files": 87,
         "regression_files": 1,
-        "total_files": 126,
-        "total_tests": 757,
+        "total_files": 127,
+        "total_tests": 765,
         "mislabeled_files": 2,
         "mapped_routines": 1197,
         "listed_oracle_routines": 20,
@@ -1550,15 +1568,15 @@
       },
       {
         "module": "num",
-        "oracle_files": 5,
+        "oracle_files": 6,
         "invariant_files": 1,
         "regression_files": 0,
-        "total_files": 6,
-        "total_tests": 47,
+        "total_files": 7,
+        "total_tests": 56,
         "mislabeled_files": 0,
-        "mapped_routines": 0,
-        "listed_oracle_routines": 0,
-        "listed_oracle_routines_pct": 0.0
+        "mapped_routines": 7,
+        "listed_oracle_routines": 3,
+        "listed_oracle_routines_pct": 42.9
       },
       {
         "module": "mtx",
@@ -1587,10 +1605,10 @@
       {
         "module": "interp_2d",
         "oracle_files": 4,
-        "invariant_files": 0,
+        "invariant_files": 1,
         "regression_files": 0,
-        "total_files": 4,
-        "total_tests": 14,
+        "total_files": 5,
+        "total_tests": 17,
         "mislabeled_files": 0,
         "mapped_routines": 2,
         "listed_oracle_routines": 2,
@@ -1686,7 +1704,7 @@
         "invariant_files": 44,
         "regression_files": 1,
         "total_files": 47,
-        "total_tests": 447,
+        "total_tests": 449,
         "mislabeled_files": 0,
         "mapped_routines": 0,
         "listed_oracle_routines": 0,
@@ -2036,18 +2054,13 @@
     ],
     "open_pull_requests": [
       {
-        "number": 765,
-        "title": "star: RTI_* mixing controls and RTI departures (P1.2, ccsn_IIp)",
+        "number": 774,
+        "title": "windows: W1 MESA snapshot run, window planner and windows_e2e.toml (#684 W1, C1)",
         "draft": false
       },
       {
-        "number": 768,
-        "title": "num: transcribe NEWUOA with an exact libnum oracle; astero calls it with upstream's arguments (stream G2, N1-1)",
-        "draft": false
-      },
-      {
-        "number": 771,
-        "title": "interp2d: fvbicub_db implicit-REAL basis in strict mode (#672), Train 18 CI faults fixed",
+        "number": 775,
+        "title": "audit: G1, every captured GYRE and ADIPLS call bit-identical to MESA 26.4.1 (stream G)",
         "draft": false
       }
     ],
@@ -4663,6 +4676,19 @@
     {
       "date_utc": "2026-11-28",
       "commit": "e59e923a",
+      "event": "main merge",
+      "engine_ported_pct": "31.1",
+      "all_verified_pct": "1.1",
+      "cases_passing": "63",
+      "rust_cov_pct": "77.0",
+      "python_cov_pct": "87.8",
+      "closed_140": "35",
+      "total_140": "56",
+      "deferred_169": "103"
+    },
+    {
+      "date_utc": "2026-11-28",
+      "commit": "ce8e347b",
       "event": "main merge",
       "engine_ported_pct": "31.1",
       "all_verified_pct": "1.1",

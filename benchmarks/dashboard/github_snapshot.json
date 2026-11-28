@@ -340,18 +340,13 @@
   ],
   "open_pull_requests": [
     {
-      "number": 765,
-      "title": "star: RTI_* mixing controls and RTI departures (P1.2, ccsn_IIp)",
+      "number": 774,
+      "title": "windows: W1 MESA snapshot run, window planner and windows_e2e.toml (#684 W1, C1)",
       "draft": false
     },
     {
-      "number": 768,
-      "title": "num: transcribe NEWUOA with an exact libnum oracle; astero calls it with upstream's arguments (stream G2, N1-1)",
-      "draft": false
-    },
-    {
-      "number": 771,
-      "title": "interp2d: fvbicub_db implicit-REAL basis in strict mode (#672), Train 18 CI faults fixed",
+      "number": 775,
+      "title": "audit: G1, every captured GYRE and ADIPLS call bit-identical to MESA 26.4.1 (stream G)",
       "draft": false
     }
   ],

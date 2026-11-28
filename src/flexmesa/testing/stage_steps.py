@@ -80,6 +80,33 @@ def load_mesa_stage_steps(
     return out
 
 
+def load_mesa_stage_retries(
+    path: pathlib.Path | None = None,
+) -> dict[tuple[str, str], tuple[int, ...]]:
+    """Read MESA's `num_retries` at the end of each stage.
+
+    Args:
+        path: Optional path of ``mesa_stage_steps.json`` (default: the
+            committed file).
+
+    Returns:
+        ``{(suite, case): stage retries}`` for cases that list one value per
+        stage; empty when the file is absent.
+    """
+    src = path or case_manifest.repo_root() / _DATA
+    if not src.is_file():
+        return {}
+    raw = json.loads(src.read_text(encoding="utf-8"))
+    out: dict[tuple[str, str], tuple[int, ...]] = {}
+    for label, row in raw["cases"].items():
+        retries = row.get("stage_retries") or []
+        if len(retries) != len(row["stage_steps"]):
+            continue
+        suite, _, case = label.partition("/")
+        out[(suite, case)] = tuple(int(n) for n in retries)
+    return out
+
+
 def stage_deltas(
     run: tuple[int, ...], mesa: tuple[int, ...]
 ) -> tuple[StageDelta, ...]:

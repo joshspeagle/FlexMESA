@@ -17,6 +17,7 @@ from flexmesa.testing import (
     case_manifest,
     case_report,
     harness_runner,
+    stage_steps,
 )
 
 _REF = "# test\nmodel_number\tstar_age\tlog_L\n1\t1.0e6\t0.0\n2\t2.0e6\t0.1\n"
@@ -205,6 +206,74 @@ def test_time_budget_section_lists_only_measured_timeouts(
     assert "150.00" in text
     zeroed = dataclasses.replace(rec, wall_time_sec=0.0)
     assert case_report._render_time_budget_section([zeroed]) == []
+
+
+def test_steps_cell_pairs_stage_models_for_a_multi_stage_case(
+    files: pathlib.Path,
+) -> None:
+    """A save-and-load case shows both stage lists, not 7266 next to 7216."""
+    rec = harness_runner.evaluate_case_record(
+        _spec(), {}, _outcome(files / "run.tsv", steps=4), root_dir=files
+    )
+    single = dataclasses.replace(rec, steps=378, mesa_steps=378)
+    assert case_report._fmt_steps_pair(single) == "378 (378)"
+    one_stage = dataclasses.replace(
+        single, stage_steps=(388,), mesa_stage_steps=(388,)
+    )
+    assert case_report._fmt_steps_pair(one_stage) == "378 (378)"
+    two = dataclasses.replace(
+        rec,
+        steps=7266,
+        mesa_steps=7216,
+        stage_steps=(50, 7216),
+        mesa_stage_steps=(50, 7216),
+    )
+    assert case_report._fmt_steps_pair(two) == "[50, 7216] ([50, 7216])"
+    no_run_stages = dataclasses.replace(two, stage_steps=())
+    assert case_report._fmt_steps_pair(no_run_stages) == "- ([50, 7216])"
+
+
+def test_retries_cell_pairs_all_stage_totals_for_a_multi_stage_case(
+    files: pathlib.Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """MESA's side sums the stage-end counts, as FlexMESA's sums its stages.
+
+    `star/1M_pre_ms_to_wd` ends its five MESA stages at num_retries
+    0, 0, 50, 2 and 10; its last history row says 10, FlexMESA's total 62.
+    """
+    monkeypatch.setattr(
+        case_report,
+        "_mesa_stage_retries_table",
+        lambda: {("star", "demo"): (0, 0, 50, 2, 10)},
+    )
+    rec = harness_runner.evaluate_case_record(
+        _spec(), {}, _outcome(files / "run.tsv", steps=4), root_dir=files
+    )
+    multi = dataclasses.replace(
+        rec,
+        retries=62,
+        mesa_retries=10,
+        mesa_stage_steps=(1, 295, 11578, 12129, 12558),
+    )
+    assert case_report._fmt_retries_pair(multi) == "62 (62)"
+    single = dataclasses.replace(multi, mesa_stage_steps=(12558,))
+    assert case_report._fmt_retries_pair(single) == "62 (10)"
+    unknown = dataclasses.replace(multi, case="other")
+    assert case_report._fmt_retries_pair(unknown) == "62 (-)"
+
+
+def test_mesa_stage_retries_skip_cases_without_one_value_per_stage(
+    tmp_path: pathlib.Path,
+) -> None:
+    """A case whose stage_retries do not line up with its stages is left out."""
+    src = tmp_path / "mesa_stage_steps.json"
+    src.write_text(
+        '{"cases": {"star/a": {"stage_steps": [5, 9], "stage_retries": '
+        '[1, 2]}, "star/b": {"stage_steps": [7], "stage_retries": []}}}',
+        encoding="utf-8",
+    )
+    table = stage_steps.load_mesa_stage_retries(src)
+    assert table == {("star", "a"): (1, 2)}
 
 
 @pytest.fixture

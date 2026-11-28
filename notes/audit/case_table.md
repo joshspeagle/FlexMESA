@@ -13,42 +13,42 @@ Generated mechanically by `flexmesa harness` from `benchmarks/history_harness/ca
 | Cases awaiting `26.4.1` reference (`no reference yet`) | 3 |
 | Cases selected in this table | 106 |
 | Cases executed in this run | 106 |
-| Cases accepted by strict control validation (`#147`) | 94 (92 took at least one step) |
-| Cases rejected by strict validation and rerun as diagnostic (unsupported controls ignored; never a pass) | 12 (9 took at least one step) |
-| Strict runs reaching upstream termination | 87 |
+| Cases accepted by strict control validation (`#147`) | 95 (93 took at least one step) |
+| Cases rejected by strict validation and rerun as diagnostic (unsupported controls ignored; never a pass) | 11 (8 took at least one step) |
+| Strict runs reaching upstream termination | 91 |
 | Diagnostic runs reaching upstream termination | 3 |
-| Acceptance passes against MESA `26.4.1` (`pass`) | 63 |
+| Acceptance passes against MESA `26.4.1` (`pass`) | 74 |
 | Interim `0b2e6bb` comparisons within manifest tolerance | 0 |
-| Declared known gaps (`known_gaps.toml`) | 40 |
+| Declared known gaps (`known_gaps.toml`) | 29 |
 | Undeclared failures | 0 |
 
 ## Per-Case Status and Reference Availability
 
-`Run Mode` says which run the measured columns come from. `strict` is a run that passed strict control validation (`#147`). `diagnostic (N controls ignored)` means strict validation stopped the case on `N` unsupported controls in the first stage inlist that sets any, and the case was rerun with unsupported controls ignored. A diagnostic run did not do what the inlist asks, so its numbers show where the engine stands and can never give a `pass`. `Steps (MESA)` and `Retries (MESA)` report FlexMESA final-stage steps and cumulative retries followed in parentheses by the stored MESA `26.4.1` reference counts (`#152`). `Iters (MESA)` reports mean Newton solver iterations per logged step with cumulative sum `[total]` for FlexMESA (logged every step) followed in parentheses by MESA `26.4.1` mean iterations per logged row with `[total]` when every step was logged or `[sum/Nr]` when MESA logged `N` rows at `history_interval > 1`. `Peak RSS` reports the peak worker resident set size (`GB` in `10^6`-KiB units; `-` in normalized deterministic baselines or unexecuted cases). `num_zones Track Diff` reports the maximum along-track relative and absolute zone-count deviation `rel% (abs)` against MESA `26.4.1` (`#153`, `DECISIONS #44`).
+`Run Mode` says which run the measured columns come from. `strict` is a run that passed strict control validation (`#147`). `diagnostic (N controls ignored)` means strict validation stopped the case on `N` unsupported controls in the first stage inlist that sets any, and the case was rerun with unsupported controls ignored. A diagnostic run did not do what the inlist asks, so its numbers show where the engine stands and can never give a `pass`. `Steps (MESA)` reports, for a single-stage case, FlexMESA steps followed in parentheses by the steps spanned by the stored MESA `26.4.1` reference history (`#152`). For a case with more than one stage it reports the model number at the end of each stage, `[n1, n2, ...]`, for FlexMESA followed in parentheses by MESA's (`DECISIONS #70`), because FlexMESA's step total covers every stage while the reference history covers only the last. `Retries (MESA)` reports FlexMESA retries summed over every stage followed in parentheses by the MESA `26.4.1` count over the same stages: the last reference-history row for a single-stage case, and for a case with more than one stage the sum of `num_retries` at the end of each stage in `mesa_stage_steps.json` (`#152`; every stage starts from `initial_number_retries = 0`). `Iters (MESA)` covers the last stage on both sides, the span of each side's history file, and reports mean Newton solver iterations per logged step with cumulative sum `[total]` for FlexMESA (logged every step) followed in parentheses by MESA `26.4.1` mean iterations per logged row with `[total]` when every step was logged or `[sum/Nr]` when MESA logged `N` rows at `history_interval > 1`. `Peak RSS` reports the peak worker resident set size (`GB` in `10^6`-KiB units; `-` in normalized deterministic baselines or unexecuted cases). `num_zones Track Diff` reports the maximum along-track relative and absolute zone-count deviation `rel% (abs)` against MESA `26.4.1` (`#153`, `DECISIONS #44`).
 
 | Suite | Case | Reference Status | Required Termination | Run Mode | Observed Term | Steps (MESA) | Retries (MESA) | Iters (MESA) | Peak RSS | num_zones Track Diff | Final Coord Diff | Max Track Diff | First Div Step | Declared Gap | Verdict |
 | :--- | :--- | :--- | :--- | :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: | :--- | ---: | :--- | :--- |
 | `star` | `1.3M_ms_high_Z` | `mesa_26_4_1` | `log_L_upper_limit` | strict | `log_L_upper_limit` | 219 (219) | 0 (0) | 9.6 [2100] (9.6 [2100]) | - | 0.00% (0) | +0.00% | `log_Teff`: 0.000e+00 | - | - | pass |
 | `star` | `1.4M_ms_op_mono` | `no_reference_yet` | `max_model_number` | diagnostic (4 controls ignored) | `max_model_number` | 10 (-) | 0 (-) | 10.0 [100] (-) | - | - | - | - | - | - | no reference yet |
-| `star` | `1.5M_with_diffusion` | `mesa_26_4_1` | `xa_central_lower_limit` | strict | `xa_central_lower_limit` | 430 (430) | 0 (0) | 8.8 [3788] (8.6 [378/44r]) | - | 0.00% (0) | -0.00% | `log_center_Rho`: 2.384e-12 | - | - | pass |
-| `star` | `12M_pre_ms_to_core_collapse` | `mesa_26_4_1` | `fe_core_infall_limit` | strict | `timeout` | 281 (325) | 15 (26) | 7.1 [1999] (7.0 [2292]) | - | 1.21% (26) | -0.00% | `log_center_Rho`: 2.454e-04 | - | #161 | declared gap (#161) |
-| `star` | `15M_dynamo` | `mesa_26_4_1` | `xa_central_lower_limit` | strict | `xa_central_lower_limit` | 4678 (654) | 2 (0) | 4.6 [2999] (4.5 [305/67r]) | - | 25.70% (356) | -0.25% | `log_R`: 9.256e-01 | 3650 | #154 | declared gap (#154) |
+| `star` | `1.5M_with_diffusion` | `mesa_26_4_1` | `xa_central_lower_limit` | strict | `xa_central_lower_limit` | 430 (430) | 0 (0) | 8.8 [3788] (8.6 [378/44r]) | - | 0.00% (0) | +0.00% | `log_Teff`: 0.000e+00 | - | - | pass |
+| `star` | `12M_pre_ms_to_core_collapse` | `mesa_26_4_1` | `fe_core_infall_limit` | strict | `fe_core_infall_limit` | 315 (325) | 24 (26) | 6.9 [2187] (7.0 [2292]) | - | 3.56% (75) | +0.00% | `log_center_Rho`: 1.207e-01 | 2899 | #161 | declared gap (#161) |
+| `star` | `15M_dynamo` | `mesa_26_4_1` | `xa_central_lower_limit` | strict | `xa_central_lower_limit` | [856, 3174, 3830] ([856, 3180, 3834]) | 2 (2) | 4.6 [2996] (4.5 [305/67r]) | - | 22.66% (314) | -0.32% | `log_R`: 9.263e-01 | 3670 | #154 | declared gap (#154) |
 | `star` | `16M_conv_premix` | `mesa_26_4_1` | `xa_central_lower_limit` | strict | `xa_central_lower_limit` | 378 (378) | 3 (3) | 6.6 [2485] (6.3 [247/39r]) | - | 0.00% (0) | +0.00% | `log_Teff`: 0.000e+00 | - | - | pass |
 | `star` | `16M_predictive_mix` | `mesa_26_4_1` | `xa_central_lower_limit` | strict | `xa_central_lower_limit` | 377 (377) | 3 (3) | 5.8 [2203] (5.8 [226/39r]) | - | 0.00% (0) | +0.00% | `log_Teff`: 0.000e+00 | - | - | pass |
-| `star` | `1M_pre_ms_to_wd` | `mesa_26_4_1` | `log_L_lower_limit` | strict | `log_L_lower_limit` | 3262 (429) | 62 (10) | 5.3 [2281] (5.3 [234/44r]) | - | 2.10% (30) | +0.00% | `log_L`: 8.719e-04 | 12182 | #154 | declared gap (#154) |
+| `star` | `1M_pre_ms_to_wd` | `mesa_26_4_1` | `log_L_lower_limit` | strict | `log_L_lower_limit` | [1, 295, 11578, 12129, 12558] ([1, 295, 11578, 12129, 12558]) | 62 (62) | 5.3 [2297] (5.3 [234/44r]) | - | 0.00% (0) | +0.00% | `log_Teff`: 0.000e+00 | - | - | pass |
 | `star` | `1M_thermohaline` | `mesa_26_4_1` | `he_core_mass_limit` | strict | `he_core_mass_limit` | 1031 (3380) | 0 (0) | 7.0 [7250] (5.1 [1738/339r]) | - | 20.51% (258) | -0.09% | `log_L`: 1.019e-01 | 580 | #158 | declared gap (#158) |
-| `star` | `20M_pre_ms_to_core_collapse` | `mesa_26_4_1` | `fe_core_infall_limit` | strict | `fe_core_infall_limit` | 260 (285) | 19 (23) | 6.2 [1612] (6.4 [1827]) | - | 3.40% (70) | -0.00% | `log_center_Rho`: 1.396e-01 | 2314 | #161 | declared gap (#161) |
-| `star` | `20M_z2m2_high_rotation` | `mesa_26_4_1` | `xa_central_lower_limit` | diagnostic (1 controls ignored) | `timeout` | 1342 (2744) | 83 (293) | 5.8 [7846] (6.4 [1764/276r]) | - | 11.26% (225) | -0.04% | `log_center_Rho`: 2.105e+00 | 91 | #157 | declared gap (#157) |
+| `star` | `20M_pre_ms_to_core_collapse` | `mesa_26_4_1` | `fe_core_infall_limit` | strict | `fe_core_infall_limit` | 233 (285) | 12 (23) | 6.4 [1500] (6.4 [1827]) | - | 4.48% (93) | -0.00% | `log_center_Rho`: 1.380e-01 | 2317 | #161 | declared gap (#161) |
+| `star` | `20M_z2m2_high_rotation` | `mesa_26_4_1` | `xa_central_lower_limit` | diagnostic (1 controls ignored) | `timeout` | 5874 (2744) | 765 (293) | 6.4 [37581] (6.4 [1764/276r]) | - | 11.26% (225) | +0.87% | `log_center_Rho`: 2.105e+00 | 91 | #157 | declared gap (#157) |
 | `star` | `5M_cepheid_blue_loop` | `mesa_26_4_1` | `extras_check_model` | strict | `extras_check_model` | 248 (248) | 4 (4) | 6.5 [1622] (6.8 [177/26r]) | - | 0.00% (0) | +0.00% | `log_Teff`: 0.000e+00 | - | - | pass |
 | `star` | `7M_prems_to_AGB` | `mesa_26_4_1` | `log_L_upper_limit` | strict | `log_L_upper_limit` | 721 (721) | 14 (14) | 6.4 [4608] (6.5 [480/74r]) | - | 0.00% (0) | +0.00% | `log_Teff`: 0.000e+00 | - | - | pass |
 | `star` | `R_CrB_star` | `mesa_26_4_1` | `Teff_lower_limit` | strict | `Teff_lower_limit` | 167 (167) | 8 (8) | 10.0 [1670] (10.0 [350/35r]) | - | 0.00% (0) | +0.00% | `log_Teff`: 0.000e+00 | - | - | pass |
 | `star` | `T_tau_gradr` | `mesa_26_4_1` | `max_model_number` | strict | `max_model_number` | 50 (50) | 1 (1) | 6.7 [336] (6.6 [73/11r]) | - | 0.00% (0) | +0.00% | `log_Teff`: 0.000e+00 | - | - | pass |
 | `star` | `accreted_material_j` | `mesa_26_4_1` | `star_mass_max_limit` | strict | `star_mass_max_limit` | 452 (452) | 0 (0) | 4.0 [1815] (4.2 [195/47r]) | - | 0.00% (0) | +0.00% | `log_Teff`: 0.000e+00 | - | - | pass |
-| `star` | `adjust_net` | `mesa_26_4_1` | `max_age` | strict | `max_age` | 39 (39) | 0 (0) | 7.6 [298] (7.8 [39/5r]) | - | 0.00% (0) | +0.00% | `log_center_Rho`: 5.990e-12 | - | - | pass |
-| `star` | `c13_pocket` | `mesa_26_4_1` | `one thermal pulse cycle complete` | strict | `timeout` | 2083 (1949) | 2 (2) | 7.0 [14634] (6.9 [1358/196r]) | - | 0.00% (0) | +11.01% | `log_Teff`: 0.000e+00 | - | #161 | declared gap (#161) |
+| `star` | `adjust_net` | `mesa_26_4_1` | `max_age` | strict | `max_age` | 39 (39) | 0 (0) | 7.6 [298] (7.8 [39/5r]) | - | 0.00% (0) | +0.00% | `log_Teff`: 0.000e+00 | - | - | pass |
+| `star` | `c13_pocket` | `mesa_26_4_1` | `one thermal pulse cycle complete` | strict | `max_model_number` | 2500 (1949) | 2 (2) | 7.1 [17824] (6.9 [1358/196r]) | - | 0.00% (0) | +32.14% | `log_Teff`: 0.000e+00 | - | #161 | declared gap (#161) |
 | `star` | `carbon_kh` | `mesa_26_4_1` | `log_center_density_upper_limit` | strict | `log_center_density_upper_limit` | 2362 (2362) | 0 (0) | 2.0 [4848] (2.0 [487/238r]) | - | 0.00% (0) | +0.00% | `log_Teff`: 0.000e+00 | - | - | pass |
-| `star` | `cburn_inward` | `mesa_26_4_1` | `extras_finish_step` | strict | `timeout` | 399 (459) | 12 (12) | 7.9 [3143] (7.4 [3406]) | - | 0.00% (0) | -0.14% | `log_Teff`: 0.000e+00 | - | #157 | declared gap (#157) |
-| `star` | `ccsn_IIp` | `mesa_26_4_1` | `extras_finish_step` | diagnostic (1 controls ignored) | `timeout` | 1759 (286) | 91 (0) | 10.3 [18151] (5.3 [164/31r]) | - | final -395 | -99.92% | - | - | #161 | declared gap (#161) |
+| `star` | `cburn_inward` | `mesa_26_4_1` | `extras_finish_step` | strict | `extras_finish_step` | 459 (459) | 12 (12) | 7.4 [3406] (7.4 [3406]) | - | 0.00% (0) | +0.00% | `log_Teff`: 0.000e+00 | - | - | pass |
+| `star` | `ccsn_IIp` | `mesa_26_4_1` | `extras_finish_step` | diagnostic (1 controls ignored) | `timeout` | - ([34, 42, 284, 529, 8335, 8621]) | 696 (3) | 10.8 [50268] (5.3 [164/31r]) | - | - | - | - | - | #161 | declared gap (#161) |
 | `star` | `check_pulse_atm` | `mesa_26_4_1` | `max_model_number` | strict | `max_model_number` | 75 (75) | 0 (0) | 8.3 [625] (8.1 [130/16r]) | - | 0.00% (0) | +0.00% | `log_Teff`: 0.000e+00 | - | - | pass |
 | `star` | `check_redo` | `mesa_26_4_1` | `xa_central_lower_limit` | strict | `xa_central_lower_limit` | 108 (108) | 0 (0) | 8.6 [925] (8.3 [192/23r]) | - | 0.00% (0) | +0.00% | `log_Teff`: 0.000e+00 | - | - | pass |
 | `star` | `conductive_flame` | `mesa_26_4_1` | `flame reached halfway point` | diagnostic (1 controls ignored) | - | 0 (459) | 0 (0) | - (9.9 [466/47r]) | - | - | - | - | - | #161 | declared gap (#161) |
@@ -59,80 +59,80 @@ Generated mechanically by `flexmesa harness` from `benchmarks/history_harness/ca
 | `star` | `diffusion_smoothness` | `mesa_26_4_1` | `max_age` | strict | `max_age` | 36 (36) | 0 (0) | 9.4 [337] (9.0 [45/5r]) | - | 0.00% (0) | +0.00% | `log_Teff`: 0.000e+00 | - | - | pass |
 | `star` | `extended_convective_penetration` | `mesa_26_4_1` | `xa_central_lower_limit` | strict | `xa_central_lower_limit` | 64 (64) | 0 (0) | 7.6 [485] (7.6 [486]) | - | 0.23% (2) | -0.01% | `log_L`: 5.212e-04 | - | - | pass |
 | `star` | `gyre_in_mesa_bcep` | `mesa_26_4_1` | `xa_central_lower_limit` | strict | `xa_central_lower_limit` | 108 (108) | 0 (0) | 8.5 [917] (8.2 [98/12r]) | - | 0.00% (0) | +0.00% | `log_Teff`: 0.000e+00 | - | - | pass |
-| `star` | `gyre_in_mesa_envelope` | `mesa_26_4_1` | `max_model_number` | strict | `max_model_number` | 129 (5) | 0 (0) | 10.0 [50] (10.0 [20/2r]) | - | 0.00% (0) | +0.00% | `log_L`: 2.418e-12 | - | - | pass |
+| `star` | `gyre_in_mesa_envelope` | `mesa_26_4_1` | `max_model_number` | strict | `max_model_number` | [933, 934, 939] ([933, 934, 939]) | 0 (0) | 10.0 [50] (10.0 [20/2r]) | - | 0.00% (0) | +0.00% | `log_L`: 2.417e-12 | - | - | pass |
 | `star` | `gyre_in_mesa_ms` | `mesa_26_4_1` | `xa_central_lower_limit` | strict | `xa_central_lower_limit` | 123 (123) | 0 (0) | 9.1 [1122] (9.1 [128/14r]) | - | 0.00% (0) | +0.00% | `log_Teff`: 0.000e+00 | - | - | pass |
 | `star` | `gyre_in_mesa_rsg` | `mesa_26_4_1` | `max_model_number|extras_finish_step` | strict | `max_model_number` | 20 (20) | 0 (0) | 4.8 [96] (5.3 [16/3r]) | - | 0.00% (0) | +0.00% | `log_Teff`: 0.000e+00 | - | - | pass |
 | `star` | `gyre_in_mesa_spb` | `mesa_26_4_1` | `xa_central_lower_limit` | strict | `xa_central_lower_limit` | 103 (103) | 0 (0) | 8.6 [883] (8.5 [102/12r]) | - | 0.00% (0) | +0.00% | `log_Teff`: 0.000e+00 | - | - | pass |
 | `star` | `gyre_in_mesa_wd` | `mesa_26_4_1` | `log_Teff_lower_limit` | strict | `log_Teff_lower_limit` | 209 (209) | 1 (1) | 3.4 [710] (3.7 [86/23r]) | - | 0.00% (0) | +0.00% | `log_Teff`: 0.000e+00 | - | #157 | scaffolding (#170) |
 | `star` | `hb_2M` | `mesa_26_4_1` | `xa_central_lower_limit` | strict | `xa_central_lower_limit` | 190 (190) | 1 (1) | 8.7 [1660] (8.7 [1660]) | - | 0.00% (0) | +0.00% | `mass_conv_core`: 0.000e+00 | - | - | pass |
 | `star` | `high_mass` | `mesa_26_4_1` | `xa_central_lower_limit` | strict | `xa_central_lower_limit` | 98 (98) | 0 (0) | 8.7 [849] (8.4 [92/11r]) | - | 0.00% (0) | +0.00% | `log_Teff`: 0.000e+00 | - | - | pass |
-| `star` | `high_rot_darkening` | `mesa_26_4_1` | `xa_central_lower_limit` | diagnostic (2 controls ignored) | `xa_central_lower_limit` | 184 (188) | 0 (0) | 8.8 [1610] (8.7 [1629]) | - | 1.94% (19) | -0.01% | `log_R`: 1.410e-02 | 1 | #158 | declared gap (#158) |
+| `star` | `high_rot_darkening` | `mesa_26_4_1` | `xa_central_lower_limit` | diagnostic (2 controls ignored) | `xa_central_lower_limit` | 184 (188) | 0 (0) | 8.7 [1607] (8.7 [1629]) | - | 1.77% (18) | -0.01% | `log_R`: 1.410e-02 | 1 | #158 | declared gap (#158) |
 | `star` | `high_z` | `mesa_26_4_1` | `xa_central_lower_limit` | strict | `xa_central_lower_limit` | 445 (445) | 0 (0) | 6.3 [2815] (6.2 [287/46r]) | - | 0.00% (0) | +0.00% | `log_Teff`: 0.000e+00 | - | - | pass |
 | `star` | `hot_cool_wind` | `mesa_26_4_1` | `log_L_upper_limit` | strict | `log_L_upper_limit` | 570 (570) | 28 (28) | 7.4 [4224] (7.3 [424/58r]) | - | 0.00% (0) | +0.00% | `log_Teff`: 0.000e+00 | - | - | pass |
-| `star` | `hse_riemann` | `mesa_26_4_1` | `max_age` | strict | `max_age` | 2011 (2011) | 0 (0) | 4.3 [8583] (4.3 [884/203r]) | - | 0.00% (0) | +0.00% | `log_center_Rho`: 2.305e-07 | - | - | pass |
-| `star` | `irradiated_planet` | `mesa_26_4_1` | `max_age` | strict | `max_age` | 156 (127) | 0 (0) | 5.8 [742] (7.3 [22/3r]) | - | 0.00% (0) | +0.00% | `log_Teff`: 0.000e+00 | - | - | pass |
+| `star` | `hse_riemann` | `mesa_26_4_1` | `max_age` | strict | `max_age` | 2011 (2011) | 0 (0) | 4.3 [8637] (4.3 [884/203r]) | - | 0.00% (0) | +0.00% | `log_L`: 1.355e-09 | - | - | pass |
+| `star` | `irradiated_planet` | `mesa_26_4_1` | `max_age` | strict | `max_age` | [84, 127] ([84, 127]) | 0 (0) | 5.8 [742] (7.3 [22/3r]) | - | 0.00% (0) | +0.00% | `log_Teff`: 0.000e+00 | - | - | pass |
 | `star` | `low_z` | `mesa_26_4_1` | `xa_central_lower_limit` | strict | `xa_central_lower_limit` | 181 (181) | 0 (0) | 9.4 [1705] (9.0 [54/6r]) | - | 0.00% (0) | +0.00% | `log_Teff`: 0.000e+00 | - | - | pass |
-| `star` | `magnetic_braking` | `mesa_26_4_1` | `xa_central_lower_limit` | strict | `xa_central_lower_limit` | 791 (219) | 0 (0) | 8.1 [1774] (8.3 [191/23r]) | - | 1.98% (19) | +0.00% | `log_center_Rho`: 1.094e-03 | - | - | pass |
+| `star` | `magnetic_braking` | `mesa_26_4_1` | `xa_central_lower_limit` | strict | `xa_central_lower_limit` | [572, 219] ([572, 219]) | 0 (0) | 8.1 [1774] (8.3 [191/23r]) | - | 1.98% (19) | +0.00% | `log_center_Rho`: 1.094e-03 | - | - | pass |
 | `star` | `make_brown_dwarf` | `mesa_26_4_1` | `max_age` | strict | `max_age` | 238 (238) | 0 (0) | 3.5 [844] (3.7 [93/25r]) | - | 0.00% (0) | +0.00% | `log_Teff`: 0.000e+00 | - | - | pass |
-| `star` | `make_co_wd` | `mesa_26_4_1` | `log_L_lower_limit` | strict | `timeout` | 13 (391) | 0 (1) | 8.5 [111] (5.3 [217/41r]) | - | final +727 | -0.27% | - | - | #157 | declared gap (#157) |
-| `star` | `make_env` | `mesa_26_4_1` | `max_age` | strict | `max_age` | 172 (172) | 0 (0) | 5.1 [875] (5.2 [52/10r]) | - | 0.00% (0) | +0.00% | `log_L`: 1.552e-09 | - | - | pass |
-| `star` | `make_he_wd` | `mesa_26_4_1` | `max_age` | strict | `max_age` | 214 (136) | 0 (0) | 3.2 [442] (3.1 [47/15r]) | - | 0.00% (0) | +0.00% | `log_Teff`: 0.000e+00 | - | - | pass |
+| `star` | `make_co_wd` | `mesa_26_4_1` | `log_L_lower_limit` | strict | `max_model_number` | [179, 539, 828, 3000] ([179, 539, 828, 2607, 2998]) | 54 (308) | 5.1 [11106] (5.3 [217/41r]) | - | - | - | - | - | #157 | declared gap (#157) |
+| `star` | `make_env` | `mesa_26_4_1` | `max_age` | strict | `max_age` | 172 (172) | 0 (0) | 5.1 [872] (5.2 [52/10r]) | - | 0.00% (0) | +0.00% | `log_Teff`: 0.000e+00 | - | - | pass |
+| `star` | `make_he_wd` | `mesa_26_4_1` | `max_age` | strict | `max_age` | [78, 136] ([78, 136]) | 0 (0) | 3.2 [442] (3.1 [47/15r]) | - | 0.00% (0) | +0.00% | `log_Teff`: 0.000e+00 | - | - | pass |
 | `star` | `make_metals` | `mesa_26_4_1` | `xa_central_lower_limit` | strict | `xa_central_lower_limit` | 511 (511) | 4 (4) | 6.5 [3309] (5.7 [40/7r]) | - | 0.00% (0) | +0.00% | `log_Teff`: 0.000e+00 | - | - | pass |
-| `star` | `make_o_ne_wd` | `mesa_26_4_1` | `log_L_lower_limit` | strict | `log_L_lower_limit` | 258 (168) | 0 (0) | 3.9 [660] (3.9 [71/18r]) | - | 0.00% (0) | +0.00% | `log_Teff`: 0.000e+00 | - | - | pass |
-| `star` | `make_planets` | `mesa_26_4_1` | `max_age` | strict | `max_age` | 189 (90) | 1 (1) | 6.6 [602] (6.6 [304/46r]) | - | 0.00% (0) | +0.00% | `log_center_T`: 6.555e-04 | - | #587 | declared gap (#587) |
-| `star` | `make_pre_ccsn_13bvn` | `no_reference_yet` | `fe_core_infall_limit` | diagnostic (1 controls ignored) | `fe_core_infall_limit` | 411 (-) | 84 (-) | 10.4 [4280] (-) | - | - | - | - | - | - | no reference yet |
-| `star` | `make_sdb` | `mesa_26_4_1` | `xa_central_upper_limit` | strict | `xa_central_upper_limit` | 61 (61) | 0 (0) | 5.2 [314] (5.1 [66/13r]) | - | 0.00% (0) | +0.00% | `log_L`: 5.072e-13 | - | - | pass |
+| `star` | `make_o_ne_wd` | `mesa_26_4_1` | `log_L_lower_limit` | strict | `log_L_lower_limit` | [1099, 1267] ([1099, 1267]) | 0 (0) | 3.9 [660] (3.9 [71/18r]) | - | 0.00% (0) | +0.00% | `log_Teff`: 0.000e+00 | - | - | pass |
+| `star` | `make_planets` | `mesa_26_4_1` | `max_age` | strict | `max_age` | [76, 22, 112] ([76, 22, 112]) | 1 (1) | 6.6 [593] (6.6 [304/46r]) | - | 0.00% (0) | +0.00% | `log_Teff`: 0.000e+00 | - | - | pass |
+| `star` | `make_pre_ccsn_13bvn` | `no_reference_yet` | `fe_core_infall_limit` | diagnostic (1 controls ignored) | `fe_core_infall_limit` | 505 (-) | 110 (-) | 10.5 [5315] (-) | - | - | - | - | - | - | no reference yet |
+| `star` | `make_sdb` | `mesa_26_4_1` | `xa_central_upper_limit` | strict | `xa_central_upper_limit` | 61 (61) | 0 (0) | 5.1 [309] (5.1 [66/13r]) | - | 0.00% (0) | +0.00% | `log_Teff`: 0.000e+00 | - | - | pass |
 | `star` | `make_zams` | `mesa_26_4_1` | `Lnuc_div_L_zams_limit` | strict | `Lnuc_div_L_zams_limit` | 192 (192) | 1 (1) | 3.4 [655] (3.3 [133/40r]) | - | 0.00% (0) | +0.00% | `log_Teff`: 0.000e+00 | - | - | pass |
 | `star` | `make_zams_low_mass` | `mesa_26_4_1` | `Lnuc_div_L_zams_limit` | strict | `Lnuc_div_L_zams_limit` | 196 (196) | 0 (0) | 3.4 [660] (3.4 [140/41r]) | - | 0.00% (0) | +0.00% | `log_Teff`: 0.000e+00 | - | - | pass |
 | `star` | `make_zams_ultra_high_mass` | `mesa_26_4_1` | `Lnuc_div_L_zams_limit` | strict | `Lnuc_div_L_zams_limit` | 1 (1) | 0 (0) | 12.0 [12] (12.0 [12]) | - | 0.00% (0) | +0.00% | - | - | - | pass |
-| `star` | `ns_c` | `mesa_26_4_1` | `power_nuc_burn_upper_limit` | strict | `power_nuc_burn_upper_limit` | 262 (261) | 17 (26) | 7.0 [1824] (7.3 [110/15r]) | - | 35.67% (306) | +0.00% | `log_center_T`: 5.418e-01 | 81 | #157 | declared gap (#157) |
-| `star` | `ns_h` | `mesa_26_4_1` | `max_age` | strict | `max_age` | 490 (377) | 4 (2) | 4.8 [1780] (5.0 [99/20r]) | - | 0.93% (10) | +0.00% | `log_L`: 4.334e-03 | - | #587 | declared gap (#587) |
+| `star` | `ns_c` | `mesa_26_4_1` | `power_nuc_burn_upper_limit` | strict | `power_nuc_burn_upper_limit` | 261 (261) | 26 (26) | 7.0 [1817] (7.3 [110/15r]) | - | 0.00% (0) | +0.00% | `log_Teff`: 0.000e+00 | - | - | pass |
+| `star` | `ns_h` | `mesa_26_4_1` | `max_age` | strict | `max_age` | [119, 377] ([119, 377]) | 4 (4) | 4.8 [1824] (5.0 [99/20r]) | - | 0.00% (0) | +0.00% | `log_Teff`: 0.000e+00 | - | - | pass |
 | `star` | `ns_he` | `mesa_26_4_1` | `power_nuc_burn_upper_limit` | strict | `power_nuc_burn_upper_limit` | 546 (546) | 26 (26) | 4.9 [2677] (5.6 [162/29r]) | - | 0.00% (0) | +0.00% | `log_Teff`: 0.000e+00 | - | - | pass |
 | `star` | `other_physics_hooks` | `mesa_26_4_1` | `xa_central_lower_limit` | strict | - | 0 (156) | 0 (2) | - (7.7 [1204]) | - | - | - | - | - | #231 | declared gap (#231) |
-| `star` | `pisn` | `mesa_26_4_1` | `fe_core_infall_limit|log_Rsurf_upper_limit|remnant_mass_min_limit|Star is unbound` | strict | `timeout` | 728 (332) | 48 (13) | 7.0 [5089] (6.5 [227/35r]) | - | 0.01% (0) | +0.05% | `log_center_Rho`: 7.909e-05 | - | #161 | declared gap (#161) |
+| `star` | `pisn` | `mesa_26_4_1` | `fe_core_infall_limit|log_Rsurf_upper_limit|remnant_mass_min_limit|Star is unbound` | strict | `timeout` | 2250 (332) | 38 (13) | 9.0 [20322] (6.5 [227/35r]) | - | 0.01% (0) | +0.04% | `log_center_Rho`: 6.781e-05 | - | #161 | declared gap (#161) |
 | `star` | `ppisn` | `mesa_26_4_1` | `Successful test: evolved 100 days past first relax` | diagnostic (6 controls ignored) | - | 0 (3023) | 0 (214) | - (5.5 [16469]) | - | - | - | - | - | #154 | declared gap (#154) |
 | `star` | `radiative_levitation` | `no_reference_yet` | `max_age` | diagnostic (4 controls ignored) | - | 0 (-) | 0 (-) | - | - | - | - | - | - | - | no reference yet |
 | `star` | `relax_composition_j_entropy` | `mesa_26_4_1` | `xa_central_lower_limit` | strict | `xa_central_lower_limit` | 259 (259) | 3 (3) | 6.4 [1668] (6.2 [328/53r]) | - | 0.00% (0) | +0.00% | `log_Teff`: 0.000e+00 | - | - | pass |
 | `star` | `rsp_BEP` | `mesa_26_4_1` | `extras_finish_step` | strict | `extras_finish_step` | 7255 (7255) | 0 (0) | 0.0 [0] (3.0 [2174/727r]) | - | 0.00% (0) | -0.00% | `log_center_Rho`: 1.371e-09 | - | - | pass |
 | `star` | `rsp_BLAP` | `mesa_26_4_1` | `extras_finish_step` | strict | `extras_finish_step` | 7318 (7318) | 0 (0) | 0.0 [0] (3.0 [2199/733r]) | - | 0.00% (0) | -0.00% | `log_L`: 1.932e-11 | - | - | pass |
 | `star` | `rsp_Cepheid` | `mesa_26_4_1` | `extras_finish_step` | strict | `extras_finish_step` | 7266 (7266) | 0 (0) | 0.0 [0] (3.0 [2178/728r]) | - | 0.00% (0) | +0.00% | `log_L`: 1.205e-10 | - | - | pass |
-| `star` | `rsp_Delta_Scuti` | `mesa_26_4_1` | `extras_finish_step` | strict | `extras_finish_step` | 7973 (5810) | 0 (0) | 0.0 [0] (3.2 [1890/582r]) | - | 0.00% (0) | +0.14% | `log_L`: 2.277e-08 | - | #162 | declared gap (#162) |
+| `star` | `rsp_Delta_Scuti` | `mesa_26_4_1` | `extras_finish_step` | strict | `extras_finish_step` | 7973 (7973) | 0 (0) | 0.0 [0] (3.3 [2618/799r]) | - | 0.00% (0) | -25.71% | `log_L`: 2.277e-08 | - | #162 | declared gap (#162) |
 | `star` | `rsp_RR_Lyrae` | `mesa_26_4_1` | `extras_finish_step` | strict | `extras_finish_step` | 7220 (7220) | 0 (0) | 0.0 [0] (2.9 [2104/723r]) | - | 0.00% (0) | -0.00% | `log_L`: 1.544e-10 | - | - | pass |
 | `star` | `rsp_Type_II_Cepheid` | `mesa_26_4_1` | `extras_finish_step` | strict | `extras_finish_step` | 14680 (14683) | 0 (0) | 0.0 [0] (3.6 [5366/1470r]) | - | 0.00% (0) | +0.04% | `log_L`: 9.475e-03 | 4392 | #162 | declared gap (#162) |
 | `star` | `rsp_check_2nd_crossing` | `mesa_26_4_1_artifact` | `other_rsp_build_model` | strict | `other_rsp_build_model` | 0 (-) | 0 (-) | - | - | - | - | - | - | #162 | declared gap (#162) |
 | `star` | `rsp_gyre` | `mesa_26_4_1` | `extras_finish_step` | strict | `extras_finish_step` | 6215 (6215) | 0 (0) | 0.0 [0] (2.0 [1247/623r]) | - | 0.00% (0) | -0.00% | `log_L`: 6.663e-11 | - | - | pass |
-| `star` | `rsp_save_and_load_file` | `mesa_26_4_1` | `extras_finish_step` | strict | `extras_finish_step` | 7266 (7216) | 0 (0) | 0.0 [0] (3.0 [2167/723r]) | - | 0.00% (0) | -0.00% | `log_L`: 1.265e-10 | - | - | pass |
+| `star` | `rsp_save_and_load_file` | `mesa_26_4_1` | `extras_finish_step` | strict | `extras_finish_step` | [50, 7216] ([50, 7216]) | 0 (0) | 0.0 [0] (3.0 [2167/723r]) | - | 0.00% (0) | -0.00% | `log_L`: 1.265e-10 | - | - | pass |
 | `star` | `semiconvection` | `mesa_26_4_1` | `xa_central_lower_limit` | strict | `xa_central_lower_limit` | 293 (293) | 0 (0) | 7.2 [2094] (7.1 [221/31r]) | - | 0.00% (0) | +0.00% | `log_Teff`: 0.000e+00 | - | - | pass |
 | `star` | `simplex_solar_calibration` | `mesa_26_4_1` | `extras_check_model` | strict | `extras_check_model` | 953 (953) | 0 (0) | 5.2 [4987] (5.2 [501/97r]) | - | 0.00% (0) | +0.00% | `log_Teff`: 0.000e+00 | - | - | pass |
 | `star` | `split_burn_big_net` | `mesa_26_4_1` | `xa_central_lower_limit` | strict | `xa_central_lower_limit` | 9 (9) | 0 (1) | 8.4 [76] (9.5 [19/2r]) | - | 0.64% (13) | +3.34% | `log_L`: 1.305e-02 | 9 | #161 | declared gap (#161) |
 | `star` | `starspots` | `mesa_26_4_1` | `max_age` | strict | `max_age` | 1496 (1496) | 0 (0) | 7.1 [10563] (7.1 [10563]) | - | - | +0.00% | `log_R`: 0.000e+00 | - | - | pass |
 | `star` | `timing` | `mesa_26_4_1` | `xa_central_lower_limit` | strict | `xa_central_lower_limit` | 50 (50) | 0 (0) | 7.1 [354] (7.0 [14/2r]) | - | 0.00% (0) | +0.00% | `log_Teff`: 0.000e+00 | - | - | pass |
-| `star` | `twin_studies` | `mesa_26_4_1` | `forced_stop` | diagnostic (1 controls ignored) | `timeout` | 2634 (80) | 450 (0) | 9.2 [24210] (10.0 [90/9r]) | - | final +317 | -100.00% | - | - | #154 | declared gap (#154) |
-| `star` | `tzo` | `mesa_26_4_1` | `PASS: Have reached requested NS mass` | diagnostic (1 controls ignored) | `timeout` | 724 (467) | 348 (10) | 6.1 [4431] (10.4 [4844]) | - | 9.16% (106) | -99.46% | `log_center_Rho`: 2.089e+00 | 4 | #161 | declared gap (#161) |
+| `star` | `twin_studies` | `mesa_26_4_1` | `forced_stop` | diagnostic (1 controls ignored) | `xa_central_lower_limit` | [537, 537] ([80, 80, 80]) | 10 (0) | 7.4 [3976] (10.0 [90/9r]) | - | 0.00% (0) | +25.69% | `log_Teff`: 0.000e+00 | - | #154 | declared gap (#154) |
+| `star` | `tzo` | `mesa_26_4_1` | `PASS: Have reached requested NS mass` | strict | `PASS: Have reached requested NS mass` | [1, 1, 488] ([1, 1, 467]) | 27 (10) | 10.3 [5022] (10.4 [4844]) | - | 2.59% (31) | +0.21% | `log_center_Rho`: 3.127e-03 | 72 | #161 | declared gap (#161) |
 | `star` | `wd_acc_small_dm` | `mesa_26_4_1` | `max_age` | strict | `max_age` | 89 (89) | 0 (0) | 4.2 [375] (4.4 [83/19r]) | - | 0.00% (0) | +0.00% | `log_Teff`: 0.000e+00 | - | - | pass |
 | `star` | `wd_aic` | `mesa_26_4_1` | `PASS: A=20 electron captures have started a thermal runaway in the core` | diagnostic (5 controls ignored) | `max_model_number` | 1600 (524) | 250 (28) | 8.7 [13869] (8.4 [453/54r]) | - | 7.70% (80) | +2.01% | `log_center_T`: 2.948e-01 | 138 | #161 | declared gap (#161) |
 | `star` | `wd_c_core_ignition` | `mesa_26_4_1` | `power_nuc_burn_upper_limit` | strict | `power_nuc_burn_upper_limit` | 668 (668) | 9 (9) | 5.1 [3413] (5.3 [362/68r]) | - | 0.00% (0) | +0.00% | `log_Teff`: 0.000e+00 | - | - | pass |
 | `star` | `wd_cool_0.6M` | `mesa_26_4_1` | `log_center_temp_lower_limit` | strict | `log_center_temp_lower_limit` | 219 (219) | 3 (3) | 5.4 [1179] (5.8 [133/23r]) | - | 0.00% (0) | +0.00% | `log_Teff`: 0.000e+00 | - | - | pass |
 | `star` | `wd_diffusion` | `mesa_26_4_1` | `Teff_lower_limit` | strict | `Teff_lower_limit` | 153 (153) | 2 (2) | 5.6 [862] (5.6 [862]) | - | 0.00% (0) | +0.00% | `log_Teff`: 0.000e+00 | - | - | pass |
 | `star` | `wd_he_shell_ignition` | `mesa_26_4_1` | `power_he_burn_upper_limit` | strict | `power_he_burn_upper_limit` | 1112 (1112) | 16 (16) | 3.5 [3914] (3.6 [401/112r]) | - | 0.00% (0) | +0.00% | `log_Teff`: 0.000e+00 | - | - | pass |
-| `star` | `wd_nova_burst` | `mesa_26_4_1` | `extras_check_model` | strict | `extras_check_model` | 483 (480) | 17 (19) | 6.1 [2888] (6.0 [578/97r]) | - | 2.92% (50) | -0.00% | `log_R`: 7.370e-02 | 409 | #161 | declared gap (#161) |
-| `star` | `wd_stable_h_burn` | `mesa_26_4_1` | `star_mass_max_limit` | strict | `star_mass_max_limit` | 830 (829) | 28 (28) | 8.4 [6998] (8.5 [708/83r]) | - | 3.01% (38) | -0.02% | `log_R`: 2.045e-02 | 322 | #154 | declared gap (#154) |
-| `star` | `zams_to_cc_80` | `mesa_26_4_1` | `fe_core_infall_limit` | strict | `fe_core_infall_limit` | 175 (182) | 2 (0) | 7.4 [1301] (7.3 [1326]) | - | 4.65% (78) | +0.00% | `log_center_Rho`: 4.345e-01 | 2344 | #161 | declared gap (#161) |
-| `binary` | `double_bh` | `mesa_26_4_1` | `extras_binary_finish_step` | strict | `extras_binary_finish_step` | 1022 (1022) | 7 (6) | - | - | - | +0.01% | `star_1_mass`: 1.936e-01 | 149 | #161 | declared gap (#161) |
-| `binary` | `evolve_both_stars` | `mesa_26_4_1` | `accretor_overflow_terminate` | strict | `accretor_overflow_terminate` | 1295 (1295) | 0 (0) | - | - | - | -0.00% | `star_1_mass`: 1.827e-06 | - | - | pass |
+| `star` | `wd_nova_burst` | `mesa_26_4_1` | `extras_check_model` | strict | `extras_check_model` | [11, 480] ([11, 480]) | 20 (20) | 6.0 [2899] (6.0 [578/97r]) | - | 0.00% (0) | +0.00% | `log_Teff`: 0.000e+00 | - | - | pass |
+| `star` | `wd_stable_h_burn` | `mesa_26_4_1` | `star_mass_max_limit` | strict | `star_mass_max_limit` | 829 (829) | 28 (28) | 8.4 [6971] (8.5 [708/83r]) | - | 0.00% (0) | +0.00% | `log_Teff`: 0.000e+00 | - | - | pass |
+| `star` | `zams_to_cc_80` | `mesa_26_4_1` | `fe_core_infall_limit` | strict | `fe_core_infall_limit` | 181 (182) | 2 (0) | 7.3 [1326] (7.3 [1326]) | - | 5.29% (93) | +0.00% | `log_center_Rho`: 5.658e-01 | 2344 | #161 | declared gap (#161) |
+| `binary` | `double_bh` | `mesa_26_4_1` | `extras_binary_finish_step` | strict | `extras_binary_finish_step` | 1024 (1022) | 7 (6) | - | - | - | +0.03% | `star_1_mass`: 1.726e-01 | 149 | #161 | declared gap (#161) |
+| `binary` | `evolve_both_stars` | `mesa_26_4_1` | `accretor_overflow_terminate` | strict | `accretor_overflow_terminate` | 1295 (1295) | 0 (0) | - | - | - | +0.00% | `star_1_mass`: 0.000e+00 | - | - | pass |
 | `binary` | `jdot_gr_check` | `mesa_26_4_1` | `extras_binary_check_model` | strict | `extras_binary_check_model` | 231 (231) | 0 (0) | 3.9 [904] (3.9 [904]) | - | - | +0.00% | `star_1_mass`: 0.000e+00 | - | - | pass |
-| `binary` | `jdot_ls_check` | `mesa_26_4_1` | `max_age|max_model_number` | strict | `max_age` | 259 (259) | 0 (0) | - | - | - | -0.00% | `star_1_mass`: 0.000e+00 | - | - | pass |
+| `binary` | `jdot_ls_check` | `mesa_26_4_1` | `max_age|max_model_number` | strict | `max_age` | 259 (259) | 0 (0) | - | - | - | +0.00% | `star_1_mass`: 0.000e+00 | - | - | pass |
 | `binary` | `jdot_ml_check` | `mesa_26_4_1` | `max_age` | strict | `max_age` | 889 (889) | 0 (0) | - | - | - | -0.00% | `star_1_mass`: 1.285e-05 | - | - | pass |
-| `binary` | `star_plus_point_mass` | `mesa_26_4_1` | `xa_central_lower_limit` | strict | `xa_central_lower_limit` | 308 (309) | 6 (6) | - | - | - | -0.11% | `star_2_mass`: 2.806e-04 | - | #160 | declared gap (#160) |
-| `binary` | `star_plus_point_mass_explicit_mdot` | `mesa_26_4_1` | `xa_central_lower_limit` | strict | `xa_central_lower_limit` | 539 (548) | 0 (1) | - | - | - | +0.11% | `star_2_mass`: 4.121e-03 | 254 | #160 | declared gap (#160) |
-| `binary` | `wind_fed_bhhmxb` | `mesa_26_4_1` | `xa_central_lower_limit` | strict | `xa_central_lower_limit` | 392 (393) | 3 (4) | - | - | - | -0.00% | `star_1_mass`: 1.510e-03 | - | #587 | declared gap (#587) |
+| `binary` | `star_plus_point_mass` | `mesa_26_4_1` | `xa_central_lower_limit` | strict | `xa_central_lower_limit` | 309 (309) | 6 (6) | - | - | - | +0.00% | `star_1_mass`: 0.000e+00 | - | - | pass |
+| `binary` | `star_plus_point_mass_explicit_mdot` | `mesa_26_4_1` | `xa_central_lower_limit` | strict | `xa_central_lower_limit` | 548 (548) | 1 (1) | - | - | - | +0.00% | `star_1_mass`: 0.000e+00 | - | - | pass |
+| `binary` | `wind_fed_bhhmxb` | `mesa_26_4_1` | `xa_central_lower_limit` | strict | `xa_central_lower_limit` | 393 (393) | 4 (4) | - | - | - | +0.00% | `star_1_mass`: 0.000e+00 | - | - | pass |
 | `astero` | `astero_adipls` | `mesa_26_4_1` | `xa_central_lower_limit` | strict | `xa_central_lower_limit` | 465 (465) | 0 (0) | - | - | 0.00% (0) | +0.00% | `log_L`: 0.000e+00 | - | - | pass |
 | `astero` | `astero_gyre` | `mesa_26_4_1` | `xa_central_lower_limit` | strict | `xa_central_lower_limit` | 465 (465) | 0 (0) | - | - | 0.00% (0) | +0.00% | `log_L`: 0.000e+00 | - | - | pass |
-| `astero` | `example_astero` | `mesa_26_4_1` | `xtra1` | strict | `astero_use_first_values_samples=1_best_chi2=2.800488e0_term=chi2_search_limit2` | 737 (737) | 0 (0) | - | - | 0.00% (0) | +0.00% | `log_L`: 0.000e+00 | - | #162 | declared gap (#162) |
-| `astero` | `fast_from_file` | `mesa_26_4_1` | `limit_num_chi2_too_big` | strict | `astero_from_file_samples=2_best_chi2=7.403041e-1_term=limit_num_chi2_too_big` | 1016 (508) | 0 (0) | - | - | 0.00% (0) | +0.00% | `log_L`: 0.000e+00 | - | #162 | scaffolding (#170) |
-| `astero` | `fast_newuoa` | `mesa_26_4_1` | `age_target` | strict | `astero_newuoa_samples=8_best_chi2=3.333388e5_term=age_target` | 3835 (479) | 0 (0) | - | - | 0.00% (0) | +0.00% | `log_L`: 0.000e+00 | - | #162 | declared gap (#162) |
-| `astero` | `fast_scan_grid` | `mesa_26_4_1` | `limit_num_chi2_too_big` | strict | `astero_scan_grid_samples=4_best_chi2=7.650287e-1_term=limit_num_chi2_too_big` | 1765 (470) | 0 (0) | - | - | 0.00% (0) | +0.00% | `log_L`: 0.000e+00 | - | #162 | scaffolding (#171) |
-| `astero` | `fast_simplex` | `mesa_26_4_1` | `chi2_search_limit2` | strict | `astero_simplex_samples=6_best_chi2=4.606467e-2_term=chi2_search_limit2` | 2724 (408) | 0 (0) | - | - | 0.00% (0) | +0.00% | `log_L`: 0.000e+00 | - | #162 | scaffolding (#171) |
+| `astero` | `example_astero` | `mesa_26_4_1` | `xtra1` | strict | `astero_use_first_values_samples=1_best_chi2=2.800488e0_term=xtra1` | 737 (737) | 0 (0) | - | - | 0.00% (0) | +0.00% | `log_L`: 0.000e+00 | - | #162 | scaffolding (#171) |
+| `astero` | `fast_from_file` | `mesa_26_4_1` | `limit_num_chi2_too_big` | strict | `astero_from_file_samples=2_best_chi2=2.613040e-1_term=limit_num_chi2_too_big` | [510, 510] ([508, 508]) | 0 (0) | - | - | 0.00% (0) | +0.00% | `log_L`: 1.033e-09 | - | #162 | scaffolding (#170) |
+| `astero` | `fast_newuoa` | `mesa_26_4_1` | `age_target` | strict | `astero_newuoa_samples=8_best_chi2=3.333388e5_term=age_target` | [480, 479, 479, 479, 480, 479, 480, 479] ([480, 479, 479, 479, 480, 479, 480, 479]) | 0 (0) | - | - | 0.00% (0) | +0.00% | `log_L`: 0.000e+00 | - | - | pass |
+| `astero` | `fast_scan_grid` | `mesa_26_4_1` | `limit_num_chi2_too_big` | strict | `astero_scan_grid_samples=4_best_chi2=7.650287e-1_term=limit_num_chi2_too_big` | [481, 235, 579, 470] ([481, 235, 579, 470]) | 0 (0) | - | - | 0.00% (0) | +0.00% | `log_L`: 0.000e+00 | - | #162 | scaffolding (#171) |
+| `astero` | `fast_simplex` | `mesa_26_4_1` | `chi2_search_limit2` | strict | `astero_simplex_samples=6_best_chi2=4.606467e-2_term=chi2_search_limit2` | [311, 298, 391, 499, 364, 453, 408] ([311, 298, 391, 499, 364, 453, 408]) | 0 (0) | - | - | 0.00% (0) | +0.00% | `log_L`: 0.000e+00 | - | #162 | scaffolding (#171) |
 | `astero` | `surface_effects` | `mesa_26_4_1` | `max_model_number` | strict | `max_model_number` | 1 (1) | 0 (0) | 5.0 [5] (5.0 [5]) | - | 0.00% (0) | +0.00% | - | - | - | pass |
 
 ## Convective-Core Track Comparisons (`mass_conv_core`, `#155`)
@@ -155,21 +155,16 @@ Generated mechanically from `baseline_run_26_4_1.json` / harness comparisons aga
 
 | Suite | Case | Run Mode | Observed Term | Steps (MESA) | Mass Col | Mass Final Diff (Msun) | Mass Max Track Diff (Msun) | mdot Col | mdot Final Diff | mdot Max Track Diff | mdot Median Track Diff | Declared Gap |
 | :--- | :--- | :--- | :--- | ---: | :--- | ---: | ---: | :--- | ---: | ---: | ---: | :--- |
-| `star` | `15M_dynamo` | strict | `xa_central_lower_limit` | 4678 (654) | `star_mass` | +2.797e-02 | 7.880e-02 | `log_abs_mdot` | -2.411e-02 | 8.938e-01 | 4.918e-01 | #154 |
-| `star` | `20M_z2m2_high_rotation` | diagnostic (1 controls ignored) | `timeout` | 1342 (2744) | `star_mass` | +1.230e+00 | 1.192e+00 | `log_abs_mdot` | -3.146e-02 | 2.031e+00 | 2.191e-02 | #157 |
+| `star` | `15M_dynamo` | strict | `xa_central_lower_limit` | [856, 3174, 3830] ([856, 3180, 3834]) | `star_mass` | +3.687e-02 | 9.897e-02 | `log_abs_mdot` | -3.171e-02 | 8.956e-01 | 5.327e-01 | #154 |
+| `star` | `20M_z2m2_high_rotation` | diagnostic (1 controls ignored) | `timeout` | 5874 (2744) | `star_mass` | -2.769e-01 | 1.192e+00 | `log_abs_mdot` | +3.235e-02 | 2.031e+00 | 2.175e-02 | #157 |
 | `star` | `high_mass` | strict | `xa_central_lower_limit` | 98 (98) | `star_mass` | +0.000e+00 | 0.000e+00 | `log_abs_mdot` | +0.000e+00 | 0.000e+00 | 0.000e+00 | - |
-| `star` | `high_rot_darkening` | diagnostic (2 controls ignored) | `xa_central_lower_limit` | 184 (188) | `star_mass` | -3.679e-04 | 1.180e-03 | `star_mdot` | +1.464e-09 | 4.175e-10 | 2.371e-12 | #158 |
+| `star` | `high_rot_darkening` | diagnostic (2 controls ignored) | `xa_central_lower_limit` | 184 (188) | `star_mass` | -3.690e-04 | 1.180e-03 | `star_mdot` | +1.450e-09 | 4.465e-10 | 2.372e-12 | #158 |
 | `star` | `hot_cool_wind` | strict | `log_L_upper_limit` | 570 (570) | `star_mass` | +0.000e+00 | 0.000e+00 | `log_abs_mdot` | +0.000e+00 | 0.000e+00 | 0.000e+00 | - |
-| `star` | `magnetic_braking` | strict | `xa_central_lower_limit` | 791 (219) | `star_mass` | +1.336e-03 | 1.381e-03 | `star_mdot` | -8.881e-11 | 1.274e-08 | 4.356e-12 | - |
-| `star` | `tzo` | diagnostic (1 controls ignored) | `timeout` | 724 (467) | `star_mass` | +4.377e-02 | 2.638e-05 | `log_abs_mdot` | -1.254e-01 | 1.199e-01 | 6.384e-02 | #161 |
-| `star` | `wd_nova_burst` | strict | `extras_check_model` | 483 (480) | `star_mass` | +3.985e-09 | 1.645e-07 | `log_abs_mdot` | +0.000e+00 | 1.982e-01 | 0.000e+00 | #161 |
-| `star` | `wd_stable_h_burn` | strict | `star_mass_max_limit` | 830 (829) | `star_mass` | -1.633e-08 | 5.354e-10 | `log_abs_mdot` | +0.000e+00 | 0.000e+00 | 0.000e+00 | #154 |
-| `binary` | `double_bh` | strict | `extras_binary_finish_step` | 1022 (1022) | `star_1_mass` | -1.879e-01 | 1.936e-01 | `lg_mstar_dot_1` | +0.000e+00 | 9.437e+01 | 2.994e-03 | #161 |
-| `binary` | `evolve_both_stars` | strict | `accretor_overflow_terminate` | 1295 (1295) | `star_1_mass` | -1.584e-07 | 1.827e-06 | `lg_mstar_dot_1` | -3.393e-04 | 5.540e-03 | 3.305e-08 | - |
+| `star` | `magnetic_braking` | strict | `xa_central_lower_limit` | [572, 219] ([572, 219]) | `star_mass` | +1.336e-03 | 1.381e-03 | `star_mdot` | -8.881e-11 | 1.274e-08 | 4.356e-12 | - |
+| `star` | `tzo` | strict | `PASS: Have reached requested NS mass` | [1, 1, 488] ([1, 1, 467]) | `star_mass` | -8.408e-05 | 7.568e-06 | `log_abs_mdot` | +4.782e-05 | 3.533e-04 | 7.677e-05 | #161 |
+| `star` | `wd_nova_burst` | strict | `extras_check_model` | [11, 480] ([11, 480]) | `star_mass` | +0.000e+00 | 0.000e+00 | `log_abs_mdot` | +0.000e+00 | 0.000e+00 | 0.000e+00 | - |
+| `binary` | `double_bh` | strict | `extras_binary_finish_step` | 1024 (1022) | `star_1_mass` | -1.725e-01 | 1.726e-01 | `lg_mstar_dot_1` | +0.000e+00 | 9.437e+01 | 2.552e-03 | #161 |
 | `binary` | `jdot_ml_check` | strict | `max_age` | 889 (889) | `star_1_mass` | -3.408e-06 | 1.285e-05 | `lg_mstar_dot_1` | -5.801e-03 | 4.569e-03 | 7.929e-07 | - |
-| `binary` | `star_plus_point_mass` | strict | `xa_central_lower_limit` | 308 (309) | `star_1_mass` | -3.411e-04 | 2.806e-04 | `lg_mstar_dot_1` | +6.614e-01 | 2.612e-03 | 4.725e-06 | #160 |
-| `binary` | `star_plus_point_mass_explicit_mdot` | strict | `xa_central_lower_limit` | 539 (548) | `star_1_mass` | -4.019e-04 | 4.121e-03 | `lg_mstar_dot_1` | -8.317e-02 | 6.573e-01 | 1.146e-02 | #160 |
-| `binary` | `wind_fed_bhhmxb` | strict | `xa_central_lower_limit` | 392 (393) | `star_1_mass` | -8.145e-05 | 1.510e-03 | `lg_mstar_dot_1` | -3.244e-04 | 3.258e-02 | 7.002e-05 | #587 |
 
 ## Astero Search Track Comparisons (`#430`)
 
@@ -178,8 +173,8 @@ MESA's `astero` search evolves one track per objective evaluation and keeps only
 | Suite | Case | Track | Kind | Rows (MESA) | First Div Step | Max Track Diff | Within Tol |
 | :--- | :--- | ---: | :--- | ---: | ---: | :--- | :--- |
 | `astero` | `example_astero` | 1 | full | 737 (75) | - | `log_L`: 0.000e+00 | yes |
-| `astero` | `fast_from_file` | 1 | full | 508 (508) | - | `log_L`: 0.000e+00 | yes |
-| `astero` | `fast_from_file` | 2 | full | 508 (508) | - | `log_L`: 0.000e+00 | yes |
+| `astero` | `fast_from_file` | 1 | full | 510 (508) | - | `log_L`: 1.033e-09 | yes |
+| `astero` | `fast_from_file` | 2 | full | 510 (508) | - | `log_L`: 1.033e-09 | yes |
 | `astero` | `fast_newuoa` | 1 | full | 480 (480) | - | `log_L`: 0.000e+00 | yes |
 | `astero` | `fast_newuoa` | 2 | full | 479 (479) | - | `log_L`: 0.000e+00 | yes |
 | `astero` | `fast_newuoa` | 3 | full | 479 (479) | - | `log_L`: 0.000e+00 | yes |
@@ -187,7 +182,7 @@ MESA's `astero` search evolves one track per objective evaluation and keeps only
 | `astero` | `fast_newuoa` | 5 | full | 480 (480) | - | `log_L`: 0.000e+00 | yes |
 | `astero` | `fast_newuoa` | 6 | full | 479 (479) | - | `log_L`: 0.000e+00 | yes |
 | `astero` | `fast_newuoa` | 7 | full | 480 (480) | - | `log_L`: 0.000e+00 | yes |
-| `astero` | `fast_newuoa` | 8 | full | 479 (479) | - | `log_L`: 3.718e-08 | yes |
+| `astero` | `fast_newuoa` | 8 | full | 479 (479) | - | `log_L`: 0.000e+00 | yes |
 | `astero` | `fast_scan_grid` | 1 | full | 481 (481) | - | `log_L`: 0.000e+00 | yes |
 | `astero` | `fast_scan_grid` | 2 | full | 235 (235) | - | `log_L`: 0.000e+00 | yes |
 | `astero` | `fast_scan_grid` | 3 | full | 579 (579) | - | `log_L`: 0.000e+00 | yes |
@@ -206,45 +201,43 @@ Generated mechanically from `baseline_run_26_4_1.json` / harness comparisons aga
 
 | Suite | Case | Run Mode | Observed Term | Steps (MESA) | Col | FlexMESA Final | MESA 26.4.1 Final | Final Diff | Max Track Diff | Median Track Diff | Declared Gap |
 | :--- | :--- | :--- | :--- | ---: | :--- | ---: | ---: | ---: | ---: | ---: | :--- |
-| `star` | `1.5M_with_diffusion` | strict | `xa_central_lower_limit` | 430 (430) | `log_rel_run_E_err` | -9.599 | -9.599 | +2.865e-04 | 1.191e-03 | 3.471e-04 | - |
-| `star` | `12M_pre_ms_to_core_collapse` | strict | `timeout` | 281 (325) | `log_rel_run_E_err` | -4.065 | -4.118 | +5.349e-02 | 5.925e-05 | 2.353e-09 | #161 |
+| `star` | `1.5M_with_diffusion` | strict | `xa_central_lower_limit` | 430 (430) | `log_rel_run_E_err` | -9.599 | -9.599 | +0.000e+00 | 0.000e+00 | 0.000e+00 | - |
+| `star` | `12M_pre_ms_to_core_collapse` | strict | `fe_core_infall_limit` | 315 (325) | `log_rel_run_E_err` | -4.129 | -4.118 | -1.101e-02 | 2.236e-02 | 2.565e-08 | #161 |
 | `star` | `16M_conv_premix` | strict | `xa_central_lower_limit` | 378 (378) | `log_rel_run_E_err` | -9.081 | -9.081 | +0.000e+00 | 0.000e+00 | 0.000e+00 | - |
 | `star` | `16M_predictive_mix` | strict | `xa_central_lower_limit` | 377 (377) | `log_rel_run_E_err` | -9.618 | -9.618 | +0.000e+00 | 0.000e+00 | 0.000e+00 | - |
-| `star` | `1M_pre_ms_to_wd` | strict | `log_L_lower_limit` | 3262 (429) | `log_rel_run_E_err` | -3.159 | -3.159 | +3.573e-04 | 3.581e-04 | 3.452e-06 | #154 |
+| `star` | `1M_pre_ms_to_wd` | strict | `log_L_lower_limit` | [1, 295, 11578, 12129, 12558] ([1, 295, 11578, 12129, 12558]) | `log_rel_run_E_err` | -3.159 | -3.159 | +0.000e+00 | 0.000e+00 | 0.000e+00 | - |
 | `star` | `1M_thermohaline` | strict | `he_core_mass_limit` | 1031 (3380) | `log_rel_run_E_err` | -9.022 | -8.911 | -1.111e-01 | 1.588e-01 | 4.710e-02 | #158 |
-| `star` | `20M_pre_ms_to_core_collapse` | strict | `fe_core_infall_limit` | 260 (285) | `log_rel_run_E_err` | -4.516 | -4.508 | -7.560e-03 | 2.503e-02 | 2.709e-07 | #161 |
+| `star` | `20M_pre_ms_to_core_collapse` | strict | `fe_core_infall_limit` | 233 (285) | `log_rel_run_E_err` | -4.514 | -4.508 | -5.586e-03 | 2.384e-02 | 4.113e-09 | #161 |
 | `star` | `7M_prems_to_AGB` | strict | `log_L_upper_limit` | 721 (721) | `log_rel_run_E_err` | -7.901 | -7.901 | +0.000e+00 | 0.000e+00 | 0.000e+00 | - |
 | `star` | `carbon_kh` | strict | `log_center_density_upper_limit` | 2362 (2362) | `log_rel_run_E_err` | -5.842 | -5.842 | +0.000e+00 | 0.000e+00 | 0.000e+00 | - |
-| `star` | `ccsn_IIp` | diagnostic (1 controls ignored) | `timeout` | 1759 (286) | `log_rel_run_E_err` | -9.394 | -8.599 | -7.944e-01 | - | - | #161 |
 | `star` | `custom_rates` | diagnostic (4 controls ignored) | `max_model_number` | 600 (487) | `log_rel_run_E_err` | -9.056 | -9.439 | +3.831e-01 | 3.956e-01 | 9.141e-02 | #161 |
 | `star` | `gyre_in_mesa_rsg` | strict | `max_model_number` | 20 (20) | `log_rel_run_E_err` | -10.967 | -10.967 | +0.000e+00 | 0.000e+00 | 0.000e+00 | - |
 | `star` | `gyre_in_mesa_wd` | strict | `log_Teff_lower_limit` | 209 (209) | `log_rel_run_E_err` | -7.551 | -7.551 | +0.000e+00 | 0.000e+00 | 0.000e+00 | #157 |
 | `star` | `hb_2M` | strict | `xa_central_lower_limit` | 190 (190) | `log_rel_run_E_err` | -6.851 | -6.851 | +0.000e+00 | 0.000e+00 | 0.000e+00 | - |
-| `star` | `make_co_wd` | strict | `timeout` | 13 (391) | `log_rel_run_E_err` | -8.570 | -10.019 | +1.448e+00 | - | - | #157 |
 | `star` | `make_metals` | strict | `xa_central_lower_limit` | 511 (511) | `log_rel_run_E_err` | -7.127 | -7.127 | +0.000e+00 | 0.000e+00 | 0.000e+00 | - |
-| `star` | `make_o_ne_wd` | strict | `log_L_lower_limit` | 258 (168) | `log_rel_run_E_err` | -2.421 | -2.421 | -1.143e-11 | 1.143e-11 | 3.174e-12 | - |
-| `star` | `make_planets` | strict | `max_age` | 189 (90) | `log_rel_run_E_err` | -10.627 | -10.627 | +1.720e-04 | 1.858e-02 | 1.593e-03 | #587 |
-| `star` | `make_sdb` | strict | `xa_central_upper_limit` | 61 (61) | `log_rel_run_E_err` | -10.770 | -10.770 | +1.132e-04 | 9.981e-03 | 2.933e-03 | - |
-| `star` | `ns_c` | strict | `power_nuc_burn_upper_limit` | 262 (261) | `log_rel_run_E_err` | -2.827 | -2.818 | -8.641e-03 | 2.635e-02 | 5.434e-04 | #157 |
-| `star` | `pisn` | strict | `timeout` | 728 (332) | `log_rel_run_E_err` | -4.761 | -3.078 | -1.683e+00 | 3.110e-01 | 6.320e-05 | #161 |
+| `star` | `make_o_ne_wd` | strict | `log_L_lower_limit` | [1099, 1267] ([1099, 1267]) | `log_rel_run_E_err` | -2.421 | -2.421 | +0.000e+00 | 0.000e+00 | 0.000e+00 | - |
+| `star` | `make_planets` | strict | `max_age` | [76, 22, 112] ([76, 22, 112]) | `log_rel_run_E_err` | -10.627 | -10.627 | +0.000e+00 | 0.000e+00 | 0.000e+00 | - |
+| `star` | `make_sdb` | strict | `xa_central_upper_limit` | 61 (61) | `log_rel_run_E_err` | -10.770 | -10.770 | +0.000e+00 | 0.000e+00 | 0.000e+00 | - |
+| `star` | `ns_c` | strict | `power_nuc_burn_upper_limit` | 261 (261) | `log_rel_run_E_err` | -2.818 | -2.818 | +0.000e+00 | 0.000e+00 | 0.000e+00 | - |
+| `star` | `pisn` | strict | `timeout` | 2250 (332) | `log_rel_run_E_err` | -3.697 | -3.078 | -6.186e-01 | 3.119e-01 | 5.304e-05 | #161 |
 | `star` | `rsp_BEP` | strict | `extras_finish_step` | 7255 (7255) | `log_rel_run_E_err` | -6.666 | -6.666 | -2.428e-07 | 5.677e-03 | 2.972e-07 | - |
 | `star` | `rsp_BLAP` | strict | `extras_finish_step` | 7318 (7318) | `log_rel_run_E_err` | -5.719 | -5.719 | +4.346e-09 | 8.150e-04 | 8.214e-09 | - |
 | `star` | `rsp_Cepheid` | strict | `extras_finish_step` | 7266 (7266) | `log_rel_run_E_err` | -7.528 | -7.528 | -1.025e-07 | 1.156e-02 | 7.906e-07 | - |
-| `star` | `rsp_Delta_Scuti` | strict | `extras_finish_step` | 7973 (5810) | `log_rel_run_E_err` | -9.103 | -9.104 | +1.399e-04 | 2.919e-02 | 1.519e-04 | #162 |
+| `star` | `rsp_Delta_Scuti` | strict | `extras_finish_step` | 7973 (7973) | `log_rel_run_E_err` | -9.103 | -9.002 | -1.019e-01 | 2.919e-02 | 1.519e-04 | #162 |
 | `star` | `rsp_RR_Lyrae` | strict | `extras_finish_step` | 7220 (7220) | `log_rel_run_E_err` | -8.184 | -8.184 | -1.235e-05 | 6.769e-02 | 1.541e-05 | - |
 | `star` | `rsp_Type_II_Cepheid` | strict | `extras_finish_step` | 14680 (14683) | `log_rel_run_E_err` | -4.849 | -4.852 | +3.646e-03 | 9.052e-03 | 4.012e-03 | #162 |
 | `star` | `rsp_gyre` | strict | `extras_finish_step` | 6215 (6215) | `log_rel_run_E_err` | -10.621 | -10.623 | +2.239e-03 | 2.025e-02 | 3.656e-03 | - |
-| `star` | `split_burn_big_net` | strict | `xa_central_lower_limit` | 9 (9) | `log_rel_run_E_err` | -5.641 | -5.640 | -3.983e-04 | 4.744e-05 | 2.372e-05 | #161 |
-| `star` | `twin_studies` | diagnostic (1 controls ignored) | `timeout` | 2634 (80) | `log_rel_run_E_err` | -8.414 | -5.529 | -2.885e+00 | - | - | #154 |
+| `star` | `split_burn_big_net` | strict | `xa_central_lower_limit` | 9 (9) | `log_rel_run_E_err` | -5.641 | -5.640 | -3.983e-04 | 4.743e-05 | 2.372e-05 | #161 |
+| `star` | `twin_studies` | diagnostic (1 controls ignored) | `xa_central_lower_limit` | [537, 537] ([80, 80, 80]) | `log_rel_run_E_err` | -5.664 | -5.529 | -1.347e-01 | 0.000e+00 | 0.000e+00 | #154 |
 | `star` | `wd_aic` | diagnostic (5 controls ignored) | `max_model_number` | 1600 (524) | `log_rel_run_E_err` | -3.537 | -3.686 | +1.492e-01 | 2.327e-02 | 8.231e-03 | #161 |
 | `star` | `wd_c_core_ignition` | strict | `power_nuc_burn_upper_limit` | 668 (668) | `log_rel_run_E_err` | -2.112 | -2.112 | +0.000e+00 | 0.000e+00 | 0.000e+00 | - |
 | `star` | `wd_he_shell_ignition` | strict | `power_he_burn_upper_limit` | 1112 (1112) | `log_rel_run_E_err` | -2.228 | -2.228 | +0.000e+00 | 0.000e+00 | 0.000e+00 | - |
-| `star` | `zams_to_cc_80` | strict | `fe_core_infall_limit` | 175 (182) | `log_rel_run_E_err` | -3.616 | -3.376 | -2.397e-01 | 4.119e-01 | 1.409e-02 | #161 |
-| `astero` | `example_astero` | strict | `astero_use_first_values_samples=1_best_chi2=2.800488e0_term=chi2_search_limit2` | 737 (737) | `log_rel_run_E_err` | -8.399 | - | - | - | - | #162 |
-| `astero` | `fast_from_file` | strict | `astero_from_file_samples=2_best_chi2=7.403041e-1_term=limit_num_chi2_too_big` | 1016 (508) | `log_rel_run_E_err` | -10.069 | - | - | - | - | #162 |
-| `astero` | `fast_newuoa` | strict | `astero_newuoa_samples=8_best_chi2=3.333388e5_term=age_target` | 3835 (479) | `log_rel_run_E_err` | -10.040 | - | - | - | - | #162 |
-| `astero` | `fast_scan_grid` | strict | `astero_scan_grid_samples=4_best_chi2=7.650287e-1_term=limit_num_chi2_too_big` | 1765 (470) | `log_rel_run_E_err` | -10.040 | - | - | - | - | #162 |
-| `astero` | `fast_simplex` | strict | `astero_simplex_samples=6_best_chi2=4.606467e-2_term=chi2_search_limit2` | 2724 (408) | `log_rel_run_E_err` | -10.185 | - | - | - | - | #162 |
+| `star` | `zams_to_cc_80` | strict | `fe_core_infall_limit` | 181 (182) | `log_rel_run_E_err` | -3.536 | -3.376 | -1.595e-01 | 5.787e-01 | 3.457e-03 | #161 |
+| `astero` | `example_astero` | strict | `astero_use_first_values_samples=1_best_chi2=2.800488e0_term=xtra1` | 737 (737) | `log_rel_run_E_err` | -8.399 | - | - | - | - | #162 |
+| `astero` | `fast_from_file` | strict | `astero_from_file_samples=2_best_chi2=2.613040e-1_term=limit_num_chi2_too_big` | [510, 510] ([508, 508]) | `log_rel_run_E_err` | -10.069 | - | - | - | - | #162 |
+| `astero` | `fast_newuoa` | strict | `astero_newuoa_samples=8_best_chi2=3.333388e5_term=age_target` | [480, 479, 479, 479, 480, 479, 480, 479] ([480, 479, 479, 479, 480, 479, 480, 479]) | `log_rel_run_E_err` | -10.040 | - | - | - | - | - |
+| `astero` | `fast_scan_grid` | strict | `astero_scan_grid_samples=4_best_chi2=7.650287e-1_term=limit_num_chi2_too_big` | [481, 235, 579, 470] ([481, 235, 579, 470]) | `log_rel_run_E_err` | -10.040 | - | - | - | - | #162 |
+| `astero` | `fast_simplex` | strict | `astero_simplex_samples=6_best_chi2=4.606467e-2_term=chi2_search_limit2` | [311, 298, 391, 499, 364, 453, 408] ([311, 298, 391, 499, 364, 453, 408]) | `log_rel_run_E_err` | -10.185 | - | - | - | - | #162 |
 
 ## Step counts that differ from MESA
 
@@ -252,27 +245,19 @@ Model number at the end of each stage, FlexMESA / MESA. A `pass` in this list is
 
 | Suite | Case | Verdict | Stages (FlexMESA / MESA) |
 | :-- | :-- | :-- | :-- |
-| `star` | `15M_dynamo` | declared gap (#154) | 856 / 856, 3166 / 3180, 3822 / 3834 |
-| `star` | `1M_pre_ms_to_wd` | declared gap (#154) | 1 / 1, 295 / 295, 11578 / 11578, 12129 / 12129, 12556 / 12558 |
+| `star` | `12M_pre_ms_to_core_collapse` | declared gap (#161) | 2906 / 2916 |
+| `star` | `15M_dynamo` | declared gap (#154) | 856 / 856, 3174 / 3180, 3830 / 3834 |
 | `star` | `1M_thermohaline` | declared gap (#158) | 1031 / 3380 |
-| `star` | `20M_pre_ms_to_core_collapse` | declared gap (#161) | 2358 / 2383 |
+| `star` | `20M_pre_ms_to_core_collapse` | declared gap (#161) | 2331 / 2383 |
+| `star` | `c13_pocket` | declared gap (#161) | 2500 / 1949 |
 | `star` | `conserve_angular_momentum` | declared gap (#158) | 507 / 537 |
 | `star` | `custom_rates` | declared gap (#161) | 600 / 487 |
 | `star` | `high_rot_darkening` | declared gap (#158) | 184 / 188 |
-| `star` | `make_planets` | declared gap (#587) | 76 / 76, 22 / 22, 113 / 112 |
-| `star` | `ns_c` | declared gap (#157) | 262 / 261 |
-| `star` | `ns_h` | declared gap (#587) | 119 / 119, 371 / 377 |
+| `star` | `make_co_wd` | declared gap (#157) | 179 / 539, 539 / 828, 828 / 2607, 3000 / 2998 |
 | `star` | `rsp_Type_II_Cepheid` | declared gap (#162) | 14680 / 14683 |
+| `star` | `twin_studies` | declared gap (#154) | 537 / 80, 537 / 80 |
+| `star` | `tzo` | declared gap (#161) | 1 / 1, 1 / 1, 488 / 467 |
 | `star` | `wd_aic` | declared gap (#161) | 1600 / 524 |
-| `star` | `wd_nova_burst` | declared gap (#161) | 11 / 11, 472 / 480 |
-| `star` | `wd_stable_h_burn` | declared gap (#154) | 830 / 829 |
-| `star` | `zams_to_cc_80` | declared gap (#161) | 2470 / 2477 |
-| `binary` | `double_bh` | declared gap (#161) | 1022 / 888 |
-| `binary` | `star_plus_point_mass` | declared gap (#160) | 308 / 309 |
-| `binary` | `star_plus_point_mass_explicit_mdot` | declared gap (#160) | 539 / 548 |
-| `binary` | `wind_fed_bhhmxb` | declared gap (#587) | 392 / 393 |
-| `astero` | `example_astero` | declared gap (#162) | 734 / 737 |
-| `astero` | `fast_from_file` | scaffolding (#170) | 446 / 508 |
-| `astero` | `fast_newuoa` | declared gap (#162) | 480 / 479 |
-| `astero` | `fast_scan_grid` | scaffolding (#171) | 415 / 470 |
-| `astero` | `fast_simplex` | scaffolding (#171) | 474 / 408 |
+| `star` | `zams_to_cc_80` | declared gap (#161) | 2476 / 2477 |
+| `binary` | `double_bh` | declared gap (#161) | 1024 / 888 |
+| `astero` | `fast_from_file` | scaffolding (#170) | 510 / 508, 510 / 508 |

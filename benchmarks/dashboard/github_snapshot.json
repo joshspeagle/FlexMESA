@@ -343,11 +343,6 @@
       "number": 775,
       "title": "audit: G1, every captured GYRE and ADIPLS call bit-identical to MESA 26.4.1 (stream G)",
       "draft": false
-    },
-    {
-      "number": 817,
-      "title": "extras: handlers declare the upstream routines they implement; undeclared custom routines mark a case unported",
-      "draft": false
     }
   ],
   "deferred_169": [

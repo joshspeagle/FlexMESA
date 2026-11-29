@@ -1276,14 +1276,14 @@
     "unlinked_locations": []
   },
   "test_taxonomy": {
-    "total_files": 354,
-    "total_tests": 2216,
+    "total_files": 355,
+    "total_tests": 2221,
     "by_kind": {
       "oracle": {
         "files": 135
       },
       "invariant": {
-        "files": 217
+        "files": 218
       },
       "regression": {
         "files": 2
@@ -1295,8 +1295,8 @@
         "tests": 1262
       },
       "python": {
-        "files": 108,
-        "tests": 954
+        "files": 109,
+        "tests": 959
       }
     },
     "mislabeled_count": 2,
@@ -1390,10 +1390,10 @@
       {
         "module": "star",
         "oracle_files": 40,
-        "invariant_files": 91,
+        "invariant_files": 92,
         "regression_files": 1,
-        "total_files": 132,
-        "total_tests": 799,
+        "total_files": 133,
+        "total_tests": 804,
         "mislabeled_files": 2,
         "mapped_routines": 1197,
         "listed_oracle_routines": 20,
@@ -2033,11 +2033,6 @@
       {
         "number": 775,
         "title": "audit: G1, every captured GYRE and ADIPLS call bit-identical to MESA 26.4.1 (stream G)",
-        "draft": false
-      },
-      {
-        "number": 817,
-        "title": "extras: handlers declare the upstream routines they implement; undeclared custom routines mark a case unported",
         "draft": false
       }
     ],
@@ -4890,6 +4885,19 @@
     {
       "date_utc": "2026-11-29",
       "commit": "da73687e",
+      "event": "main merge",
+      "engine_ported_pct": "31.1",
+      "all_verified_pct": "1.1",
+      "cases_passing": "74",
+      "rust_cov_pct": "77.0",
+      "python_cov_pct": "87.8",
+      "closed_140": "35",
+      "total_140": "56",
+      "deferred_169": "105"
+    },
+    {
+      "date_utc": "2026-11-29",
+      "commit": "69bed9bd",
       "event": "main merge",
       "engine_ported_pct": "31.1",
       "all_verified_pct": "1.1",

@@ -360,7 +360,7 @@ def test_relax_composition_j_entropy_surface_l_lsun_fallback_and_controls(
 
 
 def test_wave3_ledger_counts_and_unported_audit() -> None:
-    """All 8 unported `star` cases and no `astero` case match ledger/guards."""
+    """All 7 unported `star` cases and no `astero` case match ledger/guards."""
     for case_name, expected_cls in _EXPECTED_UNPORTED_STAR.items():
         case_dir = harness_runner.resolve_case_dir("star", case_name)
         assert (

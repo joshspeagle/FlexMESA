@@ -522,9 +522,16 @@ def gamma1_integral(state: dict[str, Any]) -> float:
     gamma1_int = 0.0
     four_thirds = 4.0 / 3.0
     for k in range(nz):
-        weight = float(peos[k]) * float(dm[k]) / float(rho[k])
-        integral_norm += weight
-        gamma1_int += (float(gamma1[k]) - four_thirds) * weight
+        # `integral_norm + Peos(k)*dm(k)/rho(k)` and
+        # `gamma1_integral + (gamma1(k)-4/3)*Peos(k)*dm(k)/rho(k)`, each
+        # product and quotient left to right as in Fortran (`:171-173`).
+        integral_norm += float(peos[k]) * float(dm[k]) / float(rho[k])
+        gamma1_int += (
+            (float(gamma1[k]) - four_thirds)
+            * float(peos[k])
+            * float(dm[k])
+            / float(rho[k])
+        )
     # Exact upstream denominator guard `max(1d-99, integral_norm)` (:175).
     return gamma1_int / max(1.0e-99, integral_norm)
 

@@ -360,6 +360,32 @@ def test_pisn_remove_surface_guards_and_gamma1_pulse() -> None:
     assert math.isclose(
         pisn.extra_history_columns(snap)[0][1], expected_int, abs_tol=1.0e-15
     )
+    # Bit-exact against upstream's order (`run_star_extras.f90:171-173`):
+    # `((gamma1-4/3)*Peos*dm)/rho`, left to right. For these inputs the
+    # reordering `(gamma1-4/3)*(Peos*dm/rho)` gives different bits.
+    peos = [1.5281253252386316e16, 1.2661431569758468e16, 3.1539700586091504e16]
+    dm = [8.179650955288311e31, 1.8891911612469812e31, 5.857841620258417e31]
+    rho = [6389.495775792914, 3724.6030297145867, 5477.896912629869]
+    gamma1 = [1.2594183462459985, 1.258940175494935, 1.280893806922899]
+    norm = 0.0
+    total = 0.0
+    reordered = 0.0
+    for k in range(3):
+        norm += peos[k] * dm[k] / rho[k]
+        total += (gamma1[k] - 4.0 / 3.0) * peos[k] * dm[k] / rho[k]
+        reordered += (gamma1[k] - 4.0 / 3.0) * (peos[k] * dm[k] / rho[k])
+    upstream = total / max(1.0e-99, norm)
+    assert upstream != reordered / max(1.0e-99, norm)
+    exact = {
+        "nz": 3,
+        "peos": peos,
+        "dm": dm,
+        "rho": rho,
+        "gamma1": gamma1,
+        "total_energy": -1.0,
+        "x_integer_ctrl": [7],
+    }
+    assert pisn.extra_history_columns(exact)[0][1] == upstream
     assert pisn.extras_finish_step(snap) == {
         "action": "terminate",
         "termination_code_slot": "t_xtra1",

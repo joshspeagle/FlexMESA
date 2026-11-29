@@ -158,7 +158,10 @@ pub fn do1_riemann_momentum_eqn(
     // the accumulated solver correction, not `u - u_start`, which rounds
     // differently once `u` has been corrected.
     let mut dudt_actual = StarAdOrder1::ZERO;
-    dudt_actual.val = model.aux.dxh_u.get(k).copied().unwrap_or(0.0) / dt;
+    // Indexed directly, as `dxh_v` is (`hydro_momentum.rs`): the solver sizes
+    // `dxh_u` to `nz` at entry and `unpack_xh` after a remesh, so a short
+    // vector is a caller error, not a value to default.
+    dudt_actual.val = model.aux.dxh_u[k] / dt;
     dudt_actual.d1[I_V_00] = 1.0 / dt;
 
     let e_start_k = model

@@ -3,7 +3,8 @@
 # Each [[window]] is one run of run_stepdumps.py with
 #   --stage S --occurrence K --first-model F --steps N --cases <case>
 # (stage = the S-th process of the case that calls the solver; occurrence = the
-# K-th time the model number rises to F). `regenerate_windows.py` runs them;
+# K-th crossing of F: a rise of the model number from below F, or a restart
+# that lands at or above F). `regenerate_windows.py` runs them;
 # `scripts/data/build_mesa_stepdump_windows.py` packs the outputs into the
 # opt-in mesa-stepdump-windows bundle. A window is identified by
 # (case, stage, occurrence, first_model, steps); its id is derived from those.

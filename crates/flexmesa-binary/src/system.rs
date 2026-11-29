@@ -418,7 +418,12 @@ impl BinarySystem {
         }
         if controls.do_initial_orbit_sync_2 && point_mass_i != 2 {
             if let BinaryCompanion::Star(ref mut s2) = companion {
-                apply_initial_orbit_sync(s2, period)?;
+                // `star_relax_uniform_omega(b% s2% id, ..)`
+                // (`run_binary_support.f90:330-334`): the relax runs as star
+                // 2, whose step-dump records carry id 2.
+                flexmesa_star::stepdump::with_star_id(2, || {
+                    apply_initial_orbit_sync(s2, period)
+                })?;
             }
         }
         prep_and_settle_binary_star(&mut donor)?;

@@ -443,14 +443,14 @@ fn test_implicit_wind_limit_skips_accretor_on_implicit_redo() {
         check_calls: usize,
     }
     impl BinaryExtras for WindSkipProbe {
-        fn other_wind_cgs(
+        fn other_wind_msun_yr(
             &mut self,
             _star: &StarModel,
             star_idx: usize,
             _ignore_rlof: bool,
         ) -> Result<Option<f64>, StarError> {
             self.wind_calls[star_idx - 1] += 1;
-            Ok(Some(-1.0e-10 * MSUN / SECYER))
+            Ok(Some(-1.0e-10))
         }
 
         fn check_model(
@@ -480,7 +480,7 @@ fn test_implicit_wind_limit_skips_accretor_on_implicit_redo() {
         .try_step_with_extras(10.0 * SECYER, &mut probe)
         .expect("step succeeds with accretor skip on try 2");
     assert_eq!(probe.check_calls, 2);
-    // Try 1 evaluates `other_wind_cgs` for both stars (`part1` + coupled
+    // Try 1 evaluates `other_wind_msun_yr` for both stars (`part1` + coupled
     // mdot prep = 2 calls each); try 2 skips the accretor (`[+2, +0]`).
     assert_eq!(probe.try1_winds, [2, 2]);
     assert_eq!(probe.wind_calls, [4, 2]);
@@ -490,14 +490,14 @@ fn test_implicit_wind_limit_skips_accretor_on_implicit_redo() {
 fn test_wind_accreting_donor_swaps_part2_order_and_transfers_xa_removed() {
     struct WindSwapExtras;
     impl BinaryExtras for WindSwapExtras {
-        fn other_wind_cgs(
+        fn other_wind_msun_yr(
             &mut self,
             _star: &StarModel,
             star_idx: usize,
             _ignore_rlof: bool,
         ) -> Result<Option<f64>, StarError> {
             let rate = if star_idx == 1 { -1.0e-12 } else { -1.0e-4 };
-            Ok(Some(rate * MSUN / SECYER))
+            Ok(Some(rate))
         }
     }
 
@@ -546,14 +546,14 @@ fn test_wind_accreting_donor_swaps_part2_order_and_transfers_xa_removed() {
 fn test_adjust_mdots_unclamped_fixed_xfer_and_unconditional_do_j_accretion() {
     struct ZeroWind;
     impl BinaryExtras for ZeroWind {
-        fn other_wind_cgs(
+        fn other_wind_msun_yr(
             &mut self,
             _star: &StarModel,
             star_idx: usize,
             _ignore_rlof: bool,
         ) -> Result<Option<f64>, StarError> {
             let rate = if star_idx == 1 { 0.0 } else { -1.0e-5 };
-            Ok(Some(rate * MSUN / SECYER))
+            Ok(Some(rate))
         }
     }
 

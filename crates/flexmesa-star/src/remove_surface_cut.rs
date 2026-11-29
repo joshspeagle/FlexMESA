@@ -199,6 +199,17 @@ pub fn do_relax_to_star_cut(
     }
 
     // State that upstream keeps in `s` across `load_zams_model`.
+    // `other_star_info` is nullified only when the star is created
+    // (`star/private/init.f90:265`); `load_zams_model` allocates new,
+    // uninitialised arrays for `s` and leaves it alone, so the next remesh
+    // still receives the storage the last remesh before the cut kept
+    // (`adjust_mesh.f90:302-319`, `DECISIONS #83`). `s% prev_mesh_nz = 0`
+    // just before the load (`star/private/remove_shells.f90:1301`), so the
+    // new storage has ZAMS `nz + nz_alloc_extra` faces
+    // (`init_model.f90:102-103`, `alloc.f90:486-489`).
+    new.aux.remesh_omega_storage =
+        std::mem::take(&mut model.aux.remesh_omega_storage);
+    new.aux.remesh_omega_storage.mark_fresh_load(0, new.nz);
     new.eos_config = model.eos_config;
     new.kap_config = model.kap_config.clone();
     new.star_age = model.star_age;
@@ -262,12 +273,9 @@ pub fn do_relax_to_star_cut(
         model.u = vec![0.0; nz_new];
         model.u_start = vec![0.0; nz_new];
     }
-    model.layout = crate::controls::VarLayout::with_flags(
+    model.layout = crate::controls::VarLayout::from_controls(
         model.species,
-        model.controls.v_flag,
-        model.controls.u_flag,
-        model.controls.rsp2_flag,
-        model.controls.rti_flag,
+        &model.controls,
     );
 
     // `remove_shells.f90:1384-1402`.
@@ -412,6 +420,52 @@ mod tests {
         .expect("composition-only cut");
         assert!(model.aux.relax_entropy.is_none());
         assert!(!model.controls.use_other_energy);
+    }
+
+    /// `load_zams_model` leaves `other_star_info` alone (it is nullified only
+    /// when the star is created, `star/private/init.f90:265`) and allocates
+    /// new, uninitialised arrays for the star (`alloc.f90:414-420`), so the
+    /// recycled storage comes through the cut unchanged and the star's own
+    /// storage is fresh (`DECISIONS #83`). Remeshing is off during the
+    /// relaxes, so nothing swaps them.
+    #[test]
+    fn cut_keeps_the_recycled_storage_and_marks_the_star_storage_fresh() {
+        let mut model = graded_zams_model();
+        model.controls.okay_to_remesh = false;
+        prepare_new_model_for_relax(&mut model, &mut DefaultStarExtras)
+            .expect("prepare");
+        let held: Vec<f64> = (0..model.nz)
+            .map(|k| 1.0e-6 * (1.0 + f64::from(u32::try_from(k).expect("k"))))
+            .collect();
+        let nz_before = model.nz;
+        let spare = crate::recycled_omega::OmegaStorage::from_values(held);
+        model
+            .aux
+            .remesh_omega_storage
+            .set_spare(Some(spare.clone()));
+        do_relax_to_star_cut(
+            &mut model,
+            300,
+            false,
+            false,
+            false,
+            None,
+            &mut DefaultStarExtras,
+        )
+        .expect("composition-only cut");
+        let st = &model.aux.remesh_omega_storage;
+        assert_eq!(st.spare(), Some(&spare));
+        let active = st.active().expect("fresh star storage");
+        assert_eq!(active.written(), 0);
+        // `s% prev_mesh_nz = 0` before the load (`remove_shells.f90:1301`).
+        assert_eq!(
+            active.capacity(),
+            model.nz + crate::recycled_omega::NZ_ALLOC_EXTRA
+        );
+        // Here the ZAMS mesh is not smaller than the pre-cut one, so this
+        // check does not tell `0` from the pre-cut `nz`; the unit test of
+        // `mark_fresh_load` does (`recycled_omega::tests`).
+        assert!(nz_before <= model.nz);
     }
 
     #[test]

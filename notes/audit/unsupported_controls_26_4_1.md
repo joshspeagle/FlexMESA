@@ -6,9 +6,9 @@ Generated mechanically against **MESA 26.4.1** (git tag `26.4.1`, commit `c8c202
 ## Summary
 
 - **Total manifest cases scanned**: `106`
-- **Cases passing strict `#147` validation**: `99`
-- **Cases rejected by strict `#147` validation**: `7`
-- **Distinct unsupported physics/solver controls encountered**: `20`
+- **Cases passing strict `#147` validation**: `100`
+- **Cases rejected by strict `#147` validation**: `6`
+- **Distinct unsupported physics/solver controls encountered**: `17`
 - **Distinct unknown/misspelled controls encountered**: `0`
 - **Cases using headless plotting controls (`#173` / `DECISIONS #25`)**: `78` (`895` distinct keys)
 
@@ -16,7 +16,7 @@ Generated mechanically against **MESA 26.4.1** (git tag `26.4.1`, commit `c8c202
 
 | Section | Upstream `26.4.1` | Supported | Unused (`#147`) | Headless GUI (`#173`) | Terminal output (`DECISIONS #26`) | Unimplemented |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: |
-| `&star_job` | 455 | 227 | 4 | 3 | 8 | 213 |
+| `&star_job` | 455 | 230 | 4 | 3 | 8 | 210 |
 | `&eos` | 102 | 91 | 0 | 0 | 9 | 2 |
 | `&kap` | 51 | 39 | 0 | 0 | 10 | 2 |
 | `&controls` | 1448 | 1256 | 16 | 0 | 19 | 157 |
@@ -33,7 +33,6 @@ Generated mechanically against **MESA 26.4.1** (git tag `26.4.1`, commit `c8c202
 | `&controls::use_op_mono_alt_get_kap` | `unimplemented` | 2 | `star/1.4M_ms_op_mono`, `star/radiative_levitation` |
 | `&star_job::electron_coulomb_corrections` | `unimplemented` | 2 | `star/custom_rates`, `star/wd_aic` |
 | `&star_job::ion_coulomb_corrections` | `unimplemented` | 2 | `star/custom_rates`, `star/wd_aic` |
-| `&star_job::new_w_div_wc_flag` | `unimplemented` | 2 | `star/high_rot_darkening`, `star/ppisn` |
 | `&controls::fill_arrays_with_nans` | `unimplemented` | 1 | `star/ppisn` |
 | `&controls::initial_he3` | `unimplemented` | 1 | `star/ppisn` |
 | `&controls::op_mono_method` | `unimplemented` | 1 | `star/1.4M_ms_op_mono` |
@@ -41,8 +40,6 @@ Generated mechanically against **MESA 26.4.1** (git tag `26.4.1`, commit `c8c202
 | `&controls::use_other_eval_fp_ft` | `unimplemented` | 1 | `star/ppisn` |
 | `&controls::use_other_kap` | `unused` | 1 | `star/ppisn` |
 | `&controls::use_other_surface_pt` | `unused` | 1 | `star/conductive_flame` |
-| `&star_job::change_initial_w_div_wc_flag` | `unimplemented` | 1 | `star/high_rot_darkening` |
-| `&star_job::change_w_div_wc_flag` | `unimplemented` | 1 | `star/ppisn` |
 | `&star_job::rate_cache_suffix` | `unimplemented` | 1 | `star/custom_rates` |
 | `&star_job::rate_tables_dir` | `unimplemented` | 1 | `star/custom_rates` |
 | `&star_job::special_weak_states_file` | `unimplemented` | 1 | `star/wd_aic` |
@@ -183,7 +180,7 @@ Per `DECISIONS #25` (matching upstream `USE_PGSTAR = NO`), keys in `&pgstar`, `&
 | `star` | `gyre_in_mesa_wd` | `pass` | 0 | 0 | 28 |
 | `star` | `hb_2M` | `pass` | 0 | 0 | 29 |
 | `star` | `high_mass` | `pass` | 0 | 0 | 41 |
-| `star` | `high_rot_darkening` | `fail_unsupported` | 2 | 0 | 65 |
+| `star` | `high_rot_darkening` | `pass` | 0 | 0 | 65 |
 | `star` | `high_z` | `pass` | 0 | 0 | 0 |
 | `star` | `hot_cool_wind` | `pass` | 0 | 0 | 0 |
 | `star` | `hse_riemann` | `pass` | 0 | 0 | 67 |
@@ -207,7 +204,7 @@ Per `DECISIONS #25` (matching upstream `USE_PGSTAR = NO`), keys in `&pgstar`, `&
 | `star` | `ns_he` | `pass` | 0 | 0 | 64 |
 | `star` | `other_physics_hooks` | `pass` | 0 | 0 | 0 |
 | `star` | `pisn` | `pass` | 0 | 0 | 288 |
-| `star` | `ppisn` | `fail_unsupported` | 6 | 0 | 76 |
+| `star` | `ppisn` | `fail_unsupported` | 4 | 0 | 76 |
 | `star` | `radiative_levitation` | `fail_unsupported` | 4 | 0 | 14 |
 | `star` | `relax_composition_j_entropy` | `pass` | 0 | 0 | 0 |
 | `star` | `rsp_BEP` | `pass` | 0 | 0 | 75 |

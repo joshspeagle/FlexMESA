@@ -134,11 +134,10 @@ print(
 
 ## 4. Replacing `run_binary_extras.f90` (`BinaryExtras` & Orbital Step Loops)
 
-In Fortran MESA's `binary` module, custom wind prescriptions (`s% other_wind`), custom mass-transfer laws, and binary stopping triggers (`extras_binary_finish_step`) live in `src/run_binary_extras.f90`. In Safe Rust (`flexmesa_binary`), the `BinaryExtras` trait (`other_wind_cgs` and `finish_step` returning `BinaryExtrasAction::KeepGoing` or `BinaryExtrasAction::Terminate`) plugs directly into `BinarySystem::step_with_extras` and `BinarySystem::try_step_with_extras` without embedding test-suite logic inside the core binary solver:
+In Fortran MESA's `binary` module, custom wind prescriptions (`s% other_wind`), custom mass-transfer laws, and binary stopping triggers (`extras_binary_finish_step`) live in `src/run_binary_extras.f90`. In Safe Rust (`flexmesa_binary`), the `BinaryExtras` trait (`other_wind_msun_yr` and `finish_step` returning `BinaryExtrasAction::KeepGoing` or `BinaryExtrasAction::Terminate`) plugs directly into `BinarySystem::step_with_extras` and `BinarySystem::try_step_with_extras` without embedding test-suite logic inside the core binary solver:
 
 ```rust
 use flexmesa_binary::{BinaryExtras, BinaryExtrasAction, BinarySystem};
-use flexmesa_const::{MSUN, SECYER};
 use flexmesa_star::{StarError, StarModel};
 
 struct ConstantWindExtras {
@@ -147,7 +146,7 @@ struct ConstantWindExtras {
 }
 
 impl BinaryExtras for ConstantWindExtras {
-    fn other_wind_cgs(
+    fn other_wind_msun_yr(
         &mut self,
         _star: &StarModel,
         _star_idx: usize,
@@ -156,7 +155,7 @@ impl BinaryExtras for ConstantWindExtras {
         if ignore_rlof_flag {
             return Ok(Some(0.0));
         }
-        Ok(Some(-self.mdot_msun_yr * (MSUN / SECYER)))
+        Ok(Some(-self.mdot_msun_yr))
     }
 
     fn finish_step(&mut self, binary: &mut BinarySystem) -> BinaryExtrasAction {

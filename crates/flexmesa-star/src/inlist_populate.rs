@@ -274,6 +274,8 @@ impl InlistBundle {
             set_v_center, set_l_center, set_irradiation, set_initial_irradiation,
             relax_initial_angular_momentum, relax_initial_entropy,
             new_rti_flag, pgstar_flag,
+            change_w_div_wc_flag, change_initial_w_div_wc_flag,
+            new_w_div_wc_flag,
             write_profile_when_terminate, profile_starting_model,
             set_omega, set_initial_omega,
             set_omega_div_omega_crit, set_initial_omega_div_omega_crit,

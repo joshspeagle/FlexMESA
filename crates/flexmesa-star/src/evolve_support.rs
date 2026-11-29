@@ -837,6 +837,20 @@ pub fn set_vars_for_new_try(model: &mut StarModel) -> Result<(), StarError> {
     Ok(())
 }
 
+/// The part of `do_report` that changes the model: with `rotation_flag`,
+/// `set_surf_avg_rotation_info` (`star/private/report.f90:211`) starts with
+/// `set_rotation_info(s, .true., ierr)` (`star/private/hydro_rotation.f90:617`),
+/// which refreshes `i_rot`, `omega = j_rot/i_rot`, `fp_rot` and `ft_rot`.
+/// With a tidal deformation hook each call moves `i_rot` and `omega`, since
+/// the blend reads the current `omega` (`hydro_rotation.f90:317-336`). The
+/// surface averages it then computes are evaluated on demand elsewhere
+/// (`report_utils`, `mdot_redo`). `do_report` runs in
+/// [`set_start_of_step_info`] (`star/private/evolve.f90:1774`) and at the
+/// end of a converged step (`evolve.f90:720`).
+pub(crate) fn do_report_rotation_info(model: &mut StarModel) {
+    crate::hydro_rotation::set_rotation_info(model, true);
+}
+
 /// The two calls of `set_start_of_step_info` in a step
 /// (`star/private/evolve.f90:1757-1800`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -857,16 +871,16 @@ pub enum StartOfStepCall {
 /// Without RSP: `set_vars_if_needed` (`:1768-1769`), here
 /// [`set_vars_for_new_step`] or [`set_vars_for_new_try`] for the
 /// `have_new_generation` of each call; `edv = 0` (`:1771`);
-/// `set_luminosity_by_category` and `do_report` (`:1772, 1774`), whose
-/// report values `FlexMESA` evaluates on demand from the model arrays
-/// (`report_utils`, `eval_lum_by_category_erg_s`); but `do_report` also
-/// changes model state with rotation on (`set_surf_avg_rotation_info`,
-/// `report.f90:211`, runs `set_rotation_info(s, .true.)`,
-/// `hydro_rotation.f90:617`, refreshing `i_rot`, `omega`, `fp_rot` and
-/// `ft_rot`), which is not done here yet (issue #782); and
-/// `total_angular_momentum` (`:1773`), stored for
-/// `new_generation` to copy into `total_angular_momentum_old`
-/// (`evolve_support.f90:93`). `do_report` does not set the `power_*` values
+/// `set_luminosity_by_category` (`:1772`); `total_angular_momentum`
+/// (`:1773`), stored for `new_generation` to copy into
+/// `total_angular_momentum_old` (`evolve_support.f90:93`); and `do_report`
+/// (`:1774`). `FlexMESA` evaluates the report values on demand from the
+/// model arrays (`report_utils`, `eval_lum_by_category_erg_s`), so the only
+/// part of `do_report` run here is the one that changes model state: with
+/// rotation on, `set_surf_avg_rotation_info` (`report.f90:211`) runs
+/// `set_rotation_info(s, .true.)` (`hydro_rotation.f90:617`), refreshing
+/// `i_rot`, `omega`, `fp_rot` and `ft_rot` ([`do_report_rotation_info`],
+/// issue #782). `do_report` does not set the `power_*` values
 /// that `new_generation` copies (`evolve_support.f90:94-98`): those come
 /// from `set_power_info` at the end of the previous step (`evolve.f90:715`,
 /// `report.f90:54-136`).
@@ -899,6 +913,8 @@ pub fn set_start_of_step_info(
         // `evolve.f90:1773`.
         model.aux.step_hist.total_angular_momentum =
             Some(crate::hydro_rotation::total_angular_momentum(model));
+        // `do_report` (`evolve.f90:1774`).
+        do_report_rotation_info(model);
     }
     // `evolve.f90:1784, 1787`.
     if model.nz > 0 {

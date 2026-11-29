@@ -889,6 +889,81 @@ fn test_do1_riemann_momentum_eqn_uses_m_not_m_grav_and_time_centered_area() {
     );
 }
 
+/// `fp_rot` as a tidal blend leaves it: smooth in `r` with its `lnR` partial
+/// (`binary/private/binary_roche_deformation.f90:284`).
+fn set_tidal_fp_rot(m: &mut StarModel) {
+    for k in 0..m.nz {
+        let lnr = flexmesa_math::log(m.r[k] / R_SUN);
+        m.aux.fp_rot[k] = 0.9 + 0.05 * lnr;
+        m.aux.d_fp_rot_dlnr[k] = 0.05;
+    }
+}
+
+/// `get_G` multiplies `cgrav` by the `auto_diff_real_star_order1` `fp_rot`
+/// (`star/private/hydro_riemann.f90:305-314`), so its tidal `lnR_00`
+/// partial enters both the HLLC face pressure (`:372`) and the gravity
+/// source (`:241-247`) whether or not `w_div_wc_flag` is set.
+#[test]
+fn test_riemann_paths_carry_tidal_fp_rot_lnr_partial_without_w_div_wc_flag() {
+    let ctrl = StarControls {
+        u_flag: true,
+        rotation_flag: true,
+        use_gravity_rotation_correction: true,
+        ..StarControls::default()
+    };
+    assert!(!ctrl.w_div_wc_flag);
+    let mut m = build_synthetic_model(ctrl);
+    m.lnd = vec![-2.0, -1.0, 0.0];
+    m.ln_t = vec![14.0, 15.0, 16.0];
+    sync_ideal_gas_eos(&mut m);
+    m.save_start_values().expect("save_start_values");
+    m.save_old_values();
+    m.u = vec![1.0e5, 2.0e5, 3.0e5];
+    m.ln_r[1] += 0.01;
+    sync_ideal_gas_eos(&mut m);
+    set_tidal_fp_rot(&mut m);
+    do_uface_and_pface(&mut m).expect("do_uface_and_pface");
+    let pf1 = m.aux.p_face_ad[1];
+    let mut sys_base = new_sys(&m);
+    do1_riemann_momentum_eqn(&m, 1, None, &mut sys_base);
+    let i_equ = m.layout.i_dv_dt;
+    let nvar = sys_base.nvar;
+
+    let eps = 1.0e-6;
+    for k_var in [1_usize, 2] {
+        let eval_pert = |sgn: f64| {
+            let mut mp = m.clone();
+            mp.ln_r[k_var] += sgn * eps;
+            sync_ideal_gas_eos(&mut mp);
+            set_tidal_fp_rot(&mut mp);
+            do_uface_and_pface(&mut mp).expect("fd uface_pface");
+            let mut sp = new_sys(&mp);
+            do1_riemann_momentum_eqn(&mp, 1, None, &mut sp);
+            (sp.equ[nvar + i_equ], mp.aux.p_face_ad[1].val)
+        };
+        let (rp, pp) = eval_pert(1.0);
+        let (rm, pm) = eval_pert(-1.0);
+        let fd = (rp - rm) / (2.0 * eps);
+        let an = unscaled_partial(&sys_base, 1, i_equ, k_var, m.layout.i_lnr);
+        assert_close(
+            &format!("riemann_momentum lnR partial with tidal fp_rot, k_var={k_var}"),
+            an,
+            fd,
+            1.0e-7,
+            1.0e-10,
+        );
+        if k_var == 1 {
+            assert_close(
+                "p_face_ad[1] lnR partial with tidal fp_rot",
+                pf1.d1[I_LNR_00],
+                (pp - pm) / (2.0 * eps),
+                1.0e-7,
+                1.0e-4,
+            );
+        }
+    }
+}
+
 #[test]
 fn test_brunt_disabled_returns_nan_and_eval_surf_bc_rsp_and_irrad_uses_m() {
     let mut model = load_zams_model(

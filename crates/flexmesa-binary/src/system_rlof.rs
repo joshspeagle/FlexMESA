@@ -13,7 +13,7 @@ use flexmesa_const::{MSUN, RSUN, SECYER};
 use flexmesa_star::inlist_runner::{DefaultStarExtras, StarExtras};
 use flexmesa_star::winds::do_set_mdot_with_extras;
 use flexmesa_star::{
-    eval_photosphere_info, set_hydro_vars, star_evolve_step,
+    eval_photosphere_info, star_evolve_step,
     star_evolve_step_part1, star_evolve_step_part2, EvolveStepReport,
     PrimaryStateBuffer, StarError, StarModel, StarStepAttemptOutcome,
     StarStepPart1State,
@@ -360,12 +360,18 @@ impl StarExtras for StarWindExtrasAdapter<'_> {
         _r: f64,
         _t: f64,
     ) -> Result<Option<f64>, StarError> {
-        let opt_cgs = self.extras.borrow_mut().other_wind_cgs(
+        let opt = self.extras.borrow_mut().other_wind_msun_yr(
             model,
             self.star_idx,
             self.ignore_rlof,
         )?;
-        Ok(opt_cgs.map(|w_cgs| (-w_cgs).max(0.0) * (SECYER / MSUN)))
+        // The hook returns upstream's `-w` in Msun/yr; `set_mdot` applies
+        // `wind*Msun/secyer` once (`star/private/winds.f90:186-189`), so a
+        // g/s round trip here would change the last bit. Upstream does not
+        // clamp `w`: a negative value only fails the `wind*Msun/secyer >
+        // abs(wind_mdot)` test (`winds.f90:186`) or enters the hot/cool blend
+        // (`:172-184`) as it is.
+        Ok(opt.map(|w| -w))
     }
 }
 
@@ -1031,7 +1037,13 @@ pub(crate) fn sync_vars_for_new_step_star(
     star.aux.mixing.okay_to_set_mixing_info = true;
     let prev_have_new_gen = star.aux.mixing.have_new_generation;
     star.aux.mixing.have_new_generation = false;
-    let res = set_hydro_vars(star, false, false);
+    // `need_to_setvars` stays set, so `star_evolve_step_part1` sets the
+    // variables again (`set_vars_for_new_step`); that call is upstream's one
+    // `set_vars_if_needed` at this point (`star/private/evolve.f90:1891`), and
+    // it makes the `set_rotation_info(s, .true.)` (`hydro_vars.f90:539-543`).
+    // This one leaves the rotation information alone, since with a tidal
+    // deformation hook a second refresh moves `i_rot` and `omega`.
+    let res = flexmesa_star::hydro_vars::set_hydro_vars_keep_rotation_info(star);
     star.aux.mixing.have_new_generation = prev_have_new_gen;
     res
 }
@@ -1126,7 +1138,7 @@ fn begin_single_star_attempt_core(
 }
 
 /// Runs `star_evolve_step_part1` with binary-coupled [`StarWindExtrasAdapter`]
-/// (`run_binary_support.f90:456-500`) so `extras.other_wind_cgs` applies during
+/// (`run_binary_support.f90:456-500`) so `extras.other_wind_msun_yr` applies during
 /// `part1` whenever `star.controls.use_other_wind` is enabled.
 pub(crate) fn begin_single_star_attempt_with_extras(
     star: &mut StarModel,
@@ -1385,5 +1397,44 @@ mod tests {
                 / expected_sys.abs()
                 < 1.0e-12
         );
+    }
+
+    /// The adapter hands the star upstream's `w` unclamped: the binary hook's
+    /// `-w`, negated, with no `max(0)` (`star/private/winds.f90:172-189`).
+    #[test]
+    fn test_wind_adapter_passes_negative_w_unclamped() {
+        struct SignedWind(f64);
+        impl crate::extras::BinaryExtras for SignedWind {
+            fn other_wind_msun_yr(
+                &mut self,
+                _star: &StarModel,
+                _star_idx: usize,
+                _ignore_rlof_flag: bool,
+            ) -> Result<Option<f64>, StarError> {
+                Ok(Some(self.0))
+            }
+        }
+        let star = flexmesa_star::load_zams_model(
+            flexmesa_star::StarControls {
+                initial_mass: 1.0,
+                zbase: 0.02,
+                ..flexmesa_star::StarControls::default()
+            },
+            flexmesa_star::StarJobControls::default(),
+        )
+        .expect("ZAMS");
+        for hook_value in [-2.5e-6, 0.0, 3.0e-7] {
+            let mut extras = SignedWind(hook_value);
+            let adapter = StarWindExtrasAdapter {
+                extras: RefCell::new(&mut extras),
+                star_idx: 1,
+                ignore_rlof: false,
+            };
+            let w = adapter
+                .other_wind(&star, 1.0, 1.0, 1.0, 1.0)
+                .expect("other_wind")
+                .expect("some");
+            assert_eq!(w.to_bits(), (-hook_value).to_bits(), "hook {hook_value}");
+        }
     }
 }

@@ -360,7 +360,8 @@ def test_pisn_remove_surface_guards_and_gamma1_pulse() -> None:
     assert math.isclose(
         pisn.extra_history_columns(snap)[0][1], expected_int, abs_tol=1.0e-15
     )
-    # Bit-exact against upstream's order (`run_star_extras.f90:171-173`):
+    # Bit-exact against upstream's order
+    # (`star/test_suite/pisn/src/run_star_extras.f90:171-173`):
     # `((gamma1-4/3)*Peos*dm)/rho`, left to right. For these inputs the
     # reordering `(gamma1-4/3)*(Peos*dm/rho)` gives different bits.
     peos = [1.5281253252386316e16, 1.2661431569758468e16, 3.1539700586091504e16]

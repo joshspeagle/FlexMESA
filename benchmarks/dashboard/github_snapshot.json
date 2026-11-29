@@ -345,8 +345,8 @@
       "draft": false
     },
     {
-      "number": 816,
-      "title": "extras: serve c13_pocket, wd_aic and pisn with upstream's termination codes",
+      "number": 817,
+      "title": "extras: handlers declare the upstream routines they implement; undeclared custom routines mark a case unported",
       "draft": false
     }
   ],

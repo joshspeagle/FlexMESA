@@ -615,6 +615,22 @@ fn opacity_start_1(model: &StarModel) -> Result<f64, StarError> {
     }
 }
 
+/// Composition for the atmosphere's EOS and opacity callbacks.
+///
+/// Upstream's `eos_proc` and `kap_proc` read the current `s% xa(:,1)`, but
+/// the density guess uses the cell value `s% abar(1)`
+/// (`star/private/atm_support.f90:1212-1213`) and `get_kap` receives the cell
+/// value `s% zbar(1)` (`atm_support.f90:1265`). Those are the values the last
+/// `set_vars` stored, which differ from moments of the current `xa` when
+/// `xa` changed since, as in `relax_composition`'s `adjust_model`
+/// (`star/private/relax.f90:4064-4066`).
+fn atm_callback_chem(model: &StarModel) -> Result<RspChemCache, StarError> {
+    let mut chem = RspChemCache::from_model_zone0(model)?;
+    chem.abar = model.abar[0];
+    chem.zbar = model.zbar[0];
+    Ok(chem)
+}
+
 fn atm_eos_proc(
     ht: &HelmTable,
     chem: &RspChemCache,
@@ -857,7 +873,7 @@ fn eval_irradiated_surf(model: &mut StarModel) -> Result<SurfPt, StarError> {
             out
         }
         AtmIrradiatedOpacity::Iterated => {
-            let chem = RspChemCache::from_model_zone0(model)?;
+            let chem = atm_callback_chem(model)?;
             let ht = crate::micro::builtin_helm_table()?;
             let eos_cb = |ln_p: f64, ln_t: f64| {
                 atm_eos_proc(
@@ -983,7 +999,7 @@ pub(crate) fn eval_grey_t_tau_surf(
 
     // Live EOS and opacity callbacks matching `eos_proc` and `kap_proc` in
     // `star/private/atm_support.f90:1176-1287`.
-    let chem = RspChemCache::from_model_zone0(model)?;
+    let chem = atm_callback_chem(model)?;
     let ht = crate::micro::builtin_helm_table()?;
     let eos_cb =
         |ln_p: f64, ln_t: f64| -> Result<AtmEosCallbackResult, AtmError> {

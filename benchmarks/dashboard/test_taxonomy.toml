@@ -2092,6 +2092,12 @@ module = "star"
 kind = "invariant"
 
 [[tests]]
+path = "tests/test_case_extras_routines.py"
+language = "python"
+module = "star"
+kind = "invariant"
+
+[[tests]]
 path = "tests/test_case_extras_wave3.py"
 language = "python"
 module = "star"

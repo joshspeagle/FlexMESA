@@ -12,7 +12,7 @@ Covers:
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, ClassVar
 
 from flexmesa import _rust
 from tests.case_extras import _helpers
@@ -104,6 +104,16 @@ class PreMs12MCoreCollapseStarExtras(_CoreCollapseFeInfallBase):
     `star/test_suite/12M_pre_ms_to_core_collapse/src/run_star_extras.f90:44-221`.
     """
 
+    upstream_routines: ClassVar[dict[str, str]] = {
+        "alpha_mlt_routine": "other_alpha_mlt",
+        "data_for_extra_profile_columns": "extra_profile_columns",
+        "extras_after_evolve": "extras_after_evolve",
+        "extras_controls": "other_alpha_mlt",
+        "extras_finish_step": "extras_finish_step",
+        "extras_startup": "extras_startup",
+        "how_many_extra_profile_columns": "extra_profile_columns",
+    }
+
     _CASE_LABEL = "12M_pre_ms_to_core_collapse"
     _CC_PART = 6
 
@@ -114,6 +124,16 @@ class PreMs20MCoreCollapseStarExtras(_CoreCollapseFeInfallBase):
     and `star/test_suite/zams_to_cc_80/src/run_star_extras.f90:44-221`.
     """
 
+    upstream_routines: ClassVar[dict[str, str]] = {
+        "alpha_mlt_routine": "other_alpha_mlt",
+        "data_for_extra_profile_columns": "extra_profile_columns",
+        "extras_after_evolve": "extras_after_evolve",
+        "extras_controls": "other_alpha_mlt",
+        "extras_finish_step": "extras_finish_step",
+        "extras_startup": "extras_startup",
+        "how_many_extra_profile_columns": "extra_profile_columns",
+    }
+
     _CASE_LABEL = "20M_pre_ms_to_core_collapse"
     _CC_PART = 7
 
@@ -122,6 +142,15 @@ class SplitBurnBigNetStarExtras:
     """Split-burn solver iteration sum and `alpha_mlt_routine` from
     `star/test_suite/split_burn_big_net/src/run_star_extras.f90:47-217`.
     """
+
+    upstream_routines: ClassVar[dict[str, str]] = {
+        "alpha_mlt_routine": "other_alpha_mlt",
+        "data_for_extra_profile_columns": "extra_profile_columns",
+        "extras_after_evolve": "extras_after_evolve",
+        "extras_controls": "other_alpha_mlt",
+        "extras_finish_step": "extras_finish_step",
+        "how_many_extra_profile_columns": "extra_profile_columns",
+    }
 
     def __init__(self) -> None:
         self.testhub_extras: dict[str, float] = {}

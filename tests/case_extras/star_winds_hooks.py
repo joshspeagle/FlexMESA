@@ -13,7 +13,7 @@ from __future__ import annotations
 import math
 import pathlib
 import re
-from typing import Any
+from typing import Any, ClassVar
 
 from flexmesa import _rust, constants
 from tests.case_extras import _helpers
@@ -949,6 +949,15 @@ class MagneticBrakingStarExtras:
     """Ud-Doula et al. (2008) dipole magnetic-braking torque and spindown limit
     from `star/test_suite/magnetic_braking/src/run_star_extras.f90:38-305`.
     """
+
+    upstream_routines: ClassVar[dict[str, str]] = {
+        "data_for_extra_profile_columns": "extra_profile_columns",
+        "extras_after_evolve": "extras_after_evolve",
+        "extras_controls": "extras_controls",
+        "how_many_extra_profile_columns": "extra_profile_columns",
+        "magnetic_braking": "other_torque",
+        "other_timestep_limit": "other_timestep_limit",
+    }
 
     def __init__(self) -> None:
         self._t_spindown = 1.0e100

@@ -13,7 +13,7 @@ Covers:
 from __future__ import annotations
 
 from collections.abc import Sequence
-from typing import Any
+from typing import Any, ClassVar
 
 from flexmesa import constants
 from tests.case_extras import _helpers
@@ -23,6 +23,10 @@ class HotCoolWindStarExtras:
     """Post-evolution luminosity and remnant-mass check from
     `star/test_suite/hot_cool_wind/src/run_star_extras.f90:38-165`.
     """
+
+    upstream_routines: ClassVar[dict[str, str]] = {
+        "extras_after_evolve": "extras_after_evolve",
+    }
 
     def __init__(self) -> None:
         self.within_tolerance: bool | None = None
@@ -51,6 +55,13 @@ class ConvCoreCpmStarExtras:
     """Convective-premixing final `mass_conv_core` range check from
     `star/test_suite/conv_core_cpm/src/run_star_extras.f90:36-197`.
     """
+
+    upstream_routines: ClassVar[dict[str, str]] = {
+        "extras_after_evolve": "extras_after_evolve",
+        "extras_controls": "restart",
+        "extras_photo_read": "restart",
+        "extras_photo_write": "restart",
+    }
 
     def __init__(self) -> None:
         self.mass_conv_core: float | None = None
@@ -85,6 +96,10 @@ class WdDiffusionStarExtras:
     r"""White-dwarf cooling `Teff` guard and core $eE / (m_u g)$ check from
     `star/test_suite/wd_diffusion/src/run_star_extras.f90:38-179`.
     """
+
+    upstream_routines: ClassVar[dict[str, str]] = {
+        "extras_after_evolve": "extras_after_evolve",
+    }
 
     def __init__(self) -> None:
         self.core_eemg: float | None = None
@@ -125,6 +140,12 @@ class HighRotDarkeningStarExtras:
     """Rapid-rotation `w_div_w_crit_avg_surf` and surface Roche ratio step hook
     from `star/test_suite/high_rot_darkening/src/run_star_extras.f90:44-170`.
     """
+
+    upstream_routines: ClassVar[dict[str, str]] = {
+        "extras_controls": "output",
+        "extras_finish_step": "extras_finish_step",
+        "extras_start_step": "extras_start_step",
+    }
 
     def __init__(self) -> None:
         self.last_w_div_w_crit_avg_surf: float | None = None
@@ -169,6 +190,10 @@ class SemiconvectionStarExtras:
     """Post-evolution mixing-zone and `dq`-averaged `(logT, logRho)` checks from
     `star/test_suite/semiconvection/src/run_star_extras.f90:36-205`.
     """
+
+    upstream_routines: ClassVar[dict[str, str]] = {
+        "extras_after_evolve": "extras_after_evolve",
+    }
 
     def __init__(self) -> None:
         self.checks_okay: bool | None = None

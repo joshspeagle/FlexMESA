@@ -16,7 +16,7 @@ from __future__ import annotations
 import math
 import sys
 from collections.abc import Sequence
-from typing import Any
+from typing import Any, ClassVar
 
 from flexmesa import _rust, constants
 from tests.case_extras import _helpers
@@ -28,6 +28,16 @@ class CepheidBlueLoopStarExtras:
     """Instability-strip 3rd-crossing detector from
     `star/test_suite/5M_cepheid_blue_loop/src/run_star_extras.f90:38-318`.
     """
+
+    upstream_routines: ClassVar[dict[str, str]] = {
+        "alloc_extra_info": "restart",
+        "extras_check_model": "extras_check_model",
+        "extras_finish_step": "extras_finish_step",
+        "extras_startup": "extras_startup",
+        "move_extra_info": "restart",
+        "store_extra_info": "restart",
+        "unpack_extra_info": "restart",
+    }
 
     def __init__(self) -> None:
         self._have_crossed_red_edge = False
@@ -105,6 +115,18 @@ class CburnInwardStarExtras:
     """Inward carbon-flame tracker from
     `star/test_suite/cburn_inward/src/run_star_extras.f90:39-288`.
     """
+
+    upstream_routines: ClassVar[dict[str, str]] = {
+        "data_for_extra_history_columns": "extra_history_columns",
+        "extras_after_evolve": "extras_after_evolve",
+        "extras_controls": "restart",
+        "extras_finish_step": "extras_finish_step",
+        "extras_photo_read": "restart",
+        "extras_photo_write": "restart",
+        "extras_startup": "extras_startup",
+        "has_ignited": "extras_finish_step",
+        "how_many_extra_history_columns": "extra_history_columns",
+    }
 
     def __init__(self) -> None:
         self._ign_mass = -1.0
@@ -418,6 +440,19 @@ class CarbonKhStarExtras:
     `star/test_suite/carbon_kh/src/run_star_extras.f90:40-275`.
     """
 
+    upstream_routines: ClassVar[dict[str, str]] = {
+        "data_for_extra_history_columns": "extra_history_columns",
+        "data_for_extra_profile_columns": "extra_profile_columns",
+        "extras_controls": "restart",
+        "extras_finish_step": "extras_finish_step",
+        "extras_photo_read": "restart",
+        "extras_photo_write": "restart",
+        "extras_startup": "extras_startup",
+        "how_many_extra_history_columns": "extra_history_columns",
+        "how_many_extra_profile_columns": "extra_profile_columns",
+        "in_eos_blend": "extras_finish_step",
+    }
+
     def __init__(self) -> None:
         self._e_res_err_step = 0.0
         self._e_res_err_run = 0.0
@@ -541,6 +576,24 @@ class PisnStarExtras:
     unbinding hooks from `star/test_suite/pisn/src/run_star_extras.f90:30-272`.
     """
 
+    upstream_routines: ClassVar[dict[str, str]] = {
+        "data_for_extra_history_columns": "extra_history_columns",
+        "extras_after_evolve": "extras_after_evolve",
+        "extras_controls": "extras_controls",
+        "extras_finish_step": "extras_finish_step",
+        "extras_photo_read": "restart",
+        "extras_photo_write": "restart",
+        "extras_start_step": "extras_start_step",
+        "extras_startup": "extras_startup",
+        "gamma1_integral": "extra_history_columns",
+        "how_many_extra_history_columns": "extra_history_columns",
+        # Installed as `other_remove_surface` (`:56`) but never called:
+        # `use_other_remove_surface` defaults to `.false.`
+        # (`star/defaults/controls.defaults`), `:57` is commented out, and
+        # no `pisn` inlist sets it.
+        "remove_ejecta_one_cell_per_step": "inert",
+    }
+
     def __init__(self) -> None:
         self._gamma1_cntr_pulse_start = _DBL_HUGE
         self.testhub_extras: dict[str, float] = {}
@@ -619,6 +672,10 @@ class AdjustNetStarExtras:
     """Post-evolution network species recorder from
     `star/test_suite/adjust_net/src/run_star_extras.f90:38-172`.
     """
+
+    upstream_routines: ClassVar[dict[str, str]] = {
+        "extras_after_evolve": "extras_after_evolve",
+    }
 
     def __init__(self) -> None:
         self.testhub_extras: dict[str, float] = {}

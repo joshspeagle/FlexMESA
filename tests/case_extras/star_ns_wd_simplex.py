@@ -23,7 +23,7 @@ from __future__ import annotations
 import math
 import pathlib
 from collections.abc import Sequence
-from typing import Any
+from typing import Any, ClassVar
 
 import numpy as np
 
@@ -66,6 +66,11 @@ class NeutronStarEnvStarExtras:
     and `ns_he` (`star/test_suite/ns_c/src/other_cgrav.inc:5-48`).
     """
 
+    upstream_routines: ClassVar[dict[str, str]] = {
+        "extras_controls": "other_cgrav",
+        "my_other_cgrav": "other_cgrav",
+    }
+
     def __init__(self) -> None:
         self._tzo_helper = star_mixing_init.TzoStarExtras()
 
@@ -80,6 +85,11 @@ class WdCool06MStarExtras:
     """`zbar_div_abar` and `eosPC_fraction` profile columns from
     `star/test_suite/wd_cool_0.6M/src/run_star_extras.f90:39-172`.
     """
+
+    upstream_routines: ClassVar[dict[str, str]] = {
+        "data_for_extra_profile_columns": "extra_profile_columns",
+        "how_many_extra_profile_columns": "extra_profile_columns",
+    }
 
     def __init__(self) -> None:
         self.max_frac = 0.0
@@ -113,6 +123,16 @@ class WdNovaBurstStarExtras:
     r"""Classical-nova $L_{\mathrm{phot}}$ burst counter and termination hook
     from `star/test_suite/wd_nova_burst/src/run_star_extras.f90:32-194`.
     """
+
+    upstream_routines: ClassVar[dict[str, str]] = {
+        "data_for_extra_profile_columns": "extra_profile_columns",
+        "extras_check_model": "extras_check_model",
+        "extras_controls": "restart",
+        "extras_photo_read": "restart",
+        "extras_photo_write": "restart",
+        "extras_startup": "extras_startup",
+        "how_many_extra_profile_columns": "extra_profile_columns",
+    }
 
     def __init__(self) -> None:
         self.num_bursts = 0
@@ -161,6 +181,12 @@ class PreMs1MToWdStarExtras:
     """Overshoot `other_mesh_delta_coeff_factor` hook and `&xtra_coeff_os`
     reader (`:42-158` of `1M_pre_ms_to_wd` and `:2-256` of `xtra_coeff_os`).
     """
+
+    upstream_routines: ClassVar[dict[str, str]] = {
+        "extras_controls": "extras_controls",
+        "other_mesh_delta_coeff_factor": "other_mesh_delta_coeff_factor",
+        "read_inlist_xtra_coeff_os": "read_inlist_xtra_coeff_os",
+    }
 
     def __init__(self) -> None:
         self.params: dict[str, float] = dict(_XTRA_COEFF_DEFAULTS)
@@ -923,6 +949,14 @@ class SimplexSolarCalibrationStarExtras:
     and `chi2` termination checks; multi-sample simplex optimization remains
     unported (`#162`).
     """
+
+    upstream_routines: ClassVar[dict[str, str]] = {
+        "extras_controls": "extras_controls",
+        "gradr_grada_mesh_fcn_data": "other_mesh_functions",
+        "how_many_mesh_fcns": "other_mesh_functions",
+        "set_my_vars": "extras_check_model",
+        "will_set_my_param": "inert",
+    }
 
     def __init__(self) -> None:
         self._active = False

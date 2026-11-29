@@ -12,7 +12,7 @@ Covers:
 from __future__ import annotations
 
 from collections.abc import Sequence
-from typing import Any
+from typing import Any, ClassVar
 
 from flexmesa import _rust, constants
 from tests.case_extras import _helpers
@@ -22,6 +22,21 @@ class WdAccSmallDmStarExtras:
     """Small-`dm` hydrogen accretion mass-buildup and profile checks from
     `star/test_suite/wd_acc_small_dm/src/run_star_extras.f90:39-322`.
     """
+
+    upstream_routines: ClassVar[dict[str, str]] = {
+        "check_accretion_profile_ok": "check_accretion_profile_ok",
+        "check_initial_accretion_ok": "check_initial_accretion_ok",
+        "data_for_extra_history_columns": "extra_history_columns",
+        "data_for_extra_profile_columns": "extra_profile_columns",
+        "extras_after_evolve": "extras_after_evolve",
+        "extras_controls": "restart",
+        "extras_finish_step": "extras_finish_step",
+        "extras_photo_read": "restart",
+        "extras_photo_write": "restart",
+        "extras_startup": "extras_startup",
+        "how_many_extra_history_columns": "extra_history_columns",
+        "how_many_extra_profile_columns": "extra_profile_columns",
+    }
 
     def __init__(self) -> None:
         self._initial_h1_mass = 0.0
@@ -171,6 +186,13 @@ class WdAicStarExtras:
     `star/test_suite/wd_aic/src/run_star_extras.f90:38-243`.
     """
 
+    upstream_routines: ClassVar[dict[str, str]] = {
+        "center_avg_x": "extras_check_model",
+        "data_for_extra_profile_columns": "extra_profile_columns",
+        "extras_check_model": "extras_check_model",
+        "how_many_extra_profile_columns": "extra_profile_columns",
+    }
+
     def extras_check_model(self, state: dict[str, Any]) -> str | dict[str, str]:
         """Evaluate $A=24$ and $A=20$ capture thresholds (`:104-176`).
 
@@ -227,6 +249,11 @@ class MakeONeWdStarExtras:
     `star/test_suite/make_o_ne_wd/src/run_star_extras.f90:36-181`.
     """
 
+    upstream_routines: ClassVar[dict[str, str]] = {
+        "extras_check_model": "inert",
+        "extras_finish_step": "extras_finish_step",
+    }
+
     def extras_finish_step(self, state: dict[str, Any]) -> str:
         """Terminate when `L/Lsun`, `Teff`, and `safe_log10(power_he_burn)` pass
         `x_ctrl(1:3)` (`:160-180`).
@@ -247,6 +274,12 @@ class MakeCoWdStarExtras:
     """Carbon-ignition check, post-TP diffusion toggle, and envelope cut from
     `star/test_suite/make_co_wd/src/run_star_extras.f90:37-225`.
     """
+
+    upstream_routines: ClassVar[dict[str, str]] = {
+        "extras_check_model": "extras_check_model",
+        "extras_finish_step": "extras_finish_step",
+        "extras_startup": "extras_startup",
+    }
 
     def __init__(self) -> None:
         self._lxtra1 = False

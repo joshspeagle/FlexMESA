@@ -17,7 +17,7 @@ from __future__ import annotations
 import math
 import os
 import pathlib
-from typing import Any
+from typing import Any, ClassVar
 
 from flexmesa import _rust, constants
 from tests.case_extras import _helpers
@@ -157,6 +157,13 @@ class GyreInMesaStarExtras:
     reported and stored in the `xtra` arrays (`n_pg`, growth rate and
     frequency in Hz, and the cycles to double).
     """
+
+    upstream_routines: ClassVar[dict[str, str]] = {
+        "extras_after_evolve": "extras_after_evolve",
+        "extras_controls": "output",
+        "extras_finish_step": "extras_finish_step",
+        "extras_startup": "extras_startup",
+    }
 
     # Every snapshot carries a `star_model` handle for GYRE's `set_model`.
     wants_star_model = True
@@ -305,6 +312,15 @@ class TTauGradrStarExtras:
     `star/test_suite/T_tau_gradr/src/run_star_extras.f90:39-247`.
     """
 
+    upstream_routines: ClassVar[dict[str, str]] = {
+        "data_for_extra_profile_columns": "extra_profile_columns",
+        "extras_after_evolve": "extras_after_evolve",
+        "extras_check_model": "extras_check_model",
+        "extras_startup": "extras_startup",
+        "how_many_extra_profile_columns": "extra_profile_columns",
+        "q": "compute_t_rms",
+    }
+
     def __init__(self) -> None:
         self.failed = False
         self.last_t_rms: float | None = None
@@ -382,6 +398,15 @@ class CheckPulseAtmStarExtras:
     r"""FGONG exported atmosphere $T(\tau)$ RMS check and control cycler from
     `star/test_suite/check_pulse_atm/src/run_star_extras.f90:39-324`.
     """
+
+    upstream_routines: ClassVar[dict[str, str]] = {
+        "data_for_extra_profile_columns": "extra_profile_columns",
+        "extras_after_evolve": "extras_after_evolve",
+        "extras_check_model": "extras_check_model",
+        "extras_startup": "extras_startup",
+        "how_many_extra_profile_columns": "extra_profile_columns",
+        "q": "compute_fgong_t_rms",
+    }
 
     # Every snapshot carries a `star_model` handle for
     # `star_export_pulse_data` (`:122-127`).

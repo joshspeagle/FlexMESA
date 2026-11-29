@@ -100,6 +100,7 @@ Scope and the `v0.1.0` definition are in [`SCOPE.md`](SCOPE.md). Work is tracked
 | 84 | Binary Stage Counts Are Compared by the Binary Model Number From the Final Binary Photo (`#693`) | In force | below |
 | 85 | Release Roadmap After `v0.1.0`; `v0.1.0` Python Work and Plotting Are Limited to What the Cases Need (`#804`) | In force | below |
 | 86 | From `v0.3.0` a Run Has Three Settings: Physics, Arithmetic and Backend; the MESA `26.4.1` Engine Is Frozen and Kept Selectable (`#804`) | In force | below |
+| 87 | A Python `extras_finish_step` Requests `star_remove_surface_at_cell_k` Through Its Result, and the Adapter Runs It Before the History Row (`#231`, `#153`) | In force | below |
 
 ## Pre-audit decisions still in force
 
@@ -435,6 +436,7 @@ The text of these four entries predates the audit of 2026-11-16. The decisions s
   2. The harness never reports an `unported` case as passing: with termination and tolerances met it is a declared gap, or an undeclared failure when no gap is declared. CI checks that the ledger matches the upstream sources and the dispatcher.
   3. Run behaviour is unchanged; an unported case still runs with default no-op hooks so the case table keeps measured numbers.
   4. A handler that is written but cannot run through the adapter yet (it reads state the snapshot does not carry, or needs a missing engine capability) is not attached: `resolve_case_extras` returns it only if it is listed in `ADAPTER_SERVED_STAR_HANDLERS` (`tests/case_extras/__init__.py`), and its case stays `unported`. Attaching such a handler stops runs that otherwise take steps.
+  5. An attached handler must cover the whole upstream file, not just exist. Each handler declares in `upstream_routines` every upstream routine that differs from the template or the testhub skeleton (`tests/case_extras/routine_diff.py`): the handler method that implements it, or `output`, `restart` or `inert` for a routine it deliberately does not execute. A custom routine the handler does not declare makes the case `unported`. The generated `benchmarks/history_harness/extras_routines.toml` (`scripts/audit/render_extras_routines.py`, checked in CI) lists each case's custom routines with their declared roles.
 - **Why**: After `DECISIONS #31` an extras file with no handler ran as a silent no-op, so a case could reach upstream's termination string without upstream's extras logic (for example the per-cell `alpha_mlt` hook of `star/zams_to_cc_80`). The definition of passing requires upstream's per-case extras logic.
 - **Alternatives Rejected**:
   - *Failing the run when the extras are unported*: stops about 70 cases from taking steps and removes their measured numbers from the case table.
@@ -1150,3 +1152,18 @@ The text of these four entries predates the audit of 2026-11-16. The decisions s
   - *One evolving engine*: no MESA-identical mode after `v0.3.0`, and nothing for the converter to reproduce against.
   - *`exact` by default from `v0.3.0`*: reproducible but slower for most users; `exact` remains the choice for CI, baselines, bug reports and archival runs.
   - *`auto` also choosing the physics*: it would change what a result means without the user asking.
+
+## DECISIONS #87: A Python `extras_finish_step` Requests `star_remove_surface_at_cell_k` Through Its Result, and the Adapter Runs It Before the History Row (`#231`, `#153`)
+
+- **Date**: 2026-11-29 (project lead)
+- **Decision**:
+  - A Python star extras object asks for upstream's `star_remove_surface_at_cell_k(id, k, ierr)` by returning a dict from `extras_finish_step` with `"remove_surface_at_cell_k": k`, where `k` is upstream's 1-based cell; the rest of the dict (`action`, `updates`, `message`) keeps its usual meaning. `PyStarExtrasAdapter` runs `remove_surface_at_cell_k` (`star/private/remove_shells.f90:729-740`, then `do_remove_surface`) as soon as the hook returns, before the runner writes the step's history row, which is where upstream's call inside the hook lands (`extras_finish_step` precedes `star_finish_step` in `after_step_loop`, `star/job/run_star_support.f90:733-744`). The snapshot carries `x` (`s% X`) for the hooks that locate the cut.
+  - `k <= 1` (including zero and negative values) is upstream's no-op (`remove_shells.f90:738`). A non-integer or boolean value, or the key returned from any hook other than `extras_finish_step`, is an explicit error.
+  - A failed cut ends the run as an `extras_finish_step` terminate does (termination code `extras_finish_step`, or the hook's own terminate code), after the final history row, as upstream's hooks return `terminate` when `ierr /= 0`. A failure on a path that is not ported or has no defined upstream behaviour (`StarError::InvalidInput`, `#147`, decision 43) stays an explicit error.
+  - Where the upstream hook sets no termination code (make_co_wd defines its own `extras_finish_step` without `standard_run_star_extras.inc:228`, so its `terminate` leaves `s% termination_code = 0`, `evolve.f90:311`), the adapter still reports `extras_finish_step`; how the adapter should represent "no termination code" is `#812`.
+- **Why**: Upstream's surface cuts in `run_star_extras.f90` are calls made inside the hook. The hook receives a snapshot copy, while the cut replaces the model and its relaxes need the adapter itself as the extras, so the call cannot be made from Python mid-hook. Running the request when the hook returns is equivalent wherever the hook does nothing after the call but set its own flags and return, and it keeps the crates free of case logic.
+- **Alternatives Rejected**:
+  - *Calling the engine from inside the Python hook* (a mutable model handle): the hook would hold a borrow of the model while the relaxes call back into the same adapter, and a partial model would be visible to the rest of the hook.
+  - *A case-specific Rust extras type*: case logic in a crate, which the extras rule forbids.
+  - *Raising an error on every failed cut*: upstream terminates the run and writes its final row, so an error would change how the run ends.
+  - *Accepting the key from every hook*: a cut requested elsewhere happens at a different point of the step (for example `other_remove_surface`, `#153`, which `star/test_suite/pisn/src/run_star_extras.f90:56` installs but leaves switched off at `:57`), so each such hook needs its own timing rule when a case needs it.

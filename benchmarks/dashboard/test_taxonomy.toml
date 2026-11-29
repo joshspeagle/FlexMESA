@@ -216,6 +216,12 @@ module = "binary"
 kind = "invariant"
 
 [[tests]]
+path = "crates/flexmesa-binary/tests/binary_retry_mesh_restore_test.rs"
+language = "rust"
+module = "binary"
+kind = "invariant"
+
+[[tests]]
 path = "crates/flexmesa-binary/tests/binary_rlof_mesa_state_test.rs"
 language = "rust"
 module = "binary"
@@ -1694,6 +1700,12 @@ module = "star"
 kind = "invariant"
 
 [[tests]]
+path = "crates/flexmesa-star/tests/retry_mesh_restore_test.rs"
+language = "rust"
+module = "star"
+kind = "invariant"
+
+[[tests]]
 path = "crates/flexmesa-star/tests/rotation_158_test.rs"
 language = "rust"
 module = "star"
@@ -2075,6 +2087,12 @@ kind = "invariant"
 
 [[tests]]
 path = "tests/test_case_extras_relocation.py"
+language = "python"
+module = "star"
+kind = "invariant"
+
+[[tests]]
+path = "tests/test_case_extras_routines.py"
 language = "python"
 module = "star"
 kind = "invariant"

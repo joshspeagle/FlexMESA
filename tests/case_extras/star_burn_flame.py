@@ -16,7 +16,7 @@ from __future__ import annotations
 import math
 import sys
 from collections.abc import Sequence
-from typing import Any
+from typing import Any, ClassVar
 
 from flexmesa import _rust, constants
 from tests.case_extras import _helpers
@@ -28,6 +28,16 @@ class CepheidBlueLoopStarExtras:
     """Instability-strip 3rd-crossing detector from
     `star/test_suite/5M_cepheid_blue_loop/src/run_star_extras.f90:38-318`.
     """
+
+    upstream_routines: ClassVar[dict[str, str]] = {
+        "alloc_extra_info": "restart",
+        "extras_check_model": "extras_check_model",
+        "extras_finish_step": "extras_finish_step",
+        "extras_startup": "extras_startup",
+        "move_extra_info": "restart",
+        "store_extra_info": "restart",
+        "unpack_extra_info": "restart",
+    }
 
     def __init__(self) -> None:
         self._have_crossed_red_edge = False
@@ -105,6 +115,18 @@ class CburnInwardStarExtras:
     """Inward carbon-flame tracker from
     `star/test_suite/cburn_inward/src/run_star_extras.f90:39-288`.
     """
+
+    upstream_routines: ClassVar[dict[str, str]] = {
+        "data_for_extra_history_columns": "extra_history_columns",
+        "extras_after_evolve": "extras_after_evolve",
+        "extras_controls": "restart",
+        "extras_finish_step": "extras_finish_step",
+        "extras_photo_read": "restart",
+        "extras_photo_write": "restart",
+        "extras_startup": "extras_startup",
+        "has_ignited": "extras_finish_step",
+        "how_many_extra_history_columns": "extra_history_columns",
+    }
 
     def __init__(self) -> None:
         self._ign_mass = -1.0
@@ -418,6 +440,19 @@ class CarbonKhStarExtras:
     `star/test_suite/carbon_kh/src/run_star_extras.f90:40-275`.
     """
 
+    upstream_routines: ClassVar[dict[str, str]] = {
+        "data_for_extra_history_columns": "extra_history_columns",
+        "data_for_extra_profile_columns": "extra_profile_columns",
+        "extras_controls": "restart",
+        "extras_finish_step": "extras_finish_step",
+        "extras_photo_read": "restart",
+        "extras_photo_write": "restart",
+        "extras_startup": "extras_startup",
+        "how_many_extra_history_columns": "extra_history_columns",
+        "how_many_extra_profile_columns": "extra_profile_columns",
+        "in_eos_blend": "extras_finish_step",
+    }
+
     def __init__(self) -> None:
         self._e_res_err_step = 0.0
         self._e_res_err_run = 0.0
@@ -522,9 +557,16 @@ def gamma1_integral(state: dict[str, Any]) -> float:
     gamma1_int = 0.0
     four_thirds = 4.0 / 3.0
     for k in range(nz):
-        weight = float(peos[k]) * float(dm[k]) / float(rho[k])
-        integral_norm += weight
-        gamma1_int += (float(gamma1[k]) - four_thirds) * weight
+        # `integral_norm + Peos(k)*dm(k)/rho(k)` and
+        # `gamma1_integral + (gamma1(k)-4/3)*Peos(k)*dm(k)/rho(k)`, each
+        # product and quotient left to right as in Fortran (`:171-173`).
+        integral_norm += float(peos[k]) * float(dm[k]) / float(rho[k])
+        gamma1_int += (
+            (float(gamma1[k]) - four_thirds)
+            * float(peos[k])
+            * float(dm[k])
+            / float(rho[k])
+        )
     # Exact upstream denominator guard `max(1d-99, integral_norm)` (:175).
     return gamma1_int / max(1.0e-99, integral_norm)
 
@@ -533,6 +575,24 @@ class PisnStarExtras:
     """Pair-instability pressure-weighted $\\langle\\Gamma_1 - 4/3\\rangle$ and
     unbinding hooks from `star/test_suite/pisn/src/run_star_extras.f90:30-272`.
     """
+
+    upstream_routines: ClassVar[dict[str, str]] = {
+        "data_for_extra_history_columns": "extra_history_columns",
+        "extras_after_evolve": "extras_after_evolve",
+        "extras_controls": "extras_controls",
+        "extras_finish_step": "extras_finish_step",
+        "extras_photo_read": "restart",
+        "extras_photo_write": "restart",
+        "extras_start_step": "extras_start_step",
+        "extras_startup": "extras_startup",
+        "gamma1_integral": "extra_history_columns",
+        "how_many_extra_history_columns": "extra_history_columns",
+        # Installed as `other_remove_surface` (`:56`) but never called:
+        # `use_other_remove_surface` defaults to `.false.`
+        # (`star/defaults/controls.defaults`), `:57` is commented out, and
+        # no `pisn` inlist sets it.
+        "remove_ejecta_one_cell_per_step": "inert",
+    }
 
     def __init__(self) -> None:
         self._gamma1_cntr_pulse_start = _DBL_HUGE
@@ -578,13 +638,17 @@ class PisnStarExtras:
         """Return `keep_going` (`:207-210`)."""
         return "keep_going"
 
-    def extras_finish_step(
-        self, state: dict[str, Any]
-    ) -> str | tuple[str, str]:
+    def extras_finish_step(self, state: dict[str, Any]) -> str | dict[str, str]:
         """Stop when `total_energy > 0` and capture pulse onset (`:213-238`)."""
-        result: str | tuple[str, str] = "keep_going"
+        result: str | dict[str, str] = "keep_going"
         if float(state["total_energy"]) > 0.0:
-            result = ("terminate", "Star is unbound")
+            # `termination_code_str(t_xtra1)`, `s% termination_code = t_xtra1`
+            # (`:225-229`; `DECISIONS #77`).
+            result = {
+                "action": "terminate",
+                "termination_code_slot": "t_xtra1",
+                "termination_code_str": "Star is unbound",
+            }
         if int(state["x_integer_ctrl"][0]) == 7:
             if (
                 self._gamma1_cntr_pulse_start > 1.0e50
@@ -608,6 +672,10 @@ class AdjustNetStarExtras:
     """Post-evolution network species recorder from
     `star/test_suite/adjust_net/src/run_star_extras.f90:38-172`.
     """
+
+    upstream_routines: ClassVar[dict[str, str]] = {
+        "extras_after_evolve": "extras_after_evolve",
+    }
 
     def __init__(self) -> None:
         self.testhub_extras: dict[str, float] = {}

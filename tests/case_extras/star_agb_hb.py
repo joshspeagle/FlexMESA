@@ -12,7 +12,7 @@ Covers:
 from __future__ import annotations
 
 import pathlib
-from typing import Any
+from typing import Any, ClassVar
 
 from flexmesa import constants
 from tests.case_extras import _helpers
@@ -22,6 +22,15 @@ class C13PocketStarExtras:
     r"""Multi-stage MS/CHeB, thermal-pulse 3DUP, and $^{13}\mathrm{C}$-pocket
     tracker from `star/test_suite/c13_pocket/src/run_star_extras.f90:30-583`.
     """
+
+    upstream_routines: ClassVar[dict[str, str]] = {
+        "extras_after_evolve": "extras_after_evolve",
+        "extras_controls": "restart",
+        "extras_finish_step": "extras_finish_step",
+        "extras_photo_read": "restart",
+        "extras_photo_write": "restart",
+        "extras_startup": "extras_startup",
+    }
 
     def __init__(self) -> None:
         self.ms_t0 = 0.0
@@ -111,7 +120,7 @@ class C13PocketStarExtras:
                     conv_bot * float(state["star_mass"]), self.m_1dup
                 )
 
-    def _finish_part2(self, state: dict[str, Any]) -> str | tuple[str, str]:
+    def _finish_part2(self, state: dict[str, Any]) -> str | dict[str, str]:
         """Track thermal pulses and stop after 3rd 3DUP pulse (`:375-421`)."""
         he_core = float(state["he_core_mass"])
         age = float(state["star_age"])
@@ -148,14 +157,20 @@ class C13PocketStarExtras:
             and self.tp_with_3dup > 0
             and (self.tp_count - self.tp_with_3dup) == 2
         ):
-            return ("terminate", "third pulse with 3DUP has occurred")
+            # `termination_code_str(t_xtra1)`, `s% termination_code = t_xtra1`
+            # (`:416-417`).
+            return {
+                "action": "terminate",
+                "termination_code_slot": "t_xtra1",
+                "termination_code_str": "third pulse with 3DUP has occurred",
+            }
         return "keep_going"
 
-    def _finish_part4(self, state: dict[str, Any]) -> str | tuple[str, str]:
+    def _finish_part4(self, state: dict[str, Any]) -> str | dict[str, str]:
         """Stop after one TP cycle and update `pgstar` `c13` window
         (`:424-461`).
         """
-        result: str | tuple[str, str] = "keep_going"
+        result: str | dict[str, str] = "keep_going"
         p_he = float(state["power_he_burn"])
         if not self.in_lhe_peak:
             if p_he > 1.0e4:
@@ -166,7 +181,13 @@ class C13PocketStarExtras:
             self.in_lhe_peak = False
 
         if not self.in_lhe_peak and self.tp_count == 1:
-            result = ("terminate", "one thermal pulse cycle complete")
+            # `termination_code_str(t_xtra1)`, `s% termination_code = t_xtra1`
+            # (`:442-443`).
+            result = {
+                "action": "terminate",
+                "termination_code_slot": "t_xtra1",
+                "termination_code_str": "one thermal pulse cycle complete",
+            }
 
         nz = int(state["nz"])
         xa_c13 = state["xa_c13"]
@@ -179,9 +200,7 @@ class C13PocketStarExtras:
             self.pg_abundance_xrange = (he_core - 0.0125, he_core + 0.0025)
         return result
 
-    def extras_finish_step(
-        self, state: dict[str, Any]
-    ) -> str | tuple[str, str]:
+    def extras_finish_step(self, state: dict[str, Any]) -> str | dict[str, str]:
         """Dispatch per-stage step-end tracking (`:317-463`)."""
         part = int(state["x_integer_ctrl"][0])
         if part == 1:
@@ -262,6 +281,19 @@ class Hb2MStarExtras:
     `star/test_suite/hb_2M/src/run_star_extras.f90:30-240`.
     """
 
+    upstream_routines: ClassVar[dict[str, str]] = {
+        "data_for_extra_history_columns": "extra_history_columns",
+        "data_for_extra_profile_columns": "extra_profile_columns",
+        "extras_after_evolve": "extras_after_evolve",
+        "extras_controls": "restart",
+        "extras_finish_step": "extras_finish_step",
+        "extras_photo_read": "restart",
+        "extras_photo_write": "restart",
+        "extras_startup": "extras_startup",
+        "how_many_extra_history_columns": "extra_history_columns",
+        "how_many_extra_profile_columns": "extra_profile_columns",
+    }
+
     def __init__(self) -> None:
         self._mass_conv_core_y050 = -1.0
         self.testhub_extras: dict[str, float] = {}
@@ -330,6 +362,13 @@ class LowZStarExtras:
     `star/test_suite/low_z/src/run_star_extras.f90:38-204`.
     """
 
+    upstream_routines: ClassVar[dict[str, str]] = {
+        "data_for_extra_history_header_items": "extra_history_header_items",
+        "data_for_extra_profile_header_items": "extra_profile_header_items",
+        "how_many_extra_history_header_items": "extra_history_header_items",
+        "how_many_extra_profile_header_items": "extra_profile_header_items",
+    }
+
     def extras_controls(self, _state: dict[str, Any]) -> None:
         """Header-item hooks (`:38-60`) are now auto-discovered by
         `PyStarExtrasAdapter`.
@@ -361,6 +400,10 @@ class RCrBStarExtras:
     """Post-evolution `T > 1e8 K` cell locator writing `inlist_nzhi` from
     `star/test_suite/R_CrB_star/src/run_star_extras.f90:37-182`.
     """
+
+    upstream_routines: ClassVar[dict[str, str]] = {
+        "extras_after_evolve": "extras_after_evolve",
+    }
 
     def __init__(self) -> None:
         self.saved_nzhi: int | None = None

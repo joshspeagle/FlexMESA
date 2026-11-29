@@ -15,7 +15,7 @@ from __future__ import annotations
 import math
 import pathlib
 import struct
-from typing import Any
+from typing import Any, ClassVar
 
 from flexmesa import _rust, constants
 from tests.case_extras import _helpers
@@ -47,6 +47,12 @@ class RelaxCompositionJEntropyStarExtras:
     """Relaxation-profile generator and `(Teff, L)` checker
     (`star/test_suite/relax_composition_j_entropy/src/run_star_extras.f90`).
     """
+
+    upstream_routines: ClassVar[dict[str, str]] = {
+        "extras_check_model": "extras_check_model",
+        "extras_controls": "extras_controls",
+        "extras_finish_step": "extras_finish_step",
+    }
 
     def __init__(self) -> None:
         self.target_teff = 0.0
@@ -205,6 +211,12 @@ class AccretedMaterialJStarExtras:
     from `star/test_suite/accreted_material_j/src/run_star_extras.f90:37-246`.
     """
 
+    upstream_routines: ClassVar[dict[str, str]] = {
+        "accretor_adjust_mdot": "other_adjust_mdot",
+        "extras_check_model": "extras_check_model",
+        "extras_controls": "extras_controls",
+    }
+
     def __init__(self) -> None:
         self._lxtra1 = False
         self._lxtra2 = False
@@ -296,6 +308,11 @@ class MakeSdbStarExtras:
     `star/test_suite/make_sdb/src/run_star_extras.f90:38-180`.
     """
 
+    upstream_routines: ClassVar[dict[str, str]] = {
+        "extras_check_model": "extras_check_model",
+        "extras_startup": "extras_startup",
+    }
+
     def extras_startup(
         self, state: dict[str, Any], _restart: bool
     ) -> dict[str, float] | None:
@@ -343,6 +360,12 @@ class ConserveAngularMomentumStarExtras:
     """Total angular-momentum conservation monitor (`1e-9` relative tolerance,
     `star/test_suite/conserve_angular_momentum/src/run_star_extras.f90:32-177`).
     """
+
+    upstream_routines: ClassVar[dict[str, str]] = {
+        "extras_after_evolve": "extras_after_evolve",
+        "extras_check_model": "extras_check_model",
+        "extras_controls": "extras_controls",
+    }
 
     def __init__(self) -> None:
         self._total_angular_momentum = 0.0
@@ -393,6 +416,13 @@ class HseRiemannStarExtras:
     """Hydrostatic Riemann shock-reach stop and Mach-number check from
     `star/test_suite/hse_riemann/src/run_star_extras.f90:37-216`.
     """
+
+    upstream_routines: ClassVar[dict[str, str]] = {
+        "data_for_extra_history_columns": "compute_pmax_history_columns",
+        "data_for_extra_profile_columns": "output",
+        "extras_after_evolve": "extras_after_evolve",
+        "extras_finish_step": "extras_finish_step",
+    }
 
     def __init__(self) -> None:
         self.max_abs_v_div_cs: float | None = None

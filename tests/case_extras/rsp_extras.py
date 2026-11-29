@@ -8,7 +8,7 @@ from __future__ import annotations
 import os
 import pathlib
 import re
-from typing import Any
+from typing import Any, ClassVar
 
 import numpy as np
 
@@ -93,6 +93,16 @@ class RspPeriodLimitExtras:
     `star/test_suite/rsp_save_and_load_file/src/run_star_extras.f90:57-173`).
     """
 
+    upstream_routines: ClassVar[dict[str, str]] = {
+        "data_for_extra_history_columns": "extra_history_columns",
+        "data_for_extra_profile_columns": "output",
+        "extras_finish_step": "extras_finish_step",
+        "extras_start_step": "extras_start_step",
+        "extras_startup": "extras_startup",
+        "how_many_extra_history_columns": "extra_history_columns",
+        "how_many_extra_profile_columns": "output",
+    }
+
     def __init__(
         self, *, emit_eight_history_columns: bool, write_lina_file: bool
     ) -> None:
@@ -173,6 +183,12 @@ class RspGyreExtras(RspPeriodLimitExtras):
     (`star/test_suite/rsp_gyre/src/run_star_extras.f90:64-264`) over
     `_rust.GyreMesa`.
     """
+
+    upstream_routines: ClassVar[dict[str, str]] = {
+        "extras_controls": "other_rsp_linear_analysis",
+        "extras_finish_step": "extras_finish_step",
+        "rsp_set_gyre_linear_analysis": "other_rsp_linear_analysis",
+    }
 
     # Snapshots handed to `other_rsp_linear_analysis` carry `star_model`.
     wants_star_model = True
@@ -289,6 +305,12 @@ class RspCheck2ndCrossingExtras(RspPeriodLimitExtras):
     """Upstream 2nd-crossing Cepheid instability-strip scanner
     (`star/test_suite/rsp_check_2nd_crossing/src/run_star_extras.f90:58-453`).
     """
+
+    upstream_routines: ClassVar[dict[str, str]] = {
+        "extras_controls": "other_rsp_build_model",
+        "extras_finish_step": "extras_finish_step",
+        "rsp_check_2nd_crossing": "other_rsp_build_model",
+    }
 
     def other_rsp_build_model(self, ctx: Any) -> Any:
         """Scan `LINA` growth rates along `x_character_ctrl(1)` and write

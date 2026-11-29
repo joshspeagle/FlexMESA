@@ -15,7 +15,7 @@ import math
 import os
 import pathlib
 import re
-from typing import Any
+from typing import Any, ClassVar
 
 import numpy as np
 from numpy.typing import NDArray
@@ -176,6 +176,10 @@ class ExampleAsteroExtras(SearchAsteroExtras):
     `astero/test_suite/example_astero/src/run_star_extras.f90:199-227`.
     """
 
+    upstream_routines: ClassVar[dict[str, str]] = {
+        "extras_after_evolve": "extras_after_evolve",
+    }
+
     def __init__(self) -> None:
         super().__init__(unported_routines=())
         self.best_chi2: float | None = None
@@ -289,6 +293,10 @@ class SampleFilesAsteroExtras(SearchAsteroExtras):
     `astero/test_suite/fast_scan_grid/src/run_star_extras.f90:205-244`.
     """
 
+    upstream_routines: ClassVar[dict[str, str]] = {
+        "extras_after_evolve": "extras_after_evolve",
+    }
+
     def extras_after_evolve(self, snap: dict[str, Any]) -> None:
         """Move `best_model_*` files to the next sample's file names."""
         _move_best_model_files(snap)
@@ -322,6 +330,16 @@ class FastFromFileAsteroExtras(UnportedAfterEvolveFastFromFileExtras):
     Upstream `extras_after_evolve`:
     `astero/test_suite/fast_from_file/src/run_star_extras.f90:214-253`.
     """
+
+    upstream_routines: ClassVar[dict[str, str]] = {
+        "extras_after_evolve": "extras_after_evolve",
+        # Terminates only when `astero_gyre_is_enabled` is false (`:269-274`).
+        # It is the compile-time `GYRE_IS_ENABLED`
+        # (`astero/public/astero_lib.f90:34`), `.true.` in the reference
+        # build (`USE_GYRE = YES`, `utils/makefile_header:101`).
+        "extras_check_model": "inert",
+        "set_param": "set_param",
+    }
 
     def extras_after_evolve(self, snap: dict[str, Any]) -> None:
         """Move `best_model_*` files to the next sample's file names."""
@@ -493,6 +511,22 @@ class AsteroGyreExtras:
     within 3% of `x_ctrl(1)`.
     """
 
+    upstream_routines: ClassVar[dict[str, str]] = {
+        "extras_after_evolve": "extras_after_evolve",
+        "extras_check_model": "extras_check_model",
+        "get_gyre_frequency_info": "_get_gyre_frequency_info",
+        # Inert: `astero_just_call_my_extras_check_model = .true.`
+        # (`astero/test_suite/astero_gyre/inlist_astero_gyre:4`) makes
+        # `astero_extras_controls` return before its `set_param` loop
+        # (`astero/private/extras_support.f90:969`, `:974-988`) and
+        # `astero_extras_check_model` call only the case's
+        # `extras_check_model`, never `do_astero_extras_check_model` and its
+        # `set_constraint_value` loop
+        # (`astero/private/extras_support.f90:899-901`, `:204-209`).
+        "set_constraint_value": "inert",
+        "set_param": "inert",
+    }
+
     # Every snapshot carries a `star_model` handle for GYRE's `set_model`.
     wants_star_model = True
 
@@ -609,6 +643,23 @@ class AsteroAdiplsExtras:
     every 50 models and after the run for radial modes; the run reports whether
     the `n_pg = 4` mode lies within 3% of `x_ctrl(1)`.
     """
+
+    upstream_routines: ClassVar[dict[str, str]] = {
+        "extras_after_evolve": "extras_after_evolve",
+        "extras_check_model": "extras_check_model",
+        "get_adipls_frequency_info": "_get_adipls_frequency_info",
+        "my_other_adipls_mode_info": "output",
+        # Inert: `astero_just_call_my_extras_check_model = .true.`
+        # (`astero/test_suite/astero_adipls/inlist_astero_adipls:4`) makes
+        # `astero_extras_controls` return before its `set_param` loop
+        # (`astero/private/extras_support.f90:969`, `:974-988`) and
+        # `astero_extras_check_model` call only the case's
+        # `extras_check_model`, never `do_astero_extras_check_model` and its
+        # `set_constraint_value` loop
+        # (`astero/private/extras_support.f90:899-901`, `:204-209`).
+        "set_constraint_value": "inert",
+        "set_param": "inert",
+    }
 
     # Every snapshot carries a `star_model` handle for `AsteroAdipls`.
     wants_star_model = True
@@ -820,6 +871,22 @@ class SurfaceEffectsExtras:
     and evaluates both perfect-data parameter recovery checks (`< 1e-12`) and
     solar-data surface correction checks against `src/targets.inc`.
     """
+
+    upstream_routines: ClassVar[dict[str, str]] = {
+        "extras_after_evolve": "extras_after_evolve",
+        "extras_check_model": "extras_check_model",
+        "extras_startup": "extras_startup",
+        # Inert: `astero_just_call_my_extras_check_model = .true.`
+        # (`astero/test_suite/surface_effects/inlist_surface_effects:5`) makes
+        # `astero_extras_controls` return before its `set_param` loop
+        # (`astero/private/extras_support.f90:969`, `:974-988`) and
+        # `astero_extras_check_model` call only the case's
+        # `extras_check_model`, never `do_astero_extras_check_model` and its
+        # `set_constraint_value` loop
+        # (`astero/private/extras_support.f90:899-901`, `:204-209`).
+        "set_constraint_value": "inert",
+        "set_param": "inert",
+    }
 
     wants_star_model = True
 

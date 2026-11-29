@@ -1780,6 +1780,7 @@ pub const CONTROLS_SUPPORTED: &[&str] = &[
     "use_other_mesh_functions",
     "use_other_rsp_build_model",
     "use_other_rsp_linear_analysis",
+    "use_other_screening",
     "use_other_timestep_limit",
     "use_other_torque",
     "use_other_torque_implicit",

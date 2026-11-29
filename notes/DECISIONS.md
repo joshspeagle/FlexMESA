@@ -101,6 +101,8 @@ Scope and the `v0.1.0` definition are in [`SCOPE.md`](SCOPE.md). Work is tracked
 | 85 | Release Roadmap After `v0.1.0`; `v0.1.0` Python Work and Plotting Are Limited to What the Cases Need (`#804`) | In force | below |
 | 86 | From `v0.3.0` a Run Has Three Settings: Physics, Arithmetic and Backend; the MESA `26.4.1` Engine Is Frozen and Kept Selectable (`#804`) | In force | below |
 | 87 | A Python `extras_finish_step` Requests `star_remove_surface_at_cell_k` Through Its Result, and the Adapter Runs It Before the History Row (`#231`, `#153`) | In force | below |
+| 88 | `other_screening` and `other_kap_get` Are Per-Cell Hooks on the Star; a Hook That Is Not Parallel-Safe Runs Cell by Cell, and Extras Runs Release the GIL (`#161`) | In force | below |
+| 89 | RSP's Linear Analysis Uses a Reference LAPACK 3.12.0 `DGEEV` Transcription in `flexmesa-mtx`; RSP Rebuilds Through `eval_lina` Continue the Random-Number Sequence (`#807`, `#814`) | In force | below |
 
 ## Pre-audit decisions still in force
 
@@ -1167,3 +1169,32 @@ The text of these four entries predates the audit of 2026-11-16. The decisions s
   - *A case-specific Rust extras type*: case logic in a crate, which the extras rule forbids.
   - *Raising an error on every failed cut*: upstream terminates the run and writes its final row, so an error would change how the run ends.
   - *Accepting the key from every hook*: a cut requested elsewhere happens at a different point of the step (for example `other_remove_surface`, `#153`, which `star/test_suite/pisn/src/run_star_extras.f90:56` installs but leaves switched off at `:57`), so each such hook needs its own timing rule when a case needs it.
+
+## DECISIONS #88: `other_screening` and `other_kap_get` Are Per-Cell Hooks on the Star; a Hook That Is Not Parallel-Safe Runs Cell by Cell, and Extras Runs Release the GIL (`#161`)
+
+- **Date**: 2026-11-29
+- **Decision**:
+  - `use_other_screening` and `use_other_kap` are controls (default `.false.`); their routines are handles on `model.aux` (`other_screening`, `other_kap_get`) that a case's extras install, carried onto the loaded model like the other hooks. A flag set without its handle is an unsupported control in a strict run (`#147`).
+  - `other_screening` replaces the `screening_mode` formula for every pair where `screening_option` and `screen_pair` switch to it (`rates/public/rates_lib.f90:632-633, 837-838`): after the `logTcut_lo` check and before any charge or `zbar` test. It receives the `Screen_Info` context of `do_screen_set_context` (`rates/private/screen.f90:57-100`), ported as `flexmesa_rates::ScreenInfo`. Where upstream leaves that context unset (`zbar == 0`, `screen.f90:55`) the hook call is an explicit error (decision 43). The net takes a `Screening` value (formula plus optional hook) in place of the bare mode; a `ScreeningMode` converts to it, so callers without a hook are unchanged. The split-burn integrators take a mode only, so `op_split_burn` with the hook is an explicit error until a case needs it.
+  - `other_kap_get` replaces `kap_get` in `do_kap_for_cell` (`star/private/kap_support.f90:481-487`), after the composition checks and `use_simple_es_for_kap`, with upstream's arguments (1-based cell number, opacity settings, species, `xa`, state and EOS partials). The arguments offer `kap_get`, the call a forwarding hook makes. The atmosphere and RSP opacity calls (`atm_support.f90:1263`, `rsp_eval_eos_and_kap.f90:818`) stay explicit errors with the flag set.
+  - The microphysics cache is bypassed while either flag is set, so the hook runs on every evaluation upstream makes.
+  - The case's `other_eos_results` hook has no engine counterpart and is declared inert. It never sets its `intent(out)` `ierr` (`star/test_suite/other_physics_hooks/src/run_star_extras.f90:275-305`), which `eos/private/eosdt_eval.f90:256-261` returns; the `ierr = 0` FlexMESA uses there is measured: a MESA `26.4.1` tap recorded `ierr = 0` after all 3,493,905 calls of a full run whose history equals the stored reference (`benchmarks/fortran_mesa/eos_ierr_tap/`, deferred `#827`).
+  - A hook reports `parallel_safe`; one that is not is evaluated cell by cell on the calling thread (results are unchanged: cells are independent). The Python bridge is not parallel-safe, since its calls would only queue on the GIL. Python star extras runs release the GIL for the whole run; every bridge call attaches to the interpreter itself.
+- **Why**: Upstream installs these as procedure pointers on the star (`star/private/net.f90:79-82` sets `rates_other_screening` from `s% other_screening` before each `do_net`); carrying them on the model keeps the crates free of case logic and mirrors that ownership. Passing the hook with the mode keeps upstream's precedence of the hook over the formula without a process-wide pointer.
+- **Alternatives Rejected**:
+  - *A global `rates_other_screening` pointer as upstream has*: shared by every star and test in one process.
+  - *An `Other` variant of `ScreeningMode`*: the mode is a plain copyable control; the hook cannot live in it, and every exhaustive match and the standalone `screen_pair` would need a hook they never have.
+  - *Calling Python hooks from the parallel loop*: each call queues on the GIL (a 10-step run of `star/other_physics_hooks` took 124 s against 13 s cell by cell), and while a run held the GIL the worker threads could not attach at all.
+
+## DECISIONS #89: RSP's Linear Analysis Uses a Reference LAPACK 3.12.0 `DGEEV` Transcription in `flexmesa-mtx`; RSP Rebuilds Through `eval_lina` Continue the Random-Number Sequence (`#807`, `#814`)
+
+- **Date**: 2026-11-29
+- **Decision**:
+  - RSP's `do_LINA` solves its eigenproblem with a transcription of Reference LAPACK 3.12.0 `DGEEV` in `flexmesa-mtx`, called with upstream's arguments (`star/private/rsp_lina.f90:935-936`) and followed by upstream's own `SORT` (`star/private/rsp_lina.f90:1213-1267`). The transcription moves to `flexmesa-mtx` from `flexmesa-gyre`, which re-exports it unchanged. The custom Francis-QR solver it replaces is removed.
+  - The RSP random-number generator belongs to the star, not to one build: a second build on the same star continues the sequence, including the draws of a build that failed, as upstream's `s% rand_*` fields do across `star_do1_rsp_build(s, ierr)` calls (`star/test_suite/rsp_check_2nd_crossing/src/run_star_extras.f90:195-200`).
+- **Why**: `do_LINA`'s periods and growth rates come from these eigenvalues, so the starting model of every RSP case that runs LINA depends on them bit for bit. A solver of a different design cannot reproduce Reference `DGEEV` (multishift QR with aggressive early deflation at `N = 600` to `800`), and a stand-in under an upstream routine's name is not allowed. The generator matters because `RELAX_ENV` replaces a nonpositive `Et` by a random value that enters the step damping.
+- **Alternatives Rejected**:
+  - *Keeping `eig.rs` in `flexmesa-gyre` and making `flexmesa-star` depend on GYRE*: the LAPACK layer already lives in `flexmesa-mtx`, which `flexmesa-star` uses; GYRE would become a dependency of the star engine for linear algebra only.
+  - *Porting the blocked `DGEHRD` reduction (`DLAHR2`) too*: not reached with `LWORK = 4N`; it returns `UnportedPath`.
+  - *Changing `do_rsp_build_model`'s signature*: twelve callers start a fresh star; a separate entry point that takes the generator keeps them as they are.
+  - *Writing the generator back only after a successful build*: a failed build's draws would be replayed by the next build, which upstream does not do.

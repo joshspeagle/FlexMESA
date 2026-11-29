@@ -695,6 +695,11 @@ pub struct HydroAuxState {
     /// (`star/private/hydro_vars.f90:334`). Length `nz`.
     #[serde(default)]
     pub dxh_v: Vec<f64>,
+    /// Accumulated solver correction to `u` in this step (`s% dxh_u(k) =
+    /// s% solver_dx(i_u,k)`, `star/private/solver_support.f90:1246`); zero
+    /// after `unpack_xh` (`star/private/hydro_vars.f90:339`). Length `nz`.
+    #[serde(default)]
+    pub dxh_u: Vec<f64>,
     /// Start-of-step face convective velocity $v_{c,\mathrm{old},k}$ in $\mathrm{cm\,s^{-1}}$ (`mlt_vc_old`).
     pub mlt_vc_old: Vec<f64>,
     /// Whether `mlt_vc` holds valid convective velocities from the prior step (`have_mlt_vc`).
@@ -822,6 +827,14 @@ pub struct HydroAuxState {
     /// `star/private/hydro_vars.f90:572-579`).
     #[serde(skip)]
     pub other_alpha_mlt: Option<StarModelHookHandle>,
+    /// Optional custom screening hook (`other_screening`,
+    /// `star/private/net.f90:79-82`).
+    #[serde(skip)]
+    pub other_screening: Option<crate::other_micro_hooks::OtherScreeningHandle>,
+    /// Optional custom opacity hook (`other_kap_get`,
+    /// `star/private/kap_support.f90:481-487`).
+    #[serde(skip)]
+    pub other_kap_get: Option<crate::other_micro_hooks::OtherKapGetHandle>,
     /// Brunt-Väisälä composition buoyancy term $N_{\mu,k}^2$ in $\mathrm{s^{-2}}$ (`brunt_N2_composition_term`).
     pub brunt_n2_composition_term: Vec<f64>,
     /// Binomial-smoothed Ledoux composition buoyancy term $B_{\mathrm{smooth},k}$ (`smoothed_brunt_B`).
@@ -987,6 +1000,7 @@ impl HydroAuxState {
             dxh_lnd: vec![0.0; nz],
             dxh_lnt: vec![0.0; nz],
             dxh_v: vec![0.0; nz],
+            dxh_u: vec![0.0; nz],
             mlt_vc_old: vec![0.0; nz],
             have_mlt_vc: false,
             have_j_rot: false,
@@ -1038,6 +1052,8 @@ impl HydroAuxState {
             other_adjust_mlt_gradt_fraction: None,
             other_cgrav: None,
             other_alpha_mlt: None,
+            other_screening: None,
+            other_kap_get: None,
             brunt_n2_composition_term: vec![0.0; nz],
             smoothed_brunt_b: vec![0.0; nz],
             mass_correction: vec![1.0; nz],
@@ -1110,6 +1126,7 @@ impl HydroAuxState {
             &mut self.hp_face_old,
             &mut self.csound_start,
             &mut self.dxh_v,
+            &mut self.dxh_u,
             &mut self.mlt_vc_old,
             &mut self.eta_rti,
             &mut self.etamid_rti,

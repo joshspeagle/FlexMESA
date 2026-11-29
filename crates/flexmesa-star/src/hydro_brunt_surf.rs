@@ -648,7 +648,8 @@ fn atm_eos_proc(
 
 fn other_kap_error() -> StarError {
     StarError::InvalidInput(String::from(concat!(
-        "use_other_kap = .true. requires an other_kap hook ",
+        "use_other_kap = .true.: other_kap_get is not ported ",
+        "for this opacity call ",
         "(star/private/atm_support.f90:1263, ",
         "star/private/kap_support.f90:481-487)",
     )))
@@ -672,7 +673,8 @@ fn atm_kap_proc(
             return Err(AtmError::CallbackError {
                 context,
                 detail: String::from(concat!(
-                    "use_other_kap = .true. requires an other_kap hook ",
+                    "use_other_kap = .true.: other_kap_get is not ported ",
+                    "for this opacity call ",
                     "(star/private/atm_support.f90:1263, ",
                     "star/private/kap_support.f90:481-487)",
                 )),

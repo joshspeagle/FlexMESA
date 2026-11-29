@@ -204,14 +204,19 @@ fn freeze_microphysics_tangents(m: &mut StarModel) {
 /// stores from `solver_dx(i_lnR,:)` when the state is a solver iterate
 /// (`star/private/solver_support.f90:1311`). Upstream's partials check
 /// perturbs `solver_dx` with `edit_lnR` off (`:1071`), so the radius residual
-/// follows the perturbed `lnR` through `dxh_lnR`.
+/// follows the perturbed `lnR` through `dxh_lnR`. `dxh_v` and `dxh_u` follow
+/// `v` and `u` the same way (`solver_support.f90:1246`).
 fn sync_solver_dxh_lnr(m: &mut StarModel) {
     m.aux.dxh_lnr.resize(m.nz, 0.0);
     m.aux.dxh_v.resize(m.nz, 0.0);
+    m.aux.dxh_u.resize(m.nz, 0.0);
     for k in 0..m.nz {
         m.aux.dxh_lnr[k] = m.ln_r[k] - m.ln_r_start[k];
         if k < m.v.len() && k < m.v_start.len() {
             m.aux.dxh_v[k] = m.v[k] - m.v_start[k];
+        }
+        if k < m.u.len() && k < m.u_start.len() {
+            m.aux.dxh_u[k] = m.u[k] - m.u_start[k];
         }
     }
 }

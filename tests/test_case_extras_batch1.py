@@ -6,7 +6,7 @@ from __future__ import annotations
 import math
 import pathlib
 import shutil
-from typing import Any
+from typing import Any, ClassVar
 
 import pytest
 
@@ -1172,8 +1172,13 @@ def test_star_directive_custom_termination_code_and_validation(
 def test_other_physics_hooks_kudritzki_grafener_and_invalid_scheme() -> None:
     """`OtherPhysicsHooksStarExtras` evaluates Kudritzki and Grafener winds."""
     oph = star_extras.OtherPhysicsHooksStarExtras()
-    with pytest.raises(NotImplementedError, match="#161"):
-        oph.extras_controls({})
+    # `:62, 71` and the timestep / xtrans `extras_controls` includes.
+    assert oph.extras_controls({}) == {
+        "use_other_timestep_limit": True,
+        "use_other_mesh_delta_coeff_factor": True,
+        "use_other_kap": True,
+        "use_other_screening": True,
+    }
     orig_dir = harness_runner.resolve_case_dir("star", "other_physics_hooks")
     snap = {
         "case_dir": str(orig_dir),
@@ -1208,6 +1213,63 @@ def test_other_physics_hooks_kudritzki_grafener_and_invalid_scheme() -> None:
             10.0 * constants.RSUN,
             3.8e4,
         )
+
+
+def test_other_physics_hooks_screening_unity_and_kap_forwarding() -> None:
+    """`my_screening` returns `screen = 1` with zero partials (`:369-372`)
+    and `my_kap_get` calls `kap_get` with its own arguments, in upstream's
+    order (`:346-350`)."""
+    oph = star_extras.OtherPhysicsHooksStarExtras()
+    assert oph.other_screening(object(), 6.0, 1.0, 12.0, 1.0) == (
+        1.0,
+        0.0,
+        0.0,
+    )
+    assert oph.other_screening(object(), 2.0, 2.0, 4.0, 4.0) == (
+        1.0,
+        0.0,
+        0.0,
+    )
+
+    class _Call:
+        xa: ClassVar[list[float]] = [0.7, 0.28, 0.02]
+        log10_rho = 1.5
+        log10_t = 7.1
+        lnfree_e = -0.2
+        d_lnfree_e_dlnrho = 0.01
+        d_lnfree_e_dlnt = 0.02
+        eta = -3.0
+        d_eta_dlnrho = 0.4
+        d_eta_dlnt = -0.6
+
+        def __init__(self) -> None:
+            self.seen: tuple[Any, ...] = ()
+
+        def kap_get(
+            self, *args: Any
+        ) -> tuple[list[float], float, float, float, list[float]]:
+            self.seen = args
+            return [0.0, 1.0, 0.0, 0.0], 0.42, 0.1, -0.2, [0.0, 0.0, 0.0]
+
+    call = _Call()
+    assert oph.other_kap_get(call) == (
+        [0.0, 1.0, 0.0, 0.0],
+        0.42,
+        0.1,
+        -0.2,
+        [0.0, 0.0, 0.0],
+    )
+    assert call.seen == (
+        call.xa,
+        call.log10_rho,
+        call.log10_t,
+        call.lnfree_e,
+        call.d_lnfree_e_dlnrho,
+        call.d_lnfree_e_dlnt,
+        call.eta,
+        call.d_eta_dlnrho,
+        call.d_eta_dlnt,
+    )
 
 
 def test_other_physics_hooks_stern51_wind_branches() -> None:
@@ -1637,6 +1699,7 @@ def test_231_adapter_live_initial_model_and_physics_hooks(
         "mesh_fcns": 0,
         "timestep": 0,
         "overshoot": 0,
+        "screening": 0,
     }
     saw_snapshot_shape: dict[str, Any] = {}
 
@@ -1648,8 +1711,16 @@ def test_231_adapter_live_initial_model_and_physics_hooks(
             return {
                 "use_other_mesh_delta_coeff_factor": True,
                 "use_other_mesh_functions": True,
+                "use_other_screening": True,
                 "atm_t_tau_opacity": "varying",
             }
+
+        def other_screening(
+            self, sc: Any, z1: float, z2: float, a1: float, a2: float
+        ) -> tuple[float, float, float]:
+            hook_calls["screening"] += 1
+            assert sc.temp > 0.0 and sc.den > 0.0
+            return oph.other_screening(sc, z1, z2, a1, a2)
 
         def other_overshooting_scheme(
             self, state: dict[str, Any], i_bdy: int, j_param: int
@@ -1703,6 +1774,7 @@ def test_231_adapter_live_initial_model_and_physics_hooks(
     assert hook_calls["mesh_fcns"] >= 1
     assert hook_calls["timestep"] >= 2
     assert hook_calls["overshoot"] >= 1
+    assert hook_calls["screening"] >= 1
     assert saw_snapshot_shape["atm_t_tau_opacity"] == "fixed"
     assert saw_snapshot_shape["final_opacity_opt"] == "varying"
     assert saw_snapshot_shape["xa_shape"][1] == 8

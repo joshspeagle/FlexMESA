@@ -124,6 +124,7 @@ pub mod mixing_state;
 pub mod model;
 pub mod model_io;
 pub mod omega_mix;
+pub mod other_micro_hooks;
 pub mod overshoot;
 pub mod paquette_coeffs;
 pub mod phase_separation;
@@ -482,8 +483,8 @@ pub use rsp2_eqns::{
 };
 pub use rsp2_remesh::{remesh_for_rsp2, seed_rsp2_w_from_mlt_vc_if_needed};
 pub use rsp_build::{
-    build_rsp_envelope_model, do_rsp_build_model, eval_rsp_lina_modes,
-    RspLinaMode,
+    build_rsp_envelope_model, do_rsp_build_model, do_rsp_build_model_with_rng,
+    eval_rsp_lina_modes, RspLinaMode,
 };
 pub use rsp_config::{Rsp2Controls, RspConfig};
 pub use rsp_def::{

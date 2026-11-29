@@ -481,6 +481,9 @@ pub struct StarControls {
     pub use_other_neu: bool,
     /// Enable custom `other_kap` hook (`use_other_kap`).
     pub use_other_kap: bool,
+    /// Enable the custom `other_screening` hook (`use_other_screening`,
+    /// `star/private/net.f90:79-82`).
+    pub use_other_screening: bool,
     /// Enable custom `other_surface_PT` hook (`use_other_surface_PT`).
     pub use_other_surface_pt: bool,
     /// Enable custom `other_overshooting` hook (`use_other_overshooting`).

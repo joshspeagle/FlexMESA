@@ -14,7 +14,7 @@ use crate::micro::get_or_load_net;
 use crate::model::StarModel;
 use crate::rsp_def::{RspDerivedConsts, MAX_RSP_NZN};
 use crate::rsp_eos_kap::RspChemCache;
-use crate::rsp_grid::{cleanup_for_lina, finish_build_rsp_model};
+use crate::rsp_grid::{cleanup_for_lina, finish_build_rsp_model, MesaRanmar};
 use crate::rsp_lina::{do_lina, RspLinaOutput};
 use crate::rsp_relax_env::relax_env;
 use crate::rsp_stah::stah;
@@ -37,14 +37,48 @@ pub struct RspLinaMode {
 /// `RELAX_ENV`, `cleanup_for_LINA`, optional `do_LINA`, velocity kick, and
 /// `finish_build_rsp_model` (`rsp.f90:70-217`, `rsp_build.f90:46-298`).
 ///
+/// The `RELAX_ENV` random draws start from a freshly initialized generator,
+/// as for the first build on a star; see [`do_rsp_build_model_with_rng`].
+///
 /// # Errors
 /// Returns [`StarError`] if network loading, `STAH`, `RELAX_ENV`, or `do_LINA` fails.
 pub fn do_rsp_build_model(
+    controls: StarControls,
+    job: StarJobControls,
+    eos_config: EosConfig,
+    kap_config: KapConfig,
+    log_dir: Option<&Path>,
+) -> Result<(StarModel, Option<RspLinaOutput>), StarError> {
+    let mut rng = MesaRanmar::new();
+    do_rsp_build_model_with_rng(
+        controls, job, eos_config, kap_config, log_dir, &mut rng,
+    )
+}
+
+/// [`do_rsp_build_model`] drawing from, and advancing, the generator `rng`.
+///
+/// Upstream's random numbers (`rand(s)`, `star/private/star_utils.f90:3507`,
+/// used by `RELAX_ENV` to replace a nonpositive `Et`,
+/// `star/private/rsp_relax_env.f90:1233`, and by the random velocities,
+/// `star/private/rsp.f90:212`) live in `star_info`, so a second
+/// `star_do1_rsp_build(s, ierr)` on the same star continues the sequence
+/// (`star/test_suite/rsp_check_2nd_crossing/src/run_star_extras.f90:195`).
+/// On return `rng` holds the state after every draw this build made, whether
+/// the build succeeded or failed: a failed build's draws stay consumed and
+/// the case goes on to the next build
+/// (`star/test_suite/rsp_check_2nd_crossing/src/run_star_extras.f90:196-200`).
+/// [`MesaRanmar::new`] is the initial seed (`init_random`,
+/// `star/private/init.f90:773`).
+///
+/// # Errors
+/// As [`do_rsp_build_model`].
+pub fn do_rsp_build_model_with_rng(
     mut controls: StarControls,
     job: StarJobControls,
     eos_config: EosConfig,
     kap_config: KapConfig,
     log_dir: Option<&Path>,
+    rng: &mut MesaRanmar,
 ) -> Result<(StarModel, Option<RspLinaOutput>), StarError> {
     if controls.rsp_mass <= 0.0
         || controls.rsp_l <= 0.0
@@ -88,7 +122,6 @@ pub fn do_rsp_build_model(
         &model.job,
         &model.controls,
     )?;
-    let mut rng = model.aux.rsp.rng.clone();
 
     let mx = model.controls.rsp_mass * dc_init.sunm;
     let l_surf = model.controls.rsp_l * dc_init.sunl;
@@ -105,7 +138,7 @@ pub fn do_rsp_build_model(
 
     if model.controls.rsp.relax_initial_model {
         relax_env(
-            &mut model, &chem, &dc, &mut rng, &mut grid, l_surf, th0, te, nzt,
+            &mut model, &chem, &dc, rng, &mut grid, l_surf, th0, te, nzt,
         )?;
     }
 
@@ -185,13 +218,20 @@ pub fn do_rsp_build_model(
     model.dt = model.aux.rsp.rsp_dt;
     model.dt_next = model.aux.rsp.rsp_dt;
 
-    model.aux.rsp.rng = rng;
-    finish_build_rsp_model(&mut model, &chem, &dc, &grid, l_surf)?;
-    crate::rsp_driver::rsp_setup_model(&mut model, true, false)?;
-    model.mstar_start = model.mstar;
-    model.mstar_old = model.mstar;
-    model.save_start_values()?;
-    model.lum_start.fill(0.0);
+    model.aux.rsp.rng = rng.clone();
+    let finished = (|| -> Result<(), StarError> {
+        finish_build_rsp_model(&mut model, &chem, &dc, &grid, l_surf)?;
+        crate::rsp_driver::rsp_setup_model(&mut model, true, false)?;
+        model.mstar_start = model.mstar;
+        model.mstar_old = model.mstar;
+        model.save_start_values()?;
+        model.lum_start.fill(0.0);
+        Ok(())
+    })();
+    // Draws made from the star's generator while finishing stay consumed
+    // even if a later step fails.
+    rng.clone_from(&model.aux.rsp.rng);
+    finished?;
 
     Ok((model, lina_opt))
 }

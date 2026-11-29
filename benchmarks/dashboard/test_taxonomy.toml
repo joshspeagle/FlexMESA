@@ -861,10 +861,11 @@ kind = "oracle"
 provenance = "Upstream MESA 26.4.1 mtx/test/test_output block_tri_data golden outputs"
 
 [[tests]]
-path = "crates/flexmesa-mtx/tests/eigen_test.rs"
+path = "crates/flexmesa-mtx/tests/lina_dgeev_oracle.rs"
 language = "rust"
 module = "mtx"
-kind = "invariant"
+kind = "oracle"
+provenance = "benchmarks/fortran_mesa/lina_dgeev_oracle/data/ MESA 26.4.1 SDK DGEEV calls from star/rsp_Type_II_Cepheid and star/rsp_Cepheid (#815)"
 
 [[tests]]
 path = "crates/flexmesa-mtx/tests/mtx_161_parity_test.rs"
@@ -955,6 +956,12 @@ provenance = "mesa-module-hex-v1.tar.zst bundle (MESA 26.4.1 net IEEE-754 hex ou
 
 [[tests]]
 path = "crates/flexmesa-net/tests/net_weak_lowt_161_test.rs"
+language = "rust"
+module = "net"
+kind = "invariant"
+
+[[tests]]
+path = "crates/flexmesa-net/tests/other_screening_hook_test.rs"
 language = "rust"
 module = "net"
 kind = "invariant"
@@ -1551,6 +1558,12 @@ routines = ["star/private/solve_omega_mix.f90::do_solve_omega_mix"]
 
 [[tests]]
 path = "crates/flexmesa-star/tests/other_alpha_mlt_231_test.rs"
+language = "rust"
+module = "star"
+kind = "invariant"
+
+[[tests]]
+path = "crates/flexmesa-star/tests/other_micro_hooks_test.rs"
 language = "rust"
 module = "star"
 kind = "invariant"
@@ -2225,6 +2238,13 @@ path = "tests/test_e2e_fidelity4.py"
 language = "python"
 module = "star"
 kind = "invariant"
+
+[[tests]]
+path = "tests/test_eos_ierr_tap.py"
+language = "python"
+module = "eos"
+kind = "oracle"
+provenance = "benchmarks/fortran_mesa/eos_ierr_tap/other_physics_hooks_eos_ierr_tap_mesa_26_4_1.txt (MESA 26.4.1 star/other_physics_hooks with benchmarks/fortran_mesa/eos_ierr_tap/eos_ierr_tap.patch; #827)"
 
 [[tests]]
 path = "tests/test_eos_wave3a1.py"

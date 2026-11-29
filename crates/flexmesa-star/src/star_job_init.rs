@@ -494,6 +494,22 @@ fn reject_hook_flags_without_handler(
             shell.controls.use_other_alpha_mlt = false;
         }
     }
+    if shell.controls.use_other_screening && shell.aux.other_screening.is_none()
+    {
+        missing.push((
+            String::from("controls"),
+            String::from("use_other_screening"),
+        ));
+        if allow_unsupported_controls {
+            shell.controls.use_other_screening = false;
+        }
+    }
+    if shell.controls.use_other_kap && shell.aux.other_kap_get.is_none() {
+        missing.push((String::from("controls"), String::from("use_other_kap")));
+        if allow_unsupported_controls {
+            shell.controls.use_other_kap = false;
+        }
+    }
     if missing.is_empty() {
         return Ok(());
     }
@@ -524,6 +540,12 @@ fn carry_extras_hooks(
     }
     if src.other_alpha_mlt.is_some() {
         aux.other_alpha_mlt.clone_from(&src.other_alpha_mlt);
+    }
+    if src.other_screening.is_some() {
+        aux.other_screening.clone_from(&src.other_screening);
+    }
+    if src.other_kap_get.is_some() {
+        aux.other_kap_get.clone_from(&src.other_kap_get);
     }
     if src.other_mesh_functions.is_some() {
         aux.other_mesh_functions

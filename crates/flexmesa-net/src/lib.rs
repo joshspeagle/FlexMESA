@@ -94,7 +94,7 @@ pub use types::{
     RATTAB_TEMP_LO, RATTAB_THI, RATTAB_TLO, RATTAB_TSTP,
 };
 
-use flexmesa_rates::ScreeningMode;
+use flexmesa_rates::Screening;
 
 /// High-level single-zone network evaluation (`net_get` in `net/public/net_lib.f90`).
 ///
@@ -105,7 +105,7 @@ use flexmesa_rates::ScreeningMode;
 ///
 /// # Errors
 /// Returns [`NetError`] if composition or rate evaluation fails.
-pub fn net_get(
+pub fn net_get<'s>(
     g: &NetGeneralInfo,
     skip_jacobian: bool,
     x: &[f64],
@@ -122,7 +122,7 @@ pub fn net_get(
     d_eta_dlnrho: f64,
     rate_factors: &[f64],
     weak_rate_factor: f64,
-    screening_mode: ScreeningMode,
+    screening: impl Into<Screening<'s>>,
 ) -> Result<NetEvalResult, NetError> {
     eval_net(
         g,
@@ -142,7 +142,7 @@ pub fn net_get(
         d_eta_dlnrho,
         rate_factors,
         weak_rate_factor,
-        screening_mode,
+        screening,
         g.use_3a_fl87,
         g.use_suzuki_weak_rates,
         false,
@@ -156,7 +156,7 @@ pub fn net_get(
 ///
 /// # Errors
 /// Returns [`NetError`] if network evaluation fails.
-pub fn net_get_symbolic_d_dxdt_dx(
+pub fn net_get_symbolic_d_dxdt_dx<'s>(
     g: &NetGeneralInfo,
     x: &[f64],
     temp: f64,
@@ -172,7 +172,7 @@ pub fn net_get_symbolic_d_dxdt_dx(
     d_eta_dlnrho: f64,
     rate_factors: &[f64],
     weak_rate_factor: f64,
-    screening_mode: ScreeningMode,
+    screening: impl Into<Screening<'s>>,
 ) -> Result<Vec<f64>, NetError> {
     let res = eval_net(
         g,
@@ -192,7 +192,7 @@ pub fn net_get_symbolic_d_dxdt_dx(
         d_eta_dlnrho,
         rate_factors,
         weak_rate_factor,
-        screening_mode,
+        screening,
         g.use_3a_fl87,
         g.use_suzuki_weak_rates,
         false,

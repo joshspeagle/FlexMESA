@@ -31,15 +31,20 @@ use flexmesa_star::inlist_runner::{
 use flexmesa_star::overshoot::{
     OverBdyAnchorCache, eval_conv_bdy_hp, eval_over_bdy_params,
 };
+use flexmesa_star::other_micro_hooks::{
+    OtherKapGetHandle, OtherScreeningHandle,
+};
 use flexmesa_star::remove_surface_cut::remove_surface_at_cell_k;
 use flexmesa_star::report_utils::surface_avg_x_slot;
 use flexmesa_star::{
     AtmTTauOpacity, AtmTTauRelation, InertiaNormKind, InlistBundle,
     OtherMeshDeltaCoeffFactorHandle, OtherMeshDeltaCoeffFactorHook,
     OtherMeshFunctionColumn, OtherMeshFunctionsHandle, OtherMeshFunctionsHook,
-    OuterBoundKind, RspChemCache, StarControls, StarError, StarModel,
+    MesaRanmar, OuterBoundKind, RspChemCache, StarControls, StarError,
+    StarModel,
     center_avg_x_by_name, center_value, compute_core_masses,
-    compute_power_categories, do_rsp_build_model, eval_conv_and_mx_summary,
+    compute_power_categories, do_rsp_build_model_with_rng,
+    eval_conv_and_mx_summary,
     eval_core_infall_and_rebound_cms, eval_photosphere_info,
     eval_surf_avg_rotation_info, export_gyre, get_or_load_net,
     parse_gyre_mesa_model, safe_log10, solve_bvp_eigenmodes,
@@ -50,6 +55,7 @@ use pyo3::prelude::*;
 use pyo3::types::{PyDict, PyList, PyTuple};
 
 use crate::binary_py::PyBinarySystem;
+use crate::extras_micro_hooks_py::{PyOtherKapGetHook, PyOtherScreeningHook};
 use crate::star_helpers_py::to_py_err;
 use crate::star_py::PyStarModel;
 
@@ -60,6 +66,13 @@ use crate::star_py::PyStarModel;
 pub struct PyRspBuildContext {
     bundle: InlistBundle,
     output_dir: Option<PathBuf>,
+    /// Random-number generator state carried from one `eval_lina` build to
+    /// the next, as upstream's `s% rand_*` fields carry it between
+    /// `star_do1_rsp_build(s, ierr)` calls on one star
+    /// (`star/test_suite/rsp_check_2nd_crossing/src/run_star_extras.f90:195`),
+    /// including the draws of a build that failed (`:196-200`). It starts
+    /// from the initial seed (`init_random`, `star/private/init.f90:773`).
+    rsp_rng: std::sync::Mutex<MesaRanmar>,
 }
 
 impl PyRspBuildContext {
@@ -80,6 +93,7 @@ impl PyRspBuildContext {
         Self {
             bundle: bundle.clone(),
             output_dir,
+            rsp_rng: std::sync::Mutex::new(MesaRanmar::new()),
         }
     }
 }
@@ -197,9 +211,25 @@ impl PyRspBuildContext {
         let eos_cfg = self.bundle.eos_config;
         let kap_cfg = self.bundle.kap_config.clone();
 
-        let (_model, lina_opt) = py
-            .detach(|| do_rsp_build_model(ctrl, job, eos_cfg, kap_cfg, None))
-            .map_err(to_py_err)?;
+        let mut rng = self
+            .rsp_rng
+            .lock()
+            .map_err(|_| {
+                PyRuntimeError::new_err("RSP generator lock poisoned")
+            })?
+            .clone();
+        let built = py.detach(|| {
+            do_rsp_build_model_with_rng(
+                ctrl, job, eos_cfg, kap_cfg, None, &mut rng,
+            )
+        });
+        // Store the advanced state before looking at the result: a failed
+        // build's draws stay consumed, as upstream's `s% rand_*` do
+        // (`star/test_suite/rsp_check_2nd_crossing/src/run_star_extras.f90:196-200`).
+        *self.rsp_rng.lock().map_err(|_| {
+            PyRuntimeError::new_err("RSP generator lock poisoned")
+        })? = rng;
+        let (_model, lina_opt) = built.map_err(to_py_err)?;
         let lina = lina_opt.ok_or_else(|| {
             PyValueError::new_err("do_LINA returned no linear mode output")
         })?;
@@ -810,6 +840,7 @@ fn set_star_control_scalars(
     d.set_item("use_other_torque_implicit", c.use_other_torque_implicit)?;
     d.set_item("use_other_energy", c.use_other_energy)?;
     d.set_item("use_other_kap", c.use_other_kap)?;
+    d.set_item("use_other_screening", c.use_other_screening)?;
     d.set_item("use_other_surface_pt", c.use_other_surface_pt)?;
     d.set_item(
         "use_other_overshooting_scheme",
@@ -1551,6 +1582,9 @@ fn apply_star_updates(
             }
             "use_other_kap" => {
                 model.controls.use_other_kap = val.extract::<bool>()?;
+            }
+            "use_other_screening" => {
+                model.controls.use_other_screening = val.extract::<bool>()?;
             }
             "use_other_surface_pt" => {
                 model.controls.use_other_surface_pt = val.extract::<bool>()?;
@@ -2540,6 +2574,8 @@ pub struct PyStarExtrasAdapter {
     has_after_evolve: bool,
     has_other_cgrav: bool,
     has_other_alpha_mlt: bool,
+    has_other_screening: bool,
+    has_other_kap_get: bool,
     has_other_wind: bool,
     has_other_adjust_mdot: bool,
     has_other_torque: bool,
@@ -2578,6 +2614,8 @@ impl PyStarExtrasAdapter {
             has_after_evolve: b.hasattr("extras_after_evolve")?,
             has_other_cgrav: b.hasattr("other_cgrav")?,
             has_other_alpha_mlt: b.hasattr("other_alpha_mlt")?,
+            has_other_screening: b.hasattr("other_screening")?,
+            has_other_kap_get: b.hasattr("other_kap_get")?,
             has_other_wind: b.hasattr("other_wind")?,
             has_other_adjust_mdot: b.hasattr("other_adjust_mdot")?,
             has_other_torque: b.hasattr("other_torque")?,
@@ -3392,6 +3430,22 @@ impl StarExtras for PyStarExtrasAdapter {
             })
         })
     }
+
+    fn other_screening_handle(&self) -> Option<OtherScreeningHandle> {
+        self.has_other_screening.then(|| {
+            OtherScreeningHandle::new(PyOtherScreeningHook {
+                py_obj: Arc::clone(&self.py_obj),
+            })
+        })
+    }
+
+    fn other_kap_get_handle(&self) -> Option<OtherKapGetHandle> {
+        self.has_other_kap_get.then(|| {
+            OtherKapGetHandle::new(PyOtherKapGetHook {
+                py_obj: Arc::clone(&self.py_obj),
+            })
+        })
+    }
 }
 
 fn set_binary_star_scalars(
@@ -3998,20 +4052,27 @@ impl BinaryExtras for PyBinaryExtrasAdapter {
     }
 }
 
+/// Runs `run` with the extras object adapted as [`StarExtras`].
+///
+/// The run proceeds with the GIL released: every adapter hook attaches to
+/// Python itself, and the per-cell hooks (`other_screening`,
+/// `other_kap_get`) are called from the parallel microphysics loops, whose
+/// worker threads could not attach while this thread held the GIL.
 pub(crate) fn run_with_star_extras<T, F>(
     py: Python<'_>,
     extras: Option<Py<PyAny>>,
     run: F,
 ) -> PyResult<T>
 where
-    F: FnOnce(&mut dyn StarExtras) -> Result<T, StarError>,
+    F: FnOnce(&mut dyn StarExtras) -> Result<T, StarError> + Send,
+    T: Send,
 {
     let Some(obj) = extras else {
         let mut default = DefaultStarExtras;
         return run(&mut default).map_err(to_py_err);
     };
     let mut adapter = PyStarExtrasAdapter::new(py, obj)?;
-    match run(&mut adapter) {
+    match py.detach(|| run(&mut adapter)) {
         Ok(val) => {
             adapter.take_pending_py_err()?;
             Ok(val)

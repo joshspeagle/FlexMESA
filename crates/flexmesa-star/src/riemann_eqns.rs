@@ -153,7 +153,13 @@ pub fn do1_riemann_momentum_eqn(
     let dudt_expected = sum_ad / dm_k;
 
     let u_start_k = model.u_start.get(k).copied().unwrap_or(model.u[k]);
-    let dudt_actual = (u_00 - u_start_k) / dt;
+    // `dudt_actual_ad%val = s% dxh_u(k)/dt`,
+    // `dudt_actual_ad%d1Array(i_v_00) = 1d0/dt` (`hydro_riemann.f90:166-168`):
+    // the accumulated solver correction, not `u - u_start`, which rounds
+    // differently once `u` has been corrected.
+    let mut dudt_actual = StarAdOrder1::ZERO;
+    dudt_actual.val = model.aux.dxh_u.get(k).copied().unwrap_or(0.0) / dt;
+    dudt_actual.d1[I_V_00] = 1.0 / dt;
 
     let e_start_k = model
         .energy_start

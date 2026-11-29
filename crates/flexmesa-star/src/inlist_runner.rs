@@ -308,6 +308,24 @@ pub trait StarExtras {
         None
     }
 
+    /// Optional custom screening handle installed onto
+    /// `model.aux.other_screening` (`other_screening`, used when
+    /// `use_other_screening` is set, `star/private/net.f90:79-82`).
+    fn other_screening_handle(
+        &self,
+    ) -> Option<crate::other_micro_hooks::OtherScreeningHandle> {
+        None
+    }
+
+    /// Optional custom opacity handle installed onto `model.aux.other_kap_get`
+    /// (`other_kap_get`, used when `use_other_kap` is set,
+    /// `star/private/kap_support.f90:481-487`).
+    fn other_kap_get_handle(
+        &self,
+    ) -> Option<crate::other_micro_hooks::OtherKapGetHandle> {
+        None
+    }
+
     /// Optional custom mesh spacing functions handle installed onto
     /// `model.aux.other_mesh_functions` (`other_mesh_functions` in
     /// `star/other/other_mesh_functions.f90`).
@@ -330,8 +348,8 @@ pub trait StarExtras {
 }
 
 /// Installs any `other_overshooting_scheme`, `other_adjust_mlt_gradT_fraction`,
-/// `other_cgrav`, `other_alpha_mlt`, `other_mesh_functions`, and
-/// `other_mesh_delta_coeff_factor` handles exposed
+/// `other_cgrav`, `other_alpha_mlt`, `other_screening`, `other_kap_get`,
+/// `other_mesh_functions`, and `other_mesh_delta_coeff_factor` handles exposed
 /// by `extras` onto `model.aux` without clearing handles already installed
 /// directly by `extras_controls`.
 pub fn install_star_aux_hooks<E: StarExtras + ?Sized>(
@@ -349,6 +367,12 @@ pub fn install_star_aux_hooks<E: StarExtras + ?Sized>(
     }
     if let Some(handle) = extras.other_alpha_mlt_handle() {
         model.aux.other_alpha_mlt = Some(handle);
+    }
+    if let Some(handle) = extras.other_screening_handle() {
+        model.aux.other_screening = Some(handle);
+    }
+    if let Some(handle) = extras.other_kap_get_handle() {
+        model.aux.other_kap_get = Some(handle);
     }
     if let Some(handle) = extras.other_mesh_functions_handle() {
         model.aux.other_mesh_functions = Some(handle);

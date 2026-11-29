@@ -828,6 +828,14 @@ pub struct HydroAuxState {
     /// `star/private/hydro_vars.f90:572-579`).
     #[serde(skip)]
     pub other_alpha_mlt: Option<StarModelHookHandle>,
+    /// Optional custom screening hook (`other_screening`,
+    /// `star/private/net.f90:79-82`).
+    #[serde(skip)]
+    pub other_screening: Option<crate::other_micro_hooks::OtherScreeningHandle>,
+    /// Optional custom opacity hook (`other_kap_get`,
+    /// `star/private/kap_support.f90:481-487`).
+    #[serde(skip)]
+    pub other_kap_get: Option<crate::other_micro_hooks::OtherKapGetHandle>,
     /// Brunt-Väisälä composition buoyancy term $N_{\mu,k}^2$ in $\mathrm{s^{-2}}$ (`brunt_N2_composition_term`).
     pub brunt_n2_composition_term: Vec<f64>,
     /// Binomial-smoothed Ledoux composition buoyancy term $B_{\mathrm{smooth},k}$ (`smoothed_brunt_B`).
@@ -1044,6 +1052,8 @@ impl HydroAuxState {
             other_adjust_mlt_gradt_fraction: None,
             other_cgrav: None,
             other_alpha_mlt: None,
+            other_screening: None,
+            other_kap_get: None,
             brunt_n2_composition_term: vec![0.0; nz],
             smoothed_brunt_b: vec![0.0; nz],
             mass_correction: vec![1.0; nz],

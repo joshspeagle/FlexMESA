@@ -375,9 +375,8 @@ digest = "1ac91de655827c664452fb584b406c483a6ff18adae55302ed5f9377e95a83c9"
 [[cases]]
 suite = "star"
 case = "other_physics_hooks"
-status = "unported"
+status = "ported"
 digest = "954882f16bd7e4ecaabde44de7d1defd8890664dfc658b2b431f0e9b6d7763c6"
-issue = "#231"
 
 [[cases]]
 suite = "star"

@@ -124,6 +124,7 @@ pub mod mixing_state;
 pub mod model;
 pub mod model_io;
 pub mod omega_mix;
+pub mod other_micro_hooks;
 pub mod overshoot;
 pub mod paquette_coeffs;
 pub mod phase_separation;

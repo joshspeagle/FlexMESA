@@ -1396,6 +1396,18 @@ impl StarExtras for RelaxExtrasAdapter<'_> {
     ) -> Option<crate::hydro_state::StarModelHookHandle> {
         self.inner.other_alpha_mlt_handle()
     }
+
+    fn other_screening_handle(
+        &self,
+    ) -> Option<crate::other_micro_hooks::OtherScreeningHandle> {
+        self.inner.other_screening_handle()
+    }
+
+    fn other_kap_get_handle(
+        &self,
+    ) -> Option<crate::other_micro_hooks::OtherKapGetHandle> {
+        self.inner.other_kap_get_handle()
+    }
 }
 
 fn validate_angular_momentum_relax_inputs(

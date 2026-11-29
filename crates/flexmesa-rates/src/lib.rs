@@ -34,6 +34,7 @@
 
 pub mod ecapture;
 pub mod loader;
+pub mod other_screening;
 pub mod ratelib;
 pub mod raw_rates;
 pub mod screen;
@@ -48,6 +49,7 @@ pub use ecapture::{
     eval_mui_coulomb_with_derivs, eval_vs_coulomb, eval_vs_coulomb_with_derivs,
 };
 pub use loader::{EcaptureTables, RatesCatalog, SuzukiTable, WeakTable};
+pub use other_screening::{OtherScreening, ScreenInfo, Screening};
 pub use ratelib::eval_analytic_rate;
 pub use raw_rates::{
     eval_fl_epsnuc_3alf, eval_fl_epsnuc_3alf_with_derivs,

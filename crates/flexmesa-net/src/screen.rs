@@ -5,7 +5,8 @@ use flexmesa_chem::NuclideCatalog;
 use flexmesa_const::{LN10, ONE_THIRD, PI, TWO_13};
 use flexmesa_math::{cospi, sinpi};
 use flexmesa_rates::{
-    screen_chugunov, screen_salpeter, ScreenEval, ScreeningMode,
+    screen_chugunov, screen_salpeter, ScreenEval, ScreenInfo, Screening,
+    ScreeningMode,
 };
 
 use crate::screen_combo::set_combo_screen_rates;
@@ -103,25 +104,64 @@ fn init_az_info(a1: f64, z1: f64, a2: f64, z2: f64) -> ScreenPairParams {
 
 /// Applies plasma electrostatic screening and compound branch weighting across
 /// all network reactions (`screen_net` in `net/private/net_screen.f90`).
+///
+/// `screening` is the `screening_mode` formula, or the installed
+/// `other_screening` hook, which replaces it for every pair
+/// (`rates/public/rates_lib.f90:632-633, 837-838`).
+///
+/// # Errors
+/// Returns [`NetError`] if the `other_screening` hook fails, or if it would
+/// read the screening context that upstream leaves unset at `zbar == 0`
+/// (`rates/private/screen.f90:55`, `DECISIONS #43`).
 #[allow(clippy::too_many_arguments)]
-pub fn screen_net(
+pub fn screen_net<'s>(
     g: &NetGeneralInfo,
     y: &[f64],
     temp: f64,
     den: f64,
     log_t: f64,
-    _log_rho: f64,
+    log_rho: f64,
     rate_raw: &[f64],
     rate_raw_dt: &[f64],
     rate_raw_drho: &[f64],
     rate_screened: &mut [f64],
     rate_screened_dt: &mut [f64],
     rate_screened_drho: &mut [f64],
-    screening_mode: ScreeningMode,
+    screening: impl Into<Screening<'s>>,
     zbar: f64,
     abar: f64,
     z2bar: f64,
 ) -> Result<(), NetError> {
+    let screening: Screening<'s> = screening.into();
+    // `screen_set_context` (`net/private/net_screen.f90:79-82`); only the
+    // `other_screening` hook reads the context, since the built-in formulas
+    // below recompute what they need from the cell state.
+    let sc = if screening.other.is_some() {
+        ScreenInfo::set_context(
+            temp,
+            den,
+            log_t,
+            log_rho,
+            zbar,
+            abar,
+            z2bar,
+            screening.is_no_screening(),
+            y,
+            &g.z158,
+        )
+    } else {
+        None
+    };
+    let ctx = PairContext {
+        temp,
+        den,
+        log_t,
+        zbar,
+        abar,
+        z2bar,
+        screening,
+        sc: sc.as_ref(),
+    };
     let nuclides = NuclideCatalog::builtin_ref();
     for i in 0..g.num_reactions {
         let sinfo = g.reactions[i].screening_isos;
@@ -133,14 +173,8 @@ pub fn screen_net(
                 sinfo[0] as usize,
                 sinfo[1] as usize,
                 sinfo[2] as usize,
-                temp,
-                den,
-                log_t,
-                zbar,
-                abar,
-                z2bar,
-                screening_mode,
-            );
+                &ctx,
+            )?;
             set_rate_screening(
                 i,
                 sc,
@@ -163,14 +197,8 @@ pub fn screen_net(
                 sinfo[1] as usize,
                 e2.z_plus_n as f64,
                 e2.z as f64,
-                temp,
-                den,
-                log_t,
-                zbar,
-                abar,
-                z2bar,
-                screening_mode,
-            );
+                &ctx,
+            )?;
             set_rate_screening(
                 i,
                 sc,
@@ -255,20 +283,14 @@ fn eval_screen_triple(
     mut i1: usize,
     mut i2: usize,
     mut i3: usize,
-    temp: f64,
-    den: f64,
-    log_t: f64,
-    zbar: f64,
-    abar: f64,
-    z2bar: f64,
-    screening_mode: ScreeningMode,
-) -> ScreenEval {
+    ctx: &PairContext<'_, '_>,
+) -> Result<ScreenEval, NetError> {
     let mut e1 = nuclides.get_by_id(i1).unwrap();
     let mut e2 = nuclides.get_by_id(i2).unwrap();
     let mut e3 = nuclides.get_by_id(i3).unwrap();
     if e2.z == 0 {
         if e1.z == 0 {
-            return ScreenEval::UNSCREENED;
+            return Ok(ScreenEval::UNSCREENED);
         }
         std::mem::swap(&mut i1, &mut i2);
         std::mem::swap(&mut e1, &mut e2);
@@ -293,16 +315,10 @@ fn eval_screen_triple(
         i3,
         a3,
         z3,
-        temp,
-        den,
-        log_t,
-        zbar,
-        abar,
-        z2bar,
-        screening_mode,
-    );
+        ctx,
+    )?;
     if z1 == 0.0 {
-        return sc2;
+        return Ok(sc2);
     }
     let sc1 = eval_screening_pair(
         g,
@@ -313,19 +329,27 @@ fn eval_screen_triple(
         0,
         a2 + a3,
         z2 + z3,
-        temp,
-        den,
-        log_t,
-        zbar,
-        abar,
-        z2bar,
-        screening_mode,
-    );
-    ScreenEval {
+        ctx,
+    )?;
+    Ok(ScreenEval {
         scor: sc1.scor * sc2.scor,
         dscor_dt: sc1.scor * sc2.dscor_dt + sc1.dscor_dt * sc2.scor,
         dscor_dd: sc1.scor * sc2.dscor_dd + sc1.dscor_dd * sc2.scor,
-    }
+    })
+}
+
+/// Cell state and screening choice shared by every pair in one
+/// `screen_net` call (the `sc` argument and the host-associated
+/// `screening_mode` of `net/private/net_screen.f90:157-206`).
+struct PairContext<'s, 'c> {
+    temp: f64,
+    den: f64,
+    log_t: f64,
+    zbar: f64,
+    abar: f64,
+    z2bar: f64,
+    screening: Screening<'s>,
+    sc: Option<&'c ScreenInfo>,
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -338,14 +362,19 @@ fn eval_screening_pair(
     cid2: usize,
     a2: f64,
     z2: f64,
-    temp: f64,
-    den: f64,
-    log_t: f64,
-    zbar: f64,
-    abar: f64,
-    z2bar: f64,
-    screening_mode: ScreeningMode,
-) -> ScreenEval {
+    ctx: &PairContext<'_, '_>,
+) -> Result<ScreenEval, NetError> {
+    let PairContext {
+        temp,
+        den,
+        log_t,
+        zbar,
+        abar,
+        z2bar,
+        screening,
+        sc,
+    } = *ctx;
+    let screening_mode = screening.mode;
     if cid1 > 0 && cid2 > 0 {
         let i1 = g.net_iso[cid1];
         let i2 = g.net_iso[cid2];
@@ -357,24 +386,40 @@ fn eval_screening_pair(
                 || cid2 == ICO57
                 || cid2 == IH2)
         {
-            return ScreenEval::UNSCREENED;
+            return Ok(ScreenEval::UNSCREENED);
         }
     }
     if log_t < g.log_tcut_lo {
-        return ScreenEval {
+        return Ok(ScreenEval {
             scor: 0.0,
             dscor_dt: 0.0,
             dscor_dd: 0.0,
-        };
+        });
+    }
+    // `screen_pair` (`rates/public/rates_lib.f90:837-838`): the installed
+    // hook replaces the formula, before any charge or `zbar` check.
+    if let Some(hook) = screening.other {
+        let sc = sc.ok_or_else(|| {
+            NetError::IntegrationError(String::from(
+                "other_screening: the screening context is unset at zbar = 0 \
+                 (rates/private/screen.f90:55); upstream passes an undefined \
+                 Screen_Info (DECISIONS #43)",
+            ))
+        })?;
+        return hook.other_screening(sc, z1, z2, a1, a2).map_err(|e| {
+            NetError::IntegrationError(format!(
+                "screen_pair failed in screening_pair: other_screening: {e}"
+            ))
+        });
     }
     if screening_mode == ScreeningMode::NoScreening
         || zbar == 0.0
         || z1 <= 0.0
         || z2 <= 0.0
     {
-        return ScreenEval::UNSCREENED;
+        return Ok(ScreenEval::UNSCREENED);
     }
-    match screening_mode {
+    Ok(match screening_mode {
         ScreeningMode::NoScreening => ScreenEval::UNSCREENED,
         ScreeningMode::Salpeter => {
             screen_salpeter(temp, den, zbar, abar, z2bar, z1, z2)
@@ -392,7 +437,7 @@ fn eval_screening_pair(
         ScreeningMode::Chugunov => {
             screen_chugunov(temp, den, zbar, abar, a1, z1, a2, z2)
         }
-    }
+    })
 }
 
 #[allow(clippy::too_many_arguments, clippy::similar_names)]

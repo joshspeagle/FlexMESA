@@ -7,15 +7,15 @@ Generated mechanically against **MESA 26.4.1** (git tag `26.4.1`, commit `c8c202
 
 | Namelist | Upstream `26.4.1` Scalars | Matched & Compared | Agree | Value Mismatch | Active Limit Disabled (`None`) | Skipped (Non-Scalar/Computed Rust) | Skipped (No Rust Field) |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| star &controls | 1444 | 1201 | 1201 | 0 | 0 | 17 | 226 |
+| star &controls | 1444 | 1202 | 1202 | 0 | 0 | 17 | 225 |
 | star &star_job | 455 | 216 | 216 | 0 | 0 | 1 | 238 |
 | binary &binary_controls + &binary_job | 209 | 152 | 152 | 0 | 0 | 1 | 56 |
 | astero &astero_search_controls | 150 | 137 | 137 | 0 | 0 | 1 | 12 |
 | eos &eos | 102 | 60 | 60 | 0 | 0 | 0 | 42 |
 | kap &kap | 36 | 21 | 21 | 0 | 0 | 0 | 15 |
-| **Total** | **2396** | **1787** | **1787** | **0** | **0** | **20** | **589** |
+| **Total** | **2396** | **1788** | **1788** | **0** | **0** | **20** | **588** |
 
-Denominator: `1787 / 2396` upstream MESA `26.4.1` scalar/1-slot defaults matched and compared (`1787` agree, `0` value mismatches, `0` `None`-disabled active limits); `20` skipped due to non-scalar/computed Rust initializers; `589` skipped with no Rust field in `FlexMESA` (plus `11` multi-subscript array-only upstream controls outside the scalar denominator).
+Denominator: `1788 / 2396` upstream MESA `26.4.1` scalar/1-slot defaults matched and compared (`1788` agree, `0` value mismatches, `0` `None`-disabled active limits); `20` skipped due to non-scalar/computed Rust initializers; `588` skipped with no Rust field in `FlexMESA` (plus `11` multi-subscript array-only upstream controls outside the scalar denominator).
 
 ## Skipped Controls with Rust Fields (Non-Scalar / Computed Initializers)
 
@@ -44,7 +44,7 @@ Denominator: `1787 / 2396` upstream MESA `26.4.1` scalar/1-slot defaults matched
 
 ## star &controls
 
-All `1201` matched scalar defaults agree with MESA `26.4.1` (`17` skipped as non-scalar/computed Rust initializers; `226` have no Rust field).
+All `1202` matched scalar defaults agree with MESA `26.4.1` (`17` skipped as non-scalar/computed Rust initializers; `225` have no Rust field).
 
 ## star &star_job
 

@@ -216,6 +216,12 @@ module = "binary"
 kind = "invariant"
 
 [[tests]]
+path = "crates/flexmesa-binary/tests/binary_retry_mesh_restore_test.rs"
+language = "rust"
+module = "binary"
+kind = "invariant"
+
+[[tests]]
 path = "crates/flexmesa-binary/tests/binary_rlof_mesa_state_test.rs"
 language = "rust"
 module = "binary"
@@ -1689,6 +1695,12 @@ kind = "invariant"
 
 [[tests]]
 path = "crates/flexmesa-star/tests/remove_fallback_test.rs"
+language = "rust"
+module = "star"
+kind = "invariant"
+
+[[tests]]
+path = "crates/flexmesa-star/tests/retry_mesh_restore_test.rs"
 language = "rust"
 module = "star"
 kind = "invariant"

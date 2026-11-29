@@ -568,6 +568,14 @@ def _cut_k1_factory(suite: str, case_dir: pathlib.Path) -> object:
     return _SurfaceCutRequestExtras("extras_finish_step", 1)
 
 
+def _cut_k0_factory(suite: str, case_dir: pathlib.Path) -> object:
+    return _SurfaceCutRequestExtras("extras_finish_step", 0)
+
+
+def _cut_negative_k_factory(suite: str, case_dir: pathlib.Path) -> object:
+    return _SurfaceCutRequestExtras("extras_finish_step", -3)
+
+
 def _cut_k2_factory(suite: str, case_dir: pathlib.Path) -> object:
     return _SurfaceCutRequestExtras("extras_finish_step", 2)
 
@@ -582,22 +590,28 @@ def test_adapter_runs_finish_step_surface_cut_request_through_engine(
     """A `remove_surface_at_cell_k` request from `extras_finish_step` reaches
     `remove_surface_at_cell_k`; from any other hook it is an error.
 
-    `k = 1` is upstream's no-op (`remove_shells.f90:738`). `k = 2` on a case
+    `k <= 1` (here 1, 0 and -3) is upstream's no-op
+    (`star/private/remove_shells.f90:738`). `k = 2` on a case
     without `remove_surface_by_relax_to_star_cut` reaches the unported
     mesh-pruning removal and fails loudly (`#153`), which an adapter that
     ignored the key would not do.
     """
     case_dir = harness_runner.resolve_case_dir("star", "accreted_material_j")
     prefix = "tests.test_case_extras_batch1:"
-    rep = harness_runner.run_trace_inprocess(
-        "star",
-        case_dir,
-        tmp_path / "k1",
-        max_steps=1,
-        allow_unsupported_controls=True,
-        extras_factory=prefix + "_cut_k1_factory",
-    )
-    assert rep["total_steps"] == 1
+    for name in (
+        "_cut_k1_factory",
+        "_cut_k0_factory",
+        "_cut_negative_k_factory",
+    ):
+        rep = harness_runner.run_trace_inprocess(
+            "star",
+            case_dir,
+            tmp_path / name,
+            max_steps=1,
+            allow_unsupported_controls=True,
+            extras_factory=prefix + name,
+        )
+        assert rep["total_steps"] == 1
     with pytest.raises(Exception, match="star_remove_surface_at_cell_k"):
         harness_runner.run_trace_inprocess(
             "star",

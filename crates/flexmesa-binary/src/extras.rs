@@ -37,10 +37,12 @@ pub trait BinaryExtras {
     }
 
     /// Evaluates a custom intrinsic wind mass-loss rate $\dot{M}_{\mathrm{wind}} \le 0$
-    /// in $\mathrm{g\,s^{-1}}$ for component `star_idx` (`1` or `2`) when
-    /// `star.controls.use_other_wind` is `true`.
+    /// in $M_\odot\,\mathrm{yr^{-1}}$ (upstream's `other_wind` result `w`,
+    /// negated) for component `star_idx` (`1` or `2`) when
+    /// `star.controls.use_other_wind` is `true`. `set_mdot` converts it once,
+    /// `wind*Msun/secyer` (`star/private/winds.f90:186-189`).
     ///
-    /// Returning `Ok(Some(wind_cgs))` supplies the raw signed wind rate before
+    /// Returning `Ok(Some(wind))` supplies the raw signed wind rate before
     /// `max_wind`, rotational $\Omega/\Omega_{\mathrm{crit}}$ enhancement, and
     /// Tout & Eggleton (1988) tidal wind enhancement are applied. Returning
     /// `Ok(None)` when `use_other_wind = true` causes wind evaluation to fail
@@ -48,7 +50,7 @@ pub trait BinaryExtras {
     ///
     /// # Errors
     /// Returns [`StarError`] if custom wind evaluation fails.
-    fn other_wind_cgs(
+    fn other_wind_msun_yr(
         &mut self,
         _star: &StarModel,
         _star_idx: usize,

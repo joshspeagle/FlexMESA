@@ -649,7 +649,8 @@ fn do_merge(
         &mut model.tau,
         &mut model.opacity,
         &mut model.j_rot,
-        &mut model.omega,
+        // Upstream does not move `omega` with the cells
+        // (`adjust_mesh_split_merge.f90:629-667`); see `remesh_split_merge_with`.
         &mut model.aux.dpdr_drhodr_info,
         &mut model.aux.alpha_rti,
         &mut model.aux.i_rot,
@@ -861,7 +862,8 @@ fn do_split(
             &mut model.tau,
             &mut model.opacity,
             &mut model.j_rot,
-            &mut model.omega,
+            // Upstream does not move `omega` with the cells
+            // (`adjust_mesh_split_merge.f90:1015-1047`).
             &mut model.aux.dpdr_drhodr_info,
             &mut model.aux.alpha_rti,
             &mut model.aux.i_rot,
@@ -1159,6 +1161,18 @@ pub(crate) fn remesh_split_merge_with(
     let (age_old, dt_old, mstar_old) =
         (model.star_age_old, model.dt_old, model.mstar_old);
     let prev_okay_mlt_vc = model.aux.okay_to_set_mlt_vc;
+    // `do_split` and `do_merge` move `j_rot` with the cells but not `omega`
+    // (`star/private/adjust_mesh_split_merge.f90:629-667, 1015-1047`), and
+    // `reallocate_star_info_arrays` keeps the contents
+    // (`star/private/alloc.f90:1771-1785`), so the final `i_rot` update reads
+    // `s% omega(k)` of the mesh at the start of the remesh.
+    // The star's own storage then holds `omega(1:nz)` and, past it, what
+    // an earlier larger mesh left (`DECISIONS #83`).
+    let nz_start = model.nz;
+    model
+        .aux
+        .remesh_omega_storage
+        .sync_active(&model.omega[..nz_start]);
 
     let mut has_undergone = vec![false; model.nz];
     let mut num_split = 0_usize;
@@ -1266,12 +1280,27 @@ pub(crate) fn remesh_split_merge_with(
                 model.cgrav[k],
                 max_w,
                 max_w2,
-                // Deferred #505: `w_div_wc_flag` not yet on `StarControls`.
-                false,
+                model.controls.w_div_wc_flag,
             );
+            // `update1_i_rot_from_xh` blends with `s% omega(k)` before it is
+            // set (`adjust_mesh_split_merge.f90:171-172`). Past the starting
+            // mesh that is the tail of the star's storage; faces it never
+            // held (including those `reallocate_star_info_arrays` added) are
+            // an explicit error with a hook attached (`DECISIONS #83`,
+            // deferred issue #796).
+            let held = model.aux.remesh_omega_storage.read(k);
+            model.omega[k] = crate::mesh_remap::omega_read_by_i_rot_blend(
+                model,
+                held,
+                crate::mesh_remap::OmegaReadSite::SplitMergeTail,
+                k,
+            )?;
             crate::hydro_rotation::update1_i_rot_from_xh(model, k);
             model.omega[k] = model.j_rot[k] / model.aux.i_rot[k];
         }
+        // The star has written `omega(1:nz)` of the new mesh into its own
+        // storage; faces past it keep what was there.
+        model.aux.remesh_omega_storage.sync_active(&model.omega[..nz]);
         let new_j = total_angular_momentum(model);
         if (old_j == 0.0 && new_j != 0.0)
             || (old_j != 0.0 && ((old_j - new_j) / old_j).abs() > 1.0e-14)

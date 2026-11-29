@@ -8,6 +8,7 @@ use flexmesa_autodiff::{AutoDiffReal1VarOrder1, AutoDiffReal2VarOrder1};
 use flexmesa_const::{FOUR_PI, ONE_SIXTH, ONE_THIRD, TWO_THIRDS};
 
 use crate::model::StarModel;
+use crate::star_ad::{StarAdExt, StarAdOrder1, I_LNR_00, I_W_DIV_WC_00};
 
 /// Exponent in `log(1 - w^5.626)` (`log_term_power` in `hydro_rotation.f90:51`).
 pub const LOG_TERM_POWER: f64 = 5.626;
@@ -314,9 +315,12 @@ pub fn eval_fp_ft_single(w_div_w_crit_roche: f64) -> (f64, f64) {
 #[must_use]
 pub fn eval_fp_ft(r: f64, w_div_w_crit_roche: f64) -> (f64, f64, f64, f64) {
     let w = w_div_w_crit_roche.abs();
-    let w2 = w * w;
-    let w4 = w2 * w2;
-    let w6 = w4 * w2;
+    // `w2% val`, `w4% val`, `w6% val` of `pow2(w)`, `pow4(w)`, `pow6(w)`
+    // (`star/private/hydro_rotation.f90:778-780, 790`,
+    // `math/private/math_pown.f90:94-121`).
+    let w2 = flexmesa_math::pow2(w);
+    let w4 = flexmesa_math::pow4(w);
+    let w6 = flexmesa_math::pow6(w);
     let (fp, ft) = eval_fp_ft_single_dual(w);
     let r_equatorial = (r * re_from_rpsi_factor(w2, w4, w6)).max(r);
     let r_polar = (r_equatorial / (1.0 + 0.5 * w2)).min(r);
@@ -367,6 +371,7 @@ pub fn set_i_rot(model: &mut StarModel, skip_w_div_w_crit_roche: bool) {
     }
     let max_w = model.controls.mix_wind.w_div_wcrit_max;
     let max_w2 = model.controls.mix_wind.w_div_wcrit_max2;
+    let w_div_wc_flag = model.controls.w_div_wc_flag;
     for k in 0..nz {
         if !skip_w_div_w_crit_roche {
             model.aux.w_div_wc[k] = w_div_w_roche_jrot(
@@ -376,7 +381,7 @@ pub fn set_i_rot(model: &mut StarModel, skip_w_div_w_crit_roche: bool) {
                 model.cgrav[k],
                 max_w,
                 max_w2,
-                false,
+                w_div_wc_flag,
             );
         }
         let r_k = model.r[k];
@@ -434,8 +439,7 @@ pub fn set_omega(model: &mut StarModel) {
 
 /// Updates `w_div_wc` from `j_rot` (zero where `j_rot == 0`) and `i_rot`
 /// from `ln_r` (`use_xh_to_update_i_rot` in
-/// `star/private/hydro_rotation.f90:362-380`). `w_div_wc_flag` is `.false.`
-/// on this path (`star/private/init.f90:531`).
+/// `star/private/hydro_rotation.f90:362-380`).
 pub fn use_xh_to_update_i_rot(model: &mut StarModel) {
     let nz = model.nz;
     if nz == 0 {
@@ -446,6 +450,7 @@ pub fn use_xh_to_update_i_rot(model: &mut StarModel) {
     }
     let max_w = model.controls.mix_wind.w_div_wcrit_max;
     let max_w2 = model.controls.mix_wind.w_div_wcrit_max2;
+    let w_div_wc_flag = model.controls.w_div_wc_flag;
     for k in 0..nz {
         if model.j_rot[k] == 0.0 {
             model.aux.w_div_wc[k] = 0.0;
@@ -458,7 +463,7 @@ pub fn use_xh_to_update_i_rot(model: &mut StarModel) {
                 model.cgrav[k],
                 max_w,
                 max_w2,
-                false,
+                w_div_wc_flag,
             );
         }
         update1_i_rot_from_xh(model, k);
@@ -478,6 +483,7 @@ pub fn use_xh_to_update_i_rot_and_j_rot(model: &mut StarModel) {
     }
     let max_w = model.controls.mix_wind.w_div_wcrit_max;
     let max_w2 = model.controls.mix_wind.w_div_wcrit_max2;
+    let w_div_wc_flag = model.controls.w_div_wc_flag;
     for k in 0..nz {
         let r00 = flexmesa_math::exp(model.ln_r[k]);
         model.aux.w_div_wc[k] = w_div_w_roche_omega(
@@ -487,7 +493,7 @@ pub fn use_xh_to_update_i_rot_and_j_rot(model: &mut StarModel) {
             model.cgrav[k],
             max_w,
             max_w2,
-            false,
+            w_div_wc_flag,
         );
         update1_i_rot_from_xh(model, k);
     }
@@ -501,7 +507,15 @@ pub(crate) fn apply_face_fp_ft(
     om_k: f64,
     tidal: Option<&crate::hydro_state::TidalDeformationHandle>,
 ) {
-    let (fp_s, ft_s) = eval_fp_ft_single(model.aux.w_div_wc[k]);
+    let (fp_dual, ft_dual) = eval_fp_ft_single_dual(model.aux.w_div_wc[k]);
+    let (fp_s, ft_s) = (fp_dual.val, ft_dual.val);
+    // `fp% d1Array(i_w_div_wc_00) = fp_temp% d1val1` only when
+    // `w_div_wc_flag` (`star/private/hydro_rotation.f90:799-804`).
+    let (dfp_s, dft_s) = if model.controls.w_div_wc_flag {
+        (fp_dual.d1[0], ft_dual.d1[0])
+    } else {
+        (0.0, 0.0)
+    };
     if let Some(hook) = tidal {
         let td = hook.0.eval_shell(k, r_k, om_k);
         let f_sw = td.f_switch;
@@ -510,12 +524,124 @@ pub(crate) fn apply_face_fp_ft(
         model.aux.d_fp_rot_dlnr[k] = f_sw * td.d_fp_dlnr;
         model.aux.ft_rot[k] = f_sw * td.ft + f_1m * ft_s;
         model.aux.d_ft_rot_dlnr[k] = f_sw * td.d_ft_dlnr;
+        // `final = tidal_frac*tidal + (1d0 - tidal_frac)*single`
+        // (`star/private/hydro_rotation.f90:359`).
+        model.aux.d_fp_rot_dw_div_wc[k] = f_1m * dfp_s;
+        model.aux.d_ft_rot_dw_div_wc[k] = f_1m * dft_s;
     } else {
         model.aux.fp_rot[k] = fp_s;
         model.aux.d_fp_rot_dlnr[k] = 0.0;
         model.aux.ft_rot[k] = ft_s;
         model.aux.d_ft_rot_dlnr[k] = 0.0;
+        model.aux.d_fp_rot_dw_div_wc[k] = dfp_s;
+        model.aux.d_ft_rot_dw_div_wc[k] = dft_s;
     }
+}
+
+/// `s% fp_rot(k)` as the `auto_diff_real_star_order1` that upstream stores
+/// (`star_data/public/star_data_step_work.inc:153`), in cell `k`'s stencil:
+/// the value, the `lnR_00` partial that `set_rotation_info` gives it from the
+/// tidal blend (`star/private/hydro_rotation.f90:338-360, 568-573`,
+/// `binary/private/binary_roche_deformation.f90:284`), and the
+/// `i_w_div_wc_00` partial that `eval_fp_ft` sets with `w_div_wc_flag`
+/// (`hydro_rotation.f90:799-804`). Both are zero for a single star without
+/// `w_div_wc_flag`. Faces without stored values read `1` with no partials.
+#[must_use]
+pub(crate) fn wrap_fp_rot_00(model: &StarModel, k: usize) -> StarAdOrder1 {
+    let mut out =
+        StarAdOrder1::constant(model.aux.fp_rot.get(k).copied().unwrap_or(1.0));
+    out.d1[I_W_DIV_WC_00] =
+        model.aux.d_fp_rot_dw_div_wc.get(k).copied().unwrap_or(0.0);
+    out.d1[I_LNR_00] = model.aux.d_fp_rot_dlnr.get(k).copied().unwrap_or(0.0);
+    out
+}
+
+/// `s% ft_rot(k)` with its `lnR_00` and `i_w_div_wc_00` partials, as
+/// [`wrap_fp_rot_00`] (`binary/private/binary_roche_deformation.f90:285`).
+#[must_use]
+pub(crate) fn wrap_ft_rot_00(model: &StarModel, k: usize) -> StarAdOrder1 {
+    let mut out =
+        StarAdOrder1::constant(model.aux.ft_rot.get(k).copied().unwrap_or(1.0));
+    out.d1[I_W_DIV_WC_00] =
+        model.aux.d_ft_rot_dw_div_wc.get(k).copied().unwrap_or(0.0);
+    out.d1[I_LNR_00] = model.aux.d_ft_rot_dlnr.get(k).copied().unwrap_or(0.0);
+    out
+}
+
+/// `jr = (2/3) w C(w) / A(w)`, the dimensionless specific angular momentum
+/// $j/\sqrt{G m r_\psi}$ at $w = \omega/\omega_{\mathrm{crit}}$ (`jr_lim1`,
+/// `jr_lim2` in `do1_w_div_wc_eqn`, `star/private/hydro_eqns.f90:614-624`).
+fn dimless_jrot_of_w(wwc: f64) -> f64 {
+    let wwc4 = flexmesa_math::pow4(wwc);
+    let wwc6 = flexmesa_math::pow6(wwc);
+    let wwc_log_term =
+        flexmesa_math::log(1.0 - flexmesa_math::pow(wwc, LOG_TERM_POWER));
+    TWO_THIRDS
+        * wwc
+        * roche_c(flexmesa_math::pow2(wwc), wwc4, wwc6, wwc_log_term)
+        / roche_a(wwc4, wwc6, wwc_log_term)
+}
+
+/// Residual of the algebraic `w_div_wc` equation at face `k`
+/// (`do1_w_div_wc_eqn`, `star/private/hydro_eqns.f90:592-664`):
+/// $j/\sqrt{G m r} - \tfrac{2}{3} w\,C(w)/A(w)$, with the dimensionless
+/// angular momentum passed through the smooth cap between `jr_lim1` and
+/// `jr_lim2` when it exceeds `jr_lim1`. `j_rot_flag` is not supported, so
+/// `j_rot` enters as a constant (`hydro_eqns.f90:633-639`).
+#[must_use]
+pub fn w_div_wc_residual(model: &StarModel, k: usize) -> StarAdOrder1 {
+    let jr_lim1 = dimless_jrot_of_w(model.controls.mix_wind.w_div_wcrit_max);
+    let jr_lim2 = dimless_jrot_of_w(model.controls.mix_wind.w_div_wcrit_max2);
+
+    // `w_d_wc00 = wrap_w_div_wc_00(s, k)` (`auto_diff_support.f90:1313-1320`).
+    let w = StarAdOrder1::variable(
+        model.aux.w_div_wc.get(k).copied().unwrap_or(0.0),
+        I_W_DIV_WC_00,
+    );
+    let w4 = w.pow4();
+    let w6 = w.pow6();
+    let w_log_term = (1.0 - w.powf(LOG_TERM_POWER)).log();
+    let a_ad = 1.0 + 0.3293 * w4 - 0.4926 * w6 - 0.5560 * w_log_term;
+    let c_ad = 1.0 + 17.0 / 60.0 * w.pow2() + 0.4010 * w4
+        - 0.8606 * w6
+        - 0.9305 * w_log_term;
+
+    let r00 = crate::hydro_momentum::wrap_r_00(model, k);
+    let jrot_ratio =
+        model.j_rot[k] / (model.cgrav[k] * model.m[k] * r00).sqrt();
+    let rhs = TWO_THIRDS * w * c_ad / a_ad;
+    if jrot_ratio.val.abs() > jr_lim1 {
+        let mut sigmoid_jrot_ratio = 2.0 * (jr_lim2 - jr_lim1)
+            / (1.0
+                + (-2.0 * (jrot_ratio.abs() - jr_lim1) / (jr_lim2 - jr_lim1))
+                    .exp())
+            - jr_lim2
+            + 2.0 * jr_lim1;
+        if jrot_ratio.val < 0.0 {
+            sigmoid_jrot_ratio = -sigmoid_jrot_ratio;
+        }
+        sigmoid_jrot_ratio - rhs
+    } else {
+        jrot_ratio - rhs
+    }
+}
+
+/// Stores the `w_div_wc` residual and its partials in `sys`
+/// (`do1_w_div_wc_eqn` with `save_eqn_residual_info`,
+/// `star/private/hydro_eqns.f90:592-664`).
+pub fn do1_w_div_wc_eqn(
+    model: &StarModel,
+    k: usize,
+    sys: &mut crate::hydro_eqns::HenyeySystem,
+) {
+    let Some(i_equ) = model.layout.i_equ_w_div_wc else {
+        return;
+    };
+    if i_equ >= sys.nvar {
+        return;
+    }
+    let resid = w_div_wc_residual(model, k);
+    sys.save_eqn_residual(&model.layout, k, i_equ, &resid);
 }
 
 /// Updates `i_rot`, `omega` (from `j_rot`), and Roche distortion factors
@@ -530,6 +656,8 @@ pub fn set_rotation_info(model: &mut StarModel, skip_w_div_w_crit_roche: bool) {
         || model.aux.d_fp_rot_dlnr.len() != nz
         || model.aux.ft_rot.len() != nz
         || model.aux.d_ft_rot_dlnr.len() != nz
+        || model.aux.d_fp_rot_dw_div_wc.len() != nz
+        || model.aux.d_ft_rot_dw_div_wc.len() != nz
     {
         model.aux.resize(nz, model.species);
     }

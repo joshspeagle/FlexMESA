@@ -59,14 +59,31 @@ pub fn set_mlt_vars(model: &mut StarModel) -> Result<(), StarError> {
 }
 
 /// Refreshes the rotation information that `set_hydro_vars` sets before the
-/// gradients (`star/private/hydro_vars.f90:539-543`; `skip_rotation` is false
-/// for every caller of `set_hydro_vars`), whether or not MLT is evaluated.
+/// gradients (`star/private/hydro_vars.f90:539-543`), whether or not MLT is
+/// evaluated; [`rotation_info_refreshed`] says when.
 /// Upstream reads `j_rot` as it stands: it is set where `omega` is set
 /// (`read_model.f90:102-129`, `set_uniform_omega` in
 /// `hydro_rotation.f90:492-535`), not here.
-fn refresh_rotation_info_outside_solver(model: &mut StarModel) {
+fn refresh_rotation_info(model: &mut StarModel) {
     if model.controls.rotation_flag {
         crate::hydro_rotation::set_rotation_info(model, true);
+    }
+}
+
+/// Whether `set_hydro_vars` with `skips` runs `set_rotation_info`: upstream's
+/// `.not. skip_rotation .or. w_div_wc_flag` (`star/private/hydro_vars.f90:539`),
+/// where only the solver's skip set has `skip_rotation`
+/// (`star/private/solver_support.f90:832`). A caller that keeps the rotation
+/// information ([`set_hydro_vars_keep_rotation_info`]) has no upstream
+/// `set_hydro_vars` at that point.
+pub(crate) fn rotation_info_refreshed(
+    model: &StarModel,
+    skips: SetHydroVarsSkips,
+) -> bool {
+    if skips.solver {
+        model.controls.w_div_wc_flag
+    } else {
+        !skips.keep_rotation_info
     }
 }
 
@@ -186,6 +203,34 @@ fn starspot_tweak_gradr(
     }
 }
 
+/// `gradr_factor` of `do1_mlt_2` at face `k` (`star/private/turb_info.f90:85,
+/// 125-129`), an `auto_diff_real_star_order1`: `ft_rot/fp_rot*gradr_factor(k)`
+/// with the rotation correction, else `gradr_factor(k)`.
+///
+/// `ft_rot` and `fp_rot` are `auto_diff_real_star_order1`
+/// (`star_data/public/star_data_step_work.inc:153`) and carry the `lnR_00`
+/// partials that `set_rotation_info` gives them, nonzero with a tidal
+/// deformation hook (`star/private/hydro_rotation.f90:568-573`,
+/// `binary/private/binary_roche_deformation.f90:284-285`), and with
+/// `w_div_wc_flag` their `i_w_div_wc_00` partials (`hydro_rotation.f90:799-804`).
+/// `ft_rot/fp_rot` is `div_self`
+/// (`auto_diff/private/auto_diff_real_star_order1_module.f90:1069-1075`): value
+/// `ft * powm1(fp) = ft * (1.0 / fp)` and partials
+/// `(dft*fp - ft*dfp)*powm1(pow2(fp))`, not the product rule of
+/// `ft * powm1(fp)`, which rounds differently.
+pub(crate) fn eval_gradr_factor_ad(model: &StarModel, k: usize) -> StarAdOrder1 {
+    let base_gradr_fac = model.aux.mixing.gradr_factor[k];
+    if model.controls.rotation_flag
+        && model.controls.mix_wind.mlt_use_rotation_correction
+    {
+        let fp = crate::hydro_rotation::wrap_fp_rot_00(model, k);
+        let ft = crate::hydro_rotation::wrap_ft_rot_00(model, k);
+        (ft / fp) * base_gradr_fac
+    } else {
+        StarAdOrder1::constant(base_gradr_fac)
+    }
+}
+
 /// Evaluates MLT/TDC/semiconvective/thermohaline quantities at a single face `k`
 /// (`do1_mlt_2` in `star/private/turb_info.f90:70-334` and `do1_mlt_eval` /
 /// `Get_results` in `star/private/turb_support.f90:111-510`).
@@ -297,26 +342,16 @@ pub(crate) fn do1_mlt_2(
 
     let gradr_base = p_f * kap_f * lum_k
         / (4.0 * FOUR_PI * CLIGHT * m_grav_k * cgrav_k * prad_f);
-    let base_gradr_fac = model.aux.mixing.gradr_factor[k];
-    let gradr_factor = if model.controls.rotation_flag
-        && model.controls.mix_wind.mlt_use_rotation_correction
-    {
-        let fp = model.aux.fp_rot.get(k).copied().unwrap_or(1.0);
-        let ft = model.aux.ft_rot.get(k).copied().unwrap_or(1.0);
-        // `star_data/public/star_data_step_work.inc:153` declares `ft_rot` and
-        // `fp_rot` as `auto_diff_real_star_order1`, so `ft_rot / fp_rot` in
-        // `star/private/turb_info.f90:126` calls `div_self`
-        // (`auto_diff/private/auto_diff_real_star_order1_module.f90:1069-1075`),
-        // evaluating `ft * powm1(fp) = ft * (1.0 / fp)`.
-        (ft * (1.0 / fp)) * base_gradr_fac
-    } else {
-        base_gradr_fac
-    };
-    if !gradr_factor.is_finite() {
+    let gradr_factor = eval_gradr_factor_ad(model, k);
+    // `is_bad_num(gradr_factor% val)` (`star/private/turb_info.f90:130-133`).
+    if !gradr_factor.val.is_finite() {
         return Err(StarError::MicrophysicsError(format!(
-            "non-finite gradr_factor at face {k}: {gradr_factor}"
+            "non-finite gradr_factor at face {k}: {}",
+            gradr_factor.val
         )));
     }
+    // `gradr_ad = gradr_ad*gradr_factor`, a product of two
+    // `auto_diff_real_star_order1` values (`star/private/turb_info.f90:134`).
     let gradr_ad = gradr_base * gradr_factor;
 
     let mw = &model.controls.mix_wind;
@@ -1424,6 +1459,41 @@ pub(crate) struct SetHydroVarsSkips {
     /// (`star/private/hydro_vars.f90:62-85,91-164`), including the post-burn
     /// `set_vars` inside `do_struct_burn_mix` (`struct_burn_mix.f90:112`).
     pub(crate) solver: bool,
+    /// Leave `i_rot`, `omega`, `fp_rot` and `ft_rot` as they stand instead of
+    /// running `set_rotation_info(s, .true.)` (`star/private/hydro_vars.f90:539-543`):
+    /// for a caller whose upstream counterpart refreshes them at another
+    /// point, or has no counterpart at all (see
+    /// [`set_hydro_vars_keep_rotation_info`]).
+    pub(crate) keep_rotation_info: bool,
+}
+
+/// [`set_hydro_vars`] without its `set_rotation_info(s, .true.)`
+/// (`star/private/hydro_vars.f90:539-543`), so that `i_rot`, `omega`,
+/// `fp_rot` and `ft_rot` stay as they are. With a tidal deformation hook
+/// every `set_rotation_info` moves `i_rot` and `omega`, because the blend
+/// reads the current `omega` (`star/private/hydro_rotation.f90:317-336`),
+/// so a refresh that upstream does not make changes the model. This is for
+/// the variable refreshes that have no `set_rotation_info` in upstream at
+/// that point: the binary set-up and the binary loop's post-remesh
+/// `set_vars`, which `star_evolve_step_part1` repeats as the single upstream
+/// `set_vars_if_needed` (`star/private/evolve.f90:1891`), and the relax
+/// refresh between accepted steps (issue #761).
+///
+/// # Errors
+/// Returns [`StarError`] if any microphysics, MLT, mixing, or boundary
+/// evaluation fails.
+pub fn set_hydro_vars_keep_rotation_info(
+    model: &mut StarModel,
+) -> Result<(), StarError> {
+    set_hydro_vars_with_skips(
+        model,
+        false,
+        false,
+        SetHydroVarsSkips {
+            keep_rotation_info: true,
+            ..SetHydroVarsSkips::default()
+        },
+    )
 }
 
 /// Refills the start values that `set_basic_vars` sets after
@@ -1581,10 +1651,16 @@ pub(crate) fn set_hydro_vars_with_skips(
         model.aux.mixing.resize(nz);
     }
 
-    // `set_rotation_info` before `do_brunt_B` and `set_grads`
-    // (`star/private/hydro_vars.f90:539-543`).
+    // `if (s% rotation_flag .and. (.not. skip_rotation .or. s% w_div_wc_flag))
+    // call set_rotation_info(s, .true., ierr)`, before `do_brunt_B` and
+    // `set_grads` (`star/private/hydro_vars.f90:539-543`). The solver's
+    // `set_vars_for_solver` passes `skip_rotation = .true.`
+    // (`star/private/solver_support.f90:832`), so its iterations refresh
+    // the rotation information only with `w_div_wc_flag`.
+    if rotation_info_refreshed(model, skips) {
+        refresh_rotation_info(model);
+    }
     if !skips.solver {
-        refresh_rotation_info_outside_solver(model);
         do_brunt_b(model)?;
         crate::mixing_state::set_grads(model);
     }

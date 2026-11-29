@@ -8,12 +8,15 @@ the first ``FLEXMESA_STEPDUMP_STEPS`` (default 3) distinct model numbers of
 each star, starting at model number ``FLEXMESA_STEPDUMP_FIRST`` when that is
 set (a window later in the run). Three further variables place that window:
 
-* ``FLEXMESA_STEPDUMP_OCCURRENCE`` (default 1): the window opens the K-th
-  time a star's model number rises from below ``FLEXMESA_STEPDUMP_FIRST`` to
-  it or past it. A run whose model numbers restart (a relax phase followed by
-  the evolve phase) passes that number once per phase, so ``FIRST=70``
-  ``OCCURRENCE=2`` selects model 70 of the second phase. Models below
-  ``FIRST`` are never written.
+* ``FLEXMESA_STEPDUMP_OCCURRENCE`` (default 1): the window opens at the
+  K-th crossing of ``FLEXMESA_STEPDUMP_FIRST`` by a star's model number. A
+  crossing is a rise from below ``FIRST`` to it or past it, or a restart (the
+  model number drops) that lands at or above ``FIRST``. A run whose model
+  numbers restart (a relax phase followed by the evolve phase) crosses
+  ``FIRST`` once per phase, so ``FIRST=70`` ``OCCURRENCE=2`` selects model
+  70 of the second phase, and ``FIRST=1`` ``OCCURRENCE=2`` selects the first
+  model of an evolve phase that restarts at model 1. Models below ``FIRST``
+  are never written.
 * ``FLEXMESA_STEPDUMP_STAGE`` (default every stage): only the process that is
   the N-th (1-based) to write a ``RUN`` record is dumped; the others write
   their ``RUN`` record and nothing else.
@@ -264,13 +267,16 @@ HELPER = f"""
          if (unit == 0 .or. s% id < 1 .or. s% id > max_ids) return
          ! Optional stage: only the stage-th process writes records.
          if (stage > 0 .and. my_stage /= stage) return
-         ! Optional window: the occurrence-th rise of the model number to
-         ! FLEXMESA_STEPDUMP_FIRST opens it (model numbers restart when a
-         ! relax phase is followed by the evolve phase); models before
+         ! Optional window: the occurrence-th crossing of
+         ! FLEXMESA_STEPDUMP_FIRST opens it. A crossing is a rise of the
+         ! model number from below it, or a restart (the model number
+         ! drops, as when a relax phase is followed by the evolve phase)
+         ! that lands at or above it; models before
          ! FLEXMESA_STEPDUMP_FIRST are skipped.
          if (s% model_number /= prev_model(s% id)) then
-            if (prev_model(s% id) < first_model .and. &
-                  s% model_number >= first_model) &
+            if (s% model_number >= first_model .and. &
+                  (prev_model(s% id) < first_model .or. &
+                   s% model_number < prev_model(s% id))) &
                crossings(s% id) = crossings(s% id) + 1
             prev_model(s% id) = s% model_number
          end if

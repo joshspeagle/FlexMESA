@@ -6,7 +6,7 @@
 
 use flexmesa_const::{MSUN, SECYER};
 use flexmesa_star::{
-    center_avg_x_by_name, eval_total_energy_integrals, set_hydro_vars,
+    center_avg_x_by_name, eval_total_energy_integrals,
     snapshot_step_history_old, StarError, StarModel,
 };
 
@@ -28,7 +28,9 @@ pub(crate) fn prep_and_settle_binary_star(
 
     star.mstar_start = star.mstar;
     star.mstar_old = star.mstar;
-    set_hydro_vars(star, false, false)?;
+    // So the variables are refreshed without `set_rotation_info`: with a
+    // tidal deformation hook it would move `i_rot` and `omega`.
+    flexmesa_star::hydro_vars::set_hydro_vars_keep_rotation_info(star)?;
 
     let etot = eval_total_energy_integrals(star).5;
     star.aux.total_energy = etot;

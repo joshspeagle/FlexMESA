@@ -429,7 +429,7 @@ struct DoubleBhExtras {
 }
 
 impl BinaryExtras for DoubleBhExtras {
-    fn other_wind_cgs(
+    fn other_wind_msun_yr(
         &mut self,
         star: &StarModel,
         _star_idx: usize,
@@ -464,7 +464,7 @@ impl BinaryExtras for DoubleBhExtras {
             x_surf,
             z_base / 0.017,
         );
-        Ok(Some(-(w_msun_yr.max(0.0) * (MSUN / SECYER))))
+        Ok(Some(-w_msun_yr.max(0.0)))
     }
 
     fn finish_step(&mut self, bin: &mut BinarySystem) -> BinaryExtrasAction {
@@ -941,10 +941,11 @@ fn test_coupled_double_bh_35_steps_preserves_star_controls() {
 
     let mut b_probe = b1;
     b_probe.controls.initial_mass = 10.0;
-    b_probe.job.relax_z = false;
-    b_probe.job.relax_y = false;
-    b_probe.job.relax_initial_z = false;
-    b_probe.job.relax_initial_y = false;
+    // Keep upstream's `relax_initial_Z`/`relax_initial_Y` (`inlist1:20-22`):
+    // each star's first remesh then happens in the relax, before the binary
+    // attaches the tidal deformation hook (`binary/private/
+    // run_binary_support.f90:269-275`), the path MESA defines
+    // (`DECISIONS #43`, `#83`).
     let seed = load_zams_model(b_probe.controls.clone(), b_probe.job.clone())
         .expect("probe ZAMS");
     let mut star_extras = DefaultStarExtras;
@@ -1266,10 +1267,11 @@ fn test_double_bh_che_diffusivity_stiffness_and_bh_collapse_invariants() {
 
     let mut probe = b1.clone();
     probe.controls.initial_mass = 20.0;
-    probe.job.relax_z = false;
-    probe.job.relax_y = false;
-    probe.job.relax_initial_z = false;
-    probe.job.relax_initial_y = false;
+    // Keep upstream's `relax_initial_Z`/`relax_initial_Y` (`inlist1:20-22`):
+    // each star's first remesh then happens in the relax, before the binary
+    // attaches the tidal deformation hook (`binary/private/
+    // run_binary_support.f90:269-275`), the path MESA defines
+    // (`DECISIONS #43`, `#83`).
     let seed = load_zams_model(probe.controls.clone(), probe.job.clone())
         .expect("zams");
     let mut extras = DefaultStarExtras;

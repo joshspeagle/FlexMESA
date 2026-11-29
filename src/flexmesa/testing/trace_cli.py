@@ -238,9 +238,10 @@ def _build_trace_parser() -> argparse.ArgumentParser:
         default=None,
         metavar="K",
         help=(
-            "With --compare: the window opens the K-th time the model "
-            "number rises to the dump's first model (a relax phase restarts "
-            "the numbering). Default: the occurrence in the MESA dump's "
+            "With --compare: the window opens at the K-th crossing of the "
+            "dump's first model, a rise of the model number to it or a "
+            "restart (a relax phase restarts the numbering) that lands at "
+            "or above it. Default: the occurrence in the MESA dump's "
             "header, else 1."
         ),
     )

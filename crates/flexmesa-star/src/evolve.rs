@@ -365,6 +365,14 @@ pub fn star_evolve_step_part1(
     // `need_to_setvars = .true.  ! always start fresh` at the start of
     // `do_step_part1`, before `prepare_for_new_step` (`evolve.f90:319, 378`).
     model.aux.need_to_setvars = true;
+    // `set_qs`, `set_m_and_dm`, `set_dm_bar`, then the rotation block of
+    // `do_step_part1`, on every try (`star/private/evolve.f90:335-353`). On a
+    // first try the binary step loop has run them already, before it resets
+    // and remeshes both stars.
+    if !first_try || prepare_new_step {
+        do_step_part1_set_qs_m_and_dm(model);
+        do_step_part1_rotation(model);
+    }
     // `prepare_for_new_step` (`star/private/evolve.f90:1854-1857`), unless
     // the caller has prepared the step itself (the binary step loop resets
     // both stars before remeshing them, `DECISIONS #55`).
@@ -525,6 +533,7 @@ pub fn star_evolve_step_part1(
     // `set_current_to_old` (`star/private/evolve.f90:319, 401`), then
     // `set_start_of_step_info` (`evolve.f90:409`).
     model.aux.need_to_setvars = true;
+    set_current_to_old_rotation(model);
     if let Err(e) =
         set_start_of_step_info(model, StartOfStepCall::AfterPrepareForNewTry)
     {
@@ -600,10 +609,12 @@ fn run_post_henyey_omega_mix(
     match crate::omega_mix::do_solve_omega_mix_with_extras(
         model, dt_omega, extras,
     )? {
-        crate::omega_mix::OmegaMixOutcome::KeepGoing => {
-            crate::hydro_rotation::set_rotation_info(model, false);
-            Ok(())
-        }
+        // `do_mix_omega` does not call `set_rotation_info` after the solve
+        // (`star/private/struct_burn_mix.f90:227-249`); the next calls are
+        // `set_final_vars`'s and `do_report`'s, after the `implicit_mdot_loop`
+        // (`star/private/evolve.f90:695, 720`), both with
+        // `skip_w_div_w_crit_roche = .true.`.
+        crate::omega_mix::OmegaMixOutcome::KeepGoing => Ok(()),
         crate::omega_mix::OmegaMixOutcome::Retry(msg) => {
             Err(StarError::ConvergenceFailure(msg))
         }
@@ -761,6 +772,7 @@ pub fn star_evolve_step_part2(
 
     if let Ok(rep) = attempt {
         if rep.converged && !force_outer_retry {
+            set_final_vars_rotation_info(model);
             finish_set_final_vars_mlt_vc(model);
             model.aux.step_hist.time_old_sec = saved.time_sec;
             model.aux.step_hist.time_sec = saved.time_sec + dt_try;
@@ -802,6 +814,8 @@ pub fn star_evolve_step_part2(
             // `star/private/evolve.f90:717`.
             model.aux.step_hist.total_angular_momentum =
                 Some(crate::hydro_rotation::total_angular_momentum(model));
+            // `do_report` (`star/private/evolve.f90:720`).
+            crate::evolve_support::do_report_rotation_info(model);
             return Ok(StarStepAttemptOutcome::Converged(StarStepConverged {
                 solver_report: rep,
                 dt: dt_try,
@@ -1123,6 +1137,11 @@ pub(crate) fn star_evolve_step_outcome_checked(
     // `need_to_setvars = .true.  ! always start fresh` at the start of
     // `do_step_part1`, before `prepare_for_new_step` (`evolve.f90:319, 378`).
     model.aux.need_to_setvars = true;
+    // `set_qs`, `set_m_and_dm`, `set_dm_bar` and the rotation block of
+    // `do_step_part1` (`star/private/evolve.f90:335-353`) for the first try;
+    // a redo or retry runs them at the top of the try loop.
+    do_step_part1_set_qs_m_and_dm(model);
+    do_step_part1_rotation(model);
     // `prepare_for_new_step` (`star/private/evolve.f90:1854-1857`).
     set_rho_to_dm_div_dv_for_new_step(model)?;
     // Store mesh info for the ST time smoothing (`evolve.f90:1859-1879`).
@@ -1277,6 +1296,13 @@ pub(crate) fn star_evolve_step_outcome_checked(
         // `need_to_setvars = .true.  ! always start fresh`
         // (`star/private/evolve.f90:319`).
         model.aux.need_to_setvars = true;
+        // `do_step_part1` runs `set_qs`, `set_m_and_dm`, `set_dm_bar` and its
+        // rotation block on every try (`star/private/evolve.f90:335-353`); the
+        // first try ran them before `prepare_for_new_step`.
+        if !first_try {
+            do_step_part1_set_qs_m_and_dm(model);
+            do_step_part1_rotation(model);
+        }
         // `do_step_part1` clears the hold on every try of the first model,
         // retries included (`star/private/evolve.f90:355-370`).
         if model.doing_first_model_of_run {
@@ -1289,6 +1315,8 @@ pub(crate) fn star_evolve_step_outcome_checked(
         // try, including retries and redos, computes model
         // `model_number_old + 1`, and every check inside the step sees it.
         model.model_number = target_mod;
+        // `set_current_to_old` (`star/private/evolve.f90:401`).
+        set_current_to_old_rotation(model);
         // `set_start_of_step_info` (`star/private/evolve.f90:409`), before
         // `set_mdot` (`evolve.f90:427`).
         if let Err(e) = set_start_of_step_info(
@@ -1427,6 +1455,7 @@ pub(crate) fn star_evolve_step_outcome_checked(
 
         if let Ok(ref rep) = attempt {
             if rep.converged && !force_outer_retry {
+                set_final_vars_rotation_info(model);
                 finish_set_final_vars_mlt_vc(model);
                 model.aux.step_hist.time_old_sec = pre_step_time_sec;
                 model.aux.step_hist.time_sec = pre_step_time_sec + dt_try;
@@ -1467,6 +1496,8 @@ pub(crate) fn star_evolve_step_outcome_checked(
                 // `star/private/evolve.f90:717`.
                 model.aux.step_hist.total_angular_momentum =
                     Some(crate::hydro_rotation::total_angular_momentum(model));
+                // `do_report` (`star/private/evolve.f90:720`).
+                crate::evolve_support::do_report_rotation_info(model);
 
                 // Upstream runs `do_check_limits` before `extras_check_model`
                 // and `pick_next_timestep` (`run_star_support.f90:211-213`);
@@ -2081,6 +2112,82 @@ fn ensure_no_unported_evolve_controls(
         )));
     }
     Ok(())
+}
+
+/// `set_qs`, `set_m_and_dm` and `set_dm_bar` at the start of every try of
+/// `do_step_part1` (`star/private/evolve.f90:335-338`), from the current `dq`,
+/// `M_center` and `xmstar`, before the rotation block and before
+/// `prepare_for_new_step`'s `rho = dm/dV` reset (`evolve.f90:1854-1857`).
+/// `extras_start_step` may have changed `M_center` and `xmstar` since the
+/// last step (for example `star/test_suite/tzo/src/run_star_extras.f90:121-122`).
+///
+/// Upstream's `set_m_and_dm` (`star/private/star_utils.f90:635-648`) sets
+/// `m(k) = M_center + q(k)*xmstar` and `dm(k) = dq(k)*xmstar` and leaves
+/// `m_grav` alone, so this does not call [`StarModel::set_m_and_dm`], which
+/// also sets `m_grav`. Its bad-`dm` check stops only with
+/// `stop_for_bad_nums`, which defaults to `.false.`
+/// (`star/defaults/controls.defaults`) and is not a supported control here.
+/// `set_qs` does not renormalize `dq`
+/// (`do_normalize_dqs_as_part_of_set_qs = .false.`, `star_utils.f90:725`).
+/// On a retry or redo, `set_current_to_old` has already recomputed these
+/// from `dq_old`, `M_center_old` and `xmstar_old`
+/// (`star/private/evolve_support.f90:158-159, 192-203`), so the call gives
+/// the same values.
+pub fn do_step_part1_set_qs_m_and_dm(model: &mut StarModel) {
+    model.set_qs();
+    for k in 0..model.nz {
+        model.m[k] = model.m_center + model.q[k] * model.xmstar;
+        model.dm[k] = model.dq[k] * model.xmstar;
+    }
+    model.set_dm_bar();
+}
+
+/// The rotation block at the start of every try of `do_step_part1`
+/// (`star/private/evolve.f90:340-353`), with `rotation_flag`:
+/// `use_xh_to_update_i_rot`, then `set_rotation_info(s, .true.)`.
+///
+/// The rest of the block has no effect to port: `set_cgrav` (`:341`) sets
+/// `cgrav = standard_cgrav` unless `use_other_cgrav`, which the step drivers
+/// refuse (`check_other_cgrav_step_call_points`); `r` and `rmid` (`:345-349`)
+/// are set from `lnR` already; and `s% total_angular_momentum` (`:344`) is
+/// set again by `set_start_of_step_info` (`evolve.f90:1773`) before anything
+/// reads it, except `new_generation` on a step without the
+/// `'before do_mesh'` call, where the value
+/// [`crate::core_boundaries::snapshot_step_history_old`] copies is the same
+/// `dm_bar . j_rot` (`star/private/star_utils.f90:1838-1846`), since neither
+/// changes in between. Storing it here would also reach
+/// `total_angular_momentum_old` on a retry, where `save_old_values` runs
+/// again but upstream's `new_generation` does not.
+pub fn do_step_part1_rotation(model: &mut StarModel) {
+    if model.controls.rotation_flag {
+        crate::hydro_rotation::use_xh_to_update_i_rot(model);
+        crate::hydro_rotation::set_rotation_info(model, true);
+    }
+}
+
+/// The rotation part of `set_current_to_old`
+/// (`star/private/evolve_support.f90:205-219`), which `do_step_part1` calls
+/// on every try (`star/private/evolve.f90:401`): `use_xh_to_update_i_rot`,
+/// then `omega = j_rot / i_rot`. Here it follows `new_generation` or
+/// [`restore_from_old`], so `j_rot = j_rot_old` already holds, and
+/// `total_angular_momentum` (`evolve_support.f90:166, 219`) is set again by
+/// `set_start_of_step_info` (`evolve.f90:1773`) before it is read.
+pub(crate) fn set_current_to_old_rotation(model: &mut StarModel) {
+    if model.controls.rotation_flag {
+        crate::hydro_rotation::use_xh_to_update_i_rot(model);
+        for k in 0..model.nz {
+            model.omega[k] = model.j_rot[k] / model.aux.i_rot[k];
+        }
+    }
+}
+
+/// The `set_rotation_info(s, .true.)` of `set_final_vars`
+/// (`star/private/evolve.f90:695`, `star/private/hydro_vars.f90:539-543`),
+/// made after the omega mix as upstream (`struct_burn_mix.f90:201-202`).
+/// The rest of `set_final_vars` runs at the end of [`do_struct_burn_mix`],
+/// which keeps the rotation information for this call.
+fn set_final_vars_rotation_info(model: &mut StarModel) {
+    crate::hydro_rotation::set_rotation_info(model, true);
 }
 
 /// `have_mlt_vc` and `okay_to_set_mlt_vc` after `set_final_vars`

@@ -135,6 +135,19 @@ pub struct BinarySystem {
     pub rl: [f64; 2],
     /// Periastron relative Roche-lobe gaps `[gap_donor, gap_accretor]`.
     pub rl_relative_gap: [f64; 2],
+    /// `rl_relative_gap` as `binarydata_init` stored it in
+    /// `rl_relative_gap_old` (its closing `binary_finish_step`,
+    /// `binary/private/binary_evolve.f90:185, 533-534`), from the photosphere
+    /// radii before the initial orbit sync (`run_binary_support.f90:299-339`),
+    /// in `[donor, accretor]` order. Two readers see it on the first step:
+    /// `set_donor_star` at the start of the step (`binary_evolve.f90:218-237`,
+    /// called at `run_binary_support.f90:409`), and the accretor's `fr` limit
+    /// in `binary_pick_next_timestep`, which is not gated on
+    /// `doing_first_model_of_run` (`binary_timestep.f90:203-204`; the donor's
+    /// reads at `:128-157` are). From the second step on, `rl_relative_gap_old`
+    /// equals the `rl_relative_gap` that `binary_finish_step` stored
+    /// (`binary_evolve.f90:533-534`).
+    pub init_rl_relative_gap_old: [f64; 2],
     /// Current mass transfer rate $\dot{M}_{\mathrm{tr}} \le 0$ ($\mathrm{g\,s^{-1}}$).
     pub mtransfer_rate: f64,
     /// Mass transfer rate actually applied during the most recent accepted step
@@ -413,12 +426,36 @@ impl BinarySystem {
                     )?);
             }
         }
+        // `binarydata_init` (`binary/private/binary_evolve.f90:58-68, 185`)
+        // runs before the initial orbit sync and ends with
+        // `binary_finish_step`, so the first step's `rl_relative_gap_old` uses
+        // the photosphere radii at this point.
+        let init_rl_relative_gap_old = {
+            let r_a0 = match &companion {
+                BinaryCompanion::PointMass { .. } => 0.0,
+                BinaryCompanion::Star(s2) => star_photosphere_radius_cm(s2),
+            };
+            compute_rl_and_gaps(
+                m_d,
+                m_a,
+                star_photosphere_radius_cm(&donor),
+                r_a0,
+                separation,
+                eccentricity,
+            )
+            .1
+        };
         if controls.do_initial_orbit_sync_1 && point_mass_i != 1 {
             apply_initial_orbit_sync(&mut donor, period)?;
         }
         if controls.do_initial_orbit_sync_2 && point_mass_i != 2 {
             if let BinaryCompanion::Star(ref mut s2) = companion {
-                apply_initial_orbit_sync(s2, period)?;
+                // `star_relax_uniform_omega(b% s2% id, ..)`
+                // (`run_binary_support.f90:330-334`): the relax runs as star
+                // 2, whose step-dump records carry id 2.
+                flexmesa_star::stepdump::with_star_id(2, || {
+                    apply_initial_orbit_sync(s2, period)
+                })?;
             }
         }
         prep_and_settle_binary_star(&mut donor)?;
@@ -467,6 +504,7 @@ impl BinarySystem {
             angular_momentum_j: j_orb,
             rl,
             rl_relative_gap,
+            init_rl_relative_gap_old,
             mtransfer_rate: 0.0,
             step_mtransfer_rate: 0.0,
             initial_mass_msun: init_masses_msun,
@@ -613,6 +651,7 @@ impl BinarySystem {
                 do_tidal_sync: self.controls.do_tidal_sync,
                 doing_first_model_of_run: self.model_number == 0,
                 is_star_1,
+                is_donor: star_idx == self.donor_i,
                 model_twins_flag: false,
                 separation: self.separation,
                 period: self.period,
@@ -1012,10 +1051,21 @@ impl BinarySystem {
             self.donor_i = 3 - self.donor_i;
             self.rl.swap(0, 1);
             self.rl_relative_gap.swap(0, 1);
+            self.init_rl_relative_gap_old.swap(0, 1);
             self.refresh_tidal_deformation_hooks(false)?;
             return Ok(true);
         }
         Ok(false)
+    }
+
+    /// Upstream's `rl_relative_gap_old` at the start of a step, in
+    /// `[donor, accretor]` order (see [`BinarySystem::init_rl_relative_gap_old`]).
+    pub(crate) fn rl_relative_gap_old_at_step_start(&self) -> [f64; 2] {
+        if self.model_number == 0 {
+            self.init_rl_relative_gap_old
+        } else {
+            self.rl_relative_gap
+        }
     }
 
     pub(crate) fn maybe_switch_donor_at_step_start(
@@ -1035,12 +1085,17 @@ impl BinarySystem {
             return Ok(());
         }
         let tol = self.controls.implicit_scheme_tolerance;
+        // `set_donor_star` compares `rl_relative_gap_old`
+        // (`binary/private/binary_evolve.f90:218-237`). Before the first step
+        // that is the value `binarydata_init` stored before the initial orbit
+        // sync; later it is the `rl_relative_gap` of the previous step.
+        let gap_old = self.rl_relative_gap_old_at_step_start();
         if (self.controls.mdot_scheme.eq_ignore_ascii_case("roche_lobe")
-            && self.rl_relative_gap[1] > self.rl_relative_gap[0])
+            && gap_old[1] > gap_old[0])
             || (is_contact
-                && self.rl_relative_gap[1] > self.rl_relative_gap[0]
-                && self.rl_relative_gap[1] < -tol
-                && self.rl_relative_gap[0] < -tol)
+                && gap_old[1] > gap_old[0]
+                && gap_old[1] < -tol
+                && gap_old[0] < -tol)
         {
             let _ = self.swap_donor_and_accretor()?;
         }
@@ -1287,7 +1342,10 @@ impl BinarySystem {
 }
 
 const BINARY_CHECKPOINT_MAGIC: &[u8; 8] = b"FMBINCP1";
-const BINARY_CHECKPOINT_VERSION: u32 = 2;
+// Version 3 adds `init_rl_relative_gap_old`, the `rl_relative_gap_old` that
+// upstream's binary photo carries (`binary/private/binary_photos.f90:94-95`);
+// the positional codec cannot read a version 2 payload.
+const BINARY_CHECKPOINT_VERSION: u32 = 3;
 
 fn decode_binary_checkpoint_frame(
     bytes: &[u8],

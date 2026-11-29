@@ -742,6 +742,13 @@ pub fn do_struct_burn_mix(
         crate::hydro_vars::SetHydroVarsSkips {
             micro: skip,
             mlt: skip,
+            // Upstream's `set_final_vars` runs after `do_mix_omega`
+            // (`star/private/struct_burn_mix.f90:201-202`,
+            // `star/private/evolve.f90:695`), and so does its
+            // `set_rotation_info(s, .true.)` (`hydro_vars.f90:539-543`): the
+            // step drivers make that call after the omega mix, before
+            // `finish_set_final_vars_mlt_vc`, and none is made here.
+            keep_rotation_info: true,
             ..crate::hydro_vars::SetHydroVarsSkips::default()
         },
     );

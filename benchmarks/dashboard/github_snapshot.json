@@ -343,6 +343,11 @@
       "number": 775,
       "title": "audit: G1, every captured GYRE and ADIPLS call bit-identical to MESA 26.4.1 (stream G)",
       "draft": false
+    },
+    {
+      "number": 816,
+      "title": "extras: serve c13_pocket, wd_aic and pisn with upstream's termination codes",
+      "draft": false
     }
   ],
   "deferred_169": [

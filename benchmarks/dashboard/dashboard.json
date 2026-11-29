@@ -2034,6 +2034,11 @@
         "number": 775,
         "title": "audit: G1, every captured GYRE and ADIPLS call bit-identical to MESA 26.4.1 (stream G)",
         "draft": false
+      },
+      {
+        "number": 816,
+        "title": "extras: serve c13_pocket, wd_aic and pisn with upstream's termination codes",
+        "draft": false
       }
     ],
     "deferred_169": [
@@ -4859,6 +4864,19 @@
     {
       "date_utc": "2026-11-29",
       "commit": "a296f6e8",
+      "event": "main merge",
+      "engine_ported_pct": "31.1",
+      "all_verified_pct": "1.1",
+      "cases_passing": "74",
+      "rust_cov_pct": "77.0",
+      "python_cov_pct": "87.8",
+      "closed_140": "35",
+      "total_140": "56",
+      "deferred_169": "105"
+    },
+    {
+      "date_utc": "2026-11-29",
+      "commit": "3a35fa2d",
       "event": "main merge",
       "engine_ported_pct": "31.1",
       "all_verified_pct": "1.1",

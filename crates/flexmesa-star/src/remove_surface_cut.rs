@@ -71,6 +71,23 @@ pub fn remove_surface_at_cell_k(
     )
 }
 
+/// The entropy profile that `do_relax_to_star_cut` saves for the entropy
+/// relax, `entropy(:) = s% entropy(k_remove:s% nz)*avo*kerg`
+/// (`star/private/remove_shells.f90:1253-1255`), for the cells from the
+/// 0-based cell `kr` inward (erg g^-1 K^-1, shape `(nz - kr,)`).
+///
+/// Upstream reads `s% entropy` as `do_report` last left it,
+/// `exp(lnS)/(avo*kerg)` in $k_B$ per baryon (`star/private/report.f90:278`;
+/// `do_report` ends every step, `evolve.f90:721`, and `finish_load_model`,
+/// `read_model.f90:198`), whereas `model.entropy` holds the `exp(lnS)` that
+/// `set_vars` stores (`star/private/micro.f90:470`). Both roundings are kept.
+fn saved_entropy_profile(model: &StarModel, kr: usize) -> Vec<f64> {
+    model.ln_s[kr..model.nz]
+        .iter()
+        .map(|&ln_s| flexmesa_math::exp(ln_s) / (AVO * KERG) * AVO * KERG)
+        .collect()
+}
+
 /// `do_relax_to_star_cut` (`star/private/remove_shells.f90:1156-1404`):
 /// relaxes `model` to a model whose outermost cell is the current cell
 /// `k_remove` (1-based), keeping the composition and, with `do_entropy`, the
@@ -142,13 +159,9 @@ pub fn do_relax_to_star_cut(
             xq[j - 1] + (model.dq[kr + j] + model.dq[kr + j - 1]) / q_cut / 2.0,
         );
     }
-    // `xa(:,:) = s% xa(:,k_remove:s% nz)` and `entropy(:) = s% entropy(...)
-    // *avo*kerg` (`remove_shells.f90:1247-1255`).
+    // `xa(:,:) = s% xa(:,k_remove:s% nz)` (`remove_shells.f90:1248`).
     let xa = model.xa[kr * species..nz * species].to_vec();
-    let entropy: Vec<f64> = model.entropy[kr..nz]
-        .iter()
-        .map(|&s| s * AVO * KERG)
-        .collect();
+    let entropy = saved_entropy_profile(model, kr);
     let profile = CompositionProfile {
         num_pts,
         species,
@@ -401,6 +414,29 @@ mod tests {
         assert_eq!(model.generations, 1);
         assert!(model.aux.need_to_setvars);
         assert!(model.aux.relax_entropy.is_none());
+    }
+
+    /// `entropy(:) = s% entropy(k_remove:nz)*avo*kerg` with `s% entropy =
+    /// exp(lnS)/(avo*kerg)` from `do_report` (`remove_shells.f90:1253-1255`,
+    /// `report.f90:278`): the saved target is the cgs entropy `exp(lnS)`
+    /// with upstream's two roundings, not `exp(lnS)*avo*kerg`.
+    #[test]
+    fn saved_entropy_is_report_entropy_times_avo_kerg_in_cgs() {
+        let mut model = graded_zams_model();
+        prepare_new_model_for_relax(&mut model, &mut DefaultStarExtras)
+            .expect("prepare");
+        let kr = 299;
+        let saved = saved_entropy_profile(&model, kr);
+        assert_eq!(saved.len(), model.nz - kr);
+        for (j, &s) in saved.iter().enumerate() {
+            let ln_s = model.ln_s[kr + j];
+            let report = flexmesa_math::exp(ln_s) / (AVO * KERG);
+            assert_eq!(s.to_bits(), (report * AVO * KERG).to_bits(), "{j}");
+            // Within rounding of the cgs `exp(lnS)` that `set_vars` stores.
+            let cgs = flexmesa_math::exp(ln_s);
+            assert!((s - cgs).abs() <= 4.0 * f64::EPSILON * cgs, "{j}");
+            assert_eq!(cgs.to_bits(), model.entropy[kr + j].to_bits(), "{j}");
+        }
     }
 
     #[test]

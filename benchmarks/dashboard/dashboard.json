@@ -1276,11 +1276,11 @@
     "unlinked_locations": []
   },
   "test_taxonomy": {
-    "total_files": 350,
-    "total_tests": 2169,
+    "total_files": 351,
+    "total_tests": 2175,
     "by_kind": {
       "oracle": {
-        "files": 134
+        "files": 135
       },
       "invariant": {
         "files": 214
@@ -1295,8 +1295,8 @@
         "tests": 1255
       },
       "python": {
-        "files": 106,
-        "tests": 914
+        "files": 107,
+        "tests": 920
       }
     },
     "mislabeled_count": 2,
@@ -1389,11 +1389,11 @@
     "by_module": [
       {
         "module": "star",
-        "oracle_files": 39,
+        "oracle_files": 40,
         "invariant_files": 90,
         "regression_files": 1,
-        "total_files": 130,
-        "total_tests": 782,
+        "total_files": 131,
+        "total_tests": 788,
         "mislabeled_files": 2,
         "mapped_routines": 1197,
         "listed_oracle_routines": 20,
@@ -2041,8 +2041,8 @@
         "draft": false
       },
       {
-        "number": 803,
-        "title": "evidence: commit the double_bh recycled-omega taps behind DECISIONS #83",
+        "number": 805,
+        "title": "notes, CLAUDE.md: release roadmap, v0.1.0 Python and plotting scope, DECISIONS #83 exception (#804)",
         "draft": false
       }
     ],
@@ -4796,6 +4796,19 @@
     {
       "date_utc": "2026-11-29",
       "commit": "9ab645f1",
+      "event": "main merge",
+      "engine_ported_pct": "31.1",
+      "all_verified_pct": "1.1",
+      "cases_passing": "74",
+      "rust_cov_pct": "77.0",
+      "python_cov_pct": "87.8",
+      "closed_140": "35",
+      "total_140": "56",
+      "deferred_169": "104"
+    },
+    {
+      "date_utc": "2026-11-29",
+      "commit": "4671ab4a",
       "event": "main merge",
       "engine_ported_pct": "31.1",
       "all_verified_pct": "1.1",

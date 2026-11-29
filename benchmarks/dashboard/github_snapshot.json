@@ -338,23 +338,7 @@
       ]
     }
   ],
-  "open_pull_requests": [
-    {
-      "number": 829,
-      "title": "star: Riemann momentum dudt_actual from the accumulated solver correction dxh_u (pisn passes)",
-      "draft": false
-    },
-    {
-      "number": 830,
-      "title": "star/mtx: Reference LAPACK 3.12.0 DGEEV for RSP's LINA, with the POM1, DLTX and RNG fixes",
-      "draft": false
-    },
-    {
-      "number": 834,
-      "title": "Engine batch 8: RSP LINA with Reference LAPACK DGEEV (#830), Riemann dxh_u (#829)",
-      "draft": false
-    }
-  ],
+  "open_pull_requests": [],
   "deferred_169": [
     {
       "number": 175,

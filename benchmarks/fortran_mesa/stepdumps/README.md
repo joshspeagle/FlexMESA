@@ -69,9 +69,19 @@ occurs twice:
 ... --first-model 70 --steps 12 --cases star/wd_stable_h_burn
 # evolve phase, models 70..81 (the second crossing of 70)
 ... --first-model 70 --occurrence 2 --steps 12 --cases star/wd_stable_h_burn
-# evolve phase, models 1..3 (the restart to model 1 is the second crossing)
-... --first-model 1 --occurrence 2 --steps 3 --cases star/wd_stable_h_burn
 ```
+
+In `star/make_planets` stage 2 a relax phase is followed by an evolve phase
+that restarts at model 1, so the restart is the second crossing of model 1.
+This window selects evolve models 1..3, the same models on both sides:
+
+```bash
+... --stage 2 --first-model 1 --occurrence 2 --steps 3 --cases star/make_planets
+```
+
+A case with several relaxes before its evolve phase crosses `F` once per
+relax that restarts the numbering at or above `F`, so its occurrence for the
+evolve phase is larger; count the restarts in the case before choosing `K`.
 
 Counting a restart as a crossing changes nothing for a window with
 `--occurrence 1`, or for one whose restarts all land below `F`: the first

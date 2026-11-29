@@ -496,7 +496,15 @@ class OtherPhysicsHooksStarExtras:
 
     Upstream routines without an engine counterpart are declared `inert`
     because they leave the run unchanged for this case's inlists:
-    `my_other_eos_results` adds `0` to `res(i_lnPgas)` (`:303`);
+    `my_other_eos_results` adds `0` to `res(i_lnPgas)` (`:303`); it never
+    sets its `intent(out)` `ierr`
+    (`star/test_suite/other_physics_hooks/src/run_star_extras.f90:275-305`),
+    which `eos/private/eosdt_eval.f90:256-261` returns to the EOS call, so
+    upstream reads an undefined value there; FlexMESA reproduces the value
+    MESA keeps in practice, `0` (no error), deferred `#827`. That `0` is
+    measured: a MESA `26.4.1` tap after every hook call of a full run found
+    `ierr = 0` in all 3,493,905 calls
+    (`benchmarks/fortran_mesa/eos_ierr_tap/`);
     `my_other_eos_frac` and `my_other_eos_component` are installed with
     `use_other_eos_component = .false.` (`:67`); `my_rate_get` changes a rate
     only under `.false. .and. ...` (`:388`); `my_close_gaps` replaces
@@ -533,6 +541,8 @@ class OtherPhysicsHooksStarExtras:
         "my_kap_get": "other_kap_get",
         "my_other_eos_component": "inert",
         "my_other_eos_frac": "inert",
+        # Its `ierr` is never set upstream (class docstring); MESA keeps `0`,
+        # measured in `benchmarks/fortran_mesa/eos_ierr_tap/` (`#827`).
         "my_other_eos_results": "inert",
         "my_other_pressure": "inert",
         "my_rate_get": "inert",

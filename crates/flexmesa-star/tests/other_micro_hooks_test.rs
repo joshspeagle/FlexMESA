@@ -199,3 +199,90 @@ fn test_use_other_screening_without_hook_is_an_explicit_error() {
         .expect_err("use_other_screening without a hook must fail");
     assert!(err.to_string().contains("use_other_screening"), "{err}");
 }
+
+/// Screening factor depending on the pair and the context, with a
+/// configurable `parallel_safe`.
+struct PairScreening {
+    parallel_safe: bool,
+}
+
+impl OtherScreening for PairScreening {
+    fn other_screening(
+        &self,
+        sc: &ScreenInfo,
+        z1: f64,
+        z2: f64,
+        _a1: f64,
+        _a2: f64,
+    ) -> Result<ScreenEval, RatesError> {
+        Ok(ScreenEval {
+            scor: 1.0 + 1.0e-3 * z1 * z2 * sc.zbar,
+            dscor_dt: 0.0,
+            dscor_dd: 0.0,
+        })
+    }
+
+    fn parallel_safe(&self) -> bool {
+        self.parallel_safe
+    }
+}
+
+/// Forwards to `kap_get`, with a configurable `parallel_safe`.
+struct ForwardKapSafety {
+    parallel_safe: bool,
+}
+
+impl OtherKapGetHook for ForwardKapSafety {
+    fn other_kap_get(
+        &self,
+        args: &OtherKapGetArgs<'_>,
+    ) -> Result<OtherKapGetResult, StarError> {
+        args.kap_get()
+    }
+
+    fn parallel_safe(&self) -> bool {
+        self.parallel_safe
+    }
+}
+
+fn run_hooked(threads: usize, parallel_safe: bool) -> (Vec<u64>, Vec<u64>) {
+    let mut m = zams_1msun();
+    m.controls.use_other_kap = true;
+    m.aux.other_kap_get =
+        Some(OtherKapGetHandle::new(ForwardKapSafety { parallel_safe }));
+    m.controls.use_other_screening = true;
+    m.aux.other_screening =
+        Some(OtherScreeningHandle::new(PairScreening { parallel_safe }));
+    let pool = rayon::ThreadPoolBuilder::new()
+        .num_threads(threads)
+        .build()
+        .expect("rayon pool");
+    pool.install(|| set_hydro_vars(&mut m, false, false))
+        .expect("hooked set_hydro_vars");
+    (
+        m.eps_nuc.iter().map(|v| v.to_bits()).collect(),
+        m.opacity.iter().map(|v| v.to_bits()).collect(),
+    )
+}
+
+/// `parallel_safe = false` (cell by cell on the calling thread) and `true`
+/// (the parallel cell loop), each in a 1-thread and a 4-thread rayon pool:
+/// cells are independent, so all four runs agree bit for bit in `eps_nuc`
+/// and `opacity`.
+#[test]
+fn test_hook_parallel_safe_false_and_true_agree_bitwise_in_1_and_4_threads()
+{
+    let reference = run_hooked(1, false);
+    assert_ne!(reference.0.len(), 0);
+    for (threads, parallel_safe) in [(4, false), (1, true), (4, true)] {
+        let out = run_hooked(threads, parallel_safe);
+        assert_eq!(
+            out.0, reference.0,
+            "eps_nuc: {threads} threads, parallel_safe = {parallel_safe}"
+        );
+        assert_eq!(
+            out.1, reference.1,
+            "opacity: {threads} threads, parallel_safe = {parallel_safe}"
+        );
+    }
+}

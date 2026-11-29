@@ -399,11 +399,13 @@ fn eval_screening_pair(
     // `screen_pair` (`rates/public/rates_lib.f90:837-838`): the installed
     // hook replaces the formula, before any charge or `zbar` check.
     if let Some(hook) = screening.other {
+        // Upstream passes an unset `Screen_Info` at `zbar == 0`
+        // (`rates/private/screen.f90:55`): explicit error, deferred `#826`.
         let sc = sc.ok_or_else(|| {
             NetError::IntegrationError(String::from(
                 "other_screening: the screening context is unset at zbar = 0 \
                  (rates/private/screen.f90:55); upstream passes an undefined \
-                 Screen_Info (DECISIONS #43)",
+                 Screen_Info (DECISIONS #43, #826)",
             ))
         })?;
         return hook.other_screening(sc, z1, z2, a1, a2).map_err(|e| {

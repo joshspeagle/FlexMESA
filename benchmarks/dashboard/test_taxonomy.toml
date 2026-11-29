@@ -2239,6 +2239,13 @@ module = "star"
 kind = "invariant"
 
 [[tests]]
+path = "tests/test_eos_ierr_tap.py"
+language = "python"
+module = "eos"
+kind = "oracle"
+provenance = "benchmarks/fortran_mesa/eos_ierr_tap/other_physics_hooks_eos_ierr_tap_mesa_26_4_1.txt (MESA 26.4.1 star/other_physics_hooks with benchmarks/fortran_mesa/eos_ierr_tap/eos_ierr_tap.patch; #827)"
+
+[[tests]]
 path = "tests/test_eos_wave3a1.py"
 language = "python"
 module = "eos"

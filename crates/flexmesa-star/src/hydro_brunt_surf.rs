@@ -330,8 +330,9 @@ pub fn eval_surf_bc(model: &mut StarModel) -> Result<(), StarError> {
         // `get_surf_PT` and the starspot tweak (`hydro_vars.f90:435-440`).
         // The surface equations call `set_Teff_info_for_eqns` with
         // `skip_partials = .false.` (`star/private/hydro_eqns.f90:834, 838`).
-        // `T_surf`, `P_surf` and the second `set_phot_info`
-        // (`hydro_vars.f90:463-467`) are as on the atmosphere path below.
+        // `T_surf` and `P_surf` (`hydro_vars.f90:463-466`) are as on the
+        // atmosphere path below; the second `set_phot_info` (`:467`) is not
+        // called on either path (open departure #634).
         let hook = model.aux.other_surface_pt.clone().ok_or_else(|| {
             StarError::InvalidInput(String::from(concat!(
                 "use_other_surface_PT is set but no other_surface_PT hook ",

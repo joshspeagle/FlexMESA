@@ -18,6 +18,7 @@ solver changes.
 | `xtra_patch.py` | Opt-in `XTRA` diagnostics (`--xtra star`, `--xtra binary-rlo`), see below. |
 | `snapshot_patch.py` | Opt-in `#684` W1 window `.mod` snapshots and per-step wall-clock logging on `star/job/run_star_support.f90`. |
 | `flexmesa.testing.stepdump_compare` | The comparison (reads any dump described here). |
+| `flexmesa.testing.trace_bisect` | `flexmesa trace bisect`: the first model whose dump differs, below the harness's first diverging row (see below). |
 
 The bundle builder is `scripts/data/build_mesa_stepdump_windows.py`.
 
@@ -222,11 +223,101 @@ window selectors as the MESA patch, through `flexmesa trace --compare`:
 Without the options, `trace --compare` takes the stage and occurrence from
 the MESA dump's `# stage:` and `# occurrence:` header lines, so a window
 dump compares against the run that matches it. The FlexMESA dump records the
-same header lines. A stage is one `./rn` inlist stage that reaches the solver,
+same header lines, plus `# restarts: recorded` and a `RESTART id model
+previous` record at every drop of a star's model number in the dumped stage
+(written whether or not the window is open; the comparison skips it). A stage is one `./rn` inlist stage that reaches the solver,
 as a MESA process counts once it writes a `RUN` record. Only the `star` runner
 marks stage boundaries, so `--stage` above 1 is for `star` cases; a later stage
 of a `binary` or `astero` case is skipped by `first_divergence_table.py`.
 The case-run workflow passes both options from the window id.
+
+## Bisecting to the first differing model
+
+`flexmesa trace bisect` finds the first model whose step dump differs, below
+the first history row at which the harness sees the case leave tolerance:
+
+```bash
+flexmesa trace bisect star/<case> --work-dir <dir> [--stage S] \
+    [--first-div-model D | --harness-json case_table.json] \
+    [--flexmesa-src <worktree>/src] [--run-prefix "<scheduler wrapper>"] \
+    [--mesa-dir "$MESA_DIR" --mesasdk-root "$MESASDK_ROOT" --mesa-scratch <dir> \
+     --mesa-prefix "<scheduler wrapper>"]
+```
+
+1. The upper bound is the harness's `first_diverging_step` `D` plus one,
+   since the history row of model `D` is written after its step and a
+   difference in the timestep chosen there first appears in the `dt` of the
+   next `CALL` record. Without `--first-div-model` or `--harness-json` the
+   bisect runs `flexmesa harness run --cases <suite>/<case>` into the work
+   directory.
+2. MESA dumps already on disk are compared first, the one nearest the middle
+   of the interval first: the start-of-run dump of `mesa_stepdumps`, the
+   windows of `mesa_stepdump_windows`, directories given with `--mesa-dumps`,
+   and windows an earlier bisect made in its work directory. Only windows of
+   the selected stage at occurrence 1 count. A bundle that is not fetched,
+   or a `--mesa-dumps` directory that does not exist, is an error;
+   `--skip-bundle <name>` leaves a bundle out on purpose.
+3. When none of them falls in the interval, one MESA window is made with
+   `run_stepdumps.py`: a window covering the whole interval when it holds at
+   most `--max-window` models (default 100), so that one MESA run finishes the
+   bisect, else `--probe-steps` models (default 3) from its middle. Without
+   `--mesa-dir` the bisect prints the `run_stepdumps.py` window options and
+   exits with status 3; make the window with that `--out` and run the same
+   bisect again.
+
+Each comparison is one `flexmesa trace --compare` run over the window, with
+`--stage` and `--occurrence 1` passed explicitly. A window that agrees moves
+the lower bound to its last model; one that differs moves the upper bound to
+its first differing model, and the lower bound to the model before it when
+the window's earlier models agree. For a binary the first differing model is
+the earliest over both stars. The bisect stops when the bounds are adjacent
+or the differing model is the first model of the run, and prints that model
+with the comparison report (record type, position, zone, field, both values
+in decimal and hexadecimal, ULP distance). The zone records of a model are
+compared before its solver records, so a different timestep first shows as
+different residuals (`EQU`); when the `dt` of that model's first `CALL`
+differs, the report adds a line with both values and their ratio. It assumes
+a difference persists once present; a difference that disappears again is
+reported where a window found it.
+
+A FlexMESA run that the engine ends before the window's last model compares
+as a `missing` model, a difference like any other. A run that was stopped
+(timeout, `--max-rss-gb`) or failed (`status=` other than `ok` in the trace
+summary line) decides nothing: its dump may be cut short, so the bisect stops
+with status 1, records nothing for that window, and can be run again with a
+larger budget.
+
+**Restarted model numbers are not supported.** A window opens at the first
+crossing of its first model, and in a case whose numbering restarts within a
+stage (a relax phase, then the evolve phase) the K-th crossing of a model
+depends on the model, so windows could land in another phase than the one
+the harness compares. FlexMESA's dump records every drop of the numbering
+within a stage, before or inside the window, as a `RESTART id model previous
+stage` record (header line `# restarts: recorded`; the comparison skips the
+record). Before any window the bisect scans the whole run for them: the
+harness run it makes carries a dump whose window never opens, so it holds
+only these records; with `--harness-json` or `--first-div-model` the scan is
+one extra full `flexmesa trace` run. A restart in the bisected stage, a
+`RESTART` record in a window's FlexMESA dump, or a MESA window whose `CALL`
+model numbers drop ends the bisect with status 5, naming the case and the
+drop; compare such cases window by window with `flexmesa trace --compare
+--occurrence`. A FlexMESA build from before the `RESTART` record (a commit
+being bisected) writes no such header, and the bisect then refuses to run
+unless `--assume-no-restarts` states that the case does not restart (this
+also skips the scan).
+
+The work directory holds `harness.json`, the MESA windows
+(`mesa/<window id>/<suite>/<case>.stepdump`), the FlexMESA dumps
+(`flex/<window id>/`) and `state.json` with the finished comparisons, so an
+interrupted bisect resumes without repeating them. A work directory of
+another case, stage or FlexMESA command is refused. Every command is printed
+before it runs. `--flexmesa-src` runs another tree's FlexMESA (its `src` with
+the extension built in it), for example a commit before a fix. The harness
+and trace runs take `--run-prefix` and the MESA runs `--mesa-prefix`: on a
+machine whose heavy runs go through a scheduler, pass its wrapper in both.
+Exit status: 0 found, 1 a run failed or was stopped, 3 a MESA window is
+needed, 4 the windows up to the harness's model agree, 5 the case restarts
+its model numbers.
 
 ## The mid-run window bundle
 

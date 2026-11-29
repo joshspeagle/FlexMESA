@@ -1277,7 +1277,7 @@
   },
   "test_taxonomy": {
     "total_files": 355,
-    "total_tests": 2221,
+    "total_tests": 2226,
     "by_kind": {
       "oracle": {
         "files": 135
@@ -1296,7 +1296,7 @@
       },
       "python": {
         "files": 109,
-        "tests": 959
+        "tests": 964
       }
     },
     "mislabeled_count": 2,
@@ -1393,7 +1393,7 @@
         "invariant_files": 92,
         "regression_files": 1,
         "total_files": 133,
-        "total_tests": 804,
+        "total_tests": 809,
         "mislabeled_files": 2,
         "mapped_routines": 1197,
         "listed_oracle_routines": 20,
@@ -4898,6 +4898,19 @@
     {
       "date_utc": "2026-11-29",
       "commit": "69bed9bd",
+      "event": "main merge",
+      "engine_ported_pct": "31.1",
+      "all_verified_pct": "1.1",
+      "cases_passing": "74",
+      "rust_cov_pct": "77.0",
+      "python_cov_pct": "87.8",
+      "closed_140": "35",
+      "total_140": "56",
+      "deferred_169": "105"
+    },
+    {
+      "date_utc": "2026-11-29",
+      "commit": "9b227f4b",
       "event": "main merge",
       "engine_ported_pct": "31.1",
       "all_verified_pct": "1.1",

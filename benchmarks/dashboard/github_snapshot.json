@@ -343,16 +343,6 @@
       "number": 775,
       "title": "audit: G1, every captured GYRE and ADIPLS call bit-identical to MESA 26.4.1 (stream G)",
       "draft": false
-    },
-    {
-      "number": 808,
-      "title": "star/binary: restore the pre-remesh mesh on every retry and normalize its dq (tzo causes 2+3)",
-      "draft": false
-    },
-    {
-      "number": 811,
-      "title": "extras: serve make_co_wd's handler, with an extras-requested surface cut",
-      "draft": false
     }
   ],
   "deferred_169": [

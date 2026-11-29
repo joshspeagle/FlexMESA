@@ -211,6 +211,18 @@ pub struct BinarySystem {
     pub t_sync: [f64; 2],
     /// Adaptive implicit RLOF step multiplier (`change_factor`).
     pub change_factor: f64,
+    /// `[implicit_function_lo, implicit_function_hi]` of the implicit mass
+    /// transfer solver (`binary/public/binary_data.inc:160`). Upstream sets
+    /// them only in `pick_mdot_for_implicit_rlo`
+    /// (`binary/private/binary_mdot.f90:324-425`) and never resets or
+    /// restores them, so they carry over between tries, retries and steps;
+    /// the try-1 reset (`binary_mdot.f90:214-220`) clears only the bounds and
+    /// flags. Not part of the step snapshot for that reason. `None` until
+    /// first assigned: upstream gives them no initial value. Not saved in
+    /// photos either (`binary/private/binary_photos.f90` writes neither), so
+    /// a restart starts again from `None`.
+    #[serde(skip, default)]
+    pub implicit_function_lo_hi: [Option<f64>; 2],
     /// Latched magnetic-braking flags `[star_1, star_2]`.
     pub using_jdot_mb: [bool; 2],
     /// Cumulative non-spin-orbit angular momentum removed/added ($\mathrm{g\,cm^2\,s^{-1}}$).
@@ -524,6 +536,7 @@ impl BinarySystem {
             use_implicit_rlof: controls.max_tries_to_achieve > 0
                 && controls.implicit_scheme_tolerance > 0.0,
             change_factor: controls.initial_change_factor,
+            implicit_function_lo_hi: [None; 2],
             controls,
             point_mass_i,
             donor_i,
@@ -1071,7 +1084,9 @@ impl BinarySystem {
     pub(crate) fn maybe_switch_donor_at_step_start(
         &mut self,
     ) -> Result<(), StarError> {
-        if self.point_mass_i != 0 || self.ignore_rlof_flag {
+        // `set_donor_star` (`binary/private/binary_evolve.f90:207-252`) runs
+        // whatever `ignore_rlof_flag` is; only `keep_donor_fixed` stops it.
+        if self.point_mass_i != 0 {
             return Ok(());
         }
         let is_contact =
@@ -1100,6 +1115,53 @@ impl BinarySystem {
             let _ = self.swap_donor_and_accretor()?;
         }
         Ok(())
+    }
+
+    /// `set_donor_star` (`binary/private/binary_evolve.f90:207-252`) at the
+    /// top of a redo try of the implicit mass-transfer loop
+    /// (`binary/private/run_binary_support.f90:409`), for the branches that
+    /// switch without touching the brackets: the `"roche_lobe"` branch
+    /// (`:218-221`) and the `"contact"` branch (`:234-239`), tested with the
+    /// try's `mtransfer_rate`. The positive-rate branch (`:222-233`), which
+    /// precedes the `"contact"` branch, is handled where the next rate is
+    /// proposed. During a redo `rl_relative_gap` holds the step-start values
+    /// that `binary_set_current_to_old` restored (`binary_evolve.f90:604-605`).
+    ///
+    /// Returns whether the donor was switched.
+    ///
+    /// # Errors
+    /// Returns [`StarError`] if refreshing the tidal hooks after the switch
+    /// fails.
+    pub(crate) fn maybe_switch_donor_for_redo_try(
+        &mut self,
+        mtransfer_rate: f64,
+    ) -> Result<bool, StarError> {
+        if self.point_mass_i != 0 {
+            return Ok(false);
+        }
+        let is_contact =
+            self.controls.mdot_scheme.eq_ignore_ascii_case("contact");
+        if self.controls.keep_donor_fixed && !is_contact {
+            return Ok(false);
+        }
+        let small = mtransfer_rate.abs() * SECYER / MSUN
+            < self.controls.mdot_limit_donor_switch;
+        let tol = self.controls.implicit_scheme_tolerance;
+        let gap_old = self.rl_relative_gap_old_at_step_start();
+        let roche_lobe =
+            self.controls.mdot_scheme.eq_ignore_ascii_case("roche_lobe")
+                && small
+                && gap_old[1] > gap_old[0];
+        let contact = is_contact
+            && mtransfer_rate <= 0.0
+            && gap_old[1] > gap_old[0]
+            && gap_old[1] < -tol
+            && gap_old[0] < -tol
+            && small;
+        if roche_lobe || contact {
+            return self.swap_donor_and_accretor();
+        }
+        Ok(false)
     }
 
     fn snapshot_parts(&self) -> (Option<&StarModel>, BinaryStepScalars) {

@@ -866,6 +866,8 @@ impl BinarySystem {
             // through try `max_tries + 1`.
             let mut try_idx = 1_usize;
             let mut redo_dt_override = false;
+            // Set when a donor switch already ran the redo's rotation step.
+            let mut redo_rotation_done = false;
             loop {
                 let mut skip_accretor = false;
                 if try_idx > 1 || redo_dt_override {
@@ -881,12 +883,28 @@ impl BinarySystem {
                             BinaryCompanion::Star(s2)
                                 if s2.aux.step_hist.was_in_implicit_wind_limit
                         );
+                    let redo_end = self.capture_redo_rotation_end();
                     if skip_accretor {
                         // `run_binary_support.f90:598`: keep try-1 accretor
                         // state when `was_in_implicit_wind_limit` skips it.
                         self.restore_snapshot_skip_companion(&trial_snap)?;
                     } else {
                         self.restore_snapshot(&trial_snap)?;
+                    }
+                    let switched_by_rate = redo_rotation_done;
+                    if !redo_rotation_done {
+                        self.apply_redo_rotation(&redo_end, skip_accretor)?;
+                    }
+                    redo_rotation_done = false;
+                    // `run_binary_support.f90:409`: `set_donor_star` runs at
+                    // the top of every try; its positive-rate branch was
+                    // taken when the rate was proposed (`switched_by_rate`),
+                    // otherwise the branches that switch without moving the
+                    // brackets are tested here with the try's rate.
+                    if !switched_by_rate
+                        && self.maybe_switch_donor_for_redo_try(trial_mdot)?
+                    {
+                        self.capture_snapshot_into(&mut trial_snap);
                     }
                     self.change_factor = live_cf;
                     if redo_dt_override {
@@ -1124,6 +1142,7 @@ impl BinarySystem {
                     )?
                 };
                 solver.change_factor = self.change_factor;
+                solver.set_implicit_functions(self.implicit_function_lo_hi);
                 let act = solver.evaluate_trial_with_context(
                     &self.controls.mdot_scheme,
                     try_idx,
@@ -1141,6 +1160,7 @@ impl BinarySystem {
                     },
                 )?;
                 self.change_factor = solver.change_factor;
+                self.implicit_function_lo_hi = solver.implicit_functions();
                 let outcome_name = match &act {
                     ImplicitStepAction::Converged(_) => "converged",
                     ImplicitStepAction::Detached => "detached",
@@ -1325,8 +1345,16 @@ impl BinarySystem {
                         first_try = false;
                         if next_mdot_candidate > 0.0 && self.point_mass_i == 0 {
                             let live_cf = self.change_factor;
+                            let redo_end = self.capture_redo_rotation_end();
                             self.restore_snapshot(&trial_snap)?;
                             self.change_factor = live_cf;
+                            // The redo's `set_current_to_old` runs before the
+                            // switch, and the switched snapshot keeps it. The
+                            // accretor's is skipped as upstream skips its
+                            // `star_prepare_to_redo`
+                            // (`run_binary_support.f90:597-598`).
+                            self.apply_redo_rotation(&redo_end, will_skip_acc)?;
+                            redo_rotation_done = true;
                             let _ = self.swap_donor_and_accretor()?;
                             self.capture_snapshot_into(&mut trial_snap);
                             solver.flip_for_contact_donor_switch();
@@ -2177,35 +2205,42 @@ impl BinarySystem {
             (conv_d, opt_acc)
         };
         let dt_used = donor_conv.dt;
-        // `binary/private/binary_evolve.f90:266-317`: sync donor
-        // `component_mdot` and `mdot_system_wind` when `part2` (`iwind` /
+        // `binary/private/binary_evolve.f90:266-270`: sync each star's
+        // `component_mdot` and intrinsic wind when `part2` (`iwind` /
         // `mdot_redo`) revised `mstar_dot`, leaving point-mass accretor
         // accounting from `adjust_mdots` untouched.
         if self.donor.mstar_dot.to_bits() != acct.component_mdot[0].to_bits() {
             let delta_d = self.donor.mstar_dot - acct.component_mdot[0];
             acct.mdot_wind_intrinsic[0] += delta_d;
             acct.component_mdot[0] = self.donor.mstar_dot;
-            acct.mdot_system_wind[0] = self.donor.mstar_dot - mtr
-                + acct.mdot_wind_transfer[1]
-                - acct.mdot_wind_transfer[0];
         }
         if !skip_accretor {
             if let BinaryCompanion::Star(ref s2) = self.companion {
-                // `binary/private/binary_evolve.f90:270, 308-310`: sync
-                // accretor accounting when `part2` revised `mstar_dot`.
                 if s2.mstar_dot.to_bits() != acct.component_mdot[1].to_bits() {
                     let delta_a = s2.mstar_dot - acct.component_mdot[1];
-                    let fixed_xfer = 1.0
-                        - self.controls.mass_transfer_alpha
-                        - self.controls.mass_transfer_beta
-                        - self.controls.mass_transfer_delta;
                     acct.mdot_wind_intrinsic[1] += delta_a;
                     acct.component_mdot[1] = s2.mstar_dot;
-                    acct.mdot_system_wind[1] = s2.mstar_dot
-                        + mtr * fixed_xfer
-                        + acct.mdot_wind_transfer[0]
-                        - acct.mdot_wind_transfer[1];
                 }
+            }
+        }
+        // `binary/private/binary_evolve.f90:305-310` recovers the system
+        // winds from the stars' net `mstar_dot` on every step, not only when
+        // `part2` revised them: the round trip through `mtransfer_rate`
+        // rounds differently from the intrinsic wind minus its transferred
+        // part that `adjust_mdots` started from.
+        acct.mdot_system_wind[0] = self.donor.mstar_dot - mtr
+            + acct.mdot_wind_transfer[1]
+            - acct.mdot_wind_transfer[0];
+        if !skip_accretor {
+            if let BinaryCompanion::Star(ref s2) = self.companion {
+                let fixed_xfer = 1.0
+                    - self.controls.mass_transfer_alpha
+                    - self.controls.mass_transfer_beta
+                    - self.controls.mass_transfer_delta;
+                acct.mdot_system_wind[1] = s2.mstar_dot
+                    + mtr * fixed_xfer
+                    + acct.mdot_wind_transfer[0]
+                    - acct.mdot_wind_transfer[1];
             }
         }
 
@@ -2502,6 +2537,99 @@ impl BinarySystem {
         if let BinaryCompanion::Star(ref mut s2) = self.companion {
             app(s2, holds[1 - d_idx]);
         }
+    }
+}
+
+/// The state a try leaves for the rotation part of upstream's redo: each star's
+/// `omega` and the binary quantities the Roche hooks read.
+struct RedoRotationEnd {
+    omega_donor: Vec<f64>,
+    omega_accretor: Option<Vec<f64>>,
+    m_donor: f64,
+    m_accretor: f64,
+    separation: f64,
+    rl: [f64; 2],
+    period: f64,
+}
+
+impl BinarySystem {
+    fn capture_redo_rotation_end(&self) -> RedoRotationEnd {
+        RedoRotationEnd {
+            omega_donor: self.donor.omega.clone(),
+            omega_accretor: match &self.companion {
+                BinaryCompanion::Star(s2) => Some(s2.omega.clone()),
+                BinaryCompanion::PointMass { .. } => None,
+            },
+            m_donor: self.donor.mstar,
+            m_accretor: self.accretor_mass_g(),
+            separation: self.separation,
+            rl: self.rl,
+            period: self.period,
+        }
+    }
+
+    /// The rotation part of upstream's implicit-loop redo. `star_prepare_to_redo`
+    /// runs before `binary_prepare_to_redo` (`binary/private/run_binary_support.f90:584-597`),
+    /// so in its `set_current_to_old` (`star/private/evolve.f90:2171`,
+    /// `star/private/evolve_support.f90:205-219`) the Roche hooks still see the
+    /// binary as the try left it and `use_xh_to_update_i_rot` blends with the
+    /// try's final `omega`, then `omega = j_rot/i_rot`. The restored snapshot
+    /// supplies `xh` and `j_rot = j_rot_old`.
+    fn apply_redo_rotation(
+        &mut self,
+        end: &RedoRotationEnd,
+        skip_accretor: bool,
+    ) -> Result<(), StarError> {
+        let c = &self.controls;
+        if c.use_tidal_deformation {
+            self.donor.aux.tidal_deformation =
+                Some(crate::roche_deformation::BinaryTidalDeformationHook::new_handle(
+                    end.m_donor,
+                    end.m_accretor,
+                    end.separation,
+                    end.rl[0],
+                    end.period,
+                    c.f_sync_switch_from_rot_defor,
+                    c.f_sync_switch_width,
+                    c.f_sync_switch_lim,
+                )?);
+            if let BinaryCompanion::Star(ref mut s2) = self.companion {
+                s2.aux.tidal_deformation =
+                    Some(crate::roche_deformation::BinaryTidalDeformationHook::new_handle(
+                        end.m_accretor,
+                        end.m_donor,
+                        end.separation,
+                        end.rl[1],
+                        end.period,
+                        c.f_sync_switch_from_rot_defor,
+                        c.f_sync_switch_width,
+                        c.f_sync_switch_lim,
+                    )?);
+            }
+        }
+        let redo = |s: &mut flexmesa_star::StarModel, om_end: &[f64]| {
+            if s.controls.rotation_flag && om_end.len() >= s.nz {
+                s.omega[..s.nz].copy_from_slice(&om_end[..s.nz]);
+                flexmesa_star::hydro_rotation::use_xh_to_update_i_rot(s);
+                for k in 0..s.nz {
+                    s.omega[k] = s.j_rot[k] / s.aux.i_rot[k];
+                }
+                // `total_angular_momentum` (`evolve_support.f90:219`) is not
+                // stored here: `set_start_of_step_info` sets it again before
+                // it is read (`star/private/evolve.f90:1773`), and storing it
+                // would reach `total_angular_momentum_old` on a retry (see
+                // `flexmesa_star::evolve::do_step_part1_rotation`).
+            }
+        };
+        redo(&mut self.donor, &end.omega_donor);
+        if !skip_accretor {
+            if let (BinaryCompanion::Star(ref mut s2), Some(om)) =
+                (&mut self.companion, end.omega_accretor.as_deref())
+            {
+                redo(s2, om);
+            }
+        }
+        self.refresh_tidal_deformation_hooks(false)
     }
 }
 

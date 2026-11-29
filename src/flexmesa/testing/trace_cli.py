@@ -123,6 +123,12 @@ def _build_trace_parser() -> argparse.ArgumentParser:
             "Run one upstream star, binary, or astero test-suite case and "
             "stream incremental MESA history logs."
         ),
+        epilog=(
+            "flexmesa trace bisect <suite>/<case> --work-dir DIR finds the "
+            "first model whose step dump differs from MESA's, below the "
+            "harness's first diverging history row (see 'flexmesa trace "
+            "bisect --help')."
+        ),
     )
     parser.add_argument(
         "suite",
@@ -320,11 +326,16 @@ def trace_main(argv: list[str] | None = None) -> int:
 
     Returns:
         Exit status (``0`` on success, ``1`` on run failure/timeout/OOM; with
-        ``--compare``, ``2`` when the step dumps differ).
+        ``--compare``, ``2`` when the step dumps differ). ``bisect`` as the
+        first argument runs :func:`flexmesa.testing.trace_bisect.main`.
     """
     cli_args = list(sys.argv[1:] if argv is None else argv)
     if cli_args and cli_args[0] == "_worker":
         return _run_worker(cli_args[1:])
+    if cli_args and cli_args[0] == "bisect":
+        from flexmesa.testing import trace_bisect
+
+        return trace_bisect.main(cli_args[1:])
 
     parser = _build_trace_parser()
     ns = parser.parse_args(cli_args)

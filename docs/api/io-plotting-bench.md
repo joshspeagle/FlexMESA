@@ -100,6 +100,10 @@ print(
 
 ::: flexmesa.testing.stepdump_compare
 
+`flexmesa.testing.trace_bisect` finds the first model whose step dump differs from MESA's below the harness's first diverging history row, comparing windows of step dumps and making at most the MESA windows the dumps on disk do not cover (`flexmesa trace bisect <suite>/<case> --work-dir <dir>`).
+
+::: flexmesa.testing.trace_bisect
+
 ::: flexmesa.testing.known_gaps_gate
 
 ::: flexmesa.testing.module_hex_gate

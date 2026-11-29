@@ -2614,10 +2614,11 @@ impl BinarySystem {
                 for k in 0..s.nz {
                     s.omega[k] = s.j_rot[k] / s.aux.i_rot[k];
                 }
-                // `star/private/evolve_support.f90:219`.
-                s.aux.step_hist.total_angular_momentum = Some(
-                    flexmesa_star::hydro_rotation::total_angular_momentum(s),
-                );
+                // `total_angular_momentum` (`evolve_support.f90:219`) is not
+                // stored here: `set_start_of_step_info` sets it again before
+                // it is read (`star/private/evolve.f90:1773`), and storing it
+                // would reach `total_angular_momentum_old` on a retry (see
+                // `flexmesa_star::evolve::do_step_part1_rotation`).
             }
         };
         redo(&mut self.donor, &end.omega_donor);

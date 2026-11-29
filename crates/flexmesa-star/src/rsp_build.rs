@@ -14,7 +14,7 @@ use crate::micro::get_or_load_net;
 use crate::model::StarModel;
 use crate::rsp_def::{RspDerivedConsts, MAX_RSP_NZN};
 use crate::rsp_eos_kap::RspChemCache;
-use crate::rsp_grid::{cleanup_for_lina, finish_build_rsp_model};
+use crate::rsp_grid::{cleanup_for_lina, finish_build_rsp_model, MesaRanmar};
 use crate::rsp_lina::{do_lina, RspLinaOutput};
 use crate::rsp_relax_env::relax_env;
 use crate::rsp_stah::stah;
@@ -37,14 +37,41 @@ pub struct RspLinaMode {
 /// `RELAX_ENV`, `cleanup_for_LINA`, optional `do_LINA`, velocity kick, and
 /// `finish_build_rsp_model` (`rsp.f90:70-217`, `rsp_build.f90:46-298`).
 ///
+/// The `RELAX_ENV` random draws start from a freshly initialized generator,
+/// as for the first build on a star; see [`do_rsp_build_model_with_rng`].
+///
 /// # Errors
 /// Returns [`StarError`] if network loading, `STAH`, `RELAX_ENV`, or `do_LINA` fails.
 pub fn do_rsp_build_model(
+    controls: StarControls,
+    job: StarJobControls,
+    eos_config: EosConfig,
+    kap_config: KapConfig,
+    log_dir: Option<&Path>,
+) -> Result<(StarModel, Option<RspLinaOutput>), StarError> {
+    do_rsp_build_model_with_rng(
+        controls, job, eos_config, kap_config, log_dir, None,
+    )
+}
+
+/// [`do_rsp_build_model`] continuing from the generator state `rng`.
+///
+/// Upstream's random numbers (`rand(s)`, `star/private/star_utils.f90:3507`,
+/// used by `RELAX_ENV` to replace a nonpositive `Et`) live in `star_info`, so
+/// a second `star_do1_rsp_build(s, ierr)` on the same star continues the
+/// sequence (`star/test_suite/rsp_check_2nd_crossing/src/run_star_extras.f90:195`).
+/// Pass the returned model's `aux.rsp.rng` back in to reproduce that;
+/// `None` starts from the initial seed (`init_random`, `star/private/init.f90:773`).
+///
+/// # Errors
+/// As [`do_rsp_build_model`].
+pub fn do_rsp_build_model_with_rng(
     mut controls: StarControls,
     job: StarJobControls,
     eos_config: EosConfig,
     kap_config: KapConfig,
     log_dir: Option<&Path>,
+    rng_state: Option<MesaRanmar>,
 ) -> Result<(StarModel, Option<RspLinaOutput>), StarError> {
     if controls.rsp_mass <= 0.0
         || controls.rsp_l <= 0.0
@@ -88,7 +115,7 @@ pub fn do_rsp_build_model(
         &model.job,
         &model.controls,
     )?;
-    let mut rng = model.aux.rsp.rng.clone();
+    let mut rng = rng_state.unwrap_or_else(|| model.aux.rsp.rng.clone());
 
     let mx = model.controls.rsp_mass * dc_init.sunm;
     let l_surf = model.controls.rsp_l * dc_init.sunl;

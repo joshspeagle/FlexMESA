@@ -461,13 +461,12 @@ pub fn dtrsv(
     Ok(())
 }
 
-/// `DGEMM` (`BLAS/SRC/dgemm.f`), `TRANSA = TRANSB = 'N'` only:
-/// `C = alpha*A*B + beta*C`.
+/// `DGEMM` (`BLAS/SRC/dgemm.f:186-380`): `C = alpha*op(A)*op(B) + beta*C`
+/// for every `TRANSA`/`TRANSB` combination (`'C'` is `'T'` for real data).
 ///
 /// # Errors
 ///
-/// [`LapackError::IllegalArgument`] as upstream; [`LapackError::UnportedPath`]
-/// for transposed operands.
+/// [`LapackError::IllegalArgument`] as upstream (`dgemm.f:243-268`).
 #[allow(clippy::too_many_arguments, clippy::many_single_char_names)]
 pub fn dgemm(
     transa: u8,
@@ -486,17 +485,15 @@ pub fn dgemm(
 ) -> Result<(), LapackError> {
     let nota = lsame(transa, b'N');
     let notb = lsame(transb, b'N');
+    let nrowa = if nota { m } else { k };
+    let nrowb = if notb { k } else { n };
     if !nota && !lsame(transa, b'C') && !lsame(transa, b'T') {
         return Err(bad("DGEMM", 1));
     } else if !notb && !lsame(transb, b'C') && !lsame(transb, b'T') {
         return Err(bad("DGEMM", 2));
-    }
-    if !(nota && notb) {
-        return Err(unported("DGEMM", "316-373"));
-    }
-    if lda < m.max(1) {
+    } else if lda < nrowa.max(1) {
         return Err(bad("DGEMM", 8));
-    } else if ldb < k.max(1) {
+    } else if ldb < nrowb.max(1) {
         return Err(bad("DGEMM", 10));
     } else if ldc < m.max(1) {
         return Err(bad("DGEMM", 13));
@@ -505,6 +502,7 @@ pub fn dgemm(
         return Ok(());
     }
     if alpha == 0.0 {
+        // dgemm.f:275-290
         for j in 1..=n {
             for i in 1..=m {
                 c[ix(i, j, ldc)] = if beta == 0.0 {
@@ -516,21 +514,76 @@ pub fn dgemm(
         }
         return Ok(());
     }
-    // C := alpha*A*B + beta*C (dgemm.f:299-315)
-    for j in 1..=n {
-        if beta == 0.0 {
-            for i in 1..=m {
-                c[ix(i, j, ldc)] = 0.0;
+    if notb {
+        if nota {
+            // C := alpha*A*B + beta*C (dgemm.f:297-314)
+            for j in 1..=n {
+                if beta == 0.0 {
+                    for i in 1..=m {
+                        c[ix(i, j, ldc)] = 0.0;
+                    }
+                } else if beta != 1.0 {
+                    for i in 1..=m {
+                        c[ix(i, j, ldc)] = beta * c[ix(i, j, ldc)];
+                    }
+                }
+                for l in 1..=k {
+                    let temp = alpha * b[ix(l, j, ldb)];
+                    for i in 1..=m {
+                        c[ix(i, j, ldc)] =
+                            c[ix(i, j, ldc)] + temp * a[ix(i, l, lda)];
+                    }
+                }
             }
-        } else if beta != 1.0 {
-            for i in 1..=m {
-                c[ix(i, j, ldc)] *= beta;
+        } else {
+            // C := alpha*A**T*B + beta*C (dgemm.f:318-333)
+            for j in 1..=n {
+                for i in 1..=m {
+                    let mut temp = 0.0_f64;
+                    for l in 1..=k {
+                        temp = temp + a[ix(l, i, lda)] * b[ix(l, j, ldb)];
+                    }
+                    c[ix(i, j, ldc)] = if beta == 0.0 {
+                        alpha * temp
+                    } else {
+                        alpha * temp + beta * c[ix(i, j, ldc)]
+                    };
+                }
             }
         }
-        for l in 1..=k {
-            let temp = alpha * b[ix(l, j, ldb)];
+    } else if nota {
+        // C := alpha*A*B**T + beta*C (dgemm.f:337-354)
+        for j in 1..=n {
+            if beta == 0.0 {
+                for i in 1..=m {
+                    c[ix(i, j, ldc)] = 0.0;
+                }
+            } else if beta != 1.0 {
+                for i in 1..=m {
+                    c[ix(i, j, ldc)] = beta * c[ix(i, j, ldc)];
+                }
+            }
+            for l in 1..=k {
+                let temp = alpha * b[ix(j, l, ldb)];
+                for i in 1..=m {
+                    c[ix(i, j, ldc)] =
+                        c[ix(i, j, ldc)] + temp * a[ix(i, l, lda)];
+                }
+            }
+        }
+    } else {
+        // C := alpha*A**T*B**T + beta*C (dgemm.f:358-373)
+        for j in 1..=n {
             for i in 1..=m {
-                c[ix(i, j, ldc)] += temp * a[ix(i, l, lda)];
+                let mut temp = 0.0_f64;
+                for l in 1..=k {
+                    temp = temp + a[ix(l, i, lda)] * b[ix(j, l, ldb)];
+                }
+                c[ix(i, j, ldc)] = if beta == 0.0 {
+                    alpha * temp
+                } else {
+                    alpha * temp + beta * c[ix(i, j, ldc)]
+                };
             }
         }
     }
@@ -651,6 +704,307 @@ pub fn dtrsm(
                     temp /= a[ix(i, i, lda)];
                 }
                 b[ix(i, j, ldb)] = temp;
+            }
+        }
+    }
+    Ok(())
+}
+
+/// `DTRMV` (`BLAS/SRC/dtrmv.f:146-341`) with `INCX = 1`:
+/// `x := op(A)*x` for triangular `A`.
+///
+/// # Errors
+///
+/// [`LapackError::IllegalArgument`] as upstream (`dtrmv.f:184-204`);
+/// [`LapackError::UnportedPath`] for `INCX != 1` (the strided loops,
+/// `dtrmv.f:239-253, 265-280, 296-309, 320-333`), which no caller passes.
+#[allow(clippy::many_single_char_names)]
+pub fn dtrmv(
+    uplo: u8,
+    trans: u8,
+    diag: u8,
+    n: usize,
+    a: &[f64],
+    lda: usize,
+    x: &mut [f64],
+    incx: usize,
+) -> Result<(), LapackError> {
+    if !lsame(uplo, b'U') && !lsame(uplo, b'L') {
+        return Err(bad("DTRMV", 1));
+    } else if !lsame(trans, b'N') && !lsame(trans, b'T') && !lsame(trans, b'C')
+    {
+        return Err(bad("DTRMV", 2));
+    } else if !lsame(diag, b'U') && !lsame(diag, b'N') {
+        return Err(bad("DTRMV", 3));
+    } else if lda < n.max(1) {
+        return Err(bad("DTRMV", 6));
+    } else if incx == 0 {
+        return Err(bad("DTRMV", 8));
+    }
+    if n == 0 {
+        return Ok(());
+    }
+    if incx != 1 {
+        return Err(unported("DTRMV", "239-253, 265-280, 296-309, 320-333"));
+    }
+    let nounit = lsame(diag, b'N');
+    if lsame(trans, b'N') {
+        // x := A*x (dtrmv.f:224-282)
+        if lsame(uplo, b'U') {
+            for j in 1..=n {
+                if x[j - 1] != 0.0 {
+                    let temp = x[j - 1];
+                    for i in 1..j {
+                        x[i - 1] = x[i - 1] + temp * a[ix(i, j, lda)];
+                    }
+                    if nounit {
+                        x[j - 1] = x[j - 1] * a[ix(j, j, lda)];
+                    }
+                }
+            }
+        } else {
+            for j in (1..=n).rev() {
+                if x[j - 1] != 0.0 {
+                    let temp = x[j - 1];
+                    for i in (j + 1..=n).rev() {
+                        x[i - 1] = x[i - 1] + temp * a[ix(i, j, lda)];
+                    }
+                    if nounit {
+                        x[j - 1] = x[j - 1] * a[ix(j, j, lda)];
+                    }
+                }
+            }
+        }
+    } else if lsame(uplo, b'U') {
+        // x := A**T*x (dtrmv.f:284-338)
+        for j in (1..=n).rev() {
+            let mut temp = x[j - 1];
+            if nounit {
+                temp = temp * a[ix(j, j, lda)];
+            }
+            for i in (1..j).rev() {
+                temp = temp + a[ix(i, j, lda)] * x[i - 1];
+            }
+            x[j - 1] = temp;
+        }
+    } else {
+        for j in 1..=n {
+            let mut temp = x[j - 1];
+            if nounit {
+                temp = temp * a[ix(j, j, lda)];
+            }
+            for i in j + 1..=n {
+                temp = temp + a[ix(i, j, lda)] * x[i - 1];
+            }
+            x[j - 1] = temp;
+        }
+    }
+    Ok(())
+}
+
+/// `DTRMM` (`BLAS/SRC/dtrmm.f:176-413`): `B := alpha*op(A)*B` or
+/// `B := alpha*B*op(A)` for triangular `A`, every `SIDE`/`UPLO`/`TRANSA`/
+/// `DIAG` combination.
+///
+/// # Errors
+///
+/// [`LapackError::IllegalArgument`] as upstream (`dtrmm.f:224-248`).
+#[allow(
+    clippy::too_many_arguments,
+    clippy::many_single_char_names,
+    clippy::too_many_lines
+)]
+pub fn dtrmm(
+    side: u8,
+    uplo: u8,
+    transa: u8,
+    diag: u8,
+    m: usize,
+    n: usize,
+    alpha: f64,
+    a: &[f64],
+    lda: usize,
+    b: &mut [f64],
+    ldb: usize,
+) -> Result<(), LapackError> {
+    let lside = lsame(side, b'L');
+    let nrowa = if lside { m } else { n };
+    let nounit = lsame(diag, b'N');
+    let upper = lsame(uplo, b'U');
+    if !lside && !lsame(side, b'R') {
+        return Err(bad("DTRMM", 1));
+    } else if !upper && !lsame(uplo, b'L') {
+        return Err(bad("DTRMM", 2));
+    } else if !lsame(transa, b'N')
+        && !lsame(transa, b'T')
+        && !lsame(transa, b'C')
+    {
+        return Err(bad("DTRMM", 3));
+    } else if !lsame(diag, b'U') && !lsame(diag, b'N') {
+        return Err(bad("DTRMM", 4));
+    } else if lda < nrowa.max(1) {
+        return Err(bad("DTRMM", 9));
+    } else if ldb < m.max(1) {
+        return Err(bad("DTRMM", 11));
+    }
+    if m == 0 || n == 0 {
+        return Ok(());
+    }
+    if alpha == 0.0 {
+        for j in 1..=n {
+            for i in 1..=m {
+                b[ix(i, j, ldb)] = 0.0;
+            }
+        }
+        return Ok(());
+    }
+    if lside {
+        if lsame(transa, b'N') {
+            // B := alpha*A*B (dtrmm.f:270-298)
+            if upper {
+                for j in 1..=n {
+                    for k in 1..=m {
+                        if b[ix(k, j, ldb)] != 0.0 {
+                            let mut temp = alpha * b[ix(k, j, ldb)];
+                            for i in 1..k {
+                                b[ix(i, j, ldb)] =
+                                    b[ix(i, j, ldb)] + temp * a[ix(i, k, lda)];
+                            }
+                            if nounit {
+                                temp = temp * a[ix(k, k, lda)];
+                            }
+                            b[ix(k, j, ldb)] = temp;
+                        }
+                    }
+                }
+            } else {
+                for j in 1..=n {
+                    for k in (1..=m).rev() {
+                        if b[ix(k, j, ldb)] != 0.0 {
+                            let temp = alpha * b[ix(k, j, ldb)];
+                            b[ix(k, j, ldb)] = temp;
+                            if nounit {
+                                b[ix(k, j, ldb)] =
+                                    b[ix(k, j, ldb)] * a[ix(k, k, lda)];
+                            }
+                            for i in k + 1..=m {
+                                b[ix(i, j, ldb)] =
+                                    b[ix(i, j, ldb)] + temp * a[ix(i, k, lda)];
+                            }
+                        }
+                    }
+                }
+            }
+        } else if upper {
+            // B := alpha*A**T*B (dtrmm.f:301-326)
+            for j in 1..=n {
+                for i in (1..=m).rev() {
+                    let mut temp = b[ix(i, j, ldb)];
+                    if nounit {
+                        temp = temp * a[ix(i, i, lda)];
+                    }
+                    for k in 1..i {
+                        temp = temp + a[ix(k, i, lda)] * b[ix(k, j, ldb)];
+                    }
+                    b[ix(i, j, ldb)] = alpha * temp;
+                }
+            }
+        } else {
+            for j in 1..=n {
+                for i in 1..=m {
+                    let mut temp = b[ix(i, j, ldb)];
+                    if nounit {
+                        temp = temp * a[ix(i, i, lda)];
+                    }
+                    for k in i + 1..=m {
+                        temp = temp + a[ix(k, i, lda)] * b[ix(k, j, ldb)];
+                    }
+                    b[ix(i, j, ldb)] = alpha * temp;
+                }
+            }
+        }
+    } else if lsame(transa, b'N') {
+        // B := alpha*B*A (dtrmm.f:330-364)
+        if upper {
+            for j in (1..=n).rev() {
+                let mut temp = alpha;
+                if nounit {
+                    temp = temp * a[ix(j, j, lda)];
+                }
+                for i in 1..=m {
+                    b[ix(i, j, ldb)] = temp * b[ix(i, j, ldb)];
+                }
+                for k in 1..j {
+                    if a[ix(k, j, lda)] != 0.0 {
+                        let temp = alpha * a[ix(k, j, lda)];
+                        for i in 1..=m {
+                            b[ix(i, j, ldb)] =
+                                b[ix(i, j, ldb)] + temp * b[ix(i, k, ldb)];
+                        }
+                    }
+                }
+            }
+        } else {
+            for j in 1..=n {
+                let mut temp = alpha;
+                if nounit {
+                    temp = temp * a[ix(j, j, lda)];
+                }
+                for i in 1..=m {
+                    b[ix(i, j, ldb)] = temp * b[ix(i, j, ldb)];
+                }
+                for k in j + 1..=n {
+                    if a[ix(k, j, lda)] != 0.0 {
+                        let temp = alpha * a[ix(k, j, lda)];
+                        for i in 1..=m {
+                            b[ix(i, j, ldb)] =
+                                b[ix(i, j, ldb)] + temp * b[ix(i, k, ldb)];
+                        }
+                    }
+                }
+            }
+        }
+    } else if upper {
+        // B := alpha*B*A**T (dtrmm.f:367-406)
+        for k in 1..=n {
+            for j in 1..k {
+                if a[ix(j, k, lda)] != 0.0 {
+                    let temp = alpha * a[ix(j, k, lda)];
+                    for i in 1..=m {
+                        b[ix(i, j, ldb)] =
+                            b[ix(i, j, ldb)] + temp * b[ix(i, k, ldb)];
+                    }
+                }
+            }
+            let mut temp = alpha;
+            if nounit {
+                temp = temp * a[ix(k, k, lda)];
+            }
+            if temp != 1.0 {
+                for i in 1..=m {
+                    b[ix(i, k, ldb)] = temp * b[ix(i, k, ldb)];
+                }
+            }
+        }
+    } else {
+        for k in (1..=n).rev() {
+            for j in k + 1..=n {
+                if a[ix(j, k, lda)] != 0.0 {
+                    let temp = alpha * a[ix(j, k, lda)];
+                    for i in 1..=m {
+                        b[ix(i, j, ldb)] =
+                            b[ix(i, j, ldb)] + temp * b[ix(i, k, ldb)];
+                    }
+                }
+            }
+            let mut temp = alpha;
+            if nounit {
+                temp = temp * a[ix(k, k, lda)];
+            }
+            if temp != 1.0 {
+                for i in 1..=m {
+                    b[ix(i, k, ldb)] = temp * b[ix(i, k, ldb)];
+                }
             }
         }
     }

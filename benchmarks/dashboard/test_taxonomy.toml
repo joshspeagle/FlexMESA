@@ -861,10 +861,11 @@ kind = "oracle"
 provenance = "Upstream MESA 26.4.1 mtx/test/test_output block_tri_data golden outputs"
 
 [[tests]]
-path = "crates/flexmesa-mtx/tests/eigen_test.rs"
+path = "crates/flexmesa-mtx/tests/lina_dgeev_oracle.rs"
 language = "rust"
 module = "mtx"
-kind = "invariant"
+kind = "oracle"
+provenance = "benchmarks/fortran_mesa/lina_dgeev_oracle/data/ MESA 26.4.1 SDK DGEEV calls from star/rsp_Type_II_Cepheid and star/rsp_Cepheid (#815)"
 
 [[tests]]
 path = "crates/flexmesa-mtx/tests/mtx_161_parity_test.rs"

@@ -101,6 +101,7 @@ Scope and the `v0.1.0` definition are in [`SCOPE.md`](SCOPE.md). Work is tracked
 | 85 | Release Roadmap After `v0.1.0`; `v0.1.0` Python Work and Plotting Are Limited to What the Cases Need (`#804`) | In force | below |
 | 86 | From `v0.3.0` a Run Has Three Settings: Physics, Arithmetic and Backend; the MESA `26.4.1` Engine Is Frozen and Kept Selectable (`#804`) | In force | below |
 | 87 | A Python `extras_finish_step` Requests `star_remove_surface_at_cell_k` Through Its Result, and the Adapter Runs It Before the History Row (`#231`, `#153`) | In force | below |
+| 89 | RSP's Linear Analysis Uses a Reference LAPACK 3.12.0 `DGEEV` Transcription in `flexmesa-mtx`; RSP Rebuilds Through `eval_lina` Continue the Random-Number Sequence (`#807`, `#814`) | In force | below |
 
 ## Pre-audit decisions still in force
 
@@ -1167,3 +1168,15 @@ The text of these four entries predates the audit of 2026-11-16. The decisions s
   - *A case-specific Rust extras type*: case logic in a crate, which the extras rule forbids.
   - *Raising an error on every failed cut*: upstream terminates the run and writes its final row, so an error would change how the run ends.
   - *Accepting the key from every hook*: a cut requested elsewhere happens at a different point of the step (for example `other_remove_surface`, `#153`, which `star/test_suite/pisn/src/run_star_extras.f90:56` installs but leaves switched off at `:57`), so each such hook needs its own timing rule when a case needs it.
+
+## DECISIONS #89: RSP's Linear Analysis Uses a Reference LAPACK 3.12.0 `DGEEV` Transcription in `flexmesa-mtx`; RSP Rebuilds Through `eval_lina` Continue the Random-Number Sequence (`#807`, `#814`)
+
+- **Date**: 2026-11-29
+- **Decision**:
+  - The real nonsymmetric eigensolver is the Reference LAPACK 3.12.0 transcription in `flexmesa_mtx::lapack` (`eig`, `eig_aqr04`, `eig_aqr23`, `eig_aqr5`, `eig_swap`, `orm`, `orgqr`, `larfb`, plus `DGEMM` for all transposes, `DTRMM` and `DTRMV` in `blas`). `eig.rs` moves there from `flexmesa-gyre` (GYRE's package G5), which re-exports it unchanged, and gains the paths the RSP calls reach: `DHSEQR`'s `DLAQR0` route for `N > 75`, `DGEHRD`'s and `DORGQR`'s `LWORK`-dependent block sizes, and `IPARMQ`, whose `LOG` is the SDK's CRMATH binary32 `log_r_sp` (Reference LAPACK 3.12.0 `SRC/iparmq.f:271`). `do_LINA` calls it with upstream's arguments (`JOBVL = 'n'`, `JOBVR = 'v'`, `LDA = LDVR = LD_LLL = 6004`, `LWORK = 4*NZN3`, `star/private/rsp_lina.f90:935-936`) and upstream's heapsort `SORT` (`star/private/rsp_lina.f90:1213-1267`). The custom Francis-QR solver (`flexmesa-mtx/src/eigen*.rs`) is removed.
+  - `PyRspBuildContext.eval_lina` keeps the RSP random-number generator between builds and starts each build from where the previous one left it (`do_rsp_build_model_with_rng`), as upstream's `s% rand_*` fields do across `star_do1_rsp_build(s, ierr)` calls (`star/test_suite/rsp_check_2nd_crossing/src/run_star_extras.f90:195`).
+- **Why**: `do_LINA`'s periods and growth rates come from these eigenvalues, so the starting model of every RSP case that runs LINA depends on them bit for bit. A solver of a different design cannot reproduce Reference `DGEEV` (multishift QR with aggressive early deflation at `N = 600` to `800`), and a stand-in under an upstream routine's name is not allowed. The generator matters because `RELAX_ENV` replaces a nonpositive `Et` by a random value that enters the step damping.
+- **Alternatives Rejected**:
+  - *Keeping `eig.rs` in `flexmesa-gyre` and making `flexmesa-star` depend on GYRE*: the LAPACK layer already lives in `flexmesa-mtx`, which `flexmesa-star` uses; GYRE would become a dependency of the star engine for linear algebra only.
+  - *Porting the blocked `DGEHRD` reduction (`DLAHR2`) too*: not reached with `LWORK = 4N`; it returns `UnportedPath`.
+  - *Changing `do_rsp_build_model`'s signature*: twelve callers start a fresh star; a separate entry point keeps them as they are.

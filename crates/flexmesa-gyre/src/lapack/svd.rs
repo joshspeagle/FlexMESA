@@ -11,6 +11,7 @@ use super::aux::{
 };
 use super::blas::{drot_in, dscal, dswap_in};
 use super::{dlamch, ilaenv_mnthr, ilaenv_nb, ix, lsame, LapackError};
+pub use flexmesa_mtx::lapack::orgqr::dorg2r;
 
 fn unported(routine: &'static str, lines: &'static str) -> LapackError {
     LapackError::UnportedPath { routine, lines }
@@ -128,57 +129,6 @@ pub fn dgebrd(
     }
     let mut work = vec![0.0_f64; m.max(n)];
     dgebd2(m, n, a, lda, d, e, tauq, taup, &mut work)
-}
-
-/// `DORG2R` (`SRC/dorg2r.f`): form the `m x n` `Q` with orthonormal columns
-/// from `k` reflectors. `work` needs `n` entries.
-///
-/// # Errors
-///
-/// Propagates `DLARF` errors.
-pub fn dorg2r(
-    m: usize,
-    n: usize,
-    k: usize,
-    a: &mut [f64],
-    lda: usize,
-    tau: &[f64],
-    work: &mut [f64],
-) -> Result<(), LapackError> {
-    if n == 0 {
-        return Ok(());
-    }
-    for j in k + 1..=n {
-        for l in 1..=m {
-            a[ix(l, j, lda)] = 0.0;
-        }
-        a[ix(j, j, lda)] = 1.0;
-    }
-    for i in (1..=k).rev() {
-        if i < n {
-            a[ix(i, i, lda)] = 1.0;
-            let v: Vec<f64> = a[ix(i, i, lda)..ix(m, i, lda) + 1].to_vec();
-            dlarf(
-                b'L',
-                m - i + 1,
-                n - i,
-                &v,
-                1,
-                tau[i - 1],
-                &mut a[ix(i, i + 1, lda)..],
-                lda,
-                work,
-            )?;
-        }
-        if i < m {
-            dscal(m - i, -tau[i - 1], &mut a[ix(i + 1, i, lda)..], 1);
-        }
-        a[ix(i, i, lda)] = 1.0 - tau[i - 1];
-        for l in 1..i {
-            a[ix(l, i, lda)] = 0.0;
-        }
-    }
-    Ok(())
 }
 
 /// `DORGQR` (`SRC/dorgqr.f`); unblocked (`DORG2R`) when `NB = 32 >= k`.

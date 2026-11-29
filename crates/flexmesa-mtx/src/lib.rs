@@ -29,9 +29,6 @@ pub mod block_io;
 pub mod block_tridiag;
 pub mod dense;
 mod dense_ops;
-pub mod eigen;
-mod eigen_prep;
-mod eigen_vecs;
 pub mod lapack;
 pub mod precond;
 pub mod sparse;
@@ -62,7 +59,6 @@ pub use dense_ops::{
     lu_factored_square_mm, lu_factored_square_mv, multiply_xa,
     multiply_xa_plus_c,
 };
-pub use eigen::{dgeev_eigenvalues, dgeev_right, EigenResult};
 pub use precond::{
     compute_band_preconditioner, compute_block_left_preconditioner,
     compute_block_preconditioner, dgbequ, dgbsvx_banded,

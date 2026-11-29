@@ -59,11 +59,6 @@ issue = "#161"
 reason = "Diagnostic run (4 unsupported controls ignored) reaches max_model_number in [600] steps (MESA [487]); final values out of tolerance: rel_star_age, log_L, log_Teff, log_R, log_center_T, log_center_Rho; track columns out of tolerance: rel_num_zones, log_Teff, log_L, log_center_T, log_center_Rho (first at step 252) (Train 14 campaign; #161)."
 [[gaps]]
 suite = "star"
-case = "gyre_in_mesa_wd"
-issue = "#157"
-reason = "Strict run reaches log_Teff_lower_limit in [1307] steps (MESA [1307]); every compared column is within tolerance; held by the pulsation mark (no live-run mode comparison yet, #612) (Train 14 campaign; #157)."
-[[gaps]]
-suite = "star"
 case = "high_rot_darkening"
 issue = "#158"
 reason = "Diagnostic run (2 unsupported controls ignored) reaches xa_central_lower_limit in [184] steps (MESA [188]); final values out of tolerance: log_L, log_Teff, log_R, log_center_T, log_center_Rho; track columns out of tolerance: log_Teff, log_R, log_center_Rho (first at step 1) (Train 14 campaign; #158)."

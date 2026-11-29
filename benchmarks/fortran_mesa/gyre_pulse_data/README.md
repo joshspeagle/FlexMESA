@@ -72,6 +72,7 @@ References are MESA `26.4.1` runs in the `mesa_histories` bundle (gfortran 15.2.
 | `star/gyre_in_mesa_spb` | 51 | 511 | 511, 0 | 511, 0 | not exposed | none |
 | `star/gyre_in_mesa_bcep` | 54 | 192 | 192, 0 | 192, 0 | not exposed | none |
 | `star/gyre_in_mesa_ms` | 61 | 244 | 244, 0 | 244, 0 | not exposed | none |
+| `star/gyre_in_mesa_wd` | 52 | 413 | 413, 0 | 413, 0 | not exposed | none |
 | `star/gyre_in_mesa_envelope` | 5 | 18 | 0, 9.6e-13 | 0, 3.0e-11 | not exposed | 1 mode (`n_pg = 4` at model 939, FlexMESA only) |
 | `star/rsp_gyre` | 1 | 4 | 0, 3.6e-14 | 0, 1.2e-11 | not exposed | none |
 | `astero/astero_adipls` | 10 | 92 | 92, 0 | 92, 0 | 92 of 92, 0 | none |

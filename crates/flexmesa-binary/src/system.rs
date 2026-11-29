@@ -211,6 +211,15 @@ pub struct BinarySystem {
     pub t_sync: [f64; 2],
     /// Adaptive implicit RLOF step multiplier (`change_factor`).
     pub change_factor: f64,
+    /// Envelope masses `[env(1), env(2)]` in $M_\odot$ by star index, set by
+    /// `binary_pick_next_timestep` as `star_mass - he_core_mass` for the
+    /// donor and, with a star companion, the accretor
+    /// (`binary/private/binary_timestep.f90:123-126`).
+    pub env_by_star: [f64; 2],
+    /// `[env_old(1), env_old(2)]`: `env` of the last accepted step, stored by
+    /// `binary_finish_step` (`binary/private/binary_evolve.f90:530-531`); zero
+    /// before the first step (`binarydata_init`).
+    pub env_old_by_star: [f64; 2],
     /// `[implicit_function_lo, implicit_function_hi]` of the implicit mass
     /// transfer solver (`binary/public/binary_data.inc:160`). Upstream sets
     /// them only in `pick_mdot_for_implicit_rlo`
@@ -536,6 +545,8 @@ impl BinarySystem {
             use_implicit_rlof: controls.max_tries_to_achieve > 0
                 && controls.implicit_scheme_tolerance > 0.0,
             change_factor: controls.initial_change_factor,
+            env_by_star: [0.0; 2],
+            env_old_by_star: [0.0; 2],
             implicit_function_lo_hi: [None; 2],
             controls,
             point_mass_i,

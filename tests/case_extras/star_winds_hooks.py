@@ -493,7 +493,78 @@ class OtherPhysicsHooksStarExtras:
     `star/test_suite/other_physics_hooks/src/run_star_extras.f90:45-435` and
     its included `other_winds`, `overshoot_dbl_exp`, `timestep_limit`, and
     `xtrans_mesh_factor` modules.
+
+    Upstream routines without an engine counterpart are declared `inert`
+    because they leave the run unchanged for this case's inlists:
+    `my_other_eos_results` adds `0` to `res(i_lnPgas)` (`:303`); it never
+    sets its `intent(out)` `ierr`
+    (`star/test_suite/other_physics_hooks/src/run_star_extras.f90:275-305`),
+    which `eos/private/eosdt_eval.f90:256-261` returns to the EOS call, so
+    upstream reads an undefined value there; FlexMESA reproduces the value
+    MESA keeps in practice, `0` (no error), deferred `#827`. That `0` is
+    measured: a MESA `26.4.1` tap after every hook call of a full run found
+    `ierr = 0` in all 3,493,905 calls
+    (`benchmarks/fortran_mesa/eos_ierr_tap/`);
+    `my_other_eos_frac` and `my_other_eos_component` are installed with
+    `use_other_eos_component = .false.` (`:67`); `my_rate_get` changes a rate
+    only under `.false. .and. ...` (`:388`); `my_close_gaps` replaces
+    `close_gaps`, which returns at once for the default
+    `min_convective_gap`, `min_thermohaline_gap` and `min_semiconvection_gap`
+    of `-1` (`star/private/mix_info.f90:1129`,
+    `star/defaults/controls.defaults:3619, 3630, 3658`; no case inlist sets
+    them), and its own loop is `.false. .and. ...` (`:410`);
+    `my_other_pressure` sets `extra_pressure = 0` (`:429-431`), which the
+    `use_other_pressure` paths add as an exact zero
+    (`star/private/star_utils.f90:3436`, `hydro_energy.f90:747-755`).
+    In the case's `other_winds` include, `mdote` (lines 538-556) computes
+    outputs `eval_kuma_wind` never reads (line 239), and `gdel` (lines
+    296-304) is never called.
     """
+
+    upstream_routines: ClassVar[dict[str, str]] = {
+        "betcr": "other_wind",
+        "cf": "other_wind",
+        "check_delta_mdot": "other_timestep_limit",
+        "check_dlgt_change": "other_timestep_limit",
+        "check_rotation_steps_limit": "other_timestep_limit",
+        "coeff": "other_wind",
+        "eval_grafener_wind": "other_wind",
+        "eval_kudritzki_wind": "other_wind",
+        "eval_kuma_wind": "other_wind",
+        "eval_overshoot_dbl_exp": "other_overshooting_scheme",
+        "eval_stern51_wind": "other_wind",
+        "extras_controls": "extras_controls",
+        "gammma": "other_wind",
+        "gdel": "inert",
+        "mdote": "inert",
+        "my_close_gaps": "inert",
+        "my_kap_get": "other_kap_get",
+        "my_other_eos_component": "inert",
+        "my_other_eos_frac": "inert",
+        # Its `ierr` is never set upstream (class docstring); MESA keeps `0`,
+        # measured in `benchmarks/fortran_mesa/eos_ierr_tap/` (`#827`).
+        "my_other_eos_results": "inert",
+        "my_other_pressure": "inert",
+        "my_rate_get": "inert",
+        "my_screening": "other_screening",
+        "other_mesh_delta_coeff_factor": "other_mesh_delta_coeff_factor",
+        "other_wind": "other_wind",
+        "phicr": "other_wind",
+        "qq": "other_wind",
+        "read_inlist_other_timestep_limit": "extras_controls",
+        "read_inlist_other_winds": "extras_controls",
+        "read_inlist_overshoot_dbl_exp": "extras_controls",
+        "read_inlist_xtrans_mesh_factor": "extras_controls",
+        "set_other_timestep_limit": "other_timestep_limit",
+        "sigmae": "other_wind",
+        "uc": "other_wind",
+        "vaucr": "other_wind",
+        "vtherm": "other_wind",
+        "wr_hamann": "other_wind",
+        "xintap": "other_wind",
+        "xmdcak": "other_wind",
+        "xmdfc": "other_wind",
+    }
 
     def __init__(self) -> None:
         self.wind_scheme = ""
@@ -635,9 +706,17 @@ class OtherPhysicsHooksStarExtras:
                 )
         self._loaded_xtrans = True
 
-    def extras_controls(self, state: dict[str, Any]) -> None:
-        """Load sub-inlists (`:53-60`) and guard missing engine hooks
-        (`:62-81`).
+    def extras_controls(self, state: dict[str, Any]) -> dict[str, bool]:
+        """Read the sub-inlists and enable the hooks (`:45-92`).
+
+        `star/test_suite/other_physics_hooks/src/timestep_limit/timestep_limit_extras_controls.inc:1`
+        and
+        `star/test_suite/other_physics_hooks/src/xtrans_mesh_factor/xtrans_mesh_factor_extras_controls.inc:2`
+        set
+        `use_other_timestep_limit` and `use_other_mesh_delta_coeff_factor`;
+        `:62` and `:71` set `use_other_kap` and `use_other_screening`. The
+        EOS, rate, gap and pressure hooks of `:65-81` are inert (class
+        docstring).
         """
         case_dir = str(state.get("case_dir", "")).strip()
         if case_dir:
@@ -645,14 +724,49 @@ class OtherPhysicsHooksStarExtras:
             self.read_inlist_other_timestep_limit(case_dir)
             self.read_inlist_other_winds(case_dir)
             self.read_inlist_xtrans_mesh_factor(case_dir)
-        raise NotImplementedError(
-            "other_physics_hooks: extras_controls registers "
-            "other_kap_get / other_eos_results / other_screening / "
-            "other_rate_get (:62-75, #161), other_close_gaps (:77-78, #155), "
-            "other_pressure (:80-81, #152), and unimplemented namelist keys "
-            "use_other_mesh_functions / use_other_mesh_delta_coeff_factor, "
-            "which flexmesa-star StarExtras/inlist_inventory do not expose"
+        return {
+            "use_other_timestep_limit": True,
+            "use_other_mesh_delta_coeff_factor": True,
+            "use_other_kap": True,
+            "use_other_screening": True,
+        }
+
+    def other_kap_get(
+        self, call: Any
+    ) -> tuple[list[float], float, float, float, list[float]]:
+        """`my_kap_get` (`:308-352`): `kap_get` with the hook's own arguments.
+
+        Args:
+            call: The `KapGetCall` for one cell (its inputs and `kap_get`).
+
+        Returns:
+            `(kap_fracs, kap, dlnkap_dlnrho, dlnkap_dlnt, dlnkap_dxa)`, with
+            `kap` in $\\mathrm{cm^2\\,g^{-1}}$.
+        """
+        result: tuple[list[float], float, float, float, list[float]] = (
+            call.kap_get(
+                call.xa,
+                call.log10_rho,
+                call.log10_t,
+                call.lnfree_e,
+                call.d_lnfree_e_dlnrho,
+                call.d_lnfree_e_dlnt,
+                call.eta,
+                call.d_eta_dlnrho,
+                call.d_eta_dlnt,
+            )
         )
+        return result
+
+    def other_screening(
+        self, _sc: Any, _z1: float, _z2: float, _a1: float, _a2: float
+    ) -> tuple[float, float, float]:
+        """`my_screening` (`:355-373`): no screening, `screen = 1` (`:369-372`).
+
+        Returns:
+            `(screen, dscreendt, dscreendd)`.
+        """
+        return 1.0, 0.0, 0.0
 
     def other_overshooting_scheme(
         self, state: dict[str, Any], i_bdy: int, j_param: int

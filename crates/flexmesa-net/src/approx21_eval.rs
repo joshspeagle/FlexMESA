@@ -4,7 +4,7 @@
 
 use flexmesa_chem::NuclideCatalog;
 use flexmesa_const::{AVO, CLIGHT, QCONV};
-use flexmesa_rates::ScreeningMode;
+use flexmesa_rates::Screening;
 
 use crate::approx21::{
     approx21_pa_pg_fractions, approx21_weak_rates, Approx21Indices,
@@ -100,7 +100,7 @@ pub(crate) fn eval_net_approx21_into(
     ye: f64,
     eta: f64,
     weak_rate_factor: f64,
-    screening_mode: ScreeningMode,
+    screening: Screening<'_>,
     use_3a_fl87: bool,
 ) -> Result<(f64, f64, f64, f64), NetError> {
     let idx = Approx21Indices::from_net(g);
@@ -150,7 +150,7 @@ pub(crate) fn eval_net_approx21_into(
         &mut w.rate_screened[..m],
         &mut w.rate_screened_dt[..m],
         &mut w.rate_screened_drho[..m],
-        screening_mode,
+        screening,
         zbar,
         abar,
         z2bar,
@@ -343,7 +343,7 @@ pub fn eval_net_approx21_procs(
     ye: f64,
     eta: f64,
     weak_rate_factor: f64,
-    screening_mode: ScreeningMode,
+    screening: Screening<'_>,
     use_3a_fl87: bool,
 ) -> Result<NetEvalResult, NetError> {
     let total_r = if g.add_co56_to_approx21 {
@@ -368,7 +368,7 @@ pub fn eval_net_approx21_procs(
             ye,
             eta,
             weak_rate_factor,
-            screening_mode,
+            screening,
             use_3a_fl87,
         )?;
     Ok(NetEvalResult {

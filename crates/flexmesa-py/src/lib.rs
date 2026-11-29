@@ -65,6 +65,8 @@ pub mod eos_pc_skye_py;
 pub mod eos_py;
 /// Tier B bindings for `eos` Wave 3a.3 (`eosDT_get` blend and inverse solvers).
 pub mod eos_solver_py;
+/// Per-cell `other_screening` and `other_kap_get` bridges for test-side extras.
+pub mod extras_micro_hooks_py;
 /// PyO3 callback adapters and RSP/GYRE helpers for test-side extras.
 pub mod extras_py;
 /// GYRE's `gyre_mesa_m` interface for test-side star extras (`#170`).

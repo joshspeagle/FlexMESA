@@ -209,6 +209,7 @@ impl Default for StarControls {
             use_other_eps_grav: false,
             use_other_neu: false,
             use_other_kap: false,
+            use_other_screening: false,
             use_other_surface_pt: false,
             use_other_overshooting_scheme: false,
             use_other_momentum: false,

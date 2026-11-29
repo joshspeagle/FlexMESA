@@ -456,7 +456,7 @@
     },
     "infrastructure_lines": {
       "rust_bridge_testing_bench": 23032,
-      "python_testing_bench": 26610
+      "python_testing_bench": 26683
     }
   },
   "numerics": {
@@ -1276,14 +1276,14 @@
     "unlinked_locations": []
   },
   "test_taxonomy": {
-    "total_files": 349,
-    "total_tests": 2154,
+    "total_files": 350,
+    "total_tests": 2169,
     "by_kind": {
       "oracle": {
         "files": 134
       },
       "invariant": {
-        "files": 213
+        "files": 214
       },
       "regression": {
         "files": 2
@@ -1295,8 +1295,8 @@
         "tests": 1255
       },
       "python": {
-        "files": 105,
-        "tests": 899
+        "files": 106,
+        "tests": 914
       }
     },
     "mislabeled_count": 2,
@@ -1678,10 +1678,10 @@
       {
         "module": "tooling",
         "oracle_files": 2,
-        "invariant_files": 45,
+        "invariant_files": 46,
         "regression_files": 1,
-        "total_files": 48,
-        "total_tests": 486,
+        "total_files": 49,
+        "total_tests": 501,
         "mislabeled_files": 0,
         "mapped_routines": 0,
         "listed_oracle_routines": 0,
@@ -2033,6 +2033,16 @@
       {
         "number": 775,
         "title": "audit: G1, every captured GYRE and ADIPLS call bit-identical to MESA 26.4.1 (stream G)",
+        "draft": false
+      },
+      {
+        "number": 801,
+        "title": "trace: add flexmesa trace bisect to find the first model that differs from MESA",
+        "draft": false
+      },
+      {
+        "number": 803,
+        "title": "evidence: commit the double_bh recycled-omega taps behind DECISIONS #83",
         "draft": false
       }
     ],
@@ -4773,6 +4783,19 @@
     {
       "date_utc": "2026-11-29",
       "commit": "bbc0b101",
+      "event": "main merge",
+      "engine_ported_pct": "31.1",
+      "all_verified_pct": "1.1",
+      "cases_passing": "74",
+      "rust_cov_pct": "77.0",
+      "python_cov_pct": "87.8",
+      "closed_140": "35",
+      "total_140": "56",
+      "deferred_169": "104"
+    },
+    {
+      "date_utc": "2026-11-29",
+      "commit": "9ab645f1",
       "event": "main merge",
       "engine_ported_pct": "31.1",
       "all_verified_pct": "1.1",

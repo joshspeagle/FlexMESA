@@ -343,6 +343,16 @@
       "number": 775,
       "title": "audit: G1, every captured GYRE and ADIPLS call bit-identical to MESA 26.4.1 (stream G)",
       "draft": false
+    },
+    {
+      "number": 801,
+      "title": "trace: add flexmesa trace bisect to find the first model that differs from MESA",
+      "draft": false
+    },
+    {
+      "number": 803,
+      "title": "evidence: commit the double_bh recycled-omega taps behind DECISIONS #83",
+      "draft": false
     }
   ],
   "deferred_169": [

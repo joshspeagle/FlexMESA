@@ -3525,7 +3525,7 @@ pub struct PyBinaryExtrasAdapter {
     py_obj: Py<PyAny>,
     startup_method: Option<&'static str>,
     after_evolve_method: Option<&'static str>,
-    has_other_wind_cgs: bool,
+    has_other_wind_msun_yr: bool,
     has_check_model: bool,
     has_finish_step: bool,
     has_extra_binary_history_columns: bool,
@@ -3557,7 +3557,7 @@ impl PyBinaryExtrasAdapter {
         Ok(Self {
             startup_method,
             after_evolve_method,
-            has_other_wind_cgs: b.hasattr("other_wind_cgs")?,
+            has_other_wind_msun_yr: b.hasattr("other_wind_msun_yr")?,
             has_check_model: b.hasattr("check_model")?,
             has_finish_step: b.hasattr("finish_step")?,
             has_extra_binary_history_columns: b
@@ -3688,14 +3688,14 @@ impl BinaryExtras for PyBinaryExtrasAdapter {
         })
     }
 
-    fn other_wind_cgs(
+    fn other_wind_msun_yr(
         &mut self,
         star: &StarModel,
         star_idx: usize,
         ignore_rlof_flag: bool,
     ) -> Result<Option<f64>, StarError> {
         self.state.take_pending_star_err()?;
-        if !self.has_other_wind_cgs {
+        if !self.has_other_wind_msun_yr {
             return Ok(None);
         }
         let case_dir = self.state.staged_dir_string();
@@ -3714,12 +3714,12 @@ impl BinaryExtras for PyBinaryExtrasAdapter {
                 .py_obj
                 .bind(py)
                 .call_method1(
-                    "other_wind_cgs",
+                    "other_wind_msun_yr",
                     (snap, star_idx, ignore_rlof_flag, l1, m1, r1, t1),
                 )
                 .map_err(|e| {
                     StarError::InvalidInput(format!(
-                        "other_wind_cgs: {}",
+                        "other_wind_msun_yr: {}",
                         format_py_err(py, &e)
                     ))
                 })?;

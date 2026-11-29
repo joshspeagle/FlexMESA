@@ -761,6 +761,17 @@ pub struct HydroAuxState {
     pub ft_rot: Vec<f64>,
     /// Logarithmic radius derivative $\partial f_{T,\mathrm{rot},k} / \partial \ln r_k$ (`d_ft_rot_dlnR`).
     pub d_ft_rot_dlnr: Vec<f64>,
+    /// $\partial f_{P,\mathrm{rot},k} / \partial |\omega/\omega_{\mathrm{crit}}|_k$,
+    /// the `fp_rot(k)% d1Array(i_w_div_wc_00)` partial that `eval_fp_ft`
+    /// sets only with `w_div_wc_flag` (`star/private/hydro_rotation.f90:799-804`);
+    /// zero otherwise.
+    #[serde(default)]
+    pub d_fp_rot_dw_div_wc: Vec<f64>,
+    /// $\partial f_{T,\mathrm{rot},k} / \partial |\omega/\omega_{\mathrm{crit}}|_k$
+    /// (`ft_rot(k)% d1Array(i_w_div_wc_00)`, `hydro_rotation.f90:799-804`);
+    /// zero without `w_div_wc_flag`.
+    #[serde(default)]
+    pub d_ft_rot_dw_div_wc: Vec<f64>,
     /// Face specific moment of inertia $i_{\mathrm{rot},k}$ in $\mathrm{cm^2}$ (`i_rot`).
     pub i_rot: Vec<f64>,
     /// Logarithmic radius derivative $\partial i_{\mathrm{rot},k} / \partial \ln r_k$ (`d_i_rot_dlnR`).
@@ -837,6 +848,17 @@ pub struct HydroAuxState {
     pub rsp: crate::rsp_def::RspState,
     /// Previous-step rotational angular velocity $\Omega_{\mathrm{old},k}$ (`omega_old`).
     pub omega_old: Vec<f64>,
+    /// The two `omega` storages that upstream's remesh alternates between
+    /// (the star's own and `other_star_info`'s), at their allocated capacity
+    /// ([`crate::recycled_omega`], `star/private/adjust_mesh.f90:302-319`,
+    /// `star/private/alloc.f90:1444-1460`). `adjust1_omega` reads
+    /// `s% omega(k)` in the tidal blend before it sets it
+    /// (`star/private/mesh_adjust.f90:2101-2103`). A retry neither remeshes
+    /// nor swaps (`star/private/evolve.f90:2176-2277`), so this is kept out
+    /// of [`crate::PrimaryStateBuffer`] and of `restore_from_old`; photos do
+    /// not carry `other_star_info` either. See `DECISIONS #83`.
+    #[serde(skip)]
+    pub remesh_omega_storage: crate::recycled_omega::RecycledOmegaStorage,
     /// Previous-step specific angular momentum $j_{\mathrm{rot,old},k}$ (`j_rot_old`).
     pub j_rot_old: Vec<f64>,
     /// Previous-step mass-change heating rate $\epsilon_{\dot{M},\mathrm{old},k}$ for step retry.
@@ -997,6 +1019,8 @@ impl HydroAuxState {
             d_fp_rot_dlnr: vec![0.0; nz],
             ft_rot: vec![1.0; nz],
             d_ft_rot_dlnr: vec![0.0; nz],
+            d_fp_rot_dw_div_wc: vec![0.0; nz],
+            d_ft_rot_dw_div_wc: vec![0.0; nz],
             i_rot: vec![0.0; nz],
             d_i_rot_dlnr: vec![0.0; nz],
             tidal_deformation: None,
@@ -1029,6 +1053,7 @@ impl HydroAuxState {
             dln_peos_dxa_for_partials: vec![0.0; nz * species],
             rsp: crate::rsp_def::RspState::new(nz),
             omega_old: vec![0.0; nz],
+            remesh_omega_storage: crate::recycled_omega::RecycledOmegaStorage::default(),
             j_rot_old: vec![0.0; nz],
             eps_mdot_old: vec![0.0; nz],
             opacity_start_surf: 0.0,
@@ -1106,6 +1131,8 @@ impl HydroAuxState {
             &mut self.w_div_wc,
             &mut self.d_fp_rot_dlnr,
             &mut self.d_ft_rot_dlnr,
+            &mut self.d_fp_rot_dw_div_wc,
+            &mut self.d_ft_rot_dw_div_wc,
             &mut self.i_rot,
             &mut self.d_i_rot_dlnr,
             &mut self.am_nu_non_rot,

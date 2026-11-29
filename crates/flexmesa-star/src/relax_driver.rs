@@ -367,7 +367,10 @@ pub(crate) fn turn_off_winds(model: &mut StarModel) {
 fn refresh_after_accepted_step(model: &mut StarModel) -> Result<(), StarError> {
     model.mstar_start = model.mstar;
     model.sync_mesh_and_pack()?;
-    crate::hydro_vars::set_hydro_vars(model, false, false)?;
+    // This refresh has no upstream counterpart (#761), so it leaves the
+    // rotation information as the step left it: a `set_rotation_info` here
+    // would move `i_rot` and `omega` with a tidal deformation hook.
+    crate::hydro_vars::set_hydro_vars_keep_rotation_info(model)?;
     crate::struct_burn_mix::refresh_mixing_state(model, model.dt, &[])?;
     model.save_start_values()?;
     crate::evolve_support::snapshot_step_start_extras(model);

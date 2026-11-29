@@ -758,7 +758,11 @@ fn test_before_do_mesh_start_of_step_info_sets_total_angular_momentum_old_from_p
     let denom = f64::from(u32::try_from(model.nz - 1).expect("nz"));
     for (k, om) in model.omega.iter_mut().enumerate() {
         let frac = f64::from(u32::try_from(k).expect("k")) / denom;
-        *om = 1.2e-4 * (1.0 + 1.5 * frac);
+        // The scale only has to make the remesh change the total J, which
+        // the precondition below checks: with 1.2e-4 the remap conserved it
+        // to the bit once the step's rotation refreshes followed upstream
+        // (issue #782), so 1.21e-4 is used.
+        *om = 1.21e-4 * (1.0 + 1.5 * frac);
     }
     crate::hydro_rotation::use_xh_to_update_i_rot_and_j_rot(&mut model);
     set_hydro_vars(&mut model, false, false).expect("init hydro");

@@ -630,13 +630,7 @@ pub fn change_model_network_with_adjust(
     model.chem_id = new_chem_id;
     model.iso_names = new_iso_names;
     model.net_iso = new_net_iso;
-    model.layout = VarLayout::with_flags(
-        new_species,
-        model.controls.v_flag,
-        model.controls.u_flag,
-        model.controls.rsp2_flag,
-        model.controls.rti_flag,
-    );
+    model.layout = VarLayout::from_controls(new_species, &model.controls);
     model.xa.clone_from(&new_xa);
     model.xa_start = new_xa;
     model.xa_old = new_xa_old;

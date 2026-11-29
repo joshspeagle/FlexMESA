@@ -378,7 +378,39 @@ pub fn eval_k_div_t_radiative(
     r_phot: f64,
     separation: f64,
 ) -> f64 {
-    let q = m_companion / m_star.max(1.0e-30);
+    eval_k_div_t_radiative_q(
+        m_star,
+        m_companion / m_star.max(1.0e-30),
+        r_phot,
+        separation,
+    )
+}
+
+/// The mass ratio that upstream's tidal routines use for one component:
+/// `qratio = b% m(b% a_i) / b% m(b% d_i)`, and `qratio = 1d0/qratio` for the
+/// accretor (`binary/private/binary_tides.f90:66-72, 406-414`,
+/// `binary/private/binary_edot.f90:160-168`). For the accretor this is
+/// `1/(m_a/m_d)`, which can differ from `m_d/m_a` in the last bit.
+#[must_use]
+pub fn upstream_tidal_qratio(m_donor: f64, m_accretor: f64, is_donor: bool) -> f64 {
+    let q = m_accretor / m_donor;
+    if is_donor {
+        q
+    } else {
+        1.0 / q
+    }
+}
+
+/// [`eval_k_div_t_radiative`] with the mass ratio `q` (companion over this
+/// star) as upstream computes it in `k_div_T`
+/// (`binary/private/binary_tides.f90:406-414`).
+#[must_use]
+pub fn eval_k_div_t_radiative_q(
+    m_star: f64,
+    q: f64,
+    r_phot: f64,
+    separation: f64,
+) -> f64 {
     let mut k_div_t = 1.9782e4
         * (m_star * r_phot * r_phot / pow5(separation) / (MSUN / pow3(RSUN)))
             .sqrt();
@@ -422,10 +454,37 @@ pub fn eval_edot_tidal_hut(
     period: f64,
     f_tid: f64,
 ) -> f64 {
+    eval_edot_tidal_hut_q(
+        k_div_t,
+        m_companion / m_star.max(1.0e-30),
+        r_phot,
+        separation,
+        eccentricity,
+        omega_star,
+        period,
+        f_tid,
+    )
+}
+
+/// [`eval_edot_tidal_hut`] with the mass ratio `qratio` as upstream forms
+/// it in `edot_tidal_Hut` (`binary/private/binary_edot.f90:160-168`):
+/// `b% m(b% a_i)/b% m(b% d_i)` for the donor and its reciprocal for the
+/// accretor ([`upstream_tidal_qratio`]).
+#[allow(clippy::too_many_arguments)]
+#[must_use]
+pub fn eval_edot_tidal_hut_q(
+    k_div_t: f64,
+    qratio: f64,
+    r_phot: f64,
+    separation: f64,
+    eccentricity: f64,
+    omega_star: f64,
+    period: f64,
+    f_tid: f64,
+) -> f64 {
     if eccentricity <= 0.0 {
         return 0.0;
     }
-    let qratio = m_companion / m_star.max(1.0e-30);
     let omega_sync = 2.0 * PI / period;
     let one_m_e2 = 1.0 - pow2(eccentricity);
     let mut edot_tidal = -27.0

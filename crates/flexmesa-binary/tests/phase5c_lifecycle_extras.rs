@@ -10,7 +10,7 @@
 use flexmesa_binary::{
     BinaryExtras, BinaryExtrasAction, BinaryInlistControls, BinarySystem,
 };
-use flexmesa_const::{MSUN, SECYER};
+use flexmesa_const::SECYER;
 use flexmesa_star::{
     apply_step_pre_physics, compute_convection_sigmas, do_struct_burn_mix,
     load_zams_model, set_hydro_vars, set_rotation_info, solve_henyey_step,
@@ -230,7 +230,7 @@ struct FixedWindAndTerminateExtras {
 }
 
 impl BinaryExtras for FixedWindAndTerminateExtras {
-    fn other_wind_cgs(
+    fn other_wind_msun_yr(
         &mut self,
         _star: &StarModel,
         _star_idx: usize,
@@ -240,7 +240,7 @@ impl BinaryExtras for FixedWindAndTerminateExtras {
         if ignore_rlof_flag {
             return Ok(Some(0.0));
         }
-        Ok(Some(-self.wind_msun_yr * (MSUN / SECYER)))
+        Ok(Some(-self.wind_msun_yr))
     }
 
     fn finish_step(&mut self, bin: &mut BinarySystem) -> BinaryExtrasAction {

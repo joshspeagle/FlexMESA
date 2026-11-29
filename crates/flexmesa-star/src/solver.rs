@@ -150,6 +150,14 @@ fn build_xh_start_buffer(model: &StarModel) -> Vec<f64> {
                     || model.aux.alpha_rti.get(k).copied().unwrap_or(0.0),
                 );
         }
+        // `xh_start(i_w_div_wc,k)` is copied from `xh` in `save_start_values`
+        // (`star/private/struct_burn_mix.f90:336-340`).
+        if let Some(iwc) = layout.i_w_div_wc {
+            buf[base + iwc] =
+                model.xh_start.get(base + iwc).copied().unwrap_or_else(|| {
+                    model.aux.w_div_wc.get(k).copied().unwrap_or(0.0)
+                });
+        }
     }
     buf
 }

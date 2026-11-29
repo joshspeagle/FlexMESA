@@ -106,6 +106,7 @@ impl Default for StarControls {
             v_flag: false,
             u_flag: false,
             rotation_flag: false,
+            w_div_wc_flag: false,
             d_omega_flag: false,
             am_nu_rot_flag: false,
             rsp_flag: false,

@@ -417,6 +417,14 @@ impl StarModel {
             if let Some(ia) = self.layout.i_alpha_rti {
                 self.xh[base + ia] = self.aux.alpha_rti[k].max(0.0);
             }
+            // `s% xh(s% i_w_div_wc,:s% nz) = s% w_div_w_crit_roche(:s% nz)`
+            // before `save_start_values` (`star/private/struct_burn_mix.f90:150-152`).
+            // `unpack_xh` leaves `w_div_wc` alone: only `set_vars_for_solver`
+            // reads the slot back (`star/private/solver_support.f90:1276-1293`).
+            if let Some(iwc) = self.layout.i_w_div_wc {
+                self.xh[base + iwc] =
+                    self.aux.w_div_wc.get(k).copied().unwrap_or(0.0);
+            }
         }
     }
 

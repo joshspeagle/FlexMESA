@@ -54,7 +54,7 @@ class DoubleBhBinaryExtras:
     missing one raises `KeyError` instead of being substituted.
     """
 
-    def other_wind_cgs(
+    def other_wind_msun_yr(
         self,
         star_state: dict[str, Any],
         _star_idx: int,
@@ -80,8 +80,8 @@ class DoubleBhBinaryExtras:
             t_surf: `Tsurf` argument (K).
 
         Returns:
-            Signed wind rate in g s^-1 (`-w*Msun/secyer`, where `w >= 0` is
-            upstream's result in Msun yr^-1).
+            Signed wind rate in Msun yr^-1 (`-w`, where `w >= 0` is
+            upstream's result).
         """
         lsun = constants.LSUN
         msun = constants.MSUN
@@ -171,9 +171,12 @@ class DoubleBhBinaryExtras:
                 alfa = (xs - 0.4) / 0.3
             w = alfa * vink_wind + (1.0 - alfa) * hamann_wind
 
-        # Msun/yr to g/s as `star/private/winds.f90:189` (`wind*Msun/secyer`);
-        # the adapter contract is a signed rate (mass loss negative).
-        return -(w * msun / constants.SECYER)
+        # Upstream's `other_wind` returns `w` in Msun/yr and `set_mdot`
+        # converts it once, `wind*Msun/secyer`
+        # (`star/private/winds.f90:186-189`). The adapter contract is a
+        # signed rate (mass loss negative) in Msun/yr, so no g/s round trip
+        # changes the last bit.
+        return -w
 
     def finish_step(
         self, state: dict[str, Any]

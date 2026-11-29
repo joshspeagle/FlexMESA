@@ -166,15 +166,19 @@ pub fn do_uface_and_pface(model: &mut StarModel) -> Result<(), StarError> {
         let cs_l_ad = (gamma1_l_ad * p_l_ad / rho_l_ad).sqrt();
         let cs_r_ad = (gamma1_r_ad * p_r_ad / rho_r_ad).sqrt();
 
-        let fp_k = if model.controls.rotation_flag
-            && model.controls.use_gravity_rotation_correction
-        {
-            model.aux.fp_rot.get(k).copied().unwrap_or(1.0)
+        let rot_grav = model.controls.rotation_flag
+            && model.controls.use_gravity_rotation_correction;
+        let dpdm_grav = if rot_grav {
+            // `get_G`: `G = cgrav*fp_rot(k)` with `fp_rot` an
+            // `auto_diff_real_star_order1`, carrying its `lnR_00` partial
+            // (tidal blend) and, with `w_div_wc_flag`, its `i_w_div_wc_00`
+            // partial (`star/private/hydro_riemann.f90:305-314, 372`).
+            let fp_k = crate::hydro_rotation::wrap_fp_rot_00(model, k);
+            -(model.cgrav[k] * fp_k * model.m_grav[k]) / (r2_ad * area_ad)
         } else {
-            1.0
+            let fp_k = 1.0;
+            -(model.cgrav[k] * fp_k * model.m_grav[k]) / (r2_ad * area_ad)
         };
-        let dpdm_grav =
-            -(model.cgrav[k] * fp_k * model.m_grav[k]) / (r2_ad * area_ad);
         let p_l_star = p_l_ad + dpdm_grav * (0.5 * model.dm[k]);
         let p_r_star = p_r_ad - dpdm_grav * (0.5 * model.dm[k - 1]);
 

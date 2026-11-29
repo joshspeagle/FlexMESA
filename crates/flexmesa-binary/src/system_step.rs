@@ -1822,7 +1822,8 @@ impl BinarySystem {
     /// calls `star_ptr` (`:531`) only while `result == keep_going`, so `s`
     /// stays on star 1 when its check fails and moves to star 2 otherwise.
     /// When star 2 is the donor and its check fails, star 1 is not checked
-    /// here, and `s` is taken to be star 2, its value when star 1 passes.
+    /// here, and `s` is taken to be star 2, its value when star 1 passes
+    /// (the check-order departure, #850).
     fn eval_star_stopping_limits(
         &mut self,
         doing_first_model_of_run: bool,

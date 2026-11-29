@@ -272,33 +272,98 @@ class MakeCoWdStarExtras:
             return ("keep_going", updates)
         return "keep_going"
 
-    def extras_finish_step(self, state: dict[str, Any]) -> str:
-        """Scan part-2 envelope cut and require `#153` when triggered
-        (`:181-224`).
+    def extras_finish_step(self, state: dict[str, Any]) -> str | dict[str, Any]:
+        """Find the part-2 envelope cut and request
+        `star_remove_surface_at_cell_k` (`:181-224`).
+
+        The cut is the first cell, scanning outward from the outermost cell
+        with `X > he_core_boundary_h1_fraction`, whose mass coordinate
+        exceeds that cell's by `x_ctrl(1)` $M_\\odot$. The adapter runs the
+        removal when the hook returns, before the step's history is written.
+
+        Args:
+            state: Star snapshot with `x_integer_ctrl`, `x_ctrl`, `nz`, `x`
+                (`s% X`, shape `(nz,)`), `m` (shape `(nz,)`, g), and
+                `he_core_boundary_h1_fraction`.
+
+        Returns:
+            `"keep_going"`, or a dict whose `remove_surface_at_cell_k` is the
+            1-based cell passed to `star_remove_surface_at_cell_k` (`:207`).
         """
         if int(state["x_integer_ctrl"][0]) == 2:
             h_env_limit = float(state["x_ctrl"][0])
             if not (self._lxtra1 or self._lxtra2):
-                nz = int(state["nz"])
-                x_h1 = state["x_h1"]
-                m_arr = state["m"]
-                h1_bdy = float(state["he_core_boundary_h1_fraction"])
-                kbot = 0
-                bottom_mass = 0.0
-                for k in range(nz - 1, -1, -1):
-                    if float(x_h1[k]) > h1_bdy:
-                        bottom_mass = float(m_arr[k])
-                        kbot = k
-                        break
-                for k in range(kbot, -1, -1):
-                    if (
-                        float(m_arr[k])
-                        > bottom_mass + h_env_limit * constants.MSUN
-                    ):
-                        raise NotImplementedError(
-                            "make_co_wd: extras_finish_step calls "
-                            f"star_remove_surface_at_cell_k at 1-based cell "
-                            f"{k + 1} (:207), which flexmesa-star does not "
-                            "implement (#153)"
-                        )
+                k_cut = make_co_wd_envelope_cut_cell(
+                    state["x"],
+                    state["m"],
+                    int(state["nz"]),
+                    float(state["he_core_boundary_h1_fraction"]),
+                    h_env_limit,
+                )
+                if k_cut is not None:
+                    # `write(*,2) 'call star_remove_surface_at_cell_k', k,
+                    # s% m(k)/Msun` (`:205`).
+                    m_k = float(state["m"][k_cut - 1]) / constants.MSUN
+                    print(f"call star_remove_surface_at_cell_k {k_cut} {m_k}")
+                    self._lxtra1 = True
+                    return {
+                        "action": "keep_going",
+                        "remove_surface_at_cell_k": k_cut,
+                    }
         return "keep_going"
+
+
+def make_co_wd_envelope_cut_cell(
+    x_h: Sequence[float],
+    m: Sequence[float],
+    nz: int,
+    he_core_boundary_h1_fraction: float,
+    h_env_limit: float,
+) -> int | None:
+    """Locate the envelope cut of
+    `star/test_suite/make_co_wd/src/run_star_extras.f90:191-218`.
+
+    Scans inward-to-outward (`k = nz, ..., 1`) for the first cell with
+    `X(k) > he_core_boundary_h1_fraction`, taking its mass as
+    `bottom_mass` (`kbot = 1` and `bottom_mass` unset when none does, as
+    upstream), then outward from `kbot` for the first cell with
+    `m(k) > bottom_mass + h_env_limit*Msun`.
+
+    Args:
+        x_h: Hydrogen mass fraction `s% X`, shape `(nz,)`, surface first.
+        m: Enclosed mass `s% m`, shape `(nz,)`, in g.
+        nz: Number of cells.
+        he_core_boundary_h1_fraction: Hydrogen fraction that bounds the He
+            core.
+        h_env_limit: Hydrogen envelope mass to keep, `x_ctrl(1)`, in
+            $M_\\odot$.
+
+    Returns:
+        The 1-based cell `k` passed to `star_remove_surface_at_cell_k`, or
+        `None` when no cell satisfies the mass condition.
+
+    Raises:
+        ValueError: When no cell has `X(k) > he_core_boundary_h1_fraction`:
+            upstream then compares `m(k)` with `bottom_mass` (`:204`), which
+            is declared at `:183` and set only inside the loop at
+            `:196-202`, so it has no defined value (`DECISIONS #43`;
+            deferred issue `#810`).
+    """
+    kbot = 1
+    bottom_mass: float | None = None
+    for k in range(nz, 0, -1):
+        if float(x_h[k - 1]) > he_core_boundary_h1_fraction:
+            bottom_mass = float(m[k - 1])
+            kbot = k
+            break
+    if bottom_mass is None:
+        raise ValueError(
+            "make_co_wd: no cell has X > he_core_boundary_h1_fraction, so "
+            "upstream's bottom_mass is unset "
+            "(star/test_suite/make_co_wd/src/run_star_extras.f90:183, "
+            "196-204; DECISIONS #43; deferred issue #810)"
+        )
+    for k in range(kbot, 0, -1):
+        if float(m[k - 1]) > bottom_mass + h_env_limit * constants.MSUN:
+            return k
+    return None

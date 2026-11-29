@@ -800,6 +800,10 @@ fn test_do1_riemann_momentum_eqn_uses_m_not_m_grav_and_time_centered_area() {
     m.lnd[1] += 0.01;
     m.ln_r[1] += 0.01;
     m.u[1] += 5.0e3;
+    // The solver moves `u` and its accumulated correction together
+    // (`s% dxh_u(k) = s% solver_dx(i_u,k)`, `solver_support.f90:1246`), and
+    // `dudt_actual = dxh_u/dt` (`hydro_riemann.f90:166-168`).
+    m.aux.dxh_u = m.u.iter().zip(&m.u_start).map(|(u, us)| u - us).collect();
     sync_ideal_gas_eos(&mut m);
     do_uface_and_pface(&mut m).expect("do_uface_and_pface");
 
@@ -852,6 +856,7 @@ fn test_do1_riemann_momentum_eqn_uses_m_not_m_grav_and_time_centered_area() {
                 mp.ln_r[k_var] += sgn * step;
             } else {
                 mp.u[k_var] += sgn * step;
+                mp.aux.dxh_u[k_var] += sgn * step;
             }
             sync_ideal_gas_eos(&mut mp);
             do_uface_and_pface(&mut mp).expect("fd uface_pface");

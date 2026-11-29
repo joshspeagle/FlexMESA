@@ -200,11 +200,15 @@ pub fn do_relax_to_star_cut(
 
     // State that upstream keeps in `s` across `load_zams_model`.
     // `other_star_info` is nullified only when the star is created
-    // (`star/private/init.f90:265`); `load_zams_model` allocates new arrays
-    // for `s` and leaves it alone, so the next remesh still receives the
-    // array the last remesh before the cut stored (`adjust_mesh.f90:306-319`,
-    // `DECISIONS #83`).
-    new.aux.remesh_omega_buffer = model.aux.remesh_omega_buffer.take();
+    // (`star/private/init.f90:265`); `load_zams_model` allocates new,
+    // uninitialised arrays for `s` and leaves it alone, so the next remesh
+    // still receives the storage the last remesh before the cut kept
+    // (`adjust_mesh.f90:302-319`, `DECISIONS #83`).
+    new.aux.remesh_omega_storage =
+        std::mem::take(&mut model.aux.remesh_omega_storage);
+    new.aux
+        .remesh_omega_storage
+        .mark_fresh_load(model.nz, new.nz);
     new.eos_config = model.eos_config;
     new.kap_config = model.kap_config.clone();
     new.star_age = model.star_age;
@@ -418,12 +422,13 @@ mod tests {
     }
 
     /// `load_zams_model` leaves `other_star_info` alone (it is nullified only
-    /// when the star is created, `star/private/init.f90:265`), so the array
-    /// the last remesh before the cut stored is still what the next remesh
-    /// reads (`DECISIONS #83`). With remeshing off during the relaxes, it
-    /// comes through the cut unchanged.
+    /// when the star is created, `star/private/init.f90:265`) and allocates
+    /// new, uninitialised arrays for the star (`alloc.f90:414-420`), so the
+    /// recycled storage comes through the cut unchanged and the star's own
+    /// storage is fresh (`DECISIONS #83`). Remeshing is off during the
+    /// relaxes, so nothing swaps them.
     #[test]
-    fn cut_keeps_the_recycled_omega_storage() {
+    fn cut_keeps_the_recycled_storage_and_marks_the_star_storage_fresh() {
         let mut model = graded_zams_model();
         model.controls.okay_to_remesh = false;
         prepare_new_model_for_relax(&mut model, &mut DefaultStarExtras)
@@ -431,7 +436,12 @@ mod tests {
         let held: Vec<f64> = (0..model.nz)
             .map(|k| 1.0e-6 * (1.0 + f64::from(u32::try_from(k).expect("k"))))
             .collect();
-        model.aux.remesh_omega_buffer = Some(held.clone());
+        let nz_before = model.nz;
+        let spare = crate::recycled_omega::OmegaStorage::from_values(held);
+        model
+            .aux
+            .remesh_omega_storage
+            .set_spare(Some(spare.clone()));
         do_relax_to_star_cut(
             &mut model,
             300,
@@ -442,7 +452,14 @@ mod tests {
             &mut DefaultStarExtras,
         )
         .expect("composition-only cut");
-        assert_eq!(model.aux.remesh_omega_buffer.as_deref(), Some(&held[..]));
+        let st = &model.aux.remesh_omega_storage;
+        assert_eq!(st.spare(), Some(&spare));
+        let active = st.active().expect("fresh star storage");
+        assert_eq!(active.written(), 0);
+        assert_eq!(
+            active.capacity(),
+            nz_before.max(model.nz) + crate::recycled_omega::NZ_ALLOC_EXTRA
+        );
     }
 
     #[test]

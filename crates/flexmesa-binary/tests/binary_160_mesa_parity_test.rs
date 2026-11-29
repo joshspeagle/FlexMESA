@@ -672,7 +672,7 @@ fn tidal_deformation_attaches_before_initial_orbit_sync_and_premix_runs() {
         let cfg = flexmesa_star::MeshFunctionConfig::from_controls(&s.controls);
         flexmesa_star::do_adjust_mesh(&mut s, &cfg)
             .expect("first remesh before the binary");
-        assert!(s.aux.remesh_omega_buffer.is_some());
+        assert!(s.aux.remesh_omega_storage.spare().is_some());
         s
     };
     let s1 = make_star(5.0);

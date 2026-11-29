@@ -1278,9 +1278,14 @@ pub(crate) fn remesh_split_merge_with(
             );
             // `update1_i_rot_from_xh` blends with `s% omega(k)` before it is
             // set (`adjust_mesh_split_merge.f90:171-172`).
+            // Past the starting mesh upstream reads the tail of the star's
+            // storage, or memory `reallocate_star_info_arrays` added; that is
+            // an explicit error with a hook attached (`DECISIONS #83`).
+            let held = omega_at_start.get(k).copied();
             model.omega[k] = crate::mesh_remap::omega_read_by_i_rot_blend(
                 model,
-                Some(&omega_at_start),
+                held,
+                crate::mesh_remap::OmegaReadSite::SplitMergeTail,
                 k,
             )?;
             crate::hydro_rotation::update1_i_rot_from_xh(model, k);

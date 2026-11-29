@@ -148,6 +148,7 @@ pub(crate) mod relax_driver;
 pub mod relax_entropy;
 pub(crate) mod relax_mass_comp;
 pub mod remove_center;
+pub mod recycled_omega;
 pub mod remove_surface_cut;
 pub(crate) mod replay_tap;
 pub mod report_utils;

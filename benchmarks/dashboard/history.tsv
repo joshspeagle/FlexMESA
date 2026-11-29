@@ -146,3 +146,4 @@ date_utc	commit	event	engine_ported_pct	all_verified_pct	cases_passing	rust_cov_
 2026-11-28	cd468dbb	main merge	31.1	1.1	63	77.0	87.8	35	56	103
 2026-11-28	a72705b9	main merge	31.1	1.1	63	77.0	87.8	35	56	103
 2026-11-28	c05f636d	main merge	31.1	1.1	74	77.0	87.8	35	56	103
+2026-11-29	54069983	main merge	31.1	1.1	74	77.0	87.8	35	56	104

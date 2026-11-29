@@ -21,7 +21,7 @@
         "verified_total": 5640,
         "pct_ported": 35.6,
         "pct_verified": 4.7,
-        "rust_lines": 116622,
+        "rust_lines": 116678,
         "python_jax_lines": 3985
       },
       {
@@ -55,7 +55,7 @@
         "verified_total": 0,
         "pct_ported": 18.7,
         "pct_verified": 0.0,
-        "rust_lines": 14867,
+        "rust_lines": 14878,
         "python_jax_lines": 1244
       },
       {
@@ -456,7 +456,7 @@
     },
     "infrastructure_lines": {
       "rust_bridge_testing_bench": 23032,
-      "python_testing_bench": 26609
+      "python_testing_bench": 26610
     }
   },
   "numerics": {
@@ -1276,14 +1276,14 @@
     "unlinked_locations": []
   },
   "test_taxonomy": {
-    "total_files": 346,
-    "total_tests": 2141,
+    "total_files": 347,
+    "total_tests": 2142,
     "by_kind": {
       "oracle": {
         "files": 134
       },
       "invariant": {
-        "files": 210
+        "files": 211
       },
       "regression": {
         "files": 2
@@ -1291,8 +1291,8 @@
     },
     "by_language": {
       "rust": {
-        "files": 241,
-        "tests": 1242
+        "files": 242,
+        "tests": 1243
       },
       "python": {
         "files": 105,
@@ -1402,10 +1402,10 @@
       {
         "module": "binary",
         "oracle_files": 5,
-        "invariant_files": 15,
+        "invariant_files": 16,
         "regression_files": 0,
-        "total_files": 20,
-        "total_tests": 104,
+        "total_files": 21,
+        "total_tests": 105,
         "mislabeled_files": 0,
         "mapped_routines": 116,
         "listed_oracle_routines": 0,
@@ -2038,6 +2038,11 @@
       {
         "number": 792,
         "title": "star/binary: rotation and tidal departures from double_bh and high_rot_darkening, with the w_div_wc port (A-rotation)",
+        "draft": false
+      },
+      {
+        "number": 797,
+        "title": "star/binary: recompute q, m, dm and dm_bar at the start of every part1 try (tzo)",
         "draft": false
       }
     ],
@@ -2861,6 +2866,14 @@
       {
         "number": 755,
         "title": "[Deferred bug] num: NEWUOA returns X from an unset XOPT when MAXFUN < NPT",
+        "state": "open",
+        "kind": "upstream-bug",
+        "parity_pending": false,
+        "needs_confirmation": false
+      },
+      {
+        "number": 796,
+        "title": "[Deferred bug] star: adjust1_omega reads the recycled other_star_info omega array (and fresh memory at the first remesh) in the tidal i_rot blend",
         "state": "open",
         "kind": "upstream-bug",
         "parity_pending": false,
@@ -4753,6 +4766,19 @@
       "closed_140": "35",
       "total_140": "56",
       "deferred_169": "103"
+    },
+    {
+      "date_utc": "2026-11-29",
+      "commit": "54069983",
+      "event": "main merge",
+      "engine_ported_pct": "31.1",
+      "all_verified_pct": "1.1",
+      "cases_passing": "74",
+      "rust_cov_pct": "77.0",
+      "python_cov_pct": "87.8",
+      "closed_140": "35",
+      "total_140": "56",
+      "deferred_169": "104"
     }
   ]
 }

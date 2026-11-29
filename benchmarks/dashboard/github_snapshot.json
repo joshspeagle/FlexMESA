@@ -348,6 +348,11 @@
       "number": 792,
       "title": "star/binary: rotation and tidal departures from double_bh and high_rot_darkening, with the w_div_wc port (A-rotation)",
       "draft": false
+    },
+    {
+      "number": 797,
+      "title": "star/binary: recompute q, m, dm and dm_bar at the start of every part1 try (tzo)",
+      "draft": false
     }
   ],
   "deferred_169": [
@@ -1170,6 +1175,14 @@
     {
       "number": 755,
       "title": "[Deferred bug] num: NEWUOA returns X from an unset XOPT when MAXFUN < NPT",
+      "state": "open",
+      "kind": "upstream-bug",
+      "parity_pending": false,
+      "needs_confirmation": false
+    },
+    {
+      "number": 796,
+      "title": "[Deferred bug] star: adjust1_omega reads the recycled other_star_info omega array (and fresh memory at the first remesh) in the tidal i_rot blend",
       "state": "open",
       "kind": "upstream-bug",
       "parity_pending": false,

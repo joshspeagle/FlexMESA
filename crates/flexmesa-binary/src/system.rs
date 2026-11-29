@@ -218,7 +218,10 @@ pub struct BinarySystem {
     /// restores them, so they carry over between tries, retries and steps;
     /// the try-1 reset (`binary_mdot.f90:214-220`) clears only the bounds and
     /// flags. Not part of the step snapshot for that reason. `None` until
-    /// first assigned: upstream gives them no initial value.
+    /// first assigned: upstream gives them no initial value. Not saved in
+    /// photos either (`binary/private/binary_photos.f90` writes neither), so
+    /// a restart starts again from `None`.
+    #[serde(skip, default)]
     pub implicit_function_lo_hi: [Option<f64>; 2],
     /// Latched magnetic-braking flags `[star_1, star_2]`.
     pub using_jdot_mb: [bool; 2],
@@ -1081,7 +1084,9 @@ impl BinarySystem {
     pub(crate) fn maybe_switch_donor_at_step_start(
         &mut self,
     ) -> Result<(), StarError> {
-        if self.point_mass_i != 0 || self.ignore_rlof_flag {
+        // `set_donor_star` (`binary/private/binary_evolve.f90:207-252`) runs
+        // whatever `ignore_rlof_flag` is; only `keep_donor_fixed` stops it.
+        if self.point_mass_i != 0 {
             return Ok(());
         }
         let is_contact =

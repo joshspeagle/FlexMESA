@@ -1349,8 +1349,11 @@ impl BinarySystem {
                             self.restore_snapshot(&trial_snap)?;
                             self.change_factor = live_cf;
                             // The redo's `set_current_to_old` runs before the
-                            // switch, and the switched snapshot keeps it.
-                            self.apply_redo_rotation(&redo_end, false)?;
+                            // switch, and the switched snapshot keeps it. The
+                            // accretor's is skipped as upstream skips its
+                            // `star_prepare_to_redo`
+                            // (`run_binary_support.f90:597-598`).
+                            self.apply_redo_rotation(&redo_end, will_skip_acc)?;
                             redo_rotation_done = true;
                             let _ = self.swap_donor_and_accretor()?;
                             self.capture_snapshot_into(&mut trial_snap);
@@ -2202,34 +2205,21 @@ impl BinarySystem {
             (conv_d, opt_acc)
         };
         let dt_used = donor_conv.dt;
-        // `binary/private/binary_evolve.f90:266-317`: sync donor
-        // `component_mdot` and `mdot_system_wind` when `part2` (`iwind` /
+        // `binary/private/binary_evolve.f90:266-270`: sync each star's
+        // `component_mdot` and intrinsic wind when `part2` (`iwind` /
         // `mdot_redo`) revised `mstar_dot`, leaving point-mass accretor
         // accounting from `adjust_mdots` untouched.
         if self.donor.mstar_dot.to_bits() != acct.component_mdot[0].to_bits() {
             let delta_d = self.donor.mstar_dot - acct.component_mdot[0];
             acct.mdot_wind_intrinsic[0] += delta_d;
             acct.component_mdot[0] = self.donor.mstar_dot;
-            acct.mdot_system_wind[0] = self.donor.mstar_dot - mtr
-                + acct.mdot_wind_transfer[1]
-                - acct.mdot_wind_transfer[0];
         }
         if !skip_accretor {
             if let BinaryCompanion::Star(ref s2) = self.companion {
-                // `binary/private/binary_evolve.f90:270, 308-310`: sync
-                // accretor accounting when `part2` revised `mstar_dot`.
                 if s2.mstar_dot.to_bits() != acct.component_mdot[1].to_bits() {
                     let delta_a = s2.mstar_dot - acct.component_mdot[1];
-                    let fixed_xfer = 1.0
-                        - self.controls.mass_transfer_alpha
-                        - self.controls.mass_transfer_beta
-                        - self.controls.mass_transfer_delta;
                     acct.mdot_wind_intrinsic[1] += delta_a;
                     acct.component_mdot[1] = s2.mstar_dot;
-                    acct.mdot_system_wind[1] = s2.mstar_dot
-                        + mtr * fixed_xfer
-                        + acct.mdot_wind_transfer[0]
-                        - acct.mdot_wind_transfer[1];
                 }
             }
         }
@@ -2624,6 +2614,10 @@ impl BinarySystem {
                 for k in 0..s.nz {
                     s.omega[k] = s.j_rot[k] / s.aux.i_rot[k];
                 }
+                // `star/private/evolve_support.f90:219`.
+                s.aux.step_hist.total_angular_momentum = Some(
+                    flexmesa_star::hydro_rotation::total_angular_momentum(s),
+                );
             }
         };
         redo(&mut self.donor, &end.omega_donor);

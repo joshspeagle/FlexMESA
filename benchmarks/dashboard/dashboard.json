@@ -21,7 +21,7 @@
         "verified_total": 5640,
         "pct_ported": 35.6,
         "pct_verified": 4.7,
-        "rust_lines": 118710,
+        "rust_lines": 119072,
         "python_jax_lines": 3985
       },
       {
@@ -123,7 +123,7 @@
         "verified_total": 0,
         "pct_ported": 0.0,
         "pct_verified": 0.0,
-        "rust_lines": 13129,
+        "rust_lines": 13178,
         "python_jax_lines": 728
       },
       {
@@ -140,7 +140,7 @@
         "verified_total": 0,
         "pct_ported": 0.0,
         "pct_verified": 0.0,
-        "rust_lines": 4851,
+        "rust_lines": 5153,
         "python_jax_lines": 1478
       },
       {
@@ -455,7 +455,7 @@
       "upstream_panel_modules": 46
     },
     "infrastructure_lines": {
-      "rust_bridge_testing_bench": 23240,
+      "rust_bridge_testing_bench": 23567,
       "python_testing_bench": 28061
     }
   },
@@ -641,12 +641,12 @@
     {
       "namelist": "star &controls",
       "upstream_scalars": 1444,
-      "matched_in_flexmesa": 1201,
-      "defaults_agree": 1201,
+      "matched_in_flexmesa": 1202,
+      "defaults_agree": 1202,
       "value_mismatch": 0,
       "disabled_limit_none": 0,
       "skipped_unparseable_rust": 17,
-      "unimplemented": 226
+      "unimplemented": 225
     },
     {
       "namelist": "star &star_job",
@@ -1276,14 +1276,14 @@
     "unlinked_locations": []
   },
   "test_taxonomy": {
-    "total_files": 355,
-    "total_tests": 2226,
+    "total_files": 358,
+    "total_tests": 2239,
     "by_kind": {
       "oracle": {
-        "files": 135
+        "files": 136
       },
       "invariant": {
-        "files": 218
+        "files": 220
       },
       "regression": {
         "files": 2
@@ -1291,12 +1291,12 @@
     },
     "by_language": {
       "rust": {
-        "files": 246,
-        "tests": 1262
+        "files": 248,
+        "tests": 1271
       },
       "python": {
-        "files": 109,
-        "tests": 964
+        "files": 110,
+        "tests": 968
       }
     },
     "mislabeled_count": 2,
@@ -1390,10 +1390,10 @@
       {
         "module": "star",
         "oracle_files": 40,
-        "invariant_files": 92,
+        "invariant_files": 93,
         "regression_files": 1,
-        "total_files": 133,
-        "total_tests": 809,
+        "total_files": 134,
+        "total_tests": 816,
         "mislabeled_files": 2,
         "mapped_routines": 1197,
         "listed_oracle_routines": 20,
@@ -1425,11 +1425,11 @@
       },
       {
         "module": "eos",
-        "oracle_files": 15,
+        "oracle_files": 16,
         "invariant_files": 6,
         "regression_files": 0,
-        "total_files": 21,
-        "total_tests": 81,
+        "total_files": 22,
+        "total_tests": 84,
         "mislabeled_files": 0,
         "mapped_routines": 108,
         "listed_oracle_routines": 30,
@@ -1450,10 +1450,10 @@
       {
         "module": "net",
         "oracle_files": 7,
-        "invariant_files": 6,
+        "invariant_files": 7,
         "regression_files": 0,
-        "total_files": 13,
-        "total_tests": 49,
+        "total_files": 14,
+        "total_tests": 52,
         "mislabeled_files": 0,
         "mapped_routines": 119,
         "listed_oracle_routines": 0,
@@ -2031,11 +2031,6 @@
     ],
     "open_pull_requests": [
       {
-        "number": 819,
-        "title": "star: other_screening and use_other_kap hooks; serve other_physics_hooks' extras",
-        "draft": false
-      },
-      {
         "number": 829,
         "title": "star: Riemann momentum dudt_actual from the accumulated solver correction dxh_u (pisn passes)",
         "draft": false
@@ -2046,8 +2041,8 @@
         "draft": false
       },
       {
-        "number": 832,
-        "title": "Engine batch 7: other_physics_hooks screening and opacity hooks, GIL release for Python extras (#819)",
+        "number": 834,
+        "title": "Engine batch 8: RSP LINA with Reference LAPACK DGEEV (#830), Riemann dxh_u (#829)",
         "draft": false
       }
     ],
@@ -4981,6 +4976,19 @@
     {
       "date_utc": "2026-11-29",
       "commit": "e01c8899",
+      "event": "main merge",
+      "engine_ported_pct": "31.1",
+      "all_verified_pct": "1.1",
+      "cases_passing": "75",
+      "rust_cov_pct": "77.0",
+      "python_cov_pct": "87.8",
+      "closed_140": "35",
+      "total_140": "56",
+      "deferred_169": "107"
+    },
+    {
+      "date_utc": "2026-11-29",
+      "commit": "cc392cec",
       "event": "main merge",
       "engine_ported_pct": "31.1",
       "all_verified_pct": "1.1",

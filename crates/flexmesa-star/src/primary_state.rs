@@ -564,6 +564,8 @@ pub struct PrimaryStateBuffer {
         Option<OtherAdjustMltGradtFractionHandle>,
     pub(crate) other_cgrav: Option<StarModelHookHandle>,
     pub(crate) other_alpha_mlt: Option<StarModelHookHandle>,
+    pub(crate) other_surface_pt:
+        Option<crate::hydro_state::OtherSurfacePtHandle>,
     pub(crate) extra_grav_if_nonzero: Option<Vec<StarAdOrder1>>,
 }
 
@@ -587,6 +589,7 @@ macro_rules! make_empty_buf {
             other_adjust_mlt_gradt_fraction: None,
             other_cgrav: None,
             other_alpha_mlt: None,
+            other_surface_pt: None,
             extra_grav_if_nonzero: None,
             model_number: 0,
             model_number_old: 0,
@@ -839,7 +842,8 @@ impl PrimaryStateBuffer {
                 other_overshooting_scheme,
                 other_adjust_mlt_gradt_fraction,
                 other_cgrav,
-                other_alpha_mlt
+                other_alpha_mlt,
+                other_surface_pt
             ]
         );
         let has_nonzero = a
@@ -1025,7 +1029,8 @@ impl PrimaryStateBuffer {
                     other_overshooting_scheme,
                     other_adjust_mlt_gradt_fraction,
                     other_cgrav,
-                    other_alpha_mlt
+                    other_alpha_mlt,
+                    other_surface_pt
                 ]
             );
             // A new try starts outside the solver (`prepare_for_new_try`,

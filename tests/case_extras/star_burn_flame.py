@@ -223,6 +223,22 @@ class ConductiveFlameStarExtras:
     `star/test_suite/conductive_flame/src/run_star_extras.f90:39-542`.
     """
 
+    upstream_routines: ClassVar[dict[str, str]] = {
+        "build_isothermal_ball": "other_build_initial_model",
+        "constant_surface_pt": "other_surface_pt",
+        "data_for_extra_history_columns": "extra_history_columns",
+        "data_for_extra_history_header_items": "extra_history_header_items",
+        "extras_after_evolve": "extras_after_evolve",
+        "extras_controls": "extras_controls",
+        "extras_finish_step": "extras_finish_step",
+        "extras_photo_read": "restart",
+        "extras_photo_write": "restart",
+        "extras_startup": "extras_startup",
+        "flame_properties": "extras_finish_step",
+        "how_many_extra_history_columns": "extra_history_columns",
+        "how_many_extra_history_header_items": "extra_history_header_items",
+    }
+
     def __init__(self) -> None:
         self.constant_ln_p = 0.0
         self.constant_ln_t = 0.0
@@ -232,17 +248,13 @@ class ConductiveFlameStarExtras:
         self.within_tolerance: bool | None = None
 
     def extras_controls(self, _state: dict[str, Any]) -> None:
-        """Fail loudly naming unexposed surface-PT and termination hooks
-        (`:201-238`).
+        """Register the hooks (`:201-238`). Upstream only sets procedure
+        pointers here; `use_other_surface_PT` and
+        `use_other_build_initial_model` come from the inlist
+        (`inlist_conductive_flame:63, 77`). `other_photo_read`/`write`
+        (`:214-215`) run only on a restart, where `extras_startup` raises.
         """
-        raise NotImplementedError(
-            "conductive_flame: extras_controls registers other_surface_PT "
-            "(:211, #161, unimplemented in hydro_brunt_surf / "
-            "inlist_inventory), other_photo_read/other_photo_write (:214-215, "
-            "#150), and custom t_xtra1 termination 'flame reached halfway "
-            "point' (:488-489, #231), which flexmesa-star StarExtras does not "
-            "expose"
-        )
+        return None
 
     def other_build_initial_model(self, ctx: Any) -> Any:
         """Build the heated isothermal carbon-oxygen ball
@@ -284,17 +296,20 @@ class ConductiveFlameStarExtras:
         dr = r0 / float(nz)
         ln_r = [float(_rust.safe_log(float(nz - k) * dr)) for k in range(nz)]
 
-        four_pi_third = 4.0 * math.pi / 3.0
+        # Upstream's left-to-right order (`:126, 131`):
+        # `4d0*pi*pow(dr,3d0)/3d0*rho_c/s% mstar`.
         dq = [0.0] * nz
         q = [0.0] * nz
-        dq[nz - 1] = four_pi_third * _rust.pow(dr, 3.0) * rho_c / mstar
+        dq[nz - 1] = 4.0 * math.pi * _rust.pow(dr, 3.0) / 3.0 * rho_c / mstar
         q[nz - 1] = dq[nz - 1]
         for k in range(nz - 2, -1, -1):
             rp = _rust.crmath_exp(ln_r[k])
             rm = _rust.crmath_exp(ln_r[k + 1])
             dq[k] = (
-                four_pi_third
+                4.0
+                * math.pi
                 * (_rust.pow(rp, 3.0) - _rust.pow(rm, 3.0))
+                / 3.0
                 * rho_c
                 / mstar
             )
@@ -323,8 +338,12 @@ class ConductiveFlameStarExtras:
             xmstar=mstar,
         )
 
-    def constant_surface_pt(self) -> dict[str, float]:
-        """Return fixed surface `(lnT, lnP)` and zero partials (`:152-182`)."""
+    def other_surface_pt(
+        self, _state: dict[str, Any], _skip_partials: bool
+    ) -> dict[str, float]:
+        """`constant_surface_PT`: fixed surface `(lnT, lnP)` from
+        `build_isothermal_ball` and zero partials (`:152-182`).
+        """
         return {
             "lnT_surf": self.constant_ln_t,
             "dlnT_dL": 0.0,
@@ -365,9 +384,7 @@ class ConductiveFlameStarExtras:
         x_ctrl = state["x_ctrl"]
         return [(f"x_ctrl({i + 1})", float(x_ctrl[i])) for i in range(5)]
 
-    def extras_finish_step(
-        self, state: dict[str, Any]
-    ) -> str | tuple[str, str]:
+    def extras_finish_step(self, state: dict[str, Any]) -> str | dict[str, str]:
         """Record 30% anchor and stop at 50% domain radius (`:459-496`)."""
         nz = int(state["nz"])
         r_arr = state["r"][:nz]
@@ -377,7 +394,13 @@ class ConductiveFlameStarExtras:
             self._flame_r0 = pos
             self._flame_t0 = float(state["star_age"])
         if pos > 0.5 * r_surf:
-            return ("terminate", "flame reached halfway point")
+            # `s% termination_code = t_xtra1`, `termination_code_str(t_xtra1)`
+            # (`:488-489`).
+            return {
+                "action": "terminate",
+                "termination_code_slot": "t_xtra1",
+                "termination_code_str": "flame reached halfway point",
+            }
         return "keep_going"
 
     def extras_after_evolve(self, state: dict[str, Any]) -> None:

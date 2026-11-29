@@ -326,6 +326,15 @@ pub trait StarExtras {
         None
     }
 
+    /// Optional custom outer-boundary temperature and pressure hook installed
+    /// onto `model.aux.other_surface_pt` (`other_surface_PT`,
+    /// `star/private/hydro_vars.f90:435-440`).
+    fn other_surface_pt_handle(
+        &self,
+    ) -> Option<crate::hydro_state::OtherSurfacePtHandle> {
+        None
+    }
+
     /// Optional custom mesh spacing functions handle installed onto
     /// `model.aux.other_mesh_functions` (`other_mesh_functions` in
     /// `star/other/other_mesh_functions.f90`).
@@ -349,9 +358,10 @@ pub trait StarExtras {
 
 /// Installs any `other_overshooting_scheme`, `other_adjust_mlt_gradT_fraction`,
 /// `other_cgrav`, `other_alpha_mlt`, `other_screening`, `other_kap_get`,
-/// `other_mesh_functions`, and `other_mesh_delta_coeff_factor` handles exposed
-/// by `extras` onto `model.aux` without clearing handles already installed
-/// directly by `extras_controls`.
+/// `other_surface_PT`, `other_mesh_functions`, and
+/// `other_mesh_delta_coeff_factor` handles exposed by `extras` onto
+/// `model.aux` without clearing handles already installed directly by
+/// `extras_controls`.
 pub fn install_star_aux_hooks<E: StarExtras + ?Sized>(
     extras: &E,
     model: &mut StarModel,
@@ -373,6 +383,9 @@ pub fn install_star_aux_hooks<E: StarExtras + ?Sized>(
     }
     if let Some(handle) = extras.other_kap_get_handle() {
         model.aux.other_kap_get = Some(handle);
+    }
+    if let Some(handle) = extras.other_surface_pt_handle() {
+        model.aux.other_surface_pt = Some(handle);
     }
     if let Some(handle) = extras.other_mesh_functions_handle() {
         model.aux.other_mesh_functions = Some(handle);

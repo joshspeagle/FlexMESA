@@ -145,8 +145,10 @@ STOCK_EXTRAS_DIGESTS: frozenset[str] = frozenset(
 #   `:136`, `other_eval_fp_ft` at `:135`, `other_before_struct_burn_mix` at
 #   `:134`, plus `#152`/`#154`/`#231`).
 # - `#161` (opacity/surface-PT/other-physics hooks): `ConductiveFlameStarExtras`
-#   (`other_surface_PT` at `:211`, custom `t_xtra1` `'flame reached halfway
-#   point'` at `:488-489`, `other_photo_read`/`write` at `:214-215`),
+#   is adapter-served (`other_surface_PT` at `:211` through the
+#   `other_surface_pt` hook, custom `t_xtra1` `'flame reached halfway point'`
+#   at `:488-489` via `DECISIONS #77`; `other_photo_read`/`write` at
+#   `:214-215` run only on a restart, where `extras_startup` raises);
 #   `MsOpMonoStarExtras` (`op_mono_data_path` absent from `extras_controls`
 #   snapshot at `:50-65` and `op_mono` opacities `#286`),
 #   `RadiativeLevitationStarExtras` (`set_op_mono_factors` at `:89`, `#286`).
@@ -184,6 +186,7 @@ ADAPTER_SERVED_STAR_HANDLERS: frozenset[str] = frozenset(
         "CepheidBlueLoopStarExtras",
         "CheckPulseAtmStarExtras",
         "CheckRedoStarExtras",
+        "ConductiveFlameStarExtras",
         "ConserveAngularMomentumStarExtras",
         "ConvCoreCpmStarExtras",
         "DiffusionSmoothnessStarExtras",

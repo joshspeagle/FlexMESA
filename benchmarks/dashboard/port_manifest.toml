@@ -8607,7 +8607,7 @@ upstream_lines = 1164
 upstream_sha256 = "95f825f229efe223c9be84c4b01212c5e08a8702ab4db256d2a12afbd633a780"
 status = "partial"
 flexmesa_files = ["crates/flexmesa-star/src/hydro_eqns.rs", "crates/flexmesa-star/src/micro.rs"]
-notes = "seeded from coverage-map.md (partial): quick+. `do1_density_eqn`, surface boundary equations (`set_compression_BC`, `set_fixed_vsurf_outer_BC`, `set_momentum_BC`, `set_Psurf_BC`, `set_Tsurf_BC`), `fix_d_eos_dxa_partials` (in `micro.rs`), chem and assembly present. Missing: `do1_w_div_wc_eqn`, `do1_dj_rot_dt_eqn` (rotation variables are not solver unknowns), `equ_extra_profile_columns`, `equ_data_for_extra_profile_columns`, the `other_energy_implicit`, `other_momentum_implicit` and `other_surface_PT` hooks (setting them is an error)"
+notes = "seeded from coverage-map.md (partial): quick+. `do1_density_eqn`, surface boundary equations (`set_compression_BC`, `set_fixed_vsurf_outer_BC`, `set_momentum_BC`, `set_Psurf_BC`, `set_Tsurf_BC`), `fix_d_eos_dxa_partials` (in `micro.rs`), chem and assembly present. Missing: `do1_w_div_wc_eqn`, `do1_dj_rot_dt_eqn` (rotation variables are not solver unknowns), `equ_extra_profile_columns`, `equ_data_for_extra_profile_columns`, the `other_energy_implicit` and `other_momentum_implicit` hooks (setting them is an error)"
 [files.routine_map]
 "eval_equ_for_solver" = "crates/flexmesa-star/src/hydro_eqns.rs::assemble_henyey_system"
 "do1_density_eqn" = "crates/flexmesa-star/src/hydro_eqns.rs::do1_density_eqn"
@@ -8807,7 +8807,7 @@ notes = "seeded from coverage-map.md (partial): deep. `set_hydro_vars` order of 
 "set_grads" = "crates/flexmesa-star/src/mixing_state.rs::set_grads"
 "set_hydro_vars" = "crates/flexmesa-star/src/hydro_vars.rs::set_hydro_vars+set_hydro_vars_with_skips"
 "set_some_vars" = "crates/flexmesa-star/src/hydro_vars.rs::set_hydro_vars_with_skips" # partial: coarse SetHydroVarsSkips + skip_net/skip_net_jacobian rather than upstream's 10 individual skip flags (#634)
-"set_Teff" = "crates/flexmesa-star/src/hydro_brunt_surf.rs::eval_surf_bc" # partial: evaluates photosphere Teff, get_surf_pt with do_starspots tweak/restore, and diagnostic AD; omits use_other_surface_PT hook and second set_phot_info call (#634)
+"set_Teff" = "crates/flexmesa-star/src/hydro_brunt_surf.rs::eval_surf_bc" # partial: evaluates photosphere Teff, the use_other_surface_PT hook or get_surf_pt with do_starspots tweak/restore, and diagnostic AD; omits the second set_phot_info call (#634)
 "set_Teff_info_for_eqns" = "crates/flexmesa-star/src/hydro_brunt_surf.rs::eval_surf_bc"
 "set_vars" = "crates/flexmesa-star/src/hydro_vars.rs::set_vars"
 "set_vars_if_needed" = "crates/flexmesa-star/src/evolve_support.rs::set_vars_for_new_step+set_vars_for_new_try"

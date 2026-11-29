@@ -61,6 +61,19 @@ def test_split_stages_assigns_codes_to_the_stage_they_end() -> None:
     assert mod.split_stages(binary)[:2] == ([1295], ["custom message"])
 
 
+def test_run_stages_drops_multi_star_aggregate_and_uses_binary_model() -> None:
+    """twin_studies has two star stages; a binary ends at its own model."""
+    mod = _load()
+    line = "  runtime (minutes), retries, steps   1.64   0   80\n"
+    twin = " read inlist_multi_stars_job\n num_stars           2\n" + 3 * line
+    assert mod.run_stages("star", twin) == ([80, 80], ["", ""])
+    binary = (
+        " save photos/b_x022, photos/1_x022 for model        1022\n"
+        "  runtime (minutes), retries, steps   10.72   6   888\n"
+    )
+    assert mod.run_stages("binary", binary) == ([1022], [""])
+
+
 def _run(**over: object) -> dict[str, object]:
     row: dict[str, object] = {
         "run_status": "ok",

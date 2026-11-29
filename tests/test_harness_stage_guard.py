@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Tests of the stage guard, wall time per step, and star 1 step counts."""
+"""Tests of the stage guard, wall time per step, and binary step counts."""
 
 from __future__ import annotations
 
@@ -276,17 +276,46 @@ def test_mesa_stage_retries_skip_cases_without_one_value_per_stage(
     assert table == {("star", "a"): (1, 2)}
 
 
+def test_mesa_stage_retries_subtract_the_count_a_continued_stage_carries(
+    tmp_path: pathlib.Path,
+) -> None:
+    """A stage that keeps the previous count adds only its own retries.
+
+    pisn's `inlist_to_end_core_c_burn` sets `set_initial_number_retries =
+    .false.`, so MESA's count at its end includes the stage before it.
+    """
+    src = tmp_path / "mesa_stage_steps.json"
+    src.write_text(
+        '{"cases": {"star/a": {"stage_steps": [5, 9, 12], "stage_retries": '
+        '[3, 7, 2], "stage_retries_continued": [false, true, false]}, '
+        '"star/b": {"stage_steps": [5, 9], "stage_retries": [3, 7]}}}',
+        encoding="utf-8",
+    )
+    table = stage_steps.load_mesa_stage_retries(src)
+    assert table == {("star", "a"): (3, 4, 2), ("star", "b"): (3, 7)}
+    assert sum(table[("star", "a")]) == 9
+
+
+def test_stage_retries_taken_rejects_a_continued_first_stage() -> None:
+    """The first stage has no earlier stage in the run to carry from."""
+    assert stage_steps.stage_retries_taken((4, 6), (False, True)) == (4, 2)
+    with pytest.raises(ValueError, match="first stage"):
+        stage_steps.stage_retries_taken((4, 6), (True, False))
+    with pytest.raises(ValueError, match="flags"):
+        stage_steps.stage_retries_taken((4, 6), (False,))
+
+
 @pytest.fixture
 def binary_mesa_stages(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(
         _case_verdict,
         "_mesa_stage_table",
-        lambda: {("binary", "demo"): (888,)},
+        lambda: {("binary", "demo"): (1022,)},
     )
 
 
 def _binary_record(
-    files: pathlib.Path, **kwargs: object
+    files: pathlib.Path, steps: int = 1022, **kwargs: object
 ) -> harness_runner.CaseHarnessRecord:
     return harness_runner.evaluate_case_record(
         _spec("binary"),
@@ -296,7 +325,7 @@ def _binary_record(
             suite="binary",
             status="ok",
             termination_code="max_age",
-            steps=1022,
+            steps=steps,
             error_message="",
             **kwargs,
         ),
@@ -306,20 +335,57 @@ def _binary_record(
 
 
 @pytest.mark.usefixtures("binary_mesa_stages")
-def test_binary_step_count_uses_star_1_when_the_report_has_it(
+def test_binary_step_count_uses_binary_model_number_not_star_1(
     files: pathlib.Path,
 ) -> None:
-    """Star 1 stopped at 888 steps while the binary took 1022."""
+    """Star 1 stopped at 888 steps while the binary took 1022 (#693).
+
+    MESA's table records the binary model number at termination for a
+    binary run, so the gate compares FlexMESA's binary model number with it
+    even when the report also names star 1's final model number.
+    """
     with_star1 = _binary_record(
         files, star1_final_model_number=888, star1_retries=7
     )
-    assert with_star1.stage_steps == (888,)
+    assert with_star1.stage_steps == (1022,)
     assert with_star1.retries == 7
     assert not with_star1.step_count_differs
     assert "step count differs" not in with_star1.error_message
 
     without = _binary_record(files)
     assert without.stage_steps == (1022,)
-    assert without.retries == 0
-    assert without.step_count_differs
-    assert "step count differs from MESA at stage 1" in without.error_message
+    assert not without.step_count_differs
+
+    short = _binary_record(files, steps=888)
+    assert short.stage_steps == (888,)
+    assert short.step_count_differs
+    assert "step count differs from MESA at stage 1" in short.error_message
+
+
+@pytest.mark.usefixtures("binary_mesa_stages")
+def test_stored_step_note_is_replaced_when_mesa_table_changes(
+    files: pathlib.Path,
+) -> None:
+    """A re-judged stored row keeps only the note for the current table."""
+    rec = harness_runner.evaluate_case_record(
+        _spec("binary"),
+        {},
+        _outcome(
+            files / "run.tsv",
+            suite="binary",
+            status="ok",
+            termination_code="max_age",
+            steps=1024,
+            error_message=(
+                "step count differs from MESA at stage 1 (1024 vs 888); "
+                "final values out of tolerance"
+            ),
+        ),
+        enforce_step_counts=True,
+        root_dir=files,
+    )
+    assert "(1024 vs 888)" not in rec.error_message
+    assert "final values out of tolerance" in rec.error_message
+    assert "step count differs from MESA at stage 1 (1024 vs 1022)" in (
+        rec.error_message
+    )

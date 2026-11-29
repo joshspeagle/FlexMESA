@@ -30,6 +30,7 @@ __all__ = [
     "StageDelta",
     "load_mesa_stage_steps",
     "stage_deltas",
+    "stage_retries_taken",
     "step_bound",
 ]
 
@@ -80,18 +81,59 @@ def load_mesa_stage_steps(
     return out
 
 
+def stage_retries_taken(
+    retries: tuple[int, ...], continued: tuple[bool, ...]
+) -> tuple[int, ...]:
+    """Return the retries MESA took within each stage.
+
+    MESA prints ``num_retries`` at the end of each stage. A stage that does
+    not reset the counter (``set_initial_number_retries = .false.``,
+    ``star/job/run_star_support.f90:2009-2012``) starts from the count saved
+    in the model it loads (``star/private/read_model.f90:280-288``), which is
+    the previous stage's final count, so its own retries are the difference.
+
+    Args:
+        retries: ``num_retries`` at the end of each stage.
+        continued: Whether each stage carried on the previous stage's count
+            (``False`` for the first stage).
+
+    Returns:
+        One value per stage: ``retries[k] - retries[k - 1]`` for a continued
+        stage ``k >= 1``, else ``retries[k]``.
+
+    Raises:
+        ValueError: The two tuples differ in length, or the first stage is
+            marked continued.
+    """
+    if len(retries) != len(continued):
+        raise ValueError(
+            f"{len(retries)} stage retries but {len(continued)} flags"
+        )
+    if continued and continued[0]:
+        raise ValueError("the first stage has no previous stage to continue")
+    return tuple(
+        r - retries[k - 1] if continued[k] else r for k, r in enumerate(retries)
+    )
+
+
 def load_mesa_stage_retries(
     path: pathlib.Path | None = None,
 ) -> dict[tuple[str, str], tuple[int, ...]]:
-    """Read MESA's `num_retries` at the end of each stage.
+    """Read the retries MESA took within each stage.
+
+    The table records ``num_retries`` at the end of each stage and whether
+    each stage carried on the previous stage's count
+    (``stage_retries_continued``); :func:`stage_retries_taken` turns the two
+    into per-stage retries, so their sum counts each retry once. A row
+    without the flags is read as resetting at every stage.
 
     Args:
         path: Optional path of ``mesa_stage_steps.json`` (default: the
             committed file).
 
     Returns:
-        ``{(suite, case): stage retries}`` for cases that list one value per
-        stage; empty when the file is absent.
+        ``{(suite, case): retries taken per stage}`` for cases that list one
+        value per stage; empty when the file is absent.
     """
     src = path or case_manifest.repo_root() / _DATA
     if not src.is_file():
@@ -99,11 +141,16 @@ def load_mesa_stage_retries(
     raw = json.loads(src.read_text(encoding="utf-8"))
     out: dict[tuple[str, str], tuple[int, ...]] = {}
     for label, row in raw["cases"].items():
-        retries = row.get("stage_retries") or []
+        retries = tuple(int(n) for n in row.get("stage_retries") or [])
         if len(retries) != len(row["stage_steps"]):
             continue
+        continued = tuple(
+            bool(c)
+            for c in row.get("stage_retries_continued")
+            or [False] * len(retries)
+        )
         suite, _, case = label.partition("/")
-        out[(suite, case)] = tuple(int(n) for n in retries)
+        out[(suite, case)] = stage_retries_taken(retries, continued)
     return out
 
 

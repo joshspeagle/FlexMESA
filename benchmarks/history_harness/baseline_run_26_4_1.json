@@ -18374,7 +18374,6 @@
       "stage_reached": 2,
       "mesa_stage_steps": [
         80,
-        80,
         80
       ],
       "stage_steps": [
@@ -21211,15 +21210,15 @@
         "first_diverging_step": 149,
         "first_diverging_x": 670854.3732709493
       },
-      "error_message": "step count differs from MESA at stage 1 (1024 vs 888)",
+      "error_message": "step count differs from MESA at stage 1 (1024 vs 1022)",
       "mesa_stage_steps": [
-        888
+        1022
       ],
       "stage_steps": [
         1024
       ],
       "stage_step_deltas": [
-        136
+        2
       ],
       "step_count_differs": true,
       "component_comparisons": {

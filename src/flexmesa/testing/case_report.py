@@ -383,10 +383,12 @@ def _fmt_retries_pair(rec: harness_runner.CaseHarnessRecord) -> str:
     `rec.retries` sums the retries of every FlexMESA stage, while
     `rec.mesa_retries` is `num_retries` in the last row of the reference
     history, the last stage only. For a case with more than one MESA stage
-    the MESA side is instead the sum of `num_retries` at the end of each
-    stage (`mesa_stage_steps.json`). Each stage starts the count at
-    `initial_number_retries = 0` because `set_initial_number_retries`
-    defaults to true (`star/job/run_star_support.f90:2009-2012`).
+    the MESA side is instead the sum of the retries MESA took within each
+    stage (`stage_steps.load_mesa_stage_retries`). A stage starts the count
+    at `initial_number_retries = 0` when `set_initial_number_retries` is
+    true, the default (`star/job/run_star_support.f90:2009-2012`); a stage
+    that sets it false carries on the previous stage's count, so only its
+    increase over that count is added.
     """
     f_str = str(rec.retries) if rec.executed else "-"
     m_str = str(rec.mesa_retries) if rec.mesa_retries is not None else "-"
@@ -981,9 +983,11 @@ def render_case_table_markdown(
         "reports FlexMESA retries summed over every stage followed in "
         "parentheses by the MESA `26.4.1` count over the same stages: the "
         "last reference-history row for a single-stage case, and for a case "
-        "with more than one stage the sum of `num_retries` at the end of "
-        "each stage in `mesa_stage_steps.json` (`#152`; every stage starts "
-        "from `initial_number_retries = 0`). `Iters (MESA)` covers the last "
+        "with more than one stage the sum of the retries MESA took in each "
+        "stage in `mesa_stage_steps.json` (`#152`; a stage starts from "
+        "`initial_number_retries = 0` unless it sets "
+        "`set_initial_number_retries = .false.`, when only its increase over "
+        "the previous stage's count is added). `Iters (MESA)` covers the last "
         "stage on both sides, the span of each side's history file, and "
         "reports mean "
         "Newton solver iterations per logged step with cumulative sum "

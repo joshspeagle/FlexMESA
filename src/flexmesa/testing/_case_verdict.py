@@ -784,6 +784,28 @@ def enforced_step_difference(
     return ""
 
 
+_STEP_NOTE_PREFIXES = (
+    "step count differs from MESA at stage ",
+    "stage count differs from MESA (",
+    "no MESA stage step count to compare with",
+    "no FlexMESA stage step count to compare with MESA",
+)
+
+
+def _drop_step_notes(message: str) -> str:
+    """Remove the step-count notes this module adds from ``message``.
+
+    Args:
+        message: ``"; "``-joined error notes of a record.
+
+    Returns:
+        ``message`` without the notes written by
+        :func:`first_step_difference` and :func:`enforced_step_difference`.
+    """
+    parts = [p for p in message.split("; ") if p]
+    return "; ".join(p for p in parts if not p.startswith(_STEP_NOTE_PREFIXES))
+
+
 @functools.cache
 def _mesa_stage_table() -> dict[tuple[str, str], tuple[int, ...]]:
     return stage_steps_mod.load_mesa_stage_steps()
@@ -1099,24 +1121,24 @@ def evaluate_case_record(
         and outcome.history_path is not None
     ):
         # Binary and astero reports carry no per-stage model numbers; a
-        # single-stage MESA run is compared by total steps. A binary run
-        # whose report names star 1's final model number is compared by
-        # that, as MESA's binary suite prints star 1's count
-        # (binary/job/binary_test_suite_extras.inc:126), since star 1 can
-        # stop before the binary does.
-        run_stages = (
-            (outcome.star1_final_model_number,)
-            if spec.suite == "binary"
-            and outcome.star1_final_model_number is not None
-            else (outcome.steps,)
-        )
+        # single-stage MESA run is compared by total steps. For a binary
+        # run that is the binary model number at termination, which is
+        # what mesa_stage_steps.json records for binaries: star 1's count,
+        # which MESA's binary suite prints
+        # (binary/job/binary_test_suite_extras.inc:126-127), stops early
+        # when star 1 becomes a point mass (binary/double_bh: 888 of 1022;
+        # DECISIONS #84).
+        run_stages = (outcome.steps,)
     step_diff = (
         first_step_difference(run_stages, mesa_stages)
         if outcome.status == "ok" and max_steps is None
         else ""
     )
+    if enforce_step_counts:
+        # A stored row carries the step notes of the MESA table it was
+        # judged against; drop them so it is judged against the current one.
+        comp_err = _drop_step_notes(comp_err)
     if enforce_step_counts and step_diff and step_diff not in comp_err:
-        # Idempotent: a stored row already carries the note from its run.
         comp_err = "; ".join(filter(None, [comp_err, step_diff]))
     # The enforced gate fails closed: missing stage counts or a different
     # number of stages cannot pass. An artifact case has its own exact step

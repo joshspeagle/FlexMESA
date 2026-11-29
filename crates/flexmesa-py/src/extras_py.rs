@@ -1835,14 +1835,15 @@ const SURFACE_CUT_KEY: &str = "remove_surface_at_cell_k";
 ///
 /// A hook asks for the removal by returning a dict with
 /// `"remove_surface_at_cell_k": k`, the 1-based cell that upstream passes to
-/// `star_remove_surface_at_cell_k(id, k, ierr)`
-/// (`star/private/remove_shells.f90:729-740`). Only `extras_finish_step`
+/// `star_remove_surface_at_cell_k(id, k, ierr)`. Upstream returns without
+/// removing anything when `k <= 1` (`star/private/remove_shells.f90:738`),
+/// so such a request reads as no request. Only `extras_finish_step`
 /// requests are executed, so the key from any other hook is an error rather
-/// than ignored.
+/// than ignored (`DECISIONS #87`).
 ///
 /// # Errors
 /// Returns [`PyValueError`] when the key comes from a hook other than
-/// `extras_finish_step`, or its value is not a non-negative integer.
+/// `extras_finish_step`, or its value is not an integer.
 fn extract_surface_cut_request(
     res: &Bound<'_, PyAny>,
     method: &str,
@@ -1867,12 +1868,56 @@ fn extract_surface_cut_request(
             "'{SURFACE_CUT_KEY}' must be a 1-based cell index, got a bool"
         )));
     }
-    let k: usize = val.extract().map_err(|_| {
+    let k: i64 = val.extract().map_err(|_| {
         PyValueError::new_err(format!(
-            "'{SURFACE_CUT_KEY}' must be a non-negative integer cell index"
+            "'{SURFACE_CUT_KEY}' must be an integer cell index"
         ))
     })?;
-    Ok(Some(k))
+    // `if (k <= 1) return` (`remove_shells.f90:738`).
+    if k <= 1 {
+        return Ok(None);
+    }
+    usize::try_from(k).map(Some).map_err(|_| {
+        PyValueError::new_err(format!(
+            "'{SURFACE_CUT_KEY}' = {k} does not fit a cell index"
+        ))
+    })
+}
+
+/// Directive of an `extras_finish_step` whose surface cut at the 1-based
+/// cell `k_remove` returned `result` (`DECISIONS #87`).
+///
+/// An upstream `extras_finish_step` returns `terminate` when
+/// `star_remove_surface_at_cell_k` sets `ierr`, so a failed cut ends the run
+/// as any `extras_finish_step` terminate does, after the step's history row
+/// (`star/job/run_star_support.f90:733-744`). A path that is not ported or has no
+/// defined upstream behaviour ([`StarError::InvalidInput`], `#147`,
+/// `DECISIONS #43`) stays an explicit error.
+fn surface_cut_directive(
+    dir: ExtrasDirective,
+    k_remove: usize,
+    result: Result<(), StarError>,
+) -> ExtrasDirective {
+    match result {
+        Ok(()) => dir,
+        Err(e @ StarError::InvalidInput(_)) => ExtrasDirective::Error(format!(
+            "extras_finish_step: star_remove_surface_at_cell_k at cell \
+             {k_remove}: {e}"
+        )),
+        Err(e) => {
+            eprintln!(
+                "failed in star_remove_surface_at_cell_k {k_remove}: {e}"
+            );
+            match dir {
+                ExtrasDirective::Terminate(code) => {
+                    ExtrasDirective::Terminate(code)
+                }
+                _ => ExtrasDirective::Terminate(String::from(
+                    "extras_finish_step",
+                )),
+            }
+        }
+    }
 }
 
 fn parse_star_directive(
@@ -2942,18 +2987,13 @@ impl StarExtras for PyStarExtrasAdapter {
                 // `extras_finish_step` in `after_step_loop`,
                 // `star/job/run_star_support.f90:733-744`).
                 let search_dir = self.state.staged_dir_path();
-                match remove_surface_at_cell_k(
+                let result = remove_surface_at_cell_k(
                     model,
                     k_remove,
                     search_dir.as_deref(),
                     self,
-                ) {
-                    Ok(()) => dir,
-                    Err(e) => ExtrasDirective::Error(format!(
-                        "extras_finish_step: star_remove_surface_at_cell_k \
-                         at cell {k_remove}: {e}"
-                    )),
-                }
+                );
+                surface_cut_directive(dir, k_remove, result)
             }
         }
     }
@@ -4062,4 +4102,55 @@ pub fn register(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(star_apply_extras_updates, m)?)?;
     m.add_function(wrap_pyfunction!(binary_extras_snapshot, m)?)?;
     Ok(())
+}
+
+#[cfg(test)]
+mod surface_cut_tests {
+    use super::*;
+
+    #[test]
+    fn failed_surface_cut_terminates_like_an_extras_finish_step_terminate() {
+        let dir = surface_cut_directive(
+            ExtrasDirective::KeepGoing,
+            514,
+            Err(StarError::ConvergenceFailure(String::from("relax failed"))),
+        );
+        assert!(matches!(
+            dir,
+            ExtrasDirective::Terminate(ref code) if code == "extras_finish_step"
+        ));
+    }
+
+    #[test]
+    fn failed_surface_cut_keeps_the_hooks_own_terminate_code() {
+        let dir = surface_cut_directive(
+            ExtrasDirective::Terminate(String::from("xtra1")),
+            514,
+            Err(StarError::ConvergenceFailure(String::from("relax failed"))),
+        );
+        assert!(matches!(
+            dir,
+            ExtrasDirective::Terminate(ref code) if code == "xtra1"
+        ));
+    }
+
+    #[test]
+    fn unported_surface_cut_path_is_an_explicit_error_not_a_terminate() {
+        let dir = surface_cut_directive(
+            ExtrasDirective::KeepGoing,
+            2,
+            Err(StarError::InvalidInput(String::from("not ported (#153)"))),
+        );
+        assert!(matches!(
+            dir,
+            ExtrasDirective::Error(ref msg) if msg.contains("#153")
+        ));
+    }
+
+    #[test]
+    fn successful_surface_cut_returns_the_hooks_directive() {
+        let dir =
+            surface_cut_directive(ExtrasDirective::KeepGoing, 514, Ok(()));
+        assert!(matches!(dir, ExtrasDirective::KeepGoing));
+    }
 }

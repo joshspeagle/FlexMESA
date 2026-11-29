@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Callable
-from typing import Any
+from typing import Any, ClassVar
 
 from tests.case_extras import (
     star_agb_hb,
@@ -98,6 +98,12 @@ class CheckRedoStarExtras:
     """Step-redo hook logic from
     `star/test_suite/check_redo/src/run_star_extras.f90:60-128`.
     """
+
+    upstream_routines: ClassVar[dict[str, str]] = {
+        "extras_check_model": "extras_check_model",
+        "extras_finish_step": "extras_finish_step",
+        "extras_startup": "extras_startup",
+    }
 
     def __init__(self) -> None:
         self._done_redo = False

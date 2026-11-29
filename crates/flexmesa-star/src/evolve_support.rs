@@ -1007,7 +1007,14 @@ pub fn remesh_star_before_step(
         // `set_vars_for_new_step`), and the old and start values are stored
         // later in the step.
         let (ns, nm) = do_adjust_mesh_for_step(model, &mesh_cfg)?;
-        let pre_snap = (ns + nm > 0).then_some(snap);
+        // With `restore_mesh_on_retry`, every retry of the step restores the
+        // model stored before `do_mesh` (`prev_mesh_*`,
+        // `star/private/evolve.f90:1859-1869, 2191-2208`), also when the
+        // remesh changed the mesh without a split or merge.
+        let keep = ns + nm > 0
+            || (model.controls.mix_wind.restore_mesh_on_retry
+                && !model.controls.rsp_flag);
+        let pre_snap = keep.then_some(snap);
         Ok((ns, nm, pre_snap))
     } else {
         Ok((0, 0, None))

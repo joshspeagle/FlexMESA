@@ -374,6 +374,28 @@ impl BinarySystem {
                 };
                 self.restore_snapshot(snap)?;
                 if restore_pre_mesh {
+                    // Each star's `prepare_to_retry` runs `normalize_dqs` on
+                    // the restored `prev_mesh_dq`, and `set_current_to_old`
+                    // sets `q`, `m`, `dm` and `dm_bar` from it
+                    // (`star/private/evolve.f90:2191-2208`,
+                    // `evolve_support.f90:192-201`;
+                    // `binary/private/run_binary_support.f90:612`).
+                    if self.donor.controls.mix_wind.restore_mesh_on_retry
+                        && !self.donor.controls.rsp_flag
+                    {
+                        flexmesa_star::evolve::restore_prev_mesh_dq_on_retry(
+                            &mut self.donor,
+                        )?;
+                    }
+                    if let BinaryCompanion::Star(ref mut s2) = self.companion {
+                        if s2.controls.mix_wind.restore_mesh_on_retry
+                            && !s2.controls.rsp_flag
+                        {
+                            flexmesa_star::evolve::restore_prev_mesh_dq_on_retry(
+                                s2,
+                            )?;
+                        }
+                    }
                     self.donor.aux.need_to_setvars = true;
                     sync_vars_for_new_step_star(&mut self.donor)?;
                     if let BinaryCompanion::Star(ref mut s2) = self.companion {

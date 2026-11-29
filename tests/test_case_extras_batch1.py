@@ -360,13 +360,72 @@ def test_pisn_remove_surface_guards_and_gamma1_pulse() -> None:
     assert math.isclose(
         pisn.extra_history_columns(snap)[0][1], expected_int, abs_tol=1.0e-15
     )
-    assert pisn.extras_finish_step(snap) == ("terminate", "Star is unbound")
+    # Bit-exact against upstream's order
+    # (`star/test_suite/pisn/src/run_star_extras.f90:171-173`):
+    # `((gamma1-4/3)*Peos*dm)/rho`, left to right. For these inputs the
+    # reordering `(gamma1-4/3)*(Peos*dm/rho)` gives different bits.
+    peos = [1.5281253252386316e16, 1.2661431569758468e16, 3.1539700586091504e16]
+    dm = [8.179650955288311e31, 1.8891911612469812e31, 5.857841620258417e31]
+    rho = [6389.495775792914, 3724.6030297145867, 5477.896912629869]
+    gamma1 = [1.2594183462459985, 1.258940175494935, 1.280893806922899]
+    norm = 0.0
+    total = 0.0
+    reordered = 0.0
+    for k in range(3):
+        norm += peos[k] * dm[k] / rho[k]
+        total += (gamma1[k] - 4.0 / 3.0) * peos[k] * dm[k] / rho[k]
+        reordered += (gamma1[k] - 4.0 / 3.0) * (peos[k] * dm[k] / rho[k])
+    upstream = total / max(1.0e-99, norm)
+    assert upstream != reordered / max(1.0e-99, norm)
+    exact = {
+        "nz": 3,
+        "peos": peos,
+        "dm": dm,
+        "rho": rho,
+        "gamma1": gamma1,
+        "total_energy": -1.0,
+        "x_integer_ctrl": [7],
+    }
+    assert pisn.extra_history_columns(exact)[0][1] == upstream
+    assert pisn.extras_finish_step(snap) == {
+        "action": "terminate",
+        "termination_code_slot": "t_xtra1",
+        "termination_code_str": "Star is unbound",
+    }
     pisn.extras_after_evolve(snap)
     assert math.isclose(
         pisn.testhub_extras["gamma1_cntr_pulse_start"],
         1.26 - 4.0 / 3.0,
         abs_tol=1.0e-15,
     )
+
+
+def test_pisn_positive_total_energy_terminates_with_t_xtra1_unbound() -> None:
+    """`PisnStarExtras` stops on `total_energy > 0` with `t_xtra1`.
+
+    Upstream sets `termination_code_str(t_xtra1) = 'Star is unbound'` and
+    `s% termination_code = t_xtra1`
+    (`star/test_suite/pisn/src/run_star_extras.f90:225-229`).
+    """
+    pisn = star_extras.PisnStarExtras()
+    snap = {
+        "nz": 1,
+        "peos": [1.0],
+        "dm": [1.0],
+        "rho": [1.0],
+        "gamma1": [1.4],
+        "x_integer_ctrl": [1],
+    }
+    assert pisn.extras_finish_step({**snap, "total_energy": 1.0}) == {
+        "action": "terminate",
+        "termination_code_slot": "t_xtra1",
+        "termination_code_str": "Star is unbound",
+    }
+    for energy in (0.0, -1.0e48):
+        assert (
+            pisn.extras_finish_step({**snap, "total_energy": energy})
+            == "keep_going"
+        )
 
 
 def test_adjust_net_records_num_isos_in_part2() -> None:
@@ -430,7 +489,14 @@ def test_wd_aic_and_make_one_wd_hooks() -> None:
             "log_center_temperature": 8.9,
         }
     )
-    assert res_aic[0] == "terminate" and "PASS: A=20" in res_aic[1]
+    assert res_aic == {
+        "action": "terminate",
+        "termination_code_slot": "t_xtra3",
+        "termination_code_str": (
+            "PASS: A=20 electron captures have started a thermal runaway "
+            "in the core"
+        ),
+    }
 
     one = star_extras.MakeONeWdStarExtras()
     assert (
@@ -445,6 +511,78 @@ def test_wd_aic_and_make_one_wd_hooks() -> None:
         )
         == "terminate"
     )
+
+
+@pytest.mark.parametrize(
+    ("xa_mg24", "xa_ne20", "log_rho_c", "log_t_c", "slot", "code_str"),
+    [
+        # `star/test_suite/wd_aic/src/run_star_extras.f90:146-151`.
+        (
+            0.02,
+            0.4,
+            9.7,
+            8.0,
+            "t_xtra1",
+            "FAIL: A=24 electron captures should have occurred by now",
+        ),
+        # `:155-159`: `0.45 - center_ne20 < x20_limit`.
+        (
+            0.0,
+            0.44,
+            9.8,
+            8.9,
+            "t_xtra2",
+            "FAIL: A=20 electron captures should have occurred by now",
+        ),
+        # `:160-162`.
+        (
+            0.0,
+            0.4,
+            9.8,
+            8.9,
+            "t_xtra3",
+            "PASS: A=20 electron captures have started a thermal runaway "
+            "in the core",
+        ),
+        # `:167-171`.
+        (
+            0.0,
+            0.4,
+            10.0,
+            8.0,
+            "t_xtra4",
+            "FAIL: electron captures should have occurred by now",
+        ),
+    ],
+)
+def test_wd_aic_each_terminate_path_sets_upstream_t_xtra_slot_and_string(
+    xa_mg24: float,
+    xa_ne20: float,
+    log_rho_c: float,
+    log_t_c: float,
+    slot: str,
+    code_str: str,
+) -> None:
+    """Each `WdAicStarExtras` stop returns upstream's `t_xtraN` string."""
+    aic = star_extras.WdAicStarExtras()
+    res = aic.extras_check_model(
+        {
+            "x_integer_ctrl": [1],
+            "nz": 2,
+            "dq": [0.5, 0.5],
+            "center_avg_value_dq": 0.5,
+            "xa_mg24": [xa_mg24, xa_mg24],
+            "xa_na24": [0.0, 0.0],
+            "xa_ne20": [xa_ne20, xa_ne20],
+            "log_center_density": log_rho_c,
+            "log_center_temperature": log_t_c,
+        }
+    )
+    assert res == {
+        "action": "terminate",
+        "termination_code_slot": slot,
+        "termination_code_str": code_str,
+    }
 
 
 def test_make_co_wd_ignition_check_and_part3_diffusion_toggle() -> None:
@@ -568,6 +706,14 @@ def _cut_k1_factory(suite: str, case_dir: pathlib.Path) -> object:
     return _SurfaceCutRequestExtras("extras_finish_step", 1)
 
 
+def _cut_k0_factory(suite: str, case_dir: pathlib.Path) -> object:
+    return _SurfaceCutRequestExtras("extras_finish_step", 0)
+
+
+def _cut_negative_k_factory(suite: str, case_dir: pathlib.Path) -> object:
+    return _SurfaceCutRequestExtras("extras_finish_step", -3)
+
+
 def _cut_k2_factory(suite: str, case_dir: pathlib.Path) -> object:
     return _SurfaceCutRequestExtras("extras_finish_step", 2)
 
@@ -582,22 +728,28 @@ def test_adapter_runs_finish_step_surface_cut_request_through_engine(
     """A `remove_surface_at_cell_k` request from `extras_finish_step` reaches
     `remove_surface_at_cell_k`; from any other hook it is an error.
 
-    `k = 1` is upstream's no-op (`remove_shells.f90:738`). `k = 2` on a case
+    `k <= 1` (here 1, 0 and -3) is upstream's no-op
+    (`star/private/remove_shells.f90:738`). `k = 2` on a case
     without `remove_surface_by_relax_to_star_cut` reaches the unported
     mesh-pruning removal and fails loudly (`#153`), which an adapter that
     ignored the key would not do.
     """
     case_dir = harness_runner.resolve_case_dir("star", "accreted_material_j")
     prefix = "tests.test_case_extras_batch1:"
-    rep = harness_runner.run_trace_inprocess(
-        "star",
-        case_dir,
-        tmp_path / "k1",
-        max_steps=1,
-        allow_unsupported_controls=True,
-        extras_factory=prefix + "_cut_k1_factory",
-    )
-    assert rep["total_steps"] == 1
+    for name in (
+        "_cut_k1_factory",
+        "_cut_k0_factory",
+        "_cut_negative_k_factory",
+    ):
+        rep = harness_runner.run_trace_inprocess(
+            "star",
+            case_dir,
+            tmp_path / name,
+            max_steps=1,
+            allow_unsupported_controls=True,
+            extras_factory=prefix + name,
+        )
+        assert rep["total_steps"] == 1
     with pytest.raises(Exception, match="star_remove_surface_at_cell_k"):
         harness_runner.run_trace_inprocess(
             "star",

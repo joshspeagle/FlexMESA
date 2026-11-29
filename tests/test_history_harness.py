@@ -1088,6 +1088,127 @@ def test_unported_extras_never_count_as_pass() -> None:
     assert _verdict("unported") == "fail (undeclared)"
 
 
+def test_unported_extras_run_is_labelled_diagnostic_and_not_strict() -> None:
+    """A run without its upstream extras is diagnostic, like ignored controls.
+
+    The label names the issue that owns the port (DECISIONS #26, #32), and
+    both reasons appear when a rerun also ignored unsupported controls.
+    """
+    comp = history_compare.HistoryComparison(
+        independent_var="star_age",
+        ref_rows=10,
+        run_rows=10,
+        overlap_min=0.0,
+        overlap_max=10.0,
+        final_diffs={"star_age": 0.0, "rel_star_age": 0.0},
+        within_final_tolerances=True,
+        failed_final_columns=(),
+        track_deviations=(),
+        within_track_tolerances=True,
+        failed_track_columns=(),
+        first_diverging_step=None,
+        first_diverging_x=None,
+        ref_span=10.0,
+    )
+    outcome = harness_runner.TraceRunOutcome(
+        suite="star",
+        case="demo",
+        status="ok",
+        termination_code="max_age",
+        steps=10,
+        retries=0,
+        wall_time_sec=1.0,
+        peak_rss_gb=0.2,
+        history_path=None,
+    )
+
+    def _record(
+        status: str, run: harness_runner.TraceRunOutcome
+    ) -> harness_runner.CaseHarnessRecord:
+        spec = case_manifest.CaseManifestEntry(
+            suite="star",
+            case="demo",
+            reference_status="mesa_26_4_1",
+            reference_path="dummy.data",
+            required_termination="max_age",
+            independent_var="star_age",
+            final_tolerances={"rel_star_age": 0.001},
+            track_tolerances={},
+            extras_status=status,
+            extras_issue="#231" if status == "unported" else "",
+        )
+        return harness_runner.evaluate_case_record(
+            spec, {}, run, precomputed_comparison=comp
+        )
+
+    for status in ("stock", "ported"):
+        rec = _record(status, outcome)
+        assert rec.run_mode == "strict"
+        assert not rec.is_diagnostic
+    rec = _record("unported", outcome)
+    assert rec.run_mode == "diagnostic (extras unported: #231)"
+    assert rec.is_diagnostic
+    assert rec.verdict != "pass"
+    rerun = dataclasses.replace(
+        outcome, controls_ignored=True, n_controls_ignored=3
+    )
+    assert _record("unported", rerun).run_mode == (
+        "diagnostic (3 controls ignored; extras unported: #231)"
+    )
+    assert _record("stock", rerun).run_mode == (
+        "diagnostic (3 controls ignored)"
+    )
+
+
+# Cases whose upstream extras logic FlexMESA does not execute at the MESA
+# 26.4.1 baseline (`extras_status.toml`); a case leaves this set only when
+# its handler is served.
+_UNPORTED_EXTRAS_CASES = frozenset(
+    {
+        ("star", "1.4M_ms_op_mono"),
+        ("star", "ccsn_IIp"),
+        ("star", "conductive_flame"),
+        ("star", "make_pre_ccsn_13bvn"),
+        ("star", "other_physics_hooks"),
+        ("star", "ppisn"),
+        ("star", "radiative_levitation"),
+    }
+)
+
+
+def test_committed_baseline_labels_unported_extras_and_keeps_passes() -> None:
+    """Re-judging the committed baseline labels every unported-extras case
+    diagnostic and leaves every committed pass a strict pass."""
+    manifest, _gaps, records = case_report.build_manifest_inventory_records()
+    unported = {
+        e.key: e.extras_issue
+        for e in manifest.cases
+        if e.extras_status == "unported"
+    }
+    assert set(unported) == _UNPORTED_EXTRAS_CASES
+    by_key = {(r.suite, r.case): r for r in records}
+    for key, issue in unported.items():
+        rec = by_key[key]
+        assert rec.executed, key
+        assert rec.run_mode.startswith("diagnostic ("), key
+        assert rec.run_mode.endswith(f"extras unported: {issue})"), key
+        assert rec.is_diagnostic, key
+        assert rec.verdict != "pass", key
+
+    stored = json.loads(
+        case_report.default_baseline_json_path().read_text(encoding="utf-8")
+    )
+    committed_passes = {
+        (str(row["suite"]), str(row["case"]))
+        for row in stored["cases"]
+        if row["verdict"] == "pass"
+    }
+    rebuilt_passes = {k for k, r in by_key.items() if r.verdict == "pass"}
+    assert rebuilt_passes == committed_passes
+    assert not committed_passes & _UNPORTED_EXTRAS_CASES
+    assert all(by_key[k].run_mode == "strict" for k in committed_passes)
+
+
 def test_extras_status_ledger_covers_every_case_and_is_current() -> None:
     """Every manifest case has a classified, up-to-date extras status."""
     manifest = case_manifest.load_case_manifest()
@@ -1859,7 +1980,7 @@ def test_flexmesa_import_respects_worker_rust_only_env(
     cam_dir = harness_runner.resolve_case_dir(
         "star", "conserve_angular_momentum"
     )
-    unserved_dir = harness_runner.resolve_case_dir("star", "c13_pocket")
+    unserved_dir = harness_runner.resolve_case_dir("star", "ppisn")
     assert not harness_runner._has_active_extras_handler("star", amj_dir, None)
     assert not harness_runner._has_active_extras_handler(
         "star", unserved_dir, "tests.case_extras:resolve_case_extras"

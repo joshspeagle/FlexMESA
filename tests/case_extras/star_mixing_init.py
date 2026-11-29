@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import math
 import pathlib
-from typing import Any
+from typing import Any, ClassVar
 
 from flexmesa import _rust, constants, num
 from tests.case_extras import _helpers
@@ -154,6 +154,17 @@ class ExtendedConvectivePenetrationStarExtras:
     """Michielsen et al. (2019) convective penetration and Peclet `gradT` blend
     (`:37-452` of `extended_convective_penetration` cited in module docstring).
     """
+
+    upstream_routines: ClassVar[dict[str, str]] = {
+        "calc_peclet_number": "other_adjust_mlt_gradt_fraction_peclet",
+        "evaluate_hp": "other_adjust_mlt_gradt_fraction_peclet",
+        "extended_convective_penetration": "other_overshooting_scheme",
+        "extras_after_evolve": "extras_after_evolve",
+        "extras_controls": "extras_controls",
+        "other_adjust_mlt_gradt_fraction_peclet": (
+            "other_adjust_mlt_gradt_fraction_peclet"
+        ),
+    }
 
     def __init__(self) -> None:
         self._pre_ms: bool = False
@@ -357,6 +368,11 @@ class MakeEnvStarExtras:
     `star_lib` subset (`flexmesa._rust.StarLibModel`) and writes `start.mod`,
     which the run then loads (`load_model_filename = 'start.mod'`).
     """
+
+    upstream_routines: ClassVar[dict[str, str]] = {
+        "create_env": "extras_controls",
+        "extras_controls": "extras_controls",
+    }
 
     wants_star_model = True
 
@@ -642,6 +658,13 @@ class TzoStarExtras:
     """Thorne-Zytkow object TOV `other_cgrav` and NS core accretion hooks from
     `star/test_suite/tzo/src/run_star_extras.f90:40-260`.
     """
+
+    upstream_routines: ClassVar[dict[str, str]] = {
+        "extras_check_model": "extras_check_model",
+        "extras_controls": "extras_controls",
+        "extras_start_step": "extras_start_step",
+        "my_other_cgrav": "other_cgrav",
+    }
 
     def __init__(self) -> None:
         self._use_hydro = False

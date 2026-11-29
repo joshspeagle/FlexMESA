@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import pathlib
 from collections.abc import Sequence
-from typing import Any
+from typing import Any, ClassVar
 
 from flexmesa import _rust, constants
 from tests.case_extras import _helpers
@@ -60,6 +60,10 @@ class Dynamo15MStarExtras:
     r"""Spruit-Tayler dynamo angular-momentum and $3.0..3.4\,M_\odot$ shell
     checks from `star/test_suite/15M_dynamo/src/run_star_extras.f90:38-212`.
     """
+
+    upstream_routines: ClassVar[dict[str, str]] = {
+        "extras_after_evolve": "extras_after_evolve",
+    }
 
     def __init__(self) -> None:
         self.checks_okay: bool | None = None
@@ -181,6 +185,10 @@ class Thermohaline1MStarExtras:
     from `star/test_suite/1M_thermohaline/src/run_star_extras.f90:37-212`.
     """
 
+    upstream_routines: ClassVar[dict[str, str]] = {
+        "extras_after_evolve": "extras_after_evolve",
+    }
+
     def __init__(self) -> None:
         self.checks_okay: bool | None = None
         self.failed_checks: list[str] = []
@@ -268,6 +276,11 @@ class HighRotation20MZ2m2StarExtras:
     `star/test_suite/20M_z2m2_high_rotation/src/run_star_extras.f90:38-156`.
     """
 
+    upstream_routines: ClassVar[dict[str, str]] = {
+        "data_for_extra_profile_columns": "extra_profile_columns",
+        "how_many_extra_profile_columns": "extra_profile_columns",
+    }
+
     def extra_profile_columns(
         self, state: dict[str, Any]
     ) -> list[tuple[str, list[float]]]:
@@ -279,6 +292,10 @@ class DiffusionSmoothnessStarExtras:
     """Inner-150-zone `brunt_N2_composition_term` smoothness check from
     `star/test_suite/diffusion_smoothness/src/run_star_extras.f90:39-175`.
     """
+
+    upstream_routines: ClassVar[dict[str, str]] = {
+        "extras_after_evolve": "extras_after_evolve",
+    }
 
     def __init__(self) -> None:
         self.avg_d2n2: float | None = None

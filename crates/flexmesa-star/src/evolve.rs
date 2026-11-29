@@ -1152,8 +1152,11 @@ pub(crate) fn star_evolve_step_outcome_checked(
     // `update_nvar_allocs` and `adjust_xyz` set it again when `species` or
     // `nvar_hydro` change (`alloc.f90:214`, `adjust_xyz.f90:160`). The
     // `species` and layout at this point stand in for that flag on a retry.
-    let prev_mesh_shape = (!model.controls.rsp_flag)
-        .then(|| (model.species, model.layout.clone()));
+    // `prev_mesh_dq` is kept unnormalized: every retry copies it into
+    // `dq_old` before `normalize_dqs` (`evolve.f90:2196, 2202`).
+    let prev_mesh = (!model.controls.rsp_flag).then(|| {
+        (model.species, model.layout.clone(), model.dq[..model.nz].to_vec())
+    });
 
     let has_prev_generation = !model.lnd_old.is_empty();
     let prev_dt_old = model.dt_old;
@@ -1840,7 +1843,7 @@ pub(crate) fn star_evolve_step_outcome_checked(
         // is the old model.
         let prev_mesh_retry = model.controls.mix_wind.restore_mesh_on_retry
             && !model.controls.rsp_flag
-            && prev_mesh_shape.as_ref().is_some_and(|(species, layout)| {
+            && prev_mesh.as_ref().is_some_and(|(species, layout, _)| {
                 *species == model.species && *layout == model.layout
             });
         let restore_snap = if prev_mesh_retry {
@@ -1848,6 +1851,24 @@ pub(crate) fn star_evolve_step_outcome_checked(
         } else {
             None
         };
+        if prev_mesh_retry && restore_snap.is_none() {
+            // No remesh this step: the stored model is the old model, and
+            // `dq_old(k) = prev_mesh_dq(k)` (`evolve.f90:2194-2201`) undoes
+            // the previous retry's `normalize_dqs` before this one.
+            if let Some((_, _, prev_mesh_dq)) = prev_mesh.as_ref() {
+                // A remesh without a kept snapshot (the control switched on
+                // during the step) leaves the old model on another mesh;
+                // only the `prev_mesh_*` arrays could restore it.
+                if prev_mesh_dq.len() != model.dq_old.len() {
+                    return Err(StarError::InvalidInput(String::from(
+                        "restore_mesh_on_retry: the step remeshed without \
+                         keeping the prev_mesh model \
+                         (star/private/evolve.f90:1859-1869, 2191-2208)",
+                    )));
+                }
+                model.dq_old.clone_from(prev_mesh_dq);
+            }
+        }
         if restore_attempt_state(model, restore_snap, saved, prev_mesh_retry)? {
             num_splits = 0;
             num_merges = 0;
@@ -2066,7 +2087,8 @@ fn abandon_step(
 /// is the stored `prev_mesh_dq` normalized by `normalize_dqs`, and
 /// `set_current_to_old` copies it to `dq` and runs `set_qs`, `set_m_and_dm`
 /// and `set_dm_bar` on it (`evolve_support.f90:185-201`). Without `snap`
-/// the stored model is the old model, so `dq_old` is normalized in place.
+/// the stored model is the old model and the caller has copied the stored
+/// `prev_mesh_dq` into `dq_old`, which is normalized here.
 ///
 /// # Errors
 /// Returns [`StarError`] if `normalize_dqs` finds a `dq <= 0` (upstream

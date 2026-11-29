@@ -19,7 +19,11 @@
 // `f64::midpoint`.
 #![allow(clippy::manual_midpoint)]
 
-use flexmesa_star::evolve::{restore_prev_mesh_dq_on_retry, star_evolve_step};
+use flexmesa_star::evolve::{
+    restore_prev_mesh_dq_on_retry, star_evolve_step,
+    star_evolve_step_with_extras,
+};
+use flexmesa_star::inlist_runner::{ExtrasDirective, StarExtras};
 use flexmesa_star::{
     load_zams_model, remesh_star_before_step, set_hydro_vars, StarControls,
     StarJobControls, StarModel,
@@ -200,5 +204,64 @@ fn test_remesh_without_split_or_merge_keeps_pre_remesh_model_only_with_restore_m
             }
             None => assert!(!restore_mesh, "restore_mesh_on_retry drops it"),
         }
+    }
+}
+
+/// Asks for `retries` retries from `extras_check_model` and records `dq_old`
+/// (`len = nz`) at every call.
+struct RetryAndRecordDqOld {
+    retries: usize,
+    dq_old: Vec<Vec<f64>>,
+}
+
+impl StarExtras for RetryAndRecordDqOld {
+    fn extras_check_model(&mut self, m: &mut StarModel) -> ExtrasDirective {
+        self.dq_old.push(m.dq_old.clone());
+        if self.dq_old.len() <= self.retries {
+            ExtrasDirective::Retry
+        } else {
+            ExtrasDirective::KeepGoing
+        }
+    }
+}
+
+#[test]
+fn test_every_retry_without_remesh_normalizes_a_fresh_copy_of_prev_mesh_dq() {
+    // `prepare_to_retry` copies the stored `prev_mesh_dq` into `dq_old` and
+    // normalizes that copy on every retry (`evolve.f90:2194-2202`), so every
+    // retry sees the same `dq_old`, not a second normalization of the last.
+    let mut model = load_retrying_model(true, 1.0);
+    model.controls.max_tries1 = 250;
+    model.controls.solver_max_tries_before_reject = 25;
+    model.controls.max_tries_for_retry = 25;
+    let nz = model.nz;
+    let raw = model.dq[..nz].to_vec();
+    let once = upstream_normalize_dqs(&raw);
+    assert_ne!(
+        bits(&upstream_normalize_dqs(&once)),
+        bits(&once),
+        "fixture: normalize_dqs must not be idempotent on this dq"
+    );
+    let mut extras = RetryAndRecordDqOld {
+        retries: 3,
+        dq_old: Vec::new(),
+    };
+    let rep = star_evolve_step_with_extras(
+        &mut model,
+        false,
+        false,
+        true,
+        &mut extras,
+    )
+    .expect("the step converges after three retries");
+    assert_eq!(rep.retries, 3);
+    assert_eq!(extras.dq_old.len(), 4);
+    assert_eq!(
+        bits(&extras.dq_old[0]),
+        bits(&raw),
+        "first try: dq_old = dq"
+    );
+    for (i, dq_old) in extras.dq_old.iter().enumerate().skip(1) {
+        assert_eq!(bits(dq_old), bits(&once), "retry {i}");
     }
 }

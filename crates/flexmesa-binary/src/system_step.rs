@@ -341,6 +341,16 @@ impl BinarySystem {
         let mut outer_retry = 0_usize;
         let mut first_try = true;
         let mut redo_cnts = [0_usize; 2];
+        // Upstream star (1 or 2) that the driver's local `s` pointer
+        // designates (#842). The implicit-wind accretor skip reads
+        // `s% was_in_implicit_wind_limit` through it
+        // (`run_binary_support.f90:444, 598`), and only `star_ptr` moves it:
+        // the `before_step_loop` loop leaves it on the last star (`:365-373`),
+        // the check-model loop moves it while `result == keep_going`
+        // (`:522-535`), and the timestep loop leaves it on the last star
+        // (`:546-558`). Redos and retries stay inside `step_loop`, so it
+        // carries over between tries.
+        let mut stale_s_star = self.star_loop_last_star();
         // Upstream remeshes once per step in `prepare_for_new_step`
         // (`star/private/evolve.f90:1882-1889`) before `new_generation`
         // stores the old model (`evolve.f90:1895`), and a retry or redo
@@ -597,6 +607,7 @@ impl BinarySystem {
                                 let (star_dec, star_dt, star_lim) = match self
                                     .eval_star_stopping_limits(
                                         doing_first_model_of_run,
+                                        &mut stale_s_star,
                                     ) {
                                     Ok(v) => v,
                                     Err(e) => {
@@ -654,6 +665,8 @@ impl BinarySystem {
                             }
                             let mut dmdot_hard = false;
                             if decision == TrialDecision::KeepGoing {
+                                // `run_binary_support.f90:546-558`.
+                                stale_s_star = self.star_loop_last_star();
                                 match self.pick_star_next_timesteps(
                                     &donor_conv,
                                     acc_conv.as_ref(),
@@ -875,14 +888,13 @@ impl BinarySystem {
                     // restores `change_factor_old` only on outer retry
                     // (`num_tries == 0`), not on implicit RLOF redo trials.
                     let live_cf = self.change_factor;
+                    // `run_binary_support.f90:444` reads the flag through
+                    // the stale `s`, star `stale_s_star`, which need not be
+                    // the accretor (#842).
                     skip_accretor = !redo_dt_override
                         && self.point_mass_i == 0
                         && saved_acc_trial.is_some()
-                        && matches!(
-                            &self.companion,
-                            BinaryCompanion::Star(s2)
-                                if s2.aux.step_hist.was_in_implicit_wind_limit
-                        );
+                        && self.star_was_in_implicit_wind_limit(stale_s_star);
                     let redo_end = self.capture_redo_rotation_end();
                     if skip_accretor {
                         // `run_binary_support.f90:598`: keep try-1 accretor
@@ -1216,8 +1228,10 @@ impl BinarySystem {
                 let mut star_redo_req: Option<(f64, usize)> = None;
                 if decision == TrialDecision::KeepGoing {
                     let (star_dec, star_dt, star_lim) = match self
-                        .eval_star_stopping_limits(doing_first_model_of_run)
-                    {
+                        .eval_star_stopping_limits(
+                            doing_first_model_of_run,
+                            &mut stale_s_star,
+                        ) {
                         Ok(v) => v,
                         Err(e) => {
                             self.restore_snapshot(&pre_step_snap)?;
@@ -1263,6 +1277,8 @@ impl BinarySystem {
                 }
                 let mut dmdot_hard = false;
                 if decision == TrialDecision::KeepGoing {
+                    // `run_binary_support.f90:546-558`.
+                    stale_s_star = self.star_loop_last_star();
                     match self.pick_star_next_timesteps(
                         &donor_conv,
                         acc_conv.as_ref(),
@@ -1306,16 +1322,14 @@ impl BinarySystem {
                         );
                     }
                     TrialDecision::Redo => {
-                        let s2_in_wind_lim = match &self.companion {
-                            BinaryCompanion::Star(s2) => {
-                                s2.aux.step_hist.was_in_implicit_wind_limit
-                            }
-                            BinaryCompanion::PointMass { .. } => false,
-                        };
+                        // `run_binary_support.f90:598` reads the flag
+                        // through the stale `s`, star `stale_s_star`, which
+                        // need not be the accretor (#842).
                         let will_skip_acc = star_redo_req.is_none()
                             && self.point_mass_i == 0
                             && saved_acc_trial.is_some()
-                            && s2_in_wind_lim;
+                            && self
+                                .star_was_in_implicit_wind_limit(stale_s_star);
                         if let Err(e) = self
                             .advance_redo_counters_and_check_limit(
                                 &mut redo_cnts,
@@ -1802,10 +1816,19 @@ impl BinarySystem {
     /// still `keep_going`, on the companion star, propagating `Terminate`,
     /// `Retry`, `Redo` (with halved `dt_new` and `redo_limit`), and fatal
     /// errors verbatim (`binary/private/run_binary_support.f90:523-535`).
+    ///
+    /// `stale_s_star` is set to the upstream star (1 or 2) that the driver's
+    /// `s` points to after that loop (#842). Upstream checks star 1 first and
+    /// calls `star_ptr` (`:531`) only while `result == keep_going`, so `s`
+    /// stays on star 1 when its check fails and moves to star 2 otherwise.
+    /// When star 2 is the donor and its check fails, star 1 is not checked
+    /// here, and `s` is taken to be star 2, its value when star 1 passes.
     fn eval_star_stopping_limits(
         &mut self,
         doing_first_model_of_run: bool,
+        stale_s_star: &mut usize,
     ) -> Result<(TrialDecision, Option<f64>, Option<usize>), StarError> {
+        *stale_s_star = self.donor_i;
         match do_check_limits(&mut self.donor, None, doing_first_model_of_run)?
         {
             LimitCheckOutcome::KeepGoing => {}
@@ -1822,6 +1845,7 @@ impl BinarySystem {
             }
         }
         if let BinaryCompanion::Star(ref mut s2) = self.companion {
+            *stale_s_star = 3 - self.donor_i;
             match do_check_limits(s2, None, doing_first_model_of_run)? {
                 LimitCheckOutcome::KeepGoing => {}
                 LimitCheckOutcome::Terminate { code, .. } => {
@@ -1836,8 +1860,27 @@ impl BinarySystem {
                     return Ok((TrialDecision::Redo, Some(dt_new), Some(lim)));
                 }
             }
+            *stale_s_star = 2;
         }
         Ok((TrialDecision::KeepGoing, None, None))
+    }
+
+    /// Upstream star (1 or 2) that the driver's per-star loops leave `s` on:
+    /// star 1 when star 2 is the point mass, else star 2
+    /// (`run_binary_support.f90:365-373, 546-558`).
+    fn star_loop_last_star(&self) -> usize {
+        if self.point_mass_i == 2 {
+            1
+        } else {
+            2
+        }
+    }
+
+    /// `was_in_implicit_wind_limit` of upstream star `idx` (1 or 2); `false`
+    /// for a point mass.
+    fn star_was_in_implicit_wind_limit(&self, idx: usize) -> bool {
+        self.star_ref(idx)
+            .is_some_and(|s| s.aux.step_hist.was_in_implicit_wind_limit)
     }
 
     fn run_single_trial(
@@ -2794,27 +2837,30 @@ mod tests {
         let mut sys = BinarySystem::from_controls_point_mass(donor, bctrl)
             .expect("detached binary");
 
-        // 1. KeepGoing
+        // 1. KeepGoing; with star 2 a point mass, upstream `s` is star 1.
+        let mut s_star = 0_usize;
         let (dec, dt_opt, _) = sys
-            .eval_star_stopping_limits(false)
+            .eval_star_stopping_limits(false, &mut s_star)
             .expect("default keep_going");
         assert_eq!(dec, TrialDecision::KeepGoing);
         assert!(dt_opt.is_none());
+        assert_eq!(s_star, 1);
 
         // 2. Redo (target-hitting `when_to_stop_atol` on `max_age`)
         sys.donor.star_age = 100.0;
         sys.donor.controls.max_age = 50.0;
         sys.donor.controls.ts_stop.when_to_stop_atol = 1.0;
         sys.donor.controls.ts_stop.when_to_stop_rtol = 0.0;
-        let (dec_redo, dt_redo, _) =
-            sys.eval_star_stopping_limits(false).expect("target redo");
+        let (dec_redo, dt_redo, _) = sys
+            .eval_star_stopping_limits(false, &mut s_star)
+            .expect("target redo");
         assert_eq!(dec_redo, TrialDecision::Redo);
         assert_eq!(dt_redo, Some(0.5 * sys.donor.dt));
 
         // 3. Terminate (within tolerance)
         sys.donor.controls.ts_stop.when_to_stop_atol = 100.0;
         let (dec_term, dt_term, _) = sys
-            .eval_star_stopping_limits(false)
+            .eval_star_stopping_limits(false, &mut s_star)
             .expect("target terminate");
         assert_eq!(dec_term, TrialDecision::Terminate(String::from("max_age")));
         assert!(dt_term.is_none());
@@ -2824,8 +2870,9 @@ mod tests {
         sys.donor.controls.v_flag = true;
         sys.donor.controls.ts_stop.retry_for_v_above_clight = true;
         sys.donor.v[0] = 1.1 * flexmesa_const::CLIGHT;
-        let (dec_retry, _, _) =
-            sys.eval_star_stopping_limits(false).expect("v > c retry");
+        let (dec_retry, _, _) = sys
+            .eval_star_stopping_limits(false, &mut s_star)
+            .expect("v > c retry");
         assert_eq!(dec_retry, TrialDecision::Retry);
         sys.donor.v[0] = 0.0;
         sys.donor.controls.v_flag = false;
@@ -2837,7 +2884,7 @@ mod tests {
         sys.donor.conv_vel[k_pk] = 0.8 * sys.donor.csound[k_pk];
         sys.donor.controls.ts_stop.peak_burn_vconv_div_cs_limit = 1.0;
         let err = sys
-            .eval_star_stopping_limits(false)
+            .eval_star_stopping_limits(false, &mut s_star)
             .expect_err("#264 fatal error must propagate");
         assert!(matches!(err, StarError::InvalidInput(_)));
     }

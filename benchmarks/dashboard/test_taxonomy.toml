@@ -1578,6 +1578,12 @@ module = "star"
 kind = "invariant"
 
 [[tests]]
+path = "crates/flexmesa-star/tests/part1_set_qs_m_dm_test.rs"
+language = "rust"
+module = "star"
+kind = "invariant"
+
+[[tests]]
 path = "crates/flexmesa-star/tests/phase5a_hydro_solver_test.rs"
 language = "rust"
 module = "star"

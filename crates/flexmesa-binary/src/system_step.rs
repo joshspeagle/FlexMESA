@@ -420,12 +420,19 @@ impl BinarySystem {
                 if let BinaryCompanion::Star(ref mut s2) = self.companion {
                     s2.aux.need_to_setvars = true;
                 }
-                // The rotation block of `do_step_part1`
-                // (`star/private/evolve.f90:340-353`) precedes
-                // `prepare_for_new_step`; `star_evolve_step_part1` skips it on
-                // this first try and runs it on every later one.
+                // `set_qs`, `set_m_and_dm`, `set_dm_bar` and the rotation
+                // block of `do_step_part1` (`star/private/evolve.f90:335-353`)
+                // precede `prepare_for_new_step` in each star's
+                // `star_evolve_step_part1` call
+                // (`binary/private/run_binary_support.f90:455-456`);
+                // `star_evolve_step_part1` skips them on this first try and
+                // runs them on every later one.
+                flexmesa_star::evolve::do_step_part1_set_qs_m_and_dm(
+                    &mut self.donor,
+                );
                 flexmesa_star::evolve::do_step_part1_rotation(&mut self.donor);
                 if let BinaryCompanion::Star(ref mut s2) = self.companion {
+                    flexmesa_star::evolve::do_step_part1_set_qs_m_and_dm(s2);
                     flexmesa_star::evolve::do_step_part1_rotation(s2);
                 }
                 let reset = set_rho_to_dm_div_dv_for_new_step(&mut self.donor)
@@ -2812,5 +2819,70 @@ mod tests {
         assert_eq!(sys.donor.dt_next, 40.0);
         assert!(sys.donor.why_tlim_neg_x);
         assert_eq!(sys.dt_why_reason, B_TLIM_COMP);
+    }
+
+    /// Each star's `star_evolve_step_part1` runs `set_qs`, `set_m_and_dm` and
+    /// `set_dm_bar` from the current `dq` and `xmstar`
+    /// (`star/private/evolve.f90:335-338`,
+    /// `binary/private/run_binary_support.f90:455-456`) before
+    /// `prepare_for_new_step`'s `rho = dm/dV` reset, which the binary step
+    /// loop runs for both stars before remeshing them (`DECISIONS #55`). A
+    /// step after `xmstar` changes between steps therefore matches a step
+    /// from the same model with `q`, `m`, `dm` and `dm_bar` refreshed first.
+    #[test]
+    fn test_binary_step_after_donor_xmstar_change_matches_refreshed_donor() {
+        let donor = load_zams_model(
+            StarControls {
+                initial_mass: 1.0,
+                zbase: 0.02,
+                ..StarControls::default()
+            },
+            StarJobControls::default(),
+        )
+        .expect("1.0 Msun ZAMS");
+        let bctrl = BinaryInlistControls {
+            m1_msun: 1.0,
+            m2_msun: 0.8,
+            initial_period_in_days: 5.0,
+            mdot_scheme: String::from("roche_lobe"),
+            terminate_if_initial_overflow: false,
+            ..BinaryInlistControls::default()
+        };
+        let mut changed = BinarySystem::from_controls_point_mass(
+            donor.clone(),
+            bctrl.clone(),
+        )
+        .expect("detached point-mass binary");
+        let mut refreshed =
+            BinarySystem::from_controls_point_mass(donor, bctrl)
+                .expect("detached point-mass binary");
+        // As an `extras_start_step` between steps: grow the envelope at
+        // fixed `M_center`, leaving `q`, `m`, `dm` and `dm_bar` stale.
+        for sys in [&mut changed, &mut refreshed] {
+            sys.donor.xmstar *= 1.0 + 1.0e-4;
+            sys.donor.mstar = sys.donor.m_center + sys.donor.xmstar;
+        }
+        flexmesa_star::evolve::do_step_part1_set_qs_m_and_dm(
+            &mut refreshed.donor,
+        );
+        let bits =
+            |v: &[f64]| v.iter().map(|x| x.to_bits()).collect::<Vec<_>>();
+        assert_ne!(
+            bits(&changed.donor.dm),
+            bits(&refreshed.donor.dm),
+            "dm must start stale"
+        );
+        let out_changed = changed.try_step(SECYER).expect("step");
+        let out_refreshed = refreshed.try_step(SECYER).expect("step");
+        assert_eq!(out_changed.0.to_bits(), out_refreshed.0.to_bits());
+        assert_eq!(out_changed.1, out_refreshed.1);
+        for (a, b) in [
+            (&changed.donor.lnd, &refreshed.donor.lnd),
+            (&changed.donor.ln_t, &refreshed.donor.ln_t),
+            (&changed.donor.ln_r, &refreshed.donor.ln_r),
+            (&changed.donor.dm, &refreshed.donor.dm),
+        ] {
+            assert_eq!(bits(a), bits(b));
+        }
     }
 }

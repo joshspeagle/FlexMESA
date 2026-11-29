@@ -21,7 +21,8 @@ use flexmesa_eos::{
 };
 use flexmesa_star::hydro_state::{
     OtherAdjustMltGradtFractionHandle, OtherAdjustMltGradtFractionHook,
-    OtherOvershootingSchemeHandle, OtherOvershootingSchemeHook, StarModelHook,
+    OtherOvershootingSchemeHandle, OtherOvershootingSchemeHook,
+    OtherSurfacePtHandle, OtherSurfacePtHook, StarModelHook,
     StarModelHookHandle,
 };
 use flexmesa_star::inlist_runner::{
@@ -41,7 +42,7 @@ use flexmesa_star::{
     OtherMeshDeltaCoeffFactorHandle, OtherMeshDeltaCoeffFactorHook,
     OtherMeshFunctionColumn, OtherMeshFunctionsHandle, OtherMeshFunctionsHook,
     MesaRanmar, OuterBoundKind, RspChemCache, StarControls, StarError,
-    StarModel,
+    StarModel, SurfPt,
     center_avg_x_by_name, center_value, compute_core_masses,
     compute_power_categories, do_rsp_build_model_with_rng,
     eval_conv_and_mx_summary,
@@ -94,6 +95,23 @@ impl PyRspBuildContext {
             bundle: bundle.clone(),
             output_dir,
             rsp_rng: std::sync::Mutex::new(MesaRanmar::new()),
+        }
+    }
+
+    /// The network an `other_build_initial_model` hook builds with when it
+    /// names none. `model_builder` calls `do_micro_change_net(s,
+    /// s% initial_model_new_net_name)` before `build_initial_model` when
+    /// `initial_model_change_net` is set, and otherwise `set_net` on
+    /// `s% net_name = s% default_net_name` (`star/private/init.f90:933,
+    /// 950-960`; the flag is `change_net .or. change_initial_net`,
+    /// `star/job/run_star_support.f90:1695`). An empty `new_net_name` under
+    /// `change_net` is passed on as upstream does and fails to load.
+    fn build_net_name(&self) -> &str {
+        let job = &self.bundle.job;
+        if job.change_net {
+            job.new_net_name.trim()
+        } else {
+            "basic.net"
         }
     }
 }
@@ -244,14 +262,16 @@ impl PyRspBuildContext {
         "basic.net"
     }
 
-    /// Resolves `(chem_id, iso_names, net_iso)` for `net_name` (default `"basic.net"`).
+    /// Resolves `(chem_id, iso_names, net_iso)` for `net_name` (default: the
+    /// network the build runs with, `new_net_name` under `change_net`,
+    /// otherwise `"basic.net"`).
     #[pyo3(signature = (net_name = None))]
     pub fn net_info<'py>(
         &self,
         py: Python<'py>,
         net_name: Option<&str>,
     ) -> PyResult<(Vec<usize>, Vec<String>, Bound<'py, PyDict>)> {
-        let name = net_name.unwrap_or("basic.net");
+        let name = net_name.unwrap_or(self.build_net_name());
         let net = get_or_load_net(name, Some(&self.bundle.case_dir))
             .map_err(to_py_err)?;
         let (iso_names, net_iso_map) = resolve_net_iso_names(&net.chem_id);
@@ -272,7 +292,7 @@ impl PyRspBuildContext {
         xa: Vec<f64>,
         net_name: Option<&str>,
     ) -> PyResult<Bound<'py, PyDict>> {
-        let name = net_name.unwrap_or("basic.net");
+        let name = net_name.unwrap_or(self.build_net_name());
         let net = get_or_load_net(name, Some(&self.bundle.case_dir))
             .map_err(to_py_err)?;
         if xa.len() != net.chem_id.len() {
@@ -358,7 +378,7 @@ impl PyRspBuildContext {
                 )));
             }
         }
-        let name = net_name.unwrap_or("basic.net");
+        let name = net_name.unwrap_or(self.build_net_name());
         let net = get_or_load_net(name, Some(&self.bundle.case_dir))
             .map_err(to_py_err)?;
         let ns = net.chem_id.len();
@@ -2358,6 +2378,70 @@ impl StarModelHook for PyOtherAlphaMltHook {
     }
 }
 
+/// `other_surface_PT` returns `ierr` to `set_Teff_info_for_eqns`
+/// (`star/private/hydro_vars.f90:435-440`), so Python errors fail the
+/// evaluation here. The Python method `other_surface_pt(state,
+/// skip_partials)` returns a dict with the ten outputs of
+/// `other_surface_PT_interface` (`star_data/public/star_data_def.inc:964-975`):
+/// `lnT_surf`, `dlnT_dL`, `dlnT_dlnR`, `dlnT_dlnM`, `dlnT_dlnkap`, `lnP_surf`,
+/// `dlnP_dL`, `dlnP_dlnR`, `dlnP_dlnM`, `dlnP_dlnkap`. A missing key is an
+/// error: upstream's outputs are `intent(out)` and have no default.
+struct PyOtherSurfacePtHook {
+    py_obj: Arc<Py<PyAny>>,
+    state: Arc<PyAdapterState>,
+}
+
+impl OtherSurfacePtHook for PyOtherSurfacePtHook {
+    fn eval(
+        &self,
+        model: &StarModel,
+        skip_partials: bool,
+    ) -> Result<SurfPt, StarError> {
+        self.state.take_pending_star_err()?;
+        let case_dir = self.state.staged_dir_string();
+        Python::attach(|py| {
+            let err = |e: &PyErr| {
+                StarError::InvalidInput(format!(
+                    "other_surface_PT: {}",
+                    format_py_err(py, e)
+                ))
+            };
+            let snap = build_star_snapshot(py, model, &case_dir, false)
+                .map_err(|e| err(&e))?;
+            let res = self
+                .py_obj
+                .bind(py)
+                .call_method1("other_surface_pt", (snap, skip_partials))
+                .map_err(|e| err(&e))?;
+            let d = res.cast::<PyDict>().map_err(|_| {
+                StarError::InvalidInput(String::from(
+                    "other_surface_PT: hook must return a dict",
+                ))
+            })?;
+            let get = |key: &str| -> Result<f64, StarError> {
+                let Some(v) = d.get_item(key).map_err(|e| err(&e))? else {
+                    return Err(StarError::InvalidInput(format!(
+                        "other_surface_PT: missing '{key}'"
+                    )));
+                };
+                v.extract::<f64>().map_err(|e| err(&e))
+            };
+            Ok(SurfPt {
+                ln_t: get("lnT_surf")?,
+                dlnt_dl: get("dlnT_dL")?,
+                dlnt_dlnr: get("dlnT_dlnR")?,
+                dlnt_dlnm: get("dlnT_dlnM")?,
+                dlnt_dlnkap: get("dlnT_dlnkap")?,
+                ln_p: get("lnP_surf")?,
+                dlnp_dl: get("dlnP_dL")?,
+                dlnp_dlnr: get("dlnP_dlnR")?,
+                dlnp_dlnm: get("dlnP_dlnM")?,
+                dlnp_dlnkap: get("dlnP_dlnkap")?,
+            })
+        })
+    }
+}
+
 struct PyOtherAdjustMltGradtFractionHook {
     py_obj: Arc<Py<PyAny>>,
     state: Arc<PyAdapterState>,
@@ -2576,6 +2660,7 @@ pub struct PyStarExtrasAdapter {
     has_other_alpha_mlt: bool,
     has_other_screening: bool,
     has_other_kap_get: bool,
+    has_other_surface_pt: bool,
     has_other_wind: bool,
     has_other_adjust_mdot: bool,
     has_other_torque: bool,
@@ -2616,6 +2701,7 @@ impl PyStarExtrasAdapter {
             has_other_alpha_mlt: b.hasattr("other_alpha_mlt")?,
             has_other_screening: b.hasattr("other_screening")?,
             has_other_kap_get: b.hasattr("other_kap_get")?,
+            has_other_surface_pt: b.hasattr("other_surface_pt")?,
             has_other_wind: b.hasattr("other_wind")?,
             has_other_adjust_mdot: b.hasattr("other_adjust_mdot")?,
             has_other_torque: b.hasattr("other_torque")?,
@@ -3443,6 +3529,15 @@ impl StarExtras for PyStarExtrasAdapter {
         self.has_other_kap_get.then(|| {
             OtherKapGetHandle::new(PyOtherKapGetHook {
                 py_obj: Arc::clone(&self.py_obj),
+            })
+        })
+    }
+
+    fn other_surface_pt_handle(&self) -> Option<OtherSurfacePtHandle> {
+        self.has_other_surface_pt.then(|| {
+            OtherSurfacePtHandle::new(PyOtherSurfacePtHook {
+                py_obj: Arc::clone(&self.py_obj),
+                state: Arc::clone(&self.state),
             })
         })
     }

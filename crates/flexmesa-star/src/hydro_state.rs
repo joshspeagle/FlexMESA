@@ -478,6 +478,55 @@ impl std::fmt::Debug for OtherAdjustMltGradtFractionHandle {
     }
 }
 
+/// Callback trait for `other_surface_PT`
+/// (`star/other/other_surface_pt.f90`, interface in
+/// `star_data/public/star_data_def.inc:964-975`), which
+/// `set_Teff_info_for_eqns` calls in place of `get_surf_PT` when
+/// `use_other_surface_PT` is set (`star/private/hydro_vars.f90:435-440`).
+pub trait OtherSurfacePtHook: Send + Sync {
+    /// Returns `lnT_surf`, `lnP_surf` and their partials with respect to `L`,
+    /// `lnR`, `lnM` and `lnkap` (`call s% other_surface_PT(s% id,
+    /// skip_partials, ...)`).
+    ///
+    /// # Errors
+    /// Returns [`crate::controls::StarError`] if the hook fails (`ierr /= 0`).
+    fn eval(
+        &self,
+        model: &crate::model::StarModel,
+        skip_partials: bool,
+    ) -> Result<crate::model::SurfPt, crate::controls::StarError>;
+}
+
+/// Cloneable reference-counted handle wrapping an [`OtherSurfacePtHook`].
+#[derive(Clone)]
+pub struct OtherSurfacePtHandle(pub std::sync::Arc<dyn OtherSurfacePtHook>);
+
+impl OtherSurfacePtHandle {
+    /// Wraps an [`OtherSurfacePtHook`] implementation in a handle.
+    #[must_use]
+    pub fn new(hook: impl OtherSurfacePtHook + 'static) -> Self {
+        Self(std::sync::Arc::new(hook))
+    }
+
+    /// Invokes the underlying hook.
+    ///
+    /// # Errors
+    /// Propagates any [`crate::controls::StarError`] returned by the hook.
+    pub fn eval(
+        &self,
+        model: &crate::model::StarModel,
+        skip_partials: bool,
+    ) -> Result<crate::model::SurfPt, crate::controls::StarError> {
+        self.0.eval(model, skip_partials)
+    }
+}
+
+impl std::fmt::Debug for OtherSurfacePtHandle {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("OtherSurfacePtHandle(..)")
+    }
+}
+
 /// Callback trait for the `other_*` hooks that `set_hydro_vars` calls with
 /// only the star as argument: `other_cgrav` (`set_cgrav`,
 /// `star/private/hydro_vars.f90:763-776`) and `other_alpha_mlt`
@@ -835,6 +884,10 @@ pub struct HydroAuxState {
     /// `star/private/kap_support.f90:481-487`).
     #[serde(skip)]
     pub other_kap_get: Option<crate::other_micro_hooks::OtherKapGetHandle>,
+    /// Optional custom outer-boundary `lnT_surf`/`lnP_surf` hook
+    /// (`other_surface_PT`, `star/private/hydro_vars.f90:435-440`).
+    #[serde(skip)]
+    pub other_surface_pt: Option<OtherSurfacePtHandle>,
     /// Brunt-Väisälä composition buoyancy term $N_{\mu,k}^2$ in $\mathrm{s^{-2}}$ (`brunt_N2_composition_term`).
     pub brunt_n2_composition_term: Vec<f64>,
     /// Binomial-smoothed Ledoux composition buoyancy term $B_{\mathrm{smooth},k}$ (`smoothed_brunt_B`).
@@ -1054,6 +1107,7 @@ impl HydroAuxState {
             other_alpha_mlt: None,
             other_screening: None,
             other_kap_get: None,
+            other_surface_pt: None,
             brunt_n2_composition_term: vec![0.0; nz],
             smoothed_brunt_b: vec![0.0; nz],
             mass_correction: vec![1.0; nz],

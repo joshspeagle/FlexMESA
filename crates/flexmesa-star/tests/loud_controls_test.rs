@@ -164,11 +164,6 @@ fn test_unknown_section_key_unused_and_removed_aliases_fail_loudly() {
             "&controls\n  tol_bad_max_correction = 1.0d-2\n/\n",
             "tol_bad_max_correction",
         ),
-        (
-            "unused_surface_pt",
-            "&controls\n  use_other_surface_pt = .true.\n/\n",
-            "use_other_surface_pt",
-        ),
     ] {
         let p = tmp.root.join(format!("inlist_{tag}"));
         fs::write(&p, body).expect("write");

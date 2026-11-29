@@ -17,7 +17,7 @@ Generated mechanically by `flexmesa harness` from `benchmarks/history_harness/ca
 | Cases rejected by strict validation and rerun as diagnostic (unsupported controls ignored; never a pass) | 11 (8 took at least one step) |
 | Strict runs reaching upstream termination | 91 |
 | Diagnostic runs reaching upstream termination | 3 |
-| Acceptance passes against MESA `26.4.1` (`pass`) | 74 |
+| Acceptance passes against MESA `26.4.1` (`pass`) | 75 |
 | Interim `0b2e6bb` comparisons within manifest tolerance | 0 |
 | Declared known gaps (`known_gaps.toml`) | 29 |
 | Undeclared failures | 0 |
@@ -63,7 +63,7 @@ Generated mechanically by `flexmesa harness` from `benchmarks/history_harness/ca
 | `star` | `gyre_in_mesa_ms` | `mesa_26_4_1` | `xa_central_lower_limit` | strict | `xa_central_lower_limit` | 123 (123) | 0 (0) | 9.1 [1122] (9.1 [128/14r]) | - | 0.00% (0) | +0.00% | `log_Teff`: 0.000e+00 | - | - | pass |
 | `star` | `gyre_in_mesa_rsg` | `mesa_26_4_1` | `max_model_number|extras_finish_step` | strict | `max_model_number` | 20 (20) | 0 (0) | 4.8 [96] (5.3 [16/3r]) | - | 0.00% (0) | +0.00% | `log_Teff`: 0.000e+00 | - | - | pass |
 | `star` | `gyre_in_mesa_spb` | `mesa_26_4_1` | `xa_central_lower_limit` | strict | `xa_central_lower_limit` | 103 (103) | 0 (0) | 8.6 [883] (8.5 [102/12r]) | - | 0.00% (0) | +0.00% | `log_Teff`: 0.000e+00 | - | - | pass |
-| `star` | `gyre_in_mesa_wd` | `mesa_26_4_1` | `log_Teff_lower_limit` | strict | `log_Teff_lower_limit` | 209 (209) | 1 (1) | 3.4 [710] (3.7 [86/23r]) | - | 0.00% (0) | +0.00% | `log_Teff`: 0.000e+00 | - | #157 | scaffolding (#170) |
+| `star` | `gyre_in_mesa_wd` | `mesa_26_4_1` | `log_Teff_lower_limit` | strict | `log_Teff_lower_limit` | 209 (209) | 1 (1) | 3.4 [710] (3.7 [86/23r]) | - | 0.00% (0) | +0.00% | `log_Teff`: 0.000e+00 | - | #157 | pass |
 | `star` | `hb_2M` | `mesa_26_4_1` | `xa_central_lower_limit` | strict | `xa_central_lower_limit` | 190 (190) | 1 (1) | 8.7 [1660] (8.7 [1660]) | - | 0.00% (0) | +0.00% | `mass_conv_core`: 0.000e+00 | - | - | pass |
 | `star` | `high_mass` | `mesa_26_4_1` | `xa_central_lower_limit` | strict | `xa_central_lower_limit` | 98 (98) | 0 (0) | 8.7 [849] (8.4 [92/11r]) | - | 0.00% (0) | +0.00% | `log_Teff`: 0.000e+00 | - | - | pass |
 | `star` | `high_rot_darkening` | `mesa_26_4_1` | `xa_central_lower_limit` | diagnostic (2 controls ignored) | `xa_central_lower_limit` | 184 (188) | 0 (0) | 8.7 [1607] (8.7 [1629]) | - | 1.77% (18) | -0.01% | `log_R`: 1.410e-02 | 1 | #158 | declared gap (#158) |

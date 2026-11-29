@@ -1,0 +1,66 @@
+# FlexMESA star/gyre_in_mesa_wd run vs MESA 26.4.1 reference run, per oscillation call (#612)
+# reference: mesa_histories bundle runs/star/gyre_in_mesa_wd/pulse_tap/modes.tsv (MESA r26.4.1, git tag 26.4.1, gfortran 15.2.0, SDK x86_64-linux-26.6.1)
+# generator: benchmarks/fortran_mesa/gyre_pulse_data/compare_pulse_live_run.py
+# command: python benchmarks/fortran_mesa/gyre_pulse_data/compare_pulse_live_run.py --suite star --case gyre_in_mesa_wd --histories <mesa_histories> --work <scratch> --out benchmarks/fortran_mesa/gyre_pulse_data/results/star_gyre_in_mesa_wd_flexmesa_vs_mesa.tsv
+# extras: GyreInMesaStarExtras (star_gyre); units: frequency Hz, growth = imaginary part in Hz
+# flexmesa engine commit (last change under crates/): 1363aa85
+# flexmesa run: 209 steps, termination log_Teff_lower_limit, wall 94 s, numerics strict
+# columns *_n: values compared; *_bitexact: values with equal binary64 bits; *_max_rel: max |a-b|/|b| over compared values (n/a: not exposed by the extras)
+# summary: calls compared 52, calls only in FlexMESA [], calls only in MESA []
+# summary: modes only in FlexMESA 0, modes only in MESA 0, calls with different mode order 0
+# summary: freq: 413 compared, 413 bit-identical, max relative difference 0.000e+00
+# summary: inertia: not exposed by the extras, not compared
+# summary: growth: 413 compared, 413 bit-identical, max relative difference 0.000e+00
+model_number	occurrence	n_modes	n_modes_mesa	n_common	order_same	freq_n	freq_bitexact	freq_max_rel	inertia_n	inertia_bitexact	inertia_max_rel	growth_n	growth_bitexact	growth_max_rel	n_pg_only_flexmesa	n_pg_only_mesa
+1100	0	7	7	7	1	7	7	0.000e+00	n/a	n/a	n/a	7	7	0.000e+00	-	-
+1104	0	7	7	7	1	7	7	0.000e+00	n/a	n/a	n/a	7	7	0.000e+00	-	-
+1108	0	7	7	7	1	7	7	0.000e+00	n/a	n/a	n/a	7	7	0.000e+00	-	-
+1112	0	7	7	7	1	7	7	0.000e+00	n/a	n/a	n/a	7	7	0.000e+00	-	-
+1116	0	7	7	7	1	7	7	0.000e+00	n/a	n/a	n/a	7	7	0.000e+00	-	-
+1120	0	7	7	7	1	7	7	0.000e+00	n/a	n/a	n/a	7	7	0.000e+00	-	-
+1124	0	7	7	7	1	7	7	0.000e+00	n/a	n/a	n/a	7	7	0.000e+00	-	-
+1128	0	7	7	7	1	7	7	0.000e+00	n/a	n/a	n/a	7	7	0.000e+00	-	-
+1132	0	7	7	7	1	7	7	0.000e+00	n/a	n/a	n/a	7	7	0.000e+00	-	-
+1136	0	7	7	7	1	7	7	0.000e+00	n/a	n/a	n/a	7	7	0.000e+00	-	-
+1140	0	8	8	8	1	8	8	0.000e+00	n/a	n/a	n/a	8	8	0.000e+00	-	-
+1144	0	8	8	8	1	8	8	0.000e+00	n/a	n/a	n/a	8	8	0.000e+00	-	-
+1148	0	8	8	8	1	8	8	0.000e+00	n/a	n/a	n/a	8	8	0.000e+00	-	-
+1152	0	8	8	8	1	8	8	0.000e+00	n/a	n/a	n/a	8	8	0.000e+00	-	-
+1156	0	8	8	8	1	8	8	0.000e+00	n/a	n/a	n/a	8	8	0.000e+00	-	-
+1160	0	8	8	8	1	8	8	0.000e+00	n/a	n/a	n/a	8	8	0.000e+00	-	-
+1164	0	8	8	8	1	8	8	0.000e+00	n/a	n/a	n/a	8	8	0.000e+00	-	-
+1168	0	8	8	8	1	8	8	0.000e+00	n/a	n/a	n/a	8	8	0.000e+00	-	-
+1172	0	8	8	8	1	8	8	0.000e+00	n/a	n/a	n/a	8	8	0.000e+00	-	-
+1176	0	8	8	8	1	8	8	0.000e+00	n/a	n/a	n/a	8	8	0.000e+00	-	-
+1180	0	8	8	8	1	8	8	0.000e+00	n/a	n/a	n/a	8	8	0.000e+00	-	-
+1184	0	8	8	8	1	8	8	0.000e+00	n/a	n/a	n/a	8	8	0.000e+00	-	-
+1188	0	8	8	8	1	8	8	0.000e+00	n/a	n/a	n/a	8	8	0.000e+00	-	-
+1192	0	8	8	8	1	8	8	0.000e+00	n/a	n/a	n/a	8	8	0.000e+00	-	-
+1196	0	8	8	8	1	8	8	0.000e+00	n/a	n/a	n/a	8	8	0.000e+00	-	-
+1200	0	8	8	8	1	8	8	0.000e+00	n/a	n/a	n/a	8	8	0.000e+00	-	-
+1204	0	8	8	8	1	8	8	0.000e+00	n/a	n/a	n/a	8	8	0.000e+00	-	-
+1208	0	8	8	8	1	8	8	0.000e+00	n/a	n/a	n/a	8	8	0.000e+00	-	-
+1212	0	8	8	8	1	8	8	0.000e+00	n/a	n/a	n/a	8	8	0.000e+00	-	-
+1216	0	9	9	9	1	9	9	0.000e+00	n/a	n/a	n/a	9	9	0.000e+00	-	-
+1220	0	9	9	9	1	9	9	0.000e+00	n/a	n/a	n/a	9	9	0.000e+00	-	-
+1224	0	9	9	9	1	9	9	0.000e+00	n/a	n/a	n/a	9	9	0.000e+00	-	-
+1228	0	9	9	9	1	9	9	0.000e+00	n/a	n/a	n/a	9	9	0.000e+00	-	-
+1232	0	9	9	9	1	9	9	0.000e+00	n/a	n/a	n/a	9	9	0.000e+00	-	-
+1236	0	9	9	9	1	9	9	0.000e+00	n/a	n/a	n/a	9	9	0.000e+00	-	-
+1240	0	9	9	9	1	9	9	0.000e+00	n/a	n/a	n/a	9	9	0.000e+00	-	-
+1244	0	9	9	9	1	9	9	0.000e+00	n/a	n/a	n/a	9	9	0.000e+00	-	-
+1248	0	9	9	9	1	9	9	0.000e+00	n/a	n/a	n/a	9	9	0.000e+00	-	-
+1252	0	8	8	8	1	8	8	0.000e+00	n/a	n/a	n/a	8	8	0.000e+00	-	-
+1256	0	8	8	8	1	8	8	0.000e+00	n/a	n/a	n/a	8	8	0.000e+00	-	-
+1260	0	8	8	8	1	8	8	0.000e+00	n/a	n/a	n/a	8	8	0.000e+00	-	-
+1264	0	8	8	8	1	8	8	0.000e+00	n/a	n/a	n/a	8	8	0.000e+00	-	-
+1268	0	8	8	8	1	8	8	0.000e+00	n/a	n/a	n/a	8	8	0.000e+00	-	-
+1272	0	8	8	8	1	8	8	0.000e+00	n/a	n/a	n/a	8	8	0.000e+00	-	-
+1276	0	8	8	8	1	8	8	0.000e+00	n/a	n/a	n/a	8	8	0.000e+00	-	-
+1280	0	8	8	8	1	8	8	0.000e+00	n/a	n/a	n/a	8	8	0.000e+00	-	-
+1284	0	8	8	8	1	8	8	0.000e+00	n/a	n/a	n/a	8	8	0.000e+00	-	-
+1288	0	8	8	8	1	8	8	0.000e+00	n/a	n/a	n/a	8	8	0.000e+00	-	-
+1292	0	8	8	8	1	8	8	0.000e+00	n/a	n/a	n/a	8	8	0.000e+00	-	-
+1296	0	6	6	6	1	6	6	0.000e+00	n/a	n/a	n/a	6	6	0.000e+00	-	-
+1300	0	8	8	8	1	8	8	0.000e+00	n/a	n/a	n/a	8	8	0.000e+00	-	-
+1304	0	8	8	8	1	8	8	0.000e+00	n/a	n/a	n/a	8	8	0.000e+00	-	-

@@ -8,35 +8,15 @@
 
 [[gaps]]
 suite = "star"
-case = "12M_pre_ms_to_core_collapse"
-issue = "#161"
-reason = "Strict run ends on the 3000 s campaign budget after 281 history rows (15 retries; runner dependent); MESA takes [2916] steps; final values out of tolerance: log_center_T, log_center_Rho; track columns out of tolerance: log_L, log_Teff, log_R, log_center_T, log_center_Rho, rel_num_zones (Train 15 campaign; #161)."
-[[gaps]]
-suite = "star"
-case = "15M_dynamo"
-issue = "#154"
-reason = "Strict run reaches xa_central_lower_limit in [856, 3166, 3822] steps (MESA [856, 3180, 3834]); final values out of tolerance: rel_star_age, log_L, log_Teff, log_R, log_center_Rho; track columns out of tolerance: rel_num_zones, log_Teff, log_L, log_R, log_center_T, log_center_Rho (first at step 3650) (Train 15 campaign; #154)."
-[[gaps]]
-suite = "star"
 case = "1M_thermohaline"
 issue = "#158"
 reason = "Strict run reaches he_core_mass_limit in [1031] steps (MESA [3380]); final values out of tolerance: log_L, log_R, log_center_T, log_center_Rho; track columns out of tolerance: rel_num_zones, log_Teff, log_L, log_R, log_center_T, log_center_Rho (first at step 580) (Train 14 campaign; #158)."
 
 [[gaps]]
 suite = "star"
-case = "20M_pre_ms_to_core_collapse"
-issue = "#161"
-reason = "Strict run reaches fe_core_infall_limit in [2358] steps (MESA [2383]); final values out of tolerance: log_center_T, log_center_Rho; track columns out of tolerance: rel_num_zones, log_center_T, log_center_Rho, log_L, log_Teff, log_R (first at step 2314) (Train 15 campaign; #161)."
-[[gaps]]
-suite = "star"
 case = "20M_z2m2_high_rotation"
 issue = "#157"
 reason = "Diagnostic run (1 unsupported control ignored) ends on the 3000 s campaign budget after 1342 history rows (83 retries; runner dependent); MESA takes [2744] steps; final values out of tolerance: log_L, log_Teff, log_R, log_center_T, log_center_Rho; track columns out of tolerance: rel_num_zones, log_Teff, log_L, log_R, log_center_T, log_center_Rho (first at step 91) (Train 15 campaign; #157)."
-[[gaps]]
-suite = "star"
-case = "c13_pocket"
-issue = "#161"
-reason = "Strict run ends on the 3000 s campaign budget after 2083 history rows (2 retries; runner dependent); MESA takes [1949] steps; final values out of tolerance: rel_star_age, log_L, log_Teff, log_R, log_center_T, log_center_Rho (Train 15 campaign; #161)."
 [[gaps]]
 suite = "star"
 case = "ccsn_IIp"
@@ -47,11 +27,6 @@ suite = "star"
 case = "conductive_flame"
 issue = "#161"
 reason = "Case uses unported use_other_build_initial_model and use_other_surface_pt custom-physics hooks (#154, #161)."
-[[gaps]]
-suite = "star"
-case = "conserve_angular_momentum"
-issue = "#158"
-reason = "Strict run reaches he_core_mass_limit in [507] steps (MESA [537]); final values out of tolerance: log_L, log_Teff, log_R, log_center_T; track columns out of tolerance: rel_num_zones, log_Teff, log_L, log_R, log_center_T (first at step 269) (Train 14 campaign; #158)."
 [[gaps]]
 suite = "star"
 case = "custom_rates"
@@ -84,24 +59,9 @@ issue = "#154"
 reason = "Case requires custom other_wind hook alongside unported massive-star relaxation, rotation, retry, and net controls (#154, #152, #158, #161, #231)."
 [[gaps]]
 suite = "star"
-case = "rsp_Delta_Scuti"
-issue = "#162"
-reason = "Strict run reaches extras_finish_step in [7973] steps (MESA [7973]); final values out of tolerance: rel_star_age. The reference joins history.data and map_history.data up to model 7973, but at the campaign's commit the harness read only the run's history.data, which ends where RSP switches to map_history.data (star/private/rsp.f90:534-535); #785 joins the run's map_history.data as well and came after that commit (nightly campaign 46160788376; #162)."
-[[gaps]]
-suite = "star"
-case = "rsp_Type_II_Cepheid"
-issue = "#162"
-reason = "Strict run reaches extras_finish_step in [14680] steps (MESA [14683]); final values out of tolerance: log_L, log_Teff; track columns out of tolerance: log_Teff, log_L (first at step 4392) (Train 14 campaign; #162)."
-[[gaps]]
-suite = "star"
 case = "rsp_check_2nd_crossing"
 issue = "#162"
 reason = "Zero-step instability-strip scan judged against committed MESA 26.4.1 artifact 7B_2nd_crossing.data and models_stdout.txt (DECISIONS #76); hook output and stdout blocks are wired on Train 16 (#606), awaiting campaign re-measurement and remaining RSP/LINA parity within print precision (#606; #162)."
-[[gaps]]
-suite = "star"
-case = "split_burn_big_net"
-issue = "#161"
-reason = "Strict run reaches xa_central_lower_limit in [9] steps (MESA [9]); final values out of tolerance: rel_star_age, log_L, log_Teff, log_center_T; track columns out of tolerance: log_Teff, log_L (first at step 9) (Train 15 campaign; #161)."
 [[gaps]]
 suite = "star"
 case = "twin_studies"
@@ -109,19 +69,9 @@ issue = "#154"
 reason = "Diagnostic run (1 unsupported control ignored) ends on the 3000 s campaign budget after 2634 history rows (450 retries; runner dependent); MESA takes [80, 80, 80] steps; final values out of tolerance: rel_star_age, log_L, log_Teff, log_R, log_center_T, log_center_Rho; track columns out of tolerance: log_L, log_Teff, log_R, log_center_T, log_center_Rho, rel_num_zones (Train 15 campaign; #154)."
 [[gaps]]
 suite = "star"
-case = "tzo"
-issue = "#161"
-reason = "Diagnostic run (1 unsupported control ignored) ends on the 3000 s campaign budget after 724 history rows (348 retries; runner dependent); MESA takes [1, 1, 467] steps; final values out of tolerance: rel_star_age, log_L, log_Teff, log_R, log_center_T, log_center_Rho; track columns out of tolerance: rel_num_zones, log_L, log_R, log_center_T, log_center_Rho, log_Teff (first at step 4) (Train 15 campaign; #161)."
-[[gaps]]
-suite = "star"
 case = "wd_aic"
 issue = "#161"
 reason = "Diagnostic run (5 unsupported controls ignored) reaches max_model_number in [1600] steps (MESA [524]); final values out of tolerance: rel_star_age, log_L, log_Teff, log_R, log_center_T, log_center_Rho; track columns out of tolerance: rel_num_zones, log_Teff, log_L, log_R, log_center_T, log_center_Rho (first at step 138) (Train 14 campaign; #161)."
-[[gaps]]
-suite = "star"
-case = "zams_to_cc_80"
-issue = "#161"
-reason = "Strict run reaches fe_core_infall_limit in [2470] steps (MESA [2477]); final values out of tolerance: log_L, log_Teff, log_center_T, log_center_Rho; track columns out of tolerance: rel_num_zones, log_Teff, log_L, log_center_T, log_center_Rho (first at step 2344) (Train 15 campaign; #161)."
 [[gaps]]
 suite = "binary"
 case = "double_bh"

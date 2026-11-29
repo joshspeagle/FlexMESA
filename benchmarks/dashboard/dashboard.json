@@ -595,10 +595,10 @@
         "no_reference_yet": 3,
         "strict_validated": 79,
         "diagnostic_runs": 11,
-        "reached_termination": 78,
-        "within_numeric_tol": 64,
-        "passing": 64,
-        "declared_gaps": 23,
+        "reached_termination": 82,
+        "within_numeric_tol": 75,
+        "passing": 74,
+        "declared_gaps": 13,
         "undeclared_failures": 0
       },
       "binary": {
@@ -626,13 +626,19 @@
         "undeclared_failures": 0
       }
     },
-    "within_tol_non_pass": [],
+    "within_tol_non_pass": [
+      {
+        "suite": "star",
+        "case": "pisn",
+        "issue": "#161"
+      }
+    ],
     "gaps_by_issue": {
-      "#161": 12,
-      "#162": 7,
-      "#154": 3,
-      "#158": 3,
+      "#161": 6,
+      "#162": 5,
+      "#154": 2,
       "#157": 2,
+      "#158": 2,
       "#231": 1
     },
     "comparison_figures_count": 0
@@ -5019,6 +5025,19 @@
       "engine_ported_pct": "31.1",
       "all_verified_pct": "1.1",
       "cases_passing": "75",
+      "rust_cov_pct": "77.0",
+      "python_cov_pct": "87.8",
+      "closed_140": "35",
+      "total_140": "56",
+      "deferred_169": "109"
+    },
+    {
+      "date_utc": "2026-11-29",
+      "commit": "dd738730",
+      "event": "main merge",
+      "engine_ported_pct": "31.1",
+      "all_verified_pct": "1.1",
+      "cases_passing": "85",
       "rust_cov_pct": "77.0",
       "python_cov_pct": "87.8",
       "closed_140": "35",

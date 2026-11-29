@@ -9,7 +9,7 @@ Generated mechanically by `flexmesa dashboard render` from [`port_manifest.toml`
 | :--- | ---: | :--- |
 | `star` + `star_data` + `binary` + `astero` ported (unverified) | 45,127 / 144,952 (31.1%; `star`+`binary`+`astero`: 32.2%) | [`port_manifest.toml`](https://github.com/joshspeagle/FlexMESA/blob/main/benchmarks/dashboard/port_manifest.toml) |
 | Upstream lines verified (all 26 modules) | 5,640 / 497,703 (1.1%) | [`port_manifest.toml`](https://github.com/joshspeagle/FlexMESA/blob/main/benchmarks/dashboard/port_manifest.toml) |
-| End-to-end MESA `26.4.1` cases passing (`90`/`8`/`8`) | 75 / 106 (24 declared gaps, 3 no reference yet, 0 undeclared failures) | [`case_table.md`](https://github.com/joshspeagle/FlexMESA/blob/main/notes/audit/case_table.md) |
+| End-to-end MESA `26.4.1` cases passing (`90`/`8`/`8`) | 85 / 106 (14 declared gaps, 3 no reference yet, 0 undeclared failures) | [`case_table.md`](https://github.com/joshspeagle/FlexMESA/blob/main/notes/audit/case_table.md) |
 | Strict mode bit-identical across machines (`#165`) | gated in CI by scripts/check_strict_determinism.py (x86_64 vs aarch64, 1 vs 4 threads; 474,062 math vectors + uncapped star/1.3M_ms_high_Z + binary/jdot_gr_check run with unsupported controls ignored; a bit-identity check, not a comparison with MESA) | [#165](https://github.com/joshspeagle/FlexMESA/issues/165) |
 | Strict-mode kernels bit-identical to MESA `26.4.1` (`#165`) | math: 403,258/403,258 CRMATH 0 ULP (70,804 libm <= 1 ULP); 305,967/305,967 probed module hex 0 ULP (12 with every probed value at 0 ULP, 16 non-math probed) | [#165](https://github.com/joshspeagle/FlexMESA/issues/165) |
 | Test line coverage (Rust `llvm-cov` / Python `pytest --cov`) | 77.0% (110,497/143,539) / 87.8% (23,723/27,031) | [`coverage_summary.json`](https://github.com/joshspeagle/FlexMESA/blob/main/benchmarks/dashboard/coverage_summary.json) |
@@ -91,13 +91,13 @@ Progress is measured by **upstream MESA `26.4.1` source lines by status**, never
 
 | Suite | `26.4.1` Cases | Stored `26.4.1` Refs | No Ref Yet | Strict-Validated | Diagnostic Runs | Reach Upstream Term | Within Numeric Tol | Acceptance Pass (`pass`) | Declared Gaps | Undeclared Failures |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `star` | 90 | 87 | 3 | 79 | 11 | 78 | 64 | 64 | 23 | 0 |
+| `star` | 90 | 87 | 3 | 79 | 11 | 82 | 75 | 74 | 13 | 0 |
 | `binary` | 8 | 8 | 0 | 8 | 0 | 8 | 7 | 7 | 1 | 0 |
 | `astero` | 8 | 8 | 0 | 8 | 0 | 8 | 8 | 4 | 0 | 0 |
-| **Total** | **106** | **103** | **3** | **95** | **11** | **94** | **79** | **75** | **24** | **0** |
+| **Total** | **106** | **103** | **3** | **95** | **11** | **98** | **90** | **85** | **14** | **0** |
 
-- **Full per-case table**: [`notes/audit/case_table.md`](https://github.com/joshspeagle/FlexMESA/blob/main/notes/audit/case_table.md).
-- **Declared gaps by owning package**: [#161](https://github.com/joshspeagle/FlexMESA/issues/161) (12), [#162](https://github.com/joshspeagle/FlexMESA/issues/162) (7), [#154](https://github.com/joshspeagle/FlexMESA/issues/154) (3), [#158](https://github.com/joshspeagle/FlexMESA/issues/158) (3), [#157](https://github.com/joshspeagle/FlexMESA/issues/157) (2), [#231](https://github.com/joshspeagle/FlexMESA/issues/231) (1).
+- **Full per-case table**: [`notes/audit/case_table.md`](https://github.com/joshspeagle/FlexMESA/blob/main/notes/audit/case_table.md). `1` case(s) within numeric tolerance (`pisn`) remain governed as declared gaps under [#161](https://github.com/joshspeagle/FlexMESA/issues/161).
+- **Declared gaps by owning package**: [#161](https://github.com/joshspeagle/FlexMESA/issues/161) (6), [#162](https://github.com/joshspeagle/FlexMESA/issues/162) (5), [#154](https://github.com/joshspeagle/FlexMESA/issues/154) (2), [#157](https://github.com/joshspeagle/FlexMESA/issues/157) (2), [#158](https://github.com/joshspeagle/FlexMESA/issues/158) (2), [#231](https://github.com/joshspeagle/FlexMESA/issues/231) (1).
 - **Trajectory comparison figures ([#173](https://github.com/joshspeagle/FlexMESA/issues/173))**: `0` committed.
 
 ### 4. Controls & Defaults Coverage (`#147`, `#149`)
@@ -400,4 +400,5 @@ Full scalar diff: [`notes/audit/defaults_diff_26_4_1.md`](https://github.com/jos
 | `2026-11-29` | `cc392cec` | main merge | 31.1% | 1.1% | 75/106 | 77.0% | 87.8% | 35/56 | 107 |
 | `2026-11-29` | `36275e85` | main merge | 31.1% | 1.1% | 75/106 | 77.0% | 87.8% | 35/56 | 107 |
 | `2026-11-29` | `02de53d8` | main merge | 31.1% | 1.1% | 75/106 | 77.0% | 87.8% | 35/56 | 109 |
+| `2026-11-29` | `dd738730` | main merge | 31.1% | 1.1% | 85/106 | 77.0% | 87.8% | 35/56 | 109 |
 <!-- END GENERATED DASHBOARD -->

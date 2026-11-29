@@ -217,6 +217,8 @@ mod tests_fidelity4;
 mod tests_phase3_pulse_stella;
 #[cfg(test)]
 mod tests_rotation_refresh;
+#[cfg(test)]
+mod tests_time_primary;
 
 pub use adjust_mass::{
     build_accreted_xa, compute_delta_m, do_adjust_mass, do_adjust_mass_step,

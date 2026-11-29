@@ -527,6 +527,8 @@ pub fn build_initial_model_with_configs(
     // `create_star` (`init.f90:895`, `1026-1027`). The model enters the run
     // at `model_number = 0` (`alloc_star_data`, `init.f90:367`).
     model.model_number = 0;
+    // `s% time = 0` (`set_starting_star_data`, `init.f90:683`).
+    model.time_sec = 0.0;
     model.star_age = 0.0;
     let mut dt_next = 1.0e-5 * SECYER;
     if model.controls.max_years_for_timestep > 0.0 {

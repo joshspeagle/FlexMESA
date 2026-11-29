@@ -10,7 +10,7 @@
 use std::fs;
 use std::path::PathBuf;
 
-use flexmesa_const::{AVO, KERG};
+use flexmesa_const::{AVO, KERG, SECYER};
 use flexmesa_math::exp;
 use flexmesa_star::hydro_state::{StarModelHook, StarModelHookHandle};
 use flexmesa_star::inlist::InlistBundle;
@@ -319,10 +319,13 @@ fn test_do_remove_center_boundary_toggles_noops_and_errors() {
         assert_eq!(m.v_center.to_bits(), base.v_center.to_bits());
     }
 
-    // 2. Preserve star_age, model_number, dt_next, cumulative_energy_error;
-    //    check remove_center_adjust_l_center = false vs true.
+    // 2. Preserve the clock, model_number, dt_next, cumulative_energy_error;
+    //    check remove_center_adjust_l_center = false vs true. `time` is the
+    //    clock: `finish_load_model` derives `star_age = time/secyer` from it
+    //    (`do_report`, `star/private/report.f90:215-223`).
     let k_cut = nz0 / 2;
     let mut m_keep_l = base.clone();
+    m_keep_l.time_sec = 1.25e6 * SECYER;
     m_keep_l.star_age = 1.25e6;
     m_keep_l.model_number = 42;
     m_keep_l.dt_next = 3.5e4;
@@ -340,7 +343,11 @@ fn test_do_remove_center_boundary_toggles_noops_and_errors() {
         .expect("cut with adjust_l_center = false");
     assert_eq!(m_keep_l.nz, k_cut);
     assert_eq!(m_keep_l.generations, 1);
-    assert_eq!(m_keep_l.star_age.to_bits(), 1.25e6_f64.to_bits());
+    assert_eq!(m_keep_l.time_sec.to_bits(), (1.25e6 * SECYER).to_bits());
+    assert_eq!(
+        m_keep_l.star_age.to_bits(),
+        (1.25e6 * SECYER / SECYER).to_bits()
+    );
     assert_eq!(m_keep_l.model_number, 42);
     assert_eq!(m_keep_l.dt_next.to_bits(), 3.5e4_f64.to_bits());
     assert_eq!(

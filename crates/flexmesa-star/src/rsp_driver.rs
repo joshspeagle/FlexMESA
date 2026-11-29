@@ -75,6 +75,8 @@ fn apply_rsp_job_overrides(model: &mut StarModel, job: &StarJobControls) {
         model.aux.rsp.rsp_tau_factor = job.set_to_this_tau_factor;
     }
     if job.set_initial_age {
+        // `star_set_age` (`star/private/evolve.f90:2399-2400`).
+        model.time_sec = job.initial_age * SECYER;
         model.star_age = job.initial_age;
         model.star_age_old = job.initial_age;
         model.aux.rsp.time_sec = job.initial_age * SECYER;

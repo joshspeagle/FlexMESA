@@ -156,10 +156,6 @@ pub struct StepHistoryScalars {
     pub explicit_mstar_dot: f64,
     /// Evolutionary phase integer code (`phase_of_evolution`, `star_utils.f90:2910-2969`).
     pub phase_of_evolution: i32,
-    /// Exact stellar age in seconds (`time`, `evolve.f90:2079-2143`).
-    pub time_sec: f64,
-    /// Previous-step stellar age in seconds (`time_old`).
-    pub time_old_sec: f64,
     /// Whether graded `max_age` timestep reduction is currently active (`using_revised_max_yr_dt`).
     pub using_revised_max_yr_dt: bool,
     /// Revised maximum timestep in years for graded `max_age` approach (`revised_max_yr_dt`).
@@ -249,8 +245,6 @@ impl Default for StepHistoryScalars {
             doing_rlo_wind: false,
             explicit_mstar_dot: 0.0,
             phase_of_evolution: 1,
-            time_sec: 0.0,
-            time_old_sec: 0.0,
             using_revised_max_yr_dt: false,
             revised_max_yr_dt: 0.0,
             cumulative_extra_heating: 0.0,

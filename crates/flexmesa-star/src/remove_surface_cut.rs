@@ -97,8 +97,14 @@ fn saved_entropy_profile(model: &StarModel, kr: usize) -> Vec<f64> {
 /// `eps_nuc_factor` during the relaxes. The history trace count
 /// (`num_trace_history_values`) is not modeled, and the ZAMS model is built
 /// fresh rather than reloaded into the old arrays, so state that upstream
-/// leaves in place (`star_age`, `dt_next`, the solver counters, the energy
-/// error and heating sums) is carried over by hand.
+/// leaves in place (`dt_next`, the solver counters, the energy error and
+/// heating sums) is carried over by hand. `star_age` is not carried over:
+/// the load's `finish_load_model` derives it from `time = 0` and
+/// `model_number = 0` (`do_report`, `star/private/report.f90:215-223`), each
+/// relax restores the value it found (`restore_stuff`,
+/// `star/private/relax.f90:4245`), and only `time` is restored at the end
+/// (`remove_shells.f90:1386`), so `star_age` is `0` until the next
+/// `do_report`.
 ///
 /// As upstream, the velocity flags are restored afterwards, but
 /// `rotation_flag` and `RTI_flag` are not (`remove_shells.f90:1271-1280,
@@ -144,7 +150,6 @@ pub fn do_relax_to_star_cut(
     let non_nuc_neu_factor = model.controls.non_nuc_neu_factor;
     let net_name = model.job.net_name.clone();
     let time = model.time_sec;
-    let hist_time = model.aux.step_hist.time_sec;
     let model_number = model.model_number;
     let cumulative_energy_error = model.aux.cumulative_energy_error;
     let cumulative_extra_heating = model.aux.step_hist.cumulative_extra_heating;
@@ -225,7 +230,6 @@ pub fn do_relax_to_star_cut(
     new.aux.remesh_omega_storage.mark_fresh_load(0, new.nz);
     new.eos_config = model.eos_config;
     new.kap_config = model.kap_config.clone();
-    new.star_age = model.star_age;
     new.star_age_old = model.star_age_old;
     new.total_num_solver_iterations = model.total_num_solver_iterations;
     new.total_num_solver_calls = model.total_num_solver_calls;
@@ -244,15 +248,12 @@ pub fn do_relax_to_star_cut(
     // (`remove_shells.f90:1203-1205`).
     new.model_number = 0;
     new.time_sec = 0.0;
-    new.aux.step_hist.time_sec = 0.0;
     *model = new;
 
     // `change_net(id, .true., net_name)` (`remove_shells.f90:1309-1311`).
     change_model_network_with_adjust(model, &net_name, search_dir, true)?;
     // `load_zams_model` ends in `finish_load_model`.
     prepare_new_model_for_relax(model, extras)?;
-    model.time_sec = 0.0;
-    model.aux.step_hist.time_sec = 0.0;
     model.aux.have_mlt_vc = have_mlt_vc;
 
     if turn_off_energy_sources_and_sinks {
@@ -294,7 +295,6 @@ pub fn do_relax_to_star_cut(
     // `remove_shells.f90:1384-1402`.
     model.doing_first_model_of_run = false;
     model.time_sec = time;
-    model.aux.step_hist.time_sec = hist_time;
     model.model_number = model_number;
     model.aux.cumulative_energy_error = cumulative_energy_error;
     model.aux.step_hist.cumulative_extra_heating = cumulative_extra_heating;
@@ -365,7 +365,6 @@ mod tests {
         model.dt_next = 1.0e3;
         let before = (
             model.model_number,
-            model.star_age,
             model.time_sec,
             model.controls.initial_z,
             model.controls.initial_y,
@@ -398,7 +397,6 @@ mod tests {
         // State restored by `remove_shells.f90:1384-1402` and carried over.
         let after = (
             model.model_number,
-            model.star_age,
             model.time_sec,
             model.controls.initial_z,
             model.controls.initial_y,
@@ -410,6 +408,9 @@ mod tests {
             model.dt_next,
         );
         assert_eq!(before, after);
+        // Only `time` is restored (`remove_shells.f90:1386`): `star_age` is
+        // the `0` the load derived from `time = 0` and `model_number = 0`.
+        assert_eq!(model.star_age.to_bits(), 0.0_f64.to_bits());
         assert!(!model.doing_first_model_of_run);
         assert_eq!(model.generations, 1);
         assert!(model.aux.need_to_setvars);

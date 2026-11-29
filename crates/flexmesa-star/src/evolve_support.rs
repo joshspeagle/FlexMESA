@@ -766,9 +766,7 @@ pub fn snapshot_step_start_extras(model: &mut StarModel) {
 /// Snapshots inner-boundary and elapsed-time `*_old` scalars (`new_generation`
 /// in `star/private/evolve_support.f90:82-90`).
 pub fn snapshot_step_old_extras(model: &mut StarModel) {
-    if model.time_sec == 0.0 && model.star_age != 0.0 {
-        model.time_sec = model.star_age * flexmesa_const::SECYER;
-    }
+    // `s% time_old = s% time` (`star/private/evolve_support.f90:82`).
     model.time_old_sec = model.time_sec;
     model.m_center_old = model.m_center;
     // `star/private/evolve_support.f90:85`.
@@ -851,6 +849,26 @@ pub(crate) fn do_report_rotation_info(model: &mut StarModel) {
     crate::hydro_rotation::set_rotation_info(model, true);
 }
 
+/// The age part of `do_report` (`star/private/report.f90:215-223`):
+/// `s% star_age = s% time/secyer`, and `s% star_age = 0` when
+/// `s% model_number <= 0`.
+///
+/// `time` (seconds, `model.time_sec`) is the primary clock and `star_age`
+/// (years) is derived from it here and where a step advances the clock
+/// (`star/private/evolve.f90:567-568`). A path that changes `time` alone,
+/// such as a relax that zeroes it (`star/private/relax.f90:763, 1018`),
+/// therefore moves `star_age` at the next `do_report`; a path that writes
+/// `star_age` alone does not move `time`. `do_report` runs in
+/// `finish_load_model` (`star/private/read_model.f90:198`), in
+/// [`set_start_of_step_info`] (`star/private/evolve.f90:1774`) and at the
+/// end of a converged step (`evolve.f90:721`).
+pub fn do_report_age(model: &mut StarModel) {
+    model.star_age = model.time_sec / SECYER;
+    if model.model_number == 0 {
+        model.star_age = 0.0;
+    }
+}
+
 /// The two calls of `set_start_of_step_info` in a step
 /// (`star/private/evolve.f90:1757-1800`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -876,11 +894,12 @@ pub enum StartOfStepCall {
 /// `total_angular_momentum_old` (`evolve_support.f90:93`); and `do_report`
 /// (`:1774`). `FlexMESA` evaluates the report values on demand from the
 /// model arrays (`report_utils`, `eval_lum_by_category_erg_s`), so the only
-/// part of `do_report` run here is the one that changes model state: with
+/// parts of `do_report` run here are the ones that change model state: with
 /// rotation on, `set_surf_avg_rotation_info` (`report.f90:211`) runs
 /// `set_rotation_info(s, .true.)` (`hydro_rotation.f90:617`), refreshing
 /// `i_rot`, `omega`, `fp_rot` and `ft_rot` ([`do_report_rotation_info`],
-/// issue #782). `do_report` does not set the `power_*` values
+/// issue #782); then `star_age` is derived from `time`
+/// (`report.f90:215-223`, [`do_report_age`]). `do_report` does not set the `power_*` values
 /// that `new_generation` copies (`evolve_support.f90:94-98`): those come
 /// from `set_power_info` at the end of the previous step (`evolve.f90:715`,
 /// `report.f90:54-136`).
@@ -915,6 +934,7 @@ pub fn set_start_of_step_info(
             Some(crate::hydro_rotation::total_angular_momentum(model));
         // `do_report` (`evolve.f90:1774`).
         do_report_rotation_info(model);
+        do_report_age(model);
     }
     // `evolve.f90:1784, 1787`.
     if model.nz > 0 {

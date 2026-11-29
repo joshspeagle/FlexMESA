@@ -151,9 +151,8 @@ digest = "8778fff27a08a6eb221bcf345a4fff2e5a8a0e932096812f4a082331da9db0b8"
 [[cases]]
 suite = "star"
 case = "conductive_flame"
-status = "unported"
+status = "ported"
 digest = "5fe17cfd4b40458f0d4080eb51f0e896317c23c7673b2d5b35113de44fbf2bc9"
-issue = "#231"
 
 [[cases]]
 suite = "star"

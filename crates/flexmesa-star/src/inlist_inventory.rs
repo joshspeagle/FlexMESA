@@ -1781,6 +1781,7 @@ pub const CONTROLS_SUPPORTED: &[&str] = &[
     "use_other_rsp_build_model",
     "use_other_rsp_linear_analysis",
     "use_other_screening",
+    "use_other_surface_pt",
     "use_other_timestep_limit",
     "use_other_torque",
     "use_other_torque_implicit",
@@ -1898,7 +1899,6 @@ pub const CONTROLS_UNUSED: &[&str] = &[
     "use_other_momentum",
     "use_other_momentum_implicit",
     "use_other_neu",
-    "use_other_surface_pt",
 ];
 
 /// Copies a single-star case directory `src_case` to `dst_case` and strips

@@ -185,6 +185,7 @@ class CaseHarnessRecord:
     controls_ignored: bool = False
     n_controls_ignored: int = 0
     strict_rejection: str = ""
+    extras_unported_issue: str = ""
     component_comparisons: dict[str, history_compare.HistoryComparison] = (
         dataclasses.field(default_factory=dict)
     )
@@ -236,21 +237,42 @@ class CaseHarnessRecord:
         )
 
     @property
+    def is_diagnostic(self) -> bool:
+        """Return whether the run did not do what upstream's case does.
+
+        A run is diagnostic when it continued past unsupported controls
+        (``DECISIONS #26``) or ran without its upstream extras logic
+        (``extras_status = "unported"``, ``DECISIONS #32``). A diagnostic
+        run is never counted as strict and never passes.
+        """
+        return self.controls_ignored or bool(self.extras_unported_issue)
+
+    @property
     def run_mode(self) -> str:
         """Label of how the reported run was made.
 
         Returns:
             ``"-"`` when the case was not run, ``"strict"`` for a run that
-            passed strict control validation, and ``"diagnostic (N controls
-            ignored)"`` for a rerun that continued past unsupported controls.
+            passed strict control validation and executed its upstream
+            extras logic, and otherwise ``"diagnostic (...)"`` naming each
+            reason: ``"N controls ignored"`` for a rerun that continued past
+            unsupported controls and ``"extras unported: #NNN"`` for a case
+            whose upstream extras logic FlexMESA does not execute.
         """
         if not self.executed:
             return "-"
-        if not self.controls_ignored:
+        reasons: list[str] = []
+        if self.controls_ignored:
+            reasons.append(
+                f"{self.n_controls_ignored} controls ignored"
+                if self.n_controls_ignored > 0
+                else "controls ignored"
+            )
+        if self.extras_unported_issue:
+            reasons.append(f"extras unported: {self.extras_unported_issue}")
+        if not reasons:
             return "strict"
-        if self.n_controls_ignored > 0:
-            return f"diagnostic ({self.n_controls_ignored} controls ignored)"
-        return "diagnostic (controls ignored)"
+        return f"diagnostic ({'; '.join(reasons)})"
 
 
 def resolve_reference_history_path(
@@ -1249,6 +1271,9 @@ def evaluate_case_record(
         controls_ignored=outcome.controls_ignored,
         n_controls_ignored=outcome.n_controls_ignored,
         strict_rejection=_sanitize_error_message(outcome.strict_rejection),
+        extras_unported_issue=(
+            spec.extras_issue if spec.extras_status == "unported" else ""
+        ),
         component_comparisons=comp_map,
         has_component_error=has_comp_err,
         iters=run_iters,

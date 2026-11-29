@@ -597,7 +597,7 @@
         "diagnostic_runs": 11,
         "reached_termination": 78,
         "within_numeric_tol": 64,
-        "passing": 63,
+        "passing": 64,
         "declared_gaps": 23,
         "undeclared_failures": 0
       },
@@ -631,8 +631,8 @@
       "#161": 12,
       "#162": 7,
       "#154": 3,
-      "#157": 3,
       "#158": 3,
+      "#157": 2,
       "#231": 1
     },
     "comparison_figures_count": 0
@@ -2033,6 +2033,21 @@
       {
         "number": 819,
         "title": "star: other_screening and use_other_kap hooks; serve other_physics_hooks' extras",
+        "draft": false
+      },
+      {
+        "number": 829,
+        "title": "star: Riemann momentum dudt_actual from the accumulated solver correction dxh_u (pisn passes)",
+        "draft": false
+      },
+      {
+        "number": 830,
+        "title": "star/mtx: Reference LAPACK 3.12.0 DGEEV for RSP's LINA, with the POM1, DLTX and RNG fixes",
+        "draft": false
+      },
+      {
+        "number": 832,
+        "title": "Engine batch 7: other_physics_hooks screening and opacity hooks, GIL release for Python extras (#819)",
         "draft": false
       }
     ],
@@ -4957,6 +4972,19 @@
       "engine_ported_pct": "31.1",
       "all_verified_pct": "1.1",
       "cases_passing": "74",
+      "rust_cov_pct": "77.0",
+      "python_cov_pct": "87.8",
+      "closed_140": "35",
+      "total_140": "56",
+      "deferred_169": "107"
+    },
+    {
+      "date_utc": "2026-11-29",
+      "commit": "e01c8899",
+      "event": "main merge",
+      "engine_ported_pct": "31.1",
+      "all_verified_pct": "1.1",
+      "cases_passing": "75",
       "rust_cov_pct": "77.0",
       "python_cov_pct": "87.8",
       "closed_140": "35",

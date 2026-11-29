@@ -9,11 +9,11 @@ Generated mechanically by `flexmesa dashboard render` from [`port_manifest.toml`
 | :--- | ---: | :--- |
 | `star` + `star_data` + `binary` + `astero` ported (unverified) | 45,127 / 144,952 (31.1%; `star`+`binary`+`astero`: 32.2%) | [`port_manifest.toml`](https://github.com/joshspeagle/FlexMESA/blob/main/benchmarks/dashboard/port_manifest.toml) |
 | Upstream lines verified (all 26 modules) | 5,640 / 497,703 (1.1%) | [`port_manifest.toml`](https://github.com/joshspeagle/FlexMESA/blob/main/benchmarks/dashboard/port_manifest.toml) |
-| End-to-end MESA `26.4.1` cases passing (`90`/`8`/`8`) | 74 / 106 (24 declared gaps, 3 no reference yet, 0 undeclared failures) | [`case_table.md`](https://github.com/joshspeagle/FlexMESA/blob/main/notes/audit/case_table.md) |
+| End-to-end MESA `26.4.1` cases passing (`90`/`8`/`8`) | 75 / 106 (24 declared gaps, 3 no reference yet, 0 undeclared failures) | [`case_table.md`](https://github.com/joshspeagle/FlexMESA/blob/main/notes/audit/case_table.md) |
 | Strict mode bit-identical across machines (`#165`) | gated in CI by scripts/check_strict_determinism.py (x86_64 vs aarch64, 1 vs 4 threads; 474,062 math vectors + uncapped star/1.3M_ms_high_Z + binary/jdot_gr_check run with unsupported controls ignored; a bit-identity check, not a comparison with MESA) | [#165](https://github.com/joshspeagle/FlexMESA/issues/165) |
 | Strict-mode kernels bit-identical to MESA `26.4.1` (`#165`) | math: 403,258/403,258 CRMATH 0 ULP (70,804 libm <= 1 ULP); 305,967/305,967 probed module hex 0 ULP (12 with every probed value at 0 ULP, 16 non-math probed) | [#165](https://github.com/joshspeagle/FlexMESA/issues/165) |
 | Test line coverage (Rust `llvm-cov` / Python `pytest --cov`) | 77.0% (110,497/143,539) / 87.8% (23,723/27,031) | [`coverage_summary.json`](https://github.com/joshspeagle/FlexMESA/blob/main/benchmarks/dashboard/coverage_summary.json) |
-| Road-to-`v0.1.0` packages ([#140](https://github.com/joshspeagle/FlexMESA/issues/140)) & open PRs | 35 closed, 21 open; 1 open PR(s) | [`github_snapshot.json`](https://github.com/joshspeagle/FlexMESA/blob/main/benchmarks/dashboard/github_snapshot.json) |
+| Road-to-`v0.1.0` packages ([#140](https://github.com/joshspeagle/FlexMESA/issues/140)) & open PRs | 35 closed, 21 open; 4 open PR(s) | [`github_snapshot.json`](https://github.com/joshspeagle/FlexMESA/blob/main/benchmarks/dashboard/github_snapshot.json) |
 | Deferred upstream-divergence backlog ([#169](https://github.com/joshspeagle/FlexMESA/issues/169)) | 107 open (101 upstream bugs, 6 enhancements, 8 `parity-pending`) | [`github_snapshot.json`](https://github.com/joshspeagle/FlexMESA/blob/main/benchmarks/dashboard/github_snapshot.json) |
 
 ### 1. Port Coverage by Module (MESA `26.4.1`)
@@ -91,13 +91,13 @@ Progress is measured by **upstream MESA `26.4.1` source lines by status**, never
 
 | Suite | `26.4.1` Cases | Stored `26.4.1` Refs | No Ref Yet | Strict-Validated | Diagnostic Runs | Reach Upstream Term | Within Numeric Tol | Acceptance Pass (`pass`) | Declared Gaps | Undeclared Failures |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `star` | 90 | 87 | 3 | 79 | 11 | 78 | 64 | 63 | 23 | 0 |
+| `star` | 90 | 87 | 3 | 79 | 11 | 78 | 64 | 64 | 23 | 0 |
 | `binary` | 8 | 8 | 0 | 8 | 0 | 8 | 7 | 7 | 1 | 0 |
 | `astero` | 8 | 8 | 0 | 8 | 0 | 8 | 8 | 4 | 0 | 0 |
-| **Total** | **106** | **103** | **3** | **95** | **11** | **94** | **79** | **74** | **24** | **0** |
+| **Total** | **106** | **103** | **3** | **95** | **11** | **94** | **79** | **75** | **24** | **0** |
 
 - **Full per-case table**: [`notes/audit/case_table.md`](https://github.com/joshspeagle/FlexMESA/blob/main/notes/audit/case_table.md).
-- **Declared gaps by owning package**: [#161](https://github.com/joshspeagle/FlexMESA/issues/161) (12), [#162](https://github.com/joshspeagle/FlexMESA/issues/162) (7), [#154](https://github.com/joshspeagle/FlexMESA/issues/154) (3), [#157](https://github.com/joshspeagle/FlexMESA/issues/157) (3), [#158](https://github.com/joshspeagle/FlexMESA/issues/158) (3), [#231](https://github.com/joshspeagle/FlexMESA/issues/231) (1).
+- **Declared gaps by owning package**: [#161](https://github.com/joshspeagle/FlexMESA/issues/161) (12), [#162](https://github.com/joshspeagle/FlexMESA/issues/162) (7), [#154](https://github.com/joshspeagle/FlexMESA/issues/154) (3), [#158](https://github.com/joshspeagle/FlexMESA/issues/158) (3), [#157](https://github.com/joshspeagle/FlexMESA/issues/157) (2), [#231](https://github.com/joshspeagle/FlexMESA/issues/231) (1).
 - **Trajectory comparison figures ([#173](https://github.com/joshspeagle/FlexMESA/issues/173))**: `0` committed.
 
 ### 4. Controls & Defaults Coverage (`#147`, `#149`)
@@ -230,7 +230,7 @@ Full scalar diff: [`notes/audit/defaults_diff_26_4_1.md`](https://github.com/jos
 | Phase E | 1 | 1 | [#173](https://github.com/joshspeagle/FlexMESA/issues/173) |
 | Deferred scope | 0 | 1 | [#477](https://github.com/joshspeagle/FlexMESA/issues/477) |
 
-- **Open pull requests (1)**: [#819](https://github.com/joshspeagle/FlexMESA/pull/819).
+- **Open pull requests (4)**: [#819](https://github.com/joshspeagle/FlexMESA/pull/819), [#829](https://github.com/joshspeagle/FlexMESA/pull/829), [#830](https://github.com/joshspeagle/FlexMESA/pull/830), [#832](https://github.com/joshspeagle/FlexMESA/pull/832).
 - **Deferred upstream-divergence backlog ([#169](https://github.com/joshspeagle/FlexMESA/issues/169))**: `107` open issues (`101` `upstream-bug`, `6` `enhancement`; `8` marked `parity-pending` for upstream restoration before `v0.1.0`).
 
 ### 7. Headline History Across Merges
@@ -396,4 +396,5 @@ Full scalar diff: [`notes/audit/defaults_diff_26_4_1.md`](https://github.com/jos
 | `2026-11-29` | `9b227f4b` | main merge | 31.1% | 1.1% | 74/106 | 77.0% | 87.8% | 35/56 | 105 |
 | `2026-11-29` | `8ca25ca4` | main merge | 31.1% | 1.1% | 74/106 | 77.0% | 87.8% | 35/56 | 107 |
 | `2026-11-29` | `1363aa85` | main merge | 31.1% | 1.1% | 74/106 | 77.0% | 87.8% | 35/56 | 107 |
+| `2026-11-29` | `e01c8899` | main merge | 31.1% | 1.1% | 75/106 | 77.0% | 87.8% | 35/56 | 107 |
 <!-- END GENERATED DASHBOARD -->

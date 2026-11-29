@@ -21,7 +21,7 @@
         "verified_total": 5640,
         "pct_ported": 35.6,
         "pct_verified": 4.7,
-        "rust_lines": 118518,
+        "rust_lines": 118710,
         "python_jax_lines": 3985
       },
       {
@@ -456,7 +456,7 @@
     },
     "infrastructure_lines": {
       "rust_bridge_testing_bench": 23240,
-      "python_testing_bench": 28060
+      "python_testing_bench": 28061
     }
   },
   "numerics": {
@@ -2031,8 +2031,8 @@
     ],
     "open_pull_requests": [
       {
-        "number": 775,
-        "title": "audit: G1, every captured GYRE and ADIPLS call bit-identical to MESA 26.4.1 (stream G)",
+        "number": 819,
+        "title": "star: other_screening and use_other_kap hooks; serve other_physics_hooks' extras",
         "draft": false
       }
     ],
@@ -2872,6 +2872,22 @@
       {
         "number": 810,
         "title": "[Deferred bug] make_co_wd extras: extras_finish_step reads an unset bottom_mass when no cell has X above he_core_boundary_h1_fraction",
+        "state": "open",
+        "kind": "upstream-bug",
+        "parity_pending": false,
+        "needs_confirmation": true
+      },
+      {
+        "number": 826,
+        "title": "[Deferred bug] net/rates: other_screening receives an unset Screen_Info when zbar == 0",
+        "state": "open",
+        "kind": "upstream-bug",
+        "parity_pending": false,
+        "needs_confirmation": true
+      },
+      {
+        "number": 827,
+        "title": "[Deferred bug] other_physics_hooks extras: my_other_eos_results never sets its intent(out) ierr, which eosdt_eval returns",
         "state": "open",
         "kind": "upstream-bug",
         "parity_pending": false,
@@ -4920,6 +4936,19 @@
       "closed_140": "35",
       "total_140": "56",
       "deferred_169": "105"
+    },
+    {
+      "date_utc": "2026-11-29",
+      "commit": "8ca25ca4",
+      "event": "main merge",
+      "engine_ported_pct": "31.1",
+      "all_verified_pct": "1.1",
+      "cases_passing": "74",
+      "rust_cov_pct": "77.0",
+      "python_cov_pct": "87.8",
+      "closed_140": "35",
+      "total_140": "56",
+      "deferred_169": "107"
     }
   ]
 }

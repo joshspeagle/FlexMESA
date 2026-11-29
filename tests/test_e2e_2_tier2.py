@@ -343,8 +343,8 @@ def test_upstream_tier2_make_co_wd_runs_unmodified_with_relax_to_star_cut(
     `remove_surface_by_relax_to_star_cut` (`do_relax_to_star_cut`,
     star/private/remove_shells.f90:1156-1404) is ported (`#436`), and runs
     its first stages. The envelope cut is reached through
-    `star_remove_surface_at_cell_k` in the case's `run_star_extras`
-    (`#153`), which these two-step stages do not reach.
+    `star_remove_surface_at_cell_k` in part 2 of the case's
+    `run_star_extras`, which these two-step stages do not reach.
     """
     _check_tier2_case("make_co_wd", tmp_path, strict_rejects=False)
 

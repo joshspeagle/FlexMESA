@@ -22,7 +22,6 @@ _EXPECTED_UNPORTED_STAR: dict[str, type[Any]] = {
     "1.4M_ms_op_mono": star_extras.MsOpMonoStarExtras,
     "ccsn_IIp": star_extras.CcsnIIpStarExtras,
     "conductive_flame": star_extras.ConductiveFlameStarExtras,
-    "make_co_wd": star_extras.MakeCoWdStarExtras,
     "make_pre_ccsn_13bvn": star_extras.MakePreCcsn13bvnStarExtras,
     "other_physics_hooks": star_extras.OtherPhysicsHooksStarExtras,
     "ppisn": star_extras.PpisnStarExtras,

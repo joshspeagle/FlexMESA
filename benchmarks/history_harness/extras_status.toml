@@ -290,9 +290,8 @@ digest = "4b7b570f3a144678fa67d368b2c5b485ad89e03f9b43abe8575c1635939c1a5a"
 [[cases]]
 suite = "star"
 case = "make_co_wd"
-status = "unported"
+status = "ported"
 digest = "6d70de25e9a38ff2358a08c7a4f94a4dc3d4b49240c66d3416148d1a064b0753"
-issue = "#231"
 
 [[cases]]
 suite = "star"

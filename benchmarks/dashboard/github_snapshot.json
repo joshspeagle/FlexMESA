@@ -348,6 +348,11 @@
       "number": 808,
       "title": "star/binary: restore the pre-remesh mesh on every retry and normalize its dq (tzo causes 2+3)",
       "draft": false
+    },
+    {
+      "number": 811,
+      "title": "extras: serve make_co_wd's handler, with an extras-requested surface cut",
+      "draft": false
     }
   ],
   "deferred_169": [
@@ -1182,6 +1187,14 @@
       "kind": "upstream-bug",
       "parity_pending": false,
       "needs_confirmation": false
+    },
+    {
+      "number": 810,
+      "title": "[Deferred bug] make_co_wd extras: extras_finish_step reads an unset bottom_mass when no cell has X above he_core_boundary_h1_fraction",
+      "state": "open",
+      "kind": "upstream-bug",
+      "parity_pending": false,
+      "needs_confirmation": true
     }
   ]
 }

@@ -456,7 +456,7 @@
     },
     "infrastructure_lines": {
       "rust_bridge_testing_bench": 23032,
-      "python_testing_bench": 28027
+      "python_testing_bench": 28060
     }
   },
   "numerics": {
@@ -1277,7 +1277,7 @@
   },
   "test_taxonomy": {
     "total_files": 352,
-    "total_tests": 2202,
+    "total_tests": 2204,
     "by_kind": {
       "oracle": {
         "files": 135
@@ -1296,7 +1296,7 @@
       },
       "python": {
         "files": 108,
-        "tests": 947
+        "tests": 949
       }
     },
     "mislabeled_count": 2,
@@ -1681,7 +1681,7 @@
         "invariant_files": 47,
         "regression_files": 1,
         "total_files": 50,
-        "total_tests": 528,
+        "total_tests": 530,
         "mislabeled_files": 0,
         "mapped_routines": 0,
         "listed_oracle_routines": 0,
@@ -2038,6 +2038,11 @@
       {
         "number": 808,
         "title": "star/binary: restore the pre-remesh mesh on every retry and normalize its dq (tzo causes 2+3)",
+        "draft": false
+      },
+      {
+        "number": 811,
+        "title": "extras: serve make_co_wd's handler, with an extras-requested surface cut",
         "draft": false
       }
     ],
@@ -2873,6 +2878,14 @@
         "kind": "upstream-bug",
         "parity_pending": false,
         "needs_confirmation": false
+      },
+      {
+        "number": 810,
+        "title": "[Deferred bug] make_co_wd extras: extras_finish_step reads an unset bottom_mass when no cell has X above he_core_boundary_h1_fraction",
+        "state": "open",
+        "kind": "upstream-bug",
+        "parity_pending": false,
+        "needs_confirmation": true
       }
     ]
   },
@@ -4839,6 +4852,19 @@
       "closed_140": "35",
       "total_140": "56",
       "deferred_169": "104"
+    },
+    {
+      "date_utc": "2026-11-29",
+      "commit": "7491e347",
+      "event": "main merge",
+      "engine_ported_pct": "31.1",
+      "all_verified_pct": "1.1",
+      "cases_passing": "74",
+      "rust_cov_pct": "77.0",
+      "python_cov_pct": "87.8",
+      "closed_140": "35",
+      "total_140": "56",
+      "deferred_169": "105"
     }
   ]
 }

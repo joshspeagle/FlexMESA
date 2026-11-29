@@ -9,10 +9,10 @@ Instead of capping steps or loosening checks to force passing runs, unfinished o
 
 | Suite | Target Cases | Stored `26.4.1` Refs | `no_reference_yet` | Strict-Validated | Diagnostic Runs | Reach Upstream Term | Declared Gaps | Acceptance Pass (`pass`) |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `star` | 90 | 87 | 3 | 79 | 11 | 78 | 22 | 63 |
+| `star` | 90 | 87 | 3 | 79 | 11 | 78 | 23 | 63 |
 | `binary` | 8 | 8 | 0 | 8 | 0 | 8 | 1 | 7 |
 | `astero` | 8 | 8 | 0 | 8 | 0 | 8 | 0 | 4 |
-| **Total** | **106** | **103** | **3** | **95** | **11** | **94** | **23** | **74** |
+| **Total** | **106** | **103** | **3** | **95** | **11** | **94** | **24** | **74** |
 
 `Strict-Validated` counts cases whose unmodified inlists pass strict control validation (`#147`). `Diagnostic Runs` counts cases that strict validation rejects and that were rerun with the unsupported controls ignored; their numbers show where the engine stands and can never count as a pass (`DECISIONS #26`). `Reach Upstream Term` counts runs of either kind.
 
@@ -33,14 +33,14 @@ Cases lacking a committed MESA `26.4.1` baseline report `no reference yet` and c
 
 | Tracking Issue | Declared Case Count | Primary Focus |
 | :--- | ---: | :--- |
-| [#161](https://github.com/joshspeagle/FlexMESA/issues/161) | 11 | Restore upstream EOS, opacity, network, and atm control paths |
+| [#161](https://github.com/joshspeagle/FlexMESA/issues/161) | 12 | Restore upstream EOS, opacity, network, and atm control paths |
 | [#154](https://github.com/joshspeagle/FlexMESA/issues/154) | 3 | Align `timestep.rs` and `star` mass-change `do_adjust_mass` |
 | [#158](https://github.com/joshspeagle/FlexMESA/issues/158) | 3 | Align shellular rotation solver variables and Spruit-Tayler |
 | [#162](https://github.com/joshspeagle/FlexMESA/issues/162) | 3 | Align `astero` search and chi-squared drivers |
 | [#157](https://github.com/joshspeagle/FlexMESA/issues/157) | 2 | Restore MLT/TDC controls and remove non-upstream fallbacks |
 | [#231](https://github.com/joshspeagle/FlexMESA/issues/231) | 1 | Open #140 gap issue |
 
-## Known-Gaps Registry (23 Cases)
+## Known-Gaps Registry (24 Cases)
 
 | Suite | Case | Issue | Expected Term | Baseline Outcome | Mechanism |
 | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -57,6 +57,7 @@ Cases lacking a committed MESA `26.4.1` baseline report `no reference yet` and c
 | `star` | `high_rot_darkening` | [#158](https://github.com/joshspeagle/FlexMESA/issues/158) | `xa_central_lower_limit` | `xa_central_lower_limit` (184 steps; diagnostic (2 controls ignored)) | Diagnostic run (2 unsupported controls ignored) reaches xa_central_lower_limit in [184] steps (MESA [188]); final values out of tolerance: log_L, log_Teff, log_R, log_center_T, log_center_Rho; track columns out of tolerance: log_Teff, log_R, log_center_Rho (first at step 1) (Train 14 campaign; #158). |
 | `star` | `make_co_wd` | [#157](https://github.com/joshspeagle/FlexMESA/issues/157) | `log_L_lower_limit` | `max_model_number` (3718 steps; strict) | Strict run ends on the 3000 s campaign budget after 13 history rows (0 retries; runner dependent); MESA takes [179, 539, 828, 2607, 2998] steps; final values out of tolerance: rel_star_age, log_L, log_Teff, log_R, log_center_T, log_center_Rho; track columns out of tolerance: log_L, log_Teff, log_R, log_center_T, log_center_Rho, rel_num_zones (Train 15 campaign; #157). |
 | `star` | `other_physics_hooks` | [#231](https://github.com/joshspeagle/FlexMESA/issues/231) | `xa_central_lower_limit` | `error` (0 steps; diagnostic (extras unported: #231)) | Case requires custom overshoot_scheme = 'other' and use_other_mesh_functions hooks (#231). |
+| `star` | `pisn` | [#161](https://github.com/joshspeagle/FlexMESA/issues/161) | `fe_core_infall_limit\|log_Rsurf_upper_limit\|remnant_mass_min_limit\|Star is unbound` | `timeout` (2250 steps; strict) | Strict run ends on the 3000 s campaign budget after 728 history rows (48 retries; runner dependent); MESA takes [432] steps; final values out of tolerance: log_L, log_R, log_center_T, log_center_Rho (Train 15 campaign; #161). |
 | `star` | `ppisn` | [#154](https://github.com/joshspeagle/FlexMESA/issues/154) | `Successful test: evolved 100 days past first relax` | `error` (0 steps; diagnostic (6 controls ignored; extras unported: #231)) | Case requires custom other_wind hook alongside unported massive-star relaxation, rotation, retry, and net controls (#154, #152, #158, #161, #231). |
 | `star` | `rsp_Delta_Scuti` | [#162](https://github.com/joshspeagle/FlexMESA/issues/162) | `extras_finish_step` | `extras_finish_step` (7973 steps; strict) | Strict run reaches extras_finish_step in [7973] steps (MESA [7973]); final values out of tolerance: rel_star_age. The reference joins history.data and map_history.data up to model 7973, but at the campaign's commit the harness read only the run's history.data, which ends where RSP switches to map_history.data (star/private/rsp.f90:534-535); #785 joins the run's map_history.data as well and came after that commit (nightly campaign 46160788376; #162). |
 | `star` | `rsp_Type_II_Cepheid` | [#162](https://github.com/joshspeagle/FlexMESA/issues/162) | `extras_finish_step` | `extras_finish_step` (14680 steps; strict) | Strict run reaches extras_finish_step in [14680] steps (MESA [14683]); final values out of tolerance: log_L, log_Teff; track columns out of tolerance: log_Teff, log_L (first at step 4392) (Train 14 campaign; #162). |
@@ -155,7 +156,7 @@ from flexmesa.testing import case_manifest
 manifest = case_manifest.load_case_manifest()
 gaps = case_manifest.load_known_gaps()
 assert len(manifest.cases) == 106
-assert len(gaps) == 28
+assert len(gaps) == 29
 no_ref = [
     c.case for c in manifest.cases
     if c.reference_status == "no_reference_yet"

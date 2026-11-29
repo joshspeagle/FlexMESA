@@ -19,7 +19,7 @@ Generated mechanically by `flexmesa harness` from `benchmarks/history_harness/ca
 | Diagnostic runs reaching upstream termination | 3 |
 | Acceptance passes against MESA `26.4.1` (`pass`) | 74 |
 | Interim `0b2e6bb` comparisons within manifest tolerance | 0 |
-| Declared known gaps (`known_gaps.toml`) | 28 |
+| Declared known gaps (`known_gaps.toml`) | 29 |
 | Undeclared failures | 0 |
 
 ## Per-Case Status and Reference Availability
@@ -89,7 +89,7 @@ Generated mechanically by `flexmesa harness` from `benchmarks/history_harness/ca
 | `star` | `ns_h` | `mesa_26_4_1` | `max_age` | strict | `max_age` | [119, 377] ([119, 377]) | 4 (4) | 4.8 [1824] (5.0 [99/20r]) | - | 0.00% (0) | +0.00% | `log_Teff`: 0.000e+00 | - | - | pass |
 | `star` | `ns_he` | `mesa_26_4_1` | `power_nuc_burn_upper_limit` | strict | `power_nuc_burn_upper_limit` | 546 (546) | 26 (26) | 4.9 [2677] (5.6 [162/29r]) | - | 0.00% (0) | +0.00% | `log_Teff`: 0.000e+00 | - | - | pass |
 | `star` | `other_physics_hooks` | `mesa_26_4_1` | `xa_central_lower_limit` | diagnostic (extras unported: #231) | - | 0 (156) | 0 (2) | - (7.7 [1204]) | - | - | - | - | - | #231 | declared gap (#231) |
-| `star` | `pisn` | `mesa_26_4_1` | `fe_core_infall_limit|log_Rsurf_upper_limit|remnant_mass_min_limit|Star is unbound` | strict | `timeout` | 2250 (332) | 38 (13) | 9.0 [20322] (6.5 [227/35r]) | - | 0.01% (0) | +0.04% | `log_center_Rho`: 6.781e-05 | - | - | inconclusive (timeout) |
+| `star` | `pisn` | `mesa_26_4_1` | `fe_core_infall_limit|log_Rsurf_upper_limit|remnant_mass_min_limit|Star is unbound` | strict | `timeout` | 2250 (332) | 38 (13) | 9.0 [20322] (6.5 [227/35r]) | - | 0.01% (0) | +0.04% | `log_center_Rho`: 6.781e-05 | - | #161 | declared gap (#161) |
 | `star` | `ppisn` | `mesa_26_4_1` | `Successful test: evolved 100 days past first relax` | diagnostic (6 controls ignored; extras unported: #231) | - | 0 (3023) | 0 (214) | - (5.5 [16469]) | - | - | - | - | - | #154 | declared gap (#154) |
 | `star` | `radiative_levitation` | `no_reference_yet` | `max_age` | diagnostic (4 controls ignored; extras unported: #231) | - | 0 (-) | 0 (-) | - | - | - | - | - | - | - | no reference yet |
 | `star` | `relax_composition_j_entropy` | `mesa_26_4_1` | `xa_central_lower_limit` | strict | `xa_central_lower_limit` | 259 (259) | 3 (3) | 6.4 [1668] (6.2 [328/53r]) | - | 0.00% (0) | +0.00% | `log_Teff`: 0.000e+00 | - | - | pass |
@@ -219,7 +219,7 @@ Generated mechanically from `baseline_run_26_4_1.json` / harness comparisons aga
 | `star` | `make_planets` | strict | `max_age` | [76, 22, 112] ([76, 22, 112]) | `log_rel_run_E_err` | -10.627 | -10.627 | +0.000e+00 | 0.000e+00 | 0.000e+00 | - |
 | `star` | `make_sdb` | strict | `xa_central_upper_limit` | 61 (61) | `log_rel_run_E_err` | -10.770 | -10.770 | +0.000e+00 | 0.000e+00 | 0.000e+00 | - |
 | `star` | `ns_c` | strict | `power_nuc_burn_upper_limit` | 261 (261) | `log_rel_run_E_err` | -2.818 | -2.818 | +0.000e+00 | 0.000e+00 | 0.000e+00 | - |
-| `star` | `pisn` | strict | `timeout` | 2250 (332) | `log_rel_run_E_err` | -3.697 | -3.078 | -6.186e-01 | 3.119e-01 | 5.304e-05 | - |
+| `star` | `pisn` | strict | `timeout` | 2250 (332) | `log_rel_run_E_err` | -3.697 | -3.078 | -6.186e-01 | 3.119e-01 | 5.304e-05 | #161 |
 | `star` | `rsp_BEP` | strict | `extras_finish_step` | 7255 (7255) | `log_rel_run_E_err` | -6.666 | -6.666 | -2.428e-07 | 5.677e-03 | 2.972e-07 | - |
 | `star` | `rsp_BLAP` | strict | `extras_finish_step` | 7318 (7318) | `log_rel_run_E_err` | -5.719 | -5.719 | +4.346e-09 | 8.150e-04 | 8.214e-09 | - |
 | `star` | `rsp_Cepheid` | strict | `extras_finish_step` | 7266 (7266) | `log_rel_run_E_err` | -7.528 | -7.528 | -1.025e-07 | 1.156e-02 | 7.906e-07 | - |

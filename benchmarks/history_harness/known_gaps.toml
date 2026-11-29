@@ -79,6 +79,11 @@ issue = "#231"
 reason = "Case requires custom overshoot_scheme = 'other' and use_other_mesh_functions hooks (#231)."
 [[gaps]]
 suite = "star"
+case = "pisn"
+issue = "#161"
+reason = "Strict run ends on the 3000 s campaign budget after 728 history rows (48 retries; runner dependent); MESA takes [432] steps; final values out of tolerance: log_L, log_R, log_center_T, log_center_Rho (Train 15 campaign; #161)."
+[[gaps]]
+suite = "star"
 case = "ppisn"
 issue = "#154"
 reason = "Case requires custom other_wind hook alongside unported massive-star relaxation, rotation, retry, and net controls (#154, #152, #158, #161, #231)."

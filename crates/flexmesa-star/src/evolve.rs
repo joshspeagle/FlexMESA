@@ -1146,6 +1146,17 @@ pub(crate) fn star_evolve_step_outcome_checked(
     set_rho_to_dm_div_dv_for_new_step(model)?;
     // Store mesh info for the ST time smoothing (`evolve.f90:1859-1879`).
     crate::rotation_mix_info::store_prev_mesh_st_info(model);
+    // The same block stores `prev_mesh_xh`, `prev_mesh_xa`, `prev_mesh_dq`
+    // and the rest on every non-RSP step and clears
+    // `prev_mesh_species_or_nvar_hydro_changed` (`evolve.f90:1859-1869`);
+    // `update_nvar_allocs` and `adjust_xyz` set it again when `species` or
+    // `nvar_hydro` change (`alloc.f90:214`, `adjust_xyz.f90:160`). The
+    // `species` and layout at this point stand in for that flag on a retry.
+    // `prev_mesh_dq` is kept unnormalized: every retry copies it into
+    // `dq_old` before `normalize_dqs` (`evolve.f90:2196, 2202`).
+    let prev_mesh = (!model.controls.rsp_flag).then(|| {
+        (model.species, model.layout.clone(), model.dq[..model.nz].to_vec())
+    });
 
     let has_prev_generation = !model.lnd_old.is_empty();
     let prev_dt_old = model.dt_old;
@@ -1560,7 +1571,7 @@ pub(crate) fn star_evolve_step_outcome_checked(
                             });
                         }
                         model.num_redos += 1;
-                        restore_attempt_state(model, None, saved)?;
+                        restore_attempt_state(model, None, saved, false)?;
                         dt_try = dt_new;
                         first_try = false;
                         continue;
@@ -1750,7 +1761,7 @@ pub(crate) fn star_evolve_step_outcome_checked(
             // redo (for example the astero "warm" and "hot" limits,
             // `astero/private/extras_support.f90:299-322`).
             let dt_redo = model.dt;
-            restore_attempt_state(model, None, saved)?;
+            restore_attempt_state(model, None, saved, false)?;
             dt_try = dt_redo;
             first_try = false;
             continue;
@@ -1825,19 +1836,40 @@ pub(crate) fn star_evolve_step_outcome_checked(
             });
         }
 
-        let restore_snap = if model.controls.mix_wind.restore_mesh_on_retry
+        // `prepare_to_retry` restores the `prev_mesh_*` model on every retry
+        // of the step unless `nvar_hydro` or `species` changed since it was
+        // stored (`evolve.f90:2191-2208`), and `set_current_to_old` follows
+        // (`evolve.f90:2257`). Without a remesh this step the stored model
+        // is the old model.
+        let prev_mesh_retry = model.controls.mix_wind.restore_mesh_on_retry
             && !model.controls.rsp_flag
-        {
-            // Upstream skips `prev_mesh_*` restore when `nvar_hydro` or
-            // `species` changed during the step (`evolve.f90:2192-2193`,
-            // `alloc.f90:214`), falling back to `set_current_to_old`.
-            pre_remesh_model.take().filter(|snap| {
-                snap.species == model.species && snap.layout == model.layout
-            })
+            && prev_mesh.as_ref().is_some_and(|(species, layout, _)| {
+                *species == model.species && *layout == model.layout
+            });
+        let restore_snap = if prev_mesh_retry {
+            pre_remesh_model.clone()
         } else {
             None
         };
-        if restore_attempt_state(model, restore_snap, saved)? {
+        if prev_mesh_retry && restore_snap.is_none() {
+            // No remesh this step: the stored model is the old model, and
+            // `dq_old(k) = prev_mesh_dq(k)` (`evolve.f90:2194-2201`) undoes
+            // the previous retry's `normalize_dqs` before this one.
+            if let Some((_, _, prev_mesh_dq)) = prev_mesh.as_ref() {
+                // A remesh without a kept snapshot (the control switched on
+                // during the step) leaves the old model on another mesh;
+                // only the `prev_mesh_*` arrays could restore it.
+                if prev_mesh_dq.len() != model.dq_old.len() {
+                    return Err(StarError::InvalidInput(String::from(
+                        "restore_mesh_on_retry: the step remeshed without \
+                         keeping the prev_mesh model \
+                         (star/private/evolve.f90:1859-1869, 2191-2208)",
+                    )));
+                }
+                model.dq_old.clone_from(prev_mesh_dq);
+            }
+        }
+        if restore_attempt_state(model, restore_snap, saved, prev_mesh_retry)? {
             num_splits = 0;
             num_merges = 0;
         }
@@ -2037,7 +2069,7 @@ fn abandon_step(
     saved: PreAttemptScalars,
     dt_prev: f64,
 ) -> Result<bool, StarError> {
-    let restored_remesh = restore_attempt_state(model, snap, saved)?;
+    let restored_remesh = restore_attempt_state(model, snap, saved, false)?;
     model.controls.max_years_for_timestep = saved.max_years_for_timestep;
     model.controls.ts_stop.max_timestep = saved.max_timestep;
     model.aux.step_hist.using_revised_max_yr_dt = saved.using_revised_max_yr_dt;
@@ -2047,13 +2079,31 @@ fn abandon_step(
     Ok(restored_remesh)
 }
 
+/// Restores the model for a retry, redo or abandoned step: the pre-remesh
+/// `snap` when given, otherwise the old model (`set_current_to_old`).
+///
+/// `prev_mesh_retry` marks a retry that runs `prepare_to_retry`'s
+/// `prev_mesh_*` restore (`star/private/evolve.f90:2191-2208`): `dq_old`
+/// is the stored `prev_mesh_dq` normalized by `normalize_dqs`, and
+/// `set_current_to_old` copies it to `dq` and runs `set_qs`, `set_m_and_dm`
+/// and `set_dm_bar` on it (`evolve_support.f90:185-201`). Without `snap`
+/// the stored model is the old model and the caller has copied the stored
+/// `prev_mesh_dq` into `dq_old`, which is normalized here.
+///
+/// # Errors
+/// Returns [`StarError`] if `normalize_dqs` finds a `dq <= 0` (upstream
+/// terminates, `evolve.f90:2202-2205`), or if restoring the model fails.
 fn restore_attempt_state(
     model: &mut StarModel,
     snap: Option<crate::PrimaryStateBuffer>,
     saved: PreAttemptScalars,
+    prev_mesh_retry: bool,
 ) -> Result<bool, StarError> {
     let restored_remesh = if let Some(buf) = snap {
         buf.restore_into(model)?;
+        if prev_mesh_retry {
+            restore_prev_mesh_dq_on_retry(model)?;
+        }
         snapshot_step_old_extras(model);
         model.save_old_values();
         record_start_of_step_energy_integrals(model);
@@ -2062,6 +2112,9 @@ fn restore_attempt_state(
         model.aux.step_hist.mstar_dot_old = saved.mstar_dot_old;
         true
     } else {
+        if prev_mesh_retry {
+            crate::mesh::normalize_dqs_slice(&mut model.dq_old)?;
+        }
         restore_from_old(model)?;
         false
     };
@@ -2140,6 +2193,25 @@ pub fn do_step_part1_set_qs_m_and_dm(model: &mut StarModel) {
         model.dm[k] = model.dq[k] * model.xmstar;
     }
     model.set_dm_bar();
+}
+
+/// The `dq` part of a `restore_mesh_on_retry` retry, for a model whose
+/// `dq` already holds the stored `prev_mesh_dq`: `prepare_to_retry` runs
+/// `normalize_dqs` on it (`star/private/evolve.f90:2196-2205`), then
+/// `set_current_to_old` runs `set_qs`, `set_m_and_dm` and `set_dm_bar` on
+/// it (`star/private/evolve_support.f90:192-201`), as
+/// [`do_step_part1_set_qs_m_and_dm`] does.
+///
+/// # Errors
+/// Returns [`StarError::InvalidInput`] if some `dq <= 0`, where upstream's
+/// `normalize_dqs` fails and `prepare_to_retry` terminates
+/// (`evolve.f90:2202-2205`).
+pub fn restore_prev_mesh_dq_on_retry(
+    model: &mut StarModel,
+) -> Result<(), StarError> {
+    model.normalize_dqs()?;
+    do_step_part1_set_qs_m_and_dm(model);
+    Ok(())
 }
 
 /// The rotation block at the start of every try of `do_step_part1`

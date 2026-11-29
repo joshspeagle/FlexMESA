@@ -104,7 +104,6 @@ struct SavedStuff {
     num_retries: usize,
     star_age: f64,
     time_sec: f64,
-    hist_time_sec: f64,
     model_number: usize,
     dxdt_nuc_factor: f64,
     max_age: f64,
@@ -139,7 +138,6 @@ struct SavedStuff {
     // "selected history"
     star_age_old: f64,
     time_old_sec: f64,
-    hist_time_old_sec: f64,
     model_number_old: usize,
 }
 
@@ -165,7 +163,6 @@ impl SavedStuff {
             num_retries: model.num_retries,
             star_age: model.star_age,
             time_sec: model.time_sec,
-            hist_time_sec: model.aux.step_hist.time_sec,
             model_number: model.model_number,
             dxdt_nuc_factor: c.dxdt_nuc_factor,
             max_age: c.max_age,
@@ -204,7 +201,6 @@ impl SavedStuff {
             max_t_for_gold_tolerances: c.max_t_for_gold_tolerances,
             star_age_old: model.star_age_old,
             time_old_sec: model.time_old_sec,
-            hist_time_old_sec: model.aux.step_hist.time_old_sec,
             model_number_old: model.model_number_old,
         }
     }
@@ -228,7 +224,6 @@ impl SavedStuff {
         model.num_retries = self.num_retries;
         model.star_age = self.star_age;
         model.time_sec = self.time_sec;
-        model.aux.step_hist.time_sec = self.hist_time_sec;
         model.model_number = self.model_number;
         c.dxdt_nuc_factor = self.dxdt_nuc_factor;
         c.max_age = self.max_age;
@@ -266,7 +261,6 @@ impl SavedStuff {
         c.max_t_for_gold_tolerances = self.max_t_for_gold_tolerances;
         model.star_age_old = self.star_age_old;
         model.time_old_sec = self.time_old_sec;
-        model.aux.step_hist.time_old_sec = self.hist_time_old_sec;
         model.model_number_old = self.model_number_old;
     }
 }
@@ -398,8 +392,6 @@ pub(crate) fn do_internal_evolve(
         model.num_retries = 0;
         model.time_sec = 0.0;
         model.time_old_sec = 0.0;
-        model.aux.step_hist.time_sec = 0.0;
-        model.aux.step_hist.time_old_sec = 0.0;
         model.star_age = 0.0;
         model.star_age_old = 0.0;
         model.aux.step_hist.model_number_for_last_retry = Some(0);

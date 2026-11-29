@@ -787,8 +787,6 @@ fn test_relax_uniform_omega_restores_all_timestamps_and_applies_ramped_omega_on_
     model.star_age_old = 9.999_9e7;
     model.time_sec = model.star_age * SECYER;
     model.time_old_sec = model.star_age_old * SECYER;
-    model.aux.step_hist.time_sec = model.time_sec;
-    model.aux.step_hist.time_old_sec = model.time_old_sec;
 
     let saved_time_sec = model.time_sec;
     let saved_time_old_sec = model.time_old_sec;
@@ -798,8 +796,6 @@ fn test_relax_uniform_omega_restores_all_timestamps_and_applies_ramped_omega_on_
 
     assert_eq!(model.time_sec, saved_time_sec);
     assert_eq!(model.time_old_sec, saved_time_old_sec);
-    assert_eq!(model.aux.step_hist.time_sec, saved_time_sec);
-    assert_eq!(model.aux.step_hist.time_old_sec, saved_time_old_sec);
     // Upstream applies `this_step_omega = frac*new_omega + (1-frac)*starting_omega`
     // with `frac = (model_number - starting_model_number)/num_steps`, capped at
     // 1, on the terminating step too (`star/private/relax.f90:1355-1356, 1374,

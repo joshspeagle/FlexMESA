@@ -267,10 +267,11 @@ pub(crate) fn do_relax_entropy(
     // `s% other_energy => entropy_relax_other_energy`
     // (`relax.f90:761`), applied by `apply_extra_heat_controls`.
     let other_energy = model.aux.relax_entropy.replace(target.clone());
+    // `time = s% time; s% time = 0d0` (`relax.f90:762-763`): `star_age`
+    // follows from `time` at each step, so the relax ends on the age reached
+    // since this point (`relax.f90:870`).
     let time = model.time_sec;
-    let hist_time = model.aux.step_hist.time_sec;
     model.time_sec = 0.0;
-    model.aux.step_hist.time_sec = 0.0;
 
     let mut hooks = RelaxEntropy {
         target,
@@ -287,8 +288,10 @@ pub(crate) fn do_relax_entropy(
     c.max_years_for_timestep = max_years_for_timestep;
     c.use_other_energy = use_other_energy;
     model.aux.relax_entropy = other_energy;
+    // `s% time = time` (`relax.f90:778`); `do_internal_evolve` has already
+    // put back the `star_age` it saved on entry (`restore_stuff`,
+    // `relax.f90:4245`).
     model.time_sec = time;
-    model.aux.step_hist.time_sec = hist_time;
     res
 }
 

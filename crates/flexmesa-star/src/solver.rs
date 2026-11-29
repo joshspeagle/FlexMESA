@@ -578,6 +578,8 @@ pub fn solve_henyey_step(
     model.aux.dxh_lnt.resize(nz, 0.0);
     model.aux.dxh_v.clear();
     model.aux.dxh_v.resize(nz, 0.0);
+    model.aux.dxh_u.clear();
+    model.aux.dxh_u.resize(nz, 0.0);
     let xh_start_buf = build_xh_start_buffer(model);
     let mut solver_dx = vec![0.0_f64; nz * nvar];
     for k in 0..nz {

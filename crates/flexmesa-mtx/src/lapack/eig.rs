@@ -9,14 +9,14 @@ use super::aux::{
     dlacpy, dlange, dlarf, dlarfg, dlartg, fmax, fmin, sign,
 };
 use super::blas::{daxpy, dcopy, ddot, dgemm, dgemv, dnrm2, drot_in, dscal, dswap_in, idamax};
-use super::svd::dorgqr;
-use super::zaux::dladiv;
+use super::aux::dladiv;
+use super::orgqr::dorgqr;
+use super::eig_aqr04::{dlaqr0, iparmq};
 use super::{dlamch, ix, lsame, LapackError};
 
 const NB32: usize = 32;
 const NX128: usize = 128;
 const NB64: usize = 64;
-const NMIN75: usize = 75;
 
 fn bad(routine: &'static str, info: i32) -> LapackError {
     LapackError::IllegalArgument { routine, info }
@@ -471,14 +471,17 @@ pub fn dgehd2(
     Ok(())
 }
 
-/// `DGEHRD` (`SRC/dgehrd.f`): reduction to upper Hessenberg form
-/// (unblocked for `nh <= 128`). Returns `WORK(1)` (`LWKOPT`).
+/// `DGEHRD` (`SRC/dgehrd.f:166-349`): reduction to upper Hessenberg form.
+/// Returns `WORK(1)` (`LWKOPT`). The block size follows upstream's choice,
+/// including the reduction to unblocked code when `LWORK` is below
+/// `N*NBMIN + TSIZE` (`dgehrd.f:271-283`), which is the case for the
+/// `LWORK - 2N` that `DGEEV` passes with `LWORK = 4N`.
 ///
 /// # Errors
 ///
-/// [`LapackError::IllegalArgument`] or [`LapackError::UnportedPath`] for
-/// blocked `nh > 128`.
-#[allow(clippy::cast_precision_loss)]
+/// [`LapackError::IllegalArgument`] or [`LapackError::UnportedPath`] when
+/// the blocked reduction (`DLAHR2`/`DLARFB`, `dgehrd.f:300-341`) would run.
+#[allow(clippy::cast_precision_loss, clippy::cast_sign_loss)]
 pub fn dgehrd(
     n: usize,
     ilo: usize,
@@ -516,8 +519,30 @@ pub fn dgehrd(
     if nh <= 1 {
         return Ok(1.0);
     }
-    if nh > NX128 {
-        return Err(unported("DGEHRD", "297-342"));
+    // Determine the block size (dgehrd.f:259-286): NB = MIN(NBMAX,
+    // ILAENV(1,'DGEHRD')) = 32, NX = MAX(NB, ILAENV(3,'DGEHRD')) = 128,
+    // NBMIN = ILAENV(2,'DGEHRD') = 2.
+    let mut nb = NB64.min(NB32);
+    let mut nbmin = 2_usize;
+    let mut nx = 0_usize;
+    if nb > 1 && nb < nh {
+        nx = nb.max(NX128);
+        if nx < nh && lwork < (n * nb + TSIZE) as isize {
+            nbmin = 2;
+            if lwork >= (n * nbmin + TSIZE) as isize {
+                nb = (lwork as usize - TSIZE) / n;
+            } else {
+                nb = 1;
+            }
+        }
+    }
+    // dgehrd.f:289-346: with NB >= NBMIN and NB < NH upstream enters the
+    // blocked branch, whose loop `DO 40 I = ILO, IHI-1-NX, NB` makes no trip
+    // when ILO > IHI-1-NX (NX >= NH); DGEHD2 then starts at I = ILO, exactly
+    // as in the unblocked branch. Only a loop with at least one trip runs
+    // the blocked reduction (DLAHR2/DLARFB), which is not ported.
+    if !(nb < nbmin || nb >= nh) && ilo + 1 + nx <= ihi {
+        return Err(unported("DGEHRD", "300-341"));
     }
     let mut work = vec![0.0_f64; n.max(1)];
     dgehd2(n, ilo, ihi, a, lda, tau, &mut work)?;
@@ -585,7 +610,15 @@ pub fn dorghr(
         a[ix(j, j, lda)] = 1.0;
     }
     if nh > 0 {
-        dorgqr(nh, nh, nh, &mut a[ix(ilo + 1, ilo + 1, lda)..], lda, &tau[ilo - 1..])?;
+        dorgqr(
+            nh,
+            nh,
+            nh,
+            &mut a[ix(ilo + 1, ilo + 1, lda)..],
+            lda,
+            &tau[ilo - 1..],
+            lwork,
+        )?;
     }
     Ok(lwkopt)
 }
@@ -1339,14 +1372,22 @@ pub fn dlahqr(
     0
 }
 
-/// `DHSEQR` (`SRC/dhseqr.f`): compute eigenvalues and optionally Schur
-/// form and Schur vectors (`n <= 75` uses `DLAHQR`). Returns `(work1, info)`.
+/// `DHSEQR` (`SRC/dhseqr.f:316-513`): compute eigenvalues and optionally
+/// the Schur form and Schur vectors of a Hessenberg matrix. Matrices with
+/// `N > NMIN = ILAENV(12,'DHSEQR',...)` (75) go to [`dlaqr0`]; smaller ones
+/// to [`dlahqr`], with [`dlaqr0`] as the fallback when `DLAHQR` fails
+/// (`dhseqr.f:459-485`). Returns `(WORK(1), INFO)`. `WORK` is scratch of
+/// length `LWORK`, allocated here.
 ///
 /// # Errors
 ///
-/// [`LapackError::IllegalArgument`] or [`LapackError::UnportedPath`] for
-/// `n > 75` (`DLAQR0`).
-#[allow(clippy::cast_precision_loss)]
+/// [`LapackError::IllegalArgument`] as upstream (`dhseqr.f:399-423`);
+/// propagates [`dlaqr0`] errors.
+#[allow(
+    clippy::cast_precision_loss,
+    clippy::cast_sign_loss,
+    clippy::cast_possible_truncation
+)]
 pub fn dhseqr(
     job: u8,
     compz: u8,
@@ -1361,37 +1402,38 @@ pub fn dhseqr(
     ldz: usize,
     lwork: isize,
 ) -> Result<(f64, usize), LapackError> {
+    const NTINY: usize = 15;
+    const NL: usize = 49;
     let wantt = lsame(job, b'S');
     let initz = lsame(compz, b'I');
     let wantz = initz || lsame(compz, b'V');
+    let mut work = vec![0.0_f64; lwork.max(1) as usize];
+    work[0] = n.max(1) as f64;
     let lquery = lwork == -1;
-    if !wantt && !lsame(job, b'E') {
+    if !lsame(job, b'E') && !wantt {
         return Err(bad("DHSEQR", -1));
-    }
-    if !wantz && !lsame(compz, b'N') {
+    } else if !lsame(compz, b'N') && !wantz {
         return Err(bad("DHSEQR", -2));
-    }
-    if ilo < 1 || ilo > n.max(1) {
+    } else if ilo < 1 || ilo > n.max(1) {
         return Err(bad("DHSEQR", -4));
-    }
-    if ihi < ilo.min(n) || ihi > n {
+    } else if ihi < ilo.min(n) || ihi > n {
         return Err(bad("DHSEQR", -5));
-    }
-    if ldh < n.max(1) {
+    } else if ldh < n.max(1) {
         return Err(bad("DHSEQR", -7));
-    }
-    if ldz < 1 || (wantz && ldz < n) {
+    } else if ldz < 1 || (wantz && ldz < n.max(1)) {
         return Err(bad("DHSEQR", -11));
-    }
-    if !lquery && lwork < (n.max(1) as isize) {
+    } else if lwork < n.max(1) as isize && !lquery {
         return Err(bad("DHSEQR", -13));
     }
-    if n > NMIN75 {
-        return Err(unported("DHSEQR", "456-498 (DLAQR0)"));
+    if n == 0 {
+        return Ok((work[0], 0));
     }
-    let work1 = (n.max(1)) as f64;
-    if lquery || n == 0 {
-        return Ok((work1, 0));
+    if lquery {
+        dlaqr0(
+            wantt, wantz, n, ilo, ihi, h, ldh, wr, wi, ilo, ihi, z, ldz,
+            &mut work, lwork,
+        )?;
+        return Ok(((n.max(1) as f64).max(work[0]), 0));
     }
     for i in 1..ilo {
         wr[i - 1] = h[ix(i, i, ldh)];
@@ -1407,17 +1449,82 @@ pub fn dhseqr(
     if ilo == ihi {
         wr[ilo - 1] = h[ix(ilo, ilo, ldh)];
         wi[ilo - 1] = 0.0;
-        return Ok((work1, 0));
+        return Ok((work[0], 0));
     }
-    let info =
-        dlahqr(wantt, wantz, n, ilo, ihi, h, ldh, wr, wi, ilo, ihi, z, ldz);
-    if info > 0 {
-        return Err(unported("DHSEQR", "466-497 (DLAQR0 fallback)"));
+    // dhseqr.f:450-456: NMIN = ILAENV(12, 'DHSEQR', JOB(:1)//COMPZ(:1), ...)
+    let opts = [job, compz];
+    let opts = std::str::from_utf8(&opts).unwrap_or("  ");
+    let nmin = iparmq(
+        12,
+        "DHSEQR",
+        opts,
+        n as i32,
+        ilo as i32,
+        ihi as i32,
+        lwork as i32,
+    );
+    let nmin = NTINY.max(nmin.max(0) as usize);
+    let info;
+    if n > nmin {
+        info = dlaqr0(
+            wantt, wantz, n, ilo, ihi, h, ldh, wr, wi, ilo, ihi, z, ldz,
+            &mut work, lwork,
+        )?;
+    } else {
+        let mut inf =
+            dlahqr(wantt, wantz, n, ilo, ihi, h, ldh, wr, wi, ilo, ihi, z, ldz);
+        if inf > 0 {
+            // dhseqr.f:466-485: rare DLAHQR failure; DLAQR0 restarts on
+            // H(ILO:KBOT, ILO:KBOT), through a padded NL x NL copy when
+            // N < NL.
+            let kbot = inf;
+            if n >= NL {
+                inf = dlaqr0(
+                    wantt, wantz, n, ilo, kbot, h, ldh, wr, wi, ilo, ihi, z,
+                    ldz, &mut work, lwork,
+                )?;
+            } else {
+                let mut hl = vec![0.0_f64; NL * NL];
+                let mut workl = vec![0.0_f64; NL];
+                dlacpy(b'A', n, n, h, ldh, &mut hl, NL);
+                hl[ix(n + 1, n, NL)] = 0.0;
+                dlaset(
+                    b'A',
+                    NL,
+                    NL - n,
+                    0.0,
+                    0.0,
+                    &mut hl[ix(1, n + 1, NL)..],
+                    NL,
+                );
+                inf = dlaqr0(
+                    wantt,
+                    wantz,
+                    NL,
+                    ilo,
+                    kbot,
+                    &mut hl,
+                    NL,
+                    wr,
+                    wi,
+                    ilo,
+                    ihi,
+                    z,
+                    ldz,
+                    &mut workl,
+                    NL as isize,
+                )?;
+                if wantt || inf != 0 {
+                    dlacpy(b'A', n, n, &hl, NL, h, ldh);
+                }
+            }
+        }
+        info = inf;
     }
-    if wantt && n > 2 {
+    if (wantt || info != 0) && n > 2 {
         dlaset(b'L', n - 2, n - 2, 0.0, 0.0, &mut h[ix(3, 1, ldh)..], ldh);
     }
-    Ok((work1, info))
+    Ok(((n.max(1) as f64).max(work[0]), info))
 }
 
 /// `DTREVC3` (`SRC/dtrevc3.f`): compute eigenvectors of an upper

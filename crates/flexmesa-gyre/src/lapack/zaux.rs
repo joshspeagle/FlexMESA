@@ -12,6 +12,7 @@
 //!
 //! The others are instruction-identical to the netlib build.
 
+pub use super::aux::dladiv;
 use super::aux::{fmax, sign};
 use super::zblas::{dznrm2, zdscal, zgemv, zgerc, zscal};
 use super::{dlamch, ix, lsame, LapackError};
@@ -23,82 +24,6 @@ const ONE: Cplx = Cplx::new(1.0, 0.0);
 
 fn unported(routine: &'static str, lines: &'static str) -> LapackError {
     LapackError::UnportedPath { routine, lines }
-}
-
-/// `DLADIV2` (`SRC/dladiv.f:215-251`).
-#[allow(clippy::many_single_char_names)]
-fn dladiv2(a: f64, b: f64, c: f64, d: f64, r: f64, t: f64) -> f64 {
-    if r != 0.0 {
-        let br = b * r;
-        if br != 0.0 {
-            (a + br) * t
-        } else {
-            a * t + (b * t) * r
-        }
-    } else {
-        (a + d * (b / c)) * t
-    }
-}
-
-/// `DLADIV1` (`SRC/dladiv.f:176-211`). Returns `(p, q)`.
-#[allow(clippy::many_single_char_names)]
-fn dladiv1(a: f64, b: f64, c: f64, d: f64) -> (f64, f64) {
-    let r = d / c;
-    let t = 1.0 / (c + d * r);
-    let p = dladiv2(a, b, c, d, r, t);
-    let q = dladiv2(b, -a, c, d, r, t);
-    (p, q)
-}
-
-/// `DLADIV` (`SRC/dladiv.f:91-171`): robust `(a + i b)/(c + i d)`
-/// (Baudin and Smith 2012). Returns `(p, q)`.
-#[must_use]
-#[allow(clippy::many_single_char_names)]
-pub fn dladiv(a: f64, b: f64, c: f64, d: f64) -> (f64, f64) {
-    const BS: f64 = 2.0;
-    const HALF: f64 = 0.5;
-    const TWO: f64 = 2.0;
-    let mut aa = a;
-    let mut bb = b;
-    let mut cc = c;
-    let mut dd = d;
-    let ab = fmax(a.abs(), b.abs());
-    let cd = fmax(c.abs(), d.abs());
-    let mut s = 1.0_f64;
-    let ov = dlamch::RMAX;
-    let un = dlamch::SFMIN;
-    let eps = dlamch::EPS;
-    let be = BS / (eps * eps);
-    // dladiv.f:138-157
-    if ab >= HALF * ov {
-        aa *= HALF;
-        bb *= HALF;
-        s *= TWO;
-    }
-    if cd >= HALF * ov {
-        cc *= HALF;
-        dd *= HALF;
-        s *= HALF;
-    }
-    if ab <= un * BS / eps {
-        aa *= be;
-        bb *= be;
-        s /= be;
-    }
-    if cd <= un * BS / eps {
-        cc *= be;
-        dd *= be;
-        s *= be;
-    }
-    // dladiv.f:158-165
-    let (p, mut q);
-    if d.abs() <= c.abs() {
-        (p, q) = dladiv1(aa, bb, cc, dd);
-    } else {
-        (p, q) = dladiv1(bb, aa, dd, cc);
-        q = -q;
-    }
-    (p * s, q * s)
 }
 
 /// `ZLADIV` (`SRC/zladiv.f`, SDK CRMATH build): `x/y` through [`dladiv`].

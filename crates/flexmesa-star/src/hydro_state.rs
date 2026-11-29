@@ -695,6 +695,11 @@ pub struct HydroAuxState {
     /// (`star/private/hydro_vars.f90:334`). Length `nz`.
     #[serde(default)]
     pub dxh_v: Vec<f64>,
+    /// Accumulated solver correction to `u` in this step (`s% dxh_u(k) =
+    /// s% solver_dx(i_u,k)`, `star/private/solver_support.f90:1246`); zero
+    /// after `unpack_xh` (`star/private/hydro_vars.f90:339`). Length `nz`.
+    #[serde(default)]
+    pub dxh_u: Vec<f64>,
     /// Start-of-step face convective velocity $v_{c,\mathrm{old},k}$ in $\mathrm{cm\,s^{-1}}$ (`mlt_vc_old`).
     pub mlt_vc_old: Vec<f64>,
     /// Whether `mlt_vc` holds valid convective velocities from the prior step (`have_mlt_vc`).
@@ -995,6 +1000,7 @@ impl HydroAuxState {
             dxh_lnd: vec![0.0; nz],
             dxh_lnt: vec![0.0; nz],
             dxh_v: vec![0.0; nz],
+            dxh_u: vec![0.0; nz],
             mlt_vc_old: vec![0.0; nz],
             have_mlt_vc: false,
             have_j_rot: false,
@@ -1120,6 +1126,7 @@ impl HydroAuxState {
             &mut self.hp_face_old,
             &mut self.csound_start,
             &mut self.dxh_v,
+            &mut self.dxh_u,
             &mut self.mlt_vc_old,
             &mut self.eta_rti,
             &mut self.etamid_rti,

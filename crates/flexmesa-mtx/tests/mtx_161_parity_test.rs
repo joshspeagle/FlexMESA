@@ -9,7 +9,11 @@
 //! - LAPACK dense/banded equilibration (`dgeequ`, `dlaqge`, `dgbequ`, `dlaqgb`)
 //! - Reusable `bcyclic_factor` / `bcyclic_solve` (`bcyclic.f90`) 0-ULP parity
 //! - Harwell-Boeing malformed input bounds, sparse `usize::MAX` hint,
-//!   `check_blocks` overflow guard, and extreme-scale `dgeev_right` parity
+//!   and `check_blocks` overflow guard
+//! - Reference `DGEEV` (`flexmesa_mtx::lapack::eig::dgeev`) on the branches
+//!   the RSP oracle does not reach: norm scaling for `ANRM > BIGNUM` and
+//!   `ANRM < SMLNUM`, balancing of extreme couplings, and `DTREVC3`'s
+//!   overflow-guarded back-substitution
 
 #![forbid(unsafe_code)]
 #![allow(
@@ -25,17 +29,17 @@
 )]
 
 use flexmesa_math::{with_numerics_mode, NumericsMode};
+use flexmesa_mtx::lapack::eig::dgeev;
 use flexmesa_mtx::{
     bcyclic_factor, bcyclic_solve, block_dble_mv, compute_band_preconditioner,
     compute_block_left_preconditioner, compute_block_preconditioner,
     dense_to_band, dgbequ, dgbsvx_banded, dgbsvx_banded_from_bands,
-    dgbsvx_block_tridiagonal, dgbtrf, dgbtrs, dgbtrs_trans, dgeequ,
-    dgeev_right, dgetrf, dgetrs, dgetrs_multi, dgetrs_trans,
-    find_loc_in_sparse, multiply_xa, parse_block_tridiagonal_text,
-    rcond_banded, rcond_dense, solve_banded_equilibrated,
-    solve_block_tridiag_bcyclic, solve_block_tridiagonal,
-    solve_dense_equilibrated, write_block_tridiagonal_text, EigenResult,
-    Equilibration, MtxError, SparseFormat,
+    dgbsvx_block_tridiagonal, dgbtrf, dgbtrs, dgbtrs_trans, dgeequ, dgetrf,
+    dgetrs, dgetrs_multi, dgetrs_trans, find_loc_in_sparse, multiply_xa,
+    parse_block_tridiagonal_text, rcond_banded, rcond_dense,
+    solve_banded_equilibrated, solve_block_tridiag_bcyclic,
+    solve_block_tridiagonal, solve_dense_equilibrated,
+    write_block_tridiagonal_text, Equilibration, MtxError, SparseFormat,
 };
 
 fn transpose_square(n: usize, a: &[f64]) -> Vec<f64> {
@@ -582,61 +586,8 @@ fn bcyclic_factor_and_solve_zero_ulp_vs_oneshot_and_multi_rhs() {
     }
 }
 
-fn verify_eigen_residuals(n: usize, a: &[f64], res: &EigenResult, norm_a: f64) {
-    let mut j = 0usize;
-    while j < n {
-        if res.wi[j] == 0.0 {
-            let wr = res.wr[j];
-            let mut norm2 = 0.0_f64;
-            for i in 0..n {
-                let v = res.vr[i * n + j];
-                assert!(v.is_finite(), "non-finite real eigvec component");
-                norm2 += v * v;
-            }
-            assert!((norm2.sqrt() - 1.0).abs() < 1e-12);
-            for i in 0..n {
-                let mut av = 0.0_f64;
-                for c in 0..n {
-                    av += a[i * n + c] * res.vr[c * n + j];
-                }
-                let err = (av - wr * res.vr[i * n + j]).abs();
-                assert!(
-                    err <= 1e-10 * norm_a,
-                    "real residual {err} exceeds scale {norm_a}"
-                );
-            }
-            j += 1;
-        } else {
-            let wr = res.wr[j];
-            let wi = res.wi[j];
-            let mut norm2 = 0.0_f64;
-            for i in 0..n {
-                let vr_i = res.vr[i * n + j];
-                let vi_i = res.vr[i * n + j + 1];
-                assert!(vr_i.is_finite() && vi_i.is_finite());
-                norm2 += vr_i * vr_i + vi_i * vi_i;
-            }
-            assert!((norm2.sqrt() - 1.0).abs() < 1e-12);
-            for i in 0..n {
-                let (mut avr, mut avi) = (0.0_f64, 0.0_f64);
-                for c in 0..n {
-                    avr += a[i * n + c] * res.vr[c * n + j];
-                    avi += a[i * n + c] * res.vr[c * n + j + 1];
-                }
-                let target_r =
-                    wr * res.vr[i * n + j] - wi * res.vr[i * n + j + 1];
-                let target_i =
-                    wr * res.vr[i * n + j + 1] + wi * res.vr[i * n + j];
-                assert!((avr - target_r).abs() <= 1e-10 * norm_a);
-                assert!((avi - target_i).abs() <= 1e-10 * norm_a);
-            }
-            j += 2;
-        }
-    }
-}
-
 #[test]
-fn edge_cases_io_sparse_and_extreme_eigen() {
+fn edge_cases_io_and_sparse() {
     // 1. Malformed Harwell-Boeing block with extra token on colptr line.
     let hb_ok = write_block_tridiagonal_text(
         2,
@@ -677,8 +628,110 @@ fn edge_cases_io_sparse_and_extreme_eigen() {
         solve_block_tridiagonal(usize::MAX, 2, &empty, &empty, &empty, &empty),
         Err(MtxError::InvalidParameter(_))
     ));
+}
 
-    // 4. Extreme-scale complex & real eigenvalues/eigenvectors (`> 1e150`, `< 1e-150`).
+/// Right eigenpairs of the row-major `n x n` matrix `a` from Reference
+/// `DGEEV` (`JOBVL = 'N'`, `JOBVR = 'V'`, `LWORK = 4N`, the minimum for
+/// right vectors in `SRC/dgeev.f`), returned as `(wr, wi, vr)` with `vr`
+/// row-major: column `j` (and `j + 1` for a complex pair) holds the vector.
+fn dgeev_right(n: usize, a: &[f64]) -> (Vec<f64>, Vec<f64>, Vec<f64>) {
+    let mut a_cm = vec![0.0_f64; n * n];
+    for i in 0..n {
+        for j in 0..n {
+            a_cm[i + j * n] = a[i * n + j];
+        }
+    }
+    let mut vl = vec![0.0_f64; 1];
+    let mut vr_cm = vec![0.0_f64; n * n];
+    let res = dgeev(
+        b'N',
+        b'V',
+        n,
+        &mut a_cm,
+        n,
+        &mut vl,
+        1,
+        &mut vr_cm,
+        n,
+        4 * n,
+    )
+    .expect("dgeev");
+    assert_eq!(res.info, 0, "DHSEQR did not converge");
+    let mut vr = vec![0.0_f64; n * n];
+    for i in 0..n {
+        for j in 0..n {
+            vr[i * n + j] = vr_cm[i + j * n];
+        }
+    }
+    (res.wr, res.wi, vr)
+}
+
+/// `DGEEV` normalizes every right eigenvector to unit Euclidean norm
+/// (`SRC/dgeev.f`, "normalized to have Euclidean norm equal to 1"); `A v =
+/// lambda v` must hold to `1e-10 * norm_a` for each pair.
+fn verify_eigen_residuals(
+    n: usize,
+    a: &[f64],
+    wr_all: &[f64],
+    wi_all: &[f64],
+    vr: &[f64],
+    norm_a: f64,
+) {
+    let mut j = 0usize;
+    while j < n {
+        if wi_all[j] == 0.0 {
+            let wr = wr_all[j];
+            let mut norm2 = 0.0_f64;
+            for i in 0..n {
+                let v = vr[i * n + j];
+                assert!(v.is_finite(), "non-finite real eigvec component");
+                norm2 += v * v;
+            }
+            assert!((norm2.sqrt() - 1.0).abs() < 1e-12);
+            for i in 0..n {
+                let mut av = 0.0_f64;
+                for c in 0..n {
+                    av += a[i * n + c] * vr[c * n + j];
+                }
+                let err = (av - wr * vr[i * n + j]).abs();
+                assert!(
+                    err <= 1e-10 * norm_a,
+                    "real residual {err} exceeds scale {norm_a}"
+                );
+            }
+            j += 1;
+        } else {
+            let wr = wr_all[j];
+            let wi = wi_all[j];
+            let mut norm2 = 0.0_f64;
+            for i in 0..n {
+                let vr_i = vr[i * n + j];
+                let vi_i = vr[i * n + j + 1];
+                assert!(vr_i.is_finite() && vi_i.is_finite());
+                norm2 += vr_i * vr_i + vi_i * vi_i;
+            }
+            assert!((norm2.sqrt() - 1.0).abs() < 1e-12);
+            for i in 0..n {
+                let (mut avr, mut avi) = (0.0_f64, 0.0_f64);
+                for c in 0..n {
+                    avr += a[i * n + c] * vr[c * n + j];
+                    avi += a[i * n + c] * vr[c * n + j + 1];
+                }
+                let target_r = wr * vr[i * n + j] - wi * vr[i * n + j + 1];
+                let target_i = wr * vr[i * n + j + 1] + wi * vr[i * n + j];
+                assert!((avr - target_r).abs() <= 1e-10 * norm_a);
+                assert!((avi - target_i).abs() <= 1e-10 * norm_a);
+            }
+            j += 2;
+        }
+    }
+}
+
+#[test]
+fn dgeev_extreme_scale_balancing_and_overflow_inputs_give_unit_norm_eigenpairs()
+{
+    // 1. Norms above BIGNUM and below SMLNUM (`> 1e150`, `< 1e-150`) take
+    // DGEEV's scaling branch (`SRC/dgeev.f`, `SCALEA`).
     let big = 1.0e200_f64;
     #[rustfmt::skip]
     let a_big = [
@@ -687,15 +740,15 @@ fn edge_cases_io_sparse_and_extreme_eigen() {
          0.0,        0.1 * big, -3.0 * big,  0.5 * big,
          0.1 * big,  0.0,       -0.5 * big, -3.0 * big,
     ];
-    let res_big = dgeev_right(4, &a_big).expect("dgeev_right big");
-    verify_eigen_residuals(4, &a_big, &res_big, 4.0 * big);
+    let (wr, wi, vr) = dgeev_right(4, &a_big);
+    verify_eigen_residuals(4, &a_big, &wr, &wi, &vr, 4.0 * big);
 
     let tiny = 1.0e-200_f64;
     let a_tiny: Vec<f64> = a_big.iter().map(|&v| (v / big) * tiny).collect();
-    let res_tiny = dgeev_right(4, &a_tiny).expect("dgeev_right tiny");
-    verify_eigen_residuals(4, &a_tiny, &res_tiny, 4.0 * tiny);
+    let (wr, wi, vr) = dgeev_right(4, &a_tiny);
+    verify_eigen_residuals(4, &a_tiny, &wr, &wi, &vr, 4.0 * tiny);
 
-    // 5. Large off-diagonal block coupling (`ca` balance_matrix guard).
+    // 2. Extreme off-diagonal couplings exercise DGEBAL's scaling loop.
     #[rustfmt::skip]
     let a_isolated = [
         2.0, 1.0e290, 0.0, 0.0,
@@ -703,23 +756,22 @@ fn edge_cases_io_sparse_and_extreme_eigen() {
         0.0, 1.0e-20, 3.0,    1.0,
         0.0, 0.0,     1.0,    4.0,
     ];
-    let res_iso = dgeev_right(4, &a_isolated).expect("dgeev_right isolated");
+    let (wr, wi, vr) = dgeev_right(4, &a_isolated);
     assert!(
-        res_iso.wr.iter().all(|v| v.is_finite())
-            && res_iso.wi.iter().all(|v| v.is_finite())
+        wr.iter().all(|v| v.is_finite()) && wi.iter().all(|v| v.is_finite())
     );
-    assert!(res_iso.vr.iter().all(|v| v.is_finite()));
+    assert!(vr.iter().all(|v| v.is_finite()));
     for j in 0..4 {
-        if res_iso.wi[j] == 0.0 {
-            let norm2: f64 = (0..4)
-                .map(|i| res_iso.vr[i * 4 + j] * res_iso.vr[i * 4 + j])
-                .sum();
+        if wi[j] == 0.0 {
+            let norm2: f64 =
+                (0..4).map(|i| vr[i * 4 + j] * vr[i * 4 + j]).sum();
             assert!((norm2.sqrt() - 1.0).abs() < 1e-12);
         }
     }
 
-    // 6. Highly non-normal 23x23 upper-triangular chain where unscaled
-    // eigenvector back-substitution would exceed f64::MAX (`1e308`).
+    // 3. Highly non-normal 23x23 upper-triangular chain where unscaled
+    // eigenvector back-substitution would exceed f64::MAX (`1e308`); DTREVC3
+    // rescales to avoid overflow.
     let nt: usize = 23;
     let mut a_tri = vec![0.0_f64; nt * nt];
     for i in 0..nt {
@@ -728,6 +780,6 @@ fn edge_cases_io_sparse_and_extreme_eigen() {
             a_tri[i * nt + (i + 1)] = 1.0e15;
         }
     }
-    let res_tri = dgeev_right(nt, &a_tri).expect("dgeev_right non-normal");
-    verify_eigen_residuals(nt, &a_tri, &res_tri, 1.0e15);
+    let (wr, wi, vr) = dgeev_right(nt, &a_tri);
+    verify_eigen_residuals(nt, &a_tri, &wr, &wi, &vr, 1.0e15);
 }

@@ -1,0 +1,20 @@
+    - inlist: inlist_cburn_inward_header
+      runtime_minutes:  34.17
+      model_number:          459
+      star_age:     2.1006713474134202E+05
+      num_retries:           12
+      log_rel_run_E_err:        -9.1895234181995651
+      steps:          459
+      retries:           12
+      redos:            0
+      solver_calls_made:          471
+      solver_calls_failed:           12
+      solver_iterations:         3563
+      extra_testhub_names:
+            - 'ign_mass'
+            - 'ign_log_density'
+            - 'ign_co_core_mass'
+      extra_testhub_vals:
+            -     4.2167563448110629E-01
+            -     6.2672369651513389E+00
+            -     1.0888226193933839E+00

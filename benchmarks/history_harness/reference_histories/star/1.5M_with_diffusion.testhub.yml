@@ -1,0 +1,12 @@
+    - inlist: inlist_1.5M_with_diffusion_header
+      runtime_minutes:   5.92
+      model_number:          430
+      star_age:     2.1157051016045251E+09
+      num_retries:            0
+      log_rel_run_E_err:        -9.5994046558713340
+      steps:          430
+      retries:            0
+      redos:            0
+      solver_calls_made:          430
+      solver_calls_failed:            0
+      solver_iterations:         3788

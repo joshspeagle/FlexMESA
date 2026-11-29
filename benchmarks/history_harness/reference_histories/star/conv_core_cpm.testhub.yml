@@ -1,0 +1,12 @@
+    - inlist: inlist_conv_core_cpm_header
+      runtime_minutes:   0.66
+      model_number:           92
+      star_age:     8.9394006803049338E+08
+      num_retries:            0
+      log_rel_run_E_err:       -10.0863703926015624
+      steps:           92
+      retries:            0
+      redos:            0
+      solver_calls_made:           92
+      solver_calls_failed:            0
+      solver_iterations:          908

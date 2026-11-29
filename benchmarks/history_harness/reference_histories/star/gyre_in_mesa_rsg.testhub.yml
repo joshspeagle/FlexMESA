@@ -1,0 +1,12 @@
+    - inlist: inlist_gyre_in_mesa_rsg_header
+      runtime_minutes:   0.38
+      model_number:           20
+      star_age:     1.0895440113172917E+04
+      num_retries:            0
+      log_rel_run_E_err:       -10.9667287491322547
+      steps:           20
+      retries:            0
+      redos:            0
+      solver_calls_made:           20
+      solver_calls_failed:            0
+      solver_iterations:           96

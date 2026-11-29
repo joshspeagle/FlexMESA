@@ -1,0 +1,24 @@
+    - inlist: inlist_o_ne_wd_header
+      runtime_minutes:   6.07
+      model_number:         1099
+      star_age:     1.6317050599009499E+07
+      num_retries:            0
+      log_rel_run_E_err:        -2.2706408089686256
+      steps:           90
+      retries:            0
+      redos:            0
+      solver_calls_made:           90
+      solver_calls_failed:            0
+      solver_iterations:          397
+    - inlist: inlist_settle_envelope_header
+      runtime_minutes:   6.95
+      model_number:         1267
+      star_age:     1.6799381000308737E+07
+      num_retries:            0
+      log_rel_run_E_err:        -2.4210538666871022
+      steps:          168
+      retries:            0
+      redos:            0
+      solver_calls_made:          168
+      solver_calls_failed:            0
+      solver_iterations:          660

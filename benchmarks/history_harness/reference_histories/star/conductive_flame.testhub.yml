@@ -1,0 +1,18 @@
+    - inlist: inlist_conductive_flame_header
+      runtime_minutes:   3.82
+      model_number:          459
+      star_age:     6.2020112676371725E-19
+      num_retries:            0
+      log_rel_run_E_err:       -10.2707833172145939
+      steps:          459
+      retries:            0
+      redos:            0
+      solver_calls_made:          459
+      solver_calls_failed:            0
+      solver_iterations:         4586
+      extra_testhub_names:
+            - 'flame_speed'
+            - 'flame_width'
+      extra_testhub_vals:
+            -     1.6951235200348627E+07
+            -     3.0727912502640973E-05

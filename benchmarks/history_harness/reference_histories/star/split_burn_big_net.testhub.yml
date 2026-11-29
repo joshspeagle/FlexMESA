@@ -1,0 +1,16 @@
+    - inlist: inlist_big_net_header
+      runtime_minutes:   5.51
+      model_number:            9
+      star_age:     1.4848022247333979E-04
+      num_retries:            1
+      log_rel_run_E_err:        -5.6402962537969898
+      steps:            9
+      retries:            1
+      redos:            0
+      solver_calls_made:           10
+      solver_calls_failed:            1
+      solver_iterations:           83
+      extra_testhub_names:
+            - 'total_burn_solver_steps'
+      extra_testhub_vals:
+            -     1.0752000000000000E+04

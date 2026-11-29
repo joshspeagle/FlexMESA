@@ -1,0 +1,12 @@
+    - inlist: inlist_check_pulse_atm_header
+      runtime_minutes:   0.53
+      model_number:           75
+      star_age:     5.2105180631954966E+09
+      num_retries:            0
+      log_rel_run_E_err:       -10.6060394847388881
+      steps:           75
+      retries:            0
+      redos:            0
+      solver_calls_made:           75
+      solver_calls_failed:            0
+      solver_iterations:          625

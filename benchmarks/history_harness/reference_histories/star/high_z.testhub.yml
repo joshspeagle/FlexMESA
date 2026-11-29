@@ -1,0 +1,12 @@
+    - inlist: inlist_high_z_header
+      runtime_minutes:   5.33
+      model_number:          445
+      star_age:     3.5301738455938965E+07
+      num_retries:            0
+      log_rel_run_E_err:        -8.6683343393216354
+      steps:          445
+      retries:            0
+      redos:            0
+      solver_calls_made:          445
+      solver_calls_failed:            0
+      solver_iterations:         2815

@@ -1,0 +1,24 @@
+    - inlist: inlist_add_he_layer_header
+      runtime_minutes:   0.57
+      model_number:          119
+      star_age:     1.5844043907014474E-08
+      num_retries:            2
+      log_rel_run_E_err:        -4.1001396940624391
+      steps:          119
+      retries:            2
+      redos:            0
+      solver_calls_made:          121
+      solver_calls_failed:            2
+      solver_iterations:          565
+    - inlist: inlist_to_steady_h_burn_header
+      runtime_minutes:   4.69
+      model_number:          377
+      star_age:     6.3376175628057901E-03
+      num_retries:            2
+      log_rel_run_E_err:        -4.9955350680527930
+      steps:          379
+      retries:            0
+      redos:            0
+      solver_calls_made:          379
+      solver_calls_failed:            0
+      solver_iterations:         1836

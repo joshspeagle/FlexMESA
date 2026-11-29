@@ -1,0 +1,12 @@
+    - inlist: inlist_16M_conv_premix_header
+      runtime_minutes:   7.23
+      model_number:          388
+      star_age:     1.0223762758217627E+07
+      num_retries:            3
+      log_rel_run_E_err:        -9.0809449719828699
+      steps:          378
+      retries:            3
+      redos:            0
+      solver_calls_made:          381
+      solver_calls_failed:            3
+      solver_iterations:         2496

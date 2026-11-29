@@ -1,0 +1,12 @@
+    - inlist: inlist_other_physics_hooks_header
+      runtime_minutes:   0.68
+      model_number:          156
+      star_age:     5.5786283408415546E+09
+      num_retries:            2
+      log_rel_run_E_err:       -10.3037306885531912
+      steps:          158
+      retries:            0
+      redos:            0
+      solver_calls_made:          158
+      solver_calls_failed:            0
+      solver_iterations:         1218

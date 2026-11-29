@@ -1,0 +1,12 @@
+    - inlist: inlist_7M_prems_to_AGB_header
+      runtime_minutes:   6.56
+      model_number:          772
+      star_age:     4.9538504299362183E+07
+      num_retries:           14
+      log_rel_run_E_err:        -7.9012962691109925
+      steps:          721
+      retries:           14
+      redos:            0
+      solver_calls_made:          735
+      solver_calls_failed:           14
+      solver_iterations:         4681

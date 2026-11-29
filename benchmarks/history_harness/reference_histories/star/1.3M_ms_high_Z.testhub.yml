@@ -1,0 +1,12 @@
+    - inlist: inlist_1.3M_ms_high_Z_header
+      runtime_minutes:   1.73
+      model_number:          219
+      star_age:     4.6360128161626825E+09
+      num_retries:            0
+      log_rel_run_E_err:        -7.6636968141632362
+      steps:          219
+      retries:            0
+      redos:            0
+      solver_calls_made:          219
+      solver_calls_failed:            0
+      solver_iterations:         2100

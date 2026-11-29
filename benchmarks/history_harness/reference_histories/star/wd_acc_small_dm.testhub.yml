@@ -1,0 +1,12 @@
+    - inlist: inlist_wd_acc_small_dm_header
+      runtime_minutes:   0.78
+      model_number:           89
+      star_age:     2.9999999999999997E-04
+      num_retries:            0
+      log_rel_run_E_err:       -10.5946170683359391
+      steps:           89
+      retries:            0
+      redos:            0
+      solver_calls_made:           89
+      solver_calls_failed:            0
+      solver_iterations:          375

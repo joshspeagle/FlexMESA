@@ -1,0 +1,2775 @@
+{
+  "cases": {
+    "astero/astero_adipls": {
+      "complete": true,
+      "inlists": [
+        {
+          "block": 1,
+          "complete": true,
+          "extra_testhub": {},
+          "inlist": "inlist_astero_adipls_header",
+          "model_number": 465,
+          "num_retries": 0,
+          "redos": 0,
+          "retries": 0,
+          "solver_calls_failed": 0,
+          "solver_calls_made": 468,
+          "solver_iterations": 4524,
+          "steps": 468
+        }
+      ],
+      "testhub_sha256": "ac3b32d731e0e9199358c0a4295f59900f4113a004f88fbbbda4ff8c0a0f04c9"
+    },
+    "astero/astero_gyre": {
+      "complete": true,
+      "inlists": [
+        {
+          "block": 1,
+          "complete": true,
+          "extra_testhub": {},
+          "inlist": "inlist_astero_gyre_header",
+          "model_number": 465,
+          "num_retries": 0,
+          "redos": 0,
+          "retries": 0,
+          "solver_calls_failed": 0,
+          "solver_calls_made": 468,
+          "solver_iterations": 4524,
+          "steps": 468
+        }
+      ],
+      "testhub_sha256": "af88f09ccdf1ba7cc4c299b45bd361ddff6219569330fc04829b7ab38f2c700b"
+    },
+    "astero/example_astero": {
+      "complete": true,
+      "inlists": [
+        {
+          "block": 1,
+          "complete": true,
+          "extra_testhub": {
+            "chi2": "2.8004883039453650E+00"
+          },
+          "inlist": "inlist_example_astero_header",
+          "model_number": 737,
+          "num_retries": 0,
+          "redos": 0,
+          "retries": 0,
+          "solver_calls_failed": 0,
+          "solver_calls_made": 1102,
+          "solver_iterations": 7067,
+          "steps": 1102
+        }
+      ],
+      "testhub_sha256": "284e117a67bc8e0c8730ce9d62a2ba426c43b6a79681a7a4ddc105db1acfa3f1"
+    },
+    "astero/fast_from_file": {
+      "complete": true,
+      "inlists": [
+        {
+          "block": 1,
+          "complete": true,
+          "extra_testhub": {},
+          "inlist": "inlist_fast_from_file_header",
+          "model_number": 508,
+          "num_retries": 0,
+          "redos": 0,
+          "retries": 0,
+          "solver_calls_failed": 0,
+          "solver_calls_made": 627,
+          "solver_iterations": 2844,
+          "steps": 627
+        },
+        {
+          "block": 2,
+          "complete": true,
+          "extra_testhub": {},
+          "inlist": "inlist_fast_from_file_header",
+          "model_number": 508,
+          "num_retries": 0,
+          "redos": 0,
+          "retries": 0,
+          "solver_calls_failed": 0,
+          "solver_calls_made": 627,
+          "solver_iterations": 2844,
+          "steps": 1254
+        }
+      ],
+      "testhub_sha256": "8a808cb614a9262192335faea36510a46e670c983915db089a17d3b5d220da2d"
+    },
+    "astero/fast_newuoa": {
+      "complete": true,
+      "inlists": [
+        {
+          "block": 1,
+          "complete": true,
+          "extra_testhub": {},
+          "inlist": "inlist_fast_newuoa_header",
+          "model_number": 480,
+          "num_retries": 0,
+          "redos": 0,
+          "retries": 0,
+          "solver_calls_failed": 0,
+          "solver_calls_made": 596,
+          "solver_iterations": 2896,
+          "steps": 596
+        },
+        {
+          "block": 2,
+          "complete": true,
+          "extra_testhub": {},
+          "inlist": "inlist_fast_newuoa_header",
+          "model_number": 479,
+          "num_retries": 0,
+          "redos": 0,
+          "retries": 0,
+          "solver_calls_failed": 0,
+          "solver_calls_made": 595,
+          "solver_iterations": 2979,
+          "steps": 1191
+        },
+        {
+          "block": 3,
+          "complete": true,
+          "extra_testhub": {},
+          "inlist": "inlist_fast_newuoa_header",
+          "model_number": 479,
+          "num_retries": 0,
+          "redos": 0,
+          "retries": 0,
+          "solver_calls_failed": 0,
+          "solver_calls_made": 595,
+          "solver_iterations": 2843,
+          "steps": 1786
+        },
+        {
+          "block": 4,
+          "complete": true,
+          "extra_testhub": {},
+          "inlist": "inlist_fast_newuoa_header",
+          "model_number": 479,
+          "num_retries": 0,
+          "redos": 0,
+          "retries": 0,
+          "solver_calls_failed": 0,
+          "solver_calls_made": 595,
+          "solver_iterations": 2895,
+          "steps": 2381
+        },
+        {
+          "block": 5,
+          "complete": true,
+          "extra_testhub": {},
+          "inlist": "inlist_fast_newuoa_header",
+          "model_number": 480,
+          "num_retries": 0,
+          "redos": 0,
+          "retries": 0,
+          "solver_calls_failed": 0,
+          "solver_calls_made": 596,
+          "solver_iterations": 2927,
+          "steps": 2977
+        },
+        {
+          "block": 6,
+          "complete": true,
+          "extra_testhub": {},
+          "inlist": "inlist_fast_newuoa_header",
+          "model_number": 479,
+          "num_retries": 0,
+          "redos": 0,
+          "retries": 0,
+          "solver_calls_failed": 0,
+          "solver_calls_made": 595,
+          "solver_iterations": 3150,
+          "steps": 3572
+        },
+        {
+          "block": 7,
+          "complete": true,
+          "extra_testhub": {},
+          "inlist": "inlist_fast_newuoa_header",
+          "model_number": 480,
+          "num_retries": 0,
+          "redos": 0,
+          "retries": 0,
+          "solver_calls_failed": 0,
+          "solver_calls_made": 595,
+          "solver_iterations": 2916,
+          "steps": 4167
+        },
+        {
+          "block": 8,
+          "complete": true,
+          "extra_testhub": {},
+          "inlist": "inlist_fast_newuoa_header",
+          "model_number": 479,
+          "num_retries": 0,
+          "redos": 0,
+          "retries": 0,
+          "solver_calls_failed": 0,
+          "solver_calls_made": 595,
+          "solver_iterations": 2844,
+          "steps": 4762
+        }
+      ],
+      "testhub_sha256": "e79b82206417ca3a2a04859d87e4f5af4f499558013536c999852358a0cf838a"
+    },
+    "astero/fast_scan_grid": {
+      "complete": true,
+      "inlists": [
+        {
+          "block": 1,
+          "complete": true,
+          "extra_testhub": {},
+          "inlist": "inlist_fast_scan_grid_header",
+          "model_number": 481,
+          "num_retries": 0,
+          "redos": 0,
+          "retries": 0,
+          "solver_calls_failed": 0,
+          "solver_calls_made": 599,
+          "solver_iterations": 2468,
+          "steps": 599
+        },
+        {
+          "block": 2,
+          "complete": true,
+          "extra_testhub": {},
+          "inlist": "inlist_fast_scan_grid_header",
+          "model_number": 235,
+          "num_retries": 0,
+          "redos": 0,
+          "retries": 0,
+          "solver_calls_failed": 0,
+          "solver_calls_made": 353,
+          "solver_iterations": 1289,
+          "steps": 952
+        },
+        {
+          "block": 3,
+          "complete": true,
+          "extra_testhub": {},
+          "inlist": "inlist_fast_scan_grid_header",
+          "model_number": 579,
+          "num_retries": 0,
+          "redos": 0,
+          "retries": 0,
+          "solver_calls_failed": 0,
+          "solver_calls_made": 698,
+          "solver_iterations": 2964,
+          "steps": 1650
+        },
+        {
+          "block": 4,
+          "complete": true,
+          "extra_testhub": {},
+          "inlist": "inlist_fast_scan_grid_header",
+          "model_number": 470,
+          "num_retries": 0,
+          "redos": 0,
+          "retries": 0,
+          "solver_calls_failed": 0,
+          "solver_calls_made": 588,
+          "solver_iterations": 2400,
+          "steps": 2238
+        }
+      ],
+      "testhub_sha256": "46aae2eedcf76da319568e2eab1f4bae4f80c1e7f368c798a3022c3f913814e2"
+    },
+    "astero/fast_simplex": {
+      "complete": true,
+      "inlists": [
+        {
+          "block": 1,
+          "complete": true,
+          "extra_testhub": {},
+          "inlist": "inlist_fast_simplex_header",
+          "model_number": 311,
+          "num_retries": 0,
+          "redos": 0,
+          "retries": 0,
+          "solver_calls_failed": 0,
+          "solver_calls_made": 430,
+          "solver_iterations": 1622,
+          "steps": 430
+        },
+        {
+          "block": 2,
+          "complete": true,
+          "extra_testhub": {},
+          "inlist": "inlist_fast_simplex_header",
+          "model_number": 298,
+          "num_retries": 0,
+          "redos": 0,
+          "retries": 0,
+          "solver_calls_failed": 0,
+          "solver_calls_made": 415,
+          "solver_iterations": 1630,
+          "steps": 845
+        },
+        {
+          "block": 3,
+          "complete": true,
+          "extra_testhub": {},
+          "inlist": "inlist_fast_simplex_header",
+          "model_number": 391,
+          "num_retries": 0,
+          "redos": 0,
+          "retries": 0,
+          "solver_calls_failed": 0,
+          "solver_calls_made": 510,
+          "solver_iterations": 2084,
+          "steps": 1355
+        },
+        {
+          "block": 4,
+          "complete": true,
+          "extra_testhub": {},
+          "inlist": "inlist_fast_simplex_header",
+          "model_number": 499,
+          "num_retries": 0,
+          "redos": 0,
+          "retries": 0,
+          "solver_calls_failed": 0,
+          "solver_calls_made": 618,
+          "solver_iterations": 2615,
+          "steps": 1973
+        },
+        {
+          "block": 5,
+          "complete": true,
+          "extra_testhub": {},
+          "inlist": "inlist_fast_simplex_header",
+          "model_number": 364,
+          "num_retries": 0,
+          "redos": 0,
+          "retries": 0,
+          "solver_calls_failed": 0,
+          "solver_calls_made": 479,
+          "solver_iterations": 1984,
+          "steps": 2452
+        },
+        {
+          "block": 6,
+          "complete": true,
+          "extra_testhub": {},
+          "inlist": "inlist_fast_simplex_header",
+          "model_number": 453,
+          "num_retries": 0,
+          "redos": 0,
+          "retries": 0,
+          "solver_calls_failed": 0,
+          "solver_calls_made": 572,
+          "solver_iterations": 2371,
+          "steps": 3024
+        },
+        {
+          "block": 7,
+          "complete": true,
+          "extra_testhub": {},
+          "inlist": "inlist_fast_simplex_header",
+          "model_number": 408,
+          "num_retries": 0,
+          "redos": 0,
+          "retries": 0,
+          "solver_calls_failed": 0,
+          "solver_calls_made": 527,
+          "solver_iterations": 2174,
+          "steps": 3551
+        }
+      ],
+      "testhub_sha256": "8ffa4a8ded63bed7fd988e24c49aebcb41b1bf5d92ecc575abdb1e74608df7a4"
+    },
+    "astero/surface_effects": {
+      "complete": true,
+      "inlists": [
+        {
+          "block": 1,
+          "complete": true,
+          "extra_testhub": {},
+          "inlist": "inlist_surface_effects_header",
+          "model_number": 954,
+          "num_retries": 0,
+          "redos": 0,
+          "retries": 0,
+          "solver_calls_failed": 0,
+          "solver_calls_made": 1,
+          "solver_iterations": 5,
+          "steps": 1
+        }
+      ],
+      "testhub_sha256": "013f96e92f27d0e83666652ce18756dd8e174715234b10d8eca9c9ef8b05421c"
+    },
+    "binary/double_bh": {
+      "complete": true,
+      "inlists": [
+        {
+          "block": 1,
+          "complete": true,
+          "extra_testhub": {},
+          "inlist": "inlist",
+          "model_number": 888,
+          "num_retries": 6,
+          "redos": 0,
+          "retries": 6,
+          "solver_calls_failed": 6,
+          "solver_calls_made": 2748,
+          "solver_iterations": 18071,
+          "steps": 1438
+        }
+      ],
+      "testhub_sha256": "7da3dc6ac4cfec9ea3f62f47e6a3d7e8bbc77eba26b86287ac0f9b55b9596774"
+    },
+    "binary/evolve_both_stars": {
+      "complete": true,
+      "inlists": [
+        {
+          "block": 1,
+          "complete": true,
+          "extra_testhub": {},
+          "inlist": "inlist",
+          "model_number": 1295,
+          "num_retries": 0,
+          "redos": 0,
+          "retries": 0,
+          "solver_calls_failed": 0,
+          "solver_calls_made": 4738,
+          "solver_iterations": 11227,
+          "steps": 2369
+        }
+      ],
+      "testhub_sha256": "5d7f4fe9618ca70dda6be3d314db6397b0c64cce2bb3b95bf89205fbe388e993"
+    },
+    "binary/jdot_gr_check": {
+      "complete": true,
+      "inlists": [
+        {
+          "block": 1,
+          "complete": true,
+          "extra_testhub": {},
+          "inlist": "inlist",
+          "model_number": 231,
+          "num_retries": 0,
+          "redos": 0,
+          "retries": 0,
+          "solver_calls_failed": 0,
+          "solver_calls_made": 232,
+          "solver_iterations": 906,
+          "steps": 232
+        }
+      ],
+      "testhub_sha256": "06f0ec0b55f585514b6f9e4ed971c65981de667f1770c8ee67afb9e275074d5f"
+    },
+    "binary/jdot_ls_check": {
+      "complete": true,
+      "inlists": [
+        {
+          "block": 1,
+          "complete": true,
+          "extra_testhub": {},
+          "inlist": "inlist",
+          "model_number": 259,
+          "num_retries": 0,
+          "redos": 0,
+          "retries": 0,
+          "solver_calls_failed": 0,
+          "solver_calls_made": 360,
+          "solver_iterations": 2216,
+          "steps": 360
+        }
+      ],
+      "testhub_sha256": "6ba45430fe919daa879df4861561fd76b1ca867d8a8935b10dfacc9f41f8b062"
+    },
+    "binary/jdot_ml_check": {
+      "complete": true,
+      "inlists": [
+        {
+          "block": 1,
+          "complete": true,
+          "extra_testhub": {},
+          "inlist": "inlist",
+          "model_number": 889,
+          "num_retries": 0,
+          "redos": 0,
+          "retries": 0,
+          "solver_calls_failed": 0,
+          "solver_calls_made": 2187,
+          "solver_iterations": 15578,
+          "steps": 2187
+        }
+      ],
+      "testhub_sha256": "6ba1c8074e3744dd2e132802f335adf5bf217da0e63825360ec12b8494168ae0"
+    },
+    "binary/star_plus_point_mass": {
+      "complete": true,
+      "inlists": [
+        {
+          "block": 1,
+          "complete": true,
+          "extra_testhub": {},
+          "inlist": "inlist",
+          "model_number": 309,
+          "num_retries": 6,
+          "redos": 0,
+          "retries": 6,
+          "solver_calls_failed": 6,
+          "solver_calls_made": 1095,
+          "solver_iterations": 9408,
+          "steps": 1089
+        }
+      ],
+      "testhub_sha256": "64a84a041bad0dc2028fb77581b9858747961920d0968310092ef0604dcc730d"
+    },
+    "binary/star_plus_point_mass_explicit_mdot": {
+      "complete": true,
+      "inlists": [
+        {
+          "block": 1,
+          "complete": true,
+          "extra_testhub": {},
+          "inlist": "inlist",
+          "model_number": 548,
+          "num_retries": 1,
+          "redos": 0,
+          "retries": 1,
+          "solver_calls_failed": 1,
+          "solver_calls_made": 549,
+          "solver_iterations": 3541,
+          "steps": 548
+        }
+      ],
+      "testhub_sha256": "143320704827c051ec3d23c2b31e29ad74ed31289ed5b8c7790b3f4edaf1136a"
+    },
+    "binary/wind_fed_bhhmxb": {
+      "complete": true,
+      "inlists": [
+        {
+          "block": 1,
+          "complete": true,
+          "extra_testhub": {},
+          "inlist": "inlist",
+          "model_number": 393,
+          "num_retries": 4,
+          "redos": 0,
+          "retries": 0,
+          "solver_calls_failed": 0,
+          "solver_calls_made": 2969,
+          "solver_iterations": 23211,
+          "steps": 2969
+        }
+      ],
+      "testhub_sha256": "883882aaaee22eb573e6a2078efc8788c4c8de80ba36504d6a9c864a3d3556b2"
+    },
+    "star/1.3M_ms_high_Z": {
+      "complete": true,
+      "inlists": [
+        {
+          "block": 1,
+          "complete": true,
+          "extra_testhub": {},
+          "inlist": "inlist_1.3M_ms_high_Z_header",
+          "model_number": 219,
+          "num_retries": 0,
+          "redos": 0,
+          "retries": 0,
+          "solver_calls_failed": 0,
+          "solver_calls_made": 219,
+          "solver_iterations": 2100,
+          "steps": 219
+        }
+      ],
+      "testhub_sha256": "e75cef432807490e9e7ef990f2143a90374f4c596ebca4b7a086be5fa1f0b69a"
+    },
+    "star/1.4M_ms_op_mono": {
+      "complete": false,
+      "inlists": [
+        {
+          "block": 1,
+          "complete": false,
+          "inlist": "inlist_1.4M_ms_op_mono_header"
+        }
+      ],
+      "testhub_sha256": "b285797ac1eef3095f11e2f347144db30b0d146cbf49670cc80312e37aa0e26a"
+    },
+    "star/1.5M_with_diffusion": {
+      "complete": true,
+      "inlists": [
+        {
+          "block": 1,
+          "complete": true,
+          "extra_testhub": {},
+          "inlist": "inlist_1.5M_with_diffusion_header",
+          "model_number": 430,
+          "num_retries": 0,
+          "redos": 0,
+          "retries": 0,
+          "solver_calls_failed": 0,
+          "solver_calls_made": 430,
+          "solver_iterations": 3788,
+          "steps": 430
+        }
+      ],
+      "testhub_sha256": "4f44da8de624a503cd08b1968964a403bf33e5e8e9a58f1daff708014f1e5f83"
+    },
+    "star/12M_pre_ms_to_core_collapse": {
+      "complete": true,
+      "inlists": [
+        {
+          "block": 1,
+          "complete": true,
+          "extra_testhub": {
+            "fe_core_mass": "1.5258517216398058E+00"
+          },
+          "inlist": "inlist_to_cc_header",
+          "model_number": 2916,
+          "num_retries": 26,
+          "redos": 0,
+          "retries": 26,
+          "solver_calls_failed": 26,
+          "solver_calls_made": 351,
+          "solver_iterations": 2397,
+          "steps": 325
+        }
+      ],
+      "testhub_sha256": "9b4216eb3c9c8086a64a207575b854ebba2f7124e52897b89b449db02ac9f75f"
+    },
+    "star/15M_dynamo": {
+      "complete": true,
+      "inlists": [
+        {
+          "block": 1,
+          "complete": true,
+          "extra_testhub": {},
+          "inlist": "inlist_zams_header",
+          "model_number": 856,
+          "num_retries": 0,
+          "redos": 0,
+          "retries": 1,
+          "solver_calls_failed": 1,
+          "solver_calls_made": 1274,
+          "solver_iterations": 3991,
+          "steps": 1273
+        },
+        {
+          "block": 1,
+          "complete": true,
+          "extra_testhub": {},
+          "inlist": "inlist_to_he_burn_header",
+          "model_number": 3180,
+          "num_retries": 2,
+          "redos": 0,
+          "retries": 0,
+          "solver_calls_failed": 0,
+          "solver_calls_made": 3182,
+          "solver_iterations": 15101,
+          "steps": 3182
+        },
+        {
+          "block": 1,
+          "complete": true,
+          "extra_testhub": {},
+          "inlist": "inlist_15M_dynamo_header",
+          "model_number": 3834,
+          "num_retries": 0,
+          "redos": 0,
+          "retries": 0,
+          "solver_calls_failed": 0,
+          "solver_calls_made": 654,
+          "solver_iterations": 2977,
+          "steps": 654
+        }
+      ],
+      "testhub_sha256": "823e9d0d77cc713d2d89c53cb22191b48a35fc7e673b0d2586307aafd1326e88"
+    },
+    "star/16M_conv_premix": {
+      "complete": true,
+      "inlists": [
+        {
+          "block": 1,
+          "complete": true,
+          "extra_testhub": {},
+          "inlist": "inlist_16M_conv_premix_header",
+          "model_number": 388,
+          "num_retries": 3,
+          "redos": 0,
+          "retries": 3,
+          "solver_calls_failed": 3,
+          "solver_calls_made": 381,
+          "solver_iterations": 2496,
+          "steps": 378
+        }
+      ],
+      "testhub_sha256": "6f90f81bdbe5d33cc93f10a8d75c5b5ec8b4bdb8c72d1ee85d86771525474301"
+    },
+    "star/16M_predictive_mix": {
+      "complete": true,
+      "inlists": [
+        {
+          "block": 1,
+          "complete": true,
+          "extra_testhub": {},
+          "inlist": "inlist_16M_predictive_mix_header",
+          "model_number": 387,
+          "num_retries": 3,
+          "redos": 0,
+          "retries": 3,
+          "solver_calls_failed": 3,
+          "solver_calls_made": 380,
+          "solver_iterations": 2215,
+          "steps": 377
+        }
+      ],
+      "testhub_sha256": "457b7435c4912bdb74ab5a4c69b21bdc1170ca21445dfdc9dfda4d9d57ee0c64"
+    },
+    "star/1M_pre_ms_to_wd": {
+      "complete": true,
+      "inlists": [
+        {
+          "block": 1,
+          "complete": true,
+          "extra_testhub": {},
+          "inlist": "inlist_start_header",
+          "model_number": 1,
+          "num_retries": 0,
+          "redos": 0,
+          "retries": 1,
+          "solver_calls_failed": 1,
+          "solver_calls_made": 389,
+          "solver_iterations": 1061,
+          "steps": 388
+        },
+        {
+          "block": 1,
+          "complete": true,
+          "extra_testhub": {},
+          "inlist": "inlist_to_end_core_h_burn_header",
+          "model_number": 295,
+          "num_retries": 0,
+          "redos": 0,
+          "retries": 0,
+          "solver_calls_failed": 0,
+          "solver_calls_made": 294,
+          "solver_iterations": 1981,
+          "steps": 294
+        },
+        {
+          "block": 1,
+          "complete": true,
+          "extra_testhub": {},
+          "inlist": "inlist_to_end_core_he_burn_header",
+          "model_number": 11578,
+          "num_retries": 50,
+          "redos": 0,
+          "retries": 50,
+          "solver_calls_failed": 50,
+          "solver_calls_made": 2039,
+          "solver_iterations": 9124,
+          "steps": 1989
+        },
+        {
+          "block": 1,
+          "complete": true,
+          "extra_testhub": {},
+          "inlist": "inlist_to_end_agb_header",
+          "model_number": 12129,
+          "num_retries": 2,
+          "redos": 0,
+          "retries": 2,
+          "solver_calls_failed": 2,
+          "solver_calls_made": 553,
+          "solver_iterations": 3191,
+          "steps": 551
+        },
+        {
+          "block": 1,
+          "complete": true,
+          "extra_testhub": {},
+          "inlist": "inlist_to_wd_header",
+          "model_number": 12558,
+          "num_retries": 10,
+          "redos": 0,
+          "retries": 10,
+          "solver_calls_failed": 10,
+          "solver_calls_made": 439,
+          "solver_iterations": 2340,
+          "steps": 429
+        }
+      ],
+      "testhub_sha256": "b24d5a7eafc19e9d01b50e1a5af6551b7c405972e75999c23100a6bd0bf8fe08"
+    },
+    "star/1M_thermohaline": {
+      "complete": true,
+      "inlists": [
+        {
+          "block": 1,
+          "complete": true,
+          "extra_testhub": {},
+          "inlist": "inlist_1M_thermohaline_header",
+          "model_number": 3380,
+          "num_retries": 0,
+          "redos": 0,
+          "retries": 0,
+          "solver_calls_failed": 0,
+          "solver_calls_made": 3401,
+          "solver_iterations": 17182,
+          "steps": 3401
+        }
+      ],
+      "testhub_sha256": "7fbe06e7ae88939aed1b50f3dc1aa7a0fc18c0103afe9564653222aff76b6e31"
+    },
+    "star/20M_pre_ms_to_core_collapse": {
+      "complete": true,
+      "inlists": [
+        {
+          "block": 1,
+          "complete": true,
+          "extra_testhub": {
+            "fe_core_mass": "1.7567227547895243E+00"
+          },
+          "inlist": "inlist_to_cc_header",
+          "model_number": 2383,
+          "num_retries": 23,
+          "redos": 0,
+          "retries": 23,
+          "solver_calls_failed": 23,
+          "solver_calls_made": 308,
+          "solver_iterations": 1967,
+          "steps": 285
+        }
+      ],
+      "testhub_sha256": "0ef7da5315bf3c5748695c6fb0e722be2d3036a31fb2fb0a575a651531a98cc4"
+    },
+    "star/20M_z2m2_high_rotation": {
+      "complete": true,
+      "inlists": [
+        {
+          "block": 1,
+          "complete": true,
+          "extra_testhub": {},
+          "inlist": "inlist_to_end_core_he_burn_header",
+          "model_number": 2744,
+          "num_retries": 293,
+          "redos": 0,
+          "retries": 293,
+          "solver_calls_failed": 293,
+          "solver_calls_made": 3095,
+          "solver_iterations": 20393,
+          "steps": 2802
+        }
+      ],
+      "testhub_sha256": "cf0e10061982d8bb7e87cb2404fb01a6cfce4fe3396868bc21365e4bc30a48cd"
+    },
+    "star/5M_cepheid_blue_loop": {
+      "complete": true,
+      "inlists": [
+        {
+          "block": 1,
+          "complete": true,
+          "extra_testhub": {},
+          "inlist": "inlist_cepheid_blue_loop_header",
+          "model_number": 2358,
+          "num_retries": 4,
+          "redos": 0,
+          "retries": 4,
+          "solver_calls_failed": 4,
+          "solver_calls_made": 252,
+          "solver_iterations": 1641,
+          "steps": 248
+        }
+      ],
+      "testhub_sha256": "83d7509ea321eaf44f68e251e53e5a4ece1daa7de5950238b623048773e40f40"
+    },
+    "star/7M_prems_to_AGB": {
+      "complete": true,
+      "inlists": [
+        {
+          "block": 1,
+          "complete": true,
+          "extra_testhub": {},
+          "inlist": "inlist_7M_prems_to_AGB_header",
+          "model_number": 772,
+          "num_retries": 14,
+          "redos": 0,
+          "retries": 14,
+          "solver_calls_failed": 14,
+          "solver_calls_made": 735,
+          "solver_iterations": 4681,
+          "steps": 721
+        }
+      ],
+      "testhub_sha256": "c84c1779de2ec4ebbaf683e63ce2dd0e847632621c12ce3ba9d134f0132248c7"
+    },
+    "star/R_CrB_star": {
+      "complete": true,
+      "inlists": [
+        {
+          "block": 1,
+          "complete": true,
+          "extra_testhub": {},
+          "inlist": "inlist_R_CrB_star_header",
+          "model_number": 167,
+          "num_retries": 8,
+          "redos": 0,
+          "retries": 8,
+          "solver_calls_failed": 8,
+          "solver_calls_made": 175,
+          "solver_iterations": 1780,
+          "steps": 167
+        }
+      ],
+      "testhub_sha256": "87116e4e051dd0083577d85150d8f404a76d9c84c1713c5cc8938e68aa220b07"
+    },
+    "star/T_tau_gradr": {
+      "complete": true,
+      "inlists": [
+        {
+          "block": 1,
+          "complete": true,
+          "extra_testhub": {},
+          "inlist": "inlist_T_tau_gradr_header",
+          "model_number": 50,
+          "num_retries": 1,
+          "redos": 0,
+          "retries": 1,
+          "solver_calls_failed": 1,
+          "solver_calls_made": 51,
+          "solver_iterations": 337,
+          "steps": 50
+        }
+      ],
+      "testhub_sha256": "e9db954d5c12eb5bbb9163fc55a6ac1ffb500a8d8d79d0afd563a9d6a8f9c197"
+    },
+    "star/accreted_material_j": {
+      "complete": true,
+      "inlists": [
+        {
+          "block": 1,
+          "complete": true,
+          "extra_testhub": {},
+          "inlist": "inlist_accreted_material_j_header",
+          "model_number": 452,
+          "num_retries": 0,
+          "redos": 0,
+          "retries": 0,
+          "solver_calls_failed": 0,
+          "solver_calls_made": 452,
+          "solver_iterations": 1815,
+          "steps": 452
+        }
+      ],
+      "testhub_sha256": "b6ba7945132565b38377aa360f617446db8834208799334ba25e8309d2b8d6d7"
+    },
+    "star/adjust_net": {
+      "complete": true,
+      "inlists": [
+        {
+          "block": 1,
+          "complete": true,
+          "extra_testhub": {
+            "num_isos": "6.2000000000000000E+01"
+          },
+          "inlist": "inlist_adjust_net_header",
+          "model_number": 39,
+          "num_retries": 0,
+          "redos": 0,
+          "retries": 0,
+          "solver_calls_failed": 0,
+          "solver_calls_made": 39,
+          "solver_iterations": 298,
+          "steps": 39
+        }
+      ],
+      "testhub_sha256": "2e95008119ef48ae8049372b7774734951d298c05653666791ca976d1cf26f45"
+    },
+    "star/c13_pocket": {
+      "complete": true,
+      "inlists": [
+        {
+          "block": 1,
+          "complete": true,
+          "extra_testhub": {
+            "delta_surface_c12": "5.7073973283857022E-04",
+            "mass_max_c13": "5.7990421715606566E-01",
+            "max_c13": "7.6242786563206974E-02",
+            "pocket_mass_c13": "4.5081884399817666E-05"
+          },
+          "inlist": "inlist_c13_pocket_header",
+          "model_number": 1949,
+          "num_retries": 2,
+          "redos": 0,
+          "retries": 2,
+          "solver_calls_failed": 2,
+          "solver_calls_made": 1951,
+          "solver_iterations": 13774,
+          "steps": 1949
+        }
+      ],
+      "testhub_sha256": "a9d5bec86c6e6a217019cc5d34f6729cfef55c041d11aac2467068baf48f2e42"
+    },
+    "star/carbon_kh": {
+      "complete": true,
+      "inlists": [
+        {
+          "block": 1,
+          "complete": true,
+          "extra_testhub": {},
+          "inlist": "inlist_carbon_kh_header",
+          "model_number": 2362,
+          "num_retries": 0,
+          "redos": 0,
+          "retries": 0,
+          "solver_calls_failed": 0,
+          "solver_calls_made": 2363,
+          "solver_iterations": 4851,
+          "steps": 2363
+        }
+      ],
+      "testhub_sha256": "75f42654ff727d7f87746cbae14fa763622e0cc3bd59237d4140e2627eedf2fd"
+    },
+    "star/cburn_inward": {
+      "complete": true,
+      "inlists": [
+        {
+          "block": 1,
+          "complete": true,
+          "extra_testhub": {
+            "ign_co_core_mass": "1.0888226193933839E+00",
+            "ign_log_density": "6.2672369651513389E+00",
+            "ign_mass": "4.2167563448110629E-01"
+          },
+          "inlist": "inlist_cburn_inward_header",
+          "model_number": 459,
+          "num_retries": 12,
+          "redos": 0,
+          "retries": 12,
+          "solver_calls_failed": 12,
+          "solver_calls_made": 471,
+          "solver_iterations": 3563,
+          "steps": 459
+        }
+      ],
+      "testhub_sha256": "53a372316392a504ea443913c2d76043b85289c8da96196a62749dde74d25403"
+    },
+    "star/ccsn_IIp": {
+      "complete": true,
+      "inlists": [
+        {
+          "block": 1,
+          "complete": true,
+          "extra_testhub": {},
+          "inlist": "inlist_infall_header",
+          "model_number": 34,
+          "num_retries": 0,
+          "redos": 0,
+          "retries": 0,
+          "solver_calls_failed": 0,
+          "solver_calls_made": 38,
+          "solver_iterations": 129,
+          "steps": 38
+        },
+        {
+          "block": 1,
+          "complete": true,
+          "extra_testhub": {},
+          "inlist": "inlist_end_infall_header",
+          "model_number": 42,
+          "num_retries": 0,
+          "redos": 0,
+          "retries": 0,
+          "solver_calls_failed": 0,
+          "solver_calls_made": 42,
+          "solver_iterations": 84,
+          "steps": 42
+        },
+        {
+          "block": 1,
+          "complete": true,
+          "extra_testhub": {},
+          "inlist": "inlist_edep_header",
+          "model_number": 284,
+          "num_retries": 0,
+          "redos": 0,
+          "retries": 0,
+          "solver_calls_failed": 0,
+          "solver_calls_made": 284,
+          "solver_iterations": 824,
+          "steps": 284
+        },
+        {
+          "block": 1,
+          "complete": true,
+          "extra_testhub": {},
+          "inlist": "inlist_shock_part1_header",
+          "model_number": 529,
+          "num_retries": 3,
+          "redos": 0,
+          "retries": 3,
+          "solver_calls_failed": 3,
+          "solver_calls_made": 532,
+          "solver_iterations": 3149,
+          "steps": 529
+        },
+        {
+          "block": 1,
+          "complete": true,
+          "extra_testhub": {},
+          "inlist": "inlist_shock_part4_header",
+          "model_number": 8335,
+          "num_retries": 0,
+          "redos": 0,
+          "retries": 0,
+          "solver_calls_failed": 0,
+          "solver_calls_made": 3007,
+          "solver_iterations": 15373,
+          "steps": 3007
+        },
+        {
+          "block": 1,
+          "complete": true,
+          "extra_testhub": {},
+          "inlist": "inlist_shock_part5_header",
+          "model_number": 8621,
+          "num_retries": 0,
+          "redos": 0,
+          "retries": 0,
+          "solver_calls_failed": 0,
+          "solver_calls_made": 286,
+          "solver_iterations": 1535,
+          "steps": 286
+        }
+      ],
+      "testhub_sha256": "99f604eee364f346761971c52d9211a85b56061185417f5142b21129636d5587"
+    },
+    "star/check_pulse_atm": {
+      "complete": true,
+      "inlists": [
+        {
+          "block": 1,
+          "complete": true,
+          "extra_testhub": {},
+          "inlist": "inlist_check_pulse_atm_header",
+          "model_number": 75,
+          "num_retries": 0,
+          "redos": 0,
+          "retries": 0,
+          "solver_calls_failed": 0,
+          "solver_calls_made": 75,
+          "solver_iterations": 625,
+          "steps": 75
+        }
+      ],
+      "testhub_sha256": "b13d6e7cbd169840c136ef10829d11e046557c12c2e5bd72c5d49d850599bba0"
+    },
+    "star/check_redo": {
+      "complete": true,
+      "inlists": [
+        {
+          "block": 1,
+          "complete": true,
+          "extra_testhub": {},
+          "inlist": "inlist",
+          "model_number": 108,
+          "num_retries": 0,
+          "redos": 0,
+          "retries": 0,
+          "solver_calls_failed": 0,
+          "solver_calls_made": 206,
+          "solver_iterations": 1808,
+          "steps": 206
+        }
+      ],
+      "testhub_sha256": "edbcc0cd2598ad1df8be6a48a2e5f4dea3b2e3ee5e28981fa66be9cb51bfe7c7"
+    },
+    "star/conductive_flame": {
+      "complete": true,
+      "inlists": [
+        {
+          "block": 1,
+          "complete": true,
+          "extra_testhub": {
+            "flame_speed": "1.6951235200348627E+07",
+            "flame_width": "3.0727912502640973E-05"
+          },
+          "inlist": "inlist_conductive_flame_header",
+          "model_number": 459,
+          "num_retries": 0,
+          "redos": 0,
+          "retries": 0,
+          "solver_calls_failed": 0,
+          "solver_calls_made": 459,
+          "solver_iterations": 4586,
+          "steps": 459
+        }
+      ],
+      "testhub_sha256": "c32e81a7b54eb401b7e8198b44a14cb16f7730d91aa637b775ec34201e9a4afa"
+    },
+    "star/conserve_angular_momentum": {
+      "complete": true,
+      "inlists": [
+        {
+          "block": 1,
+          "complete": true,
+          "extra_testhub": {},
+          "inlist": "inlist_conserve_J_header",
+          "model_number": 537,
+          "num_retries": 0,
+          "redos": 0,
+          "retries": 0,
+          "solver_calls_failed": 0,
+          "solver_calls_made": 537,
+          "solver_iterations": 3208,
+          "steps": 537
+        }
+      ],
+      "testhub_sha256": "f10c8d8d12a5e1519cfc1d45d1a8fd7325228e0ee546b6730e6b00afb937517c"
+    },
+    "star/conv_core_cpm": {
+      "complete": true,
+      "inlists": [
+        {
+          "block": 1,
+          "complete": true,
+          "extra_testhub": {},
+          "inlist": "inlist_conv_core_cpm_header",
+          "model_number": 92,
+          "num_retries": 0,
+          "redos": 0,
+          "retries": 0,
+          "solver_calls_failed": 0,
+          "solver_calls_made": 92,
+          "solver_iterations": 908,
+          "steps": 92
+        }
+      ],
+      "testhub_sha256": "ac30d6a29e986581e6f504c655a96b8aacaa730d5b8db265df060da1be8384b0"
+    },
+    "star/custom_colors": {
+      "complete": false,
+      "inlists": [
+        {
+          "block": 1,
+          "complete": false,
+          "inlist": "inlist_colors_header"
+        }
+      ],
+      "testhub_sha256": "f60b8856ca426d5040d8803e98e25b2a9f0ddbcc1152a808858639e1c12f6c8e"
+    },
+    "star/custom_rates": {
+      "complete": true,
+      "inlists": [
+        {
+          "block": 1,
+          "complete": true,
+          "extra_testhub": {},
+          "inlist": "inlist_NCO_flash_header",
+          "model_number": 487,
+          "num_retries": 0,
+          "redos": 0,
+          "retries": 0,
+          "solver_calls_failed": 0,
+          "solver_calls_made": 487,
+          "solver_iterations": 2087,
+          "steps": 487
+        }
+      ],
+      "testhub_sha256": "beb80a30a93611c7242fe23573d496d70b0e4d239f1ad8de193afbe63ebfc358"
+    },
+    "star/diffusion_smoothness": {
+      "complete": true,
+      "inlists": [
+        {
+          "block": 1,
+          "complete": true,
+          "extra_testhub": {},
+          "inlist": "inlist_diffusion_smoothness_header",
+          "model_number": 36,
+          "num_retries": 0,
+          "redos": 0,
+          "retries": 0,
+          "solver_calls_failed": 0,
+          "solver_calls_made": 36,
+          "solver_iterations": 337,
+          "steps": 36
+        }
+      ],
+      "testhub_sha256": "02264302edd63b5bf6ff945e73cabc3479b47a438b14776e1518829fc6816c5b"
+    },
+    "star/extended_convective_penetration": {
+      "complete": true,
+      "inlists": [
+        {
+          "block": 1,
+          "complete": true,
+          "extra_testhub": {},
+          "inlist": "inlist_extended_convective_penetration_header",
+          "model_number": 64,
+          "num_retries": 0,
+          "redos": 0,
+          "retries": 0,
+          "solver_calls_failed": 0,
+          "solver_calls_made": 64,
+          "solver_iterations": 486,
+          "steps": 64
+        }
+      ],
+      "testhub_sha256": "686a35aa13f8470f94f631f743a733a0cfee9486805c6df223a6272fe7bf1e0e"
+    },
+    "star/gyre_in_mesa_bcep": {
+      "complete": true,
+      "inlists": [
+        {
+          "block": 1,
+          "complete": true,
+          "extra_testhub": {},
+          "inlist": "inlist_gyre_in_mesa_bcep_header",
+          "model_number": 108,
+          "num_retries": 0,
+          "redos": 0,
+          "retries": 0,
+          "solver_calls_failed": 0,
+          "solver_calls_made": 108,
+          "solver_iterations": 917,
+          "steps": 108
+        }
+      ],
+      "testhub_sha256": "737a8692bdb8307b766ebc66e4a219bb9453acd4ec7e0735696cb5cb11d56d91"
+    },
+    "star/gyre_in_mesa_envelope": {
+      "complete": true,
+      "inlists": [
+        {
+          "block": 1,
+          "complete": true,
+          "extra_testhub": {},
+          "inlist": "inlist_tams_header",
+          "model_number": 933,
+          "num_retries": 0,
+          "redos": 0,
+          "retries": 0,
+          "solver_calls_failed": 0,
+          "solver_calls_made": 123,
+          "solver_iterations": 1067,
+          "steps": 123
+        },
+        {
+          "block": 1,
+          "complete": true,
+          "extra_testhub": {},
+          "inlist": "inlist_remove_center_header",
+          "model_number": 934,
+          "num_retries": 0,
+          "redos": 0,
+          "retries": 0,
+          "solver_calls_failed": 0,
+          "solver_calls_made": 1,
+          "solver_iterations": 10,
+          "steps": 1
+        },
+        {
+          "block": 1,
+          "complete": true,
+          "extra_testhub": {},
+          "inlist": "inlist_pulse_header",
+          "model_number": 939,
+          "num_retries": 0,
+          "redos": 0,
+          "retries": 0,
+          "solver_calls_failed": 0,
+          "solver_calls_made": 5,
+          "solver_iterations": 50,
+          "steps": 5
+        }
+      ],
+      "testhub_sha256": "05a4de39200d73145ea6dbd752c51a9329f132825c9807e6722ebaf8e4cfa9ae"
+    },
+    "star/gyre_in_mesa_ms": {
+      "complete": true,
+      "inlists": [
+        {
+          "block": 1,
+          "complete": true,
+          "extra_testhub": {},
+          "inlist": "inlist_gyre_in_mesa_ms_header",
+          "model_number": 123,
+          "num_retries": 0,
+          "redos": 0,
+          "retries": 0,
+          "solver_calls_failed": 0,
+          "solver_calls_made": 123,
+          "solver_iterations": 1122,
+          "steps": 123
+        }
+      ],
+      "testhub_sha256": "69b59c7786180e60703601a64919bb5c277127c67a9226241c296dad2469527c"
+    },
+    "star/gyre_in_mesa_rsg": {
+      "complete": true,
+      "inlists": [
+        {
+          "block": 1,
+          "complete": true,
+          "extra_testhub": {},
+          "inlist": "inlist_gyre_in_mesa_rsg_header",
+          "model_number": 20,
+          "num_retries": 0,
+          "redos": 0,
+          "retries": 0,
+          "solver_calls_failed": 0,
+          "solver_calls_made": 20,
+          "solver_iterations": 96,
+          "steps": 20
+        }
+      ],
+      "testhub_sha256": "907f50dd9ac22aeb4bcbc22e8cd68f24af28476368e22c14f733cddbf9b86868"
+    },
+    "star/gyre_in_mesa_spb": {
+      "complete": true,
+      "inlists": [
+        {
+          "block": 1,
+          "complete": true,
+          "extra_testhub": {},
+          "inlist": "inlist_gyre_in_mesa_spb_header",
+          "model_number": 103,
+          "num_retries": 0,
+          "redos": 0,
+          "retries": 0,
+          "solver_calls_failed": 0,
+          "solver_calls_made": 103,
+          "solver_iterations": 883,
+          "steps": 103
+        }
+      ],
+      "testhub_sha256": "81bbc8722c810f6a521ec7bb898c165dd0b0591d644356bccf4445ca45ca833c"
+    },
+    "star/gyre_in_mesa_wd": {
+      "complete": true,
+      "inlists": [
+        {
+          "block": 1,
+          "complete": true,
+          "extra_testhub": {},
+          "inlist": "inlist_pulse_wd_header",
+          "model_number": 1307,
+          "num_retries": 1,
+          "redos": 0,
+          "retries": 1,
+          "solver_calls_failed": 1,
+          "solver_calls_made": 210,
+          "solver_iterations": 713,
+          "steps": 209
+        }
+      ],
+      "testhub_sha256": "78b63880440248a16b3e829532e530649c7b04eef802aec9e1bb956966b2a0c8"
+    },
+    "star/hb_2M": {
+      "complete": true,
+      "inlists": [
+        {
+          "block": 1,
+          "complete": true,
+          "extra_testhub": {
+            "mass_conv_core_y050": "1.4681642197175621E-01"
+          },
+          "inlist": "inlist_hb_2M_header",
+          "model_number": 190,
+          "num_retries": 1,
+          "redos": 0,
+          "retries": 1,
+          "solver_calls_failed": 1,
+          "solver_calls_made": 191,
+          "solver_iterations": 1685,
+          "steps": 190
+        }
+      ],
+      "testhub_sha256": "b67675aa8adf0b416c2cdd154643b2b117cd1e0b29ecfc29596fb5023bf053ea"
+    },
+    "star/high_mass": {
+      "complete": true,
+      "inlists": [
+        {
+          "block": 1,
+          "complete": true,
+          "extra_testhub": {},
+          "inlist": "inlist_high_mass_header",
+          "model_number": 490,
+          "num_retries": 0,
+          "redos": 0,
+          "retries": 0,
+          "solver_calls_failed": 0,
+          "solver_calls_made": 98,
+          "solver_iterations": 849,
+          "steps": 98
+        }
+      ],
+      "testhub_sha256": "39ab77e81f03e0d1c335befcc2dcde3098dc46e2259a694243e95f50b720c11f"
+    },
+    "star/high_rot_darkening": {
+      "complete": true,
+      "inlists": [
+        {
+          "block": 1,
+          "complete": true,
+          "extra_testhub": {},
+          "inlist": "inlist_high_rot_darkening_header",
+          "model_number": 188,
+          "num_retries": 0,
+          "redos": 0,
+          "retries": 0,
+          "solver_calls_failed": 0,
+          "solver_calls_made": 549,
+          "solver_iterations": 3748,
+          "steps": 339
+        }
+      ],
+      "testhub_sha256": "906818a0c0b2cd619b7699637f0a52f98d7920738ac2749d32fed961c4d1fa6f"
+    },
+    "star/high_z": {
+      "complete": true,
+      "inlists": [
+        {
+          "block": 1,
+          "complete": true,
+          "extra_testhub": {},
+          "inlist": "inlist_high_z_header",
+          "model_number": 445,
+          "num_retries": 0,
+          "redos": 0,
+          "retries": 0,
+          "solver_calls_failed": 0,
+          "solver_calls_made": 445,
+          "solver_iterations": 2815,
+          "steps": 445
+        }
+      ],
+      "testhub_sha256": "060ff2ad9f6af3729b82c8335811aded4321e2b2c784857165d6a4845146e63e"
+    },
+    "star/hot_cool_wind": {
+      "complete": true,
+      "inlists": [
+        {
+          "block": 1,
+          "complete": true,
+          "extra_testhub": {},
+          "inlist": "inlist_hot_cool_wind_header",
+          "model_number": 570,
+          "num_retries": 28,
+          "redos": 0,
+          "retries": 28,
+          "solver_calls_failed": 28,
+          "solver_calls_made": 598,
+          "solver_iterations": 4362,
+          "steps": 570
+        }
+      ],
+      "testhub_sha256": "1e9f3e7e207973784d107a10e19a74456b96f54bb983dc7811a0c5c85c0c39c4"
+    },
+    "star/hse_riemann": {
+      "complete": true,
+      "inlists": [
+        {
+          "block": 1,
+          "complete": true,
+          "extra_testhub": {},
+          "inlist": "inlist_finish_header",
+          "model_number": 2011,
+          "num_retries": 0,
+          "redos": 0,
+          "retries": 0,
+          "solver_calls_failed": 0,
+          "solver_calls_made": 2011,
+          "solver_iterations": 8624,
+          "steps": 2011
+        }
+      ],
+      "testhub_sha256": "c308519c362e190a689772863c9fc4ed4a1ac763c9a2920288ada65faefedddf"
+    },
+    "star/irradiated_planet": {
+      "complete": true,
+      "inlists": [
+        {
+          "block": 1,
+          "complete": true,
+          "extra_testhub": {},
+          "inlist": "inlist_create_header",
+          "model_number": 84,
+          "num_retries": 0,
+          "redos": 0,
+          "retries": 0,
+          "solver_calls_failed": 0,
+          "solver_calls_made": 331,
+          "solver_iterations": 758,
+          "steps": 331
+        },
+        {
+          "block": 1,
+          "complete": true,
+          "extra_testhub": {},
+          "inlist": "inlist_evolve_header",
+          "model_number": 127,
+          "num_retries": 0,
+          "redos": 0,
+          "retries": 0,
+          "solver_calls_failed": 0,
+          "solver_calls_made": 127,
+          "solver_iterations": 742,
+          "steps": 127
+        }
+      ],
+      "testhub_sha256": "4e2a724a303471b1c0c9ebf4cc2958a0f63c00dbacc6d91c34c1068915dcd75d"
+    },
+    "star/low_z": {
+      "complete": true,
+      "inlists": [
+        {
+          "block": 1,
+          "complete": true,
+          "extra_testhub": {},
+          "inlist": "inlist_low_Z_header",
+          "model_number": 574,
+          "num_retries": 0,
+          "redos": 0,
+          "retries": 0,
+          "solver_calls_failed": 0,
+          "solver_calls_made": 181,
+          "solver_iterations": 1705,
+          "steps": 181
+        }
+      ],
+      "testhub_sha256": "98fb7b86fc763990d3b5ba320308f5e8e9baba829dc0b3103f0304138baff596"
+    },
+    "star/magnetic_braking": {
+      "complete": true,
+      "inlists": [
+        {
+          "block": 1,
+          "complete": true,
+          "extra_testhub": {},
+          "inlist": "inlist_zams_header",
+          "model_number": 572,
+          "num_retries": 0,
+          "redos": 0,
+          "retries": 1,
+          "solver_calls_failed": 1,
+          "solver_calls_made": 906,
+          "solver_iterations": 2580,
+          "steps": 905
+        },
+        {
+          "block": 1,
+          "complete": true,
+          "extra_testhub": {},
+          "inlist": "inlist_braking_header",
+          "model_number": 219,
+          "num_retries": 0,
+          "redos": 0,
+          "retries": 0,
+          "solver_calls_failed": 0,
+          "solver_calls_made": 242,
+          "solver_iterations": 1857,
+          "steps": 242
+        }
+      ],
+      "testhub_sha256": "d7231405e9f5628caec00b56379ed7318dd788409a8feab45980fe06fe677459"
+    },
+    "star/make_brown_dwarf": {
+      "complete": true,
+      "inlists": [
+        {
+          "block": 1,
+          "complete": true,
+          "extra_testhub": {},
+          "inlist": "inlist_make_brown_dwarf_header",
+          "model_number": 238,
+          "num_retries": 0,
+          "redos": 0,
+          "retries": 0,
+          "solver_calls_failed": 0,
+          "solver_calls_made": 248,
+          "solver_iterations": 886,
+          "steps": 248
+        }
+      ],
+      "testhub_sha256": "00376f24ad97ea584ccc26d212dc088a8d2781f13d07b9d00ff51f96fb6c0b72"
+    },
+    "star/make_co_wd": {
+      "complete": true,
+      "inlists": [
+        {
+          "block": 1,
+          "complete": true,
+          "extra_testhub": {},
+          "inlist": "inlist_zams_header",
+          "model_number": 179,
+          "num_retries": 0,
+          "redos": 0,
+          "retries": 1,
+          "solver_calls_failed": 1,
+          "solver_calls_made": 548,
+          "solver_iterations": 1621,
+          "steps": 547
+        },
+        {
+          "block": 1,
+          "complete": true,
+          "extra_testhub": {},
+          "inlist": "inlist_to_end_he_core_burn_header",
+          "model_number": 539,
+          "num_retries": 0,
+          "redos": 0,
+          "retries": 0,
+          "solver_calls_failed": 0,
+          "solver_calls_made": 539,
+          "solver_iterations": 3755,
+          "steps": 539
+        },
+        {
+          "block": 1,
+          "complete": true,
+          "extra_testhub": {},
+          "inlist": "inlist_co_core_header",
+          "model_number": 828,
+          "num_retries": 3,
+          "redos": 0,
+          "retries": 3,
+          "solver_calls_failed": 3,
+          "solver_calls_made": 831,
+          "solver_iterations": 4422,
+          "steps": 828
+        },
+        {
+          "block": 1,
+          "complete": true,
+          "extra_testhub": {},
+          "inlist": "inlist_remove_env_header",
+          "model_number": 2607,
+          "num_retries": 304,
+          "redos": 0,
+          "retries": 310,
+          "solver_calls_failed": 310,
+          "solver_calls_made": 2718,
+          "solver_iterations": 27308,
+          "steps": 2408
+        },
+        {
+          "block": 1,
+          "complete": true,
+          "extra_testhub": {},
+          "inlist": "inlist_settle_header",
+          "model_number": 2998,
+          "num_retries": 1,
+          "redos": 0,
+          "retries": 1,
+          "solver_calls_failed": 1,
+          "solver_calls_made": 392,
+          "solver_iterations": 1999,
+          "steps": 391
+        }
+      ],
+      "testhub_sha256": "08388493ed6de8951d355790254deab0736cd99ca3c6df085432d4bd85f91756"
+    },
+    "star/make_env": {
+      "complete": true,
+      "inlists": [
+        {
+          "block": 1,
+          "complete": true,
+          "extra_testhub": {},
+          "inlist": "inlist_env_header",
+          "model_number": 172,
+          "num_retries": 0,
+          "redos": 0,
+          "retries": 0,
+          "solver_calls_failed": 0,
+          "solver_calls_made": 172,
+          "solver_iterations": 872,
+          "steps": 172
+        }
+      ],
+      "testhub_sha256": "ff3f12f689df3c487b021b0e827ef84d24151f0b24c2984aa2030fab8513d28e"
+    },
+    "star/make_he_wd": {
+      "complete": true,
+      "inlists": [
+        {
+          "block": 1,
+          "complete": true,
+          "extra_testhub": {},
+          "inlist": "inlist_remove_envelope_header",
+          "model_number": 78,
+          "num_retries": 0,
+          "redos": 0,
+          "retries": 14,
+          "solver_calls_failed": 14,
+          "solver_calls_made": 206,
+          "solver_iterations": 824,
+          "steps": 192
+        },
+        {
+          "block": 1,
+          "complete": true,
+          "extra_testhub": {},
+          "inlist": "inlist_evolve_header",
+          "model_number": 136,
+          "num_retries": 0,
+          "redos": 0,
+          "retries": 0,
+          "solver_calls_failed": 0,
+          "solver_calls_made": 136,
+          "solver_iterations": 442,
+          "steps": 136
+        }
+      ],
+      "testhub_sha256": "b21e98a610a08c37980890afdb13e63ec32d2e54c32ae25e503305e62647714c"
+    },
+    "star/make_metals": {
+      "complete": true,
+      "inlists": [
+        {
+          "block": 1,
+          "complete": true,
+          "extra_testhub": {},
+          "inlist": "inlist_make_metals_header",
+          "model_number": 511,
+          "num_retries": 4,
+          "redos": 0,
+          "retries": 4,
+          "solver_calls_failed": 4,
+          "solver_calls_made": 856,
+          "solver_iterations": 4122,
+          "steps": 852
+        }
+      ],
+      "testhub_sha256": "a3238c14ccf32b5c01a2425ad95ae48617b2bd26208dae43b5fcf555bab867f7"
+    },
+    "star/make_o_ne_wd": {
+      "complete": true,
+      "inlists": [
+        {
+          "block": 1,
+          "complete": true,
+          "extra_testhub": {},
+          "inlist": "inlist_o_ne_wd_header",
+          "model_number": 1099,
+          "num_retries": 0,
+          "redos": 0,
+          "retries": 0,
+          "solver_calls_failed": 0,
+          "solver_calls_made": 90,
+          "solver_iterations": 397,
+          "steps": 90
+        },
+        {
+          "block": 1,
+          "complete": true,
+          "extra_testhub": {},
+          "inlist": "inlist_settle_envelope_header",
+          "model_number": 1267,
+          "num_retries": 0,
+          "redos": 0,
+          "retries": 0,
+          "solver_calls_failed": 0,
+          "solver_calls_made": 168,
+          "solver_iterations": 660,
+          "steps": 168
+        }
+      ],
+      "testhub_sha256": "9cc34d87858cc56ca92e212cdc07706213d4d40257d321383375e86ecdd562bf"
+    },
+    "star/make_planets": {
+      "complete": true,
+      "inlists": [
+        {
+          "block": 1,
+          "complete": true,
+          "extra_testhub": {},
+          "inlist": "inlist_create_header",
+          "model_number": 76,
+          "num_retries": 0,
+          "redos": 0,
+          "retries": 0,
+          "solver_calls_failed": 0,
+          "solver_calls_made": 76,
+          "solver_iterations": 202,
+          "steps": 76
+        },
+        {
+          "block": 1,
+          "complete": true,
+          "extra_testhub": {},
+          "inlist": "inlist_core_header",
+          "model_number": 22,
+          "num_retries": 0,
+          "redos": 0,
+          "retries": 0,
+          "solver_calls_failed": 0,
+          "solver_calls_made": 92,
+          "solver_iterations": 315,
+          "steps": 92
+        },
+        {
+          "block": 1,
+          "complete": true,
+          "extra_testhub": {},
+          "inlist": "inlist_evolve_header",
+          "model_number": 112,
+          "num_retries": 1,
+          "redos": 0,
+          "retries": 1,
+          "solver_calls_failed": 1,
+          "solver_calls_made": 91,
+          "solver_iterations": 618,
+          "steps": 90
+        }
+      ],
+      "testhub_sha256": "6f186a2b0b00be4840a7b1b9e02898d9d89ac8a95a6838cb72ec0b59846b5639"
+    },
+    "star/make_pre_ccsn_13bvn": {
+      "complete": false,
+      "inlists": [
+        {
+          "block": 1,
+          "complete": false,
+          "inlist": "inlist_to_cc_header"
+        }
+      ],
+      "testhub_sha256": "1d0303a56c8f5313b3729abe7c6f9791781c3cf18dec4484f97dcf526a095243"
+    },
+    "star/make_sdb": {
+      "complete": true,
+      "inlists": [
+        {
+          "block": 1,
+          "complete": true,
+          "extra_testhub": {},
+          "inlist": "inlist_make_sdb_header",
+          "model_number": 61,
+          "num_retries": 0,
+          "redos": 0,
+          "retries": 20,
+          "solver_calls_failed": 20,
+          "solver_calls_made": 130,
+          "solver_iterations": 692,
+          "steps": 110
+        }
+      ],
+      "testhub_sha256": "5aa55fb382ccd16475a575dc6c639188d60a3baf9175e09f085774c527099e48"
+    },
+    "star/make_zams": {
+      "complete": true,
+      "inlists": [
+        {
+          "block": 1,
+          "complete": true,
+          "extra_testhub": {},
+          "inlist": "inlist_zams_header",
+          "model_number": 192,
+          "num_retries": 1,
+          "redos": 0,
+          "retries": 1,
+          "solver_calls_failed": 1,
+          "solver_calls_made": 551,
+          "solver_iterations": 1540,
+          "steps": 550
+        }
+      ],
+      "testhub_sha256": "2e2e2ecda135a7a0dbf6e8c390f0d9b329958e4428f0fced5858ed917a331144"
+    },
+    "star/make_zams_low_mass": {
+      "complete": true,
+      "inlists": [
+        {
+          "block": 1,
+          "complete": true,
+          "extra_testhub": {},
+          "inlist": "inlist_zams_header",
+          "model_number": 196,
+          "num_retries": 0,
+          "redos": 0,
+          "retries": 1,
+          "solver_calls_failed": 1,
+          "solver_calls_made": 497,
+          "solver_iterations": 1569,
+          "steps": 496
+        }
+      ],
+      "testhub_sha256": "9198b9063dc0a10a8f55271fcfbbfd65d0e1951c4acf2bd4c556cf30f280686b"
+    },
+    "star/make_zams_ultra_high_mass": {
+      "complete": true,
+      "inlists": [
+        {
+          "block": 1,
+          "complete": true,
+          "extra_testhub": {},
+          "inlist": "inlist_zams_ultra_high_mass_header",
+          "model_number": 75,
+          "num_retries": 0,
+          "redos": 0,
+          "retries": 5,
+          "solver_calls_failed": 5,
+          "solver_calls_made": 259,
+          "solver_iterations": 1070,
+          "steps": 254
+        }
+      ],
+      "testhub_sha256": "926bf54a8706c2ce7a354874bcd606f891932d89e689077232120c8c5903b8be"
+    },
+    "star/ns_c": {
+      "complete": true,
+      "inlists": [
+        {
+          "block": 1,
+          "complete": true,
+          "extra_testhub": {},
+          "inlist": "inlist_to_c_flash_header",
+          "model_number": 261,
+          "num_retries": 26,
+          "redos": 0,
+          "retries": 26,
+          "solver_calls_failed": 26,
+          "solver_calls_made": 287,
+          "solver_iterations": 1877,
+          "steps": 261
+        }
+      ],
+      "testhub_sha256": "528021075eb18430b040ed1358ff3f1cb850e2d3a96e2228fce7ad4050a5d2d4"
+    },
+    "star/ns_h": {
+      "complete": true,
+      "inlists": [
+        {
+          "block": 1,
+          "complete": true,
+          "extra_testhub": {},
+          "inlist": "inlist_add_he_layer_header",
+          "model_number": 119,
+          "num_retries": 2,
+          "redos": 0,
+          "retries": 2,
+          "solver_calls_failed": 2,
+          "solver_calls_made": 121,
+          "solver_iterations": 565,
+          "steps": 119
+        },
+        {
+          "block": 1,
+          "complete": true,
+          "extra_testhub": {},
+          "inlist": "inlist_to_steady_h_burn_header",
+          "model_number": 377,
+          "num_retries": 2,
+          "redos": 0,
+          "retries": 0,
+          "solver_calls_failed": 0,
+          "solver_calls_made": 379,
+          "solver_iterations": 1836,
+          "steps": 379
+        }
+      ],
+      "testhub_sha256": "86e9baebd4cfd89ff8b98777ea6d78a70cb8d450d999ce6cdc5fd9156d01f6e5"
+    },
+    "star/ns_he": {
+      "complete": true,
+      "inlists": [
+        {
+          "block": 1,
+          "complete": true,
+          "extra_testhub": {},
+          "inlist": "inlist_to_flash_header",
+          "model_number": 546,
+          "num_retries": 26,
+          "redos": 0,
+          "retries": 15,
+          "solver_calls_failed": 15,
+          "solver_calls_made": 572,
+          "solver_iterations": 3178,
+          "steps": 557
+        }
+      ],
+      "testhub_sha256": "0efed9c6ff809246b3b7ce4c16f2000ad7e17903d74abbdddf44629dca84b5fe"
+    },
+    "star/other_physics_hooks": {
+      "complete": true,
+      "inlists": [
+        {
+          "block": 1,
+          "complete": true,
+          "extra_testhub": {},
+          "inlist": "inlist_other_physics_hooks_header",
+          "model_number": 156,
+          "num_retries": 2,
+          "redos": 0,
+          "retries": 0,
+          "solver_calls_failed": 0,
+          "solver_calls_made": 158,
+          "solver_iterations": 1218,
+          "steps": 158
+        }
+      ],
+      "testhub_sha256": "619e44038fa45fdec0d7a4ee370330991806656bc2335280e41d65f34ea01da3"
+    },
+    "star/pisn": {
+      "complete": true,
+      "inlists": [
+        {
+          "block": 1,
+          "complete": true,
+          "extra_testhub": {
+            "gamma1_cntr_pulse_start": "2.6649484731866568E-03"
+          },
+          "inlist": "inlist_finish_header",
+          "model_number": 432,
+          "num_retries": 13,
+          "redos": 0,
+          "retries": 10,
+          "solver_calls_failed": 10,
+          "solver_calls_made": 345,
+          "solver_iterations": 2441,
+          "steps": 335
+        }
+      ],
+      "testhub_sha256": "16085cf77649204386aeee90c162015ca185c790eb0e2584a42ed65da71e3a57"
+    },
+    "star/ppisn": {
+      "complete": true,
+      "inlists": [
+        {
+          "block": 1,
+          "complete": true,
+          "extra_testhub": {},
+          "inlist": "inlist_pulses_header",
+          "model_number": 4613,
+          "num_retries": 214,
+          "redos": 0,
+          "retries": 206,
+          "solver_calls_failed": 206,
+          "solver_calls_made": 4021,
+          "solver_iterations": 19727,
+          "steps": 3815
+        }
+      ],
+      "testhub_sha256": "6df12785af5638b446fdf3da897d16ccc914a6763676d390f81a553a26010531"
+    },
+    "star/radiative_levitation": {
+      "complete": false,
+      "inlists": [
+        {
+          "block": 1,
+          "complete": false,
+          "inlist": "inlist_radiative_levitation_header"
+        }
+      ],
+      "testhub_sha256": "f08e32673d6c66dfba4de17b7c326af290b492433dac318e723ea5938ed1e802"
+    },
+    "star/relax_composition_j_entropy": {
+      "complete": true,
+      "inlists": [
+        {
+          "block": 1,
+          "complete": true,
+          "extra_testhub": {},
+          "inlist": "inlist_relax_composition_j_entropy_header",
+          "model_number": 260,
+          "num_retries": 3,
+          "redos": 0,
+          "retries": 3,
+          "solver_calls_failed": 3,
+          "solver_calls_made": 262,
+          "solver_iterations": 1687,
+          "steps": 259
+        }
+      ],
+      "testhub_sha256": "1c3e0a95c331b83f3b00dc10d735a79314833371168131eaf0a36e6b84ef76bf"
+    },
+    "star/rsp_BEP": {
+      "complete": true,
+      "inlists": [
+        {
+          "block": 1,
+          "complete": true,
+          "extra_testhub": {},
+          "inlist": "inlist_rsp_BEP_header",
+          "model_number": 7255,
+          "num_retries": 0,
+          "redos": 0,
+          "retries": 0,
+          "solver_calls_failed": 0,
+          "solver_calls_made": 7255,
+          "solver_iterations": 21691,
+          "steps": 7255
+        }
+      ],
+      "testhub_sha256": "6aacc9de7cf70a0315ac951f119fddc1c71d4fbc9f7ca19586350248da8c0580"
+    },
+    "star/rsp_BLAP": {
+      "complete": true,
+      "inlists": [
+        {
+          "block": 1,
+          "complete": true,
+          "extra_testhub": {},
+          "inlist": "inlist_rsp_BLAP_header",
+          "model_number": 7318,
+          "num_retries": 0,
+          "redos": 0,
+          "retries": 0,
+          "solver_calls_failed": 0,
+          "solver_calls_made": 7318,
+          "solver_iterations": 21948,
+          "steps": 7318
+        }
+      ],
+      "testhub_sha256": "3811f16de910867cf2fc35702da95e41b291140633bbffaad298fcc7f93d462d"
+    },
+    "star/rsp_Cepheid": {
+      "complete": true,
+      "inlists": [
+        {
+          "block": 1,
+          "complete": true,
+          "extra_testhub": {},
+          "inlist": "inlist_rsp_Cepheid_header",
+          "model_number": 7266,
+          "num_retries": 0,
+          "redos": 0,
+          "retries": 0,
+          "solver_calls_failed": 0,
+          "solver_calls_made": 7266,
+          "solver_iterations": 21736,
+          "steps": 7266
+        }
+      ],
+      "testhub_sha256": "47d5e468a4c8546371daa2a1484afd1ffe12cce1a0e3a74c94a222255046b908"
+    },
+    "star/rsp_Delta_Scuti": {
+      "complete": true,
+      "inlists": [
+        {
+          "block": 1,
+          "complete": true,
+          "extra_testhub": {},
+          "inlist": "inlist_rsp_Delta_Scuti_header",
+          "model_number": 7973,
+          "num_retries": 0,
+          "redos": 0,
+          "retries": 0,
+          "solver_calls_failed": 0,
+          "solver_calls_made": 7973,
+          "solver_iterations": 26207,
+          "steps": 7973
+        }
+      ],
+      "testhub_sha256": "c150e6227107634cbc6fe18c1a8b3fed32324a9426cb87700694e40e5580d5bf"
+    },
+    "star/rsp_RR_Lyrae": {
+      "complete": true,
+      "inlists": [
+        {
+          "block": 1,
+          "complete": true,
+          "extra_testhub": {},
+          "inlist": "inlist_rsp_RR_Lyrae_header",
+          "model_number": 7220,
+          "num_retries": 0,
+          "redos": 0,
+          "retries": 0,
+          "solver_calls_failed": 0,
+          "solver_calls_made": 7220,
+          "solver_iterations": 21016,
+          "steps": 7220
+        }
+      ],
+      "testhub_sha256": "8151b6c1e9add19c9b4db2638d5de1cf166a254ed1f257fade8a32af118471b2"
+    },
+    "star/rsp_Type_II_Cepheid": {
+      "complete": true,
+      "inlists": [
+        {
+          "block": 1,
+          "complete": true,
+          "extra_testhub": {},
+          "inlist": "inlist_rsp_Type_II_Cepheid_header",
+          "model_number": 14683,
+          "num_retries": 0,
+          "redos": 0,
+          "retries": 0,
+          "solver_calls_failed": 0,
+          "solver_calls_made": 14683,
+          "solver_iterations": 53654,
+          "steps": 14683
+        }
+      ],
+      "testhub_sha256": "9197437f8612d15f7409abc625c6e09c13d235fc5d1faf6533fa7302ea5ec9e1"
+    },
+    "star/rsp_check_2nd_crossing": {
+      "complete": false,
+      "inlists": [
+        {
+          "block": 1,
+          "complete": false,
+          "inlist": "inlist_rsp_check_2nd_crossing_header"
+        }
+      ],
+      "testhub_sha256": "2f5e4844f9b07e4ce1c3b59c16a73fccac753302ce099521aced075f5ad108d5"
+    },
+    "star/rsp_gyre": {
+      "complete": true,
+      "inlists": [
+        {
+          "block": 1,
+          "complete": true,
+          "extra_testhub": {},
+          "inlist": "inlist_rsp_gyre_header",
+          "model_number": 6215,
+          "num_retries": 0,
+          "redos": 0,
+          "retries": 0,
+          "solver_calls_failed": 0,
+          "solver_calls_made": 6215,
+          "solver_iterations": 12437,
+          "steps": 6215
+        }
+      ],
+      "testhub_sha256": "a3133cebf3a65df5c5ee1b8601778baea86aab1009b3c7dc8a8f7c5211cde462"
+    },
+    "star/rsp_save_and_load_file": {
+      "complete": true,
+      "inlists": [
+        {
+          "block": 1,
+          "complete": true,
+          "extra_testhub": {},
+          "inlist": "inlist_rsp_save_file_header",
+          "model_number": 50,
+          "num_retries": 0,
+          "redos": 0,
+          "retries": 0,
+          "solver_calls_failed": 0,
+          "solver_calls_made": 50,
+          "solver_iterations": 104,
+          "steps": 50
+        },
+        {
+          "block": 1,
+          "complete": true,
+          "extra_testhub": {},
+          "inlist": "inlist_rsp_load_file_header",
+          "model_number": 7216,
+          "num_retries": 0,
+          "redos": 0,
+          "retries": 0,
+          "solver_calls_failed": 0,
+          "solver_calls_made": 7216,
+          "solver_iterations": 21632,
+          "steps": 7216
+        }
+      ],
+      "testhub_sha256": "86cd6b7a0ad0a16151cb0e4f2b7ae67af0bffc1facd556cd11051a1ae7a2d826"
+    },
+    "star/semiconvection": {
+      "complete": true,
+      "inlists": [
+        {
+          "block": 1,
+          "complete": true,
+          "extra_testhub": {},
+          "inlist": "inlist_semiconvection_header",
+          "model_number": 293,
+          "num_retries": 0,
+          "redos": 0,
+          "retries": 0,
+          "solver_calls_failed": 0,
+          "solver_calls_made": 293,
+          "solver_iterations": 2094,
+          "steps": 293
+        }
+      ],
+      "testhub_sha256": "d81cdce821fe60dc55be2e19f5efe589f243d46e5d869e015a487c6fa2a18aaa"
+    },
+    "star/simplex_solar_calibration": {
+      "complete": true,
+      "inlists": [
+        {
+          "block": 1,
+          "complete": true,
+          "extra_testhub": {},
+          "inlist": "inlist_solar_header",
+          "model_number": 953,
+          "num_retries": 0,
+          "redos": 0,
+          "retries": 0,
+          "solver_calls_failed": 0,
+          "solver_calls_made": 953,
+          "solver_iterations": 4987,
+          "steps": 953
+        }
+      ],
+      "testhub_sha256": "381616545e28a8a93f6e280b76f9dad8a5cdf8dfb7fdca392093801e02057378"
+    },
+    "star/split_burn_big_net": {
+      "complete": true,
+      "inlists": [
+        {
+          "block": 1,
+          "complete": true,
+          "extra_testhub": {
+            "total_burn_solver_steps": "1.0752000000000000E+04"
+          },
+          "inlist": "inlist_big_net_header",
+          "model_number": 9,
+          "num_retries": 1,
+          "redos": 0,
+          "retries": 1,
+          "solver_calls_failed": 1,
+          "solver_calls_made": 10,
+          "solver_iterations": 83,
+          "steps": 9
+        }
+      ],
+      "testhub_sha256": "a447645e29e4c374b70cc1a58b9d284b9b5c68883442531a36f1bb3d84aa9c57"
+    },
+    "star/starspots": {
+      "complete": true,
+      "inlists": [
+        {
+          "block": 1,
+          "complete": true,
+          "extra_testhub": {},
+          "inlist": "inlist_starspots_header",
+          "model_number": 1496,
+          "num_retries": 0,
+          "redos": 0,
+          "retries": 1,
+          "solver_calls_failed": 1,
+          "solver_calls_made": 1797,
+          "solver_iterations": 11494,
+          "steps": 1796
+        }
+      ],
+      "testhub_sha256": "a45a9f93cd81af897213eb4a55ee6688dcd75f105cac0133761ae8a49989d6d0"
+    },
+    "star/timing": {
+      "complete": true,
+      "inlists": [
+        {
+          "block": 1,
+          "complete": true,
+          "extra_testhub": {},
+          "inlist": "inlist_timing_header",
+          "model_number": 50,
+          "num_retries": 0,
+          "redos": 0,
+          "retries": 0,
+          "solver_calls_failed": 0,
+          "solver_calls_made": 50,
+          "solver_iterations": 354,
+          "steps": 50
+        }
+      ],
+      "testhub_sha256": "8a8c5c7959f7ee969ed9fe908a5e4f2696a175b868d954df67daac4690d5a3de"
+    },
+    "star/twin_studies": {
+      "complete": true,
+      "inlists": [
+        {
+          "block": 1,
+          "complete": true,
+          "extra_testhub": {},
+          "inlist": "inlist",
+          "model_number": 80,
+          "num_retries": 0,
+          "redos": 0,
+          "retries": 0,
+          "solver_calls_failed": 0,
+          "solver_calls_made": 80,
+          "solver_iterations": 800,
+          "steps": 80
+        },
+        {
+          "block": 2,
+          "complete": true,
+          "extra_testhub": {},
+          "inlist": "inlist",
+          "model_number": 80,
+          "num_retries": 0,
+          "redos": 0,
+          "retries": 0,
+          "solver_calls_failed": 0,
+          "solver_calls_made": 80,
+          "solver_iterations": 800,
+          "steps": 80
+        },
+        {
+          "block": 3,
+          "complete": true,
+          "extra_testhub": {},
+          "inlist": "inlist",
+          "model_number": 80,
+          "num_retries": 0,
+          "redos": 0,
+          "retries": 0,
+          "solver_calls_failed": 0,
+          "solver_calls_made": 80,
+          "solver_iterations": 800,
+          "steps": 80
+        }
+      ],
+      "testhub_sha256": "d3b958d0b69c5c8e2354f2148b3ce6c81b53177fb3b8b8b1ed4b962ebd4be85d"
+    },
+    "star/tzo": {
+      "complete": true,
+      "inlists": [
+        {
+          "block": 1,
+          "complete": true,
+          "extra_testhub": {},
+          "inlist": "inlist_initial_make_header",
+          "model_number": 1,
+          "num_retries": 0,
+          "redos": 0,
+          "retries": 2,
+          "solver_calls_failed": 2,
+          "solver_calls_made": 221,
+          "solver_iterations": 718,
+          "steps": 219
+        },
+        {
+          "block": 1,
+          "complete": true,
+          "extra_testhub": {},
+          "inlist": "inlist_initial_post_relax_header",
+          "model_number": 1,
+          "num_retries": 0,
+          "redos": 0,
+          "retries": 1,
+          "solver_calls_failed": 1,
+          "solver_calls_made": 134,
+          "solver_iterations": 416,
+          "steps": 133
+        },
+        {
+          "block": 1,
+          "complete": true,
+          "extra_testhub": {},
+          "inlist": "inlist_evolve_tzo_header",
+          "model_number": 467,
+          "num_retries": 10,
+          "redos": 0,
+          "retries": 10,
+          "solver_calls_failed": 10,
+          "solver_calls_made": 477,
+          "solver_iterations": 5094,
+          "steps": 467
+        }
+      ],
+      "testhub_sha256": "39553de81f55f8c9fc3a17020642d063b22b8e194daa869b2af8ce10435e09a0"
+    },
+    "star/wd_acc_small_dm": {
+      "complete": true,
+      "inlists": [
+        {
+          "block": 1,
+          "complete": true,
+          "extra_testhub": {},
+          "inlist": "inlist_wd_acc_small_dm_header",
+          "model_number": 89,
+          "num_retries": 0,
+          "redos": 0,
+          "retries": 0,
+          "solver_calls_failed": 0,
+          "solver_calls_made": 89,
+          "solver_iterations": 375,
+          "steps": 89
+        }
+      ],
+      "testhub_sha256": "80b9fffbf104a616b8216e2c06f6217db4a807daf7424b05b309b722a924d046"
+    },
+    "star/wd_aic": {
+      "complete": true,
+      "inlists": [
+        {
+          "block": 1,
+          "complete": true,
+          "extra_testhub": {},
+          "inlist": "inlist_wd_aic_header",
+          "model_number": 524,
+          "num_retries": 28,
+          "redos": 0,
+          "retries": 28,
+          "solver_calls_failed": 28,
+          "solver_calls_made": 552,
+          "solver_iterations": 4902,
+          "steps": 524
+        }
+      ],
+      "testhub_sha256": "e0a3c5b5f3d06fedea2a70113da49aad5b45f43e347716101612edef52c03da1"
+    },
+    "star/wd_c_core_ignition": {
+      "complete": true,
+      "inlists": [
+        {
+          "block": 1,
+          "complete": true,
+          "extra_testhub": {},
+          "inlist": "inlist_wd_c_core_ignition_header",
+          "model_number": 668,
+          "num_retries": 9,
+          "redos": 0,
+          "retries": 4,
+          "solver_calls_failed": 4,
+          "solver_calls_made": 677,
+          "solver_iterations": 3544,
+          "steps": 673
+        }
+      ],
+      "testhub_sha256": "2806a70708b292eff3286b91e16b0c5bda8f013fd4fffb86a65fa2aea2514e84"
+    },
+    "star/wd_cool_0.6M": {
+      "complete": true,
+      "inlists": [
+        {
+          "block": 1,
+          "complete": true,
+          "extra_testhub": {},
+          "inlist": "inlist_wd_cool_0.6M_header",
+          "model_number": 219,
+          "num_retries": 3,
+          "redos": 0,
+          "retries": 3,
+          "solver_calls_failed": 3,
+          "solver_calls_made": 222,
+          "solver_iterations": 1236,
+          "steps": 219
+        }
+      ],
+      "testhub_sha256": "74df58909e5bf17ab27bf486de720957c73f9fa8965e8756bc77302d17a33d7d"
+    },
+    "star/wd_diffusion": {
+      "complete": true,
+      "inlists": [
+        {
+          "block": 1,
+          "complete": true,
+          "extra_testhub": {},
+          "inlist": "inlist_wd_diff_header",
+          "model_number": 1559,
+          "num_retries": 2,
+          "redos": 0,
+          "retries": 2,
+          "solver_calls_failed": 2,
+          "solver_calls_made": 155,
+          "solver_iterations": 866,
+          "steps": 153
+        }
+      ],
+      "testhub_sha256": "d18191011a89d968d91fb386e78cf4c76b8f7e39bce089bc102a359748411deb"
+    },
+    "star/wd_he_shell_ignition": {
+      "complete": true,
+      "inlists": [
+        {
+          "block": 1,
+          "complete": true,
+          "extra_testhub": {},
+          "inlist": "inlist_he_shell_ignition_header",
+          "model_number": 1112,
+          "num_retries": 16,
+          "redos": 0,
+          "retries": 18,
+          "solver_calls_failed": 18,
+          "solver_calls_made": 1232,
+          "solver_iterations": 4416,
+          "steps": 1214
+        }
+      ],
+      "testhub_sha256": "d182fd61d8a62e94b8abaf332ed806cc25413808a232eb2555b9dc79c91b6f9f"
+    },
+    "star/wd_nova_burst": {
+      "complete": true,
+      "inlists": [
+        {
+          "block": 1,
+          "complete": true,
+          "extra_testhub": {},
+          "inlist": "inlist_setup_header",
+          "model_number": 11,
+          "num_retries": 1,
+          "redos": 0,
+          "retries": 1,
+          "solver_calls_failed": 1,
+          "solver_calls_made": 12,
+          "solver_iterations": 67,
+          "steps": 11
+        },
+        {
+          "block": 1,
+          "complete": true,
+          "extra_testhub": {},
+          "inlist": "inlist_wd_nova_burst_header",
+          "model_number": 480,
+          "num_retries": 19,
+          "redos": 0,
+          "retries": 14,
+          "solver_calls_failed": 14,
+          "solver_calls_made": 499,
+          "solver_iterations": 3059,
+          "steps": 485
+        }
+      ],
+      "testhub_sha256": "2766f7bff49307c297bbf57f8635ae095e4b3b75693e5c6f6ebc236e3cb9c459"
+    },
+    "star/wd_stable_h_burn": {
+      "complete": true,
+      "inlists": [
+        {
+          "block": 1,
+          "complete": true,
+          "extra_testhub": {},
+          "inlist": "inlist_wd_stable_h_burn_header",
+          "model_number": 829,
+          "num_retries": 28,
+          "redos": 0,
+          "retries": 22,
+          "solver_calls_failed": 22,
+          "solver_calls_made": 946,
+          "solver_iterations": 7487,
+          "steps": 924
+        }
+      ],
+      "testhub_sha256": "b74d98d2a411079ff8fe898e66dda8767ccb4eeb597e3ab27a6594bfed09028e"
+    },
+    "star/zams_to_cc_80": {
+      "complete": true,
+      "inlists": [
+        {
+          "block": 1,
+          "complete": true,
+          "extra_testhub": {
+            "fe_core_mass": "2.0285417417964715E+00"
+          },
+          "inlist": "inlist_to_cc_header",
+          "model_number": 2477,
+          "num_retries": 0,
+          "redos": 0,
+          "retries": 0,
+          "solver_calls_failed": 0,
+          "solver_calls_made": 182,
+          "solver_iterations": 1326,
+          "steps": 182
+        }
+      ],
+      "testhub_sha256": "3c262557f518ed70a43b9bbf7a779a448fdb2d86c7d5b629c9715e4029918614"
+    }
+  },
+  "provenance": {
+    "compiler": "GNU Fortran (GCC) 15.2.0",
+    "mesa_git_commit": "c8c202662922a22b3efefa824473ad615c623afd",
+    "mesa_git_tag": "26.4.1",
+    "mesa_release": "26.4.1",
+    "mesasdk_version": "x86_64-linux-26.6.1",
+    "script": "scripts/mesa_reference/extract_testhub.py",
+    "source": "benchmarks/history_harness/reference_histories/<suite>/<case>.testhub.yml, verbatim copies of the testhub.yml each stored MESA 26.4.1 reference run wrote (the same runs as the mesa-histories bundle)",
+    "writer": "star/job/test_suite_extras.inc:16-57 and binary/job/binary_test_suite_extras.inc:16-81"
+  }
+}

@@ -1,0 +1,16 @@
+    - inlist: inlist_finish_header
+      runtime_minutes:  21.90
+      model_number:          432
+      star_age:     2.7691299747364785E-03
+      num_retries:           13
+      log_rel_run_E_err:        -3.0779932093746813
+      steps:          335
+      retries:           10
+      redos:            0
+      solver_calls_made:          345
+      solver_calls_failed:           10
+      solver_iterations:         2441
+      extra_testhub_names:
+            - 'gamma1_cntr_pulse_start'
+      extra_testhub_vals:
+            -     2.6649484731866568E-03

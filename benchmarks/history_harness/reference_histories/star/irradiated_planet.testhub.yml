@@ -1,0 +1,24 @@
+    - inlist: inlist_create_header
+      runtime_minutes:   0.03
+      model_number:           84
+      star_age:     2.9039846585318085E+05
+      num_retries:            0
+      log_rel_run_E_err:       -10.7195880072852479
+      steps:          331
+      retries:            0
+      redos:            0
+      solver_calls_made:          331
+      solver_calls_failed:            0
+      solver_iterations:          758
+    - inlist: inlist_evolve_header
+      runtime_minutes:   0.36
+      model_number:          127
+      star_age:     1.5000000000000000E+10
+      num_retries:            0
+      log_rel_run_E_err:        -9.2366502522625424
+      steps:          127
+      retries:            0
+      redos:            0
+      solver_calls_made:          127
+      solver_calls_failed:            0
+      solver_iterations:          742

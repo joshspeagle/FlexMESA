@@ -163,6 +163,8 @@ pub fn excise_core_by_temperature(
     trimmed.eos_config = model.eos_config;
     trimmed.kap_config = model.kap_config.clone();
     trimmed.model_number = model.model_number;
+    trimmed.time_sec = model.time_sec;
+    trimmed.time_old_sec = model.time_old_sec;
     trimmed.star_age = model.star_age;
     trimmed.star_age_old = model.star_age_old;
     trimmed.dt = model.dt;

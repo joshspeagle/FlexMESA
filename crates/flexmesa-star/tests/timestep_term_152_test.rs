@@ -461,7 +461,7 @@ fn test_termination_cascade_max_model_number_phase_first_model_and_redos() {
 
     m_cas.controls.max_age = 1.0;
     m_cas.star_age = 1.0;
-    m_cas.aux.step_hist.time_sec = SECYER;
+    m_cas.time_sec = SECYER;
     assert!(matches!(
         do_check_limits(&mut m_cas, None, false).expect("max_age beats omega"),
         LimitCheckOutcome::Terminate { ref code, .. } if code == "max_age"
@@ -470,7 +470,7 @@ fn test_termination_cascade_max_model_number_phase_first_model_and_redos() {
     m_cas.controls.max_age = 1.0e36;
     m_cas.controls.ts_stop.max_age_in_days = 1.0;
     m_cas.star_age = 2.0 * SECDAY / SECYER;
-    m_cas.aux.step_hist.time_sec = 2.0 * SECDAY;
+    m_cas.time_sec = 2.0 * SECDAY;
     m_cas.controls.max_age_in_seconds = Some(1.0);
     assert!(matches!(
         do_check_limits(&mut m_cas, None, false).expect("max_age_in_days beats sec"),

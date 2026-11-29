@@ -503,8 +503,6 @@ fn test_relax_angular_momentum_constant_omega_center_and_restore() {
     model.star_age_old = 1.0e8;
     model.time_sec = 1.0e8 * SECYER;
     model.time_old_sec = 1.0e8 * SECYER;
-    model.aux.step_hist.time_sec = 1.0e8 * SECYER;
-    model.aux.step_hist.time_old_sec = 1.0e8 * SECYER;
     model.dt_next = 1.0e-2 * SECYER;
 
     let xq_full = cell_center_xq(&model).expect("xq_full");

@@ -5,7 +5,7 @@
 //! 1918-1966`), and `check_termination_limits` compatibility wrappers.
 
 use flexmesa_chem::NuclideCatalog;
-use flexmesa_const::{AMU, CLIGHT, KERG, LN10, M_SUN, R_SUN, SECDAY, SECYER};
+use flexmesa_const::{AMU, CLIGHT, KERG, LN10, M_SUN, R_SUN, SECDAY};
 use flexmesa_turb::MixingType;
 
 use crate::controls::StarError;
@@ -576,20 +576,6 @@ fn compare_to_target(
     }
 }
 
-#[inline]
-fn model_time_seconds(model: &StarModel) -> f64 {
-    let t_hist = model.aux.step_hist.time_sec;
-    let t_age = model.star_age * SECYER;
-    if (t_hist == 0.0 && model.star_age != 0.0)
-        || (t_hist / SECYER - model.star_age).abs()
-            > 1.0e-12 * model.star_age.abs().max(1.0)
-    {
-        t_age
-    } else {
-        t_hist
-    }
-}
-
 fn check_xa_limits_block(
     model: &StarModel,
     catalog: &NuclideCatalog,
@@ -880,7 +866,8 @@ fn eval_check_limits_core(
         )));
     }
 
-    let time_sec = model_time_seconds(model);
+    // `s% time` in seconds (`star/private/do_one_utils.f90:773-779`).
+    let time_sec = model.time_sec;
 
     // --- Main `if / else if` stopping cascade (`do_one_utils.f90:769-1258`) ---
     let mut outcome = LimitCheckOutcome::KeepGoing;
@@ -1922,7 +1909,7 @@ pub fn check_termination_limits_with_history(
 mod tests {
     use super::*;
     use crate::controls::{StarControls, StarJobControls};
-    use flexmesa_const::{L_SUN, STANDARD_CGRAV};
+    use flexmesa_const::{L_SUN, SECYER, STANDARD_CGRAV};
 
     fn make_solar_test_model() -> StarModel {
         let cat = NuclideCatalog::builtin_ref();

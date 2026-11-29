@@ -348,11 +348,6 @@
       "number": 801,
       "title": "trace: add flexmesa trace bisect to find the first model that differs from MESA",
       "draft": false
-    },
-    {
-      "number": 805,
-      "title": "notes, CLAUDE.md: release roadmap, v0.1.0 Python and plotting scope, DECISIONS #83 exception (#804)",
-      "draft": false
     }
   ],
   "deferred_169": [

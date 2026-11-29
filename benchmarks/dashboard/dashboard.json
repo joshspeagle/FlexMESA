@@ -2039,11 +2039,6 @@
         "number": 801,
         "title": "trace: add flexmesa trace bisect to find the first model that differs from MESA",
         "draft": false
-      },
-      {
-        "number": 805,
-        "title": "notes, CLAUDE.md: release roadmap, v0.1.0 Python and plotting scope, DECISIONS #83 exception (#804)",
-        "draft": false
       }
     ],
     "deferred_169": [
@@ -4809,6 +4804,19 @@
     {
       "date_utc": "2026-11-29",
       "commit": "4671ab4a",
+      "event": "main merge",
+      "engine_ported_pct": "31.1",
+      "all_verified_pct": "1.1",
+      "cases_passing": "74",
+      "rust_cov_pct": "77.0",
+      "python_cov_pct": "87.8",
+      "closed_140": "35",
+      "total_140": "56",
+      "deferred_169": "104"
+    },
+    {
+      "date_utc": "2026-11-29",
+      "commit": "8fabfafe",
       "event": "main merge",
       "engine_ported_pct": "31.1",
       "all_verified_pct": "1.1",

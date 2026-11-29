@@ -21,7 +21,7 @@
         "verified_total": 5640,
         "pct_ported": 35.6,
         "pct_verified": 4.7,
-        "rust_lines": 118360,
+        "rust_lines": 118439,
         "python_jax_lines": 3985
       },
       {
@@ -456,7 +456,7 @@
     },
     "infrastructure_lines": {
       "rust_bridge_testing_bench": 23032,
-      "python_testing_bench": 26683
+      "python_testing_bench": 28027
     }
   },
   "numerics": {
@@ -1276,14 +1276,14 @@
     "unlinked_locations": []
   },
   "test_taxonomy": {
-    "total_files": 351,
-    "total_tests": 2175,
+    "total_files": 352,
+    "total_tests": 2202,
     "by_kind": {
       "oracle": {
         "files": 135
       },
       "invariant": {
-        "files": 214
+        "files": 215
       },
       "regression": {
         "files": 2
@@ -1295,8 +1295,8 @@
         "tests": 1255
       },
       "python": {
-        "files": 107,
-        "tests": 920
+        "files": 108,
+        "tests": 947
       }
     },
     "mislabeled_count": 2,
@@ -1678,10 +1678,10 @@
       {
         "module": "tooling",
         "oracle_files": 2,
-        "invariant_files": 46,
+        "invariant_files": 47,
         "regression_files": 1,
-        "total_files": 49,
-        "total_tests": 501,
+        "total_files": 50,
+        "total_tests": 528,
         "mislabeled_files": 0,
         "mapped_routines": 0,
         "listed_oracle_routines": 0,
@@ -2036,8 +2036,8 @@
         "draft": false
       },
       {
-        "number": 801,
-        "title": "trace: add flexmesa trace bisect to find the first model that differs from MESA",
+        "number": 808,
+        "title": "star/binary: restore the pre-remesh mesh on every retry and normalize its dq (tzo causes 2+3)",
         "draft": false
       }
     ],
@@ -4817,6 +4817,19 @@
     {
       "date_utc": "2026-11-29",
       "commit": "8fabfafe",
+      "event": "main merge",
+      "engine_ported_pct": "31.1",
+      "all_verified_pct": "1.1",
+      "cases_passing": "74",
+      "rust_cov_pct": "77.0",
+      "python_cov_pct": "87.8",
+      "closed_140": "35",
+      "total_140": "56",
+      "deferred_169": "104"
+    },
+    {
+      "date_utc": "2026-11-29",
+      "commit": "a170d1d4",
       "event": "main merge",
       "engine_ported_pct": "31.1",
       "all_verified_pct": "1.1",

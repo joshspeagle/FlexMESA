@@ -345,8 +345,8 @@
       "draft": false
     },
     {
-      "number": 801,
-      "title": "trace: add flexmesa trace bisect to find the first model that differs from MESA",
+      "number": 808,
+      "title": "star/binary: restore the pre-remesh mesh on every retry and normalize its dq (tzo causes 2+3)",
       "draft": false
     }
   ],

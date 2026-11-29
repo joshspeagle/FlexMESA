@@ -31,6 +31,7 @@ use flexmesa_star::inlist_runner::{
 use flexmesa_star::overshoot::{
     OverBdyAnchorCache, eval_conv_bdy_hp, eval_over_bdy_params,
 };
+use flexmesa_star::remove_surface_cut::remove_surface_at_cell_k;
 use flexmesa_star::report_utils::surface_avg_x_slot;
 use flexmesa_star::{
     AtmTTauOpacity, AtmTTauRelation, InertiaNormKind, InlistBundle,
@@ -528,6 +529,12 @@ impl PyAdapterState {
 
     fn output_dir_path(&self) -> Option<PathBuf> {
         lock_unpoisoned(&self.output_dir).clone()
+    }
+
+    fn staged_dir_path(&self) -> Option<PathBuf> {
+        lock_unpoisoned(&self.staged_case_dir)
+            .as_ref()
+            .map(|(p, _)| p.clone())
     }
 
     fn staged_dir_string(&self) -> String {
@@ -1219,6 +1226,8 @@ fn set_star_radial_arrays(
     };
     set_f64("r", &model.r)?;
     set_f64("m", &model.m)?;
+    // `s% X` (`star/private/micro.f90:322`, `basic_composition_info`).
+    set_f64("x", &model.xh_mass)?;
     set_f64("q", &model.q)?;
     set_f64("dq", &model.dq)?;
     set_f64("dm", &model.dm)?;
@@ -1818,6 +1827,54 @@ fn extract_xtra_termination_code(
 /// strings are rejected (`star/job/run_star_support.f90:831-842,872`). A
 /// message supplied via `"message"` or `("terminate", msg)` remains diagnostic
 /// only and goes to stderr.
+/// Key of a star directive result dict that asks the adapter to run
+/// `star_remove_surface_at_cell_k` with that 1-based cell.
+const SURFACE_CUT_KEY: &str = "remove_surface_at_cell_k";
+
+/// Reads a `star_remove_surface_at_cell_k` request from a star hook result.
+///
+/// A hook asks for the removal by returning a dict with
+/// `"remove_surface_at_cell_k": k`, the 1-based cell that upstream passes to
+/// `star_remove_surface_at_cell_k(id, k, ierr)`
+/// (`star/private/remove_shells.f90:729-740`). Only `extras_finish_step`
+/// requests are executed, so the key from any other hook is an error rather
+/// than ignored.
+///
+/// # Errors
+/// Returns [`PyValueError`] when the key comes from a hook other than
+/// `extras_finish_step`, or its value is not a non-negative integer.
+fn extract_surface_cut_request(
+    res: &Bound<'_, PyAny>,
+    method: &str,
+) -> PyResult<Option<usize>> {
+    let Ok(d) = res.cast::<PyDict>() else {
+        return Ok(None);
+    };
+    let Some(val) = d.get_item(SURFACE_CUT_KEY)? else {
+        return Ok(None);
+    };
+    if val.is_none() {
+        return Ok(None);
+    }
+    if method != "extras_finish_step" {
+        return Err(PyValueError::new_err(format!(
+            "'{SURFACE_CUT_KEY}' is only executed from extras_finish_step, \
+             got it from {method}"
+        )));
+    }
+    if val.is_instance_of::<pyo3::types::PyBool>() {
+        return Err(PyValueError::new_err(format!(
+            "'{SURFACE_CUT_KEY}' must be a 1-based cell index, got a bool"
+        )));
+    }
+    let k: usize = val.extract().map_err(|_| {
+        PyValueError::new_err(format!(
+            "'{SURFACE_CUT_KEY}' must be a non-negative integer cell index"
+        ))
+    })?;
+    Ok(Some(k))
+}
+
 fn parse_star_directive(
     res: &Bound<'_, PyAny>,
     default_terminate_code: &str,
@@ -2538,11 +2595,31 @@ impl PyStarExtrasAdapter {
         default_terminate: &str,
         model: &mut StarModel,
     ) -> ExtrasDirective {
+        self.call_directive_hook_with_requests(
+            enabled,
+            method,
+            default_terminate,
+            model,
+        )
+        .0
+    }
+
+    /// Calls a directive hook and also returns the 1-based cell of a
+    /// `star_remove_surface_at_cell_k` request in its result (see
+    /// [`extract_surface_cut_request`]). The removal itself is left to the
+    /// caller, which owns the `&mut self` that the relaxes need as extras.
+    fn call_directive_hook_with_requests(
+        &self,
+        enabled: bool,
+        method: &str,
+        default_terminate: &str,
+        model: &mut StarModel,
+    ) -> (ExtrasDirective, Option<usize>) {
         if let Some(msg) = self.state.take_pending_msg() {
-            return ExtrasDirective::Error(msg);
+            return (ExtrasDirective::Error(msg), None);
         }
         if !enabled {
-            return ExtrasDirective::KeepGoing;
+            return (ExtrasDirective::KeepGoing, None);
         }
         let case_dir = self.state.staged_dir_string();
         let in_post_solve_checks =
@@ -2560,26 +2637,41 @@ impl PyStarExtrasAdapter {
                 }) {
                 Ok(s) => s,
                 Err(e) => {
-                    return ExtrasDirective::Error(format!(
-                        "{method}: {}",
-                        format_py_err(py, &e)
-                    ));
+                    return (
+                        ExtrasDirective::Error(format!(
+                            "{method}: {}",
+                            format_py_err(py, &e)
+                        )),
+                        None,
+                    );
                 }
+            };
+            let as_error = |e: &PyErr| {
+                (
+                    ExtrasDirective::Error(format!(
+                        "{method}: {}",
+                        format_py_err(py, e)
+                    )),
+                    None,
+                )
             };
             match self.py_obj.bind(py).call_method1(method, (snap,)) {
                 Ok(res) => {
-                    parse_star_directive(&res, default_terminate, true, model)
-                        .unwrap_or_else(|e| {
-                            ExtrasDirective::Error(format!(
-                                "{method}: {}",
-                                format_py_err(py, &e)
-                            ))
-                        })
+                    let cut = match extract_surface_cut_request(&res, method) {
+                        Ok(cut) => cut,
+                        Err(e) => return as_error(&e),
+                    };
+                    match parse_star_directive(
+                        &res,
+                        default_terminate,
+                        true,
+                        model,
+                    ) {
+                        Ok(dir) => (dir, cut),
+                        Err(e) => as_error(&e),
+                    }
                 }
-                Err(e) => ExtrasDirective::Error(format!(
-                    "{method}: {}",
-                    format_py_err(py, &e)
-                )),
+                Err(e) => as_error(&e),
             }
         })
     }
@@ -2833,12 +2925,37 @@ impl StarExtras for PyStarExtrasAdapter {
     }
 
     fn extras_finish_step(&mut self, model: &mut StarModel) -> ExtrasDirective {
-        self.call_directive_hook(
+        let (dir, cut) = self.call_directive_hook_with_requests(
             self.has_finish_step,
             "extras_finish_step",
             "extras_finish_step",
             model,
-        )
+        );
+        match (dir, cut) {
+            (dir @ ExtrasDirective::Error(_), _) | (dir, None) => dir,
+            (dir, Some(k_remove)) => {
+                // The hook called `star_remove_surface_at_cell_k(id, k, ierr)`
+                // (`star/public/star_lib.f90`, `do_remove_surface_at_cell_k`,
+                // `star/private/remove_shells.f90:729-740`) before it
+                // returned, so the removal runs here, before the runner
+                // writes the step's history (`star_finish_step` follows
+                // `extras_finish_step` in `after_step_loop`,
+                // `star/job/run_star_support.f90:733-744`).
+                let search_dir = self.state.staged_dir_path();
+                match remove_surface_at_cell_k(
+                    model,
+                    k_remove,
+                    search_dir.as_deref(),
+                    self,
+                ) {
+                    Ok(()) => dir,
+                    Err(e) => ExtrasDirective::Error(format!(
+                        "extras_finish_step: star_remove_surface_at_cell_k \
+                         at cell {k_remove}: {e}"
+                    )),
+                }
+            }
+        }
     }
 
     fn extras_after_evolve(

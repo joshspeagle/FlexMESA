@@ -126,8 +126,6 @@ STOCK_EXTRAS_DIGESTS: frozenset[str] = frozenset(
 # case without failing on state the adapter does not provide. A handler not
 # listed here is written but cannot run yet because its hooks require an
 # unported engine or `StarExtras` capability:
-# - `#153` (mesh/surface-cut hooks): `MakeCoWdStarExtras`
-#   (`star_remove_surface_at_cell_k` at `:207`).
 # - `#154` (relaxation & custom `t_xtra1` hooks):
 #   `RelaxCompositionJEntropyStarExtras` is adapter-served (`initial_mass`
 #   handoff in `extras_controls`, 5-file `.dat` export in `extras_finish_step`,
@@ -193,6 +191,7 @@ ADAPTER_SERVED_STAR_HANDLERS: frozenset[str] = frozenset(
         "HseRiemannStarExtras",
         "LowZStarExtras",
         "MagneticBrakingStarExtras",
+        "MakeCoWdStarExtras",
         "MakeEnvStarExtras",
         "MakeONeWdStarExtras",
         "MakeSdbStarExtras",

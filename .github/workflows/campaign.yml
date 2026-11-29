@@ -195,12 +195,12 @@ jobs:
     outputs:
       shards: ${{ steps.find.outputs.shards }}
     steps:
-      - name: Download the first attempts' shard artifacts
-        # No artifact at all (every shard failed in setup) is not an error.
+      - name: Download the first attempts' cases-started markers
+        # No marker at all (every shard failed in setup) is not an error.
         continue-on-error: true
         uses: actions/download-artifact@v8
         with:
-          pattern: campaign-history-harness-shard-*-attempt-1
+          pattern: campaign-shard-started-*-attempt-1
           path: ${{ runner.temp }}/first-attempt
 
       - name: List shards without the cases-started marker

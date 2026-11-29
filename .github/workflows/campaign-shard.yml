@@ -74,14 +74,24 @@ jobs:
           release: "true"
           rust-cache-key: campaign-harness
 
-      # Everything before this step is setup. A shard whose artifact lacks
-      # this marker failed before its first case started, so campaign.yml
-      # runs it once more; a shard with the marker is never retried.
+      # Everything before this step is setup. A shard without this marker
+      # failed before its first case started, so campaign.yml runs it once
+      # more; a shard with the marker is never retried. The marker is
+      # uploaded at once as its own artifact, so a shard whose runner is
+      # lost after its cases started is not retried either.
       - name: Mark that the cases have started
         run: |
-          OUT_DIR="${{ runner.temp }}/campaign-harness-shard"
-          mkdir -p "$OUT_DIR"
-          echo "attempt ${{ inputs.attempt }}" > "$OUT_DIR/started_${{ matrix.shard }}"
+          MARK_DIR="${{ runner.temp }}/campaign-shard-started"
+          mkdir -p "$MARK_DIR"
+          echo "attempt ${{ inputs.attempt }}" > "$MARK_DIR/started_${{ matrix.shard }}"
+
+      - name: Upload the cases-started marker
+        uses: actions/upload-artifact@v7
+        with:
+          name: campaign-shard-started-${{ matrix.shard }}-attempt-${{ inputs.attempt }}
+          retention-days: 30
+          if-no-files-found: error
+          path: ${{ runner.temp }}/campaign-shard-started/
 
       - name: Execute one shard of the strict harness with the step cap
         env:
@@ -92,6 +102,7 @@ jobs:
           FALLBACK: ${{ inputs.fallback_timeout_sec }}
         run: |
           OUT_DIR="${{ runner.temp }}/campaign-harness-shard"
+          mkdir -p "$OUT_DIR"
           # Each case stops once the history it is writing records more
           # than STEP_CAP x MESA's steps over the case (last minus first
           # model number, plus one), a definitive 'fail (step overrun)'. A

@@ -24,7 +24,7 @@ from typing import Any
 
 from flexmesa import _dispatch, _rust
 from flexmesa.data import fetch
-from flexmesa.testing import early_stop, history_compare
+from flexmesa.testing import baseline_regression, early_stop, history_compare
 from flexmesa.testing._case_verdict import (
     CaseHarnessRecord,
     TraceRunOutcome,
@@ -294,7 +294,7 @@ def _sole_history(out_target: pathlib.Path) -> bool:
 _TAIL_BYTES = 65536
 
 #: Run status of a case stopped by the step cap (``DECISIONS #90``).
-STEP_OVERRUN_STATUS = "step_overrun"
+STEP_OVERRUN_STATUS = baseline_regression.STEP_OVERRUN_STATUS
 
 
 def history_model_span(path: pathlib.Path) -> tuple[int, int] | None:
@@ -1307,6 +1307,7 @@ def run_case_with_diagnostic(
     monitor: early_stop.RunMonitor | None = None,
     monitor_interval_sec: float = MONITOR_INTERVAL_SEC,
     step_cap: int | None = None,
+    deadline: float | None = None,
 ) -> TraceRunOutcome:
     """Run one case strictly, then diagnostically if strict rejects it.
 
@@ -1335,6 +1336,10 @@ def run_case_with_diagnostic(
         monitor_interval_sec: Seconds between polls.
         step_cap: Optional step cap applied to each of the two runs (see
             ``run_traced_case``).
+        deadline: Optional end of the whole harness run (``time.monotonic``
+            seconds). The diagnostic rerun gets at most the time left before
+            it; when none is left the strict outcome is returned as a
+            ``"timeout"`` (inconclusive, ``DECISIONS #90``).
 
     Returns:
         The strict ``TraceRunOutcome`` when strict validation accepted the
@@ -1368,6 +1373,21 @@ def run_case_with_diagnostic(
         n_ignored = strict.n_controls_ignored or count_unsupported_controls(
             strict.error_message
         )
+        if deadline is not None:
+            left = deadline - time.monotonic()
+            if left <= 0.0:
+                return dataclasses.replace(
+                    strict,
+                    status="timeout",
+                    termination_code="timeout",
+                    error_message=(
+                        "deadline reached before the diagnostic rerun; "
+                        + strict.error_message
+                    ),
+                )
+            timeout_sec = (
+                left if timeout_sec is None else min(timeout_sec, left)
+            )
     diag = run_traced_case(
         suite,
         case_dir,

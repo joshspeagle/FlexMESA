@@ -22,6 +22,7 @@ from flexmesa.testing import _case_verdict
 
 __all__ = [
     "EARLY_STOP_STATUS",
+    "STEP_OVERRUN_STATUS",
     "BaselineRegression",
     "budget_limited_keys",
     "find_baseline_regressions",
@@ -36,6 +37,11 @@ RESOURCE_LIMITED_STATUSES: frozenset[str] = frozenset({"timeout", "oom_killed"})
 #: column was already out of tolerance, so the case cannot pass
 #: (``DECISIONS #69``). Checked as a prefix of the baseline row.
 EARLY_STOP_STATUS = "diverged"
+
+#: Run status of a case stopped by the step cap (``DECISIONS #90``). Like an
+#: early stop it ends a run on purpose, so it is checked as a prefix of the
+#: baseline row rather than as a lost termination.
+STEP_OVERRUN_STATUS = "step_overrun"
 
 _EARLY_STOP_MODEL_RE = re.compile(r"\(model (\d+)\)")
 
@@ -156,9 +162,10 @@ def _early_stop_regression(
     rec: _case_verdict.CaseHarnessRecord,
     base: _case_verdict.CaseHarnessRecord,
 ) -> tuple[str, str]:
-    """Compare an early-stopped run with its baseline row.
+    """Compare an early-stopped or step-overrun run with its baseline row.
 
-    The early stop proves that the run cannot pass, so a baseline row that
+    Used for both deliberate stops (``DECISIONS #69``, ``#90``). The stop
+    proves that the run cannot pass, so a baseline row that
     completed within the manifest tolerances got worse. Otherwise the run is
     checked as a prefix of the baseline row (``_short_budget_regression``)
     and against the model at which the baseline first left a track
@@ -241,7 +248,10 @@ def find_baseline_regressions(
         base = by_key.get((rec.suite, rec.case))
         if base is None or not rec.executed:
             continue
-        if rec.run_status == EARLY_STOP_STATUS:
+        if rec.run_status in (EARLY_STOP_STATUS, STEP_OVERRUN_STATUS):
+            # Both stops are deliberate: the run is compared as a prefix of
+            # the baseline row, and fails outright only against a row that
+            # was within the manifest tolerances (DECISIONS #69, #90).
             kind, detail = _early_stop_regression(rec, base)
             if kind:
                 found.append(

@@ -1239,6 +1239,7 @@ def _execute_one_entry(
         monitor=monitor_factory(case_dir) if monitor_factory else None,
         monitor_interval_sec=monitor_interval_sec,
         step_cap=step_cap,
+        deadline=deadline,
     )
     return harness_runner.evaluate_case_record(
         entry,
@@ -1693,6 +1694,11 @@ def _handle_merge_subcommand(ns: argparse.Namespace) -> int:
     run_info["shard"] = None
     run_info["merged_shards"] = len(payloads)
     run_info["missing_shards"] = list(merged.missing_shards)
+    for key, by_shard in merged.per_shard.items():
+        run_info[key] = None
+        run_info[f"shard_{key}"] = {
+            str(i): v for i, v in sorted(by_shard.items())
+        }
     run_info["untested_cases"] = [_label(k) for k in sorted(merged.untested)]
     run_info["short_budget_cases"] = [
         _label(k) for k in sorted(merged.short_budget_cases)

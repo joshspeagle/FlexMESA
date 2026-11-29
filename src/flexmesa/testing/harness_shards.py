@@ -23,6 +23,7 @@ from typing import Any
 from flexmesa.testing import case_manifest
 
 __all__ = [
+    "PER_SHARD_KEYS",
     "RUN_SETTING_KEYS",
     "SOLO_SHARD_SEC",
     "MergedShards",
@@ -52,9 +53,13 @@ RUN_SETTING_KEYS: tuple[str, ...] = (
     "enforce_step_counts",
     "step_cap_factor",
     "no_reference_timeout_sec",
-    "deadline_sec",
     "shard_plan",
 )
+
+#: Keys of a report's ``run`` block that each shard sets for itself and that
+#: are kept per shard: every runner (and a retry) computes its own deadline
+#: from its own setup time (``DECISIONS #90``).
+PER_SHARD_KEYS: tuple[str, ...] = ("deadline_sec",)
 
 
 def parse_shard(raw: str) -> tuple[int, int]:
@@ -201,6 +206,8 @@ class MergedShards:
             shards recorded) and the cases a shard did not start before its
             deadline.
         missing_shards: 1-based indices of the shards that sent no report.
+        per_shard: ``{key: {shard index: value}}`` for each key of
+            :data:`PER_SHARD_KEYS`.
         problems: Reasons the shards do not form one campaign (repeated
             shards or cases, or a missing shard whose cases are unknown
             because the reports carry no shard plan); empty when they do.
@@ -212,6 +219,7 @@ class MergedShards:
     budgeted_cases: frozenset[tuple[str, str]]
     untested: frozenset[tuple[str, str]]
     missing_shards: tuple[int, ...]
+    per_shard: dict[str, dict[int, Any]]
     problems: tuple[str, ...]
 
 
@@ -298,5 +306,9 @@ def merge_shard_payloads(payloads: list[dict[str, Any]]) -> MergedShards:
         budgeted_cases=frozenset(budgeted),
         untested=frozenset(untested - set(rows)),
         missing_shards=tuple(missing),
+        per_shard={
+            key: {int(run["shard"][0]): run.get(key) for run in runs}
+            for key in PER_SHARD_KEYS
+        },
         problems=tuple(problems),
     )

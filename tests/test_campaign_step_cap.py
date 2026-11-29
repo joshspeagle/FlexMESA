@@ -198,17 +198,91 @@ def test_step_overrun_of_a_declared_gap_stays_a_declared_gap(
     assert not rec.is_undeclared_failure
 
 
-def test_step_overrun_of_a_terminating_baseline_row_is_a_regression() -> None:
-    _, _, base = case_report.build_manifest_inventory_records()
-    done = next(b for b in base if b.executed and b.termination_matches)
-    rec = dataclasses.replace(
-        done,
+def _overrun(
+    base_row: harness_runner.CaseHarnessRecord, steps: int
+) -> harness_runner.CaseHarnessRecord:
+    return dataclasses.replace(
+        base_row,
         run_status="step_overrun",
         observed_termination="step_overrun",
         termination_matches=False,
+        steps=steps,
+        error_message=f"step overrun: {steps} steps in the running history",
     )
+
+
+def test_step_overrun_of_a_terminated_out_of_tolerance_row_is_a_prefix() -> (
+    None
+):
+    """The 20M_z2m2_high_rotation shape: no regression at the cap.
+
+    Its baseline row reached upstream's termination after 5001 steps but is
+    outside the manifest tolerances; a run stopped at the cap (4203) with
+    the same first divergence reproduces a prefix of it (DECISIONS #90).
+    """
+    _, _, base = case_report.build_manifest_inventory_records()
+    row = next(b for b in base if b.case == "20M_z2m2_high_rotation")
+    assert row.termination_matches and row.steps == 5001
+    assert not row.is_within_tolerances
+    cap = stage_steps.step_cap(
+        stage_steps.load_mesa_case_steps()[(row.suite, row.case)], 1.5
+    )
+    assert cap == 4203
+    rec = _overrun(row, cap)
+    assert baseline_regression.find_baseline_regressions([rec], base) == []
+
+
+def test_step_overrun_of_a_row_within_tolerance_is_a_regression() -> None:
+    _, _, base = case_report.build_manifest_inventory_records()
+    passing = next(b for b in base if b.executed and b.is_within_tolerances)
+    rec = _overrun(passing, passing.steps + 10)
     found = baseline_regression.find_baseline_regressions([rec], base)
-    assert [r.kind for r in found] == ["lost upstream termination"]
+    assert [r.kind for r in found] == ["left tolerance"]
+
+
+def test_step_overrun_that_takes_no_steps_is_a_regression() -> None:
+    _, _, base = case_report.build_manifest_inventory_records()
+    row = next(
+        b
+        for b in base
+        if b.executed and b.steps > 0 and not b.is_within_tolerances
+    )
+    rec = _overrun(row, 0)
+    found = baseline_regression.find_baseline_regressions([rec], base)
+    assert [r.kind for r in found] == ["stopped taking steps"]
+
+
+def test_diagnostic_rerun_gets_only_the_time_left_before_the_deadline(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path
+) -> None:
+    calls: list[float | None] = []
+
+    def fake_run(*args: Any, **kwargs: Any) -> harness_runner.TraceRunOutcome:
+        calls.append(kwargs["timeout_sec"])
+        out = _outcome("star/x", "error")
+        return dataclasses.replace(
+            out, error_message="unsupported controls", n_controls_ignored=2
+        )
+
+    monkeypatch.setattr(harness_runner, "run_traced_case", fake_run)
+    late = harness_runner.run_case_with_diagnostic(
+        "star",
+        tmp_path,
+        tmp_path,
+        timeout_sec=3000.0,
+        deadline=time.monotonic() - 1.0,
+    )
+    assert late.status == "timeout" and calls == [3000.0]
+    calls.clear()
+    harness_runner.run_case_with_diagnostic(
+        "star",
+        tmp_path,
+        tmp_path,
+        timeout_sec=3000.0,
+        deadline=time.monotonic() + 60.0,
+    )
+    assert calls[0] == 3000.0
+    assert calls[1] is not None and 0.0 < calls[1] <= 60.0
 
 
 # --- per-case limits and the deadline -------------------------------------
@@ -374,7 +448,6 @@ def _planned_shards(count: int) -> list[dict[str, Any]]:
         "max_rss_gb": 5.5,
         "enforce_step_counts": True,
         "step_cap_factor": 1.5,
-        "deadline_sec": 17100.0,
         "shard_plan": plan,
     }
     return [
@@ -386,6 +459,8 @@ def _planned_shards(count: int) -> list[dict[str, Any]]:
                 shard=[i + 1, count],
                 short_budget_cases=[],
                 selected_cases=plan[i],
+                # Each runner computes its own deadline from its setup time.
+                deadline_sec=17100.0 - 37.0 * i,
             ),
         }
         for i, part in enumerate(parts)
@@ -421,6 +496,10 @@ def test_harness_merge_with_a_missing_shard_gates_the_rest(
         p = tmp_path / f"shard_{i}.json"
         p.write_text(json.dumps(shard), encoding="utf-8")
         reports.append(str(p))
+    # Shard 3 is a setup retry (attempt 2) that started later and so has a
+    # shorter deadline of its own; the shards must still merge.
+    shards[2]["run"]["deadline_sec"] = 12345.0
+    pathlib.Path(reports[2]).write_text(json.dumps(shards[2]), encoding="utf-8")
     candidate = tmp_path / "candidate.json"
     table = tmp_path / "case_table.json"
     md = tmp_path / "case_table.md"
@@ -443,6 +522,12 @@ def test_harness_merge_with_a_missing_shard_gates_the_rest(
     out = json.loads(table.read_text(encoding="utf-8"))
     missing = sorted(shards[3]["run"]["selected_cases"])
     assert out["run"]["missing_shards"] == [4]
+    assert out["run"]["deadline_sec"] is None
+    assert out["run"]["shard_deadline_sec"] == {
+        "1": 17100.0,
+        "2": 17063.0,
+        "3": 12345.0,
+    }
     assert out["run"]["untested_cases"] == missing
     assert set(out["summary"]["untested_cases"]) == set(missing)
     assert "> Untested: " in md.read_text(encoding="utf-8")

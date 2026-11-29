@@ -1494,7 +1494,9 @@ pub fn do_kap(model: &mut StarModel) -> Result<(), StarError> {
     let res = (|| {
         if model.nz > 0 {
             eval_kap_for_range(model, 0, model.nz - 1)?;
-        } else if model.controls.use_other_kap {
+        } else if model.controls.use_other_kap
+            && model.aux.other_kap_get.is_none()
+        {
             return Err(StarError::InvalidInput(String::from(
                 "use_other_kap = .true. requires an other_kap hook",
             )));
@@ -1516,7 +1518,8 @@ pub(crate) fn eval_kap_all_cells(
     let report = model.controls.output.report_ierr;
     let res = if model.nz > 0 {
         eval_kap_for_range(model, 0, model.nz - 1)
-    } else if model.controls.use_other_kap {
+    } else if model.controls.use_other_kap && model.aux.other_kap_get.is_none()
+    {
         Err(StarError::InvalidInput(String::from(
             "use_other_kap = .true. requires an other_kap hook",
         )))
@@ -1584,11 +1587,17 @@ pub(crate) fn eval_kap_for_range(
     k_lo: usize,
     k_hi: usize,
 ) -> Result<(), StarError> {
-    if model.controls.use_other_kap {
-        return Err(StarError::InvalidInput(String::from(
-            "use_other_kap = .true. requires an other_kap hook",
-        )));
-    }
+    // `star/private/kap_support.f90:481-487`: `other_kap_get` replaces
+    // `kap_get` when `use_other_kap` is set.
+    let other_kap = if model.controls.use_other_kap {
+        Some(model.aux.other_kap_get.clone().ok_or_else(|| {
+            StarError::InvalidInput(String::from(
+                "use_other_kap = .true. requires an other_kap hook",
+            ))
+        })?)
+    } else {
+        None
+    };
     let nz = model.nz;
     if nz == 0 || k_lo >= nz || k_lo > k_hi {
         return Ok(());
@@ -1643,155 +1652,192 @@ pub(crate) fn eval_kap_for_range(
     let max_off = model.controls.rsp.max_logt_for_opacity_factor_off;
     let kap_cfg = &model.kap_config;
     let chem_id = &model.chem_id;
+    let model_ref: &StarModel = model;
 
-    let kap_results: Result<Vec<(f64, f64, f64, [f64; 4])>, StarError> =
-        (k_lo..=k_end)
-            .into_par_iter()
-            .map(|k| {
-                let (xa_k, zbar_k, xh_k, xhe_k, z_k) = if use_start_comp {
-                    let xs = &model.xa_start[k * species..(k + 1) * species];
-                    let comp = get_composition_info(catalog, chem_id, xs, true)
-                        .map_err(|e| {
-                            StarError::MicrophysicsError(format!(
-                                "get_kap starting composition error at zone {k}: {e}"
-                            ))
-                        })?;
-                    let xh_s = comp.xh.clamp(0.0, 1.0);
-                    let xhe_s = comp.xhe.clamp(0.0, 1.0);
-                    let z_s = (1.0 - (xh_s + xhe_s)).clamp(0.0, 1.0);
-                    (xs, comp.zbar, xh_s, xhe_s, z_s)
-                } else {
-                    // `star/private/kap_support.f90:250` + `star_utils.f90:2029-2043`
-                    // (`get_XYZ` directly from `s% xa(:, k)` so partial EOS
-                    // updates in `predictive_mix` see trial `xa_mx` without
-                    // requiring `xh_mass`/`yhe_mass`/`z_mass` to be overwritten).
-                    let xa_slice = &model.xa[k * species..(k + 1) * species];
-                    let mut xh_s = 0.0;
-                    let mut xhe_s = 0.0;
-                    for (j, &xj) in xa_slice.iter().enumerate() {
-                        if iso_h12[j] {
-                            xh_s += xj;
-                        } else if iso_he34[j] {
-                            xhe_s += xj;
-                        }
-                    }
-                    let xh_c = xh_s.clamp(0.0, 1.0);
-                    let xhe_c = xhe_s.clamp(0.0, 1.0);
-                    let z_c = (1.0 - (xh_c + xhe_c)).clamp(0.0, 1.0);
-                    (xa_slice, model.zbar[k], xh_c, xhe_c, z_c)
+    let kap_cell = |k: usize| -> Result<(f64, f64, f64, [f64; 4]), StarError> {
+        let (xa_k, zbar_k, xh_k, xhe_k, z_k) = if use_start_comp {
+            let xs = &model.xa_start[k * species..(k + 1) * species];
+            let comp = get_composition_info(catalog, chem_id, xs, true)
+                .map_err(|e| {
+                    StarError::MicrophysicsError(format!(
+                        "get_kap starting composition error at zone {k}: {e}"
+                    ))
+                })?;
+            let xh_s = comp.xh.clamp(0.0, 1.0);
+            let xhe_s = comp.xhe.clamp(0.0, 1.0);
+            let z_s = (1.0 - (xh_s + xhe_s)).clamp(0.0, 1.0);
+            (xs, comp.zbar, xh_s, xhe_s, z_s)
+        } else {
+            // `star/private/kap_support.f90:250` + `star_utils.f90:2029-2043`
+            // (`get_XYZ` directly from `s% xa(:, k)` so partial EOS
+            // updates in `predictive_mix` see trial `xa_mx` without
+            // requiring `xh_mass`/`yhe_mass`/`z_mass` to be overwritten).
+            let xa_slice = &model.xa[k * species..(k + 1) * species];
+            let mut xh_s = 0.0;
+            let mut xhe_s = 0.0;
+            for (j, &xj) in xa_slice.iter().enumerate() {
+                if iso_h12[j] {
+                    xh_s += xj;
+                } else if iso_he34[j] {
+                    xhe_s += xj;
+                }
+            }
+            let xh_c = xh_s.clamp(0.0, 1.0);
+            let xhe_c = xhe_s.clamp(0.0, 1.0);
+            let z_c = (1.0 - (xh_c + xhe_c)).clamp(0.0, 1.0);
+            (xa_slice, model.zbar[k], xh_c, xhe_c, z_c)
+        };
+
+        let (mut xc, mut xn, mut xo, mut xne) = (0.0, 0.0, 0.0, 0.0);
+        for (&z, &xj) in iso_z.iter().zip(xa_k.iter()) {
+            match z {
+                6 => xc += xj,
+                7 => xn += xj,
+                8 => xo += xj,
+                10 => xne += xj,
+                _ => {}
+            }
+        }
+        // `star/private/kap_support.f90:251,276-288`: `eps = 1d-6`.
+        const EPS: f64 = 1.0e-6;
+        if !(-EPS..=1.0 + EPS).contains(&xc)
+            || !(-EPS..=1.0 + EPS).contains(&xn)
+            || !(-EPS..=1.0 + EPS).contains(&xo)
+            || !(-EPS..=1.0 + EPS).contains(&xne)
+            || xh_k < 0.0
+            || xhe_k < 0.0
+            || z_k < 0.0
+        {
+            return Err(StarError::MicrophysicsError(format!(
+                concat!(
+                    "get_kap: invalid mass fractions at zone {} ",
+                    "(xh={}, xhe={}, z={}, xc={}, xn={}, xo={}, xne={})"
+                ),
+                k, xh_k, xhe_k, z_k, xc, xn, xo, xne
+            )));
+        }
+
+        let log_rho = model.lnd[k] / LN10;
+        let log_t = model.ln_t[k] / LN10;
+        let (kap_raw, dlnkap_dlnd, dlnkap_dlnt, kap_fracs) =
+            if use_simple_es {
+                (0.2 * (1.0 + xh_k), 0.0, 0.0, [0.0; 4])
+            } else if let Some(hook) = &other_kap {
+                let args = crate::other_micro_hooks::OtherKapGetArgs {
+                    model: model_ref,
+                    k: k + 1,
+                    kap_config: kap_cfg,
+                    chem_id,
+                    xa: xa_k,
+                    log10_rho: log_rho,
+                    log10_t: log_t,
+                    lnfree_e: model_ref.lnfree_e[k],
+                    d_lnfree_e_dlnrho: model_ref.eos_d_dlnd[k]
+                        [I_LN_FREE_E],
+                    d_lnfree_e_dlnt: model_ref.eos_d_dlnt[k]
+                        [I_LN_FREE_E],
+                    eta: model_ref.eta[k],
+                    d_eta_dlnrho: model_ref.eos_d_dlnd[k][I_ETA],
+                    d_eta_dlnt: model_ref.eos_d_dlnt[k][I_ETA],
                 };
+                let out =
+                    hook.0.other_kap_get(&args).map_err(|e| {
+                        StarError::MicrophysicsError(format!(
+                            "other_kap_get failed at zone {k}: {e}"
+                        ))
+                    })?;
+                (
+                    out.kap,
+                    out.dlnkap_dlnrho,
+                    out.dlnkap_dlnt,
+                    out.kap_fracs,
+                )
+            } else {
+                let out = get_kap_results(
+                    kap_cfg,
+                    zbar_k,
+                    xh_k,
+                    z_k,
+                    xc,
+                    xn,
+                    xo,
+                    xne,
+                    log_rho,
+                    log_t,
+                    model.lnfree_e[k],
+                    model.eos_d_dlnd[k][I_LN_FREE_E],
+                    model.eos_d_dlnt[k][I_LN_FREE_E],
+                    model.eta[k],
+                    model.eos_d_dlnd[k][I_ETA],
+                    model.eos_d_dlnt[k][I_ETA],
+                )
+                .map_err(|e| {
+                    StarError::MicrophysicsError(format!(
+                        "get_kap_results failed at zone {k}: {e}"
+                    ))
+                })?;
+                (
+                    out.kap,
+                    out.dlnkap_dln_rho,
+                    out.dlnkap_dln_t,
+                    out.kap_fracs,
+                )
+            };
 
-                let (mut xc, mut xn, mut xo, mut xne) = (0.0, 0.0, 0.0, 0.0);
-                for (&z, &xj) in iso_z.iter().zip(xa_k.iter()) {
-                    match z {
-                        6 => xc += xj,
-                        7 => xn += xj,
-                        8 => xo += xj,
-                        10 => xne += xj,
-                        _ => {}
-                    }
-                }
-                // `star/private/kap_support.f90:251,276-288`: `eps = 1d-6`.
-                const EPS: f64 = 1.0e-6;
-                if !(-EPS..=1.0 + EPS).contains(&xc)
-                    || !(-EPS..=1.0 + EPS).contains(&xn)
-                    || !(-EPS..=1.0 + EPS).contains(&xo)
-                    || !(-EPS..=1.0 + EPS).contains(&xne)
-                    || xh_k < 0.0
-                    || xhe_k < 0.0
-                    || z_k < 0.0
-                {
-                    return Err(StarError::MicrophysicsError(format!(
-                        concat!(
-                            "get_kap: invalid mass fractions at zone {} ",
-                            "(xh={}, xhe={}, z={}, xc={}, xn={}, xo={}, xne={})"
-                        ),
-                        k, xh_k, xhe_k, z_k, xc, xn, xo, xne
-                    )));
-                }
+        if is_bad(kap_raw) {
+            return Err(StarError::MicrophysicsError(format!(
+                "do_kap_for_cell: non-finite opacity ({kap_raw}) at zone {k}"
+            )));
+        }
 
-                let log_rho = model.lnd[k] / LN10;
-                let log_t = model.ln_t[k] / LN10;
-                let (kap_raw, dlnkap_dlnd, dlnkap_dlnt, kap_fracs) =
-                    if use_simple_es {
-                        (0.2 * (1.0 + xh_k), 0.0, 0.0, [0.0; 4])
-                    } else {
-                        let out = get_kap_results(
-                            kap_cfg,
-                            zbar_k,
-                            xh_k,
-                            z_k,
-                            xc,
-                            xn,
-                            xo,
-                            xne,
-                            log_rho,
-                            log_t,
-                            model.lnfree_e[k],
-                            model.eos_d_dlnd[k][I_LN_FREE_E],
-                            model.eos_d_dlnt[k][I_LN_FREE_E],
-                            model.eta[k],
-                            model.eos_d_dlnd[k][I_ETA],
-                            model.eos_d_dlnt[k][I_ETA],
-                        )
-                        .map_err(|e| {
-                            StarError::MicrophysicsError(format!(
-                                "get_kap_results failed at zone {k}: {e}"
-                            ))
-                        })?;
-                        (
-                            out.kap,
-                            out.dlnkap_dln_rho,
-                            out.dlnkap_dln_t,
-                            out.kap_fracs,
-                        )
-                    };
+        // `star/private/micro.f90:622-652`: piecewise-linear `log10_T` ramp
+        // on `opacity_factor` (held constant in `d_opacity_dlnT`) followed
+        // by `opacity_max` and `opacity_min` clamps.
+        let mut opacity_factor = base_kap_factor;
+        if min_off > 0.0 {
+            if log_t >= max_off || log_t <= min_off {
+                opacity_factor = 1.0;
+            } else if log_t > max_on {
+                opacity_factor = 1.0
+                    + (opacity_factor - 1.0) * (log_t - max_off)
+                        / (max_on - max_off);
+            } else if log_t < min_on {
+                opacity_factor = 1.0
+                    + (opacity_factor - 1.0) * (log_t - min_off)
+                        / (min_on - min_off);
+            }
+        }
 
-                if is_bad(kap_raw) {
-                    return Err(StarError::MicrophysicsError(format!(
-                        "do_kap_for_cell: non-finite opacity ({kap_raw}) at zone {k}"
-                    )));
-                }
-
-                // `star/private/micro.f90:622-652`: piecewise-linear `log10_T` ramp
-                // on `opacity_factor` (held constant in `d_opacity_dlnT`) followed
-                // by `opacity_max` and `opacity_min` clamps.
-                let mut opacity_factor = base_kap_factor;
-                if min_off > 0.0 {
-                    if log_t >= max_off || log_t <= min_off {
-                        opacity_factor = 1.0;
-                    } else if log_t > max_on {
-                        opacity_factor = 1.0
-                            + (opacity_factor - 1.0) * (log_t - max_off)
-                                / (max_on - max_off);
-                    } else if log_t < min_on {
-                        opacity_factor = 1.0
-                            + (opacity_factor - 1.0) * (log_t - min_off)
-                                / (min_on - min_off);
-                    }
-                }
-
-                let mut kap = kap_raw * opacity_factor;
-                let mut dlnd = kap * dlnkap_dlnd;
-                let mut dlnt = kap * dlnkap_dlnt;
-                if opacity_max > 0.0 && kap > opacity_max {
-                    kap = opacity_max;
-                    dlnd = 0.0;
-                    dlnt = 0.0;
-                }
-                if opacity_min > 0.0 && kap < opacity_min {
-                    kap = opacity_min;
-                    dlnd = 0.0;
-                    dlnt = 0.0;
-                }
-                if is_bad(kap) {
-                    return Err(StarError::MicrophysicsError(format!(
-                        "do_kap_for_cell: non-finite scaled opacity ({kap}) at zone {k}"
-                    )));
-                }
-                Ok((kap, dlnd, dlnt, kap_fracs))
-            })
-            .collect();
+        let mut kap = kap_raw * opacity_factor;
+        let mut dlnd = kap * dlnkap_dlnd;
+        let mut dlnt = kap * dlnkap_dlnt;
+        if opacity_max > 0.0 && kap > opacity_max {
+            kap = opacity_max;
+            dlnd = 0.0;
+            dlnt = 0.0;
+        }
+        if opacity_min > 0.0 && kap < opacity_min {
+            kap = opacity_min;
+            dlnd = 0.0;
+            dlnt = 0.0;
+        }
+        if is_bad(kap) {
+            return Err(StarError::MicrophysicsError(format!(
+                "do_kap_for_cell: non-finite scaled opacity ({kap}) at zone {k}"
+            )));
+        }
+        Ok((kap, dlnd, dlnt, kap_fracs))
+    };
+    // A hook that must not be called concurrently (`parallel_safe`) is
+    // evaluated cell by cell on this thread; cells are independent, so the
+    // results are the same.
+    let serial = other_kap.as_ref().is_some_and(|h| !h.0.parallel_safe());
+    let kap_results: Result<Vec<(f64, f64, f64, [f64; 4])>, StarError> =
+        if serial {
+            (k_lo..=k_end).map(kap_cell).collect()
+        } else {
+            (k_lo..=k_end).into_par_iter().map(kap_cell).collect()
+        };
 
     for (offset, (kap, dlnd, dlnt, fracs)) in
         kap_results?.into_iter().enumerate()

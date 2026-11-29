@@ -1,0 +1,3 @@
+reference columns: 23 run columns: 64 missing: []
+rows: reference 156 run 156
+cells compared: 3588 differing rows: 0

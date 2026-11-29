@@ -302,7 +302,12 @@ fn do_net_inner(
     let use_suzuki = model.job.use_suzuki_weak_rates;
     let weak_rate_factor = model.controls.weak_rate_factor;
     let max_abs_eps_nuc = model.controls.max_abs_eps_nuc;
-    let screening_mode = model.controls.screening_mode;
+    let other_screening =
+        crate::other_micro_hooks::other_screening_for(model)?;
+    let screening = crate::other_micro_hooks::screening(
+        model.controls.screening_mode,
+        other_screening.as_ref(),
+    );
     let doing_split =
         model.aux.doing_struct_burn_mix && model.controls.op_split_burn;
     let split_min_t = model.controls.op_split_burn_min_t;
@@ -339,6 +344,284 @@ fn do_net_inner(
     let d_dxdt_dlnt = &mut model.d_dxdt_nuc_dlnt[..nz * species];
     let d_dxdt_dx = &mut model.d_dxdt_nuc_dx[..nz * species * species];
 
+    // `star/private/net.f90:105-120`: one `do1_net` per cell.
+    #[allow(clippy::too_many_arguments)]
+    let cell = |k: usize,
+                eps_k: &mut f64,
+                deps_d_k: &mut f64,
+                deps_t_k: &mut f64,
+                neu_k: &mut f64,
+                cats_k: &mut [f64; NUM_CATEGORIES],
+                deps_x_k: &mut [f64],
+                dxdt_k: &mut [f64],
+                ddxdt_d_k: &mut [f64],
+                ddxdt_t_k: &mut [f64],
+                ddxdt_x_k: &mut [f64]|
+     -> Result<(), StarError> {
+        if doing_split {
+            let t_start_k = lnt_start_slice
+                .get(k)
+                .copied()
+                .map_or(t_slice[k], flexmesa_math::exp);
+            if t_start_k >= split_min_t {
+                return Ok(());
+            }
+        }
+
+        if abar_slice[k] > max_abar {
+            *eps_k = 0.0;
+            *deps_d_k = 0.0;
+            *deps_t_k = 0.0;
+            *neu_k = 0.0;
+            cats_k.fill(0.0);
+            deps_x_k.fill(0.0);
+            dxdt_k.fill(0.0);
+            ddxdt_d_k.fill(0.0);
+            ddxdt_t_k.fill(0.0);
+            ddxdt_x_k.fill(0.0);
+            return Ok(());
+        }
+
+        // `star/private/net.f90:185-193`: `log10_rho = lnd/ln10`,
+        // `log10_T = lnT/ln10`, with `max_logT_for_net` clipping.
+        let mut t_k = t_slice[k];
+        let mut log_t = lnt_slice[k] / LN10;
+        let clipped_t = max_logt > 0.0 && log_t > max_logt;
+        if clipped_t {
+            log_t = max_logt;
+            t_k = exp10(log_t);
+        }
+
+        let rho_k = rho_slice[k];
+        let log_rho = lnd_slice[k] / LN10;
+        let xa_k = &xa_slice[k * species..(k + 1) * species];
+
+        let mut stack_dydt = [[Quad::ZERO; NUM_RVS]; 128];
+        let mut heap_dydt = Vec::new();
+        let dydt: &mut [[Quad; NUM_RVS]] = if species <= 128 {
+            &mut stack_dydt[..species]
+        } else {
+            heap_dydt.resize(species, [Quad::ZERO; NUM_RVS]);
+            &mut heap_dydt[..]
+        };
+
+        with_thread_local_work(net_info, |w| {
+            let (raw_eps, raw_deps_dt, raw_deps_drho, raw_neu) =
+                eval_net_with_work(
+                    net_info,
+                    w,
+                    dydt,
+                    skip_jacobian,
+                    xa_k,
+                    t_k,
+                    log_t,
+                    rho_k,
+                    log_rho,
+                    abar_slice[k],
+                    zbar_slice[k],
+                    z2bar_slice[k],
+                    ye_slice[k],
+                    eta_slice[k],
+                    eos_dlnt_slice[k][I_ETA],
+                    eos_dlnd_slice[k][I_ETA],
+                    &rate_factors,
+                    weak_rate_factor,
+                    screening,
+                    use_3a_fl87,
+                    use_suzuki,
+                    false,
+                )
+                .map_err(|e| {
+                    StarError::MicrophysicsError(format!(
+                        "do_net failed at zone {k}: {e}"
+                    ))
+                })?;
+
+            if is_bad(raw_eps) {
+                return Err(StarError::MicrophysicsError(format!(
+                    "do1_net: non-finite eps_nuc ({raw_eps}) at zone {k}"
+                )));
+            }
+
+            // `star/private/net.f90:296-331`: clip T derivatives,
+            // clamp `|eps_nuc| <= max_abs_eps_nuc` (zeroing partials),
+            // and renormalize `eps_nuc_categories` before `eps_nuc_factor`.
+            let mut eps_val = raw_eps;
+            let mut deps_drho = raw_deps_drho;
+            let mut deps_dt = if clipped_t { 0.0 } else { raw_deps_dt };
+            let clamped_eps = eps_val.abs() > max_abs_eps_nuc;
+            if clamped_eps {
+                eps_val = max_abs_eps_nuc.copysign(eps_val);
+                deps_drho = 0.0;
+                deps_dt = 0.0;
+            }
+
+            *eps_k = eps_val * eps_fac;
+            *deps_d_k = deps_drho * rho_k * eps_fac;
+            *deps_t_k = deps_dt * t_k * eps_fac;
+            // `star/private/net.f90:255,365-372`: `eps_nuc_neu_total`
+            // is not multiplied by `eps_nuc_factor`.
+            *neu_k = raw_neu;
+
+            match w.outputs() {
+                NetWorkOutputs::DirectCgs {
+                    eps_nuc_categories,
+                    d_eps_nuc_dx,
+                    dxdt,
+                    d_dxdt_dt,
+                    d_dxdt_drho,
+                    d_dxdt_dx,
+                } => {
+                    *cats_k = scale_eps_nuc_categories(
+                        eps_nuc_categories,
+                        eps_val,
+                        eps_fac,
+                        true,
+                    );
+                    for i in 0..species {
+                        let mut dxdt_i = dxdt[i];
+                        if dxdt_fac != 1.0 {
+                            dxdt_i *= dxdt_fac;
+                        }
+                        dxdt_k[i] = dxdt_i;
+                    }
+                    if skip_jacobian {
+                        deps_x_k.fill(0.0);
+                        ddxdt_d_k.fill(0.0);
+                        ddxdt_t_k.fill(0.0);
+                        ddxdt_x_k.fill(0.0);
+                    } else {
+                        for i in 0..species {
+                            deps_x_k[i] = if clamped_eps {
+                                0.0
+                            } else if eps_fac != 1.0 {
+                                d_eps_nuc_dx[i] * eps_fac
+                            } else {
+                                d_eps_nuc_dx[i]
+                            };
+                            let mut d_rho = d_dxdt_drho[i];
+                            if dxdt_fac != 1.0 {
+                                d_rho *= dxdt_fac;
+                            }
+                            ddxdt_d_k[i] = d_rho * rho_k;
+                            ddxdt_t_k[i] = if clipped_t {
+                                0.0
+                            } else {
+                                let mut d_t = d_dxdt_dt[i];
+                                if dxdt_fac != 1.0 {
+                                    d_t *= dxdt_fac;
+                                }
+                                d_t * t_k
+                            };
+                            let row_off = i * species;
+                            for j in 0..species {
+                                let mut jac = d_dxdt_dx[row_off + j];
+                                if dxdt_fac != 1.0 {
+                                    jac *= dxdt_fac;
+                                }
+                                ddxdt_x_k[row_off + j] = jac;
+                            }
+                        }
+                    }
+                }
+                NetWorkOutputs::Molar {
+                    eps_nuc_categories_mev,
+                    d_eps_nuc_dy,
+                    d_dydt_dy,
+                    ..
+                } => {
+                    *cats_k = scale_eps_nuc_categories(
+                        eps_nuc_categories_mev,
+                        eps_val,
+                        eps_fac,
+                        false,
+                    );
+                    for i in 0..species {
+                        let mut dxdt_i = (Quad::from_f64(aion[i])
+                            * dydt[i][0])
+                            .to_f64();
+                        if dxdt_fac != 1.0 {
+                            dxdt_i *= dxdt_fac;
+                        }
+                        dxdt_k[i] = dxdt_i;
+                    }
+                    if skip_jacobian {
+                        deps_x_k.fill(0.0);
+                        ddxdt_d_k.fill(0.0);
+                        ddxdt_t_k.fill(0.0);
+                        ddxdt_x_k.fill(0.0);
+                    } else {
+                        for i in 0..species {
+                            let a_i = aion[i];
+                            deps_x_k[i] = if clamped_eps {
+                                0.0
+                            } else {
+                                let mut val =
+                                    QCONV * d_eps_nuc_dy[i] / a_i;
+                                if eps_fac != 1.0 {
+                                    val *= eps_fac;
+                                }
+                                val
+                            };
+                            let mut d_rho = (Quad::from_f64(a_i)
+                                * dydt[i][2])
+                                .to_f64();
+                            if dxdt_fac != 1.0 {
+                                d_rho *= dxdt_fac;
+                            }
+                            ddxdt_d_k[i] = d_rho * rho_k;
+                            ddxdt_t_k[i] = if clipped_t {
+                                0.0
+                            } else {
+                                let mut d_t = (Quad::from_f64(a_i)
+                                    * dydt[i][1])
+                                    .to_f64();
+                                if dxdt_fac != 1.0 {
+                                    d_t *= dxdt_fac;
+                                }
+                                d_t * t_k
+                            };
+                            let row_off = i * species;
+                            for j in 0..species {
+                                let mut jac = d_dydt_dy[row_off + j]
+                                    * a_i
+                                    / aion[j];
+                                if dxdt_fac != 1.0 {
+                                    jac *= dxdt_fac;
+                                }
+                                ddxdt_x_k[row_off + j] = jac;
+                            }
+                        }
+                    }
+                }
+            }
+            Ok(())
+        })
+    };
+
+    // A screening hook that must not be called concurrently
+    // (`parallel_safe`) is evaluated cell by cell on this thread; cells are
+    // independent, so the results are the same.
+    if other_screening.as_ref().is_some_and(|h| !h.0.parallel_safe()) {
+        let s2 = species * species;
+        for k in 0..nz {
+            cell(
+                k,
+                &mut eps_nuc[k],
+                &mut d_eps_dlnd[k],
+                &mut d_eps_dlnt[k],
+                &mut eps_neu[k],
+                &mut eps_cats[k],
+                &mut d_eps_dx[k * species..(k + 1) * species],
+                &mut dxdt_nuc[k * species..(k + 1) * species],
+                &mut d_dxdt_dlnd[k * species..(k + 1) * species],
+                &mut d_dxdt_dlnt[k * species..(k + 1) * species],
+                &mut d_dxdt_dx[k * s2..(k + 1) * s2],
+            )?;
+        }
+        return Ok(());
+    }
+
     (
         eps_nuc.par_iter_mut(),
         d_eps_dlnd.par_iter_mut(),
@@ -354,260 +637,8 @@ fn do_net_inner(
         .into_par_iter()
         .enumerate()
         .try_for_each(
-            |(
-                k,
-                (
-                    eps_k,
-                    deps_d_k,
-                    deps_t_k,
-                    neu_k,
-                    cats_k,
-                    deps_x_k,
-                    dxdt_k,
-                    ddxdt_d_k,
-                    ddxdt_t_k,
-                    ddxdt_x_k,
-                ),
-            )| {
-                if doing_split {
-                    let t_start_k = lnt_start_slice
-                        .get(k)
-                        .copied()
-                        .map_or(t_slice[k], flexmesa_math::exp);
-                    if t_start_k >= split_min_t {
-                        return Ok(());
-                    }
-                }
-
-                if abar_slice[k] > max_abar {
-                    *eps_k = 0.0;
-                    *deps_d_k = 0.0;
-                    *deps_t_k = 0.0;
-                    *neu_k = 0.0;
-                    cats_k.fill(0.0);
-                    deps_x_k.fill(0.0);
-                    dxdt_k.fill(0.0);
-                    ddxdt_d_k.fill(0.0);
-                    ddxdt_t_k.fill(0.0);
-                    ddxdt_x_k.fill(0.0);
-                    return Ok(());
-                }
-
-                // `star/private/net.f90:185-193`: `log10_rho = lnd/ln10`,
-                // `log10_T = lnT/ln10`, with `max_logT_for_net` clipping.
-                let mut t_k = t_slice[k];
-                let mut log_t = lnt_slice[k] / LN10;
-                let clipped_t = max_logt > 0.0 && log_t > max_logt;
-                if clipped_t {
-                    log_t = max_logt;
-                    t_k = exp10(log_t);
-                }
-
-                let rho_k = rho_slice[k];
-                let log_rho = lnd_slice[k] / LN10;
-                let xa_k = &xa_slice[k * species..(k + 1) * species];
-
-                let mut stack_dydt = [[Quad::ZERO; NUM_RVS]; 128];
-                let mut heap_dydt = Vec::new();
-                let dydt: &mut [[Quad; NUM_RVS]] = if species <= 128 {
-                    &mut stack_dydt[..species]
-                } else {
-                    heap_dydt.resize(species, [Quad::ZERO; NUM_RVS]);
-                    &mut heap_dydt[..]
-                };
-
-                with_thread_local_work(net_info, |w| {
-                    let (raw_eps, raw_deps_dt, raw_deps_drho, raw_neu) =
-                        eval_net_with_work(
-                            net_info,
-                            w,
-                            dydt,
-                            skip_jacobian,
-                            xa_k,
-                            t_k,
-                            log_t,
-                            rho_k,
-                            log_rho,
-                            abar_slice[k],
-                            zbar_slice[k],
-                            z2bar_slice[k],
-                            ye_slice[k],
-                            eta_slice[k],
-                            eos_dlnt_slice[k][I_ETA],
-                            eos_dlnd_slice[k][I_ETA],
-                            &rate_factors,
-                            weak_rate_factor,
-                            screening_mode,
-                            use_3a_fl87,
-                            use_suzuki,
-                            false,
-                        )
-                        .map_err(|e| {
-                            StarError::MicrophysicsError(format!(
-                                "do_net failed at zone {k}: {e}"
-                            ))
-                        })?;
-
-                    if is_bad(raw_eps) {
-                        return Err(StarError::MicrophysicsError(format!(
-                            "do1_net: non-finite eps_nuc ({raw_eps}) at zone {k}"
-                        )));
-                    }
-
-                    // `star/private/net.f90:296-331`: clip T derivatives,
-                    // clamp `|eps_nuc| <= max_abs_eps_nuc` (zeroing partials),
-                    // and renormalize `eps_nuc_categories` before `eps_nuc_factor`.
-                    let mut eps_val = raw_eps;
-                    let mut deps_drho = raw_deps_drho;
-                    let mut deps_dt = if clipped_t { 0.0 } else { raw_deps_dt };
-                    let clamped_eps = eps_val.abs() > max_abs_eps_nuc;
-                    if clamped_eps {
-                        eps_val = max_abs_eps_nuc.copysign(eps_val);
-                        deps_drho = 0.0;
-                        deps_dt = 0.0;
-                    }
-
-                    *eps_k = eps_val * eps_fac;
-                    *deps_d_k = deps_drho * rho_k * eps_fac;
-                    *deps_t_k = deps_dt * t_k * eps_fac;
-                    // `star/private/net.f90:255,365-372`: `eps_nuc_neu_total`
-                    // is not multiplied by `eps_nuc_factor`.
-                    *neu_k = raw_neu;
-
-                    match w.outputs() {
-                        NetWorkOutputs::DirectCgs {
-                            eps_nuc_categories,
-                            d_eps_nuc_dx,
-                            dxdt,
-                            d_dxdt_dt,
-                            d_dxdt_drho,
-                            d_dxdt_dx,
-                        } => {
-                            *cats_k = scale_eps_nuc_categories(
-                                eps_nuc_categories,
-                                eps_val,
-                                eps_fac,
-                                true,
-                            );
-                            for i in 0..species {
-                                let mut dxdt_i = dxdt[i];
-                                if dxdt_fac != 1.0 {
-                                    dxdt_i *= dxdt_fac;
-                                }
-                                dxdt_k[i] = dxdt_i;
-                            }
-                            if skip_jacobian {
-                                deps_x_k.fill(0.0);
-                                ddxdt_d_k.fill(0.0);
-                                ddxdt_t_k.fill(0.0);
-                                ddxdt_x_k.fill(0.0);
-                            } else {
-                                for i in 0..species {
-                                    deps_x_k[i] = if clamped_eps {
-                                        0.0
-                                    } else if eps_fac != 1.0 {
-                                        d_eps_nuc_dx[i] * eps_fac
-                                    } else {
-                                        d_eps_nuc_dx[i]
-                                    };
-                                    let mut d_rho = d_dxdt_drho[i];
-                                    if dxdt_fac != 1.0 {
-                                        d_rho *= dxdt_fac;
-                                    }
-                                    ddxdt_d_k[i] = d_rho * rho_k;
-                                    ddxdt_t_k[i] = if clipped_t {
-                                        0.0
-                                    } else {
-                                        let mut d_t = d_dxdt_dt[i];
-                                        if dxdt_fac != 1.0 {
-                                            d_t *= dxdt_fac;
-                                        }
-                                        d_t * t_k
-                                    };
-                                    let row_off = i * species;
-                                    for j in 0..species {
-                                        let mut jac = d_dxdt_dx[row_off + j];
-                                        if dxdt_fac != 1.0 {
-                                            jac *= dxdt_fac;
-                                        }
-                                        ddxdt_x_k[row_off + j] = jac;
-                                    }
-                                }
-                            }
-                        }
-                        NetWorkOutputs::Molar {
-                            eps_nuc_categories_mev,
-                            d_eps_nuc_dy,
-                            d_dydt_dy,
-                            ..
-                        } => {
-                            *cats_k = scale_eps_nuc_categories(
-                                eps_nuc_categories_mev,
-                                eps_val,
-                                eps_fac,
-                                false,
-                            );
-                            for i in 0..species {
-                                let mut dxdt_i = (Quad::from_f64(aion[i])
-                                    * dydt[i][0])
-                                    .to_f64();
-                                if dxdt_fac != 1.0 {
-                                    dxdt_i *= dxdt_fac;
-                                }
-                                dxdt_k[i] = dxdt_i;
-                            }
-                            if skip_jacobian {
-                                deps_x_k.fill(0.0);
-                                ddxdt_d_k.fill(0.0);
-                                ddxdt_t_k.fill(0.0);
-                                ddxdt_x_k.fill(0.0);
-                            } else {
-                                for i in 0..species {
-                                    let a_i = aion[i];
-                                    deps_x_k[i] = if clamped_eps {
-                                        0.0
-                                    } else {
-                                        let mut val =
-                                            QCONV * d_eps_nuc_dy[i] / a_i;
-                                        if eps_fac != 1.0 {
-                                            val *= eps_fac;
-                                        }
-                                        val
-                                    };
-                                    let mut d_rho = (Quad::from_f64(a_i)
-                                        * dydt[i][2])
-                                        .to_f64();
-                                    if dxdt_fac != 1.0 {
-                                        d_rho *= dxdt_fac;
-                                    }
-                                    ddxdt_d_k[i] = d_rho * rho_k;
-                                    ddxdt_t_k[i] = if clipped_t {
-                                        0.0
-                                    } else {
-                                        let mut d_t = (Quad::from_f64(a_i)
-                                            * dydt[i][1])
-                                            .to_f64();
-                                        if dxdt_fac != 1.0 {
-                                            d_t *= dxdt_fac;
-                                        }
-                                        d_t * t_k
-                                    };
-                                    let row_off = i * species;
-                                    for j in 0..species {
-                                        let mut jac = d_dydt_dy[row_off + j]
-                                            * a_i
-                                            / aion[j];
-                                        if dxdt_fac != 1.0 {
-                                            jac *= dxdt_fac;
-                                        }
-                                        ddxdt_x_k[row_off + j] = jac;
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    Ok(())
-                })
+            |(k, (a, b, c, d, e, f, g, h, i, j))| {
+                cell(k, a, b, c, d, e, f, g, h, i, j)
             },
         )
 }

@@ -4,7 +4,7 @@
 
 use flexmesa_chem::NuclideCatalog;
 use flexmesa_const::QCONV;
-use flexmesa_rates::ScreeningMode;
+use flexmesa_rates::Screening;
 
 use crate::approx21_eval::{eval_net_approx21_into, eval_net_approx21_procs};
 use crate::derivs_paired::{
@@ -78,20 +78,21 @@ fn eval_net_setup(
 /// (`eval_net` in `net/private/net_eval.f90`).
 #[rustfmt::skip]
 #[allow(clippy::too_many_arguments)]
-pub fn eval_net(
+pub fn eval_net<'s>(
     g: &NetGeneralInfo, rates_only: bool, just_dxdt: bool, x: &[f64],
     temp: f64, log_t: f64, rho: f64, log_rho: f64,
     abar: f64, zbar: f64, z2bar: f64, ye: f64,
     eta: f64, d_eta_dln_t: f64, d_eta_dln_rho: f64,
     rate_factors: &[f64], weak_rate_factor: f64,
-    screening_mode: ScreeningMode, use_3a_fl87: bool,
+    screening: impl Into<Screening<'s>>, use_3a_fl87: bool,
     use_suzuki: bool, do_ecapture: bool, symbolic: bool,
 ) -> Result<NetEvalResult, NetError> {
+    let screening: Screening<'s> = screening.into();
     let mut w = NetWorkState::new(g);
     eval_net_result_with_work(
         g, &mut w, rates_only, just_dxdt, x, temp, log_t, rho, log_rho, abar,
         zbar, z2bar, ye, eta, d_eta_dln_t, d_eta_dln_rho, rate_factors,
-        weak_rate_factor, screening_mode, use_3a_fl87, use_suzuki,
+        weak_rate_factor, screening, use_3a_fl87, use_suzuki,
         do_ecapture, symbolic,
     )
 }
@@ -106,7 +107,7 @@ pub(crate) fn eval_net_result_with_work(
     abar: f64, zbar: f64, z2bar: f64, ye: f64,
     eta: f64, d_eta_dln_t: f64, d_eta_dln_rho: f64,
     rate_factors: &[f64], weak_rate_factor: f64,
-    screening_mode: ScreeningMode, use_3a_fl87: bool,
+    screening: Screening<'_>, use_3a_fl87: bool,
     use_suzuki: bool, do_ecapture: bool, symbolic: bool,
 ) -> Result<NetEvalResult, NetError> {
     w.reset(g);
@@ -119,7 +120,7 @@ pub(crate) fn eval_net_result_with_work(
     if g.doing_approx21 {
         return eval_net_approx21_procs(
             g, w, rates_only, just_dxdt, temp, log_t, rho, log_rho, abar,
-            zbar, z2bar, ye, eta, weak_rate_factor, screening_mode,
+            zbar, z2bar, ye, eta, weak_rate_factor, screening,
             use_3a_fl87,
         );
     }
@@ -132,7 +133,7 @@ pub(crate) fn eval_net_result_with_work(
         &mut w.rate_screened[..g.num_reactions],
         &mut w.rate_screened_dt[..g.num_reactions],
         &mut w.rate_screened_drho[..g.num_reactions],
-        screening_mode, zbar, abar, z2bar,
+        screening, zbar, abar, z2bar,
     )?;
 
     let ni = g.num_isos;
@@ -248,15 +249,16 @@ pub fn with_thread_local_work<R>(
 /// $\mathrm{erg\,g^{-1}\,s^{-1}}$.
 #[rustfmt::skip]
 #[allow(clippy::too_many_arguments)]
-pub fn eval_net_with_work(
+pub fn eval_net_with_work<'s>(
     g: &NetGeneralInfo, w: &mut NetWorkState, dydt: &mut [[Quad; NUM_RVS]],
     just_dxdt: bool, x: &[f64], mut temp: f64, mut log_t: f64,
     rho: f64, log_rho: f64, abar: f64, zbar: f64, z2bar: f64, ye: f64,
     eta: f64, d_eta_dln_t: f64, d_eta_dln_rho: f64,
     rate_factors: &[f64], weak_rate_factor: f64,
-    screening_mode: ScreeningMode, use_3a_fl87: bool,
+    screening: impl Into<Screening<'s>>, use_3a_fl87: bool,
     use_suzuki: bool, do_ecapture: bool,
 ) -> Result<(f64, f64, f64, f64), NetError> {
+    let screening: Screening<'s> = screening.into();
     w.reset(g);
     let ni = g.num_isos;
     if g.doing_approx21 {
@@ -287,7 +289,7 @@ pub fn eval_net_with_work(
             ye,
             eta,
             weak_rate_factor,
-            screening_mode,
+            screening,
             use_3a_fl87,
         );
     }
@@ -299,7 +301,7 @@ pub fn eval_net_with_work(
         &mut w.rate_screened[..g.num_reactions],
         &mut w.rate_screened_dt[..g.num_reactions],
         &mut w.rate_screened_drho[..g.num_reactions],
-        screening_mode, zbar, abar, z2bar,
+        screening, zbar, abar, z2bar,
     )?;
     let mut eps_nuc_mev = [Quad::ZERO; NUM_RVS];
     get_derivs(

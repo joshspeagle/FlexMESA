@@ -960,6 +960,12 @@ module = "net"
 kind = "invariant"
 
 [[tests]]
+path = "crates/flexmesa-net/tests/other_screening_hook_test.rs"
+language = "rust"
+module = "net"
+kind = "invariant"
+
+[[tests]]
 path = "crates/flexmesa-net/tests/special_reactions_test.rs"
 language = "rust"
 module = "net"
@@ -1551,6 +1557,12 @@ routines = ["star/private/solve_omega_mix.f90::do_solve_omega_mix"]
 
 [[tests]]
 path = "crates/flexmesa-star/tests/other_alpha_mlt_231_test.rs"
+language = "rust"
+module = "star"
+kind = "invariant"
+
+[[tests]]
+path = "crates/flexmesa-star/tests/other_micro_hooks_test.rs"
 language = "rust"
 module = "star"
 kind = "invariant"
@@ -2225,6 +2237,13 @@ path = "tests/test_e2e_fidelity4.py"
 language = "python"
 module = "star"
 kind = "invariant"
+
+[[tests]]
+path = "tests/test_eos_ierr_tap.py"
+language = "python"
+module = "eos"
+kind = "oracle"
+provenance = "benchmarks/fortran_mesa/eos_ierr_tap/other_physics_hooks_eos_ierr_tap_mesa_26_4_1.txt (MESA 26.4.1 star/other_physics_hooks with benchmarks/fortran_mesa/eos_ierr_tap/eos_ierr_tap.patch; #827)"
 
 [[tests]]
 path = "tests/test_eos_wave3a1.py"

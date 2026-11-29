@@ -796,7 +796,12 @@ impl MicrophysicsCache {
         skip_net: bool,
         skip_net_jacobian: bool,
     ) -> Result<(), StarError> {
-        if model.controls.use_other_kap || model.controls.use_other_neu {
+        // A user hook is called every time upstream evaluates; restoring a
+        // cached result would skip those calls.
+        if model.controls.use_other_kap
+            || model.controls.use_other_neu
+            || model.controls.use_other_screening
+        {
             model.micro_cache_misses += 1;
             return eval_raw_microphysics(model, skip_net, skip_net_jacobian);
         }

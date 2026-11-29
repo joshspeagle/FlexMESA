@@ -111,6 +111,16 @@ pub fn op_split_burn_zones(
     let max_abar = model.controls.max_abar_for_burning;
     let max_abs_eps_nuc = model.controls.max_abs_eps_nuc;
     let screening_mode = model.controls.screening_mode;
+    if model.controls.use_other_screening {
+        // Upstream's split burn reads the `other_screening` mode
+        // (`star/private/struct_burn_mix.f90:805`, `get_screening_mode`) and
+        // the hook `do_net` installed; the split-burn integrators here take
+        // only a `screening_mode`.
+        return Err(StarError::InvalidInput(String::from(
+            "op_split_burn with use_other_screening = .true. is not ported \
+             (star/private/struct_burn_mix.f90:805)",
+        )));
+    }
     let use_3a_fl87 = model.job.use_3a_fl87;
     let use_suzuki = model.job.use_suzuki_weak_rates;
     let burn_eps = model.controls.op_split_burn_eps;

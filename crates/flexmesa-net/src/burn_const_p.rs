@@ -210,7 +210,7 @@ pub fn burn_1_zone_const_p(
                 d_eta_dlnrho,
                 input.rate_factors,
                 input.weak_rate_factor,
-                input.screening_mode,
+                input.screening_mode.into(),
                 g.use_3a_fl87,
                 g.use_suzuki_weak_rates,
                 false,

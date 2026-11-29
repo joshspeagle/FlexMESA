@@ -299,8 +299,8 @@ pub fn set_t_for_new_energy(
 /// `rsp_eval_eos_and_kap.f90:801-828` and `atm_support.f90:111-147,1239-1287`).
 ///
 /// # Errors
-/// Returns [`StarError::InvalidInput`] if `use_other_kap` is set without an
-/// `other_kap` hook (`rsp_eval_eos_and_kap.f90:818`, `atm_support.f90:138,1263`,
+/// Returns [`StarError::InvalidInput`] if `use_other_kap` is set, since
+/// `other_kap_get` is not ported on this path (`rsp_eval_eos_and_kap.f90:818`, `atm_support.f90:138,1263`,
 /// `star/private/kap_support.f90:481-487`), or [`StarError::MicrophysicsError`] if the
 /// boundary atmosphere solver fails.
 pub fn get_surf_p_t_kap(
@@ -362,7 +362,8 @@ pub fn get_surf_p_t_kap(
             return Err(AtmError::CallbackError {
                 context: "get_surf_p_t_kap::kap",
                 detail: String::from(concat!(
-                    "use_other_kap = .true. requires an other_kap hook ",
+                    "use_other_kap = .true.: other_kap_get is not ported ",
+                    "for this opacity call ",
                     "(star/private/rsp_eval_eos_and_kap.f90:818, ",
                     "star/private/atm_support.f90:138,1263, ",
                     "star/private/kap_support.f90:481-487)",
@@ -419,7 +420,8 @@ pub fn get_surf_p_t_kap(
     .map_err(|e| {
         if other_kap_rejected.get() {
             StarError::InvalidInput(String::from(concat!(
-                "use_other_kap = .true. requires an other_kap hook ",
+                "use_other_kap = .true.: other_kap_get is not ported ",
+                "for this opacity call ",
                 "(star/private/rsp_eval_eos_and_kap.f90:818, ",
                 "star/private/atm_support.f90:138,1263, ",
                 "star/private/kap_support.f90:481-487)",

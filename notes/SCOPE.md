@@ -31,7 +31,11 @@ issue #145; the work is tracked in issue #140 and mirrored in
    derived layer for derivatives and batching, validated against Rust strict
    mode, and never an oracle. JAX twins of the `star`, `binary` and `astero`
    engines are frozen until the Rust engine passes the history harness
-   (#166).
+   (#166). Before v0.1.0, Python work is limited to what running and testing
+   the cases needs: the PyO3 bridge, the harness and command line, and the
+   existing tests. Python mirrors of Rust functions wait for v0.3.0 and the
+   JAX re-derivation for v0.4.0; the `#295` expected failures stay declared
+   until then (`DECISIONS #85`).
 
 ## v0.1.0
 
@@ -93,7 +97,9 @@ scaffolding and no case that depends on it counts as passing.
 
 Plotting is built as we go. It is required for inspecting behaviour during
 development, and comparison figures are part of every trajectory-changing
-pull request once #143 and #163 exist.
+pull request once #143 and #163 exist. For v0.1.0 the plotting is basic: it
+broadly reproduces the upstream panels that the test inlists enable. The full
+plotting revamp belongs to v0.3.0 (`DECISIONS #85`).
 
 ### Not in v0.1.0
 
@@ -101,9 +107,22 @@ pull request once #143 and #163 exist.
 | :-- | :-- |
 | STELLA port | In scope, after v0.1.0 unless a test case proves to need it (#172) |
 | The 32 upstream development cases (`star/dev_cases_*`) | Confirmed for after v0.1.0 (#145) |
-| Upstream bugs and enhancements | Deferred, recorded under #169 |
+| Upstream bugs and enhancements | Deferred, recorded under #169 and its continuation trackers (#727) |
+| Python mirrors of Rust functions | v0.3.0 (`DECISIONS #85`) |
+| JAX re-derivation of the engines | v0.4.0 (`DECISIONS #85`) |
+| Full plotting revamp beyond the upstream panels | v0.3.0 (`DECISIONS #85`) |
 | JAX twins of the `star`, `binary` and `astero` engines | Frozen until the Rust engine passes the harness (#166) |
 | Native JAX kernels beyond the existing microphysics | Decided on profiling data (#168) |
+
+## After v0.1.0
+
+Each later release has one focus (`DECISIONS #85`):
+
+| Release | Focus |
+| :-- | :-- |
+| v0.2.0 | Unpin from MESA: simplify the package, review the code, and improve Rust performance. Departures from upstream are tracked, and kept only when the project lead approves them. The glibc emulation of `DECISIONS #82` is removed and the recycled-buffer exception of `#83` is revisited. |
+| v0.3.0 | Python front end: a modular interface for MESA-style experiments from a notebook or script, a guide to porting inlists, full plotting and inspection, and documentation. |
+| v0.4.0 | JAX: vectorization and automatic differentiation over the engine. |
 
 ## Changing this file
 

@@ -98,6 +98,7 @@ Scope and the `v0.1.0` definition are in [`SCOPE.md`](SCOPE.md). Work is tracked
 | 82 | Strict Mode Reproduces the Reference Build's glibc 2.39 `log`, `log10`, `exp` and `pow` at the `#198` Sites Until `v0.2.0` (`#198`) | In force; amends decision 23 | below |
 | 83 | The Remesh Reads the Recycled `omega` Array of the Previous Remesh, an Exception to Decision 43 Until `v0.2.0` | In force | below |
 | 84 | Binary Stage Counts Are Compared by the Binary Model Number From the Final Binary Photo (`#693`) | In force | below |
+| 85 | Release Roadmap After `v0.1.0`; `v0.1.0` Python Work and Plotting Are Limited to What the Cases Need (`#804`) | In force | below |
 
 ## Pre-audit decisions still in force
 
@@ -1119,3 +1120,15 @@ The text of these four entries predates the audit of 2026-11-16. The decisions s
 - **Alternatives Rejected**:
   - *Star 1's printed count*: it leaves the steps after a point-mass conversion unchecked and needs a star 1 count that FlexMESA's binary report does not provide.
   - *A step count for each star*: MESA prints no per-star summary for a binary, so there is no stored value to compare with.
+
+## DECISIONS #85: Release Roadmap After `v0.1.0`; `v0.1.0` Python Work and Plotting Are Limited to What the Cases Need (`#804`)
+
+- **Date**: 2026-11-28 (project lead)
+- **Decision**:
+  - Each release after `v0.1.0` has one focus. `v0.2.0` unpins from MESA: it simplifies the package, reviews the code and improves Rust performance, tracking every departure from upstream and keeping one only when the project lead approves it. `v0.3.0` builds the Python front end: a modular interface for MESA-style experiments from a notebook or script, a guide to porting inlists, full plotting and inspection, and documentation. `v0.4.0` adds JAX vectorization and automatic differentiation.
+  - Before `v0.1.0`, Python work is limited to what running and testing the cases needs: the PyO3 bridge, the harness and command line, and the existing tests. Python mirrors of Rust functions wait for `v0.3.0` and the JAX re-derivation for `v0.4.0`; the `#295` expected failures stay declared until then.
+  - `v0.1.0` plotting is basic: Python panels that broadly reproduce the upstream `pgstar` and `pgbinary` panels the test inlists enable (`#173`). The full plotting revamp is `v0.3.0`.
+- **Why**: `v0.1.0` is defined by exact reproduction of MESA `26.4.1`, and work that no test case needs competes with that for the same review and compute. Python mirrors and JAX twins written against an engine that is still changing to follow upstream would have to be re-derived once it stops changing.
+- **Alternatives Rejected**:
+  - *Python mirrors and JAX kept in step with every Rust change before `v0.1.0`*: it doubles the work of each fix while the engine still moves.
+  - *No plotting until `v0.3.0`*: upstream's panels are needed to inspect behaviour during the port, and the test inlists enable them.

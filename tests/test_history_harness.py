@@ -1169,7 +1169,6 @@ _UNPORTED_EXTRAS_CASES = frozenset(
         ("star", "c13_pocket"),
         ("star", "ccsn_IIp"),
         ("star", "conductive_flame"),
-        ("star", "make_co_wd"),
         ("star", "make_pre_ccsn_13bvn"),
         ("star", "other_physics_hooks"),
         ("star", "pisn"),

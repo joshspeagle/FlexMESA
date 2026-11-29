@@ -447,11 +447,8 @@ def test_wd_aic_and_make_one_wd_hooks() -> None:
     )
 
 
-def test_make_co_wd_ignition_diffusion_and_surface_cut_guards() -> None:
-    """`MakeCoWdStarExtras` checks `icc`, toggles diffusion, and guards
-    `#153`.
-    """
-    msun = constants.MSUN
+def test_make_co_wd_ignition_check_and_part3_diffusion_toggle() -> None:
+    """`MakeCoWdStarExtras` checks `icc` and toggles part-3 diffusion."""
     co = star_extras.MakeCoWdStarExtras()
     assert co.extras_startup(
         {"x_integer_ctrl": [3], "power_he_burn": 10.0}, restart=False
@@ -481,16 +478,157 @@ def test_make_co_wd_ignition_diffusion_and_surface_cut_guards() -> None:
         {"l_by_category_icc": 2.0e4, "x_integer_ctrl": [2]}
     )
     assert isinstance(res_part2, tuple) and res_part2[0] == "terminate"
-    with pytest.raises(NotImplementedError, match="#153"):
-        co.extras_finish_step(
-            {
-                "x_integer_ctrl": [2],
-                "x_ctrl": [0.01],
-                "nz": 3,
-                "x_h1": [0.7, 0.7, 0.0],
-                "m": [0.65 * msun, 0.60 * msun, 0.55 * msun],
-                "he_core_boundary_h1_fraction": 0.1,
-            }
+
+
+def _make_co_wd_part2_state(
+    x_h: list[float], m_msun: list[float]
+) -> dict[str, Any]:
+    """Part-2 snapshot with `x_ctrl(1) = 0.05` and boundary `X = 0.1`."""
+    msun = constants.MSUN
+    return {
+        "x_integer_ctrl": [2],
+        "x_ctrl": [0.05],
+        "nz": len(x_h),
+        "x": x_h,
+        "m": [mk * msun for mk in m_msun],
+        "he_core_boundary_h1_fraction": 0.1,
+    }
+
+
+def test_make_co_wd_envelope_cut_matches_upstream_scan_on_synthetic_model() -> (
+    None
+):
+    """The cut cell follows
+    `star/test_suite/make_co_wd/src/run_star_extras.f90:191-218` by hand.
+
+    Surface-first cells `m = 1.0, 0.9, ..., 0.5 Msun` with `X = 0.7` in the
+    outer three: scanning `k = nz..1`, the first `X > 0.1` is `k = 3`
+    (`bottom_mass = 0.8 Msun`); outward from `k = 3`, the first
+    `m(k) > 0.8 + 0.05 Msun` is `k = 2`.
+    """
+    msun = constants.MSUN
+    m = [mk * msun for mk in (1.0, 0.9, 0.8, 0.7, 0.6, 0.5)]
+    x_h = [0.7, 0.7, 0.7, 0.0, 0.0, 0.0]
+    cut = star_wd_hooks.make_co_wd_envelope_cut_cell
+    assert cut(x_h, m, 6, 0.1, 0.05) == 2
+    # `X(k) > fraction` is strict: a cell at exactly 0.1 is not the base.
+    assert cut([0.7, 0.7, 0.1, 0.0, 0.0, 0.0], m, 6, 0.1, 0.05) == 1
+    # No cell is heavier than `bottom_mass + limit`: no removal.
+    assert cut(x_h, m, 6, 0.1, 0.5) is None
+    # No cell above the boundary leaves `bottom_mass` unset upstream.
+    with pytest.raises(ValueError, match="DECISIONS #43"):
+        cut([0.0] * 6, m, 6, 0.1, 0.05)
+
+
+def test_make_co_wd_finish_step_requests_cut_once_and_not_after_restart() -> (
+    None
+):
+    """Part 2 requests the 1-based cut cell once (`lxtra(1)`), never after a
+    restart (`lxtra(2)`), and parts other than 2 never request it.
+    """
+    state = _make_co_wd_part2_state(
+        [0.7, 0.7, 0.7, 0.0, 0.0, 0.0], [1.0, 0.9, 0.8, 0.7, 0.6, 0.5]
+    )
+    co = star_extras.MakeCoWdStarExtras()
+    co.extras_startup({"x_integer_ctrl": [2]}, restart=False)
+    assert co.extras_finish_step(state) == {
+        "action": "keep_going",
+        "remove_surface_at_cell_k": 2,
+    }
+    assert co.extras_finish_step(state) == "keep_going"
+    co.extras_startup({"x_integer_ctrl": [2]}, restart=True)
+    assert co.extras_finish_step(state) == "keep_going"
+    co.extras_startup({"x_integer_ctrl": [1]}, restart=False)
+    assert co.extras_finish_step({**state, "x_integer_ctrl": [1]}) == (
+        "keep_going"
+    )
+
+
+class _SurfaceCutRequestExtras:
+    """Requests `star_remove_surface_at_cell_k` from one hook."""
+
+    def __init__(self, hook: str, k: int) -> None:
+        self._hook = hook
+        self._k = k
+
+    def _reply(self, hook: str) -> str | dict[str, Any]:
+        if hook == self._hook:
+            return {"action": "keep_going", "remove_surface_at_cell_k": self._k}
+        return "keep_going"
+
+    def extras_check_model(self, state: dict[str, Any]) -> Any:
+        return self._reply("extras_check_model")
+
+    def extras_finish_step(self, state: dict[str, Any]) -> Any:
+        assert len(state["x"]) == int(state["nz"])
+        return self._reply("extras_finish_step")
+
+
+def _cut_k1_factory(suite: str, case_dir: pathlib.Path) -> object:
+    return _SurfaceCutRequestExtras("extras_finish_step", 1)
+
+
+def _cut_k0_factory(suite: str, case_dir: pathlib.Path) -> object:
+    return _SurfaceCutRequestExtras("extras_finish_step", 0)
+
+
+def _cut_negative_k_factory(suite: str, case_dir: pathlib.Path) -> object:
+    return _SurfaceCutRequestExtras("extras_finish_step", -3)
+
+
+def _cut_k2_factory(suite: str, case_dir: pathlib.Path) -> object:
+    return _SurfaceCutRequestExtras("extras_finish_step", 2)
+
+
+def _cut_from_check_model_factory(suite: str, case_dir: pathlib.Path) -> object:
+    return _SurfaceCutRequestExtras("extras_check_model", 2)
+
+
+def test_adapter_runs_finish_step_surface_cut_request_through_engine(
+    tmp_path: pathlib.Path,
+) -> None:
+    """A `remove_surface_at_cell_k` request from `extras_finish_step` reaches
+    `remove_surface_at_cell_k`; from any other hook it is an error.
+
+    `k <= 1` (here 1, 0 and -3) is upstream's no-op
+    (`star/private/remove_shells.f90:738`). `k = 2` on a case
+    without `remove_surface_by_relax_to_star_cut` reaches the unported
+    mesh-pruning removal and fails loudly (`#153`), which an adapter that
+    ignored the key would not do.
+    """
+    case_dir = harness_runner.resolve_case_dir("star", "accreted_material_j")
+    prefix = "tests.test_case_extras_batch1:"
+    for name in (
+        "_cut_k1_factory",
+        "_cut_k0_factory",
+        "_cut_negative_k_factory",
+    ):
+        rep = harness_runner.run_trace_inprocess(
+            "star",
+            case_dir,
+            tmp_path / name,
+            max_steps=1,
+            allow_unsupported_controls=True,
+            extras_factory=prefix + name,
+        )
+        assert rep["total_steps"] == 1
+    with pytest.raises(Exception, match="star_remove_surface_at_cell_k"):
+        harness_runner.run_trace_inprocess(
+            "star",
+            case_dir,
+            tmp_path / "k2",
+            max_steps=1,
+            allow_unsupported_controls=True,
+            extras_factory=prefix + "_cut_k2_factory",
+        )
+    with pytest.raises(Exception, match="only executed from extras_finish"):
+        harness_runner.run_trace_inprocess(
+            "star",
+            case_dir,
+            tmp_path / "check_model",
+            max_steps=1,
+            allow_unsupported_controls=True,
+            extras_factory=prefix + "_cut_from_check_model_factory",
         )
 
 

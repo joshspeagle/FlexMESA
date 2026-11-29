@@ -17,6 +17,7 @@ from typing import Any
 from tests.case_extras import (
     astero_extras,
     binary_extras,
+    routine_diff,
     rsp_extras,
     star_extras,
 )
@@ -236,6 +237,43 @@ ADAPTER_SERVED_BINARY_HANDLERS: frozenset[str] = frozenset(
 )
 
 
+# Roles a handler may declare in `upstream_routines` for an upstream routine it
+# does not execute: "output" (writes only terminal output, files or columns
+# that no comparison reads), "restart" (photo read/write and the extra-info
+# storage they serialize; the harness never restarts from a photo) and "inert"
+# (has no effect for any inlist the case runs: dead branches, unused
+# constants, or logic disabled by the case's inlists). Any other value names
+# the handler method that implements the routine.
+NON_EXECUTED_ROUTINE_ROLES: frozenset[str] = frozenset(
+    {"output", "restart", "inert"}
+)
+
+
+def uncovered_routines(
+    suite: str, case_dir: pathlib.Path | str, handler: Any
+) -> tuple[str, ...]:
+    """Return the case's custom upstream routines the handler does not declare.
+
+    Args:
+        suite: Suite identifier (`"star"`, `"binary"`, or `"astero"`).
+        case_dir: Path to the case directory on disk.
+        handler: Attached handler; its `upstream_routines` mapping declares,
+            for each upstream routine, the method that implements it or a
+            role in `NON_EXECUTED_ROUTINE_ROLES`.
+
+    Returns:
+        Sorted names of routines that `routine_diff.custom_routines` finds
+        in the case and the handler does not declare.
+    """
+    declared = getattr(handler, "upstream_routines", {})
+    custom = {
+        name
+        for names in routine_diff.custom_routines(suite, case_dir).values()
+        for name in names
+    }
+    return tuple(sorted(custom - set(declared)))
+
+
 def classify_case_extras(suite: str, case_dir: pathlib.Path | str) -> str:
     """Classify a case's upstream extras sources.
 
@@ -250,13 +288,19 @@ def classify_case_extras(suite: str, case_dir: pathlib.Path | str) -> str:
         hooks, so its upstream extras logic is not executed. A case whose
         handler is written but not in `ADAPTER_SERVED_STAR_HANDLERS` or
         `ADAPTER_SERVED_BINARY_HANDLERS` is `"unported"`, as is one whose
-        attached handler lists `unported_routines`.
+        attached handler lists `unported_routines` or leaves a custom
+        upstream routine undeclared (`uncovered_routines`).
     """
     handler = resolve_case_extras(suite, case_dir)
     if handler is not None:
         # An attached handler that still skips routines with case logic
         # (for example an astero case's `extras_after_evolve`) is unported.
         if getattr(handler, "unported_routines", ()):
+            return "unported"
+        # Every routine that differs from the template or the testhub
+        # skeleton must be declared implemented, output-only, restart-only
+        # or inert, or the case did not run what upstream runs.
+        if uncovered_routines(suite, case_dir, handler):
             return "unported"
         return "ported"
     if extras_source_digest(case_dir) in STOCK_EXTRAS_DIGESTS:

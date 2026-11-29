@@ -8,7 +8,7 @@ from __future__ import annotations
 import math
 import re
 import struct
-from typing import Any
+from typing import Any, ClassVar
 
 from flexmesa import _rust, constants
 
@@ -53,6 +53,12 @@ class DoubleBhBinaryExtras:
     Every quantity upstream reads is indexed directly from the snapshot, so a
     missing one raises `KeyError` instead of being substituted.
     """
+
+    upstream_routines: ClassVar[dict[str, str]] = {
+        "brott_wind": "other_wind_msun_yr",
+        "extras_binary_finish_step": "finish_step",
+        "extras_controls": "other_wind_msun_yr",
+    }
 
     def other_wind_msun_yr(
         self,
@@ -291,6 +297,12 @@ class JdotGrCheckBinaryExtras:
     at zero as `b% xtra` does (`binary/private/binary_evolve.f90:176`).
     """
 
+    upstream_routines: ClassVar[dict[str, str]] = {
+        "data_for_extra_binary_history_columns": "extra_binary_history_columns",
+        "extras_binary_check_model": "check_model",
+        "how_many_extra_binary_history_columns": "extra_binary_history_columns",
+    }
+
     def __init__(self) -> None:
         self._separation_error = 0.0
 
@@ -352,6 +364,12 @@ class JdotMlCheckBinaryExtras:
     in `extras_binary_check_model`, as in `JdotGrCheckBinaryExtras`.
     """
 
+    upstream_routines: ClassVar[dict[str, str]] = {
+        "data_for_extra_binary_history_columns": "extra_binary_history_columns",
+        "extras_binary_check_model": "check_model",
+        "how_many_extra_binary_history_columns": "extra_binary_history_columns",
+    }
+
     def __init__(self) -> None:
         self._separation_error = 0.0
 
@@ -412,6 +430,11 @@ class JdotLsCheckBinaryExtras:
     `binary/test_suite/jdot_ls_check/src/run_binary_extras.f90:36-184`.
     """
 
+    upstream_routines: ClassVar[dict[str, str]] = {
+        "data_for_extra_history_columns": "extra_star_history_columns",
+        "how_many_extra_history_columns": "extra_star_history_columns",
+    }
+
     def extra_star_history_columns(
         self, state: dict[str, Any], star_idx: int
     ) -> list[tuple[str, float]]:
@@ -433,6 +456,12 @@ class WindFedBhHmxbBinaryExtras:
     """Eddington wind-accretion and system mass-budget checks from
     `binary/test_suite/wind_fed_bhhmxb/src/run_binary_extras.f90:30-248`.
     """
+
+    upstream_routines: ClassVar[dict[str, str]] = {
+        "extras_binary_after_evolve": "extras_binary_after_evolve",
+        "extras_binary_finish_step": "finish_step",
+        "extras_binary_startup": "extras_binary_startup",
+    }
 
     def __init__(self) -> None:
         self.lx_tested_super_edd = False

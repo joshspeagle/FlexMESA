@@ -12,7 +12,7 @@ Covers:
 from __future__ import annotations
 
 import pathlib
-from typing import Any
+from typing import Any, ClassVar
 
 from flexmesa import constants
 from tests.case_extras import _helpers
@@ -22,6 +22,15 @@ class C13PocketStarExtras:
     r"""Multi-stage MS/CHeB, thermal-pulse 3DUP, and $^{13}\mathrm{C}$-pocket
     tracker from `star/test_suite/c13_pocket/src/run_star_extras.f90:30-583`.
     """
+
+    upstream_routines: ClassVar[dict[str, str]] = {
+        "extras_after_evolve": "extras_after_evolve",
+        "extras_controls": "restart",
+        "extras_finish_step": "extras_finish_step",
+        "extras_photo_read": "restart",
+        "extras_photo_write": "restart",
+        "extras_startup": "extras_startup",
+    }
 
     def __init__(self) -> None:
         self.ms_t0 = 0.0
@@ -272,6 +281,19 @@ class Hb2MStarExtras:
     `star/test_suite/hb_2M/src/run_star_extras.f90:30-240`.
     """
 
+    upstream_routines: ClassVar[dict[str, str]] = {
+        "data_for_extra_history_columns": "extra_history_columns",
+        "data_for_extra_profile_columns": "extra_profile_columns",
+        "extras_after_evolve": "extras_after_evolve",
+        "extras_controls": "restart",
+        "extras_finish_step": "extras_finish_step",
+        "extras_photo_read": "restart",
+        "extras_photo_write": "restart",
+        "extras_startup": "extras_startup",
+        "how_many_extra_history_columns": "extra_history_columns",
+        "how_many_extra_profile_columns": "extra_profile_columns",
+    }
+
     def __init__(self) -> None:
         self._mass_conv_core_y050 = -1.0
         self.testhub_extras: dict[str, float] = {}
@@ -340,6 +362,13 @@ class LowZStarExtras:
     `star/test_suite/low_z/src/run_star_extras.f90:38-204`.
     """
 
+    upstream_routines: ClassVar[dict[str, str]] = {
+        "data_for_extra_history_header_items": "extra_history_header_items",
+        "data_for_extra_profile_header_items": "extra_profile_header_items",
+        "how_many_extra_history_header_items": "extra_history_header_items",
+        "how_many_extra_profile_header_items": "extra_profile_header_items",
+    }
+
     def extras_controls(self, _state: dict[str, Any]) -> None:
         """Header-item hooks (`:38-60`) are now auto-discovered by
         `PyStarExtrasAdapter`.
@@ -371,6 +400,10 @@ class RCrBStarExtras:
     """Post-evolution `T > 1e8 K` cell locator writing `inlist_nzhi` from
     `star/test_suite/R_CrB_star/src/run_star_extras.f90:37-182`.
     """
+
+    upstream_routines: ClassVar[dict[str, str]] = {
+        "extras_after_evolve": "extras_after_evolve",
+    }
 
     def __init__(self) -> None:
         self.saved_nzhi: int | None = None

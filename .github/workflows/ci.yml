@@ -265,6 +265,7 @@ jobs:
           python scripts/docs/render_coverage_map_page.py --check
           python scripts/docs/render_pgstar_coverage.py --check
           python scripts/audit/render_extras_status.py --check
+          python scripts/audit/render_extras_routines.py --check
           python scripts/audit/mesa_terminations.py --check
           python scripts/audit/case_budgets.py --check
           python scripts/audit/pgstar_inventory.py --check

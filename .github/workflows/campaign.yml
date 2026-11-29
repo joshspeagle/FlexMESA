@@ -13,24 +13,27 @@ on:
         description: "Per-worker RSS memory budget in GiB"
         required: false
         default: "5.5"
-      case_timeout_sec:
+      step_cap_factor:
         description: >-
-          Per-case timeout in seconds for every case; empty gives each case
-          its budget from benchmarks/history_harness/case_budgets.toml
+          Step cap: a case stops once the history it is writing records more
+          than this multiple of MESA's steps over the case and fails as a
+          step overrun (DECISIONS #90)
         required: false
-        default: ""
+        default: "1.5"
+      fallback_timeout_sec:
+        description: >-
+          Wall-clock limit (s) of a case with a MESA reference but no MESA
+          step count (the zero-step artifact case); cases without a
+          reference run a 1800 s smoke, and every other case is limited
+          only by its step cap and the job
+        required: false
+        default: "3000"
       harness_shards:
-        description: "Number of parallel shards of the full harness"
+        description: >-
+          Number of parallel shards of the full harness (cases over one
+          hour of MESA wall time each take one of them)
         required: false
         default: "16"
-      short_budget_sec:
-        description: >-
-          Optional shorter budget (s) for cases whose baseline row ended on
-          the time budget; when set, the generated per-case budgets are not
-          used. Empty runs every case with case_timeout_sec (or, if that is
-          empty too, its generated budget) and saves a baseline candidate
-        required: false
-        default: ""
       harness_only:
         description: "Run only the full harness (for a pull request's campaign)"
         type: boolean
@@ -143,12 +146,17 @@ jobs:
 
   # The full campaign runs as shards on separate runners (DECISIONS #45 for
   # the CI pattern). Strict mode is bit-identical across machines, so each
-  # shard measures its cases as one job would; only budget-limited outcomes
-  # depend on the runner. `harness merge` then writes one case table and one
-  # baseline candidate (DECISIONS #51) and applies the gate once. Dispatching
-  # this workflow on a pull request's branch (the `ref` chosen when
-  # dispatching) runs that branch's campaign; `harness_only` skips the other
-  # jobs.
+  # shard measures its cases as one job would. Each case is bounded by its
+  # step cap, not by a wall-clock budget; the only wall limit is the hosted
+  # job's (DECISIONS #90). Shards are packed by MESA's wall time on each case
+  # (case_timings.toml), a case over one hour on a shard of its own. A shard
+  # whose first attempt failed before its first case started (checkout,
+  # action download, toolchain, data or build) is run once more; its cases
+  # are untested if that fails too. `harness merge` then writes one case
+  # table and one baseline candidate (DECISIONS #51) and applies the gate to
+  # the cases that were measured. Dispatching this workflow on a pull
+  # request's branch runs that branch's campaign; `harness_only` skips the
+  # other jobs.
   full-history-harness-plan:
     name: Plan Full-Harness Shards
     needs: decide
@@ -166,82 +174,86 @@ jobs:
           python3 -c "import json, os; n = int(os.environ['N_SHARDS']); assert 1 <= n <= 64, n; print('shards=' + json.dumps(list(range(1, n + 1))))" >> "$GITHUB_OUTPUT"
 
   full-history-harness-shard:
-    name: Full Strict History Harness (shard ${{ matrix.shard }})
+    name: Shards
     needs: full-history-harness-plan
+    uses: ./.github/workflows/campaign-shard.yml
+    with:
+      shards: ${{ needs.full-history-harness-plan.outputs.shards }}
+      attempt: 1
+      n_shards: ${{ inputs.harness_shards || '16' }}
+      harness_jobs: ${{ inputs.harness_jobs || '2' }}
+      max_rss_gb: ${{ inputs.max_rss_gb || '5.5' }}
+      step_cap_factor: ${{ inputs.step_cap_factor || '1.5' }}
+      fallback_timeout_sec: ${{ inputs.fallback_timeout_sec || '3000' }}
+
+  full-history-harness-retry-plan:
+    name: Find Shards That Failed Before Their First Case
+    needs: [full-history-harness-plan, full-history-harness-shard]
+    if: always() && needs.full-history-harness-plan.result == 'success'
     runs-on: ubuntu-latest
-    # A shard holds the cases packed onto it by budget
-    # (benchmarks/history_harness/case_budgets.toml), two at a time, and the
-    # longest budget is 285 minutes, so the job gets the 330-minute hosted
-    # limit. Per-case results are appended to logs/progress.jsonl as they
-    # finish, so a cancelled shard still uploads what it measured.
-    timeout-minutes: 330
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: ${{ fromJSON(needs.full-history-harness-plan.outputs.shards) }}
+    timeout-minutes: 10
+    outputs:
+      shards: ${{ steps.find.outputs.shards }}
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v7
-
-      - name: Set up FlexMESA (release)
-        uses: ./.github/actions/setup-flexmesa
+      - name: Download the first attempts' shard artifacts
+        # No artifact at all (every shard failed in setup) is not an error.
+        continue-on-error: true
+        uses: actions/download-artifact@v8
         with:
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-          pip-spec: '-e ".[test]"'
-          release: "true"
-          rust-cache-key: campaign-harness
+          pattern: campaign-history-harness-shard-*-attempt-1
+          path: ${{ runner.temp }}/first-attempt
 
-      - name: Execute one shard of the strict harness with RSS and time budgets
+      - name: List shards without the cases-started marker
+        id: find
         env:
           N_SHARDS: ${{ inputs.harness_shards || '16' }}
-          JOBS: ${{ inputs.harness_jobs || '2' }}
-          MAX_RSS: ${{ inputs.max_rss_gb || '5.5' }}
-          TIMEOUT: ${{ inputs.case_timeout_sec }}
-          SHORT_BUDGET: ${{ inputs.short_budget_sec || '' }}
+          ROOT: ${{ runner.temp }}/first-attempt
         run: |
-          OUT_DIR="${{ runner.temp }}/campaign-harness-shard"
-          mkdir -p "$OUT_DIR"
-          SHORT_ARGS=()
-          if [ -n "$SHORT_BUDGET" ]; then
-            SHORT_ARGS=(--short-budget-sec "$SHORT_BUDGET")
-          fi
-          # Each case gets its generated budget (--case-budgets), and the
-          # shards are packed by budget; a case_timeout_sec input replaces
-          # the budgets for every case. Cases without a budget row get
-          # 3000 s. A short_budget_sec dispatch uses its own budgets instead
-          # (the harness rejects the two together). No --gate here: the merge
-          # job gates the whole campaign.
-          BUDGET_ARGS=(--timeout-sec "${TIMEOUT:-3000}")
-          if [ -z "$TIMEOUT" ] && [ -z "$SHORT_BUDGET" ]; then
-            BUDGET_ARGS+=(--case-budgets benchmarks/history_harness/case_budgets.toml)
-          fi
-          flexmesa harness run \
-            --preset all \
-            --numerics-mode strict \
-            --enforce-step-counts \
-            --shard "${{ matrix.shard }}/$N_SHARDS" \
-            --jobs "$JOBS" \
-            "${BUDGET_ARGS[@]}" \
-            "${SHORT_ARGS[@]}" \
-            --max-rss-gb "$MAX_RSS" \
-            --work-dir "$OUT_DIR/logs" \
-            --json-out "$OUT_DIR/shard_${{ matrix.shard }}.json"
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          import json, os, pathlib
+          root = pathlib.Path(os.environ["ROOT"])
+          n = int(os.environ["N_SHARDS"])
+          started = {
+              int(p.name.removeprefix("started_"))
+              for p in root.glob("*/started_*")
+          } if root.is_dir() else set()
+          retry = [i for i in range(1, n + 1) if i not in started]
+          print("shards=" + json.dumps(retry))
+          PY
+          RETRY=$(sed -n 's/^shards=//p' "$GITHUB_OUTPUT" | tail -1)
+          {
+            echo "### Shard setup retries"
+            echo ""
+            echo "Shards whose first attempt failed before their first case started, run once more: \`${RETRY}\`"
+          } >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Upload shard harness artifacts
-        if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: campaign-history-harness-shard-${{ matrix.shard }}
-          retention-days: 30
-          if-no-files-found: ignore
-          path: ${{ runner.temp }}/campaign-harness-shard/
+  full-history-harness-shard-retry:
+    name: Shard Retries
+    needs: [full-history-harness-plan, full-history-harness-retry-plan]
+    if: >-
+      always() && needs.full-history-harness-retry-plan.result == 'success' &&
+      needs.full-history-harness-retry-plan.outputs.shards != '[]'
+    uses: ./.github/workflows/campaign-shard.yml
+    with:
+      shards: ${{ needs.full-history-harness-retry-plan.outputs.shards }}
+      attempt: 2
+      n_shards: ${{ inputs.harness_shards || '16' }}
+      harness_jobs: ${{ inputs.harness_jobs || '2' }}
+      max_rss_gb: ${{ inputs.max_rss_gb || '5.5' }}
+      step_cap_factor: ${{ inputs.step_cap_factor || '1.5' }}
+      fallback_timeout_sec: ${{ inputs.fallback_timeout_sec || '3000' }}
 
   full-history-harness:
     name: Full 106-Case Strict History Harness Campaign (merge and gate)
-    needs: full-history-harness-shard
+    needs:
+      - full-history-harness-plan
+      - full-history-harness-shard
+      - full-history-harness-retry-plan
+      - full-history-harness-shard-retry
     # Merge whatever the shards measured even when one failed or was
-    # cancelled; `harness merge --gate` then fails on the missing shard.
-    if: always() && needs.full-history-harness-shard.result != 'skipped'
+    # cancelled; the cases of a shard with no report are untested and the
+    # gate judges the rest (DECISIONS #90).
+    if: always() && needs.full-history-harness-plan.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     outputs:
@@ -267,7 +279,7 @@ jobs:
       - name: Merge shards into one case table and baseline candidate, then gate
         id: merge
         env:
-          SHORT_BUDGET: ${{ inputs.short_budget_sec || '' }}
+          RETRIED: ${{ needs.full-history-harness-retry-plan.outputs.shards || '[]' }}
         run: |
           OUT_DIR="${{ runner.temp }}/campaign-harness"
           mkdir -p "$OUT_DIR"
@@ -277,17 +289,24 @@ jobs:
             echo "no shard reports were uploaded" >&2
             exit 1
           fi
-          # A baseline candidate records full-budget runs only (DECISIONS #51).
-          CANDIDATE_ARGS=()
-          if [ -z "$SHORT_BUDGET" ]; then
-            CANDIDATE_ARGS=(--save-baseline "$OUT_DIR/baseline_candidate.json")
-          fi
+          # The candidate keeps an 'untested' row for every case no shard
+          # measured; merge_baseline_candidate.py keeps their committed rows.
           flexmesa harness merge "${REPORTS[@]}" \
             --markdown-out "$OUT_DIR/case_table.md" \
             --json-out "$OUT_DIR/case_table.json" \
-            "${CANDIDATE_ARGS[@]}" \
+            --save-baseline "$OUT_DIR/baseline_candidate.json" \
             --stale-gap-status 3 \
             --gate || rc=$?
+          python3 - "$OUT_DIR/case_table.json" <<'PY' >> "$GITHUB_STEP_SUMMARY" || true
+          import json, os, sys
+          run = json.load(open(sys.argv[1]))["run"]
+          print("### Full harness coverage")
+          print("")
+          print(f"- Setup retries (attempt 2): `{os.environ['RETRIED']}`")
+          print(f"- Shards without a report: `{run.get('missing_shards', [])}`")
+          untested = run.get("untested_cases", [])
+          print(f"- Untested cases ({len(untested)}): " + (", ".join(f"`{c}`" for c in untested) or "none"))
+          PY
           # DECISIONS #81: status 3 means the only finding is declared gaps
           # that now pass. That is an improvement, so the job stays green and
           # the report asks for a rebaseline instead of a regression alert.
@@ -486,6 +505,7 @@ jobs:
     name: Campaign Summary & Regression Alerting
     needs:
       - known-gaps-and-hex-gates
+      - full-history-harness-retry-plan
       - full-history-harness
       - rust-ignored-campaign
       - strict-determinism-uncapped
@@ -510,6 +530,7 @@ jobs:
             echo "| :--- | :--- |"
             echo "| \`known-gaps-and-hex-gates\` | \`${{ needs.known-gaps-and-hex-gates.result }}\` |"
             echo "| \`full-history-harness\` | \`${{ needs.full-history-harness.result }}\` |"
+            echo "| shard setup retries | \`${{ needs.full-history-harness-retry-plan.outputs.shards || '[]' }}\` |"
             echo "| \`rust-ignored-campaign\` | \`${{ needs.rust-ignored-campaign.result }}\` |"
             echo "| \`strict-determinism-uncapped\` | \`${{ needs.strict-determinism-uncapped.result }}\` |"
             echo "| \`strict-determinism-cross-arch\` | \`${{ needs.strict-determinism-cross-arch.result }}\` |"

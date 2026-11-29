@@ -1,0 +1,128 @@
+name: Campaign Harness Shards
+
+# Called by campaign.yml, once for the first attempt of every shard and once
+# more for the shards whose first attempt failed before their first case
+# started (DECISIONS #90). Not dispatched on its own.
+on:
+  workflow_call:
+    inputs:
+      shards:
+        description: "JSON list of the 1-based shard indices to run"
+        required: true
+        type: string
+      attempt:
+        description: "1 for the first attempt, 2 for the setup retry"
+        required: true
+        type: number
+      n_shards:
+        description: "Total number of shards of the campaign"
+        required: true
+        type: string
+      harness_jobs:
+        description: "Concurrent case workers per shard"
+        required: true
+        type: string
+      max_rss_gb:
+        description: "Per-worker RSS memory budget in GiB"
+        required: true
+        type: string
+      step_cap_factor:
+        description: "Step cap as a multiple of MESA's step count"
+        required: true
+        type: string
+      fallback_timeout_sec:
+        description: "Wall-clock limit of a case without a MESA step count"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+# Workflow-level env of the caller does not reach a called workflow.
+env:
+  OMP_NUM_THREADS: "4"
+  OPENBLAS_NUM_THREADS: "4"
+  MKL_NUM_THREADS: "4"
+  RAYON_NUM_THREADS: "4"
+  JAX_PLATFORMS: "cpu"
+  FLEXMESA_REQUIRE_ZERO_SKIPS: "1"
+
+jobs:
+  shard:
+    name: Full Strict History Harness (shard ${{ matrix.shard }}, attempt ${{ inputs.attempt }})
+    runs-on: ubuntu-latest
+    # The only wall limit is the hosted job limit (DECISIONS #90). The
+    # harness gets a deadline 15 minutes short of it, counted from the job
+    # start, so it writes its report and the upload runs before the limit.
+    timeout-minutes: 330
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(inputs.shards) }}
+    steps:
+      - name: Record the job start
+        run: echo "JOB_START=$(date +%s)" >> "$GITHUB_ENV"
+
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up FlexMESA (release)
+        uses: ./.github/actions/setup-flexmesa
+        with:
+          github-token: ${{ github.token }}
+          pip-spec: '-e ".[test]"'
+          release: "true"
+          rust-cache-key: campaign-harness
+
+      # Everything before this step is setup. A shard whose artifact lacks
+      # this marker failed before its first case started, so campaign.yml
+      # runs it once more; a shard with the marker is never retried.
+      - name: Mark that the cases have started
+        run: |
+          OUT_DIR="${{ runner.temp }}/campaign-harness-shard"
+          mkdir -p "$OUT_DIR"
+          echo "attempt ${{ inputs.attempt }}" > "$OUT_DIR/started_${{ matrix.shard }}"
+
+      - name: Execute one shard of the strict harness with the step cap
+        env:
+          N_SHARDS: ${{ inputs.n_shards }}
+          JOBS: ${{ inputs.harness_jobs }}
+          MAX_RSS: ${{ inputs.max_rss_gb }}
+          STEP_CAP: ${{ inputs.step_cap_factor }}
+          FALLBACK: ${{ inputs.fallback_timeout_sec }}
+        run: |
+          OUT_DIR="${{ runner.temp }}/campaign-harness-shard"
+          # Each case stops once the history it is writing records more
+          # than STEP_CAP x MESA's steps over the case (last minus first
+          # model number, plus one), a definitive 'fail (step overrun)'. A
+          # case without a MESA reference runs a 1800 s smoke reported as
+          # 'no reference yet'; a case with a reference but no MESA step
+          # count gets FALLBACK seconds. The shards are packed by MESA wall
+          # time, a case over one hour on a shard of its own (smoke cases
+          # by their smoke limit). No --gate here: the merge job gates the
+          # whole campaign.
+          ELAPSED=$(( $(date +%s) - JOB_START ))
+          DEADLINE=$(( 330 * 60 - ELAPSED - 15 * 60 ))
+          if [ "$DEADLINE" -lt 60 ]; then DEADLINE=60; fi
+          flexmesa harness run \
+            --preset all \
+            --numerics-mode strict \
+            --enforce-step-counts \
+            --shard "${{ matrix.shard }}/$N_SHARDS" \
+            --jobs "$JOBS" \
+            --step-cap-factor "$STEP_CAP" \
+            --timeout-sec "$FALLBACK" \
+            --no-reference-timeout-sec 1800 \
+            --deadline-sec "$DEADLINE" \
+            --max-rss-gb "$MAX_RSS" \
+            --work-dir "$OUT_DIR/logs" \
+            --json-out "$OUT_DIR/shard_${{ matrix.shard }}.json"
+
+      - name: Upload shard harness artifacts
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: campaign-history-harness-shard-${{ matrix.shard }}-attempt-${{ inputs.attempt }}
+          retention-days: 30
+          if-no-files-found: ignore
+          path: ${{ runner.temp }}/campaign-harness-shard/

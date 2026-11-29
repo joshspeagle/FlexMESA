@@ -39,8 +39,10 @@ class TraceRunOutcome:
         suite: Suite name (``"star"``, ``"binary"``, or ``"astero"``).
         case: Case directory name.
         status: Execution status (``"ok"``, ``"error"``, ``"timeout"``,
-            ``"oom_killed"``, or ``"diverged"`` for a case stopped by
-            ``--early-stop-on-divergence``, ``DECISIONS #69``).
+            ``"oom_killed"``, ``"diverged"`` for a case stopped by
+            ``--early-stop-on-divergence``, ``DECISIONS #69``, or
+            ``"step_overrun"`` for a case stopped by the step cap,
+            ``DECISIONS #90``).
         termination_code: Observed termination code (or empty string on crash).
         steps: Total evolutionary steps completed before exit.
         retries: Total step retries recorded.
@@ -1238,6 +1240,12 @@ def evaluate_case_record(
             # already out of its along-track tolerance, so the case cannot
             # pass (DECISIONS #69). The column and age are in the message.
             verdict = "fail (early stop)"
+            is_undeclared = True
+        elif outcome.status == "step_overrun":
+            # Stopped by the step cap: the run passed 1.5 x MESA's step
+            # count, so it cannot take MESA's step count (DECISIONS #70) and
+            # fails outright rather than being inconclusive (DECISIONS #90).
+            verdict = "fail (step overrun)"
             is_undeclared = True
         else:
             verdict = "fail (undeclared)"

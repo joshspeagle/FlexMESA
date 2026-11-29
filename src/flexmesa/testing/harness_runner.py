@@ -42,12 +42,15 @@ from flexmesa.testing._case_verdict import (
 )
 
 __all__ = [
+    "STEP_OVERRUN_STATUS",
     "CaseHarnessRecord",
     "TraceRunOutcome",
     "_sanitize_error_message",
     "count_unsupported_controls",
     "evaluate_case_record",
     "extract_reference_run_stats",
+    "history_model_span",
+    "history_steps",
     "is_unsupported_controls_rejection",
     "load_full_reference_history",
     "locate_track_histories",
@@ -285,6 +288,80 @@ def _sole_history(out_target: pathlib.Path) -> bool:
     if not out_target.is_dir():
         return False
     return sum(1 for _ in out_target.rglob("history.data")) == 1
+
+
+#: Bytes read from the end of a history file to find its last row.
+_TAIL_BYTES = 65536
+
+#: Run status of a case stopped by the step cap (``DECISIONS #90``).
+STEP_OVERRUN_STATUS = "step_overrun"
+
+
+def history_model_span(path: pathlib.Path) -> tuple[int, int] | None:
+    """Return the first and last ``model_number`` of a history file.
+
+    Reads only the column-name line (line 6 of MESA's six-line header), the
+    first data row and the end of the file, so polling a long history stays
+    cheap. A row still being written (no trailing newline) is ignored.
+
+    Args:
+        path: A ``history.data`` or ``binary_history.data`` file.
+
+    Returns:
+        ``(first, last)`` model numbers, or ``None`` when the file has no
+        ``model_number`` column or no complete data row yet.
+    """
+
+    def model_of(line: bytes, names: list[bytes], col: int) -> int | None:
+        fields = line.split()
+        if len(fields) != len(names):
+            return None
+        try:
+            return round(float(fields[col]))
+        except ValueError:
+            return None
+
+    try:
+        with path.open("rb") as fh:
+            header = [fh.readline() for _ in range(6)]
+            names = header[5].split()
+            if b"model_number" not in names:
+                return None
+            col = names.index(b"model_number")
+            body_start = fh.tell()
+            first_line = fh.readline()
+            size = path.stat().st_size
+            fh.seek(max(body_start, size - _TAIL_BYTES))
+            tail = fh.read()
+    except (OSError, IndexError):
+        return None
+    if not first_line.endswith(b"\n"):
+        return None
+    first = model_of(first_line, names, col)
+    if first is None:
+        return None
+    for line in reversed(tail.split(b"\n")[:-1]):
+        last = model_of(line, names, col)
+        if last is not None:
+            return first, last
+    return None
+
+
+def history_steps(path: pathlib.Path) -> int | None:
+    """Return the steps a history records: last minus first model, plus one.
+
+    A stage that starts from a loaded model writes its first row at the
+    loaded model number plus one, so this counts the steps of that stage
+    alone (``DECISIONS #90``).
+
+    Args:
+        path: A ``history.data`` or ``binary_history.data`` file.
+
+    Returns:
+        The step count, or ``None`` when the file has no complete row.
+    """
+    span = history_model_span(path)
+    return None if span is None else span[1] - span[0] + 1
 
 
 def _clear_stale_history_outputs(
@@ -730,6 +807,7 @@ def _run_traced_worker(
     started_ns: int = 0,
     monitor: early_stop.RunMonitor | None = None,
     monitor_interval_sec: float = MONITOR_INTERVAL_SEC,
+    step_cap: int | None = None,
 ) -> TraceRunOutcome:
     case_name = case_dir.name
     with tempfile.TemporaryDirectory(prefix="flexmesa_worker_") as meta_dir:
@@ -809,19 +887,40 @@ def _run_traced_worker(
                         kill_status = "timeout"
                     elif cap_kb is not None and peak_kb > cap_kb:
                         kill_status = "oom_killed"
-                    elif monitor is not None and (
+                    elif (monitor is not None or step_cap is not None) and (
                         time.monotonic() >= next_poll
                     ):
                         next_poll = time.monotonic() + monitor_interval_sec
                         live = locate_written_history(
                             suite, out_target, is_logs_dir
                         )
-                        request = (
-                            monitor(live)
-                            if live is not None and _sole_history(out_target)
+                        taken = (
+                            history_steps(live)
+                            if step_cap is not None and live is not None
                             else None
                         )
-                        if request is not None:
+                        request = (
+                            monitor(live)
+                            if monitor is not None
+                            and live is not None
+                            and _sole_history(out_target)
+                            else None
+                        )
+                        if (
+                            taken is not None
+                            and step_cap is not None
+                            and (taken > step_cap)
+                        ):
+                            # The newest history is the stage now running;
+                            # its steps are counted from its first row, so
+                            # a stage loaded at a high model number is not
+                            # credited with earlier models (DECISIONS #90).
+                            kill_status = STEP_OVERRUN_STATUS
+                            stop_message = (
+                                f"step overrun: {taken} steps in the running "
+                                f"history passed the step cap {step_cap}"
+                            )
+                        elif request is not None:
                             kill_status = request.status
                             stop_message = request.message
                     if kill_status:
@@ -960,6 +1059,7 @@ def run_traced_case(
     max_rss_gb: float | None = None,
     monitor: early_stop.RunMonitor | None = None,
     monitor_interval_sec: float = MONITOR_INTERVAL_SEC,
+    step_cap: int | None = None,
 ) -> TraceRunOutcome:
     """Execute one upstream case with optional wall-time and RSS guards.
 
@@ -987,6 +1087,11 @@ def run_traced_case(
             an early divergence stop). Used only with a time or memory
             guard.
         monitor_interval_sec: Seconds between polls.
+        step_cap: Optional step cap: the case is stopped with status
+            ``"step_overrun"`` once the newest history it has written
+            records more steps than this (last minus first model number,
+            plus one; ``DECISIONS #90``). Polled every
+            ``monitor_interval_sec`` and only in a worker process.
 
     Returns:
         ``TraceRunOutcome`` summarizing execution status, termination, resource
@@ -1016,6 +1121,7 @@ def run_traced_case(
         max_rss_gb=max_rss_gb,
         monitor=monitor,
         monitor_interval_sec=monitor_interval_sec,
+        step_cap=step_cap,
     )
     if suite != "astero":
         return outcome
@@ -1044,6 +1150,7 @@ def _run_traced_case_once(
     max_rss_gb: float | None,
     monitor: early_stop.RunMonitor | None = None,
     monitor_interval_sec: float = MONITOR_INTERVAL_SEC,
+    step_cap: int | None = None,
 ) -> TraceRunOutcome:
     """Run one case once, without the stale-output clearing of the caller."""
     eff_mode = resolve_effective_numerics_mode(numerics_mode)
@@ -1051,7 +1158,11 @@ def _run_traced_case_once(
     t0 = time.monotonic()
     started_ns = time.time_ns()
 
-    if timeout_sec is not None or max_rss_gb is not None:
+    if (
+        timeout_sec is not None
+        or max_rss_gb is not None
+        or step_cap is not None
+    ):
         return _run_traced_worker(
             suite,
             case_dir,
@@ -1070,6 +1181,7 @@ def _run_traced_case_once(
             started_ns=started_ns,
             monitor=monitor,
             monitor_interval_sec=monitor_interval_sec,
+            step_cap=step_cap,
         )
 
     try:
@@ -1194,6 +1306,7 @@ def run_case_with_diagnostic(
     max_rss_gb: float | None = None,
     monitor: early_stop.RunMonitor | None = None,
     monitor_interval_sec: float = MONITOR_INTERVAL_SEC,
+    step_cap: int | None = None,
 ) -> TraceRunOutcome:
     """Run one case strictly, then diagnostically if strict rejects it.
 
@@ -1220,6 +1333,8 @@ def run_case_with_diagnostic(
         monitor: Optional polling hook applied to each of the two runs (see
             ``run_traced_case``).
         monitor_interval_sec: Seconds between polls.
+        step_cap: Optional step cap applied to each of the two runs (see
+            ``run_traced_case``).
 
     Returns:
         The strict ``TraceRunOutcome`` when strict validation accepted the
@@ -1241,6 +1356,7 @@ def run_case_with_diagnostic(
             max_rss_gb=max_rss_gb,
             monitor=monitor,
             monitor_interval_sec=monitor_interval_sec,
+            step_cap=step_cap,
         )
         rejected = strict.status == "error" and (
             strict.n_controls_ignored > 0
@@ -1264,6 +1380,7 @@ def run_case_with_diagnostic(
         max_rss_gb=max_rss_gb,
         monitor=monitor,
         monitor_interval_sec=monitor_interval_sec,
+        step_cap=step_cap,
     )
     return dataclasses.replace(
         diag,

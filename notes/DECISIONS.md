@@ -98,6 +98,8 @@ Scope and the `v0.1.0` definition are in [`SCOPE.md`](SCOPE.md). Work is tracked
 | 82 | Strict Mode Reproduces the Reference Build's glibc 2.39 `log`, `log10`, `exp` and `pow` at the `#198` Sites Until `v0.2.0` (`#198`) | In force; amends decision 23 | below |
 | 83 | The Remesh Reads the Recycled `omega` Array of the Previous Remesh, an Exception to Decision 43 Until `v0.2.0` | In force | below |
 | 84 | Binary Stage Counts Are Compared by the Binary Model Number From the Final Binary Photo (`#693`) | In force | below |
+| 85 | Release Roadmap After `v0.1.0`; `v0.1.0` Python Work and Plotting Are Limited to What the Cases Need (`#804`) | In force | below |
+| 86 | From `v0.3.0` a Run Has Three Settings: Physics, Arithmetic and Backend; the MESA `26.4.1` Engine Is Frozen and Kept Selectable (`#804`) | In force | below |
 
 ## Pre-audit decisions still in force
 
@@ -1120,3 +1122,31 @@ The text of these four entries predates the audit of 2026-11-16. The decisions s
 - **Alternatives Rejected**:
   - *Star 1's printed count*: it leaves the steps after a point-mass conversion unchecked and needs a star 1 count that FlexMESA's binary report does not provide.
   - *A step count for each star*: MESA prints no per-star summary for a binary, so there is no stored value to compare with.
+
+## DECISIONS #85: Release Roadmap After `v0.1.0`; `v0.1.0` Python Work and Plotting Are Limited to What the Cases Need (`#804`)
+
+- **Date**: 2026-11-28 (project lead)
+- **Decision**:
+  - Each release after `v0.1.0` has one focus. `v0.2.0` is the migration contract, built before any departure from upstream: a searchable map from every MESA `26.4.1` control, history and profile column, hook and routine to its FlexMESA counterpart, with its evidence; a converter from MESA setups into a versioned intermediate configuration schema whose report gives every input item exactly one status (mapped exactly, mapped with a stated transform, not applicable, unsupported with its issue, deprecated upstream); for `run_star_extras.f90` and `run_binary_extras.f90`, the hooks and `s%` fields used, mapped to FlexMESA hooks and accessors, with generated skeletons and no silent translation; and a procedure for porting later MESA releases. Acceptance includes converting every test-suite case and reproducing its results exactly. From `v0.2.0` on, every change updates the map and the converter in the same pull request. `v0.3.0` unpins from MESA: it simplifies the package, reviews the code and improves Rust performance, recording every departure in the map and keeping one only when the project lead approves it. `v0.4.0` builds the Python front end on the configuration schema, with full plotting and inspection, and documentation. `v0.5.0` adds JAX vectorization and automatic differentiation.
+  - Before `v0.1.0`, Python work is limited to what running and testing the cases needs: the PyO3 bridge, the harness and command line, and the existing tests. Python mirrors of Rust functions wait for `v0.4.0` and the JAX re-derivation for `v0.5.0`; the `#295` expected failures stay declared until then.
+  - `v0.1.0` plotting is basic: Python panels that broadly reproduce the upstream `pgstar` and `pgbinary` panels the test inlists enable (`#173`). The full plotting revamp is `v0.4.0`.
+- **Why**: `v0.1.0` is defined by exact reproduction of MESA `26.4.1`, and work that no test case needs competes with that for the same review and compute. Python mirrors and JAX twins written against an engine that is still changing to follow upstream would have to be re-derived once it stops changing. The migration contract comes first after `v0.1.0` because at that point the map from MESA to FlexMESA is close to an identity and already evidenced, so it is cheapest to build and true by construction; every later departure then becomes a recorded entry instead of drift. Without a clear, strict path for porting existing MESA setups, MESA users and developers cannot move to the package.
+- **Alternatives Rejected**:
+  - *Python mirrors and JAX kept in step with every Rust change before `v0.1.0`*: it doubles the work of each fix while the engine still moves.
+  - *Migration tooling after the departures (`v0.3.0` or later)*: the map would have to be reconstructed from history, and existing setups would have no reliable target while the engine moves.
+  - *A converter that writes the front end's format directly*: the `v0.4.0` front end would break it; the intermediate schema isolates the converter from interface changes.
+  - *No plotting until `v0.4.0`*: upstream's panels are needed to inspect behaviour during the port, and the test inlists enable them.
+
+## DECISIONS #86: From `v0.3.0` a Run Has Three Settings: Physics, Arithmetic and Backend; the MESA `26.4.1` Engine Is Frozen and Kept Selectable (`#804`)
+
+- **Date**: 2026-11-29 (project lead)
+- **Decision**:
+  - **Physics**: when `v0.3.0` starts changing algorithms, the engine as it stands at `v0.2.0` is frozen as `mesa-26.4.1` and stays selectable; it receives crash and build fixes only. The improved engine is `flexmesa`. A later MESA release, ported with the `v0.2.0` procedure, becomes a new frozen version. The `v0.2.0` map records every difference between the two.
+  - **Arithmetic**: `exact` (correctly rounded, bit-identical on all machines; today's strict mode) or `fast` (platform arithmetic, FMA and vectorization), with the tolerance between them stated and checked in CI for each release.
+  - **Backend**: `rust`, `jax` or `auto`. `auto` never changes the physics; it picks JAX only when the configuration benefits (derivatives or batches of models) and JAX supports every feature it uses, and Rust otherwise.
+  - Defaults: before `v0.3.0`, `mesa-26.4.1`, `exact`, `rust`. From `v0.3.0`, `flexmesa`, `fast`, `auto`. CI, regression baselines and bug reports use `exact`. Every output records the three settings and the reason for any automatic choice.
+- **Why**: after `v0.3.0` "matches MESA" and "improves on MESA" cannot be one engine. A frozen reference keeps a MESA-identical mode for users, a real target for the migration map and converter, and a path for later MESA releases. Fast arithmetic and automatic backend choice give new users speed by default, while recording the settings keeps every result attributable and the exact path one setting away.
+- **Alternatives Rejected**:
+  - *One evolving engine*: no MESA-identical mode after `v0.3.0`, and nothing for the converter to reproduce against.
+  - *`exact` by default from `v0.3.0`*: reproducible but slower for most users; `exact` remains the choice for CI, baselines, bug reports and archival runs.
+  - *`auto` also choosing the physics*: it would change what a result means without the user asking.

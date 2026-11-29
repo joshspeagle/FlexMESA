@@ -31,7 +31,11 @@ issue #145; the work is tracked in issue #140 and mirrored in
    derived layer for derivatives and batching, validated against Rust strict
    mode, and never an oracle. JAX twins of the `star`, `binary` and `astero`
    engines are frozen until the Rust engine passes the history harness
-   (#166).
+   (#166). Before v0.1.0, Python work is limited to what running and testing
+   the cases needs: the PyO3 bridge, the harness and command line, and the
+   existing tests. Python mirrors of Rust functions wait for v0.4.0 and the
+   JAX re-derivation for v0.5.0; the `#295` expected failures stay declared
+   until then (`DECISIONS #85`).
 
 ## v0.1.0
 
@@ -93,7 +97,9 @@ scaffolding and no case that depends on it counts as passing.
 
 Plotting is built as we go. It is required for inspecting behaviour during
 development, and comparison figures are part of every trajectory-changing
-pull request once #143 and #163 exist.
+pull request once #143 and #163 exist. For v0.1.0 the plotting is basic: it
+broadly reproduces the upstream panels that the test inlists enable. The full
+plotting revamp belongs to v0.4.0 (`DECISIONS #85`).
 
 ### Not in v0.1.0
 
@@ -101,9 +107,41 @@ pull request once #143 and #163 exist.
 | :-- | :-- |
 | STELLA port | In scope, after v0.1.0 unless a test case proves to need it (#172) |
 | The 32 upstream development cases (`star/dev_cases_*`) | Confirmed for after v0.1.0 (#145) |
-| Upstream bugs and enhancements | Deferred, recorded under #169 |
+| Upstream bugs and enhancements | Deferred, recorded under #169 and its continuation trackers (#727) |
+| Migration map, setup converter and extras tooling | v0.2.0 (`DECISIONS #85`) |
+| Python mirrors of Rust functions | v0.4.0 (`DECISIONS #85`) |
+| JAX re-derivation of the engines | v0.5.0 (`DECISIONS #85`) |
+| Full plotting revamp beyond the upstream panels | v0.4.0 (`DECISIONS #85`) |
 | JAX twins of the `star`, `binary` and `astero` engines | Frozen until the Rust engine passes the harness (#166) |
 | Native JAX kernels beyond the existing microphysics | Decided on profiling data (#168) |
+
+## After v0.1.0
+
+Each later release has one focus (`DECISIONS #85`):
+
+| Release | Focus |
+| :-- | :-- |
+| v0.2.0 | Migration contract, before any departure from upstream. (1) A searchable map from every MESA 26.4.1 control, history and profile column, hook and routine to its FlexMESA counterpart in Rust and Python, with the evidence for each entry and, from then on, every difference. (2) A converter from a MESA setup (inlists and their nested includes, column lists, model and photo files, run commands) into a versioned intermediate configuration schema, with a report that gives every input item exactly one status: mapped exactly, mapped with a stated transform, not applicable, unsupported (an error naming its issue), or deprecated upstream. (3) For `run_star_extras.f90` and `run_binary_extras.f90`: a list of the hooks used and the `s%` fields read and written, each mapped to its FlexMESA hook or accessor, and a generated Python or Rust skeleton; nothing is translated silently. (4) A procedure for porting later MESA releases: diff the upstream release, then update the map and converter. Acceptance includes converting every test-suite case and reproducing its results exactly. From v0.2.0 on, every change updates the map and the converter in the same pull request. |
+| v0.3.0 | Unpin from MESA, with the frozen `mesa-26.4.1` engine kept selectable beside the improved `flexmesa` engine (see Run settings): simplify the package, review the code, and improve Rust performance. Departures from upstream are tracked in the map, and kept only when the project lead approves them. The glibc emulation of `DECISIONS #82` is removed and the recycled-buffer exception of `#83` is revisited. |
+| v0.4.0 | Python front end: a modular interface for MESA-style experiments from a notebook or script that reads and writes the v0.2.0 configuration schema, full plotting and inspection, and documentation. |
+| v0.5.0 | JAX: vectorization and automatic differentiation over the engine. |
+
+## Run settings from v0.3.0
+
+From v0.3.0 every run has three settings, shown to the user and recorded in
+every output together with the reason for any automatic choice
+(`DECISIONS #86`):
+
+| Setting | Choices | Default before v0.3.0 | Default from v0.3.0 |
+| :-- | :-- | :-- | :-- |
+| Physics | `mesa-26.4.1`, the engine as it stands at v0.2.0, frozen and kept selectable (crash and build fixes only; a later MESA release becomes a new frozen version); or `flexmesa`, the improved engine | `mesa-26.4.1` (the only one) | `flexmesa` |
+| Arithmetic | `exact` (correctly rounded, bit-identical on all machines) or `fast` (platform arithmetic, validated against `exact` within tolerances stated for each release) | `exact` | `fast` |
+| Backend | `rust`, `jax`, or `auto` | `rust` | `auto` |
+
+`auto` never changes the physics. It chooses JAX only when the configuration
+benefits (derivatives or batches of models) and JAX supports every feature
+the configuration uses, and Rust otherwise. Continuous integration,
+regression baselines and bug reports use `exact`.
 
 ## Changing this file
 

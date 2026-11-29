@@ -2225,6 +2225,12 @@ module = "tooling"
 kind = "invariant"
 
 [[tests]]
+path = "tests/test_extract_stage_steps.py"
+language = "python"
+module = "tooling"
+kind = "invariant"
+
+[[tests]]
 path = "tests/test_extras_profile_columns.py"
 language = "python"
 module = "star"

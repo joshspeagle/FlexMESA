@@ -350,28 +350,39 @@ def test_empty_stage_steps_recorded_with_v9_reason(
     assert (n_wins, n_skip) == (1, 1)
 
 
-def test_twin_studies_override_replaces_three_stage_row_with_two_stars() -> (
-    None
-):
-    ovr = pw.STAGE_STEPS_OVERRIDES["twin_studies"]
-    row = {
-        "stage_steps": [80, 80, 80],
-        "out_txt_sha256": ovr.out_txt_sha256,
-    }
+def test_twin_studies_row_plans_two_stars_without_an_override() -> None:
+    """The committed twin_studies row lists its two stars (#693)."""
+    rows = json.loads(
+        (
+            REPO / "benchmarks" / "history_harness" / "mesa_stage_steps.json"
+        ).read_text(encoding="utf-8")
+    )["cases"]
+    assert "twin_studies" not in pw.STAGE_STEPS_OVERRIDES
+    row = rows["star/twin_studies"]
     assert pw.case_stage_steps("twin_studies", row) == [80, 80]
+
+
+def test_stage_steps_override_applies_only_to_its_recorded_out_txt(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """An override replaces its row while the row's out.txt hash matches."""
+    ovr = pw.StageStepsOverride(
+        stage_steps=(5, 9),
+        out_txt_sha256="a" * 64,
+        source="synthetic out.txt",
+        source_lines=("runtime (minutes), retries, steps  1.0  0  9",),
+    )
+    monkeypatch.setitem(pw.STAGE_STEPS_OVERRIDES, "demo", ovr)
+    row = {"stage_steps": [5, 9, 9], "out_txt_sha256": ovr.out_txt_sha256}
+    assert pw.case_stage_steps("demo", row) == [5, 9]
     assert pw.case_stage_steps("other", {"stage_steps": [5, 9]}) == [5, 9]
-    stale = {"stage_steps": [80, 80, 80], "out_txt_sha256": "0" * 64}
-    try:
-        pw.case_stage_steps("twin_studies", stale)
-    except SystemExit as exc:
-        assert "review the override" in str(exc)
-    else:
-        raise AssertionError("expected SystemExit on a stale out.txt hash")
-    text = pw.render_windows_toml([], [], {}, {"twin_studies": ovr})
-    parsed = pw.tomllib.loads(text)
-    (entry,) = parsed["stage_steps_overrides"]
-    assert entry["stage_steps"] == [80, 80]
-    assert entry["source_lines"].count("terminated evolution: forced_stop") == 2
+    stale = {"stage_steps": [5, 9, 9], "out_txt_sha256": "0" * 64}
+    with pytest.raises(SystemExit, match="review the override"):
+        pw.case_stage_steps("demo", stale)
+    text = pw.render_windows_toml([], [], {}, {"demo": ovr})
+    (entry,) = pw.tomllib.loads(text)["stage_steps_overrides"]
+    assert entry["stage_steps"] == [5, 9]
+    assert entry["source_lines"] == list(ovr.source_lines)
 
 
 def _clock_lines(

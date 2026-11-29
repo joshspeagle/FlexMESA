@@ -136,6 +136,53 @@ def split_stages(text: str) -> tuple[list[int], list[str], list[str]]:
     return steps, codes, reasons
 
 
+_MULTI_RE = re.compile(r"^ read inlist_multi_stars_job\s*$", re.MULTILINE)
+_NUM_STARS_RE = re.compile(r"^ num_stars\s+(\d+)\s*$", re.MULTILINE)
+_BINARY_PHOTO_RE = re.compile(
+    r"^\s*save \S*\bb_[^,\s]+.*\bfor model\s+(\d+)\s*$", re.MULTILINE
+)
+
+
+def run_stages(suite: str, text: str) -> tuple[list[int], list[str]]:
+    """Return the stage steps and codes of one run, by kind of run.
+
+    The rules are those of `scripts/mesa_reference/extract_stage_steps.py`
+    (`#693`). A multi-star run (`star/job/multi_stars_extras.inc`) prints
+    one runtime line per star and then a trailing aggregate line for star
+    `num_stars` again (`multi_stars_extras.inc:105`), which is not a stage. A
+    binary run's runtime line reports star 1's model number
+    (`binary/job/binary_test_suite_extras.inc:126-127`), so its stage step
+    count is the binary model number of the final binary photo
+    (`binary/private/binary_photos.f90:68`).
+
+    Args:
+        suite: `"star"`, `"binary"` or `"astero"`.
+        text: Contents of a stored `out.txt`.
+
+    Returns:
+        `(stage_steps, stage_codes)`, one entry per stage.
+
+    Raises:
+        ValueError: The runtime lines do not have the expected structure.
+    """
+    steps, codes, _ = split_stages(text)
+    if not steps:
+        return steps, codes
+    if suite == "binary":
+        photos = _BINARY_PHOTO_RE.findall(text)
+        if len(steps) != 1 or not photos:
+            raise ValueError("binary run without one runtime and photo line")
+        return [int(photos[-1])], codes
+    found = _NUM_STARS_RE.search(text)
+    if _MULTI_RE.search(text) and found is not None:
+        n = int(found.group(1))
+        if len(steps) != n + 1 or steps[-1] != steps[n - 1]:
+            raise ValueError(f"multi-star run does not have {n} + 1 lines")
+        last_code = codes[-1] or codes[n - 1]
+        return steps[:n], [*codes[: n - 1], last_code]
+    return steps, codes
+
+
 def last_final_message(text: str) -> str:
     """Return the last astero `have reached ...` message of the final stage.
 
@@ -255,7 +302,7 @@ def render_ledger(
         if result_path.is_file():
             status = str(json.loads(result_path.read_text()).get("status", ""))
         text = out.read_text(errors="replace") if out.is_file() else ""
-        steps, codes, _ = split_stages(text)
+        steps, codes = run_stages(entry.suite, text)
         case_steps_only = False
         if not steps and result_path.is_file():
             recorded = json.loads(result_path.read_text()).get("steps")

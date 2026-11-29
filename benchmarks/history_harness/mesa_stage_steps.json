@@ -5,6 +5,9 @@
       "stage_retries": [
         0
       ],
+      "stage_retries_continued": [
+        false
+      ],
       "stage_steps": [
         465
       ],
@@ -17,6 +20,9 @@
       "out_txt_sha256": "779cb4d87dac1feaf063becbf5b810a0641bec2c429e8478767a07dac7ad20a6",
       "stage_retries": [
         0
+      ],
+      "stage_retries_continued": [
+        false
       ],
       "stage_steps": [
         465
@@ -31,6 +37,9 @@
       "stage_retries": [
         0
       ],
+      "stage_retries_continued": [
+        false
+      ],
       "stage_steps": [
         737
       ],
@@ -42,6 +51,10 @@
       "stage_retries": [
         0,
         0
+      ],
+      "stage_retries_continued": [
+        false,
+        false
       ],
       "stage_steps": [
         508,
@@ -61,6 +74,16 @@
         0,
         0,
         0
+      ],
+      "stage_retries_continued": [
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false
       ],
       "stage_steps": [
         480,
@@ -83,6 +106,12 @@
         0,
         0
       ],
+      "stage_retries_continued": [
+        false,
+        false,
+        false,
+        false
+      ],
       "stage_steps": [
         481,
         235,
@@ -103,6 +132,15 @@
         0,
         0
       ],
+      "stage_retries_continued": [
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false
+      ],
       "stage_steps": [
         311,
         298,
@@ -122,6 +160,9 @@
       "stage_retries": [
         0
       ],
+      "stage_retries_continued": [
+        false
+      ],
       "stage_steps": [
         954
       ],
@@ -135,8 +176,11 @@
       "stage_retries": [
         6
       ],
+      "stage_retries_continued": [
+        false
+      ],
       "stage_steps": [
-        888
+        1022
       ],
       "stage_steps_source": "out.txt",
       "termination_codes": []
@@ -145,6 +189,9 @@
       "out_txt_sha256": "d8c9cb83556cc98a717ef8f31d41c6e360965c39bca48a56beab91524f4f184a",
       "stage_retries": [
         0
+      ],
+      "stage_retries_continued": [
+        false
       ],
       "stage_steps": [
         1295
@@ -159,6 +206,9 @@
       "stage_retries": [
         0
       ],
+      "stage_retries_continued": [
+        false
+      ],
       "stage_steps": [
         231
       ],
@@ -169,6 +219,9 @@
       "out_txt_sha256": "baa8d8527466c85343dbe585bbd180911e8fb7afa880eca7b1b406bca385f159",
       "stage_retries": [
         0
+      ],
+      "stage_retries_continued": [
+        false
       ],
       "stage_steps": [
         259
@@ -183,6 +236,9 @@
       "stage_retries": [
         0
       ],
+      "stage_retries_continued": [
+        false
+      ],
       "stage_steps": [
         889
       ],
@@ -195,6 +251,9 @@
       "out_txt_sha256": "f9bb6435553d5a54daf0490ad42c53c8c04973b2d977dfb8886ebb2389312b4b",
       "stage_retries": [
         6
+      ],
+      "stage_retries_continued": [
+        false
       ],
       "stage_steps": [
         309
@@ -209,6 +268,9 @@
       "stage_retries": [
         1
       ],
+      "stage_retries_continued": [
+        false
+      ],
       "stage_steps": [
         548
       ],
@@ -221,6 +283,9 @@
       "out_txt_sha256": "653759c02b6b6515aaf767abeb0a698c211e2bfc8609ad0a18d26bdb3b3ea556",
       "stage_retries": [
         4
+      ],
+      "stage_retries_continued": [
+        false
       ],
       "stage_steps": [
         393
@@ -235,6 +300,9 @@
       "stage_retries": [
         0
       ],
+      "stage_retries_continued": [
+        false
+      ],
       "stage_steps": [
         219
       ],
@@ -246,6 +314,7 @@
     "star/1.4M_ms_op_mono": {
       "out_txt_sha256": "3a7258c1321606204f76b99cef6700b215f8432c50662ba989f5321be3b1f8a6",
       "stage_retries": [],
+      "stage_retries_continued": [],
       "stage_steps": [],
       "stage_steps_source": "none (run not completed or skipped)",
       "termination_codes": []
@@ -254,6 +323,9 @@
       "out_txt_sha256": "4008c2ebfbad94461b712d88d6047599db444890d84a37c728d623aa7ac4470e",
       "stage_retries": [
         0
+      ],
+      "stage_retries_continued": [
+        false
       ],
       "stage_steps": [
         430
@@ -267,6 +339,9 @@
       "out_txt_sha256": "580e1bdc7d812551a226f5802b95139698799bb9325d3ecf82b9719761330537",
       "stage_retries": [
         26
+      ],
+      "stage_retries_continued": [
+        false
       ],
       "stage_steps": [
         2916
@@ -282,6 +357,11 @@
         0,
         2,
         0
+      ],
+      "stage_retries_continued": [
+        false,
+        false,
+        false
       ],
       "stage_steps": [
         856,
@@ -300,6 +380,9 @@
       "stage_retries": [
         3
       ],
+      "stage_retries_continued": [
+        false
+      ],
       "stage_steps": [
         388
       ],
@@ -312,6 +395,9 @@
       "out_txt_sha256": "2848e005db4cf3a8a0de987493b5f17d25b0e7df2f805c60820e4150a0cdfd6a",
       "stage_retries": [
         3
+      ],
+      "stage_retries_continued": [
+        false
       ],
       "stage_steps": [
         387
@@ -329,6 +415,13 @@
         50,
         2,
         10
+      ],
+      "stage_retries_continued": [
+        false,
+        false,
+        false,
+        false,
+        false
       ],
       "stage_steps": [
         1,
@@ -351,6 +444,9 @@
       "stage_retries": [
         0
       ],
+      "stage_retries_continued": [
+        false
+      ],
       "stage_steps": [
         3380
       ],
@@ -363,6 +459,9 @@
       "out_txt_sha256": "abf8d9566d69477de8fd430faecca1de77a32d39814f796116286836cd83f9d5",
       "stage_retries": [
         23
+      ],
+      "stage_retries_continued": [
+        false
       ],
       "stage_steps": [
         2383
@@ -377,6 +476,9 @@
       "stage_retries": [
         293
       ],
+      "stage_retries_continued": [
+        false
+      ],
       "stage_steps": [
         2744
       ],
@@ -390,6 +492,9 @@
       "stage_retries": [
         4
       ],
+      "stage_retries_continued": [
+        false
+      ],
       "stage_steps": [
         2358
       ],
@@ -400,6 +505,9 @@
       "out_txt_sha256": "2b54cf1de1ba76b99760a3f6892cd1915e521fe331dcb8430fd5ab1259b626ec",
       "stage_retries": [
         14
+      ],
+      "stage_retries_continued": [
+        false
       ],
       "stage_steps": [
         772
@@ -414,6 +522,9 @@
       "stage_retries": [
         8
       ],
+      "stage_retries_continued": [
+        false
+      ],
       "stage_steps": [
         167
       ],
@@ -426,6 +537,9 @@
       "out_txt_sha256": "aa64cfdef53487ea255cfa7c627f1351acc5125fd91eedd8e85f9354e975e4c4",
       "stage_retries": [
         1
+      ],
+      "stage_retries_continued": [
+        false
       ],
       "stage_steps": [
         50
@@ -440,6 +554,9 @@
       "stage_retries": [
         0
       ],
+      "stage_retries_continued": [
+        false
+      ],
       "stage_steps": [
         452
       ],
@@ -452,6 +569,9 @@
       "out_txt_sha256": "28471386b5286ad22e076026ec3843559201ad6ba49969366bedcc87bfaf21c7",
       "stage_retries": [
         0
+      ],
+      "stage_retries_continued": [
+        false
       ],
       "stage_steps": [
         39
@@ -466,6 +586,9 @@
       "stage_retries": [
         2
       ],
+      "stage_retries_continued": [
+        false
+      ],
       "stage_steps": [
         1949
       ],
@@ -479,6 +602,9 @@
       "stage_retries": [
         0
       ],
+      "stage_retries_continued": [
+        false
+      ],
       "stage_steps": [
         2362
       ],
@@ -491,6 +617,9 @@
       "out_txt_sha256": "db1307a1b968325fd016ac798a3d84d741934033b584777c840ff27fd77d69c5",
       "stage_retries": [
         12
+      ],
+      "stage_retries_continued": [
+        false
       ],
       "stage_steps": [
         459
@@ -509,6 +638,14 @@
         3,
         0,
         0
+      ],
+      "stage_retries_continued": [
+        false,
+        false,
+        false,
+        false,
+        false,
+        false
       ],
       "stage_steps": [
         34,
@@ -533,6 +670,9 @@
       "stage_retries": [
         0
       ],
+      "stage_retries_continued": [
+        false
+      ],
       "stage_steps": [
         75
       ],
@@ -545,6 +685,9 @@
       "out_txt_sha256": "81a3e0b172b097070063b67c191d1be229995443d1783ed6c92267db7a63799e",
       "stage_retries": [
         0
+      ],
+      "stage_retries_continued": [
+        false
       ],
       "stage_steps": [
         108
@@ -559,6 +702,9 @@
       "stage_retries": [
         0
       ],
+      "stage_retries_continued": [
+        false
+      ],
       "stage_steps": [
         459
       ],
@@ -571,6 +717,9 @@
       "out_txt_sha256": "df7d4f78cc9ccd6487a41cfe7b7d85673e3d9732cd37a432e96d7358816c722f",
       "stage_retries": [
         0
+      ],
+      "stage_retries_continued": [
+        false
       ],
       "stage_steps": [
         537
@@ -585,6 +734,9 @@
       "stage_retries": [
         0
       ],
+      "stage_retries_continued": [
+        false
+      ],
       "stage_steps": [
         92
       ],
@@ -596,6 +748,7 @@
     "star/custom_colors": {
       "out_txt_sha256": "3c56436e0a961b073a85e5a0972349fc605f5d6104a3ecad62fe1dad0e090c9a",
       "stage_retries": [],
+      "stage_retries_continued": [],
       "stage_steps": [
         683
       ],
@@ -608,6 +761,9 @@
       "out_txt_sha256": "38be5d22ce1b7078854b20f0bc0554673f3f8e37c00a718cec45d687830f7444",
       "stage_retries": [
         0
+      ],
+      "stage_retries_continued": [
+        false
       ],
       "stage_steps": [
         487
@@ -622,6 +778,9 @@
       "stage_retries": [
         0
       ],
+      "stage_retries_continued": [
+        false
+      ],
       "stage_steps": [
         36
       ],
@@ -635,6 +794,9 @@
       "stage_retries": [
         0
       ],
+      "stage_retries_continued": [
+        false
+      ],
       "stage_steps": [
         64
       ],
@@ -647,6 +809,9 @@
       "out_txt_sha256": "5df3a1698a49d86d03d4e60dd2da7e03e8bcba9d2e3177d82f0d1cbea4616ab6",
       "stage_retries": [
         0
+      ],
+      "stage_retries_continued": [
+        false
       ],
       "stage_steps": [
         108
@@ -662,6 +827,11 @@
         0,
         0,
         0
+      ],
+      "stage_retries_continued": [
+        false,
+        false,
+        false
       ],
       "stage_steps": [
         933,
@@ -680,6 +850,9 @@
       "stage_retries": [
         0
       ],
+      "stage_retries_continued": [
+        false
+      ],
       "stage_steps": [
         123
       ],
@@ -692,6 +865,9 @@
       "out_txt_sha256": "8657e40ceb1b79b696540379f9aeb26ec6e1f49dff2dfbb767943a1df753159f",
       "stage_retries": [
         0
+      ],
+      "stage_retries_continued": [
+        false
       ],
       "stage_steps": [
         20
@@ -706,6 +882,9 @@
       "stage_retries": [
         0
       ],
+      "stage_retries_continued": [
+        false
+      ],
       "stage_steps": [
         103
       ],
@@ -718,6 +897,9 @@
       "out_txt_sha256": "797b0c15df35b81d26a96cab64284b49eaafb2870b5586a3f5265c7bd234a835",
       "stage_retries": [
         1
+      ],
+      "stage_retries_continued": [
+        false
       ],
       "stage_steps": [
         1307
@@ -732,6 +914,9 @@
       "stage_retries": [
         1
       ],
+      "stage_retries_continued": [
+        false
+      ],
       "stage_steps": [
         190
       ],
@@ -744,6 +929,9 @@
       "out_txt_sha256": "1c6a62ec5273e17c6fe6ee33b0b2aa9c796c2ee8e375f6f6c71d8cfb3543e949",
       "stage_retries": [
         0
+      ],
+      "stage_retries_continued": [
+        false
       ],
       "stage_steps": [
         490
@@ -758,6 +946,9 @@
       "stage_retries": [
         0
       ],
+      "stage_retries_continued": [
+        false
+      ],
       "stage_steps": [
         188
       ],
@@ -770,6 +961,9 @@
       "out_txt_sha256": "a2e1abac32d4454c297ee3cef7e4936526694a2ce9c1907f6c29e756c3ec98a8",
       "stage_retries": [
         0
+      ],
+      "stage_retries_continued": [
+        false
       ],
       "stage_steps": [
         445
@@ -784,6 +978,9 @@
       "stage_retries": [
         28
       ],
+      "stage_retries_continued": [
+        false
+      ],
       "stage_steps": [
         570
       ],
@@ -796,6 +993,9 @@
       "out_txt_sha256": "8f3f8d98710a94708737023a9ec7d781ae7ba6e781ca1eacb193ecfb4f893c53",
       "stage_retries": [
         0
+      ],
+      "stage_retries_continued": [
+        false
       ],
       "stage_steps": [
         2011
@@ -810,6 +1010,10 @@
       "stage_retries": [
         0,
         0
+      ],
+      "stage_retries_continued": [
+        false,
+        false
       ],
       "stage_steps": [
         84,
@@ -826,6 +1030,9 @@
       "stage_retries": [
         0
       ],
+      "stage_retries_continued": [
+        false
+      ],
       "stage_steps": [
         574
       ],
@@ -839,6 +1046,10 @@
       "stage_retries": [
         0,
         0
+      ],
+      "stage_retries_continued": [
+        false,
+        false
       ],
       "stage_steps": [
         572,
@@ -854,6 +1065,9 @@
       "out_txt_sha256": "5b0630d56e0a83fe9dc398e4101d09b3826adf5af578cde8a01443f96d02d670",
       "stage_retries": [
         0
+      ],
+      "stage_retries_continued": [
+        false
       ],
       "stage_steps": [
         238
@@ -871,6 +1085,13 @@
         3,
         304,
         1
+      ],
+      "stage_retries_continued": [
+        false,
+        false,
+        false,
+        false,
+        false
       ],
       "stage_steps": [
         179,
@@ -893,6 +1114,9 @@
       "stage_retries": [
         0
       ],
+      "stage_retries_continued": [
+        false
+      ],
       "stage_steps": [
         172
       ],
@@ -906,6 +1130,10 @@
       "stage_retries": [
         0,
         0
+      ],
+      "stage_retries_continued": [
+        false,
+        false
       ],
       "stage_steps": [
         78,
@@ -922,6 +1150,9 @@
       "stage_retries": [
         4
       ],
+      "stage_retries_continued": [
+        false
+      ],
       "stage_steps": [
         511
       ],
@@ -935,6 +1166,10 @@
       "stage_retries": [
         0,
         0
+      ],
+      "stage_retries_continued": [
+        false,
+        false
       ],
       "stage_steps": [
         1099,
@@ -953,6 +1188,11 @@
         0,
         1
       ],
+      "stage_retries_continued": [
+        false,
+        false,
+        false
+      ],
       "stage_steps": [
         76,
         22,
@@ -968,6 +1208,7 @@
     "star/make_pre_ccsn_13bvn": {
       "out_txt_sha256": "5d7031489e42c60cfe5385d9e777b6447baa3c4f72a4f584d57189d6f23eee36",
       "stage_retries": [],
+      "stage_retries_continued": [],
       "stage_steps": [],
       "stage_steps_source": "none (run not completed or skipped)",
       "termination_codes": []
@@ -976,6 +1217,9 @@
       "out_txt_sha256": "97dd7a29b11a791ab81879490769086cb1501d3243c174c8263497279dc944c5",
       "stage_retries": [
         0
+      ],
+      "stage_retries_continued": [
+        false
       ],
       "stage_steps": [
         61
@@ -990,6 +1234,9 @@
       "stage_retries": [
         1
       ],
+      "stage_retries_continued": [
+        false
+      ],
       "stage_steps": [
         192
       ],
@@ -1002,6 +1249,9 @@
       "out_txt_sha256": "6cf4679a9663eaf4255adb965783e884a023460150f3db44c754d10dc630fc2d",
       "stage_retries": [
         0
+      ],
+      "stage_retries_continued": [
+        false
       ],
       "stage_steps": [
         196
@@ -1016,6 +1266,9 @@
       "stage_retries": [
         0
       ],
+      "stage_retries_continued": [
+        false
+      ],
       "stage_steps": [
         75
       ],
@@ -1028,6 +1281,9 @@
       "out_txt_sha256": "5af47219b419745171969254696c408882a473da2937eb7fa9b12ec6ddd83d75",
       "stage_retries": [
         26
+      ],
+      "stage_retries_continued": [
+        false
       ],
       "stage_steps": [
         261
@@ -1042,6 +1298,10 @@
       "stage_retries": [
         2,
         2
+      ],
+      "stage_retries_continued": [
+        false,
+        false
       ],
       "stage_steps": [
         119,
@@ -1058,6 +1318,9 @@
       "stage_retries": [
         26
       ],
+      "stage_retries_continued": [
+        false
+      ],
       "stage_steps": [
         546
       ],
@@ -1070,6 +1333,9 @@
       "out_txt_sha256": "fc843121b084f97150bb77b6d28d35cbc5d77d35b8b7af128060e8e9d32d5107",
       "stage_retries": [
         2
+      ],
+      "stage_retries_continued": [
+        false
       ],
       "stage_steps": [
         156
@@ -1084,6 +1350,9 @@
       "stage_retries": [
         13
       ],
+      "stage_retries_continued": [
+        false
+      ],
       "stage_steps": [
         432
       ],
@@ -1097,6 +1366,9 @@
       "stage_retries": [
         214
       ],
+      "stage_retries_continued": [
+        false
+      ],
       "stage_steps": [
         4613
       ],
@@ -1108,6 +1380,7 @@
     "star/radiative_levitation": {
       "out_txt_sha256": "c238126df86b6f1b81eb2db4a81ecd5000af0d2ce26b200d3a49f4ecf0c62735",
       "stage_retries": [],
+      "stage_retries_continued": [],
       "stage_steps": [],
       "stage_steps_source": "none (run not completed or skipped)",
       "termination_codes": []
@@ -1116,6 +1389,9 @@
       "out_txt_sha256": "92737d18e0e5d6c05556441725bedfd02365d23dbefae1b7431f13a03c59c51f",
       "stage_retries": [
         3
+      ],
+      "stage_retries_continued": [
+        false
       ],
       "stage_steps": [
         260
@@ -1130,6 +1406,9 @@
       "stage_retries": [
         0
       ],
+      "stage_retries_continued": [
+        false
+      ],
       "stage_steps": [
         7255
       ],
@@ -1140,6 +1419,9 @@
       "out_txt_sha256": "3ff8c23e7fcf2e2b037b6ca6558619c79971fb74c12e71834fdb63f7f8ccda03",
       "stage_retries": [
         0
+      ],
+      "stage_retries_continued": [
+        false
       ],
       "stage_steps": [
         7318
@@ -1152,6 +1434,9 @@
       "stage_retries": [
         0
       ],
+      "stage_retries_continued": [
+        false
+      ],
       "stage_steps": [
         7266
       ],
@@ -1162,6 +1447,9 @@
       "out_txt_sha256": "8ec9899d45857e59f80e71fa2975a3a48b28f26afa3f13eaea0f82f05288d610",
       "stage_retries": [
         0
+      ],
+      "stage_retries_continued": [
+        false
       ],
       "stage_steps": [
         7973
@@ -1174,6 +1462,9 @@
       "stage_retries": [
         0
       ],
+      "stage_retries_continued": [
+        false
+      ],
       "stage_steps": [
         7220
       ],
@@ -1185,6 +1476,9 @@
       "stage_retries": [
         0
       ],
+      "stage_retries_continued": [
+        false
+      ],
       "stage_steps": [
         14683
       ],
@@ -1194,6 +1488,7 @@
     "star/rsp_check_2nd_crossing": {
       "out_txt_sha256": "79c1082c76117cde0e7b7225682835b9ea9cd62986706eee7e3d24e0b18eaf47",
       "stage_retries": [],
+      "stage_retries_continued": [],
       "stage_steps": [],
       "stage_steps_source": "none (run not completed or skipped)",
       "termination_codes": []
@@ -1202,6 +1497,9 @@
       "out_txt_sha256": "67ee6847647a45ea3b3eacf841ff25fc0091379641117fed0b86629e94d0f9d9",
       "stage_retries": [
         0
+      ],
+      "stage_retries_continued": [
+        false
       ],
       "stage_steps": [
         6215
@@ -1214,6 +1512,10 @@
       "stage_retries": [
         0,
         0
+      ],
+      "stage_retries_continued": [
+        false,
+        false
       ],
       "stage_steps": [
         50,
@@ -1229,6 +1531,9 @@
       "stage_retries": [
         0
       ],
+      "stage_retries_continued": [
+        false
+      ],
       "stage_steps": [
         293
       ],
@@ -1242,6 +1547,9 @@
       "stage_retries": [
         0
       ],
+      "stage_retries_continued": [
+        false
+      ],
       "stage_steps": [
         953
       ],
@@ -1252,6 +1560,9 @@
       "out_txt_sha256": "01a984bb5e805d30de853680c37eaa380c8a410d4dff18795e7d0f56c3af634f",
       "stage_retries": [
         1
+      ],
+      "stage_retries_continued": [
+        false
       ],
       "stage_steps": [
         9
@@ -1266,6 +1577,9 @@
       "stage_retries": [
         0
       ],
+      "stage_retries_continued": [
+        false
+      ],
       "stage_steps": [
         1496
       ],
@@ -1279,6 +1593,9 @@
       "stage_retries": [
         0
       ],
+      "stage_retries_continued": [
+        false
+      ],
       "stage_steps": [
         50
       ],
@@ -1291,11 +1608,13 @@
       "out_txt_sha256": "2685d48338f5f3e84997203f3e849cd8d48134323d37cbcf1dbbef05da9eebfc",
       "stage_retries": [
         0,
-        0,
         0
       ],
+      "stage_retries_continued": [
+        false,
+        false
+      ],
       "stage_steps": [
-        80,
         80,
         80
       ],
@@ -1308,6 +1627,11 @@
         0,
         0,
         10
+      ],
+      "stage_retries_continued": [
+        false,
+        false,
+        false
       ],
       "stage_steps": [
         1,
@@ -1326,6 +1650,9 @@
       "stage_retries": [
         0
       ],
+      "stage_retries_continued": [
+        false
+      ],
       "stage_steps": [
         89
       ],
@@ -1338,6 +1665,9 @@
       "out_txt_sha256": "9b80a4bc35f833787c60979d13903457b190801fea40a3cc4f862152aedb6f87",
       "stage_retries": [
         28
+      ],
+      "stage_retries_continued": [
+        false
       ],
       "stage_steps": [
         524
@@ -1352,6 +1682,9 @@
       "stage_retries": [
         9
       ],
+      "stage_retries_continued": [
+        false
+      ],
       "stage_steps": [
         668
       ],
@@ -1364,6 +1697,9 @@
       "out_txt_sha256": "77e79ae1cf8fdca521d9b2cb7b795c9476ee6e8b9fdde234e59eadd95f97d636",
       "stage_retries": [
         3
+      ],
+      "stage_retries_continued": [
+        false
       ],
       "stage_steps": [
         219
@@ -1378,6 +1714,9 @@
       "stage_retries": [
         2
       ],
+      "stage_retries_continued": [
+        false
+      ],
       "stage_steps": [
         1559
       ],
@@ -1390,6 +1729,9 @@
       "out_txt_sha256": "7ad2db1d6380ef745f80282b2124ee3db7214e34e8add34f732f3c886cfb3c4e",
       "stage_retries": [
         16
+      ],
+      "stage_retries_continued": [
+        false
       ],
       "stage_steps": [
         1112
@@ -1404,6 +1746,10 @@
       "stage_retries": [
         1,
         19
+      ],
+      "stage_retries_continued": [
+        false,
+        false
       ],
       "stage_steps": [
         11,
@@ -1420,6 +1766,9 @@
       "stage_retries": [
         28
       ],
+      "stage_retries_continued": [
+        false
+      ],
       "stage_steps": [
         829
       ],
@@ -1432,6 +1781,9 @@
       "out_txt_sha256": "aab7bc948ce42070025f680bcc7157509888555e50163b9347c0bbc0192df187",
       "stage_retries": [
         0
+      ],
+      "stage_retries_continued": [
+        false
       ],
       "stage_steps": [
         2477
@@ -1452,7 +1804,7 @@
       "r26.4.1"
     ],
     "mesasdk_version": "x86_64-linux-26.6.1",
-    "rule": "steps of the 'runtime (minutes), retries, steps' line that ends each stage: the model number at the end of the stage",
+    "rule": "steps of the 'runtime (minutes), retries, steps' line that ends each stage: the model number at the end of the stage; a multi-star run drops its trailing aggregate line (star/job/multi_stars_extras.inc:105) and has one stage per star; a binary run uses the binary model number of its final photo (binary/private/binary_photos.f90:68)",
     "script": "scripts/mesa_reference/extract_stage_steps.py",
     "source": "runs/<suite>/<case>/out.txt of the mesa-histories bundle"
   }

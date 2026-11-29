@@ -15,14 +15,6 @@ target_wall_sec = 60
 min_w = 20
 max_w = 300
 
-[[stage_steps_overrides]]
-suite = "star"
-case = "twin_studies"
-stage_steps = [80, 80]
-out_txt_sha256 = "2685d48338f5f3e84997203f3e849cd8d48134323d37cbcf1dbbef05da9eebfc"
-source = "mesa-histories bundle runs/star/twin_studies/out.txt lines 170-177: two forced_stop terminations (one per star), each followed by its runtime line, then a trailing aggregate runtime line that is not a stage"
-source_lines = ["terminated evolution: forced_stop", "runtime (minutes), retries, steps        1.64         0        80", "terminated evolution: forced_stop", "runtime (minutes), retries, steps        1.64         0        80", "runtime (minutes), retries, steps        1.64         0        80"]
-
 [[cases_skipped]]
 suite = "star"
 case = "1.4M_ms_op_mono"

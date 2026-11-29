@@ -131,31 +131,10 @@ class StageStepsOverride:
     source_lines: tuple[str, ...]
 
 
-# twin_studies evolves two stars in one binary run: stages 1 and 2 are the
-# two stars (80 steps each). mesa_stage_steps.json lists a third stage of 80
-# steps because the final aggregate runtime line also matches the stage rule;
-# that row is fixed in #693, so the planner overrides it here.
-STAGE_STEPS_OVERRIDES: dict[str, StageStepsOverride] = {
-    "twin_studies": StageStepsOverride(
-        stage_steps=(80, 80),
-        out_txt_sha256=(
-            "2685d48338f5f3e84997203f3e849cd8d48134323d37cbcf1dbbef05da9eebfc"
-        ),
-        source=(
-            "mesa-histories bundle runs/star/twin_studies/out.txt lines "
-            "170-177: two forced_stop terminations (one per star), each "
-            "followed by its runtime line, then a trailing aggregate runtime "
-            "line that is not a stage"
-        ),
-        source_lines=(
-            "terminated evolution: forced_stop",
-            "runtime (minutes), retries, steps        1.64         0        80",
-            "terminated evolution: forced_stop",
-            "runtime (minutes), retries, steps        1.64         0        80",
-            "runtime (minutes), retries, steps        1.64         0        80",
-        ),
-    ),
-}
+# No row needs an override: twin_studies, which once listed its trailing
+# multi-star aggregate runtime line as a third stage, is recorded as its two
+# stars by scripts/mesa_reference/extract_stage_steps.py since #693.
+STAGE_STEPS_OVERRIDES: dict[str, StageStepsOverride] = {}
 
 
 def case_stage_steps(case: str, row: dict[str, Any]) -> list[int]:

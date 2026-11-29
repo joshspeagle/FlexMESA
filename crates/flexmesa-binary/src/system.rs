@@ -215,10 +215,12 @@ pub struct BinarySystem {
     /// `binary_pick_next_timestep` as `star_mass - he_core_mass` for the
     /// donor and, with a star companion, the accretor
     /// (`binary/private/binary_timestep.f90:123-126`).
+    #[serde(default)]
     pub env_by_star: [f64; 2],
     /// `[env_old(1), env_old(2)]`: `env` of the last accepted step, stored by
     /// `binary_finish_step` (`binary/private/binary_evolve.f90:530-531`); zero
     /// before the first step (`binarydata_init`).
+    #[serde(default)]
     pub env_old_by_star: [f64; 2],
     /// `[implicit_function_lo, implicit_function_hi]` of the implicit mass
     /// transfer solver (`binary/public/binary_data.inc:160`). Upstream sets

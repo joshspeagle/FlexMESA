@@ -13,7 +13,8 @@ use std::path::{Path, PathBuf};
 use flexmesa_eos::EosConfig;
 use flexmesa_kap::{KapCoOption, KapConfig, KapLowTOption, KapOption};
 use flexmesa_star::{
-    do_rsp_build_model, read_mod_str, StarControls, StarJobControls,
+    do_rsp_build_model, do_rsp_build_model_with_rng, read_mod_str, MesaRanmar,
+    StarControls, StarJobControls,
 };
 
 fn golden_rsp_dir() -> PathBuf {
@@ -306,5 +307,71 @@ fn test_rsp_build_and_lina_match_all_7_mesa_26_4_1_reference_models() {
         assert!(max_rel_v < 1.0e-8, "{fname}: max_rel_v={max_rel_v:.3e}");
         assert!(max_rel_p < 1.0e-7, "{fname}: max_rel_p={max_rel_p:.3e}");
         assert!(max_abs_g < 1.0e-6, "{fname}: max_abs_g={max_abs_g:.3e}");
+    }
+}
+
+/// A build that fails after drawing random numbers leaves those draws
+/// consumed: upstream's `rand(s)` state lives in `star_info`
+/// (`star/private/star_utils.f90:3507`), `RELAX_ENV` draws from it
+/// (`star/private/rsp_relax_env.f90:1233`), and
+/// `star/test_suite/rsp_check_2nd_crossing/src/run_star_extras.f90:196-200`
+/// goes on to the next `star_do1_rsp_build` after a failure. The build is
+/// made to fail in `do_LINA` (after `RELAX_ENV`) by giving it a regular file
+/// as its log directory; it must leave the generator exactly where the same
+/// build left it when it succeeded, since this configuration draws nothing
+/// after `RELAX_ENV` (no random velocities: `RSP_Avel = RSP_Arnd = 0`).
+#[test]
+fn failed_rsp_build_leaves_relax_env_random_draws_consumed() {
+    // `star/rsp_Cepheid`'s RSP parameters, as in the reference test above;
+    // its RELAX_ENV draws random numbers.
+    let configure = |c: &mut StarControls| {
+        c.rsp_mass = 4.165;
+        c.rsp_teff = 6050.0;
+        c.rsp_l = 1438.8;
+        c.rsp_x = 0.73;
+        c.rsp_z = 0.007;
+    };
+    let build = |log_dir: Option<&Path>, rng: &mut MesaRanmar| {
+        let mut ctrl = StarControls::default();
+        configure(&mut ctrl);
+        ctrl.zbase = ctrl.rsp_z;
+        let kap = a09_kap_config(ctrl.rsp_z);
+        do_rsp_build_model_with_rng(
+            ctrl,
+            base_rsp_job(),
+            EosConfig::default(),
+            kap,
+            log_dir,
+            rng,
+        )
+    };
+
+    let fresh = MesaRanmar::new().pack();
+    let mut rng_ok = MesaRanmar::new();
+    build(None, &mut rng_ok).expect("successful build");
+    let after_ok = rng_ok.pack();
+    assert!(
+        after_ok
+            .iter()
+            .zip(fresh.iter())
+            .any(|(a, b)| a.to_bits() != b.to_bits()),
+        "this configuration must draw random numbers in RELAX_ENV"
+    );
+
+    let not_a_dir = std::env::temp_dir().join(format!(
+        "flexmesa_rsp_rng_failed_build_{}",
+        std::process::id()
+    ));
+    fs::write(&not_a_dir, b"not a directory").expect("write marker file");
+    let mut rng_fail = MesaRanmar::new();
+    let failed = build(Some(&not_a_dir), &mut rng_fail);
+    fs::remove_file(&not_a_dir).expect("remove marker file");
+    assert!(
+        failed.is_err(),
+        "build with a file as log directory must fail"
+    );
+    let after_fail = rng_fail.pack();
+    for (i, (a, b)) in after_fail.iter().zip(after_ok.iter()).enumerate() {
+        assert_eq!(a.to_bits(), b.to_bits(), "generator word {i} differs");
     }
 }

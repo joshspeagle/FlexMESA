@@ -49,19 +49,26 @@ pub fn do_rsp_build_model(
     kap_config: KapConfig,
     log_dir: Option<&Path>,
 ) -> Result<(StarModel, Option<RspLinaOutput>), StarError> {
+    let mut rng = MesaRanmar::new();
     do_rsp_build_model_with_rng(
-        controls, job, eos_config, kap_config, log_dir, None,
+        controls, job, eos_config, kap_config, log_dir, &mut rng,
     )
 }
 
-/// [`do_rsp_build_model`] continuing from the generator state `rng`.
+/// [`do_rsp_build_model`] drawing from, and advancing, the generator `rng`.
 ///
 /// Upstream's random numbers (`rand(s)`, `star/private/star_utils.f90:3507`,
-/// used by `RELAX_ENV` to replace a nonpositive `Et`) live in `star_info`, so
-/// a second `star_do1_rsp_build(s, ierr)` on the same star continues the
-/// sequence (`star/test_suite/rsp_check_2nd_crossing/src/run_star_extras.f90:195`).
-/// Pass the returned model's `aux.rsp.rng` back in to reproduce that;
-/// `None` starts from the initial seed (`init_random`, `star/private/init.f90:773`).
+/// used by `RELAX_ENV` to replace a nonpositive `Et`,
+/// `star/private/rsp_relax_env.f90:1233`, and by the random velocities,
+/// `star/private/rsp.f90:212`) live in `star_info`, so a second
+/// `star_do1_rsp_build(s, ierr)` on the same star continues the sequence
+/// (`star/test_suite/rsp_check_2nd_crossing/src/run_star_extras.f90:195`).
+/// On return `rng` holds the state after every draw this build made, whether
+/// the build succeeded or failed: a failed build's draws stay consumed and
+/// the case goes on to the next build
+/// (`star/test_suite/rsp_check_2nd_crossing/src/run_star_extras.f90:196-200`).
+/// [`MesaRanmar::new`] is the initial seed (`init_random`,
+/// `star/private/init.f90:773`).
 ///
 /// # Errors
 /// As [`do_rsp_build_model`].
@@ -71,7 +78,7 @@ pub fn do_rsp_build_model_with_rng(
     eos_config: EosConfig,
     kap_config: KapConfig,
     log_dir: Option<&Path>,
-    rng_state: Option<MesaRanmar>,
+    rng: &mut MesaRanmar,
 ) -> Result<(StarModel, Option<RspLinaOutput>), StarError> {
     if controls.rsp_mass <= 0.0
         || controls.rsp_l <= 0.0
@@ -115,7 +122,6 @@ pub fn do_rsp_build_model_with_rng(
         &model.job,
         &model.controls,
     )?;
-    let mut rng = rng_state.unwrap_or_else(|| model.aux.rsp.rng.clone());
 
     let mx = model.controls.rsp_mass * dc_init.sunm;
     let l_surf = model.controls.rsp_l * dc_init.sunl;
@@ -132,7 +138,7 @@ pub fn do_rsp_build_model_with_rng(
 
     if model.controls.rsp.relax_initial_model {
         relax_env(
-            &mut model, &chem, &dc, &mut rng, &mut grid, l_surf, th0, te, nzt,
+            &mut model, &chem, &dc, rng, &mut grid, l_surf, th0, te, nzt,
         )?;
     }
 
@@ -212,13 +218,20 @@ pub fn do_rsp_build_model_with_rng(
     model.dt = model.aux.rsp.rsp_dt;
     model.dt_next = model.aux.rsp.rsp_dt;
 
-    model.aux.rsp.rng = rng;
-    finish_build_rsp_model(&mut model, &chem, &dc, &grid, l_surf)?;
-    crate::rsp_driver::rsp_setup_model(&mut model, true, false)?;
-    model.mstar_start = model.mstar;
-    model.mstar_old = model.mstar;
-    model.save_start_values()?;
-    model.lum_start.fill(0.0);
+    model.aux.rsp.rng = rng.clone();
+    let finished = (|| -> Result<(), StarError> {
+        finish_build_rsp_model(&mut model, &chem, &dc, &grid, l_surf)?;
+        crate::rsp_driver::rsp_setup_model(&mut model, true, false)?;
+        model.mstar_start = model.mstar;
+        model.mstar_old = model.mstar;
+        model.save_start_values()?;
+        model.lum_start.fill(0.0);
+        Ok(())
+    })();
+    // Draws made from the star's generator while finishing stay consumed
+    // even if a later step fails.
+    rng.clone_from(&model.aux.rsp.rng);
+    finished?;
 
     Ok((model, lina_opt))
 }

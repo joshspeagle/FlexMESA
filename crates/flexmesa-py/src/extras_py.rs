@@ -65,9 +65,10 @@ pub struct PyRspBuildContext {
     /// Random-number generator state carried from one `eval_lina` build to
     /// the next, as upstream's `s% rand_*` fields carry it between
     /// `star_do1_rsp_build(s, ierr)` calls on one star
-    /// (`star/test_suite/rsp_check_2nd_crossing/src/run_star_extras.f90:195`).
-    /// `None` until the first build, which starts from the initial seed.
-    rsp_rng: std::sync::Mutex<Option<MesaRanmar>>,
+    /// (`star/test_suite/rsp_check_2nd_crossing/src/run_star_extras.f90:195`),
+    /// including the draws of a build that failed (`:196-200`). It starts
+    /// from the initial seed (`init_random`, `star/private/init.f90:773`).
+    rsp_rng: std::sync::Mutex<MesaRanmar>,
 }
 
 impl PyRspBuildContext {
@@ -88,7 +89,7 @@ impl PyRspBuildContext {
         Self {
             bundle: bundle.clone(),
             output_dir,
-            rsp_rng: std::sync::Mutex::new(None),
+            rsp_rng: std::sync::Mutex::new(MesaRanmar::new()),
         }
     }
 }
@@ -206,23 +207,25 @@ impl PyRspBuildContext {
         let eos_cfg = self.bundle.eos_config;
         let kap_cfg = self.bundle.kap_config.clone();
 
-        let rng_in = self
+        let mut rng = self
             .rsp_rng
             .lock()
             .map_err(|_| {
                 PyRuntimeError::new_err("RSP generator lock poisoned")
             })?
             .clone();
-        let (model, lina_opt) = py
-            .detach(|| {
-                do_rsp_build_model_with_rng(
-                    ctrl, job, eos_cfg, kap_cfg, None, rng_in,
-                )
-            })
-            .map_err(to_py_err)?;
+        let built = py.detach(|| {
+            do_rsp_build_model_with_rng(
+                ctrl, job, eos_cfg, kap_cfg, None, &mut rng,
+            )
+        });
+        // Store the advanced state before looking at the result: a failed
+        // build's draws stay consumed, as upstream's `s% rand_*` do
+        // (`star/test_suite/rsp_check_2nd_crossing/src/run_star_extras.f90:196-200`).
         *self.rsp_rng.lock().map_err(|_| {
             PyRuntimeError::new_err("RSP generator lock poisoned")
-        })? = Some(model.aux.rsp.rng.clone());
+        })? = rng;
+        let (_model, lina_opt) = built.map_err(to_py_err)?;
         let lina = lina_opt.ok_or_else(|| {
             PyValueError::new_err("do_LINA returned no linear mode output")
         })?;

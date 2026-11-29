@@ -399,6 +399,12 @@ pub fn dlasy2(
 /// `INFO` (`1` when the swap is rejected because the result would be too
 /// far from upper quasi-triangular). `work` is passed to `DLARFX`, which
 /// references it only for orders above 10 (never here).
+///
+/// # Errors
+///
+/// Propagates [`LapackError`] from `DLANGE` and `DLARFX`. Upstream's calls
+/// cannot fail; these return an error only on a path this port does not
+/// cover, which then stops the solve instead of continuing with a wrong value.
 #[allow(
     clippy::float_cmp,
     clippy::many_single_char_names,
@@ -415,15 +421,15 @@ pub fn dlaexc(
     n1: usize,
     n2: usize,
     work: &mut [f64],
-) -> i32 {
+) -> Result<i32, LapackError> {
     const LDD: usize = 4;
     const LDX: usize = 2;
     const TEN: f64 = 10.0;
     if n == 0 || n1 == 0 || n2 == 0 {
-        return 0;
+        return Ok(0);
     }
     if j1 + n1 > n {
-        return 0;
+        return Ok(0);
     }
     let j2 = j1 + 1;
     let j3 = j1 + 2;
@@ -452,7 +458,7 @@ pub fn dlaexc(
         if wantq {
             drot_in(n, q, ix(1, j1, ldq), 1, ix(1, j2, ldq), 1, cs, sn);
         }
-        return 0;
+        return Ok(0);
     }
 
     // Swapping involves at least one 2 by 2 block (dlaexc.f:225-421).
@@ -461,7 +467,7 @@ pub fn dlaexc(
     let nd = n1 + n2;
     let mut d = [0.0_f64; LDD * 4];
     dlacpy(b'F', nd, nd, &t[ix(j1, j1, ldt)..], ldt, &mut d, LDD);
-    let dnorm = dlange(b'M', nd, nd, &d, LDD).unwrap_or(0.0);
+    let dnorm = dlange(b'M', nd, nd, &d, LDD)?;
     let eps = dlamch::PREC;
     let smlnum = dlamch::SFMIN / eps;
     let thresh = fmax(TEN * eps * dnorm, smlnum);
@@ -497,16 +503,16 @@ pub fn dlaexc(
             }
             u[2] = 1.0;
             let t11 = t[ix(j1, j1, ldt)];
-            let _ = dlarfx(b'L', 3, 3, &u, tau, &mut d, LDD, work);
-            let _ = dlarfx(b'R', 3, 3, &u, tau, &mut d, LDD, work);
+            dlarfx(b'L', 3, 3, &u, tau, &mut d, LDD, work)?;
+            dlarfx(b'R', 3, 3, &u, tau, &mut d, LDD, work)?;
             if fmax(
                 fmax(d[ix(3, 1, LDD)].abs(), d[ix(3, 2, LDD)].abs()),
                 (d[ix(3, 3, LDD)] - t11).abs(),
             ) > thresh
             {
-                return 1;
+                return Ok(1);
             }
-            let _ = dlarfx(
+            dlarfx(
                 b'L',
                 3,
                 n - j1 + 1,
@@ -515,22 +521,13 @@ pub fn dlaexc(
                 &mut t[ix(j1, j1, ldt)..],
                 ldt,
                 work,
-            );
-            let _ = dlarfx(
-                b'R',
-                j2,
-                3,
-                &u,
-                tau,
-                &mut t[ix(1, j1, ldt)..],
-                ldt,
-                work,
-            );
+            )?;
+            dlarfx(b'R', j2, 3, &u, tau, &mut t[ix(1, j1, ldt)..], ldt, work)?;
             t[ix(j3, j1, ldt)] = 0.0;
             t[ix(j3, j2, ldt)] = 0.0;
             t[ix(j3, j3, ldt)] = t11;
             if wantq {
-                let _ = dlarfx(
+                dlarfx(
                     b'R',
                     n,
                     3,
@@ -539,7 +536,7 @@ pub fn dlaexc(
                     &mut q[ix(1, j1, ldq)..],
                     ldq,
                     work,
-                );
+                )?;
             }
         }
         2 => {
@@ -552,26 +549,17 @@ pub fn dlaexc(
             }
             u[0] = 1.0;
             let t33 = t[ix(j3, j3, ldt)];
-            let _ = dlarfx(b'L', 3, 3, &u, tau, &mut d, LDD, work);
-            let _ = dlarfx(b'R', 3, 3, &u, tau, &mut d, LDD, work);
+            dlarfx(b'L', 3, 3, &u, tau, &mut d, LDD, work)?;
+            dlarfx(b'R', 3, 3, &u, tau, &mut d, LDD, work)?;
             if fmax(
                 fmax(d[ix(2, 1, LDD)].abs(), d[ix(3, 1, LDD)].abs()),
                 (d[ix(1, 1, LDD)] - t33).abs(),
             ) > thresh
             {
-                return 1;
+                return Ok(1);
             }
-            let _ = dlarfx(
-                b'R',
-                j3,
-                3,
-                &u,
-                tau,
-                &mut t[ix(1, j1, ldt)..],
-                ldt,
-                work,
-            );
-            let _ = dlarfx(
+            dlarfx(b'R', j3, 3, &u, tau, &mut t[ix(1, j1, ldt)..], ldt, work)?;
+            dlarfx(
                 b'L',
                 3,
                 n - j1,
@@ -580,12 +568,12 @@ pub fn dlaexc(
                 &mut t[ix(j1, j2, ldt)..],
                 ldt,
                 work,
-            );
+            )?;
             t[ix(j1, j1, ldt)] = t33;
             t[ix(j2, j1, ldt)] = 0.0;
             t[ix(j3, j1, ldt)] = 0.0;
             if wantq {
-                let _ = dlarfx(
+                dlarfx(
                     b'R',
                     n,
                     3,
@@ -594,7 +582,7 @@ pub fn dlaexc(
                     &mut q[ix(1, j1, ldq)..],
                     ldq,
                     work,
-                );
+                )?;
             }
         }
         _ => {
@@ -614,28 +602,10 @@ pub fn dlaexc(
                 tau2 = dlarfg(3, &mut lo[0], hi, 1);
             }
             u2[0] = 1.0;
-            let _ = dlarfx(b'L', 3, 4, &u1, tau1, &mut d, LDD, work);
-            let _ = dlarfx(b'R', 4, 3, &u1, tau1, &mut d, LDD, work);
-            let _ = dlarfx(
-                b'L',
-                3,
-                4,
-                &u2,
-                tau2,
-                &mut d[ix(2, 1, LDD)..],
-                LDD,
-                work,
-            );
-            let _ = dlarfx(
-                b'R',
-                4,
-                3,
-                &u2,
-                tau2,
-                &mut d[ix(1, 2, LDD)..],
-                LDD,
-                work,
-            );
+            dlarfx(b'L', 3, 4, &u1, tau1, &mut d, LDD, work)?;
+            dlarfx(b'R', 4, 3, &u1, tau1, &mut d, LDD, work)?;
+            dlarfx(b'L', 3, 4, &u2, tau2, &mut d[ix(2, 1, LDD)..], LDD, work)?;
+            dlarfx(b'R', 4, 3, &u2, tau2, &mut d[ix(1, 2, LDD)..], LDD, work)?;
             if fmax(
                 fmax(
                     fmax(d[ix(3, 1, LDD)].abs(), d[ix(3, 2, LDD)].abs()),
@@ -644,9 +614,9 @@ pub fn dlaexc(
                 d[ix(4, 2, LDD)].abs(),
             ) > thresh
             {
-                return 1;
+                return Ok(1);
             }
-            let _ = dlarfx(
+            dlarfx(
                 b'L',
                 3,
                 n - j1 + 1,
@@ -655,8 +625,8 @@ pub fn dlaexc(
                 &mut t[ix(j1, j1, ldt)..],
                 ldt,
                 work,
-            );
-            let _ = dlarfx(
+            )?;
+            dlarfx(
                 b'R',
                 j4,
                 3,
@@ -665,8 +635,8 @@ pub fn dlaexc(
                 &mut t[ix(1, j1, ldt)..],
                 ldt,
                 work,
-            );
-            let _ = dlarfx(
+            )?;
+            dlarfx(
                 b'L',
                 3,
                 n - j1 + 1,
@@ -675,8 +645,8 @@ pub fn dlaexc(
                 &mut t[ix(j2, j1, ldt)..],
                 ldt,
                 work,
-            );
-            let _ = dlarfx(
+            )?;
+            dlarfx(
                 b'R',
                 j4,
                 3,
@@ -685,13 +655,13 @@ pub fn dlaexc(
                 &mut t[ix(1, j2, ldt)..],
                 ldt,
                 work,
-            );
+            )?;
             t[ix(j3, j1, ldt)] = 0.0;
             t[ix(j3, j2, ldt)] = 0.0;
             t[ix(j4, j1, ldt)] = 0.0;
             t[ix(j4, j2, ldt)] = 0.0;
             if wantq {
-                let _ = dlarfx(
+                dlarfx(
                     b'R',
                     n,
                     3,
@@ -700,8 +670,8 @@ pub fn dlaexc(
                     &mut q[ix(1, j1, ldq)..],
                     ldq,
                     work,
-                );
-                let _ = dlarfx(
+                )?;
+                dlarfx(
                     b'R',
                     n,
                     3,
@@ -710,7 +680,7 @@ pub fn dlaexc(
                     &mut q[ix(1, j2, ldq)..],
                     ldq,
                     work,
-                );
+                )?;
             }
         }
     }
@@ -774,7 +744,7 @@ pub fn dlaexc(
             drot_in(n, q, ix(1, j3, ldq), 1, ix(1, j4, ldq), 1, r.cs, r.sn);
         }
     }
-    0
+    Ok(0)
 }
 
 /// `DTREXC` (`SRC/dtrexc.f:146-425`): reorder the real Schur factorization
@@ -787,7 +757,8 @@ pub fn dlaexc(
 /// # Errors
 ///
 /// [`LapackError::IllegalArgument`] for the invalid arguments upstream
-/// rejects through `XERBLA` (`dtrexc.f:185-203`).
+/// rejects through `XERBLA` (`dtrexc.f:185-203`), and any error of
+/// [`dlaexc`].
 #[allow(clippy::float_cmp, clippy::too_many_lines)]
 pub fn dtrexc(
     compq: u8,
@@ -860,7 +831,7 @@ pub fn dtrexc(
                     nbnext = 2;
                 }
                 info =
-                    dlaexc(wantq, n, t, ldt, q, ldq, here, nbf, nbnext, work);
+                    dlaexc(wantq, n, t, ldt, q, ldq, here, nbf, nbnext, work)?;
                 if info != 0 {
                     ilst = here;
                     return Ok((ifst, ilst, info));
@@ -877,16 +848,27 @@ pub fn dtrexc(
                 if here + 3 <= n && t[ix(here + 3, here + 2, ldt)] != 0.0 {
                     nbnext = 2;
                 }
-                info =
-                    dlaexc(wantq, n, t, ldt, q, ldq, here + 1, 1, nbnext, work);
+                info = dlaexc(
+                    wantq,
+                    n,
+                    t,
+                    ldt,
+                    q,
+                    ldq,
+                    here + 1,
+                    1,
+                    nbnext,
+                    work,
+                )?;
                 if info != 0 {
                     ilst = here;
                     return Ok((ifst, ilst, info));
                 }
                 if nbnext == 1 {
                     // Swap two 1 by 1 blocks, no problems possible
-                    info =
-                        dlaexc(wantq, n, t, ldt, q, ldq, here, 1, nbnext, work);
+                    info = dlaexc(
+                        wantq, n, t, ldt, q, ldq, here, 1, nbnext, work,
+                    )?;
                     here += 1;
                 } else {
                     // Recompute NBNEXT in case 2 by 2 split
@@ -897,16 +879,16 @@ pub fn dtrexc(
                         // 2 by 2 Block did not split
                         info = dlaexc(
                             wantq, n, t, ldt, q, ldq, here, 1, nbnext, work,
-                        );
+                        )?;
                         if info != 0 {
                             ilst = here;
                             return Ok((ifst, ilst, info));
                         }
                         here += 2;
                     } else {
-                        // 2 by 2 Block did split
-                        let _ =
-                            dlaexc(wantq, n, t, ldt, q, ldq, here, 1, 1, work);
+                        // 2 by 2 Block did split; the second call's INFO
+                        // overwrites the first, as upstream.
+                        dlaexc(wantq, n, t, ldt, q, ldq, here, 1, 1, work)?;
                         info = dlaexc(
                             wantq,
                             n,
@@ -918,7 +900,7 @@ pub fn dtrexc(
                             1,
                             1,
                             work,
-                        );
+                        )?;
                         here += 2;
                     }
                 }
@@ -947,7 +929,7 @@ pub fn dtrexc(
                     nbnext,
                     nbf,
                     work,
-                );
+                )?;
                 if info != 0 {
                     ilst = here;
                     return Ok((ifst, ilst, info));
@@ -975,15 +957,16 @@ pub fn dtrexc(
                     nbnext,
                     1,
                     work,
-                );
+                )?;
                 if info != 0 {
                     ilst = here;
                     return Ok((ifst, ilst, info));
                 }
                 if nbnext == 1 {
                     // Swap two 1 by 1 blocks, no problems possible
-                    info =
-                        dlaexc(wantq, n, t, ldt, q, ldq, here, nbnext, 1, work);
+                    info = dlaexc(
+                        wantq, n, t, ldt, q, ldq, here, nbnext, 1, work,
+                    )?;
                     here -= 1;
                 } else {
                     // Recompute NBNEXT in case 2 by 2 split
@@ -1003,16 +986,16 @@ pub fn dtrexc(
                             2,
                             1,
                             work,
-                        );
+                        )?;
                         if info != 0 {
                             ilst = here;
                             return Ok((ifst, ilst, info));
                         }
                         here -= 2;
                     } else {
-                        // 2 by 2 Block did split
-                        let _ =
-                            dlaexc(wantq, n, t, ldt, q, ldq, here, 1, 1, work);
+                        // 2 by 2 Block did split; the second call's INFO
+                        // overwrites the first, as upstream.
+                        dlaexc(wantq, n, t, ldt, q, ldq, here, 1, 1, work)?;
                         info = dlaexc(
                             wantq,
                             n,
@@ -1024,7 +1007,7 @@ pub fn dtrexc(
                             1,
                             1,
                             work,
-                        );
+                        )?;
                         here -= 2;
                     }
                 }

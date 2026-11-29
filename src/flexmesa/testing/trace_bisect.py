@@ -29,7 +29,17 @@ agrees. The search ends when the two bounds are adjacent, or the differing
 model is the first model of the run. It assumes a difference, once present,
 persists into later models (a later window cannot agree after an earlier one
 differed); a difference that disappears again is reported where it was
-found, not necessarily where it began.
+found, not necessarily where it began. For a binary the first differing
+model is the earliest over both stars.
+
+Windows open at the first crossing of their first model, which is exact only
+while a stage's model numbers never restart. A case whose numbering restarts
+in-process (a relax phase, then the evolve phase) is refused: FlexMESA's dump
+records each drop as a ``RESTART`` record, the harness run (or one scan run)
+carries a dump that records them for the whole run, and a drop inside any
+window's dump also refuses. A FlexMESA run that was stopped or failed
+(timeout, memory limit, worker error) ends the bisect without recording that
+window; a run the engine ended early compares as a missing model.
 
 Every command is printed before it runs. The work directory keeps the
 harness report, the MESA windows, the FlexMESA dumps and a ``state.json`` of
@@ -60,6 +70,7 @@ from flexmesa.testing._bisect_windows import (
     format_result,
     plan_window,
     probe_of,
+    restart_evidence,
 )
 
 __all__ = [
@@ -67,6 +78,7 @@ __all__ = [
     "EXIT_FOUND",
     "EXIT_NEEDS_MESA",
     "EXIT_NO_DIFFERENCE",
+    "EXIT_UNSUPPORTED",
     "STATE_NAME",
     "Bisect",
     "Bounds",
@@ -80,7 +92,14 @@ EXIT_FOUND = 0
 EXIT_FAILED = 1
 EXIT_NEEDS_MESA = 3
 EXIT_NO_DIFFERENCE = 4
+EXIT_UNSUPPORTED = 5
+# Trace outcomes of a run that was stopped or failed, not one the engine
+# ended (harness_runner.TraceRunOutcome.status).
+KILLED_STATUSES = frozenset({"timeout", "oom_killed", "error"})
 STATE_NAME = "state.json"
+SCAN_NAME = "restarts.stepdump"
+# A first model no run reaches: the dump writes only RESTART records.
+_SCAN_FIRST = "1000000000000"
 # Printed in place of the directory options when MESA is not run here.
 _MESA_PLACEHOLDER = (
     "python",
@@ -93,18 +112,66 @@ _MESA_PLACEHOLDER = (
     "<overlay scratch>",
 )
 
-Runner = Callable[[Sequence[str], dict[str, str] | None], int]
+Runner = Callable[[Sequence[str], dict[str, str] | None], tuple[int, str]]
 
 
-def _run_printed(cmd: Sequence[str], env: dict[str, str] | None) -> int:
-    """Prints a command, with its environment additions, and runs it."""
+def _run_printed(
+    cmd: Sequence[str], env: dict[str, str] | None
+) -> tuple[int, str]:
+    """Prints a command, runs it, and echoes and returns its output.
+
+    Args:
+        cmd: The command.
+        env: Environment additions, printed before the command.
+
+    Returns:
+        The exit status and the standard output.
+    """
     extra = ""
     if env:
         extra = " ".join(f"{k}={shlex.quote(v)}" for k, v in env.items())
         extra += " "
     print(f"$ {extra}{shlex.join(cmd)}", flush=True)
     full = None if not env else {**os.environ, **env}
-    return subprocess.run(list(cmd), env=full, check=False).returncode
+    lines: list[str] = []
+    with subprocess.Popen(
+        list(cmd), env=full, stdout=subprocess.PIPE, text=True
+    ) as proc:
+        assert proc.stdout is not None
+        for line in proc.stdout:
+            print(line, end="", flush=True)
+            lines.append(line)
+    return proc.returncode, "".join(lines)
+
+
+def trace_status(stdout: str) -> str | None:
+    """Returns the ``status=`` field of ``flexmesa trace``'s summary line.
+
+    Args:
+        stdout: Output of one ``flexmesa trace`` run.
+
+    Returns:
+        ``ok``, ``timeout``, ``oom_killed``, ``error`` (or another status),
+        or ``None`` when no summary line was printed.
+    """
+    for line in stdout.splitlines():
+        if line.startswith("suite=") and " status=" in line:
+            return line.split(" status=", 1)[1].split()[0]
+    return None
+
+
+class BisectStop(Exception):
+    """Ends a bisect early with an exit status and a message.
+
+    Attributes:
+        code: Exit status.
+        message: Printed reason.
+    """
+
+    def __init__(self, code: int, message: str) -> None:
+        super().__init__(message)
+        self.code = code
+        self.message = message
 
 
 @dataclasses.dataclass
@@ -114,13 +181,21 @@ class Bisect:
     Attributes:
         suite: Suite of the case.
         case: Case name.
-        stage: Stage to bisect.
-        occurrence: Occurrence of the window first model.
+        stage: Stage to bisect. Windows open at the first crossing of their
+            first model, which is exact only without in-process restarts;
+            a case with restarts is refused (see :meth:`probe`).
         work: Work directory.
         flex_cmd: Command prefix running ``flexmesa`` (``python -m
             flexmesa.cli``); ``trace`` and ``harness`` arguments are added.
         flex_env: Environment additions for FlexMESA (``PYTHONPATH``).
         trace_args: Extra ``flexmesa trace`` arguments.
+        run_prefix: Command prefix for the harness and trace runs (a
+            scheduler wrapper).
+        assume_no_restarts: Skip the whole-run restart scan and accept
+            FlexMESA dumps without the ``# restarts: recorded`` header (a
+            build from before ``RESTART`` records), trusting that the case
+            has no in-process restarts. ``RESTART`` records and drops seen
+            in a window's dumps still refuse the case.
         mesa_cmd: Command prefix running ``run_stepdumps.py`` with its
             directory options, or ``None`` when MESA windows are not made
             here (the bisect stops and prints the command).
@@ -134,13 +209,14 @@ class Bisect:
     suite: str
     case: str
     stage: int
-    occurrence: int
     work: pathlib.Path
     flex_cmd: list[str]
     flex_env: dict[str, str]
     trace_args: list[str]
     mesa_cmd: list[str] | None
     roots: list[tuple[pathlib.Path, str]]
+    run_prefix: list[str] = dataclasses.field(default_factory=list)
+    assume_no_restarts: bool = False
     max_window: int = 100
     probe_steps: int = 3
     ignore: frozenset[str] = frozenset()
@@ -163,7 +239,6 @@ class Bisect:
         return {
             "case": f"{self.suite}/{self.case}",
             "stage": self.stage,
-            "occurrence": self.occurrence,
             "flexmesa": self.flex_cmd,
             "flexmesa_env": self.flex_env,
             "trace_args": self.trace_args,
@@ -182,6 +257,7 @@ class Bisect:
         report = self.work / "harness.json"
         if not report.is_file():
             cmd = [
+                *self.run_prefix,
                 *self.flex_cmd,
                 "harness",
                 "run",
@@ -196,10 +272,67 @@ class Bisect:
                 *harness_args,
             ]
             self.work.mkdir(parents=True, exist_ok=True)
-            self.run(cmd, self.flex_env)
+            self.run(cmd, self._scan_env())
             if not report.is_file():
                 return None
         return first_diverging_model(report, self.suite, self.case)
+
+    def _scan_env(self) -> dict[str, str]:
+        """Returns the FlexMESA environment with the restart scan on.
+
+        The dump's window never opens, so it holds only the header and the
+        ``RESTART`` records of every stage of the run.
+        """
+        scan = self.work / SCAN_NAME
+        scan.unlink(missing_ok=True)
+        return {
+            **self.flex_env,
+            "FLEXMESA_STEPDUMP": str(scan),
+            "FLEXMESA_STEPDUMP_FIRST": _SCAN_FIRST,
+            "FLEXMESA_STEPDUMP_STEPS": "1",
+            "FLEXMESA_STEPDUMP_OCCURRENCE": "1",
+            "FLEXMESA_STEPDUMP_STAGE": "0",
+        }
+
+    def scan_restarts(self) -> None:
+        """Refuses the case when FlexMESA's run restarts the stage's numbering.
+
+        The scan comes from the harness run the bisect made, or else from one
+        ``flexmesa trace`` run of the case with the scan on (a full run).
+
+        Raises:
+            BisectStop: When the scan run did not finish, the build does not
+                record restarts, or the stage restarts.
+        """
+        scan = self.work / SCAN_NAME
+        if not scan.is_file():
+            cmd = [
+                *self.run_prefix,
+                *self.flex_cmd,
+                "trace",
+                self.suite,
+                self.case,
+                "--out",
+                str(self.work / "scan"),
+                *self.trace_args,
+            ]
+            self.work.mkdir(parents=True, exist_ok=True)
+            code, stdout = self.run(cmd, self._scan_env())
+            status = trace_status(stdout)
+            if status is None or status in KILLED_STATUSES:
+                scan.unlink(missing_ok=True)
+                raise BisectStop(
+                    EXIT_FAILED,
+                    "error: the FlexMESA restart scan run did not finish "
+                    f"(status {status}, exit {code}); raise --timeout-sec "
+                    "or pass --assume-no-restarts",
+                )
+            if not scan.is_file():
+                raise BisectStop(
+                    EXIT_FAILED,
+                    f"error: the restart scan wrote no {scan} (exit {code})",
+                )
+        self.check_restarts(scan, "FlexMESA scan", flex_side=True)
 
     def _mesa_dump(self, w: Window) -> pathlib.Path:
         return (
@@ -227,7 +360,7 @@ class Bisect:
             "--stage",
             str(w.stage),
             "--occurrence",
-            str(w.occurrence),
+            "1",
             "--first-model",
             str(w.first_model),
             "--steps",
@@ -238,18 +371,27 @@ class Bisect:
             f"{self.suite}/{self.case}",
         ]
 
-    def probe(self, w: Window) -> Probe | None:
+    def probe(self, w: Window) -> Probe:
         """Runs FlexMESA over window ``w`` and compares.
 
         Args:
             w: A window with a MESA dump.
 
         Returns:
-            The probe, or ``None`` when FlexMESA wrote no dump.
+            The probe. A FlexMESA run that the engine ended early (a
+            termination before the window's last model) compares as a
+            ``missing`` difference.
+
+        Raises:
+            BisectStop: When the run was stopped or failed (timeout, memory
+                limit, worker error: its dump may be cut short and decides
+                nothing), wrote no dump, or the case restarts its model
+                numbers in-process.
         """
         assert w.path is not None
         out = self.work / "flex" / w.window_id
         cmd = [
+            *self.run_prefix,
             *self.flex_cmd,
             "trace",
             self.suite,
@@ -261,15 +403,70 @@ class Bisect:
             "--stage",
             str(w.stage),
             "--occurrence",
-            str(w.occurrence),
+            "1",
             *self.trace_args,
         ]
-        status = self.run(cmd, self.flex_env)
+        code, stdout = self.run(cmd, self.flex_env)
+        status = trace_status(stdout)
+        if status is None or status in KILLED_STATUSES:
+            raise BisectStop(
+                EXIT_FAILED,
+                f"error: the FlexMESA run of window {w.window_id} did not "
+                f"finish (status {status}, exit {code}); its dump decides "
+                "nothing. Raise --timeout-sec or --max-rss-gb and run the "
+                "bisect again.",
+            )
         flex = out / "flexmesa.stepdump"
         if not flex.is_file():
-            print(f"error: FlexMESA wrote no dump (exit {status})")
-            return None
+            raise BisectStop(
+                EXIT_FAILED, f"error: FlexMESA wrote no dump (exit {code})"
+            )
+        self.check_restarts(flex, "FlexMESA", flex_side=True)
         return probe_of(w.window_id, w.path, flex, self.ignore)
+
+    def check_restarts(
+        self, path: pathlib.Path, who: str, flex_side: bool = False
+    ) -> None:
+        """Refuses a case whose model numbers restart in-process.
+
+        A window opens at the first crossing of its first model; with a
+        restart (a relax phase, then the evolve phase) that crossing can lie
+        in another phase than the harness compares, so the bisect does not
+        handle such cases.
+
+        Args:
+            path: A step dump.
+            who: ``MESA`` or ``FlexMESA``, for the message.
+            flex_side: The dump is FlexMESA's, which records every restart
+                of the stage (``RESTART``) before and inside the window.
+
+        Raises:
+            BisectStop: With :data:`EXIT_UNSUPPORTED` on a restart, or when
+                a FlexMESA dump does not record restarts and
+                :attr:`assume_no_restarts` is not set.
+        """
+        found = restart_evidence(path, self.stage)
+        if found is not None:
+            raise BisectStop(
+                EXIT_UNSUPPORTED,
+                f"error: {self.suite}/{self.case} stage {self.stage} "
+                f"restarts its model numbers in-process ({who} dump {path}: "
+                f"{found}); flexmesa trace bisect does not support restarted "
+                "numbering. Compare windows by hand with flexmesa trace "
+                "--compare --occurrence (stepdumps/README.md).",
+            )
+        if flex_side and not self.assume_no_restarts:
+            with path.open(encoding="utf-8") as fh:
+                head = [ln for ln in fh if ln.startswith("#")]
+            if "# restarts: recorded\n" not in head:
+                raise BisectStop(
+                    EXIT_UNSUPPORTED,
+                    f"error: the FlexMESA dump {path} does not record "
+                    "restarts (a build before RESTART records), so the "
+                    "bisect cannot tell whether "
+                    f"{self.suite}/{self.case} restarts its model numbers; "
+                    "pass --assume-no-restarts if it does not.",
+                )
 
     def bisect(self, upper: int) -> int:
         """Runs the bisection below the harness's first diverging model.
@@ -281,6 +478,13 @@ class Bisect:
             :data:`EXIT_FOUND`, :data:`EXIT_FAILED`,
             :data:`EXIT_NEEDS_MESA` or :data:`EXIT_NO_DIFFERENCE`.
         """
+        try:
+            return self._bisect(upper)
+        except BisectStop as stop:
+            print(stop.message)
+            return stop.code
+
+    def _bisect(self, upper: int) -> int:
         state = self._state()
         ident = self._identity()
         if state and state.get("identity") != ident:
@@ -289,6 +493,8 @@ class Bisect:
                 f"({state.get('identity')}); use another --work-dir"
             )
             return EXIT_FAILED
+        if not self.assume_no_restarts:
+            self.scan_restarts()
         raw = state.get("probes", {})
         done: dict[str, Probe] = {}
         if isinstance(raw, dict):
@@ -298,7 +504,7 @@ class Bisect:
             self.suite,
             self.case,
             self.stage,
-            self.occurrence,
+            1,
             [*self.roots, (self.work / "mesa", "work")],
         )
         spans: list[tuple[Window, tuple[int, int]]] = []
@@ -307,14 +513,15 @@ class Bisect:
             span = dump_models(w.path)
             if span is None:
                 continue
+            self.check_restarts(w.path, "MESA")
             spans.append((w, span))
             if w.first_model is None:
                 bounds.run_first = span[0]
                 bounds.lo = max(bounds.lo, span[0] - 1)
         by_id = {w.window_id: w for w, _ in spans}
         print(
-            f"bisect {self.suite}/{self.case} stage {self.stage} occurrence "
-            f"{self.occurrence}: models ({bounds.lo}, {bounds.hi}]; "
+            f"bisect {self.suite}/{self.case} stage {self.stage}: models "
+            f"({bounds.lo}, {bounds.hi}]; "
             f"{len(spans)} MESA window(s) on disk"
         )
         for pid in sorted(done, key=lambda p: done[p].first):
@@ -333,7 +540,7 @@ class Bisect:
                 planned = plan_window(
                     bounds,
                     self.stage,
-                    self.occurrence,
+                    1,
                     self.max_window,
                     self.probe_steps,
                 )
@@ -354,12 +561,11 @@ class Bisect:
                 if span is None:
                     print(f"error: MESA wrote no records to {path}")
                     return EXIT_FAILED
+                self.check_restarts(path, "MESA")
                 w = dataclasses.replace(planned, path=path)
                 spans.append((w, span))
                 by_id[w.window_id] = w
             probe = self.probe(w)
-            if probe is None:
-                return EXIT_FAILED
             done[w.window_id] = probe
             bounds.update(probe)
             verdict = (
@@ -394,7 +600,8 @@ def build_parser() -> argparse.ArgumentParser:
             "first differing model is found, 1 on a failed run, 3 when a "
             "MESA window is needed and --mesa-dir is not given (the command "
             "is printed; run it and run the bisect again), 4 when the "
-            "windows up to the harness's model agree."
+            "windows up to the harness's model agree, 5 when the case "
+            "restarts its model numbers in-process (not supported)."
         ),
     )
     p.add_argument("target", help="Case as <suite>/<case>.")
@@ -411,7 +618,15 @@ def build_parser() -> argparse.ArgumentParser:
         "last ./rn stage of a star case (the harness compares the final "
         "stage's history), else 1.",
     )
-    p.add_argument("--occurrence", type=int, default=1)
+    p.add_argument(
+        "--assume-no-restarts",
+        action="store_true",
+        help="Skip the whole-run restart scan and accept FlexMESA dumps "
+        "that do not record restarts (a build from before RESTART records), "
+        "trusting that the case does not restart its model numbers "
+        "in-process. Without it the scan comes from the harness run the "
+        "bisect makes, or else from one extra full FlexMESA run.",
+    )
     src = p.add_mutually_exclusive_group()
     src.add_argument(
         "--first-div-model",
@@ -441,6 +656,21 @@ def build_parser() -> argparse.ArgumentParser:
         default=[],
         help="More directories holding MESA dumps (<suite>/<case>.stepdump "
         "or <window>/<suite>/<case>.stepdump).",
+    )
+    p.add_argument(
+        "--skip-bundle",
+        nargs="*",
+        default=[],
+        choices=("mesa_stepdumps", "mesa_stepdump_windows"),
+        help="Bundles not to search; without this a bundle that is not "
+        "fetched is an error.",
+    )
+    p.add_argument(
+        "--run-prefix",
+        default="",
+        help="Command prefix for the harness and trace runs (a scheduler "
+        "wrapper), split as a shell would. On a shared machine pass the "
+        "same compute reservation the runs need by hand.",
     )
     p.add_argument("--mesa-dir", default=None)
     p.add_argument("--mesasdk-root", default=None)
@@ -496,11 +726,23 @@ def main(argv: list[str]) -> int:
     from flexmesa.testing import case_manifest
 
     data = fetch.resolve_data_dir()
-    roots = [
-        (data / "mesa_stepdumps", "mesa_stepdumps"),
-        (data / "mesa_stepdump_windows", "mesa_stepdump_windows"),
-        *((pathlib.Path(d), "--mesa-dumps") for d in ns.mesa_dumps),
-    ]
+    roots: list[tuple[pathlib.Path, str]] = []
+    for name in ("mesa_stepdumps", "mesa_stepdump_windows"):
+        if name in ns.skip_bundle:
+            continue
+        if not (data / name).is_dir():
+            print(
+                f"error: bundle {name} is not fetched ({data / name}); run "
+                f"'flexmesa data fetch --bundle {name}' or pass "
+                f"--skip-bundle {name}"
+            )
+            return EXIT_FAILED
+        roots.append((data / name, name))
+    for d in ns.mesa_dumps:
+        if not pathlib.Path(d).is_dir():
+            print(f"error: --mesa-dumps {d} is not a directory")
+            return EXIT_FAILED
+        roots.append((pathlib.Path(d), "--mesa-dumps"))
     mesa_cmd: list[str] | None = None
     if ns.mesa_dir is not None:
         script = (
@@ -544,13 +786,14 @@ def main(argv: list[str]) -> int:
         suite=suite,
         case=case,
         stage=stage,
-        occurrence=ns.occurrence,
         work=pathlib.Path(ns.work_dir).resolve(),
         flex_cmd=[ns.python, "-m", "flexmesa.cli"],
         flex_env=flex_env,
         trace_args=trace_args,
         mesa_cmd=mesa_cmd,
         roots=roots,
+        run_prefix=shlex.split(ns.run_prefix),
+        assume_no_restarts=bool(ns.assume_no_restarts),
         max_window=ns.max_window,
         probe_steps=ns.probe_steps,
         ignore=frozenset(ns.ignore),

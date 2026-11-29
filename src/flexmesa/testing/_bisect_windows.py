@@ -157,6 +157,53 @@ def dump_models(path: pathlib.Path) -> tuple[int, int] | None:
     return None if first is None else (first, last)
 
 
+def restart_evidence(
+    path: pathlib.Path, stage: int | None = None
+) -> str | None:
+    """Returns where a dump shows a star's model numbers restarting.
+
+    Two kinds of evidence count, in the first ``RUN`` section holding
+    records: a ``RESTART id model previous stage`` record (FlexMESA writes
+    one for every drop of the numbering within a dumped stage, before or
+    inside the window), and a drop of the model number between consecutive
+    ``CALL`` records of one star (visible in either side's dump, inside the
+    window only).
+
+    Args:
+        path: A ``.stepdump`` file.
+        stage: Count only ``RESTART`` records of this stage (a scan of a
+            whole run); ``None`` counts every one.
+
+    Returns:
+        A description of the first restart, or ``None``.
+    """
+    last: dict[str, int] = {}
+    seen_records = False
+    with path.open(encoding="utf-8") as fh:
+        for line in fh:
+            if line.startswith("RUN"):
+                if seen_records:
+                    break
+                continue
+            if line.startswith("RESTART "):
+                parts = line.split()
+                _, r_star, r_model, r_prev = parts[:4]
+                r_stage = int(parts[4]) if len(parts) > 4 else None
+                if stage is not None and r_stage not in (None, stage):
+                    continue
+                where = "" if r_stage is None else f" in stage {r_stage}"
+                return f"star {r_star} model {r_prev} -> {r_model}{where}"
+            if line.startswith("CALL "):
+                seen_records = True
+                _, star, model_s = line.split(maxsplit=3)[:3]
+                model = int(model_s)
+                prev_m = last.get(star)
+                if prev_m is not None and model < prev_m:
+                    return f"star {star} model {prev_m} -> {model}"
+                last[star] = model
+    return None
+
+
 def window_of_dump(path: pathlib.Path, source: str) -> Window | None:
     """Returns the window a MESA dump holds, from its header.
 
@@ -315,7 +362,7 @@ def probe_of(
         raise ValueError(f"{mesa}: no CALL records")
     a = stepdump_compare.parse_dump(mesa.read_text(encoding="utf-8"))
     b = stepdump_compare.parse_dump(flex.read_text(encoding="utf-8"))
-    div = stepdump_compare.first_divergence(a, b, ignore)
+    div = first_divergence_by_model(a, b, ignore)
     report = stepdump_compare.format_report(a, b, div)
     if ignore:
         report = f"ignored: {', '.join(sorted(ignore))}\n" + report
@@ -324,6 +371,49 @@ def probe_of(
     report += _dt_line(a, b, div.star, div.model_index)
     model = div.mesa_model if div.mesa_model >= 0 else div.flex_model
     return Probe(window_id, span[0], span[1], model, div.model_index, report)
+
+
+def _one_star(
+    dump: stepdump_compare.StepDump, star: int
+) -> stepdump_compare.StepDump:
+    """Returns a copy of ``dump`` holding only the blocks of ``star``."""
+    return dataclasses.replace(
+        dump,
+        blocks={star: dump.blocks[star]} if star in dump.blocks else {},
+    )
+
+
+def first_divergence_by_model(
+    mesa: stepdump_compare.StepDump,
+    flex: stepdump_compare.StepDump,
+    ignore: frozenset[str] = frozenset(),
+) -> stepdump_compare.Divergence | None:
+    """Returns the first difference in model order over every star.
+
+    :func:`stepdump_compare.first_divergence` reports the first difference
+    of the lowest star id first; for a binary the bisect needs the earliest
+    model at which either star differs, so each star is compared on its own
+    and the lowest model wins (the lower star id on a tie).
+
+    Args:
+        mesa: MESA dump.
+        flex: FlexMESA dump.
+        ignore: See :func:`stepdump_compare.first_divergence`.
+
+    Returns:
+        The earliest divergence, or ``None`` when every star agrees.
+    """
+    best: tuple[int, int, stepdump_compare.Divergence] | None = None
+    for star in sorted(set(mesa.blocks) | set(flex.blocks)):
+        div = stepdump_compare.first_divergence(
+            _one_star(mesa, star), _one_star(flex, star), ignore
+        )
+        if div is None:
+            continue
+        model = div.mesa_model if div.mesa_model >= 0 else div.flex_model
+        if best is None or (model, star) < best[:2]:
+            best = (model, star, div)
+    return None if best is None else best[2]
 
 
 def _dt_line(

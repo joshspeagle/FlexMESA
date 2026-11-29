@@ -23,6 +23,16 @@
 //! the driver nothing later is dumped. Without a stage selector the counters
 //! run over the whole trace, as before.
 //!
+//! A `RESTART id model previous stage` record (FlexMESA only; the comparison
+//! skips it) is written whenever a star's model number drops within one
+//! dumped stage, whether or not the window is open, so a reader can tell
+//! that the case restarts its numbering in-process (a relax phase) before or
+//! inside the window; `stage` is the 1-based stage as counted for
+//! `FLEXMESA_STEPDUMP_STAGE`. A window that never opens (a first model past
+//! the run) turns the dump into a scan of the restarts of a whole run. The
+//! header line `# restarts: recorded` marks a dump that writes these
+//! records.
+//!
 //! The dump only reads solver state: it changes no value, branch or order of
 //! arithmetic.
 //!
@@ -60,6 +70,8 @@ struct Selector {
     stage_counted: bool,
     prev_model: [Option<usize>; MAX_IDS],
     crossings: [usize; MAX_IDS],
+    /// Last model number seen per star in the dumped stages, for `RESTART`.
+    last_seen: [Option<usize>; MAX_IDS],
 }
 
 impl Selector {
@@ -101,6 +113,28 @@ impl Selector {
     fn reset_models(&mut self) {
         self.prev_model = [None; MAX_IDS];
         self.crossings = [0; MAX_IDS];
+        self.last_seen = [None; MAX_IDS];
+    }
+
+    /// Forgets the last model numbers seen: each stage is its own process,
+    /// so a stage starting below the previous one's last model is no
+    /// restart.
+    fn forget_seen(&mut self) {
+        self.last_seen = [None; MAX_IDS];
+    }
+
+    /// Returns the previous model number when `model` of star `slot` is a
+    /// drop of the numbering (a restart) within a dumped stage.
+    fn note_restart(&mut self, slot: usize, model: usize) -> Option<usize> {
+        if self.stage_sel > 0 && self.run_count != self.stage_sel {
+            return None;
+        }
+        let prev = self.last_seen[slot];
+        if prev == Some(model) {
+            return None;
+        }
+        self.last_seen[slot] = Some(model);
+        prev.filter(|&p| model < p)
     }
 }
 
@@ -154,6 +188,7 @@ fn dump() -> Option<&'static Mutex<DumpState>> {
         let _ = writeln!(file, "# steps_per_star: {nmax}");
         let _ = writeln!(file, "# occurrence: {occurrence}");
         let _ = writeln!(file, "# stage: {stage_text}");
+        let _ = writeln!(file, "# restarts: recorded");
         let _ = writeln!(file, "RUN");
         Some(Mutex::new(DumpState {
             file,
@@ -167,6 +202,7 @@ fn dump() -> Option<&'static Mutex<DumpState>> {
                 stage_counted: false,
                 prev_model: [None; MAX_IDS],
                 crossings: [0; MAX_IDS],
+                last_seen: [None; MAX_IDS],
             },
             nseen: [0; MAX_IDS],
             last_model: [None; MAX_IDS],
@@ -246,12 +282,22 @@ pub fn record(
         return;
     }
     let slot = id - 1;
-    if st.sel.count_stage() && st.sel.stage_sel > 0 {
+    let new_stage = st.sel.count_stage();
+    if new_stage {
+        st.sel.forget_seen();
+    }
+    if new_stage && st.sel.stage_sel > 0 {
         // A new process: its models are counted afresh.
         st.sel.reset_models();
         st.nseen = [0; MAX_IDS];
         st.last_model = [None; MAX_IDS];
         st.finished = [false; MAX_IDS];
+    }
+    if let Some(prev) = st.sel.note_restart(slot, model) {
+        if !st.done {
+            let stage = st.sel.run_count;
+            let _ = writeln!(st.file, "RESTART {id} {model} {prev} {stage}");
+        }
     }
     if !st.sel.admit(slot, model) {
         return;
@@ -343,7 +389,40 @@ mod tests {
             stage_counted: false,
             prev_model: [None; MAX_IDS],
             crossings: [0; MAX_IDS],
+            last_seen: [None; MAX_IDS],
         }
+    }
+
+    #[test]
+    fn test_note_restart_reports_each_drop_once_and_ignores_repeats() {
+        let mut sel = selector(Some(70), 1, 0);
+        let seen = [1, 2, 2, 84, 1, 1, 2].map(|m| sel.note_restart(0, m));
+        assert_eq!(seen, [None, None, None, None, Some(84), None, None]);
+    }
+
+    #[test]
+    fn test_note_restart_without_stage_selector_ignores_stage_boundaries() {
+        let mut sel = selector(Some(1_000_000), 1, 0);
+        assert!(sel.count_stage());
+        assert_eq!([1, 9].map(|m| sel.note_restart(0, m)), [None, None]);
+        sel.stage_counted = false;
+        assert!(sel.count_stage());
+        sel.forget_seen();
+        let seen = [1, 4, 2].map(|m| sel.note_restart(0, m));
+        assert_eq!(seen, [None, None, Some(4)]);
+        assert_eq!(sel.run_count, 2);
+    }
+
+    #[test]
+    fn test_note_restart_skips_unselected_stages_and_resets_per_process() {
+        let mut sel = selector(None, 1, 2);
+        assert!(sel.count_stage());
+        assert_eq!([5, 1].map(|m| sel.note_restart(0, m)), [None, None]);
+        sel.stage_counted = false;
+        assert!(sel.count_stage());
+        sel.reset_models();
+        let seen = [5, 1].map(|m| sel.note_restart(0, m));
+        assert_eq!(seen, [None, Some(5)]);
     }
 
     #[test]

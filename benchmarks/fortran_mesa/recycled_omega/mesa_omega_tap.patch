@@ -1,0 +1,66 @@
+--- a/star/private/adjust_mesh.f90
++++ b/star/private/adjust_mesh.f90
+@@ -37,7 +37,7 @@
+          use alloc
+          use mesh_functions, only: max_allowed_gvals
+          use mesh_plan, only: do_mesh_plan
+-         use mesh_adjust, only: do_mesh_adjust
++         use mesh_adjust, only: do_mesh_adjust, omtap_realloc, omtap_oldsz, omtap_heldnz, omtap_lastnzold
+          use rates_def, only: i_rate
+          use net_lib, only: clean_up_fractions
+          use utils_lib
+@@ -313,6 +313,25 @@
+             c = prv
+          end if
+ 
++         if (associated(c)) then
++            if (associated(c% omega)) then
++               omtap_oldsz = size(c% omega, dim=1)
++               omtap_heldnz = omtap_lastnzold(s% id)
++               omtap_realloc = merge(1, 0, nz > omtap_oldsz)
++            else
++               omtap_oldsz = -1; omtap_realloc = 3; omtap_heldnz = -1
++            end if
++         else
++            omtap_oldsz = -1; omtap_realloc = 2; omtap_heldnz = -1
++         end if
++         block
++            integer :: uu
++            open(newunit=uu, file='omega_reads_tap.txt', position='append', action='write')
++            write(uu,'(A,1X,I0,1X,I0,1X,I0,1X,I0,1X,I0,1X,I0,1X,L1,1X,L1)') 'RESIZE', s% id, s% model_number, nz, &
++               omtap_oldsz, omtap_realloc, omtap_heldnz, associated(s% binary_other_irot), s% rotation_flag
++            close(uu)
++         end block
++         omtap_lastnzold(s% id) = nz_old
+          prv = s  ! this makes copies of pointers and scalars
+ 
+          if (dbg_remesh .or. dbg) write(*,*) 'call resize_star_info_arrays'
+--- a/star/private/mesh_adjust.f90
++++ b/star/private/mesh_adjust.f90
+@@ -32,6 +32,8 @@
+       private
+       public :: do_mesh_adjust, do_prune_mesh_surface, &
+          set_lnT_for_energy_with_tol, set_lnT_for_energy
++      integer, public :: omtap_realloc = 0, omtap_oldsz = -1, omtap_heldnz = -1
++      integer, public :: omtap_lastnzold(10) = -1
+ 
+       integer, parameter :: nwork = pm_work_size
+ 
+@@ -2095,6 +2097,17 @@
+          end do
+ 
+          s% j_rot(k) = j_tot/dq_sum
++         if ((omtap_realloc /= 0 .or. k > omtap_heldnz) .and. associated(s% binary_other_irot)) then
++!$omp critical (omtap_buf)
++            block
++               integer :: uu
++               open(newunit=uu, file='omega_reads_tap.txt', position='append', action='write')
++               write(uu,'(A,1X,I0,1X,I0,1X,I0,1X,I0,1X,I0,1X,I0,1X,Z16.16)') 'UNSET', s% id, s% model_number, k, nz, &
++                  omtap_oldsz, omtap_realloc*1000 + min(omtap_heldnz,999), transfer(s% omega(k), 0_8)
++               close(uu)
++            end block
++!$omp end critical (omtap_buf)
++         end if
+          r00 = get_r_from_xh(s,k)
+          s% w_div_w_crit_roche(k) = &
+             w_div_w_roche_jrot(r00,s% m(k),s% j_rot(k),s% cgrav(k), &

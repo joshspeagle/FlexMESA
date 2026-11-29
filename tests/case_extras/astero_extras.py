@@ -515,6 +515,16 @@ class AsteroGyreExtras:
         "extras_after_evolve": "extras_after_evolve",
         "extras_check_model": "extras_check_model",
         "get_gyre_frequency_info": "_get_gyre_frequency_info",
+        # Inert: `astero_just_call_my_extras_check_model = .true.`
+        # (`astero/test_suite/astero_gyre/inlist_astero_gyre:4`) makes
+        # `astero_extras_controls` return before its `set_param` loop
+        # (`astero/private/extras_support.f90:969`, `:974-988`) and
+        # `astero_extras_check_model` call only the case's
+        # `extras_check_model`, never `do_astero_extras_check_model` and its
+        # `set_constraint_value` loop
+        # (`astero/private/extras_support.f90:899-901`, `:204-209`).
+        "set_constraint_value": "inert",
+        "set_param": "inert",
     }
 
     # Every snapshot carries a `star_model` handle for GYRE's `set_model`.
@@ -639,6 +649,16 @@ class AsteroAdiplsExtras:
         "extras_check_model": "extras_check_model",
         "get_adipls_frequency_info": "_get_adipls_frequency_info",
         "my_other_adipls_mode_info": "output",
+        # Inert: `astero_just_call_my_extras_check_model = .true.`
+        # (`astero/test_suite/astero_adipls/inlist_astero_adipls:4`) makes
+        # `astero_extras_controls` return before its `set_param` loop
+        # (`astero/private/extras_support.f90:969`, `:974-988`) and
+        # `astero_extras_check_model` call only the case's
+        # `extras_check_model`, never `do_astero_extras_check_model` and its
+        # `set_constraint_value` loop
+        # (`astero/private/extras_support.f90:899-901`, `:204-209`).
+        "set_constraint_value": "inert",
+        "set_param": "inert",
     }
 
     # Every snapshot carries a `star_model` handle for `AsteroAdipls`.
@@ -856,6 +876,16 @@ class SurfaceEffectsExtras:
         "extras_after_evolve": "extras_after_evolve",
         "extras_check_model": "extras_check_model",
         "extras_startup": "extras_startup",
+        # Inert: `astero_just_call_my_extras_check_model = .true.`
+        # (`astero/test_suite/surface_effects/inlist_surface_effects:5`) makes
+        # `astero_extras_controls` return before its `set_param` loop
+        # (`astero/private/extras_support.f90:969`, `:974-988`) and
+        # `astero_extras_check_model` call only the case's
+        # `extras_check_model`, never `do_astero_extras_check_model` and its
+        # `set_constraint_value` loop
+        # (`astero/private/extras_support.f90:899-901`, `:204-209`).
+        "set_constraint_value": "inert",
+        "set_param": "inert",
     }
 
     wants_star_model = True

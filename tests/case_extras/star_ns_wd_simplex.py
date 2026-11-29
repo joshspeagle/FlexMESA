@@ -951,8 +951,17 @@ class SimplexSolarCalibrationStarExtras:
     """
 
     upstream_routines: ClassVar[dict[str, str]] = {
+        # Output: no extra history or profile columns. The `how_many_*`
+        # functions return 0 and the `data_for_*` routines only set
+        # `ierr = 0` (`:131-175` of the `run_star_extras.f90` cited above);
+        # they differ from the template only by omitting its `star_ptr`
+        # lookup.
+        "data_for_extra_history_columns": "output",
+        "data_for_extra_profile_columns": "output",
         "extras_controls": "extras_controls",
         "gradr_grada_mesh_fcn_data": "other_mesh_functions",
+        "how_many_extra_history_columns": "output",
+        "how_many_extra_profile_columns": "output",
         "how_many_mesh_fcns": "other_mesh_functions",
         "set_my_vars": "extras_check_model",
         "will_set_my_param": "inert",

@@ -752,10 +752,11 @@ pub fn read_mod_str_with_dir(
     }
     (model.mstar_old, model.dt_old) = (parsed_mstar_old, parsed_dt_old);
     model.init_model_number = model.model_number as isize;
+    // `s% time = s% star_age*secyer` (`star/private/read_model.f90:305`);
+    // `finish_load_model` then derives `star_age = time/secyer` back from
+    // it (`do_report`, `read_model.f90:198`).
     model.time_sec = model.star_age * flexmesa_const::SECYER;
     model.time_old_sec = model.star_age_old * flexmesa_const::SECYER;
-    model.aux.step_hist.time_sec = model.time_sec;
-    model.aux.step_hist.time_old_sec = model.time_old_sec;
     model.m_center_old = model.m_center;
     model.xmstar_old = model.xmstar;
     model.r_center_old = model.r_center;

@@ -870,8 +870,8 @@ fn test_do_check_limits_all_categories_and_deferred_bugs_264_265() {
 
     // 3. `max_age_in_days` and `max_age_in_seconds` both emit `"max_age"`.
     let mut m_days = base.clone();
-    m_days.aux.step_hist.time_sec = 5.0 * SECDAY;
-    m_days.star_age = m_days.aux.step_hist.time_sec / SECYER;
+    m_days.time_sec = 5.0 * SECDAY;
+    m_days.star_age = m_days.time_sec / SECYER;
     m_days.controls.ts_stop.max_age_in_days = 4.0;
     assert!(matches!(
         do_check_limits(&mut m_days, None, false).expect("days"),
@@ -879,7 +879,7 @@ fn test_do_check_limits_all_categories_and_deferred_bugs_264_265() {
     ));
 
     let mut m_sec = base.clone();
-    m_sec.aux.step_hist.time_sec = 100.0;
+    m_sec.time_sec = 100.0;
     m_sec.star_age = 100.0 / SECYER;
     m_sec.controls.max_age_in_seconds = Some(50.0);
     assert!(matches!(
@@ -1175,8 +1175,8 @@ fn test_when_to_stop_rtol_atol_redo_convergence_and_max_age_graded_approach() {
     //    (`num_adjusted_dt_steps_before_max_age`, `evolve.f90:2089-2142`).
     let mut m_age = zams_model(2.0);
     m_age.star_age = 0.0;
-    m_age.aux.step_hist.time_sec = 0.0;
-    m_age.aux.step_hist.time_old_sec = 0.0;
+    m_age.time_sec = 0.0;
+    m_age.time_old_sec = 0.0;
     m_age.dt = 2.0e4 * SECYER;
     m_age.dt_next = m_age.dt;
     m_age.controls.max_years_for_timestep = 4.0e4;
@@ -1198,7 +1198,7 @@ fn test_when_to_stop_rtol_atol_redo_convergence_and_max_age_graded_approach() {
         m_age.star_age
     );
     assert!(
-        rel_err(m_age.aux.step_hist.time_sec, 1.0e5 * SECYER) < 1.0e-14,
+        rel_err(m_age.time_sec, 1.0e5 * SECYER) < 1.0e-14,
         "time_sec must match exact max_age * SECYER"
     );
 
@@ -1206,8 +1206,8 @@ fn test_when_to_stop_rtol_atol_redo_convergence_and_max_age_graded_approach() {
     //    `max_age_in_seconds = Some(-1.0)` (`evolve.f90:1908-1913`).
     let mut m_days = zams_model(2.0);
     m_days.star_age = 0.0;
-    m_days.aux.step_hist.time_sec = 0.0;
-    m_days.aux.step_hist.time_old_sec = 0.0;
+    m_days.time_sec = 0.0;
+    m_days.time_old_sec = 0.0;
     m_days.dt = 100.0 * SECDAY;
     m_days.dt_next = m_days.dt;
     m_days.controls.max_age = -1.0;

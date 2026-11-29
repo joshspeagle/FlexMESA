@@ -71,6 +71,23 @@ pub fn remove_surface_at_cell_k(
     )
 }
 
+/// The entropy profile that `do_relax_to_star_cut` saves for the entropy
+/// relax, `entropy(:) = s% entropy(k_remove:s% nz)*avo*kerg`
+/// (`star/private/remove_shells.f90:1253-1255`), for the cells from the
+/// 0-based cell `kr` inward (erg g^-1 K^-1, shape `(nz - kr,)`).
+///
+/// Upstream reads `s% entropy` as `do_report` last left it,
+/// `exp(lnS)/(avo*kerg)` in $k_B$ per baryon (`star/private/report.f90:278`;
+/// `do_report` ends every step, `evolve.f90:721`, and `finish_load_model`,
+/// `read_model.f90:198`), whereas `model.entropy` holds the `exp(lnS)` that
+/// `set_vars` stores (`star/private/micro.f90:470`). Both roundings are kept.
+fn saved_entropy_profile(model: &StarModel, kr: usize) -> Vec<f64> {
+    model.ln_s[kr..model.nz]
+        .iter()
+        .map(|&ln_s| flexmesa_math::exp(ln_s) / (AVO * KERG) * AVO * KERG)
+        .collect()
+}
+
 /// `do_relax_to_star_cut` (`star/private/remove_shells.f90:1156-1404`):
 /// relaxes `model` to a model whose outermost cell is the current cell
 /// `k_remove` (1-based), keeping the composition and, with `do_entropy`, the
@@ -80,8 +97,14 @@ pub fn remove_surface_at_cell_k(
 /// `eps_nuc_factor` during the relaxes. The history trace count
 /// (`num_trace_history_values`) is not modeled, and the ZAMS model is built
 /// fresh rather than reloaded into the old arrays, so state that upstream
-/// leaves in place (`star_age`, `dt_next`, the solver counters, the energy
-/// error and heating sums) is carried over by hand.
+/// leaves in place (`dt_next`, the solver counters, the energy error and
+/// heating sums) is carried over by hand. `star_age` is not carried over:
+/// the load's `finish_load_model` derives it from `time = 0` and
+/// `model_number = 0` (`do_report`, `star/private/report.f90:215-223`), each
+/// relax restores the value it found (`restore_stuff`,
+/// `star/private/relax.f90:4245`), and only `time` is restored at the end
+/// (`remove_shells.f90:1386`), so `star_age` is `0` until the next
+/// `do_report`.
 ///
 /// As upstream, the velocity flags are restored afterwards, but
 /// `rotation_flag` and `RTI_flag` are not (`remove_shells.f90:1271-1280,
@@ -127,7 +150,6 @@ pub fn do_relax_to_star_cut(
     let non_nuc_neu_factor = model.controls.non_nuc_neu_factor;
     let net_name = model.job.net_name.clone();
     let time = model.time_sec;
-    let hist_time = model.aux.step_hist.time_sec;
     let model_number = model.model_number;
     let cumulative_energy_error = model.aux.cumulative_energy_error;
     let cumulative_extra_heating = model.aux.step_hist.cumulative_extra_heating;
@@ -142,13 +164,9 @@ pub fn do_relax_to_star_cut(
             xq[j - 1] + (model.dq[kr + j] + model.dq[kr + j - 1]) / q_cut / 2.0,
         );
     }
-    // `xa(:,:) = s% xa(:,k_remove:s% nz)` and `entropy(:) = s% entropy(...)
-    // *avo*kerg` (`remove_shells.f90:1247-1255`).
+    // `xa(:,:) = s% xa(:,k_remove:s% nz)` (`remove_shells.f90:1248`).
     let xa = model.xa[kr * species..nz * species].to_vec();
-    let entropy: Vec<f64> = model.entropy[kr..nz]
-        .iter()
-        .map(|&s| s * AVO * KERG)
-        .collect();
+    let entropy = saved_entropy_profile(model, kr);
     let profile = CompositionProfile {
         num_pts,
         species,
@@ -212,7 +230,6 @@ pub fn do_relax_to_star_cut(
     new.aux.remesh_omega_storage.mark_fresh_load(0, new.nz);
     new.eos_config = model.eos_config;
     new.kap_config = model.kap_config.clone();
-    new.star_age = model.star_age;
     new.star_age_old = model.star_age_old;
     new.total_num_solver_iterations = model.total_num_solver_iterations;
     new.total_num_solver_calls = model.total_num_solver_calls;
@@ -231,15 +248,12 @@ pub fn do_relax_to_star_cut(
     // (`remove_shells.f90:1203-1205`).
     new.model_number = 0;
     new.time_sec = 0.0;
-    new.aux.step_hist.time_sec = 0.0;
     *model = new;
 
     // `change_net(id, .true., net_name)` (`remove_shells.f90:1309-1311`).
     change_model_network_with_adjust(model, &net_name, search_dir, true)?;
     // `load_zams_model` ends in `finish_load_model`.
     prepare_new_model_for_relax(model, extras)?;
-    model.time_sec = 0.0;
-    model.aux.step_hist.time_sec = 0.0;
     model.aux.have_mlt_vc = have_mlt_vc;
 
     if turn_off_energy_sources_and_sinks {
@@ -281,7 +295,6 @@ pub fn do_relax_to_star_cut(
     // `remove_shells.f90:1384-1402`.
     model.doing_first_model_of_run = false;
     model.time_sec = time;
-    model.aux.step_hist.time_sec = hist_time;
     model.model_number = model_number;
     model.aux.cumulative_energy_error = cumulative_energy_error;
     model.aux.step_hist.cumulative_extra_heating = cumulative_extra_heating;
@@ -352,7 +365,6 @@ mod tests {
         model.dt_next = 1.0e3;
         let before = (
             model.model_number,
-            model.star_age,
             model.time_sec,
             model.controls.initial_z,
             model.controls.initial_y,
@@ -385,7 +397,6 @@ mod tests {
         // State restored by `remove_shells.f90:1384-1402` and carried over.
         let after = (
             model.model_number,
-            model.star_age,
             model.time_sec,
             model.controls.initial_z,
             model.controls.initial_y,
@@ -397,10 +408,36 @@ mod tests {
             model.dt_next,
         );
         assert_eq!(before, after);
+        // Only `time` is restored (`remove_shells.f90:1386`): `star_age` is
+        // the `0` the load derived from `time = 0` and `model_number = 0`.
+        assert_eq!(model.star_age.to_bits(), 0.0_f64.to_bits());
         assert!(!model.doing_first_model_of_run);
         assert_eq!(model.generations, 1);
         assert!(model.aux.need_to_setvars);
         assert!(model.aux.relax_entropy.is_none());
+    }
+
+    /// `entropy(:) = s% entropy(k_remove:nz)*avo*kerg` with `s% entropy =
+    /// exp(lnS)/(avo*kerg)` from `do_report` (`remove_shells.f90:1253-1255`,
+    /// `report.f90:278`): the saved target is the cgs entropy `exp(lnS)`
+    /// with upstream's two roundings, not `exp(lnS)*avo*kerg`.
+    #[test]
+    fn saved_entropy_is_report_entropy_times_avo_kerg_in_cgs() {
+        let mut model = graded_zams_model();
+        prepare_new_model_for_relax(&mut model, &mut DefaultStarExtras)
+            .expect("prepare");
+        let kr = 299;
+        let saved = saved_entropy_profile(&model, kr);
+        assert_eq!(saved.len(), model.nz - kr);
+        for (j, &s) in saved.iter().enumerate() {
+            let ln_s = model.ln_s[kr + j];
+            let report = flexmesa_math::exp(ln_s) / (AVO * KERG);
+            assert_eq!(s.to_bits(), (report * AVO * KERG).to_bits(), "{j}");
+            // Within rounding of the cgs `exp(lnS)` that `set_vars` stores.
+            let cgs = flexmesa_math::exp(ln_s);
+            assert!((s - cgs).abs() <= 4.0 * f64::EPSILON * cgs, "{j}");
+            assert_eq!(cgs.to_bits(), model.entropy[kr + j].to_bits(), "{j}");
+        }
     }
 
     #[test]

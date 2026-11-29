@@ -1457,12 +1457,7 @@ struct SavedScalarRelaxState {
     mix_factor: f64,
     do_element_diffusion: bool,
     dt_next: f64,
-    star_age: f64,
-    star_age_old: f64,
     time_sec: f64,
-    time_old_sec: f64,
-    hist_time_sec: f64,
-    hist_time_old_sec: f64,
 }
 
 impl SavedScalarRelaxState {
@@ -1481,24 +1476,16 @@ impl SavedScalarRelaxState {
             mix_factor: model.controls.mix_factor,
             do_element_diffusion: model.controls.do_element_diffusion,
             dt_next: model.dt_next,
-            star_age: model.star_age,
-            star_age_old: model.star_age_old,
             time_sec: model.time_sec,
-            time_old_sec: model.time_old_sec,
-            hist_time_sec: model.aux.step_hist.time_sec,
-            hist_time_old_sec: model.aux.step_hist.time_old_sec,
         };
         model.controls.max_model_number = Some(max_model_number_target);
         model.controls.dxdt_nuc_factor = 0.0;
         model.controls.mix_factor = 0.0;
         model.controls.do_element_diffusion = false;
         model.dt_next = model.dt_next.min(max_dt_years * SECYER);
-        model.star_age = 0.0;
-        model.star_age_old = 0.0;
+        // `time = s% time; s% time = 0d0` (`star/private/relax.f90:1017-1018`):
+        // only `time` is zeroed; `star_age` follows from it at each step.
         model.time_sec = 0.0;
-        model.time_old_sec = 0.0;
-        model.aux.step_hist.time_sec = 0.0;
-        model.aux.step_hist.time_old_sec = 0.0;
         (saved, max_model_number_target)
     }
 
@@ -1508,12 +1495,9 @@ impl SavedScalarRelaxState {
         model.controls.dxdt_nuc_factor = self.dxdt_nuc_factor;
         model.controls.mix_factor = self.mix_factor;
         model.controls.do_element_diffusion = self.do_element_diffusion;
-        model.star_age = self.star_age;
-        model.star_age_old = self.star_age_old;
+        // `s% time = time` (`star/private/relax.f90:1034`); `star_age` is
+        // the one `restore_stuff` put back (`relax.f90:4245`).
         model.time_sec = self.time_sec;
-        model.time_old_sec = self.time_old_sec;
-        model.aux.step_hist.time_sec = self.hist_time_sec;
-        model.aux.step_hist.time_old_sec = self.hist_time_old_sec;
     }
 }
 

@@ -181,7 +181,6 @@ pub fn restore_from_old(model: &mut StarModel) -> Result<(), StarError> {
         model.teff = model.aux.step_hist.teff_old;
     }
     model.mstar_dot = model.aux.step_hist.mstar_dot_old;
-    model.aux.step_hist.time_sec = model.aux.step_hist.time_old_sec;
     let sh = &mut model.aux.step_hist;
     sh.power_h_burn = sh.power_h_burn_old;
     sh.power_he_burn = sh.power_he_burn_old;
@@ -328,7 +327,6 @@ pub fn star_evolve_step_part1(
         )));
     }
 
-    sync_time_sec_from_age(model);
     if model.doing_first_model_of_run {
         model.aux.step_hist.timestep_hold = 0;
     }
@@ -431,7 +429,7 @@ pub fn star_evolve_step_part1(
     snapshot_step_start_extras(model);
     model.aux.okay_to_set_mlt_vc = true;
     model.aux.step_hist.mstar_dot_old = prev_mstar_dot_old;
-    model.aux.step_hist.time_old_sec = model.aux.step_hist.time_sec;
+    model.time_old_sec = model.time_sec;
     model.dt_old = prev_dt_old;
     let rsp2_e_old = if model.controls.rsp2_flag {
         model.aux.step_hist.total_energy_old
@@ -439,7 +437,7 @@ pub fn star_evolve_step_part1(
         0.0
     };
 
-    let pre_step_time_sec = model.aux.step_hist.time_sec;
+    let pre_step_time_sec = model.time_sec;
     let prev_dt_limit_ratio_old = model.dt_limit_ratio_old;
     let prev_rot_boost_old = model.aux.step_hist.rotational_mdot_boost_old;
     let prev_was_in_limit = model.aux.step_hist.was_in_implicit_wind_limit;
@@ -450,7 +448,7 @@ pub fn star_evolve_step_part1(
         rot_boost_old: prev_rot_boost_old,
         was_in_limit: prev_was_in_limit,
         time_sec: pre_step_time_sec,
-        time_old_sec: model.aux.step_hist.time_old_sec,
+        time_old_sec: model.time_old_sec,
         phase_of_evolution: model.aux.step_hist.phase_of_evolution,
         using_revised_max_yr_dt: model.aux.step_hist.using_revised_max_yr_dt,
         revised_max_yr_dt: model.aux.step_hist.revised_max_yr_dt,
@@ -774,11 +772,11 @@ pub fn star_evolve_step_part2(
         if rep.converged && !force_outer_retry {
             set_final_vars_rotation_info(model);
             finish_set_final_vars_mlt_vc(model);
-            model.aux.step_hist.time_old_sec = saved.time_sec;
-            model.aux.step_hist.time_sec = saved.time_sec + dt_try;
+            // `s% time = s% time_old + dt; s% star_age = s% time/secyer`
+            // (`star/private/evolve.f90:567-568`).
             model.time_old_sec = saved.time_sec;
             model.time_sec = saved.time_sec + dt_try;
-            model.star_age = model.aux.step_hist.time_sec / SECYER;
+            model.star_age = model.time_sec / SECYER;
             model.dt = dt_try;
             // Global energy accounting (`star/private/evolve.f90:1079-1590`)
             // runs at the in-step `model_number`; velocity time-centering is
@@ -950,7 +948,7 @@ pub fn star_finalize_terminated_step(
 
 fn check_max_age_reached_reason(model: &StarModel) -> Option<String> {
     let c = &model.controls;
-    let time_sec = model.aux.step_hist.time_sec;
+    let time_sec = model.time_sec;
     if c.max_age > 0.0 && time_sec >= c.max_age * SECYER {
         return Some(String::from("max_age"));
     }
@@ -1052,8 +1050,7 @@ pub(crate) fn star_evolve_step_outcome_checked(
         model.num_retries += retries;
         model.time_sec = model.aux.rsp.time_sec;
         model.star_age = model.aux.rsp.time_sec / SECYER;
-        model.aux.step_hist.time_old_sec = model.aux.rsp.time_old_sec;
-        model.aux.step_hist.time_sec = model.aux.rsp.time_sec;
+        model.time_old_sec = model.aux.rsp.time_old_sec;
         model.dt_next = model.aux.rsp.rsp_dt;
         model.aux.step_hist.dt_next_unclipped = model.dt_next;
         model.dt_old = model.dt;
@@ -1109,8 +1106,6 @@ pub(crate) fn star_evolve_step_outcome_checked(
             check_term,
         ));
     }
-
-    sync_time_sec_from_age(model);
 
     let dt_prev = model.dt;
     let mut dt_next_in = if model.dt_next > 0.0 || model.dt <= 0.0 {
@@ -1207,7 +1202,7 @@ pub(crate) fn star_evolve_step_outcome_checked(
     snapshot_step_start_extras(model);
     model.aux.okay_to_set_mlt_vc = true;
     model.aux.step_hist.mstar_dot_old = prev_mstar_dot_old;
-    model.aux.step_hist.time_old_sec = model.aux.step_hist.time_sec;
+    model.time_old_sec = model.time_sec;
     model.dt_old = prev_dt_old;
     let rsp2_e_old = if model.controls.rsp2_flag {
         model.aux.step_hist.total_energy_old
@@ -1215,7 +1210,7 @@ pub(crate) fn star_evolve_step_outcome_checked(
         0.0
     };
 
-    let pre_step_time_sec = model.aux.step_hist.time_sec;
+    let pre_step_time_sec = model.time_sec;
     let prev_dt_limit_ratio_old = model.dt_limit_ratio_old;
     let prev_rot_boost_old = model.aux.step_hist.rotational_mdot_boost_old;
     let prev_was_in_limit = model.aux.step_hist.was_in_implicit_wind_limit;
@@ -1226,7 +1221,7 @@ pub(crate) fn star_evolve_step_outcome_checked(
         rot_boost_old: prev_rot_boost_old,
         was_in_limit: prev_was_in_limit,
         time_sec: pre_step_time_sec,
-        time_old_sec: model.aux.step_hist.time_old_sec,
+        time_old_sec: model.time_old_sec,
         phase_of_evolution: model.aux.step_hist.phase_of_evolution,
         using_revised_max_yr_dt: model.aux.step_hist.using_revised_max_yr_dt,
         revised_max_yr_dt: model.aux.step_hist.revised_max_yr_dt,
@@ -1468,11 +1463,10 @@ pub(crate) fn star_evolve_step_outcome_checked(
             if rep.converged && !force_outer_retry {
                 set_final_vars_rotation_info(model);
                 finish_set_final_vars_mlt_vc(model);
-                model.aux.step_hist.time_old_sec = pre_step_time_sec;
-                model.aux.step_hist.time_sec = pre_step_time_sec + dt_try;
+                // `star/private/evolve.f90:567-568`.
                 model.time_old_sec = pre_step_time_sec;
                 model.time_sec = pre_step_time_sec + dt_try;
-                model.star_age = model.aux.step_hist.time_sec / SECYER;
+                model.star_age = model.time_sec / SECYER;
                 model.dt = dt_try;
                 // Global energy accounting (`evolve.f90:1079-1590`) runs at
                 // the in-step `model_number`; velocity time-centering is
@@ -2032,22 +2026,8 @@ fn set_step_switches_for_new_step(model: &mut StarModel) {
     crate::tdc_hydro::set_mlt_option_for_new_step(model);
 }
 
-fn sync_time_sec_from_age(model: &mut StarModel) {
-    let expected = model.star_age * SECYER;
-    let cur = model.aux.step_hist.time_sec;
-    let tol = 1.0e-12 * model.star_age.abs().max(1.0);
-    if (cur == 0.0 && model.star_age != 0.0)
-        || ((cur / SECYER) - model.star_age).abs() > tol
-    {
-        model.aux.step_hist.time_sec = expected;
-        model.aux.step_hist.time_old_sec = expected;
-    }
-    model.time_sec = model.aux.step_hist.time_sec;
-    model.time_old_sec = model.aux.step_hist.time_old_sec;
-}
-
 fn is_at_or_past_max_age(model: &StarModel) -> bool {
-    let time_sec = model.aux.step_hist.time_sec;
+    let time_sec = model.time_sec;
     let ts = &model.controls.ts_stop;
     (model.controls.max_age > 0.0
         && time_sec >= model.controls.max_age * SECYER)
@@ -2122,8 +2102,6 @@ fn restore_attempt_state(
     model.dt_limit_ratio_old = saved.dt_limit_ratio_old;
     model.aux.step_hist.rotational_mdot_boost_old = saved.rot_boost_old;
     model.aux.step_hist.was_in_implicit_wind_limit = saved.was_in_limit;
-    model.aux.step_hist.time_sec = saved.time_sec;
-    model.aux.step_hist.time_old_sec = saved.time_old_sec;
     model.time_sec = saved.time_sec;
     model.time_old_sec = saved.time_old_sec;
     model.aux.step_hist.phase_of_evolution = saved.phase_of_evolution;
@@ -2350,7 +2328,7 @@ fn finalize_accepted_step(
 /// Applies `pick_next_timestep` `max_age` clipping and graded timestep approach
 /// (`star/private/evolve.f90:2079-2143`).
 fn apply_max_age_to_dt_next(model: &mut StarModel, dt_next: &mut f64) {
-    let time_sec = model.aux.step_hist.time_sec;
+    let time_sec = model.time_sec;
     let max_age = model.controls.max_age;
     let max_days = model.controls.ts_stop.max_age_in_days;
     let max_sec = model.controls.max_age_in_seconds;
@@ -2480,7 +2458,6 @@ pub fn star_evolve(
 ) -> Result<Vec<EvolveStepReport>, StarError> {
     let mut reports = Vec::with_capacity(max_steps);
     for _ in 0..max_steps {
-        sync_time_sec_from_age(model);
         if let Some(max_mod) = model.controls.max_model_number {
             if model.model_number >= max_mod {
                 break;

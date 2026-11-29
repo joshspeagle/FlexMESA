@@ -89,9 +89,11 @@ fn load_saved_mod(
 /// `set_dm_bar`) come from `sync_mesh_and_pack`, and the scratch/aux vectors
 /// at `read_model.f90:133-145, 157-159` are reset explicitly below before
 /// `set_vars` so both fresh loads and `do_remove_center` start cleanly.
-/// Upstream's `s% total_angular_momentum` (`:170`) and `do_report` (`:197`) are derived
-/// quantities that FlexMESA evaluates on demand from the model arrays
-/// (`report_utils`), so no stored state corresponds to them.
+/// Upstream's `s% total_angular_momentum` (`:170`) and most of `do_report`
+/// (`:198`) are derived quantities that FlexMESA evaluates on demand from the
+/// model arrays (`report_utils`); the part of `do_report` that sets stored
+/// state, `star_age = time/secyer` (`star/private/report.f90:215-223`), runs
+/// at the end ([`crate::evolve_support::do_report_age`]).
 ///
 /// # Errors
 /// Returns [`StarError::InvalidInput`] on paths whose callees are not ported
@@ -201,6 +203,8 @@ pub(crate) fn finish_load_model(
     if model.controls.calculate_brunt_n2 {
         crate::hydro_brunt_surf::do_brunt_n2(model)?;
     }
+    // `call do_report(s, ierr)` (`read_model.f90:198`).
+    crate::evolve_support::do_report_age(model);
     Ok(())
 }
 
@@ -213,8 +217,6 @@ pub(crate) fn prepare_new_model_for_relax(
     extras: &mut dyn StarExtras,
 ) -> Result<(), StarError> {
     model.layout = VarLayout::from_controls(model.species, &model.controls);
-    model.time_sec = model.star_age * SECYER;
-    model.time_old_sec = model.star_age_old * SECYER;
     model.init_model_number = model.model_number as isize;
     model.doing_first_model_of_run = true;
     model.sync_mesh_and_pack()?;
@@ -227,6 +229,8 @@ pub(crate) fn prepare_new_model_for_relax(
     let set_vars_result = set_hydro_vars(model, false, false);
     model.aux.doing_finish_load_model = false;
     set_vars_result?;
+    // `finish_load_model` ends in `do_report` (`read_model.f90:198`).
+    crate::evolve_support::do_report_age(model);
     model.save_start_values()?;
     model.save_old_values();
     model.m_center_old = model.m_center;
@@ -843,12 +847,14 @@ fn init_or_update_model_impl(
     if job.set_tau_factor || (job.set_initial_tau_factor && !restart) {
         model.controls.tau_factor = job.set_to_this_tau_factor;
     }
+    // `star_set_age` (`star/job/run_star_support.f90:1961-1964`):
+    // `s% time = age*secyer; s% star_age = age`
+    // (`star/private/evolve.f90:2399-2400`).
     if job.set_initial_age && !restart {
+        model.time_sec = job.initial_age * SECYER;
         model.star_age = job.initial_age;
         model.star_age_old = job.initial_age;
     }
-    model.time_sec = model.star_age * SECYER;
-    model.time_old_sec = model.star_age_old * SECYER;
     if job.set_initial_model_number && !restart {
         model.model_number = job.initial_model_number;
         model.init_model_number = model.model_number as isize;
@@ -1290,7 +1296,7 @@ fn init_or_update_model_impl(
         let (e0, _) = crate::rsp_driver::rsp_total_energy_integrals(&mut model);
         model.aux.total_energy = e0;
         model.aux.rsp.total_energy_old = e0;
-        model.aux.rsp.time_sec = model.star_age * SECYER;
+        model.aux.rsp.time_sec = model.time_sec;
         model.aux.rsp.time_old_sec = model.aux.rsp.time_sec;
     }
     model.save_start_values()?;

@@ -323,9 +323,10 @@ fn mod_io_roundtrips_dt_and_validates_lnpgas_and_previous_model() {
     .expect("read .mod with previous model override");
     assert_eq!(loaded.dt.to_bits(), 4.321e9_f64.to_bits());
     assert_eq!(loaded.dt_next.to_bits(), 6.543e9_f64.to_bits());
+    // `s% time = s% star_age*secyer` (`star/private/read_model.f90:305`).
     assert_eq!(
-        loaded.aux.step_hist.time_sec.to_bits(),
-        loaded.time_sec.to_bits()
+        loaded.time_sec.to_bits(),
+        (loaded.star_age * SECYER).to_bits()
     );
 
     // 3. A first-generation model has no previous model to write: upstream's

@@ -1334,7 +1334,7 @@ fn build_star_snapshot<'py>(
     d.set_item("model_number", model.model_number)?;
     d.set_item("star_age", model.star_age)?;
     d.set_item("star_age_old", model.star_age_old)?;
-    d.set_item("time", model.star_age * SECYER)?;
+    d.set_item("time", model.time_sec)?;
     d.set_item("dt", model.dt)?;
     d.set_item("dt_next", model.dt_next)?;
     d.set_item("mstar", model.mstar)?;

@@ -1568,7 +1568,8 @@ fn format_star_profile_parts_with_extras_impl(
     hdr.push(("power_neu", format_mesa_dbl(ctx.powers.power_neutrinos)));
     hdr.push(("burn_min1", format_mesa_dbl(o.burn_min1)));
     hdr.push(("burn_min2", format_mesa_dbl(o.burn_min2)));
-    hdr.push(("time_seconds", format_mesa_dbl(star_age * SECYER)));
+    // `s% time` (`star/private/profile.f90:574`).
+    hdr.push(("time_seconds", format_mesa_dbl(model.time_sec)));
     hdr.push((
         "version_number",
         format_mesa_header_str(MESA_REF_VERSION_NUMBER),

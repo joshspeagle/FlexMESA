@@ -643,15 +643,14 @@ fn test_verify_photo_restart_parity_succeeds_after_max_age_termination() {
     // in `prepare_for_new_step`).
     let mut at_max_days = base.clone();
     at_max_days.controls.ts_stop.max_age_in_days =
-        at_max_days.aux.step_hist.time_sec / flexmesa_const::SECDAY;
+        at_max_days.time_sec / flexmesa_const::SECDAY;
     let (d1, d2) = verify_photo_restart_parity(&at_max_days, 1)
         .expect("photo restart parity must succeed at max_age_in_days");
     assert_eq!(d1, d2);
 
     // 3. Model sitting at `max_age_in_seconds`.
     let mut at_max_secs = base;
-    at_max_secs.controls.max_age_in_seconds =
-        Some(at_max_secs.aux.step_hist.time_sec);
+    at_max_secs.controls.max_age_in_seconds = Some(at_max_secs.time_sec);
     let (s1, s2) = verify_photo_restart_parity(&at_max_secs, 1)
         .expect("photo restart parity must succeed at max_age_in_seconds");
     assert_eq!(s1, s2);

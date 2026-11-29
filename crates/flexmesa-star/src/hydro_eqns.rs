@@ -900,6 +900,13 @@ pub fn assemble_henyey_system(
 
     check_unported_eval_equ_switches(model)?;
     crate::hydro_energy::capture_pvsc_start(model);
+    // `PT_eqns_surf` calls `get_PT_bc_ad`, which calls
+    // `set_Teff_info_for_eqns` and so `get_surf_PT` on every evaluation of
+    // the equations (`star/private/hydro_eqns.f90:770, 838`), with the
+    // current `xa`, `opacity`, `L` and `r`. Values cached from the last
+    // `set_vars` miss changes made after it, such as `relax_composition`'s
+    // `adjust_model` (`star/private/relax.f90:4064-4066, 434-511`).
+    crate::hydro_brunt_surf::eval_surf_bc(model)?;
     do_surf_bc_eqns(model, sys)?;
 
     model.aux.ergs_error.resize(nz, 0.0);

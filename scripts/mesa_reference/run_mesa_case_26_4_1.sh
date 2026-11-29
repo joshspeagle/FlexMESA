@@ -58,6 +58,13 @@ if [ -n "${PULSE_TAP_OBJS:-}" ]; then
     LOAD_EXTRAS1_VAL="$LOAD_EXTRAS1_VAL $PULSE_TAP_OBJS -Wl,--wrap=__pulse_MOD_export_pulse_data"
 fi
 
+# Optional LAPACK DGEEV tap (#807): set DGEEV_TAP_OBJ to the compiled
+# benchmarks/fortran_mesa/lina_dgeev_oracle/dgeev_tap_wrap.c object. It records
+# the arguments and outputs of each DGEEV call (RSP's LINA) in dgeev_tap/.
+if [ -n "${DGEEV_TAP_OBJ:-}" ]; then
+    LOAD_EXTRAS1_VAL="$LOAD_EXTRAS1_VAL $DGEEV_TAP_OBJ -Wl,--wrap=dgeev_"
+fi
+
 if [ -f Makefile ] || [ -f makefile ]; then
     if [ -n "$LOAD_EXTRAS1_VAL" ]; then
         make MESA_DIR="$MESA_DIR" WITH_PGSTAR=no LOAD_EXTRAS1="$LOAD_EXTRAS1_VAL" > mk.log 2>&1

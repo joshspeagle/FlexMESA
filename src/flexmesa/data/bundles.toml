@@ -175,6 +175,21 @@ test_only = true
 description = "MESA 26.4.1 history of every search track (22 tracks) of the 5 astero search cases (#430), thinned like mesa-histories-v1 with MESA's 6-line header; MESA rewrites LOGS/history.data per track, so the run's stored history is only the last track (run1_star linker tap, SDK 26.6.1, gfortran 15.2.0)."
 
 [[bundles]]
+name = "mesa_adipls_captures"
+archive = "mesa-adipls-captures-v1.tar.zst"
+kind = "tar_zst"
+bundle_root = "data"
+target_relpath = "mesa_adipls_captures"
+manifest_file = "bundle_hashes/mesa_adipls_captures.sha256.tsv"
+sentinel_relpaths = ["mesa_adipls_captures/PROVENANCE.json", "mesa_adipls_captures/astero_adipls/a0tap/calls.tsv", "mesa_adipls_captures/surface_effects/a0tap/calls.tsv", "mesa_adipls_captures/example_astero/a0tap/calls.tsv", "mesa_adipls_captures/fast_scan_grid/a0tap/calls.tsv", "mesa_adipls_captures/fast_simplex/a0tap/calls.tsv"]
+archive_sha256 = "02687723ca96b55360526edac0a9e7c19c48a51de441a91423613f547f0b51ac"
+archive_size_bytes = 46614974
+unpacked_sha256 = ""
+unpacked_size_bytes = 122985378
+test_only = true
+description = "MESA 26.4.1 ADIPLS A0 glue-tap captures of 5 astero cases (astero_adipls, surface_effects, example_astero, fast_scan_grid, fast_simplex): per get_modes call the ADIPLS control inputs (calls.tsv), the stored model (call_*.amdl.bin, 1,962 distinct files) and the modes MESA obtained (modes.tsv), 2,165 calls and 27,361 modes in all (write-statement overlay, SDK 26.6.1, gfortran 15.2.0; the taps changed nothing: pulse_tap/modes.tsv are byte-identical to mesa-histories; replayed by the G1 measurement; the A2b parity test reads them only through FLEXMESA_ADIPLS_CAPTURES)."
+
+[[bundles]]
 name = "mesa_pulse_export"
 archive = "mesa-pulse-export-v1.tar.zst"
 kind = "tar_zst"

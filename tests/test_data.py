@@ -262,6 +262,7 @@ def test_bundles_manifest_and_directory_resolution(
         "mesa_pulse_export",
         "mesa_replay",
         "mesa_stepdump_windows",
+        "mesa_adipls_captures",
     }
     on_demand = {b.name for b in bundles if b.on_demand}
     assert on_demand == {"mesa_replay", "mesa_stepdump_windows"}

@@ -1,0 +1,749 @@
+{
+  "provenance": {
+    "generator": "scripts/audit/gyre_adipls_measurement.py",
+    "gyre": {
+      "bundle": "mesa-histories-v1",
+      "date": "2026-11-16T07:17:13-05:00",
+      "mesa_release": "26.4.1",
+      "mesa_git_commit": "c8c202662922a22b3efefa824473ad615c623afd",
+      "mesasdk_version": "x86_64-linux-26.6.1",
+      "compiler": "GNU Fortran (GCC) 15.2.0",
+      "math_backend": "CRMATH (MESASDK_MATH_SLOT=crmath: libcrmath + libcrlibm + math-slots/crmath BLAS/LAPACK)",
+      "omp_num_threads": 4,
+      "modes_tsv_sha256": {
+        "runs/astero/fast_from_file/pulse_tap/modes.tsv": "eb3bfd27d41ffefe020fcc56ee05cb8cacd2e8ba081b233ff48ab8324a660732",
+        "runs/star/gyre_in_mesa_wd/pulse_tap/modes.tsv": "8220103a179d8f23efe874d7345e7526b2d4c703aed8b0e9cff4b4d527b3cc13"
+      },
+      "facts": {
+        "astero/fast_from_file": {
+          "records": 5508,
+          "calls_in_modes_tsv": 702,
+          "records_growth_rate_nonzero": 0,
+          "records_m_nonzero": 0
+        },
+        "star/gyre_in_mesa_wd": {
+          "records": 413,
+          "calls_in_modes_tsv": 52,
+          "records_growth_rate_nonzero": 0,
+          "records_m_nonzero": 0
+        }
+      }
+    },
+    "adipls": {
+      "bundle": "mesa-adipls-captures-v1",
+      "archive_sha256": "02687723ca96b55360526edac0a9e7c19c48a51de441a91423613f547f0b51ac",
+      "mesa_release": "26.4.1",
+      "mesa_git_commit": "c8c202662922a22b3efefa824473ad615c623afd",
+      "mesasdk_version": "x86_64-linux-26.6.1",
+      "compiler": "GNU Fortran (GCC) 15.2.0",
+      "compiler_note": "output of `mesasdk-26.6.1/bin/gfortran --version | head -1` taken after the runs from the same SDK install; the math backend (MESASDK_MATH_SLOT) used by the capture runs was not recorded",
+      "build_recipe": "benchmarks/fortran_mesa/adipls_oracles/build_mesa_overlay.sh",
+      "run_recipe": "benchmarks/fortran_mesa/adipls_oracles/run_mesa_captures.sh <case>",
+      "omp_num_threads": 4,
+      "mesa_skip_optional": "t",
+      "date": "2026-11-28",
+      "cases": {
+        "example_astero": {
+          "calls_tsv_sha256": "15169eecfec51352ac589b450504c79c7a53ca5a90792742789cbab8e57cec88",
+          "modes_tsv_sha256": "5247bbe845cc78f391c00d0f64f7f2c7d018f3f71a12c7e6066687ecd1691b95",
+          "calls_in_calls_tsv": 65,
+          "calls_with_zero_modes": 0
+        },
+        "fast_scan_grid": {
+          "calls_tsv_sha256": "0a07cdce353f542a93c3fc1053e895d17525a80a270f4e02501ddc8188e7961c",
+          "modes_tsv_sha256": "780366d6868bca0235b02579463e1fed1863d70f6e6a28ff64a020c4c597deaf",
+          "calls_in_calls_tsv": 1107,
+          "calls_with_zero_modes": 0
+        },
+        "fast_simplex": {
+          "calls_tsv_sha256": "03d5fde8db165e29c1fdd9fbb7dbf79605a8d6b4064b9833a427de240fddf1c5",
+          "modes_tsv_sha256": "a146dd0059b6edcd3f4060d49cd84623dcb8e00e2986ab36d86b407a98374d19",
+          "calls_in_calls_tsv": 979,
+          "calls_with_zero_modes": 0
+        },
+        "astero_adipls": {
+          "calls_tsv_sha256": "1f4ee739f5e4166ab23f000d4f9363436eb6c514bbc1a3d3d05545bb4e6d943b",
+          "modes_tsv_sha256": "36b2d09b9e703069ab5677d2b596204718ca0cea33177c3605628139ea00e9d5",
+          "calls_in_calls_tsv": 10,
+          "calls_with_zero_modes": 0
+        },
+        "surface_effects": {
+          "calls_tsv_sha256": "cc8a0da3c1eb7e65fcbbcfdbf638927bbe03b83d61b652e3fb1cec30f44624a6",
+          "modes_tsv_sha256": "77b6e49a5b4ed5e29d000e0963f024e2f8cd5d8dfba4401076686a76815a8ae8",
+          "calls_in_calls_tsv": 4,
+          "calls_with_zero_modes": 0
+        }
+      }
+    },
+    "flexmesa_commit": "c824e1e4fe936c85696970266d00b773f787a5c2",
+    "flexmesa_crates_dirty": true,
+    "require_zero_skips": true
+  },
+  "cases": [
+    {
+      "case": "astero/fast_from_file",
+      "code": "GYRE",
+      "status": "measured",
+      "evals": 590,
+      "calls": 702,
+      "calls_identical": 702,
+      "calls_mode_count_mismatch": 0,
+      "calls_error": 0,
+      "modes_mesa": 5508,
+      "modes_flexmesa": 5508,
+      "first_differing_call": null,
+      "quantities": [
+        {
+          "name": "n_pg",
+          "integer": true,
+          "compared": 5508,
+          "zero_ulp": 5508,
+          "differ": 0,
+          "max_ulp": 0,
+          "median_ulp_of_differing": 0,
+          "first_difference": null
+        },
+        {
+          "name": "n_p",
+          "integer": true,
+          "compared": 5508,
+          "zero_ulp": 5508,
+          "differ": 0,
+          "max_ulp": 0,
+          "median_ulp_of_differing": 0,
+          "first_difference": null
+        },
+        {
+          "name": "n_g",
+          "integer": true,
+          "compared": 5508,
+          "zero_ulp": 5508,
+          "differ": 0,
+          "max_ulp": 0,
+          "median_ulp_of_differing": 0,
+          "first_difference": null
+        },
+        {
+          "name": "freq_uHz",
+          "integer": false,
+          "compared": 5508,
+          "zero_ulp": 5508,
+          "differ": 0,
+          "max_ulp": 0,
+          "median_ulp_of_differing": 0,
+          "first_difference": null
+        },
+        {
+          "name": "freq_Hz",
+          "integer": false,
+          "compared": 5508,
+          "zero_ulp": 5508,
+          "differ": 0,
+          "max_ulp": 0,
+          "median_ulp_of_differing": 0,
+          "first_difference": null
+        },
+        {
+          "name": "inertia",
+          "integer": false,
+          "compared": 5508,
+          "zero_ulp": 5508,
+          "differ": 0,
+          "max_ulp": 0,
+          "median_ulp_of_differing": 0,
+          "first_difference": null
+        },
+        {
+          "name": "growth_rate_rad_s",
+          "integer": false,
+          "compared": 5508,
+          "zero_ulp": 5508,
+          "differ": 0,
+          "max_ulp": 0,
+          "median_ulp_of_differing": 0,
+          "first_difference": null
+        },
+        {
+          "name": "growth_rate_Hz",
+          "integer": false,
+          "compared": 5508,
+          "zero_ulp": 5508,
+          "differ": 0,
+          "max_ulp": 0,
+          "median_ulp_of_differing": 0,
+          "first_difference": null
+        }
+      ]
+    },
+    {
+      "case": "star/gyre_in_mesa_wd",
+      "code": "GYRE",
+      "status": "measured",
+      "evals": 52,
+      "calls": 52,
+      "calls_identical": 52,
+      "calls_mode_count_mismatch": 0,
+      "calls_error": 0,
+      "modes_mesa": 413,
+      "modes_flexmesa": 413,
+      "first_differing_call": null,
+      "quantities": [
+        {
+          "name": "n_pg",
+          "integer": true,
+          "compared": 413,
+          "zero_ulp": 413,
+          "differ": 0,
+          "max_ulp": 0,
+          "median_ulp_of_differing": 0,
+          "first_difference": null
+        },
+        {
+          "name": "n_p",
+          "integer": true,
+          "compared": 413,
+          "zero_ulp": 413,
+          "differ": 0,
+          "max_ulp": 0,
+          "median_ulp_of_differing": 0,
+          "first_difference": null
+        },
+        {
+          "name": "n_g",
+          "integer": true,
+          "compared": 413,
+          "zero_ulp": 413,
+          "differ": 0,
+          "max_ulp": 0,
+          "median_ulp_of_differing": 0,
+          "first_difference": null
+        },
+        {
+          "name": "freq_uHz",
+          "integer": false,
+          "compared": 413,
+          "zero_ulp": 413,
+          "differ": 0,
+          "max_ulp": 0,
+          "median_ulp_of_differing": 0,
+          "first_difference": null
+        },
+        {
+          "name": "freq_Hz",
+          "integer": false,
+          "compared": 413,
+          "zero_ulp": 413,
+          "differ": 0,
+          "max_ulp": 0,
+          "median_ulp_of_differing": 0,
+          "first_difference": null
+        },
+        {
+          "name": "inertia",
+          "integer": false,
+          "compared": 413,
+          "zero_ulp": 413,
+          "differ": 0,
+          "max_ulp": 0,
+          "median_ulp_of_differing": 0,
+          "first_difference": null
+        },
+        {
+          "name": "growth_rate_rad_s",
+          "integer": false,
+          "compared": 413,
+          "zero_ulp": 413,
+          "differ": 0,
+          "max_ulp": 0,
+          "median_ulp_of_differing": 0,
+          "first_difference": null
+        },
+        {
+          "name": "growth_rate_Hz",
+          "integer": false,
+          "compared": 413,
+          "zero_ulp": 413,
+          "differ": 0,
+          "max_ulp": 0,
+          "median_ulp_of_differing": 0,
+          "first_difference": null
+        }
+      ]
+    },
+    {
+      "case": "astero/example_astero",
+      "code": "ADIPLS",
+      "status": "measured",
+      "calls": 65,
+      "calls_identical": 65,
+      "calls_mode_count_mismatch": 0,
+      "calls_error": 0,
+      "control_input_mismatch_calls": 0,
+      "modes_mesa": 1079,
+      "modes_flexmesa": 1079,
+      "first_differing_call": null,
+      "quantities": [
+        {
+          "name": "degree",
+          "integer": true,
+          "compared": 1079,
+          "zero_ulp": 1079,
+          "differ": 0,
+          "max_ulp": 0,
+          "median_ulp_of_differing": 0,
+          "first_difference": null
+        },
+        {
+          "name": "order",
+          "integer": true,
+          "compared": 1079,
+          "zero_ulp": 1079,
+          "differ": 0,
+          "max_ulp": 0,
+          "median_ulp_of_differing": 0,
+          "first_difference": null
+        },
+        {
+          "name": "em",
+          "integer": true,
+          "compared": 1079,
+          "zero_ulp": 1079,
+          "differ": 0,
+          "max_ulp": 0,
+          "median_ulp_of_differing": 0,
+          "first_difference": null
+        },
+        {
+          "name": "cyclic_freq_uHz",
+          "integer": false,
+          "compared": 1079,
+          "zero_ulp": 1079,
+          "differ": 0,
+          "max_ulp": 0,
+          "median_ulp_of_differing": 0,
+          "first_difference": null
+        },
+        {
+          "name": "inertia",
+          "integer": false,
+          "compared": 1079,
+          "zero_ulp": 1079,
+          "differ": 0,
+          "max_ulp": 0,
+          "median_ulp_of_differing": 0,
+          "first_difference": null
+        },
+        {
+          "name": "obs_st(1:10)",
+          "integer": false,
+          "compared": 10790,
+          "zero_ulp": 10790,
+          "differ": 0,
+          "max_ulp": 0,
+          "median_ulp_of_differing": 0,
+          "first_difference": null
+        },
+        {
+          "name": "csummm(1:38)",
+          "integer": false,
+          "compared": 41002,
+          "zero_ulp": 41002,
+          "differ": 0,
+          "max_ulp": 0,
+          "median_ulp_of_differing": 0,
+          "first_difference": null
+        },
+        {
+          "name": "csummm(39:50)",
+          "integer": true,
+          "compared": 12948,
+          "zero_ulp": 12948,
+          "differ": 0,
+          "max_ulp": 0,
+          "median_ulp_of_differing": 0,
+          "first_difference": null
+        }
+      ]
+    },
+    {
+      "case": "astero/fast_scan_grid",
+      "code": "ADIPLS",
+      "status": "measured",
+      "calls": 1107,
+      "calls_identical": 1107,
+      "calls_mode_count_mismatch": 0,
+      "calls_error": 0,
+      "control_input_mismatch_calls": 0,
+      "modes_mesa": 16301,
+      "modes_flexmesa": 16301,
+      "first_differing_call": null,
+      "quantities": [
+        {
+          "name": "degree",
+          "integer": true,
+          "compared": 16301,
+          "zero_ulp": 16301,
+          "differ": 0,
+          "max_ulp": 0,
+          "median_ulp_of_differing": 0,
+          "first_difference": null
+        },
+        {
+          "name": "order",
+          "integer": true,
+          "compared": 16301,
+          "zero_ulp": 16301,
+          "differ": 0,
+          "max_ulp": 0,
+          "median_ulp_of_differing": 0,
+          "first_difference": null
+        },
+        {
+          "name": "em",
+          "integer": true,
+          "compared": 16301,
+          "zero_ulp": 16301,
+          "differ": 0,
+          "max_ulp": 0,
+          "median_ulp_of_differing": 0,
+          "first_difference": null
+        },
+        {
+          "name": "cyclic_freq_uHz",
+          "integer": false,
+          "compared": 16301,
+          "zero_ulp": 16301,
+          "differ": 0,
+          "max_ulp": 0,
+          "median_ulp_of_differing": 0,
+          "first_difference": null
+        },
+        {
+          "name": "inertia",
+          "integer": false,
+          "compared": 16301,
+          "zero_ulp": 16301,
+          "differ": 0,
+          "max_ulp": 0,
+          "median_ulp_of_differing": 0,
+          "first_difference": null
+        },
+        {
+          "name": "obs_st(1:10)",
+          "integer": false,
+          "compared": 163010,
+          "zero_ulp": 163010,
+          "differ": 0,
+          "max_ulp": 0,
+          "median_ulp_of_differing": 0,
+          "first_difference": null
+        },
+        {
+          "name": "csummm(1:38)",
+          "integer": false,
+          "compared": 619438,
+          "zero_ulp": 619438,
+          "differ": 0,
+          "max_ulp": 0,
+          "median_ulp_of_differing": 0,
+          "first_difference": null
+        },
+        {
+          "name": "csummm(39:50)",
+          "integer": true,
+          "compared": 195612,
+          "zero_ulp": 195612,
+          "differ": 0,
+          "max_ulp": 0,
+          "median_ulp_of_differing": 0,
+          "first_difference": null
+        }
+      ]
+    },
+    {
+      "case": "astero/fast_simplex",
+      "code": "ADIPLS",
+      "status": "measured",
+      "calls": 979,
+      "calls_identical": 979,
+      "calls_mode_count_mismatch": 0,
+      "calls_error": 0,
+      "control_input_mismatch_calls": 0,
+      "modes_mesa": 9779,
+      "modes_flexmesa": 9779,
+      "first_differing_call": null,
+      "quantities": [
+        {
+          "name": "degree",
+          "integer": true,
+          "compared": 9779,
+          "zero_ulp": 9779,
+          "differ": 0,
+          "max_ulp": 0,
+          "median_ulp_of_differing": 0,
+          "first_difference": null
+        },
+        {
+          "name": "order",
+          "integer": true,
+          "compared": 9779,
+          "zero_ulp": 9779,
+          "differ": 0,
+          "max_ulp": 0,
+          "median_ulp_of_differing": 0,
+          "first_difference": null
+        },
+        {
+          "name": "em",
+          "integer": true,
+          "compared": 9779,
+          "zero_ulp": 9779,
+          "differ": 0,
+          "max_ulp": 0,
+          "median_ulp_of_differing": 0,
+          "first_difference": null
+        },
+        {
+          "name": "cyclic_freq_uHz",
+          "integer": false,
+          "compared": 9779,
+          "zero_ulp": 9779,
+          "differ": 0,
+          "max_ulp": 0,
+          "median_ulp_of_differing": 0,
+          "first_difference": null
+        },
+        {
+          "name": "inertia",
+          "integer": false,
+          "compared": 9779,
+          "zero_ulp": 9779,
+          "differ": 0,
+          "max_ulp": 0,
+          "median_ulp_of_differing": 0,
+          "first_difference": null
+        },
+        {
+          "name": "obs_st(1:10)",
+          "integer": false,
+          "compared": 97790,
+          "zero_ulp": 97790,
+          "differ": 0,
+          "max_ulp": 0,
+          "median_ulp_of_differing": 0,
+          "first_difference": null
+        },
+        {
+          "name": "csummm(1:38)",
+          "integer": false,
+          "compared": 371602,
+          "zero_ulp": 371602,
+          "differ": 0,
+          "max_ulp": 0,
+          "median_ulp_of_differing": 0,
+          "first_difference": null
+        },
+        {
+          "name": "csummm(39:50)",
+          "integer": true,
+          "compared": 117348,
+          "zero_ulp": 117348,
+          "differ": 0,
+          "max_ulp": 0,
+          "median_ulp_of_differing": 0,
+          "first_difference": null
+        }
+      ]
+    },
+    {
+      "case": "astero/astero_adipls",
+      "code": "ADIPLS",
+      "status": "measured",
+      "calls": 10,
+      "calls_identical": 10,
+      "calls_mode_count_mismatch": 0,
+      "calls_error": 0,
+      "control_input_mismatch_calls": 0,
+      "modes_mesa": 92,
+      "modes_flexmesa": 92,
+      "first_differing_call": null,
+      "quantities": [
+        {
+          "name": "degree",
+          "integer": true,
+          "compared": 92,
+          "zero_ulp": 92,
+          "differ": 0,
+          "max_ulp": 0,
+          "median_ulp_of_differing": 0,
+          "first_difference": null
+        },
+        {
+          "name": "order",
+          "integer": true,
+          "compared": 92,
+          "zero_ulp": 92,
+          "differ": 0,
+          "max_ulp": 0,
+          "median_ulp_of_differing": 0,
+          "first_difference": null
+        },
+        {
+          "name": "em",
+          "integer": true,
+          "compared": 92,
+          "zero_ulp": 92,
+          "differ": 0,
+          "max_ulp": 0,
+          "median_ulp_of_differing": 0,
+          "first_difference": null
+        },
+        {
+          "name": "cyclic_freq_uHz",
+          "integer": false,
+          "compared": 92,
+          "zero_ulp": 92,
+          "differ": 0,
+          "max_ulp": 0,
+          "median_ulp_of_differing": 0,
+          "first_difference": null
+        },
+        {
+          "name": "inertia",
+          "integer": false,
+          "compared": 92,
+          "zero_ulp": 92,
+          "differ": 0,
+          "max_ulp": 0,
+          "median_ulp_of_differing": 0,
+          "first_difference": null
+        },
+        {
+          "name": "obs_st(1:10)",
+          "integer": false,
+          "compared": 920,
+          "zero_ulp": 920,
+          "differ": 0,
+          "max_ulp": 0,
+          "median_ulp_of_differing": 0,
+          "first_difference": null
+        },
+        {
+          "name": "csummm(1:38)",
+          "integer": false,
+          "compared": 3496,
+          "zero_ulp": 3496,
+          "differ": 0,
+          "max_ulp": 0,
+          "median_ulp_of_differing": 0,
+          "first_difference": null
+        },
+        {
+          "name": "csummm(39:50)",
+          "integer": true,
+          "compared": 1104,
+          "zero_ulp": 1104,
+          "differ": 0,
+          "max_ulp": 0,
+          "median_ulp_of_differing": 0,
+          "first_difference": null
+        }
+      ]
+    },
+    {
+      "case": "astero/surface_effects",
+      "code": "ADIPLS",
+      "status": "measured",
+      "calls": 4,
+      "calls_identical": 4,
+      "calls_mode_count_mismatch": 0,
+      "calls_error": 0,
+      "control_input_mismatch_calls": 0,
+      "modes_mesa": 110,
+      "modes_flexmesa": 110,
+      "first_differing_call": null,
+      "quantities": [
+        {
+          "name": "degree",
+          "integer": true,
+          "compared": 110,
+          "zero_ulp": 110,
+          "differ": 0,
+          "max_ulp": 0,
+          "median_ulp_of_differing": 0,
+          "first_difference": null
+        },
+        {
+          "name": "order",
+          "integer": true,
+          "compared": 110,
+          "zero_ulp": 110,
+          "differ": 0,
+          "max_ulp": 0,
+          "median_ulp_of_differing": 0,
+          "first_difference": null
+        },
+        {
+          "name": "em",
+          "integer": true,
+          "compared": 110,
+          "zero_ulp": 110,
+          "differ": 0,
+          "max_ulp": 0,
+          "median_ulp_of_differing": 0,
+          "first_difference": null
+        },
+        {
+          "name": "cyclic_freq_uHz",
+          "integer": false,
+          "compared": 110,
+          "zero_ulp": 110,
+          "differ": 0,
+          "max_ulp": 0,
+          "median_ulp_of_differing": 0,
+          "first_difference": null
+        },
+        {
+          "name": "inertia",
+          "integer": false,
+          "compared": 110,
+          "zero_ulp": 110,
+          "differ": 0,
+          "max_ulp": 0,
+          "median_ulp_of_differing": 0,
+          "first_difference": null
+        },
+        {
+          "name": "obs_st(1:10)",
+          "integer": false,
+          "compared": 1100,
+          "zero_ulp": 1100,
+          "differ": 0,
+          "max_ulp": 0,
+          "median_ulp_of_differing": 0,
+          "first_difference": null
+        },
+        {
+          "name": "csummm(1:38)",
+          "integer": false,
+          "compared": 4180,
+          "zero_ulp": 4180,
+          "differ": 0,
+          "max_ulp": 0,
+          "median_ulp_of_differing": 0,
+          "first_difference": null
+        },
+        {
+          "name": "csummm(39:50)",
+          "integer": true,
+          "compared": 1320,
+          "zero_ulp": 1320,
+          "differ": 0,
+          "max_ulp": 0,
+          "median_ulp_of_differing": 0,
+          "first_difference": null
+        }
+      ]
+    }
+  ]
+}

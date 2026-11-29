@@ -365,10 +365,12 @@ pub fn star_evolve_step_part1(
     // `need_to_setvars = .true.  ! always start fresh` at the start of
     // `do_step_part1`, before `prepare_for_new_step` (`evolve.f90:319, 378`).
     model.aux.need_to_setvars = true;
-    // The rotation block of `do_step_part1` on every try
-    // (`star/private/evolve.f90:340-353`). On a first try the binary step
-    // loop has run it already, before it resets and remeshes both stars.
+    // `set_qs`, `set_m_and_dm`, `set_dm_bar`, then the rotation block of
+    // `do_step_part1`, on every try (`star/private/evolve.f90:335-353`). On a
+    // first try the binary step loop has run them already, before it resets
+    // and remeshes both stars.
     if !first_try || prepare_new_step {
+        do_step_part1_set_qs_m_and_dm(model);
         do_step_part1_rotation(model);
     }
     // `prepare_for_new_step` (`star/private/evolve.f90:1854-1857`), unless
@@ -1135,8 +1137,10 @@ pub(crate) fn star_evolve_step_outcome_checked(
     // `need_to_setvars = .true.  ! always start fresh` at the start of
     // `do_step_part1`, before `prepare_for_new_step` (`evolve.f90:319, 378`).
     model.aux.need_to_setvars = true;
-    // The rotation block of `do_step_part1` (`star/private/evolve.f90:340-353`)
-    // for the first try; a redo or retry runs it at the top of the try loop.
+    // `set_qs`, `set_m_and_dm`, `set_dm_bar` and the rotation block of
+    // `do_step_part1` (`star/private/evolve.f90:335-353`) for the first try;
+    // a redo or retry runs them at the top of the try loop.
+    do_step_part1_set_qs_m_and_dm(model);
     do_step_part1_rotation(model);
     // `prepare_for_new_step` (`star/private/evolve.f90:1854-1857`).
     set_rho_to_dm_div_dv_for_new_step(model)?;
@@ -1292,10 +1296,11 @@ pub(crate) fn star_evolve_step_outcome_checked(
         // `need_to_setvars = .true.  ! always start fresh`
         // (`star/private/evolve.f90:319`).
         model.aux.need_to_setvars = true;
-        // `do_step_part1` runs its rotation block on every try
-        // (`star/private/evolve.f90:340-353`); the first try ran it before
-        // `prepare_for_new_step`.
+        // `do_step_part1` runs `set_qs`, `set_m_and_dm`, `set_dm_bar` and its
+        // rotation block on every try (`star/private/evolve.f90:335-353`); the
+        // first try ran them before `prepare_for_new_step`.
         if !first_try {
+            do_step_part1_set_qs_m_and_dm(model);
             do_step_part1_rotation(model);
         }
         // `do_step_part1` clears the hold on every try of the first model,
@@ -2107,6 +2112,34 @@ fn ensure_no_unported_evolve_controls(
         )));
     }
     Ok(())
+}
+
+/// `set_qs`, `set_m_and_dm` and `set_dm_bar` at the start of every try of
+/// `do_step_part1` (`star/private/evolve.f90:335-338`), from the current `dq`,
+/// `M_center` and `xmstar`, before the rotation block and before
+/// `prepare_for_new_step`'s `rho = dm/dV` reset (`evolve.f90:1854-1857`).
+/// `extras_start_step` may have changed `M_center` and `xmstar` since the
+/// last step (for example `star/test_suite/tzo/src/run_star_extras.f90:121-122`).
+///
+/// Upstream's `set_m_and_dm` (`star/private/star_utils.f90:635-648`) sets
+/// `m(k) = M_center + q(k)*xmstar` and `dm(k) = dq(k)*xmstar` and leaves
+/// `m_grav` alone, so this does not call [`StarModel::set_m_and_dm`], which
+/// also sets `m_grav`. Its bad-`dm` check stops only with
+/// `stop_for_bad_nums`, which defaults to `.false.`
+/// (`star/defaults/controls.defaults`) and is not a supported control here.
+/// `set_qs` does not renormalize `dq`
+/// (`do_normalize_dqs_as_part_of_set_qs = .false.`, `star_utils.f90:725`).
+/// On a retry or redo, `set_current_to_old` has already recomputed these
+/// from `dq_old`, `M_center_old` and `xmstar_old`
+/// (`star/private/evolve_support.f90:158-159, 192-203`), so the call gives
+/// the same values.
+pub fn do_step_part1_set_qs_m_and_dm(model: &mut StarModel) {
+    model.set_qs();
+    for k in 0..model.nz {
+        model.m[k] = model.m_center + model.q[k] * model.xmstar;
+        model.dm[k] = model.dq[k] * model.xmstar;
+    }
+    model.set_dm_bar();
 }
 
 /// The rotation block at the start of every try of `do_step_part1`

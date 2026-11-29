@@ -149,15 +149,34 @@ def center_avg_x(
     return _helpers.fdiv(sum_x, sum_dq)
 
 
+def _xtra_terminate(slot: str, code_str: str) -> dict[str, str]:
+    """Return a `terminate` directive with a custom `t_xtraN` code.
+
+    Args:
+        slot: Upstream termination slot, `"t_xtra1"`..`"t_xtra9"`.
+        code_str: Value of `termination_code_str(slot)`.
+
+    Returns:
+        The `DECISIONS #77` dict directive.
+    """
+    return {
+        "action": "terminate",
+        "termination_code_slot": slot,
+        "termination_code_str": code_str,
+    }
+
+
 class WdAicStarExtras:
     """Accretion-induced collapse $A=24$ and $A=20$ electron-capture checks from
     `star/test_suite/wd_aic/src/run_star_extras.f90:38-243`.
     """
 
-    def extras_check_model(
-        self, state: dict[str, Any]
-    ) -> str | tuple[str, str]:
-        """Evaluate $A=24$ and $A=20$ capture thresholds (`:104-176`)."""
+    def extras_check_model(self, state: dict[str, Any]) -> str | dict[str, str]:
+        """Evaluate $A=24$ and $A=20$ capture thresholds (`:104-176`).
+
+        Each terminate path sets `termination_code_str(t_xtraN)` and
+        `s% termination_code = t_xtraN` (`DECISIONS #77`).
+        """
         if int(state["x_integer_ctrl"][0]) <= 0:
             return "keep_going"
         nz = int(state["nz"])
@@ -170,24 +189,28 @@ class WdAicStarExtras:
         log_t_c = float(state["log_center_temperature"])
 
         if log_rho_c >= 9.7 and (center_mg24 + center_na24) > 0.01:
-            return (
-                "terminate",
+            # `:147-151`.
+            return _xtra_terminate(
+                "t_xtra1",
                 "FAIL: A=24 electron captures should have occurred by now",
             )
         if log_t_c > 8.8:
             if (0.45 - center_ne20) < 0.02:
-                return (
-                    "terminate",
+                # `:157-159`.
+                return _xtra_terminate(
+                    "t_xtra2",
                     "FAIL: A=20 electron captures should have occurred by now",
                 )
-            return (
-                "terminate",
+            # `:160-162`.
+            return _xtra_terminate(
+                "t_xtra3",
                 "PASS: A=20 electron captures have started a thermal runaway "
                 "in the core",
             )
         if log_rho_c >= 10.0:
-            return (
-                "terminate",
+            # `:167-171`.
+            return _xtra_terminate(
+                "t_xtra4",
                 "FAIL: electron captures should have occurred by now",
             )
         return "keep_going"

@@ -578,13 +578,17 @@ class PisnStarExtras:
         """Return `keep_going` (`:207-210`)."""
         return "keep_going"
 
-    def extras_finish_step(
-        self, state: dict[str, Any]
-    ) -> str | tuple[str, str]:
+    def extras_finish_step(self, state: dict[str, Any]) -> str | dict[str, str]:
         """Stop when `total_energy > 0` and capture pulse onset (`:213-238`)."""
-        result: str | tuple[str, str] = "keep_going"
+        result: str | dict[str, str] = "keep_going"
         if float(state["total_energy"]) > 0.0:
-            result = ("terminate", "Star is unbound")
+            # `termination_code_str(t_xtra1)`, `s% termination_code = t_xtra1`
+            # (`:225-229`; `DECISIONS #77`).
+            result = {
+                "action": "terminate",
+                "termination_code_slot": "t_xtra1",
+                "termination_code_str": "Star is unbound",
+            }
         if int(state["x_integer_ctrl"][0]) == 7:
             if (
                 self._gamma1_cntr_pulse_start > 1.0e50

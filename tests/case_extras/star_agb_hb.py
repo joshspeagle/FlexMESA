@@ -111,7 +111,7 @@ class C13PocketStarExtras:
                     conv_bot * float(state["star_mass"]), self.m_1dup
                 )
 
-    def _finish_part2(self, state: dict[str, Any]) -> str | tuple[str, str]:
+    def _finish_part2(self, state: dict[str, Any]) -> str | dict[str, str]:
         """Track thermal pulses and stop after 3rd 3DUP pulse (`:375-421`)."""
         he_core = float(state["he_core_mass"])
         age = float(state["star_age"])
@@ -148,14 +148,20 @@ class C13PocketStarExtras:
             and self.tp_with_3dup > 0
             and (self.tp_count - self.tp_with_3dup) == 2
         ):
-            return ("terminate", "third pulse with 3DUP has occurred")
+            # `termination_code_str(t_xtra1)`, `s% termination_code = t_xtra1`
+            # (`:416-417`).
+            return {
+                "action": "terminate",
+                "termination_code_slot": "t_xtra1",
+                "termination_code_str": "third pulse with 3DUP has occurred",
+            }
         return "keep_going"
 
-    def _finish_part4(self, state: dict[str, Any]) -> str | tuple[str, str]:
+    def _finish_part4(self, state: dict[str, Any]) -> str | dict[str, str]:
         """Stop after one TP cycle and update `pgstar` `c13` window
         (`:424-461`).
         """
-        result: str | tuple[str, str] = "keep_going"
+        result: str | dict[str, str] = "keep_going"
         p_he = float(state["power_he_burn"])
         if not self.in_lhe_peak:
             if p_he > 1.0e4:
@@ -166,7 +172,13 @@ class C13PocketStarExtras:
             self.in_lhe_peak = False
 
         if not self.in_lhe_peak and self.tp_count == 1:
-            result = ("terminate", "one thermal pulse cycle complete")
+            # `termination_code_str(t_xtra1)`, `s% termination_code = t_xtra1`
+            # (`:442-443`).
+            result = {
+                "action": "terminate",
+                "termination_code_slot": "t_xtra1",
+                "termination_code_str": "one thermal pulse cycle complete",
+            }
 
         nz = int(state["nz"])
         xa_c13 = state["xa_c13"]
@@ -179,9 +191,7 @@ class C13PocketStarExtras:
             self.pg_abundance_xrange = (he_core - 0.0125, he_core + 0.0025)
         return result
 
-    def extras_finish_step(
-        self, state: dict[str, Any]
-    ) -> str | tuple[str, str]:
+    def extras_finish_step(self, state: dict[str, Any]) -> str | dict[str, str]:
         """Dispatch per-stage step-end tracking (`:317-463`)."""
         part = int(state["x_integer_ctrl"][0])
         if part == 1:

@@ -45,7 +45,7 @@
 //! (`LSAME`).
 
 pub use flexmesa_mtx::lapack::{
-    aux, blas, dlamch, ilaenv_mnthr, ilaenv_nb, ix, lsame, lu, LapackError,
+    aux, blas, dlamch, eig, ilaenv_mnthr, ilaenv_nb, ix, lsame, lu, LapackError,
 };
 
 // The routines mirror the Fortran one to one: argument lists, local names
@@ -72,5 +72,4 @@ lapack_mod!(zaux);
 lapack_mod!(zblas);
 lapack_mod!(zlu);
 lapack_mod!(zsvd);
-lapack_mod!(eig);
 lapack_mod!(zeig);

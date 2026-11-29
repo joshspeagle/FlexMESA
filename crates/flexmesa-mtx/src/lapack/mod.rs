@@ -37,6 +37,8 @@
 // (`ll`/`lll`, `smin`/`sminl`), loop bounds written `a..n + 1` for
 // `DO I = A, N`, deferred assignment of locals and routine length all follow
 // the source, so these style lints are allowed for the LAPACK modules.
+// `assign_op_pattern`: updates are written `c = c + temp*a` as in the
+// Fortran; the compound form would compute the same value.
 macro_rules! lapack_mod {
     ($name:ident) => {
         #[allow(
@@ -48,14 +50,23 @@ macro_rules! lapack_mod {
             clippy::cast_possible_wrap,
             clippy::manual_midpoint,
             clippy::nonminimal_bool,
-            clippy::semicolon_if_nothing_returned
+            clippy::semicolon_if_nothing_returned,
+            clippy::assign_op_pattern
         )]
         pub mod $name;
     };
 }
 lapack_mod!(aux);
 lapack_mod!(blas);
+lapack_mod!(eig);
+lapack_mod!(eig_aqr04);
+lapack_mod!(eig_aqr23);
+lapack_mod!(eig_aqr5);
+lapack_mod!(eig_swap);
+lapack_mod!(larfb);
 lapack_mod!(lu);
+lapack_mod!(orgqr);
+lapack_mod!(orm);
 
 /// Errors from the LAPACK port.
 #[derive(Debug, Clone, PartialEq, Eq)]

@@ -102,6 +102,7 @@ Scope and the `v0.1.0` definition are in [`SCOPE.md`](SCOPE.md). Work is tracked
 | 86 | From `v0.3.0` a Run Has Three Settings: Physics, Arithmetic and Backend; the MESA `26.4.1` Engine Is Frozen and Kept Selectable (`#804`) | In force | below |
 | 87 | A Python `extras_finish_step` Requests `star_remove_surface_at_cell_k` Through Its Result, and the Adapter Runs It Before the History Row (`#231`, `#153`) | In force | below |
 | 88 | `other_screening` and `other_kap_get` Are Per-Cell Hooks on the Star; a Hook That Is Not Parallel-Safe Runs Cell by Cell, and Extras Runs Release the GIL (`#161`) | In force | below |
+| 89 | RSP's Linear Analysis Uses a Reference LAPACK 3.12.0 `DGEEV` Transcription in `flexmesa-mtx`; RSP Rebuilds Through `eval_lina` Continue the Random-Number Sequence (`#807`, `#814`) | In force | below |
 
 ## Pre-audit decisions still in force
 
@@ -1184,3 +1185,16 @@ The text of these four entries predates the audit of 2026-11-16. The decisions s
   - *A global `rates_other_screening` pointer as upstream has*: shared by every star and test in one process.
   - *An `Other` variant of `ScreeningMode`*: the mode is a plain copyable control; the hook cannot live in it, and every exhaustive match and the standalone `screen_pair` would need a hook they never have.
   - *Calling Python hooks from the parallel loop*: each call queues on the GIL (a 10-step run of `star/other_physics_hooks` took 124 s against 13 s cell by cell), and while a run held the GIL the worker threads could not attach at all.
+
+## DECISIONS #89: RSP's Linear Analysis Uses a Reference LAPACK 3.12.0 `DGEEV` Transcription in `flexmesa-mtx`; RSP Rebuilds Through `eval_lina` Continue the Random-Number Sequence (`#807`, `#814`)
+
+- **Date**: 2026-11-29
+- **Decision**:
+  - RSP's `do_LINA` solves its eigenproblem with a transcription of Reference LAPACK 3.12.0 `DGEEV` in `flexmesa-mtx`, called with upstream's arguments (`star/private/rsp_lina.f90:935-936`) and followed by upstream's own `SORT` (`star/private/rsp_lina.f90:1213-1267`). The transcription moves to `flexmesa-mtx` from `flexmesa-gyre`, which re-exports it unchanged. The custom Francis-QR solver it replaces is removed.
+  - The RSP random-number generator belongs to the star, not to one build: a second build on the same star continues the sequence, including the draws of a build that failed, as upstream's `s% rand_*` fields do across `star_do1_rsp_build(s, ierr)` calls (`star/test_suite/rsp_check_2nd_crossing/src/run_star_extras.f90:195-200`).
+- **Why**: `do_LINA`'s periods and growth rates come from these eigenvalues, so the starting model of every RSP case that runs LINA depends on them bit for bit. A solver of a different design cannot reproduce Reference `DGEEV` (multishift QR with aggressive early deflation at `N = 600` to `800`), and a stand-in under an upstream routine's name is not allowed. The generator matters because `RELAX_ENV` replaces a nonpositive `Et` by a random value that enters the step damping.
+- **Alternatives Rejected**:
+  - *Keeping `eig.rs` in `flexmesa-gyre` and making `flexmesa-star` depend on GYRE*: the LAPACK layer already lives in `flexmesa-mtx`, which `flexmesa-star` uses; GYRE would become a dependency of the star engine for linear algebra only.
+  - *Porting the blocked `DGEHRD` reduction (`DLAHR2`) too*: not reached with `LWORK = 4N`; it returns `UnportedPath`.
+  - *Changing `do_rsp_build_model`'s signature*: twelve callers start a fresh star; a separate entry point that takes the generator keeps them as they are.
+  - *Writing the generator back only after a successful build*: a failed build's draws would be replayed by the next build, which upstream does not do.

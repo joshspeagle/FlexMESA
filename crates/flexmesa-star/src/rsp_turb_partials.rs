@@ -513,17 +513,19 @@ impl RspTurbPartials {
                 self.dltx0[i] = 4.0 * self.lt[i] / grid.r[i]
                     + self.lt[i] / pt2
                         * grid.hp_face[i]
-                        * (-mc.dvr[i] / flexmesa_math::pow3(grid.vol[i])
-                            - mc.dvrm[i + 1]
-                                / flexmesa_math::pow3(grid.vol[i + 1]))
+                        * (-(1.0 / flexmesa_math::pow3(grid.vol[i])
+                            * mc.dvr[i])
+                            - 1.0 / flexmesa_math::pow3(grid.vol[i + 1])
+                                * mc.dvrm[i + 1])
                     + self.lt[i] / grid.hp_face[i] * hp.dr_00[i];
                 self.dltxm[i] = self.lt[i] / pt2
                     * grid.hp_face[i]
-                    * (-mc.dvrm[i] / flexmesa_math::pow3(grid.vol[i]))
+                    * (-(1.0 / flexmesa_math::pow3(grid.vol[i]) * mc.dvrm[i]))
                     + self.lt[i] / grid.hp_face[i] * hp.dr_in[i];
                 self.dltxp[i] = self.lt[i] / pt2
                     * grid.hp_face[i]
-                    * (-mc.dvr[i + 1] / flexmesa_math::pow3(grid.vol[i + 1]))
+                    * (-(1.0 / flexmesa_math::pow3(grid.vol[i + 1])
+                        * mc.dvr[i + 1]))
                     + self.lt[i] / grid.hp_face[i] * hp.dr_out[i];
                 self.dlty0[i] = self.lt[i] / grid.hp_face[i] * hp.dt_00[i];
                 self.dltyp[i] = self.lt[i] / grid.hp_face[i] * hp.dt_out[i];
@@ -548,7 +550,7 @@ impl RspTurbPartials {
             if dc.alfam >= 0.0 {
                 let pom =
                     (16.0 / 3.0) * PI * alfa * dc.alfam * grid.et[i].sqrt();
-                let pom1 = 1.0 / (grid.vol[i] * grid.vol[i] * grid.dm[i]);
+                let pom1 = 1.0 / (grid.vol[i] * grid.vol[i]) / grid.dm[i];
                 let r3_i = flexmesa_math::pow3(grid.r[i]);
                 let r3_m = flexmesa_math::pow3(grid.r[i - 1]);
                 let pom2 = (r3_i * r3_i + r3_m * r3_m)
@@ -562,7 +564,7 @@ impl RspTurbPartials {
                     * alfa
                     * dc.alfam.abs()
                     * grid.et[i].sqrt();
-                let pom1 = 1.0 / (grid.vol[i] * grid.vol[i] * grid.dm[i]);
+                let pom1 = 1.0 / (grid.vol[i] * grid.vol[i]) / grid.dm[i];
                 let pom2 = (flexmesa_math::pow3(grid.r[i])
                     + flexmesa_math::pow3(grid.r[i - 1]))
                     * (grid.hp_face[i] + grid.hp_face[i - 1])

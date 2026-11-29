@@ -11,7 +11,7 @@ Scope: `src/flexmesa/<pkg>/` (excluding `testing/` and `plotting/`) and external
 
 ## Per-Subpackage Summary
 
-Headline totals: **701** public Python items (**235** pure-python mirror, **211** PyO3 wrapper, **200** JAX kernel, **55** frozen JAX twin; **497** `mirror-current`, **170** `mirror-stale`, **34** `python-only`), plus **1496** `rust-only` public items and **21** `#295` JAX `xfail` tests.
+Headline totals: **701** public Python items (**235** pure-python mirror, **211** PyO3 wrapper, **200** JAX kernel, **55** frozen JAX twin; **495** `mirror-current`, **172** `mirror-stale`, **34** `python-only`), plus **1512** `rust-only` public items and **21** `#295` JAX `xfail` tests.
 
 | Subpackage | Python | `pure-python mirror` | `PyO3 wrapper` | `JAX kernel` | `JAX engine twin (frozen)` | `mirror-current` | `mirror-stale` | `python-only` | `rust-only` | `#295` xfails |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -20,7 +20,7 @@ Headline totals: **701** public Python items (**235** pure-python mirror, **211*
 | `atm` | 20 | 2 | 15 | 3 | 0 | 18 | 2 | 0 | 9 | 0 |
 | `auto_diff` | 43 | 4 | 0 | 39 | 0 | 35 | 7 | 1 | 38 | 0 |
 | `bench` | 48 | 15 | 23 | 10 | 0 | 41 | 5 | 2 | 25 | 6 |
-| `binary` | 24 | 0 | 12 | 0 | 12 | 14 | 10 | 0 | 73 | 0 |
+| `binary` | 24 | 0 | 12 | 0 | 12 | 14 | 10 | 0 | 76 | 0 |
 | `chem` | 29 | 2 | 24 | 3 | 0 | 29 | 0 | 0 | 11 | 0 |
 | `colors` | 34 | 1 | 14 | 19 | 0 | 25 | 9 | 0 | 15 | 0 |
 | `constants` | 1 | 1 | 0 | 0 | 0 | 1 | 0 | 0 | 0 | 0 |
@@ -31,18 +31,18 @@ Headline totals: **701** public Python items (**235** pure-python mirror, **211*
 | `interp_2d` | 19 | 6 | 4 | 9 | 0 | 14 | 4 | 1 | 6 | 0 |
 | `ionization` | 13 | 1 | 7 | 5 | 0 | 11 | 2 | 0 | 3 | 2 |
 | `kap` | 38 | 1 | 9 | 28 | 0 | 23 | 12 | 3 | 30 | 2 |
-| `math` | 44 | 1 | 0 | 43 | 0 | 9 | 34 | 1 | 15 | 0 |
-| `mtx` | 34 | 27 | 3 | 4 | 0 | 20 | 13 | 1 | 70 | 0 |
+| `math` | 44 | 1 | 0 | 43 | 0 | 9 | 34 | 1 | 19 | 0 |
+| `mtx` | 34 | 27 | 3 | 4 | 0 | 20 | 13 | 1 | 67 | 0 |
 | `net` | 12 | 5 | 6 | 1 | 0 | 10 | 2 | 0 | 34 | 0 |
 | `neu` | 17 | 15 | 1 | 1 | 0 | 16 | 1 | 0 | 1 | 0 |
-| `num` | 50 | 48 | 0 | 2 | 0 | 32 | 18 | 0 | 6 | 0 |
+| `num` | 50 | 48 | 0 | 2 | 0 | 30 | 20 | 0 | 9 | 0 |
 | `rates` | 25 | 3 | 16 | 6 | 0 | 19 | 6 | 0 | 19 | 0 |
 | `replay` | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 29 | 0 |
 | `schema` | 16 | 12 | 4 | 0 | 0 | 16 | 0 | 0 | 9 | 0 |
-| `star` | 46 | 0 | 15 | 0 | 31 | 26 | 17 | 3 | 655 | 8 |
+| `star` | 46 | 0 | 15 | 0 | 31 | 26 | 17 | 3 | 664 | 8 |
 | `turb` | 47 | 44 | 1 | 2 | 0 | 35 | 12 | 0 | 2 | 0 |
 | `utils` | 11 | 5 | 5 | 1 | 0 | 10 | 1 | 0 | 19 | 0 |
-| **TOTAL** | **701** | **235** | **211** | **200** | **55** | **497** | **170** | **34** | **1496** | **21** |
+| **TOTAL** | **701** | **235** | **211** | **200** | **55** | **495** | **172** | **34** | **1512** | **21** |
 
 ## Oldest `mirror-stale` Rows
 
@@ -55,11 +55,10 @@ Headline totals: **701** public Python items (**235** pure-python mirror, **211*
 | `src/flexmesa/auto_diff/kernels.py:292` | `unary_rpow_scalar` | `crates/flexmesa-autodiff/src/kernels.rs:381` | `JAX kernel` | `2026-11-05T14:52Z` (`3663d87f`) | `2026-11-05T15:25Z` (`2f9e39eb`) |
 | `src/flexmesa/auto_diff/kernels.py:303` | `binary_pow` | `crates/flexmesa-autodiff/src/kernels.rs:392` | `JAX kernel` | `2026-11-05T14:52Z` (`3663d87f`) | `2026-11-05T15:25Z` (`2f9e39eb`) |
 | `src/flexmesa/auto_diff/kernels.py:281` | `unary_pow_scalar` | `crates/flexmesa-autodiff/src/kernels.rs:370` | `JAX kernel` | `2026-11-05T14:52Z` (`3663d87f`) | `2026-11-06T20:05Z` (`380dbd62`) |
-| `src/flexmesa/math/intrinsics.py:46` | `safe_sqrt` | `crates/flexmesa-math/src/lib.rs:100` | `JAX kernel` | `2026-11-05T14:52Z` (`3663d87f`) | `2026-11-16T14:51Z` (`3924b8ff`) |
-| `src/flexmesa/math/intrinsics.py:127` | `log10` | `crates/flexmesa-math/src/lib.rs:168` | `JAX kernel` | `2026-11-05T14:52Z` (`3663d87f`) | `2026-11-17T01:19Z` (`2a594542`) |
-| `src/flexmesa/math/intrinsics.py:163` | `exp` | `crates/flexmesa-math/src/lib.rs:204` | `JAX kernel` | `2026-11-05T14:52Z` (`3663d87f`) | `2026-11-17T01:19Z` (`2a594542`) |
-| `src/flexmesa/math/intrinsics.py:187` | `exp10` | `crates/flexmesa-math/src/lib.rs:229` | `JAX kernel` | `2026-11-05T14:52Z` (`3663d87f`) | `2026-11-17T01:19Z` (`2a594542`) |
-| `src/flexmesa/math/intrinsics.py:213` | `pow` | `crates/flexmesa-math/src/lib.rs:308` | `JAX kernel` | `2026-11-05T14:52Z` (`3663d87f`) | `2026-11-17T01:19Z` (`2a594542`) |
+| `src/flexmesa/math/intrinsics.py:46` | `safe_sqrt` | `crates/flexmesa-math/src/lib.rs:107` | `JAX kernel` | `2026-11-05T14:52Z` (`3663d87f`) | `2026-11-16T14:51Z` (`3924b8ff`) |
+| `src/flexmesa/math/intrinsics.py:163` | `exp` | `crates/flexmesa-math/src/lib.rs:211` | `JAX kernel` | `2026-11-05T14:52Z` (`3663d87f`) | `2026-11-17T01:19Z` (`2a594542`) |
+| `src/flexmesa/math/intrinsics.py:187` | `exp10` | `crates/flexmesa-math/src/lib.rs:236` | `JAX kernel` | `2026-11-05T14:52Z` (`3663d87f`) | `2026-11-17T01:19Z` (`2a594542`) |
+| `src/flexmesa/math/intrinsics.py:213` | `pow` | `crates/flexmesa-math/src/lib.rs:315` | `JAX kernel` | `2026-11-05T14:52Z` (`3663d87f`) | `2026-11-17T01:19Z` (`2a594542`) |
 | `src/flexmesa/math/trig.py:103` | `atanh` | `crates/flexmesa-math/src/trig.rs:333` | `JAX kernel` | `2026-11-05T14:52Z` (`3663d87f`) | `2026-11-17T01:19Z` (`2a594542`) |
 | `src/flexmesa/math/trig.py:108` | `sgn` | `crates/flexmesa-math/src/io.rs:12` | `JAX kernel` | `2026-11-05T14:52Z` (`3663d87f`) | `2026-11-17T01:19Z` (`2a594542`) |
 | `src/flexmesa/math/trig.py:123` | `heaviside` | `crates/flexmesa-math/src/io.rs:28` | `JAX kernel` | `2026-11-05T14:52Z` (`3663d87f`) | `2026-11-17T01:19Z` (`2a594542`) |
@@ -68,6 +67,7 @@ Headline totals: **701** public Python items (**235** pure-python mirror, **211*
 | `src/flexmesa/math/trig.py:18` | `cos` | `crates/flexmesa-math/src/trig.rs:35` | `JAX kernel` | `2026-11-05T14:52Z` (`3663d87f`) | `2026-11-17T01:19Z` (`2a594542`) |
 | `src/flexmesa/math/trig.py:23` | `sin` | `crates/flexmesa-math/src/trig.rs:47` | `JAX kernel` | `2026-11-05T14:52Z` (`3663d87f`) | `2026-11-17T01:19Z` (`2a594542`) |
 | `src/flexmesa/math/trig.py:28` | `tan` | `crates/flexmesa-math/src/trig.rs:73` | `JAX kernel` | `2026-11-05T14:52Z` (`3663d87f`) | `2026-11-17T01:19Z` (`2a594542`) |
+| `src/flexmesa/math/trig.py:33` | `cospi` | `crates/flexmesa-math/src/trig.rs:85` | `JAX kernel` | `2026-11-05T14:52Z` (`3663d87f`) | `2026-11-17T01:19Z` (`2a594542`) |
 
 ## `#295` JAX `xfail` Tests (21)
 
@@ -102,9 +102,9 @@ Headline totals: **701** public Python items (**235** pure-python mirror, **211*
 | `src/flexmesa/astero/drivers.py:16` (`match_modes_by_degree`) | `crates/flexmesa-astero/src/ratios_chi2.rs:12` | `PyO3 wrapper` | `mirror-current` | - |
 | `src/flexmesa/astero/drivers.py:41` (`eval_ratios_r02`) | `crates/flexmesa-astero/src/ratios_chi2.rs:487` | `PyO3 wrapper` | `mirror-current` | - |
 | `src/flexmesa/astero/drivers.py:85` (`eval_astero_chi2`) | `crates/flexmesa-astero/src/ratios_chi2.rs:626` | `PyO3 wrapper` | `mirror-current` | - |
-| `src/flexmesa/astero/drivers.py:263` (`nelder_mead_minimize`) | `crates/flexmesa-astero/src/optimize.rs:87` | `PyO3 wrapper` | `mirror-current` | - |
-| `src/flexmesa/astero/drivers.py:304` (`powell_quadratic_minimize`) | `crates/flexmesa-astero/src/optimize.rs:674` | `PyO3 wrapper` | `mirror-current` | - |
-| `src/flexmesa/astero/drivers.py:339` (`scan_cartesian_grid`) | `crates/flexmesa-astero/src/optimize.rs:789` | `PyO3 wrapper` | `mirror-current` | - |
+| `src/flexmesa/astero/drivers.py:263` (`nelder_mead_minimize`) | `crates/flexmesa-astero/src/optimize.rs:88` | `PyO3 wrapper` | `mirror-current` | - |
+| `src/flexmesa/astero/drivers.py:304` (`powell_quadratic_minimize`) | `crates/flexmesa-astero/src/optimize.rs:678` | `PyO3 wrapper` | `mirror-current` | - |
+| `src/flexmesa/astero/drivers.py:339` (`scan_cartesian_grid`) | `crates/flexmesa-astero/src/optimize.rs:793` | `PyO3 wrapper` | `mirror-current` | - |
 | `src/flexmesa/astero/drivers.py:364` (`run_astero_test_suite_case`) | `crates/flexmesa-astero/src/e2e.rs:177` | `PyO3 wrapper` | `mirror-current` | - |
 | `src/flexmesa/astero/jax_kernels.py:23` (`eval_delta_nu_asymptotic_jax`) | `crates/flexmesa-astero/src/scaling.rs:94` | `JAX engine twin (frozen)` | `mirror-current` | - |
 | `src/flexmesa/astero/jax_kernels.py:41` (`eval_delta_nu_scaling_jax`) | `crates/flexmesa-astero/src/scaling.rs:108` | `JAX engine twin (frozen)` | `mirror-stale` | - |
@@ -243,7 +243,7 @@ Headline totals: **701** public Python items (**235** pure-python mirror, **211*
 | `src/flexmesa/binary/jax_jdot_tides.py:18` (`eval_bh_spin_and_edd_jax`) | `crates/flexmesa-binary/src/edd_wind.rs:150` | `JAX engine twin (frozen)` | `mirror-stale` | - |
 | `src/flexmesa/binary/jax_jdot_tides.py:77` (`eval_jdot_gr_jax`) | `crates/flexmesa-binary/src/jdot_tides.rs:23` | `JAX engine twin (frozen)` | `mirror-stale` | - |
 | `src/flexmesa/binary/jax_jdot_tides.py:113` (`eval_jdot_mb_jax`) | `crates/flexmesa-binary/src/jdot_tides.rs:140` | `JAX engine twin (frozen)` | `mirror-stale` | - |
-| `src/flexmesa/binary/jax_jdot_tides.py:158` (`eval_edot_tidal_hut_jax`) | `crates/flexmesa-binary/src/jdot_tides.rs:414` | `JAX engine twin (frozen)` | `mirror-stale` | - |
+| `src/flexmesa/binary/jax_jdot_tides.py:158` (`eval_edot_tidal_hut_jax`) | `crates/flexmesa-binary/src/jdot_tides.rs:446` | `JAX engine twin (frozen)` | `mirror-stale` | - |
 | `src/flexmesa/binary/jax_orbit_mdot.py:17` (`eval_rlobe_jax`) | `crates/flexmesa-binary/src/orbit.rs:21` | `JAX engine twin (frozen)` | `mirror-stale` | - |
 | `src/flexmesa/binary/jax_orbit_mdot.py:41` (`eval_rl_relative_gap_jax`) | `crates/flexmesa-binary/src/orbit.rs:46` | `JAX engine twin (frozen)` | `mirror-stale` | - |
 | `src/flexmesa/binary/jax_orbit_mdot.py:64` (`separation_from_period_jax`) | `crates/flexmesa-binary/src/orbit.rs:59` | `JAX engine twin (frozen)` | `mirror-stale` | - |
@@ -499,27 +499,27 @@ Headline totals: **701** public Python items (**235** pure-python mirror, **211*
 | `src/flexmesa/kap/tables_jax.py:528` (`get_fixed_set_jax`) | `crates/flexmesa-kap/src/loader.rs:123` | `JAX kernel` | `mirror-current` | - |
 | `src/flexmesa/kap/tables_jax.py:618` (`get_potekhin_jax`) | `crates/flexmesa-kap/src/conduction.rs:40` | `JAX kernel` | `mirror-stale` | - |
 | `src/flexmesa/math/intrinsics.py:27` (`as_f64`) | - | `JAX kernel` | `python-only` | - |
-| `src/flexmesa/math/intrinsics.py:46` (`safe_sqrt`) | `crates/flexmesa-math/src/lib.rs:100` | `JAX kernel` | `mirror-stale` | - |
-| `src/flexmesa/math/intrinsics.py:72` (`safe_log`) | `crates/flexmesa-math/src/lib.rs:108` | `JAX kernel` | `mirror-stale` | - |
-| `src/flexmesa/math/intrinsics.py:94` (`safe_log10`) | `crates/flexmesa-math/src/lib.rs:132` | `JAX kernel` | `mirror-current` | - |
-| `src/flexmesa/math/intrinsics.py:115` (`log`) | `crates/flexmesa-math/src/lib.rs:156` | `JAX kernel` | `mirror-stale` | - |
-| `src/flexmesa/math/intrinsics.py:127` (`log10`) | `crates/flexmesa-math/src/lib.rs:168` | `JAX kernel` | `mirror-stale` | - |
-| `src/flexmesa/math/intrinsics.py:139` (`log1p`) | `crates/flexmesa-math/src/lib.rs:180` | `JAX kernel` | `mirror-stale` | - |
-| `src/flexmesa/math/intrinsics.py:151` (`log2`) | `crates/flexmesa-math/src/lib.rs:192` | `JAX kernel` | `mirror-stale` | - |
-| `src/flexmesa/math/intrinsics.py:163` (`exp`) | `crates/flexmesa-math/src/lib.rs:204` | `JAX kernel` | `mirror-stale` | - |
-| `src/flexmesa/math/intrinsics.py:175` (`expm1`) | `crates/flexmesa-math/src/lib.rs:216` | `JAX kernel` | `mirror-stale` | - |
-| `src/flexmesa/math/intrinsics.py:187` (`exp10`) | `crates/flexmesa-math/src/lib.rs:229` | `JAX kernel` | `mirror-stale` | - |
-| `src/flexmesa/math/intrinsics.py:208` (`hypot`) | `crates/flexmesa-math/src/lib.rs:260` | `JAX kernel` | `mirror-stale` | - |
-| `src/flexmesa/math/intrinsics.py:213` (`pow`) | `crates/flexmesa-math/src/lib.rs:308` | `JAX kernel` | `mirror-stale` | - |
-| `src/flexmesa/math/intrinsics.py:226` (`powi`) | `crates/flexmesa-math/src/lib.rs:354` | `JAX kernel` | `mirror-stale` | - |
-| `src/flexmesa/math/intrinsics.py:231` (`powm1`) | `crates/flexmesa-math/src/lib.rs:391` | `JAX kernel` | `mirror-current` | - |
-| `src/flexmesa/math/intrinsics.py:243` (`pow2`) | `crates/flexmesa-math/src/lib.rs:398` | `JAX kernel` | `mirror-current` | - |
-| `src/flexmesa/math/intrinsics.py:249` (`pow3`) | `crates/flexmesa-math/src/lib.rs:405` | `JAX kernel` | `mirror-current` | - |
-| `src/flexmesa/math/intrinsics.py:255` (`pow4`) | `crates/flexmesa-math/src/lib.rs:412` | `JAX kernel` | `mirror-current` | - |
-| `src/flexmesa/math/intrinsics.py:261` (`pow5`) | `crates/flexmesa-math/src/lib.rs:419` | `JAX kernel` | `mirror-current` | - |
-| `src/flexmesa/math/intrinsics.py:267` (`pow6`) | `crates/flexmesa-math/src/lib.rs:426` | `JAX kernel` | `mirror-current` | - |
-| `src/flexmesa/math/intrinsics.py:273` (`pow7`) | `crates/flexmesa-math/src/lib.rs:433` | `JAX kernel` | `mirror-current` | - |
-| `src/flexmesa/math/intrinsics.py:279` (`pow8`) | `crates/flexmesa-math/src/lib.rs:440` | `JAX kernel` | `mirror-current` | - |
+| `src/flexmesa/math/intrinsics.py:46` (`safe_sqrt`) | `crates/flexmesa-math/src/lib.rs:107` | `JAX kernel` | `mirror-stale` | - |
+| `src/flexmesa/math/intrinsics.py:72` (`safe_log`) | `crates/flexmesa-math/src/lib.rs:115` | `JAX kernel` | `mirror-stale` | - |
+| `src/flexmesa/math/intrinsics.py:94` (`safe_log10`) | `crates/flexmesa-math/src/lib.rs:139` | `JAX kernel` | `mirror-current` | - |
+| `src/flexmesa/math/intrinsics.py:115` (`log`) | `crates/flexmesa-math/src/glibc.rs:115` | `JAX kernel` | `mirror-stale` | - |
+| `src/flexmesa/math/intrinsics.py:127` (`log10`) | `crates/flexmesa-math/src/glibc.rs:224` | `JAX kernel` | `mirror-stale` | - |
+| `src/flexmesa/math/intrinsics.py:139` (`log1p`) | `crates/flexmesa-math/src/lib.rs:187` | `JAX kernel` | `mirror-stale` | - |
+| `src/flexmesa/math/intrinsics.py:151` (`log2`) | `crates/flexmesa-math/src/lib.rs:199` | `JAX kernel` | `mirror-stale` | - |
+| `src/flexmesa/math/intrinsics.py:163` (`exp`) | `crates/flexmesa-math/src/lib.rs:211` | `JAX kernel` | `mirror-stale` | - |
+| `src/flexmesa/math/intrinsics.py:175` (`expm1`) | `crates/flexmesa-math/src/lib.rs:223` | `JAX kernel` | `mirror-stale` | - |
+| `src/flexmesa/math/intrinsics.py:187` (`exp10`) | `crates/flexmesa-math/src/lib.rs:236` | `JAX kernel` | `mirror-stale` | - |
+| `src/flexmesa/math/intrinsics.py:208` (`hypot`) | `crates/flexmesa-math/src/lib.rs:267` | `JAX kernel` | `mirror-stale` | - |
+| `src/flexmesa/math/intrinsics.py:213` (`pow`) | `crates/flexmesa-math/src/lib.rs:315` | `JAX kernel` | `mirror-stale` | - |
+| `src/flexmesa/math/intrinsics.py:226` (`powi`) | `crates/flexmesa-math/src/lib.rs:361` | `JAX kernel` | `mirror-stale` | - |
+| `src/flexmesa/math/intrinsics.py:231` (`powm1`) | `crates/flexmesa-math/src/lib.rs:398` | `JAX kernel` | `mirror-current` | - |
+| `src/flexmesa/math/intrinsics.py:243` (`pow2`) | `crates/flexmesa-math/src/lib.rs:405` | `JAX kernel` | `mirror-current` | - |
+| `src/flexmesa/math/intrinsics.py:249` (`pow3`) | `crates/flexmesa-math/src/lib.rs:412` | `JAX kernel` | `mirror-current` | - |
+| `src/flexmesa/math/intrinsics.py:255` (`pow4`) | `crates/flexmesa-math/src/lib.rs:419` | `JAX kernel` | `mirror-current` | - |
+| `src/flexmesa/math/intrinsics.py:261` (`pow5`) | `crates/flexmesa-math/src/lib.rs:426` | `JAX kernel` | `mirror-current` | - |
+| `src/flexmesa/math/intrinsics.py:267` (`pow6`) | `crates/flexmesa-math/src/lib.rs:433` | `JAX kernel` | `mirror-current` | - |
+| `src/flexmesa/math/intrinsics.py:273` (`pow7`) | `crates/flexmesa-math/src/lib.rs:440` | `JAX kernel` | `mirror-current` | - |
+| `src/flexmesa/math/intrinsics.py:279` (`pow8`) | `crates/flexmesa-math/src/lib.rs:447` | `JAX kernel` | `mirror-current` | - |
 | `src/flexmesa/math/trig.py:18` (`cos`) | `crates/flexmesa-math/src/trig.rs:35` | `JAX kernel` | `mirror-stale` | - |
 | `src/flexmesa/math/trig.py:23` (`sin`) | `crates/flexmesa-math/src/trig.rs:47` | `JAX kernel` | `mirror-stale` | - |
 | `src/flexmesa/math/trig.py:28` (`tan`) | `crates/flexmesa-math/src/trig.rs:73` | `JAX kernel` | `mirror-stale` | - |
@@ -566,7 +566,7 @@ Headline totals: **701** public Python items (**235** pure-python mirror, **211*
 | `src/flexmesa/mtx/pcr.py:36` (`validate_jax_blocks`) | - | `JAX kernel` | `python-only` | - |
 | `src/flexmesa/mtx/pcr.py:77` (`solve_block_tridiag_pcr`) | `crates/flexmesa-mtx/src/block_tridiag.rs:472` | `JAX kernel` | `mirror-stale` | - |
 | `src/flexmesa/mtx/pcr.py:194` (`solve_block_tridiag_rust_ffi`) | `crates/flexmesa-mtx/src/bcyclic.rs:634` | `PyO3 wrapper` | `mirror-current` | - |
-| `src/flexmesa/mtx/sparse.py:16` (`SparseFormat`) | `crates/flexmesa-mtx/src/lib.rs:107` | `pure-python mirror` | `mirror-current` | - |
+| `src/flexmesa/mtx/sparse.py:16` (`SparseFormat`) | `crates/flexmesa-mtx/src/lib.rs:103` | `pure-python mirror` | `mirror-current` | - |
 | `src/flexmesa/mtx/sparse.py:92` (`dense_to_row_sparse`) | `crates/flexmesa-mtx/src/sparse.rs:130` | `pure-python mirror` | `mirror-current` | - |
 | `src/flexmesa/mtx/sparse.py:117` (`dense_to_row_0_based`) | `crates/flexmesa-mtx/src/sparse.rs:168` | `pure-python mirror` | `mirror-current` | - |
 | `src/flexmesa/mtx/sparse.py:142` (`row_sparse_to_dense`) | `crates/flexmesa-mtx/src/sparse.rs:206` | `pure-python mirror` | `mirror-current` | - |
@@ -619,9 +619,9 @@ Headline totals: **701** public Python items (**235** pure-python mirror, **211*
 | `src/flexmesa/num/newton.py:202` (`newton_solve_banded`) | `crates/flexmesa-num/src/newton.rs:209` | `pure-python mirror` | `mirror-current` | - |
 | `src/flexmesa/num/newton.py:239` (`newton_solve_block_tridiagonal`) | `crates/flexmesa-num/src/newton.rs:239` | `pure-python mirror` | `mirror-current` | - |
 | `src/flexmesa/num/newton.py:284` (`newton_solve_jax`) | `crates/flexmesa-num/src/newton.rs:184` | `JAX kernel` | `mirror-current` | - |
-| `src/flexmesa/num/newuoa.py:19` (`NewuoaResult`) | `crates/flexmesa-num/src/newuoa.rs:14` | `pure-python mirror` | `mirror-current` | - |
-| `src/flexmesa/num/newuoa.py:33` (`newuoa`) | `crates/flexmesa-num/src/newuoa.rs:45` | `pure-python mirror` | `mirror-stale` | - |
-| `src/flexmesa/num/newuoa.py:202` (`fit_min_frobenius_quad`) | `crates/flexmesa-num/src/newuoa.rs:293` | `pure-python mirror` | `mirror-current` | - |
+| `src/flexmesa/num/newuoa.py:19` (`NewuoaResult`) | `crates/flexmesa-num/src/newuoa.rs:41` | `pure-python mirror` | `mirror-stale` | - |
+| `src/flexmesa/num/newuoa.py:33` (`newuoa`) | `crates/flexmesa-num/src/newuoa.rs:85` | `pure-python mirror` | `mirror-stale` | - |
+| `src/flexmesa/num/newuoa.py:202` (`fit_min_frobenius_quad`) | `crates/flexmesa-num/src/bobyqa.rs:435` | `pure-python mirror` | `mirror-stale` | - |
 | `src/flexmesa/num/quadrature.py:16` (`dfridr`) | `crates/flexmesa-num/src/quadrature.rs:24` | `pure-python mirror` | `mirror-current` | - |
 | `src/flexmesa/num/quadrature.py:63` (`integrate`) | `crates/flexmesa-num/src/quadrature.rs:82` | `pure-python mirror` | `mirror-stale` | - |
 | `src/flexmesa/num/rk.py:19` (`rk2`) | `crates/flexmesa-num/src/rk.rs:61` | `pure-python mirror` | `mirror-current` | - |
@@ -696,15 +696,15 @@ Headline totals: **701** public Python items (**235** pure-python mirror, **211*
 | `src/flexmesa/schema/namelist.py:55` (`parse_namelist_text`) | `crates/flexmesa-schema/src/namelist.rs:138` | `PyO3 wrapper` | `mirror-current` | - |
 | `src/flexmesa/schema/namelist.py:106` (`parse_namelist_file`) | `crates/flexmesa-schema/src/namelist.rs:208` | `pure-python mirror` | `mirror-current` | - |
 | `src/flexmesa/schema/namelist.py:179` (`validate_namelist_block`) | `crates/flexmesa-schema/src/namelist.rs:231` | `pure-python mirror` | `mirror-current` | - |
-| `src/flexmesa/star/e2e.py:16` (`copy_cleaned_case`) | `crates/flexmesa-star/src/inlist_inventory.rs:1892` | `PyO3 wrapper` | `mirror-current` | - |
+| `src/flexmesa/star/e2e.py:16` (`copy_cleaned_case`) | `crates/flexmesa-star/src/inlist_inventory.rs:1909` | `PyO3 wrapper` | `mirror-current` | - |
 | `src/flexmesa/star/e2e.py:27` (`parse_inlist_bundle`) | `crates/flexmesa-star/src/inlist.rs:381` | `PyO3 wrapper` | `mirror-current` | - |
 | `src/flexmesa/star/e2e.py:48` (`parse_rn_stages`) | `crates/flexmesa-star/src/rn_parser.rs:189` | `PyO3 wrapper` | `mirror-current` | - |
 | `src/flexmesa/star/e2e.py:64` (`run_test_suite_case`) | `crates/flexmesa-star/src/inlist.rs:381` | `PyO3 wrapper` | `mirror-current` | - |
 | `src/flexmesa/star/e2e.py:100` (`eval_linear_oscillation_modes`) | `crates/flexmesa-star/src/pulse_modes.rs:328` | `PyO3 wrapper` | `mirror-current` | - |
 | `src/flexmesa/star/e2e.py:123` (`eval_target_mode_frequency_and_growth`) | `crates/flexmesa-star/src/pulse_modes.rs:476` | `PyO3 wrapper` | `mirror-current` | - |
 | `src/flexmesa/star/e2e.py:141` (`eval_astero_scaling_dnu_numax_uhz`) | `crates/flexmesa-star/src/pulse_modes.rs:548` | `PyO3 wrapper` | `mirror-current` | - |
-| `src/flexmesa/star/e2e.py:157` (`eval_rsp_lina_modes`) | `crates/flexmesa-star/src/rsp_build.rs:206` | `PyO3 wrapper` | `mirror-current` | - |
-| `src/flexmesa/star/e2e.py:191` (`build_rsp_envelope_model`) | `crates/flexmesa-star/src/rsp_build.rs:333` | `PyO3 wrapper` | `mirror-current` | - |
+| `src/flexmesa/star/e2e.py:157` (`eval_rsp_lina_modes`) | `crates/flexmesa-star/src/rsp_build.rs:233` | `PyO3 wrapper` | `mirror-current` | - |
+| `src/flexmesa/star/e2e.py:191` (`build_rsp_envelope_model`) | `crates/flexmesa-star/src/rsp_build.rs:360` | `PyO3 wrapper` | `mirror-current` | - |
 | `src/flexmesa/star/jax_diffusion_rot.py:40` (`eval_rotation_fp_ft_jax`) | - | `JAX engine twin (frozen)` | `python-only` | - |
 | `src/flexmesa/star/jax_diffusion_rot.py:77` (`eval_omega_crit_jax`) | - | `JAX engine twin (frozen)` | `python-only` | - |
 | `src/flexmesa/star/jax_diffusion_rot.py:115` (`eval_rotational_mixing_zone_jax`) | - | `JAX engine twin (frozen)` | `python-only` | - |
@@ -725,10 +725,10 @@ Headline totals: **701** public Python items (**235** pure-python mirror, **211*
 | `src/flexmesa/star/jax_kernels.py:25` (`compute_staggered_grid_jax`) | `crates/flexmesa-star/src/mesh.rs:259` | `JAX engine twin (frozen)` | `mirror-current` | - |
 | `src/flexmesa/star/jax_kernels.py:87` (`face_weights_jax`) | `crates/flexmesa-star/src/mesh.rs:290` | `JAX engine twin (frozen)` | `mirror-current` | - |
 | `src/flexmesa/star/jax_kernels.py:108` (`interp_cell_to_face_jax`) | `crates/flexmesa-star/src/mesh.rs:329` | `JAX engine twin (frozen)` | `mirror-stale` | - |
-| `src/flexmesa/star/jax_kernels.py:127` (`eval_optical_depth_jax`) | `crates/flexmesa-star/src/micro.rs:1816` | `JAX engine twin (frozen)` | `mirror-current` | - |
+| `src/flexmesa/star/jax_kernels.py:127` (`eval_optical_depth_jax`) | `crates/flexmesa-star/src/micro.rs:1810` | `JAX engine twin (frozen)` | `mirror-current` | - |
 | `src/flexmesa/star/jax_kernels.py:268` (`eval_face_mlt_and_brunt_jax`) | `crates/flexmesa-star/src/hydro_vars.rs:44` | `JAX engine twin (frozen)` | `mirror-stale` | `tests/test_star_wave4_1.py:102::test_star_jax_face_gradr_and_gradt_match_rust`, `tests/test_wave4_bench.py:163::test_wave4_star_micro_vars_rust_matches_frozen_jax` |
-| `src/flexmesa/star/jax_kernels.py:347` (`eval_hydro_residuals_jax`) | `crates/flexmesa-star/src/hydro_eqns.rs:977` | `JAX engine twin (frozen)` | `mirror-current` | `tests/test_star_wave4_2.py:46::test_eval_equations_rust_jax_residual_consistency`, `tests/test_wave4_bench.py:178::test_wave4_star_hydro_eqns_rust_matches_frozen_jax` |
-| `src/flexmesa/star/jax_kernels.py:536` (`solve_henyey_linear_jax`) | `crates/flexmesa-star/src/solver.rs:534` | `JAX engine twin (frozen)` | `mirror-stale` | - |
+| `src/flexmesa/star/jax_kernels.py:347` (`eval_hydro_residuals_jax`) | `crates/flexmesa-star/src/hydro_eqns.rs:1003` | `JAX engine twin (frozen)` | `mirror-current` | `tests/test_star_wave4_2.py:46::test_eval_equations_rust_jax_residual_consistency`, `tests/test_wave4_bench.py:178::test_wave4_star_hydro_eqns_rust_matches_frozen_jax` |
+| `src/flexmesa/star/jax_kernels.py:536` (`solve_henyey_linear_jax`) | `crates/flexmesa-star/src/solver.rs:542` | `JAX engine twin (frozen)` | `mirror-stale` | - |
 | `src/flexmesa/star/jax_rsp.py:37` (`rsp2_flux_limiter_jax`) | `crates/flexmesa-star/src/rsp2.rs:138` | `JAX engine twin (frozen)` | `mirror-current` | - |
 | `src/flexmesa/star/jax_rsp.py:64` (`compute_rsp2_uq_face_jax`) | `crates/flexmesa-star/src/rsp2.rs:161` | `JAX engine twin (frozen)` | `mirror-current` | - |
 | `src/flexmesa/star/jax_rsp.py:126` (`eval_rsp2_zone_jax`) | `crates/flexmesa-star/src/rsp2.rs:208` | `JAX engine twin (frozen)` | `mirror-stale` | - |
@@ -736,8 +736,8 @@ Headline totals: **701** public Python items (**235** pure-python mirror, **211*
 | `src/flexmesa/star/jax_rsp.py:317` (`solve_stationary_rsp2_w_jax`) | `crates/flexmesa-star/src/rsp2.rs:361` | `JAX engine twin (frozen)` | `mirror-current` | - |
 | `src/flexmesa/star/jax_rsp.py:374` (`eval_rsp2_turbulent_eqn_residual_jax`) | `crates/flexmesa-star/src/rsp_eqns_cell.rs:228` | `JAX engine twin (frozen)` | `mirror-stale` | - |
 | `src/flexmesa/star/jax_rsp.py:424` (`eval_rsp_hyd_fluxes_jax`) | `crates/flexmesa-star/src/rsp_hyd_flux.rs:67` | `JAX engine twin (frozen)` | `mirror-stale` | - |
-| `src/flexmesa/star/jax_winds_mix.py:25` (`eval_convection_sigmas_jax`) | `crates/flexmesa-star/src/mix_info.rs:1351` | `JAX engine twin (frozen)` | `mirror-stale` | - |
-| `src/flexmesa/star/jax_winds_mix.py:70` (`eval_dxdt_mix_jax`) | `crates/flexmesa-star/src/mix_info.rs:1541` | `JAX engine twin (frozen)` | `mirror-current` | - |
+| `src/flexmesa/star/jax_winds_mix.py:25` (`eval_convection_sigmas_jax`) | `crates/flexmesa-star/src/mix_info.rs:1355` | `JAX engine twin (frozen)` | `mirror-stale` | - |
+| `src/flexmesa/star/jax_winds_mix.py:70` (`eval_dxdt_mix_jax`) | `crates/flexmesa-star/src/mix_info.rs:1545` | `JAX engine twin (frozen)` | `mirror-current` | - |
 | `src/flexmesa/star/jax_winds_mix.py:100` (`eval_winds_jax`) | `crates/flexmesa-star/src/winds_driver.rs:203` | `JAX engine twin (frozen)` | `mirror-stale` | - |
 | `src/flexmesa/star/model.py:30` (`StarModel`) | `crates/flexmesa-star/src/model.rs:62` | `PyO3 wrapper` | `mirror-current` | - |
 | `src/flexmesa/star/model.py:696` (`yrs_for_init_timestep`) | `crates/flexmesa-star/src/zams.rs:395` | `PyO3 wrapper` | `mirror-current` | - |
@@ -801,7 +801,7 @@ Headline totals: **701** public Python items (**235** pure-python mirror, **211*
 | `src/flexmesa/utils/__init__.py:282` (`tokenize`) | `crates/flexmesa-utils/src/lib.rs:696` | `PyO3 wrapper` | `mirror-current` | - |
 | `src/flexmesa/utils/__init__.py:302` (`Tokenizer`) | `crates/flexmesa-utils/src/lib.rs:569` | `pure-python mirror` | `mirror-stale` | - |
 
-## Public Rust Items With No Python Access (1496)
+## Public Rust Items With No Python Access (1512)
 
 | Crate | Rust path:line | Item kind | Name | State |
 | :--- | :--- | :--- | :--- | :--- |
@@ -943,14 +943,14 @@ Headline totals: **701** public Python items (**235** pure-python mirror, **211*
 | `flexmesa-astero` | `crates/flexmesa-astero/src/inlist_parser.rs:197` | `fn` | `supported_astero_control_inventory` | `rust-only` |
 | `flexmesa-astero` | `crates/flexmesa-astero/src/inlist_parser.rs:208` | `fn` | `validate_astero_sections_with_pgstar` | `rust-only` |
 | `flexmesa-astero` | `crates/flexmesa-astero/src/inlist_parser.rs:253` | `fn` | `validate_astero_sections` | `rust-only` |
-| `flexmesa-astero` | `crates/flexmesa-astero/src/optimize.rs:18` | `fn` | `nelder_mead_minimize` | `rust-only` |
-| `flexmesa-astero` | `crates/flexmesa-astero/src/optimize.rs:51` | `fn` | `simplex_minimize_with_options` | `rust-only` |
-| `flexmesa-astero` | `crates/flexmesa-astero/src/optimize.rs:500` | `fn` | `map_bobyqa_param` | `rust-only` |
-| `flexmesa-astero` | `crates/flexmesa-astero/src/optimize.rs:518` | `fn` | `unmap_bobyqa_param` | `rust-only` |
-| `flexmesa-astero` | `crates/flexmesa-astero/src/optimize.rs:535` | `fn` | `newuoa_minimize` | `rust-only` |
-| `flexmesa-astero` | `crates/flexmesa-astero/src/optimize.rs:560` | `fn` | `try_newuoa_minimize` | `rust-only` |
-| `flexmesa-astero` | `crates/flexmesa-astero/src/optimize.rs:649` | `fn` | `bobyqa_minimize` | `rust-only` |
-| `flexmesa-astero` | `crates/flexmesa-astero/src/optimize.rs:768` | `fn` | `powell_quadratic_minimize` | `rust-only` |
+| `flexmesa-astero` | `crates/flexmesa-astero/src/optimize.rs:19` | `fn` | `nelder_mead_minimize` | `rust-only` |
+| `flexmesa-astero` | `crates/flexmesa-astero/src/optimize.rs:52` | `fn` | `simplex_minimize_with_options` | `rust-only` |
+| `flexmesa-astero` | `crates/flexmesa-astero/src/optimize.rs:501` | `fn` | `map_bobyqa_param` | `rust-only` |
+| `flexmesa-astero` | `crates/flexmesa-astero/src/optimize.rs:519` | `fn` | `unmap_bobyqa_param` | `rust-only` |
+| `flexmesa-astero` | `crates/flexmesa-astero/src/optimize.rs:536` | `fn` | `newuoa_minimize` | `rust-only` |
+| `flexmesa-astero` | `crates/flexmesa-astero/src/optimize.rs:561` | `fn` | `try_newuoa_minimize` | `rust-only` |
+| `flexmesa-astero` | `crates/flexmesa-astero/src/optimize.rs:653` | `fn` | `bobyqa_minimize` | `rust-only` |
+| `flexmesa-astero` | `crates/flexmesa-astero/src/optimize.rs:772` | `fn` | `powell_quadratic_minimize` | `rust-only` |
 | `flexmesa-astero` | `crates/flexmesa-astero/src/ratios_chi2.rs:67` | `fn` | `get_max_sequence` | `rust-only` |
 | `flexmesa-astero` | `crates/flexmesa-astero/src/ratios_chi2.rs:98` | `struct` | `FrequencyRatiosR010` | `rust-only` |
 | `flexmesa-astero` | `crates/flexmesa-astero/src/ratios_chi2.rs:131` | `fn` | `eval_frequency_ratios_with_trimming` | `rust-only` |
@@ -1074,6 +1074,9 @@ Headline totals: **701** public Python items (**235** pure-python mirror, **211*
 | `flexmesa-binary` | `crates/flexmesa-binary/src/jdot_tides.rs:224` | `fn` | `eval_jdot_ls_with_winds` | `rust-only` |
 | `flexmesa-binary` | `crates/flexmesa-binary/src/jdot_tides.rs:248` | `fn` | `eval_jdot_ls_with_am_removed` | `rust-only` |
 | `flexmesa-binary` | `crates/flexmesa-binary/src/jdot_tides.rs:288` | `fn` | `eval_jdot_missing_wind` | `rust-only` |
+| `flexmesa-binary` | `crates/flexmesa-binary/src/jdot_tides.rs:395` | `fn` | `upstream_tidal_qratio` | `rust-only` |
+| `flexmesa-binary` | `crates/flexmesa-binary/src/jdot_tides.rs:408` | `fn` | `eval_k_div_t_radiative_q` | `rust-only` |
+| `flexmesa-binary` | `crates/flexmesa-binary/src/jdot_tides.rs:475` | `fn` | `eval_edot_tidal_hut_q` | `rust-only` |
 | `flexmesa-binary` | `crates/flexmesa-binary/src/mdot.rs:120` | `fn` | `eval_ritter_mdot_eccentric` | `rust-only` |
 | `flexmesa-binary` | `crates/flexmesa-binary/src/mdot.rs:178` | `fn` | `kolb_f3` | `rust-only` |
 | `flexmesa-binary` | `crates/flexmesa-binary/src/mdot.rs:262` | `fn` | `eval_kolb_mdot_thick_photosphere` | `rust-only` |
@@ -1091,33 +1094,33 @@ Headline totals: **701** public Python items (**235** pure-python mirror, **211*
 | `flexmesa-binary` | `crates/flexmesa-binary/src/roche_deformation.rs:377` | `fn` | `eval_synchronicity_switch` | `rust-only` |
 | `flexmesa-binary` | `crates/flexmesa-binary/src/roche_deformation.rs:414` | `struct` | `BinaryTidalDeformationHook` | `rust-only` |
 | `flexmesa-binary` | `crates/flexmesa-binary/src/system.rs:79` | `struct` | `BinaryStepCounters` | `rust-only` |
-| `flexmesa-binary` | `crates/flexmesa-binary/src/system_jdot.rs:41` | `struct` | `JdotBreakdown` | `rust-only` |
-| `flexmesa-binary` | `crates/flexmesa-binary/src/system_jdot.rs:61` | `fn` | `eval_star_spin_j` | `rust-only` |
-| `flexmesa-binary` | `crates/flexmesa-binary/src/system_jdot.rs:104` | `fn` | `eval_star_r_gyr_sq` | `rust-only` |
-| `flexmesa-binary` | `crates/flexmesa-binary/src/system_jdot.rs:148` | `fn` | `eval_convective_envelope_mass_and_size` | `rust-only` |
-| `flexmesa-binary` | `crates/flexmesa-binary/src/system_jdot.rs:162` | `fn` | `apply_initial_orbit_sync` | `rust-only` |
-| `flexmesa-binary` | `crates/flexmesa-binary/src/system_jdot.rs:189` | `fn` | `restore_smooth_omega_after_remesh` | `rust-only` |
-| `flexmesa-binary` | `crates/flexmesa-binary/src/system_jdot.rs:306` | `fn` | `apply_tidal_spin_sync` | `rust-only` |
-| `flexmesa-binary` | `crates/flexmesa-binary/src/system_jdot.rs:738` | `fn` | `eval_gated_jdot` | `rust-only` |
-| `flexmesa-binary` | `crates/flexmesa-binary/src/system_jdot.rs:1000` | `struct` | `EdotBreakdown` | `rust-only` |
-| `flexmesa-binary` | `crates/flexmesa-binary/src/system_jdot.rs:1014` | `fn` | `eval_coupled_edot` | `rust-only` |
-| `flexmesa-binary` | `crates/flexmesa-binary/src/system_jdot.rs:1042` | `fn` | `eval_coupled_edot_breakdown` | `rust-only` |
+| `flexmesa-binary` | `crates/flexmesa-binary/src/system_jdot.rs:42` | `struct` | `JdotBreakdown` | `rust-only` |
+| `flexmesa-binary` | `crates/flexmesa-binary/src/system_jdot.rs:62` | `fn` | `eval_star_spin_j` | `rust-only` |
+| `flexmesa-binary` | `crates/flexmesa-binary/src/system_jdot.rs:126` | `fn` | `eval_star_r_gyr_sq` | `rust-only` |
+| `flexmesa-binary` | `crates/flexmesa-binary/src/system_jdot.rs:170` | `fn` | `eval_convective_envelope_mass_and_size` | `rust-only` |
+| `flexmesa-binary` | `crates/flexmesa-binary/src/system_jdot.rs:184` | `fn` | `apply_initial_orbit_sync` | `rust-only` |
+| `flexmesa-binary` | `crates/flexmesa-binary/src/system_jdot.rs:211` | `fn` | `restore_smooth_omega_after_remesh` | `rust-only` |
+| `flexmesa-binary` | `crates/flexmesa-binary/src/system_jdot.rs:328` | `fn` | `apply_tidal_spin_sync` | `rust-only` |
+| `flexmesa-binary` | `crates/flexmesa-binary/src/system_jdot.rs:774` | `fn` | `eval_gated_jdot` | `rust-only` |
+| `flexmesa-binary` | `crates/flexmesa-binary/src/system_jdot.rs:1036` | `struct` | `EdotBreakdown` | `rust-only` |
+| `flexmesa-binary` | `crates/flexmesa-binary/src/system_jdot.rs:1050` | `fn` | `eval_coupled_edot` | `rust-only` |
+| `flexmesa-binary` | `crates/flexmesa-binary/src/system_jdot.rs:1078` | `fn` | `eval_coupled_edot_breakdown` | `rust-only` |
 | `flexmesa-binary` | `crates/flexmesa-binary/src/system_rlof.rs:42` | `struct` | `CoupledMdotAccounting` | `rust-only` |
 | `flexmesa-binary` | `crates/flexmesa-binary/src/system_rlof.rs:74` | `struct` | `BinaryStepSnapshot` | `rust-only` |
 | `flexmesa-binary` | `crates/flexmesa-binary/src/system_rlof.rs:145` | `struct` | `BinaryStepScalars` | `rust-only` |
-| `flexmesa-binary` | `crates/flexmesa-binary/src/system_rlof.rs:374` | `fn` | `eval_star_intrinsic_wind_cgs` | `rust-only` |
-| `flexmesa-binary` | `crates/flexmesa-binary/src/system_rlof.rs:398` | `fn` | `eval_star_intrinsic_wind_cgs_with_extras` | `rust-only` |
-| `flexmesa-binary` | `crates/flexmesa-binary/src/system_rlof.rs:450` | `fn` | `eval_star_intrinsic_wind_cgs_eccentric` | `rust-only` |
-| `flexmesa-binary` | `crates/flexmesa-binary/src/system_rlof.rs:495` | `fn` | `set_accretion_composition` | `rust-only` |
-| `flexmesa-binary` | `crates/flexmesa-binary/src/system_rlof.rs:537` | `fn` | `prepare_coupled_mdots` | `rust-only` |
-| `flexmesa-binary` | `crates/flexmesa-binary/src/system_rlof.rs:569` | `fn` | `prepare_coupled_mdots_with_extras` | `rust-only` |
-| `flexmesa-binary` | `crates/flexmesa-binary/src/system_rlof.rs:813` | `fn` | `eval_scheme_explicit_mdot` | `rust-only` |
-| `flexmesa-binary` | `crates/flexmesa-binary/src/system_rlof.rs:836` | `fn` | `eval_scheme_explicit_mdot_with_steps` | `rust-only` |
-| `flexmesa-binary` | `crates/flexmesa-binary/src/system_rlof.rs:925` | `fn` | `blend_explicit_mdot` | `rust-only` |
-| `flexmesa-binary` | `crates/flexmesa-binary/src/system_rlof.rs:945` | `fn` | `star_skips_hard_limits` | `rust-only` |
-| `flexmesa-binary` | `crates/flexmesa-binary/src/system_rlof.rs:959` | `fn` | `star_exceeds_delta_mdot_hard_limit` | `rust-only` |
-| `flexmesa-binary` | `crates/flexmesa-binary/src/system_rlof.rs:1212` | `fn` | `evolve_single_star_attempt` | `rust-only` |
-| `flexmesa-binary` | `crates/flexmesa-binary/src/system_rlof.rs:1234` | `fn` | `evolve_single_star_without_term_rewind` | `rust-only` |
+| `flexmesa-binary` | `crates/flexmesa-binary/src/system_rlof.rs:380` | `fn` | `eval_star_intrinsic_wind_cgs` | `rust-only` |
+| `flexmesa-binary` | `crates/flexmesa-binary/src/system_rlof.rs:404` | `fn` | `eval_star_intrinsic_wind_cgs_with_extras` | `rust-only` |
+| `flexmesa-binary` | `crates/flexmesa-binary/src/system_rlof.rs:456` | `fn` | `eval_star_intrinsic_wind_cgs_eccentric` | `rust-only` |
+| `flexmesa-binary` | `crates/flexmesa-binary/src/system_rlof.rs:501` | `fn` | `set_accretion_composition` | `rust-only` |
+| `flexmesa-binary` | `crates/flexmesa-binary/src/system_rlof.rs:543` | `fn` | `prepare_coupled_mdots` | `rust-only` |
+| `flexmesa-binary` | `crates/flexmesa-binary/src/system_rlof.rs:575` | `fn` | `prepare_coupled_mdots_with_extras` | `rust-only` |
+| `flexmesa-binary` | `crates/flexmesa-binary/src/system_rlof.rs:819` | `fn` | `eval_scheme_explicit_mdot` | `rust-only` |
+| `flexmesa-binary` | `crates/flexmesa-binary/src/system_rlof.rs:842` | `fn` | `eval_scheme_explicit_mdot_with_steps` | `rust-only` |
+| `flexmesa-binary` | `crates/flexmesa-binary/src/system_rlof.rs:931` | `fn` | `blend_explicit_mdot` | `rust-only` |
+| `flexmesa-binary` | `crates/flexmesa-binary/src/system_rlof.rs:951` | `fn` | `star_skips_hard_limits` | `rust-only` |
+| `flexmesa-binary` | `crates/flexmesa-binary/src/system_rlof.rs:965` | `fn` | `star_exceeds_delta_mdot_hard_limit` | `rust-only` |
+| `flexmesa-binary` | `crates/flexmesa-binary/src/system_rlof.rs:1224` | `fn` | `evolve_single_star_attempt` | `rust-only` |
+| `flexmesa-binary` | `crates/flexmesa-binary/src/system_rlof.rs:1246` | `fn` | `evolve_single_star_without_term_rewind` | `rust-only` |
 | `flexmesa-binary` | `crates/flexmesa-binary/src/timestep.rs:31` | `fn` | `binary_dt_why_str` | `rust-only` |
 | `flexmesa-binary` | `crates/flexmesa-binary/src/timestep.rs:47` | `enum` | `BinaryHardLimitViolation` | `rust-only` |
 | `flexmesa-binary` | `crates/flexmesa-binary/src/timestep.rs:335` | `fn` | `check_binary_hard_limits` | `rust-only` |
@@ -1443,14 +1446,18 @@ Headline totals: **701** public Python items (**235** pure-python mirror, **211*
 | `flexmesa-kap` | `crates/flexmesa-kap/src/spline.rs:369` | `fn` | `fit_bicubic_zero_first_deriv` | `rust-only` |
 | `flexmesa-kap` | `crates/flexmesa-kap/src/types.rs:269` | `enum` | `KapError` | `rust-only` |
 | `flexmesa-math` | `crates/flexmesa-math/src/io.rs:116` | `fn` | `double_to_str` | `rust-only` |
-| `flexmesa-math` | `crates/flexmesa-math/src/lib.rs:88` | `fn` | `fma` | `rust-only` |
-| `flexmesa-math` | `crates/flexmesa-math/src/lib.rs:148` | `fn` | `log_strict` | `rust-only` |
-| `flexmesa-math` | `crates/flexmesa-math/src/lib.rs:284` | `fn` | `pow_strict` | `rust-only` |
-| `flexmesa-math` | `crates/flexmesa-math/src/lib.rs:322` | `fn` | `powi_strict` | `rust-only` |
-| `flexmesa-math` | `crates/flexmesa-math/src/lib.rs:450` | `fn` | `intrinsic_log` | `rust-only` |
-| `flexmesa-math` | `crates/flexmesa-math/src/lib.rs:464` | `fn` | `intrinsic_log10` | `rust-only` |
-| `flexmesa-math` | `crates/flexmesa-math/src/lib.rs:478` | `fn` | `intrinsic_exp` | `rust-only` |
-| `flexmesa-math` | `crates/flexmesa-math/src/lib.rs:493` | `fn` | `intrinsic_pow` | `rust-only` |
+| `flexmesa-math` | `crates/flexmesa-math/src/lib.rs:95` | `fn` | `fma` | `rust-only` |
+| `flexmesa-math` | `crates/flexmesa-math/src/lib.rs:155` | `fn` | `log_strict` | `rust-only` |
+| `flexmesa-math` | `crates/flexmesa-math/src/lib.rs:291` | `fn` | `pow_strict` | `rust-only` |
+| `flexmesa-math` | `crates/flexmesa-math/src/lib.rs:329` | `fn` | `powi_strict` | `rust-only` |
+| `flexmesa-math` | `crates/flexmesa-math/src/lib.rs:457` | `fn` | `intrinsic_log` | `rust-only` |
+| `flexmesa-math` | `crates/flexmesa-math/src/lib.rs:473` | `fn` | `libm_log` | `rust-only` |
+| `flexmesa-math` | `crates/flexmesa-math/src/lib.rs:489` | `fn` | `libm_log10` | `rust-only` |
+| `flexmesa-math` | `crates/flexmesa-math/src/lib.rs:503` | `fn` | `intrinsic_log10` | `rust-only` |
+| `flexmesa-math` | `crates/flexmesa-math/src/lib.rs:517` | `fn` | `libm_exp` | `rust-only` |
+| `flexmesa-math` | `crates/flexmesa-math/src/lib.rs:533` | `fn` | `libm_pow` | `rust-only` |
+| `flexmesa-math` | `crates/flexmesa-math/src/lib.rs:547` | `fn` | `intrinsic_exp` | `rust-only` |
+| `flexmesa-math` | `crates/flexmesa-math/src/lib.rs:562` | `fn` | `intrinsic_pow` | `rust-only` |
 | `flexmesa-math` | `crates/flexmesa-math/src/mode.rs:83` | `struct` | `ParseNumericsModeError` | `rust-only` |
 | `flexmesa-math` | `crates/flexmesa-math/src/pre_z.rs:15` | `struct` | `PrecompInt` | `rust-only` |
 | `flexmesa-math` | `crates/flexmesa-math/src/pre_z.rs:151` | `fn` | `pre_z` | `rust-only` |
@@ -1487,20 +1494,17 @@ Headline totals: **701** public Python items (**235** pure-python mirror, **211*
 | `flexmesa-mtx` | `crates/flexmesa-mtx/src/dense.rs:307` | `fn` | `solve_dense_multi` | `rust-only` |
 | `flexmesa-mtx` | `crates/flexmesa-mtx/src/dense.rs:443` | `fn` | `solve_dense_dual` | `rust-only` |
 | `flexmesa-mtx` | `crates/flexmesa-mtx/src/dense_ops.rs:48` | `fn` | `multiply_xa_plus_c` | `rust-only` |
-| `flexmesa-mtx` | `crates/flexmesa-mtx/src/eigen.rs:20` | `struct` | `EigenResult` | `rust-only` |
-| `flexmesa-mtx` | `crates/flexmesa-mtx/src/eigen.rs:436` | `fn` | `dgeev_eigenvalues` | `rust-only` |
-| `flexmesa-mtx` | `crates/flexmesa-mtx/src/eigen.rs:468` | `fn` | `dgeev_right` | `rust-only` |
-| `flexmesa-mtx` | `crates/flexmesa-mtx/src/lapack/mod.rs:62` | `enum` | `LapackError` | `rust-only` |
-| `flexmesa-mtx` | `crates/flexmesa-mtx/src/lapack/mod.rs:99` | `fn` | `ix` | `rust-only` |
-| `flexmesa-mtx` | `crates/flexmesa-mtx/src/lapack/mod.rs:106` | `fn` | `lsame` | `rust-only` |
-| `flexmesa-mtx` | `crates/flexmesa-mtx/src/lapack/mod.rs:129` | `fn` | `ilaenv_nb` | `rust-only` |
-| `flexmesa-mtx` | `crates/flexmesa-mtx/src/lapack/mod.rs:145` | `fn` | `ilaenv_mnthr` | `rust-only` |
-| `flexmesa-mtx` | `crates/flexmesa-mtx/src/lib.rs:92` | `enum` | `DecsolOption` | `rust-only` |
-| `flexmesa-mtx` | `crates/flexmesa-mtx/src/lib.rs:124` | `enum` | `MatrixType` | `rust-only` |
-| `flexmesa-mtx` | `crates/flexmesa-mtx/src/lib.rs:139` | `fn` | `decsol_option` | `rust-only` |
-| `flexmesa-mtx` | `crates/flexmesa-mtx/src/lib.rs:153` | `fn` | `decsol_option_str` | `rust-only` |
-| `flexmesa-mtx` | `crates/flexmesa-mtx/src/lib.rs:164` | `fn` | `is_block_tridiagonal_decsol` | `rust-only` |
-| `flexmesa-mtx` | `crates/flexmesa-mtx/src/lib.rs:175` | `enum` | `MtxError` | `rust-only` |
+| `flexmesa-mtx` | `crates/flexmesa-mtx/src/lapack/mod.rs:73` | `enum` | `LapackError` | `rust-only` |
+| `flexmesa-mtx` | `crates/flexmesa-mtx/src/lapack/mod.rs:110` | `fn` | `ix` | `rust-only` |
+| `flexmesa-mtx` | `crates/flexmesa-mtx/src/lapack/mod.rs:117` | `fn` | `lsame` | `rust-only` |
+| `flexmesa-mtx` | `crates/flexmesa-mtx/src/lapack/mod.rs:140` | `fn` | `ilaenv_nb` | `rust-only` |
+| `flexmesa-mtx` | `crates/flexmesa-mtx/src/lapack/mod.rs:156` | `fn` | `ilaenv_mnthr` | `rust-only` |
+| `flexmesa-mtx` | `crates/flexmesa-mtx/src/lib.rs:88` | `enum` | `DecsolOption` | `rust-only` |
+| `flexmesa-mtx` | `crates/flexmesa-mtx/src/lib.rs:120` | `enum` | `MatrixType` | `rust-only` |
+| `flexmesa-mtx` | `crates/flexmesa-mtx/src/lib.rs:135` | `fn` | `decsol_option` | `rust-only` |
+| `flexmesa-mtx` | `crates/flexmesa-mtx/src/lib.rs:149` | `fn` | `decsol_option_str` | `rust-only` |
+| `flexmesa-mtx` | `crates/flexmesa-mtx/src/lib.rs:160` | `fn` | `is_block_tridiagonal_decsol` | `rust-only` |
+| `flexmesa-mtx` | `crates/flexmesa-mtx/src/lib.rs:171` | `enum` | `MtxError` | `rust-only` |
 | `flexmesa-mtx` | `crates/flexmesa-mtx/src/precond.rs:35` | `enum` | `Equilibration` | `rust-only` |
 | `flexmesa-mtx` | `crates/flexmesa-mtx/src/precond.rs:48` | `struct` | `EquilibrationFactors` | `rust-only` |
 | `flexmesa-mtx` | `crates/flexmesa-mtx/src/precond.rs:68` | `struct` | `PreconditionedSolve` | `rust-only` |
@@ -1528,18 +1532,18 @@ Headline totals: **701** public Python items (**235** pure-python mirror, **211*
 | `flexmesa-mtx` | `crates/flexmesa-mtx/src/sparse_band.rs:231` | `fn` | `band_to_row_sparse_with_diag` | `rust-only` |
 | `flexmesa-mtx` | `crates/flexmesa-mtx/src/sparse_band.rs:252` | `fn` | `row_sparse_to_band` | `rust-only` |
 | `flexmesa-net` | `crates/flexmesa-net/src/approx21.rs:14` | `struct` | `Approx21Indices` | `rust-only` |
-| `flexmesa-net` | `crates/flexmesa-net/src/approx21.rs:325` | `fn` | `approx21_pa_pg_fractions` | `rust-only` |
-| `flexmesa-net` | `crates/flexmesa-net/src/approx21.rs:386` | `fn` | `approx21_weak_rates` | `rust-only` |
+| `flexmesa-net` | `crates/flexmesa-net/src/approx21.rs:326` | `fn` | `approx21_pa_pg_fractions` | `rust-only` |
+| `flexmesa-net` | `crates/flexmesa-net/src/approx21.rs:394` | `fn` | `approx21_weak_rates` | `rust-only` |
 | `flexmesa-net` | `crates/flexmesa-net/src/approx21_dfdy.rs:12` | `fn` | `approx21_dfdy` | `rust-only` |
-| `flexmesa-net` | `crates/flexmesa-net/src/approx21_dydt.rs:212` | `fn` | `approx21_dydt` | `rust-only` |
+| `flexmesa-net` | `crates/flexmesa-net/src/approx21_dydt.rs:215` | `fn` | `approx21_dydt` | `rust-only` |
 | `flexmesa-net` | `crates/flexmesa-net/src/approx21_eps.rs:43` | `fn` | `approx21_eval_ppii_fraction` | `rust-only` |
 | `flexmesa-net` | `crates/flexmesa-net/src/approx21_eps.rs:61` | `fn` | `approx21_eps_info` | `rust-only` |
 | `flexmesa-net` | `crates/flexmesa-net/src/approx21_eps.rs:466` | `fn` | `approx21_d_epsneu_dy` | `rust-only` |
 | `flexmesa-net` | `crates/flexmesa-net/src/approx21_eval.rs:27` | `fn` | `approx21_dfdt_dfdrho` | `rust-only` |
 | `flexmesa-net` | `crates/flexmesa-net/src/approx21_eval.rs:331` | `fn` | `eval_net_approx21_procs` | `rust-only` |
-| `flexmesa-net` | `crates/flexmesa-net/src/approx21_special.rs:16` | `struct` | `Approx21ReactionQs` | `rust-only` |
-| `flexmesa-net` | `crates/flexmesa-net/src/approx21_special.rs:97` | `fn` | `global_approx21_qs` | `rust-only` |
-| `flexmesa-net` | `crates/flexmesa-net/src/approx21_special.rs:222` | `fn` | `approx21_special_reactions` | `rust-only` |
+| `flexmesa-net` | `crates/flexmesa-net/src/approx21_special.rs:22` | `struct` | `Approx21ReactionQs` | `rust-only` |
+| `flexmesa-net` | `crates/flexmesa-net/src/approx21_special.rs:103` | `fn` | `global_approx21_qs` | `rust-only` |
+| `flexmesa-net` | `crates/flexmesa-net/src/approx21_special.rs:235` | `fn` | `approx21_special_reactions` | `rust-only` |
 | `flexmesa-net` | `crates/flexmesa-net/src/derivs.rs:81` | `fn` | `eval_net` | `rust-only` |
 | `flexmesa-net` | `crates/flexmesa-net/src/derivs.rs:319` | `fn` | `get_derivs` | `rust-only` |
 | `flexmesa-net` | `crates/flexmesa-net/src/derivs_support.rs:34` | `fn` | `fl_epsnuc_3alf_with_derivs` | `rust-only` |
@@ -1564,7 +1568,10 @@ Headline totals: **701** public Python items (**235** pure-python mirror, **211*
 | `flexmesa-neu` | `crates/flexmesa-neu/src/lib.rs:59` | `enum` | `NeuError` | `rust-only` |
 | `flexmesa-num` | `crates/flexmesa-num/src/accurate_sum.rs:23` | `struct` | `AccurateReal` | `rust-only` |
 | `flexmesa-num` | `crates/flexmesa-num/src/accurate_sum.rs:33` | `fn` | `neumaier_sum_qp` | `rust-only` |
-| `flexmesa-num` | `crates/flexmesa-num/src/lib.rs:103` | `enum` | `NumError` | `rust-only` |
+| `flexmesa-num` | `crates/flexmesa-num/src/lib.rs:105` | `enum` | `NumError` | `rust-only` |
+| `flexmesa-num` | `crates/flexmesa-num/src/newuoa.rs:55` | `fn` | `newuoa_workspace_len` | `rust-only` |
+| `flexmesa-num` | `crates/flexmesa-num/src/newuoa.rs:126` | `fn` | `newuoa_with_workspace` | `rust-only` |
+| `flexmesa-num` | `crates/flexmesa-num/src/newuoa.rs:1045` | `fn` | `bigden` | `rust-only` |
 | `flexmesa-num` | `crates/flexmesa-num/src/root.rs:26` | `type` | `BracketPair` | `rust-only` |
 | `flexmesa-num` | `crates/flexmesa-num/src/rosenbrock.rs:129` | `fn` | `rosenbrock_dense_autonomous` | `rust-only` |
 | `flexmesa-num` | `crates/flexmesa-num/src/rosenbrock.rs:308` | `fn` | `rosenbrock_banded_autonomous` | `rust-only` |
@@ -1632,8 +1639,8 @@ Headline totals: **701** public Python items (**235** pure-python mirror, **211*
 | `flexmesa-star` | `crates/flexmesa-star/src/adjust_mass.rs:161` | `fn` | `do_adjust_mass_step` | `rust-only` |
 | `flexmesa-star` | `crates/flexmesa-star/src/adjust_mesh_split_merge.rs:19` | `fn` | `minmod3` | `rust-only` |
 | `flexmesa-star` | `crates/flexmesa-star/src/adjust_mesh_split_merge.rs:39` | `fn` | `get1_grad` | `rust-only` |
-| `flexmesa-star` | `crates/flexmesa-star/src/adjust_mesh_split_merge.rs:1080` | `fn` | `preview_split_merge_amr` | `rust-only` |
-| `flexmesa-star` | `crates/flexmesa-star/src/adjust_mesh_split_merge.rs:1118` | `fn` | `remesh_split_merge` | `rust-only` |
+| `flexmesa-star` | `crates/flexmesa-star/src/adjust_mesh_split_merge.rs:1082` | `fn` | `preview_split_merge_amr` | `rust-only` |
+| `flexmesa-star` | `crates/flexmesa-star/src/adjust_mesh_split_merge.rs:1120` | `fn` | `remesh_split_merge` | `rust-only` |
 | `flexmesa-star` | `crates/flexmesa-star/src/adjust_mesh_support.rs:42` | `struct` | `GvalInfo` | `rust-only` |
 | `flexmesa-star` | `crates/flexmesa-star/src/adjust_mesh_support.rs:93` | `fn` | `smooth_gvals` | `rust-only` |
 | `flexmesa-star` | `crates/flexmesa-star/src/adjust_mesh_support.rs:252` | `fn` | `set_delta_gval_max_with_controls` | `rust-only` |
@@ -1652,7 +1659,7 @@ Headline totals: **701** public Python items (**235** pure-python mirror, **211*
 | `flexmesa-star` | `crates/flexmesa-star/src/cell_energy.rs:242` | `fn` | `cell_specific_total_energy` | `rust-only` |
 | `flexmesa-star` | `crates/flexmesa-star/src/cell_energy.rs:267` | `struct` | `DkeDpeDt` | `rust-only` |
 | `flexmesa-star` | `crates/flexmesa-star/src/cell_energy.rs:298` | `fn` | `get_dke_dt_dpe_dt` | `rust-only` |
-| `flexmesa-star` | `crates/flexmesa-star/src/controls.rs:898` | `struct` | `ColorsControls` | `rust-only` |
+| `flexmesa-star` | `crates/flexmesa-star/src/controls.rs:939` | `struct` | `ColorsControls` | `rust-only` |
 | `flexmesa-star` | `crates/flexmesa-star/src/controls_diffusion.rs:17` | `struct` | `DiffusionControls` | `rust-only` |
 | `flexmesa-star` | `crates/flexmesa-star/src/controls_mix_wind.rs:26` | `struct` | `OvershootParamSet` | `rust-only` |
 | `flexmesa-star` | `crates/flexmesa-star/src/controls_mix_wind.rs:63` | `struct` | `PredictiveParamSet` | `rust-only` |
@@ -1726,16 +1733,19 @@ Headline totals: **701** public Python items (**235** pure-python mirror, **211*
 | `flexmesa-star` | `crates/flexmesa-star/src/eps_mdot.rs:118` | `fn` | `eval_total_energy_profile` | `rust-only` |
 | `flexmesa-star` | `crates/flexmesa-star/src/eps_mdot.rs:374` | `struct` | `EpsMdotSurface` | `rust-only` |
 | `flexmesa-star` | `crates/flexmesa-star/src/eps_mdot.rs:397` | `fn` | `calculate_eps_mdot` | `rust-only` |
-| `flexmesa-star` | `crates/flexmesa-star/src/evolve.rs:58` | `struct` | `StarStepPart1State` | `rust-only` |
-| `flexmesa-star` | `crates/flexmesa-star/src/evolve.rs:74` | `struct` | `StarStepConverged` | `rust-only` |
-| `flexmesa-star` | `crates/flexmesa-star/src/evolve.rs:90` | `enum` | `StarStepAttemptOutcome` | `rust-only` |
-| `flexmesa-star` | `crates/flexmesa-star/src/evolve.rs:112` | `enum` | `StarPickTimestepOutcome` | `rust-only` |
-| `flexmesa-star` | `crates/flexmesa-star/src/evolve.rs:130` | `fn` | `restore_from_old` | `rust-only` |
-| `flexmesa-star` | `crates/flexmesa-star/src/evolve.rs:268` | `fn` | `star_evolve_step_with_extras` | `rust-only` |
-| `flexmesa-star` | `crates/flexmesa-star/src/evolve.rs:305` | `fn` | `star_evolve_step_part1` | `rust-only` |
-| `flexmesa-star` | `crates/flexmesa-star/src/evolve.rs:628` | `fn` | `star_evolve_step_part2` | `rust-only` |
-| `flexmesa-star` | `crates/flexmesa-star/src/evolve.rs:860` | `fn` | `star_pick_next_timestep_after_step` | `rust-only` |
-| `flexmesa-star` | `crates/flexmesa-star/src/evolve.rs:914` | `fn` | `star_finalize_terminated_step` | `rust-only` |
+| `flexmesa-star` | `crates/flexmesa-star/src/evolve.rs:59` | `struct` | `StarStepPart1State` | `rust-only` |
+| `flexmesa-star` | `crates/flexmesa-star/src/evolve.rs:75` | `struct` | `StarStepConverged` | `rust-only` |
+| `flexmesa-star` | `crates/flexmesa-star/src/evolve.rs:91` | `enum` | `StarStepAttemptOutcome` | `rust-only` |
+| `flexmesa-star` | `crates/flexmesa-star/src/evolve.rs:113` | `enum` | `StarPickTimestepOutcome` | `rust-only` |
+| `flexmesa-star` | `crates/flexmesa-star/src/evolve.rs:131` | `fn` | `restore_from_old` | `rust-only` |
+| `flexmesa-star` | `crates/flexmesa-star/src/evolve.rs:274` | `fn` | `star_evolve_step_with_extras` | `rust-only` |
+| `flexmesa-star` | `crates/flexmesa-star/src/evolve.rs:311` | `fn` | `star_evolve_step_part1` | `rust-only` |
+| `flexmesa-star` | `crates/flexmesa-star/src/evolve.rs:638` | `fn` | `star_evolve_step_part2` | `rust-only` |
+| `flexmesa-star` | `crates/flexmesa-star/src/evolve.rs:876` | `fn` | `star_pick_next_timestep_after_step` | `rust-only` |
+| `flexmesa-star` | `crates/flexmesa-star/src/evolve.rs:930` | `fn` | `star_finalize_terminated_step` | `rust-only` |
+| `flexmesa-star` | `crates/flexmesa-star/src/evolve.rs:2189` | `fn` | `do_step_part1_set_qs_m_and_dm` | `rust-only` |
+| `flexmesa-star` | `crates/flexmesa-star/src/evolve.rs:2209` | `fn` | `restore_prev_mesh_dq_on_retry` | `rust-only` |
+| `flexmesa-star` | `crates/flexmesa-star/src/evolve.rs:2233` | `fn` | `do_step_part1_rotation` | `rust-only` |
 | `flexmesa-star` | `crates/flexmesa-star/src/extend_net.rs:71` | `fn` | `extend_net` | `rust-only` |
 | `flexmesa-star` | `crates/flexmesa-star/src/history.rs:16` | `struct` | `HistoryRow` | `rust-only` |
 | `flexmesa-star` | `crates/flexmesa-star/src/history.rs:149` | `fn` | `format_history_header` | `rust-only` |
@@ -1751,16 +1761,16 @@ Headline totals: **701** public Python items (**235** pure-python mirror, **211*
 | `flexmesa-star` | `crates/flexmesa-star/src/hydro_energy.rs:477` | `fn` | `set_energy_eqn_scal` | `rust-only` |
 | `flexmesa-star` | `crates/flexmesa-star/src/hydro_energy.rs:505` | `fn` | `eval_surface_and_center_work` | `rust-only` |
 | `flexmesa-star` | `crates/flexmesa-star/src/hydro_energy.rs:548` | `fn` | `do1_energy_eqn` | `rust-only` |
-| `flexmesa-star` | `crates/flexmesa-star/src/hydro_eqns.rs:35` | `struct` | `HenyeySystem` | `rust-only` |
-| `flexmesa-star` | `crates/flexmesa-star/src/hydro_eqns.rs:168` | `fn` | `compute_x_scale_into` | `rust-only` |
-| `flexmesa-star` | `crates/flexmesa-star/src/hydro_eqns.rs:242` | `fn` | `compute_x_scale` | `rust-only` |
-| `flexmesa-star` | `crates/flexmesa-star/src/hydro_eqns.rs:256` | `fn` | `do1_density_eqn` | `rust-only` |
-| `flexmesa-star` | `crates/flexmesa-star/src/hydro_eqns.rs:290` | `struct` | `SurfBcAd` | `rust-only` |
-| `flexmesa-star` | `crates/flexmesa-star/src/hydro_eqns.rs:306` | `fn` | `get_pt_bc_ad` | `rust-only` |
-| `flexmesa-star` | `crates/flexmesa-star/src/hydro_eqns.rs:550` | `fn` | `do_surf_bc_eqns` | `rust-only` |
-| `flexmesa-star` | `crates/flexmesa-star/src/hydro_eqns.rs:635` | `fn` | `do1_chem_eqns` | `rust-only` |
-| `flexmesa-star` | `crates/flexmesa-star/src/hydro_eqns.rs:862` | `fn` | `assemble_henyey_system` | `rust-only` |
-| `flexmesa-star` | `crates/flexmesa-star/src/hydro_eqns.rs:938` | `fn` | `eval_henyey_equations_into` | `rust-only` |
+| `flexmesa-star` | `crates/flexmesa-star/src/hydro_eqns.rs:36` | `struct` | `HenyeySystem` | `rust-only` |
+| `flexmesa-star` | `crates/flexmesa-star/src/hydro_eqns.rs:176` | `fn` | `compute_x_scale_into` | `rust-only` |
+| `flexmesa-star` | `crates/flexmesa-star/src/hydro_eqns.rs:263` | `fn` | `compute_x_scale` | `rust-only` |
+| `flexmesa-star` | `crates/flexmesa-star/src/hydro_eqns.rs:277` | `fn` | `do1_density_eqn` | `rust-only` |
+| `flexmesa-star` | `crates/flexmesa-star/src/hydro_eqns.rs:311` | `struct` | `SurfBcAd` | `rust-only` |
+| `flexmesa-star` | `crates/flexmesa-star/src/hydro_eqns.rs:327` | `fn` | `get_pt_bc_ad` | `rust-only` |
+| `flexmesa-star` | `crates/flexmesa-star/src/hydro_eqns.rs:571` | `fn` | `do_surf_bc_eqns` | `rust-only` |
+| `flexmesa-star` | `crates/flexmesa-star/src/hydro_eqns.rs:656` | `fn` | `do1_chem_eqns` | `rust-only` |
+| `flexmesa-star` | `crates/flexmesa-star/src/hydro_eqns.rs:883` | `fn` | `assemble_henyey_system` | `rust-only` |
+| `flexmesa-star` | `crates/flexmesa-star/src/hydro_eqns.rs:964` | `fn` | `eval_henyey_equations_into` | `rust-only` |
 | `flexmesa-star` | `crates/flexmesa-star/src/hydro_momentum.rs:48` | `fn` | `eval_p_theta` | `rust-only` |
 | `flexmesa-star` | `crates/flexmesa-star/src/hydro_momentum.rs:68` | `fn` | `eval_mlt_pturb_cell_ad` | `rust-only` |
 | `flexmesa-star` | `crates/flexmesa-star/src/hydro_momentum.rs:93` | `fn` | `eval_time_centered_hse_geom_ad` | `rust-only` |
@@ -1770,58 +1780,61 @@ Headline totals: **701** public Python items (**235** pure-python mirror, **211*
 | `flexmesa-star` | `crates/flexmesa-star/src/hydro_momentum.rs:168` | `fn` | `wrap_peos_m1` | `rust-only` |
 | `flexmesa-star` | `crates/flexmesa-star/src/hydro_momentum.rs:178` | `fn` | `wrap_r_00` | `rust-only` |
 | `flexmesa-star` | `crates/flexmesa-star/src/hydro_momentum.rs:189` | `fn` | `get_area_info_opt_time_center` | `rust-only` |
-| `flexmesa-star` | `crates/flexmesa-star/src/hydro_momentum.rs:216` | `fn` | `expected_hse_grav_and_area` | `rust-only` |
-| `flexmesa-star` | `crates/flexmesa-star/src/hydro_momentum.rs:235` | `fn` | `eval_cell_peos_time_centered_ad` | `rust-only` |
-| `flexmesa-star` | `crates/flexmesa-star/src/hydro_momentum.rs:255` | `fn` | `eval_face_dm_bar` | `rust-only` |
-| `flexmesa-star` | `crates/flexmesa-star/src/hydro_momentum.rs:277` | `fn` | `expected_hse_grav_term` | `rust-only` |
-| `flexmesa-star` | `crates/flexmesa-star/src/hydro_momentum.rs:345` | `fn` | `wrap_d_00` | `rust-only` |
-| `flexmesa-star` | `crates/flexmesa-star/src/hydro_momentum.rs:353` | `fn` | `wrap_d_m1` | `rust-only` |
-| `flexmesa-star` | `crates/flexmesa-star/src/hydro_momentum.rs:366` | `fn` | `expected_non_hse_term` | `rust-only` |
-| `flexmesa-star` | `crates/flexmesa-star/src/hydro_momentum.rs:429` | `fn` | `calc_ptot_ad_tw` | `rust-only` |
-| `flexmesa-star` | `crates/flexmesa-star/src/hydro_momentum.rs:451` | `fn` | `do1_momentum_eqn` | `rust-only` |
-| `flexmesa-star` | `crates/flexmesa-star/src/hydro_momentum.rs:565` | `fn` | `do1_radius_eqn` | `rust-only` |
-| `flexmesa-star` | `crates/flexmesa-star/src/hydro_rotation.rs:22` | `fn` | `rpsi_from_re_factor` | `rust-only` |
-| `flexmesa-star` | `crates/flexmesa-star/src/hydro_rotation.rs:30` | `fn` | `re_from_rpsi_factor` | `rust-only` |
-| `flexmesa-star` | `crates/flexmesa-star/src/hydro_rotation.rs:38` | `fn` | `roche_a` | `rust-only` |
-| `flexmesa-star` | `crates/flexmesa-star/src/hydro_rotation.rs:46` | `fn` | `roche_b` | `rust-only` |
-| `flexmesa-star` | `crates/flexmesa-star/src/hydro_rotation.rs:54` | `fn` | `roche_c` | `rust-only` |
-| `flexmesa-star` | `crates/flexmesa-star/src/hydro_rotation.rs:62` | `fn` | `roche_sigmoid` | `rust-only` |
-| `flexmesa-star` | `crates/flexmesa-star/src/hydro_rotation.rs:74` | `fn` | `w_div_w_roche_omega` | `rust-only` |
-| `flexmesa-star` | `crates/flexmesa-star/src/hydro_rotation.rs:153` | `fn` | `w_div_w_roche_jrot` | `rust-only` |
-| `flexmesa-star` | `crates/flexmesa-star/src/hydro_rotation.rs:242` | `fn` | `eval_i_rot_dual` | `rust-only` |
-| `flexmesa-star` | `crates/flexmesa-star/src/hydro_rotation.rs:274` | `fn` | `eval_i_rot` | `rust-only` |
-| `flexmesa-star` | `crates/flexmesa-star/src/hydro_rotation.rs:288` | `fn` | `eval_fp_ft_single_dual` | `rust-only` |
-| `flexmesa-star` | `crates/flexmesa-star/src/hydro_rotation.rs:306` | `fn` | `eval_fp_ft_single` | `rust-only` |
-| `flexmesa-star` | `crates/flexmesa-star/src/hydro_rotation.rs:315` | `fn` | `eval_fp_ft` | `rust-only` |
-| `flexmesa-star` | `crates/flexmesa-star/src/hydro_rotation.rs:329` | `fn` | `set1_i_rot` | `rust-only` |
-| `flexmesa-star` | `crates/flexmesa-star/src/hydro_rotation.rs:349` | `fn` | `update1_i_rot_from_xh` | `rust-only` |
-| `flexmesa-star` | `crates/flexmesa-star/src/hydro_rotation.rs:357` | `fn` | `set_i_rot` | `rust-only` |
-| `flexmesa-star` | `crates/flexmesa-star/src/hydro_rotation.rs:391` | `fn` | `set_i_rot_from_omega_and_j_rot` | `rust-only` |
-| `flexmesa-star` | `crates/flexmesa-star/src/hydro_rotation.rs:411` | `fn` | `set_j_rot` | `rust-only` |
-| `flexmesa-star` | `crates/flexmesa-star/src/hydro_rotation.rs:424` | `fn` | `set_omega` | `rust-only` |
-| `flexmesa-star` | `crates/flexmesa-star/src/hydro_rotation.rs:439` | `fn` | `use_xh_to_update_i_rot` | `rust-only` |
-| `flexmesa-star` | `crates/flexmesa-star/src/hydro_rotation.rs:471` | `fn` | `use_xh_to_update_i_rot_and_j_rot` | `rust-only` |
-| `flexmesa-star` | `crates/flexmesa-star/src/hydro_rotation.rs:524` | `fn` | `set_rotation_info` | `rust-only` |
-| `flexmesa-star` | `crates/flexmesa-star/src/hydro_rotation.rs:549` | `fn` | `get1_am_sig` | `rust-only` |
-| `flexmesa-star` | `crates/flexmesa-star/src/hydro_rotation.rs:600` | `fn` | `get_rotation_sigmas` | `rust-only` |
-| `flexmesa-star` | `crates/flexmesa-star/src/hydro_rotation.rs:638` | `fn` | `total_angular_momentum` | `rust-only` |
-| `flexmesa-star` | `crates/flexmesa-star/src/hydro_rti.rs:34` | `fn` | `set_dpdr_drhodr_info` | `rust-only` |
-| `flexmesa-star` | `crates/flexmesa-star/src/hydro_rti.rs:175` | `fn` | `set_rti_mixing_info` | `rust-only` |
-| `flexmesa-star` | `crates/flexmesa-star/src/hydro_rti.rs:278` | `fn` | `augment_mixing_with_rti` | `rust-only` |
-| `flexmesa-star` | `crates/flexmesa-star/src/hydro_rti.rs:301` | `fn` | `eval_alpha_rti_sources` | `rust-only` |
-| `flexmesa-star` | `crates/flexmesa-star/src/hydro_rti.rs:374` | `fn` | `do1_dalpha_rti_dt_eqn` | `rust-only` |
+| `flexmesa-star` | `crates/flexmesa-star/src/hydro_momentum.rs:217` | `fn` | `expected_hse_grav_and_area` | `rust-only` |
+| `flexmesa-star` | `crates/flexmesa-star/src/hydro_momentum.rs:240` | `fn` | `eval_cell_peos_time_centered_ad` | `rust-only` |
+| `flexmesa-star` | `crates/flexmesa-star/src/hydro_momentum.rs:260` | `fn` | `eval_face_dm_bar` | `rust-only` |
+| `flexmesa-star` | `crates/flexmesa-star/src/hydro_momentum.rs:282` | `fn` | `expected_hse_grav_term` | `rust-only` |
+| `flexmesa-star` | `crates/flexmesa-star/src/hydro_momentum.rs:353` | `fn` | `wrap_d_00` | `rust-only` |
+| `flexmesa-star` | `crates/flexmesa-star/src/hydro_momentum.rs:361` | `fn` | `wrap_d_m1` | `rust-only` |
+| `flexmesa-star` | `crates/flexmesa-star/src/hydro_momentum.rs:374` | `fn` | `expected_non_hse_term` | `rust-only` |
+| `flexmesa-star` | `crates/flexmesa-star/src/hydro_momentum.rs:437` | `fn` | `calc_ptot_ad_tw` | `rust-only` |
+| `flexmesa-star` | `crates/flexmesa-star/src/hydro_momentum.rs:459` | `fn` | `do1_momentum_eqn` | `rust-only` |
+| `flexmesa-star` | `crates/flexmesa-star/src/hydro_momentum.rs:573` | `fn` | `do1_radius_eqn` | `rust-only` |
+| `flexmesa-star` | `crates/flexmesa-star/src/hydro_rotation.rs:23` | `fn` | `rpsi_from_re_factor` | `rust-only` |
+| `flexmesa-star` | `crates/flexmesa-star/src/hydro_rotation.rs:31` | `fn` | `re_from_rpsi_factor` | `rust-only` |
+| `flexmesa-star` | `crates/flexmesa-star/src/hydro_rotation.rs:39` | `fn` | `roche_a` | `rust-only` |
+| `flexmesa-star` | `crates/flexmesa-star/src/hydro_rotation.rs:47` | `fn` | `roche_b` | `rust-only` |
+| `flexmesa-star` | `crates/flexmesa-star/src/hydro_rotation.rs:55` | `fn` | `roche_c` | `rust-only` |
+| `flexmesa-star` | `crates/flexmesa-star/src/hydro_rotation.rs:63` | `fn` | `roche_sigmoid` | `rust-only` |
+| `flexmesa-star` | `crates/flexmesa-star/src/hydro_rotation.rs:75` | `fn` | `w_div_w_roche_omega` | `rust-only` |
+| `flexmesa-star` | `crates/flexmesa-star/src/hydro_rotation.rs:154` | `fn` | `w_div_w_roche_jrot` | `rust-only` |
+| `flexmesa-star` | `crates/flexmesa-star/src/hydro_rotation.rs:243` | `fn` | `eval_i_rot_dual` | `rust-only` |
+| `flexmesa-star` | `crates/flexmesa-star/src/hydro_rotation.rs:275` | `fn` | `eval_i_rot` | `rust-only` |
+| `flexmesa-star` | `crates/flexmesa-star/src/hydro_rotation.rs:289` | `fn` | `eval_fp_ft_single_dual` | `rust-only` |
+| `flexmesa-star` | `crates/flexmesa-star/src/hydro_rotation.rs:307` | `fn` | `eval_fp_ft_single` | `rust-only` |
+| `flexmesa-star` | `crates/flexmesa-star/src/hydro_rotation.rs:316` | `fn` | `eval_fp_ft` | `rust-only` |
+| `flexmesa-star` | `crates/flexmesa-star/src/hydro_rotation.rs:333` | `fn` | `set1_i_rot` | `rust-only` |
+| `flexmesa-star` | `crates/flexmesa-star/src/hydro_rotation.rs:353` | `fn` | `update1_i_rot_from_xh` | `rust-only` |
+| `flexmesa-star` | `crates/flexmesa-star/src/hydro_rotation.rs:361` | `fn` | `set_i_rot` | `rust-only` |
+| `flexmesa-star` | `crates/flexmesa-star/src/hydro_rotation.rs:396` | `fn` | `set_i_rot_from_omega_and_j_rot` | `rust-only` |
+| `flexmesa-star` | `crates/flexmesa-star/src/hydro_rotation.rs:416` | `fn` | `set_j_rot` | `rust-only` |
+| `flexmesa-star` | `crates/flexmesa-star/src/hydro_rotation.rs:429` | `fn` | `set_omega` | `rust-only` |
+| `flexmesa-star` | `crates/flexmesa-star/src/hydro_rotation.rs:443` | `fn` | `use_xh_to_update_i_rot` | `rust-only` |
+| `flexmesa-star` | `crates/flexmesa-star/src/hydro_rotation.rs:476` | `fn` | `use_xh_to_update_i_rot_and_j_rot` | `rust-only` |
+| `flexmesa-star` | `crates/flexmesa-star/src/hydro_rotation.rs:592` | `fn` | `w_div_wc_residual` | `rust-only` |
+| `flexmesa-star` | `crates/flexmesa-star/src/hydro_rotation.rs:632` | `fn` | `do1_w_div_wc_eqn` | `rust-only` |
+| `flexmesa-star` | `crates/flexmesa-star/src/hydro_rotation.rs:650` | `fn` | `set_rotation_info` | `rust-only` |
+| `flexmesa-star` | `crates/flexmesa-star/src/hydro_rotation.rs:677` | `fn` | `get1_am_sig` | `rust-only` |
+| `flexmesa-star` | `crates/flexmesa-star/src/hydro_rotation.rs:728` | `fn` | `get_rotation_sigmas` | `rust-only` |
+| `flexmesa-star` | `crates/flexmesa-star/src/hydro_rotation.rs:766` | `fn` | `total_angular_momentum` | `rust-only` |
+| `flexmesa-star` | `crates/flexmesa-star/src/hydro_rti.rs:27` | `fn` | `set_dpdr_drhodr_info` | `rust-only` |
+| `flexmesa-star` | `crates/flexmesa-star/src/hydro_rti.rs:238` | `fn` | `set_rti_mixing_info` | `rust-only` |
+| `flexmesa-star` | `crates/flexmesa-star/src/hydro_rti.rs:391` | `fn` | `augment_mixing_with_rti` | `rust-only` |
+| `flexmesa-star` | `crates/flexmesa-star/src/hydro_rti.rs:414` | `fn` | `eval_alpha_rti_sources` | `rust-only` |
+| `flexmesa-star` | `crates/flexmesa-star/src/hydro_rti.rs:487` | `fn` | `do1_dalpha_rti_dt_eqn` | `rust-only` |
 | `flexmesa-star` | `crates/flexmesa-star/src/hydro_state.rs:17` | `struct` | `StepHistoryScalars` | `rust-only` |
-| `flexmesa-star` | `crates/flexmesa-star/src/hydro_state.rs:268` | `struct` | `TidalShellDeformation` | `rust-only` |
-| `flexmesa-star` | `crates/flexmesa-star/src/hydro_state.rs:288` | `trait` | `TidalDeformationHook` | `rust-only` |
-| `flexmesa-star` | `crates/flexmesa-star/src/hydro_state.rs:302` | `struct` | `TidalDeformationHandle` | `rust-only` |
-| `flexmesa-star` | `crates/flexmesa-star/src/hydro_state.rs:315` | `trait` | `BinaryOtherTorqueHook` | `rust-only` |
-| `flexmesa-star` | `crates/flexmesa-star/src/hydro_state.rs:329` | `struct` | `BinaryOtherTorqueHandle` | `rust-only` |
-| `flexmesa-star` | `crates/flexmesa-star/src/hydro_state.rs:528` | `struct` | `HydroAuxState` | `rust-only` |
+| `flexmesa-star` | `crates/flexmesa-star/src/hydro_state.rs:282` | `struct` | `TidalShellDeformation` | `rust-only` |
+| `flexmesa-star` | `crates/flexmesa-star/src/hydro_state.rs:302` | `trait` | `TidalDeformationHook` | `rust-only` |
+| `flexmesa-star` | `crates/flexmesa-star/src/hydro_state.rs:316` | `struct` | `TidalDeformationHandle` | `rust-only` |
+| `flexmesa-star` | `crates/flexmesa-star/src/hydro_state.rs:329` | `trait` | `BinaryOtherTorqueHook` | `rust-only` |
+| `flexmesa-star` | `crates/flexmesa-star/src/hydro_state.rs:343` | `struct` | `BinaryOtherTorqueHandle` | `rust-only` |
+| `flexmesa-star` | `crates/flexmesa-star/src/hydro_state.rs:542` | `struct` | `HydroAuxState` | `rust-only` |
 | `flexmesa-star` | `crates/flexmesa-star/src/hydro_temperature.rs:41` | `fn` | `interp_p_point_ad` | `rust-only` |
 | `flexmesa-star` | `crates/flexmesa-star/src/hydro_temperature.rs:54` | `fn` | `set_rsp_lsurf_bc` | `rust-only` |
 | `flexmesa-star` | `crates/flexmesa-star/src/hydro_temperature.rs:172` | `fn` | `do1_temperature_eqn` | `rust-only` |
-| `flexmesa-star` | `crates/flexmesa-star/src/hydro_vars.rs:108` | `fn` | `update_sig_from_d_mix` | `rust-only` |
-| `flexmesa-star` | `crates/flexmesa-star/src/hydro_vars.rs:1278` | `fn` | `check_for_redo_mlt` | `rust-only` |
+| `flexmesa-star` | `crates/flexmesa-star/src/hydro_vars.rs:125` | `fn` | `update_sig_from_d_mix` | `rust-only` |
+| `flexmesa-star` | `crates/flexmesa-star/src/hydro_vars.rs:1313` | `fn` | `check_for_redo_mlt` | `rust-only` |
+| `flexmesa-star` | `crates/flexmesa-star/src/hydro_vars.rs:1485` | `fn` | `set_hydro_vars_keep_rotation_info` | `rust-only` |
 | `flexmesa-star` | `crates/flexmesa-star/src/hydro_work.rs:24` | `fn` | `eval_cell_dpe_dt_ad` | `rust-only` |
 | `flexmesa-star` | `crates/flexmesa-star/src/hydro_work.rs:42` | `fn` | `eval_dke_dt_ad` | `rust-only` |
 | `flexmesa-star` | `crates/flexmesa-star/src/hydro_work.rs:52` | `fn` | `eval_v_flag_dke_dt_ad` | `rust-only` |
@@ -1841,9 +1854,9 @@ Headline totals: **701** public Python items (**235** pure-python mirror, **211*
 | `flexmesa-star` | `crates/flexmesa-star/src/inlist_runner.rs:606` | `struct` | `StageRunReport` | `rust-only` |
 | `flexmesa-star` | `crates/flexmesa-star/src/inlist_runner.rs:827` | `fn` | `run_inlist_stage` | `rust-only` |
 | `flexmesa-star` | `crates/flexmesa-star/src/inlist_runner.rs:842` | `fn` | `run_inlist_stage_with_logs` | `rust-only` |
-| `flexmesa-star` | `crates/flexmesa-star/src/inlist_runner.rs:1299` | `fn` | `run_test_suite_case` | `rust-only` |
-| `flexmesa-star` | `crates/flexmesa-star/src/inlist_runner.rs:1322` | `fn` | `run_test_suite_case_with_logs` | `rust-only` |
-| `flexmesa-star` | `crates/flexmesa-star/src/inlist_runner.rs:1344` | `fn` | `run_test_suite_case_with_options` | `rust-only` |
+| `flexmesa-star` | `crates/flexmesa-star/src/inlist_runner.rs:1307` | `fn` | `run_test_suite_case` | `rust-only` |
+| `flexmesa-star` | `crates/flexmesa-star/src/inlist_runner.rs:1330` | `fn` | `run_test_suite_case_with_logs` | `rust-only` |
+| `flexmesa-star` | `crates/flexmesa-star/src/inlist_runner.rs:1352` | `fn` | `run_test_suite_case_with_options` | `rust-only` |
 | `flexmesa-star` | `crates/flexmesa-star/src/job_controls.rs:90` | `enum` | `AtmIrradiatedOpacity` | `rust-only` |
 | `flexmesa-star` | `crates/flexmesa-star/src/job_controls.rs:100` | `struct` | `StepFailureInfo` | `rust-only` |
 | `flexmesa-star` | `crates/flexmesa-star/src/job_controls.rs:229` | `enum` | `EnergyEqnOption` | `rust-only` |
@@ -1923,19 +1936,19 @@ Headline totals: **701** public Python items (**235** pure-python mirror, **211*
 | `flexmesa-star` | `crates/flexmesa-star/src/mesh_remap.rs:598` | `fn` | `get_old_value_integral` | `rust-only` |
 | `flexmesa-star` | `crates/flexmesa-star/src/mesh_remap.rs:648` | `fn` | `solve_cell_lnt_for_energy` | `rust-only` |
 | `flexmesa-star` | `crates/flexmesa-star/src/mesh_remap.rs:756` | `fn` | `do_interp_cell_val` | `rust-only` |
-| `flexmesa-star` | `crates/flexmesa-star/src/mesh_remap.rs:1871` | `fn` | `remap_onto_dq` | `rust-only` |
-| `flexmesa-star` | `crates/flexmesa-star/src/mesh_remap.rs:1920` | `fn` | `do_prune_mesh_surface` | `rust-only` |
+| `flexmesa-star` | `crates/flexmesa-star/src/mesh_remap.rs:1972` | `fn` | `remap_onto_dq` | `rust-only` |
+| `flexmesa-star` | `crates/flexmesa-star/src/mesh_remap.rs:2021` | `fn` | `do_prune_mesh_surface` | `rust-only` |
 | `flexmesa-star` | `crates/flexmesa-star/src/micro.rs:150` | `fn` | `global_basic_net` | `rust-only` |
 | `flexmesa-star` | `crates/flexmesa-star/src/micro.rs:176` | `fn` | `get_or_load_net_with_fe56ec` | `rust-only` |
 | `flexmesa-star` | `crates/flexmesa-star/src/micro.rs:311` | `fn` | `resolve_model_net` | `rust-only` |
 | `flexmesa-star` | `crates/flexmesa-star/src/micro.rs:516` | `fn` | `change_model_network` | `rust-only` |
 | `flexmesa-star` | `crates/flexmesa-star/src/micro.rs:532` | `fn` | `change_model_network_with_adjust` | `rust-only` |
-| `flexmesa-star` | `crates/flexmesa-star/src/micro.rs:698` | `fn` | `set_basic_vars` | `rust-only` |
-| `flexmesa-star` | `crates/flexmesa-star/src/micro.rs:1082` | `fn` | `do_eos` | `rust-only` |
-| `flexmesa-star` | `crates/flexmesa-star/src/micro.rs:1247` | `fn` | `fix_d_eos_dxa_partials` | `rust-only` |
-| `flexmesa-star` | `crates/flexmesa-star/src/micro.rs:1400` | `fn` | `do_neu` | `rust-only` |
-| `flexmesa-star` | `crates/flexmesa-star/src/micro.rs:1498` | `fn` | `do_kap` | `rust-only` |
-| `flexmesa-star` | `crates/flexmesa-star/src/micro.rs:1554` | `fn` | `check_tau_with_report_ierr` | `rust-only` |
+| `flexmesa-star` | `crates/flexmesa-star/src/micro.rs:692` | `fn` | `set_basic_vars` | `rust-only` |
+| `flexmesa-star` | `crates/flexmesa-star/src/micro.rs:1076` | `fn` | `do_eos` | `rust-only` |
+| `flexmesa-star` | `crates/flexmesa-star/src/micro.rs:1241` | `fn` | `fix_d_eos_dxa_partials` | `rust-only` |
+| `flexmesa-star` | `crates/flexmesa-star/src/micro.rs:1394` | `fn` | `do_neu` | `rust-only` |
+| `flexmesa-star` | `crates/flexmesa-star/src/micro.rs:1492` | `fn` | `do_kap` | `rust-only` |
+| `flexmesa-star` | `crates/flexmesa-star/src/micro.rs:1548` | `fn` | `check_tau_with_report_ierr` | `rust-only` |
 | `flexmesa-star` | `crates/flexmesa-star/src/micro_cache.rs:683` | `struct` | `MicrophysicsCache` | `rust-only` |
 | `flexmesa-star` | `crates/flexmesa-star/src/micro_net.rs:27` | `fn` | `build_rate_factors` | `rust-only` |
 | `flexmesa-star` | `crates/flexmesa-star/src/micro_net.rs:201` | `fn` | `high_temp_rate_warning_zone` | `rust-only` |
@@ -1949,10 +1962,10 @@ Headline totals: **701** public Python items (**235** pure-python mirror, **211*
 | `flexmesa-star` | `crates/flexmesa-star/src/mix_info.rs:724` | `fn` | `set_cz_boundary_info` | `rust-only` |
 | `flexmesa-star` | `crates/flexmesa-star/src/mix_info.rs:781` | `fn` | `set_cz_bdy_mass` | `rust-only` |
 | `flexmesa-star` | `crates/flexmesa-star/src/mix_info.rs:1083` | `fn` | `apply_min_d_mix_floor` | `rust-only` |
-| `flexmesa-star` | `crates/flexmesa-star/src/mix_info.rs:1576` | `fn` | `eval_lrad_div_ledd` | `rust-only` |
-| `flexmesa-star` | `crates/flexmesa-star/src/mix_info.rs:1653` | `fn` | `set_gradt_excess_alpha` | `rust-only` |
-| `flexmesa-star` | `crates/flexmesa-star/src/mix_info.rs:1729` | `fn` | `adjust_gradt_excess` | `rust-only` |
-| `flexmesa-star` | `crates/flexmesa-star/src/mix_info.rs:1767` | `fn` | `adjust_gradt_fraction` | `rust-only` |
+| `flexmesa-star` | `crates/flexmesa-star/src/mix_info.rs:1580` | `fn` | `eval_lrad_div_ledd` | `rust-only` |
+| `flexmesa-star` | `crates/flexmesa-star/src/mix_info.rs:1657` | `fn` | `set_gradt_excess_alpha` | `rust-only` |
+| `flexmesa-star` | `crates/flexmesa-star/src/mix_info.rs:1733` | `fn` | `adjust_gradt_excess` | `rust-only` |
+| `flexmesa-star` | `crates/flexmesa-star/src/mix_info.rs:1771` | `fn` | `adjust_gradt_fraction` | `rust-only` |
 | `flexmesa-star` | `crates/flexmesa-star/src/mixing_state.rs:21` | `struct` | `MixingAuxState` | `rust-only` |
 | `flexmesa-star` | `crates/flexmesa-star/src/mixing_state.rs:463` | `fn` | `weighted_smoothing` | `rust-only` |
 | `flexmesa-star` | `crates/flexmesa-star/src/mixing_state.rs:517` | `fn` | `threshold_smoothing` | `rust-only` |
@@ -2028,6 +2041,9 @@ Headline totals: **701** public Python items (**235** pure-python mirror, **211*
 | `flexmesa-star` | `crates/flexmesa-star/src/pulse_write.rs:115` | `fn` | `write_gyre_data` | `rust-only` |
 | `flexmesa-star` | `crates/flexmesa-star/src/pulse_write.rs:162` | `fn` | `write_fgong_data` | `rust-only` |
 | `flexmesa-star` | `crates/flexmesa-star/src/pulse_write.rs:217` | `fn` | `write_osc_data` | `rust-only` |
+| `flexmesa-star` | `crates/flexmesa-star/src/recycled_omega.rs:32` | `struct` | `OmegaStorage` | `rust-only` |
+| `flexmesa-star` | `crates/flexmesa-star/src/recycled_omega.rs:98` | `enum` | `IncomingOmegaStorage` | `rust-only` |
+| `flexmesa-star` | `crates/flexmesa-star/src/recycled_omega.rs:111` | `struct` | `RecycledOmegaStorage` | `rust-only` |
 | `flexmesa-star` | `crates/flexmesa-star/src/relax.rs:29` | `fn` | `set_uniform_initial_composition` | `rust-only` |
 | `flexmesa-star` | `crates/flexmesa-star/src/relax.rs:67` | `fn` | `apply_uniform_rotation` | `rust-only` |
 | `flexmesa-star` | `crates/flexmesa-star/src/relax.rs:131` | `fn` | `excise_core_by_temperature` | `rust-only` |
@@ -2051,10 +2067,10 @@ Headline totals: **701** public Python items (**235** pure-python mirror, **211*
 | `flexmesa-star` | `crates/flexmesa-star/src/relax_comp.rs:1150` | `struct` | `RelaxScalarInterpolant` | `rust-only` |
 | `flexmesa-star` | `crates/flexmesa-star/src/relax_entropy.rs:33` | `struct` | `RelaxEntropyTarget` | `rust-only` |
 | `flexmesa-star` | `crates/flexmesa-star/src/relax_entropy.rs:130` | `fn` | `parse_entropy_profile_str` | `rust-only` |
-| `flexmesa-star` | `crates/flexmesa-star/src/remove_center.rs:30` | `fn` | `do_remove_center` | `rust-only` |
-| `flexmesa-star` | `crates/flexmesa-star/src/remove_center.rs:126` | `fn` | `do_remove_inner_fraction_q` | `rust-only` |
-| `flexmesa-star` | `crates/flexmesa-star/src/remove_center.rs:161` | `fn` | `do_remove_center_by_entropy` | `rust-only` |
-| `flexmesa-star` | `crates/flexmesa-star/src/remove_surface_cut.rs:39` | `fn` | `remove_surface_at_cell_k` | `rust-only` |
+| `flexmesa-star` | `crates/flexmesa-star/src/remove_center.rs:29` | `fn` | `do_remove_center` | `rust-only` |
+| `flexmesa-star` | `crates/flexmesa-star/src/remove_center.rs:125` | `fn` | `do_remove_inner_fraction_q` | `rust-only` |
+| `flexmesa-star` | `crates/flexmesa-star/src/remove_center.rs:160` | `fn` | `do_remove_center_by_entropy` | `rust-only` |
+| `flexmesa-star` | `crates/flexmesa-star/src/remove_center.rs:223` | `fn` | `do_remove_fallback` | `rust-only` |
 | `flexmesa-star` | `crates/flexmesa-star/src/remove_surface_cut.rs:97` | `fn` | `do_relax_to_star_cut` | `rust-only` |
 | `flexmesa-star` | `crates/flexmesa-star/src/report_utils.rs:49` | `fn` | `write_mesa_dbl_width` | `rust-only` |
 | `flexmesa-star` | `crates/flexmesa-star/src/report_utils.rs:79` | `fn` | `format_mesa_dbl_width` | `rust-only` |
@@ -2076,33 +2092,33 @@ Headline totals: **701** public Python items (**235** pure-python mirror, **211*
 | `flexmesa-star` | `crates/flexmesa-star/src/report_utils.rs:341` | `fn` | `star_avg_x_slot` | `rust-only` |
 | `flexmesa-star` | `crates/flexmesa-star/src/report_utils.rs:387` | `fn` | `csound_face_at` | `rust-only` |
 | `flexmesa-star` | `crates/flexmesa-star/src/report_utils.rs:402` | `fn` | `equatorial_and_polar_r_cm` | `rust-only` |
-| `flexmesa-star` | `crates/flexmesa-star/src/report_utils.rs:420` | `fn` | `get_ledd` | `rust-only` |
-| `flexmesa-star` | `crates/flexmesa-star/src/report_utils.rs:441` | `fn` | `get_lrad_div_ledd` | `rust-only` |
-| `flexmesa-star` | `crates/flexmesa-star/src/report_utils.rs:460` | `fn` | `eval_upstream_omega_crit` | `rust-only` |
-| `flexmesa-star` | `crates/flexmesa-star/src/report_utils.rs:491` | `fn` | `eval_conv_time_scale_zone` | `rust-only` |
-| `flexmesa-star` | `crates/flexmesa-star/src/report_utils.rs:536` | `fn` | `eval_conv_time_scales` | `rust-only` |
-| `flexmesa-star` | `crates/flexmesa-star/src/report_utils.rs:578` | `fn` | `eval_ledd_erg_s` | `rust-only` |
-| `flexmesa-star` | `crates/flexmesa-star/src/report_utils.rs:610` | `struct` | `PhotosphereInfo` | `rust-only` |
-| `flexmesa-star` | `crates/flexmesa-star/src/report_utils.rs:770` | `struct` | `SurfAvgRotationInfo` | `rust-only` |
-| `flexmesa-star` | `crates/flexmesa-star/src/report_utils.rs:803` | `fn` | `star_surface_omega_crit` | `rust-only` |
-| `flexmesa-star` | `crates/flexmesa-star/src/report_utils.rs:948` | `fn` | `eval_cz_bdy_dq` | `rust-only` |
-| `flexmesa-star` | `crates/flexmesa-star/src/report_utils.rs:990` | `struct` | `ConvAndMixSummary` | `rust-only` |
-| `flexmesa-star` | `crates/flexmesa-star/src/report_utils.rs:1181` | `fn` | `eval_epsnuc_zones` | `rust-only` |
-| `flexmesa-star` | `crates/flexmesa-star/src/report_utils.rs:1397` | `fn` | `eval_history_mixing_regions` | `rust-only` |
-| `flexmesa-star` | `crates/flexmesa-star/src/report_utils.rs:1498` | `fn` | `eval_history_burning_regions` | `rust-only` |
-| `flexmesa-star` | `crates/flexmesa-star/src/report_utils.rs:1557` | `fn` | `eval_astero_report_scalars` | `rust-only` |
-| `flexmesa-star` | `crates/flexmesa-star/src/report_utils.rs:1659` | `struct` | `StepReportContext` | `rust-only` |
-| `flexmesa-star` | `crates/flexmesa-star/src/report_utils.rs:1809` | `struct` | `ShockInfo` | `rust-only` |
-| `flexmesa-star` | `crates/flexmesa-star/src/report_utils.rs:1839` | `fn` | `eval_shock_info` | `rust-only` |
-| `flexmesa-star` | `crates/flexmesa-star/src/report_utils.rs:2195` | `fn` | `gravity_darkening_table` | `rust-only` |
-| `flexmesa-star` | `crates/flexmesa-star/src/report_utils.rs:2213` | `fn` | `gravity_darkening_teff_coeff` | `rust-only` |
-| `flexmesa-star` | `crates/flexmesa-star/src/report_utils.rs:2221` | `fn` | `gravity_darkening_l_coeff` | `rust-only` |
-| `flexmesa-star` | `crates/flexmesa-star/src/report_utils.rs:2229` | `fn` | `eval_surface_w_div_w_kep` | `rust-only` |
+| `flexmesa-star` | `crates/flexmesa-star/src/report_utils.rs:433` | `fn` | `get_ledd` | `rust-only` |
+| `flexmesa-star` | `crates/flexmesa-star/src/report_utils.rs:454` | `fn` | `get_lrad_div_ledd` | `rust-only` |
+| `flexmesa-star` | `crates/flexmesa-star/src/report_utils.rs:473` | `fn` | `eval_upstream_omega_crit` | `rust-only` |
+| `flexmesa-star` | `crates/flexmesa-star/src/report_utils.rs:504` | `fn` | `eval_conv_time_scale_zone` | `rust-only` |
+| `flexmesa-star` | `crates/flexmesa-star/src/report_utils.rs:549` | `fn` | `eval_conv_time_scales` | `rust-only` |
+| `flexmesa-star` | `crates/flexmesa-star/src/report_utils.rs:591` | `fn` | `eval_ledd_erg_s` | `rust-only` |
+| `flexmesa-star` | `crates/flexmesa-star/src/report_utils.rs:623` | `struct` | `PhotosphereInfo` | `rust-only` |
+| `flexmesa-star` | `crates/flexmesa-star/src/report_utils.rs:783` | `struct` | `SurfAvgRotationInfo` | `rust-only` |
+| `flexmesa-star` | `crates/flexmesa-star/src/report_utils.rs:816` | `fn` | `star_surface_omega_crit` | `rust-only` |
+| `flexmesa-star` | `crates/flexmesa-star/src/report_utils.rs:969` | `fn` | `eval_cz_bdy_dq` | `rust-only` |
+| `flexmesa-star` | `crates/flexmesa-star/src/report_utils.rs:1011` | `struct` | `ConvAndMixSummary` | `rust-only` |
+| `flexmesa-star` | `crates/flexmesa-star/src/report_utils.rs:1202` | `fn` | `eval_epsnuc_zones` | `rust-only` |
+| `flexmesa-star` | `crates/flexmesa-star/src/report_utils.rs:1418` | `fn` | `eval_history_mixing_regions` | `rust-only` |
+| `flexmesa-star` | `crates/flexmesa-star/src/report_utils.rs:1519` | `fn` | `eval_history_burning_regions` | `rust-only` |
+| `flexmesa-star` | `crates/flexmesa-star/src/report_utils.rs:1578` | `fn` | `eval_astero_report_scalars` | `rust-only` |
+| `flexmesa-star` | `crates/flexmesa-star/src/report_utils.rs:1680` | `struct` | `StepReportContext` | `rust-only` |
+| `flexmesa-star` | `crates/flexmesa-star/src/report_utils.rs:1830` | `struct` | `ShockInfo` | `rust-only` |
+| `flexmesa-star` | `crates/flexmesa-star/src/report_utils.rs:1860` | `fn` | `eval_shock_info` | `rust-only` |
+| `flexmesa-star` | `crates/flexmesa-star/src/report_utils.rs:2216` | `fn` | `gravity_darkening_table` | `rust-only` |
+| `flexmesa-star` | `crates/flexmesa-star/src/report_utils.rs:2234` | `fn` | `gravity_darkening_teff_coeff` | `rust-only` |
+| `flexmesa-star` | `crates/flexmesa-star/src/report_utils.rs:2242` | `fn` | `gravity_darkening_l_coeff` | `rust-only` |
+| `flexmesa-star` | `crates/flexmesa-star/src/report_utils.rs:2250` | `fn` | `eval_surface_w_div_w_kep` | `rust-only` |
 | `flexmesa-star` | `crates/flexmesa-star/src/riemann.rs:27` | `struct` | `HllcFaceState` | `rust-only` |
 | `flexmesa-star` | `crates/flexmesa-star/src/riemann_ad.rs:36` | `fn` | `calc_ptot_cell_ad` | `rust-only` |
 | `flexmesa-star` | `crates/flexmesa-star/src/riemann_ad.rs:105` | `fn` | `do_uface_and_pface` | `rust-only` |
 | `flexmesa-star` | `crates/flexmesa-star/src/riemann_eqns.rs:20` | `fn` | `do1_riemann_momentum_eqn` | `rust-only` |
-| `flexmesa-star` | `crates/flexmesa-star/src/riemann_eqns.rs:241` | `fn` | `eval_u_flag_total_energy_rates_ad` | `rust-only` |
+| `flexmesa-star` | `crates/flexmesa-star/src/riemann_eqns.rs:249` | `fn` | `eval_u_flag_total_energy_rates_ad` | `rust-only` |
 | `flexmesa-star` | `crates/flexmesa-star/src/rotation.rs:11` | `fn` | `conserve_shell_j_rot_and_distortion` | `rust-only` |
 | `flexmesa-star` | `crates/flexmesa-star/src/rotation.rs:22` | `fn` | `augment_d_mix_with_rotation` | `rust-only` |
 | `flexmesa-star` | `crates/flexmesa-star/src/rotation.rs:33` | `fn` | `sync_post_henyey_rotation` | `rust-only` |
@@ -2123,7 +2139,8 @@ Headline totals: **701** public Python items (**235** pure-python mirror, **211*
 | `flexmesa-star` | `crates/flexmesa-star/src/rsp2_remesh.rs:19` | `fn` | `seed_rsp2_w_from_mlt_vc_if_needed` | `rust-only` |
 | `flexmesa-star` | `crates/flexmesa-star/src/rsp2_remesh.rs:56` | `fn` | `remesh_for_rsp2` | `rust-only` |
 | `flexmesa-star` | `crates/flexmesa-star/src/rsp_build.rs:25` | `struct` | `RspLinaMode` | `rust-only` |
-| `flexmesa-star` | `crates/flexmesa-star/src/rsp_build.rs:258` | `fn` | `eval_model_rsp_lina_modes` | `rust-only` |
+| `flexmesa-star` | `crates/flexmesa-star/src/rsp_build.rs:45` | `fn` | `do_rsp_build_model` | `rust-only` |
+| `flexmesa-star` | `crates/flexmesa-star/src/rsp_build.rs:285` | `fn` | `eval_model_rsp_lina_modes` | `rust-only` |
 | `flexmesa-star` | `crates/flexmesa-star/src/rsp_config.rs:12` | `struct` | `RspConfig` | `rust-only` |
 | `flexmesa-star` | `crates/flexmesa-star/src/rsp_config.rs:318` | `struct` | `Rsp2Controls` | `rust-only` |
 | `flexmesa-star` | `crates/flexmesa-star/src/rsp_def.rs:24` | `struct` | `RspDerivedConsts` | `rust-only` |
@@ -2150,7 +2167,6 @@ Headline totals: **701** public Python items (**235** pure-python mirror, **211*
 | `flexmesa-star` | `crates/flexmesa-star/src/rsp_eqns.rs:59` | `struct` | `RspHydBand` | `rust-only` |
 | `flexmesa-star` | `crates/flexmesa-star/src/rsp_eqns.rs:101` | `fn` | `eval_eqns` | `rust-only` |
 | `flexmesa-star` | `crates/flexmesa-star/src/rsp_eqns.rs:158` | `fn` | `solve_for_corrections` | `rust-only` |
-| `flexmesa-star` | `crates/flexmesa-star/src/rsp_grid.rs:21` | `struct` | `MesaRanmar` | `rust-only` |
 | `flexmesa-star` | `crates/flexmesa-star/src/rsp_grid.rs:210` | `struct` | `RspEnvGrid` | `rust-only` |
 | `flexmesa-star` | `crates/flexmesa-star/src/rsp_grid.rs:277` | `struct` | `RspTotalEosKap` | `rust-only` |
 | `flexmesa-star` | `crates/flexmesa-star/src/rsp_grid.rs:311` | `fn` | `mesa_eos_kap` | `rust-only` |
@@ -2178,7 +2194,7 @@ Headline totals: **701** public Python items (**235** pure-python mirror, **211*
 | `flexmesa-star` | `crates/flexmesa-star/src/rsp_lina.rs:38` | `fn` | `do_lina` | `rust-only` |
 | `flexmesa-star` | `crates/flexmesa-star/src/rsp_relax_env.rs:23` | `fn` | `relax_env` | `rust-only` |
 | `flexmesa-star` | `crates/flexmesa-star/src/rsp_stah.rs:15` | `fn` | `znvar` | `rust-only` |
-| `flexmesa-star` | `crates/flexmesa-star/src/rsp_stah.rs:172` | `fn` | `stah` | `rust-only` |
+| `flexmesa-star` | `crates/flexmesa-star/src/rsp_stah.rs:170` | `fn` | `stah` | `rust-only` |
 | `flexmesa-star` | `crates/flexmesa-star/src/rsp_turb_partials.rs:18` | `struct` | `RspTurbPartials` | `rust-only` |
 | `flexmesa-star` | `crates/flexmesa-star/src/rsp_zone_micro.rs:12` | `struct` | `RspZoneMicro` | `rust-only` |
 | `flexmesa-star` | `crates/flexmesa-star/src/rsp_zone_micro.rs:107` | `enum` | `LcFilterMode` | `rust-only` |
@@ -2204,12 +2220,12 @@ Headline totals: **701** public Python items (**235** pure-python mirror, **211*
 | `flexmesa-star` | `crates/flexmesa-star/src/solver_support.rs:95` | `fn` | `apply_bdomain` | `rust-only` |
 | `flexmesa-star` | `crates/flexmesa-star/src/solver_support.rs:207` | `fn` | `force_another_iteration` | `rust-only` |
 | `flexmesa-star` | `crates/flexmesa-star/src/solver_support.rs:242` | `fn` | `set_vars_for_solver` | `rust-only` |
-| `flexmesa-star` | `crates/flexmesa-star/src/solver_support.rs:587` | `fn` | `check_after_converge` | `rust-only` |
-| `flexmesa-star` | `crates/flexmesa-star/src/solver_support.rs:625` | `fn` | `rti_check_after_converge` | `rust-only` |
-| `flexmesa-star` | `crates/flexmesa-star/src/star_ad.rs:77` | `type` | `StarAdOrder1` | `rust-only` |
-| `flexmesa-star` | `crates/flexmesa-star/src/star_ad.rs:81` | `trait` | `StarAdExt` | `rust-only` |
-| `flexmesa-star` | `crates/flexmesa-star/src/star_job_init.rs:413` | `fn` | `init_or_update_model_from_bundle` | `rust-only` |
-| `flexmesa-star` | `crates/flexmesa-star/src/star_job_init.rs:555` | `fn` | `init_model_from_zams_seed` | `rust-only` |
+| `flexmesa-star` | `crates/flexmesa-star/src/solver_support.rs:600` | `fn` | `check_after_converge` | `rust-only` |
+| `flexmesa-star` | `crates/flexmesa-star/src/solver_support.rs:638` | `fn` | `rti_check_after_converge` | `rust-only` |
+| `flexmesa-star` | `crates/flexmesa-star/src/star_ad.rs:80` | `type` | `StarAdOrder1` | `rust-only` |
+| `flexmesa-star` | `crates/flexmesa-star/src/star_ad.rs:84` | `trait` | `StarAdExt` | `rust-only` |
+| `flexmesa-star` | `crates/flexmesa-star/src/star_job_init.rs:401` | `fn` | `init_or_update_model_from_bundle` | `rust-only` |
+| `flexmesa-star` | `crates/flexmesa-star/src/star_job_init.rs:543` | `fn` | `init_model_from_zams_seed` | `rust-only` |
 | `flexmesa-star` | `crates/flexmesa-star/src/star_lib.rs:36` | `fn` | `star_new_model_for_build` | `rust-only` |
 | `flexmesa-star` | `crates/flexmesa-star/src/star_lib.rs:70` | `fn` | `star_normalize_dqs` | `rust-only` |
 | `flexmesa-star` | `crates/flexmesa-star/src/star_lib.rs:75` | `fn` | `star_set_qs` | `rust-only` |
@@ -2237,14 +2253,14 @@ Headline totals: **701** public Python items (**235** pure-python mirror, **211*
 | `flexmesa-star` | `crates/flexmesa-star/src/step_trace.rs:34` | `fn` | `emit_raw_json_line` | `rust-only` |
 | `flexmesa-star` | `crates/flexmesa-star/src/step_trace.rs:77` | `struct` | `JsonLine` | `rust-only` |
 | `flexmesa-star` | `crates/flexmesa-star/src/step_trace.rs:142` | `fn` | `argmax_abs` | `rust-only` |
-| `flexmesa-star` | `crates/flexmesa-star/src/stepdump.rs:183` | `fn` | `begin_stage` | `rust-only` |
-| `flexmesa-star` | `crates/flexmesa-star/src/stepdump.rs:194` | `fn` | `stop_after_window` | `rust-only` |
-| `flexmesa-star` | `crates/flexmesa-star/src/stepdump.rs:203` | `fn` | `selected_stage_ended` | `rust-only` |
-| `flexmesa-star` | `crates/flexmesa-star/src/stepdump.rs:212` | `fn` | `active` | `rust-only` |
-| `flexmesa-star` | `crates/flexmesa-star/src/stepdump.rs:217` | `fn` | `with_star_id` | `rust-only` |
-| `flexmesa-star` | `crates/flexmesa-star/src/stepdump.rs:229` | `fn` | `record` | `rust-only` |
-| `flexmesa-star` | `crates/flexmesa-star/src/stepdump.rs:292` | `fn` | `push_hex` | `rust-only` |
-| `flexmesa-star` | `crates/flexmesa-star/src/stepdump.rs:298` | `fn` | `push_line` | `rust-only` |
+| `flexmesa-star` | `crates/flexmesa-star/src/stepdump.rs:227` | `fn` | `begin_stage` | `rust-only` |
+| `flexmesa-star` | `crates/flexmesa-star/src/stepdump.rs:238` | `fn` | `stop_after_window` | `rust-only` |
+| `flexmesa-star` | `crates/flexmesa-star/src/stepdump.rs:247` | `fn` | `selected_stage_ended` | `rust-only` |
+| `flexmesa-star` | `crates/flexmesa-star/src/stepdump.rs:256` | `fn` | `active` | `rust-only` |
+| `flexmesa-star` | `crates/flexmesa-star/src/stepdump.rs:261` | `fn` | `with_star_id` | `rust-only` |
+| `flexmesa-star` | `crates/flexmesa-star/src/stepdump.rs:273` | `fn` | `record` | `rust-only` |
+| `flexmesa-star` | `crates/flexmesa-star/src/stepdump.rs:346` | `fn` | `push_hex` | `rust-only` |
+| `flexmesa-star` | `crates/flexmesa-star/src/stepdump.rs:352` | `fn` | `push_line` | `rust-only` |
 | `flexmesa-star` | `crates/flexmesa-star/src/struct_burn_mix.rs:71` | `fn` | `op_split_burn_zones` | `rust-only` |
 | `flexmesa-star` | `crates/flexmesa-star/src/tdc_hydro.rs:283` | `fn` | `get_tdc_alfa_beta_face_weights` | `rust-only` |
 | `flexmesa-star` | `crates/flexmesa-star/src/tdc_hydro.rs:489` | `fn` | `compute_tdc_eq_div_w_face` | `rust-only` |

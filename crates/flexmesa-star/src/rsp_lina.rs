@@ -5,11 +5,11 @@
 use std::path::Path;
 
 use flexmesa_const::PI;
-use flexmesa_mtx::dgeev_right;
+use flexmesa_mtx::lapack::eig::dgeev;
 
 use crate::controls::StarError;
 use crate::model::StarModel;
-use crate::rsp_def::RspDerivedConsts;
+use crate::rsp_def::{RspDerivedConsts, MAX_RSP_NZN};
 use crate::rsp_eos_kap::RspChemCache;
 use crate::rsp_grid::{mesa_eos_kap, RspEnvGrid};
 use crate::rsp_lina_io::{write_lina_mode_logs, write_lina_summary, Cpx};
@@ -97,10 +97,13 @@ pub fn do_lina(
     );
 
     let nzn4 = 4 * nzn;
-    let mut lll = vec![0.0_f64; nzn4 * nzn4];
+    // `LLL(LD_LLL, LD_LLL)` with `LD_LLL = 4*MAX_NZN` (`star/private/rsp_def.f90:95`),
+    // column-major as DGEEV receives it; only `LLL(1:NZN3, 1:NZN3)` is
+    // zeroed and filled (`star/private/rsp_lina.f90:837-929`).
+    let mut lll = vec![0.0_f64; LD_LLL * nzn4];
     let set_l = |mat: &mut [f64], r1: isize, c1: isize, val: f64| {
         if r1 >= 1 && r1 <= nzn4 as isize && c1 >= 1 && c1 <= nzn4 as isize {
-            mat[(r1 as usize - 1) * nzn4 + (c1 as usize - 1)] = val;
+            mat[(r1 as usize - 1) + (c1 as usize - 1) * LD_LLL] = val;
         }
     };
 
@@ -308,32 +311,62 @@ pub fn do_lina(
         set_l(&mut lll, ic, ic + 4, cz01);
     }
 
-    let eig = dgeev_right(nzn4, &lll).map_err(|e| {
-        StarError::ConvergenceFailure(format!("LINA dgeev_right failed: {e}"))
-    })?;
+    // `star/private/rsp_lina.f90:935-945`: DGEEV('n','v', NZN3, LLL, LD_LLL, WRx, WIx,
+    // VLx, LD_VL, VRx, LD_VR, WORKx, 4*NZN3, INFO) with
+    // LD_VL = LD_VR = LD_LLL (`star/private/rsp_lina.f90:180-181`).
+    let mut vl = vec![0.0_f64; 1];
+    let mut vr = vec![0.0_f64; LD_LLL * nzn4];
+    let eig = dgeev(
+        b'n',
+        b'v',
+        nzn4,
+        &mut lll,
+        LD_LLL,
+        &mut vl,
+        LD_LLL,
+        &mut vr,
+        LD_LLL,
+        4 * nzn4,
+    )
+    .map_err(|e| StarError::ConvergenceFailure(format!("LINA DGEEV: {e}")))?;
+    if eig.info != 0 {
+        return Err(StarError::ConvergenceFailure(format!(
+            "LAPACK/DGEEV error, ierr= {}",
+            eig.info
+        )));
+    }
+    let mut wrx = eig.wr;
+    let mut wix = eig.wi;
+    // `call SORT(NZN3, WIx, WRx, ISORTx)` (`star/private/rsp_lina.f90:951`).
+    let isortx = sort_lina(&mut wix, &mut wrx);
 
-    let mut order: Vec<usize> = (0..nzn4).collect();
-    order.sort_by(|&a, &b| eig.wi[a].total_cmp(&eig.wi[b]));
-
+    // `star/private/rsp_lina.f90:953-967`
     let mut mini = 5.0_f64;
     let mut imi_opt = None;
-    for (idx, &orig) in order.iter().enumerate() {
-        let wi_v = eig.wi[orig];
-        let wr_v = eig.wr[orig];
-        if wi_v > 1.0e-9 && wi_v < mini && dc.p4 * wr_v / wi_v > -3.0 {
-            mini = wi_v;
+    for idx in 0..nzn4 {
+        if wix[idx] < mini
+            && wix[idx] > 1.0e-9
+            && dc.p4 * wrx[idx] / wix[idx] > -3.0
+        {
+            mini = wix[idx];
             imi_opt = Some(idx);
         }
     }
+    // Upstream leaves IMI = 0 when no eigenvalue qualifies and then reads
+    // WRx(IMI+J-1) out of bounds; that has no defined behaviour to
+    // reproduce (DECISIONS #43).
     let mut imi = imi_opt.ok_or_else(|| {
         StarError::ConvergenceFailure(String::from(
             "LINA failed to locate positive acoustic eigenmode",
         ))
     })?;
 
-    let get_cpx = |row_1b: usize, col_0b: usize| -> Cpx {
-        let r0 = row_1b - 1;
-        Cpx::new(eig.vr[r0 * nzn4 + col_0b], eig.vr[r0 * nzn4 + col_0b + 1])
+    // VRx(row, col), 1-based, column-major with leading dimension LD_VR.
+    let get_cpx = |row_1b: usize, col_1b: usize| -> Cpx {
+        Cpx::new(
+            vr[(row_1b - 1) + (col_1b - 1) * LD_LLL],
+            vr[(row_1b - 1) + col_1b * LD_LLL],
+        )
     };
 
     let mut periods_sec = Vec::with_capacity(nmodes);
@@ -343,23 +376,23 @@ pub fn do_lina(
     let mut vel_modes = Vec::with_capacity(nmodes);
 
     for j in 0..nmodes {
+        // `444` loop (`star/private/rsp_lina.f90:970-974`)
         while imi + j < nzn4 {
-            let orig = order[imi + j];
-            if dc.p4 * eig.wr[orig] / eig.wi[orig] < -5.0 {
+            if dc.p4 * wrx[imi + j] / wix[imi + j] < -5.0 {
                 imi += 1;
             } else {
                 break;
             }
         }
-        if imi + j >= nzn4 || order[imi + j] + 1 >= nzn4 {
+        if imi + j >= nzn4 || isortx[imi + j] >= nzn4 {
             return Err(StarError::ConvergenceFailure(format!(
                 "LINA exhausted eigenvalues while selecting mode {j}"
             )));
         }
-        let col = order[imi + j];
-        let omeg = eig.wi[col];
+        let col = isortx[imi + j];
+        let omeg = wix[imi + j];
         let pers = 2.0 * PI / omeg;
-        let eto = dc.p4 * eig.wr[col] / omeg;
+        let eto = dc.p4 * wrx[imi + j] / omeg;
         let q_val = pers
             * ((grid.m[nzn] / dc.sunm)
                 * flexmesa_math::pow3(dc.sunr / grid.r[nzn]))
@@ -484,4 +517,63 @@ pub fn do_lina(
         kinetic_energies,
         vel_modes,
     })
+}
+
+/// `LD_LLL = 4*MAX_NZN` (`star/private/rsp_def.f90:95`).
+const LD_LLL: usize = 4 * MAX_RSP_NZN;
+
+/// `SORT(N, RA, RB, ISORT)` (`star/private/rsp_lina.f90:1213-1267`): heapsort of `ra`
+/// into ascending order, carrying `rb` along. Returns `ISORT`, the 1-based
+/// original index of each sorted entry.
+fn sort_lina(ra: &mut [f64], rb: &mut [f64]) -> Vec<usize> {
+    let n = ra.len();
+    let mut isort: Vec<usize> = (1..=n).collect();
+    if n == 0 {
+        return isort;
+    }
+    // 1-based views as in the Fortran.
+    let mut l = n / 2 + 1;
+    let mut ir = n;
+    loop {
+        let (rra, rrb, rri);
+        if l > 1 {
+            l -= 1;
+            rra = ra[l - 1];
+            rrb = rb[l - 1];
+            rri = isort[l - 1];
+        } else {
+            rra = ra[ir - 1];
+            rrb = rb[ir - 1];
+            rri = isort[ir - 1];
+            ra[ir - 1] = ra[0];
+            rb[ir - 1] = rb[0];
+            isort[ir - 1] = isort[0];
+            ir -= 1;
+            if ir == 1 {
+                ra[0] = rra;
+                rb[0] = rrb;
+                isort[0] = rri;
+                return isort;
+            }
+        }
+        let mut i = l;
+        let mut j = l + l;
+        while j <= ir {
+            if j < ir && ra[j - 1] < ra[j] {
+                j += 1;
+            }
+            if rra < ra[j - 1] {
+                ra[i - 1] = ra[j - 1];
+                rb[i - 1] = rb[j - 1];
+                isort[i - 1] = isort[j - 1];
+                i = j;
+                j += j;
+            } else {
+                j = ir + 1;
+            }
+        }
+        ra[i - 1] = rra;
+        rb[i - 1] = rrb;
+        isort[i - 1] = rri;
+    }
 }

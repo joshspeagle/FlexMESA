@@ -522,9 +522,16 @@ def gamma1_integral(state: dict[str, Any]) -> float:
     gamma1_int = 0.0
     four_thirds = 4.0 / 3.0
     for k in range(nz):
-        weight = float(peos[k]) * float(dm[k]) / float(rho[k])
-        integral_norm += weight
-        gamma1_int += (float(gamma1[k]) - four_thirds) * weight
+        # `integral_norm + Peos(k)*dm(k)/rho(k)` and
+        # `gamma1_integral + (gamma1(k)-4/3)*Peos(k)*dm(k)/rho(k)`, each
+        # product and quotient left to right as in Fortran (`:171-173`).
+        integral_norm += float(peos[k]) * float(dm[k]) / float(rho[k])
+        gamma1_int += (
+            (float(gamma1[k]) - four_thirds)
+            * float(peos[k])
+            * float(dm[k])
+            / float(rho[k])
+        )
     # Exact upstream denominator guard `max(1d-99, integral_norm)` (:175).
     return gamma1_int / max(1.0e-99, integral_norm)
 
@@ -578,13 +585,17 @@ class PisnStarExtras:
         """Return `keep_going` (`:207-210`)."""
         return "keep_going"
 
-    def extras_finish_step(
-        self, state: dict[str, Any]
-    ) -> str | tuple[str, str]:
+    def extras_finish_step(self, state: dict[str, Any]) -> str | dict[str, str]:
         """Stop when `total_energy > 0` and capture pulse onset (`:213-238`)."""
-        result: str | tuple[str, str] = "keep_going"
+        result: str | dict[str, str] = "keep_going"
         if float(state["total_energy"]) > 0.0:
-            result = ("terminate", "Star is unbound")
+            # `termination_code_str(t_xtra1)`, `s% termination_code = t_xtra1`
+            # (`:225-229`; `DECISIONS #77`).
+            result = {
+                "action": "terminate",
+                "termination_code_slot": "t_xtra1",
+                "termination_code_str": "Star is unbound",
+            }
         if int(state["x_integer_ctrl"][0]) == 7:
             if (
                 self._gamma1_cntr_pulse_start > 1.0e50

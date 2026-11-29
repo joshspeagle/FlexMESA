@@ -193,7 +193,7 @@ def test_py_adapter_profile_and_header_errors_propagate(
 
 
 def test_newly_graduated_profile_header_cases_status_and_attachment() -> None:
-    """7 profile/header cases attach cleanly; wd_aic stays detached."""
+    """8 profile/header cases attach cleanly and are ledgered `ported`."""
     graduated = (
         ("20M_z2m2_high_rotation", star_extras.HighRotation20MZ2m2StarExtras),
         ("T_tau_gradr", star_extras.TTauGradrStarExtras),
@@ -202,6 +202,8 @@ def test_newly_graduated_profile_header_cases_status_and_attachment() -> None:
         ("wd_acc_small_dm", star_extras.WdAccSmallDmStarExtras),
         ("wd_cool_0.6M", star_extras.WdCool06MStarExtras),
         ("wd_nova_burst", star_extras.WdNovaBurstStarExtras),
+        # `t_xtra1..4` stops are served via `DECISIONS #77`.
+        ("wd_aic", star_extras.WdAicStarExtras),
     )
     ledger_path = (
         pathlib.Path(__file__).resolve().parents[1]
@@ -218,16 +220,6 @@ def test_newly_graduated_profile_header_cases_status_and_attachment() -> None:
         row = by_case[("star", case)]
         assert row["status"] == "ported"
         assert "issue" not in row
-
-    aic_dir = harness_runner.resolve_case_dir("star", "wd_aic")
-    assert isinstance(
-        case_extras.match_case_extras("star", aic_dir),
-        star_extras.WdAicStarExtras,
-    )
-    assert case_extras.resolve_case_extras("star", aic_dir) is None
-    assert case_extras.classify_case_extras("star", aic_dir) == "unported"
-    assert by_case[("star", "wd_aic")]["status"] == "unported"
-    assert by_case[("star", "wd_aic")]["issue"] == "#231"
 
 
 def test_live_case_extras_emit_profile_columns_and_header_items(

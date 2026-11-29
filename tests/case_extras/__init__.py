@@ -157,12 +157,16 @@ STOCK_EXTRAS_DIGESTS: frozenset[str] = frozenset(
 #   `SimplexSolarCalibrationStarExtras` is adapter-served for
 #   `other_mesh_functions` (`inlist_solar`; `star_simplex_procs` at `:55-59`
 #   remains `#162`).
-# - `#231` (custom termination codes & photo hooks): `C13PocketStarExtras`
-#   (custom `t_xtra1` at `:416, 442` and `other_photo_read`/`write` at
-#   `:100-101`), `PisnStarExtras` (custom `t_xtra1` `'Star is unbound'` at
-#   `:227`, `other_photo_read`/`write` at `:59-60`, and `other_remove_surface`
-#   at `:56-77`), and `WdAicStarExtras` (custom `t_xtra1..4` at
-#   `:149, 158, 161, 169`).
+# - `#231` (custom termination codes & photo hooks): `C13PocketStarExtras`,
+#   `PisnStarExtras`, and `WdAicStarExtras` are adapter-served via
+#   `DECISIONS #77` (custom `t_xtra1` strings at `c13_pocket:416-417, 442-443`
+#   and `pisn:225-229`; `t_xtra1..4` at `wd_aic:146-171`). Their
+#   `other_photo_read` (`c13_pocket:100-101`, `pisn:59, 241-255`) runs only
+#   on a restart, where `extras_startup` raises; `pisn`'s
+#   `other_remove_surface` (`:56, 65-77`) is installed but never reached
+#   because `use_other_remove_surface` stays `.false.` (`:57` is commented
+#   out and no `pisn` inlist sets it), and `extras_controls` raises if it is
+#   enabled.
 # - `#172` (CCSN/STELLA + relax controls): `CcsnIIpStarExtras`
 #   (`#152`/`#154`/`#172`).
 #
@@ -173,6 +177,7 @@ ADAPTER_SERVED_STAR_HANDLERS: frozenset[str] = frozenset(
     {
         "AccretedMaterialJStarExtras",
         "AdjustNetStarExtras",
+        "C13PocketStarExtras",
         "CarbonKhStarExtras",
         "CburnInwardStarExtras",
         "CepheidBlueLoopStarExtras",
@@ -196,6 +201,7 @@ ADAPTER_SERVED_STAR_HANDLERS: frozenset[str] = frozenset(
         "MakeONeWdStarExtras",
         "MakeSdbStarExtras",
         "NeutronStarEnvStarExtras",
+        "PisnStarExtras",
         "PreMs12MCoreCollapseStarExtras",
         "PreMs1MToWdStarExtras",
         "PreMs20MCoreCollapseStarExtras",
@@ -209,6 +215,7 @@ ADAPTER_SERVED_STAR_HANDLERS: frozenset[str] = frozenset(
         "Thermohaline1MStarExtras",
         "TzoStarExtras",
         "WdAccSmallDmStarExtras",
+        "WdAicStarExtras",
         "WdCool06MStarExtras",
         "WdDiffusionStarExtras",
         "WdNovaBurstStarExtras",

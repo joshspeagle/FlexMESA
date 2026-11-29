@@ -627,7 +627,7 @@ def test_c13_pocket_part2_3dup_termination() -> None:
     """`C13PocketStarExtras` stops after the 3rd thermal pulse with 3DUP."""
     h = star_extras.C13PocketStarExtras()
     h.extras_startup({"x_integer_ctrl": [2]}, False)
-    end_res: str | tuple[str, str] = "keep_going"
+    end_res: str | dict[str, str] = "keep_going"
     for pulse_idx in range(3):
         age_base = (pulse_idx + 1) * 1.0e4
         m_peak = 0.58 + 0.002 * pulse_idx
@@ -649,7 +649,11 @@ def test_c13_pocket_part2_3dup_termination() -> None:
                 "star_age": age_base + 500.0,
             }
         )
-    assert end_res == ("terminate", "third pulse with 3DUP has occurred")
+    assert end_res == {
+        "action": "terminate",
+        "termination_code_slot": "t_xtra1",
+        "termination_code_str": "third pulse with 3DUP has occurred",
+    }
     h.extras_after_evolve({"x_integer_ctrl": [2]})
     assert len(h.testhub_extras) == 6
 
@@ -676,7 +680,11 @@ def test_c13_pocket_part4_characterization() -> None:
     assert h.extras_finish_step(p4) == "keep_going"
     assert h.extras_finish_step(
         {**p4, "power_he_burn": 100.0, "power_h_burn": 2000.0}
-    ) == ("terminate", "one thermal pulse cycle complete")
+    ) == {
+        "action": "terminate",
+        "termination_code_slot": "t_xtra1",
+        "termination_code_str": "one thermal pulse cycle complete",
+    }
     h.extras_after_evolve(p4)
     assert h.within_tolerance is True
 

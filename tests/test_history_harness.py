@@ -1166,15 +1166,12 @@ def test_unported_extras_run_is_labelled_diagnostic_and_not_strict() -> None:
 _UNPORTED_EXTRAS_CASES = frozenset(
     {
         ("star", "1.4M_ms_op_mono"),
-        ("star", "c13_pocket"),
         ("star", "ccsn_IIp"),
         ("star", "conductive_flame"),
         ("star", "make_pre_ccsn_13bvn"),
         ("star", "other_physics_hooks"),
-        ("star", "pisn"),
         ("star", "ppisn"),
         ("star", "radiative_levitation"),
-        ("star", "wd_aic"),
     }
 )
 
@@ -1983,7 +1980,7 @@ def test_flexmesa_import_respects_worker_rust_only_env(
     cam_dir = harness_runner.resolve_case_dir(
         "star", "conserve_angular_momentum"
     )
-    unserved_dir = harness_runner.resolve_case_dir("star", "c13_pocket")
+    unserved_dir = harness_runner.resolve_case_dir("star", "ppisn")
     assert not harness_runner._has_active_extras_handler("star", amj_dir, None)
     assert not harness_runner._has_active_extras_handler(
         "star", unserved_dir, "tests.case_extras:resolve_case_extras"

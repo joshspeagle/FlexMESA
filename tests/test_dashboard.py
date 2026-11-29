@@ -149,7 +149,7 @@ def test_port_manifest_rejects_verified_without_artifact_or_test() -> None:
         target,
         status=port_manifest.PortStatus.CASE_LEVEL_EVIDENCE,
         evidence_artifacts=("notes/audit/case_table.md",),
-        harness_cases=("star/high_rot_darkening",),
+        harness_cases=("star/custom_rates",),
     )
     mutated_2 = dataclasses.replace(
         manifest,

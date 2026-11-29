@@ -12,10 +12,12 @@ these are the first models of the run, so the dump covers the start of the
 first ``./rn`` stage. The window can be placed later in the run:
 
 * ``--first-model N``: the dump starts at model number ``N``.
-* ``--occurrence K``: with ``--first-model``, the window opens the K-th time
-  the model number rises to ``N`` (default 1). Model numbers restart when a
-  relax phase is followed by the evolve phase, so ``--first-model 70
-  --occurrence 2`` selects model 70 of the second phase.
+* ``--occurrence K``: with ``--first-model``, the window opens at the K-th
+  crossing of ``N`` (default 1): a rise of the model number from below ``N``,
+  or a restart (the model number drops) that lands at or above ``N``. Model
+  numbers restart when a relax phase is followed by the evolve phase, so
+  ``--first-model 70 --occurrence 2`` selects model 70 of the second phase
+  and ``--first-model 1 --occurrence 2`` its first model.
 * ``--stage S``: only the S-th process of the case (1-based; every ``RUN``
   section of a multi-inlist ``rn``) is dumped. Earlier stages run to
   completion first.
@@ -715,8 +717,9 @@ def main() -> None:
         "--occurrence",
         type=int,
         default=1,
-        help="With --first-model: open the window the K-th time the model "
-        "number rises to it (model numbers restart between a relax phase "
+        help="With --first-model: open the window at the K-th crossing of "
+        "it, a rise of the model number from below it or a restart that "
+        "lands at or above it (model numbers restart between a relax phase "
         "and the evolve phase). Default 1.",
     )
     parser.add_argument(

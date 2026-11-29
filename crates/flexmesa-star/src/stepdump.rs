@@ -11,11 +11,14 @@
 //!
 //! Two optional selectors place the window as the MESA overlay does.
 //! `FLEXMESA_STEPDUMP_OCCURRENCE` (default 1, used with `..._FIRST`) opens
-//! the window the K-th time the model number rises to the first model, since
-//! a relax phase restarts the model number. `FLEXMESA_STEPDUMP_STAGE` (1-based,
-//! default every stage) dumps only the S-th stage that reaches the solver:
-//! each `./rn` stage is a separate MESA process, and the overlay counts the
-//! processes that write a `RUN` record. Callers mark a stage boundary with
+//! the window at the K-th crossing of the first model, since a relax phase
+//! restarts the model number. A crossing is either a rise of the model number
+//! from below the first model to it or past it, or a restart (the model
+//! number drops) that lands at or above it, so the first model of an evolve
+//! phase after a relax phase can open a window. `FLEXMESA_STEPDUMP_STAGE`
+//! (1-based, default every stage) dumps only the S-th stage that reaches the
+//! solver: each `./rn` stage is a separate MESA process, and the overlay
+//! counts the processes that write a `RUN` record. Callers mark a stage boundary with
 //! [`begin_stage`]; [`stop_after_window`] and [`selected_stage_ended`] tell
 //! the driver nothing later is dumped. Without a stage selector the counters
 //! run over the whole trace, as before.
@@ -46,7 +49,8 @@ struct Selector {
     first_model: usize,
     /// `FLEXMESA_STEPDUMP_FIRST` was set (the window is gated on it).
     first_set: bool,
-    /// Window opens at this rise of the model number to `first_model`.
+    /// Window opens at this crossing of `first_model` (a rise to it or a
+    /// restart that lands at or above it).
     occurrence: usize,
     /// 1-based stage to dump, or 0 for every stage.
     stage_sel: usize,
@@ -76,8 +80,12 @@ impl Selector {
             return false;
         }
         if self.first_set && self.prev_model[slot] != Some(model) {
-            if self.prev_model[slot].is_none_or(|p| p < self.first_model)
-                && model >= self.first_model
+            // A crossing is a rise from below the first model or a restart
+            // (the model number drops) that lands at or above it, as in the
+            // MESA overlay (`stepdump_patch.py`).
+            if model >= self.first_model
+                && self.prev_model[slot]
+                    .is_none_or(|p| p < self.first_model || model < p)
             {
                 self.crossings[slot] += 1;
             }
@@ -346,6 +354,54 @@ mod tests {
         assert_eq!(first_phase, [false; 4]);
         let second_phase = [1, 2, 69, 70, 71].map(|m| sel.admit(0, m));
         assert_eq!(second_phase, [false, false, false, true, true]);
+    }
+
+    #[test]
+    fn test_admit_counts_restart_landing_at_first_model_as_new_crossing() {
+        // Relax phase 1..4, then the evolve phase restarts at model 1: with
+        // first model 1 the restart is the second crossing.
+        let mut sel = selector(Some(1), 2, 0);
+        let relax = [1, 2, 3, 4].map(|m| sel.admit(0, m));
+        assert_eq!(relax, [false; 4]);
+        let evolve = [1, 2, 3].map(|m| sel.admit(0, m));
+        assert_eq!(evolve, [true; 3]);
+        assert_eq!(sel.crossings[0], 2);
+    }
+
+    #[test]
+    fn test_admit_counts_restart_above_first_model_once_per_drop() {
+        // A restart from 40 down to 20 with first model 10 is a crossing; the
+        // rise that follows is not another one.
+        let mut sel = selector(Some(10), 2, 0);
+        let first = [9, 10, 40].map(|m| sel.admit(0, m));
+        assert_eq!(first, [false; 3]);
+        let second = [20, 21, 22].map(|m| sel.admit(0, m));
+        assert_eq!(second, [true; 3]);
+        assert_eq!(sel.crossings[0], 2);
+    }
+
+    #[test]
+    fn test_admit_restart_below_first_model_counts_only_at_the_next_rise() {
+        let mut sel = selector(Some(5), 3, 0);
+        for m in [1, 5, 6, 2, 5, 6] {
+            assert!(!sel.admit(0, m));
+        }
+        assert_eq!(sel.crossings[0], 2);
+        // A repeated model number (a retry or redo) is not a crossing.
+        assert!(!sel.admit(0, 6));
+        assert_eq!(sel.crossings[0], 2);
+    }
+
+    #[test]
+    fn test_admit_counts_crossings_per_star_slot() {
+        let mut sel = selector(Some(1), 2, 0);
+        for m in [1, 2, 1] {
+            sel.admit(0, m);
+        }
+        assert_eq!(sel.crossings[0], 2);
+        assert_eq!(sel.crossings[1], 0);
+        assert!(!sel.admit(1, 1));
+        assert_eq!(sel.crossings[1], 1);
     }
 
     #[test]

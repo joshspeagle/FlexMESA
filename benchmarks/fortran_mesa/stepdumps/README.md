@@ -44,8 +44,8 @@ the case. These options place a longer or later window.
 | Option | Environment variable of the patch | Meaning |
 | :--- | :--- | :--- |
 | `--steps N` | `FLEXMESA_STEPDUMP_STEPS` | Distinct consecutive model numbers dumped per star. |
-| `--first-model F` | `FLEXMESA_STEPDUMP_FIRST` | The window opens when the model number rises to `F` or past it; models below `F` are never written. |
-| `--occurrence K` | `FLEXMESA_STEPDUMP_OCCURRENCE` | The window opens at the K-th such rise (default 1). |
+| `--first-model F` | `FLEXMESA_STEPDUMP_FIRST` | The window opens when the model number crosses `F`; models below `F` are never written. |
+| `--occurrence K` | `FLEXMESA_STEPDUMP_OCCURRENCE` | The window opens at the K-th crossing of `F` (default 1). |
 | `--stage S` | `FLEXMESA_STEPDUMP_STAGE` | Dump only the S-th process of the case that calls the solver (default every process). |
 | `--keep-running` | (omits `FLEXMESA_STEPDUMP_STOP`) | Let the run continue after the window instead of stopping it. |
 
@@ -57,22 +57,42 @@ stops after its window, unless `--keep-running` is given.
 
 ### Restarted model numbers
 
+The model number crosses `F` when it rises from below `F` to `F` or past it,
+and when it restarts (drops below the previous model number) at `F` or above.
 A case whose model numbers restart inside one process (a relax phase, then the
-evolve phase) passes `--first-model F` once per phase. `star/wd_stable_h_burn`
+evolve phase) crosses `F` once per phase. `star/wd_stable_h_burn`
 relaxes through models 1..84 and then evolves from model 1 again, so model 70
 occurs twice:
 
 ```bash
-# relax phase, models 70..81 (the first rise to 70)
+# relax phase, models 70..81 (the first crossing of 70)
 ... --first-model 70 --steps 12 --cases star/wd_stable_h_burn
-# evolve phase, models 70..81 (the second rise to 70)
+# evolve phase, models 70..81 (the second crossing of 70)
 ... --first-model 70 --occurrence 2 --steps 12 --cases star/wd_stable_h_burn
 ```
+
+In `star/make_planets` stage 2 a relax phase is followed by an evolve phase
+that restarts at model 1, so the restart is the second crossing of model 1.
+This window selects evolve models 1..3, the same models on both sides:
+
+```bash
+... --stage 2 --first-model 1 --occurrence 2 --steps 3 --cases star/make_planets
+```
+
+A case with several relaxes before its evolve phase crosses `F` once per
+relax that restarts the numbering at or above `F`, so its occurrence for the
+evolve phase is larger; count the restarts in the case before choosing `K`.
+
+Counting a restart as a crossing changes nothing for a window with
+`--occurrence 1`, or for one whose restarts all land below `F`: the first
+crossing, and every rise from below `F`, are counted as before. It lets a
+window open at the first model of an evolve phase, which a rise alone cannot
+reach when the numbering restarts at `F` itself (`F = 1` after a relax phase).
 
 Before `--occurrence` existed, the first form was the only one, and reaching
 the evolve phase meant a window long enough to include the relax models
 (`--steps 27`) and separating the two by hand. A window that is not full when
-the numbering restarts resumes at the next rise to `F`, so it never holds
+the numbering restarts resumes at the next crossing of `F`, so it never holds
 models below `F`.
 
 ### Later stages
@@ -196,7 +216,7 @@ window selectors as the MESA patch, through `flexmesa trace --compare`:
 | :--- | :--- | :--- |
 | (from the dump) | `FLEXMESA_STEPDUMP_STEPS` | Models dumped per star. |
 | (from the dump) | `FLEXMESA_STEPDUMP_FIRST` | First model of the window. |
-| `--occurrence K` | `FLEXMESA_STEPDUMP_OCCURRENCE` | The window opens at the K-th rise of the model number to the first model. |
+| `--occurrence K` | `FLEXMESA_STEPDUMP_OCCURRENCE` | The window opens at the K-th crossing of the first model (the same rule as the MESA patch: a rise to it, or a restart that lands at or above it). |
 | `--stage S` | `FLEXMESA_STEPDUMP_STAGE` | Dump only the S-th stage that reaches the solver. Earlier stages run without dumping and uncapped; the run stops after the window. |
 
 Without the options, `trace --compare` takes the stage and occurrence from

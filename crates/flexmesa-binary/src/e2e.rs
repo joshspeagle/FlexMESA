@@ -377,12 +377,18 @@ pub fn run_binary_test_suite_case_with_extras(
         inlist_opts,
     )?;
     let mut bin = if bctrl.evolve_both_stars {
-        let accretor = init_binary_star_component(
-            case_dir,
-            &bctrl.inlist_names[1],
-            bctrl.m2_msun,
-            inlist_opts,
-        )?;
+        // Star 2 is the second star `before_evolve_loop` allocates, so its
+        // `s% id` is 2 during its `relax_Z` / `relax_Y` startup phases
+        // (`binary/private/run_binary_support.f90:222-250`); step dumps of
+        // those phases carry that id.
+        let accretor = flexmesa_star::stepdump::with_star_id(2, || {
+            init_binary_star_component(
+                case_dir,
+                &bctrl.inlist_names[1],
+                bctrl.m2_msun,
+                inlist_opts,
+            )
+        })?;
         // `run_binary_support.f90:285-294`: reject colliding termination `.mod` paths.
         if donor.job.save_model_when_terminate
             && accretor.job.save_model_when_terminate

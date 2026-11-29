@@ -230,6 +230,12 @@ kind = "oracle"
 provenance = "benchmarks/fortran_mesa/binary_rlof_fixture/instrumented/{first_call_state,solver_calls}_26_4_1.tsv (#363, #372)"
 
 [[tests]]
+path = "crates/flexmesa-binary/tests/binary_star2_stepdump_id_test.rs"
+language = "rust"
+module = "binary"
+kind = "invariant"
+
+[[tests]]
 path = "crates/flexmesa-binary/tests/checkpoint_child_process_restart_test.rs"
 language = "rust"
 module = "binary"

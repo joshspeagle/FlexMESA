@@ -122,9 +122,26 @@ Each later release has one focus (`DECISIONS #85`):
 | Release | Focus |
 | :-- | :-- |
 | v0.2.0 | Migration contract, before any departure from upstream. (1) A searchable map from every MESA 26.4.1 control, history and profile column, hook and routine to its FlexMESA counterpart in Rust and Python, with the evidence for each entry and, from then on, every difference. (2) A converter from a MESA setup (inlists and their nested includes, column lists, model and photo files, run commands) into a versioned intermediate configuration schema, with a report that gives every input item exactly one status: mapped exactly, mapped with a stated transform, not applicable, unsupported (an error naming its issue), or deprecated upstream. (3) For `run_star_extras.f90` and `run_binary_extras.f90`: a list of the hooks used and the `s%` fields read and written, each mapped to its FlexMESA hook or accessor, and a generated Python or Rust skeleton; nothing is translated silently. (4) A procedure for porting later MESA releases: diff the upstream release, then update the map and converter. Acceptance includes converting every test-suite case and reproducing its results exactly. From v0.2.0 on, every change updates the map and the converter in the same pull request. |
-| v0.3.0 | Unpin from MESA: simplify the package, review the code, and improve Rust performance. Departures from upstream are tracked in the map, and kept only when the project lead approves them. The glibc emulation of `DECISIONS #82` is removed and the recycled-buffer exception of `#83` is revisited. |
+| v0.3.0 | Unpin from MESA, with the frozen `mesa-26.4.1` engine kept selectable beside the improved `flexmesa` engine (see Run settings): simplify the package, review the code, and improve Rust performance. Departures from upstream are tracked in the map, and kept only when the project lead approves them. The glibc emulation of `DECISIONS #82` is removed and the recycled-buffer exception of `#83` is revisited. |
 | v0.4.0 | Python front end: a modular interface for MESA-style experiments from a notebook or script that reads and writes the v0.2.0 configuration schema, full plotting and inspection, and documentation. |
 | v0.5.0 | JAX: vectorization and automatic differentiation over the engine. |
+
+## Run settings from v0.3.0
+
+From v0.3.0 every run has three settings, shown to the user and recorded in
+every output together with the reason for any automatic choice
+(`DECISIONS #86`):
+
+| Setting | Choices | Default before v0.3.0 | Default from v0.3.0 |
+| :-- | :-- | :-- | :-- |
+| Physics | `mesa-26.4.1`, the engine as it stands at v0.2.0, frozen and kept selectable (crash and build fixes only; a later MESA release becomes a new frozen version); or `flexmesa`, the improved engine | `mesa-26.4.1` (the only one) | `flexmesa` |
+| Arithmetic | `exact` (correctly rounded, bit-identical on all machines) or `fast` (platform arithmetic, validated against `exact` within tolerances stated for each release) | `exact` | `fast` |
+| Backend | `rust`, `jax`, or `auto` | `rust` | `auto` |
+
+`auto` never changes the physics. It chooses JAX only when the configuration
+benefits (derivatives or batches of models) and JAX supports every feature
+the configuration uses, and Rust otherwise. Continuous integration,
+regression baselines and bug reports use `exact`.
 
 ## Changing this file
 

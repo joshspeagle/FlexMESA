@@ -99,6 +99,7 @@ Scope and the `v0.1.0` definition are in [`SCOPE.md`](SCOPE.md). Work is tracked
 | 83 | The Remesh Reads the Recycled `omega` Array of the Previous Remesh, an Exception to Decision 43 Until `v0.2.0` | In force | below |
 | 84 | Binary Stage Counts Are Compared by the Binary Model Number From the Final Binary Photo (`#693`) | In force | below |
 | 85 | Release Roadmap After `v0.1.0`; `v0.1.0` Python Work and Plotting Are Limited to What the Cases Need (`#804`) | In force | below |
+| 86 | From `v0.3.0` a Run Has Three Settings: Physics, Arithmetic and Backend; the MESA `26.4.1` Engine Is Frozen and Kept Selectable (`#804`) | In force | below |
 
 ## Pre-audit decisions still in force
 
@@ -1134,3 +1135,17 @@ The text of these four entries predates the audit of 2026-11-16. The decisions s
   - *Migration tooling after the departures (`v0.3.0` or later)*: the map would have to be reconstructed from history, and existing setups would have no reliable target while the engine moves.
   - *A converter that writes the front end's format directly*: the `v0.4.0` front end would break it; the intermediate schema isolates the converter from interface changes.
   - *No plotting until `v0.4.0`*: upstream's panels are needed to inspect behaviour during the port, and the test inlists enable them.
+
+## DECISIONS #86: From `v0.3.0` a Run Has Three Settings: Physics, Arithmetic and Backend; the MESA `26.4.1` Engine Is Frozen and Kept Selectable (`#804`)
+
+- **Date**: 2026-11-29 (project lead)
+- **Decision**:
+  - **Physics**: when `v0.3.0` starts changing algorithms, the engine as it stands at `v0.2.0` is frozen as `mesa-26.4.1` and stays selectable; it receives crash and build fixes only. The improved engine is `flexmesa`. A later MESA release, ported with the `v0.2.0` procedure, becomes a new frozen version. The `v0.2.0` map records every difference between the two.
+  - **Arithmetic**: `exact` (correctly rounded, bit-identical on all machines; today's strict mode) or `fast` (platform arithmetic, FMA and vectorization), with the tolerance between them stated and checked in CI for each release.
+  - **Backend**: `rust`, `jax` or `auto`. `auto` never changes the physics; it picks JAX only when the configuration benefits (derivatives or batches of models) and JAX supports every feature it uses, and Rust otherwise.
+  - Defaults: before `v0.3.0`, `mesa-26.4.1`, `exact`, `rust`. From `v0.3.0`, `flexmesa`, `fast`, `auto`. CI, regression baselines and bug reports use `exact`. Every output records the three settings and the reason for any automatic choice.
+- **Why**: after `v0.3.0` "matches MESA" and "improves on MESA" cannot be one engine. A frozen reference keeps a MESA-identical mode for users, a real target for the migration map and converter, and a path for later MESA releases. Fast arithmetic and automatic backend choice give new users speed by default, while recording the settings keeps every result attributable and the exact path one setting away.
+- **Alternatives Rejected**:
+  - *One evolving engine*: no MESA-identical mode after `v0.3.0`, and nothing for the converter to reproduce against.
+  - *`exact` by default from `v0.3.0`*: reproducible but slower for most users; `exact` remains the choice for CI, baselines, bug reports and archival runs.
+  - *`auto` also choosing the physics*: it would change what a result means without the user asking.

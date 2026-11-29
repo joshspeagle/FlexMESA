@@ -21,7 +21,7 @@
         "verified_total": 5640,
         "pct_ported": 35.6,
         "pct_verified": 4.7,
-        "rust_lines": 116678,
+        "rust_lines": 118360,
         "python_jax_lines": 3985
       },
       {
@@ -55,7 +55,7 @@
         "verified_total": 0,
         "pct_ported": 18.7,
         "pct_verified": 0.0,
-        "rust_lines": 14878,
+        "rust_lines": 15395,
         "python_jax_lines": 1244
       },
       {
@@ -651,12 +651,12 @@
     {
       "namelist": "star &star_job",
       "upstream_scalars": 455,
-      "matched_in_flexmesa": 213,
-      "defaults_agree": 213,
+      "matched_in_flexmesa": 216,
+      "defaults_agree": 216,
       "value_mismatch": 0,
       "disabled_limit_none": 0,
       "skipped_unparseable_rust": 1,
-      "unimplemented": 241
+      "unimplemented": 238
     },
     {
       "namelist": "binary &binary_controls + &binary_job",
@@ -1110,37 +1110,37 @@
         "issues": "#160, #518, #530"
       },
       {
-        "location": "crates/flexmesa-binary/tests/tier5_coupled_suite.rs:1060",
+        "location": "crates/flexmesa-binary/tests/tier5_coupled_suite.rs:1061",
         "reason": "unverified uncapped binary campaign; tracked in #143 and #160",
         "issues": "#143, #160"
       },
       {
-        "location": "crates/flexmesa-binary/tests/tier5_coupled_suite.rs:1068",
+        "location": "crates/flexmesa-binary/tests/tier5_coupled_suite.rs:1069",
         "reason": "unverified uncapped binary campaign; tracked in #143 and #160",
         "issues": "#143, #160"
       },
       {
-        "location": "crates/flexmesa-binary/tests/tier5_coupled_suite.rs:1077",
+        "location": "crates/flexmesa-binary/tests/tier5_coupled_suite.rs:1078",
         "reason": "unverified uncapped binary campaign; tracked in #143 and #160",
         "issues": "#143, #160"
       },
       {
-        "location": "crates/flexmesa-binary/tests/tier5_coupled_suite.rs:1085",
+        "location": "crates/flexmesa-binary/tests/tier5_coupled_suite.rs:1086",
         "reason": "unverified uncapped binary campaign; tracked in #143 and #160",
         "issues": "#143, #160"
       },
       {
-        "location": "crates/flexmesa-binary/tests/tier5_coupled_suite.rs:1093",
+        "location": "crates/flexmesa-binary/tests/tier5_coupled_suite.rs:1094",
         "reason": "unverified uncapped binary campaign; tracked in #143 and #160",
         "issues": "#143, #160"
       },
       {
-        "location": "crates/flexmesa-binary/tests/tier5_coupled_suite.rs:1100",
+        "location": "crates/flexmesa-binary/tests/tier5_coupled_suite.rs:1101",
         "reason": "unverified uncapped binary campaign; tracked in #143 and #160",
         "issues": "#143, #160"
       },
       {
-        "location": "crates/flexmesa-binary/tests/tier5_coupled_suite.rs:1108",
+        "location": "crates/flexmesa-binary/tests/tier5_coupled_suite.rs:1109",
         "reason": "unverified uncapped binary campaign; tracked in #143 and #160",
         "issues": "#143, #160"
       },
@@ -1276,14 +1276,14 @@
     "unlinked_locations": []
   },
   "test_taxonomy": {
-    "total_files": 347,
-    "total_tests": 2142,
+    "total_files": 349,
+    "total_tests": 2154,
     "by_kind": {
       "oracle": {
         "files": 134
       },
       "invariant": {
-        "files": 211
+        "files": 213
       },
       "regression": {
         "files": 2
@@ -1291,8 +1291,8 @@
     },
     "by_language": {
       "rust": {
-        "files": 242,
-        "tests": 1243
+        "files": 244,
+        "tests": 1255
       },
       "python": {
         "files": 105,
@@ -1390,10 +1390,10 @@
       {
         "module": "star",
         "oracle_files": 39,
-        "invariant_files": 88,
+        "invariant_files": 90,
         "regression_files": 1,
-        "total_files": 128,
-        "total_tests": 770,
+        "total_files": 130,
+        "total_tests": 782,
         "mislabeled_files": 2,
         "mapped_routines": 1197,
         "listed_oracle_routines": 20,
@@ -2033,16 +2033,6 @@
       {
         "number": 775,
         "title": "audit: G1, every captured GYRE and ADIPLS call bit-identical to MESA 26.4.1 (stream G)",
-        "draft": false
-      },
-      {
-        "number": 792,
-        "title": "star/binary: rotation and tidal departures from double_bh and high_rot_darkening, with the w_div_wc port (A-rotation)",
-        "draft": false
-      },
-      {
-        "number": 797,
-        "title": "star/binary: recompute q, m, dm and dm_bar at the start of every part1 try (tzo)",
         "draft": false
       }
     ],
@@ -4770,6 +4760,19 @@
     {
       "date_utc": "2026-11-29",
       "commit": "54069983",
+      "event": "main merge",
+      "engine_ported_pct": "31.1",
+      "all_verified_pct": "1.1",
+      "cases_passing": "74",
+      "rust_cov_pct": "77.0",
+      "python_cov_pct": "87.8",
+      "closed_140": "35",
+      "total_140": "56",
+      "deferred_169": "104"
+    },
+    {
+      "date_utc": "2026-11-29",
+      "commit": "bbc0b101",
       "event": "main merge",
       "engine_ported_pct": "31.1",
       "all_verified_pct": "1.1",

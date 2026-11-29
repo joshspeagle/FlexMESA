@@ -343,16 +343,6 @@
       "number": 775,
       "title": "audit: G1, every captured GYRE and ADIPLS call bit-identical to MESA 26.4.1 (stream G)",
       "draft": false
-    },
-    {
-      "number": 792,
-      "title": "star/binary: rotation and tidal departures from double_bh and high_rot_darkening, with the w_div_wc port (A-rotation)",
-      "draft": false
-    },
-    {
-      "number": 797,
-      "title": "star/binary: recompute q, m, dm and dm_bar at the start of every part1 try (tzo)",
-      "draft": false
     }
   ],
   "deferred_169": [

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The `omega` storage that upstream's remesh recycles (`DECISIONS #83`).
+//! The `omega` storage that upstream's remesh recycles (`DECISIONS #83`, deferred
+//! issue #796).
 //!
 //! `remesh` sets `s% nz = nz_new` and then swaps the star's arrays with
 //! those held in `other_star_info`: `prv = s` keeps the current pointers and
@@ -175,11 +176,24 @@ impl RecycledOmegaStorage {
         self.active.as_ref().and_then(|a| a.get(k))
     }
 
+    /// Writes the star's current `omega(1:nz)` into its own storage, as the
+    /// star has done by the time a split/merge remesh reads it
+    /// (`star/private/adjust_mesh_split_merge.f90:165-173`). Growth past the
+    /// capacity keeps the contents, as `do_reallocate` does
+    /// (`star/private/alloc.f90:1771-1785`).
+    pub fn sync_active(&mut self, omega: &[f64]) {
+        self.active
+            .get_or_insert_with(|| {
+                OmegaStorage::fresh(omega.len() + NZ_ALLOC_EXTRA)
+            })
+            .write_prefix(omega);
+    }
+
     /// `load_zams_model` inside `do_relax_to_star_cut`
     /// (`star/private/remove_shells.f90:1306`) allocates new arrays for
     /// the star (`allocate_star_info_arrays`, `alloc.f90:414-420`) with
     /// `max(prev_mesh_nz, nz) + nz_alloc_extra` faces, holding uninitialised
-    /// memory, and leaves `other_star_info` alone (it is nullified only when
+    /// memory (`prev_mesh_nz` is set to `0` just before, `:1301`), and leaves `other_star_info` alone (it is nullified only when
     /// the star is created, `star/private/init.f90:265`).
     pub fn mark_fresh_load(&mut self, prev_mesh_nz: usize, nz: usize) {
         self.active =
@@ -236,6 +250,28 @@ mod tests {
         assert_eq!(st.spare().map(OmegaStorage::written), Some(9));
     }
 
+    /// A split/merge remesh reads the star's own storage: past the starting
+    /// mesh, faces an earlier, larger mesh wrote keep their values, as
+    /// `do_reallocate` keeps the contents (`star/private/alloc.f90:1771-1785`);
+    /// faces never written are `None`.
+    #[test]
+    fn test_split_merge_reads_star_storage_tail_written_by_larger_mesh() {
+        let mut st = RecycledOmegaStorage::default();
+        let big = seq(10, 10.0);
+        st.sync_active(&big);
+        let small = seq(6, 20.0);
+        st.sync_active(&small);
+        assert_eq!(st.read(5), Some(small[5]));
+        assert_eq!(st.read(8), Some(big[8]));
+        assert_eq!(st.read(10), None);
+        // Growth past the capacity keeps the contents.
+        let huge = seq(250, 30.0);
+        st.sync_active(&huge);
+        assert_eq!(st.active().map(OmegaStorage::capacity), Some(450));
+        assert_eq!(st.read(249), Some(huge[249]));
+        assert_eq!(st.read(250), None);
+    }
+
     /// A remesh to more faces than the recycled storage holds reallocates
     /// it (`star/private/alloc.f90:1457-1460`): nothing in it is written.
     #[test]
@@ -258,9 +294,10 @@ mod tests {
         let mut st = RecycledOmegaStorage::default();
         let pre = seq(12, 50.0);
         st.set_spare(Some(OmegaStorage::from_values(pre.clone())));
-        st.mark_fresh_load(12, 7);
+        // `prev_mesh_nz = 0` before the load (`remove_shells.f90:1301`).
+        st.mark_fresh_load(0, 7);
         assert_eq!(st.active().map(OmegaStorage::written), Some(0));
-        assert_eq!(st.active().map(OmegaStorage::capacity), Some(212));
+        assert_eq!(st.active().map(OmegaStorage::capacity), Some(207));
         let loaded = seq(7, 70.0);
         assert_eq!(
             st.swap_for_remesh(&loaded, 8),

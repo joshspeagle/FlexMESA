@@ -1112,8 +1112,8 @@ pub(crate) enum OmegaReadSite {
     /// `adjust1_omega` after the swap of `remesh`, with how the storage the
     /// star received was obtained.
     Remesh(crate::recycled_omega::IncomingOmegaStorage),
-    /// The split/merge update at a face past the mesh the remesh started
-    /// with (`star/private/adjust_mesh_split_merge.f90:165-173`).
+    /// The split/merge update, which reads the star's own storage
+    /// (`star/private/adjust_mesh_split_merge.f90:165-173`).
     SplitMergeTail,
 }
 
@@ -1135,8 +1135,8 @@ pub(crate) enum OmegaReadSite {
 /// Returns [`StarError::InvalidInput`] when a hook is attached and upstream
 /// reads memory with no defined value (`DECISIONS #43`, `#83`): a freshly
 /// allocated storage at the first remesh (`star/private/alloc.f90:492-497`)
-/// or after a reallocation (`alloc.f90:1457-1460`), a face its storage
-/// never held, or a split/merge face past the starting mesh.
+/// or after a reallocation (`alloc.f90:1457-1460`), or a face its storage
+/// never held, in a remesh or a split/merge remesh (deferred issue #796).
 pub(crate) fn omega_read_by_i_rot_blend(
     model: &StarModel,
     held: Option<f64>,
@@ -1167,14 +1167,16 @@ pub(crate) fn omega_read_by_i_rot_blend(
         }
         OmegaReadSite::SplitMergeTail => {
             "split/merge remesh with a tidal deformation hook attached reads \
-             a face past the starting mesh \
+             a face its storage never held: uninitialised memory \
              (star/private/adjust_mesh_split_merge.f90:165-173, \
              alloc.f90:1771-1785)"
         }
     };
+    // Each of these reads is listed in deferred issue #796.
     Err(StarError::InvalidInput(format!(
-        "{what}; adjust1_omega blends i_rot with s% omega({}) before setting \
-         it (star/private/mesh_adjust.f90:2101-2103; DECISIONS #43, #83)",
+        "{what}; the i_rot blend reads s% omega({}) before setting it \
+         (star/private/mesh_adjust.f90:2101-2103; DECISIONS #43, #83; \
+         deferred issue #796)",
         k + 1
     )))
 }

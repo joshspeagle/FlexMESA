@@ -7,7 +7,8 @@ module finds the routines that carry such logic, so each attached handler can
 be checked to declare every one of them (`DECISIONS #32`).
 
 A routine is *custom* when its normalized body has at least one line that is
-neither boilerplate nor in the template's version of the same routine:
+neither boilerplate nor in the template's version of the same routine, or
+when it lacks a required line of the template's version of the same routine:
 
 - The template is `<suite>/work/src/<file>` with `include` files from
   `<suite>/job` and `star/job` inlined (`standard_run_star_extras.inc`).
@@ -20,6 +21,17 @@ neither boilerplate nor in the template's version of the same routine:
   copies: pointer assignments, `star_ptr` calls, `test_suite_startup` and so
   on). Lines of any other routine are never boilerplate, so a helper routine
   shared by a few cases is always custom.
+- A line of the template's routine is required when it is not a declaration
+  and at least `SKELETON_FRACTION` of the cases that define the routine
+  contain it (the same threshold that makes a case line boilerplate). A case
+  routine that lacks a required line, such as an astero `set_param` with the
+  template's parameter assignments removed, is custom. Template lines that
+  the testhub skeleton itself replaces are not required.
+
+Routine headers may carry any prefix Fortran allows (`pure`, `elemental`,
+`recursive`, `module`, or a type such as `real(dp)` or `type(t)`). An
+`end subroutine` or `end function` with no open routine, or a routine that is
+never closed, raises `ValueError` naming the file and line.
 
 Only `include` files from the case's own `src/` directory are inlined into a
 case, as `tests.case_extras.load_fortran_source` does. Standard helpers
@@ -46,11 +58,18 @@ EXTRAS_FILES: dict[str, tuple[str, ...]] = {
 _INCLUDE_RE = re.compile(
     r"""^\s*include\s+['"]([^'"]+)['"]\s*$""", re.IGNORECASE | re.MULTILINE
 )
-_START_RE = re.compile(
-    r"^(?:(?:integer|logical|real\(dp\)|recursive)\s+)*"
-    r"(subroutine|function)\s+(\w+)"
+# A type spec with an optional, possibly nested, parenthesized kind or length:
+# `integer`, `real(dp)`, `character(len=*)`, `type(star_info)`, `real*8`.
+_TYPE_SPEC = (
+    r"(?:integer|logical|real|complex|character|double ?precision|type|class)"
+    r"(?: ?\((?:[^()]|\([^()]*\))*\)| ?\* ?\d+)?"
 )
-_END_RE = re.compile(r"^end\s+(subroutine|function)\b")
+_PREFIX = (
+    r"(?:(?:pure|impure|elemental|recursive|non_recursive|module)"
+    rf"|{_TYPE_SPEC})"
+)
+_START_RE = re.compile(rf"^(?:{_PREFIX} )*(subroutine|function) (\w+)")
+_END_RE = re.compile(r"^end ?(subroutine|function)\b")
 # Lines that declare rather than act: type declarations, `use`, `implicit`
 # and `include 'formats'`. A routine that differs only in these is not custom.
 _DECL_RE = re.compile(
@@ -65,71 +84,103 @@ def _key(line: str) -> str:
     return re.sub(r"\s+", "", line)
 
 
-def _normalized_lines(text: str) -> list[str]:
-    """Return lowercased, comment-free, whitespace-collapsed nonblank lines."""
-    out: list[str] = []
-    for line in text.splitlines():
-        masked = re.sub(
-            r"'[^']*'", lambda m: m.group(0).replace("!", "\x00"), line
-        )
-        code = masked.split("!")[0].replace("\x00", "!")
-        norm = " ".join(code.lower().split())
-        if norm:
-            out.append(norm)
-    return out
+# One source line: `(file, 1-based line number, raw text)`.
+_Located = tuple[str, int, str]
 
 
-def _inline(path: pathlib.Path, dirs: tuple[pathlib.Path, ...]) -> str:
-    """Read `path` and inline `include` files found in `dirs` (depth 4)."""
-
-    def expand(text: str, depth: int) -> str:
-        if depth > 4:
-            return text
-
-        def rep(m: re.Match[str]) -> str:
-            for d in dirs:
-                cand = d / m.group(1)
-                if cand.is_file():
-                    return expand(
-                        cand.read_text(encoding="utf-8", errors="replace"),
-                        depth + 1,
-                    )
-            return m.group(0)
-
-        return _INCLUDE_RE.sub(rep, text)
-
-    return expand(path.read_text(encoding="utf-8", errors="replace"), 0)
+def _normalize(line: str) -> str:
+    """Return a lowercased, comment-free, whitespace-collapsed line."""
+    masked = re.sub(r"'[^']*'", lambda m: m.group(0).replace("!", "\x00"), line)
+    code = masked.split("!")[0].replace("\x00", "!")
+    return " ".join(code.lower().split())
 
 
-def split_routines(text: str) -> dict[str, tuple[str, ...]]:
+def _locate(text: str, source: str) -> list[_Located]:
+    return [(source, i, ln) for i, ln in enumerate(text.splitlines(), 1)]
+
+
+def _inline(
+    path: pathlib.Path, dirs: tuple[pathlib.Path, ...]
+) -> list[_Located]:
+    """Read `path` and inline `include` files found in `dirs` (depth 4).
+
+    Returns:
+        Source lines with the file and line number each came from.
+    """
+
+    def expand(file: pathlib.Path, depth: int) -> list[_Located]:
+        text = file.read_text(encoding="utf-8", errors="replace")
+        out: list[_Located] = []
+        for loc in _locate(text, str(file)):
+            m = _INCLUDE_RE.match(loc[2]) if depth <= 4 else None
+            cand = next(
+                (
+                    d / m.group(1)
+                    for d in dirs
+                    if m and (d / m.group(1)).is_file()
+                ),
+                None,
+            )
+            out.extend(expand(cand, depth + 1) if cand else [loc])
+        return out
+
+    return expand(path, 0)
+
+
+def split_routines(
+    text: str | list[_Located], source: str = "<source>"
+) -> dict[str, tuple[str, ...]]:
     """Split Fortran source into top-level routines.
 
     Args:
-        text: Fortran source text.
+        text: Fortran source text, or source lines with their file and line
+            number.
+        source: File name reported in errors when `text` is a string.
 
     Returns:
         Normalized body lines of each top-level subroutine or function, keyed
         by lowercased name. Routines contained in another routine stay part
         of their host.
+
+    Raises:
+        ValueError: An `end subroutine` or `end function` closes no open
+            routine, or a routine is never closed. The message names the
+            file and line.
     """
+    located = _locate(text, source) if isinstance(text, str) else text
     routines: dict[str, tuple[str, ...]] = {}
     name: str | None = None
+    opened: _Located = (source, 0, "")
     buf: list[str] = []
     depth = 0
-    for ln in _normalized_lines(text):
+    for loc in located:
+        ln = _normalize(loc[2])
+        if not ln:
+            continue
         start = _START_RE.match(ln)
-        if start and not ln.startswith("end"):
+        if start:
             if name is None:
-                name, buf, depth = start.group(2), [ln], 1
+                name, buf, depth, opened = start.group(2), [ln], 1, loc
                 continue
             depth += 1
+        end = _END_RE.match(ln)
+        if end and name is None:
+            raise ValueError(
+                f"{loc[0]}:{loc[1]}: `end {end.group(1)}` with no open "
+                "subroutine or function"
+            )
         if name is not None:
             buf.append(ln)
-            if _END_RE.match(ln):
+            if end:
                 depth -= 1
                 if depth == 0:
                     routines[name] = tuple(buf)
                     name = None
+    if name is not None:
+        raise ValueError(
+            f"{opened[0]}:{opened[1]}: routine `{name}` is never closed by "
+            "`end subroutine` or `end function`"
+        )
     return routines
 
 
@@ -151,10 +202,17 @@ def _template(root: str, suite: str, fname: str) -> dict[str, tuple[str, ...]]:
 
 
 @functools.cache
-def _boilerplate(
+def _skeleton(
     root: str, suite: str, fname: str
-) -> dict[str, frozenset[str]]:
-    """Boilerplate line sets of the skeleton routines of one extras file."""
+) -> tuple[dict[str, frozenset[str]], dict[str, frozenset[str]]]:
+    """Boilerplate and required line keys of the skeleton routines.
+
+    Returns:
+        `(boilerplate, required)`, both keyed by routine name. Boilerplate
+        covers every skeleton routine; required covers the template's
+        routines and holds their non-declaration lines that the skeleton
+        keeps.
+    """
     template = _template(root, suite, fname)
     suite_dir = pathlib.Path(root) / suite / "test_suite"
     n_files = 0
@@ -173,14 +231,36 @@ def _boilerplate(
     skeleton = set(template) | {
         r for r, k in defined.items() if k >= SKELETON_FRACTION * n_files
     }
-    out: dict[str, frozenset[str]] = {}
+    boiler: dict[str, frozenset[str]] = {}
+    required: dict[str, frozenset[str]] = {}
     for rname in skeleton:
-        lines = {_key(ln) for ln in template.get(rname, ())}
         counts = line_counts.get(rname, collections.Counter())
         need = max(3.0, SKELETON_FRACTION * defined[rname])
-        lines |= {ln for ln, k in counts.items() if k >= need}
-        out[rname] = frozenset(lines)
-    return out
+        common = {ln for ln, k in counts.items() if k >= need}
+        lines = {_key(ln) for ln in template.get(rname, ())}
+        boiler[rname] = frozenset(lines | common)
+        if rname in template:
+            required[rname] = frozenset(
+                _key(ln)
+                for ln in template[rname]
+                if not _DECL_RE.match(ln) and _key(ln) in common
+            )
+    return boiler, required
+
+
+def _is_custom(
+    rname: str,
+    body: tuple[str, ...],
+    boiler: dict[str, frozenset[str]],
+    required: dict[str, frozenset[str]],
+) -> bool:
+    """Whether a case routine adds a line or lacks a required one."""
+    keys = {_key(ln) for ln in body}
+    allowed = boiler.get(rname, frozenset())
+    added = any(
+        _key(ln) not in allowed and not _DECL_RE.match(ln) for ln in body
+    )
+    return added or not required.get(rname, frozenset()) <= keys
 
 
 def _reference_root(case_path: pathlib.Path, suite: str) -> pathlib.Path:
@@ -225,15 +305,11 @@ def custom_routines(
         routines = _case_routines(case_path, fname)
         if not routines:
             continue
-        boiler = _boilerplate(root, suite, fname)
+        boiler, required = _skeleton(root, suite, fname)
         names = sorted(
             rname
             for rname, body in routines.items()
-            if any(
-                _key(ln) not in boiler.get(rname, frozenset())
-                and not _DECL_RE.match(ln)
-                for ln in body
-            )
+            if _is_custom(rname, body, boiler, required)
         )
         out[fname] = tuple(names)
     return out

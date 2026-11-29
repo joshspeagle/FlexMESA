@@ -427,9 +427,12 @@ suite = "star"
 case = "high_rot_darkening"
 handler = "HighRotDarkeningStarExtras"
 routines = [
+  { file = "run_star_extras.f90", name = "extras_check_model", role = "extras_check_model" },
   { file = "run_star_extras.f90", name = "extras_controls", role = "output" },
   { file = "run_star_extras.f90", name = "extras_finish_step", role = "extras_finish_step" },
   { file = "run_star_extras.f90", name = "extras_start_step", role = "extras_start_step" },
+  { file = "run_star_extras.f90", name = "how_many_extra_history_columns", role = "output" },
+  { file = "run_star_extras.f90", name = "how_many_extra_profile_columns", role = "output" },
 ]
 
 [[cases]]
@@ -840,8 +843,12 @@ suite = "star"
 case = "simplex_solar_calibration"
 handler = "SimplexSolarCalibrationStarExtras"
 routines = [
+  { file = "run_star_extras.f90", name = "data_for_extra_history_columns", role = "output" },
+  { file = "run_star_extras.f90", name = "data_for_extra_profile_columns", role = "output" },
   { file = "run_star_extras.f90", name = "extras_controls", role = "extras_controls" },
   { file = "run_star_extras.f90", name = "gradr_grada_mesh_fcn_data", role = "other_mesh_functions" },
+  { file = "run_star_extras.f90", name = "how_many_extra_history_columns", role = "output" },
+  { file = "run_star_extras.f90", name = "how_many_extra_profile_columns", role = "output" },
   { file = "run_star_extras.f90", name = "how_many_mesh_fcns", role = "other_mesh_functions" },
   { file = "run_star_extras.f90", name = "set_my_vars", role = "extras_check_model" },
   { file = "run_star_extras.f90", name = "will_set_my_param", role = "inert" },
@@ -1060,6 +1067,8 @@ routines = [
   { file = "run_star_extras.f90", name = "extras_check_model", role = "extras_check_model" },
   { file = "run_star_extras.f90", name = "get_adipls_frequency_info", role = "_get_adipls_frequency_info" },
   { file = "run_star_extras.f90", name = "my_other_adipls_mode_info", role = "output" },
+  { file = "run_star_extras.f90", name = "set_constraint_value", role = "inert" },
+  { file = "run_star_extras.f90", name = "set_param", role = "inert" },
 ]
 
 [[cases]]
@@ -1070,6 +1079,8 @@ routines = [
   { file = "run_star_extras.f90", name = "extras_after_evolve", role = "extras_after_evolve" },
   { file = "run_star_extras.f90", name = "extras_check_model", role = "extras_check_model" },
   { file = "run_star_extras.f90", name = "get_gyre_frequency_info", role = "_get_gyre_frequency_info" },
+  { file = "run_star_extras.f90", name = "set_constraint_value", role = "inert" },
+  { file = "run_star_extras.f90", name = "set_param", role = "inert" },
 ]
 
 [[cases]]
@@ -1120,4 +1131,6 @@ routines = [
   { file = "run_star_extras.f90", name = "extras_after_evolve", role = "extras_after_evolve" },
   { file = "run_star_extras.f90", name = "extras_check_model", role = "extras_check_model" },
   { file = "run_star_extras.f90", name = "extras_startup", role = "extras_startup" },
+  { file = "run_star_extras.f90", name = "set_constraint_value", role = "inert" },
+  { file = "run_star_extras.f90", name = "set_param", role = "inert" },
 ]

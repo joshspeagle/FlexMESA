@@ -142,9 +142,15 @@ class HighRotDarkeningStarExtras:
     """
 
     upstream_routines: ClassVar[dict[str, str]] = {
+        "extras_check_model": "extras_check_model",
         "extras_controls": "output",
         "extras_finish_step": "extras_finish_step",
         "extras_start_step": "extras_start_step",
+        # Output: both return 0 extra columns
+        # (`star/test_suite/high_rot_darkening/src/run_star_extras.f90:105-127`)
+        # and differ from the template only by omitting its `star_ptr` lookup.
+        "how_many_extra_history_columns": "output",
+        "how_many_extra_profile_columns": "output",
     }
 
     def __init__(self) -> None:

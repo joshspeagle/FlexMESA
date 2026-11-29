@@ -18,6 +18,8 @@ import pathlib
 import pkgutil
 from typing import Any, ClassVar
 
+import pytest
+
 import tests.case_extras as case_extras
 from flexmesa.testing import case_manifest, harness_runner
 from tests.case_extras import routine_diff
@@ -188,3 +190,161 @@ def test_custom_routines_flag_logic_but_not_skeleton_or_declarations(
     assert case_extras.uncovered_routines(
         "star", suite_dir / "with_logic", _Partial()
     ) == ("my_hook",)
+
+
+def _write_tree(
+    tmp_path: pathlib.Path,
+    template: str,
+    standard_inc: str,
+    cases: dict[str, str],
+) -> pathlib.Path:
+    """Write a synthetic MESA `star` tree and return its test-suite dir."""
+    root = tmp_path / "mesa"
+    (root / "star" / "work" / "src").mkdir(parents=True)
+    (root / "star" / "job").mkdir(parents=True)
+    (root / "star" / "work" / "src" / "run_star_extras.f90").write_text(
+        template, encoding="utf-8"
+    )
+    (root / "star" / "job" / "standard_run_star_extras.inc").write_text(
+        standard_inc, encoding="utf-8"
+    )
+    suite_dir = root / "star" / "test_suite"
+    for name, text in cases.items():
+        src = suite_dir / name / "src"
+        src.mkdir(parents=True)
+        (src / "run_star_extras.f90").write_text(text, encoding="utf-8")
+    return suite_dir
+
+
+_SET_PARAM_INC = """\
+subroutine set_param(id, name, val, ierr)
+   integer, intent(in) :: id
+   integer, intent(out) :: ierr
+   ierr = 0
+   call star_ptr(id, s, ierr)
+   s% initial_mass = val
+   s% template_only_line = 1
+end subroutine set_param
+"""
+
+
+def _set_param_case(*drop: str) -> str:
+    body = [ln for ln in _SET_PARAM_INC.splitlines() if ln.strip() not in drop]
+    return "module run_star_extras\ncontains\n" + "\n".join(body) + "\nend\n"
+
+
+def test_routine_lacking_a_template_line_the_skeleton_keeps_is_custom(
+    tmp_path: pathlib.Path,
+) -> None:
+    """Dropping a kept template line marks the routine custom; dropping a
+    template line the skeleton itself drops, or a declaration, does not."""
+    skeleton = _set_param_case(
+        "s% template_only_line = 1", "integer, intent(out) :: ierr"
+    )
+    suite_dir = _write_tree(
+        tmp_path,
+        _TEMPLATE,
+        _SET_PARAM_INC,
+        {
+            **{f"skeleton_{i}": skeleton for i in range(4)},
+            "drops_assignment": _set_param_case(
+                "s% initial_mass = val", "s% template_only_line = 1"
+            ),
+            "drops_call": _set_param_case(
+                "call star_ptr(id, s, ierr)", "s% template_only_line = 1"
+            ),
+        },
+    )
+
+    assert routine_diff.custom_routines("star", suite_dir / "skeleton_0") == {
+        "run_star_extras.f90": ()
+    }
+    for case in ("drops_assignment", "drops_call"):
+        assert routine_diff.custom_routines("star", suite_dir / case) == {
+            "run_star_extras.f90": ("set_param",)
+        }, case
+
+
+@pytest.mark.parametrize(
+    "header",
+    [
+        "pure subroutine",
+        "impure elemental subroutine",
+        "elemental function",
+        "recursive subroutine",
+        "module subroutine",
+        "module function",
+        "integer function",
+        "real(dp) function",
+        "real (dp) function",
+        "pure real(dp) function",
+        "type(star_info) function",
+        "type (star_info) function",
+        "logical function",
+        "character(len=8) function",
+        "integer(kind=selected_int_kind(9)) function",
+        "double precision function",
+        "real*8 function",
+        "RECURSIVE INTEGER FUNCTION",
+    ],
+)
+def test_split_routines_matches_routine_header_with_prefix(
+    header: str,
+) -> None:
+    """A header with a Fortran prefix opens a routine its `end` closes."""
+    kind = header.split()[-1].lower()
+    text = (
+        f"{header} my_hook(x)\n"
+        "   x = 1\n"
+        f"end {kind} my_hook\n"
+        "subroutine after(id)\n"
+        "end subroutine after\n"
+    )
+
+    routines = routine_diff.split_routines(text, "synthetic.f90")
+
+    assert set(routines) == {"my_hook", "after"}
+    assert routines["my_hook"][1] == "x = 1"
+
+
+def test_split_routines_unmatched_end_raises_naming_file_and_line() -> None:
+    """An `end function` with no open routine raises with `file:line`."""
+    text = (
+        "module m\ncontains\nsubroutine a(id)\nend subroutine a\n"
+        "end function orphan\nend module m\n"
+    )
+
+    with pytest.raises(ValueError, match=r"^synthetic\.f90:5: `end function`"):
+        routine_diff.split_routines(text, "synthetic.f90")
+
+
+def test_split_routines_unclosed_routine_raises_naming_header_line() -> None:
+    """A routine never closed by `end subroutine` raises at its header."""
+    text = "module m\ncontains\n\nsubroutine a(id)\n   x = 1\nend module m\n"
+
+    with pytest.raises(
+        ValueError, match=r"^synthetic\.f90:4: routine `a` is never closed"
+    ):
+        routine_diff.split_routines(text, "synthetic.f90")
+
+
+def test_unmatched_end_in_included_file_raises_naming_that_file(
+    tmp_path: pathlib.Path,
+) -> None:
+    """Errors in an inlined `include` file cite the include file and line."""
+    suite_dir = _write_tree(
+        tmp_path,
+        _TEMPLATE,
+        _STANDARD_INC,
+        {"stray_end": "module m\ncontains\ninclude 'hooks.inc'\nend module\n"},
+    )
+    inc = suite_dir / "stray_end" / "src" / "hooks.inc"
+    inc.write_text(
+        "subroutine a(id)\nend subroutine a\nend subroutine b\n",
+        encoding="utf-8",
+    )
+
+    with pytest.raises(ValueError) as err:
+        routine_diff.custom_routines("star", suite_dir / "stray_end")
+
+    assert str(err.value).startswith(f"{inc}:3: `end subroutine`")

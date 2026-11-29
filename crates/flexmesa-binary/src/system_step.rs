@@ -891,10 +891,21 @@ impl BinarySystem {
                     } else {
                         self.restore_snapshot(&trial_snap)?;
                     }
+                    let switched_by_rate = redo_rotation_done;
                     if !redo_rotation_done {
                         self.apply_redo_rotation(&redo_end, skip_accretor)?;
                     }
                     redo_rotation_done = false;
+                    // `run_binary_support.f90:409`: `set_donor_star` runs at
+                    // the top of every try; its positive-rate branch was
+                    // taken when the rate was proposed (`switched_by_rate`),
+                    // otherwise the branches that switch without moving the
+                    // brackets are tested here with the try's rate.
+                    if !switched_by_rate
+                        && self.maybe_switch_donor_for_redo_try(trial_mdot)?
+                    {
+                        self.capture_snapshot_into(&mut trial_snap);
+                    }
                     self.change_factor = live_cf;
                     if redo_dt_override {
                         self.mtransfer_rate = trial_mdot;
@@ -1131,6 +1142,7 @@ impl BinarySystem {
                     )?
                 };
                 solver.change_factor = self.change_factor;
+                solver.set_implicit_functions(self.implicit_function_lo_hi);
                 let act = solver.evaluate_trial_with_context(
                     &self.controls.mdot_scheme,
                     try_idx,
@@ -1148,6 +1160,7 @@ impl BinarySystem {
                     },
                 )?;
                 self.change_factor = solver.change_factor;
+                self.implicit_function_lo_hi = solver.implicit_functions();
                 let outcome_name = match &act {
                     ImplicitStepAction::Converged(_) => "converged",
                     ImplicitStepAction::Detached => "detached",

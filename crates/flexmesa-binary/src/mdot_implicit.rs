@@ -340,6 +340,13 @@ pub struct ImplicitMdotSolver {
     mdot_hi: f64,
     f_lo: f64,
     f_hi: f64,
+    /// Whether `f_lo` / `f_hi` have been assigned in this run; upstream
+    /// declares `implicit_function_lo`/`_hi` without an initial value
+    /// (`binary/public/binary_data.inc:160`).
+    f_set: [bool; 2],
+    /// Set when the cubic step read a function value never assigned;
+    /// [`Self::evaluate_trial_with_context`] turns it into an error.
+    read_unset_function: bool,
 }
 
 impl ImplicitMdotSolver {
@@ -405,6 +412,8 @@ impl ImplicitMdotSolver {
             mdot_hi: 0.0,
             f_lo: 0.0,
             f_hi: 0.0,
+            f_set: [false; 2],
+            read_unset_function: false,
         }
     }
 
@@ -559,7 +568,7 @@ impl ImplicitMdotSolver {
                 );
                 return Ok(ImplicitStepAction::Converged(explicit_mdot));
             }
-            return Ok(self.record_and_propose_with_ctx(
+            return self.record_and_propose_checked(
                 num_tries,
                 max_tries,
                 mdot_current,
@@ -567,7 +576,7 @@ impl ImplicitMdotSolver {
                 false,
                 false,
                 ctx,
-            ));
+            );
         }
 
         if is_contact && ctx.point_mass_i != 0 {
@@ -594,7 +603,7 @@ impl ImplicitMdotSolver {
         } else {
             (helper.roche_lobe_objective(gap_donor), false, true)
         };
-        Ok(self.record_and_propose_with_ctx(
+        self.record_and_propose_checked(
             num_tries,
             max_tries,
             mdot_current,
@@ -602,7 +611,71 @@ impl ImplicitMdotSolver {
             trial_use_sum,
             detach_allowed,
             ctx,
-        ))
+        )
+    }
+
+    /// [`Self::record_and_propose_with_ctx`], failing when its cubic step
+    /// read `implicit_function_lo`/`_hi` before either was assigned in the
+    /// run: upstream declares them without an initial value
+    /// (`binary/public/binary_data.inc:160`), so that read is undefined
+    /// (DECISIONS #43).
+    ///
+    /// # Errors
+    /// [`StarError::InvalidInput`] on that read.
+    #[allow(clippy::too_many_arguments)]
+    fn record_and_propose_checked(
+        &mut self,
+        num_tries: usize,
+        max_tries: usize,
+        mdot: f64,
+        f: f64,
+        trial_use_sum: bool,
+        detach_allowed: bool,
+        ctx: RloIterReportContext,
+    ) -> Result<ImplicitStepAction, StarError> {
+        self.read_unset_function = false;
+        let act = self.record_and_propose_with_ctx(
+            num_tries,
+            max_tries,
+            mdot,
+            f,
+            trial_use_sum,
+            detach_allowed,
+            ctx,
+        );
+        if self.read_unset_function {
+            return Err(StarError::InvalidInput(
+                "implicit mass transfer: pick_mdot_for_implicit_rlo \
+                 (binary/private/binary_mdot.f90:355-361) read \
+                 implicit_function_lo/hi before it was assigned; upstream \
+                 gives them no initial value \
+                 (binary/public/binary_data.inc:160)"
+                    .to_string(),
+            ));
+        }
+        Ok(act)
+    }
+
+    /// `[implicit_function_lo, implicit_function_hi]`, which upstream keeps
+    /// across tries, retries and steps (`binary/public/binary_data.inc:160`);
+    /// `None` for a value not yet assigned in this run.
+    #[must_use]
+    pub const fn implicit_functions(&self) -> [Option<f64>; 2] {
+        [
+            if self.f_set[0] { Some(self.f_lo) } else { None },
+            if self.f_set[1] { Some(self.f_hi) } else { None },
+        ]
+    }
+
+    /// Loads the carried-over `implicit_function_lo`/`implicit_function_hi`.
+    pub const fn set_implicit_functions(&mut self, f: [Option<f64>; 2]) {
+        if let Some(v) = f[0] {
+            self.f_lo = v;
+        }
+        if let Some(v) = f[1] {
+            self.f_hi = v;
+        }
+        self.f_set = [f[0].is_some(), f[1].is_some()];
     }
 
     /// Flip sign of bracket endpoints after a mid-step `"contact"` donor switch
@@ -716,6 +789,12 @@ impl ImplicitMdotSolver {
                 && self.solver_mode == ImplicitSolverMode::Both)
                 || self.solver_mode == ImplicitSolverMode::Cubic;
             let cubic_mdot = if do_cubic {
+                // `find0_quadratic` and `find0` read both stored function
+                // values (`binary_mdot.f90:355-361`). One never assigned in
+                // the run is undefined upstream (DECISIONS #43).
+                if !(self.f_set[0] && self.f_set[1]) {
+                    self.read_unset_function = true;
+                }
                 Some(
                     mesa_find0_quadratic(
                         self.mdot_lo,
@@ -740,31 +819,37 @@ impl ImplicitMdotSolver {
             if f >= 0.0 {
                 self.mdot_lo = mdot;
                 self.f_lo = f;
+                self.f_set[0] = true;
             } else {
                 self.mdot_hi = mdot;
                 self.f_hi = f;
+                self.f_set[1] = true;
             }
             cubic_mdot.unwrap_or((self.mdot_hi + self.mdot_lo) / 2.0)
         } else if self.have_lo {
             if f < 0.0 {
                 self.mdot_hi = mdot;
                 self.f_hi = f;
+                self.f_set[1] = true;
                 self.have_hi = true;
                 (self.mdot_hi + self.mdot_lo) / 2.0
             } else {
                 self.mdot_lo = mdot;
                 self.f_lo = f;
+                self.f_set[0] = true;
                 self.mdot_lo * self.change_factor
             }
         } else if self.have_hi {
             if f >= 0.0 {
                 self.mdot_lo = mdot;
                 self.f_lo = f;
+                self.f_set[0] = true;
                 self.have_lo = true;
                 (self.mdot_hi + self.mdot_lo) / 2.0
             } else {
                 self.mdot_hi = mdot;
                 self.f_hi = f;
+                self.f_set[1] = true;
                 if trial_use_sum && num_tries.is_multiple_of(2) {
                     self.mdot_hi + self.fixed_delta_mdot
                 } else {
@@ -776,11 +861,13 @@ impl ImplicitMdotSolver {
         } else if f >= 0.0 {
             self.mdot_lo = mdot;
             self.f_lo = f;
+            self.f_set[0] = true;
             self.have_lo = true;
             self.mdot_lo * self.change_factor
         } else {
             self.mdot_hi = mdot;
             self.f_hi = f;
+            self.f_set[1] = true;
             self.have_hi = true;
             if trial_use_sum && num_tries.is_multiple_of(2) {
                 self.mdot_hi + self.fixed_delta_mdot

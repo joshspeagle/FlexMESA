@@ -81,7 +81,7 @@ FLEX_MEASUREMENT = {
     "source": "shard reports of campaign run {run} (campaign.yml)",
 }
 #: The MESA measurement: the stored MESA 26.4.1 reference campaign.
-MESA_MEASUREMENT = {
+MESA_MEASUREMENT: dict[str, Any] = {
     "id": "mesa-26.4.1-reference",
     "kind": "mesa",
     "machine": (

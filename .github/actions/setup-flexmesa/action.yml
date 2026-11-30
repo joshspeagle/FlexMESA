@@ -71,8 +71,9 @@ runs:
     # "ServerBusy: Egress is over the account limit"). sccache then cannot
     # start and every rustc call through the wrapper fails, so the job dies
     # before any case runs. Route rustc through sccache only when its server
-    # starts, and let it compile locally when a cache read or write fails
-    # later; cached or not, the compiled output is the same.
+    # starts. SCCACHE_IGNORE_SERVER_IO_ERROR makes the wrapper fall back to
+    # the local compiler when it cannot reach its own server later in the
+    # job. Cached or not, the compiled output is the same.
     - name: Route rustc through sccache
       shell: bash
       run: |

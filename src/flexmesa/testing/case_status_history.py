@@ -114,7 +114,10 @@ def build_history(repo_root: pathlib.Path) -> dict[str, Any]:
     Raises:
         ShallowCloneError: ``repo_root`` is a shallow clone, whose history
             of the baseline is cut short.
-        subprocess.CalledProcessError: ``git`` failed (no repository).
+        ValueError: A commit's baseline is not valid JSON with ``suite``,
+            ``case`` and ``verdict`` in every row.
+        subprocess.CalledProcessError: ``git`` failed (no repository, or a
+            commit that deleted the baseline).
     """
     if _git(repo_root, "rev-parse", "--is-shallow-repository").strip() != (
         "false"
@@ -137,11 +140,14 @@ def build_history(repo_root: pathlib.Path) -> dict[str, Any]:
     last: dict[str, str] = {}
     for line in log.splitlines():
         sha, date, subject = line.split("\t", 2)
+        text = _git(repo_root, "show", f"{sha}:{BASELINE_REL.as_posix()}")
         try:
-            text = _git(repo_root, "show", f"{sha}:{BASELINE_REL.as_posix()}")
             verdicts = baseline_verdicts(json.loads(text))
-        except (subprocess.CalledProcessError, json.JSONDecodeError):
-            continue
+        except (json.JSONDecodeError, KeyError, TypeError) as err:
+            raise ValueError(
+                f"{BASELINE_REL.as_posix()} at commit {sha[:12]} is not a "
+                f"readable baseline: {err}"
+            ) from err
         if verdicts == last:
             continue
         entries.append(
@@ -188,8 +194,13 @@ def entry_verdicts(history: Mapping[str, Any]) -> list[dict[str, str]]:
 
 
 def _timings(path: pathlib.Path) -> dict[str, Mapping[str, Any]]:
+    """Read the runtime tracker rows by ``suite/case``.
+
+    Raises:
+        FileNotFoundError: ``path`` is missing; the page shows its times.
+    """
     if not path.is_file():
-        return {}
+        raise FileNotFoundError(f"runtime tracker {path} not found")
     raw = tomllib.loads(path.read_text(encoding="utf-8"))
     return {f"{r['suite']}/{r['case']}": r for r in raw.get("cases", ())}
 

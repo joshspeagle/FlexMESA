@@ -85,6 +85,7 @@ def repo(tmp_path: pathlib.Path) -> pathlib.Path:
         _baseline({"star/a": "pass", "star/b": "no reference yet"}),
         "rebaseline (#12)",
     )
+    (tmp_path / csh.TIMINGS_REL).write_text("", encoding="utf-8")
     return tmp_path
 
 
@@ -174,3 +175,32 @@ def test_check_fails_when_a_new_rebaseline_is_not_on_the_page(
     _commit(repo, _baseline({"star/a": "declared gap (#3)"}), "regress (#14)")
     assert page.main(["--repo-root", str(repo), "--check"]) == 1
     assert "is out of date" in capsys.readouterr().err
+
+
+def test_unparseable_baseline_commit_stops_the_history_with_an_error(
+    repo: pathlib.Path,
+) -> None:
+    _commit(repo, "{not json", "broken (#15)")
+    with pytest.raises(ValueError, match="not a readable baseline"):
+        csh.build_history(repo)
+
+
+def test_baseline_row_without_a_verdict_stops_the_history_with_an_error(
+    repo: pathlib.Path,
+) -> None:
+    _commit(repo, '{"cases": [{"suite": "star", "case": "a"}]}', "x (#16)")
+    with pytest.raises(ValueError, match="not a readable baseline"):
+        csh.build_history(repo)
+
+
+def test_missing_runtime_tracker_stops_the_page_with_an_error(
+    repo: pathlib.Path,
+) -> None:
+    (repo / csh.TIMINGS_REL).unlink()
+    with pytest.raises(FileNotFoundError, match="runtime tracker"):
+        csh.render_markdown(
+            csh.build_history(repo),
+            repo / csh.TIMINGS_REL,
+            banner="<!-- x -->",
+            blob_url="https://example.invalid/r/blob/main",
+        )

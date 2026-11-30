@@ -5,36 +5,57 @@ MESA's test suite writes one counter block per inlist to ``testhub.yml``
 (``star/job/test_suite_extras.inc:16-57``): ``model_number``, ``star_age``,
 ``num_retries`` and ``log_rel_run_E_err`` from the star, then the per-part
 counters ``steps``, ``retries``, ``redos``, ``solver_calls_made``,
-``solver_calls_failed`` and ``solver_iterations``. Each ``do_one`` is a
-separate MESA process, so the per-part counters count from zero at the
-start of the inlist (``alloc_star_data`` -> ``set_starting_star_data``,
-``star/private/init.f90:407, 489-500``). DECISIONS #91 commits them, as
-``benchmarks/history_harness/mesa_testhub_26_4_1.json``.
+``solver_calls_failed`` and ``solver_iterations``. DECISIONS #91 commits
+them, as ``benchmarks/history_harness/mesa_testhub_26_4_1.json``.
 
 FlexMESA reports, for each ``star`` stage it runs, the counters it keeps
-with the same definition (:data:`SHARED_COUNTERS`). Each stage starts from
-a new model (``run_test_suite_case_with_extras``), so its cumulative
-counters also count from zero at the start of the inlist:
+with the same definition (:data:`SHARED_COUNTERS`). They are of two kinds
+on both sides:
 
-* ``model_number``: the model number at the end of the stage
-  (``s% model_number``).
-* ``num_retries``: ``s% num_retries``, which counts retries since the loaded
-  model's own count unless ``set_initial_number_retries`` resets it, and
-  which a relax saves and restores (``star/private/relax.f90:4030, 4244``).
-* ``solver_iterations``: ``s% total_num_solver_iterations``, one per Newton
-  iteration of the structure solve (``star/private/star_solver.f90:339``,
-  added up in ``struct_burn_mix.f90:55-56, 175-176``), relax steps
-  included; for ``RSP`` the iterations the ``RSP`` step reports.
-* ``solver_calls_made``: ``s% total_num_solver_calls_made``, one per call of
-  ``do_struct_burn_mix`` that reaches the solver (``struct_burn_mix.f90:177``).
-  FlexMESA counts one per ``solve_henyey_step`` call, which
-  ``do_struct_burn_mix`` makes once. One case differs: a call with
-  ``dt <= 0`` is counted by MESA, whose ``do_solver_converge`` then returns
-  without solving (``struct_burn_mix.f90:377-380``), and is not counted by
-  FlexMESA, whose ``solve_henyey_step`` returns before counting. Not
-  reported for an ``RSP`` stage:
-  MESA counts each ``RSP`` step as a solver call
-  (``struct_burn_mix.f90:57``), FlexMESA's ``RSP`` step does not.
+* Carried in the saved model (``test_suite_extras.inc:37-41``: "these
+  quantities can be cumulative as they are stored in saved models"):
+
+  * ``model_number``: the model number at the end of the stage
+    (``s% model_number``). A stage that loads a ``.mod`` continues its
+    model number (``star/private/read_model.f90:281-288``; FlexMESA
+    ``model_io.rs:348-353, 578``) unless ``set_initial_model_number``
+    (default ``.false.``) resets it (``star/job/run_star_support.f90:
+    2003-2007``; FlexMESA ``star_job_init.rs:844``).
+  * ``num_retries``: ``s% num_retries``. It is read from the ``.mod``
+    (``read_model.f90:288``; FlexMESA ``model_io.rs:425-430``) and then
+    reset to ``initial_number_retries`` (``0``) by
+    ``set_initial_number_retries``, which defaults to ``.true.``
+    (``run_star_support.f90:2009-2012``; FlexMESA ``model_io.rs:570-578``,
+    ``star_job_init.rs:850``), so it counts the stage's own retries unless
+    the stage sets it ``.false.`` and continues the loaded count. A relax
+    saves and restores it (``star/private/relax.f90:4030, 4244``).
+
+* Not in the saved model, so counted from zero for each stage: MESA runs
+  each ``do_one`` in a new process (``alloc_star_data`` ->
+  ``set_starting_star_data``, ``star/private/init.f90:407, 489-500``) and
+  FlexMESA builds each stage's model anew
+  (``run_test_suite_case_with_extras``):
+
+  * ``solver_iterations``: ``s% total_num_solver_iterations``, one per
+    Newton iteration of the structure solve
+    (``star/private/star_solver.f90:339``, added up in
+    ``struct_burn_mix.f90:55-56, 175-176``), relax steps included; for
+    ``RSP`` the iterations the ``RSP`` step reports. MESA does not count
+    an iteration that leaves on a failed ``solver_test_partials``
+    (``star_solver.f90:333-337``, before the increment at ``:339``);
+    FlexMESA has no such exit. ``solver_test_partials`` is a debugging
+    aid that fails only with its own debug controls set, so the
+    difference does not arise in a test-suite run.
+  * ``solver_calls_made``: ``s% total_num_solver_calls_made``, one per
+    call of ``do_struct_burn_mix`` that reaches the solver
+    (``struct_burn_mix.f90:177``). FlexMESA counts one per
+    ``solve_henyey_step`` call, which ``do_struct_burn_mix`` makes once.
+    One case differs: a call with ``dt <= 0`` is counted by MESA, whose
+    ``do_solver_converge`` then returns without solving
+    (``struct_burn_mix.f90:377-379``), and is not counted by FlexMESA,
+    whose ``solve_henyey_step`` returns before counting. Not reported for
+    an ``RSP`` stage: MESA counts each ``RSP`` step as a solver call
+    (``struct_burn_mix.f90:57``), FlexMESA's ``RSP`` step does not.
 
 The counters MESA writes that FlexMESA does not report
 (:data:`MESA_ONLY_COUNTERS`) are shown from MESA's side only:

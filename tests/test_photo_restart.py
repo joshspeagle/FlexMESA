@@ -6,6 +6,8 @@ from __future__ import annotations
 import os
 import pathlib
 
+import pytest
+
 from flexmesa.testing import case_manifest as cm
 from flexmesa.testing import harness_runner, trace_cli
 from flexmesa.testing import photo_restart as pr
@@ -152,7 +154,23 @@ def test_case_upstream_restarts_is_unsupported_and_skip_is_not_restarted() -> (
     assert pr.check_status(d["1.4M_ms_op_mono"]).status == (
         "not restarted upstream"
     )
-    assert pr.check_status(None).reason == "not in do1_test_source"
+
+
+def test_case_missing_from_do1_test_source_is_unknown_not_skipped() -> None:
+    got = pr.check_status(None)
+    assert got.status == "unknown"
+    assert got.reason == "case not in do1_test_source"
+
+
+def test_missing_do1_test_source_raises_instead_of_reporting_no_restart(
+    tmp_path: pathlib.Path,
+) -> None:
+    (tmp_path / "star" / "test_suite").mkdir(parents=True)
+    with pytest.raises(FileNotFoundError, match="do1_test_source"):
+        pr.load_restart_directives(tmp_path, "star")
+    rec = _executed("ppisn")
+    with pytest.raises(FileNotFoundError):
+        trace_cli._with_photo_restart([rec], str(tmp_path))
 
 
 def test_harness_flag_attaches_each_executed_case_its_restart_status(

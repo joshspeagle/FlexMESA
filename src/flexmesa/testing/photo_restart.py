@@ -95,8 +95,8 @@ class RestartCheck:
     """Result of the photo-restart check of one case.
 
     Attributes:
-        status: ``"not restarted upstream"``, ``"unsupported"``, ``"pass"``
-            or ``"fail"``.
+        status: ``"unknown"``, ``"not restarted upstream"``,
+            ``"unsupported"``, ``"pass"`` or ``"fail"``.
         photo: The photo upstream restarts from (``do1_test_source``).
         reason: Why the check did not pass, or did not run.
     """
@@ -142,11 +142,17 @@ def load_restart_directives(
     """Read ``<mesa_dir>/<suite>/test_suite/do1_test_source``.
 
     Returns:
-        ``{case: directive}``; empty when the file is absent.
+        ``{case: directive}``.
+
+    Raises:
+        FileNotFoundError: The suite has no ``do1_test_source``, so which
+            cases upstream restarts is not known.
     """
     path = mesa_dir / suite / "test_suite" / "do1_test_source"
     if not path.is_file():
-        return {}
+        raise FileNotFoundError(
+            f"{path} not found: upstream's restart photos are unknown"
+        )
     return parse_do1_test_source(path.read_text(encoding="utf-8"))
 
 
@@ -229,8 +235,9 @@ def compare_restart(
 def _rows_after(path: pathlib.Path, model_number: int) -> list[bytes]:
     """Return the data rows of a MESA history file after ``model_number``.
 
-    The column names are on line 5 and the data start on line 7 (MESA's
-    ``history.data`` layout); a row is kept when its ``model_number`` column
+    The column names are on line 6 and the data start on line 7 (MESA's
+    ``history.data`` layout: three header lines, a blank line, the column
+    numbers, the column names); a row is kept when its ``model_number`` column
     exceeds ``model_number``.
     """
     lines = path.read_bytes().splitlines()
@@ -252,13 +259,12 @@ def check_status(directive: RestartDirective | None) -> RestartCheck:
             file does not list the case.
 
     Returns:
-        ``not restarted upstream`` for a ``skip`` (or missing) photo, else
-        ``unsupported`` with :data:`UNSUPPORTED_REASON`.
+        ``unknown`` when the case has no line (upstream's choice is not
+        known), ``not restarted upstream`` for a ``skip`` or empty photo,
+        else ``unsupported`` with :data:`UNSUPPORTED_REASON`.
     """
     if directive is None:
-        return RestartCheck(
-            "not restarted upstream", reason="not in do1_test_source"
-        )
+        return RestartCheck("unknown", reason="case not in do1_test_source")
     if not directive.restarts:
         return RestartCheck("not restarted upstream", photo=directive.photo)
     return RestartCheck(

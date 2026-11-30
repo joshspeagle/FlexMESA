@@ -10,7 +10,10 @@ issue #145; the work is tracked in issue #140 and mirrored in
 1. **Reference.** The reference is MESA release 26.4.1 (git tag `26.4.1`,
    commit `c8c2026`, Zenodo record 19722306). All bundled test inputs, module
    golden outputs, exact hexadecimal module test outputs, and stored reference
-   histories come from MESA 26.4.1 (#141, `DECISIONS #22`).
+   histories come from MESA 26.4.1 (#141, `DECISIONS #22`). The stored
+   reference runs skip each case's optional stages (`MESA_SKIP_OPTIONAL=t`),
+   so `v0.1.0` judges a case as run that way
+   ([testing guide](../docs/guides/inlists-and-models.md), `DECISIONS #94`).
 2. **Everything MESA ships is in scope.** That includes the third-party codes
    MESA bundles (GYRE, ADIPLS, STELLA) and a replacement for its plotting.
    The goal is a single package that can reproduce every test case in the

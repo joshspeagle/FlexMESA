@@ -69,8 +69,9 @@ pub const MAX_NUM_STARS: usize = 10;
 /// [`StarError::InvalidInput`] for an unknown `&multi_stars_job` key, for
 /// `num_stars` outside `1..=MAX_NUM_STARS` (upstream stops without evolving,
 /// `:25-33`), for a missing `inlist_names(i)`, and for `restart_flag =
-/// .true.`: FlexMESA's case runner has no restart from `.photo` files
-/// (`restart_names`, `:35,50-53`).
+/// .true.`: upstream restarts each star from its `restart_names(i)` photo
+/// when that photo exists (`:35,50-53`; `star/job/run_star_support.f90:
+/// 438-442`), and that restart is not ported to the multi-star runner.
 pub fn read_multi_stars_job(
     case_dir: &Path,
 ) -> Result<MultiStarsJob, StarError> {
@@ -118,7 +119,10 @@ pub fn read_multi_stars_job(
     let num_stars = num_stars as usize;
     if sec.try_get_bool(SEC, "restart_flag")?.unwrap_or(false) {
         return Err(StarError::InvalidInput(format!(
-            "'&{SEC}::restart_flag' = .true. in '{}': multi-star restarts are not ported",
+            "'&{SEC}::restart_flag' = .true. in '{}': restarting a multi-star \
+             job from its restart_names photos is not ported (upstream \
+             restarts each star whose photo exists, \
+             star/job/multi_stars_extras.inc:35,50-53)",
             ms_path.display()
         )));
     }

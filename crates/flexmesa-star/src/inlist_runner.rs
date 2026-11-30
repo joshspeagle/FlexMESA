@@ -962,6 +962,7 @@ pub(crate) struct StageStepper<'a> {
     termination_code: String,
     terminated_by_extras: bool,
     last_default_photo_model: Option<usize>,
+    termination_saves_done: bool,
 }
 
 impl<'a> StageStepper<'a> {
@@ -1029,6 +1030,7 @@ impl<'a> StageStepper<'a> {
             termination_code: String::from("max_steps_cap"),
             terminated_by_extras: false,
             last_default_photo_model: None,
+            termination_saves_done: false,
         };
         if cap == 0 {
             if let LimitCheckOutcome::Terminate { code, .. } =
@@ -1282,7 +1284,9 @@ impl<'a> StageStepper<'a> {
         Ok(false)
     }
 
-    /// End of the run: `after_evolve_loop` and the termination saves.
+    /// End of the run: `after_evolve_loop`, then the termination saves
+    /// ([`Self::termination_saves`]) unless a driver already ran them in the
+    /// star's step.
     ///
     /// # Errors
     /// As [`run_inlist_stage_with_logs`].
@@ -1312,34 +1316,33 @@ impl<'a> StageStepper<'a> {
         self.finish_inner(model, extras, false)
     }
 
-    fn finish_inner(
-        self,
+    /// The saves of `terminate_normal_evolve_loop` (`star/job/
+    /// run_star_support.f90:768-825`) for a stopped star: the termination
+    /// photo, model and pulsation data. `do_run_multi_stars` reaches them
+    /// inside the star's step, when `do_evolve_one_step` returns `terminate`
+    /// with a normal result (`:252-257`), before `after_evolve_loop` runs for
+    /// every star at the end of the run (`star/job/
+    /// multi_stars_extras.inc:91-101`). [`Self::finish`] runs them after
+    /// `extras_after_evolve` unless they already ran. A no-op after an
+    /// abnormal termination, whose result is not normal, or on a second call.
+    ///
+    /// # Errors
+    /// As [`run_inlist_stage_with_logs`].
+    pub(crate) fn termination_saves(
+        &mut self,
         model: &mut StarModel,
-        extras: &mut dyn StarExtras,
-        termination_saves: bool,
-    ) -> Result<(StageRunReport, bool), StarError> {
-        let StageStepper {
-            bundle,
-            _net_dir_guard: _guard,
-            t0,
-            max_steps_cap,
-            init_hr,
-            steps_taken,
-            total_newton_iterations,
-            total_retries,
-            history_rows,
-            termination_code,
-            terminated_by_extras,
-            last_default_photo_model,
-            ..
-        } = self;
-        extras.extras_after_evolve(model)?;
-
-        let skip_saves =
-            !termination_saves || is_abnormal_termination(&termination_code);
+    ) -> Result<(), StarError> {
+        if self.termination_saves_done
+            || is_abnormal_termination(&self.termination_code)
+        {
+            return Ok(());
+        }
+        self.termination_saves_done = true;
+        let bundle = self.bundle;
+        let termination_code = self.termination_code.as_str();
         let term_str_ok = termination_code_string_okay(
             &model.job.required_termination_code_string,
-            &termination_code,
+            termination_code,
         );
 
         // Termination photo save (`star/job/run_star_support.f90:789-790,823,1276-1281`).
@@ -1347,10 +1350,10 @@ impl<'a> StageStepper<'a> {
             && term_str_ok)
             || (model.job.save_photo_number >= 0
                 && model.model_number == model.job.save_photo_number as usize);
-        if !skip_saves && save_photo_at_end {
+        if save_photo_at_end {
             let fname = model.job.save_photo_filename.trim();
             if !fname.is_empty()
-                || last_default_photo_model != Some(model.model_number)
+                || self.last_default_photo_model != Some(model.model_number)
             {
                 write_photo_to_case_dir(model, &bundle.case_dir, fname)?;
             }
@@ -1359,11 +1362,10 @@ impl<'a> StageStepper<'a> {
         // A step-capped smoke stage takes the same `do_saves` path as a normal
         // termination so later stages can reload the handoff model.
         let is_capped_smoke =
-            max_steps_cap.is_some() && termination_code == "max_steps_cap";
+            self.max_steps_cap.is_some() && termination_code == "max_steps_cap";
 
         // Termination model save (`star/job/run_star_support.f90:791-792,823,1270-1274`).
-        if !skip_saves
-            && (term_str_ok || is_capped_smoke)
+        if (term_str_ok || is_capped_smoke)
             && model.job.save_model_when_terminate
             && !model.job.save_model_filename.is_empty()
             && !model
@@ -1376,13 +1378,40 @@ impl<'a> StageStepper<'a> {
         }
 
         // Termination pulsation data save (`star/job/run_star_support.f90:793-794,1283-1290`).
-        if !skip_saves && model.job.save_pulse_data_when_terminate {
+        if model.job.save_pulse_data_when_terminate {
             let _ = write_pulse_data_to_case_dir(
                 model,
                 &bundle.case_dir,
                 &model.job.save_pulse_data_filename,
             )?;
         }
+
+        Ok(())
+    }
+
+    fn finish_inner(
+        mut self,
+        model: &mut StarModel,
+        extras: &mut dyn StarExtras,
+        termination_saves: bool,
+    ) -> Result<(StageRunReport, bool), StarError> {
+        extras.extras_after_evolve(model)?;
+        if termination_saves {
+            self.termination_saves(model)?;
+        }
+        let StageStepper {
+            bundle,
+            _net_dir_guard: _guard,
+            t0,
+            init_hr,
+            steps_taken,
+            total_newton_iterations,
+            total_retries,
+            history_rows,
+            termination_code,
+            terminated_by_extras,
+            ..
+        } = self;
 
         let final_history = history_rows.last().copied().unwrap_or(init_hr);
 

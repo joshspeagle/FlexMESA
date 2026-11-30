@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! `inlist_multi_stars_job` is read as upstream's `read_controls`
 //! (`star/job/multi_stars_extras.inc:128-171`), with explicit errors where
-//! upstream cannot run or the case runner has no restart.
+//! upstream cannot run, and for the restart from `restart_names` photos,
+//! which is not ported.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -113,6 +114,7 @@ fn restart_flag_is_rejected() {
     let dir = TempDirGuard::new(&job);
     let err = read_multi_stars_job(dir.path()).unwrap_err().to_string();
     assert!(err.contains("restart_flag"), "{err}");
+    assert!(err.contains("not ported"), "{err}");
 }
 
 #[test]

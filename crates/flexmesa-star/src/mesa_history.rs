@@ -3679,7 +3679,14 @@ impl IncrementalHistoryWriter {
         if self.last_model_number == Some(model.model_number) {
             return Ok(());
         }
-        if self.writer.is_none() {
+        // Upstream checks for the file before every row and, when it is
+        // gone, writes a new one with its header as on the first row
+        // (`star/private/history.f90:312-314`).
+        if self.writer.is_some() && !self.path.exists() {
+            self.writer = None;
+        }
+        let header_row = self.writer.is_none();
+        if header_row {
             validate_extra_header_items("history", extra_header_items)?;
             if let Some(parent) =
                 self.path.parent().filter(|p| !p.as_os_str().is_empty())
@@ -3788,11 +3795,11 @@ impl IncrementalHistoryWriter {
             })?;
         }
         // Upstream opens the file for every row: it replaces the file on the
-        // first row of a run and appends after that
-        // (`star/private/history.f90:307-321`). Appending from here on keeps
-        // the rows another writer adds to the same file in between (the
-        // stars of a multi-star run, `star/job/multi_stars_extras.inc`).
-        if self.rows_written == 0 && self.writer.is_some() {
+        // first row of a run (or when the file is gone) and appends after
+        // that (`star/private/history.f90:307-321`). Appending from here on
+        // keeps the rows another writer adds to the same file in between
+        // (the stars of a multi-star run, `star/job/multi_stars_extras.inc`).
+        if header_row && self.writer.is_some() {
             let f = OpenOptions::new().append(true).open(&self.path).map_err(
                 |e| {
                     StarError::IoError(format!(

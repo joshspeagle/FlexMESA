@@ -108,11 +108,118 @@ fn two_star_run_reports_counters_for_finished_and_force_stopped_star() {
         assert!(c.total_num_solver_iterations > 0, "{}", st.inlist_name);
         assert!(c.total_num_solver_calls.is_some());
     }
-    // The stars alternate youngest-first, so the stopped star has taken
-    // the steps of star 1 or one fewer.
+    // Both stars start from the same model at age 0, so the youngest-first
+    // loop (`star/job/multi_stars_extras.inc:111-126`, first star on a tie)
+    // alternates 1, 2, 1, 2, 1: star 1 reaches `max_model_number = 3` on its
+    // third step, after star 2 has taken two.
     let steps: Vec<usize> = rep.stages.iter().map(|s| s.steps_taken).collect();
-    assert!(
-        steps[1] + 1 >= steps[0] && steps[1] <= steps[0],
-        "{steps:?}"
+    assert_eq!(steps, [3, 2]);
+}
+
+/// Writes a two-star case whose job adds `job_extra` to
+/// `&multi_stars_job`.
+fn write_two_star_case(
+    root: &std::path::Path,
+    job_extra: &str,
+    star1: &str,
+    star2: &str,
+) {
+    fs::write(root.join("rn"), "#!/usr/bin/env bash\ndo_one\n")
+        .expect("write rn");
+    fs::write(
+        root.join("inlist_multi_stars_job"),
+        format!(
+            "&multi_stars_job\n  num_stars = 2\n  \
+             inlist_names(1) = 'inlist_star1'\n  \
+             inlist_names(2) = 'inlist_star2'\n{job_extra}/\n"
+        ),
+    )
+    .expect("write inlist_multi_stars_job");
+    fs::write(root.join("inlist_star1"), star1).expect("write inlist_star1");
+    fs::write(root.join("inlist_star2"), star2).expect("write inlist_star2");
+}
+
+fn run_case(
+    root: &std::path::Path,
+) -> flexmesa_star::inlist_runner::CaseRunReport {
+    run_test_suite_case_with_extras(
+        root,
+        true,
+        None,
+        false,
+        StarLogsOptions::default(),
+        InlistLoadOptions::default(),
+        &mut DefaultStarExtras,
+    )
+    .expect("two-star case runs")
+}
+
+#[test]
+fn two_star_run_stops_every_star_once_youngest_reaches_stopping_age() {
+    let tmp = TempCaseGuard::new("stopping_age");
+    // Neither star reaches `max_model_number`; the loop ends when the
+    // youngest unfinished star is at least `stopping_age` old
+    // (`star/job/multi_stars_extras.inc:74-77`).
+    let stopping_age = STOPPING_AGE_YR;
+    write_two_star_case(
+        &tmp.root,
+        &format!("  stopping_age = {STOPPING_AGE_NML}\n"),
+        &star_inlist(1.0, 50),
+        &star_inlist(1.0, 50),
     );
+    let rep = run_case(&tmp.root);
+    assert_eq!(rep.stages.len(), 2);
+    for st in &rep.stages {
+        assert_eq!(st.termination_code, "forced_stop", "{}", st.inlist_name);
+        assert!(
+            st.final_history.star_age >= stopping_age,
+            "{}: {} < {stopping_age}",
+            st.inlist_name,
+            st.final_history.star_age
+        );
+        assert!(st.steps_taken < 50, "{}", st.inlist_name);
+    }
+    let steps: Vec<usize> = rep.stages.iter().map(|s| s.steps_taken).collect();
+    assert_eq!(steps, STOPPING_AGE_STEPS);
+}
+
+/// `stopping_age` (years, also as a namelist literal) and the steps each
+/// star takes to reach it: both stars step to ages 1e5, 2.2e5, 3.64e5,
+/// 5.368e5, 7.4416e5, 9.92992e5 and 1.2915904e6 yr (`dt` grows by 1.2 per
+/// step), so each passes 1e6 yr on its seventh step.
+const STOPPING_AGE_YR: f64 = 1.0e6;
+const STOPPING_AGE_NML: &str = "1d6";
+const STOPPING_AGE_STEPS: [usize; 2] = [7, 7];
+
+#[test]
+fn two_star_run_without_stop_when_1st_finishes_runs_every_star_to_its_end() {
+    let tmp = TempCaseGuard::new("all_finish");
+    // With `stop_when_1st_finishes = .false.` the loop goes on after star 1
+    // terminates normally (`star/job/multi_stars_extras.inc:82-87`) until
+    // star 2 terminates too; star 1 makes its termination model save in its
+    // own step (`star/job/run_star_support.f90:252-257,791-792`).
+    let star1 = star_inlist(1.0, 3).replace(
+        "&star_job\n/",
+        "&star_job\n  save_model_when_terminate = .true.\n  \
+         save_model_filename = 'star1_final.mod'\n/",
+    );
+    write_two_star_case(
+        &tmp.root,
+        "  stop_when_1st_finishes = .false.\n",
+        &star1,
+        &star_inlist(1.0, 6),
+    );
+    let rep = run_case(&tmp.root);
+    assert_eq!(rep.stages.len(), 2);
+    for st in &rep.stages {
+        assert_eq!(
+            st.termination_code, "max_model_number",
+            "{}",
+            st.inlist_name
+        );
+    }
+    // Both stars start at model 0, so each takes `max_model_number` steps.
+    let steps: Vec<usize> = rep.stages.iter().map(|s| s.steps_taken).collect();
+    assert_eq!(steps, [3, 6]);
+    assert!(tmp.root.join("star1_final.mod").is_file());
 }

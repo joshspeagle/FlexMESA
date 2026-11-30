@@ -7,8 +7,10 @@
 //! always steps the youngest unfinished star (`:66-89`, `select_youngest_star`
 //! `:111-126`) until that star has reached `stopping_age`, every star has
 //! finished, or a star ends abnormally (or normally, with
-//! `stop_when_1st_finishes`). Every star then ends with `result_reason =
-//! forced_stop` and `after_evolve_loop` (`:91-101`).
+//! `stop_when_1st_finishes`). A star that terminates normally makes its
+//! termination saves in its step (`terminate_normal_evolve_loop`,
+//! `star/job/run_star_support.f90:252-257`). Every star then ends with
+//! `result_reason = forced_stop` and `after_evolve_loop` (`:91-101`).
 //!
 //! The stars share the run's `LOGS` directory, as upstream's do: each star's
 //! history writer replaces `history.data` on its first row and appends after
@@ -149,6 +151,11 @@ pub(crate) fn run_multi_stars(
             if is_abnormal_termination(steppers[i].termination_code()) {
                 break;
             }
+            // `terminate_normal_evolve_loop` inside the star's step
+            // (`star/job/run_star_support.f90:252-257,768-825`), so the
+            // star's termination saves come before the other stars' later
+            // steps; its `after_evolve_loop` waits for the end of the run.
+            steppers[i].termination_saves(&mut models[i])?;
             star_done[i] = true;
             if job.stop_when_1st_finishes {
                 break;
@@ -157,7 +164,10 @@ pub(crate) fn run_multi_stars(
     }
 
     // `:91-101`: `result_reason = forced_stop` and `after_evolve_loop` for
-    // every star, in order.
+    // every star, in order. A finished star's termination saves already ran
+    // in its step, so `finish` does not repeat them; `after_evolve_loop` with
+    // `forced_stop` skips its normal-result block (`star/job/
+    // run_star_support.f90:883`).
     let mut out = Vec::with_capacity(n);
     for (stepper, mut model) in steppers.into_iter().zip(models) {
         let forced_stop = !stepper.is_done();

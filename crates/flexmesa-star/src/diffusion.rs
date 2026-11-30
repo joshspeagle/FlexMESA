@@ -428,6 +428,10 @@ pub struct SolveDiffusionInput<'a> {
     pub min_t_for_radaccel: f64,
     /// Maximum temperature for radiative acceleration (`K`).
     pub max_t_for_radaccel: f64,
+    /// OP mono controls for the radiative-acceleration path
+    /// (`star/private/diffusion.f90:192-201`,
+    /// `star/private/diffusion_procs.f90:1141-1163`).
+    pub op_mono: &'a crate::controls_op_mono::OpMonoControls,
     /// Maximum advective velocity (`diffusion_v_max`, cm/s).
     pub v_advection_max: f64,
     /// Velocity limiter parameter (`diffusion_Vlimit`).
@@ -568,6 +572,14 @@ pub fn do_solve_diffusion(
             "isos must include he4 for diffusion".into(),
         ));
     }
+
+    // `diffusion.f90:192-201`: `'hu'` loads the OP4STARS data when the
+    // surface cell is at or below `diffusion_max_T_for_radaccel`.
+    crate::op_mono::check_diffusion_op_mono_load(
+        inp.op_mono,
+        inp.t[0],
+        inp.max_t_for_radaccel,
+    )?;
 
     let mut nzlo = inp.nzlo_in;
     let mut nzhi = inp.nzhi_in.min(nz - 1);
@@ -715,6 +727,7 @@ pub fn do_solve_diffusion(
         inp.calculate_ionization,
         inp.nsmooth_typical_charge,
         inp.max_t_for_radaccel,
+        inp.op_mono,
         &mut rho_face,
         &mut t_face,
         &mut four_pi_r2_rho_face,

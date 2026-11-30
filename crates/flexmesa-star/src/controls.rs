@@ -930,6 +930,9 @@ pub struct StarControls {
     pub output: crate::controls_output::OutputControls,
     /// Element diffusion and white-dwarf phase separation controls (`controls.defaults:6880-7650`).
     pub diffusion: crate::controls_diffusion::DiffusionControls,
+    /// OP monochromatic opacity controls (`controls.defaults:7666-7817`).
+    #[serde(default)]
+    pub op_mono: crate::controls_op_mono::OpMonoControls,
     /// Synthetic photometry and SED history controls (`colors/defaults/colors.defaults`).
     #[serde(default)]
     pub colors: ColorsControls,

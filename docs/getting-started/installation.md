@@ -153,6 +153,13 @@ flexmesa data fetch --include-test-inputs
   flexmesa data verify --bundle mesa_13bvn_full_chain
   ```
 
+  The OP monochromatic opacity data, which MESA `26.4.1` does not ship, are opt-in in the same way. Each bundle is the verbatim Zenodo file: `op_mono_op4stars` is `OP4STARS_1.3.tar.xz` (Zenodo record `4390522`, 462 MB compressed and 875 MB unpacked) for `op_mono_method = 'hu'`, and `op_mono_master_grid` is `OP_mono_master_grid_MESA_emesh.txt.xz` (Zenodo record `6858178`, 1.2 GB compressed and 7.6 GB unpacked) for `op_mono_method = 'mombarg'`. A copy downloaded from Zenodo installs with `--source-dir <download directory>`. Once they are installed, the harness and `flexmesa trace` set `MESA_OP_MONO_DATA_PATH` and `MESA_OP_MONO_MASTER_GRID` to them unless these are already set, and the engine reads the variables when `op_mono_data_path` or `emesh_data_for_op_mono_path` is blank, as MESA does:
+
+  ```bash
+  flexmesa data fetch --bundle op_mono_op4stars --bundle op_mono_master_grid
+  flexmesa data verify --bundle op_mono_op4stars --bundle op_mono_master_grid
+  ```
+
   `--bundle` is repeatable and replaces the default selection; an unknown name is an error. `flexmesa data status` lists the bundle as optional and reports whether it is present.
 
 - **Bundled Core Catalogs**: The reference nuclide catalog (347 built-in reference nuclides plus full `isotopes.data` parser), 286 solar isotopes across 10 solar abundance scales (`AG89` through `AAG21`, including `lodders03`, `gs98`, and `asplund09`), the Kurucz (2003) stellar atmosphere SED atlas (`lcb98cor.dat`), the 316 built-in REACLIB nuclear rates, and the Zero-Age Main Sequence (`ZAMS`) stellar catalog are embedded directly into the repository.

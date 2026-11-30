@@ -252,6 +252,47 @@ test_only = true
 on_demand = true
 description = "Provenance of the regenerated star/make_pre_ccsn_13bvn part-6 model (DECISIONS #93, #866): one full-chain MESA 26.4.1 run of the case (MESA_SKIP_OPTIONAL unset, all six parts from upstream's inlists, SDK 26.6.1, gfortran 15.2.0, 2 threads) with its out.txt, testhub.yml, last-part history and profiles, and every part model. The harness reads the committed model and never fetches this bundle; fetch with flexmesa data fetch --bundle mesa_13bvn_full_chain."
 
+[[bundles]]
+name = "op_mono_op4stars"
+archive = "OP4STARS_1.3.tar.xz"
+kind = "tar_xz"
+bundle_root = "data"
+target_relpath = "OP4STARS_1.3"
+manifest_file = "bundle_hashes/op_mono_op4stars.sha256.tsv"
+sentinel_relpaths = ["OP4STARS_1.3/mono/m01.index", "OP4STARS_1.3/mono/m28.index", "OP4STARS_1.3/mono/a06.140"]
+archive_sha256 = "aeae2b31e62c7cebc100be2813e9b976de0681a31faa5fa2716c766cc1a6e809"
+archive_size_bytes = 462004648
+unpacked_sha256 = ""
+unpacked_size_bytes = 874882565
+test_only = false
+on_demand = true
+environment_variable = "MESA_OP_MONO_DATA_PATH"
+environment_relpath = "OP4STARS_1.3/mono"
+source_doi = "10.5281/zenodo.4390522"
+license = "CC-BY-4.0"
+citation = "Paxton, B. (2011), Monochromatic opacity data from the Opacity Project (OP) for use with MESA, Zenodo, doi:10.5281/zenodo.4390522 (CC-BY-4.0); data from Seaton, M. J. (2005), MNRAS Letters, 362, L1, doi:10.1111/j.1745-3933.2005.00019.x"
+description = "OP4STARS 1.3 OP monochromatic opacity data (Seaton 2005, as modified by H. Hu) for op_mono_method = 'hu' (#286): the verbatim Zenodo archive OP4STARS_1.3.tar.xz (record 4390522, DOI 10.5281/zenodo.4390522, md5 1059af156b502d25a9f8306ad14655db), not shipped with MESA 26.4.1 (star/defaults/controls.defaults:7666-7714); 6,062 files, the mono directory is OP4STARS_1.3/mono, which the harness exports as MESA_OP_MONO_DATA_PATH. Opt-in; fetch with flexmesa data fetch --bundle op_mono_op4stars."
+
+[[bundles]]
+name = "op_mono_master_grid"
+archive = "OP_mono_master_grid_MESA_emesh.txt.xz"
+kind = "single_xz"
+bundle_root = "data"
+target_relpath = "OP_mono_master_grid_MESA_emesh.txt"
+manifest_file = "bundle_hashes/op_mono_master_grid.sha256.tsv"
+archive_sha256 = "7a61e71498d8198131d4645f4741223e8fc44453bd11359a252a39eeb79f8398"
+archive_size_bytes = 1207953864
+unpacked_sha256 = "23d7c3b6b9f7627b6db9bdd1550acc1583c27fba91bc4db10599b4804b98f118"
+unpacked_size_bytes = 7565468656
+test_only = false
+on_demand = true
+environment_variable = "MESA_OP_MONO_MASTER_GRID"
+environment_relpath = "OP_mono_master_grid_MESA_emesh.txt"
+source_doi = "10.5281/zenodo.6858178"
+license = "CC-BY-4.0"
+citation = "Mombarg, J. (2022), OP monochromatic data table, Zenodo, doi:10.5281/zenodo.6858178 (concept doi:10.5281/zenodo.6850861, CC-BY-4.0)"
+description = "Mombarg OP monochromatic master grid OP_mono_master_grid_MESA_emesh.txt for op_mono_method = 'mombarg' (#286): the verbatim Zenodo file OP_mono_master_grid_MESA_emesh.txt.xz (concept record 6850861, DOI 10.5281/zenodo.6850861; version record 6858178, DOI 10.5281/zenodo.6858178; md5 91e295eaa3f00f68192834f2ed16b109), not shipped with MESA 26.4.1 (star/defaults/controls.defaults:7737-7751); 7.6 GB unpacked, exported by the harness as MESA_OP_MONO_MASTER_GRID. Opt-in; fetch with flexmesa data fetch --bundle op_mono_master_grid."
+
 [embedded_ionization]
 name = "ion_tables_full"
 format = "FMION001"

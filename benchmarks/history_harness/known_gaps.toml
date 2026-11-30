@@ -464,3 +464,13 @@ issue = "#295"
 role = "physics_gap"
 expect_fail_when_run = true
 reason = "Rust interp_evbicub_db in strict mode now reproduces MESA 26.4.1 fvbicub_db implicit-REAL (f32) basis scalars (interp_2d/private/bicub_db.f:24,1371-1698; #672, #680), whereas the frozen JAX twin keeps pure f64 basis scalars; measured cross-stage max_rel_err is 2.980e-8 (N=4) and 2.980e-8 (N=8) against 1.0e-12."
+
+[[test_gaps]]
+kind = "rust_ignore"
+crate = "flexmesa-kap"
+file = "crates/flexmesa-kap/tests/op_mono_master_grid_286_test.rs"
+test_name = "master_grid_matches_mesa_load_op_master_bit_for_bit"
+issue = "#286"
+role = "campaign"
+expect_fail_when_run = false
+reason = "Needs the on-demand op_mono_master_grid bundle (7.6 GB text, about 4.5 GB resident while it runs), which no default fetch provides; run with --ignored and MESA_OP_MONO_MASTER_GRID set. It checks the master-grid loader bit for bit against MESA 26.4.1 load_op_master output committed in benchmarks/fortran_mesa/op_mono_master_grid/."

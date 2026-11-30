@@ -1047,6 +1047,7 @@ pub fn setup_struct_info(
     calculate_ionization: bool,
     nsmooth_typical_charge: usize,
     max_t_for_radaccel: f64,
+    op_mono: &crate::controls_op_mono::OpMonoControls,
     rho_face: &mut [f64],
     t_face: &mut [f64],
     four_pi_r2_rho_face: &mut [f64],
@@ -1152,14 +1153,20 @@ pub fn setup_struct_info(
         return Ok(0);
     }
 
-    Err(StarError::InvalidInput(format!(
-        "radiative levitation via OP monochromatic opacities (op_mono) is not \
-         implemented yet (T_face(nzlo+1)={:.6e} K <= diffusion_max_T_for_radaccel={:.6e} K; \
-         tracked under #286). Set diffusion_max_T_for_radaccel = 0 to disable \
-         radiative acceleration.",
-        t_face[nzlo + 1],
-        max_t_for_radaccel
-    )))
+    // `diffusion_procs.f90:1132-1139`: last face at or below
+    // `max_T_for_radaccel` (0-based here).
+    let mut kmax = nzhi;
+    for k in (nzlo + 1)..=nzhi {
+        if t_face[k] > max_t_for_radaccel {
+            kmax = k - 1;
+            break;
+        }
+    }
+
+    // `diffusion_procs.f90:1141-1163`: `calc_g_rad_mombarg` or
+    // `calc_g_rad_hu`; neither is ported (#286). An unknown `op_mono_method`
+    // is rejected when the inlist is read.
+    Err(crate::op_mono::calc_g_rad_not_ported(op_mono, kmax + 1))
 }
 
 /// Maps diffused class mass fractions `X` back onto individual network

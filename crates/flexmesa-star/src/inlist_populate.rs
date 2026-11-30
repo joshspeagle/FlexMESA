@@ -177,6 +177,10 @@ impl InlistBundle {
                 ctrl,
                 &mut self.controls.diffusion,
             )?;
+            crate::controls_op_mono::populate_op_mono_controls(
+                ctrl,
+                &mut self.controls.op_mono,
+            )?;
         }
         self.populate_user_x_controls()?;
         crate::rsp_config::populate_rsp_inlist(

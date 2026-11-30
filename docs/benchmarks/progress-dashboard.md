@@ -12,7 +12,7 @@ Generated mechanically by `flexmesa dashboard render` from [`port_manifest.toml`
 | End-to-end MESA `26.4.1` cases passing (`90`/`8`/`8`) | 89 / 106 (17 declared gaps, 0 no reference yet, 0 undeclared failures) | [`case_table.md`](https://github.com/joshspeagle/FlexMESA/blob/main/notes/audit/case_table.md) |
 | Strict mode bit-identical across machines (`#165`) | gated in CI by scripts/check_strict_determinism.py (x86_64 vs aarch64, 1 vs 4 threads; 474,062 math vectors + uncapped star/1.3M_ms_high_Z + binary/jdot_gr_check run with unsupported controls ignored; a bit-identity check, not a comparison with MESA) | [#165](https://github.com/joshspeagle/FlexMESA/issues/165) |
 | Strict-mode kernels bit-identical to MESA `26.4.1` (`#165`) | math: 403,258/403,258 CRMATH 0 ULP (70,804 libm <= 1 ULP); 305,967/305,967 probed module hex 0 ULP (12 with every probed value at 0 ULP, 16 non-math probed) | [#165](https://github.com/joshspeagle/FlexMESA/issues/165) |
-| Test line coverage (Rust `llvm-cov` / Python `pytest --cov`) | 77.0% (110,497/143,539) / 87.8% (23,723/27,031) | [`coverage_summary.json`](https://github.com/joshspeagle/FlexMESA/blob/main/benchmarks/dashboard/coverage_summary.json) |
+| Test line coverage (Rust `llvm-cov` / Python `pytest --cov`) | 82.8% (153,146/184,904) / 88.3% (28,364/32,140) | [`coverage_summary.json`](https://github.com/joshspeagle/FlexMESA/blob/main/benchmarks/dashboard/coverage_summary.json) |
 | Road-to-`v0.1.0` packages ([#140](https://github.com/joshspeagle/FlexMESA/issues/140)) & open PRs | 35 closed, 22 open; 0 open PR(s) | [`github_snapshot.json`](https://github.com/joshspeagle/FlexMESA/blob/main/benchmarks/dashboard/github_snapshot.json) |
 | Deferred upstream-divergence backlog ([#169](https://github.com/joshspeagle/FlexMESA/issues/169)) | 124 open (117 upstream bugs, 7 enhancements, 8 `parity-pending`) | [`github_snapshot.json`](https://github.com/joshspeagle/FlexMESA/blob/main/benchmarks/dashboard/github_snapshot.json) |
 
@@ -117,8 +117,8 @@ Full scalar diff: [`notes/audit/defaults_diff_26_4_1.md`](https://github.com/jos
 
 ### 5. Test & Code Health
 
-- **Rust workspace line coverage (`cargo llvm-cov`)**: **77.0%** (`110,497` / `143,539` lines across `28` crates).
-- **Python package statement coverage (`pytest --cov`)**: **87.8%** (`23,723` / `27,031` statements across `27` subpackages).
+- **Rust workspace line coverage (`cargo llvm-cov`)**: **82.8%** (`153,146` / `184,904` lines across `29` crates).
+- **Python package statement coverage (`pytest --cov`)**: **88.3%** (`28,364` / `32,140` statements across `27` subpackages).
 - **Ignored / skipped tests**: `16` Rust `#[ignore]` ([#143](https://github.com/joshspeagle/FlexMESA/issues/143), [#154](https://github.com/joshspeagle/FlexMESA/issues/154), [#160](https://github.com/joshspeagle/FlexMESA/issues/160), [#162](https://github.com/joshspeagle/FlexMESA/issues/162), [#286](https://github.com/joshspeagle/FlexMESA/issues/286), [#518](https://github.com/joshspeagle/FlexMESA/issues/518), [#530](https://github.com/joshspeagle/FlexMESA/issues/530)) and `24` Python `xfail`/`skip` ([#43](https://github.com/joshspeagle/FlexMESA/issues/43), [#154](https://github.com/joshspeagle/FlexMESA/issues/154), [#156](https://github.com/joshspeagle/FlexMESA/issues/156), [#161](https://github.com/joshspeagle/FlexMESA/issues/161), [#291](https://github.com/joshspeagle/FlexMESA/issues/291), [#295](https://github.com/joshspeagle/FlexMESA/issues/295), [#340](https://github.com/joshspeagle/FlexMESA/issues/340), [#349](https://github.com/joshspeagle/FlexMESA/issues/349), [#358](https://github.com/joshspeagle/FlexMESA/issues/358), [#402](https://github.com/joshspeagle/FlexMESA/issues/402), [#413](https://github.com/joshspeagle/FlexMESA/issues/413), [#420](https://github.com/joshspeagle/FlexMESA/issues/420), [#433](https://github.com/joshspeagle/FlexMESA/issues/433), [#672](https://github.com/joshspeagle/FlexMESA/issues/672), [#680](https://github.com/joshspeagle/FlexMESA/issues/680); `0` unlinked).
 - **Static & documentation gates**: `cargo clippy --all-targets -- -D warnings`, `RUSTDOCFLAGS='-D warnings' cargo doc`, `ruff check`, `ruff format --check`, `mypy --strict`, `mkdocs build --strict`, and MESA `26.4.1` `file:line` citation resolution enforced in CI.
 - **Test classification & listed routine oracles (`W4`, `#563`)**: `139` oracle files, `229` invariant files, `2` regression files (out of `370` test files totaling `2,365` test functions); `2` tracked mislabeled files; `67` / `2297` mapped MESA routines (`2.9%`) have a listed oracle test.
@@ -157,34 +157,35 @@ Full scalar diff: [`notes/audit/defaults_diff_26_4_1.md`](https://github.com/jos
 
 | Crate | Executable Lines | Covered Lines | Line Coverage |
 | :--- | ---: | ---: | ---: |
-| `flexmesa-adipls` | 6,282 | 4,993 | 79.5% |
-| `flexmesa-astero` | 4,304 | 1,664 | 38.7% |
-| `flexmesa-atm` | 1,792 | 1,573 | 87.8% |
-| `flexmesa-autodiff` | 3,599 | 1,651 | 45.9% |
-| `flexmesa-bench` | 3,529 | 2,367 | 67.1% |
-| `flexmesa-binary` | 8,468 | 5,696 | 67.3% |
-| `flexmesa-chem` | 911 | 671 | 73.7% |
-| `flexmesa-colors` | 2,279 | 1,671 | 73.3% |
+| `flexmesa-adipls` | 6,321 | 5,084 | 80.4% |
+| `flexmesa-astero` | 8,805 | 6,601 | 75.0% |
+| `flexmesa-atm` | 1,814 | 1,653 | 91.1% |
+| `flexmesa-autodiff` | 3,599 | 1,652 | 45.9% |
+| `flexmesa-bench` | 3,393 | 2,232 | 65.8% |
+| `flexmesa-binary` | 10,441 | 8,590 | 82.3% |
+| `flexmesa-chem` | 1,079 | 1,046 | 96.9% |
+| `flexmesa-colors` | 2,578 | 2,051 | 79.6% |
 | `flexmesa-const` | 19 | 19 | 100.0% |
 | `flexmesa-crlibm-sys` | 78 | 78 | 100.0% |
-| `flexmesa-data` | 948 | 666 | 70.3% |
-| `flexmesa-eos` | 10,678 | 8,815 | 82.6% |
-| `flexmesa-gyre` | 5,939 | 5,128 | 86.3% |
-| `flexmesa-interp1d` | 668 | 565 | 84.6% |
-| `flexmesa-interp2d` | 1,691 | 1,303 | 77.1% |
-| `flexmesa-ionization` | 2,072 | 1,788 | 86.3% |
-| `flexmesa-kap` | 4,998 | 3,864 | 77.3% |
-| `flexmesa-math` | 1,070 | 926 | 86.5% |
-| `flexmesa-mtx` | 2,763 | 2,434 | 88.1% |
-| `flexmesa-net` | 8,085 | 7,284 | 90.1% |
-| `flexmesa-neu` | 1,020 | 989 | 97.0% |
-| `flexmesa-num` | 2,991 | 2,603 | 87.0% |
-| `flexmesa-rates` | 2,752 | 2,480 | 90.1% |
-| `flexmesa-schema` | 790 | 660 | 83.5% |
-| `flexmesa-star` | 62,817 | 48,239 | 76.8% |
+| `flexmesa-data` | 1,032 | 734 | 71.1% |
+| `flexmesa-eos` | 10,919 | 9,553 | 87.5% |
+| `flexmesa-gyre` | 10,385 | 8,939 | 86.1% |
+| `flexmesa-interp1d` | 645 | 570 | 88.4% |
+| `flexmesa-interp2d` | 1,824 | 1,533 | 84.0% |
+| `flexmesa-ionization` | 1,991 | 1,835 | 92.2% |
+| `flexmesa-kap` | 4,981 | 3,918 | 78.7% |
+| `flexmesa-math` | 1,537 | 1,377 | 89.6% |
+| `flexmesa-mtx` | 11,813 | 9,822 | 83.1% |
+| `flexmesa-net` | 9,681 | 9,180 | 94.8% |
+| `flexmesa-neu` | 1,034 | 1,000 | 96.7% |
+| `flexmesa-num` | 4,822 | 4,313 | 89.4% |
+| `flexmesa-rates` | 4,448 | 3,992 | 89.7% |
+| `flexmesa-replay` | 1,331 | 975 | 73.3% |
+| `flexmesa-schema` | 790 | 659 | 83.4% |
+| `flexmesa-star` | 76,202 | 62,916 | 82.6% |
 | `flexmesa-testing` | 249 | 194 | 77.9% |
-| `flexmesa-turb` | 1,400 | 1,225 | 87.5% |
-| `flexmesa-utils` | 1,347 | 951 | 70.6% |
+| `flexmesa-turb` | 1,666 | 1,576 | 94.6% |
+| `flexmesa-utils` | 1,427 | 1,054 | 73.9% |
 
 #### Python Statement Coverage by Subpackage (`pytest --cov`)
 
@@ -194,29 +195,29 @@ Full scalar diff: [`notes/audit/defaults_diff_26_4_1.md`](https://github.com/jos
 | `flexmesa.astero` | 271 | 268 | 98.9% |
 | `flexmesa.atm` | 198 | 194 | 98.0% |
 | `flexmesa.auto_diff` | 563 | 482 | 85.6% |
-| `flexmesa.bench` | 1,388 | 1,383 | 99.6% |
+| `flexmesa.bench` | 1,354 | 1,349 | 99.6% |
 | `flexmesa.binary` | 331 | 322 | 97.3% |
 | `flexmesa.chem` | 246 | 234 | 95.1% |
-| `flexmesa.colors` | 445 | 367 | 82.5% |
+| `flexmesa.colors` | 450 | 372 | 82.7% |
 | `flexmesa.constants` | 107 | 107 | 100.0% |
-| `flexmesa.data` | 698 | 573 | 82.1% |
+| `flexmesa.data` | 725 | 602 | 83.0% |
 | `flexmesa.eos` | 3,514 | 3,338 | 95.0% |
 | `flexmesa.interp_1d` | 429 | 385 | 89.7% |
 | `flexmesa.interp_2d` | 1,053 | 863 | 82.0% |
 | `flexmesa.ionization` | 334 | 312 | 93.4% |
 | `flexmesa.kap` | 1,469 | 1,409 | 95.9% |
 | `flexmesa.math` | 178 | 178 | 100.0% |
-| `flexmesa.mtx` | 610 | 517 | 84.8% |
+| `flexmesa.mtx` | 640 | 532 | 83.1% |
 | `flexmesa.net` | 148 | 148 | 100.0% |
 | `flexmesa.neu` | 1,059 | 524 | 49.5% |
-| `flexmesa.num` | 1,596 | 1,401 | 87.8% |
-| `flexmesa.plotting` | 4,235 | 3,709 | 87.6% |
+| `flexmesa.num` | 1,699 | 1,503 | 88.5% |
+| `flexmesa.plotting` | 4,386 | 3,919 | 89.4% |
 | `flexmesa.rates` | 496 | 484 | 97.6% |
 | `flexmesa.schema` | 137 | 112 | 81.8% |
-| `flexmesa.star` | 1,305 | 1,262 | 96.7% |
-| `flexmesa.testing` | 4,934 | 4,009 | 81.3% |
+| `flexmesa.star` | 1,314 | 1,168 | 88.9% |
+| `flexmesa.testing` | 9,748 | 8,414 | 86.3% |
 | `flexmesa.turb` | 1,049 | 934 | 89.0% |
-| `flexmesa.utils` | 86 | 80 | 93.0% |
+| `flexmesa.utils` | 90 | 83 | 92.2% |
 
 ### 6. Work Tracking (`#140` & `#169`)
 

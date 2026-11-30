@@ -8,9 +8,9 @@ Generated mechanically by `flexmesa harness` from `benchmarks/history_harness/ca
 | Metric | Count |
 | :--- | ---: |
 | Target `v0.1.0` cases (MESA `26.4.1`, Zenodo `19722306`) | 106 (`90` star, `8` binary, `8` astero) |
-| Stored MESA `26.4.1` references (`mesa_26_4_1`) | 103 |
+| Stored MESA `26.4.1` references (`mesa_26_4_1`) | 106 |
 | Interim `0b2e6bb` references (`interim_0b2e6bb`, diagnostic only; never used for acceptance) | 0 |
-| Cases awaiting `26.4.1` reference (`no reference yet`) | 3 |
+| Cases awaiting `26.4.1` reference (`no reference yet`) | 0 |
 | Cases selected in this table | 106 |
 | Cases executed in this run | 106 |
 | Cases accepted by strict control validation (`#147`) | 95 (93 took at least one step) |
@@ -19,7 +19,7 @@ Generated mechanically by `flexmesa harness` from `benchmarks/history_harness/ca
 | Diagnostic runs reaching upstream termination | 4 |
 | Acceptance passes against MESA `26.4.1` (`pass`) | 87 |
 | Interim `0b2e6bb` comparisons within manifest tolerance | 0 |
-| Declared known gaps (`known_gaps.toml`) | 16 |
+| Declared known gaps (`known_gaps.toml`) | 19 |
 | Undeclared failures | 0 |
 
 ## Per-Case Status and Reference Availability
@@ -29,7 +29,7 @@ Generated mechanically by `flexmesa harness` from `benchmarks/history_harness/ca
 | Suite | Case | Reference Status | Required Termination | Run Mode | Observed Term | Steps (MESA) | Retries (MESA) | Iters (MESA) | Peak RSS | num_zones Track Diff | Final Coord Diff | Max Track Diff | First Div Step | Declared Gap | Verdict |
 | :--- | :--- | :--- | :--- | :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: | :--- | ---: | :--- | :--- |
 | `star` | `1.3M_ms_high_Z` | `mesa_26_4_1` | `log_L_upper_limit` | strict | `log_L_upper_limit` | 219 (219) | 0 (0) | 9.6 [2100] (9.6 [2100]) | - | 0.00% (0) | +0.00% | `log_Teff`: 0.000e+00 | - | - | pass |
-| `star` | `1.4M_ms_op_mono` | `no_reference_yet` | `max_model_number` | diagnostic (4 controls ignored; extras unported: #231) | `max_model_number` | 10 (-) | 0 (-) | 10.0 [100] (-) | - | - | - | - | - | - | no reference yet |
+| `star` | `1.4M_ms_op_mono` | `mesa_26_4_1` | `max_model_number` | diagnostic (4 controls ignored; extras unported: #231) | `max_model_number` | 10 (-) | 0 (-) | 10.0 [100] (-) | - | - | - | - | - | #286 | declared gap (#286) |
 | `star` | `1.5M_with_diffusion` | `mesa_26_4_1` | `xa_central_lower_limit` | strict | `xa_central_lower_limit` | 430 (430) | 0 (0) | 8.8 [3788] (8.6 [378/44r]) | - | 0.00% (0) | +0.00% | `log_Teff`: 0.000e+00 | - | - | pass |
 | `star` | `12M_pre_ms_to_core_collapse` | `mesa_26_4_1` | `fe_core_infall_limit` | strict | `fe_core_infall_limit` | 325 (325) | 26 (26) | 7.0 [2292] (7.0 [2292]) | - | 0.00% (0) | +0.00% | `log_Teff`: 0.000e+00 | - | - | pass |
 | `star` | `15M_dynamo` | `mesa_26_4_1` | `xa_central_lower_limit` | strict | `xa_central_lower_limit` | [856, 3180, 3834] ([856, 3180, 3834]) | 2 (2) | 4.5 [2977] (4.5 [305/67r]) | - | 0.00% (0) | +0.00% | `log_Teff`: 0.000e+00 | - | - | pass |
@@ -80,7 +80,7 @@ Generated mechanically by `flexmesa harness` from `benchmarks/history_harness/ca
 | `star` | `make_metals` | `mesa_26_4_1` | `xa_central_lower_limit` | strict | `xa_central_lower_limit` | 511 (511) | 4 (4) | 6.5 [3309] (5.7 [40/7r]) | - | 0.00% (0) | +0.00% | `log_Teff`: 0.000e+00 | - | - | pass |
 | `star` | `make_o_ne_wd` | `mesa_26_4_1` | `log_L_lower_limit` | strict | `log_L_lower_limit` | [1099, 1267] ([1099, 1267]) | 0 (0) | 3.9 [660] (3.9 [71/18r]) | - | 0.00% (0) | +0.00% | `log_Teff`: 0.000e+00 | - | - | pass |
 | `star` | `make_planets` | `mesa_26_4_1` | `max_age` | strict | `max_age` | [76, 22, 112] ([76, 22, 112]) | 1 (1) | 6.6 [593] (6.6 [304/46r]) | - | 0.00% (0) | +0.00% | `log_Teff`: 0.000e+00 | - | - | pass |
-| `star` | `make_pre_ccsn_13bvn` | `no_reference_yet` | `fe_core_infall_limit` | diagnostic (1 controls ignored; extras unported: #231) | `fe_core_infall_limit` | 463 (-) | 96 (-) | 10.6 [4894] (-) | - | - | - | - | - | - | no reference yet |
+| `star` | `make_pre_ccsn_13bvn` | `mesa_26_4_1` | `fe_core_infall_limit` | diagnostic (1 controls ignored; extras unported: #231) | `fe_core_infall_limit` | 463 (-) | 96 (-) | 10.6 [4894] (-) | - | - | - | - | - | #231 | declared gap (#231) |
 | `star` | `make_sdb` | `mesa_26_4_1` | `xa_central_upper_limit` | strict | `xa_central_upper_limit` | 61 (61) | 0 (0) | 5.1 [309] (5.1 [66/13r]) | - | 0.00% (0) | +0.00% | `log_Teff`: 0.000e+00 | - | - | pass |
 | `star` | `make_zams` | `mesa_26_4_1` | `Lnuc_div_L_zams_limit` | strict | `Lnuc_div_L_zams_limit` | 192 (192) | 1 (1) | 3.4 [655] (3.3 [133/40r]) | - | 0.00% (0) | +0.00% | `log_Teff`: 0.000e+00 | - | - | pass |
 | `star` | `make_zams_low_mass` | `mesa_26_4_1` | `Lnuc_div_L_zams_limit` | strict | `Lnuc_div_L_zams_limit` | 196 (196) | 0 (0) | 3.4 [660] (3.4 [140/41r]) | - | 0.00% (0) | +0.00% | `log_Teff`: 0.000e+00 | - | - | pass |
@@ -91,7 +91,7 @@ Generated mechanically by `flexmesa harness` from `benchmarks/history_harness/ca
 | `star` | `other_physics_hooks` | `mesa_26_4_1` | `xa_central_lower_limit` | strict | - | 0 (156) | 0 (2) | - (7.7 [1204]) | - | - | - | - | - | #231 | declared gap (#231) |
 | `star` | `pisn` | `mesa_26_4_1` | `fe_core_infall_limit|log_Rsurf_upper_limit|remnant_mass_min_limit|Star is unbound` | strict | `Star is unbound` | 333 (332) | 13 (13) | 5.5 [1838] (6.5 [227/35r]) | - | 0.01% (0) | +0.00% | `log_center_Rho`: 6.781e-05 | - | #161 | declared gap (#161) |
 | `star` | `ppisn` | `mesa_26_4_1` | `Successful test: evolved 100 days past first relax` | diagnostic (4 controls ignored; extras unported: #231) | - | 0 (3023) | 0 (214) | - (5.5 [16469]) | - | - | - | - | - | #154 | declared gap (#154) |
-| `star` | `radiative_levitation` | `no_reference_yet` | `max_age` | diagnostic (4 controls ignored; extras unported: #231) | - | 0 (-) | 0 (-) | - | - | - | - | - | - | - | no reference yet |
+| `star` | `radiative_levitation` | `mesa_26_4_1` | `max_age` | diagnostic (4 controls ignored; extras unported: #231) | - | 0 (-) | 0 (-) | - | - | - | - | - | - | #286 | declared gap (#286) |
 | `star` | `relax_composition_j_entropy` | `mesa_26_4_1` | `xa_central_lower_limit` | strict | `xa_central_lower_limit` | 259 (259) | 3 (3) | 6.4 [1668] (6.2 [328/53r]) | - | 0.00% (0) | +0.00% | `log_Teff`: 0.000e+00 | - | - | pass |
 | `star` | `rsp_BEP` | `mesa_26_4_1` | `extras_finish_step` | strict | `extras_finish_step` | 7255 (7255) | 0 (0) | 0.0 [0] (3.0 [2174/727r]) | - | 0.00% (0) | -0.00% | `log_L`: 4.243e-11 | - | - | pass |
 | `star` | `rsp_BLAP` | `mesa_26_4_1` | `extras_finish_step` | strict | `extras_finish_step` | 7318 (7318) | 0 (0) | 0.0 [0] (3.0 [2199/733r]) | - | 0.00% (0) | -0.00% | `log_L`: 2.529e-11 | - | - | pass |
@@ -248,6 +248,7 @@ Model number at the end of each stage, FlexMESA / MESA. A `pass` in this list is
 | `star` | `custom_rates` | declared gap (#161) | 600 / 487 |
 | `star` | `high_rot_darkening` | declared gap (#158) | 184 / 188 |
 | `star` | `make_co_wd` | declared gap (#157) | 179 / 179, 539 / 539, 828 / 828, 2529 / 2607, 2964 / 2998 |
+| `star` | `make_pre_ccsn_13bvn` | declared gap (#231) | 4285 / 3920 |
 | `star` | `pisn` | declared gap (#161) | 433 / 432 |
 | `star` | `twin_studies` | declared gap (#154) | 529 / 80, 529 / 80 |
 | `star` | `wd_aic` | declared gap (#161) | 252 / 524 |

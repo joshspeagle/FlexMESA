@@ -1,1 +1,12 @@
     - inlist: inlist_radiative_levitation_header
+      runtime_minutes:   8.10
+      model_number:           89
+      star_age:     1.0000000000000000E+06
+      num_retries:           16
+      log_rel_run_E_err:       -10.7333055746392514
+      steps:           89
+      retries:           16
+      redos:            0
+      solver_calls_made:          105
+      solver_calls_failed:           16
+      solver_iterations:          946

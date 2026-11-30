@@ -8,7 +8,7 @@ Produces:
    ``MESA_SDK_version``, ``math_backend``, and ``date`` header), committing
    files ``<= --repo-max-kb`` into
    ``benchmarks/history_harness/reference_histories/<suite>/<case>.data``.
-2. ``mesa-histories-v2.tar.zst`` (``--archive-name``) containing all 102
+2. ``mesa-histories-v3.tar.zst`` (``--archive-name``) containing all 102
    thinned histories, all full histories, ``.mod`` outputs, ``34,393``
    GYRE/ADIPLS oscillation modes and saved pulsation models, flagged
    incomplete/skipped case records, provenance, and ``SHA256SUMS.tsv``.
@@ -148,7 +148,7 @@ def sanitize_text_bytes(raw: bytes) -> bytes:
 
 
 MAP_HISTORY_NAME = "map_history.data"
-HISTORIES_ARCHIVE = "mesa-histories-v2.tar.zst"
+HISTORIES_ARCHIVE = "mesa-histories-v3.tar.zst"
 
 
 def history_source_files(

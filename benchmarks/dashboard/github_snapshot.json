@@ -101,7 +101,7 @@
     },
     {
       "phase": "Phase C",
-      "open": 16,
+      "open": 17,
       "closed": 20,
       "issues": [
         {
@@ -177,6 +177,11 @@
         {
           "number": 231,
           "title": "[Audit C17] Port the remaining upstream per-case extras to test-side hooks",
+          "state": "open"
+        },
+        {
+          "number": 286,
+          "title": "[Audit C5/C10] Port OP monochromatic opacities (op_mono) and radiative levitation",
           "state": "open"
         },
         {
@@ -342,6 +347,11 @@
     {
       "number": 853,
       "title": "star: make_co_wd stage 4, three upstream orderings (gradT_excess_alpha across the cut, surface P/T per equation evaluation, cell abar/zbar in atm callbacks)",
+      "draft": false
+    },
+    {
+      "number": 872,
+      "title": "testing: per-stage counters beside MESA's testhub.yml, photo-restart check status, per-case verdict history (DECISIONS #94)",
       "draft": false
     }
   ],

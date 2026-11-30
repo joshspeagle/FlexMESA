@@ -116,18 +116,18 @@ description = "3,853 MESA 26.4.1 test_output goldens, test_suite inputs, *.defau
 
 [[bundles]]
 name = "mesa_histories"
-archive = "mesa-histories-v2.tar.zst"
+archive = "mesa-histories-v3.tar.zst"
 kind = "tar_zst"
 bundle_root = "mesa_histories"
 target_relpath = "."
 manifest_file = "bundle_hashes/mesa_histories.sha256.tsv"
-sentinel_relpaths = ["PROVENANCE.json", "SUMMARY_TABLE.md", "thinned/star/1.3M_ms_high_Z.data", "thinned/binary/double_bh.data", "thinned/astero/example_astero.data"]
-archive_sha256 = "0ffee97216992e93c2ec08651347139ba503ba93bcceaa8e939d763270260694"
-archive_size_bytes = 307675454
+sentinel_relpaths = ["PROVENANCE.json", "SUMMARY_TABLE.md", "thinned/star/1.3M_ms_high_Z.data", "thinned/star/make_pre_ccsn_13bvn.data", "thinned/binary/double_bh.data", "thinned/astero/example_astero.data"]
+archive_sha256 = "ec40f81ef5724bf3928b5c047d327938658361cedba9786322da32b3d3b44180"
+archive_size_bytes = 304706523
 unpacked_sha256 = ""
-unpacked_size_bytes = 1356400432
+unpacked_size_bytes = 1318776570
 test_only = true
-description = "102 MESA 26.4.1 6-line-header thinned and full reference histories, .mod files, and 34,393 GYRE/ADIPLS oscillation modes (SDK 26.6.1, gfortran 15.2.0). v2: the star/rsp_Delta_Scuti reference spans history.data and map_history.data (DECISIONS #78)."
+description = "105 MESA 26.4.1 6-line-header thinned and full reference histories, .mod files, and 34,393 GYRE/ADIPLS oscillation modes (SDK 26.6.1, gfortran 15.2.0). v2: the star/rsp_Delta_Scuti reference spans history.data and map_history.data (DECISIONS #78). v3: adds star/make_pre_ccsn_13bvn from its regenerated part-6 model (DECISIONS #93) and star/1.4M_ms_op_mono and star/radiative_levitation run with the OP monochromatic opacity data; every other run is unchanged."
 
 [[bundles]]
 name = "mesa_module_hex"
@@ -235,6 +235,22 @@ unpacked_size_bytes = 243160942
 test_only = true
 on_demand = true
 description = "MESA 26.4.1 mid-run solver step-dump windows (#608): 31 windows (stage, occurrence, first model, steps) of 15 cases, same records as mesa_stepdumps (write-statement overlay, SDK 26.6.1, gfortran 15.2.0). Opt-in; fetch with flexmesa data fetch --bundle mesa_stepdump_windows."
+
+[[bundles]]
+name = "mesa_13bvn_full_chain"
+archive = "mesa-13bvn-full-chain-v1.tar.zst"
+kind = "tar_zst"
+bundle_root = "data"
+target_relpath = "mesa_13bvn_full_chain"
+manifest_file = "bundle_hashes/mesa_13bvn_full_chain.sha256.tsv"
+sentinel_relpaths = ["mesa_13bvn_full_chain/PROVENANCE.json", "mesa_13bvn_full_chain/after_si_burn.mod", "mesa_13bvn_full_chain/final.mod"]
+archive_sha256 = "18517a10c829e1db23119b96be2558ae71a9db6fa88f14f4a98032dd855b2463"
+archive_size_bytes = 3974934
+unpacked_sha256 = ""
+unpacked_size_bytes = 30647195
+test_only = true
+on_demand = true
+description = "Provenance of the regenerated star/make_pre_ccsn_13bvn part-6 model (DECISIONS #93, #866): one full-chain MESA 26.4.1 run of the case (MESA_SKIP_OPTIONAL unset, all six parts from upstream's inlists, SDK 26.6.1, gfortran 15.2.0, 2 threads) with its out.txt, testhub.yml, last-part history and profiles, and every part model. The harness reads the committed model and never fetches this bundle; fetch with flexmesa data fetch --bundle mesa_13bvn_full_chain."
 
 [embedded_ionization]
 name = "ion_tables_full"

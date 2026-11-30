@@ -7371,9 +7371,12 @@ fn test_ecapture_custom_tables_aliases_and_bounds() {
             CoulombVsOption::Itoh2002,
             12.0,
             24.0,
-        )
-        .unwrap();
-        assert!(ev.lambda.is_finite() && ev.lambda >= 0.0);
+        );
+        // `al26 -> mg26` is an exothermic capture (`zeta > -beta`), where
+        // MESA 26.4.1 stops in `rates/private/eval_psi.f90:68` (#884).
+        let err =
+            ev.expect_err("exothermic capture must hit the eval_psi stop");
+        assert!(err.to_string().contains("eval_psi.f90:68"), "{err}");
         let bad_trans = "al-6 mg26 1\n9 1 5.0\n";
         assert!(EcaptureTables::from_str_pair(states_src, bad_trans).is_err());
     });

@@ -249,6 +249,26 @@ pub fn eval_weak_reaction_pair(
 ) -> Result<WeakRateEval, RatesError> {
     let cat = RatesCatalog::builtin();
     let wtab = cat.weak_by_pair(lhs_name, rhs_name)?;
+    Ok(eval_weak_reaction_with_table(
+        wtab, lhs_name, rhs_name, t9_in, ye_rho, use_suzuki,
+    ))
+}
+
+/// Evaluates the weak reaction `(lhs_name, rhs_name)` from the weak table
+/// `wtab` (the built-in table for the pair or a user table loaded from
+/// `weak_rate_list.txt`, `rates/private/load_weak.f90:467-707`), with the
+/// table-edge clipping and `Suzuki2016` preference of
+/// `eval_weak.f90:225-268`.
+#[must_use]
+pub fn eval_weak_reaction_with_table(
+    wtab: &WeakTable,
+    lhs_name: &str,
+    rhs_name: &str,
+    t9_in: f64,
+    ye_rho: f64,
+    use_suzuki: bool,
+) -> WeakRateEval {
+    let cat = RatesCatalog::builtin();
     let t9 = t9_in.clamp(wtab.t9s[0], wtab.t9s[wtab.t9s.len() - 1]);
     let l_ye_rho = flexmesa_math::log10(ye_rho.max(1.0e-99))
         .clamp(wtab.lyerhos[0], wtab.lyerhos[wtab.lyerhos.len() - 1]);
@@ -262,9 +282,9 @@ pub fn eval_weak_reaction_pair(
                 && l_ye_rho >= stab.lyerhos[0]
                 && l_ye_rho <= stab.lyerhos[stab.lyerhos.len() - 1];
             if in_bounds {
-                return Ok(eval_suzuki_one(stab, t9, l_ye_rho));
+                return eval_suzuki_one(stab, t9, l_ye_rho);
             }
         }
     }
-    Ok(eval_weaklib_one(wtab, t9, l_ye_rho))
+    eval_weaklib_one(wtab, t9, l_ye_rho)
 }

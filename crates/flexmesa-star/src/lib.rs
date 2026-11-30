@@ -108,6 +108,7 @@ pub mod job_controls;
 pub(crate) mod job_rotation;
 pub mod mass_utils;
 pub mod mdot_redo;
+pub(crate) mod multi_stars;
 pub mod mesa_history;
 pub mod mesa_log_reader;
 pub mod mesa_profile;
@@ -466,7 +467,10 @@ pub use remove_center::{
 pub use riemann_ad::{
     calc_ptot_cell_ad, do1_riemann_momentum_eqn, do_uface_and_pface,
 };
-pub use rn_parser::{parse_rn_stages, RnStage};
+pub use rn_parser::{
+    parse_rn_stages, parse_rn_stages_with_multi_stars, read_multi_stars_job,
+    MultiStarsJob, RnStage, MAX_NUM_STARS,
+};
 pub use rotation::sync_post_henyey_rotation;
 pub use rotation_mix::update_rotation_mixing_info;
 pub use rotation_mix_info::set_rotation_mixing_info;

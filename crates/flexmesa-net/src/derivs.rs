@@ -40,10 +40,10 @@ fn nuclide_aion(
 fn eval_net_setup(
     g: &NetGeneralInfo, w: &mut NetWorkState, x: &[f64],
     temp: &mut f64, log_t: &mut f64, rho: f64,
-    abar: f64, zbar: f64, z2bar: f64, ye: f64,
+    abar: f64, zbar: f64, ye: f64,
     eta: f64, d_eta_dln_t: f64, d_eta_dln_rho: f64,
     rate_factors: &[f64], weak_rate_factor: f64,
-    use_suzuki: bool, do_ecapture: bool,
+    use_suzuki: bool,
 ) -> Result<(), NetError> {
     if x.len() != g.num_isos {
         return Err(NetError::IntegrationError(format!(
@@ -62,9 +62,9 @@ fn eval_net_setup(
     }
     if g.num_wk_reactions > 0 {
         get_weaklib_rates(
-            g, w, *temp, rho, ye, abar, zbar, z2bar, eta, d_eta_dln_t,
-            d_eta_dln_rho, weak_rate_factor, use_suzuki, do_ecapture,
-        );
+            g, w, *temp, rho, ye, abar, zbar, eta, d_eta_dln_t,
+            d_eta_dln_rho, weak_rate_factor, use_suzuki,
+        )?;
     }
     g.eval_raw_rates_from_tables(
         ye, *log_t, *temp, rho, rate_factors,
@@ -85,15 +85,14 @@ pub fn eval_net<'s>(
     eta: f64, d_eta_dln_t: f64, d_eta_dln_rho: f64,
     rate_factors: &[f64], weak_rate_factor: f64,
     screening: impl Into<Screening<'s>>, use_3a_fl87: bool,
-    use_suzuki: bool, do_ecapture: bool, symbolic: bool,
+    use_suzuki: bool, symbolic: bool,
 ) -> Result<NetEvalResult, NetError> {
     let screening: Screening<'s> = screening.into();
     let mut w = NetWorkState::new(g);
     eval_net_result_with_work(
         g, &mut w, rates_only, just_dxdt, x, temp, log_t, rho, log_rho, abar,
         zbar, z2bar, ye, eta, d_eta_dln_t, d_eta_dln_rho, rate_factors,
-        weak_rate_factor, screening, use_3a_fl87, use_suzuki,
-        do_ecapture, symbolic,
+        weak_rate_factor, screening, use_3a_fl87, use_suzuki, symbolic,
     )
 }
 
@@ -108,13 +107,13 @@ pub(crate) fn eval_net_result_with_work(
     eta: f64, d_eta_dln_t: f64, d_eta_dln_rho: f64,
     rate_factors: &[f64], weak_rate_factor: f64,
     screening: Screening<'_>, use_3a_fl87: bool,
-    use_suzuki: bool, do_ecapture: bool, symbolic: bool,
+    use_suzuki: bool, symbolic: bool,
 ) -> Result<NetEvalResult, NetError> {
     w.reset(g);
     eval_net_setup(
-        g, w, x, &mut temp, &mut log_t, rho, abar, zbar, z2bar, ye, eta,
+        g, w, x, &mut temp, &mut log_t, rho, abar, zbar, ye, eta,
         d_eta_dln_t, d_eta_dln_rho, rate_factors, weak_rate_factor,
-        use_suzuki, do_ecapture,
+        use_suzuki,
     )?;
 
     if g.doing_approx21 {
@@ -256,7 +255,7 @@ pub fn eval_net_with_work<'s>(
     eta: f64, d_eta_dln_t: f64, d_eta_dln_rho: f64,
     rate_factors: &[f64], weak_rate_factor: f64,
     screening: impl Into<Screening<'s>>, use_3a_fl87: bool,
-    use_suzuki: bool, do_ecapture: bool,
+    use_suzuki: bool,
 ) -> Result<(f64, f64, f64, f64), NetError> {
     let screening: Screening<'s> = screening.into();
     w.reset(g);
@@ -267,9 +266,9 @@ pub fn eval_net_with_work<'s>(
         dydt[..ni].fill([Quad::ZERO; NUM_RVS]);
     }
     eval_net_setup(
-        g, w, x, &mut temp, &mut log_t, rho, abar, zbar, z2bar, ye, eta,
+        g, w, x, &mut temp, &mut log_t, rho, abar, zbar, ye, eta,
         d_eta_dln_t, d_eta_dln_rho, rate_factors, weak_rate_factor,
-        use_suzuki, do_ecapture,
+        use_suzuki,
     )?;
     if g.doing_approx21 {
         // Export directly in CGS / mass-fraction units (`net_eval.f90:232-237,

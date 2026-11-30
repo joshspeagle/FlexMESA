@@ -93,6 +93,28 @@ impl CoulombMuiOption {
             ))),
         }
     }
+
+    /// Parses the `&star_job` control `ion_coulomb_corrections` exactly as
+    /// upstream `get_mui_value` does (`rates/public/rates_lib.f90:930-950`):
+    /// the trailing-blank-trimmed string must be one of `'none'`,
+    /// `'DGC1973'`, `'I1993'` or `'PCR2009'` (case-sensitive).
+    ///
+    /// # Errors
+    /// Returns [`RatesError::InvalidOption`] for any other string, where
+    /// upstream calls `mesa_error` with `'Incorrect option for
+    /// ion_coulomb_corrections'` (`rates_lib.f90:945`).
+    pub fn from_star_job_option(option: &str) -> Result<Self, RatesError> {
+        match option.trim_end() {
+            "none" => Ok(Self::None),
+            "DGC1973" => Ok(Self::Dcw1973),
+            "I1993" => Ok(Self::Slr1982),
+            "PCR2009" => Ok(Self::Pcr2009),
+            other => Err(RatesError::InvalidOption(format!(
+                "Incorrect option for ion_coulomb_corrections: '{other}' \
+                 (expected 'none', 'DGC1973', 'I1993' or 'PCR2009')"
+            ))),
+        }
+    }
 }
 
 /// Electron screening potential shift $V_s$ formulation (`which_vs_coulomb` in
@@ -122,6 +144,27 @@ impl CoulombVsOption {
             "2" | "itoh2002" => Ok(Self::Itoh2002),
             other => Err(RatesError::InvalidOption(format!(
                 "unknown CoulombVsOption '{other}'"
+            ))),
+        }
+    }
+
+    /// Parses the `&star_job` control `electron_coulomb_corrections` exactly
+    /// as upstream `get_vs_value` does (`rates/public/rates_lib.f90:953-971`):
+    /// the trailing-blank-trimmed string must be one of `'none'`,
+    /// `'ThomasFermi'` or `'Itoh2002'` (case-sensitive).
+    ///
+    /// # Errors
+    /// Returns [`RatesError::InvalidOption`] for any other string, where
+    /// upstream calls `mesa_error` with `'Incorrect option for
+    /// electron_coulomb_corrections'`.
+    pub fn from_star_job_option(option: &str) -> Result<Self, RatesError> {
+        match option.trim_end() {
+            "none" => Ok(Self::None),
+            "ThomasFermi" => Ok(Self::Throwe1983),
+            "Itoh2002" => Ok(Self::Itoh2002),
+            other => Err(RatesError::InvalidOption(format!(
+                "Incorrect option for electron_coulomb_corrections: '{other}' \
+                 (expected 'none', 'ThomasFermi' or 'Itoh2002')"
             ))),
         }
     }

@@ -12,7 +12,7 @@ use flexmesa_interp1d::{interp_m3q, CubicCoeffs};
 use flexmesa_math::{exp, exp10};
 use flexmesa_rates::{
     eval_reaction_raw, eval_reaction_raw_with_overrides, RateTable1D,
-    RatesCatalog, ReactionInfo, TFactors,
+    RatesCatalog, ReactionInfo, TFactors, WeakTable,
 };
 use rayon::prelude::*;
 
@@ -316,6 +316,31 @@ impl NetGeneralInfo {
         Self::from_parsed_with_rate_overrides(parsed, rate_overrides)
     }
 
+    /// Installs user weak tables (`weak_rate_list.txt`,
+    /// `rates/private/load_weak.f90:467-707`), keyed by their `(lhs, rhs)`
+    /// `chem_id` pair. Upstream replaces the process-wide table of the pair
+    /// (`load_weak.f90:618`), so every weak evaluation of that pair reads it:
+    /// the network's weak reactions (`net_eval.f90:704-716`) and the
+    /// `approx21` `ni56`/`co56` captures (`net_derivs.f90:1582-1667`).
+    pub fn set_user_weak_tables(&mut self, tables: &[Arc<WeakTable>]) {
+        self.user_weak_tables = tables
+            .iter()
+            .map(|t| ((t.lhs_id, t.rhs_id), Arc::clone(t)))
+            .collect();
+    }
+
+    /// The user weak table installed for the `(lhs, rhs)` `chem_id` pair
+    /// `weak_isos`, if any (see [`Self::set_user_weak_tables`]).
+    #[must_use]
+    pub fn user_weak_table(&self, weak_isos: [u16; 2]) -> Option<&WeakTable> {
+        if self.user_weak_tables.is_empty() {
+            return None;
+        }
+        self.user_weak_tables
+            .get(&(weak_isos[0], weak_isos[1]))
+            .map(AsRef::as_ref)
+    }
+
     /// Compiles and initializes a [`NetGeneralInfo`] from a [`ParsedNetDef`].
     pub fn from_parsed(parsed: ParsedNetDef) -> Result<Self, NetError> {
         Self::from_parsed_with_rate_overrides(parsed, &[])
@@ -585,7 +610,9 @@ impl NetGeneralInfo {
             reaction_neuqs_factor: 1.0,
             use_3a_fl87: false,
             use_suzuki_weak_rates: false,
+            special_weak_rates: None,
             max_safe_logt_for_rates: MAX_SAFE_LOGT_FOR_RATES,
+            user_weak_tables: HashMap::new(),
         };
         init_screening_tables(&mut info);
         Ok(info)
@@ -1245,9 +1272,10 @@ mod tests {
     }
 
     #[test]
-    fn test_net_rate_overrides_update_forward_and_reverse_without_polluting_cache() {
-        use std::sync::Arc;
+    fn test_net_rate_overrides_update_forward_and_reverse_without_polluting_cache(
+    ) {
         use flexmesa_rates::RateTable1D;
+        use std::sync::Arc;
 
         let g_default =
             NetGeneralInfo::from_name("co_burn.net").expect("default co_burn");

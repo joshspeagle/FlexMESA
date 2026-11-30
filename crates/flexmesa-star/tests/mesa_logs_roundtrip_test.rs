@@ -331,6 +331,47 @@ fn test_incremental_flush_survives_mid_run_drop_and_profiles_evict_by_priority()
 }
 
 #[test]
+fn incremental_history_recreates_deleted_file_with_header_on_next_row() {
+    // Upstream checks for the history file before each row and, when it is
+    // gone, opens a new one and writes its header
+    // (`star/private/history.f90:312-314`); the rows before the deletion
+    // are lost.
+    let tmp = TempTestDir::new("recreate_deleted");
+    let controls = StarControls {
+        initial_mass: 1.0,
+        initial_z: 0.02,
+        zbase: 0.02,
+        ..StarControls::default()
+    };
+    let mut model =
+        load_zams_model(controls, StarJobControls::default()).expect("zams");
+    model.dt = 1.0e3 * SECYER;
+    set_hydro_vars(&mut model, false, false).expect("hydro");
+    model.save_start_values().expect("save_start_values");
+
+    let path = tmp.path().join("history.data");
+    let mut writer = IncrementalHistoryWriter::new(
+        path.clone(),
+        default_star_history_specs(),
+    );
+    for n in 1..=2_usize {
+        model.model_number = n;
+        writer.write_step(&model).expect("row before deletion");
+    }
+    fs::remove_file(&path).expect("delete history.data");
+    for n in 3..=4_usize {
+        model.model_number = n;
+        writer.write_step(&model).expect("row after deletion");
+    }
+    let tbl = read_mesa_log_file(&path).expect("recreated history.data");
+    assert_eq!(tbl.column("model_number"), Some(&[3.0, 4.0][..]));
+    assert!(
+        tbl.header_value("version_number").is_some(),
+        "recreated file has the header"
+    );
+}
+
+#[test]
 fn test_unknown_history_and_profile_columns_fail_loudly() {
     let model =
         load_zams_model(StarControls::default(), StarJobControls::default())

@@ -45,6 +45,8 @@ struct CachedMicroKey {
     use_starting_composition_for_kap: bool,
     use_3a_fl87: bool,
     use_suzuki_weak_rates: bool,
+    use_special_weak_rates: bool,
+    special_weak_files_and_options: [String; 4],
     num_special_rate_factors: usize,
     reaction_for_special_factor: Vec<String>,
     special_rate_factor_bits: Vec<u64>,
@@ -106,6 +108,8 @@ impl Default for CachedMicroKey {
             use_starting_composition_for_kap: false,
             use_3a_fl87: false,
             use_suzuki_weak_rates: false,
+            use_special_weak_rates: false,
+            special_weak_files_and_options: Default::default(),
             num_special_rate_factors: 0,
             reaction_for_special_factor: Vec::new(),
             special_rate_factor_bits: Vec::new(),
@@ -173,6 +177,9 @@ impl CachedMicroKey {
                 != c.use_starting_composition_for_kap
             || self.use_3a_fl87 != j.use_3a_fl87
             || self.use_suzuki_weak_rates != j.use_suzuki_weak_rates
+            || self.use_special_weak_rates != j.use_special_weak_rates
+            || self.special_weak_files_and_options
+                != special_weak_files_and_options(j)
             || self.num_special_rate_factors != j.num_special_rate_factors
             || self.op_split_burn != c.op_split_burn
             || self.doing_split != doing_split
@@ -268,6 +275,8 @@ impl CachedMicroKey {
             c.use_starting_composition_for_kap;
         self.use_3a_fl87 = j.use_3a_fl87;
         self.use_suzuki_weak_rates = j.use_suzuki_weak_rates;
+        self.use_special_weak_rates = j.use_special_weak_rates;
+        self.special_weak_files_and_options = special_weak_files_and_options(j);
         self.num_special_rate_factors = j.num_special_rate_factors;
         self.reaction_for_special_factor
             .clone_from(&j.reaction_for_special_factor);
@@ -838,4 +847,16 @@ impl MicrophysicsCache {
         model.aux.micro_cache = cache;
         res
     }
+}
+
+/// The special weak-rate strings that change the network's weak rates.
+fn special_weak_files_and_options(
+    j: &crate::job_controls::StarJobControls,
+) -> [String; 4] {
+    [
+        j.special_weak_states_file.clone(),
+        j.special_weak_transitions_file.clone(),
+        j.ion_coulomb_corrections.clone(),
+        j.electron_coulomb_corrections.clone(),
+    ]
 }

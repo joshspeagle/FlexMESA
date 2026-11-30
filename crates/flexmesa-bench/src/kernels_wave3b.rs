@@ -37,7 +37,7 @@ use flexmesa_eos::{
 use flexmesa_kap::{get_kap_results, kap_get, KapConfig};
 use flexmesa_math::{exp10, safe_log10};
 use flexmesa_net::{
-    eval_net_with_work, net_get, with_thread_local_work, Quad, NetGeneralInfo,
+    eval_net_with_work, net_get, with_thread_local_work, NetGeneralInfo, Quad,
     NUM_RVS,
 };
 use flexmesa_rates::{
@@ -335,7 +335,6 @@ pub fn bench_net_eval(
                 &rate_factors,
                 1.0,
                 ScreeningMode::Extended,
-                false,
                 false,
                 false,
             )

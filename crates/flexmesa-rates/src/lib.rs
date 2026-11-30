@@ -33,6 +33,7 @@
 )]
 
 pub mod ecapture;
+mod hdf5_min;
 pub mod loader;
 pub mod other_screening;
 pub mod ratelib;
@@ -41,12 +42,14 @@ pub mod screen;
 pub mod screen_chugunov;
 pub mod tfactors;
 pub mod types;
+pub mod user_tables;
 pub mod weak;
 
 pub use ecapture::{
-    eval_ecapnuc_rate, eval_ecapture_pair, eval_ecapture_pair_with_derivs,
-    eval_ecapture_pair_with_tables, eval_mui_coulomb,
-    eval_mui_coulomb_with_derivs, eval_vs_coulomb, eval_vs_coulomb_with_derivs,
+    coulomb_set_context, eval_ecapnuc_rate, eval_ecapture_pair,
+    eval_ecapture_pair_with_derivs, eval_ecapture_pair_with_tables,
+    eval_mui_coulomb, eval_mui_coulomb_with_derivs, eval_vs_coulomb,
+    eval_vs_coulomb_with_derivs, CoulombInfo, SpecialWeakRates,
 };
 pub use loader::{EcaptureTables, RatesCatalog, SuzukiTable, WeakTable};
 pub use other_screening::{OtherScreening, ScreenInfo, Screening};
@@ -70,7 +73,7 @@ pub use types::{
 };
 pub use weak::{
     bilinear_interp_2d, eval_suzuki_one, eval_weak_reaction_pair,
-    eval_weaklib_one,
+    eval_weak_reaction_with_table, eval_weaklib_one,
 };
 
 #[cfg(test)]

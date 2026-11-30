@@ -19,6 +19,9 @@ from flexmesa.testing import known_gaps_gate
 from . import cleaned_case_gaps
 
 _REPRESENTATIVE_TIER2_CASES = ("wd_aic",)
+# Cases whose unmodified inlists use only supported controls
+# (wd_aic: special weak rates and Coulomb options, #161).
+_STRICT_VALID_TIER2_CASES = frozenset({"wd_aic"})
 
 
 class _NovaWindObserver:
@@ -306,7 +309,11 @@ def test_upstream_tier2_test_suite_case_and_restart_reproducibility(
     copies follow declared stops or capped 2-step execution without in-library
     case overrides.
     """
-    _check_tier2_case(case_name, tmp_path)
+    _check_tier2_case(
+        case_name,
+        tmp_path,
+        strict_rejects=case_name not in _STRICT_VALID_TIER2_CASES,
+    )
 
 
 def test_upstream_irradiated_planet_runs_unmodified_with_relaxes_ported() -> (

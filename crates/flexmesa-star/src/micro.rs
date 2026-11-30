@@ -690,6 +690,19 @@ pub(crate) fn clamp_and_renormalize_xa(xa: &mut [f64]) {
 /// Returns [`StarError`] if any zone contains non-finite state or invalid
 /// composition.
 pub fn set_basic_vars(model: &mut StarModel) -> Result<(), StarError> {
+    set_basic_vars_with(model, true)
+}
+
+/// [`set_basic_vars`] with the clamp and renormalization of `xa` made
+/// optional. Upstream's `set_vars_for_solver` passes `skip_basic_vars =
+/// .true.` (`star/private/solver_support.f90:824`), so inside the solver
+/// `xa` keeps whatever sum it has (`hydro_vars.f90:744-751` runs only from
+/// `set_vars`), while the composition moments are still refreshed per cell
+/// by `do_eos_for_cell` (`star/private/micro.f90:321-324`).
+pub(crate) fn set_basic_vars_with(
+    model: &mut StarModel,
+    fix_xa: bool,
+) -> Result<(), StarError> {
     let nz = model.nz;
     let species = model.species;
     let catalog = NuclideCatalog::builtin_ref();
@@ -711,7 +724,11 @@ pub fn set_basic_vars(model: &mut StarModel) -> Result<(), StarError> {
         model.rho[k] = flexmesa_math::exp(lnd_k);
         model.t[k] = flexmesa_math::exp(lnt_k);
 
-        clamp_and_renormalize_xa(&mut model.xa[k * species..(k + 1) * species]);
+        if fix_xa {
+            clamp_and_renormalize_xa(
+                &mut model.xa[k * species..(k + 1) * species],
+            );
+        }
         let xa_k = &model.xa[k * species..(k + 1) * species];
         let comp = get_composition_info(catalog, &model.chem_id, xa_k, true)
             .map_err(|e| {

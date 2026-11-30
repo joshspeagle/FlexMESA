@@ -1621,7 +1621,12 @@ pub(crate) fn set_hydro_vars_with_skips(
         fill_reset_starting_vectors(model);
     }
     if !skips.micro {
-        MicrophysicsCache::eval_or_restore(model, skip_net, skip_net_jacobian)?;
+        MicrophysicsCache::eval_or_restore(
+            model,
+            skip_net,
+            skip_net_jacobian,
+            !skips.solver,
+        )?;
         crate::micro::latch_csound_start(model);
     }
     let nz = model.nz;

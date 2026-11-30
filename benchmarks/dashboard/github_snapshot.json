@@ -338,7 +338,13 @@
       ]
     }
   ],
-  "open_pull_requests": [],
+  "open_pull_requests": [
+    {
+      "number": 847,
+      "title": "Campaign: step caps, untested shards, setup-only retry; MESA testhub.yml counters; runtime tracker",
+      "draft": false
+    }
+  ],
   "deferred_169": [
     {
       "number": 175,
@@ -1209,7 +1215,7 @@
       "title": "[Deferred bug] binary: the implicit-wind skip reads star 2's was_in_implicit_wind_limit through a stale pointer; FlexMESA reads the accretor's",
       "state": "open",
       "kind": "upstream-bug",
-      "parity_pending": true,
+      "parity_pending": false,
       "needs_confirmation": false
     }
   ]

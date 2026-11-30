@@ -55,7 +55,7 @@
         "verified_total": 0,
         "pct_ported": 18.7,
         "pct_verified": 0.0,
-        "rust_lines": 15694,
+        "rust_lines": 15757,
         "python_jax_lines": 1244
       },
       {
@@ -1283,7 +1283,7 @@
   },
   "test_taxonomy": {
     "total_files": 358,
-    "total_tests": 2241,
+    "total_tests": 2243,
     "by_kind": {
       "oracle": {
         "files": 137
@@ -1298,7 +1298,7 @@
     "by_language": {
       "rust": {
         "files": 248,
-        "tests": 1273
+        "tests": 1275
       },
       "python": {
         "files": 110,
@@ -1411,7 +1411,7 @@
         "invariant_files": 17,
         "regression_files": 0,
         "total_files": 22,
-        "total_tests": 106,
+        "total_tests": 108,
         "mislabeled_files": 0,
         "mapped_routines": 116,
         "listed_oracle_routines": 0,
@@ -2035,7 +2035,13 @@
         ]
       }
     ],
-    "open_pull_requests": [],
+    "open_pull_requests": [
+      {
+        "number": 847,
+        "title": "Campaign: step caps, untested shards, setup-only retry; MESA testhub.yml counters; runtime tracker",
+        "draft": false
+      }
+    ],
     "deferred_169": [
       {
         "number": 175,
@@ -2906,7 +2912,7 @@
         "title": "[Deferred bug] binary: the implicit-wind skip reads star 2's was_in_implicit_wind_limit through a stale pointer; FlexMESA reads the accretor's",
         "state": "open",
         "kind": "upstream-bug",
-        "parity_pending": true,
+        "parity_pending": false,
         "needs_confirmation": false
       }
     ]
@@ -5034,6 +5040,19 @@
     {
       "date_utc": "2026-11-29",
       "commit": "dd738730",
+      "event": "main merge",
+      "engine_ported_pct": "31.1",
+      "all_verified_pct": "1.1",
+      "cases_passing": "85",
+      "rust_cov_pct": "77.0",
+      "python_cov_pct": "87.8",
+      "closed_140": "35",
+      "total_140": "56",
+      "deferred_169": "109"
+    },
+    {
+      "date_utc": "2026-11-30",
+      "commit": "e3aff512",
       "event": "main merge",
       "engine_ported_pct": "31.1",
       "all_verified_pct": "1.1",

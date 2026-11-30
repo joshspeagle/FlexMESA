@@ -1,0 +1,12 @@
+    - inlist: inlist_he_shell_ignition_header
+      runtime_minutes:  11.06
+      model_number:         1112
+      star_age:     3.9929627272860712E+08
+      num_retries:           16
+      log_rel_run_E_err:        -2.2280440183950168
+      steps:         1214
+      retries:           18
+      redos:            0
+      solver_calls_made:         1232
+      solver_calls_failed:           18
+      solver_iterations:         4416

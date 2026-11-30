@@ -1,0 +1,24 @@
+    - inlist: inlist_remove_envelope_header
+      runtime_minutes:   0.61
+      model_number:           78
+      star_age:     1.0000000000000000E+08
+      num_retries:            0
+      log_rel_run_E_err:        -3.4699070268155814
+      steps:          192
+      retries:           14
+      redos:            0
+      solver_calls_made:          206
+      solver_calls_failed:           14
+      solver_iterations:          824
+    - inlist: inlist_evolve_header
+      runtime_minutes:   0.94
+      model_number:          136
+      star_age:     1.0000000000000000E+10
+      num_retries:            0
+      log_rel_run_E_err:        -4.0399130160750616
+      steps:          136
+      retries:            0
+      redos:            0
+      solver_calls_made:          136
+      solver_calls_failed:            0
+      solver_iterations:          442

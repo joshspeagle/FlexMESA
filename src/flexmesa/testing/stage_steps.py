@@ -23,15 +23,20 @@ import dataclasses
 import json
 import math
 import pathlib
+from collections.abc import Mapping
+from typing import Any
 
 from flexmesa.testing import case_manifest
 
 __all__ = [
     "StageDelta",
+    "load_mesa_case_steps",
     "load_mesa_stage_steps",
+    "mesa_case_steps",
     "stage_deltas",
     "stage_retries_taken",
     "step_bound",
+    "step_cap",
 ]
 
 _DATA = pathlib.Path("benchmarks") / "history_harness" / "mesa_stage_steps.json"
@@ -190,3 +195,104 @@ def step_bound(mesa_steps: int, margin_abs: int, margin_frac: float) -> int:
         ``mesa_steps + max(margin_abs, ceil(margin_frac * mesa_steps))``.
     """
     return mesa_steps + max(margin_abs, math.ceil(margin_frac * mesa_steps))
+
+
+_TESTHUB = (
+    pathlib.Path("benchmarks") / "history_harness" / "mesa_testhub_26_4_1.json"
+)
+
+
+def mesa_case_steps(
+    testhub_row: Mapping[str, Any] | None,
+    stage_steps: tuple[int, ...],
+) -> int | None:
+    """Return the number of steps MESA 26.4.1 took over a whole case.
+
+    The count comes from MESA's own ``testhub.yml`` counters
+    (``mesa_testhub_26_4_1.json``): the ``steps`` (``total_steps_finished``)
+    of each inlist, summed over the inlists. Where MESA wrote several blocks
+    under one inlist line (one per astero search track, whose ``steps`` keep
+    counting, or a multi-star run's trailing copy) the largest block counts.
+    A case whose testhub file has no counters but whose single stage ended at
+    a known model number (``star/custom_colors``, a run from model 0) uses
+    that model number.
+
+    Args:
+        testhub_row: The case's row of ``mesa_testhub_26_4_1.json``, or
+            ``None``.
+        stage_steps: MESA's end-of-stage model numbers.
+
+    Returns:
+        The step count, or ``None`` when MESA has none for the case.
+    """
+    per_inlist: dict[str, int] = {}
+    order: list[str] = []
+    blocks = testhub_row.get("inlists", []) if testhub_row else []
+    for block in blocks:
+        if not block.get("complete"):
+            continue
+        name = str(block["inlist"])
+        if name not in per_inlist:
+            order.append(name)
+        per_inlist[name] = max(per_inlist.get(name, 0), int(block["steps"]))
+    total = sum(per_inlist[n] for n in order)
+    if total > 0:
+        return total
+    if len(stage_steps) == 1 and stage_steps[0] > 0:
+        return stage_steps[0]
+    return None
+
+
+def load_mesa_case_steps(
+    path: pathlib.Path | None = None,
+) -> dict[tuple[str, str], int]:
+    """Return :func:`mesa_case_steps` for every case that has a count.
+
+    Args:
+        path: Optional path of ``mesa_testhub_26_4_1.json`` (default: the
+            committed file).
+
+    Returns:
+        ``{(suite, case): steps}``; empty when the file is absent.
+    """
+    src = path or case_manifest.repo_root() / _TESTHUB
+    if not src.is_file():
+        return {}
+    rows = json.loads(src.read_text(encoding="utf-8"))["cases"]
+    stages = load_mesa_stage_steps()
+    out: dict[tuple[str, str], int] = {}
+    for label, row in rows.items():
+        suite, _, case = label.partition("/")
+        steps = mesa_case_steps(row, stages.get((suite, case), ()))
+        if steps is not None:
+            out[(suite, case)] = steps
+    return out
+
+
+def step_cap(mesa_steps: int | None, factor: float) -> int | None:
+    """Return the step count past which a run counts as a step overrun.
+
+    The harness counts the steps of the history a case is writing now, as
+    its newest model number minus its first plus one, so a stage that
+    starts from a loaded model with a high model number is not credited
+    with the models before it. Which stage is running is not known while
+    the case runs, so the cap is ``ceil(factor * S)`` with ``S`` MESA's
+    steps over the whole case (:func:`mesa_case_steps`); for a case with
+    several stages it is therefore more lenient than a per-stage cap,
+    never stricter (``DECISIONS #90``).
+
+    Args:
+        mesa_steps: MESA's step count of the case, or ``None``.
+        factor: Multiple of ``S`` allowed, greater than 1.
+
+    Returns:
+        The cap, or ``None`` when MESA has no step count for the case.
+
+    Raises:
+        ValueError: If ``factor`` is not greater than 1.
+    """
+    if not factor > 1.0:
+        raise ValueError(f"step cap factor must exceed 1, got {factor}")
+    if mesa_steps is None or mesa_steps <= 0:
+        return None
+    return math.ceil(factor * mesa_steps)

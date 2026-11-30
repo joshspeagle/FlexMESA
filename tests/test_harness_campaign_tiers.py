@@ -434,7 +434,12 @@ def test_merge_shard_payloads_combines_complete_campaign() -> None:
 
 
 def test_merge_shard_payloads_reports_missing_and_repeated_work() -> None:
-    """Missing shards and cases run twice are completeness problems."""
+    """Cases run twice, and a missing shard of unknown cases, are problems.
+
+    Without a shard plan the cases of a missing shard are unknown, so the
+    campaign is incomplete; a selected case a shard did not run is untested
+    (DECISIONS #90, tested with shard plans in test_campaign_step_cap.py).
+    """
     shards = _shard_payloads(_baseline_payload(), 3)
     missing = harness_shards.merge_shard_payloads(shards[:2])
     assert any("missing shards [3]" in p for p in missing.problems)
@@ -447,7 +452,9 @@ def test_merge_shard_payloads_reports_missing_and_repeated_work() -> None:
     dropped = copy.deepcopy(shards)
     dropped[2]["cases"].pop()
     lost = harness_shards.merge_shard_payloads(dropped)
-    assert any("selected but not executed" in p for p in lost.problems)
+    gone = shards[2]["cases"][-1]
+    assert lost.problems == ()
+    assert lost.untested == {(gone["suite"], gone["case"])}
 
 
 def test_merge_shard_payloads_rejects_mixed_settings() -> None:

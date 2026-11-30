@@ -79,11 +79,6 @@ issue = "#161"
 reason = "Strict run reaches extras_binary_finish_step in [1022] steps (MESA [888]); final values out of tolerance: star_1_mass, star_2_mass, period_days; track columns out of tolerance: star_1_mass, star_2_mass (first at step 149); MESA's recorded step count (888) is star 1's model number, while the harness compares the binary model number (Train 14 campaign; #161)."
 [[gaps]]
 suite = "astero"
-case = "example_astero"
-issue = "#162"
-reason = "Strict run reaches astero_use_first_values_samples=1_best_chi2=2.800488e0_term=chi2_search_limit2 in [734] steps (MESA [737]); every compared column is within tolerance; the after-evolve step is not ported and search-stage step accounting differs (#162) (Train 14 campaign; #162)."
-[[gaps]]
-suite = "astero"
 case = "fast_from_file"
 issue = "#162"
 reason = "Strict run reaches astero_from_file_samples=2_best_chi2=7.403041e-1_term=limit_num_chi2_too_big in [446] steps (MESA [508, 508]); every compared column is within tolerance; its l = 1, 2 modes come from the in-house solver because the nonradial JCD transform is not ported in the GYRE crate (#612); search-stage step accounting differs (#162) (Train 14 campaign; #162)."
@@ -92,11 +87,6 @@ suite = "astero"
 case = "fast_scan_grid"
 issue = "#162"
 reason = "Strict run reaches astero_scan_grid_samples=4_best_chi2=7.650287e-1_term=limit_num_chi2_too_big in [415] steps (MESA [481, 235, 579, 470]); every compared column is within tolerance; search-stage step accounting differs from MESA's (#162); pulsation mark not yet cleared (#612) (Train 14 campaign; #162)."
-[[gaps]]
-suite = "astero"
-case = "fast_simplex"
-issue = "#162"
-reason = "Strict run reaches astero_simplex_samples=6_best_chi2=4.606467e-2_term=chi2_search_limit2 in [474] steps (MESA [311, 298, 391, 499, 364, 453, 408]); every compared column is within tolerance; search-stage step accounting differs from MESA's (#162); pulsation mark not yet cleared (#612) (Train 14 campaign; #162)."
 # Declared test-level known gaps in this same single ledger (#144).
 # Every Rust #[ignore] attribute and Python @pytest.mark.{xfail,skip,skipif}
 # decorator must appear bijectively here and cite an open GitHub issue.

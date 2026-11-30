@@ -852,8 +852,6 @@ reference_status = "mesa_26_4_1"
 reference_path = "benchmarks/history_harness/reference_histories/astero/example_astero.data"
 track_reference_dir = "astero/example_astero"
 required_termination = "xtra1"
-uses_pulsation_scaffolding = true
-scaffolding_issue = "#171"
 
 [[cases]]
 suite = "astero"
@@ -890,8 +888,6 @@ reference_status = "mesa_26_4_1"
 reference_path = "thinned/astero/fast_simplex.data"
 track_reference_dir = "astero/fast_simplex"
 required_termination = "chi2_search_limit2"
-uses_pulsation_scaffolding = true
-scaffolding_issue = "#171"
 
 [[cases]]
 suite = "astero"

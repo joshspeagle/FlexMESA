@@ -1,0 +1,12 @@
+    - inlist: inlist_surface_effects_header
+      runtime_minutes:   0.04
+      model_number:          954
+      star_age:     4.6100000000000010E+09
+      num_retries:            0
+      log_rel_run_E_err:       -12.2985712474001954
+      steps:            1
+      retries:            0
+      redos:            0
+      solver_calls_made:            1
+      solver_calls_failed:            0
+      solver_iterations:            5

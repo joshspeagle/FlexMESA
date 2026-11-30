@@ -1,0 +1,12 @@
+    - inlist: inlist_wd_c_core_ignition_header
+      runtime_minutes:   8.67
+      model_number:          668
+      star_age:     5.2272408311940569E+08
+      num_retries:            9
+      log_rel_run_E_err:        -2.1117594292365935
+      steps:          673
+      retries:            4
+      redos:            0
+      solver_calls_made:          677
+      solver_calls_failed:            4
+      solver_iterations:         3544

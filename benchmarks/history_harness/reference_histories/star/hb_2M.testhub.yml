@@ -1,0 +1,16 @@
+    - inlist: inlist_hb_2M_header
+      runtime_minutes:  11.18
+      model_number:          190
+      star_age:     1.3469278737882489E+08
+      num_retries:            1
+      log_rel_run_E_err:        -6.8507719525207005
+      steps:          190
+      retries:            1
+      redos:            0
+      solver_calls_made:          191
+      solver_calls_failed:            1
+      solver_iterations:         1685
+      extra_testhub_names:
+            - 'mass_conv_core_y050'
+      extra_testhub_vals:
+            -     1.4681642197175621E-01

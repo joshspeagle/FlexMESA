@@ -1,0 +1,12 @@
+    - inlist: inlist_low_Z_header
+      runtime_minutes:   1.41
+      model_number:          574
+      star_age:     1.1821972903053137E+10
+      num_retries:            0
+      log_rel_run_E_err:       -10.3894239054490392
+      steps:          181
+      retries:            0
+      redos:            0
+      solver_calls_made:          181
+      solver_calls_failed:            0
+      solver_iterations:         1705

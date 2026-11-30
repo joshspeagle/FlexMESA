@@ -21,7 +21,6 @@ use flexmesa_star::{
 };
 
 use crate::edd_wind::eval_accreted_material_j;
-use crate::orbit::eval_rl_relative_gap;
 use crate::system::{BinaryCompanion, BinarySystem};
 use crate::system_jdot::eval_star_spin_j;
 
@@ -357,14 +356,6 @@ pub fn evaluate_binary_history_row(
     };
     let r_by_star = map_donor_acc_to_stars(sys.donor_i, [r_d_cm, r_a_cm]);
     let rl_by_star = map_donor_acc_to_stars(sys.donor_i, sys.rl);
-    // `binary_evolve.f90:367-370`: periastron relative overflow from photospheric `b% r(i)`.
-    let gap_by_star = [0_usize, 1_usize].map(|i| {
-        if rl_by_star[i] > 0.0 && 1.0 - sys.eccentricity > 0.0 {
-            eval_rl_relative_gap(r_by_star[i], rl_by_star[i], sys.eccentricity)
-        } else {
-            0.0
-        }
-    });
     let comp_mdot_by_star =
         map_donor_acc_to_stars(sys.donor_i, sys.last_mdot.component_mdot);
     let sys_tr_by_star =
@@ -438,8 +429,16 @@ pub fn evaluate_binary_history_row(
                 "rl_overflow_2" => {
                     MesaCellValue::Float((r_by_star[1] - rl_by_star[1]) / RSUN)
                 }
-                "rl_relative_overflow_1" => MesaCellValue::Float(gap_by_star[0]),
-                "rl_relative_overflow_2" => MesaCellValue::Float(gap_by_star[1]),
+                // `binary_history.f90:555-558`: the stored `b% rl_relative_gap(i)`,
+                // not a value recomputed from the current radii (they differ on
+                // the step where `binary_set_point_mass_i` turns a star into a
+                // point mass, until the next step updates the gaps).
+                "rl_relative_overflow_1" => {
+                    MesaCellValue::Float(sys.rl_relative_gap_by_star()[0])
+                }
+                "rl_relative_overflow_2" => {
+                    MesaCellValue::Float(sys.rl_relative_gap_by_star()[1])
+                }
                 // `binary_history.f90:559-574, 434`: non-rotating stars yield
                 // IEEE `+Inf` formatted as `-1e99`; point masses return `0.0`.
                 "P_rot_div_P_orb_1" => {

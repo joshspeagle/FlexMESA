@@ -1,0 +1,12 @@
+    - inlist: inlist_finish_header
+      runtime_minutes:   6.55
+      model_number:         2011
+      star_age:     3.1688087814028950E-03
+      num_retries:            0
+      log_rel_run_E_err:        -8.6443784718420211
+      steps:         2011
+      retries:            0
+      redos:            0
+      solver_calls_made:         2011
+      solver_calls_failed:            0
+      solver_iterations:         8624

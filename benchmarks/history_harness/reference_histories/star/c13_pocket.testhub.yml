@@ -1,0 +1,22 @@
+    - inlist: inlist_c13_pocket_header
+      runtime_minutes:  50.48
+      model_number:         1949
+      star_age:     1.2532795367375952E+05
+      num_retries:            2
+      log_rel_run_E_err:        -3.6929900229899775
+      steps:         1949
+      retries:            2
+      redos:            0
+      solver_calls_made:         1951
+      solver_calls_failed:            2
+      solver_iterations:        13774
+      extra_testhub_names:
+            - 'max_c13'
+            - 'mass_max_c13'
+            - 'pocket_mass_c13'
+            - 'delta_surface_c12'
+      extra_testhub_vals:
+            -     7.6242786563206974E-02
+            -     5.7990421715606566E-01
+            -     4.5081884399817666E-05
+            -     5.7073973283857022E-04

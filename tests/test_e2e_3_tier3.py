@@ -7,26 +7,22 @@ from __future__ import annotations
 
 import pathlib
 import shutil
-from typing import Any
 
 import pytest
 
 from flexmesa import star
 from flexmesa.testing import known_gaps_gate
 
-from . import cleaned_case_gaps
-
+# Each raw copy is strictly valid. `20M_z2m2_high_rotation`
+# (`use_other_alpha_mlt`) and `tzo` (`use_other_cgrav`) set a hook flag; run
+# without extras no hook is installed, so upstream's default routine runs
+# (`default_other_alpha_mlt`, `default_other_cgrav`,
+# `star/private/init.f90:615-617`), which FlexMESA reproduces.
 _REPRESENTATIVE_TIER3_CASES = (
     "high_mass",
     "20M_z2m2_high_rotation",
     "tzo",
 )
-# `20M_z2m2_high_rotation` (`use_other_alpha_mlt`) and `tzo`
-# (`use_other_cgrav`) set a hook flag whose test-side handler is not ported,
-# so their raw copies are rejected as unsupported controls (#541) and take the
-# cleaned-copy path below.
-_STRICT_VALID_TIER3_CASES = frozenset({"high_mass"})
-_HOOK_UNPORTED_TIER3_CASES = frozenset({"20M_z2m2_high_rotation", "tzo"})
 
 
 @pytest.mark.parametrize(
@@ -113,61 +109,21 @@ def test_upstream_mesa_tier3_test_suite_case_with_restart_reproducibility(
     case_name: str,
     tmp_path: pathlib.Path,
 ) -> None:
-    """Reject raw Tier 3 cases on unsupported controls; run cleaned copies."""
+    """Run raw Tier 3 cases strictly for two steps per stage with restart."""
     base = known_gaps_gate.require_mesa_test_inputs_dir()
     if base is None:
         return
     case_dir = base / "star" / "test_suite" / case_name
     assert case_dir.is_dir(), f"Upstream case directory not found: {case_dir}"
 
-    if case_name in _STRICT_VALID_TIER3_CASES:
-        raw_copy = tmp_path / "raw" / case_name
-        shutil.copytree(case_dir, raw_copy)
-        rep = star.run_test_suite_case(
-            raw_copy,
-            skip_optional=True,
-            max_steps_per_stage=2,
-            verify_restart=True,
-        )
-        assert rep["case_name"] == case_name
-        assert rep["tier"] == 0
-        assert rep["passed"] is False
-        assert rep["assertions_passed"] is True
-        assert rep["photo_restart_verified"] is True
-        assert rep["total_steps"] >= 1
-        assert rep["total_newton_iters"] >= 1
-        return
-
-    with pytest.raises(
-        ValueError,
-        match=r"(unsupported|unknown|unrecognized).*control",
-    ):
-        star.run_test_suite_case(
-            case_dir,
-            skip_optional=True,
-            max_steps_per_stage=2,
-            verify_restart=True,
-        )
-
-    clean_dir = tmp_path / case_name
-    star.copy_cleaned_case(case_dir, clean_dir, suite="star")
-
-    def run() -> dict[str, Any]:
-        return star.run_test_suite_case(
-            clean_dir,
-            skip_optional=True,
-            max_steps_per_stage=2,
-            verify_restart=True,
-            # The cleaned copy keeps the unported hook flag, so these cases
-            # run in the diagnostic mode (the flag is cleared, DECISIONS #26).
-            allow_unsupported_controls=case_name in _HOOK_UNPORTED_TIER3_CASES,
-        )
-
-    gap = cleaned_case_gaps.DECLARED_STAR_STOPS.get(case_name)
-    if gap is not None:
-        cleaned_case_gaps.assert_declared_stop(gap, run)
-        return
-    rep = run()
+    raw_copy = tmp_path / "raw" / case_name
+    shutil.copytree(case_dir, raw_copy)
+    rep = star.run_test_suite_case(
+        raw_copy,
+        skip_optional=True,
+        max_steps_per_stage=2,
+        verify_restart=True,
+    )
     assert rep["case_name"] == case_name
     assert rep["tier"] == 0
     assert rep["termination_code"] == "max_steps_cap"
@@ -175,4 +131,5 @@ def test_upstream_mesa_tier3_test_suite_case_with_restart_reproducibility(
     assert rep["assertions_passed"] is True
     assert rep["photo_restart_verified"] is True
     assert rep["total_steps"] >= 1
+    assert rep["total_newton_iters"] >= 1
     assert rep["final_teff"] > 0.0

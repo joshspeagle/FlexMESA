@@ -1,0 +1,12 @@
+    - inlist: inlist_16M_predictive_mix_header
+      runtime_minutes:   3.06
+      model_number:          387
+      star_age:     9.8970466745544970E+06
+      num_retries:            3
+      log_rel_run_E_err:        -9.6184087799718512
+      steps:          377
+      retries:            3
+      redos:            0
+      solver_calls_made:          380
+      solver_calls_failed:            3
+      solver_iterations:         2215

@@ -1,0 +1,12 @@
+    - inlist: inlist
+      runtime_minutes:   3.08
+      model_number:          548
+      star_age:     1.2512733617509712E+08
+      num_retries:            1
+      log_rel_run_E_err:        -9.1677652850488069
+      steps:          548
+      retries:            1
+      redos:            0
+      solver_calls_made:          549
+      solver_calls_failed:            1
+      solver_iterations:         3541

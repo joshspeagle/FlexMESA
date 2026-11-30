@@ -13,6 +13,7 @@ import os
 import pathlib
 import sys
 import tempfile
+import time
 from collections.abc import Callable, Mapping
 from typing import Any
 
@@ -25,6 +26,7 @@ from flexmesa.testing import (
     case_budgets,
     case_manifest,
     case_report,
+    case_timings,
     early_stop,
     harness_budgets,
     harness_runner,
@@ -681,14 +683,56 @@ def _build_harness_parser() -> argparse.ArgumentParser:
         ),
     )
     p_run.add_argument(
+        "--step-cap-factor",
+        type=_positive_float,
+        default=None,
+        metavar="F",
+        help=(
+            "Stop a case once the history it is writing records more than "
+            "ceil(F x S) steps (last minus first model number, plus one), "
+            "with S MESA's steps over the whole case from its testhub.yml, "
+            "and report it as 'fail (step overrun)', a definitive failure "
+            "(DECISIONS #90; the campaign uses F=1.5). A case with a cap has "
+            "no wall-clock limit of its own; a case without a MESA reference "
+            "gets --no-reference-timeout-sec, and any other case without a "
+            "MESA step count keeps --timeout-sec. Not combined with the "
+            "other budget options."
+        ),
+    )
+    p_run.add_argument(
+        "--no-reference-timeout-sec",
+        type=_positive_float,
+        default=1800.0,
+        help=(
+            "With --step-cap-factor, the wall-clock limit of a case without "
+            "a MESA reference (reference_status no_reference_yet): it cannot "
+            "pass, so it runs as a smoke run and is packed by this limit "
+            "(default 1800; DECISIONS #90)."
+        ),
+    )
+    p_run.add_argument(
+        "--deadline-sec",
+        type=_positive_float,
+        default=None,
+        help=(
+            "Wall-clock limit of the whole run in seconds, counted from "
+            "when its cases start. A case still running at the deadline is "
+            "stopped as 'inconclusive (timeout)', and a case not yet started "
+            "is reported 'untested', so the report is written before an "
+            "outer job limit ends the process (DECISIONS #90)."
+        ),
+    )
+    p_run.add_argument(
         "--shard",
         type=_shard_arg,
         default=None,
         metavar="I/N",
         help=(
-            "Run only shard I of N of the selected cases (1-based). Cases "
-            "whose baseline row ended on a time or memory budget are dealt "
-            "round-robin first, then the rest; merge the shard reports "
+            "Run only shard I of N of the selected cases (1-based). With "
+            "--case-budgets the cases are packed by budget; otherwise a "
+            "case whose MESA wall time (case_timings.toml) exceeds one hour "
+            "gets a shard of its own and the rest are packed longest first "
+            "by MESA wall time (DECISIONS #90). Merge the shard reports "
             "with 'flexmesa harness merge'."
         ),
     )
@@ -756,8 +800,10 @@ def _build_harness_parser() -> argparse.ArgumentParser:
         "--gate",
         action="store_true",
         help=(
-            "As for 'harness run', and also fail when the reports do not "
-            "form one complete campaign."
+            "As for 'harness run', and also fail when the reports repeat a "
+            "shard or a case. The cases of a shard that sent no report are "
+            "reported 'untested' and the gate judges the rest "
+            "(DECISIONS #90)."
         ),
     )
     p_merge.add_argument(
@@ -848,10 +894,60 @@ def _costly_keys(ns: argparse.Namespace) -> frozenset[tuple[str, str]]:
     )
 
 
+def _shard_plan(
+    ns: argparse.Namespace,
+    selected: list[case_manifest.CaseManifestEntry],
+) -> list[list[case_manifest.CaseManifestEntry]]:
+    """Return the cases of every shard of ``--shard I/N``.
+
+    With ``--case-budgets`` the cases are packed by budget. Otherwise they
+    are packed by MESA 26.4.1's wall time from ``case_timings.toml``, a case
+    over :data:`harness_shards.SOLO_SHARD_SEC` on a shard of its own
+    (``DECISIONS #90``). Without that table the cases whose baseline row
+    ended on a budget are dealt round-robin first, as before.
+
+    Raises:
+        ValueError: If the timing table is malformed or the solo cases leave
+            no shard for the others.
+    """
+    count = ns.shard[1]
+    if ns.case_budget_table:
+        return harness_shards.plan_shards(
+            selected, count, weights=ns.case_budget_table
+        )
+    timings = case_timings.default_path()
+    if timings.is_file():
+        weights = case_timings.load_mesa_wall_times(timings)
+        for e in selected:
+            # A smoke-only case runs for its smoke limit at most, so it is
+            # packed by that limit and never takes a shard of its own.
+            if _smoke_only(ns, e):
+                weights[e.key] = min(
+                    weights.get(e.key, ns.no_reference_timeout_sec),
+                    float(ns.no_reference_timeout_sec),
+                )
+        return harness_shards.plan_shards(
+            selected,
+            count,
+            weights=weights,
+            solo_sec=harness_shards.SOLO_SHARD_SEC,
+        )
+    return harness_shards.plan_shards(selected, count, _costly_keys(ns))
+
+
 def _case_timeout(
     ns: argparse.Namespace, entry: case_manifest.CaseManifestEntry
 ) -> float | None:
-    """Return the wall-clock budget of one case (``--short-budget-sec``)."""
+    """Return the wall-clock budget of one case (``--short-budget-sec``).
+
+    Under ``--step-cap-factor`` a case with a step cap has none, and a case
+    without a MESA reference gets ``--no-reference-timeout-sec``
+    (``DECISIONS #90``).
+    """
+    if _smoke_only(ns, entry):
+        return float(ns.no_reference_timeout_sec)
+    if _step_cap(ns, entry) is not None:
+        return None
     if entry.key in ns.short_budget_keys:
         return float(ns.short_budget_sec)
     table = ns.case_budget_table.get(entry.key)
@@ -866,6 +962,50 @@ def _case_timeout(
 @functools.cache
 def _mesa_stage_steps() -> dict[tuple[str, str], tuple[int, ...]]:
     return stage_steps.load_mesa_stage_steps()
+
+
+@functools.cache
+def _mesa_case_steps() -> dict[tuple[str, str], int]:
+    return stage_steps.load_mesa_case_steps()
+
+
+def _smoke_only(
+    ns: argparse.Namespace, entry: case_manifest.CaseManifestEntry
+) -> bool:
+    """Return whether a step-capped run gives this case only a smoke run.
+
+    A case without a MESA reference cannot pass, so under the step cap it
+    runs for at most ``--no-reference-timeout-sec`` and is reported as
+    ``no reference yet`` (``DECISIONS #90``).
+    """
+    return (
+        getattr(ns, "step_cap_factor", None) is not None
+        and entry.reference_status == "no_reference_yet"
+    )
+
+
+def _step_cap(
+    ns: argparse.Namespace, entry: case_manifest.CaseManifestEntry
+) -> int | None:
+    """Return the step cap of one case, or ``None`` (``DECISIONS #90``)."""
+    factor = getattr(ns, "step_cap_factor", None)
+    if factor is None or _smoke_only(ns, entry):
+        return None
+    return stage_steps.step_cap(_mesa_case_steps().get(entry.key), factor)
+
+
+def _untested_record(
+    entry: case_manifest.CaseManifestEntry,
+    gaps: dict[tuple[str, str], case_manifest.KnownGapSpec],
+    base_dir: pathlib.Path | None,
+) -> harness_runner.CaseHarnessRecord:
+    """Return the record of a case that was selected but never run."""
+    rec = harness_runner.evaluate_case_record(
+        entry, gaps, None, root_dir=base_dir
+    )
+    return dataclasses.replace(
+        rec, verdict=UNTESTED, run_status=UNTESTED, executed=False
+    )
 
 
 def _monitor_factory(
@@ -1043,6 +1183,12 @@ def _handle_table_subcommand(ns: argparse.Namespace) -> int:
     return 0
 
 
+#: Verdict and run status of a selected case that no run measured: its
+#: shard sent no report or it was not started before the deadline
+#: (``DECISIONS #90``). It is neither a pass nor a failure.
+UNTESTED = "untested"
+
+
 def _execute_one_entry(
     entry: case_manifest.CaseManifestEntry,
     gaps: dict[tuple[str, str], case_manifest.KnownGapSpec],
@@ -1060,7 +1206,17 @@ def _execute_one_entry(
     ) = None,
     monitor_interval_sec: float = harness_runner.MONITOR_INTERVAL_SEC,
     enforce_step_counts: bool = False,
+    step_cap: int | None = None,
+    deadline: float | None = None,
 ) -> harness_runner.CaseHarnessRecord:
+    if deadline is not None:
+        # The deadline (monotonic seconds) bounds the whole run: a case that
+        # starts after it is untested, one that starts before it gets the
+        # time that is left as its wall-clock limit (DECISIONS #90).
+        left = deadline - time.monotonic()
+        if left <= 0.0:
+            return _untested_record(entry, gaps, base_dir)
+        timeout_sec = left if timeout_sec is None else min(timeout_sec, left)
     case_dir = harness_runner.resolve_case_dir(
         entry.suite, entry.case, mesa_dir=mesa_dir
     )
@@ -1082,6 +1238,8 @@ def _execute_one_entry(
         max_rss_gb=max_rss_gb,
         monitor=monitor_factory(case_dir) if monitor_factory else None,
         monitor_interval_sec=monitor_interval_sec,
+        step_cap=step_cap,
+        deadline=deadline,
     )
     return harness_runner.evaluate_case_record(
         entry,
@@ -1142,6 +1300,11 @@ def _run_selected_entries(
     base_dir: pathlib.Path | None,
 ) -> list[harness_runner.CaseHarnessRecord]:
     jobs = max(1, int(ns.jobs))
+    deadline = (
+        time.monotonic() + float(ns.deadline_sec)
+        if getattr(ns, "deadline_sec", None) is not None
+        else None
+    )
     if jobs == 1:
         records: list[harness_runner.CaseHarnessRecord] = []
         for idx, entry in enumerate(selected, start=1):
@@ -1160,9 +1323,12 @@ def _run_selected_entries(
                 _monitor_factory(ns, entry),
                 ns.early_stop_interval_sec,
                 bool(ns.enforce_step_counts),
+                _step_cap(ns, entry),
+                deadline,
             )
             records.append(rec)
-            _append_progress(work_root, rec)
+            if rec.executed:
+                _append_progress(work_root, rec)
             print(
                 f"[harness] [{idx}/{len(selected)}] {rec.suite}/{rec.case}: "
                 f"verdict={rec.verdict} mode={rec.run_mode} "
@@ -1191,6 +1357,8 @@ def _run_selected_entries(
                 _monitor_factory(ns, entry),
                 ns.early_stop_interval_sec,
                 bool(ns.enforce_step_counts),
+                _step_cap(ns, entry),
+                deadline,
             ): idx
             for idx, entry in enumerate(selected)
         }
@@ -1198,7 +1366,8 @@ def _run_selected_entries(
             idx = fut_to_idx[fut]
             rec = fut.result()
             indexed_records[idx] = rec
-            _append_progress(work_root, rec)
+            if rec.executed:
+                _append_progress(work_root, rec)
             print(
                 f"[harness] [{len(indexed_records)}/{len(selected)}] "
                 f"{rec.suite}/{rec.case}: verdict={rec.verdict} "
@@ -1292,6 +1461,21 @@ def _short_budget_note(
     )
 
 
+def _untested_note(run_info: Mapping[str, Any]) -> str:
+    """Return the Markdown note naming the untested cases, or ``""``."""
+    untested = list(run_info.get("untested_cases") or ())
+    if not untested:
+        return ""
+    missing = list(run_info.get("missing_shards") or ())
+    where = f" (shards {missing} sent no report)" if missing else ""
+    labels = ", ".join(f"`{c}`" for c in untested)
+    return (
+        f"\n> Untested: {len(untested)} selected cases were not measured"
+        f"{where}; they are neither passes nor failures and keep their "
+        f"baseline rows (DECISIONS #90): {labels}.\n"
+    )
+
+
 def _report_and_gate(
     ns: argparse.Namespace,
     manifest: case_manifest.HarnessManifest,
@@ -1337,12 +1521,16 @@ def _report_and_gate(
         )
         if short_keys:
             md_text += _short_budget_note(short_keys, run_info)
+        md_text += _untested_note(run_info)
         mpath = pathlib.Path(ns.markdown_out)
         mpath.parent.mkdir(parents=True, exist_ok=True)
         mpath.write_text(md_text, encoding="utf-8")
     regressions = _baseline_regressions(ns, records, short_keys)
     payload["summary"]["regressions_vs_baseline"] = [
         r.label for r in regressions
+    ]
+    payload["summary"]["untested_cases"] = [
+        _label((r.suite, r.case)) for r in records if r.verdict == UNTESTED
     ]
     if ns.json_out:
         _write_json_file(ns.json_out, payload)
@@ -1494,10 +1682,24 @@ def _handle_merge_subcommand(ns: argparse.Namespace) -> int:
         max_steps=ns.max_steps,
         enforce_step_counts=bool(settings["enforce_step_counts"]),
     )
-    records = [r for r in all_records if (r.suite, r.case) in merged.rows]
+    records = [
+        r
+        if (r.suite, r.case) in merged.rows
+        else dataclasses.replace(r, verdict=UNTESTED, run_status=UNTESTED)
+        for r in all_records
+        if (r.suite, r.case) in merged.rows
+        or (r.suite, r.case) in merged.untested
+    ]
     run_info = dict(settings)
     run_info["shard"] = None
     run_info["merged_shards"] = len(payloads)
+    run_info["missing_shards"] = list(merged.missing_shards)
+    for key, by_shard in merged.per_shard.items():
+        run_info[key] = None
+        run_info[f"shard_{key}"] = {
+            str(i): v for i, v in sorted(by_shard.items())
+        }
+    run_info["untested_cases"] = [_label(k) for k in sorted(merged.untested)]
     run_info["short_budget_cases"] = [
         _label(k) for k in sorted(merged.short_budget_cases)
     ]
@@ -1505,6 +1707,16 @@ def _handle_merge_subcommand(ns: argparse.Namespace) -> int:
         _label(k) for k in sorted(merged.budgeted_cases)
     ]
     run_info["selected_cases"] = [_label((r.suite, r.case)) for r in records]
+    if merged.untested:
+        print(
+            f"[harness] {len(merged.untested)} cases untested"
+            + (
+                f" (shards {list(merged.missing_shards)} sent no report)"
+                if merged.missing_shards
+                else ""
+            ),
+            file=sys.stderr,
+        )
     return _report_and_gate(
         ns,
         manifest,
@@ -1581,6 +1793,24 @@ def harness_main(argv: list[str] | None = None) -> int:
             file=sys.stderr,
         )
         return 1
+    if ns.step_cap_factor is not None:
+        if ns.step_cap_factor <= 1.0:
+            print("--step-cap-factor must exceed 1", file=sys.stderr)
+            return 1
+        if (
+            ns.case_budgets is not None
+            or ns.budget_from_baseline
+            or ns.short_budget_sec is not None
+            or ns.mesa_step_factor is not None
+        ):
+            print(
+                "--step-cap-factor replaces the per-case wall-time budgets "
+                "(DECISIONS #90); it cannot be combined with --case-budgets, "
+                "--budget-from-baseline, --short-budget-sec or "
+                "--mesa-step-factor",
+                file=sys.stderr,
+            )
+            return 1
 
     print(
         f"[harness] upstream reference: "
@@ -1613,14 +1843,15 @@ def harness_main(argv: list[str] | None = None) -> int:
         except (ValueError, OSError) as exc:
             print(f"cannot read --case-budgets: {exc}", file=sys.stderr)
             return 1
+    shard_plan: list[list[str]] | None = None
     if ns.shard is not None:
-        selected = harness_shards.shard_entries(
-            selected,
-            ns.shard[0],
-            ns.shard[1],
-            _costly_keys(ns),
-            ns.case_budget_table or None,
-        )
+        try:
+            plan = _shard_plan(ns, selected)
+        except (ValueError, OSError) as exc:
+            print(f"cannot plan shards: {exc}", file=sys.stderr)
+            return 1
+        shard_plan = [[_label(e.key) for e in part] for part in plan]
+        selected = plan[ns.shard[0] - 1]
         print(
             f"[harness] shard {ns.shard[0]}/{ns.shard[1]}: "
             f"{len(selected)} cases",
@@ -1701,6 +1932,17 @@ def harness_main(argv: list[str] | None = None) -> int:
             else None
         ),
         "budgeted_cases": [_label(k) for k in sorted(ns.budgeted_keys)],
+        "step_cap_factor": ns.step_cap_factor,
+        "no_reference_timeout_sec": (
+            ns.no_reference_timeout_sec
+            if ns.step_cap_factor is not None
+            else None
+        ),
+        "deadline_sec": ns.deadline_sec,
+        "shard_plan": shard_plan,
+        "untested_cases": [
+            _label((r.suite, r.case)) for r in records if r.verdict == UNTESTED
+        ],
     }
     return _report_and_gate(
         ns,

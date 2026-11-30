@@ -1,0 +1,12 @@
+    - inlist: inlist_to_end_core_he_burn_header
+      runtime_minutes:  85.30
+      model_number:         2744
+      star_age:     1.3288501240839889E+07
+      num_retries:          293
+      log_rel_run_E_err:        -5.0564868755057715
+      steps:         2802
+      retries:          293
+      redos:            0
+      solver_calls_made:         3095
+      solver_calls_failed:          293
+      solver_iterations:        20393

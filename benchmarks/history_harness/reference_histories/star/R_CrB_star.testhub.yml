@@ -1,0 +1,12 @@
+    - inlist: inlist_R_CrB_star_header
+      runtime_minutes:   2.94
+      model_number:          167
+      star_age:     2.2546894715733524E+04
+      num_retries:            8
+      log_rel_run_E_err:        -6.9380890580208714
+      steps:          167
+      retries:            8
+      redos:            0
+      solver_calls_made:          175
+      solver_calls_failed:            8
+      solver_iterations:         1780

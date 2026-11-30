@@ -1,0 +1,12 @@
+    - inlist: inlist_wd_stable_h_burn_header
+      runtime_minutes:  15.89
+      model_number:          829
+      star_age:     4.0960497524282323E+02
+      num_retries:           28
+      log_rel_run_E_err:        -9.5268292985354304
+      steps:          924
+      retries:           22
+      redos:            0
+      solver_calls_made:          946
+      solver_calls_failed:           22
+      solver_iterations:         7487

@@ -1498,7 +1498,7 @@ pub fn do_kap(model: &mut StarModel) -> Result<(), StarError> {
             && model.aux.other_kap_get.is_none()
         {
             return Err(StarError::InvalidInput(String::from(
-                "use_other_kap = .true. requires an other_kap hook",
+                crate::other_micro_hooks::NULL_OTHER_KAP_GET_ERROR,
             )));
         }
         get_tau(model);
@@ -1521,7 +1521,7 @@ pub(crate) fn eval_kap_all_cells(
     } else if model.controls.use_other_kap && model.aux.other_kap_get.is_none()
     {
         Err(StarError::InvalidInput(String::from(
-            "use_other_kap = .true. requires an other_kap hook",
+            crate::other_micro_hooks::NULL_OTHER_KAP_GET_ERROR,
         )))
     } else {
         Ok(())
@@ -1592,7 +1592,7 @@ pub(crate) fn eval_kap_for_range(
     let other_kap = if model.controls.use_other_kap {
         Some(model.aux.other_kap_get.clone().ok_or_else(|| {
             StarError::InvalidInput(String::from(
-                "use_other_kap = .true. requires an other_kap hook",
+                crate::other_micro_hooks::NULL_OTHER_KAP_GET_ERROR,
             ))
         })?)
     } else {

@@ -340,8 +340,8 @@
   ],
   "open_pull_requests": [
     {
-      "number": 847,
-      "title": "Campaign: step caps, untested shards, setup-only retry; MESA testhub.yml counters; runtime tracker",
+      "number": 853,
+      "title": "star: make_co_wd stage 4, three upstream orderings (gradT_excess_alpha across the cut, surface P/T per equation evaluation, cell abar/zbar in atm callbacks)",
       "draft": false
     }
   ],
@@ -1216,6 +1216,22 @@
       "state": "open",
       "kind": "upstream-bug",
       "parity_pending": false,
+      "needs_confirmation": false
+    },
+    {
+      "number": 866,
+      "title": "[Deferred bug] make_pre_ccsn_13bvn: the shipped standard_after_si_burn.mod stalls part 6 under MESA 26.4.1 (skip-optional path never reaches core collapse)",
+      "state": "open",
+      "kind": "upstream-bug",
+      "parity_pending": false,
+      "needs_confirmation": false
+    },
+    {
+      "number": 870,
+      "title": "[Deferred bug] astero interpolate_ratio_r02 pairs ratio i with model_freq(0,i) and never advances i_lo",
+      "state": "open",
+      "kind": "upstream-bug",
+      "parity_pending": true,
       "needs_confirmation": false
     }
   ]

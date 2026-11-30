@@ -1,0 +1,12 @@
+    - inlist: inlist
+      runtime_minutes:   0.73
+      model_number:          231
+      star_age:     3.7066562961716418E+09
+      num_retries:            0
+      log_rel_run_E_err:       -10.0727729511082913
+      steps:          232
+      retries:            0
+      redos:            0
+      solver_calls_made:          232
+      solver_calls_failed:            0
+      solver_iterations:          906

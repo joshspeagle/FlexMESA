@@ -1,0 +1,12 @@
+    - inlist: inlist_high_rot_darkening_header
+      runtime_minutes:   2.74
+      model_number:          188
+      star_age:     3.5933960923276883E+08
+      num_retries:            0
+      log_rel_run_E_err:       -10.1082556249999769
+      steps:          339
+      retries:            0
+      redos:            0
+      solver_calls_made:          549
+      solver_calls_failed:            0
+      solver_iterations:         3748

@@ -1,0 +1,12 @@
+    - inlist: inlist_timing_header
+      runtime_minutes:   0.20
+      model_number:           50
+      star_age:     8.6509478362945354E+08
+      num_retries:            0
+      log_rel_run_E_err:       -10.8553324000243929
+      steps:           50
+      retries:            0
+      redos:            0
+      solver_calls_made:           50
+      solver_calls_failed:            0
+      solver_iterations:          354

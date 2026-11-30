@@ -1,0 +1,12 @@
+    - inlist: inlist_hot_cool_wind_header
+      runtime_minutes:   8.20
+      model_number:          570
+      star_age:     5.1557428627600327E+07
+      num_retries:           28
+      log_rel_run_E_err:        -8.0239754577844042
+      steps:          570
+      retries:           28
+      redos:            0
+      solver_calls_made:          598
+      solver_calls_failed:           28
+      solver_iterations:         4362

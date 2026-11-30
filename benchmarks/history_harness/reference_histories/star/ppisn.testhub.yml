@@ -1,0 +1,12 @@
+    - inlist: inlist_pulses_header
+      runtime_minutes:  69.99
+      model_number:         4613
+      star_age:     2.8767736652903626E+05
+      num_retries:          214
+      log_rel_run_E_err:        -7.4347470330023313
+      steps:         3815
+      retries:          206
+      redos:            0
+      solver_calls_made:         4021
+      solver_calls_failed:          206
+      solver_iterations:        19727

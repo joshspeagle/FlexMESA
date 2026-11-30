@@ -1,0 +1,36 @@
+    - inlist: inlist_tams_header
+      runtime_minutes:   0.97
+      model_number:          933
+      star_age:     1.4780745219752673E+07
+      num_retries:            0
+      log_rel_run_E_err:       -10.5125754182933999
+      steps:          123
+      retries:            0
+      redos:            0
+      solver_calls_made:          123
+      solver_calls_failed:            0
+      solver_iterations:         1067
+    - inlist: inlist_remove_center_header
+      runtime_minutes:   0.00
+      model_number:          934
+      star_age:     1.4780955801776776E+07
+      num_retries:            0
+      log_rel_run_E_err:        -8.0489732395991904
+      steps:            1
+      retries:            0
+      redos:            0
+      solver_calls_made:            1
+      solver_calls_failed:            0
+      solver_iterations:           10
+    - inlist: inlist_pulse_header
+      runtime_minutes:   0.03
+      model_number:          939
+      star_age:     1.4782836282405470E+07
+      num_retries:            0
+      log_rel_run_E_err:        -8.0489343293847817
+      steps:            5
+      retries:            0
+      redos:            0
+      solver_calls_made:            5
+      solver_calls_failed:            0
+      solver_iterations:           50

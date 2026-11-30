@@ -878,6 +878,8 @@ reference_status = "mesa_26_4_1"
 reference_path = "thinned/astero/fast_scan_grid.data"
 track_reference_dir = "astero/fast_scan_grid"
 required_termination = "limit_num_chi2_too_big"
+uses_pulsation_scaffolding = true
+scaffolding_issue = "#171"
 
 [[cases]]
 suite = "astero"

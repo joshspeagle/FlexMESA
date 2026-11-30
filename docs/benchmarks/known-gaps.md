@@ -11,13 +11,13 @@ Instead of capping steps or loosening checks to force passing runs, unfinished o
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | `star` | 90 | 87 | 3 | 79 | 11 | 82 | 13 | 74 |
 | `binary` | 8 | 8 | 0 | 8 | 0 | 8 | 1 | 7 |
-| `astero` | 8 | 8 | 0 | 8 | 0 | 8 | 0 | 7 |
-| **Total** | **106** | **103** | **3** | **95** | **11** | **98** | **14** | **88** |
+| `astero` | 8 | 8 | 0 | 8 | 0 | 8 | 0 | 6 |
+| **Total** | **106** | **103** | **3** | **95** | **11** | **98** | **14** | **87** |
 
 `Strict-Validated` counts cases whose unmodified inlists pass strict control validation (`#147`). `Diagnostic Runs` counts cases that strict validation rejects and that were rerun with the unsupported controls ignored; their numbers show where the engine stands and can never count as a pass (`DECISIONS #26`). `Reach Upstream Term` counts runs of either kind.
 
 - **Undeclared Failures**: `0`
-- **Within Numeric Tolerance While Governed as Gaps**: `2` cases (`star/pisn` ([#161](https://github.com/joshspeagle/FlexMESA/issues/161)), `astero/fast_from_file` ([#162](https://github.com/joshspeagle/FlexMESA/issues/162))) meet numeric tolerances while remaining declared gaps under active tracking issues.
+- **Within Numeric Tolerance While Governed as Gaps**: `3` cases (`star/pisn` ([#161](https://github.com/joshspeagle/FlexMESA/issues/161)), `astero/fast_from_file` ([#162](https://github.com/joshspeagle/FlexMESA/issues/162)), `astero/fast_scan_grid` ([#162](https://github.com/joshspeagle/FlexMESA/issues/162))) meet numeric tolerances while remaining declared gaps under active tracking issues.
 
 ## Cases Without a Stored `26.4.1` Reference (`no_reference_yet`)
 
@@ -146,7 +146,7 @@ from flexmesa.testing import case_manifest
 manifest = case_manifest.load_case_manifest()
 gaps = case_manifest.load_known_gaps()
 assert len(manifest.cases) == 106
-assert len(gaps) == 15
+assert len(gaps) == 16
 no_ref = [
     c.case for c in manifest.cases
     if c.reference_status == "no_reference_yet"

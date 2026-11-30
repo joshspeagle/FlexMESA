@@ -82,6 +82,11 @@ suite = "astero"
 case = "fast_from_file"
 issue = "#162"
 reason = "Strict run reaches astero_from_file_samples=2_best_chi2=7.403041e-1_term=limit_num_chi2_too_big in [446] steps (MESA [508, 508]); every compared column is within tolerance; its l = 1, 2 modes come from the in-house solver because the nonradial JCD transform is not ported in the GYRE crate (#612); search-stage step accounting differs (#162) (Train 14 campaign; #162)."
+[[gaps]]
+suite = "astero"
+case = "fast_scan_grid"
+issue = "#162"
+reason = "Strict run reaches astero_scan_grid_samples=4_best_chi2=7.650287e-1_term=limit_num_chi2_too_big in [415] steps (MESA [481, 235, 579, 470]); every compared column is within tolerance; search-stage step accounting differs from MESA's (#162); pulsation mark not yet cleared (#612) (Train 14 campaign; #162)."
 # Declared test-level known gaps in this same single ledger (#144).
 # Every Rust #[ignore] attribute and Python @pytest.mark.{xfail,skip,skipif}
 # decorator must appear bijectively here and cite an open GitHub issue.

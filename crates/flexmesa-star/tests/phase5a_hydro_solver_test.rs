@@ -184,7 +184,13 @@ fn freeze_microphysics_tangents(m: &mut StarModel) {
     for d in m.eos_d_dlnd.iter_mut().chain(m.eos_d_dlnt.iter_mut()) {
         d.fill(0.0);
     }
+    // The equations re-evaluate the surface P/T on every assembly
+    // (`star/private/hydro_eqns.f90:770, 838`), and its `lnd`/`lnT` partials
+    // come from the cell-1 opacity tangents, so those are frozen with the
+    // opacity value they belong to.
     for buf in [
+        &mut m.d_opacity_dlnd,
+        &mut m.d_opacity_dlnt,
         &mut m.d_epsnuc_dlnd,
         &mut m.d_epsnuc_dlnt,
         &mut m.d_epsnuc_dx,

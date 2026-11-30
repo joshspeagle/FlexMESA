@@ -345,18 +345,8 @@
       "draft": false
     },
     {
-      "number": 854,
-      "title": "star: run upstream's default other_cgrav/other_alpha_mlt; use_other_screening without a hook has no effect",
-      "draft": false
-    },
-    {
-      "number": 855,
-      "title": "star/binary: double_bh's output-only history columns follow upstream (rotational_mdot_boost, mass_conv_core, rl_relative_overflow)",
-      "draft": false
-    },
-    {
       "number": 864,
-      "title": "astero: clear the ADIPLS scaffolding mark on example_astero, fast_scan_grid, fast_simplex (live-run bit-identical)",
+      "title": "astero: clear the ADIPLS scaffolding mark on example_astero and fast_simplex (live-run bit-identical)",
       "draft": false
     }
   ],
@@ -1239,6 +1229,14 @@
       "state": "open",
       "kind": "upstream-bug",
       "parity_pending": false,
+      "needs_confirmation": false
+    },
+    {
+      "number": 870,
+      "title": "[Deferred bug] astero interpolate_ratio_r02 pairs ratio i with model_freq(0,i) and never advances i_lo",
+      "state": "open",
+      "kind": "upstream-bug",
+      "parity_pending": true,
       "needs_confirmation": false
     }
   ]

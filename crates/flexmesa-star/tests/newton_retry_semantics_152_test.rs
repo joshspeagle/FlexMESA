@@ -367,12 +367,15 @@ fn test_check1_chem_clears_the_zones_bad_number_error_as_upstream_900() {
         panic!("expected ConvergenceFailure");
     };
     assert!(msg.contains("bad num for lnd at zone 5"), "got: {msg}");
-    if let Err(StarError::ConvergenceFailure(msg)) = bad_lnd_in_zone_5(true) {
-        assert!(
-            !msg.contains("bad num for lnd") && !msg.contains("bad num for rho"),
-            "check1_chem must clear the zone's bad-number error, got: {msg}"
-        );
-    }
+    // The cleared NaN reaches `edit_lnR`, whose non-positive-volume error is
+    // an existing departure (#901), not the zone's bad-number error.
+    let with = bad_lnd_in_zone_5(true).expect_err("edit_lnR fails");
+    let msg = format!("{with:?}");
+    assert!(
+        !msg.contains("bad num for lnd") && !msg.contains("bad num for rho"),
+        "check1_chem must clear the zone's bad-number error, got: {msg}"
+    );
+    assert!(msg.contains("non-positive volume"), "got: {msg}");
 }
 
 #[test]

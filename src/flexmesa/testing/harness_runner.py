@@ -155,8 +155,9 @@ def resolve_case_dir(
         directory path is returned as given.
 
     Raises:
-        FileNotFoundError: If the target case directory does not exist, or a
-            declared regenerated input is missing.
+        FileNotFoundError: If the target case directory does not exist, the
+            case manifest is not found, or a declared regenerated input is
+            missing.
         ValueError: If a regenerated input's SHA-256 differs from the
             manifest.
     """
@@ -172,7 +173,14 @@ def resolve_case_dir(
     target = target.resolve()
     manifest_path = case_manifest.default_manifest_path()
     if not manifest_path.is_file():
-        return target
+        # Without the manifest nothing says whether the case replaces a
+        # shipped input (DECISIONS #93), so the shipped directory is not a
+        # safe answer.
+        raise FileNotFoundError(
+            f"case manifest not found at {manifest_path}: cannot tell "
+            f"whether {suite}/{case_or_path} declares regenerated inputs; "
+            "run from a FlexMESA checkout or pass the case directory path"
+        )
     entry = (
         case_manifest.load_case_manifest(manifest_path)
         .by_key()

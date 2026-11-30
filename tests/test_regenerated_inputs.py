@@ -5,10 +5,11 @@ from __future__ import annotations
 
 import hashlib
 import pathlib
+import tempfile
 
 import pytest
 
-from flexmesa.testing import case_manifest, regenerated_inputs
+from flexmesa.testing import case_manifest, harness_runner, regenerated_inputs
 
 _SHA_A = "a" * 64
 
@@ -154,3 +155,49 @@ def test_committed_regenerated_models_match_the_manifest() -> None:
     for _, rep in declared:
         got = hashlib.sha256((root / rep.path).read_bytes()).hexdigest()
         assert got == rep.sha256
+
+
+def _inputs_root(tmp_path: pathlib.Path, case: str) -> pathlib.Path:
+    root = tmp_path / "inputs"
+    cdir = root / "star" / "test_suite" / case
+    cdir.mkdir(parents=True)
+    (cdir / "rn").write_text("#!/bin/bash\n", encoding="utf-8")
+    (cdir / "standard_after_si_burn.mod").write_text(
+        "shipped\n", encoding="utf-8"
+    )
+    return root
+
+
+def test_case_name_without_a_manifest_fails_loudly(
+    tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = _inputs_root(tmp_path, "make_pre_ccsn_13bvn")
+    monkeypatch.setattr(
+        case_manifest,
+        "default_manifest_path",
+        lambda: tmp_path / "absent" / "case_manifest.toml",
+    )
+    with pytest.raises(FileNotFoundError, match="case manifest not found"):
+        harness_runner.resolve_case_dir(
+            "star", "make_pre_ccsn_13bvn", mesa_dir=root
+        )
+
+
+def test_case_name_with_regenerated_inputs_resolves_to_the_staged_copy(
+    tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = _inputs_root(tmp_path, "make_pre_ccsn_13bvn")
+    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path / "tmp"))
+    (tmp_path / "tmp").mkdir()
+    entry = case_manifest.load_case_manifest().by_key()[
+        ("star", "make_pre_ccsn_13bvn")
+    ]
+    (rep,) = entry.regenerated_inputs
+    staged = harness_runner.resolve_case_dir(
+        "star", "make_pre_ccsn_13bvn", mesa_dir=root
+    )
+    assert staged.is_relative_to(tmp_path / "tmp")
+    got = (staged / rep.file).read_bytes()
+    assert hashlib.sha256(got).hexdigest() == rep.sha256
+    shipped = root / "star" / "test_suite" / "make_pre_ccsn_13bvn" / rep.file
+    assert shipped.read_text(encoding="utf-8") == "shipped\n"

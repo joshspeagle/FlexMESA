@@ -107,7 +107,12 @@ impl RelaxEntropyTarget {
             model.aux.extra_heat[k] = (1.0
                 - flexmesa_math::exp(model.ln_s[k]) / vals[k])
                 * flexmesa_math::exp(model.ln_e[k]);
-            model.aux.extra_heat[k] /= timescale * SECYER;
+            // `extra_heat` is an `auto_diff_real_star_order1`, and its
+            // division by a real is `div_self_real`, which multiplies by
+            // `powm1(y) = 1/y`
+            // (`auto_diff/private/auto_diff_real_star_order1_module.f90:1077-1085`,
+            // `math/private/math_pown.f90:64-71`), not a true division.
+            model.aux.extra_heat[k] *= 1.0 / (timescale * SECYER);
         }
         Ok(())
     }
@@ -405,6 +410,72 @@ mod tests {
             assert!(
                 (got - want).abs() <= 1.0e-12 * want.abs(),
                 "k={k}: {got} vs {want}"
+            );
+        }
+    }
+
+    /// `entropy_relax_other_energy` divides the auto-differentiated
+    /// `s% extra_heat(k)` by `timescale_for_relax_entropy*secyer`
+    /// (`star/private/relax.f90:943`; `extra_heat` is an
+    /// `auto_diff_real_star_order1`, `star_data_step_work.inc:286`). That
+    /// division is `div_self_real`, which forms `q0 = powm1(y)` and sets
+    /// `val = q0*x%val` and `d1Array = q0*x%d1Array`
+    /// (`auto_diff/private/auto_diff_real_star_order1_module.f90:1077-1085`),
+    /// with `powm1_(x) = 1.0_dp / x` (`math/private/math_pown.f90:64-71`).
+    /// The value is therefore `x * (1/y)`, which differs from `x / y` by one
+    /// ulp for some inputs; the partials, zero after the real assignment of
+    /// `relax.f90:942`, stay `q0 * 0 = +0`.
+    #[test]
+    fn other_energy_multiplies_by_reciprocal_timescale_bit_for_bit() {
+        let (mut model, target) = zams_and_scaled_target(1.02);
+        let vals = target.at_cell_centers(&model).expect("target at cells");
+        // `( 1d0 - exp(s%lnS(k))/vals(k) ) * exp(s%lnE(k))` (`relax.f90:942`).
+        let x: Vec<f64> = (0..model.nz)
+            .map(|k| {
+                (1.0 - flexmesa_math::exp(model.ln_s[k]) / vals[k])
+                    * flexmesa_math::exp(model.ln_e[k])
+            })
+            .collect();
+        // Pick the first timescale for which `x/y` and `x*(1/y)` differ in
+        // at least one cell, so the bit comparison below cannot pass with
+        // either formula.
+        let timescale = [3.0e-7, 1.0e-9, 0.3, 7.0, 1.0e3]
+            .into_iter()
+            .find(|&tau| {
+                let y = tau * SECYER;
+                x.iter()
+                    .any(|&xk| (xk / y).to_bits() != (xk * (1.0 / y)).to_bits())
+            })
+            .expect("some timescale should separate x/y from x*(1/y)");
+        model.job.timescale_for_relax_entropy = timescale;
+        // Stale partials, so the zero check below is not vacuous.
+        model.aux.d_extra_heat_dlnd = vec![1.0; model.nz];
+        model.aux.d_extra_heat_dlnt = vec![1.0; model.nz];
+        target.apply_other_energy(&mut model).unwrap();
+        assert_eq!(model.aux.extra_heat.len(), model.nz);
+        let q0 = 1.0 / (timescale * SECYER);
+        let n_differ = x
+            .iter()
+            .filter(|&&xk| {
+                (xk / (timescale * SECYER)).to_bits() != (xk * q0).to_bits()
+            })
+            .count();
+        assert!(n_differ > 0, "no cell separates x/y from x*(1/y)");
+        for k in 0..model.nz {
+            assert_eq!(
+                model.aux.extra_heat[k].to_bits(),
+                (q0 * x[k]).to_bits(),
+                "k={k}: extra_heat {} vs q0*x {}",
+                model.aux.extra_heat[k],
+                q0 * x[k]
+            );
+            assert_eq!(
+                model.aux.d_extra_heat_dlnd[k].to_bits(),
+                (q0 * 0.0).to_bits()
+            );
+            assert_eq!(
+                model.aux.d_extra_heat_dlnt[k].to_bits(),
+                (q0 * 0.0).to_bits()
             );
         }
     }

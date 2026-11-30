@@ -569,7 +569,7 @@ impl AsteroAdipls {
                 growth_rate: m.growth_rate,
             })
             .collect();
-        pulse_tap_write(model.model_number, store_for_adipls, &modes);
+        pulse_tap_write("adipls", model.model_number, store_for_adipls, &modes);
         modes.sort_by(|a, b| a.cyclic_freq.total_cmp(&b.cyclic_freq));
         Ok(modes)
     }
@@ -578,23 +578,35 @@ impl AsteroAdipls {
 /// Number of ADIPLS evaluations recorded by [`pulse_tap_write`].
 static PULSE_TAP_EVAL: AtomicUsize = AtomicUsize::new(0);
 
-/// Opt-in, write-only record of every mode ADIPLS returns, in the column
-/// names of the MESA 26.4.1 pulse tap (`scripts/mesa_reference/
-/// pulse_tap_adipls.f90`, `pulse_tap/modes.tsv`), so a FlexMESA run's ADIPLS
-/// calls can be compared with MESA's call by call
+/// Start a new [`pulse_tap_write`] evaluation (a model handed to GYRE).
+pub(crate) fn pulse_tap_begin_eval() {
+    PULSE_TAP_EVAL.fetch_add(1, Ordering::SeqCst);
+}
+
+/// Opt-in, write-only record of every mode ADIPLS or GYRE returns to the
+/// astero driver, in the column names of the MESA 26.4.1 pulse tap
+/// (`scripts/mesa_reference/pulse_tap_adipls.f90`, `pulse_tap_gyre.f90`,
+/// `pulse_tap/modes.tsv`), so a FlexMESA run's oscillation calls can be
+/// compared with MESA's call by call
 /// (`benchmarks/fortran_mesa/gyre_pulse_data/compare_pulse_live_run.py`).
 ///
 /// Disabled unless the environment variable `FLEXMESA_PULSE_TAP` names a
 /// directory; rows are appended to `modes.tsv` there. Modes are written in
-/// the order ADIPLS stores them, before the sort by frequency. A new
-/// evaluation starts whenever a model is stored for ADIPLS (`eval_id`
-/// counts stored models; MESA's tap starts one when the model passed to
-/// `adipls` changes). Floating-point values are the lower-case hexadecimal of
+/// the order the code stores them (for ADIPLS, before the sort by
+/// frequency), with `code` set to `adipls` or `gyre`. A new evaluation starts
+/// whenever a model is stored for ADIPLS or handed to GYRE
+/// ([`pulse_tap_begin_eval`]); MESA's tap starts one when the model passed
+/// to `adipls` changes, or at each GYRE `set_model`. Floating-point values are the lower-case hexadecimal of
 /// their binary64 bits, as in MESA's `*_bits` columns. The tap only reads the
 /// results: it changes no value, branch or order of arithmetic, and a write
 /// error is ignored (a lost row shows as a one-sided call in the comparison).
 /// The evaluation counter is process-wide, so one run per process.
-fn pulse_tap_write(model_number: usize, stored: bool, modes: &[OscResult]) {
+pub(crate) fn pulse_tap_write(
+    code: &str,
+    model_number: usize,
+    stored: bool,
+    modes: &[OscResult],
+) {
     let Some(dir) = std::env::var_os("FLEXMESA_PULSE_TAP") else {
         return;
     };
@@ -614,7 +626,7 @@ fn pulse_tap_write(model_number: usize, stored: bool, modes: &[OscResult]) {
     for m in modes {
         let _ = writeln!(
             text,
-            "adipls\t{eval_id}\t{model_number}\t{}\t{}\t{}\t0x{:016x}\t\
+            "{code}\t{eval_id}\t{model_number}\t{}\t{}\t{}\t0x{:016x}\t\
              0x{:016x}\t0x{:016x}",
             m.el,
             m.em,

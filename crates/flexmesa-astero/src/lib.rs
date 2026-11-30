@@ -280,7 +280,13 @@ mod tests {
         }
 
         let mid_f = 0.5 * (l0_freqs[1] + l0_freqs[2]);
-        let r02_interp = interpolate_ratio_r02(mid_f, &l0_freqs, &r02);
+        let r02_interp = interpolate_ratio_r02(
+            mid_f,
+            &l0_freqs,
+            &r02,
+            &sig_r02,
+            l0_freqs.len(),
+        );
         assert!((r02_interp - 9.0 / 135.0).abs() < 1.0e-12);
         let r010_interp = interpolate_ratio_r010(mid_f, &l0_freqs[1..], &r02);
         assert!((r010_interp - 9.0 / 135.0).abs() < 1.0e-12);

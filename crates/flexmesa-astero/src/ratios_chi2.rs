@@ -390,7 +390,12 @@ pub fn eval_r02_obs_with_indices(
 
 /// Computes model $r_{02}$ ratios reusing fixed `i2_for_r02` pairings from
 /// observations (`init = .false.` in `get_r02_frequency_ratios`,
-/// `astero_support.f90:466-475`).
+/// `astero_support.f90:435,465-475`).
+///
+/// Both returned vectors have one entry per ratio index `i = 1..ratios_n`
+/// (`len = obs.i2_for_r02.len()`), as upstream's `r02(:)`: an entry upstream
+/// skips (`sigmas_r02(i) == 0` or `i2_for_r02(i) == 0`) stays NaN, as after
+/// upstream's `fill_with_NaNs(r02)`.
 #[must_use]
 pub fn eval_r02_model_with_indices(
     l0_freqs: &[f64],
@@ -401,8 +406,8 @@ pub fn eval_r02_model_with_indices(
     obs: &FrequencyRatiosR02Obs,
 ) -> (Vec<f64>, Vec<f64>) {
     let n = obs.i2_for_r02.len();
-    let mut r02 = Vec::with_capacity(n);
-    let mut r02_freqs = Vec::with_capacity(n);
+    let mut r02 = vec![f64::NAN; n];
+    let mut r02_freqs = vec![f64::NAN; n];
     for (k, &j_opt) in obs.i2_for_r02.iter().enumerate() {
         let i = k + 1;
         let (i0, i1) = (l0_first + i, l1_first + i);
@@ -415,9 +420,10 @@ pub fn eval_r02_model_with_indices(
         if i0 >= l0_freqs.len() || i1 >= l1_freqs.len() || j >= l2_freqs.len() {
             continue;
         }
+        let d02 = l0_freqs[i0] - l2_freqs[j];
         let dnu = l1_freqs[i1] - l1_freqs[i1 - 1];
-        r02.push((l0_freqs[i0] - l2_freqs[j]) / dnu);
-        r02_freqs.push(l0_freqs[i0]);
+        r02[k] = d02 / dnu;
+        r02_freqs[k] = l0_freqs[i0];
     }
     (r02, r02_freqs)
 }
@@ -529,25 +535,62 @@ pub fn interpolate_ratio_r010(
     0.0
 }
 
-/// Linearly interpolates a model $r_{02}$ frequency separation ratio at target
-/// frequency `freq` using radial frequencies `l0_freqs` corresponding to
-/// `r02_vals` (`interpolate_ratio_r02` in `astero_support.f90:523-550`).
+/// Model $r_{02}$ at target frequency `freq`, a line-by-line port of
+/// upstream `interpolate_ratio_r02` (`astero/private/astero_support.f90:520-550`).
+///
+/// Upstream's indexing is kept as it is (deferred upstream bug #870):
+/// entry `i` (1-based, `i = 1..nl0`) pairs the radial frequency
+/// `model_freqs(i)` with the ratio `model_ratios(i)` and is skipped when
+/// `sigmas_r02(i) == 0`; the lower end `i_lo` stays at the first unskipped
+/// entry, so past the second entry the routine interpolates between that
+/// first entry and the current one rather than between neighbours.
+///
+/// Args:
+///     freq: Target frequency ($\mu\mathrm{Hz}$).
+///     model_freqs: Model radial frequencies `model_freq(0,:)`, uncorrected
+///         ($\mu\mathrm{Hz}$, `len >= nl0`).
+///     model_ratios: Model ratios `model_ratios_r02(i)` (`len = ratios_n`).
+///     sigmas_r02: Observed ratio sigmas (`len = ratios_n`); entries past
+///         `ratios_n` are 0, as upstream's `sigmas_r02 = 0d0`.
+///     nl0: Number of radial targets `nl(0)`.
 #[must_use]
 pub fn interpolate_ratio_r02(
     freq: f64,
-    l0_freqs: &[f64],
-    r02_vals: &[f64],
+    model_freqs: &[f64],
+    model_ratios: &[f64],
+    sigmas_r02: &[f64],
+    nl0: usize,
 ) -> f64 {
-    if l0_freqs.is_empty() || r02_vals.is_empty() {
+    let sig = |i: usize| sigmas_r02.get(i - 1).copied().unwrap_or(0.0);
+    let mut i_lo = 0usize;
+    for i in 1..=nl0 {
+        if sig(i) == 0.0 {
+            continue;
+        }
+        i_lo = i;
+        break;
+    }
+    if i_lo == 0 {
         return 0.0;
     }
-    if l0_freqs.len() > r02_vals.len() {
-        let n = r02_vals.len().min(l0_freqs.len() - 1);
-        interpolate_ratio_r010(freq, &l0_freqs[1..=n], &r02_vals[..n])
-    } else {
-        let n = r02_vals.len().min(l0_freqs.len());
-        interpolate_ratio_r010(freq, &l0_freqs[..n], &r02_vals[..n])
+    if freq <= model_freqs[i_lo - 1] {
+        return model_ratios[i_lo - 1];
     }
+    let mut i_hi = i_lo;
+    for i in i_lo + 1..=nl0 {
+        if sig(i) == 0.0 {
+            continue;
+        }
+        i_hi = i;
+        if freq > model_freqs[i - 1] {
+            continue;
+        }
+        let alfa = (freq - model_freqs[i_lo - 1])
+            / (model_freqs[i_hi - 1] - model_freqs[i_lo - 1]);
+        let beta = 1.0 - alfa;
+        return alfa * model_ratios[i_hi - 1] + beta * model_ratios[i_lo - 1];
+    }
+    model_ratios[i_hi - 1]
 }
 
 /// Weights and normalization controls for `eval_astero_chi2`

@@ -191,13 +191,32 @@ fn test_unit_other_screening_replaces_chugunov_in_do_net() {
     );
 }
 
+/// With no hook upstream's `other_screening` stays `null()`
+/// (`star_data/public/star_data_procedures.inc:121-122`), so the pointer
+/// `net.f90:79-82` passes on is not associated (`rates_lib.f90:632`) and the
+/// configured `screening_mode` runs: bit-identical to the flag off.
 #[test]
-fn test_use_other_screening_without_hook_is_an_explicit_error() {
-    let mut m = zams_1msun();
-    m.controls.use_other_screening = true;
-    let err = set_hydro_vars(&mut m, false, false)
-        .expect_err("use_other_screening without a hook must fail");
-    assert!(err.to_string().contains("use_other_screening"), "{err}");
+fn test_use_other_screening_without_hook_is_bit_identical_to_flag_off() {
+    let mut m_off = zams_1msun();
+    let mut m_on = m_off.clone();
+    set_hydro_vars(&mut m_off, false, false).expect("flag off");
+    assert!(m_off.eps_nuc.iter().any(|&e| e != 0.0), "burning model");
+    m_on.controls.use_other_screening = true;
+    assert!(m_on.aux.other_screening.is_none());
+    set_hydro_vars(&mut m_on, false, false).expect("flag on, no hook");
+    let bits = |v: &[f64]| v.iter().map(|x| x.to_bits()).collect::<Vec<_>>();
+    assert_eq!(bits(&m_on.eps_nuc), bits(&m_off.eps_nuc), "eps_nuc");
+    assert_eq!(
+        bits(&m_on.d_epsnuc_dlnd),
+        bits(&m_off.d_epsnuc_dlnd),
+        "d_epsnuc_dlnd"
+    );
+    assert_eq!(
+        bits(&m_on.d_epsnuc_dlnt),
+        bits(&m_off.d_epsnuc_dlnt),
+        "d_epsnuc_dlnt"
+    );
+    assert_eq!(bits(&m_on.dxdt_nuc), bits(&m_off.dxdt_nuc), "dxdt_nuc");
 }
 
 /// Screening factor depending on the pair and the context, with a

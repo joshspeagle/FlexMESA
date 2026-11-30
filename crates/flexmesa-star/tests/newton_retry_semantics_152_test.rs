@@ -320,6 +320,7 @@ fn test_failed_zone_does_not_hide_a_later_zones_negative_abundance() {
     dx[k * nvar + m.layout.chem_var_index(0)] = -shift;
     dx[k * nvar + m.layout.chem_var_index(1)] = shift;
 
+    assert!(!m.why_tlim_neg_x, "neg_X starts unset");
     let err = set_vars_for_solver(&mut m, true, &xh_start, &mut dx)
         .expect_err("both zones fail");
     let StarError::ConvergenceFailure(msg) = err else {
@@ -330,6 +331,48 @@ fn test_failed_zone_does_not_hide_a_later_zones_negative_abundance() {
         "the first failure by zone is reported, got: {msg}"
     );
     assert!(m.why_tlim_neg_x, "zone 5's negative abundance must set neg_X");
+}
+
+/// A zone's bad-number error with valid abundances, solved with and
+/// without chemistry.
+fn bad_lnd_in_zone_5(include_chem: bool) -> Result<(), StarError> {
+    let mut m = load_zams_model(
+        StarControls {
+            initial_mass: 1.0,
+            zbase: 0.02,
+            ..StarControls::default()
+        },
+        StarJobControls::default(),
+    )
+    .expect("zams");
+    m.doing_first_model_of_run = false;
+    set_hydro_vars(&mut m, false, false).expect("hydro");
+    m.save_start_values().expect("start");
+    m.pack_xh();
+    let xh_start = m.xh.clone();
+    let nvar = m.layout.nvar(include_chem);
+    let mut dx = vec![0.0; m.nz * nvar];
+    dx[5 * nvar + m.layout.i_lnd] = f64::NAN;
+    set_vars_for_solver(&mut m, include_chem, &xh_start, &mut dx)
+}
+
+#[test]
+fn test_check1_chem_clears_the_zones_bad_number_error_as_upstream_900() {
+    // Upstream `check1_chem` declares `ierr` `intent(out)` and starts with
+    // `ierr = 0` (`solver_support.f90:1374-1376, 1399`, deferred #900): with
+    // chemistry solved, a zone whose abundances pass returns no error for its
+    // bad lnd. Without chemistry the bad number fails the call.
+    let without = bad_lnd_in_zone_5(false).expect_err("bad lnd fails");
+    let StarError::ConvergenceFailure(msg) = without else {
+        panic!("expected ConvergenceFailure");
+    };
+    assert!(msg.contains("bad num for lnd at zone 5"), "got: {msg}");
+    if let Err(StarError::ConvergenceFailure(msg)) = bad_lnd_in_zone_5(true) {
+        assert!(
+            !msg.contains("bad num for lnd") && !msg.contains("bad num for rho"),
+            "check1_chem must clear the zone's bad-number error, got: {msg}"
+        );
+    }
 }
 
 #[test]

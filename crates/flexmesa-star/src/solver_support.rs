@@ -297,22 +297,32 @@ pub fn set_vars_for_solver(
     // (`:1374-1376,1402-1415`), which sets the longer retry hold
     // (`evolve.f90:2269-2273`). Within a zone, the `hydro_mtx_*` bounds and
     // `check1_chem`'s failures end the zone (upstream `return`), and the
-    // bad-number checks do not. The first failure, by zone and then by check,
-    // is the one reported; upstream's message depends on thread order
-    // (`:1021-1023`).
+    // bad-number checks do not (see `zone_err`). The first failure, by zone
+    // and then by check, is the one reported; upstream's message depends on
+    // thread order (`:1021-1023`, DECISIONS #96).
     let mut first_err: Option<StarError> = None;
+    // A bad-number check sets the zone's `ierr` and continues (`zone_err`).
+    // `check1_chem` declares `ierr` `intent(out)` and starts with `ierr = 0`
+    // (`:1374-1376, 1399`), so when it runs it clears those errors and only its
+    // own failures count for the zone (deferred `#900`); a bad `L` is then
+    // still caught by the check after the loop (`:1033-1049`).
+    let mut zone_err: Option<StarError>;
     macro_rules! fail {
         ($msg:expr) => {{
-            first_err.get_or_insert(StarError::ConvergenceFailure($msg));
+            zone_err.get_or_insert(StarError::ConvergenceFailure($msg));
         }};
     }
     macro_rules! fail_zone {
         ($zone:lifetime, $msg:expr) => {{
-            first_err.get_or_insert(StarError::ConvergenceFailure($msg));
+            let err = zone_err
+                .take()
+                .unwrap_or(StarError::ConvergenceFailure($msg));
+            first_err.get_or_insert(err);
             continue $zone;
         }};
     }
     'zones: for k in 0..nz {
+        zone_err = None;
         let h_base = k * nvar_hydro;
         let s_base = k * nvar;
         for j in 0..nvar_hydro {
@@ -485,6 +495,7 @@ pub fn set_vars_for_solver(
 
         // `check1_chem` (`solver_support.f90:1374-1477`).
         if include_chem && model.species > 0 {
+            zone_err = None;
             let species = model.species;
             let c_base = k * species;
             if min_xa_hard_limit > -1.0e50 {
@@ -534,9 +545,18 @@ pub fn set_vars_for_solver(
                 }
             }
         }
+        if let Some(err) = zone_err.take() {
+            first_err.get_or_insert(err);
+        }
     }
     if let Some(err) = first_err {
         return Err(err);
+    }
+    // `do_lum` check after the loop (`solver_support.f90:1033-1049`).
+    if let Some(k) = (0..nz).find(|&k| !model.lum[k].is_finite()) {
+        return Err(StarError::ConvergenceFailure(format!(
+            "bad num for some L at zone {k}"
+        )));
     }
 
     // `edit_lnR` (`solver_support.f90:1075-1090, 1516-1534`): project `ln_r`

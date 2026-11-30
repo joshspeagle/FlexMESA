@@ -343,13 +343,7 @@
       ]
     }
   ],
-  "open_pull_requests": [
-    {
-      "number": 893,
-      "title": "star: multi-star jobs run a port of do_run_multi_stars on a per-star stage stepper (twin_studies, DECISIONS #95)",
-      "draft": false
-    }
-  ],
+  "open_pull_requests": [],
   "deferred_169": [
     {
       "number": 175,
@@ -1242,6 +1236,102 @@
     {
       "number": 894,
       "title": "[Deferred bug] eval1_weak_rate passes an unset Coulomb_Info to the special weak-rate (ecapture) override",
+      "state": "open",
+      "kind": "upstream-bug",
+      "parity_pending": false,
+      "needs_confirmation": true
+    },
+    {
+      "number": 900,
+      "title": "[Deferred bug] set_vars_for_solver: check1_chem's intent(out) ierr clears set1's bad-number errors for the zone",
+      "state": "open",
+      "kind": "upstream-bug",
+      "parity_pending": false,
+      "needs_confirmation": true
+    },
+    {
+      "number": 903,
+      "title": "[Deferred bug] op_eval_mombarg: ii_min/jj_min stay unset when no nearest-point branch matches",
+      "state": "open",
+      "kind": "upstream-bug",
+      "parity_pending": false,
+      "needs_confirmation": true
+    },
+    {
+      "number": 904,
+      "title": "[Deferred bug] get_kap reads kap_op unset outside 3.5 < logT < 8 when the OP mono blend fraction beta > 0",
+      "state": "open",
+      "kind": "upstream-bug",
+      "parity_pending": false,
+      "needs_confirmation": true
+    },
+    {
+      "number": 905,
+      "title": "[Deferred bug] Mombarg per-cell cache is indexed past nzm = 3000 for models with more cells",
+      "state": "open",
+      "kind": "upstream-bug",
+      "parity_pending": false,
+      "needs_confirmation": true
+    },
+    {
+      "number": 906,
+      "title": "[Deferred bug] call_compute_kappa_mombarg stores the per-cell cache after a failed compute_kappa",
+      "state": "open",
+      "kind": "upstream-bug",
+      "parity_pending": false,
+      "needs_confirmation": true
+    },
+    {
+      "number": 907,
+      "title": "[Deferred bug] kap_fracs are left unset when the OP mono blend fraction beta == 1",
+      "state": "open",
+      "kind": "upstream-bug",
+      "parity_pending": false,
+      "needs_confirmation": true
+    },
+    {
+      "number": 909,
+      "title": "[Deferred bug] compute_kappa_fast reads i_grid/logT_grid unset when no stencil entry is found",
+      "state": "open",
+      "kind": "upstream-bug",
+      "parity_pending": false,
+      "needs_confirmation": true
+    },
+    {
+      "number": 910,
+      "title": "[Deferred bug] call_compute_kappa_mombarg's fast branch can read lkap_ross_pcg before any kappa grid exists",
+      "state": "open",
+      "kind": "upstream-bug",
+      "parity_pending": false,
+      "needs_confirmation": true
+    },
+    {
+      "number": 911,
+      "title": "[Deferred bug] op_dload never checks the record's JNE against the density loop index",
+      "state": "open",
+      "kind": "upstream-bug",
+      "parity_pending": false,
+      "needs_confirmation": true
+    },
+    {
+      "number": 912,
+      "title": "[Deferred bug] op_dload opens later element index files without iostat and writes without bounds checks",
+      "state": "open",
+      "kind": "upstream-bug",
+      "parity_pending": false,
+      "needs_confirmation": true
+    },
+    {
+      "number": 913,
+      "title": "[Deferred enhancement] OP mono data is loaded once per process and the cache is keyed only by version; later paths are ignored",
+      "state": "open",
+      "kind": "enhancement",
+      "parity_pending": false,
+      "needs_confirmation": false
+    },
+    {
+      "number": 914,
+      "title": "[Deferred bug] IMESH reads U(101) and leaves NN unset when the mesh never exceeds U",
       "state": "open",
       "kind": "upstream-bug",
       "parity_pending": false,

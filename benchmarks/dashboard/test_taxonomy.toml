@@ -823,6 +823,13 @@ kind = "oracle"
 provenance = "MESA 26.4.1 kap/private/op_load_master.f90 via the committed Fortran driver in benchmarks/fortran_mesa/op_mono_master_grid (4,236 values and 54 digests, 0 ULP; needs the op_mono_master_grid bundle, #286)"
 
 [[tests]]
+path = "crates/flexmesa-kap/tests/op_mono_op4stars_286_test.rs"
+language = "rust"
+module = "kap"
+kind = "oracle"
+provenance = "MESA 26.4.1 kap/private/op_load.f op_dload and msh via the committed Fortran driver in benchmarks/fortran_mesa/op_mono_op4stars (2,272 values and 53 digests, 0 ULP; needs the op_mono_op4stars bundle, #286)"
+
+[[tests]]
 path = "crates/flexmesa-math/tests/glibc_exp_pow_vectors.rs"
 language = "rust"
 module = "math"

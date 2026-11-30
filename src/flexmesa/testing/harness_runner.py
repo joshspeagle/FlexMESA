@@ -24,7 +24,13 @@ from typing import Any
 
 from flexmesa import _dispatch, _rust
 from flexmesa.data import fetch
-from flexmesa.testing import baseline_regression, early_stop, history_compare
+from flexmesa.testing import (
+    baseline_regression,
+    case_manifest,
+    early_stop,
+    history_compare,
+    regenerated_inputs,
+)
 from flexmesa.testing._case_verdict import (
     CaseHarnessRecord,
     TraceRunOutcome,
@@ -143,10 +149,16 @@ def resolve_case_dir(
         mesa_dir: Optional MESA test-inputs root override.
 
     Returns:
-        Resolved ``pathlib.Path`` to the case directory.
+        Resolved ``pathlib.Path`` to the case directory. For a case name whose
+        manifest entry declares ``[[cases.regenerated_inputs]]``, a staged
+        copy with those files replaced (``DECISIONS #93``); an explicit
+        directory path is returned as given.
 
     Raises:
-        FileNotFoundError: If the target case directory does not exist.
+        FileNotFoundError: If the target case directory does not exist, or a
+            declared regenerated input is missing.
+        ValueError: If a regenerated input's SHA-256 differs from the
+            manifest.
     """
     direct = pathlib.Path(case_or_path)
     if direct.is_dir() and (
@@ -157,7 +169,20 @@ def resolve_case_dir(
     target = base / suite / "test_suite" / case_or_path
     if not target.is_dir():
         raise FileNotFoundError(f"missing {suite} case directory: {target}")
-    return target.resolve()
+    target = target.resolve()
+    manifest_path = case_manifest.default_manifest_path()
+    if not manifest_path.is_file():
+        return target
+    entry = (
+        case_manifest.load_case_manifest(manifest_path)
+        .by_key()
+        .get((suite, case_or_path))
+    )
+    if entry is None or not entry.regenerated_inputs:
+        return target
+    return regenerated_inputs.stage_case_dir(
+        suite, target, entry.regenerated_inputs, case_manifest.repo_root()
+    )
 
 
 def _proc_rss_kb(pid: int) -> int:

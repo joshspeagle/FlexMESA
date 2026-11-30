@@ -14,6 +14,7 @@
 //! * Potekhin (1999) / Cassisi et al. (2007) electron thermal conduction (`condtabl.data`)
 //!   with the Blouin et al. (2020) moderate-coupling H/He analytical correction.
 //! * Poutanen (2017) relativistic/degenerate Compton scattering opacity.
+//! * The Mombarg OP monochromatic master-grid loader (`op_load_master.f90`, `#286`).
 
 #![forbid(unsafe_code)]
 #![allow(
@@ -55,6 +56,7 @@ pub mod loader;
 pub mod loader_ascii;
 pub(crate) mod loader_parse;
 pub mod low_t;
+pub mod op_mono;
 pub mod spline;
 pub mod types;
 

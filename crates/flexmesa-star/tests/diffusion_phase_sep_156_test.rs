@@ -821,6 +821,7 @@ fn test_do_solve_diffusion_be_and_isolve_match_mesa_26_4_1_oracles() {
             nsmooth_typical_charge: 0,
             min_t_for_radaccel: 1.0e99,
             max_t_for_radaccel: -1.0,
+            op_mono: &flexmesa_star::controls_op_mono::OpMonoControls::default(),
             v_advection_max: 1.0e99,
             diffusion_vlimit: 0.0,
             diffusion_vlimit_dm_full_on: -1.0,
@@ -1428,12 +1429,18 @@ fn test_diffusion_phase_sep_guards_energy_gating_and_photo_v26_restart() {
     assert_eq!(ctrl.diffusion.diffusion_isolve_solver, "ros2_solver");
     assert!(ctrl.diffusion.phase_separation_no_diffusion);
 
+    // `op_mono_method` is parsed (#286): an upstream value is accepted, and
+    // the OP mono paths fail loudly where they are used; an unknown value
+    // fails when the inlist is read.
     let rad_path = tmp_dir.join("inlist_rad");
     std::fs::write(&rad_path, "&controls\n op_mono_method = 'hu'\n/\n")
         .expect("write rad inlist");
+    InlistBundle::from_file(&rad_path).expect("op_mono_method = 'hu' parses");
+    std::fs::write(&rad_path, "&controls\n op_mono_method = 'seaton'\n/\n")
+        .expect("write rad inlist");
     assert!(
         InlistBundle::from_file(&rad_path).is_err(),
-        "op_mono_method must fail loudly until C10 is ported"
+        "an unknown op_mono_method must fail loudly"
     );
 
     let hook_path = tmp_dir.join("inlist_hook");
@@ -1753,18 +1760,24 @@ fn test_diffusion_dump_call_number_and_deferred_286_287_288_guards() {
         "unexpected error for diffusion_dump_call_number: {msg_dump}"
     );
 
-    // 3. Radiative levitation (`op_mono`) loud error cites #286
+    // 3. Radiative levitation (`op_mono`): with the default `'hu'` method and
+    //    no OP mono data, `do_solve_diffusion` fails loudly where upstream
+    //    loads the data (`diffusion.f90:192-201`), naming the control and its
+    //    environment variable (#286).
     let mut m_rad =
         load_zams_model(StarControls::default(), StarJobControls::default())
             .expect("load 1 Msun ZAMS");
     m_rad.controls.do_element_diffusion = true;
     m_rad.controls.diffusion.diffusion_max_t_for_radaccel = 1.0e9;
+    m_rad.controls.op_mono.op_mono_data_path =
+        String::from("/nonexistent/op_mono");
     m_rad.d_mix.fill(0.0);
     let err_rad = do_element_diffusion_step(&mut m_rad, 1.0e11)
         .expect_err("op_mono must fail loudly");
     assert!(
-        err_rad.to_string().contains("#286"),
-        "op_mono error must cite #286, got: {err_rad}"
+        err_rad.to_string().contains("op_mono_data_path")
+            && err_rad.to_string().contains("MESA_OP_MONO_DATA_PATH"),
+        "op_mono error must name the data path control, got: {err_rad}"
     );
 
     // 4. #287 loud OOB guards: diffusion_num_classes == 0 and dq(nz+1) when
@@ -1831,7 +1844,8 @@ fn test_diffusion_dump_call_number_and_deferred_286_287_288_guards() {
         let res = setup_struct_info(
             nzlo, nzhi, nc, m, &zeros, &zeros, &zeros, &ones, &ones, &ones,
             &temps, &lnts, &rhos, &lnds, &ones, &ones, &class_z, calc_ion, 1,
-            -1.0, &mut rho_f, &mut t_f, &mut fpr, &mut dlnp, &mut dlnt,
+            -1.0, &flexmesa_star::controls_op_mono::OpMonoControls::default(),
+            &mut rho_f, &mut t_f, &mut fpr, &mut dlnp, &mut dlnt,
             &mut dlnr, &mut z, &mut typ_q, &mut xm_f, &mut rad_f, &mut g_rad,
         );
         (res, typ_q)

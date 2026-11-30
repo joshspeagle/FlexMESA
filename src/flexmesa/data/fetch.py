@@ -13,6 +13,7 @@ import contextlib
 import dataclasses
 import functools
 import hashlib
+import lzma
 import os
 import pathlib
 import shutil
@@ -72,6 +73,11 @@ class ReleaseBundle:
     manifest_file: str = ""
     manifest_dir: str = ""
     on_demand: bool = False
+    environment_variable: str = ""
+    environment_relpath: str = ""
+    source_doi: str = ""
+    license: str = ""
+    citation: str = ""
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -108,6 +114,11 @@ class EmbeddedIonizationAsset:
 
 
 RUNTIME_CACHE_SCHEMA_VERSION: int = 1
+# Bundle kinds: one compressed file, or a tar archive, compressed with
+# Zstandard (FlexMESA release archives) or xz (verbatim upstream archives
+# such as the OP monochromatic opacity data on Zenodo).
+SINGLE_FILE_KINDS: frozenset[str] = frozenset({"single_zst", "single_xz"})
+TAR_KINDS: frozenset[str] = frozenset({"tar_zst", "tar_xz"})
 _LEGACY_DATA_CACHE_ENTRIES: tuple[str, ...] = (
     "eos_4d_slices",
     "ionization_full.bin",
@@ -310,6 +321,11 @@ def load_bundles_manifest(
                 manifest_file=str(entry.get("manifest_file", "")),
                 manifest_dir=str(path.parent),
                 on_demand=bool(entry.get("on_demand", False)),
+                environment_variable=str(entry.get("environment_variable", "")),
+                environment_relpath=str(entry.get("environment_relpath", "")),
+                source_doi=str(entry.get("source_doi", "")),
+                license=str(entry.get("license", "")),
+                citation=str(entry.get("citation", "")),
             )
         )
     return repo, tag, tuple(items)
@@ -386,6 +402,40 @@ def _resolve_bundle_target_root(
     if bundle.bundle_root == "mesa_module_hex":
         return resolve_mesa_module_hex_dir(data_dir=data_root)
     return data_root
+
+
+def bundle_environment(
+    data_dir: str | pathlib.Path | None = None,
+    manifest_path: pathlib.Path | None = None,
+) -> dict[str, str]:
+    """Environment variables that point upstream's data controls at bundles.
+
+    Some upstream data is not shipped with MESA and is located through an
+    environment variable read when the control is blank, such as
+    ``$MESA_OP_MONO_DATA_PATH`` for ``op_mono_data_path``
+    (``star/job/run_star_support.f90:407-417``). A bundle that declares
+    ``environment_variable`` maps it to ``environment_relpath`` inside its
+    install root once the bundle is installed.
+
+    Args:
+        data_dir: Physics data directory (defaults to
+            :func:`resolve_data_dir`).
+        manifest_path: Optional ``bundles.toml`` path.
+
+    Returns:
+        ``{variable: absolute path}`` for every installed bundle that
+        declares an environment variable.
+    """
+    data_root = resolve_data_dir(data_dir)
+    test_root = resolve_mesa_test_inputs_dir(data_dir=data_root)
+    out: dict[str, str] = {}
+    for b in load_bundles_manifest(manifest_path)[2]:
+        if not b.environment_variable:
+            continue
+        root = _resolve_bundle_target_root(b, data_root, test_root)
+        if is_bundle_ready(root, b):
+            out[b.environment_variable] = str(root / b.environment_relpath)
+    return out
 
 
 def select_bundles(
@@ -614,6 +664,28 @@ def _open_zstd_reader(path: pathlib.Path) -> Iterator[IO[bytes]]:
             proc.wait()
 
 
+@contextlib.contextmanager
+def _open_decompressed(path: pathlib.Path, kind: str) -> Iterator[IO[bytes]]:
+    """Open a streaming reader of the decompressed bytes of an archive.
+
+    Args:
+        path: Archive on disk.
+        kind: Bundle kind; ``*_zst`` archives are Zstandard and ``*_xz``
+            archives are xz.
+
+    Raises:
+        ValueError: If ``kind`` is not a known bundle kind.
+    """
+    if kind in {"single_zst", "tar_zst"}:
+        with _open_zstd_reader(path) as reader:
+            yield reader
+    elif kind in {"single_xz", "tar_xz"}:
+        with lzma.open(path, "rb") as reader:
+            yield reader
+    else:
+        raise ValueError(f"Unsupported bundle kind: {kind!r}")
+
+
 def _stamp_path(root: pathlib.Path, bundle: ReleaseBundle) -> pathlib.Path:
     short = bundle.archive_sha256[:16]
     return root / ".stamps" / f"{bundle.name}.{short}.ready"
@@ -626,7 +698,7 @@ def is_bundle_ready(root: pathlib.Path, bundle: ReleaseBundle) -> bool:
     if not all((root / rel).exists() for rel in bundle.sentinel_relpaths):
         return False
     target = root / bundle.target_relpath
-    if bundle.kind == "single_zst":
+    if bundle.kind in SINGLE_FILE_KINDS:
         return (
             target.is_file()
             and target.stat().st_size == bundle.unpacked_size_bytes
@@ -690,7 +762,7 @@ def verify_bundles(
         stamp_rel = _stamp_path(root, b).relative_to(root).as_posix()
         allowed.add(stamp_rel)
         ok = is_bundle_ready(root, b)
-        if ok and b.kind == "single_zst" and b.unpacked_sha256:
+        if ok and b.kind in SINGLE_FILE_KINDS and b.unpacked_sha256:
             ok = _sha256_file(root / b.target_relpath) == b.unpacked_sha256
         if b.manifest_file:
             mdir = (
@@ -703,7 +775,7 @@ def verify_bundles(
                 allowed.update(rel for _, _, rel in entries)
             if ok:
                 ok = _verify_per_file_manifest(root, b.manifest_file, mdir)
-        elif b.kind == "single_zst":
+        elif b.kind in SINGLE_FILE_KINDS:
             allowed.add(pathlib.PurePosixPath(b.target_relpath).as_posix())
         if not quiet:
             status = "VERIFIED" if ok else "FAILED"
@@ -777,7 +849,7 @@ def _install_archive(
         )
 
     dest_root.mkdir(parents=True, exist_ok=True)
-    if bundle.kind == "single_zst":
+    if bundle.kind in SINGLE_FILE_KINDS:
         out_path = dest_root / bundle.target_relpath
         out_path.parent.mkdir(parents=True, exist_ok=True)
         tmp_out = out_path.with_suffix(f".tmp.{os.getpid()}")
@@ -785,7 +857,7 @@ def _install_archive(
         raw_sz = 0
         try:
             with (
-                _open_zstd_reader(archive_path) as zin,
+                _open_decompressed(archive_path, bundle.kind) as zin,
                 tmp_out.open("wb") as fout,
             ):
                 while chunk := zin.read(8 * 1024 * 1024):
@@ -811,9 +883,9 @@ def _install_archive(
             if tmp_out.exists():
                 tmp_out.unlink()
             raise
-    elif bundle.kind == "tar_zst":
+    elif bundle.kind in TAR_KINDS:
         extracted_bytes = 0
-        with _open_zstd_reader(archive_path) as zin:
+        with _open_decompressed(archive_path, bundle.kind) as zin:
             with tarfile.open(fileobj=zin, mode="r|") as tf:
                 for member in tf:
                     if member.isfile():
@@ -853,8 +925,9 @@ def fetch_bundles(
         include_test_inputs: Also fetch MESA 26.4.1 test-input, history, and
             module-hex verification bundles.
         mesa_test_dest: Destination directory for ``mesa_test_inputs``.
-        source_dir: Optional local directory containing pre-downloaded ``.zst``
-            archives (for offline/staging installation).
+        source_dir: Optional local directory containing pre-downloaded
+            archives (``.zst``, or ``.xz`` for verbatim upstream archives) for
+            offline/staging installation.
         base_url: Optional override for the GitHub Release download base URL.
         quiet: Suppress progress lines when ``True``.
         names: Explicit bundle names to fetch instead of the default
@@ -997,7 +1070,7 @@ def build_parser(
         "--source-dir",
         type=pathlib.Path,
         default=None,
-        help="Optional local directory containing .zst release archives.",
+        help="Optional local directory containing release archives.",
     )
     p_fetch.add_argument(
         "--quiet",

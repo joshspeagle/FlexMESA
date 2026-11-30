@@ -1669,6 +1669,7 @@ pub(crate) fn eval_kap_for_range(
     let max_off = model.controls.rsp.max_logt_for_opacity_factor_off;
     let kap_cfg = &model.kap_config;
     let chem_id = &model.chem_id;
+    let op_mono = &model.controls.op_mono;
     let model_ref: &StarModel = model;
 
     let kap_cell = |k: usize| -> Result<(f64, f64, f64, [f64; 4]), StarError> {
@@ -1736,6 +1737,12 @@ pub(crate) fn eval_kap_for_range(
 
         let log_rho = model.lnd[k] / LN10;
         let log_t = model.ln_t[k] / LN10;
+        // `star/private/kap_support.f90:309-444`: after the
+        // `use_simple_es_for_kap` return, a positive OP mono blend fraction
+        // evaluates the OP mono opacity, which is not ported (#286).
+        if !use_simple_es {
+            crate::op_mono::check_get_kap_op_mono(op_mono, k + 1, log_t)?;
+        }
         let (kap_raw, dlnkap_dlnd, dlnkap_dlnt, kap_fracs) =
             if use_simple_es {
                 (0.2 * (1.0 + xh_k), 0.0, 0.0, [0.0; 4])

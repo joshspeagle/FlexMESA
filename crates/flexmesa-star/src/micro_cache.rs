@@ -711,6 +711,9 @@ fn eval_raw_microphysics(
     set_basic_vars_with(model, fix_xa)?;
     do_eos(model)?;
     crate::micro::latch_csound_start(model);
+    // `star/private/micro.f90:104-149`: OP mono setup before the per-cell
+    // neutrinos and opacities.
+    crate::op_mono::prepare_op_mono(model)?;
     do_neu(model)?;
     eval_kap_all_cells(model)?;
     if !skip_net {

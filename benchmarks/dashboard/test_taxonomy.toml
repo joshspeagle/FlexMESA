@@ -816,6 +816,13 @@ kind = "oracle"
 provenance = "mesa-module-hex-v1.tar.zst bundle (MESA 26.4.1 kap IEEE-754 hex outputs)"
 
 [[tests]]
+path = "crates/flexmesa-kap/tests/op_mono_master_grid_286_test.rs"
+language = "rust"
+module = "kap"
+kind = "oracle"
+provenance = "MESA 26.4.1 kap/private/op_load_master.f90 via the committed Fortran driver in benchmarks/fortran_mesa/op_mono_master_grid (4,236 values and 54 digests, 0 ULP; needs the op_mono_master_grid bundle, #286)"
+
+[[tests]]
 path = "crates/flexmesa-math/tests/glibc_exp_pow_vectors.rs"
 language = "rust"
 module = "math"
@@ -1561,6 +1568,12 @@ reference = "benchmarks/fortran_mesa/omega_mix_oracles/mesa_26_4_1_omega_mix_ora
 recipe = "benchmarks/fortran_mesa/omega_mix_oracles/gen_omega_mix_oracles.f90"
 precision = "exact"
 routines = ["star/private/solve_omega_mix.f90::do_solve_omega_mix"]
+
+[[tests]]
+path = "crates/flexmesa-star/tests/op_mono_controls_286_test.rs"
+language = "rust"
+module = "star"
+kind = "invariant"
 
 [[tests]]
 path = "crates/flexmesa-star/tests/other_alpha_mlt_231_test.rs"

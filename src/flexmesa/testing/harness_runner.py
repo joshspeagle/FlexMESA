@@ -795,6 +795,12 @@ def _build_worker_env(
         env["FLEXMESA_WORKER_RUST_ONLY"] = "1"
     else:
         env.pop("FLEXMESA_WORKER_RUST_ONLY", None)
+    # Data that upstream locates through environment variables (the OP mono
+    # data, `star/job/run_star_support.f90:407-417`) comes from the installed
+    # on-demand bundles unless the caller already set the variable.
+    for var, path in fetch.bundle_environment().items():
+        if not env.get(var, "").strip():
+            env[var] = path
     tmp_str = str(worker_tmp)
     env["TMPDIR"] = tmp_str
     env["TEMP"] = tmp_str

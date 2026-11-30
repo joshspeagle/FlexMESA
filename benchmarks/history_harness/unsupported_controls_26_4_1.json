@@ -8,9 +8,9 @@
   },
   "summary": {
     "total_cases": 106,
-    "strict_pass_cases": 101,
-    "strict_fail_cases": 5,
-    "distinct_unsupported_controls": 16,
+    "strict_pass_cases": 103,
+    "strict_fail_cases": 3,
+    "distinct_unsupported_controls": 11,
     "distinct_unknown_controls": 0,
     "cases_with_headless_plotting": 78,
     "distinct_headless_plotting_keys": 895
@@ -46,11 +46,11 @@
     {
       "section": "controls",
       "upstream_keys": 1448,
-      "supported_keys": 1258,
+      "supported_keys": 1268,
       "unused_keys": 15,
       "headless_gui_keys": 0,
       "terminal_output_keys": 19,
-      "unimplemented_upstream_keys": 156
+      "unimplemented_upstream_keys": 146
     },
     {
       "section": "binary_job",
@@ -81,36 +81,6 @@
     }
   ],
   "unsupported_controls": [
-    {
-      "section": "controls",
-      "key": "high_logt_op_mono_full_off",
-      "category": "unimplemented",
-      "case_count": 2,
-      "cases": [
-        "star/1.4M_ms_op_mono",
-        "star/radiative_levitation"
-      ]
-    },
-    {
-      "section": "controls",
-      "key": "high_logt_op_mono_full_on",
-      "category": "unimplemented",
-      "case_count": 2,
-      "cases": [
-        "star/1.4M_ms_op_mono",
-        "star/radiative_levitation"
-      ]
-    },
-    {
-      "section": "controls",
-      "key": "use_op_mono_alt_get_kap",
-      "category": "unimplemented",
-      "case_count": 2,
-      "cases": [
-        "star/1.4M_ms_op_mono",
-        "star/radiative_levitation"
-      ]
-    },
     {
       "section": "star_job",
       "key": "electron_coulomb_corrections",
@@ -147,24 +117,6 @@
       "case_count": 1,
       "cases": [
         "star/ppisn"
-      ]
-    },
-    {
-      "section": "controls",
-      "key": "op_mono_method",
-      "category": "unimplemented",
-      "case_count": 1,
-      "cases": [
-        "star/1.4M_ms_op_mono"
-      ]
-    },
-    {
-      "section": "controls",
-      "key": "op_mono_min_x_to_include",
-      "category": "unimplemented",
-      "case_count": 1,
-      "cases": [
-        "star/radiative_levitation"
       ]
     },
     {
@@ -4871,16 +4823,11 @@
     {
       "suite": "star",
       "case": "1.4M_ms_op_mono",
-      "strict_ok": false,
+      "strict_ok": true,
       "entry_files": [
         "inlist_1.4M_ms_op_mono_header"
       ],
-      "unsupported_controls": [
-        "controls::high_logt_op_mono_full_off::unimplemented",
-        "controls::high_logt_op_mono_full_on::unimplemented",
-        "controls::op_mono_method::unimplemented",
-        "controls::use_op_mono_alt_get_kap::unimplemented"
-      ],
+      "unsupported_controls": [],
       "unknown_controls": [],
       "headless_plotting_keys_count": 27,
       "terminal_output_keys": [
@@ -6036,16 +5983,11 @@
     {
       "suite": "star",
       "case": "radiative_levitation",
-      "strict_ok": false,
+      "strict_ok": true,
       "entry_files": [
         "inlist_radiative_levitation_header"
       ],
-      "unsupported_controls": [
-        "controls::high_logt_op_mono_full_off::unimplemented",
-        "controls::high_logt_op_mono_full_on::unimplemented",
-        "controls::op_mono_min_x_to_include::unimplemented",
-        "controls::use_op_mono_alt_get_kap::unimplemented"
-      ],
+      "unsupported_controls": [],
       "unknown_controls": [],
       "headless_plotting_keys_count": 14,
       "terminal_output_keys": [

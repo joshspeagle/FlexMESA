@@ -599,6 +599,10 @@ fn init_or_update_model_impl(
         );
         shell.eos_config = bundle.eos_config;
         shell.kap_config = bundle.kap_config.clone();
+        // Blank OP mono data paths take their environment variables after
+        // the inlists are read and before `extras_controls`
+        // (`star/job/run_star_support.f90:407-417`).
+        shell.controls.op_mono.resolve_environment_defaults(&bundle.case_dir);
         extras.extras_controls(&mut shell)?;
         crate::inlist_runner::install_star_aux_hooks(&*extras, &mut shell);
         reject_hook_flags_without_handler(

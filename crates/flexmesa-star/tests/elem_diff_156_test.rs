@@ -233,6 +233,7 @@ fn run_isolve_case(
         nsmooth_typical_charge: 0,
         min_t_for_radaccel: 1.0e99,
         max_t_for_radaccel: -1.0,
+        op_mono: &flexmesa_star::controls_op_mono::OpMonoControls::default(),
         v_advection_max: 1.0e99,
         diffusion_vlimit: 0.0,
         diffusion_vlimit_dm_full_on: -1.0,

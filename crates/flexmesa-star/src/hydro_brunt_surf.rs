@@ -710,6 +710,15 @@ fn atm_kap_proc(
     let (kap_raw, mut dlnkap_dln_rho, mut dlnkap_dln_t) =
         if controls.use_simple_es_for_kap {
             (0.2 * (1.0 + chem.x), 0.0, 0.0)
+        } else if let Err(e) =
+            // `get_kap` with `k = 0` (`star/private/atm_support.f90:1263`,
+            // `star/private/kap_support.f90:309-444`).
+            crate::op_mono::check_get_kap_op_mono(&controls.op_mono, 0, log_t)
+        {
+            return Err(AtmError::CallbackError {
+                context,
+                detail: e.to_string(),
+            });
         } else if controls.use_other_kap {
             return Err(AtmError::CallbackError {
                 context,

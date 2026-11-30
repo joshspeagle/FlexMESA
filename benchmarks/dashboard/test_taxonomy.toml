@@ -823,6 +823,13 @@ kind = "oracle"
 provenance = "MESA 26.4.1 kap/private/op_load_master.f90 via the committed Fortran driver in benchmarks/fortran_mesa/op_mono_master_grid (4,236 values and 54 digests, 0 ULP; needs the op_mono_master_grid bundle, #286)"
 
 [[tests]]
+path = "crates/flexmesa-kap/tests/op_mono_mombarg_kap_286_test.rs"
+language = "rust"
+module = "kap"
+kind = "oracle"
+provenance = "MESA 26.4.1 kap/private/op_eval_mombarg.f90 (compute_kappa, compute_kappa_fast, compute_kappa_grid, interpolate_kappa), cubic_interpolator.f90 and kap/public/kap_lib.f90 call_compute_kappa_mombarg via the committed Fortran driver in benchmarks/fortran_mesa/op_mono_mombarg_kap (11,617 values, 0 ULP; needs the op_mono_master_grid bundle, #286)"
+
+[[tests]]
 path = "crates/flexmesa-kap/tests/op_mono_op4stars_286_test.rs"
 language = "rust"
 module = "kap"
@@ -1594,6 +1601,13 @@ path = "crates/flexmesa-star/tests/op_mono_controls_286_test.rs"
 language = "rust"
 module = "star"
 kind = "invariant"
+
+[[tests]]
+path = "crates/flexmesa-star/tests/op_mono_get_kap_286_test.rs"
+language = "rust"
+module = "star"
+kind = "oracle"
+provenance = "MESA 26.4.1 star/private/kap_support.f90 fraction_of_op_mono and get_kap ('mombarg' branch and blend) via the committed Fortran driver in benchmarks/fortran_mesa/op_mono_mombarg_kap (2,917 calls identical; needs the op_mono_master_grid bundle, #286)"
 
 [[tests]]
 path = "crates/flexmesa-star/tests/other_alpha_mlt_231_test.rs"

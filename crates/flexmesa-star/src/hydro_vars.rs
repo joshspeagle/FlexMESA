@@ -1647,7 +1647,12 @@ pub(crate) fn set_hydro_vars_with_skips(
         fill_reset_starting_vectors(model);
     }
     if !skips.micro {
-        MicrophysicsCache::eval_or_restore(model, skip_net, skip_net_jacobian)?;
+        MicrophysicsCache::eval_or_restore(
+            model,
+            skip_net,
+            skip_net_jacobian,
+            !skips.solver,
+        )?;
         crate::micro::latch_csound_start(model);
     }
     let nz = model.nz;
@@ -1999,5 +2004,158 @@ mod tests {
         switch_to_radiative(&mut m, 0);
         assert_eq!(m.aux.mixing.gradt_sub_grada[0], 0.125);
         assert_eq!(m.gradt[0], 0.4);
+    }
+
+    /// A 1 Msun ZAMS model with an empty microphysics cache and zeroed cache
+    /// counters, and the zone index whose `xa` the xa-fix tests perturb.
+    fn zams_with_cold_cache() -> (StarModel, usize) {
+        let ctrl = StarControls {
+            initial_mass: 1.0,
+            zbase: 0.02,
+            ..StarControls::default()
+        };
+        let mut m = crate::load_zams_model(ctrl, StarJobControls::default())
+            .expect("1 Msun ZAMS");
+        m.aux.micro_cache.clear();
+        m.micro_cache_hits = 0;
+        m.micro_cache_misses = 0;
+        let k = m.nz / 2;
+        (m, k)
+    }
+
+    /// Gives zone `k` an `xa` that `set_basic_vars` would change: the least
+    /// abundant species becomes `-1e-20` and `h1` gains `1e-9`, so the cell
+    /// has a negative entry and `|sum(xa) - 1| > 1e-12`. Returns the bits of
+    /// the perturbed cell.
+    fn perturb_cell_xa(m: &mut StarModel, k: usize) -> Vec<u64> {
+        let species = m.species;
+        let h1 = m.chem_id.iter().position(|&c| c == cid("h1")).unwrap();
+        let cell = &mut m.xa[k * species..(k + 1) * species];
+        let j_min = (0..species)
+            .filter(|&j| j != h1)
+            .min_by(|&a, &b| cell[a].total_cmp(&cell[b]))
+            .unwrap();
+        cell[j_min] = -1.0e-20;
+        cell[h1] += 1.0e-9;
+        let sum: f64 = cell.iter().sum();
+        assert!((sum - 1.0).abs() > 1.0e-12, "sum {sum}");
+        cell.iter().map(|x| x.to_bits()).collect()
+    }
+
+    /// The clamp and renormalization of one cell written out from
+    /// `star/private/hydro_vars.f90:746-754`: `max(0d0, min(1d0, x))`, the
+    /// sequential sum, and the division when `abs(sum_xa - 1d0) > 1d-12`.
+    fn upstream_fixed_xa(cell_bits: &[u64]) -> Vec<f64> {
+        // `min`/`max` as the Fortran intrinsics, not `clamp`.
+        #[allow(clippy::manual_clamp)]
+        let mut x: Vec<f64> = cell_bits
+            .iter()
+            .map(|&b| f64::from_bits(b).min(1.0).max(0.0))
+            .collect();
+        let mut sum_xa = 0.0;
+        for &v in &x {
+            sum_xa += v;
+        }
+        if (sum_xa - 1.0).abs() > 1.0e-12 {
+            for v in &mut x {
+                *v /= sum_xa;
+            }
+        }
+        x
+    }
+
+    /// Asserts that zone `k` holds `xa == want` and that its `abar`, `zbar`,
+    /// `z2bar` and `ye` are `get_composition_info` of that `xa`, all to the
+    /// bit.
+    fn assert_cell_xa_and_moments(
+        m: &StarModel,
+        k: usize,
+        want: &[f64],
+        label: &str,
+    ) {
+        let species = m.species;
+        let cell = &m.xa[k * species..(k + 1) * species];
+        for (j, (&got, &w)) in cell.iter().zip(want).enumerate() {
+            assert_eq!(got.to_bits(), w.to_bits(), "{label}: xa[{j}]");
+        }
+        let comp = flexmesa_chem::get_composition_info(
+            flexmesa_chem::NuclideCatalog::builtin_ref(),
+            &m.chem_id,
+            want,
+            true,
+        )
+        .unwrap();
+        assert_eq!(m.abar[k].to_bits(), comp.abar.to_bits(), "{label}: abar");
+        assert_eq!(m.zbar[k].to_bits(), comp.zbar.to_bits(), "{label}: zbar");
+        assert_eq!(
+            m.z2bar[k].to_bits(),
+            comp.z2bar.to_bits(),
+            "{label}: z2bar"
+        );
+        assert_eq!(m.ye[k].to_bits(), comp.ye.to_bits(), "{label}: ye");
+    }
+
+    /// The solver's evaluation, as `eval_henyey_equations_into` makes it:
+    /// `set_hydro_vars` while `doing_struct_burn_mix`.
+    fn solver_set_hydro_vars(m: &mut StarModel) {
+        m.aux.doing_struct_burn_mix = true;
+        let res = set_hydro_vars(m, false, false);
+        m.aux.doing_struct_burn_mix = false;
+        res.expect("solver set_hydro_vars");
+    }
+
+    /// `set_vars_for_solver` passes `skip_basic_vars = .true.`
+    /// (`star/private/solver_support.f90:824`), so the clamp and
+    /// renormalization of `xa` in `set_basic_vars`
+    /// (`star/private/hydro_vars.f90:746-754`) does not run inside the
+    /// solver, while `do_eos_for_cell` still takes the composition moments
+    /// from the `xa` as it stands (`star/private/micro.f90:321-324`).
+    #[test]
+    fn solver_evaluation_leaves_unnormalized_negative_xa_unchanged_and_uses_it_for_moments(
+    ) {
+        let (mut m, k) = zams_with_cold_cache();
+        let bits = perturb_cell_xa(&mut m, k);
+        solver_set_hydro_vars(&mut m);
+        let want: Vec<f64> = bits.iter().map(|&b| f64::from_bits(b)).collect();
+        assert_cell_xa_and_moments(&m, k, &want, "solver");
+    }
+
+    /// `set_vars` runs `set_basic_vars` (`star/private/hydro_vars.f90:60-85`),
+    /// which clamps each `xa` to `[0, 1]` and renormalizes the cell when its
+    /// sum is off by more than `1e-12` (`hydro_vars.f90:746-754`).
+    #[test]
+    fn set_vars_clamps_and_renormalizes_unnormalized_negative_xa() {
+        let (mut m, k) = zams_with_cold_cache();
+        let bits = perturb_cell_xa(&mut m, k);
+        set_vars(&mut m).expect("set_vars");
+        let want = upstream_fixed_xa(&bits);
+        assert!(want.iter().zip(&bits).any(|(w, &b)| w.to_bits() != b));
+        assert_cell_xa_and_moments(&m, k, &want, "set_vars");
+    }
+
+    /// A cache entry from a solver evaluation holds an `xa` that
+    /// `set_basic_vars` did not fix (`star/private/solver_support.f90:824`),
+    /// so it serves a repeat solver evaluation but not `set_vars` at the same
+    /// state, which must evaluate and run the fix
+    /// (`star/private/hydro_vars.f90:746-754`).
+    #[test]
+    fn solver_cache_entry_hits_for_solver_and_misses_for_set_vars_which_fixes_xa(
+    ) {
+        let (mut m, k) = zams_with_cold_cache();
+        let bits = perturb_cell_xa(&mut m, k);
+        let raw: Vec<f64> = bits.iter().map(|&b| f64::from_bits(b)).collect();
+
+        solver_set_hydro_vars(&mut m);
+        assert_eq!((m.micro_cache_hits, m.micro_cache_misses), (0, 1));
+        assert_cell_xa_and_moments(&m, k, &raw, "solver, cold");
+
+        solver_set_hydro_vars(&mut m);
+        assert_eq!((m.micro_cache_hits, m.micro_cache_misses), (1, 1));
+        assert_cell_xa_and_moments(&m, k, &raw, "solver, cached");
+
+        set_vars(&mut m).expect("set_vars");
+        assert_eq!((m.micro_cache_hits, m.micro_cache_misses), (1, 2));
+        let fixed = upstream_fixed_xa(&bits);
+        assert_cell_xa_and_moments(&m, k, &fixed, "set_vars");
     }
 }

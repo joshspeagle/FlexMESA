@@ -15,7 +15,7 @@ use flexmesa_rates::ScreeningMode;
 use crate::controls::StarError;
 use crate::micro::{
     do_eos, do_net, do_neu, eval_kap_all_cells, resolve_model_net,
-    set_basic_vars,
+    set_basic_vars_with,
 };
 use crate::model::StarModel;
 use crate::star_ad::StarAdOrder1;
@@ -672,6 +672,11 @@ impl CachedMicroOutputs {
 struct CachedMicroEntry {
     key: CachedMicroKey,
     out: CachedMicroOutputs,
+    /// Whether `set_basic_vars` clamped and renormalized `xa` for this entry.
+    /// The key holds `xa` after that step, so an entry evaluated without it
+    /// (inside the solver) must not serve a request that applies it
+    /// (`set_vars`), or the clamp upstream runs there would be skipped.
+    fix_xa: bool,
 }
 
 /// Per-model 2-slot LRU cache for zone microphysics (`set_basic_vars`,
@@ -696,13 +701,14 @@ fn eval_raw_microphysics(
     model: &mut StarModel,
     skip_net: bool,
     skip_net_jacobian: bool,
+    fix_xa: bool,
 ) -> Result<(), StarError> {
     // `set_micro_vars` order (`star/private/micro.f90:84-88, 146-193`):
     // `do_eos`, the `csound_start < 0` latch, neutrinos then opacity (per cell
     // in `do1_neu_kap`), then `do_net`. `get_tau` is not part of
     // `set_micro_vars`: `set_hydro_vars` calls it afterwards
     // (`star/private/hydro_vars.f90:527`), so it runs last here.
-    set_basic_vars(model)?;
+    set_basic_vars_with(model, fix_xa)?;
     do_eos(model)?;
     crate::micro::latch_csound_start(model);
     do_neu(model)?;
@@ -728,10 +734,13 @@ impl MicrophysicsCache {
         doing_split: bool,
         skip_net: bool,
         skip_net_jacobian: bool,
+        fix_xa: bool,
     ) -> Result<(), StarError> {
         let matched_slot = self.slots.iter().position(|slot| {
             slot.as_ref()
-                .is_some_and(|e| e.key.matches(model, doing_split))
+                .is_some_and(|e| {
+                    e.fix_xa == fix_xa && e.key.matches(model, doing_split)
+                })
         });
 
         if let Some(idx) = matched_slot {
@@ -766,7 +775,7 @@ impl MicrophysicsCache {
         }
 
         model.micro_cache_misses += 1;
-        eval_raw_microphysics(model, skip_net, skip_net_jacobian)?;
+        eval_raw_microphysics(model, skip_net, skip_net_jacobian, fix_xa)?;
 
         let target_slot = if self.slots[0].is_none() {
             0
@@ -778,6 +787,7 @@ impl MicrophysicsCache {
         let entry = self.slots[target_slot]
             .get_or_insert_with(|| Box::new(CachedMicroEntry::default()));
         entry.key.capture_from(model, doing_split);
+        entry.fix_xa = fix_xa;
         entry.out.capture_pre_net(model);
         if skip_net {
             entry.out.has_net = false;
@@ -795,6 +805,7 @@ impl MicrophysicsCache {
         model: &mut StarModel,
         skip_net: bool,
         skip_net_jacobian: bool,
+        fix_xa: bool,
     ) -> Result<(), StarError> {
         // A user hook is called every time upstream evaluates; restoring a
         // cached result would skip those calls.
@@ -803,7 +814,12 @@ impl MicrophysicsCache {
             || model.controls.use_other_screening
         {
             model.micro_cache_misses += 1;
-            return eval_raw_microphysics(model, skip_net, skip_net_jacobian);
+            return eval_raw_microphysics(
+                model,
+                skip_net,
+                skip_net_jacobian,
+                fix_xa,
+            );
         }
 
         let doing_split =
@@ -814,6 +830,7 @@ impl MicrophysicsCache {
             doing_split,
             skip_net,
             skip_net_jacobian,
+            fix_xa,
         );
         model.aux.micro_cache = cache;
         res

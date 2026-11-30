@@ -717,7 +717,7 @@ pub(crate) fn eval_model_astero_sample_with_output_root(
                 ratios_l0_first,
                 ratios_l1_first,
                 &obs_r2,
-            );
+            )?;
             // The `r02_<k>` columns and the best-sample r02 table write the
             // model ratio `model_ratios_r02(k)` itself, not the interpolated
             // value (`astero_def.f90:1235,1414-1416`, through
@@ -750,6 +750,15 @@ pub(crate) fn eval_model_astero_sample_with_output_root(
                 r02_obs_vec.push(obs_r2.ratios_r02[k]);
                 r02_sig_vec.push(s);
                 r02_mod_vec.push(val_m);
+            }
+            // `astero_support.f90:1467-1471`: no evaluable r02 term is an
+            // error (`ierr = -1`), not a zero chi2.
+            if r02_mod_vec.is_empty() {
+                return Err(StarError::InvalidInput(
+                    "chi2_seismo_r_02_fraction > 0 but cannot evaluate r_02 \
+                     (astero/private/astero_support.f90:1467-1471)"
+                        .to_string(),
+                ));
             }
         }
     }

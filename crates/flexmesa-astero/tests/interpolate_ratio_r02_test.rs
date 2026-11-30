@@ -3,7 +3,9 @@
 //! line by line, including the indexing recorded as deferred upstream bug
 //! #870 (#868).
 
-use flexmesa_astero::interpolate_ratio_r02;
+use flexmesa_astero::{
+    eval_r02_model_with_indices, interpolate_ratio_r02, FrequencyRatiosR02Obs,
+};
 
 const FREQS: [f64; 5] = [100.0, 200.0, 300.0, 400.0, 500.0];
 const RATIOS: [f64; 4] = [1.0, 2.0, 3.0, 10.0];
@@ -39,4 +41,42 @@ fn clamps_below_first_and_above_last_unskipped_entry() {
 fn returns_zero_when_every_sigma_is_zero() {
     let sig = [0.0; 4];
     assert_eq!(interpolate_ratio_r02(250.0, &FREQS, &RATIOS, &sig, 5), 0.0);
+}
+
+#[test]
+fn r02_model_index_past_the_model_modes_is_an_explicit_error() {
+    // Ratio 1 with l0_first = 2 reads l0 index 3 of a 3-mode model:
+    // upstream has no defined value there (DECISIONS #43, #644).
+    let obs = FrequencyRatiosR02Obs {
+        ratios_r02: vec![0.1],
+        sigmas_r02: vec![0.01],
+        r02_freqs: vec![300.0],
+        i2_for_r02: vec![Some(0)],
+    };
+    let l0 = [100.0, 200.0, 300.0];
+    let l1 = [150.0, 250.0, 350.0, 450.0];
+    let l2 = [290.0];
+    let err = eval_r02_model_with_indices(&l0, &l1, &l2, 2, 0, &obs)
+        .expect_err("index 3 lies past the three l0 modes");
+    assert!(err.to_string().contains("#644"), "got {err}");
+}
+
+#[test]
+fn r02_model_skips_zero_sigma_and_fills_nan() {
+    // Zero sigma entries are skipped and stay NaN (fill_with_NaNs,
+    // astero_support.f90:435): only ratio 2 is evaluated,
+    // (l0[2] - l2[1]) / (l1[2] - l1[1]) = (300 - 290)/(350 - 250) = 0.1.
+    let obs = FrequencyRatiosR02Obs {
+        ratios_r02: vec![0.1, 0.1],
+        sigmas_r02: vec![0.0, 0.01],
+        r02_freqs: vec![200.0, 300.0],
+        i2_for_r02: vec![Some(0), Some(1)],
+    };
+    let l0 = [100.0, 200.0, 300.0];
+    let l1 = [150.0, 250.0, 350.0];
+    let l2 = [190.0, 290.0];
+    let (r02, _) = eval_r02_model_with_indices(&l0, &l1, &l2, 0, 0, &obs)
+        .expect("all indices inside the model modes");
+    assert!(r02[0].is_nan(), "got {}", r02[0]);
+    assert!((r02[1] - 0.1).abs() <= 1.0e-12, "got {}", r02[1]);
 }

@@ -396,7 +396,12 @@ pub fn eval_r02_obs_with_indices(
 /// (`len = obs.i2_for_r02.len()`), as upstream's `r02(:)`: an entry upstream
 /// skips (`sigmas_r02(i) == 0` or `i2_for_r02(i) == 0`) stays NaN, as after
 /// upstream's `fill_with_NaNs(r02)`.
-#[must_use]
+///
+/// # Errors
+///
+/// Returns `StarError::InvalidInput` when a ratio's l0, l1 or l2 index lies
+/// past the model's modes, where upstream has no defined value
+/// (DECISIONS #43, #644).
 pub fn eval_r02_model_with_indices(
     l0_freqs: &[f64],
     l1_freqs: &[f64],
@@ -404,7 +409,7 @@ pub fn eval_r02_model_with_indices(
     l0_first: usize,
     l1_first: usize,
     obs: &FrequencyRatiosR02Obs,
-) -> (Vec<f64>, Vec<f64>) {
+) -> Result<(Vec<f64>, Vec<f64>), StarError> {
     let n = obs.i2_for_r02.len();
     let mut r02 = vec![f64::NAN; n];
     let mut r02_freqs = vec![f64::NAN; n];
@@ -418,14 +423,23 @@ pub fn eval_r02_model_with_indices(
             continue;
         };
         if i0 >= l0_freqs.len() || i1 >= l1_freqs.len() || j >= l2_freqs.len() {
-            continue;
+            // Upstream indexes past the model's mode arrays here, which has
+            // no defined result to reproduce (DECISIONS #43, #644).
+            return Err(StarError::InvalidInput(format!(
+                "r02 ratio {i} reads past the model modes (l0 index {i0} of {}, \
+                 l1 index {i1} of {}, l2 index {j} of {}) \
+                 (astero/private/astero_support.f90:465-475; DECISIONS #43, #644)",
+                l0_freqs.len(),
+                l1_freqs.len(),
+                l2_freqs.len()
+            )));
         }
         let d02 = l0_freqs[i0] - l2_freqs[j];
         let dnu = l1_freqs[i1] - l1_freqs[i1 - 1];
         r02[k] = d02 / dnu;
         r02_freqs[k] = l0_freqs[i0];
     }
-    (r02, r02_freqs)
+    Ok((r02, r02_freqs))
 }
 
 /// Evaluates $r_{02}(i)$ and $\sigma_{r_{02}}(i)$ with `0.25 * dnu` mode pairing

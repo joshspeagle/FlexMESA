@@ -682,7 +682,11 @@ pub(crate) fn eval_model_astero_sample_with_output_root(
     let mut obs_r02 = vec![f64::NAN; ctrl.nl[0]];
     let mut obs_r02_sigmas = vec![0.0_f64; ctrl.nl[0]];
     let mut model_r02 = vec![f64::NAN; ctrl.nl[0]];
-    if ctrl.weights.chi2_seismo_r_02_fraction > 0.0
+    // Upstream's gate (`astero_support.f90:1451`): `max_el >= 2` exactly
+    // when `nl(2) > 0` or `nl(3) > 0` (`extras_support.f90:382-390`).
+    let r02_gate = ctrl.weights.chi2_seismo_r_02_fraction > 0.0
+        && (ctrl.nl[2] > 0 || ctrl.nl[3] > 0);
+    if r02_gate
         && ctrl.nl[0] > 0
         && ctrl.nl[1] > 0
         && ctrl.nl[2] > 0
@@ -751,16 +755,18 @@ pub(crate) fn eval_model_astero_sample_with_output_root(
                 r02_sig_vec.push(s);
                 r02_mod_vec.push(val_m);
             }
-            // `astero_support.f90:1467-1471`: no evaluable r02 term is an
-            // error (`ierr = -1`), not a zero chi2.
-            if r02_mod_vec.is_empty() {
-                return Err(StarError::InvalidInput(
-                    "chi2_seismo_r_02_fraction > 0 but cannot evaluate r_02 \
-                     (astero/private/astero_support.f90:1467-1471)"
-                        .to_string(),
-                ));
-            }
         }
+    }
+    // `astero_support.f90:1467-1471`: under upstream's gate, no evaluable
+    // r02 term is an error (`ierr = -1`), not a zero chi2. This includes
+    // `nl(0) = 0`, `nl(1) = 0` and no ratio overlap, where every
+    // `sigmas_r02` is 0 (`:607`).
+    if r02_gate && r02_mod_vec.is_empty() {
+        return Err(StarError::InvalidInput(
+            "chi2_seismo_r_02_fraction > 0 but cannot evaluate r_02 \
+             (astero/private/astero_support.f90:1467-1471)"
+                .to_string(),
+        ));
     }
 
     let (chi2, chi2_seismo, chi2_spectro, mut chi2_radial, chi2_r010, chi2_r02) =

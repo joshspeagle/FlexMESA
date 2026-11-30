@@ -343,7 +343,13 @@
       ]
     }
   ],
-  "open_pull_requests": [],
+  "open_pull_requests": [
+    {
+      "number": 893,
+      "title": "star: multi-star jobs run a port of do_run_multi_stars on a per-star stage stepper (twin_studies, DECISIONS #95)",
+      "draft": false
+    }
+  ],
   "deferred_169": [
     {
       "number": 175,
@@ -1232,6 +1238,14 @@
       "kind": "upstream-bug",
       "parity_pending": false,
       "needs_confirmation": false
+    },
+    {
+      "number": 894,
+      "title": "[Deferred bug] eval1_weak_rate passes an unset Coulomb_Info to the special weak-rate (ecapture) override",
+      "state": "open",
+      "kind": "upstream-bug",
+      "parity_pending": false,
+      "needs_confirmation": true
     }
   ]
 }

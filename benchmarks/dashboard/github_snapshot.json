@@ -345,21 +345,6 @@
   ],
   "open_pull_requests": [
     {
-      "number": 853,
-      "title": "star: make_co_wd stage 4, three upstream orderings (gradT_excess_alpha across the cut, surface P/T per equation evaluation, cell abar/zbar in atm callbacks)",
-      "draft": false
-    },
-    {
-      "number": 872,
-      "title": "testing: per-stage counters beside MESA's testhub.yml, photo-restart check status, per-case verdict history (DECISIONS #94)",
-      "draft": false
-    },
-    {
-      "number": 876,
-      "title": "astero: port upstream interpolate_ratio_r02; fast_from_file and fast_scan_grid pass (#868)",
-      "draft": false
-    },
-    {
       "number": 878,
       "title": "star: solver iterations skip set_basic_vars' xa clamp and renormalization (make_co_wd cause 4)",
       "draft": false
@@ -1251,7 +1236,7 @@
       "title": "[Deferred bug] astero interpolate_ratio_r02 pairs ratio i with model_freq(0,i) and never advances i_lo",
       "state": "open",
       "kind": "upstream-bug",
-      "parity_pending": true,
+      "parity_pending": false,
       "needs_confirmation": false
     }
   ]

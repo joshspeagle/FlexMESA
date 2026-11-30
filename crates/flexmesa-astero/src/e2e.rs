@@ -434,6 +434,7 @@ fn finalize_astero_case_report(
             runtime_sec,
             final_history: stage_hr,
             history_rows: vec![stage_hr],
+            counters: None,
         }]
     } else {
         search_rep.track_stages.clone()
@@ -596,6 +597,7 @@ mod tests {
             runtime_sec: 1.5,
             final_history: stage_hr,
             history_rows: vec![stage_hr],
+            counters: None,
         };
 
         let rep = AsteroSearchReport {
@@ -651,6 +653,7 @@ mod tests {
                 runtime_sec: 1.0,
                 final_history: hr0,
                 history_rows: vec![hr0],
+                counters: None,
             },
             StageRunReport {
                 inlist_name: String::from("inlist"),
@@ -661,6 +664,7 @@ mod tests {
                 runtime_sec: 1.0,
                 final_history: hr1,
                 history_rows: vec![hr1],
+                counters: None,
             },
         ];
 

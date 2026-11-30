@@ -20,7 +20,9 @@ from flexmesa.testing import (
     case_manifest,
     harness_runner,
     history_compare,
+    photo_restart,
     stage_steps,
+    testhub_counters,
 )
 
 GENERATED_HEADER = (
@@ -232,6 +234,13 @@ def record_to_dict(rec: harness_runner.CaseHarnessRecord) -> dict[str, Any]:
         out["stage_steps"] = list(rec.stage_steps)
         out["stage_step_deltas"] = [d.delta for d in rec.stage_step_deltas]
         out["step_count_differs"] = rec.step_count_differs
+    if rec.photo_restart is not None:
+        out["photo_restart"] = rec.photo_restart.to_dict()
+    if rec.stage_counters:
+        # FlexMESA's per-stage counters beside MESA's testhub.yml block.
+        out["stage_counters"] = [
+            pair.to_dict() for pair in rec.stage_counter_pairs
+        ]
     if rec.component_comparisons:
         out["component_comparisons"] = {
             k: history_compare.comparison_to_dict(v)
@@ -827,6 +836,110 @@ def _render_stage_step_section(
     return lines
 
 
+def _fmt_counter_pair(ours: int | None, theirs: Any) -> str:
+    """Return ``FlexMESA / MESA`` for one counter, ``-`` for a missing side."""
+    left = "-" if ours is None else str(ours)
+    right = "-" if theirs is None else str(theirs)
+    mark = (
+        " (differs)"
+        if ours is not None and theirs is not None and ours != theirs
+        else ""
+    )
+    return f"{left} / {right}{mark}"
+
+
+def _render_stage_counter_section(
+    records: list[harness_runner.CaseHarnessRecord],
+) -> list[str]:
+    """Render FlexMESA's per-stage counters beside MESA's ``testhub.yml``.
+
+    The section appears only when a run reported stage counters (``star``
+    cases). The shared counters have the same definition on both sides;
+    the MESA-only counters are shown from MESA's block alone
+    (:mod:`flexmesa.testing.testhub_counters`).
+    """
+    rows = [r for r in records if r.executed and r.stage_counters]
+    if not rows:
+        return []
+    shared = testhub_counters.SHARED_COUNTERS
+    only = testhub_counters.MESA_ONLY_COUNTERS
+    lines = [
+        "",
+        "## Per-stage counters beside MESA's `testhub.yml`",
+        "",
+        "One row per stage FlexMESA ran, paired with MESA `26.4.1`'s "
+        "`testhub.yml` block of the same inlist "
+        "(`mesa_testhub_26_4_1.json`, `DECISIONS #91`). "
+        + ", ".join(f"`{n}`" for n in shared)
+        + " are FlexMESA / MESA with the same definition (`RSP` stages "
+        "report no FlexMESA `solver_calls_made`). "
+        + ", ".join(f"`{n}`" for n in only)
+        + " are MESA's alone: FlexMESA keeps no counter with their "
+        "definition (`flexmesa.testing.testhub_counters`).",
+        "",
+        "| Suite | Case | Inlist | "
+        + " | ".join(f"`{n}`" for n in shared)
+        + " | MESA "
+        + " | MESA ".join(f"`{n}`" for n in only)
+        + " |",
+        "| :-- | :-- | :-- | "
+        + " | ".join("--:" for _ in shared + only)
+        + " |",
+    ]
+    for r in rows:
+        for pair in r.stage_counter_pairs:
+            mesa = pair.mesa or {}
+            cells = [
+                _fmt_counter_pair(getattr(pair.run, n), mesa.get(n))
+                for n in shared
+            ]
+            cells += [
+                "-" if mesa.get(n) is None else str(mesa[n]) for n in only
+            ]
+            inlist = f"`{pair.run.inlist}`"
+            if pair.note:
+                inlist += f" ({pair.note})"
+            lines.append(
+                f"| `{r.suite}` | `{r.case}` | {inlist} | "
+                + " | ".join(cells)
+                + " |"
+            )
+    return lines
+
+
+def _render_photo_restart_section(
+    records: list[harness_runner.CaseHarnessRecord],
+) -> list[str]:
+    """Render the photo-restart check of each case, when it was asked for.
+
+    See :mod:`flexmesa.testing.photo_restart` for upstream's check and why
+    FlexMESA reports it ``unsupported``.
+    """
+    rows = [r for r in records if r.photo_restart is not None]
+    if not rows:
+        return []
+    lines = [
+        "",
+        "## Photo-restart check (`--photo-restart-check`)",
+        "",
+        "Upstream restarts a case from the photo named by the fourth "
+        "`do_one` argument of `do1_test_source` and requires the final "
+        "model to match the uninterrupted run's byte for byte "
+        "(`each_test_run`, `check_restart`).",
+        "",
+        "| Suite | Case | Upstream photo | Status | Reason |",
+        "| :-- | :-- | :-- | :-- | :-- |",
+    ]
+    for r in rows:
+        chk = r.photo_restart
+        assert chk is not None
+        lines.append(
+            f"| `{r.suite}` | `{r.case}` | `{chk.photo or '-'}` | "
+            f"{chk.status} | {chk.reason or '-'} |"
+        )
+    return lines
+
+
 def _render_time_budget_section(
     records: list[harness_runner.CaseHarnessRecord],
 ) -> list[str]:
@@ -1050,6 +1163,8 @@ def render_case_table_markdown(
     lines.extend(_render_search_track_section(records))
     lines.extend(_render_energy_conservation_section(records))
     lines.extend(_render_stage_step_section(records))
+    lines.extend(_render_stage_counter_section(records))
+    lines.extend(_render_photo_restart_section(records))
     lines.extend(_render_time_budget_section(records))
     lines.append("")
     return "\n".join(lines)
@@ -1175,6 +1290,9 @@ def records_from_stored_rows(
             n_controls_ignored=int(stored.get("n_controls_ignored", 0)),
             strict_rejection=str(stored.get("strict_rejection", "")),
             stage_steps=tuple(int(n) for n in stored.get("stage_steps", ())),
+            stage_counters=testhub_counters.counters_from_dicts(
+                stored.get("stage_counters", ())
+            ),
             stages_total=int(stored.get("stages_total", 0)),
             stage_reached=(
                 int(stored["stage_reached"])
@@ -1238,25 +1356,34 @@ def records_from_stored_rows(
             if isinstance(raw_ccomps, dict)
             else None
         )
-        records.append(
-            harness_runner.evaluate_case_record(
-                entry,
-                gaps,
-                outcome,
-                max_steps=max_steps,
-                root_dir=base_dir,
-                precomputed_comparison=comp,
-                precomputed_component_comparisons=ccomps,
-                precomputed_has_component_error=bool(
-                    stored.get("has_component_error", False)
-                ),
-                precomputed_mesa_stats=pre_mesa,
-                enforce_step_counts=enforce_step_counts,
-                artifact_comparison=(
-                    artifact_compare.comparison_from_dict(raw_art)
-                    if isinstance(raw_art, dict)
-                    else None
+        rec = harness_runner.evaluate_case_record(
+            entry,
+            gaps,
+            outcome,
+            max_steps=max_steps,
+            root_dir=base_dir,
+            precomputed_comparison=comp,
+            precomputed_component_comparisons=ccomps,
+            precomputed_has_component_error=bool(
+                stored.get("has_component_error", False)
+            ),
+            precomputed_mesa_stats=pre_mesa,
+            enforce_step_counts=enforce_step_counts,
+            artifact_comparison=(
+                artifact_compare.comparison_from_dict(raw_art)
+                if isinstance(raw_art, dict)
+                else None
+            ),
+        )
+        raw_photo = stored.get("photo_restart")
+        if isinstance(raw_photo, dict):
+            rec = dataclasses.replace(
+                rec,
+                photo_restart=photo_restart.RestartCheck(
+                    status=str(raw_photo["status"]),
+                    photo=str(raw_photo.get("photo", "")),
+                    reason=str(raw_photo.get("reason", "")),
                 ),
             )
-        )
+        records.append(rec)
     return records

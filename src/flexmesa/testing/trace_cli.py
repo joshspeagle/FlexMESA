@@ -31,8 +31,10 @@ from flexmesa.testing import (
     harness_budgets,
     harness_runner,
     harness_shards,
+    photo_restart,
     stage_steps,
     stepdump_compare,
+    testhub_counters,
 )
 
 
@@ -104,6 +106,9 @@ def _run_worker(argv: list[str]) -> int:
         "termination_code": rep.get("termination_code", ""),
         "total_steps": int(rep.get("total_steps", 0)),
         "stage_steps": list(harness_runner.stage_model_numbers(rep)),
+        "stage_counters": testhub_counters.counters_to_report(
+            testhub_counters.counters_from_report(rep)
+        ),
         "total_retries": int(
             rep.get("total_retries", rep.get("binary_retries", 0))
         ),
@@ -680,6 +685,17 @@ def _build_harness_parser() -> argparse.ArgumentParser:
             "--timeout-sec. With --shard the cases are packed onto shards by "
             "budget. A case that ends on its budget is inconclusive, as "
             "with any time budget (DECISIONS #59)."
+        ),
+    )
+    p_run.add_argument(
+        "--photo-restart-check",
+        action="store_true",
+        help=(
+            "Record, for every case, upstream's photo-restart check "
+            "(do1_test_source's restart photo). FlexMESA has no restart "
+            "runner yet, so a case upstream restarts is reported "
+            "'unsupported' and nothing extra is run "
+            "(flexmesa.testing.photo_restart)."
         ),
     )
     p_run.add_argument(
@@ -1276,6 +1292,28 @@ def _compare_run_artifact(
         roots[-1],
     )
     return artifact_compare.compare_files(entry.artifact, root, run_dirs)
+
+
+def _with_photo_restart(
+    records: list[harness_runner.CaseHarnessRecord], mesa_dir: str | None
+) -> list[harness_runner.CaseHarnessRecord]:
+    """Attach each executed case's photo-restart check result."""
+    root = harness_runner.resolve_mesa_test_root(mesa_dir)
+    by_suite = {
+        suite: photo_restart.load_restart_directives(root, suite)
+        for suite in {r.suite for r in records}
+    }
+    return [
+        dataclasses.replace(
+            r,
+            photo_restart=photo_restart.check_status(
+                by_suite[r.suite].get(r.case)
+            ),
+        )
+        if r.executed
+        else r
+        for r in records
+    ]
 
 
 def _append_progress(
@@ -1886,6 +1924,8 @@ def harness_main(argv: list[str] | None = None) -> int:
             work_root = pathlib.Path(ns.work_dir)
             work_root.mkdir(parents=True, exist_ok=True)
         records = _run_selected_entries(selected, gaps, work_root, ns, base_dir)
+        if ns.photo_restart_check:
+            records = _with_photo_restart(records, ns.mesa_dir)
 
         if ns.figures_dir is not None:
             fig_links = _render_harness_figures(

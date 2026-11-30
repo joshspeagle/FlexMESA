@@ -1862,20 +1862,13 @@ impl BinarySystem {
             self.period,
             self.eccentricity,
         );
-        // `b% env(b% d_i) = s% star_mass - s% he_core_mass`, with no clamp
-        // (`binary/private/binary_timestep.f90:123`).
-        let mut env_d_old =
-            m_d_old / MSUN - compute_core_masses_msun(&self.donor).0;
-        // The first step reads the "old" values that `binarydata_init` stored
-        // with its closing `binary_finish_step`
-        // (`binary/private/binary_evolve.f90:185, 529-534`), before the
-        // initial orbit sync (`run_binary_support.f90:299-339`):
-        // `rl_relative_gap_old` from the photosphere radii at that point, and
-        // `env_old = 0`, since `b% env` is first set by
-        // `binary_pick_next_timestep` (`binary_timestep.f90:123-126`).
-        if doing_first_model_of_run {
-            env_d_old = 0.0;
-        }
+        // `b% env_old(b% d_i)`: the donor's `env` as the last accepted step's
+        // `binary_pick_next_timestep` set it (`binary_timestep.f90:123-126`)
+        // and `binary_finish_step` stored it (`binary_evolve.f90:530-531`),
+        // also when that star was the accretor then. Zero before the first
+        // step: `binarydata_init` stores `env_old` before `env` is ever set
+        // (`binary_evolve.f90:185, 529-534`).
+        let env_d_old = self.env_old_by_star[self.donor_i - 1];
         let gap_old = self.rl_relative_gap_old_at_step_start();
 
         let donor_id = self.donor_i;
@@ -2409,8 +2402,13 @@ impl BinarySystem {
             };
         self.cumulative_j_ext += dj_non_ls_accum + ext_spin_delta;
 
-        // `binary/private/binary_timestep.f90:123`, with no clamp.
+        // `binary/private/binary_timestep.f90:123-126`, with no clamp.
         let env_d_new = m_d_new / MSUN - compute_core_masses_msun(&self.donor).0;
+        self.env_by_star[self.donor_i - 1] = env_d_new;
+        if let BinaryCompanion::Star(ref s2) = self.companion {
+            self.env_by_star[2 - self.donor_i] =
+                s2.mstar / MSUN - compute_core_masses_msun(s2).0;
+        }
         let c = &self.controls;
         let ts_ctrl = BinaryTimestepControls {
             donor_time_step_yr: dt_used / SECYER,
@@ -2488,6 +2486,10 @@ impl BinarySystem {
         }
 
         if self.last_termination_reason.is_none() {
+            // `binary_finish_step` (`binary/private/binary_evolve.f90:530-531`)
+            // runs only when the step result is keep_going
+            // (`run_binary_support.f90:657`).
+            self.env_old_by_star = self.env_by_star;
             self.change_factor = update_change_factor_after_step(
                 self.model_number == 1,
                 self.change_factor,

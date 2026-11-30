@@ -363,6 +363,10 @@ pub fn star_evolve_step_part1(
     // `need_to_setvars = .true.  ! always start fresh` at the start of
     // `do_step_part1`, before `prepare_for_new_step` (`evolve.f90:319, 378`).
     model.aux.need_to_setvars = true;
+    // `s% rotational_mdot_boost = 0d0` at the start of every try of
+    // `do_step_part1` (`star/private/evolve.f90:316`); `set_mdot` sets it
+    // again only when `rotation_enhancement` runs (`winds.f90:426-474`).
+    model.aux.step_hist.rotational_mdot_boost_old = 0.0;
     // `set_qs`, `set_m_and_dm`, `set_dm_bar`, then the rotation block of
     // `do_step_part1`, on every try (`star/private/evolve.f90:335-353`). On a
     // first try the binary step loop has run them already, before it resets
@@ -1302,6 +1306,10 @@ pub(crate) fn star_evolve_step_outcome_checked(
         // `need_to_setvars = .true.  ! always start fresh`
         // (`star/private/evolve.f90:319`).
         model.aux.need_to_setvars = true;
+        // `s% rotational_mdot_boost = 0d0` at the start of every try of
+        // `do_step_part1` (`star/private/evolve.f90:316`); `set_mdot` sets it
+        // again only when `rotation_enhancement` runs (`winds.f90:426-474`).
+        model.aux.step_hist.rotational_mdot_boost_old = 0.0;
         // `do_step_part1` runs `set_qs`, `set_m_and_dm`, `set_dm_bar` and its
         // rotation block on every try (`star/private/evolve.f90:335-353`); the
         // first try ran them before `prepare_for_new_step`.

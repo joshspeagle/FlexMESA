@@ -1025,6 +1025,12 @@ impl BinarySystem {
                 self.collapsed_star = Some(Box::new(old_donor));
             }
             self.donor_i = 3 - new_point_mass_i;
+            // Upstream's `rl`, `rl_relative_gap` and their `_old` copies are
+            // indexed by star; these are kept in donor/accretor order, so they
+            // follow the change of donor.
+            self.rl.swap(0, 1);
+            self.rl_relative_gap.swap(0, 1);
+            self.init_rl_relative_gap_old.swap(0, 1);
             self.mtransfer_rate = 0.0;
             self.step_mtransfer_rate = 0.0;
             self.change_factor = self.controls.max_change_factor;
@@ -1036,16 +1042,10 @@ impl BinarySystem {
         self.point_mass_i = new_point_mass_i;
         self.eq_initial_bh_mass = m_bh_eq;
         self.last_termination_reason = None;
-        let (rl, gaps) = compute_rl_and_gaps(
-            self.donor.mstar,
-            self.accretor_mass_g(),
-            star_photosphere_radius_cm(&self.donor),
-            0.0,
-            self.separation,
-            self.eccentricity,
-        );
-        self.rl = rl;
-        self.rl_relative_gap = gaps;
+        // `set_point_mass_i` (`binary_utils.f90:47-82`) leaves `b% rl` and
+        // `b% rl_relative_gap` as they are; the next step's update recomputes
+        // them, so the history of the conversion step still shows the stored
+        // values (`binary_history.f90:555-558`).
         self.refresh_binary_star_baselines();
         self.refresh_tidal_deformation_hooks(false)?;
         Ok(())

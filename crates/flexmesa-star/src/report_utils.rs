@@ -1070,6 +1070,21 @@ pub fn eval_conv_and_mx_summary(model: &StarModel) -> ConvAndMixSummary {
     if in_conv {
         cz_regions.push((cur_bot_mass, model.mstar));
     }
+    // `set_mass_conv_core` reads `s% cz_bot_mass`/`s% cz_top_mass` as the
+    // last `set_cz_bdy_mass` left them (`report.f90:456-475`), set inside
+    // `set_mixing_info` with that moment's `q` and `xmstar`
+    // (`mix_info.f90:236-238`), not recomputed from the end-of-step state.
+    // The local recomputation above stands in only before mixing info has
+    // ever been set.
+    let mx = &model.aux.mixing;
+    if mx.have_mixing_info && mx.cz_bot_mass.len() == mx.cz_top_mass.len() {
+        cz_regions = mx
+            .cz_bot_mass
+            .iter()
+            .copied()
+            .zip(mx.cz_top_mass.iter().copied())
+            .collect();
+    }
 
     // 2. `set_mass_conv_core` (`report.f90:456-475`).
     let gap_dq = model.controls.conv_core_gap_dq_limit.max(0.0);

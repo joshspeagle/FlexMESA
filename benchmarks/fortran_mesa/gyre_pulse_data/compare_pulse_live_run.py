@@ -24,12 +24,13 @@ ADIPLS pass, taken as one call at the final model number, as MESA's tap
 records them).
 
 The astero search cases (`SearchAsteroExtras` subclasses, such as
-`example_astero`, `fast_scan_grid` and `fast_simplex`) make their ADIPLS calls
-inside the Rust search driver, which the extras do not see. For them the
-script sets `FLEXMESA_PULSE_TAP`, so the engine writes every mode ADIPLS
-returns to `<work>/pulse_tap/modes.tsv` in the column layout of MESA's tap
-(`crates/flexmesa-astero/src/adipls_support.rs`, `pulse_tap_write`), one call
-per model stored for ADIPLS, and compares that file with MESA's.
+`example_astero`, `fast_from_file`, `fast_scan_grid` and `fast_simplex`) make
+their ADIPLS or GYRE calls inside the Rust search driver, which the extras do
+not see. For them the script sets `FLEXMESA_PULSE_TAP`, so the engine writes
+every mode the oscillation code returns to `<work>/pulse_tap/modes.tsv` in the
+column layout of MESA's tap (`crates/flexmesa-astero/src/adipls_support.rs`,
+`pulse_tap_write`), one call per model stored for the code, and compares that
+file with MESA's.
 """
 
 from __future__ import annotations

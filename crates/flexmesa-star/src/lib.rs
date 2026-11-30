@@ -332,7 +332,7 @@ pub use inlist_runner::{
     run_test_suite_case_with_extras, run_test_suite_case_with_logs,
     run_test_suite_case_with_options, verify_photo_restart_parity,
     CaseRunReport, DefaultStarExtras, ExtrasDirective, RspBuildOutcome,
-    StageRunReport, StarExtras, StarLogsOptions,
+    StageCounters, StageRunReport, StarExtras, StarLogsOptions,
 };
 pub use mdot_redo::{
     eval_surf_avg_w_div_w_crit, MdotRedoState, SelectMdotAction,

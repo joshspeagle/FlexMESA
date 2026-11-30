@@ -101,7 +101,7 @@
     },
     {
       "phase": "Phase C",
-      "open": 16,
+      "open": 17,
       "closed": 20,
       "issues": [
         {
@@ -177,6 +177,11 @@
         {
           "number": 231,
           "title": "[Audit C17] Port the remaining upstream per-case extras to test-side hooks",
+          "state": "open"
+        },
+        {
+          "number": 286,
+          "title": "[Audit C5/C10] Port OP monochromatic opacities (op_mono) and radiative levitation",
           "state": "open"
         },
         {
@@ -340,8 +345,8 @@
   ],
   "open_pull_requests": [
     {
-      "number": 853,
-      "title": "star: make_co_wd stage 4, three upstream orderings (gradT_excess_alpha across the cut, surface P/T per equation evaluation, cell abar/zbar in atm callbacks)",
+      "number": 878,
+      "title": "star: solver iterations skip set_basic_vars' xa clamp and renormalization (make_co_wd cause 4)",
       "draft": false
     }
   ],
@@ -1231,7 +1236,7 @@
       "title": "[Deferred bug] astero interpolate_ratio_r02 pairs ratio i with model_freq(0,i) and never advances i_lo",
       "state": "open",
       "kind": "upstream-bug",
-      "parity_pending": true,
+      "parity_pending": false,
       "needs_confirmation": false
     }
   ]

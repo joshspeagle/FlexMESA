@@ -84,6 +84,12 @@ module = "astero"
 kind = "invariant"
 
 [[tests]]
+path = "crates/flexmesa-astero/tests/interpolate_ratio_r02_test.rs"
+language = "rust"
+module = "astero"
+kind = "invariant"
+
+[[tests]]
 path = "crates/flexmesa-astero/tests/loud_controls_test.rs"
 language = "rust"
 module = "astero"
@@ -2081,6 +2087,12 @@ module = "tooling"
 kind = "invariant"
 
 [[tests]]
+path = "tests/test_case_status_history.py"
+language = "python"
+module = "tooling"
+kind = "invariant"
+
+[[tests]]
 path = "tests/test_case_extras_batch1.py"
 language = "python"
 module = "star"
@@ -2475,6 +2487,12 @@ module = "star"
 kind = "invariant"
 
 [[tests]]
+path = "tests/test_photo_restart.py"
+language = "python"
+module = "tooling"
+kind = "invariant"
+
+[[tests]]
 path = "tests/test_plotting_compare.py"
 language = "python"
 module = "plotting"
@@ -2528,6 +2546,12 @@ language = "python"
 module = "star"
 kind = "oracle"
 provenance = "benchmarks/fortran_mesa/recycled_omega/double_bh_omega_reads_mesa_26_4_1.txt (MESA 26.4.1 binary/double_bh with benchmarks/fortran_mesa/recycled_omega/mesa_omega_tap.patch; DECISIONS #83, #796)"
+
+[[tests]]
+path = "tests/test_regenerated_inputs.py"
+language = "python"
+module = "tooling"
+kind = "invariant"
 
 [[tests]]
 path = "tests/test_reviewed_map_raise.py"
@@ -2628,6 +2652,12 @@ kind = "invariant"
 
 [[tests]]
 path = "tests/test_test_taxonomy.py"
+language = "python"
+module = "tooling"
+kind = "invariant"
+
+[[tests]]
+path = "tests/test_testhub_counters.py"
 language = "python"
 module = "tooling"
 kind = "invariant"

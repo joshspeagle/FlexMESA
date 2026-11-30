@@ -26,6 +26,14 @@ threads = 4
 cases_at_once = 3
 source = "case_result.json (wall_seconds, total_steps_all_stages, order_in_suite) of each stored run of the mesa-histories bundle"
 
+[[measurements]]
+id = "mesa-26.4.1-reference-v3"
+kind = "mesa"
+machine = "MESA reference machine, x86_64, 8 physical cores (host block of the mesa-histories bundle's PROVENANCE.json)"
+threads = 2
+cases_at_once = 2
+source = "case_result.json (wall_seconds, total_steps_all_stages, order_in_suite) of each stored run that mesa-histories-v3 added to the mesa-histories bundle (omp_num_threads = 2)"
+
 [[departures]]
 suite = "star"
 case = "1M_thermohaline"
@@ -48,7 +56,7 @@ case = "20M_z2m2_high_rotation"
 measurement = "mesa"
 kind = "fast_upstream_slow_here"
 do1_position = 20
-rank = 3
+rank = 2
 
 [[departures]]
 suite = "star"
@@ -64,7 +72,7 @@ case = "make_co_wd"
 measurement = "mesa"
 kind = "fast_upstream_slow_here"
 do1_position = 52
-rank = 2
+rank = 1
 
 [[departures]]
 suite = "star"
@@ -80,7 +88,7 @@ case = "split_burn_big_net"
 measurement = "mesa"
 kind = "slow_upstream_fast_here"
 do1_position = 6
-rank = 35
+rank = 36
 
 [[departures]]
 suite = "star"
@@ -344,10 +352,10 @@ flex_completed = true
 flex_wall_sec = 19.7
 flex_steps = 10
 flex_measurement = "flexmesa-campaign-46006111894"
-mesa_status = "skipped_upstream"
-mesa_wall_sec = 4.0
-mesa_steps = 0
-mesa_measurement = "mesa-26.4.1-reference"
+mesa_status = "ok"
+mesa_wall_sec = 111.0
+mesa_steps = 10
+mesa_measurement = "mesa-26.4.1-reference-v3"
 do1_position = 14
 
 [[cases]]
@@ -1058,10 +1066,10 @@ flex_completed = true
 flex_wall_sec = 2176.9
 flex_steps = 4233
 flex_measurement = "flexmesa-campaign-46006111894"
-mesa_status = "timeout"
-mesa_wall_sec = 14400.4
-mesa_steps = 10814
-mesa_measurement = "mesa-26.4.1-reference"
+mesa_status = "ok"
+mesa_wall_sec = 3030.1
+mesa_steps = 3920
+mesa_measurement = "mesa-26.4.1-reference-v3"
 do1_position = 9
 
 [[cases]]
@@ -1212,10 +1220,10 @@ flex_completed = false
 flex_wall_sec = 15.6
 flex_steps = 0
 flex_measurement = "flexmesa-campaign-46006111894"
-mesa_status = "skipped_upstream"
-mesa_wall_sec = 4.0
-mesa_steps = 0
-mesa_measurement = "mesa-26.4.1-reference"
+mesa_status = "ok"
+mesa_wall_sec = 500.1
+mesa_steps = 89
+mesa_measurement = "mesa-26.4.1-reference-v3"
 do1_position = 64
 
 [[cases]]

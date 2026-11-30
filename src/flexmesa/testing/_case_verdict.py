@@ -17,7 +17,13 @@ import re
 import numpy as np
 
 from flexmesa.data import fetch
-from flexmesa.testing import artifact_compare, case_manifest, history_compare
+from flexmesa.testing import (
+    artifact_compare,
+    case_manifest,
+    history_compare,
+    photo_restart,
+    testhub_counters,
+)
 from flexmesa.testing import stage_steps as stage_steps_mod
 
 MASS_LOSS_AUGMENT_COLUMNS: tuple[str, ...] = (
@@ -76,6 +82,9 @@ class TraceRunOutcome:
             run, when the run report provides it.
         star1_retries: Retry count of star 1 of a binary run, when the run
             report provides it.
+        stage_counters: Run counters at the end of each ``star`` stage the
+            run completed, for comparison with MESA's ``testhub.yml``
+            counters (:mod:`flexmesa.testing.testhub_counters`).
     """
 
     suite: str
@@ -99,6 +108,7 @@ class TraceRunOutcome:
     stage_reached: int | None = None
     star1_final_model_number: int | None = None
     star1_retries: int | None = None
+    stage_counters: tuple[testhub_counters.StageCounters, ...] = ()
 
     @property
     def final_stage_reached(self) -> bool:
@@ -205,6 +215,18 @@ class CaseHarnessRecord:
     stage_reached: int | None = None
     star1_final_model_number: int | None = None
     artifact_comparison: artifact_compare.ArtifactComparison | None = None
+    stage_counters: tuple[testhub_counters.StageCounters, ...] = ()
+    photo_restart: photo_restart.RestartCheck | None = None
+
+    @property
+    def stage_counter_pairs(
+        self,
+    ) -> tuple[testhub_counters.StageCounterPair, ...]:
+        """Return each stage's counters with MESA's ``testhub.yml`` block."""
+        if not self.stage_counters:
+            return ()
+        lines = _mesa_testhub_table().get((self.suite, self.case), ())
+        return testhub_counters.pair_stages(self.stage_counters, lines)
 
     @property
     def stage_step_deltas(self) -> tuple[stage_steps_mod.StageDelta, ...]:
@@ -835,6 +857,11 @@ def _mesa_stage_table() -> dict[tuple[str, str], tuple[int, ...]]:
     return stage_steps_mod.load_mesa_stage_steps()
 
 
+@functools.cache
+def _mesa_testhub_table() -> testhub_counters.MesaTesthubTable:
+    return testhub_counters.load_mesa_testhub()
+
+
 def _mesa_stage_steps(key: tuple[str, str]) -> tuple[int, ...]:
     return _mesa_stage_table().get(key, ())
 
@@ -1292,6 +1319,7 @@ def evaluate_case_record(
         stage_reached=outcome.stage_reached,
         star1_final_model_number=outcome.star1_final_model_number,
         artifact_comparison=artifact_comparison,
+        stage_counters=outcome.stage_counters,
         mesa_steps=mesa_stats.steps if mesa_stats is not None else None,
         mesa_retries=mesa_stats.retries if mesa_stats is not None else None,
         mesa_iters=mesa_stats.iters_sum if mesa_stats is not None else None,

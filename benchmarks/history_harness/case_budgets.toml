@@ -9,10 +9,10 @@
 #            termination in the campaign), the long-standing
 #            --budget-factor; runner speed and ported physics move it.
 #   factor = 3 on a projection from MESA's wall time (a case that
-#            was cut off or errored). Over the 71 measured cases with a
+#            was cut off or errored). Over the 73 measured cases with a
 #            MESA wall time of at least 60 s the hosted-to-MESA
-#            wall ratio is 0.42 (min), 0.82 (p10),
-#            1.27 (median), 2.04 (p90), 3.91 (max), so a
+#            wall ratio is 0.18 (min), 0.75 (p10),
+#            1.24 (median), 2.04 (p90), 3.91 (max), so a
 #            projection from the median is low by 1.6 at p90 and
 #            3.1 at the maximum.
 #   cap    = 17100 s: a 330-minute hosted job less 45 minutes
@@ -20,7 +20,7 @@
 #            case-run.yml).
 # projected_sec, by basis:
 #   measured              campaign wall time of a case that completed
-#   mesa_wall_ratio       1.267 x MESA's wall time (the median ratio);
+#   mesa_wall_ratio       1.244 x MESA's wall time (the median ratio);
 #                         per_step_sec, FlexMESA s/step x MESA steps, is the
 #                         cross-check
 #   mesa_wall_lower_bound the same with MESA itself cut off
@@ -56,7 +56,7 @@ basis = "measured"
 suite = "astero"
 case = "example_astero"
 budget_sec = 2160
-projected_sec = 715
+projected_sec = 702
 per_step_sec = 764
 basis = "mesa_wall_ratio"
 
@@ -177,6 +177,7 @@ suite = "star"
 case = "1.4M_ms_op_mono"
 budget_sec = 300
 projected_sec = 20
+per_step_sec = 20
 basis = "measured"
 
 [[cases]]
@@ -190,8 +191,8 @@ basis = "measured"
 [[cases]]
 suite = "star"
 case = "12M_pre_ms_to_core_collapse"
-budget_sec = 12480
-projected_sec = 4155
+budget_sec = 12240
+projected_sec = 4079
 per_step_sec = 31135
 basis = "mesa_wall_ratio"
 
@@ -247,7 +248,7 @@ basis = "measured"
 suite = "star"
 case = "20M_z2m2_high_rotation"
 budget_sec = 17100
-projected_sec = 6490
+projected_sec = 6373
 per_step_sec = 6135
 basis = "mesa_wall_ratio"
 
@@ -302,8 +303,8 @@ basis = "measured"
 [[cases]]
 suite = "star"
 case = "c13_pocket"
-budget_sec = 11580
-projected_sec = 3848
+budget_sec = 11340
+projected_sec = 3778
 per_step_sec = 2807
 basis = "mesa_wall_ratio"
 
@@ -351,7 +352,7 @@ basis = "measured"
 suite = "star"
 case = "conductive_flame"
 budget_sec = 900
-projected_sec = 294
+projected_sec = 289
 basis = "mesa_wall_ratio"
 
 [[cases]]
@@ -382,7 +383,7 @@ basis = "measured"
 suite = "star"
 case = "custom_rates"
 budget_sec = 1440
-projected_sec = 469
+projected_sec = 460
 per_step_sec = 788
 basis = "mesa_wall_ratio"
 
@@ -534,7 +535,7 @@ basis = "measured"
 suite = "star"
 case = "make_co_wd"
 budget_sec = 17100
-projected_sec = 6535
+projected_sec = 6416
 per_step_sec = 1650506
 basis = "mesa_wall_ratio"
 
@@ -583,7 +584,7 @@ suite = "star"
 case = "make_pre_ccsn_13bvn"
 budget_sec = 4380
 projected_sec = 2177
-per_step_sec = 5561
+per_step_sec = 2016
 basis = "measured"
 
 [[cases]]
@@ -646,7 +647,7 @@ basis = "measured"
 suite = "star"
 case = "other_physics_hooks"
 budget_sec = 300
-projected_sec = 56
+projected_sec = 55
 basis = "mesa_wall_ratio"
 
 [[cases]]
@@ -660,16 +661,16 @@ basis = "timeout_lower_bound"
 [[cases]]
 suite = "star"
 case = "ppisn"
-budget_sec = 16020
-projected_sec = 5326
+budget_sec = 15720
+projected_sec = 5229
 basis = "mesa_wall_ratio"
 
 [[cases]]
 suite = "star"
 case = "radiative_levitation"
-budget_sec = 300
-projected_sec = 0
-basis = "floor"
+budget_sec = 1920
+projected_sec = 622
+basis = "mesa_wall_ratio"
 
 [[cases]]
 suite = "star"
@@ -817,8 +818,8 @@ basis = "measured"
 [[cases]]
 suite = "star"
 case = "wd_aic"
-budget_sec = 2520
-projected_sec = 829
+budget_sec = 2460
+projected_sec = 814
 per_step_sec = 696
 basis = "mesa_wall_ratio"
 

@@ -264,6 +264,15 @@ pub(crate) fn case_report_to_pydict<'py>(
         sdict.set_item("center_h1", st.final_history.center_h1)?;
         sdict.set_item("center_he4", st.final_history.center_he4)?;
         sdict.set_item("num_zones", st.final_history.num_zones)?;
+        if let Some(c) = &st.counters {
+            sdict.set_item("num_retries", c.num_retries)?;
+            sdict.set_item(
+                "total_num_solver_iterations",
+                c.total_num_solver_iterations,
+            )?;
+            sdict
+                .set_item("total_num_solver_calls", c.total_num_solver_calls)?;
+        }
         stages_list.append(sdict)?;
     }
     out.set_item("stages", stages_list)?;

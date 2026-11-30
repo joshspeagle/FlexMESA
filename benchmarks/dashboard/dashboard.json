@@ -21,7 +21,7 @@
         "verified_total": 5640,
         "pct_ported": 35.6,
         "pct_verified": 4.7,
-        "rust_lines": 122293,
+        "rust_lines": 122295,
         "python_jax_lines": 4009
       },
       {
@@ -5282,6 +5282,19 @@
     {
       "date_utc": "2026-11-30",
       "commit": "5f623ba0",
+      "event": "main merge",
+      "engine_ported_pct": "31.1",
+      "all_verified_pct": "1.1",
+      "cases_passing": "89",
+      "rust_cov_pct": "77.0",
+      "python_cov_pct": "87.8",
+      "closed_140": "35",
+      "total_140": "57",
+      "deferred_169": "124"
+    },
+    {
+      "date_utc": "2026-11-30",
+      "commit": "1c54d906",
       "event": "main merge",
       "engine_ported_pct": "31.1",
       "all_verified_pct": "1.1",

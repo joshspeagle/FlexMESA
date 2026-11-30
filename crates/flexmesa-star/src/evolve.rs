@@ -1310,6 +1310,11 @@ pub(crate) fn star_evolve_step_outcome_checked(
         // `do_step_part1` (`star/private/evolve.f90:316`); `set_mdot` sets it
         // again only when `rotation_enhancement` runs (`winds.f90:426-474`).
         model.aux.step_hist.rotational_mdot_boost_old = 0.0;
+        // An mdot redo inside this try puts back the value of this try's
+        // start, after the reset above, not the previous step's: upstream
+        // resets it only here and `set_current_to_old` leaves it alone
+        // (`star/private/evolve.f90:316`, `evolve_support.f90:147-240`).
+        let try_rot_boost = model.aux.step_hist.rotational_mdot_boost_old;
         // `do_step_part1` runs `set_qs`, `set_m_and_dm`, `set_dm_bar` and its
         // rotation block on every try (`star/private/evolve.f90:335-353`); the
         // first try ran them before `prepare_for_new_step`.
@@ -1382,7 +1387,7 @@ pub(crate) fn star_evolve_step_outcome_checked(
                 m.dt = dt_try;
                 m.dt_old = prev_dt_old;
                 m.dt_limit_ratio_old = prev_dt_limit_ratio_old;
-                m.aux.step_hist.rotational_mdot_boost_old = prev_rot_boost_old;
+                m.aux.step_hist.rotational_mdot_boost_old = try_rot_boost;
                 m.mstar_dot = next_mdot;
                 Ok(())
             };
@@ -2108,7 +2113,11 @@ fn restore_attempt_state(
     };
     model.dt_old = saved.dt_old;
     model.dt_limit_ratio_old = saved.dt_limit_ratio_old;
-    model.aux.step_hist.rotational_mdot_boost_old = saved.rot_boost_old;
+    // `rotational_mdot_boost` is not restored: upstream resets it to zero at
+    // the start of every try (`star/private/evolve.f90:316`), which the next
+    // retry or redo does here too, and `set_current_to_old`
+    // (`star/private/evolve_support.f90:147-240`) never touches it, so an
+    // abandoned step keeps the value of its last try.
     model.aux.step_hist.was_in_implicit_wind_limit = saved.was_in_limit;
     model.time_sec = saved.time_sec;
     model.time_old_sec = saved.time_old_sec;

@@ -473,6 +473,15 @@ def scan_rust_defaults(
                                     .strip()
                                     .rstrip(",")
                                 )
+                            # rustfmt wraps a long call over several lines,
+                            # e.g. `String::from(\n "...",\n )`: join them.
+                            nxt = lno
+                            while expr.count("(") > expr.count(
+                                ")"
+                            ) and nxt < len(lines):
+                                expr += lines[nxt].split("//", 1)[0].strip()
+                                nxt += 1
+                            expr = expr.rstrip(",").replace(",)", ")")
                         elif m_sh is not None:
                             fname = m_sh.group(1)
                             expr = f"<local:{fname}>"

@@ -214,7 +214,6 @@ pub fn burn_1_zone_const_p(
                 g.use_3a_fl87,
                 g.use_suzuki_weak_rates,
                 false,
-                false,
             )?;
 
             f[..num_isos].copy_from_slice(&res.dxdt);

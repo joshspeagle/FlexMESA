@@ -325,7 +325,6 @@ fn test_approx21_516_zone650_missing_a2_he3_he4_reproduces_pre_464_offset() {
                 model.controls.screening_mode,
                 false,
                 false,
-                false,
             )
             .expect("eval_net_with_work");
             assert_eq!(eps.to_bits(), ORACLES[0].expected_eps_nuc_bits);
@@ -376,7 +375,6 @@ fn test_approx21_516_zone650_missing_a2_he3_he4_reproduces_pre_464_offset() {
                     &rf,
                     m2.controls.weak_rate_factor,
                     m2.controls.screening_mode,
-                    false,
                     false,
                     false,
                 )
@@ -562,7 +560,6 @@ fn test_approx21_516_h_burning_analytical_jacobian_vs_finite_differences() {
                     &rf,
                     1.0,
                     smode,
-                    false,
                     false,
                     false,
                 )

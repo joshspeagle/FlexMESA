@@ -161,7 +161,6 @@ pub(crate) fn eval_zone_eps_nuc_categories(
             screening_mode,
             use_3a_fl87,
             use_suzuki,
-            false,
         )
         .map_err(|e| {
             StarError::MicrophysicsError(format!(
@@ -428,7 +427,6 @@ fn do_net_inner(
                     screening,
                     use_3a_fl87,
                     use_suzuki,
-                    false,
                 )
                 .map_err(|e| {
                     StarError::MicrophysicsError(format!(
@@ -635,11 +633,9 @@ fn do_net_inner(
     )
         .into_par_iter()
         .enumerate()
-        .try_for_each(
-            |(k, (a, b, c, d, e, f, g, h, i, j))| {
-                cell(k, a, b, c, d, e, f, g, h, i, j)
-            },
-        )
+        .try_for_each(|(k, (a, b, c, d, e, f, g, h, i, j))| {
+            cell(k, a, b, c, d, e, f, g, h, i, j)
+        })
 }
 
 #[cfg(test)]

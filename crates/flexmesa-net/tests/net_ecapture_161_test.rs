@@ -19,6 +19,7 @@
 use std::fs;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::Arc;
 
 use flexmesa_chem::{get_composition_info, NuclideCatalog};
 use flexmesa_math::{exp, exp10, log10, with_numerics_mode, NumericsMode};
@@ -27,9 +28,26 @@ use flexmesa_net::{
     eval_net, eval_net_with_work, NetGeneralInfo, Quad, NUM_RVS,
 };
 use flexmesa_rates::{
-    eval_ecapture_pair_with_derivs, CoulombMuiOption, CoulombVsOption,
-    ScreeningMode, WeakRateEval,
+    coulomb_set_context, CoulombMuiOption, CoulombVsOption, EcaptureTables,
+    ScreeningMode, SpecialWeakRates, WeakRateEval,
 };
+
+/// The `wd_aic` special weak-rate setup (`star/test_suite/wd_aic/inlist_wd_aic`:
+/// `aic.states`, `aic.transitions`, `PCR2009`, `Itoh2002`).
+fn aic_special() -> SpecialWeakRates {
+    SpecialWeakRates {
+        tables: EcaptureTables::builtin().clone(),
+        which_mui: CoulombMuiOption::Pcr2009,
+        which_vs: CoulombVsOption::Itoh2002,
+    }
+}
+
+/// `g` with upstream `do_ecapture = .true.` and the `wd_aic` setup.
+fn with_special(g: &NetGeneralInfo) -> NetGeneralInfo {
+    let mut g = g.clone();
+    g.special_weak_rates = Some(Arc::new(aic_special()));
+    g
+}
 
 const WD_AIC_NET_FIXTURE: &str = "\
       include 'co_burn.net'
@@ -396,17 +414,16 @@ fn test_eval_single_weak_blended_ecapture_matches_mesa_26_4_1_hex_with_derivs()
                 true,
                 t9,
                 ye_rho,
-                temp,
-                rho,
-                abar,
-                zbar,
-                zbar * zbar,
                 eta_k,
                 d_eta_dln_t,
                 d_eta_dln_rho,
                 false,
-                true,
-            );
+                Some((
+                    &aic_special(),
+                    &coulomb_set_context(temp, rho, zbar, abar),
+                )),
+            )
+            .expect("weak rate evaluation");
             assert_weak_eval_exact_bits(
                 &format!("{rxn_name}#{idx}"),
                 &got,
@@ -420,17 +437,16 @@ fn test_eval_single_weak_blended_ecapture_matches_mesa_26_4_1_hex_with_derivs()
                 true,
                 t9,
                 ye_rho,
-                temp,
-                rho,
-                abar,
-                zbar,
-                zbar * zbar,
                 eta_k,
                 0.0,
                 0.0,
                 false,
-                true,
-            );
+                Some((
+                    &aic_special(),
+                    &coulomb_set_context(temp, rho, zbar, abar),
+                )),
+            )
+            .expect("weak rate evaluation");
             assert_ne!(
                 got.dlambda_dln_t.to_bits(),
                 zero_deta.dlambda_dln_t.to_bits(),
@@ -465,39 +481,30 @@ fn test_eval_single_weak_blended_ecapture_guards_preserve_weaklib_rate() {
             let abar = 24.0;
             let zbar = 12.0;
             let off = eval_single_weak_blended(
-                rxn_name,
-                ids,
-                true,
-                t9,
-                ye_rho,
-                t9 * 1.0e9,
-                ye_rho / (zbar / abar),
-                abar,
-                zbar,
-                zbar * zbar,
-                -5.0,
-                -3.0,
-                1.0,
-                false,
-                false,
-            );
+                rxn_name, ids, true, t9, ye_rho, -5.0, -3.0, 1.0, false, None,
+            )
+            .expect("weak rate evaluation");
             let on = eval_single_weak_blended(
                 rxn_name,
                 ids,
                 true,
                 t9,
                 ye_rho,
-                t9 * 1.0e9,
-                ye_rho / (zbar / abar),
-                abar,
-                zbar,
-                zbar * zbar,
                 -5.0,
                 -3.0,
                 1.0,
                 false,
-                true,
-            );
+                Some((
+                    &aic_special(),
+                    &coulomb_set_context(
+                        t9 * 1.0e9,
+                        ye_rho / (zbar / abar),
+                        zbar,
+                        abar,
+                    ),
+                )),
+            )
+            .expect("weak rate evaluation");
             assert!(
                 off.lambda > 0.0,
                 "{rxn_name} weaklib baseline must be nonzero"
@@ -522,39 +529,30 @@ fn test_eval_single_weak_blended_ecapture_guards_preserve_weaklib_rate() {
             let abar = 24.0;
             let zbar = 12.0;
             let off = eval_single_weak_blended(
-                rxn_name,
-                ids,
-                false,
-                t9,
-                ye_rho,
-                t9 * 1.0e9,
-                ye_rho / (zbar / abar),
-                abar,
-                zbar,
-                zbar * zbar,
-                28.0,
-                -27.5,
-                9.2,
-                false,
-                false,
-            );
+                rxn_name, ids, false, t9, ye_rho, 28.0, -27.5, 9.2, false, None,
+            )
+            .expect("weak rate evaluation");
             let on = eval_single_weak_blended(
                 rxn_name,
                 ids,
                 false,
                 t9,
                 ye_rho,
-                t9 * 1.0e9,
-                ye_rho / (zbar / abar),
-                abar,
-                zbar,
-                zbar * zbar,
                 28.0,
                 -27.5,
                 9.2,
                 false,
-                true,
-            );
+                Some((
+                    &aic_special(),
+                    &coulomb_set_context(
+                        t9 * 1.0e9,
+                        ye_rho / (zbar / abar),
+                        zbar,
+                        abar,
+                    ),
+                )),
+            )
+            .expect("weak rate evaluation");
             assert!(
                 off.lambda > 0.0,
                 "{rxn_name} low-T decay rate must be positive"
@@ -564,57 +562,6 @@ fn test_eval_single_weak_blended_ecapture_guards_preserve_weaklib_rate() {
                 &on,
                 &off,
             );
-        }
-
-        // 3. Positivity guards (`t9`, `ye_rho`, `zbar`, `abar`): zero inputs must
-        //    neither divide by zero (`1/kbt`, `ye_rho / (zbar / abar)`) nor NaN.
-        for (label, t9, ye_rho, abar, zbar) in [
-            ("zero_t9", 0.0, 1.0e9, 24.0, 12.0),
-            ("zero_ye_rho", 1.2, 0.0, 24.0, 12.0),
-            ("zero_zbar", 1.2, 1.0e9, 24.0, 0.0),
-            ("zero_abar", 1.2, 1.0e9, 0.0, 12.0),
-        ] {
-            let off = eval_single_weak_blended(
-                "r_na24_wk_ne24",
-                na24_ne24,
-                true,
-                t9,
-                ye_rho,
-                t9 * 1.0e9,
-                1.0e9,
-                abar,
-                zbar,
-                zbar * zbar,
-                28.0,
-                -27.5,
-                9.2,
-                false,
-                false,
-            );
-            let on = eval_single_weak_blended(
-                "r_na24_wk_ne24",
-                na24_ne24,
-                true,
-                t9,
-                ye_rho,
-                t9 * 1.0e9,
-                1.0e9,
-                abar,
-                zbar,
-                zbar * zbar,
-                28.0,
-                -27.5,
-                9.2,
-                false,
-                true,
-            );
-            assert!(on.lambda.is_finite(), "{label} lambda must be finite");
-            assert!(
-                on.dlambda_dln_t.is_finite(),
-                "{label} dlambda_dln_t must be finite"
-            );
-            assert!(on.qneu.is_finite(), "{label} qneu must be finite");
-            assert_weak_eval_identical(label, &on, &off);
         }
     });
 }
@@ -653,11 +600,11 @@ fn test_wd_aic_eval_net_wires_ecapture_eta_derivs_and_fd_consistency() {
         let d_eta_dln_rho = 9.2;
 
         // 1. Reaction-level `dlambda_dln_t` and `dlambda_dln_rho` inside
-        //    `eval_net_with_work` match `eval_ecapture_pair_with_derivs`.
+        //    `eval_net_with_work` match `SpecialWeakRates::eval_reaction`.
         let mut work = NetWorkState::new(&g);
         let mut dydt = vec![[Quad::ZERO; NUM_RVS]; g.num_isos];
         let _ = eval_net_with_work(
-            &g,
+            &with_special(&g),
             &mut work,
             &mut dydt,
             false,
@@ -678,7 +625,6 @@ fn test_wd_aic_eval_net_wires_ecapture_eta_derivs_and_fd_consistency() {
             ScreeningMode::Chugunov,
             false,
             false,
-            true,
         )
         .expect("wd_aic eval_net_with_work");
 
@@ -698,20 +644,21 @@ fn test_wd_aic_eval_net_wires_ecapture_eta_derivs_and_fd_consistency() {
                 - 1;
             let wk = g.weak_reaction_index[ir] - 1;
             assert!(g.weaklib_ids[wk] > 0, "{rxn_name} must use weaklib slot");
-            let ec = eval_ecapture_pair_with_derivs(
-                lhs,
-                rhs,
-                temp * 1.0e-9,
-                comp.ye * rho,
-                eta,
-                d_eta_dln_t,
-                d_eta_dln_rho,
-                CoulombMuiOption::Pcr2009,
-                CoulombVsOption::Itoh2002,
-                comp.zbar,
-                comp.abar,
-            )
-            .expect("eval_ecapture_pair_with_derivs");
+            // `get_weaklib_rates` sets the Coulomb context from the net's
+            // own `(temp, rho, zbar, abar)` (`net/private/net_eval.f90:704`).
+            let cc = coulomb_set_context(temp, rho, comp.zbar, comp.abar);
+            let ec = aic_special()
+                .eval_reaction(
+                    &cc,
+                    lhs,
+                    rhs,
+                    temp * 1.0e-9,
+                    eta,
+                    d_eta_dln_t,
+                    d_eta_dln_rho,
+                )
+                .expect("special weak rate")
+                .expect("degenerate and listed");
             assert_eq!(work.wk_lambda[wk].to_bits(), ec.lambda.to_bits());
             assert_eq!(
                 work.wk_dlambda_dln_t[wk].to_bits(),
@@ -754,7 +701,7 @@ fn test_wd_aic_eval_net_wires_ecapture_eta_derivs_and_fd_consistency() {
         // 2. Network `d_eps_nuc_{dt,drho}` and `d_dxdt_{dt,drho}` respond to
         //    `(d_eta_dln_t, d_eta_dln_rho)` and agree with centered FD.
         let res = eval_net(
-            &g,
+            &with_special(&g),
             false,
             false,
             &x,
@@ -774,13 +721,12 @@ fn test_wd_aic_eval_net_wires_ecapture_eta_derivs_and_fd_consistency() {
             ScreeningMode::Chugunov,
             false,
             false,
-            true,
             false,
         )
         .expect("wd_aic eval_net");
 
         let res_no_deta = eval_net(
-            &g,
+            &with_special(&g),
             false,
             false,
             &x,
@@ -800,7 +746,6 @@ fn test_wd_aic_eval_net_wires_ecapture_eta_derivs_and_fd_consistency() {
             ScreeningMode::Chugunov,
             false,
             false,
-            true,
             false,
         )
         .expect("wd_aic eval_net zero d_eta");
@@ -830,7 +775,7 @@ fn test_wd_aic_eval_net_wires_ecapture_eta_derivs_and_fd_consistency() {
         let h = 1.0e-6;
         let eval_at = |t_val: f64, rho_val: f64, eta_val: f64| {
             eval_net(
-                &g,
+                &with_special(&g),
                 false,
                 false,
                 &x,
@@ -850,7 +795,6 @@ fn test_wd_aic_eval_net_wires_ecapture_eta_derivs_and_fd_consistency() {
                 ScreeningMode::Chugunov,
                 false,
                 false,
-                true,
                 false,
             )
             .expect("wd_aic eval_net FD point")
@@ -894,7 +838,7 @@ fn test_wd_aic_eval_net_wires_ecapture_eta_derivs_and_fd_consistency() {
         let nd_temp = 1.5e9;
         let nd_rho = 1.0e5 / comp.ye;
         let nd_on = eval_net(
-            &g,
+            &with_special(&g),
             false,
             false,
             &x,
@@ -914,7 +858,6 @@ fn test_wd_aic_eval_net_wires_ecapture_eta_derivs_and_fd_consistency() {
             ScreeningMode::Chugunov,
             false,
             false,
-            true,
             false,
         )
         .expect("wd_aic nondeg on");
@@ -937,7 +880,6 @@ fn test_wd_aic_eval_net_wires_ecapture_eta_derivs_and_fd_consistency() {
             &rf,
             1.0,
             ScreeningMode::Chugunov,
-            false,
             false,
             false,
             false,
@@ -1022,12 +964,11 @@ fn test_target_suite_nets_zero_mesa_dir_load_and_evaluate() {
                 false,
                 false,
                 false,
-                false,
             )
             .unwrap_or_else(|e| panic!("{name} eval_net off: {e}"));
 
             let res_on = eval_net(
-                g,
+                &with_special(g),
                 false,
                 false,
                 &x,
@@ -1047,7 +988,6 @@ fn test_target_suite_nets_zero_mesa_dir_load_and_evaluate() {
                 ScreeningMode::Chugunov,
                 false,
                 false,
-                true,
                 false,
             )
             .unwrap_or_else(|e| panic!("{name} eval_net on: {e}"));

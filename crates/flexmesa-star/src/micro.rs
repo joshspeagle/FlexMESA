@@ -28,7 +28,10 @@ use flexmesa_eos::{
 use flexmesa_kap::get_kap_results;
 use flexmesa_net::NetGeneralInfo;
 use flexmesa_neu::{neu_get, NeuFlags, NeuResult};
-use flexmesa_rates::RateTable1D;
+use flexmesa_rates::{
+    CoulombMuiOption, CoulombVsOption, EcaptureTables, RateTable1D,
+    SpecialWeakRates,
+};
 use flexmesa_utils::is_bad;
 use rayon::prelude::*;
 
@@ -50,7 +53,13 @@ type NetCacheKey = (
     bool,
     u64,
     Vec<(String, String)>,
-    Option<(u64, u64)>,
+    // (local file stamp, special weak rates, local rate lists): nested
+    // because `Hash` and `Eq` stop at 12-element tuples.
+    (
+        Option<(u64, u64)>,
+        Option<SpecialWeakSpec>,
+        Option<LocalRateTables>,
+    ),
 );
 static NET_CACHE: OnceLock<Mutex<HashMap<NetCacheKey, Arc<NetGeneralInfo>>>> =
     OnceLock::new();
@@ -191,6 +200,7 @@ pub fn get_or_load_net_with_fe56ec(
         false,
         flexmesa_net::MAX_SAFE_LOGT_FOR_RATES,
         &[],
+        None,
     )
 }
 
@@ -207,6 +217,7 @@ fn get_or_load_net_with_star_params(
     use_suzuki_weak_rates: bool,
     max_safe_logt_for_rates: f64,
     special_rate_files: &[(String, String)],
+    special_weak: Option<&SpecialWeakSpec>,
 ) -> Result<Arc<NetGeneralInfo>, StarError> {
     let canonical_dir = search_dir.map(canonical_dir_path);
     get_or_load_net_with_canonical_dir(
@@ -221,7 +232,181 @@ fn get_or_load_net_with_star_params(
         use_suzuki_weak_rates,
         max_safe_logt_for_rates,
         special_rate_files,
+        special_weak,
+        None,
     )
+}
+
+/// The `&star_job` special weak-rate controls a network is loaded with
+/// (`use_special_weak_rates = .true.`): resolved states and transitions file
+/// paths and the two Coulomb option strings.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub(crate) struct SpecialWeakSpec {
+    states_file: String,
+    transitions_file: String,
+    ion_coulomb_corrections: String,
+    electron_coulomb_corrections: String,
+}
+
+impl SpecialWeakSpec {
+    /// Returns the spec for `job`, or `None` when `use_special_weak_rates` is
+    /// false (upstream `do_ecapture = .false.`, `rates/public/rates_lib.f90:74`).
+    pub(crate) fn from_job(
+        job: &crate::job_controls::StarJobControls,
+    ) -> Option<Self> {
+        job.use_special_weak_rates.then(|| Self {
+            states_file: job.special_weak_states_file.clone(),
+            transitions_file: job.special_weak_transitions_file.clone(),
+            ion_coulomb_corrections: job.ion_coulomb_corrections.clone(),
+            electron_coulomb_corrections: job
+                .electron_coulomb_corrections
+                .clone(),
+        })
+    }
+
+    /// Loads the tables (`load_ecapture_data`, `rates/public/rates_lib.f90:81`)
+    /// and maps the option strings (`star/job/run_star_support.f90:2053-2054`).
+    fn load(
+        &self,
+        canonical_dir: Option<&Path>,
+    ) -> Result<SpecialWeakRates, StarError> {
+        let resolve = |f: &str| {
+            let p = Path::new(f.trim());
+            match canonical_dir {
+                Some(dir) if p.is_relative() => dir.join(p),
+                _ => p.to_path_buf(),
+            }
+        };
+        let tables = EcaptureTables::load_special_weak_files(
+            resolve(&self.states_file),
+            resolve(&self.transitions_file),
+        )
+        .map_err(|e| {
+            StarError::MicrophysicsError(format!(
+                "failed to load special weak rates: {e}"
+            ))
+        })?;
+        let which_mui = CoulombMuiOption::from_star_job_option(
+            &self.ion_coulomb_corrections,
+        )
+        .map_err(|e| StarError::InvalidInput(e.to_string()))?;
+        let which_vs = CoulombVsOption::from_star_job_option(
+            &self.electron_coulomb_corrections,
+        )
+        .map_err(|e| StarError::InvalidInput(e.to_string()))?;
+        Ok(SpecialWeakRates {
+            tables,
+            which_mui,
+            which_vs,
+        })
+    }
+}
+
+/// The local rate list files found in `rate_tables_dir`
+/// (`rates/private/rates_initialize.f90:533-549`,
+/// `rates/private/load_weak.f90:491-503`).
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+struct LocalRateTables {
+    /// `rates_table_dir` as resolved against the run directory.
+    dir: PathBuf,
+    /// `<dir>/rate_list.txt`, when it exists.
+    rate_list: Option<PathBuf>,
+    /// `<dir>/weak_rate_list.txt`, when it exists.
+    weak_rate_list: Option<PathBuf>,
+}
+
+/// Resolves `&star_job::rate_tables_dir` against the run directory (upstream
+/// opens `trim(rates_table_dir) // '/rate_list.txt'` relative to the working
+/// directory) and returns the local list files it holds, if any.
+///
+/// When a list is absent upstream reads the default list in
+/// `<rates_dir>/rate_tables` instead; FlexMESA's built-in rates already
+/// contain those defaults, so `None` keeps them.
+fn find_local_rate_tables(
+    rate_tables_dir: &str,
+    run_dir: Option<&Path>,
+) -> Option<LocalRateTables> {
+    let raw = Path::new(rate_tables_dir.trim());
+    if raw.as_os_str().is_empty() {
+        return None;
+    }
+    let dir = match run_dir {
+        Some(d) if raw.is_relative() => d.join(raw),
+        _ => raw.to_path_buf(),
+    };
+    let rate_list = Some(dir.join("rate_list.txt")).filter(|p| p.is_file());
+    let weak_rate_list =
+        Some(dir.join("weak_rate_list.txt")).filter(|p| p.is_file());
+    (rate_list.is_some() || weak_rate_list.is_some()).then_some(
+        LocalRateTables {
+            dir,
+            rate_list,
+            weak_rate_list,
+        },
+    )
+}
+
+/// Raw rate table overrides from a local `rate_list.txt`
+/// (`init_raw_rates_records` -> `rate_from_file`,
+/// `rates/private/rates_initialize.f90:519-662`); each file is resolved as
+/// `get_interp_table` does (`rates/private/raw_rates.f90:944-958`).
+fn local_rate_list_overrides(
+    local: &LocalRateTables,
+    run_dir: Option<&Path>,
+) -> Result<Vec<(String, Arc<RateTable1D>)>, StarError> {
+    let Some(list) = &local.rate_list else {
+        return Ok(Vec::new());
+    };
+    let to_err = |e: flexmesa_rates::RatesError| {
+        StarError::MicrophysicsError(format!(
+            "rate_tables_dir '{}': {e}",
+            local.dir.display()
+        ))
+    };
+    let run_dir = run_dir.unwrap_or_else(|| Path::new("."));
+    let mut out = Vec::new();
+    for (rate_name, fname) in
+        flexmesa_rates::user_tables::read_rate_list(list).map_err(to_err)?
+    {
+        // `rate_from_file` skips blank names or file names (`:642`).
+        if rate_name.trim().is_empty() || fname.trim().is_empty() {
+            continue;
+        }
+        let path = flexmesa_rates::user_tables::resolve_rate_table_file(
+            fname.trim(),
+            run_dir,
+            &local.dir,
+        )
+        .map_err(to_err)?;
+        let table = RateTable1D::from_file(&path).map_err(to_err)?;
+        out.push((rate_name, Arc::new(table)));
+    }
+    Ok(out)
+}
+
+/// Loads a `filename_of_special_rate` table. `get_interp_table` opens the
+/// file name relative to the run directory first, then under
+/// `rates_table_dir` (`rates/private/raw_rates.f90:946-958`), which
+/// `init_raw_rates_records` sets to the directory its `rate_list.txt` came
+/// from (`rates/private/rates_initialize.f90:539-552`): the local
+/// `rate_tables_dir` when it holds one, else `<rates_dir>/rate_tables`
+/// ([`RateTable1D::resolve_and_load`]).
+fn load_special_rate_table(
+    file_name: &str,
+    run_dir: Option<&Path>,
+    local_tables: Option<&LocalRateTables>,
+) -> Result<RateTable1D, flexmesa_rates::RatesError> {
+    match local_tables {
+        Some(local) if local.rate_list.is_some() => {
+            let path = flexmesa_rates::user_tables::resolve_rate_table_file(
+                file_name.trim(),
+                run_dir.unwrap_or_else(|| Path::new(".")),
+                &local.dir,
+            )?;
+            RateTable1D::from_file(&path)
+        }
+        _ => RateTable1D::resolve_and_load(file_name, run_dir),
+    }
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -237,6 +422,8 @@ fn get_or_load_net_with_canonical_dir(
     use_suzuki_weak_rates: bool,
     max_safe_logt_for_rates: f64,
     special_rate_files: &[(String, String)],
+    special_weak: Option<&SpecialWeakSpec>,
+    local_tables: Option<&LocalRateTables>,
 ) -> Result<Arc<NetGeneralInfo>, StarError> {
     let key = net_name.trim();
     let local_stamp =
@@ -253,7 +440,7 @@ fn get_or_load_net_with_canonical_dir(
         use_suzuki_weak_rates,
         max_safe_logt_for_rates.to_bits(),
         special_rate_files.to_vec(),
-        local_stamp,
+        (local_stamp, special_weak.cloned(), local_tables.cloned()),
     );
     let cache = NET_CACHE.get_or_init(|| Mutex::new(HashMap::new()));
     if let Ok(guard) = cache.lock() {
@@ -261,16 +448,28 @@ fn get_or_load_net_with_canonical_dir(
             return Ok(Arc::clone(info));
         }
     }
+    // `read_rates_from_files` records `filename_of_special_rate`
+    // (`star/private/net.f90:735`) before `net_setup_tables` reads
+    // `rate_list.txt` (`:759` -> `net/public/net_lib.f90:341` ->
+    // `init_raw_rates_records`), so a list entry for the same reaction
+    // replaces the special rate (`rate_from_file`,
+    // `rates/private/rates_initialize.f90:654-657`).
     let mut rate_overrides: Vec<(String, Arc<RateTable1D>)> =
         Vec::with_capacity(special_rate_files.len());
     for (rxn_name, file_name) in special_rate_files {
-        let tbl = RateTable1D::resolve_and_load(file_name, canonical_dir)
+        let tbl = load_special_rate_table(file_name, canonical_dir, local_tables)
             .map_err(|e| {
                 StarError::MicrophysicsError(format!(
                     "failed to load filename_of_special_rate '{file_name}' for '{rxn_name}': {e}"
                 ))
             })?;
         rate_overrides.push((rxn_name.clone(), Arc::new(tbl)));
+    }
+    if let Some(local) = local_tables {
+        for (name, tbl) in local_rate_list_overrides(local, canonical_dir)? {
+            rate_overrides.retain(|(n, _)| n.trim() != name.trim());
+            rate_overrides.push((name, tbl));
+        }
     }
     let mut loaded = NetGeneralInfo::from_name_or_dir_with_rate_overrides(
         key,
@@ -295,6 +494,76 @@ fn get_or_load_net_with_canonical_dir(
     loaded.use_3a_fl87 = use_3a_fl87;
     loaded.use_suzuki_weak_rates = use_suzuki_weak_rates;
     loaded.max_safe_logt_for_rates = max_safe_logt_for_rates;
+    // `rates/public/rates_lib.f90:74-81`: `do_ecapture = use_special_weak_rates`
+    // and the special weak tables are loaded once at `rates_init`.
+    if let Some(spec) = special_weak {
+        let sw = spec.load(canonical_dir)?;
+        loaded.special_weak_rates = Some(Arc::new(sw));
+    }
+    if let Some(local) = local_tables {
+        if local.rate_list.is_some() {
+            // With a local `rate_list.txt` upstream never reads the default
+            // list (`rates_initialize.f90:536-549`), whose entries FlexMESA
+            // builds in as table rates (`op_code == 1`: `r1`-`r9` and the
+            // `al26` isomer transitions). Upstream then evaluates an unlisted
+            // one through `set_raw_rate`'s `do_default` reaclib lookup
+            // (`rates/private/raw_rates.f90:121-123,762-770`), which is not
+            // ported.
+            // Unlisted default table rates with a local rate_list.txt: upstream's
+            // outcome is unmeasured, so an explicit error (#896).
+            let listed: Vec<&str> =
+                rate_overrides.iter().map(|(n, _)| n.trim()).collect();
+            if let Some(r) = loaded
+                .reactions
+                .iter()
+                .find(|r| r.op_code == 1 && !listed.contains(&r.name.as_str()))
+            {
+                return Err(StarError::MicrophysicsError(format!(
+                    "rate_tables_dir '{}' has its own rate_list.txt, so upstream does not load the default rate table for '{}'; that case is not supported",
+                    local.dir.display(),
+                    r.name
+                )));
+            }
+        }
+        if let Some(list) = &local.weak_rate_list {
+            // Upstream loads the user weak tables once per process, at
+            // `rates_init` (`rates/public/rates_lib.f90:70` ->
+            // `rates/private/load_weak.f90:41`); FlexMESA loads them for each
+            // network it builds (and caches the network). The tables are the
+            // same, so this differs only in run time.
+            let tables = flexmesa_rates::user_tables::load_user_weak_tables(
+                list, &local.dir,
+            )
+            .map_err(|e| {
+                StarError::MicrophysicsError(format!(
+                    "failed to load user weak tables: {e}"
+                ))
+            })?;
+            if !tables
+                .iter()
+                .any(|t| t.lhs_name == "be7" && t.rhs_name == "li7")
+                && loaded
+                    .reactions
+                    .iter()
+                    .any(|r| r.weak_isos[0] > 0 && r.name == "r_be7_wk_li7")
+            {
+                // The `be7 -> li7` table comes only from the default
+                // `weak_rate_list.txt` (`S13_r_be7_wk_li7.h5`), which upstream
+                // skips when a local list exists (`load_weak.f90:491-503`);
+                // upstream then evaluates the reaction without a weaklib
+                // table, which is not ported.
+                // A local weak list without r_be7_wk_li7: not ported, an explicit
+                // error (#897).
+                return Err(StarError::MicrophysicsError(format!(
+                    "rate_tables_dir '{}' has its own weak_rate_list.txt without r_be7_wk_li7, so upstream has no be7 -> li7 weak table; that case is not supported",
+                    local.dir.display()
+                )));
+            }
+            let tables: Vec<Arc<flexmesa_rates::WeakTable>> =
+                tables.into_iter().map(Arc::new).collect();
+            loaded.set_user_weak_tables(&tables);
+        }
+    }
     let info = Arc::new(loaded);
     if let Ok(mut guard) = cache.lock() {
         guard.insert(cache_key, Arc::clone(&info));
@@ -331,6 +600,8 @@ pub fn resolve_model_net(
         })
         .collect();
     let active_dir = active_net_search_dir();
+    let local_tables =
+        find_local_rate_tables(&j.rate_tables_dir, active_dir.as_deref());
     let net_info = get_or_load_net_with_canonical_dir(
         &j.net_name,
         active_dir.as_deref(),
@@ -343,6 +614,8 @@ pub fn resolve_model_net(
         j.use_suzuki_weak_rates,
         c.output.max_safe_logt_for_rates,
         &special_rate_files,
+        SpecialWeakSpec::from_job(j).as_ref(),
+        local_tables.as_ref(),
     )?;
     if net_info.num_isos != model.species {
         return Err(StarError::MicrophysicsError(format!(
@@ -1736,70 +2009,56 @@ pub(crate) fn eval_kap_for_range(
 
         let log_rho = model.lnd[k] / LN10;
         let log_t = model.ln_t[k] / LN10;
-        let (kap_raw, dlnkap_dlnd, dlnkap_dlnt, kap_fracs) =
-            if use_simple_es {
-                (0.2 * (1.0 + xh_k), 0.0, 0.0, [0.0; 4])
-            } else if let Some(hook) = &other_kap {
-                let args = crate::other_micro_hooks::OtherKapGetArgs {
-                    model: model_ref,
-                    k: k + 1,
-                    kap_config: kap_cfg,
-                    chem_id,
-                    xa: xa_k,
-                    log10_rho: log_rho,
-                    log10_t: log_t,
-                    lnfree_e: model_ref.lnfree_e[k],
-                    d_lnfree_e_dlnrho: model_ref.eos_d_dlnd[k]
-                        [I_LN_FREE_E],
-                    d_lnfree_e_dlnt: model_ref.eos_d_dlnt[k]
-                        [I_LN_FREE_E],
-                    eta: model_ref.eta[k],
-                    d_eta_dlnrho: model_ref.eos_d_dlnd[k][I_ETA],
-                    d_eta_dlnt: model_ref.eos_d_dlnt[k][I_ETA],
-                };
-                let out =
-                    hook.0.other_kap_get(&args).map_err(|e| {
-                        StarError::MicrophysicsError(format!(
-                            "other_kap_get failed at zone {k}: {e}"
-                        ))
-                    })?;
-                (
-                    out.kap,
-                    out.dlnkap_dlnrho,
-                    out.dlnkap_dlnt,
-                    out.kap_fracs,
-                )
-            } else {
-                let out = get_kap_results(
-                    kap_cfg,
-                    zbar_k,
-                    xh_k,
-                    z_k,
-                    xc,
-                    xn,
-                    xo,
-                    xne,
-                    log_rho,
-                    log_t,
-                    model.lnfree_e[k],
-                    model.eos_d_dlnd[k][I_LN_FREE_E],
-                    model.eos_d_dlnt[k][I_LN_FREE_E],
-                    model.eta[k],
-                    model.eos_d_dlnd[k][I_ETA],
-                    model.eos_d_dlnt[k][I_ETA],
-                )
-                .map_err(|e| {
-                    StarError::MicrophysicsError(format!(
-                        "get_kap_results failed at zone {k}: {e}"
-                    ))
-                })?;
-                (
-                    out.kap,
-                    out.dlnkap_dln_rho,
-                    out.dlnkap_dln_t,
-                    out.kap_fracs,
-                )
+        let (kap_raw, dlnkap_dlnd, dlnkap_dlnt, kap_fracs) = if use_simple_es {
+            (0.2 * (1.0 + xh_k), 0.0, 0.0, [0.0; 4])
+        } else if let Some(hook) = &other_kap {
+            let args = crate::other_micro_hooks::OtherKapGetArgs {
+                model: model_ref,
+                k: k + 1,
+                kap_config: kap_cfg,
+                chem_id,
+                xa: xa_k,
+                log10_rho: log_rho,
+                log10_t: log_t,
+                lnfree_e: model_ref.lnfree_e[k],
+                d_lnfree_e_dlnrho: model_ref.eos_d_dlnd[k][I_LN_FREE_E],
+                d_lnfree_e_dlnt: model_ref.eos_d_dlnt[k][I_LN_FREE_E],
+                eta: model_ref.eta[k],
+                d_eta_dlnrho: model_ref.eos_d_dlnd[k][I_ETA],
+                d_eta_dlnt: model_ref.eos_d_dlnt[k][I_ETA],
             };
+            let out = hook.0.other_kap_get(&args).map_err(|e| {
+                StarError::MicrophysicsError(format!(
+                    "other_kap_get failed at zone {k}: {e}"
+                ))
+            })?;
+            (out.kap, out.dlnkap_dlnrho, out.dlnkap_dlnt, out.kap_fracs)
+        } else {
+            let out = get_kap_results(
+                kap_cfg,
+                zbar_k,
+                xh_k,
+                z_k,
+                xc,
+                xn,
+                xo,
+                xne,
+                log_rho,
+                log_t,
+                model.lnfree_e[k],
+                model.eos_d_dlnd[k][I_LN_FREE_E],
+                model.eos_d_dlnt[k][I_LN_FREE_E],
+                model.eta[k],
+                model.eos_d_dlnd[k][I_ETA],
+                model.eos_d_dlnt[k][I_ETA],
+            )
+            .map_err(|e| {
+                StarError::MicrophysicsError(format!(
+                    "get_kap_results failed at zone {k}: {e}"
+                ))
+            })?;
+            (out.kap, out.dlnkap_dln_rho, out.dlnkap_dln_t, out.kap_fracs)
+        };
 
         if is_bad(kap_raw) {
             return Err(StarError::MicrophysicsError(format!(
@@ -1909,5 +2168,213 @@ mod clamp_xa_tests {
         let mut xa = [1.5, 0.5];
         clamp_and_renormalize_xa(&mut xa);
         assert_eq!(xa, [1.0 / 1.5, 0.5 / 1.5]);
+    }
+}
+
+#[cfg(test)]
+mod local_rate_tables_tests {
+    use super::*;
+    use flexmesa_net::derivs_support::eval_single_weak_blended_with_table;
+
+    /// `star/test_suite/custom_rates` in the MESA `26.4.1` test-inputs
+    /// bundle (`None` skips only when `FLEXMESA_REQUIRE_ZERO_SKIPS` is opted
+    /// out).
+    fn custom_rates_dir() -> Option<PathBuf> {
+        flexmesa_utils::require_mesa_test_input_path(
+            "star/test_suite/custom_rates/tables_hashimoto/weak_rate_list.txt",
+        )
+        .map(|_| {
+            flexmesa_utils::resolve_mesa_test_inputs_dir()
+                .join("star/test_suite/custom_rates")
+        })
+    }
+
+    fn load(
+        dir: &Path,
+        local: Option<&LocalRateTables>,
+    ) -> Arc<NetGeneralInfo> {
+        get_or_load_net_with_canonical_dir(
+            "nco.net",
+            Some(dir),
+            1.0e-7,
+            3.0e9,
+            0.0,
+            0.0,
+            1.0,
+            false,
+            false,
+            flexmesa_net::MAX_SAFE_LOGT_FOR_RATES,
+            &[],
+            None,
+            local,
+        )
+        .expect("load nco.net")
+    }
+
+    /// With a local `rate_list.txt`, `filename_of_special_rate` resolves
+    /// against the run directory and then the local `rate_tables_dir`, never
+    /// the default `rate_tables` (`raw_rates.f90:946-958`,
+    /// `rates_initialize.f90:539-552`); a list entry for the same reaction
+    /// replaces the special rate (`star/private/net.f90:735,759`).
+    #[test]
+    fn test_special_rate_files_follow_local_rate_tables_dir_and_list_wins() {
+        let Some(dir) = custom_rates_dir() else {
+            return;
+        };
+        let local = find_local_rate_tables("tables_hashimoto", Some(&dir))
+            .expect("local lists");
+        let bits = |t: &RateTable1D| {
+            t.t8s
+                .iter()
+                .chain(t.f1.iter().flatten())
+                .map(|x| x.to_bits())
+                .collect::<Vec<_>>()
+        };
+        let c14 = "c14rate_Hashimoto_reduced.txt";
+        let from_local = load_special_rate_table(c14, Some(&dir), Some(&local))
+            .expect("found in rate_tables_dir");
+        let direct =
+            RateTable1D::from_file(&dir.join("tables_hashimoto").join(c14))
+                .expect("c14 table");
+        assert_eq!(bits(&from_local), bits(&direct));
+        assert!(load_special_rate_table(c14, Some(&dir), None).is_err());
+        let al26 = "r_al26-1_to_al26-2.dat";
+        assert!(load_special_rate_table(al26, Some(&dir), None).is_ok());
+        assert!(
+            load_special_rate_table(al26, Some(&dir), Some(&local)).is_err()
+        );
+
+        let tmp = std::env::temp_dir()
+            .join(format!("flexmesa_special_rate_{}", std::process::id()));
+        std::fs::create_dir_all(&tmp).expect("tmp dir");
+        let special = tmp.join("flat.txt");
+        std::fs::write(&special, "3\n0.01 1.0\n1.0 1.0\n100.0 1.0\n")
+            .expect("write table");
+        let with_special = get_or_load_net_with_canonical_dir(
+            "nco.net",
+            Some(&dir),
+            1.0e-7,
+            3.0e9,
+            0.0,
+            0.0,
+            1.0,
+            false,
+            false,
+            flexmesa_net::MAX_SAFE_LOGT_FOR_RATES,
+            &[(
+                String::from("r_c14_ag_o18"),
+                special.to_string_lossy().into_owned(),
+            )],
+            None,
+            Some(&local),
+        )
+        .expect("load nco.net");
+        let _ = std::fs::remove_file(&special);
+        let _ = std::fs::remove_dir(&tmp);
+        let list_only = load(&dir, Some(&local));
+        assert_eq!(with_special.identity_id, list_only.identity_id);
+    }
+
+    #[test]
+    fn test_default_rate_tables_dir_without_local_lists_keeps_builtin_rates() {
+        let Some(dir) = custom_rates_dir() else {
+            return;
+        };
+        assert!(find_local_rate_tables("rate_tables", Some(&dir)).is_none());
+        assert!(load(&dir, None).user_weak_tables.is_empty());
+    }
+
+    /// `rate_tables_dir = 'tables_hashimoto'` (relative to the run directory)
+    /// replaces `r_c14_ag_o18` by its table and the `n14 <-> c14` weak tables
+    /// by the case's HDF5 tables.
+    #[test]
+    fn test_custom_rates_tables_dir_overrides_raw_and_weak_rates() {
+        let Some(dir) = custom_rates_dir() else {
+            return;
+        };
+        let local = find_local_rate_tables("tables_hashimoto", Some(&dir))
+            .expect("local lists");
+        assert!(local.rate_list.is_some() && local.weak_rate_list.is_some());
+        let g_default = load(&dir, None);
+        let g_local = load(&dir, Some(&local));
+
+        // Raw rates: identical to an explicit override with the same table.
+        let tbl = Arc::new(
+            RateTable1D::from_file(
+                &dir.join("tables_hashimoto/c14rate_Hashimoto_reduced.txt"),
+            )
+            .expect("c14 table"),
+        );
+        let g_explicit = NetGeneralInfo::from_name_or_dir_with_rate_overrides(
+            "nco.net",
+            Some(&dir),
+            &[(String::from("r_c14_ag_o18"), tbl)],
+        )
+        .expect("explicit override");
+        let raw = |g: &NetGeneralInfo, log_t: f64| -> Vec<u64> {
+            let n = g.num_reactions;
+            let rf = vec![1.0; n];
+            let (mut r, mut dt, mut dr) =
+                (vec![0.0; n], vec![0.0; n], vec![0.0; n]);
+            g.eval_raw_rates_from_tables(
+                0.5,
+                log_t,
+                flexmesa_math::exp10(log_t),
+                1.0e6,
+                &rf,
+                &mut r,
+                &mut dt,
+                &mut dr,
+            )
+            .expect("raw rates");
+            r.iter().map(|x| x.to_bits()).collect()
+        };
+        let i = g_local.net_reaction_by_name["r_c14_ag_o18"] - 1;
+        for log_t in [7.6, 8.0, 8.5] {
+            assert_eq!(raw(&g_local, log_t), raw(&g_explicit, log_t));
+            assert_ne!(raw(&g_local, log_t)[i], raw(&g_default, log_t)[i]);
+        }
+
+        // Weak rates: both directions use the user tables.
+        assert_eq!(g_local.user_weak_tables.len(), 2);
+        let nuclides = NuclideCatalog::builtin_ref();
+        for k in 0..g_local.num_wk_reactions {
+            let rxn = &g_local.reactions[g_local.weak_reaction_num[k] - 1];
+            let names = rxn.weak_isos.map(|id| {
+                nuclides
+                    .get_by_id(usize::from(id))
+                    .map_or("", |e| e.name.as_str())
+            });
+            let Some(t) = g_local
+                .user_weak_tables
+                .get(&(rxn.weak_isos[0], rxn.weak_isos[1]))
+            else {
+                continue;
+            };
+            assert_eq!([t.lhs_name.as_str(), t.rhs_name.as_str()], names);
+            let ev = |table| {
+                eval_single_weak_blended_with_table(
+                    &rxn.name,
+                    rxn.weak_isos,
+                    true,
+                    table,
+                    1.0,
+                    1.0e9,
+                    1.0,
+                    0.0,
+                    0.0,
+                    false,
+                    None,
+                )
+                .expect("weak rate")
+                .lambda
+            };
+            assert_ne!(
+                ev(Some(t.as_ref())).to_bits(),
+                ev(None).to_bits(),
+                "{}",
+                rxn.name
+            );
+        }
     }
 }

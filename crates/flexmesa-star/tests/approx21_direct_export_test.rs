@@ -92,7 +92,6 @@ fn eval_net_for_model(g: &NetGeneralInfo, model: &StarModel) -> NetEvalResult {
         model.job.use_3a_fl87,
         model.job.use_suzuki_weak_rates,
         false,
-        false,
     )
     .expect("eval_net")
 }
@@ -133,7 +132,6 @@ fn eval_net_with_work_for_model(
         model.controls.screening_mode,
         model.job.use_3a_fl87,
         model.job.use_suzuki_weak_rates,
-        false,
     )
     .expect("eval_net_with_work");
     WorkEvalOut {
@@ -563,7 +561,6 @@ fn eval_const_density_rhs(
         rf,
         1.0,
         ScreeningMode::Extended,
-        false,
         false,
         false,
     )

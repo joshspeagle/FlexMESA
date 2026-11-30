@@ -10,8 +10,8 @@ use flexmesa_eos::{EosConfig, HelmTable};
 use flexmesa_net::{
     builtin_net_files, burn_1_zone, burn_1_zone_const_density,
     burn_1_zone_const_p, eval_net_with_work, net_get, with_thread_local_work,
-    Burn1ZoneInput, BurnConstDensityInput, BurnConstPInput, Quad, NetError,
-    NetGeneralInfo, NUM_RVS,
+    Burn1ZoneInput, BurnConstDensityInput, BurnConstPInput, NetError,
+    NetGeneralInfo, Quad, NUM_RVS,
 };
 use flexmesa_num::RosenbrockVariant;
 use flexmesa_rates::ScreeningMode;
@@ -504,7 +504,6 @@ pub fn net_eval_zones<'py>(
                     &rf_vec,
                     weak_rate_factor,
                     sc,
-                    false,
                     false,
                     false,
                 )

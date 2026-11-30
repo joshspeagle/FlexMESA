@@ -4,12 +4,13 @@
 //! phase-space weak rates (`eval_ecapture`, `eval_psi`, `coulomb.f90`).
 
 use flexmesa_autodiff::AutoDiffReal2VarOrder1;
+use flexmesa_chem::NuclideCatalog;
 use flexmesa_const::{
     CLIGHT, FINE, KERG, KEV, LN2, ME, MEV_TO_ERGS, ONE_THIRD, PI, PI2,
 };
-use flexmesa_eos::gauss_fermi::dfermi_order1;
+use flexmesa_eos::gauss_fermi::dfermi;
 
-use crate::loader::{EcaptureTables, RatesCatalog};
+use crate::loader::EcaptureTables;
 use crate::types::{
     CoulombMuiOption, CoulombVsOption, RatesError, WeakRateEval,
 };
@@ -201,9 +202,8 @@ fn eval_mui_coulomb_ad(
     zbar: f64,
     z: f64,
 ) -> AutoDiffReal2VarOrder1 {
-    if which_mui == CoulombMuiOption::None || z <= 0.0 {
-        return AutoDiffReal2VarOrder1::zero();
-    }
+    // `do_mui_coulomb` (`rates/private/eval_coulomb.f90:41-66`) has no
+    // charge guard: every option is evaluated for any `Z`.
     match which_mui {
         CoulombMuiOption::None => AutoDiffReal2VarOrder1::zero(),
         CoulombMuiOption::Dcw1973 => {
@@ -274,9 +274,8 @@ fn eval_vs_coulomb_ad(
     rs: AutoDiffReal2VarOrder1,
     z: f64,
 ) -> AutoDiffReal2VarOrder1 {
-    if which_vs == CoulombVsOption::None || z <= 0.0 {
-        return AutoDiffReal2VarOrder1::zero();
-    }
+    // `do_Vs_coulomb` (`rates/private/eval_coulomb.f90:271-293`) has no
+    // charge guard.
     match which_vs {
         CoulombVsOption::None => AutoDiffReal2VarOrder1::zero(),
         CoulombVsOption::Throwe1983 => AutoDiffReal2VarOrder1::constant(
@@ -358,22 +357,463 @@ pub fn eval_vs_coulomb_with_derivs(
     (vs.val, vs.d1[0], vs.d1[1])
 }
 
+/// `fd_integral` (`rates/private/eval_psi.f90:31-44`): the complete
+/// Fermi-Dirac integral of order `dk` at `y` with `theta = 0`
+/// (`eos_fermi_dirac_integral`), carried as an `auto_diff` value whose
+/// derivatives are `dF_dy * dy`.
 #[inline]
-fn fd_complete_ad(
-    k: usize,
-    y: AutoDiffReal2VarOrder1,
-) -> AutoDiffReal2VarOrder1 {
-    dfermi_order1(k as f64, y, AutoDiffReal2VarOrder1::zero())
+fn fd_integral(dk: f64, y: AutoDiffReal2VarOrder1) -> AutoDiffReal2VarOrder1 {
+    let (fval, df_dy, _df_dz) = dfermi(dk, y.val, 0.0);
+    AutoDiffReal2VarOrder1::new(fval, [df_dy * y.d1[0], df_dy * y.d1[1]])
 }
 
+/// `do_psi_Iec_and_Jec` (`rates/private/eval_psi.f90:47-91`): phase-space
+/// integrals for electron capture.
+///
+/// # Errors
+/// Returns [`RatesError::InvalidOption`] when `zeta > -beta`, where upstream
+/// executes `stop "ECAPTURE:  zeta > -beta"` (`eval_psi.f90:68`, issue `#884`).
+fn psi_iec_and_jec(
+    beta: AutoDiffReal2VarOrder1,
+    zeta: AutoDiffReal2VarOrder1,
+    eta: AutoDiffReal2VarOrder1,
+) -> Result<(AutoDiffReal2VarOrder1, AutoDiffReal2VarOrder1), RatesError> {
+    // `eval_psi.f90:68`: upstream stops the program here (#884).
+    if zeta > -beta {
+        return Err(RatesError::InvalidOption(format!(
+            "ECAPTURE:  zeta > -beta (zeta = {:e}, beta = {:e}); MESA 26.4.1 \
+             stops at rates/private/eval_psi.f90:68 (#884)",
+            zeta.val, beta.val
+        )));
+    }
+    let y = zeta + eta;
+    let f5 = fd_integral(5.0, y);
+    let f4 = fd_integral(4.0, y);
+    let f3 = fd_integral(3.0, y);
+    let f2 = fd_integral(2.0, y);
+    let c3 = -2.0 * zeta;
+    let c2 = zeta * zeta;
+    let i = f4 + c3 * f3 + c2 * f2;
+    let j = f5 + c3 * f4 + c2 * f3;
+    Ok((i / beta.pow5(), j / beta.pow6()))
+}
+
+/// `do_psi_Iee_and_Jee` (`rates/private/eval_psi.f90:94-160`): phase-space
+/// integrals for electron emission ($\beta^-$ decay).
+///
+/// # Errors
+/// Returns [`RatesError::InvalidOption`] when `zeta < beta`, where upstream
+/// executes `stop "ECAPTURE:  zeta < beta"` (`eval_psi.f90:114`, issue `#884`).
+fn psi_iee_and_jee(
+    beta: AutoDiffReal2VarOrder1,
+    zeta: AutoDiffReal2VarOrder1,
+    eta: AutoDiffReal2VarOrder1,
+) -> Result<(AutoDiffReal2VarOrder1, AutoDiffReal2VarOrder1), RatesError> {
+    // `eval_psi.f90:114`: upstream stops the program here (#884).
+    if zeta < beta {
+        return Err(RatesError::InvalidOption(format!(
+            "ECAPTURE:  zeta < beta (zeta = {:e}, beta = {:e}); MESA 26.4.1 \
+             stops at rates/private/eval_psi.f90:114 (#884)",
+            zeta.val, beta.val
+        )));
+    }
+    let y = zeta - eta;
+    let f5 = fd_integral(5.0, y);
+    let f4 = fd_integral(4.0, y);
+    let f3 = fd_integral(3.0, y);
+    let f2 = fd_integral(2.0, y);
+    let c3 = -2.0 * zeta;
+    let c2 = zeta * zeta;
+    let mut i = f4 + c3 * f3 + c2 * f2;
+    let mut j = f5 + c3 * f4 + c2 * f3;
+
+    let y = beta - eta;
+    let f5 = fd_integral(5.0, y);
+    let f4 = fd_integral(4.0, y);
+    let f3 = fd_integral(3.0, y);
+    let f2 = fd_integral(2.0, y);
+    let f1 = fd_integral(1.0, y);
+    let f0 = fd_integral(0.0, y);
+
+    let c3 = 2.0 * zeta - 4.0 * beta;
+    let c2 = 6.0 * beta * beta - 6.0 * beta * zeta + zeta * zeta;
+    let c1 =
+        -2.0 * beta * (2.0 * beta * beta - 3.0 * beta * zeta + zeta * zeta);
+    let c0 = beta * beta * (beta - zeta) * (beta - zeta);
+    i = i - (f4 + c3 * f3 + c2 * f2 + c1 * f1 + c0 * f0);
+
+    let c4 = 3.0 * zeta - 5.0 * beta;
+    let c3 = 10.0 * beta * beta - 12.0 * beta * zeta + 3.0 * zeta * zeta;
+    let c2 = zeta * zeta * zeta - 9.0 * beta * zeta * zeta
+        + 18.0 * beta * beta * zeta
+        - 10.0 * beta * beta * beta;
+    let c1 = beta * (5.0 * beta - 2.0 * zeta) * (beta - zeta) * (beta - zeta);
+    // Fortran `-beta*beta*pow3(beta-zeta)` is `-(beta*beta*pow3(...))`;
+    // negating the first factor instead gives the same bits.
+    let c0 = -beta * beta * (beta - zeta).pow3();
+    j = j - (f5 + c4 * f4 + c3 * f3 + c2 * f2 + c1 * f1 + c0 * f0);
+
+    Ok((i / beta.pow5(), j / beta.pow6()))
+}
+
+/// The Coulomb context `Coulomb_Info` (`rates/public/rates_def.f90:848-859`)
+/// as filled by `do_coulomb_set_context` (`rates/private/coulomb.f90:33-70`);
+/// only the fields read by `eval_coulomb.f90` are kept.
+#[derive(Debug, Clone, Copy)]
+pub struct CoulombInfo {
+    /// Mean nuclear charge $\bar{Z}$ (`cc% zbar`).
+    pub zbar: f64,
+    /// Electron coupling parameter $\Gamma_e$ with `(lnT, lnRho)` derivatives
+    /// (`cc% gamma_e`).
+    pub gamma_e: AutoDiffReal2VarOrder1,
+    /// Electron-sphere radius $r_s$ with `(lnT, lnRho)` derivatives (`cc% rs`).
+    pub rs: AutoDiffReal2VarOrder1,
+}
+
+/// Fills a [`CoulombInfo`] from the net's `(temp, rho, zbar, abar)`
+/// (`coulomb_set_context` called from `net/private/net_eval.f90:704`, body in
+/// `rates/private/coulomb.f90:33-70`).
+#[must_use]
+pub fn coulomb_set_context(
+    temp: f64,
+    den: f64,
+    zbar: f64,
+    abar: f64,
+) -> CoulombInfo {
+    let (gamma_e, rs) = coulomb_plasma_params_ad(temp, den, zbar, abar);
+    CoulombInfo { zbar, gamma_e, rs }
+}
+
+/// The special weak-rate state that upstream keeps in `rates_def` globals:
+/// `do_ecapture` (set from `use_special_weak_rates`,
+/// `rates/public/rates_lib.f90:74`), the transitions and states loaded by
+/// `load_ecapture_data` (`rates_lib.f90:81`), and `which_mui_coulomb` /
+/// `which_vs_coulomb` (`star/job/run_star_support.f90:2053-2054`). Its
+/// presence on a network means `do_ecapture = .true.`.
+#[derive(Debug, Clone)]
+pub struct SpecialWeakRates {
+    /// States and transitions from `special_weak_{states,transitions}_file`.
+    pub tables: EcaptureTables,
+    /// `which_mui_coulomb` (`ion_coulomb_corrections`).
+    pub which_mui: CoulombMuiOption,
+    /// `which_vs_coulomb` (`electron_coulomb_corrections`).
+    pub which_vs: CoulombVsOption,
+}
+
+impl SpecialWeakRates {
+    /// Applies `do_eval_ecapture_reaction_info`
+    /// (`rates/private/eval_ecapture.f90:32-310`) to one weaklib reaction
+    /// `lhs -> rhs`.
+    ///
+    /// Returns `Ok(None)` where upstream leaves the weaklib values of the
+    /// reaction untouched: when the electrons are not degenerate enough
+    /// (`if (eta < 2*beta) return`, `eval_ecapture.f90:114`) or when the pair
+    /// is not in the transitions dictionary (`eval_ecapture.f90:135-140`).
+    ///
+    /// # Errors
+    /// Returns [`RatesError`] where upstream stops: a transition pair whose
+    /// nuclide has no states entry (`eval_ecapture.f90:184-205`), a state
+    /// index outside the states list, a reaction whose charge change is not
+    /// $\pm 1$ (upstream then reads the uninitialised `Ie_ad`), or the
+    /// `eval_psi.f90` stop conditions (`#884`).
+    #[allow(clippy::too_many_arguments)]
+    pub fn eval_reaction(
+        &self,
+        cc: &CoulombInfo,
+        lhs: &str,
+        rhs: &str,
+        t9: f64,
+        etak: f64,
+        d_etak_dln_t: f64,
+        d_etak_dln_rho: f64,
+    ) -> Result<Option<WeakRateEval>, RatesError> {
+        eval_ecapture_reaction(
+            &self.tables,
+            self.which_mui,
+            self.which_vs,
+            Some(cc),
+            lhs,
+            rhs,
+            t9,
+            etak,
+            d_etak_dln_t,
+            d_etak_dln_rho,
+        )
+    }
+
+    /// [`Self::eval_reaction`] for a caller whose `Coulomb_Info` is never
+    /// filled, `eval1_weak_rate` (`net/private/net_derivs.f90:1582-1667`,
+    /// used by `approx21` for the ni56 and co56 captures).
+    ///
+    /// # Errors
+    /// As [`Self::eval_reaction`], and also when the Coulomb options would
+    /// read the unset context (`DECISIONS #43`).
+    pub fn eval_reaction_unset_coulomb(
+        &self,
+        lhs: &str,
+        rhs: &str,
+        t9: f64,
+        etak: f64,
+        d_etak_dln_t: f64,
+        d_etak_dln_rho: f64,
+    ) -> Result<Option<WeakRateEval>, RatesError> {
+        eval_ecapture_reaction(
+            &self.tables,
+            self.which_mui,
+            self.which_vs,
+            None,
+            lhs,
+            rhs,
+            t9,
+            etak,
+            d_etak_dln_t,
+            d_etak_dln_rho,
+        )
+    }
+}
+
+/// `kT`, `mec2`, `beta` and the total electron chemical potential `eta`
+/// (`rates/private/eval_ecapture.f90:97-111`).
+fn ecapture_kt_beta_eta(
+    t9: f64,
+    etak: f64,
+    d_etak_dln_t: f64,
+    d_etak_dln_rho: f64,
+) -> (
+    AutoDiffReal2VarOrder1,
+    f64,
+    AutoDiffReal2VarOrder1,
+    AutoDiffReal2VarOrder1,
+) {
+    let kt_val = 1.0e3 * KEV * t9; // in MeV
+    let kt = AutoDiffReal2VarOrder1::new(kt_val, [kt_val, 0.0]);
+    let mec2 = ME * CLIGHT * CLIGHT / MEV_TO_ERGS; // in MeV
+    let beta = mec2 / kt;
+    // the chemical potentials from the equation of state are kinetic,
+    // so add in the rest mass terms
+    let eta = AutoDiffReal2VarOrder1::new(
+        etak + beta.val,
+        [d_etak_dln_t + beta.d1[0], d_etak_dln_rho + beta.d1[1]],
+    );
+    (kt, mec2, beta, eta)
+}
+
+#[allow(clippy::too_many_arguments, clippy::too_many_lines)]
+fn eval_ecapture_reaction(
+    tables: &EcaptureTables,
+    which_mui: CoulombMuiOption,
+    which_vs: CoulombVsOption,
+    cc: Option<&CoulombInfo>,
+    lhs_name: &str,
+    rhs_name: &str,
+    t9: f64,
+    etak: f64,
+    d_etak_dln_t: f64,
+    d_etak_dln_rho: f64,
+) -> Result<Option<WeakRateEval>, RatesError> {
+    let (kt, mec2, beta, eta) =
+        ecapture_kt_beta_eta(t9, etak, d_etak_dln_t, d_etak_dln_rho);
+
+    // only evaluate this for really degenerate stuff (`eval_ecapture.f90:114`)
+    if eta < 2.0 * beta {
+        return Ok(None);
+    }
+
+    // `eval_ecapture.f90:135-140`: a reaction not in the ecapture module keeps
+    // its weaklib values.
+    let Some(trans) = tables.lookup_transitions(lhs_name, rhs_name) else {
+        return Ok(None);
+    };
+
+    let nuclides = NuclideCatalog::builtin_ref();
+    let nuclide = |name: &str| {
+        nuclides
+            .get_nuclide_index(name)
+            .and_then(|id| nuclides.get_by_id(id))
+            .ok_or_else(|| {
+                RatesError::InvalidTableData(format!(
+                    "ecapture: unknown nuclide '{name}'"
+                ))
+            })
+    };
+    let n_lhs = nuclide(lhs_name)?;
+    let n_rhs = nuclide(rhs_name)?;
+
+    // species charges (`eval_ecapture.f90:150-152`)
+    #[allow(clippy::cast_precision_loss)]
+    let z_lhs = n_lhs.z as f64;
+    #[allow(clippy::cast_precision_loss)]
+    let z_rhs = n_rhs.z as f64;
+
+    // `eval_ecapture.f90:155-171`: `rxn_type = int(Z_lhs - Z_rhs)`; the
+    // *atomic* mass excesses give the *nuclear* Q.
+    #[allow(clippy::cast_possible_truncation)]
+    let rxn_type = (z_lhs - z_rhs) as i64;
+    let is_ecapture = match rxn_type {
+        1 => true,
+        -1 => false,
+        _ => {
+            // Upstream sets neither case and then reads the uninitialised
+            // `Ie_ad` / `Je_ad` (`eval_ecapture.f90:243-248`), so there is no
+            // behaviour to reproduce (`DECISIONS #43`).
+            return Err(RatesError::InvalidTableData(format!(
+                "ecapture: '{lhs_name} -> {rhs_name}' changes Z by \
+                 {rxn_type}, not +-1; MESA 26.4.1 reads uninitialised \
+                 phase-space integrals here (eval_ecapture.f90:243-248)"
+            )));
+        }
+    };
+    let (qx, g_gm) = if is_ecapture {
+        (
+            n_lhs.mass_excess - n_rhs.mass_excess - mec2,
+            flexmesa_math::exp(PI * FINE * z_lhs),
+        )
+    } else {
+        (
+            n_lhs.mass_excess - n_rhs.mass_excess + mec2,
+            flexmesa_math::exp(PI * FINE * z_rhs),
+        )
+    };
+
+    // left and right state info (`eval_ecapture.f90:182-205`); upstream stops
+    // when either nuclide has no states entry.
+    let states_lhs = tables.lookup_states(lhs_name).ok_or_else(|| {
+        RatesError::InvalidTableData(format!(
+            "ERROR: ecapture_states_number_dict (lhs states): no states for \
+             '{lhs_name}' (ecapture_lhs {lhs_name}, ecapture_rhs {rhs_name})"
+        ))
+    })?;
+    let states_rhs = tables.lookup_states(rhs_name).ok_or_else(|| {
+        RatesError::InvalidTableData(format!(
+            "ERROR: ecapture_states_number_dict (rhs states): no states for \
+             '{rhs_name}'"
+        ))
+    })?;
+
+    // Boltzmann factors, partition function and occupation probabilities of
+    // the left-hand states (`eval_ecapture.f90:209-222`); `Eavg` only feeds
+    // debug output upstream and is not formed.
+    let bf: Vec<AutoDiffReal2VarOrder1> = states_lhs
+        .iter()
+        .map(|&(e, j)| (2.0 * j + 1.0) * (-e / kt).exp())
+        .collect();
+    let mut zpart = AutoDiffReal2VarOrder1::zero();
+    for &b in &bf {
+        zpart = zpart + b;
+    }
+    let ppi: Vec<AutoDiffReal2VarOrder1> =
+        bf.iter().map(|&b| b / zpart).collect();
+
+    // ion chemical potentials (in units of kT) and screening potential
+    // (`eval_ecapture.f90:237-251`). `do_mui_coulomb` and `do_Vs_coulomb`
+    // read `cc` only for an option other than `None`
+    // (`eval_coulomb.f90:51-61`, `:76-90`). A caller that never fills its
+    // `Coulomb_Info` (`eval1_weak_rate`, `net/private/net_derivs.f90:1597,
+    // 1641-1642`) passes `None`: reading it would read unset memory upstream,
+    // so that path is an error (`DECISIONS #43`, deferred `#894`).
+    let unset_cc = CoulombInfo {
+        zbar: 0.0,
+        gamma_e: AutoDiffReal2VarOrder1::zero(),
+        rs: AutoDiffReal2VarOrder1::zero(),
+    };
+    let cc = match cc {
+        Some(cc) => cc,
+        None if which_mui == CoulombMuiOption::None
+            && which_vs == CoulombVsOption::None =>
+        {
+            &unset_cc
+        }
+        None => {
+            return Err(RatesError::InvalidOption(format!(
+                "special weak rate {lhs_name} -> {rhs_name} would read the \
+                 Coulomb_Info that eval1_weak_rate never sets \
+                 (net/private/net_derivs.f90:1597-1647, \
+                 rates/private/eval_ecapture.f90:242-249); MESA 26.4.1 reads \
+                 unset memory here (#894)"
+            )));
+        }
+    };
+    let mui_lhs =
+        eval_mui_coulomb_ad(which_mui, cc.gamma_e, cc.rs, cc.zbar, z_lhs);
+    let mui_rhs =
+        eval_mui_coulomb_ad(which_mui, cc.gamma_e, cc.rs, cc.zbar, z_rhs);
+    let delta_mui = mui_lhs - mui_rhs;
+    let delta_q = delta_mui * kt;
+    let vs = eval_vs_coulomb_ad(which_vs, cc.rs, z_lhs);
+    let f_mue = 1.0 - vs;
+
+    let mut lambda_ad = AutoDiffReal2VarOrder1::zero();
+    let mut neutrino_ad = AutoDiffReal2VarOrder1::zero();
+
+    // phase space integrals (`eval_ecapture.f90:258-284`)
+    for &(si, sf, logft) in trans {
+        let level = |states: &[(f64, f64)], idx: usize, side: &str| {
+            idx.checked_sub(1)
+                .and_then(|k| states.get(k))
+                .map(|&(e, _)| e)
+                .ok_or_else(|| {
+                    RatesError::InvalidTableData(format!(
+                        "ecapture {side} state index {idx} out of range \
+                         (len={}) for '{lhs_name} -> {rhs_name}'",
+                        states.len()
+                    ))
+                })
+        };
+        let ei = level(states_lhs, si, "initial")?;
+        let ef = level(states_rhs, sf, "final")?;
+
+        // energy difference, including electron rest mass
+        let zeta = (qx + delta_q - ef + ei) / kt;
+
+        let (ie_ad, je_ad) = if is_ecapture {
+            psi_iec_and_jec(beta, zeta, f_mue * eta)?
+        } else {
+            psi_iee_and_jee(beta, zeta, f_mue * eta)?
+        };
+
+        // fermi-function correction factor
+        let ie_ad = g_gm * ie_ad;
+        let je_ad = g_gm * je_ad;
+
+        // convert to rates; protect against 0s
+        let ln2ft = LN2 * flexmesa_math::exp10(-logft);
+        if ie_ad > 0.0 && je_ad > 0.0 {
+            let pj = ppi[si - 1];
+            lambda_ad = lambda_ad + ie_ad * ln2ft * pj;
+            neutrino_ad = neutrino_ad + mec2 * je_ad * ln2ft * pj;
+        }
+    }
+
+    let qneu_ad = if lambda_ad > 1.0e-30 {
+        neutrino_ad / lambda_ad
+    } else {
+        AutoDiffReal2VarOrder1::zero()
+    };
+
+    // Q is the change in rest mass only (`eval_ecapture.f90:297-317`).
+    let q = if is_ecapture { qx + mec2 } else { qx - mec2 };
+    Ok(Some(WeakRateEval {
+        lambda: lambda_ad.val,
+        dlambda_dln_t: lambda_ad.d1[0],
+        dlambda_dln_rho: lambda_ad.d1[1],
+        q,
+        dq_dln_t: 0.0,
+        dq_dln_rho: 0.0,
+        qneu: qneu_ad.val,
+        dqneu_dln_t: qneu_ad.d1[0],
+        dqneu_dln_rho: qneu_ad.d1[1],
+    }))
+}
+
+/// Standalone pair evaluation used by the diagnostic wrappers below: the
+/// Coulomb context is rebuilt from `temp = t9 * 1e9` and
+/// `den = ye_rho / (zbar / abar)`, and a non-degenerate point returns
+/// `lambda = 0` with the rest-mass `Q` instead of leaving weaklib values.
 #[allow(clippy::too_many_arguments)]
-fn eval_ecapture_with_data(
-    states_i: &[(f64, f64)],
-    states_f: &[(f64, f64)],
-    trans: &[(usize, usize, f64)],
-    z_lhs: f64,
-    z_rhs: f64,
-    q_tot: f64,
+fn eval_ecapture_pair_standalone(
+    tables: &EcaptureTables,
+    lhs_name: &str,
+    rhs_name: &str,
     t9: f64,
     ye_rho: f64,
     eta_k: f64,
@@ -384,182 +824,33 @@ fn eval_ecapture_with_data(
     zbar: f64,
     abar: f64,
 ) -> Result<WeakRateEval, RatesError> {
-    let kbt_val = (1.0e3 * KEV) * t9; // MeV
-    let kbt = AutoDiffReal2VarOrder1::new(kbt_val, [kbt_val, 0.0]);
-    let mec2 = ME * CLIGHT * CLIGHT / MEV_TO_ERGS; // MeV
-    let beta = mec2 / kbt;
-    let eta = AutoDiffReal2VarOrder1::new(
-        eta_k + beta.val,
-        [d_etak_dln_t + beta.d1[0], d_etak_dln_rho + beta.d1[1]],
-    );
-    if eta.val < 2.0 * beta.val {
-        return Ok(WeakRateEval {
-            lambda: 0.0,
-            dlambda_dln_t: 0.0,
-            dlambda_dln_rho: 0.0,
-            q: q_tot,
-            dq_dln_t: 0.0,
-            dq_dln_rho: 0.0,
-            qneu: 0.0,
-            dqneu_dln_t: 0.0,
-            dqneu_dln_rho: 0.0,
-        });
-    }
-
+    let (_, _, _, _, _, q_tot) = tables.pair_data(lhs_name, rhs_name)?;
     let temp = t9 * 1.0e9;
-    let ye = zbar / abar;
-    let den = ye_rho / ye;
-    let (game, rs) = coulomb_plasma_params_ad(temp, den, zbar, abar);
-    let dmu = eval_mui_coulomb_ad(which_mui, game, rs, zbar, z_lhs)
-        - eval_mui_coulomb_ad(which_mui, game, rs, zbar, z_rhs);
-    let dq = dmu * kbt;
-    let f_mue = 1.0 - eval_vs_coulomb_ad(which_vs, rs, z_lhs);
-    let eta_tilde = f_mue * eta;
-
-    let bf: Vec<AutoDiffReal2VarOrder1> = states_i
-        .iter()
-        .map(|&(e, j)| (2.0 * j + 1.0) * (-e / kbt).exp())
-        .collect();
-    let mut zpart = AutoDiffReal2VarOrder1::zero();
-    for &b in &bf {
-        zpart = zpart + b;
-    }
-    let ppi: Vec<AutoDiffReal2VarOrder1> =
-        bf.iter().map(|&b| b / zpart).collect();
-
-    let is_ec = (z_lhs - z_rhs) > 0.0;
-    let (qx, ggm) = if is_ec {
-        (q_tot - mec2, flexmesa_math::exp(PI * FINE * z_lhs))
-    } else {
-        (q_tot + mec2, flexmesa_math::exp(PI * FINE * z_rhs))
-    };
-    let q_out = if is_ec { qx + mec2 } else { qx - mec2 };
-
-    let mut lam = AutoDiffReal2VarOrder1::zero();
-    let mut eps_nu = AutoDiffReal2VarOrder1::zero();
-
-    for &(si, sf, logft) in trans {
-        let ei = states_i
-            .get(si.saturating_sub(1))
-            .filter(|_| si > 0)
-            .ok_or_else(|| {
-                RatesError::InvalidTableData(format!(
-                    "ecapture initial state index {si} out of range (len={})",
-                    states_i.len()
-                ))
-            })?
-            .0;
-        let ef = states_f
-            .get(sf.saturating_sub(1))
-            .filter(|_| sf > 0)
-            .ok_or_else(|| {
-                RatesError::InvalidTableData(format!(
-                    "ecapture final state index {sf} out of range (len={})",
-                    states_f.len()
-                ))
-            })?
-            .0;
-        let zeta = (qx + dq - ef + ei) / kbt;
-        let zero = AutoDiffReal2VarOrder1::zero();
-        let (ie, je) = if is_ec {
-            if zeta.val > -beta.val {
-                (zero, zero)
-            } else {
-                let y = zeta + eta_tilde;
-                let (f2, f3, f4, f5) = (
-                    fd_complete_ad(2, y),
-                    fd_complete_ad(3, y),
-                    fd_complete_ad(4, y),
-                    fd_complete_ad(5, y),
-                );
-                let c3 = -2.0 * zeta;
-                let c2 = zeta * zeta;
-                let ie_v = (f4 + c3 * f3 + c2 * f2) / beta.pow5();
-                let je_v = (f5 + c3 * f4 + c2 * f3) / beta.pow6();
-                (ie_v, je_v)
-            }
-        } else if zeta.val < beta.val {
-            (zero, zero)
-        } else {
-            let y1 = zeta - eta_tilde;
-            let y2 = beta - eta_tilde;
-            let (f2_1, f3_1, f4_1, f5_1) = (
-                fd_complete_ad(2, y1),
-                fd_complete_ad(3, y1),
-                fd_complete_ad(4, y1),
-                fd_complete_ad(5, y1),
-            );
-            let (f0_2, f1_2, f2_2, f3_2, f4_2, f5_2) = (
-                fd_complete_ad(0, y2),
-                fd_complete_ad(1, y2),
-                fd_complete_ad(2, y2),
-                fd_complete_ad(3, y2),
-                fd_complete_ad(4, y2),
-                fd_complete_ad(5, y2),
-            );
-            let c3_1 = -2.0 * zeta;
-            let c2_1 = zeta * zeta;
-            let ie_base = f4_1 + c3_1 * f3_1 + c2_1 * f2_1;
-            let je_base = f5_1 + c3_1 * f4_1 + c2_1 * f3_1;
-
-            let c3 = 2.0 * zeta - 4.0 * beta;
-            let c2 = 6.0 * beta * beta - 6.0 * beta * zeta + zeta * zeta;
-            let c1 = -2.0
-                * beta
-                * (2.0 * beta * beta - 3.0 * beta * zeta + zeta * zeta);
-            let c0 = beta * beta * (beta - zeta) * (beta - zeta);
-            let ie_v = (ie_base
-                - (f4_2 + c3 * f3_2 + c2 * f2_2 + c1 * f1_2 + c0 * f0_2))
-                / beta.pow5();
-
-            let d4 = 3.0 * zeta - 5.0 * beta;
-            let d3 =
-                10.0 * beta * beta - 12.0 * beta * zeta + 3.0 * zeta * zeta;
-            let d2 = zeta * zeta * zeta - 9.0 * beta * zeta * zeta
-                + 18.0 * beta * beta * zeta
-                - 10.0 * beta * beta * beta;
-            let d1 = beta
-                * (5.0 * beta - 2.0 * zeta)
-                * (beta - zeta)
-                * (beta - zeta);
-            let d0 = -beta * beta * (beta - zeta).pow3();
-            let je_v = (je_base
-                - (f5_2
-                    + d4 * f4_2
-                    + d3 * f3_2
-                    + d2 * f2_2
-                    + d1 * f1_2
-                    + d0 * f0_2))
-                / beta.pow6();
-            (ie_v, je_v)
-        };
-
-        let ie_gm = ggm * ie;
-        let je_gm = ggm * je;
-        if ie_gm.val > 0.0 && je_gm.val > 0.0 {
-            let prob_i = ppi[si - 1];
-            let ln2ft = LN2 * flexmesa_math::exp10(-logft);
-            lam = lam + ie_gm * ln2ft * prob_i;
-            eps_nu = eps_nu + mec2 * je_gm * ln2ft * prob_i;
-        }
-    }
-
-    let qneu = if lam.val > 1.0e-30 {
-        eps_nu / lam
-    } else {
-        AutoDiffReal2VarOrder1::zero()
-    };
-    Ok(WeakRateEval {
-        lambda: lam.val,
-        dlambda_dln_t: lam.d1[0],
-        dlambda_dln_rho: lam.d1[1],
-        q: q_out,
+    let den = ye_rho / (zbar / abar);
+    let cc = coulomb_set_context(temp, den, zbar, abar);
+    let ev = eval_ecapture_reaction(
+        tables,
+        which_mui,
+        which_vs,
+        Some(&cc),
+        lhs_name,
+        rhs_name,
+        t9,
+        eta_k,
+        d_etak_dln_t,
+        d_etak_dln_rho,
+    )?;
+    Ok(ev.unwrap_or(WeakRateEval {
+        lambda: 0.0,
+        dlambda_dln_t: 0.0,
+        dlambda_dln_rho: 0.0,
+        q: q_tot,
         dq_dln_t: 0.0,
         dq_dln_rho: 0.0,
-        qneu: qneu.val,
-        dqneu_dln_t: qneu.d1[0],
-        dqneu_dln_rho: qneu.d1[1],
-    })
+        qneu: 0.0,
+        dqneu_dln_t: 0.0,
+        dqneu_dln_rho: 0.0,
+    }))
 }
 
 /// Evaluates on-the-fly electron-capture and $\beta^-$-decay rates via exact
@@ -569,7 +860,8 @@ fn eval_ecapture_with_data(
 ///
 /// # Errors
 /// Returns [`RatesError::UnknownWeakPair`] if `(lhs_name, rhs_name)` is not in
-/// the special transitions catalog.
+/// the special transitions catalog, or the errors of
+/// [`SpecialWeakRates::eval_reaction`].
 #[allow(clippy::too_many_arguments)]
 pub fn eval_ecapture_pair(
     lhs_name: &str,
@@ -594,8 +886,8 @@ pub fn eval_ecapture_pair(
 ///
 /// # Errors
 /// Returns [`RatesError::UnknownWeakPair`] if `(lhs_name, rhs_name)` is not in
-/// `tables`, or [`RatesError::InvalidTableData`] if an isotope or state index is
-/// invalid.
+/// `tables`, [`RatesError::InvalidTableData`] if an isotope or state index is
+/// invalid, or the errors of [`SpecialWeakRates::eval_reaction`].
 #[allow(clippy::too_many_arguments)]
 pub fn eval_ecapture_pair_with_tables(
     tables: &EcaptureTables,
@@ -611,15 +903,10 @@ pub fn eval_ecapture_pair_with_tables(
     zbar: f64,
     abar: f64,
 ) -> Result<WeakRateEval, RatesError> {
-    let (states_i, states_f, trans, z_lhs, z_rhs, q_tot) =
-        tables.pair_data(lhs_name, rhs_name)?;
-    eval_ecapture_with_data(
-        states_i,
-        states_f,
-        trans,
-        z_lhs,
-        z_rhs,
-        q_tot,
+    eval_ecapture_pair_standalone(
+        tables,
+        lhs_name,
+        rhs_name,
         t9,
         ye_rho,
         eta_k,
@@ -635,12 +922,14 @@ pub fn eval_ecapture_pair_with_tables(
 /// Evaluates on-the-fly electron-capture and $\beta^-$-decay rates including full
 /// logarithmic temperature and density derivatives (`dlambda_dln_t`,
 /// `dlambda_dln_rho`, `dqneu_dln_t`, `dqneu_dln_rho`) using upstream MESA's
-/// first-order two-variable dual arithmetic (`eval_ecapture.f90` and `eval_psi.f90`).
+/// first-order two-variable dual arithmetic (`eval_ecapture.f90` and `eval_psi.f90`)
+/// and the built-in [`EcaptureTables::builtin`] tables.
 ///
 /// # Errors
 /// Returns [`RatesError::UnknownWeakPair`] if `(lhs_name, rhs_name)` is not in
-/// the built-in ecapture transitions catalog, or [`RatesError::InvalidTableData`]
-/// if an isotope or state index is invalid.
+/// the built-in ecapture transitions catalog, [`RatesError::InvalidTableData`]
+/// if an isotope or state index is invalid, or the errors of
+/// [`SpecialWeakRates::eval_reaction`].
 #[allow(clippy::too_many_arguments)]
 pub fn eval_ecapture_pair_with_derivs(
     lhs_name: &str,
@@ -655,16 +944,10 @@ pub fn eval_ecapture_pair_with_derivs(
     zbar: f64,
     abar: f64,
 ) -> Result<WeakRateEval, RatesError> {
-    let cat = RatesCatalog::builtin();
-    let (states_i, states_f, trans, z_lhs, z_rhs, q_tot) =
-        cat.special_ecapture_data(lhs_name, rhs_name)?;
-    eval_ecapture_with_data(
-        states_i,
-        states_f,
-        trans,
-        z_lhs,
-        z_rhs,
-        q_tot,
+    eval_ecapture_pair_standalone(
+        EcaptureTables::builtin(),
+        lhs_name,
+        rhs_name,
         t9,
         ye_rho,
         eta_k,

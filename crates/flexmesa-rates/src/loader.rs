@@ -318,6 +318,70 @@ impl EcaptureTables {
         Self::from_str_pair(&states_src, &trans_src)
     }
 
+    /// Loads the special weak states and transitions files named by the
+    /// `&star_job` controls `special_weak_states_file` and
+    /// `special_weak_transitions_file` (`rates/private/load_ecapture.f90:42-325`),
+    /// then checks every nuclide name against the chemistry catalog, where
+    /// upstream stops with `'ecapture FATAL ERROR: unknown nuclide'`
+    /// (`load_ecapture.f90:112-115`, `253-264`).
+    ///
+    /// # Errors
+    /// Returns [`RatesError::InvalidTableData`] if either file cannot be read
+    /// (upstream `failed to open special_weak_*_file`, `load_ecapture.f90:66-69`,
+    /// `209-213`), fails parsing, contains no nuclei (`load_ecapture.f90:144-148`),
+    /// or names a nuclide unknown to the chemistry catalog.
+    pub fn load_special_weak_files(
+        states_path: impl AsRef<Path>,
+        trans_path: impl AsRef<Path>,
+    ) -> Result<Self, RatesError> {
+        let tables = Self::from_files(states_path, trans_path)?;
+        if tables.states.is_empty() {
+            return Err(RatesError::InvalidTableData(String::from(
+                "failed trying to read special_weak_states_file -- no nuclei?",
+            )));
+        }
+        let nuclides = NuclideCatalog::builtin_ref();
+        let names = tables
+            .states
+            .keys()
+            .chain(tables.trans.keys().flat_map(|(l, r)| [l, r]));
+        for name in names {
+            if nuclides.get_nuclide_index(name).is_none() {
+                return Err(RatesError::InvalidTableData(format!(
+                    "ecapture FATAL ERROR: unknown nuclide {name}"
+                )));
+            }
+        }
+        Ok(tables)
+    }
+
+    /// Returns the `(Si, Sf, logft)` transitions for `lhs -> rhs`, or `None`
+    /// when the pair is absent from the transitions dictionary
+    /// (`integer_dict_lookup(ecapture_transitions_number_dict, ...)`,
+    /// `rates/private/eval_ecapture.f90:135-140`).
+    #[must_use]
+    pub fn lookup_transitions(
+        &self,
+        lhs: &str,
+        rhs: &str,
+    ) -> Option<&[(usize, usize, f64)]> {
+        let key = (
+            normalize_ecapture_iso(lhs).to_string(),
+            normalize_ecapture_iso(rhs).to_string(),
+        );
+        self.trans.get(&key).map(Vec::as_slice)
+    }
+
+    /// Returns the `(E, J)` levels of `iso`, or `None` when it is absent from
+    /// the states dictionary (`ecapture_states_number_dict`,
+    /// `rates/private/eval_ecapture.f90:184-205`).
+    #[must_use]
+    pub fn lookup_states(&self, iso: &str) -> Option<&[(f64, f64)]> {
+        self.states
+            .get(normalize_ecapture_iso(iso))
+            .map(Vec::as_slice)
+    }
+
     /// Returns all parsed nuclear level tables keyed by nuclide name.
     #[must_use]
     pub const fn states(&self) -> &HashMap<String, Vec<(f64, f64)>> {

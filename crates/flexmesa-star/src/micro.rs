@@ -696,7 +696,7 @@ pub fn set_basic_vars(model: &mut StarModel) -> Result<(), StarError> {
 /// [`set_basic_vars`] with the clamp and renormalization of `xa` made
 /// optional. Upstream's `set_vars_for_solver` passes `skip_basic_vars =
 /// .true.` (`star/private/solver_support.f90:824`), so inside the solver
-/// `xa` keeps whatever sum it has (`hydro_vars.f90:744-751` runs only from
+/// `xa` keeps whatever sum it has (`hydro_vars.f90:746-754` runs only from
 /// `set_vars`), while the composition moments are still refreshed per cell
 /// by `do_eos_for_cell` (`star/private/micro.f90:321-324`).
 pub(crate) fn set_basic_vars_with(

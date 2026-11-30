@@ -2043,7 +2043,7 @@ mod tests {
     }
 
     /// The clamp and renormalization of one cell written out from
-    /// `star/private/hydro_vars.f90:744-751`: `max(0d0, min(1d0, x))`, the
+    /// `star/private/hydro_vars.f90:746-754`: `max(0d0, min(1d0, x))`, the
     /// sequential sum, and the division when `abs(sum_xa - 1d0) > 1d-12`.
     fn upstream_fixed_xa(cell_bits: &[u64]) -> Vec<f64> {
         // `min`/`max` as the Fortran intrinsics, not `clamp`.
@@ -2107,7 +2107,7 @@ mod tests {
     /// `set_vars_for_solver` passes `skip_basic_vars = .true.`
     /// (`star/private/solver_support.f90:824`), so the clamp and
     /// renormalization of `xa` in `set_basic_vars`
-    /// (`star/private/hydro_vars.f90:744-751`) does not run inside the
+    /// (`star/private/hydro_vars.f90:746-754`) does not run inside the
     /// solver, while `do_eos_for_cell` still takes the composition moments
     /// from the `xa` as it stands (`star/private/micro.f90:321-324`).
     #[test]
@@ -2122,7 +2122,7 @@ mod tests {
 
     /// `set_vars` runs `set_basic_vars` (`star/private/hydro_vars.f90:60-85`),
     /// which clamps each `xa` to `[0, 1]` and renormalizes the cell when its
-    /// sum is off by more than `1e-12` (`hydro_vars.f90:744-751`).
+    /// sum is off by more than `1e-12` (`hydro_vars.f90:746-754`).
     #[test]
     fn set_vars_clamps_and_renormalizes_unnormalized_negative_xa() {
         let (mut m, k) = zams_with_cold_cache();
@@ -2137,7 +2137,7 @@ mod tests {
     /// `set_basic_vars` did not fix (`star/private/solver_support.f90:824`),
     /// so it serves a repeat solver evaluation but not `set_vars` at the same
     /// state, which must evaluate and run the fix
-    /// (`star/private/hydro_vars.f90:744-751`).
+    /// (`star/private/hydro_vars.f90:746-754`).
     #[test]
     fn solver_cache_entry_hits_for_solver_and_misses_for_set_vars_which_fixes_xa(
     ) {

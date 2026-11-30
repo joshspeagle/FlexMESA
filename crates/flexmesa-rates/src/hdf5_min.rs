@@ -169,6 +169,14 @@ impl H5File {
             while p + 8 <= end && out.len() < total {
                 let kind = self.u16_at(p)?;
                 let msize = u64::from(self.u16_at(p + 2)?);
+                // Message flags bit 1: the message is shared (stored in
+                // another object header), which this reader does not follow.
+                if self.u8_at(p + 4)? & 0x02 != 0 {
+                    return Err(self.fail(&format!(
+                        "shared object header message (type {kind:#06x}) \
+                         is not supported"
+                    )));
+                }
                 let data = self.slice(p + 8, msize)?;
                 p += 8 + msize;
                 if kind == 0x0010 {
@@ -349,8 +357,15 @@ impl H5File {
         }
         let (addr, size) =
             storage.ok_or_else(|| ctx("missing data layout message"))?;
-        let count: usize = dims.iter().product();
-        if size != (count as u64) * 8 {
+        let count = dims
+            .iter()
+            .try_fold(1_usize, |acc, &d| acc.checked_mul(d))
+            .ok_or_else(|| ctx("dataspace size overflows"))?;
+        let bytes = u64::try_from(count)
+            .ok()
+            .and_then(|c| c.checked_mul(8))
+            .ok_or_else(|| ctx("dataspace size overflows"))?;
+        if size != bytes {
             return Err(ctx(
                 "contiguous storage size does not match dataspace",
             ));

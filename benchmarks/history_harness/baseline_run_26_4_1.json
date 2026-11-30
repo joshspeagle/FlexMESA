@@ -20,9 +20,9 @@
     "diagnostic_cases_taking_steps": 8,
     "reaching_upstream_termination": 94,
     "diagnostic_reaching_upstream_termination": 4,
-    "passing_mesa_26_4_1": 87,
+    "passing_mesa_26_4_1": 89,
     "interim_within_tolerance": 0,
-    "declared_known_gaps": 16,
+    "declared_known_gaps": 14,
     "undeclared_failures": [],
     "stale_known_gaps": [],
     "passes_with_step_count_differences": []
@@ -34538,12 +34538,12 @@
       "reference_status": "mesa_26_4_1",
       "reference_path": "thinned/astero/fast_from_file.data",
       "required_termination": "limit_num_chi2_too_big",
-      "verdict": "scaffolding (#170)",
+      "verdict": "pass",
       "executed": true,
       "run_status": "ok",
-      "observed_termination": "astero_from_file_samples=2_best_chi2=2.613040e-1_term=limit_num_chi2_too_big",
+      "observed_termination": "astero_from_file_samples=2_best_chi2=1.026587e0_term=limit_num_chi2_too_big",
       "termination_matches": true,
-      "steps": 1020,
+      "steps": 1016,
       "retries": 0,
       "iters": null,
       "mean_iters": null,
@@ -34554,8 +34554,8 @@
       "mesa_iters_rows": 0,
       "wall_time_sec": 0.0,
       "peak_rss_gb": 0.0,
-      "known_gap_issue": "#162",
-      "known_gap_reason": "Strict run reaches astero_from_file_samples=2_best_chi2=7.403041e-1_term=limit_num_chi2_too_big in [446] steps (MESA [508, 508]); every compared column is within tolerance; its l = 1, 2 modes come from the in-house solver because the nonradial JCD transform is not ported in the GYRE crate (#612); search-stage step accounting differs (#162) (Train 14 campaign; #162).",
+      "known_gap_issue": "",
+      "known_gap_reason": "",
       "is_undeclared_failure": false,
       "is_stale_known_gap": false,
       "controls_ignored": false,
@@ -34564,7 +34564,7 @@
       "comparison": {
         "independent_var": "star_age",
         "ref_rows": 508,
-        "run_rows": 510,
+        "run_rows": 508,
         "overlap_min": 1e-05,
         "overlap_max": 1179116471.5697277,
         "ref_span": 1179116471.5697176,
@@ -34576,13 +34576,13 @@
           "num_zones": 0.0,
           "he_core_mass": 0.0,
           "co_core_mass": 0.0,
-          "log_LH": -2.2178023306729244e-10,
-          "log_LHe": -4.41232330672392e-08,
-          "log_L": -2.1150393936242295e-10,
-          "log_Teff": -9.307088433274657e-11,
-          "log_g": -1.6077894571253637e-10,
-          "log_center_T": -6.967679766489709e-10,
-          "log_center_Rho": -1.2719800768223877e-09,
+          "log_LH": 0.0,
+          "log_LHe": 0.0,
+          "log_L": 0.0,
+          "log_Teff": 0.0,
+          "log_g": 0.0,
+          "log_center_T": 0.0,
+          "log_center_Rho": 0.0,
           "num_retries": 0.0,
           "rel_num_zones": 0.0
         },
@@ -34625,66 +34625,66 @@
           },
           {
             "column": "log_LH",
-            "max_abs_diff": 1.9429238495849432e-09,
+            "max_abs_diff": 0.0,
             "median_abs_diff": 0.0,
-            "x_at_max": 1045054543.5697278,
+            "x_at_max": 2.2e-05,
             "tolerance": null,
             "within_tolerance": true,
-            "max_rel_diff": 1.939645270065531e-08
+            "max_rel_diff": 0.0
           },
           {
             "column": "log_LHe",
-            "max_abs_diff": 4.4260431764087116e-08,
+            "max_abs_diff": 0.0,
             "median_abs_diff": 0.0,
-            "x_at_max": 1134116471.5697277,
+            "x_at_max": 2.2e-05,
             "tolerance": null,
             "within_tolerance": true,
-            "max_rel_diff": 9.590848497768557e-10
+            "max_rel_diff": 0.0
           },
           {
             "column": "log_L",
-            "max_abs_diff": 1.0326685340178443e-09,
+            "max_abs_diff": 0.0,
             "median_abs_diff": 0.0,
-            "x_at_max": 1045054543.5697278,
+            "x_at_max": 2.2e-05,
             "tolerance": 0.005,
             "within_tolerance": true,
-            "max_rel_diff": 1.0316834919569615e-08
+            "max_rel_diff": 0.0
           },
           {
             "column": "log_Teff",
-            "max_abs_diff": 1.5153833743397627e-10,
+            "max_abs_diff": 0.0,
             "median_abs_diff": 0.0,
-            "x_at_max": 1045679543.5697278,
+            "x_at_max": 2.2e-05,
             "tolerance": 0.002,
             "within_tolerance": true,
-            "max_rel_diff": 4.0383040967566925e-11
+            "max_rel_diff": 0.0
           },
           {
             "column": "log_g",
-            "max_abs_diff": 6.32839558534215e-10,
+            "max_abs_diff": 0.0,
             "median_abs_diff": 0.0,
-            "x_at_max": 1045054543.5697278,
+            "x_at_max": 2.2e-05,
             "tolerance": 0.002,
             "within_tolerance": true,
-            "max_rel_diff": 1.4067530796548786e-10
+            "max_rel_diff": 0.0
           },
           {
             "column": "log_center_T",
-            "max_abs_diff": 6.988365441884525e-10,
+            "max_abs_diff": 0.0,
             "median_abs_diff": 0.0,
-            "x_at_max": 1141616471.5697277,
+            "x_at_max": 2.2e-05,
             "tolerance": null,
             "within_tolerance": true,
-            "max_rel_diff": 9.783145441906981e-11
+            "max_rel_diff": 0.0
           },
           {
             "column": "log_center_Rho",
-            "max_abs_diff": 1.9863117817209286e-09,
+            "max_abs_diff": 0.0,
             "median_abs_diff": 0.0,
-            "x_at_max": 1045054543.5697278,
+            "x_at_max": 2.2e-05,
             "tolerance": null,
             "within_tolerance": true,
-            "max_rel_diff": 1.0067706639708378e-09
+            "max_rel_diff": 0.0
           }
         ],
         "within_track_tolerances": true,
@@ -34692,30 +34692,30 @@
         "first_diverging_step": null,
         "first_diverging_x": null,
         "final_run_values": {
-          "log_rel_run_E_err": -10.068840836287244,
-          "log_rel_E_err": -12.719789503200076,
-          "rel_E_err": 1.906384493461829e-13
+          "log_rel_run_E_err": -10.068709067759551,
+          "log_rel_E_err": -12.721279365941763,
+          "rel_E_err": 1.8998557782218404e-13
         }
       },
-      "error_message": "step count differs from MESA at stage 1 (510 vs 508)",
+      "error_message": "",
       "mesa_stage_steps": [
         508,
         508
       ],
       "stage_steps": [
-        510,
-        510
+        508,
+        508
       ],
       "stage_step_deltas": [
-        2,
-        2
+        0,
+        0
       ],
-      "step_count_differs": true,
+      "step_count_differs": false,
       "component_comparisons": {
         "track_0001": {
           "independent_var": "star_age",
           "ref_rows": 508,
-          "run_rows": 510,
+          "run_rows": 508,
           "overlap_min": 1e-05,
           "overlap_max": 1179116471.5697277,
           "ref_span": 1179116471.5697176,
@@ -34727,13 +34727,13 @@
             "num_zones": 0.0,
             "he_core_mass": 0.0,
             "co_core_mass": 0.0,
-            "log_LH": -2.2178023306729244e-10,
-            "log_LHe": -4.41232330672392e-08,
-            "log_L": -2.1150393936242295e-10,
-            "log_Teff": -9.307088433274657e-11,
-            "log_g": -1.6077894571253637e-10,
-            "log_center_T": -6.967679766489709e-10,
-            "log_center_Rho": -1.2719800768223877e-09,
+            "log_LH": 0.0,
+            "log_LHe": 0.0,
+            "log_L": 0.0,
+            "log_Teff": 0.0,
+            "log_g": 0.0,
+            "log_center_T": 0.0,
+            "log_center_Rho": 0.0,
             "num_retries": 0.0,
             "rel_num_zones": 0.0
           },
@@ -34776,66 +34776,66 @@
             },
             {
               "column": "log_LH",
-              "max_abs_diff": 1.9429238495849432e-09,
+              "max_abs_diff": 0.0,
               "median_abs_diff": 0.0,
-              "x_at_max": 1045054543.5697278,
+              "x_at_max": 2.2e-05,
               "tolerance": null,
               "within_tolerance": true,
-              "max_rel_diff": 1.939645270065531e-08
+              "max_rel_diff": 0.0
             },
             {
               "column": "log_LHe",
-              "max_abs_diff": 4.4260431764087116e-08,
+              "max_abs_diff": 0.0,
               "median_abs_diff": 0.0,
-              "x_at_max": 1134116471.5697277,
+              "x_at_max": 2.2e-05,
               "tolerance": null,
               "within_tolerance": true,
-              "max_rel_diff": 9.590848497768557e-10
+              "max_rel_diff": 0.0
             },
             {
               "column": "log_L",
-              "max_abs_diff": 1.0326685340178443e-09,
+              "max_abs_diff": 0.0,
               "median_abs_diff": 0.0,
-              "x_at_max": 1045054543.5697278,
+              "x_at_max": 2.2e-05,
               "tolerance": 0.005,
               "within_tolerance": true,
-              "max_rel_diff": 1.0316834919569615e-08
+              "max_rel_diff": 0.0
             },
             {
               "column": "log_Teff",
-              "max_abs_diff": 1.5153833743397627e-10,
+              "max_abs_diff": 0.0,
               "median_abs_diff": 0.0,
-              "x_at_max": 1045679543.5697278,
+              "x_at_max": 2.2e-05,
               "tolerance": 0.002,
               "within_tolerance": true,
-              "max_rel_diff": 4.0383040967566925e-11
+              "max_rel_diff": 0.0
             },
             {
               "column": "log_g",
-              "max_abs_diff": 6.32839558534215e-10,
+              "max_abs_diff": 0.0,
               "median_abs_diff": 0.0,
-              "x_at_max": 1045054543.5697278,
+              "x_at_max": 2.2e-05,
               "tolerance": 0.002,
               "within_tolerance": true,
-              "max_rel_diff": 1.4067530796548786e-10
+              "max_rel_diff": 0.0
             },
             {
               "column": "log_center_T",
-              "max_abs_diff": 6.988365441884525e-10,
+              "max_abs_diff": 0.0,
               "median_abs_diff": 0.0,
-              "x_at_max": 1141616471.5697277,
+              "x_at_max": 2.2e-05,
               "tolerance": null,
               "within_tolerance": true,
-              "max_rel_diff": 9.783145441906981e-11
+              "max_rel_diff": 0.0
             },
             {
               "column": "log_center_Rho",
-              "max_abs_diff": 1.9863117817209286e-09,
+              "max_abs_diff": 0.0,
               "median_abs_diff": 0.0,
-              "x_at_max": 1045054543.5697278,
+              "x_at_max": 2.2e-05,
               "tolerance": null,
               "within_tolerance": true,
-              "max_rel_diff": 1.0067706639708378e-09
+              "max_rel_diff": 0.0
             }
           ],
           "within_track_tolerances": true,
@@ -34843,15 +34843,15 @@
           "first_diverging_step": null,
           "first_diverging_x": null,
           "final_run_values": {
-            "log_rel_run_E_err": -10.068840836287244,
-            "log_rel_E_err": -12.719789503200076,
-            "rel_E_err": 1.906384493461829e-13
+            "log_rel_run_E_err": -10.068709067759551,
+            "log_rel_E_err": -12.721279365941763,
+            "rel_E_err": 1.8998557782218404e-13
           }
         },
         "track_0002": {
           "independent_var": "star_age",
           "ref_rows": 508,
-          "run_rows": 510,
+          "run_rows": 508,
           "overlap_min": 1e-05,
           "overlap_max": 1179116471.5697277,
           "ref_span": 1179116471.5697176,
@@ -34863,13 +34863,13 @@
             "num_zones": 0.0,
             "he_core_mass": 0.0,
             "co_core_mass": 0.0,
-            "log_LH": -2.2178023306729244e-10,
-            "log_LHe": -4.41232330672392e-08,
-            "log_L": -2.1150393936242295e-10,
-            "log_Teff": -9.307088433274657e-11,
-            "log_g": -1.6077894571253637e-10,
-            "log_center_T": -6.967679766489709e-10,
-            "log_center_Rho": -1.2719800768223877e-09,
+            "log_LH": 0.0,
+            "log_LHe": 0.0,
+            "log_L": 0.0,
+            "log_Teff": 0.0,
+            "log_g": 0.0,
+            "log_center_T": 0.0,
+            "log_center_Rho": 0.0,
             "num_retries": 0.0,
             "rel_num_zones": 0.0
           },
@@ -34912,66 +34912,66 @@
             },
             {
               "column": "log_LH",
-              "max_abs_diff": 1.9429238495849432e-09,
+              "max_abs_diff": 0.0,
               "median_abs_diff": 0.0,
-              "x_at_max": 1045054543.5697278,
+              "x_at_max": 2.2e-05,
               "tolerance": null,
               "within_tolerance": true,
-              "max_rel_diff": 1.939645270065531e-08
+              "max_rel_diff": 0.0
             },
             {
               "column": "log_LHe",
-              "max_abs_diff": 4.4260431764087116e-08,
+              "max_abs_diff": 0.0,
               "median_abs_diff": 0.0,
-              "x_at_max": 1134116471.5697277,
+              "x_at_max": 2.2e-05,
               "tolerance": null,
               "within_tolerance": true,
-              "max_rel_diff": 9.590848497768557e-10
+              "max_rel_diff": 0.0
             },
             {
               "column": "log_L",
-              "max_abs_diff": 1.0326685340178443e-09,
+              "max_abs_diff": 0.0,
               "median_abs_diff": 0.0,
-              "x_at_max": 1045054543.5697278,
+              "x_at_max": 2.2e-05,
               "tolerance": 0.005,
               "within_tolerance": true,
-              "max_rel_diff": 1.0316834919569615e-08
+              "max_rel_diff": 0.0
             },
             {
               "column": "log_Teff",
-              "max_abs_diff": 1.5153833743397627e-10,
+              "max_abs_diff": 0.0,
               "median_abs_diff": 0.0,
-              "x_at_max": 1045679543.5697278,
+              "x_at_max": 2.2e-05,
               "tolerance": 0.002,
               "within_tolerance": true,
-              "max_rel_diff": 4.0383040967566925e-11
+              "max_rel_diff": 0.0
             },
             {
               "column": "log_g",
-              "max_abs_diff": 6.32839558534215e-10,
+              "max_abs_diff": 0.0,
               "median_abs_diff": 0.0,
-              "x_at_max": 1045054543.5697278,
+              "x_at_max": 2.2e-05,
               "tolerance": 0.002,
               "within_tolerance": true,
-              "max_rel_diff": 1.4067530796548786e-10
+              "max_rel_diff": 0.0
             },
             {
               "column": "log_center_T",
-              "max_abs_diff": 6.988365441884525e-10,
+              "max_abs_diff": 0.0,
               "median_abs_diff": 0.0,
-              "x_at_max": 1141616471.5697277,
+              "x_at_max": 2.2e-05,
               "tolerance": null,
               "within_tolerance": true,
-              "max_rel_diff": 9.783145441906981e-11
+              "max_rel_diff": 0.0
             },
             {
               "column": "log_center_Rho",
-              "max_abs_diff": 1.9863117817209286e-09,
+              "max_abs_diff": 0.0,
               "median_abs_diff": 0.0,
-              "x_at_max": 1045054543.5697278,
+              "x_at_max": 2.2e-05,
               "tolerance": null,
               "within_tolerance": true,
-              "max_rel_diff": 1.0067706639708378e-09
+              "max_rel_diff": 0.0
             }
           ],
           "within_track_tolerances": true,
@@ -34979,9 +34979,9 @@
           "first_diverging_step": null,
           "first_diverging_x": null,
           "final_run_values": {
-            "log_rel_run_E_err": -10.068840836287244,
-            "log_rel_E_err": -12.719789503200076,
-            "rel_E_err": 1.906384493461829e-13
+            "log_rel_run_E_err": -10.068709067759551,
+            "log_rel_E_err": -12.721279365941763,
+            "rel_E_err": 1.8998557782218404e-13
           }
         }
       }
@@ -36280,10 +36280,10 @@
       "reference_status": "mesa_26_4_1",
       "reference_path": "thinned/astero/fast_scan_grid.data",
       "required_termination": "limit_num_chi2_too_big",
-      "verdict": "scaffolding (#171)",
+      "verdict": "pass",
       "executed": true,
       "run_status": "ok",
-      "observed_termination": "astero_scan_grid_samples=4_best_chi2=7.650287e-1_term=limit_num_chi2_too_big",
+      "observed_termination": "astero_scan_grid_samples=4_best_chi2=5.724267e-1_term=limit_num_chi2_too_big",
       "termination_matches": true,
       "steps": 1765,
       "retries": 0,
@@ -36296,8 +36296,8 @@
       "mesa_iters_rows": 0,
       "wall_time_sec": 0.0,
       "peak_rss_gb": 0.0,
-      "known_gap_issue": "#162",
-      "known_gap_reason": "Strict run reaches astero_scan_grid_samples=4_best_chi2=7.650287e-1_term=limit_num_chi2_too_big in [415] steps (MESA [481, 235, 579, 470]); every compared column is within tolerance; search-stage step accounting differs from MESA's (#162); pulsation mark not yet cleared (#612) (Train 14 campaign; #162).",
+      "known_gap_issue": "",
+      "known_gap_reason": "",
       "is_undeclared_failure": false,
       "is_stale_known_gap": false,
       "controls_ignored": false,

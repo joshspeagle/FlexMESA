@@ -84,6 +84,12 @@ module = "astero"
 kind = "invariant"
 
 [[tests]]
+path = "crates/flexmesa-astero/tests/interpolate_ratio_r02_test.rs"
+language = "rust"
+module = "astero"
+kind = "invariant"
+
+[[tests]]
 path = "crates/flexmesa-astero/tests/loud_controls_test.rs"
 language = "rust"
 module = "astero"

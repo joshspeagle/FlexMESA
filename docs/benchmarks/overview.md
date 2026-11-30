@@ -9,7 +9,7 @@
 3. **Python / PyO3 (`flexmesa._rust`)**: Zero-copy C-contiguous `numpy.float64` bindings releasing the Python GIL.
 4. **Python / JAX (`@jax.jit` & `jax.vmap` in `float64`)**: Derived XLA GPU kernels validated against Safe Rust `strict` mode (`#166`, `DECISIONS #17`, `#23`).
 
-The acceptance pass rate against MESA `26.4.1` references currently stands at **87 / 106 passing cases** (`16` declared gaps, `3` awaiting reference runs; see [Declared Known Gaps](known-gaps.md) and [Port Coverage Map](coverage-map.md)).
+The acceptance pass rate against MESA `26.4.1` references currently stands at **89 / 106 passing cases** (`14` declared gaps, `3` awaiting reference runs; see [Declared Known Gaps](known-gaps.md) and [Port Coverage Map](coverage-map.md)).
 
 ---
 

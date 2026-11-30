@@ -6,7 +6,7 @@ Stellar evolution connects microphysical processes in dense plasma interiors (eq
 
 <!-- BEGIN GENERATED DASHBOARD SUMMARY -->
 !!! info "Development Status Toward MESA `26.4.1` Targets (`v0.1.0`)"
-    `FlexMESA` is measured against **MESA release `26.4.1`** ([#140](https://github.com/joshspeagle/FlexMESA/issues/140)). Current script-generated status: **31.1%** of `star`/`star_data`/`binary`/`astero` upstream lines ported (`1.1%` at `verified` status in `port_manifest.toml`; routine-level evidence is in `notes/audit/routine_table.md`), **87 / 106** end-to-end test-suite cases passing acceptance (`pass` in `notes/audit/case_table.md`; `14` declared gaps, `0` undeclared failures), **77.0%** Rust / **87.8%** Python line coverage, and **35 / 56** `#140` packages closed. See the [Live Progress & Verification Dashboard](benchmarks/progress-dashboard.md) for per-module, per-crate, and per-phase tables.
+    `FlexMESA` is measured against **MESA release `26.4.1`** ([#140](https://github.com/joshspeagle/FlexMESA/issues/140)). Current script-generated status: **31.1%** of `star`/`star_data`/`binary`/`astero` upstream lines ported (`1.1%` at `verified` status in `port_manifest.toml`; routine-level evidence is in `notes/audit/routine_table.md`), **89 / 106** end-to-end test-suite cases passing acceptance (`pass` in `notes/audit/case_table.md`; `14` declared gaps, `0` undeclared failures), **77.0%** Rust / **87.8%** Python line coverage, and **35 / 56** `#140` packages closed. See the [Live Progress & Verification Dashboard](benchmarks/progress-dashboard.md) for per-module, per-crate, and per-phase tables.
 <!-- END GENERATED DASHBOARD SUMMARY -->
 
 ---

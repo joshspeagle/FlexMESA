@@ -146,6 +146,15 @@ macro_rules! impl_py_star_model {
                     .map_err(to_py_err)
             }
 
+            /// Sets and returns `teff` from the photosphere, as `set_phot_info`
+            /// (`star/private/star_utils.f90:1094-1125`). `set_hydro_vars`
+            /// does not set `teff`; upstream sets it in `do_report`
+            /// (`star/private/report.f90:327`), which ends every model load
+            /// (`star/private/read_model.f90:198`).
+            pub fn set_phot_info(&mut self) -> f64 {
+                flexmesa_star::report_utils::set_phot_info(&mut self.inner)
+            }
+
             /// Replaces primary state arrays and updates staggered geometry.
             pub fn set_primary_state(
                 &mut self,

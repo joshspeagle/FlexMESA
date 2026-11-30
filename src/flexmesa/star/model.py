@@ -64,7 +64,7 @@ class StarModel(_arrays.StarModelArrays):
         )
         inst = cls(rm)
         if eval_hydro:
-            inst.eval_hydro_vars()
+            inst._finish_load_model()
         return inst
 
     @classmethod
@@ -87,7 +87,7 @@ class StarModel(_arrays.StarModelArrays):
         )
         inst = cls(rm)
         if eval_hydro:
-            inst.eval_hydro_vars(skip_net=True, skip_net_jacobian=True)
+            inst._finish_load_model(skip_net=True, skip_net_jacobian=True)
         return inst
 
     @classmethod
@@ -112,7 +112,7 @@ class StarModel(_arrays.StarModelArrays):
         sdir = None if search_dir is None else str(search_dir)
         inst = cls(_rust.RustStarModel.from_mod_str(text, sdir))
         if eval_hydro:
-            inst.eval_hydro_vars()
+            inst._finish_load_model()
         return inst
 
     @classmethod
@@ -137,7 +137,7 @@ class StarModel(_arrays.StarModelArrays):
         """Restore a `StarModel` from binary `.photo` restart bytes."""
         inst = cls(_rust.RustStarModel.from_photo_bytes(data))
         if eval_hydro:
-            inst.eval_hydro_vars()
+            inst._finish_load_model()
         return inst
 
     def to_mod_str(self) -> str:
@@ -159,6 +159,30 @@ class StarModel(_arrays.StarModelArrays):
         self._rust_model.eval_hydro_vars(
             bool(skip_net), bool(skip_net_jacobian)
         )
+
+    def set_phot_info(self) -> float:
+        """Set and return `teff` (K) from the photosphere (`set_phot_info`).
+
+        `eval_hydro_vars` does not set `teff`: upstream sets it in
+        `set_phot_info` (`star/private/star_utils.f90:1094-1125`), called from
+        `do_report` (`star/private/report.f90:327`).
+        """
+        return float(self._rust_model.set_phot_info())
+
+    def _finish_load_model(
+        self, skip_net: bool = False, skip_net_jacobian: bool = False
+    ) -> None:
+        """Evaluate a newly loaded model as `finish_load_model` does.
+
+        Upstream ends every model load (ZAMS, pre-MS, saved model, photo) in
+        `finish_load_model` (`star/private/init.f90:909, 1046`): `set_vars`,
+        then `do_report` (`star/private/read_model.f90:161-198`), which sets
+        `teff` in `set_phot_info` (`star/private/report.f90:327`).
+        """
+        self.eval_hydro_vars(
+            skip_net=skip_net, skip_net_jacobian=skip_net_jacobian
+        )
+        self.set_phot_info()
 
     def set_primary_state(
         self,

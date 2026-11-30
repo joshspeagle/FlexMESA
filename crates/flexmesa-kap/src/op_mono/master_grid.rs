@@ -480,7 +480,7 @@ pub(crate) fn load_once(
     // `if (loaded_op_master) return` (op_load_master.f90:50, guard declared
     // at :30): once a grid is loaded, every later call gets it back without
     // its path being looked at, so a different path silently keeps the
-    // first grid, as upstream.
+    // first grid, as upstream (deferred enhancement #913).
     if let Some(grid) = guard.as_ref() {
         return Ok(Arc::clone(grid));
     }

@@ -410,6 +410,10 @@ pub fn star_evolve_step_part1(
             model.aux.okay_to_set_mlt_vc = true;
             return Err(e);
         }
+        // `call set_phot_info(s)  ! this sets Teff and other stuff`
+        // (`star/private/evolve.f90:1893`), before `new_generation` copies
+        // `Teff` to `Teff_old` (`evolve_support.f90:94`).
+        crate::report_utils::set_phot_info(model);
     }
     snapshot_step_old_extras(model);
     // `new_generation` stores `model_number_old = model_number` and
@@ -812,8 +816,10 @@ pub fn star_evolve_step_part2(
             // `star/private/evolve.f90:717`.
             model.aux.step_hist.total_angular_momentum =
                 Some(crate::hydro_rotation::total_angular_momentum(model));
-            // `do_report` (`star/private/evolve.f90:720`).
+            // `do_report` (`star/private/evolve.f90:720`), with
+            // `set_phot_info` (`star/private/report.f90:327`).
             crate::evolve_support::do_report_rotation_info(model);
+            crate::report_utils::set_phot_info(model);
             return Ok(StarStepAttemptOutcome::Converged(StarStepConverged {
                 solver_report: rep,
                 dt: dt_try,
@@ -1501,8 +1507,10 @@ pub(crate) fn star_evolve_step_outcome_checked(
                 // `star/private/evolve.f90:717`.
                 model.aux.step_hist.total_angular_momentum =
                     Some(crate::hydro_rotation::total_angular_momentum(model));
-                // `do_report` (`star/private/evolve.f90:720`).
+                // `do_report` (`star/private/evolve.f90:720`), with
+                // `set_phot_info` (`star/private/report.f90:327`).
                 crate::evolve_support::do_report_rotation_info(model);
+                crate::report_utils::set_phot_info(model);
 
                 // Upstream runs `do_check_limits` before `extras_check_model`
                 // and `pick_next_timestep` (`run_star_support.f90:211-213`);

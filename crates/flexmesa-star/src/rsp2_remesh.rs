@@ -73,6 +73,9 @@ pub fn remesh_for_rsp2(model: &mut StarModel) -> Result<(), StarError> {
 
     set_hydro_vars(model, true, true)?;
     seed_rsp2_w_from_mlt_vc_if_needed(model)?;
+    // `call set_phot_info(s)` and `get_PT_surf`, which calls `get_atm_PT`
+    // with `Teff = s% Teff` (`star/private/hydro_rsp2_support.f90:62-63,
+    // 125-142`). `set_hydro_vars` does not evaluate the atmosphere.
     crate::hydro_brunt_surf::eval_surf_bc(model)?;
     let p_surf = flexmesa_math::exp(model.surf_pt.ln_p);
 

@@ -426,6 +426,65 @@ mod tests {
         assert!(model.aux.relax_entropy.is_none());
     }
 
+    /// Records `(gradT_excess_alpha, gradT_excess_alpha_old)` at the first
+    /// `other_alpha_mlt` call, then stops the cut.
+    struct RecordGradtExcessAlpha(std::sync::Mutex<Option<(f64, f64)>>);
+
+    impl crate::hydro_state::StarModelHook for RecordGradtExcessAlpha {
+        fn apply(&self, model: &mut StarModel) -> Result<(), StarError> {
+            let mut seen = self.0.lock().expect("recorder lock");
+            seen.get_or_insert((
+                model.aux.mixing.gradt_excess_alpha,
+                model.aux.mixing.gradt_excess_alpha_old,
+            ));
+            Err(StarError::InvalidInput(String::from("recorded")))
+        }
+    }
+
+    struct AlphaRecorderExtras(crate::hydro_state::StarModelHookHandle);
+
+    impl crate::inlist_runner::StarExtras for AlphaRecorderExtras {
+        fn other_alpha_mlt_handle(
+            &self,
+        ) -> Option<crate::hydro_state::StarModelHookHandle> {
+            Some(self.0.clone())
+        }
+    }
+
+    /// `gradT_excess_alpha` and `gradT_excess_alpha_old` are zeroed only
+    /// when the star is allocated (`star/private/init.f90:701-702`), so the
+    /// first `set_vars` on the model inside the cut sees the values from
+    /// before the cut.
+    #[test]
+    fn cut_carries_gradt_excess_alpha_into_the_first_set_vars_after_the_load() {
+        let mut model = graded_zams_model();
+        prepare_new_model_for_relax(&mut model, &mut DefaultStarExtras)
+            .expect("prepare");
+        model.aux.mixing.gradt_excess_alpha = 0.375;
+        model.aux.mixing.gradt_excess_alpha_old = 0.25;
+        model.controls.use_other_alpha_mlt = true;
+        let recorder = std::sync::Arc::new(RecordGradtExcessAlpha(
+            std::sync::Mutex::new(None),
+        ));
+        let mut extras = AlphaRecorderExtras(
+            crate::hydro_state::StarModelHookHandle(recorder.clone()),
+        );
+        let err = do_relax_to_star_cut(
+            &mut model,
+            300,
+            false,
+            false,
+            false,
+            None,
+            &mut extras,
+        )
+        .expect_err("the recorder stops the cut");
+        assert!(err.to_string().contains("recorded"), "{err}");
+        let seen = recorder.0.lock().expect("recorder lock").expect("called");
+        assert_eq!(seen.0.to_bits(), 0.375_f64.to_bits());
+        assert_eq!(seen.1.to_bits(), 0.25_f64.to_bits());
+    }
+
     /// `entropy(:) = s% entropy(k_remove:nz)*avo*kerg` with `s% entropy =
     /// exp(lnS)/(avo*kerg)` from `do_report` (`remove_shells.f90:1253-1255`,
     /// `report.f90:278`): the saved target is the cgs entropy `exp(lnS)`

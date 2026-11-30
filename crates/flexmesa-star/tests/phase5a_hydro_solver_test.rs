@@ -174,20 +174,14 @@ fn freeze_microphysics_tangents(m: &mut StarModel) {
         m.scale_height_ad[k] = StarAdOrder1::constant(m.scale_height_ad[k].val);
         m.eps_grav_ad[k] = StarAdOrder1::constant(m.eps_grav_ad[k].val);
     }
-    m.ln_peos_surf_ad = StarAdOrder1::constant(m.ln_peos_surf_ad.val);
-    m.ln_t_surf_ad = StarAdOrder1::constant(m.ln_t_surf_ad.val);
-    m.surf_pt = flexmesa_star::SurfPt {
-        ln_t: m.surf_pt.ln_t,
-        ln_p: m.surf_pt.ln_p,
-        ..flexmesa_star::SurfPt::default()
-    };
     for d in m.eos_d_dlnd.iter_mut().chain(m.eos_d_dlnt.iter_mut()) {
         d.fill(0.0);
     }
-    // The equations re-evaluate the surface P/T on every assembly
-    // (`star/private/hydro_eqns.f90:770, 838`), and its `lnd`/`lnT` partials
-    // come from the cell-1 opacity tangents, so those are frozen with the
-    // opacity value they belong to.
+    // The surface P/T is not frozen here: the equations evaluate it on every
+    // assembly (`star/private/hydro_eqns.f90:770, 838`) from the current
+    // `L`, `r` and cell-1 opacity, so its `L` and `lnR` partials follow the
+    // perturbed state. Its `lnd`/`lnT` partials come from the cell-1 opacity
+    // tangents, which are frozen with the opacity value they belong to.
     for buf in [
         &mut m.d_opacity_dlnd,
         &mut m.d_opacity_dlnt,

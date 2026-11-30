@@ -777,6 +777,22 @@ pub fn eval_photosphere_info(model: &StarModel) -> PhotosphereInfo {
     }
 }
 
+/// `set_phot_info` (`star/private/star_utils.f90:1094-1125`): stores
+/// `s% Teff = photosphere_black_body_T` in [`StarModel::teff`] and returns
+/// it. The other photosphere values are evaluated on demand by
+/// [`eval_photosphere_info`].
+///
+/// Upstream calls it from `set_Teff_info_for_eqns` on every evaluation of the
+/// equations (`star/private/hydro_vars.f90:418, 467`), from `do_report`
+/// (`star/private/report.f90:327`), and from `prepare_for_new_step` after
+/// `set_vars_if_needed` (`star/private/evolve.f90:1893`); `set_vars` does not
+/// call it.
+pub fn set_phot_info(model: &mut StarModel) -> f64 {
+    let teff = eval_photosphere_info(model).black_body_t;
+    model.teff = teff;
+    teff
+}
+
 /// Surface optical-depth-averaged rotation diagnostics matching
 /// `set_surf_avg_rotation_info` (`star/private/hydro_rotation.f90:588-739`).
 #[derive(Debug, Clone, Copy, Default)]

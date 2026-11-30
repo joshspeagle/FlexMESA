@@ -1737,8 +1737,12 @@ pub(crate) fn set_hydro_vars_with_skips(
         check_for_redo_mlt(model)?;
     }
 
+    // `set_hydro_vars` does not evaluate the surface boundary condition:
+    // `get_surf_PT` runs in `PT_eqns_surf` on every evaluation of the
+    // equations (`star/private/hydro_eqns.f90:838`), here
+    // `assemble_henyey_system`, and in `set_Teff` for `RSP`
+    // (`star/private/rsp.f90:65, 317`).
     if model.controls.rsp2_flag {
-        eval_surf_bc(model)?;
         // `set_vars` does not evaluate `eps_grav`; the energy equation does
         // (`star/private/hydro_vars.f90`, `star/private/hydro_energy.f90:389-418`).
         crate::hydro_eqns::check_start_of_step_arrays(model)?;
@@ -1790,7 +1794,6 @@ pub(crate) fn set_hydro_vars_with_skips(
             )?;
         }
     }
-    eval_surf_bc(model)?;
     // `set_vars` does not evaluate `eps_grav`; the energy equation does
     // (`star/private/hydro_vars.f90`, `star/private/hydro_energy.f90:389-418`).
     if model.controls.u_flag {

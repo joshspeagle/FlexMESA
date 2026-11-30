@@ -338,7 +338,10 @@ pub fn rsp_setup_model(
 
     finish_after_build_model(model);
     copy_results(model, &dc);
-    rsp_set_teff(model);
+    // `call set_Teff(s, ierr)` (`star/private/rsp.f90:317`): with `RSP_flag`,
+    // `set_Teff_info_for_eqns` sets `T_surf = T(1)`, `P_surf = Peos(1)` and
+    // `Teff` from `set_phot_info` (`star/private/hydro_vars.f90:412-433`).
+    crate::hydro_brunt_surf::eval_surf_bc(model)?;
     if model.aux.rsp.period > 0.0
         && model.controls.rsp_target_steps_per_cycle > 0
     {

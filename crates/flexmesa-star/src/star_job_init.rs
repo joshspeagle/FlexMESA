@@ -203,8 +203,10 @@ pub(crate) fn finish_load_model(
     if model.controls.calculate_brunt_n2 {
         crate::hydro_brunt_surf::do_brunt_n2(model)?;
     }
-    // `call do_report(s, ierr)` (`read_model.f90:198`).
+    // `call do_report(s, ierr)` (`read_model.f90:198`), which sets `s% Teff`
+    // in `set_phot_info` (`star/private/report.f90:327`).
     crate::evolve_support::do_report_age(model);
+    crate::report_utils::set_phot_info(model);
     Ok(())
 }
 
@@ -229,8 +231,10 @@ pub(crate) fn prepare_new_model_for_relax(
     let set_vars_result = set_hydro_vars(model, false, false);
     model.aux.doing_finish_load_model = false;
     set_vars_result?;
-    // `finish_load_model` ends in `do_report` (`read_model.f90:198`).
+    // `finish_load_model` ends in `do_report` (`read_model.f90:198`), which
+    // sets `s% Teff` in `set_phot_info` (`star/private/report.f90:327`).
     crate::evolve_support::do_report_age(model);
+    crate::report_utils::set_phot_info(model);
     model.save_start_values()?;
     model.save_old_values();
     model.m_center_old = model.m_center;

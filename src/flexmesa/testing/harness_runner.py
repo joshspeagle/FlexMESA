@@ -24,7 +24,12 @@ from typing import Any
 
 from flexmesa import _dispatch, _rust
 from flexmesa.data import fetch
-from flexmesa.testing import baseline_regression, early_stop, history_compare
+from flexmesa.testing import (
+    baseline_regression,
+    early_stop,
+    history_compare,
+    testhub_counters,
+)
 from flexmesa.testing._case_verdict import (
     CaseHarnessRecord,
     TraceRunOutcome,
@@ -719,6 +724,14 @@ _RUST_WORKER_BOOTSTRAP = "\n".join(
         "        for st in rep.get('stages', ())",
         "        if 'model_number' in st",
         "    ],",
+        "    'stage_counters': [",
+        "        {k: st.get(k) for k in (",
+        "            'inlist_name', 'model_number', 'num_retries',",
+        "            'total_num_solver_iterations', 'total_num_solver_calls',",
+        "        )}",
+        "        for st in rep.get('stages', ())",
+        "        if 'num_retries' in st",
+        "    ],",
         "    'total_retries': int(",
         "        rep.get('total_retries', rep.get('binary_retries', 0))",
         "    ),",
@@ -1013,6 +1026,9 @@ def _run_traced_worker(
                     payload.get("star1_final_model_number")
                 ),
                 star1_retries=_opt_int(payload.get("star1_retries")),
+                stage_counters=testhub_counters.counters_from_report(
+                    {"stages": payload.get("stage_counters", ())}
+                ),
             )
 
         return TraceRunOutcome(
@@ -1228,6 +1244,11 @@ def _run_traced_case_once(
                 rep.get("star1_final_model_number")
             ),
             star1_retries=_opt_int(rep.get("star1_retries")),
+            stage_counters=(
+                testhub_counters.counters_from_report(rep)
+                if suite == "star"
+                else ()
+            ),
             retries=rep_retries,
             wall_time_sec=wall,
             peak_rss_gb=proc_rss_gb(os.getpid()),

@@ -80,6 +80,14 @@ print(
 
 ::: flexmesa.testing.case_timings
 
+`flexmesa.testing.testhub_counters` pairs FlexMESA's run counters at the end of each `star` stage with the block MESA `26.4.1` wrote to `testhub.yml` for the same inlist, and says for each counter whether the two definitions agree; `flexmesa.testing.photo_restart` reads upstream's restart directives from `do1_test_source` and defines the restart comparison (`flexmesa harness run --photo-restart-check`); `flexmesa.testing.case_status_history` reads each case's verdict at each rebaseline from the git history of the committed baseline (`DECISIONS #94`).
+
+::: flexmesa.testing.testhub_counters
+
+::: flexmesa.testing.photo_restart
+
+::: flexmesa.testing.case_status_history
+
 `flexmesa.testing.harness_budgets` derives per-case wall-time and step budgets for a campaign from recorded wall times and the MESA step counts (`flexmesa harness run --budget-from-baseline`, `--mesa-step-factor`), and `flexmesa.testing.early_stop` stops a running `star` case once its partial history is out of an along-track tolerance (`--early-stop-on-divergence`, `#554`, `DECISIONS #69`). `flexmesa.testing.stage_steps` pairs FlexMESA's per-stage step counts with those of the stored MESA runs (`--enforce-step-counts`, `--stop-on-excess-steps`) and gives the step cap of `--step-cap-factor`, which stops a case as `fail (step overrun)` once the history it is writing records more than that multiple of MESA's steps over the case, counted from MESA's own `testhub.yml` counters (`DECISIONS #90`).
 
 ::: flexmesa.testing.harness_budgets

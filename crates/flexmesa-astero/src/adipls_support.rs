@@ -6,7 +6,9 @@
 
 use std::fmt::Write as _;
 use std::fs;
+use std::io::Write as _;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Instant;
 
 use flexmesa_adipls::{
@@ -567,8 +569,64 @@ impl AsteroAdipls {
                 growth_rate: m.growth_rate,
             })
             .collect();
+        pulse_tap_write(model.model_number, store_for_adipls, &modes);
         modes.sort_by(|a, b| a.cyclic_freq.total_cmp(&b.cyclic_freq));
         Ok(modes)
+    }
+}
+
+/// Number of ADIPLS evaluations recorded by [`pulse_tap_write`].
+static PULSE_TAP_EVAL: AtomicUsize = AtomicUsize::new(0);
+
+/// Opt-in, write-only record of every mode ADIPLS returns, in the column
+/// names of the MESA 26.4.1 pulse tap (`scripts/mesa_reference/
+/// pulse_tap_adipls.f90`, `pulse_tap/modes.tsv`), so a FlexMESA run's ADIPLS
+/// calls can be compared with MESA's call by call
+/// (`benchmarks/fortran_mesa/gyre_pulse_data/compare_pulse_live_run.py`).
+///
+/// Disabled unless the environment variable `FLEXMESA_PULSE_TAP` names a
+/// directory; rows are appended to `modes.tsv` there. Modes are written in
+/// the order ADIPLS stores them, before the sort by frequency. A new
+/// evaluation starts whenever a model is stored for ADIPLS (`eval_id`
+/// counts stored models; MESA's tap starts one when the model passed to
+/// `adipls` changes). Floating-point values are the lower-case hexadecimal of
+/// their binary64 bits, as in MESA's `*_bits` columns. The tap only reads the
+/// results: it changes no value, branch or order of arithmetic, and a write
+/// error is ignored.
+fn pulse_tap_write(model_number: usize, stored: bool, modes: &[OscResult]) {
+    let Some(dir) = std::env::var_os("FLEXMESA_PULSE_TAP") else {
+        return;
+    };
+    let eval_id = if stored {
+        PULSE_TAP_EVAL.fetch_add(1, Ordering::SeqCst) + 1
+    } else {
+        PULSE_TAP_EVAL.load(Ordering::SeqCst)
+    };
+    let path = Path::new(&dir).join("modes.tsv");
+    let mut text = String::new();
+    if !path.exists() {
+        text.push_str(
+            "code\teval_id\tmodel_number\tl\tm\tn_pg\tfreq_uHz_bits\t\
+             inertia_bits\tgrowth_rate_rad_s_bits\n",
+        );
+    }
+    for m in modes {
+        let _ = writeln!(
+            text,
+            "adipls\t{eval_id}\t{model_number}\t{}\t{}\t{}\t0x{:016x}\t\
+             0x{:016x}\t0x{:016x}",
+            m.el,
+            m.em,
+            m.order,
+            m.cyclic_freq.to_bits(),
+            m.inertia.to_bits(),
+            m.growth_rate.to_bits()
+        );
+    }
+    if let Ok(mut f) =
+        fs::OpenOptions::new().create(true).append(true).open(&path)
+    {
+        let _ = f.write_all(text.as_bytes());
     }
 }
 

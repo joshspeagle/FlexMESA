@@ -456,7 +456,7 @@
     },
     "infrastructure_lines": {
       "rust_bridge_testing_bench": 23688,
-      "python_testing_bench": 28061
+      "python_testing_bench": 28731
     }
   },
   "numerics": {
@@ -1282,14 +1282,14 @@
     "unlinked_locations": []
   },
   "test_taxonomy": {
-    "total_files": 358,
-    "total_tests": 2243,
+    "total_files": 360,
+    "total_tests": 2279,
     "by_kind": {
       "oracle": {
         "files": 137
       },
       "invariant": {
-        "files": 219
+        "files": 221
       },
       "regression": {
         "files": 2
@@ -1301,8 +1301,8 @@
         "tests": 1275
       },
       "python": {
-        "files": 110,
-        "tests": 968
+        "files": 112,
+        "tests": 1004
       }
     },
     "mislabeled_count": 2,
@@ -1684,10 +1684,10 @@
       {
         "module": "tooling",
         "oracle_files": 2,
-        "invariant_files": 47,
+        "invariant_files": 49,
         "regression_files": 1,
-        "total_files": 50,
-        "total_tests": 530,
+        "total_files": 52,
+        "total_tests": 566,
         "mislabeled_files": 0,
         "mapped_routines": 0,
         "listed_oracle_routines": 0,
@@ -2037,8 +2037,23 @@
     ],
     "open_pull_requests": [
       {
-        "number": 847,
-        "title": "Campaign: step caps, untested shards, setup-only retry; MESA testhub.yml counters; runtime tracker",
+        "number": 853,
+        "title": "star: make_co_wd stage 4, three upstream orderings (gradT_excess_alpha across the cut, surface P/T per equation evaluation, cell abar/zbar in atm callbacks)",
+        "draft": false
+      },
+      {
+        "number": 854,
+        "title": "star: run upstream's default other_cgrav/other_alpha_mlt; use_other_screening without a hook has no effect",
+        "draft": false
+      },
+      {
+        "number": 855,
+        "title": "star/binary: double_bh's output-only history columns follow upstream (rotational_mdot_boost, mass_conv_core, rl_relative_overflow)",
+        "draft": false
+      },
+      {
+        "number": 864,
+        "title": "astero: clear the ADIPLS scaffolding mark on example_astero, fast_scan_grid, fast_simplex (live-run bit-identical)",
         "draft": false
       }
     ],
@@ -2910,6 +2925,14 @@
       {
         "number": 842,
         "title": "[Deferred bug] binary: the implicit-wind skip reads star 2's was_in_implicit_wind_limit through a stale pointer; FlexMESA reads the accretor's",
+        "state": "open",
+        "kind": "upstream-bug",
+        "parity_pending": false,
+        "needs_confirmation": false
+      },
+      {
+        "number": 866,
+        "title": "[Deferred bug] make_pre_ccsn_13bvn: the shipped standard_after_si_burn.mod stalls part 6 under MESA 26.4.1 (skip-optional path never reaches core collapse)",
         "state": "open",
         "kind": "upstream-bug",
         "parity_pending": false,
@@ -5062,6 +5085,19 @@
       "closed_140": "35",
       "total_140": "56",
       "deferred_169": "109"
+    },
+    {
+      "date_utc": "2026-11-30",
+      "commit": "a9016a67",
+      "event": "main merge",
+      "engine_ported_pct": "31.1",
+      "all_verified_pct": "1.1",
+      "cases_passing": "85",
+      "rust_cov_pct": "77.0",
+      "python_cov_pct": "87.8",
+      "closed_140": "35",
+      "total_140": "56",
+      "deferred_169": "110"
     }
   ]
 }

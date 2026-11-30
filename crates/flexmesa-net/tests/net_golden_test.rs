@@ -202,7 +202,6 @@ fn eval_test_net(
         false,
         false,
         false,
-        false,
     )
     .unwrap_or_else(|e| panic!("eval_net failed for {net_file}: {e}"));
     (g, res, xin)

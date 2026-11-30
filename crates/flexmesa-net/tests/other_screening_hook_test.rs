@@ -151,7 +151,6 @@ fn eval(c: &Cell, screening: Screening<'_>) -> Result<NetEvalResult, String> {
         false,
         false,
         false,
-        false,
     )
     .map_err(|e| e.to_string())
 }
@@ -161,11 +160,8 @@ fn test_unit_other_screening_replaces_chugunov_bit_identically_to_no_screening(
 ) {
     let c = basic_net_cell();
     let hook = UnitScreening;
-    let other = eval(
-        &c,
-        Screening::new(ScreeningMode::Chugunov, Some(&hook)),
-    )
-    .unwrap();
+    let other =
+        eval(&c, Screening::new(ScreeningMode::Chugunov, Some(&hook))).unwrap();
     let none = eval(&c, ScreeningMode::NoScreening.into()).unwrap();
     let chugunov = eval(&c, ScreeningMode::Chugunov.into()).unwrap();
     assert_eq!(other.eps_nuc.to_bits(), none.eps_nuc.to_bits());

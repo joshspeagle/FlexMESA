@@ -1156,6 +1156,13 @@ module = "rates"
 kind = "invariant"
 
 [[tests]]
+path = "crates/flexmesa-rates/tests/special_weak_rates_test.rs"
+language = "rust"
+module = "rates"
+kind = "oracle"
+provenance = "MESA 26.4.1 rates/test exact_tested_values.tsv records 356-357 (mg24<->na24 special weak lambdas, 0 ULP) and h5py digests of star/test_suite/custom_rates HDF5 tables (#161)"
+
+[[tests]]
 path = "crates/flexmesa-replay/tests/argdiff_test.rs"
 language = "rust"
 module = "tooling"
@@ -1544,6 +1551,12 @@ module = "star"
 kind = "invariant"
 
 [[tests]]
+path = "crates/flexmesa-star/tests/multi_stars_job_test.rs"
+language = "rust"
+module = "star"
+kind = "invariant"
+
+[[tests]]
 path = "crates/flexmesa-star/tests/newton_retry_semantics_152_test.rs"
 language = "rust"
 module = "star"
@@ -1828,6 +1841,12 @@ kind = "invariant"
 
 [[tests]]
 path = "crates/flexmesa-star/tests/stage_handoff_reload_test.rs"
+language = "rust"
+module = "star"
+kind = "invariant"
+
+[[tests]]
+path = "crates/flexmesa-star/tests/stage_stepper_counters_test.rs"
 language = "rust"
 module = "star"
 kind = "invariant"

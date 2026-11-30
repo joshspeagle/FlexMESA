@@ -135,7 +135,9 @@ pub(crate) fn eval_net_approx21_into(
         ye,
         eta,
         weak_rate_factor,
-    );
+        g.special_weak_rates.as_deref(),
+        |pair| g.user_weak_table(pair),
+    )?;
 
     screen_net(
         g,

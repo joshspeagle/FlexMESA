@@ -601,6 +601,15 @@ impl<'a> Tokenizer<'a> {
         }
     }
 
+    /// Mark the rest of the current record as read (`i >= n`), so the next
+    /// [`Self::next_token`] starts on a new record. This is what a caller
+    /// that overwrites `token`'s position argument `i` with a value past the
+    /// record length gets (for example `load_user_weak_tables`,
+    /// `rates/private/load_weak.f90:567`).
+    pub fn skip_rest_of_record(&mut self) {
+        self.i = self.n;
+    }
+
     /// Advance and return the next [`Token`] in the stream, returning
     /// [`Token::Eof`] once the input is exhausted.
     pub fn next_token(&mut self) -> Token {

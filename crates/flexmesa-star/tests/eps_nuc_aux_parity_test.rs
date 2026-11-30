@@ -169,7 +169,6 @@ fn assert_aux_case(case: &CaseInput<'_>) {
             model.controls.screening_mode,
             false,
             false,
-            false,
         )
         .expect("eval_net_with_work");
         for &(rxn_name, want_scr_hex) in case.reaction_assertions {

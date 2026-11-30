@@ -290,7 +290,39 @@ pub fn set_vars_for_solver(
     let i_alpha_rti = model.layout.i_alpha_rti;
     let i_w_div_wc = model.layout.i_w_div_wc;
 
-    for k in 0..nz {
+    // Upstream runs `set1` on every zone (`solver_support.f90:1006-1014`, an
+    // OpenMP loop with no early exit) and returns after the loop, so a zone
+    // whose checks fail does not stop the others: `check1_chem` still marks
+    // `Tlim_neg_X` for any later zone with `xa < min_xa_hard_limit`
+    // (`:1374-1376,1402-1415`), which sets the longer retry hold
+    // (`evolve.f90:2269-2273`). Within a zone, the `hydro_mtx_*` bounds and
+    // `check1_chem`'s failures end the zone (upstream `return`), and the
+    // bad-number checks do not (see `zone_err`). The first failure, by zone
+    // and then by check, is the one reported; upstream's message depends on
+    // thread order (`:1021-1023`, DECISIONS #96).
+    let mut first_err: Option<StarError> = None;
+    // A bad-number check sets the zone's `ierr` and continues (`zone_err`).
+    // `check1_chem` declares `ierr` `intent(out)` and starts with `ierr = 0`
+    // (`:1374-1376, 1399`), so when it runs it clears those errors and only its
+    // own failures count for the zone (deferred `#900`); a bad `L` is then
+    // still caught by the check after the loop (`:1033-1049`).
+    let mut zone_err: Option<StarError>;
+    macro_rules! fail {
+        ($msg:expr) => {{
+            zone_err.get_or_insert(StarError::ConvergenceFailure($msg));
+        }};
+    }
+    macro_rules! fail_zone {
+        ($zone:lifetime, $msg:expr) => {{
+            let err = zone_err
+                .take()
+                .unwrap_or(StarError::ConvergenceFailure($msg));
+            first_err.get_or_insert(err);
+            continue $zone;
+        }};
+    }
+    'zones: for k in 0..nz {
+        zone_err = None;
         let h_base = k * nvar_hydro;
         let s_base = k * nvar;
         for j in 0..nvar_hydro {
@@ -301,9 +333,7 @@ pub fn set_vars_for_solver(
         let lnt_k = model.xh[h_base + i_lnt];
         let lnt_start_k = model.ln_t_start.get(k).copied().unwrap_or(lnt_k);
         if !lnt_k.is_finite() {
-            return Err(StarError::ConvergenceFailure(format!(
-                "bad num for lnT at zone {k}"
-            )));
+            fail!(format!("bad num for lnT at zone {k}"));
         }
         // Upstream MESA `26.4.1` `set_vars_for_solver` (`solver_support.f90:1145-1146,
         // 1157-1158, 1339-1340, 1351-1352`, `#252` under `#169`): compares
@@ -316,27 +346,25 @@ pub fn set_vars_for_solver(
             > LN10 * model.controls.hydro_mtx_max_allowed_abs_dlogt
             && high_t_mtx_gate
         {
-            return Err(StarError::ConvergenceFailure(format!(
+            fail_zone!('zones, format!(
                 "abs(dlogT) > hydro_mtx_max_allowed_abs_dlogT at zone {k}"
-            )));
+            ));
         }
         if lnt_k > LN10 * model.controls.hydro_mtx_max_allowed_logt
             && high_t_mtx_gate
         {
-            return Err(StarError::ConvergenceFailure(format!(
+            fail_zone!('zones, format!(
                 "logT > hydro_mtx_max_allowed_logT at zone {k}"
-            )));
+            ));
         }
         if lnt_k < LN10 * model.controls.hydro_mtx_min_allowed_logt {
-            return Err(StarError::ConvergenceFailure(format!(
+            fail_zone!('zones, format!(
                 "logT < hydro_mtx_min_allowed_logT at zone {k}"
-            )));
+            ));
         }
         let t_k = flexmesa_math::exp(lnt_k);
         if !t_k.is_finite() {
-            return Err(StarError::ConvergenceFailure(format!(
-                "bad num for T at zone {k}"
-            )));
+            fail!(format!("bad num for T at zone {k}"));
         }
         model.ln_t[k] = lnt_k;
         model.t[k] = t_k;
@@ -347,9 +375,7 @@ pub fn set_vars_for_solver(
         // `L` check (`solver_support.f90:1189-1200, 1033-1049`).
         let lum_k = model.xh[h_base + i_lum];
         if !lum_k.is_finite() {
-            return Err(StarError::ConvergenceFailure(format!(
-                "bad num for L at zone {k}"
-            )));
+            fail!(format!("bad num for L at zone {k}"));
         }
         model.lum[k] = lum_k;
 
@@ -362,9 +388,7 @@ pub fn set_vars_for_solver(
                 model.xh[h_base + iw] = w_k;
             }
             if !w_k.is_finite() {
-                return Err(StarError::ConvergenceFailure(format!(
-                    "bad num for w at zone {k}"
-                )));
+                fail!(format!("bad num for w at zone {k}"));
             }
             let et = w_k * w_k;
             model.aux.rsp.et_rsp[k] = et;
@@ -373,9 +397,7 @@ pub fn set_vars_for_solver(
         if let Some(ihp) = i_hp {
             let hp_k = model.xh[h_base + ihp];
             if !hp_k.is_finite() {
-                return Err(StarError::ConvergenceFailure(format!(
-                    "bad num for Hp_face at zone {k}"
-                )));
+                fail!(format!("bad num for Hp_face at zone {k}"));
             }
             model.aux.rsp.hp_face[k] = hp_k;
         }
@@ -384,9 +406,7 @@ pub fn set_vars_for_solver(
         if let Some(iv) = i_v {
             let v_k = model.xh[h_base + iv];
             if !v_k.is_finite() {
-                return Err(StarError::ConvergenceFailure(format!(
-                    "bad num for v at zone {k}"
-                )));
+                fail!(format!("bad num for v at zone {k}"));
             }
             model.v[k] = v_k;
             // `s% dxh_v(k) = s% solver_dx(i_v,k)`
@@ -396,9 +416,7 @@ pub fn set_vars_for_solver(
         if let Some(iu) = i_u {
             let u_k = model.xh[h_base + iu];
             if !u_k.is_finite() {
-                return Err(StarError::ConvergenceFailure(format!(
-                    "bad num for u at zone {k}"
-                )));
+                fail!(format!("bad num for u at zone {k}"));
             }
             model.u[k] = u_k;
             // `s% dxh_u(k) = s% solver_dx(i_u,k)`
@@ -410,9 +428,7 @@ pub fn set_vars_for_solver(
         if let Some(ia) = i_alpha_rti {
             let raw_a = model.xh[h_base + ia];
             if !raw_a.is_finite() {
-                return Err(StarError::ConvergenceFailure(format!(
-                    "bad num for alpha_RTI at zone {k}"
-                )));
+                fail!(format!("bad num for alpha_RTI at zone {k}"));
             }
             let a_k = raw_a.max(0.0);
             model.xh[h_base + ia] = a_k;
@@ -424,9 +440,7 @@ pub fn set_vars_for_solver(
         if let Some(iwc) = i_w_div_wc {
             let w_k = model.xh[h_base + iwc].clamp(-0.99, 0.99);
             if !w_k.is_finite() {
-                return Err(StarError::ConvergenceFailure(format!(
-                    "bad num for w_div_w_crit_roche at zone {k}"
-                )));
+                fail!(format!("bad num for w_div_w_crit_roche at zone {k}"));
             }
             model.aux.w_div_wc[k] = w_k;
         }
@@ -438,9 +452,7 @@ pub fn set_vars_for_solver(
         // (`star/private/solver_support.f90:1311, 1071-1072, 1516-1534`).
         model.aux.dxh_lnr[k] = solver_dx[s_base + i_lnr];
         if !lnr_k.is_finite() {
-            return Err(StarError::ConvergenceFailure(format!(
-                "bad num for lnR at zone {k}"
-            )));
+            fail!(format!("bad num for lnR at zone {k}"));
         }
         model.ln_r[k] = lnr_k;
         model.r[k] = flexmesa_math::exp(lnr_k);
@@ -449,35 +461,31 @@ pub fn set_vars_for_solver(
         let lnd_k = model.xh[h_base + i_lnd];
         let lnd_start_k = model.lnd_start.get(k).copied().unwrap_or(lnd_k);
         if !lnd_k.is_finite() {
-            return Err(StarError::ConvergenceFailure(format!(
-                "bad num for lnd at zone {k}"
-            )));
+            fail!(format!("bad num for lnd at zone {k}"));
         }
         if lnd_k < LN10 * model.controls.hydro_mtx_min_allowed_logrho {
-            return Err(StarError::ConvergenceFailure(format!(
+            fail_zone!('zones, format!(
                 "logRho < hydro_mtx_min_allowed_logRho at zone {k}"
-            )));
+            ));
         }
         if lnd_k > LN10 * model.controls.hydro_mtx_max_allowed_logrho
             && high_t_mtx_gate
         {
-            return Err(StarError::ConvergenceFailure(format!(
+            fail_zone!('zones, format!(
                 "logRho > hydro_mtx_max_allowed_logRho at zone {k}"
-            )));
+            ));
         }
         if (lnd_k - lnd_start_k).abs()
             > LN10 * model.controls.hydro_mtx_max_allowed_abs_dlogrho
             && high_t_mtx_gate
         {
-            return Err(StarError::ConvergenceFailure(format!(
+            fail_zone!('zones, format!(
                 "abs(dlogRho) > hydro_mtx_max_allowed_abs_dlogRho at zone {k}"
-            )));
+            ));
         }
         let rho_k = flexmesa_math::exp(lnd_k);
         if !rho_k.is_finite() || rho_k <= 0.0 {
-            return Err(StarError::ConvergenceFailure(format!(
-                "bad num for rho at zone {k}"
-            )));
+            fail!(format!("bad num for rho at zone {k}"));
         }
         model.lnd[k] = lnd_k;
         model.rho[k] = rho_k;
@@ -487,6 +495,7 @@ pub fn set_vars_for_solver(
 
         // `check1_chem` (`solver_support.f90:1374-1477`).
         if include_chem && model.species > 0 {
+            zone_err = None;
             let species = model.species;
             let c_base = k * species;
             if min_xa_hard_limit > -1.0e50 {
@@ -494,9 +503,9 @@ pub fn set_vars_for_solver(
                     if model.xa[c_base + j] < min_xa_hard_limit {
                         model.why_tlim_neg_x = true;
                         model.why_tlim = crate::timestep::TLIM_NEG_X;
-                        return Err(StarError::ConvergenceFailure(format!(
+                        fail_zone!('zones, format!(
                             "some xa < min_xa_hard_limit at zone {k}"
-                        )));
+                        ));
                     }
                 }
             }
@@ -504,23 +513,23 @@ pub fn set_vars_for_solver(
             for j in 0..species {
                 let x = model.xa[c_base + j];
                 if !x.is_finite() {
-                    return Err(StarError::ConvergenceFailure(format!(
+                    fail_zone!('zones, format!(
                         "bad num for mass fractions at zone {k}"
-                    )));
+                    ));
                 }
                 let x_clamped = x.clamp(0.0, 1.0);
                 model.xa[c_base + j] = x_clamped;
                 sum_xa += x_clamped;
             }
             if !sum_xa.is_finite() {
-                return Err(StarError::ConvergenceFailure(format!(
+                fail_zone!('zones, format!(
                     "bad num for mass fractions at zone {k}"
-                )));
+                ));
             }
             if (sum_xa - 1.0).abs() > sum_xa_hard_limit {
-                return Err(StarError::ConvergenceFailure(format!(
+                fail_zone!('zones, format!(
                     "mass fractions > sum_xa_hard_limit at zone {k}: sum_xa = {sum_xa}"
-                )));
+                ));
             }
             if sum_xa > 0.0 && (sum_xa - 1.0).abs() > 1.0e-12 {
                 for j in 0..species {
@@ -536,6 +545,18 @@ pub fn set_vars_for_solver(
                 }
             }
         }
+        if let Some(err) = zone_err.take() {
+            first_err.get_or_insert(err);
+        }
+    }
+    if let Some(err) = first_err {
+        return Err(err);
+    }
+    // `do_lum` check after the loop (`solver_support.f90:1033-1049`).
+    if let Some(k) = (0..nz).find(|&k| !model.lum[k].is_finite()) {
+        return Err(StarError::ConvergenceFailure(format!(
+            "bad num for some L at zone {k}"
+        )));
     }
 
     // `edit_lnR` (`solver_support.f90:1075-1090, 1516-1534`): project `ln_r`

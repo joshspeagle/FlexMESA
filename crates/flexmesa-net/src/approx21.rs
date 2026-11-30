@@ -4,9 +4,9 @@
 //! lines 163–348 and 2788–3159).
 
 use flexmesa_chem::NuclideCatalog;
-use flexmesa_rates::eval_ecapnuc_rate;
+use flexmesa_rates::{eval_ecapnuc_rate, WeakRateEval};
 
-use crate::derivs_support::eval_single_weak_blended;
+use crate::derivs_support::eval_weak_blended_no_special;
 use crate::types::NetGeneralInfo;
 
 /// Cached 0-based species and reaction indices for an `approx21` network.
@@ -391,7 +391,7 @@ fn set1(
 
 /// Evaluates `approx21_weak_rates` (`net/private/net_approx21.f90` lines 284–348).
 #[allow(clippy::too_many_arguments)]
-pub fn approx21_weak_rates(
+pub fn approx21_weak_rates<'a>(
     idx: &Approx21Indices,
     ratraw: &mut [f64],
     dratrawdt: &mut [f64],
@@ -401,7 +401,9 @@ pub fn approx21_weak_rates(
     ye: f64,
     eta: f64,
     weak_rate_factor: f64,
-) {
+    special_weak: Option<&flexmesa_rates::SpecialWeakRates>,
+    user_weak_table: impl Fn([u16; 2]) -> Option<&'a flexmesa_rates::WeakTable>,
+) -> Result<(), crate::types::NetError> {
     let (rpen, rnep, _, _) = eval_ecapnuc_rate(eta, temp, den);
     ratraw[idx.irpen] = rpen;
     dratrawdt[idx.irpen] = 0.0;
@@ -422,47 +424,62 @@ pub fn approx21_weak_rates(
     } else {
         "rni56ec_to_fe56"
     };
-    let ni_ev = eval_single_weak_blended(
+    // Upstream `eval1_weak_rate` (`net/private/net_derivs.f90:1582-1667`)
+    // calls `eval_weak_reaction_info` (`rates_lib.f90:729-767`): the weaklib
+    // value, then, with `do_ecapture`, the ecapture override, with
+    // `d_eta_dlnT = d_eta_dlnRho = 0` (`net_derivs.f90:1636-1637`) and a
+    // `Coulomb_Info` it never fills (`:1597`, `:1641`). The override reads
+    // that context only past its gate, for a listed pair, with a Coulomb
+    // option other than `None`; that path is an error
+    // (`SpecialWeakRates::eval_reaction_unset_coulomb`, `DECISIONS #43`,
+    // deferred `#894`).
+    let override_special = |ev: &mut WeakRateEval,
+                            lhs: &str,
+                            rhs: &str,
+                            rxn: &str|
+     -> Result<(), crate::types::NetError> {
+        if let Some(sw) = special_weak {
+            let ec = sw
+                .eval_reaction_unset_coulomb(lhs, rhs, t9, eta, 0.0, 0.0)
+                .map_err(|e| {
+                    crate::types::NetError::IntegrationError(format!(
+                        "special weak rate '{rxn}' ({lhs} -> {rhs}): {e}"
+                    ))
+                })?;
+            if let Some(ec) = ec {
+                *ev = ec;
+            }
+        }
+        Ok(())
+    };
+    let mut ni_ev = eval_weak_blended_no_special(
         ni_rxn,
         [cid_ni56, cid_co56],
         true,
+        user_weak_table([cid_ni56, cid_co56]),
         t9,
         ye_rho,
-        temp,
-        den,
-        1.0,
-        1.0,
-        1.0,
-        eta,
-        0.0,
-        0.0,
-        false,
         false,
     );
+    override_special(&mut ni_ev, "ni56", "co56", ni_rxn)?;
     ratraw[idx.irn56ec] = ni_ev.lambda * weak_rate_factor;
     dratrawdt[idx.irn56ec] = 0.0;
     dratrawdd[idx.irn56ec] = 0.0;
 
     if idx.plus_co56 {
-        let co_ev = eval_single_weak_blended(
+        let mut co_ev = eval_weak_blended_no_special(
             "rco56ec_to_fe56",
             [cid_co56, cid_fe56],
             true,
+            user_weak_table([cid_co56, cid_fe56]),
             t9,
             ye_rho,
-            temp,
-            den,
-            1.0,
-            1.0,
-            1.0,
-            eta,
-            0.0,
-            0.0,
-            false,
             false,
         );
+        override_special(&mut co_ev, "co56", "fe56", "rco56ec_to_fe56")?;
         ratraw[idx.irco56ec] = co_ev.lambda * weak_rate_factor;
         dratrawdt[idx.irco56ec] = 0.0;
         dratrawdd[idx.irco56ec] = 0.0;
     }
+    Ok(())
 }

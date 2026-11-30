@@ -3,7 +3,7 @@
 //! (`eos/private/eos_ctrls_io.f90`, `kap/private/kap_ctrls_io.f90`, and
 //! `kap/private/kap_aesopus.f90:91-110`, `#161` `F2-1`).
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use flexmesa_eos::SkyeSolidMixingRule;
 use flexmesa_kap::{KapCoOption, KapLowTOption, KapOption};
@@ -704,6 +704,95 @@ impl InlistBundle {
                 &mut job.use_suzuki_weak_rates,
                 "use_suzuki_weak_rates",
             )?;
+            sj.try_str_into(
+                "star_job",
+                &mut job.rate_tables_dir,
+                "rate_tables_dir",
+            )?;
+            sj.try_str_into(
+                "star_job",
+                &mut job.rate_cache_suffix,
+                "rate_cache_suffix",
+            )?;
+            // Special weak rates (`star/private/star_job_ctrls_io.f90:461-465`).
+            sj.try_bool_into(
+                "star_job",
+                &mut job.use_special_weak_rates,
+                "use_special_weak_rates",
+            )?;
+            for (dst, key) in [
+                (
+                    &mut job.special_weak_states_file,
+                    "special_weak_states_file",
+                ),
+                (
+                    &mut job.special_weak_transitions_file,
+                    "special_weak_transitions_file",
+                ),
+                (&mut job.ion_coulomb_corrections, "ion_coulomb_corrections"),
+                (
+                    &mut job.electron_coulomb_corrections,
+                    "electron_coulomb_corrections",
+                ),
+            ] {
+                if let Some(v) = sj.try_get_str("star_job", key)? {
+                    v.clone_into(dst);
+                }
+            }
+        }
+        // `star/job/run_star_support.f90:2053-2054` maps both strings for every
+        // run, whether or not the special weak rates are used, and
+        // `get_mui_value` / `get_vs_value` stop on an unknown string
+        // (`rates/public/rates_lib.f90:930-971`).
+        flexmesa_rates::CoulombMuiOption::from_star_job_option(
+            &self.job.ion_coulomb_corrections,
+        )
+        .map_err(|e| {
+            StarError::InvalidInput(format!(
+                "'&star_job::ion_coulomb_corrections': {e}"
+            ))
+        })?;
+        flexmesa_rates::CoulombVsOption::from_star_job_option(
+            &self.job.electron_coulomb_corrections,
+        )
+        .map_err(|e| {
+            StarError::InvalidInput(format!(
+                "'&star_job::electron_coulomb_corrections': {e}"
+            ))
+        })?;
+        // `rates/private/load_ecapture.f90:42-325` opens both files relative to
+        // the working directory, which is the case directory; a missing file
+        // fails `rates_init` (`load_ecapture.f90:66-69`, `209-213`).
+        if self.job.use_special_weak_rates {
+            let case_dir = self.case_dir.clone();
+            let job = &mut self.job;
+            for (path, key) in [
+                (
+                    &mut job.special_weak_states_file,
+                    "special_weak_states_file",
+                ),
+                (
+                    &mut job.special_weak_transitions_file,
+                    "special_weak_transitions_file",
+                ),
+            ] {
+                let trimmed = path.trim().to_owned();
+                let resolved = if Path::new(&trimmed).is_absolute() {
+                    PathBuf::from(&trimmed)
+                } else {
+                    case_dir.join(&trimmed)
+                };
+                if !resolved.is_file() {
+                    return Err(StarError::InvalidInput(format!(
+                        "failed to open {key} '{trimmed}' (looked for {})",
+                        resolved.display()
+                    )));
+                }
+                *path = resolved.to_string_lossy().into_owned();
+            }
+        }
+        if let Some(sj) = self.sections.get("star_job") {
+            let job = &mut self.job;
             if let Some(n) =
                 sj.try_get_i64("star_job", "num_special_rate_factors")?
             {

@@ -789,6 +789,46 @@ pub struct StarJobControls {
     /// Use Suzuki et al. (2016) $A=17\text{--}28$ weak rates (`use_suzuki_weak_rates`, `false` default).
     #[serde(default)]
     pub use_suzuki_weak_rates: bool,
+    /// Use the special weak rates of `special_weak_states_file` and
+    /// `special_weak_transitions_file` (`use_special_weak_rates`, `false`
+    /// default; `star/defaults/star_job.defaults:2716`).
+    #[serde(default)]
+    pub use_special_weak_rates: bool,
+    /// Nuclear states file for the special weak rates
+    /// (`special_weak_states_file`, `'special_weak_rates.states'` default;
+    /// `star_job.defaults:2740`). Relative paths are resolved against the case
+    /// directory, which is upstream's working directory.
+    #[serde(default = "default_special_weak_states_file")]
+    pub special_weak_states_file: String,
+    /// Transitions file for the special weak rates
+    /// (`special_weak_transitions_file`, `'special_weak_rates.transitions'`
+    /// default; `star_job.defaults:2766`).
+    #[serde(default = "default_special_weak_transitions_file")]
+    pub special_weak_transitions_file: String,
+    /// Ion chemical-potential correction for the special weak rates
+    /// (`ion_coulomb_corrections`, `'none'` default; `star_job.defaults:2782`):
+    /// `'none'`, `'DGC1973'`, `'I1993'` or `'PCR2009'`.
+    #[serde(default = "default_coulomb_corrections")]
+    pub ion_coulomb_corrections: String,
+    /// Electron screening correction for the special weak rates
+    /// (`electron_coulomb_corrections`, `'none'` default;
+    /// `star_job.defaults:2797`): `'none'`, `'ThomasFermi'` or `'Itoh2002'`.
+    #[serde(default = "default_coulomb_corrections")]
+    pub electron_coulomb_corrections: String,
+    /// Directory searched first for `rate_list.txt` and `weak_rate_list.txt`,
+    /// relative to the run directory (`rate_tables_dir`, `'rate_tables'`
+    /// default, `star/defaults/star_job.defaults:2597-2606`; passed to
+    /// `rates_init` by `star/private/star_private_def.f90:441,481-489`).
+    #[serde(default = "default_rate_tables_dir")]
+    pub rate_tables_dir: String,
+    /// Suffix for reaction-rate cache file names (`rate_cache_suffix`, `''`
+    /// default, `star/defaults/star_job.defaults:2609-2618`). Upstream uses it
+    /// only to name cache files (`reaction_filename`,
+    /// `rates/private/rates_support.f90:320-349`) and never reads a cached
+    /// table rate (`:379-383`), so it changes no value; FlexMESA keeps no rate
+    /// cache files and records it only.
+    #[serde(default)]
+    pub rate_cache_suffix: String,
     /// Whether to change `v_flag` on startup (`change_v_flag` / `change_initial_v_flag`).
     pub change_v_flag: bool,
     /// Target `v_flag` when `change_v_flag` is true (`new_v_flag`).
@@ -1354,6 +1394,15 @@ impl Default for StarJobControls {
             filename_of_special_rate: vec![String::new(); 50],
             use_3a_fl87: false,
             use_suzuki_weak_rates: false,
+            use_special_weak_rates: false,
+            special_weak_states_file: String::from("special_weak_rates.states"),
+            special_weak_transitions_file: String::from(
+                "special_weak_rates.transitions",
+            ),
+            ion_coulomb_corrections: String::from("none"),
+            electron_coulomb_corrections: String::from("none"),
+            rate_tables_dir: String::from("rate_tables"),
+            rate_cache_suffix: String::new(),
             change_v_flag: false,
             new_v_flag: false,
             change_u_flag: false,
@@ -1536,6 +1585,22 @@ const fn default_max_for_add() -> f64 {
 
 const fn default_true() -> bool {
     true
+}
+
+fn default_special_weak_states_file() -> String {
+    String::from("special_weak_rates.states")
+}
+
+fn default_special_weak_transitions_file() -> String {
+    String::from("special_weak_rates.transitions")
+}
+
+fn default_coulomb_corrections() -> String {
+    String::from("none")
+}
+
+fn default_rate_tables_dir() -> String {
+    String::from("rate_tables")
 }
 
 /// `remove_fallback_speed_limit = 0.1d0` (`star/defaults/star_job.defaults:2165`).

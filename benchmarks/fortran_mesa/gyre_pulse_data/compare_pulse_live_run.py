@@ -22,6 +22,14 @@ growth rate only), `AsteroAdiplsExtras` and `AsteroGyreExtras` (their
 `SurfaceEffectsExtras` (the `l = 0..3` modes of its one `extras_after_evolve`
 ADIPLS pass, taken as one call at the final model number, as MESA's tap
 records them).
+
+The astero search cases (`SearchAsteroExtras` subclasses, such as
+`example_astero`, `fast_scan_grid` and `fast_simplex`) make their ADIPLS calls
+inside the Rust search driver, which the extras do not see. For them the
+script sets `FLEXMESA_PULSE_TAP`, so the engine writes every mode ADIPLS
+returns to `<work>/pulse_tap/modes.tsv` in the column layout of MESA's tap
+(`crates/flexmesa-astero/src/adipls_support.rs`, `pulse_tap_write`), one call
+per model stored for ADIPLS, and compares that file with MESA's.
 """
 
 from __future__ import annotations
@@ -242,6 +250,40 @@ def load_reference(
     return [by_eval[e] for e in sorted(by_eval)]
 
 
+def load_tap_bits(modes_tsv: pathlib.Path) -> list[Call]:
+    """Read a `modes.tsv` by its `*_bits` columns into calls by `eval_id`.
+
+    Args:
+        modes_tsv: A FlexMESA `FLEXMESA_PULSE_TAP` file (or MESA's tap,
+            which has the same columns).
+
+    Returns:
+        `(model_number, modes)` per `eval_id`, in `eval_id` order, with
+        frequency in microHz and growth rate in rad/s.
+    """
+
+    def f64(bits: str) -> float:
+        return float(struct.unpack("<d", struct.pack("<Q", int(bits, 16)))[0])
+
+    lines = modes_tsv.read_text().splitlines()
+    col = {h: i for i, h in enumerate(lines[0].split("\t"))}
+    by_eval: dict[int, tuple[int, list[ModeRec]]] = {}
+    for ln in lines[1:]:
+        f = ln.split("\t")
+        mode = ModeRec(
+            ell=int(f[col["l"]]),
+            m=int(f[col["m"]]),
+            n_pg=int(f[col["n_pg"]]),
+            freq=f64(f[col["freq_uHz_bits"]]),
+            inertia=f64(f[col["inertia_bits"]]),
+            growth=f64(f[col["growth_rate_rad_s_bits"]]),
+        )
+        ev = int(f[col["eval_id"]])
+        mn = int(f[col["model_number"]])
+        by_eval.setdefault(ev, (mn, []))[1].append(mode)
+    return [by_eval[e] for e in sorted(by_eval)]
+
+
 def from_astero_calls(
     calls: Sequence[tuple[int, Sequence[tuple[Any, ...]]]],
 ) -> list[Call]:
@@ -379,16 +421,18 @@ def _patched_gyre(module: Any) -> Iterator[None]:
         module._rust = real_rust
 
 
-def make_recorder(handler: Any) -> tuple[Any, str, Any]:
+def make_recorder(handler: Any, tap_dir: pathlib.Path) -> tuple[Any, str, Any]:
     """Wrap a resolved handler in a recording subclass.
 
     Args:
         handler: Handler returned by the case's extras factory.
+        tap_dir: Directory of the engine's `FLEXMESA_PULSE_TAP` file, read
+            for the astero search cases.
 
     Returns:
         `(recorder, kind, extract)`: the recorder instance to attach to the
-        run, a label (`star_gyre`, `rsp_gyre`, `adipls`, `astero_gyre` or
-        `surface_effects`),
+        run, a label (`star_gyre`, `rsp_gyre`, `adipls`, `astero_gyre`,
+        `surface_effects` or `astero_search`),
         and a function returning the recorded `list[Call]` after the run.
         The recorder shares the handler's state and adds recording only.
     """
@@ -478,6 +522,12 @@ def make_recorder(handler: Any) -> tuple[Any, str, Any]:
         return handler, "adipls", lambda: from_astero_calls(handler.calls)
     if isinstance(handler, astero_extras.AsteroGyreExtras):
         return handler, "astero_gyre", lambda: from_astero_calls(handler.calls)
+    if isinstance(handler, astero_extras.SearchAsteroExtras):
+        return (
+            handler,
+            "astero_search",
+            lambda: load_tap_bits(tap_dir / "modes.tsv"),
+        )
     raise SystemExit(f"no recorder for extras class {cls.__name__}")
 
 
@@ -538,7 +588,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     handler = factory(args.suite, case_dir) if factory else None
     if handler is None:
         raise SystemExit("the case resolves to no extras handler")
-    rec, kind, extract = make_recorder(handler)
+    tap_dir = args.work / "pulse_tap"
+    rec, kind, extract = make_recorder(handler, tap_dir)
+    if kind == "astero_search":
+        tap_dir.mkdir(parents=True, exist_ok=True)
+        (tap_dir / "modes.tsv").unlink(missing_ok=True)
+        os.environ["FLEXMESA_PULSE_TAP"] = str(tap_dir)
     hz = kind in ("star_gyre", "rsp_gyre")
     freq_col = "freq_Hz_hex" if hz else "freq_uHz_hex"
     growth_col = "growth_rate_Hz_hex" if hz else "growth_rate_rad_s_hex"

@@ -343,13 +343,7 @@
       ]
     }
   ],
-  "open_pull_requests": [
-    {
-      "number": 878,
-      "title": "star: solver iterations skip set_basic_vars' xa clamp and renormalization (make_co_wd cause 4)",
-      "draft": false
-    }
-  ],
+  "open_pull_requests": [],
   "deferred_169": [
     {
       "number": 175,

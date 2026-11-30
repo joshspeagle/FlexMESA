@@ -21,7 +21,7 @@
         "verified_total": 5640,
         "pct_ported": 35.6,
         "pct_verified": 4.7,
-        "rust_lines": 119950,
+        "rust_lines": 120213,
         "python_jax_lines": 4009
       },
       {
@@ -2041,13 +2041,7 @@
         ]
       }
     ],
-    "open_pull_requests": [
-      {
-        "number": 878,
-        "title": "star: solver iterations skip set_basic_vars' xa clamp and renormalization (make_co_wd cause 4)",
-        "draft": false
-      }
-    ],
+    "open_pull_requests": [],
     "deferred_169": [
       {
         "number": 175,
@@ -5140,6 +5134,19 @@
     {
       "date_utc": "2026-11-30",
       "commit": "1032edd2",
+      "event": "main merge",
+      "engine_ported_pct": "31.1",
+      "all_verified_pct": "1.1",
+      "cases_passing": "89",
+      "rust_cov_pct": "77.0",
+      "python_cov_pct": "87.8",
+      "closed_140": "35",
+      "total_140": "57",
+      "deferred_169": "111"
+    },
+    {
+      "date_utc": "2026-11-30",
+      "commit": "2b0e84f9",
       "event": "main merge",
       "engine_ported_pct": "31.1",
       "all_verified_pct": "1.1",

@@ -67,12 +67,24 @@ runs:
     - name: Set up sccache
       uses: mozilla-actions/sccache-action@v0.0.11
 
+    # The GitHub cache backend can refuse service (for example
+    # "ServerBusy: Egress is over the account limit"). sccache then cannot
+    # start and every rustc call through the wrapper fails, so the job dies
+    # before any case runs. Route rustc through sccache only when its server
+    # starts. SCCACHE_IGNORE_SERVER_IO_ERROR makes the wrapper fall back to
+    # the local compiler when it cannot reach its own server later in the
+    # job. Cached or not, the compiled output is the same.
     - name: Route rustc through sccache
       shell: bash
       run: |
-        echo "SCCACHE_GHA_ENABLED=true" >> "$GITHUB_ENV"
-        echo "RUSTC_WRAPPER=sccache" >> "$GITHUB_ENV"
         echo "CARGO_INCREMENTAL=0" >> "$GITHUB_ENV"
+        if SCCACHE_GHA_ENABLED=true SCCACHE_IGNORE_SERVER_IO_ERROR=1 sccache --start-server; then
+          echo "SCCACHE_GHA_ENABLED=true" >> "$GITHUB_ENV"
+          echo "SCCACHE_IGNORE_SERVER_IO_ERROR=1" >> "$GITHUB_ENV"
+          echo "RUSTC_WRAPPER=sccache" >> "$GITHUB_ENV"
+        else
+          echo "::warning::sccache could not start (cache backend unavailable); compiling without it"
+        fi
 
     - name: Cache Rust cargo target and registry
       uses: Swatinem/rust-cache@v2

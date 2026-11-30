@@ -264,12 +264,35 @@ def test_bundles_manifest_and_directory_resolution(
         "mesa_stepdump_windows",
         "mesa_adipls_captures",
         "mesa_13bvn_full_chain",
+        "op_mono_op4stars",
+        "op_mono_master_grid",
     }
     on_demand = {b.name for b in bundles if b.on_demand}
     assert on_demand == {
         "mesa_replay",
         "mesa_stepdump_windows",
         "mesa_13bvn_full_chain",
+        "op_mono_op4stars",
+        "op_mono_master_grid",
+    }
+    # The OP mono data are the verbatim Zenodo archives, located upstream
+    # through environment variables (run_star_support.f90:407-417).
+    env_of = {
+        b.name: (b.kind, b.environment_variable, b.environment_relpath)
+        for b in bundles
+        if b.environment_variable
+    }
+    assert env_of == {
+        "op_mono_op4stars": (
+            "tar_xz",
+            "MESA_OP_MONO_DATA_PATH",
+            "OP4STARS_1.3/mono",
+        ),
+        "op_mono_master_grid": (
+            "single_xz",
+            "MESA_OP_MONO_MASTER_GRID",
+            "OP_mono_master_grid_MESA_emesh.txt",
+        ),
     }
     data_pkg_dir = pathlib.Path(fetch.__file__).resolve().parent
     for b in bundles:
@@ -293,7 +316,8 @@ def test_bundles_manifest_and_directory_resolution(
             row_count += 1
         assert row_count >= 1
         assert total_sz == b.unpacked_size_bytes
-        if b.kind == "single_zst":
+        assert b.kind in fetch.SINGLE_FILE_KINDS | fetch.TAR_KINDS
+        if b.kind in fetch.SINGLE_FILE_KINDS:
             assert manifest.is_valid_sha256_hex(b.unpacked_sha256)
 
     ion_asset = fetch.load_embedded_ionization_asset()
@@ -636,3 +660,177 @@ def test_on_demand_bundles_are_opt_in_for_selection_fetch_and_verify(
     assert "Unknown bundle" in capsys.readouterr().err
     with pytest.raises(SystemExit):
         cli.main([*vbase, "--bundle", "no_such"])
+
+
+def _write_xz_fixture(
+    tmp_path: pathlib.Path,
+) -> tuple[pathlib.Path, pathlib.Path]:
+    """Write `tar_xz` and `single_xz` on-demand bundles and a `bundles.toml`.
+
+    The tar archive mirrors a verbatim upstream archive: one top-level file
+    beside its top directory, both extracted as they are.
+    """
+    import hashlib
+    import io
+    import lzma
+    import tarfile
+
+    src_dir = tmp_path / "staging"
+    src_dir.mkdir()
+    hashes = tmp_path / "bundle_hashes"
+    hashes.mkdir()
+    members = [("._TOP", b"meta\n"), ("TOP/mono/m01.index", b"1 1.0\n")]
+    buf = io.BytesIO()
+    with tarfile.open(fileobj=buf, mode="w") as tf:
+        for rel, body in members:
+            info = tarfile.TarInfo(rel)
+            info.size = len(body)
+            tf.addfile(info, io.BytesIO(body))
+    tar_xz = lzma.compress(buf.getvalue())
+    (src_dir / "TOP.tar.xz").write_bytes(tar_xz)
+    (hashes / "mini_tar_xz.sha256.tsv").write_text(
+        "# sha256\tsize_bytes\trelpath\n"
+        + "".join(
+            f"{hashlib.sha256(b).hexdigest()}\t{len(b)}\t{r}\n"
+            for r, b in members
+        ),
+        encoding="utf-8",
+    )
+    grid = b"grid row 1\ngrid row 2\n"
+    single_xz = lzma.compress(grid)
+    (src_dir / "grid.txt.xz").write_bytes(single_xz)
+    grid_sha = hashlib.sha256(grid).hexdigest()
+    (hashes / "mini_single_xz.sha256.tsv").write_text(
+        f"# sha256\tsize_bytes\trelpath\n{grid_sha}\t{len(grid)}\tgrid.txt\n",
+        encoding="utf-8",
+    )
+    toml = tmp_path / "bundles.toml"
+    toml.write_text(
+        '[release]\nrepo = "joshspeagle/FlexMESA"\ntag = "data-v1"\n\n'
+        '[[bundles]]\nname = "mini_tar_xz"\narchive = "TOP.tar.xz"\n'
+        'kind = "tar_xz"\nbundle_root = "data"\ntarget_relpath = "TOP"\n'
+        'sentinel_relpaths = ["TOP/mono/m01.index"]\n'
+        'manifest_file = "bundle_hashes/mini_tar_xz.sha256.tsv"\n'
+        f'archive_sha256 = "{hashlib.sha256(tar_xz).hexdigest()}"\n'
+        f"archive_size_bytes = {len(tar_xz)}\n"
+        'unpacked_sha256 = ""\n'
+        f"unpacked_size_bytes = {sum(len(b) for _, b in members)}\n"
+        "test_only = false\non_demand = true\n"
+        'environment_variable = "MINI_DATA_PATH"\n'
+        'environment_relpath = "TOP/mono"\n\n'
+        '[[bundles]]\nname = "mini_single_xz"\narchive = "grid.txt.xz"\n'
+        'kind = "single_xz"\nbundle_root = "data"\n'
+        'target_relpath = "grid.txt"\n'
+        'manifest_file = "bundle_hashes/mini_single_xz.sha256.tsv"\n'
+        f'archive_sha256 = "{hashlib.sha256(single_xz).hexdigest()}"\n'
+        f"archive_size_bytes = {len(single_xz)}\n"
+        f'unpacked_sha256 = "{grid_sha}"\n'
+        f"unpacked_size_bytes = {len(grid)}\n"
+        "test_only = false\non_demand = true\n"
+        'environment_variable = "MINI_GRID"\n'
+        'environment_relpath = "grid.txt"\n',
+        encoding="utf-8",
+    )
+    return src_dir, toml
+
+
+def test_xz_bundles_install_verify_and_export_environment(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: pathlib.Path,
+) -> None:
+    """`tar_xz` and `single_xz` bundles unpack verbatim, verify per file,
+    reject corruption, and map their environment variables once installed.
+    """
+    src_dir, toml = _write_xz_fixture(tmp_path)
+    orig_loader = fetch.load_bundles_manifest
+    monkeypatch.setattr(
+        fetch,
+        "load_bundles_manifest",
+        lambda manifest_path=None: orig_loader(toml),
+    )
+    dd = tmp_path / "data"
+    assert fetch.bundle_environment(dd) == {}
+    # Neither on-demand bundle is part of a default fetch.
+    base = ["data", "fetch", "--data-dir", str(dd), "--quiet"]
+    base += ["--source-dir", str(src_dir)]
+    assert cli.main([*base, "--include-test-inputs"]) == 0
+    assert not (dd / "TOP").exists()
+
+    names = ["--bundle", "mini_tar_xz", "--bundle", "mini_single_xz"]
+    assert cli.main([*base, *names]) == 0
+    assert (dd / "._TOP").read_bytes() == b"meta\n"
+    assert (dd / "TOP/mono/m01.index").read_bytes() == b"1 1.0\n"
+    assert (dd / "grid.txt").read_bytes() == b"grid row 1\ngrid row 2\n"
+    vbase = ["data", "verify", "--data-dir", str(dd), "--quiet"]
+    assert cli.main([*vbase, *names]) == 0
+    assert cli.main([*vbase, "--include-test-inputs"]) == 0
+    assert fetch.bundle_environment(dd) == {
+        "MINI_DATA_PATH": str(dd.resolve() / "TOP/mono"),
+        "MINI_GRID": str(dd.resolve() / "grid.txt"),
+    }
+
+    (dd / "TOP/mono/m01.index").write_bytes(b"2 2.0\n")
+    assert cli.main([*vbase, "--bundle", "mini_tar_xz"]) == 1
+    (dd / "grid.txt").write_bytes(b"grid row 1\ngrid row X\n")
+    assert cli.main([*vbase, "--bundle", "mini_single_xz"]) == 1
+
+    bad = tmp_path / "bad"
+    bad.mkdir()
+    (bad / "grid.txt.xz").write_bytes(b"not the archive")
+    with pytest.raises(ValueError, match="Archive SHA-256 mismatch"):
+        fetch.fetch_bundles(
+            dest=tmp_path / "data2",
+            source_dir=bad,
+            quiet=True,
+            names=["mini_single_xz"],
+        )
+
+
+def test_open_decompressed_rejects_unknown_kind(tmp_path: pathlib.Path) -> None:
+    """An unknown bundle kind is an explicit error."""
+    arc = tmp_path / "x.bin"
+    arc.write_bytes(b"")
+    with pytest.raises(ValueError, match="Unsupported bundle kind"):
+        with fetch._open_decompressed(arc, "single_gz"):
+            pass
+
+
+def test_worker_env_exports_bundle_variables_unless_already_set(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: pathlib.Path,
+) -> None:
+    """Harness workers get the installed bundles' variables; a non-blank
+    value the caller set is kept, as upstream reads the caller's environment.
+    """
+    from flexmesa.testing import harness_runner
+
+    monkeypatch.setattr(
+        fetch,
+        "bundle_environment",
+        lambda *_a, **_k: {"MESA_OP_MONO_DATA_PATH": "/bundle/mono"},
+    )
+    var = "MESA_OP_MONO_DATA_PATH"
+    monkeypatch.delenv(var, raising=False)
+    env = harness_runner._build_worker_env(tmp_path, "strict")
+    assert env[var] == "/bundle/mono"
+    monkeypatch.setenv(var, "  ")
+    env = harness_runner._build_worker_env(tmp_path, "strict")
+    assert env[var] == "/bundle/mono"
+    monkeypatch.setenv(var, "/user/mono")
+    env = harness_runner._build_worker_env(tmp_path, "strict")
+    assert env[var] == "/user/mono"
+
+
+def test_op_mono_bundles_carry_zenodo_doi_licence_and_citation() -> None:
+    """The OP mono bundles credit their CC-BY-4.0 Zenodo sources (#286)."""
+    _, _, bundles = fetch.load_bundles_manifest()
+    by_name = {b.name: b for b in bundles}
+    expected = {
+        "op_mono_op4stars": "10.5281/zenodo.4390522",
+        "op_mono_master_grid": "10.5281/zenodo.6858178",
+    }
+    for name, doi in expected.items():
+        bundle = by_name[name]
+        assert bundle.source_doi == doi
+        assert bundle.license == "CC-BY-4.0"
+        assert doi in bundle.citation

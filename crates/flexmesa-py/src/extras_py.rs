@@ -823,6 +823,7 @@ fn set_star_control_scalars(
     d.set_item("reimers_scaling_factor", c.reimers_scaling_factor)?;
     d.set_item("blocker_scaling_factor", c.blocker_scaling_factor)?;
     d.set_item("do_element_diffusion", c.do_element_diffusion)?;
+    d.set_item("op_mono_data_path", c.op_mono.op_mono_data_path.trim_end())?;
     d.set_item("mass_change", c.mass_change)?;
     d.set_item("initial_mass", c.initial_mass)?;
     d.set_item("max_timestep", c.ts_stop.max_timestep)?;

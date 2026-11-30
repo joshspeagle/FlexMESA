@@ -6,9 +6,9 @@ Generated mechanically against **MESA 26.4.1** (git tag `26.4.1`, commit `c8c202
 ## Summary
 
 - **Total manifest cases scanned**: `106`
-- **Cases passing strict `#147` validation**: `103`
-- **Cases rejected by strict `#147` validation**: `3`
-- **Distinct unsupported physics/solver controls encountered**: `9`
+- **Cases passing strict `#147` validation**: `105`
+- **Cases rejected by strict `#147` validation**: `1`
+- **Distinct unsupported physics/solver controls encountered**: `4`
 - **Distinct unknown/misspelled controls encountered**: `0`
 - **Cases using headless plotting controls (`#173` / `DECISIONS #25`)**: `78` (`895` distinct keys)
 
@@ -19,7 +19,7 @@ Generated mechanically against **MESA 26.4.1** (git tag `26.4.1`, commit `c8c202
 | `&star_job` | 455 | 237 | 4 | 3 | 8 | 203 |
 | `&eos` | 102 | 91 | 0 | 0 | 9 | 2 |
 | `&kap` | 51 | 39 | 0 | 0 | 10 | 2 |
-| `&controls` | 1448 | 1258 | 15 | 0 | 19 | 156 |
+| `&controls` | 1448 | 1268 | 15 | 0 | 19 | 146 |
 | `&binary_job` | 37 | 22 | 0 | 1 | 1 | 13 |
 | `&binary_controls` | 176 | 124 | 0 | 0 | 2 | 50 |
 | `&astero_search_controls` | 153 | 153 | 0 | 0 | 0 | 0 |
@@ -28,13 +28,8 @@ Generated mechanically against **MESA 26.4.1** (git tag `26.4.1`, commit `c8c202
 
 | Control | Category | Cases | Sample Cases |
 | :--- | :--- | ---: | :--- |
-| `&controls::high_logt_op_mono_full_off` | `unimplemented` | 2 | `star/1.4M_ms_op_mono`, `star/radiative_levitation` |
-| `&controls::high_logt_op_mono_full_on` | `unimplemented` | 2 | `star/1.4M_ms_op_mono`, `star/radiative_levitation` |
-| `&controls::use_op_mono_alt_get_kap` | `unimplemented` | 2 | `star/1.4M_ms_op_mono`, `star/radiative_levitation` |
 | `&controls::fill_arrays_with_nans` | `unimplemented` | 1 | `star/ppisn` |
 | `&controls::initial_he3` | `unimplemented` | 1 | `star/ppisn` |
-| `&controls::op_mono_method` | `unimplemented` | 1 | `star/1.4M_ms_op_mono` |
-| `&controls::op_mono_min_x_to_include` | `unimplemented` | 1 | `star/radiative_levitation` |
 | `&controls::use_other_eval_fp_ft` | `unimplemented` | 1 | `star/ppisn` |
 | `&controls::use_other_kap` | `unused` | 1 | `star/ppisn` |
 
@@ -135,7 +130,7 @@ Per `DECISIONS #25` (matching upstream `USE_PGSTAR = NO`), keys in `&pgstar`, `&
 | Suite | Case | Strict Status | Unsupported | Unknown | Plot Keys |
 | :--- | :--- | :--- | ---: | ---: | ---: |
 | `star` | `1.3M_ms_high_Z` | `pass` | 0 | 0 | 77 |
-| `star` | `1.4M_ms_op_mono` | `fail_unsupported` | 4 | 0 | 27 |
+| `star` | `1.4M_ms_op_mono` | `pass` | 0 | 0 | 27 |
 | `star` | `1.5M_with_diffusion` | `pass` | 0 | 0 | 19 |
 | `star` | `12M_pre_ms_to_core_collapse` | `pass` | 0 | 0 | 263 |
 | `star` | `15M_dynamo` | `pass` | 0 | 0 | 17 |
@@ -197,7 +192,7 @@ Per `DECISIONS #25` (matching upstream `USE_PGSTAR = NO`), keys in `&pgstar`, `&
 | `star` | `other_physics_hooks` | `pass` | 0 | 0 | 0 |
 | `star` | `pisn` | `pass` | 0 | 0 | 288 |
 | `star` | `ppisn` | `fail_unsupported` | 4 | 0 | 76 |
-| `star` | `radiative_levitation` | `fail_unsupported` | 4 | 0 | 14 |
+| `star` | `radiative_levitation` | `pass` | 0 | 0 | 14 |
 | `star` | `relax_composition_j_entropy` | `pass` | 0 | 0 | 0 |
 | `star` | `rsp_BEP` | `pass` | 0 | 0 | 75 |
 | `star` | `rsp_BLAP` | `pass` | 0 | 0 | 76 |

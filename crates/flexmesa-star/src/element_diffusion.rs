@@ -66,6 +66,7 @@ pub fn do_element_diffusion_step(
     model.energy_start[..nz].copy_from_slice(&model.energy[..nz]);
 
     let dctrl = model.controls.diffusion.clone();
+    let op_mono = model.controls.op_mono.clone();
     if !model.controls.do_element_diffusion || dt_in < dctrl.diffusion_dt_limit
     {
         model.aux.step_hist.num_diffusion_solver_iters = 0;
@@ -446,6 +447,7 @@ pub fn do_element_diffusion_step(
         nsmooth_typical_charge: dctrl.diffusion_nsmooth_typical_charge,
         min_t_for_radaccel: dctrl.diffusion_min_t_for_radaccel,
         max_t_for_radaccel: dctrl.diffusion_max_t_for_radaccel,
+        op_mono: &op_mono,
         v_advection_max: dctrl.diffusion_v_max,
         diffusion_vlimit: dctrl.diffusion_vlimit,
         diffusion_vlimit_dm_full_on: dctrl.diffusion_vlimit_dm_full_on,

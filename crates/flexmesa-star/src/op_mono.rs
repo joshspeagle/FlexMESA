@@ -76,19 +76,21 @@ pub fn frac_op_mono(c: &OpMonoControls, log_t: f64) -> Result<f64, StarError> {
     }
 
     // `alfa` is the fraction of standard opacity
-    // (`star/private/kap_support.f90:176-194`).
+    // (`star/private/kap_support.f90:176-194`). `log10_T` is an auto_diff
+    // value upstream, so each division is `x * powm1(y)` = `x * (1/y)`
+    // (`auto_diff_real_2var_order1_module.f90:1225-1234`).
     let alfa = if log_t >= high_full_off || log_t <= low_full_off {
         1.0
     } else if log_t <= high_full_on && log_t >= low_full_on {
         0.0
     } else if log_t > high_full_on {
         if high_full_off - high_full_on > 1.0e-10 {
-            (log_t - high_full_on) / (high_full_off - high_full_on)
+            (log_t - high_full_on) * (1.0 / (high_full_off - high_full_on))
         } else {
             1.0
         }
     } else if low_full_on - low_full_off > 1.0e-10 {
-        (log_t - low_full_on) / (low_full_off - low_full_on)
+        (log_t - low_full_on) * (1.0 / (low_full_off - low_full_on))
     } else {
         1.0
     };

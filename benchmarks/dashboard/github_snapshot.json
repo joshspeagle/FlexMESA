@@ -343,11 +343,6 @@
       "number": 853,
       "title": "star: make_co_wd stage 4, three upstream orderings (gradT_excess_alpha across the cut, surface P/T per equation evaluation, cell abar/zbar in atm callbacks)",
       "draft": false
-    },
-    {
-      "number": 864,
-      "title": "astero: clear the ADIPLS scaffolding mark on example_astero and fast_simplex (live-run bit-identical)",
-      "draft": false
     }
   ],
   "deferred_169": [

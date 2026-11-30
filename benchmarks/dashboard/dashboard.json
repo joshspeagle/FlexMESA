@@ -72,7 +72,7 @@
         "verified_total": 0,
         "pct_ported": 0.0,
         "pct_verified": 0.0,
-        "rust_lines": 12425,
+        "rust_lines": 12484,
         "python_jax_lines": 1295
       },
       {
@@ -621,7 +621,7 @@
         "diagnostic_runs": 0,
         "reached_termination": 8,
         "within_numeric_tol": 8,
-        "passing": 4,
+        "passing": 6,
         "declared_gaps": 0,
         "undeclared_failures": 0
       }
@@ -635,7 +635,7 @@
     ],
     "gaps_by_issue": {
       "#161": 6,
-      "#162": 5,
+      "#162": 3,
       "#154": 2,
       "#157": 2,
       "#158": 2,
@@ -2039,11 +2039,6 @@
       {
         "number": 853,
         "title": "star: make_co_wd stage 4, three upstream orderings (gradT_excess_alpha across the cut, surface P/T per equation evaluation, cell abar/zbar in atm callbacks)",
-        "draft": false
-      },
-      {
-        "number": 864,
-        "title": "astero: clear the ADIPLS scaffolding mark on example_astero and fast_simplex (live-run bit-identical)",
         "draft": false
       }
     ],
@@ -5104,6 +5099,19 @@
       "engine_ported_pct": "31.1",
       "all_verified_pct": "1.1",
       "cases_passing": "85",
+      "rust_cov_pct": "77.0",
+      "python_cov_pct": "87.8",
+      "closed_140": "35",
+      "total_140": "56",
+      "deferred_169": "111"
+    },
+    {
+      "date_utc": "2026-11-30",
+      "commit": "b779f365",
+      "event": "main merge",
+      "engine_ported_pct": "31.1",
+      "all_verified_pct": "1.1",
+      "cases_passing": "87",
       "rust_cov_pct": "77.0",
       "python_cov_pct": "87.8",
       "closed_140": "35",

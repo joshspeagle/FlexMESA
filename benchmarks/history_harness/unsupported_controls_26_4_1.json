@@ -8,9 +8,9 @@
   },
   "summary": {
     "total_cases": 106,
-    "strict_pass_cases": 100,
-    "strict_fail_cases": 6,
-    "distinct_unsupported_controls": 17,
+    "strict_pass_cases": 101,
+    "strict_fail_cases": 5,
+    "distinct_unsupported_controls": 16,
     "distinct_unknown_controls": 0,
     "cases_with_headless_plotting": 78,
     "distinct_headless_plotting_keys": 895
@@ -46,8 +46,8 @@
     {
       "section": "controls",
       "upstream_keys": 1448,
-      "supported_keys": 1257,
-      "unused_keys": 16,
+      "supported_keys": 1258,
+      "unused_keys": 15,
       "headless_gui_keys": 0,
       "terminal_output_keys": 19,
       "unimplemented_upstream_keys": 156
@@ -183,15 +183,6 @@
       "case_count": 1,
       "cases": [
         "star/ppisn"
-      ]
-    },
-    {
-      "section": "controls",
-      "key": "use_other_surface_pt",
-      "category": "unused",
-      "case_count": 1,
-      "cases": [
-        "star/conductive_flame"
       ]
     },
     {
@@ -5300,13 +5291,11 @@
     {
       "suite": "star",
       "case": "conductive_flame",
-      "strict_ok": false,
+      "strict_ok": true,
       "entry_files": [
         "inlist_conductive_flame_header"
       ],
-      "unsupported_controls": [
-        "controls::use_other_surface_pt::unused"
-      ],
+      "unsupported_controls": [],
       "unknown_controls": [],
       "headless_plotting_keys_count": 109,
       "terminal_output_keys": [

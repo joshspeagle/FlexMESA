@@ -262,21 +262,21 @@ routines = [
 [[cases]]
 suite = "star"
 case = "conductive_flame"
-handler = "-"
+handler = "ConductiveFlameStarExtras"
 routines = [
-  { file = "run_star_extras.f90", name = "build_isothermal_ball", role = "undeclared" },
-  { file = "run_star_extras.f90", name = "constant_surface_pt", role = "undeclared" },
-  { file = "run_star_extras.f90", name = "data_for_extra_history_columns", role = "undeclared" },
-  { file = "run_star_extras.f90", name = "data_for_extra_history_header_items", role = "undeclared" },
-  { file = "run_star_extras.f90", name = "extras_after_evolve", role = "undeclared" },
-  { file = "run_star_extras.f90", name = "extras_controls", role = "undeclared" },
-  { file = "run_star_extras.f90", name = "extras_finish_step", role = "undeclared" },
-  { file = "run_star_extras.f90", name = "extras_photo_read", role = "undeclared" },
-  { file = "run_star_extras.f90", name = "extras_photo_write", role = "undeclared" },
-  { file = "run_star_extras.f90", name = "extras_startup", role = "undeclared" },
-  { file = "run_star_extras.f90", name = "flame_properties", role = "undeclared" },
-  { file = "run_star_extras.f90", name = "how_many_extra_history_columns", role = "undeclared" },
-  { file = "run_star_extras.f90", name = "how_many_extra_history_header_items", role = "undeclared" },
+  { file = "run_star_extras.f90", name = "build_isothermal_ball", role = "other_build_initial_model" },
+  { file = "run_star_extras.f90", name = "constant_surface_pt", role = "other_surface_pt" },
+  { file = "run_star_extras.f90", name = "data_for_extra_history_columns", role = "extra_history_columns" },
+  { file = "run_star_extras.f90", name = "data_for_extra_history_header_items", role = "extra_history_header_items" },
+  { file = "run_star_extras.f90", name = "extras_after_evolve", role = "extras_after_evolve" },
+  { file = "run_star_extras.f90", name = "extras_controls", role = "extras_controls" },
+  { file = "run_star_extras.f90", name = "extras_finish_step", role = "extras_finish_step" },
+  { file = "run_star_extras.f90", name = "extras_photo_read", role = "restart" },
+  { file = "run_star_extras.f90", name = "extras_photo_write", role = "restart" },
+  { file = "run_star_extras.f90", name = "extras_startup", role = "extras_startup" },
+  { file = "run_star_extras.f90", name = "flame_properties", role = "extras_finish_step" },
+  { file = "run_star_extras.f90", name = "how_many_extra_history_columns", role = "extra_history_columns" },
+  { file = "run_star_extras.f90", name = "how_many_extra_history_header_items", role = "extra_history_header_items" },
 ]
 
 [[cases]]

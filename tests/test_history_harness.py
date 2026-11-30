@@ -65,7 +65,7 @@ def test_case_manifest_covers_all_106_mesa_26_4_1_cases_and_known_gaps() -> (
         by_key[("star", "1.3M_ms_high_Z")].required_termination
         == "log_L_upper_limit"
     )
-    assert gaps[("star", "conserve_angular_momentum")].issue == "#158"
+    assert gaps[("star", "custom_rates")].issue == "#161"
 
     root = case_manifest.repo_root()
     for entry in manifest.cases:
@@ -1167,7 +1167,6 @@ _UNPORTED_EXTRAS_CASES = frozenset(
     {
         ("star", "1.4M_ms_op_mono"),
         ("star", "ccsn_IIp"),
-        ("star", "conductive_flame"),
         ("star", "make_pre_ccsn_13bvn"),
         ("star", "ppisn"),
         ("star", "radiative_levitation"),

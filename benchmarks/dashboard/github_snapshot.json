@@ -1195,6 +1195,22 @@
       "kind": "upstream-bug",
       "parity_pending": false,
       "needs_confirmation": true
+    },
+    {
+      "number": 835,
+      "title": "[Deferred bug] binary: pick_mdot_for_implicit_rlo can read implicit_function_lo/hi before either is assigned",
+      "state": "open",
+      "kind": "upstream-bug",
+      "parity_pending": false,
+      "needs_confirmation": true
+    },
+    {
+      "number": 842,
+      "title": "[Deferred bug] binary: the implicit-wind skip reads star 2's was_in_implicit_wind_limit through a stale pointer; FlexMESA reads the accretor's",
+      "state": "open",
+      "kind": "upstream-bug",
+      "parity_pending": true,
+      "needs_confirmation": false
     }
   ]
 }

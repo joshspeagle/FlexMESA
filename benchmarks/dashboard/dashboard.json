@@ -21,7 +21,7 @@
         "verified_total": 5640,
         "pct_ported": 35.6,
         "pct_verified": 4.7,
-        "rust_lines": 119233,
+        "rust_lines": 119360,
         "python_jax_lines": 3985
       },
       {
@@ -55,7 +55,7 @@
         "verified_total": 0,
         "pct_ported": 18.7,
         "pct_verified": 0.0,
-        "rust_lines": 15417,
+        "rust_lines": 15694,
         "python_jax_lines": 1244
       },
       {
@@ -89,7 +89,7 @@
         "verified_total": 0,
         "pct_ported": 0.0,
         "pct_verified": 0.0,
-        "rust_lines": 16060,
+        "rust_lines": 16078,
         "python_jax_lines": 9911
       },
       {
@@ -455,7 +455,7 @@
       "upstream_panel_modules": 46
     },
     "infrastructure_lines": {
-      "rust_bridge_testing_bench": 23593,
+      "rust_bridge_testing_bench": 23688,
       "python_testing_bench": 28061
     }
   },
@@ -595,10 +595,10 @@
         "no_reference_yet": 3,
         "strict_validated": 79,
         "diagnostic_runs": 11,
-        "reached_termination": 78,
-        "within_numeric_tol": 64,
-        "passing": 64,
-        "declared_gaps": 23,
+        "reached_termination": 82,
+        "within_numeric_tol": 75,
+        "passing": 74,
+        "declared_gaps": 13,
         "undeclared_failures": 0
       },
       "binary": {
@@ -626,13 +626,19 @@
         "undeclared_failures": 0
       }
     },
-    "within_tol_non_pass": [],
+    "within_tol_non_pass": [
+      {
+        "suite": "star",
+        "case": "pisn",
+        "issue": "#161"
+      }
+    ],
     "gaps_by_issue": {
-      "#161": 12,
-      "#162": 7,
-      "#154": 3,
-      "#158": 3,
+      "#161": 6,
+      "#162": 5,
+      "#154": 2,
       "#157": 2,
+      "#158": 2,
       "#231": 1
     },
     "comparison_figures_count": 0
@@ -2886,6 +2892,22 @@
         "kind": "upstream-bug",
         "parity_pending": false,
         "needs_confirmation": true
+      },
+      {
+        "number": 835,
+        "title": "[Deferred bug] binary: pick_mdot_for_implicit_rlo can read implicit_function_lo/hi before either is assigned",
+        "state": "open",
+        "kind": "upstream-bug",
+        "parity_pending": false,
+        "needs_confirmation": true
+      },
+      {
+        "number": 842,
+        "title": "[Deferred bug] binary: the implicit-wind skip reads star 2's was_in_implicit_wind_limit through a stale pointer; FlexMESA reads the accretor's",
+        "state": "open",
+        "kind": "upstream-bug",
+        "parity_pending": true,
+        "needs_confirmation": false
       }
     ]
   },
@@ -4995,6 +5017,32 @@
       "closed_140": "35",
       "total_140": "56",
       "deferred_169": "107"
+    },
+    {
+      "date_utc": "2026-11-29",
+      "commit": "02de53d8",
+      "event": "main merge",
+      "engine_ported_pct": "31.1",
+      "all_verified_pct": "1.1",
+      "cases_passing": "75",
+      "rust_cov_pct": "77.0",
+      "python_cov_pct": "87.8",
+      "closed_140": "35",
+      "total_140": "56",
+      "deferred_169": "109"
+    },
+    {
+      "date_utc": "2026-11-29",
+      "commit": "dd738730",
+      "event": "main merge",
+      "engine_ported_pct": "31.1",
+      "all_verified_pct": "1.1",
+      "cases_passing": "85",
+      "rust_cov_pct": "77.0",
+      "python_cov_pct": "87.8",
+      "closed_140": "35",
+      "total_140": "56",
+      "deferred_169": "109"
     }
   ]
 }

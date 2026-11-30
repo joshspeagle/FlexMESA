@@ -298,7 +298,8 @@ pub(crate) fn get_atm_tau_base(
 ///
 /// # Errors
 /// Returns [`StarError::InvalidInput`] if `use_other_surface_pt` is set
-/// without an `other_surface_PT` hook (`hydro_vars.f90:435-440`), or
+/// without an `other_surface_PT` hook installed (`hydro_vars.f90:435-440`),
+/// the hook's own error, or
 /// [`StarError::MicrophysicsError`] if atmosphere evaluation fails.
 pub fn eval_surf_bc(model: &mut StarModel) -> Result<(), StarError> {
     if model.nz == 0 {
@@ -325,10 +326,22 @@ pub fn eval_surf_bc(model: &mut StarModel) -> Result<(), StarError> {
         return Ok(());
     }
     if model.controls.use_other_surface_pt {
-        return Err(StarError::InvalidInput(String::from(concat!(
-            "use_other_surface_PT is not supported ",
-            "(star/private/hydro_vars.f90:435-440)",
-        ))));
+        // `call s% other_surface_PT(s% id, skip_partials, ...)` in place of
+        // `get_surf_PT` and the starspot tweak (`hydro_vars.f90:435-440`).
+        // The surface equations call `set_Teff_info_for_eqns` with
+        // `skip_partials = .false.` (`star/private/hydro_eqns.f90:834, 838`).
+        // `T_surf` and `P_surf` (`hydro_vars.f90:464-465`) are as on the
+        // atmosphere path below; the second `set_phot_info` (`:467`) is not
+        // called on either path (open departure #634).
+        let hook = model.aux.other_surface_pt.clone().ok_or_else(|| {
+            StarError::InvalidInput(String::from(concat!(
+                "use_other_surface_PT is set but no other_surface_PT hook ",
+                "is installed (star/private/hydro_vars.f90:435-440)",
+            )))
+        })?;
+        model.surf_pt = hook.eval(model, false)?;
+        set_surf_diagnostic_ad(model);
+        return Ok(());
     }
     if model.controls.do_starspots {
         // `starspot_tweak_PT` before `get_surf_PT` and `starspot_restore_PT`
@@ -1098,12 +1111,57 @@ mod tests {
         model
     }
 
+    /// Returns a fixed surface `(lnT, lnP)` with zero partials, as
+    /// `star/test_suite/conductive_flame/src/run_star_extras.f90:152-182`.
+    struct ConstantSurfacePt {
+        ln_t: f64,
+        ln_p: f64,
+    }
+
+    impl crate::hydro_state::OtherSurfacePtHook for ConstantSurfacePt {
+        fn eval(
+            &self,
+            _model: &crate::model::StarModel,
+            skip_partials: bool,
+        ) -> Result<crate::model::SurfPt, StarError> {
+            assert!(!skip_partials, "the equations pass skip_partials = false");
+            Ok(crate::model::SurfPt {
+                ln_t: self.ln_t,
+                ln_p: self.ln_p,
+                ..crate::model::SurfPt::default()
+            })
+        }
+    }
+
     #[test]
-    fn test_eval_surf_bc_errors_loudly_on_use_other_surface_pt() {
+    fn eval_surf_bc_with_other_surface_pt_hook_uses_the_hook_values_exactly() {
+        let mut model = load_1m_zams_with_hydro();
+        let atm = model.surf_pt;
+        model.controls.use_other_surface_pt = true;
+        model.aux.other_surface_pt =
+            Some(crate::hydro_state::OtherSurfacePtHandle::new(
+                ConstantSurfacePt { ln_t: 9.5, ln_p: 40.25 },
+            ));
+        eval_surf_bc(&mut model).expect("hook path");
+        assert_eq!(
+            model.surf_pt,
+            crate::model::SurfPt {
+                ln_t: 9.5,
+                ln_p: 40.25,
+                ..crate::model::SurfPt::default()
+            }
+        );
+        assert_ne!(model.surf_pt, atm, "the atmosphere result is replaced");
+        assert_eq!(model.ln_t_surf_ad.val.to_bits(), 9.5_f64.to_bits());
+        assert_eq!(model.ln_peos_surf_ad.val.to_bits(), 40.25_f64.to_bits());
+    }
+
+    #[test]
+    fn test_eval_surf_bc_errors_loudly_on_use_other_surface_pt_without_hook() {
         let mut model = load_1m_zams_with_hydro();
         model.controls.use_other_surface_pt = true;
         let err = eval_surf_bc(&mut model)
-            .expect_err("use_other_surface_pt must error loudly");
+            .expect_err("use_other_surface_pt without a hook must error");
         assert!(matches!(err, StarError::InvalidInput(_)), "got {err}");
         assert!(err.to_string().contains("use_other_surface_PT"), "{err}");
 

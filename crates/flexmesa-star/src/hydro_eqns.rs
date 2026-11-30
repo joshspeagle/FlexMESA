@@ -782,10 +782,12 @@ pub fn do1_chem_eqns(model: &StarModel, k: usize, sys: &mut HenyeySystem) {
 
 /// Rejects the switches that `eval_equations` honours and this port does not
 /// (`star/private/hydro_eqns.f90:82-83,141-159`): upstream aborts for
-/// `u_flag` with `use_mass_corrections`, and calls user hooks for
-/// `use_other_momentum_implicit` and `use_other_surface_PT`
-/// (`:785,838`), none of which are ported. `use_other_energy_implicit` is
-/// not a parsed control and is rejected when the inlist is read.
+/// `u_flag` with `use_mass_corrections`, and calls the user hook for
+/// `use_other_momentum_implicit`, which is not ported. `use_other_surface_PT`
+/// (`:785,838`) is honoured: [`crate::hydro_brunt_surf::eval_surf_bc`] calls
+/// the installed `other_surface_PT` hook and [`get_pt_bc_ad`] keeps `T_surf`
+/// at the outer face. `use_other_energy_implicit` is not a parsed control and
+/// is rejected when the inlist is read.
 fn check_unported_eval_equ_switches(
     model: &StarModel,
 ) -> Result<(), StarError> {
@@ -804,11 +806,6 @@ fn check_unported_eval_equ_switches(
     if c.use_other_momentum_implicit {
         return Err(StarError::InvalidInput(String::from(
             "use_other_momentum_implicit is not supported (star/private/hydro_eqns.f90:151-159)",
-        )));
-    }
-    if c.use_other_surface_pt {
-        return Err(StarError::InvalidInput(String::from(
-            "use_other_surface_PT is not supported (star/private/hydro_eqns.f90:785,838)",
         )));
     }
     Ok(())

@@ -6,9 +6,9 @@ Generated mechanically against **MESA 26.4.1** (git tag `26.4.1`, commit `c8c202
 ## Summary
 
 - **Total manifest cases scanned**: `106`
-- **Cases passing strict `#147` validation**: `100`
-- **Cases rejected by strict `#147` validation**: `6`
-- **Distinct unsupported physics/solver controls encountered**: `17`
+- **Cases passing strict `#147` validation**: `101`
+- **Cases rejected by strict `#147` validation**: `5`
+- **Distinct unsupported physics/solver controls encountered**: `16`
 - **Distinct unknown/misspelled controls encountered**: `0`
 - **Cases using headless plotting controls (`#173` / `DECISIONS #25`)**: `78` (`895` distinct keys)
 
@@ -19,7 +19,7 @@ Generated mechanically against **MESA 26.4.1** (git tag `26.4.1`, commit `c8c202
 | `&star_job` | 455 | 230 | 4 | 3 | 8 | 210 |
 | `&eos` | 102 | 91 | 0 | 0 | 9 | 2 |
 | `&kap` | 51 | 39 | 0 | 0 | 10 | 2 |
-| `&controls` | 1448 | 1257 | 16 | 0 | 19 | 156 |
+| `&controls` | 1448 | 1258 | 15 | 0 | 19 | 156 |
 | `&binary_job` | 37 | 22 | 0 | 1 | 1 | 13 |
 | `&binary_controls` | 176 | 124 | 0 | 0 | 2 | 50 |
 | `&astero_search_controls` | 153 | 153 | 0 | 0 | 0 | 0 |
@@ -39,7 +39,6 @@ Generated mechanically against **MESA 26.4.1** (git tag `26.4.1`, commit `c8c202
 | `&controls::op_mono_min_x_to_include` | `unimplemented` | 1 | `star/radiative_levitation` |
 | `&controls::use_other_eval_fp_ft` | `unimplemented` | 1 | `star/ppisn` |
 | `&controls::use_other_kap` | `unused` | 1 | `star/ppisn` |
-| `&controls::use_other_surface_pt` | `unused` | 1 | `star/conductive_flame` |
 | `&star_job::rate_cache_suffix` | `unimplemented` | 1 | `star/custom_rates` |
 | `&star_job::rate_tables_dir` | `unimplemented` | 1 | `star/custom_rates` |
 | `&star_job::special_weak_states_file` | `unimplemented` | 1 | `star/wd_aic` |
@@ -165,7 +164,7 @@ Per `DECISIONS #25` (matching upstream `USE_PGSTAR = NO`), keys in `&pgstar`, `&
 | `star` | `ccsn_IIp` | `pass` | 0 | 0 | 100 |
 | `star` | `check_pulse_atm` | `pass` | 0 | 0 | 0 |
 | `star` | `check_redo` | `pass` | 0 | 0 | 3 |
-| `star` | `conductive_flame` | `fail_unsupported` | 1 | 0 | 109 |
+| `star` | `conductive_flame` | `pass` | 0 | 0 | 109 |
 | `star` | `conserve_angular_momentum` | `pass` | 0 | 0 | 0 |
 | `star` | `conv_core_cpm` | `pass` | 0 | 0 | 87 |
 | `star` | `custom_colors` | `pass` | 0 | 0 | 22 |

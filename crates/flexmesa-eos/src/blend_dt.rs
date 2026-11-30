@@ -307,13 +307,31 @@ fn eval_helm_component(
     }
     let (mut out, d_dabar, d_dzbar) =
         do_convert_helm_results(abar, zbar, rho, t, &helm_res);
-    let sumx = xa.iter().copied().sum::<f64>().max(1.0e-30);
+    // `Get_HELMEOS_Results` is followed by `composition_info`, which
+    // recomputes `abar`, `zbar` and `sumx` from `xa` and returns
+    // `dabar_dx(i) = abar*(a(i)-abar)/a(i)/sumx` and
+    // `dzbar_dx(i) = abar*(z(i)-zbar)/a(i)/sumx`
+    // (`eos/private/eos_helm_eval.f90:72-84`,
+    // `chem/public/chem_lib.f90:205-223, 237-239`), in that order of
+    // operations and with its own `abar_ci`/`zbar_ci`, not the `abar`/`zbar`
+    // passed to the table lookup.
+    let mut sumx = 0.0_f64;
+    let mut sum_y = 0.0_f64;
+    let mut sum_yz = 0.0_f64;
+    for ((&xi, &ai), &zi) in xa.iter().zip(a_baryon).zip(z_int) {
+        let yi = xi / ai;
+        sumx += xi;
+        sum_y += yi;
+        sum_yz += yi * (zi as f64);
+    }
+    let abar_ci = sumx / sum_y;
+    let zbar_ci = sum_yz * abar_ci;
     out.d_dxa = a_baryon
         .iter()
         .zip(z_int.iter())
         .map(|(&ai, &zi)| {
-            let dabar_dx = abar * (ai - abar) / (ai * sumx);
-            let dzbar_dx = abar * ((zi as f64) - zbar) / (ai * sumx);
+            let dabar_dx = abar_ci * (ai - abar_ci) / ai / sumx;
+            let dzbar_dx = abar_ci * ((zi as f64) - zbar_ci) / ai / sumx;
             [
                 d_dabar[I_LN_PGAS] * dabar_dx + d_dzbar[I_LN_PGAS] * dzbar_dx,
                 d_dabar[I_LN_E] * dabar_dx + d_dzbar[I_LN_E] * dzbar_dx,

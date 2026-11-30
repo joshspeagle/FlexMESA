@@ -486,6 +486,91 @@ fn test_implicit_wind_limit_skips_accretor_on_implicit_redo() {
     assert_eq!(probe.wind_calls, [4, 2]);
 }
 
+/// Runs one implicit-RLOF step with star 2 as the donor. The first trial's
+/// `extras_binary_check_model` sets the donor's and the accretor's
+/// `was_in_implicit_wind_limit` and asks for a redo. Returns the per-star
+/// `other_wind_msun_yr` call counts after try 1 and at the end of the step.
+fn star2_donor_wind_skip_counts(
+    donor_flag: bool,
+    accretor_flag: bool,
+) -> ([usize; 2], [usize; 2]) {
+    struct FlagProbe {
+        donor_flag: bool,
+        accretor_flag: bool,
+        wind_calls: [usize; 2],
+        try1_winds: [usize; 2],
+        check_calls: usize,
+    }
+    impl BinaryExtras for FlagProbe {
+        fn other_wind_msun_yr(
+            &mut self,
+            _star: &StarModel,
+            star_idx: usize,
+            _ignore_rlof: bool,
+        ) -> Result<Option<f64>, StarError> {
+            self.wind_calls[star_idx - 1] += 1;
+            Ok(Some(-1.0e-10))
+        }
+
+        fn check_model(
+            &mut self,
+            bin: &mut BinarySystem,
+        ) -> BinaryExtrasAction {
+            self.check_calls += 1;
+            if self.check_calls == 1 {
+                self.try1_winds = self.wind_calls;
+                bin.donor.aux.step_hist.was_in_implicit_wind_limit =
+                    self.donor_flag;
+                if let BinaryCompanion::Star(ref mut s1) = bin.companion {
+                    s1.aux.step_hist.was_in_implicit_wind_limit =
+                        self.accretor_flag;
+                }
+                BinaryExtrasAction::Redo
+            } else {
+                BinaryExtrasAction::KeepGoing
+            }
+        }
+    }
+
+    let mut sys = two_star_binary(1.2, 1.0, 5.0, 5);
+    sys.rl_relative_gap = [-0.5, -0.2];
+    assert!(sys.check_donor_switch(false).expect("donor switch"));
+    sys.controls.keep_donor_fixed = true;
+    assert_eq!(sys.donor_i, 2);
+    let mut probe = FlagProbe {
+        donor_flag,
+        accretor_flag,
+        wind_calls: [0, 0],
+        try1_winds: [0, 0],
+        check_calls: 0,
+    };
+    let _ = sys
+        .try_step_with_extras(10.0 * SECYER, &mut probe)
+        .expect("step succeeds after one redo");
+    assert_eq!(probe.check_calls, 2);
+    assert_eq!(sys.donor_i, 2);
+    (probe.try1_winds, probe.wind_calls)
+}
+
+#[test]
+fn test_implicit_wind_skip_with_star2_donor_reads_donor_flag_via_stale_s() {
+    // Both star checks pass on try 1, so upstream `s` ends on star 2, the
+    // donor (`run_binary_support.f90:522-535`), and `:444, 598` read the
+    // donor's flag (#842): the accretor, star 1, is skipped on try 2.
+    let (try1, end) = star2_donor_wind_skip_counts(true, false);
+    assert_eq!(try1, [2, 2]);
+    assert_eq!(end, [2, 4]);
+}
+
+#[test]
+fn test_implicit_wind_skip_with_star2_donor_ignores_accretor_flag() {
+    // The accretor's own flag is not what upstream `s` reads when star 2 is
+    // the donor (#842), so star 1 is evolved again on try 2.
+    let (try1, end) = star2_donor_wind_skip_counts(false, true);
+    assert_eq!(try1, [2, 2]);
+    assert_eq!(end, [4, 4]);
+}
+
 #[test]
 fn test_wind_accreting_donor_swaps_part2_order_and_transfers_xa_removed() {
     struct WindSwapExtras;

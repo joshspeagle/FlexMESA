@@ -161,15 +161,14 @@ def test_cburn_inward_ignition_columns_and_halfway_stop() -> None:
 
 
 def test_conductive_flame_missing_hooks_and_surface_pt() -> None:
-    """`ConductiveFlameStarExtras` builds isothermal balls and guards
-    unexposed surface-PT/photo hooks.
+    """`ConductiveFlameStarExtras` builds isothermal balls, serves
+    `other_surface_PT`, and guards the restart-only photo hooks.
     """
     h = star_extras.ConductiveFlameStarExtras()
-    with pytest.raises(NotImplementedError, match="#161"):
-        h.extras_controls({})
+    h.extras_controls({})  # registers hooks only; must not raise
     with pytest.raises(NotImplementedError, match="#150"):
         h.extras_startup({}, restart=True)
-    assert h.constant_surface_pt()["dlnP_dL"] == 0.0
+    assert h.other_surface_pt({}, False)["dlnP_dL"] == 0.0
 
     class _FakeBuildCtx:
         def __init__(self) -> None:
@@ -242,10 +241,11 @@ def test_conductive_flame_properties_speed_and_halfway_stop() -> None:
         "star_age": 3.0,
         "x_ctrl": x_ctrl,
     }
-    assert h.extras_finish_step(s2) == (
-        "terminate",
-        "flame reached halfway point",
-    )
+    assert h.extras_finish_step(s2) == {
+        "action": "terminate",
+        "termination_code_slot": "t_xtra1",
+        "termination_code_str": "flame reached halfway point",
+    }
     h.extras_after_evolve(s2)
     assert h.within_tolerance is True
     assert len(h.extra_history_header_items(s2)) == 5

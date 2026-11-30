@@ -288,6 +288,51 @@ fn test_min_xa_and_sum_xa_hard_limits_reject_without_silent_clamping() {
 }
 
 #[test]
+fn test_failed_zone_does_not_hide_a_later_zones_negative_abundance() {
+    // Upstream checks every zone (`solver_support.f90:1006-1014`), so a
+    // later zone's `xa < min_xa_hard_limit` still sets `Tlim_neg_X`
+    // (`:1402-1415`) when an earlier zone has already failed a bounds check.
+    let mut m = load_zams_model(
+        StarControls {
+            initial_mass: 1.0,
+            zbase: 0.02,
+            min_xa_hard_limit: -1.0e-4,
+            ..StarControls::default()
+        },
+        StarJobControls::default(),
+    )
+    .expect("zams");
+    m.doing_first_model_of_run = false;
+    set_hydro_vars(&mut m, false, false).expect("hydro");
+    m.save_start_values().expect("start");
+    m.pack_xh();
+    let xh_start = m.xh.clone();
+    let nvar = m.layout.nvar(true);
+    let species = m.species;
+    assert!(m.nz > 6, "need a zone after zone 0");
+
+    let mut dx = vec![0.0; m.nz * nvar];
+    // Zone 0: logT far below `hydro_mtx_min_allowed_logT` (a zone-ending check).
+    dx[m.layout.i_lnt] = -100.0;
+    // Zone 5: move species 0 below `min_xa_hard_limit` into species 1.
+    let k = 5;
+    let shift = m.xa_start[k * species] + 1.0e-3;
+    dx[k * nvar + m.layout.chem_var_index(0)] = -shift;
+    dx[k * nvar + m.layout.chem_var_index(1)] = shift;
+
+    let err = set_vars_for_solver(&mut m, true, &xh_start, &mut dx)
+        .expect_err("both zones fail");
+    let StarError::ConvergenceFailure(msg) = err else {
+        panic!("expected ConvergenceFailure");
+    };
+    assert!(
+        msg.contains("hydro_mtx_min_allowed_logT at zone 0"),
+        "the first failure by zone is reported, got: {msg}"
+    );
+    assert!(m.why_tlim_neg_x, "zone 5's negative abundance must set neg_X");
+}
+
+#[test]
 fn test_restore_mesh_on_retry_false_keeps_remeshed_grid_and_true_restores() {
     let run_case = |restore_mesh: bool| -> (usize, usize, usize, usize) {
         let mut ctrl = StarControls {

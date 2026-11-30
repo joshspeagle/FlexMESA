@@ -1,0 +1,187 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! Several stars evolved together in one run: a port of `do_run_multi_stars`
+//! (`star/job/multi_stars_extras.inc:3-173`, MESA `26.4.1`).
+//!
+//! Upstream reads `&multi_stars_job` ([`crate::rn_parser::MultiStarsJob`]),
+//! starts each star in turn (`:37-61`), then runs one evolve loop that
+//! always steps the youngest unfinished star (`:66-89`, `select_youngest_star`
+//! `:111-126`) until that star has reached `stopping_age`, every star has
+//! finished, or a star ends abnormally (or normally, with
+//! `stop_when_1st_finishes`). A star that terminates normally makes its
+//! termination saves in its step (`terminate_normal_evolve_loop`,
+//! `star/job/run_star_support.f90:252-257`). Every star then ends with
+//! `result_reason = forced_stop` and `after_evolve_loop` (`:91-101`).
+//!
+//! The stars share the run's `LOGS` directory, as upstream's do: each star's
+//! history writer replaces `history.data` on its first row and appends after
+//! that (`star/private/history.f90:307-321`), so the file holds the rows of
+//! all stars in the order the loop stepped them.
+
+use std::path::Path;
+
+use crate::controls::StarError;
+use crate::inlist::{InlistBundle, InlistLoadOptions};
+use crate::inlist_runner::{
+    is_abnormal_termination, StageRunReport, StageStepper, StarExtras,
+    StarLogsOptions,
+};
+use crate::mesa_profile::StarLogsWriter;
+use crate::model::StarModel;
+use crate::rn_parser::MultiStarsJob;
+use crate::star_job_init::{
+    init_or_update_model_from_bundle_outcome, InitModelOutcome,
+};
+
+/// One star's result of [`run_multi_stars`].
+pub(crate) struct MultiStarOutcome {
+    /// The star's report (`termination_code = "forced_stop"` for a star the
+    /// loop stopped before it terminated).
+    pub report: StageRunReport,
+    /// The star's final model.
+    pub model: StarModel,
+    /// Whether the star terminated through an extras hook.
+    pub terminated_by_extras: bool,
+    /// Whether the loop stopped the star before it terminated.
+    pub forced_stop: bool,
+}
+
+/// Runs the stars of `job` as `do_run_multi_stars` does.
+///
+/// Args:
+///     job: `&multi_stars_job` controls with the stars' entry inlists.
+///     case_dir: Staged case directory.
+///     load_opts: Inlist loading options.
+///     logs_opts: History and profile output options.
+///     extras: The case's extras; every star calls the same hooks, as each
+///         upstream star installs the same `run_star_extras` procedures.
+///     max_steps_per_stage: Smoke-mode step cap for each star.
+///
+/// Returns:
+///     One [`MultiStarOutcome`] per star, in `inlist_names` order.
+///
+/// # Errors
+/// Returns any error of a star's set-up or step (upstream's `failed(...)`
+/// returns from the program, `:41-57,80`), and
+/// [`StarError::InvalidInput`] when a star's `&star_job` set-up terminates the
+/// run before its evolve loop, which `start_run1_star` does not do.
+pub(crate) fn run_multi_stars(
+    job: &MultiStarsJob,
+    case_dir: &Path,
+    load_opts: InlistLoadOptions,
+    logs_opts: &StarLogsOptions<'_>,
+    extras: &mut dyn StarExtras,
+    max_steps_per_stage: Option<usize>,
+) -> Result<Vec<MultiStarOutcome>, StarError> {
+    let n = job.num_stars;
+    // One `./star` process, so one step-dump stage (#748 tracks the dump's
+    // star ids).
+    crate::stepdump::begin_stage();
+    let bundles = job
+        .inlist_names
+        .iter()
+        .map(|name| {
+            InlistBundle::from_file_in_case_dir_with_options(
+                case_dir, name, load_opts,
+            )
+        })
+        .collect::<Result<Vec<_>, _>>()?;
+
+    // `:37-61`: `do_read_star_job_and_return_id` and `start_run1_star` for
+    // each star in turn, before any star takes a step.
+    let mut models: Vec<StarModel> = Vec::with_capacity(n);
+    let mut writers: Vec<Option<StarLogsWriter>> = Vec::with_capacity(n);
+    let mut steppers: Vec<StageStepper<'_>> = Vec::with_capacity(n);
+    for bundle in &bundles {
+        let mut model = match init_or_update_model_from_bundle_outcome(
+            bundle, None, extras,
+        )? {
+            InitModelOutcome::Model(m) => *m,
+            InitModelOutcome::Terminate(reason) => {
+                return Err(StarError::InvalidInput(format!(
+                    "star '{}' of a multi_stars_job run terminated during \
+                         set-up ({reason}); start_run1_star returns to the \
+                         evolve loop (star/job/multi_stars_extras.inc:50-54)",
+                    bundle.entry_inlist
+                )));
+            }
+        };
+        let mut writer = logs_opts
+            .build_writer_with_extras(&model, case_dir, None, extras)?;
+        let stepper = StageStepper::begin(
+            &mut model,
+            bundle,
+            extras,
+            max_steps_per_stage,
+            writer.as_mut(),
+        )?;
+        models.push(model);
+        writers.push(writer);
+        steppers.push(stepper);
+    }
+
+    // `:66-89`.
+    let mut star_done = vec![false; n];
+    loop {
+        // `select_youngest_star` (`:111-126`): the first unfinished star
+        // with the smallest `star_age`, starting from `age_min = 1d99`.
+        let mut youngest = None;
+        let mut age_min = 1.0e99_f64;
+        for i in 0..n {
+            if star_done[i] {
+                continue;
+            }
+            if models[i].star_age < age_min {
+                age_min = models[i].star_age;
+                youngest = Some(i);
+            }
+        }
+        let Some(i) = youngest else {
+            break;
+        };
+        if models[i].star_age >= job.stopping_age {
+            println!(" stars have reached stopping age");
+            break;
+        }
+        let stopped =
+            steppers[i].step(&mut models[i], extras, writers[i].as_mut())?;
+        if stopped {
+            // `:82-87`: a normal result marks the star finished, and the
+            // loop goes on unless `stop_when_1st_finishes`; any other
+            // result ends the loop.
+            if is_abnormal_termination(steppers[i].termination_code()) {
+                break;
+            }
+            // `terminate_normal_evolve_loop` inside the star's step
+            // (`star/job/run_star_support.f90:252-257,768-825`), so the
+            // star's termination saves come before the other stars' later
+            // steps; its `after_evolve_loop` waits for the end of the run.
+            steppers[i].termination_saves(&mut models[i])?;
+            star_done[i] = true;
+            if job.stop_when_1st_finishes {
+                break;
+            }
+        }
+    }
+
+    // `:91-101`: `result_reason = forced_stop` and `after_evolve_loop` for
+    // every star, in order. A finished star's termination saves already ran
+    // in its step, so `finish` does not repeat them; `after_evolve_loop` with
+    // `forced_stop` skips its normal-result block (`star/job/
+    // run_star_support.f90:883`).
+    let mut out = Vec::with_capacity(n);
+    for (stepper, mut model) in steppers.into_iter().zip(models) {
+        let forced_stop = !stepper.is_done();
+        let (report, terminated_by_extras) = if forced_stop {
+            stepper.finish_forced_stop(&mut model, extras)?
+        } else {
+            stepper.finish(&mut model, extras)?
+        };
+        out.push(MultiStarOutcome {
+            report,
+            model,
+            terminated_by_extras,
+            forced_stop,
+        });
+    }
+    Ok(out)
+}

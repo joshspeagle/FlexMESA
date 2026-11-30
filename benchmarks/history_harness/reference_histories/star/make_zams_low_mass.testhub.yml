@@ -1,0 +1,12 @@
+    - inlist: inlist_zams_header
+      runtime_minutes:   0.50
+      model_number:          196
+      star_age:     1.5750950538412032E+09
+      num_retries:            0
+      log_rel_run_E_err:       -10.9519403621328593
+      steps:          496
+      retries:            1
+      redos:            0
+      solver_calls_made:          497
+      solver_calls_failed:            1
+      solver_iterations:         1569

@@ -1,0 +1,72 @@
+    - inlist: inlist_infall_header
+      runtime_minutes:   0.14
+      model_number:           34
+      star_age:     5.1653105732147362E-09
+      num_retries:            0
+      log_rel_run_E_err:        -2.4723577406485959
+      steps:           38
+      retries:            0
+      redos:            0
+      solver_calls_made:           38
+      solver_calls_failed:            0
+      solver_iterations:          129
+    - inlist: inlist_end_infall_header
+      runtime_minutes:   0.16
+      model_number:           42
+      star_age:     3.1688087814028952E-13
+      num_retries:            0
+      log_rel_run_E_err:       -11.1786608058361505
+      steps:           42
+      retries:            0
+      redos:            0
+      solver_calls_made:           42
+      solver_calls_failed:            0
+      solver_iterations:           84
+    - inlist: inlist_edep_header
+      runtime_minutes:   1.06
+      model_number:          284
+      star_age:     6.3376175628057906E-09
+      num_retries:            0
+      log_rel_run_E_err:        -8.7562797565386852
+      steps:          284
+      retries:            0
+      redos:            0
+      solver_calls_made:          284
+      solver_calls_failed:            0
+      solver_iterations:          824
+    - inlist: inlist_shock_part1_header
+      runtime_minutes:   7.84
+      model_number:          529
+      star_age:     1.8137509081569930E-08
+      num_retries:            3
+      log_rel_run_E_err:        -9.6776324520786616
+      steps:          529
+      retries:            3
+      redos:            0
+      solver_calls_made:          532
+      solver_calls_failed:            3
+      solver_iterations:         3149
+    - inlist: inlist_shock_part4_header
+      runtime_minutes:  17.22
+      model_number:         8335
+      star_age:     6.9981378579048572E-04
+      num_retries:            0
+      log_rel_run_E_err:        -8.5997384214720789
+      steps:         3007
+      retries:            0
+      redos:            0
+      solver_calls_made:         3007
+      solver_calls_failed:            0
+      solver_iterations:        15373
+    - inlist: inlist_shock_part5_header
+      runtime_minutes:   2.22
+      model_number:         8621
+      star_age:     7.3243414752228011E-04
+      num_retries:            0
+      log_rel_run_E_err:        -8.5994555730672992
+      steps:          286
+      retries:            0
+      redos:            0
+      solver_calls_made:          286
+      solver_calls_failed:            0
+      solver_iterations:         1535

@@ -1,0 +1,12 @@
+    - inlist: inlist_zams_ultra_high_mass_header
+      runtime_minutes:   0.01
+      model_number:           75
+      star_age:     8.4296653224266151E+00
+      num_retries:            0
+      log_rel_run_E_err:       -10.4019963677083762
+      steps:          254
+      retries:            5
+      redos:            0
+      solver_calls_made:          259
+      solver_calls_failed:            5
+      solver_iterations:         1070

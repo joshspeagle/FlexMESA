@@ -80,7 +80,9 @@ test -f "$REPO_ROOT/rust-toolchain.toml"
   "$REPO_ROOT/scripts/audit/pgstar_inventory.py" \
   "$REPO_ROOT/scripts/data/build_physics_bundles.py" \
   "$REPO_ROOT/scripts/check_strict_determinism.py" \
-  "$REPO_ROOT/scripts/mesa_reference/measure_mesa_spread.py"
+  "$REPO_ROOT/scripts/mesa_reference/measure_mesa_spread.py" \
+  "$REPO_ROOT/scripts/audit/case_timings.py" \
+  "$REPO_ROOT/scripts/mesa_reference/extract_testhub.py"
 "$RUFF_BIN" check "$REPO_ROOT/src" "$REPO_ROOT/tests" \
   "$REPO_ROOT/scripts/docs" \
   "$REPO_ROOT/scripts/audit/diff_mesa_defaults.py" \
@@ -88,7 +90,9 @@ test -f "$REPO_ROOT/rust-toolchain.toml"
   "$REPO_ROOT/scripts/audit/pgstar_inventory.py" \
   "$REPO_ROOT/scripts/data/build_physics_bundles.py" \
   "$REPO_ROOT/scripts/check_strict_determinism.py" \
-  "$REPO_ROOT/scripts/mesa_reference/measure_mesa_spread.py"
+  "$REPO_ROOT/scripts/mesa_reference/measure_mesa_spread.py" \
+  "$REPO_ROOT/scripts/audit/case_timings.py" \
+  "$REPO_ROOT/scripts/mesa_reference/extract_testhub.py"
 "$MYPY_BIN" --python-executable "$PYTHON_BIN" --config-file "$REPO_ROOT/pyproject.toml" --strict \
   "$REPO_ROOT/src" "$REPO_ROOT/tests" \
   "$REPO_ROOT/scripts/docs" \
@@ -97,7 +101,9 @@ test -f "$REPO_ROOT/rust-toolchain.toml"
   "$REPO_ROOT/scripts/audit/pgstar_inventory.py" \
   "$REPO_ROOT/scripts/data/build_physics_bundles.py" \
   "$REPO_ROOT/scripts/check_strict_determinism.py" \
-  "$REPO_ROOT/scripts/mesa_reference/measure_mesa_spread.py"
+  "$REPO_ROOT/scripts/mesa_reference/measure_mesa_spread.py" \
+  "$REPO_ROOT/scripts/audit/case_timings.py" \
+  "$REPO_ROOT/scripts/mesa_reference/extract_testhub.py"
 PYTHONPATH="$REPO_ROOT/src" "$PYTHON_BIN" -m flexmesa.testing.known_gaps_gate \
   --repo-root "$REPO_ROOT" --fail-on-imperative-skips
 PYTHONPATH="$REPO_ROOT/src" "$PYTHON_BIN" -m flexmesa.testing.module_hex_gate \
@@ -110,6 +116,8 @@ PYTHONPATH="$REPO_ROOT/src" "$PYTHON_BIN" -m flexmesa.testing.module_hex_gate \
 "$PYTHON_BIN" "$REPO_ROOT/scripts/audit/render_extras_routines.py" --repo-root "$REPO_ROOT" --check
 "$PYTHON_BIN" "$REPO_ROOT/scripts/audit/mesa_terminations.py" --repo-root "$REPO_ROOT" --check
 "$PYTHON_BIN" "$REPO_ROOT/scripts/audit/pgstar_inventory.py" --check
+"$PYTHON_BIN" "$REPO_ROOT/scripts/audit/case_timings.py" --check
+"$PYTHON_BIN" "$REPO_ROOT/scripts/mesa_reference/extract_testhub.py" --check
 "$PYTHON_BIN" "$REPO_ROOT/scripts/docs/render_benchmark_pages.py" --repo-root "$REPO_ROOT" --check
 "$PYTHON_BIN" "$REPO_ROOT/scripts/build_docs_figures.py"
 if git -C "$REPO_ROOT" rev-parse --verify origin/main >/dev/null 2>&1; then

@@ -1,0 +1,12 @@
+    - inlist: inlist_high_mass_header
+      runtime_minutes:   1.05
+      model_number:          490
+      star_age:     2.1355128629689971E+06
+      num_retries:            0
+      log_rel_run_E_err:        -9.3004041629302581
+      steps:           98
+      retries:            0
+      redos:            0
+      solver_calls_made:           98
+      solver_calls_failed:            0
+      solver_iterations:          849

@@ -71,8 +71,8 @@ Scope and the `v0.1.0` definition are in [`SCOPE.md`](SCOPE.md). Work is tracked
 | 54 | The Second- and Third-Order Dual Types Are Generated From Upstream's `auto_diff` Modules by a Script (`#349`) | In force | below |
 | 55 | The Binary Step Loop Resets `rho = dm/dV` Before Remeshing, and Retries Restore the Reset Model (`#363`) | In force | below |
 | 56 | Upstream MESA `26.4.1` Global Total-Energy Accounting (`#151`) | In force | below |
-| 57 | The Scheduled Campaign Gives Each Case 600 Seconds (`#382`) | In force | below |
-| 58 | Pull-Request Campaigns May Give Budget-Limited Cases a Short Budget; the Scheduled Campaign Runs in Shards (`#390`) | In force | below |
+| 57 | The Scheduled Campaign Gives Each Case 600 Seconds (`#382`) | In force for local campaigns; the campaign budget is replaced by decision 90 | below |
+| 58 | Pull-Request Campaigns May Give Budget-Limited Cases a Short Budget; the Scheduled Campaign Runs in Shards (`#390`) | In force; shard dealing and missing-shard rule replaced by decision 90 | below |
 | 59 | A Run Cut Off by Its Budget Is Inconclusive and Is Checked as a Prefix of a Completed Baseline Row (`#447`) | In force | below |
 | 60 | ADIPLS Elementary Functions Are Correctly Rounded in Strict Mode (`#171`) | In force | below |
 | 61 | The In-House Pulsation Scaffolding Is Removed Package by Package (`#170`, `#171`) | In force | below |
@@ -87,7 +87,7 @@ Scope and the `v0.1.0` definition are in [`SCOPE.md`](SCOPE.md). Work is tracked
 | 70 | A Passing Case Takes Exactly MESA's Step Count in Every Stage, and E2E Work Is Triaged by Run Time (`#546`, `#554`) | In force | below |
 | 71 | Large Oracle Bundles Are Opt-In (`#552`) | In force | below |
 | 72 | Every Test File Is Listed in `test_taxonomy.toml` with Enforced Provenance and Checked Routine Maps (`#563`) | In force; routine claims amended by decision 80 | below |
-| 73 | Train Campaigns Run on GitHub Actions at 3,000 s per Case, with Step Counts Enforced (`#546`, `#576`, `#598`) | In force; merge gate replaced by decision 81 | below |
+| 73 | Train Campaigns Run on GitHub Actions at 3,000 s per Case, with Step Counts Enforced (`#546`, `#576`, `#598`) | In force; merge gate replaced by decision 81, per-case budget by decision 90 | below |
 | 75 | Harness Expectations Are Checked Against MESA's Own Output; a Hook Terminate Without a Code Is Named by Its Hook (`#604`) | In force; second bullet amended by decision 77 | below |
 | 76 | A Case That Takes Zero Steps and Writes a Result File Is Judged on That File (`#606`) | In force | below |
 | 77 | Python Star Extras Custom Termination Codes Use Upstream `t_xtra1..t_xtra9` Slots (`#579`) | In force | below |
@@ -103,6 +103,9 @@ Scope and the `v0.1.0` definition are in [`SCOPE.md`](SCOPE.md). Work is tracked
 | 87 | A Python `extras_finish_step` Requests `star_remove_surface_at_cell_k` Through Its Result, and the Adapter Runs It Before the History Row (`#231`, `#153`) | In force | below |
 | 88 | `other_screening` and `other_kap_get` Are Per-Cell Hooks on the Star; a Hook That Is Not Parallel-Safe Runs Cell by Cell, and Extras Runs Release the GIL (`#161`) | In force | below |
 | 89 | RSP's Linear Analysis Uses a Reference LAPACK 3.12.0 `DGEEV` Transcription in `flexmesa-mtx`; RSP Rebuilds Through `eval_lina` Continue the Random-Number Sequence (`#807`, `#814`) | In force | below |
+| 90 | The Campaign Bounds Each Case by a Step Cap, Packs Shards by MESA Wall Time, Reports Unmeasured Cases as Untested and Retries Setup Failures Once | In force; amends decisions 57, 58 and 73 | below |
+| 91 | Each MESA Reference Run's `testhub.yml` Is Committed Beside Its Reference History, with a Generated Counter Table | In force | below |
+| 92 | `case_timings.toml` Records Each Measurement's Machine, Threads and Upstream Position, and Flags Strong Rank Departures | In force | below |
 
 ## Pre-audit decisions still in force
 
@@ -1198,3 +1201,39 @@ The text of these four entries predates the audit of 2026-11-16. The decisions s
   - *Porting the blocked `DGEHRD` reduction (`DLAHR2`) too*: not reached with `LWORK = 4N`; it returns `UnportedPath`.
   - *Changing `do_rsp_build_model`'s signature*: twelve callers start a fresh star; a separate entry point that takes the generator keeps them as they are.
   - *Writing the generator back only after a successful build*: a failed build's draws would be replayed by the next build, which upstream does not do.
+
+## DECISIONS #90: The Campaign Bounds Each Case by a Step Cap, Packs Shards by MESA Wall Time, Reports Unmeasured Cases as Untested and Retries Setup Failures Once
+
+- **Date**: 2026-11-29 (project lead)
+- **Decision**:
+  1. **Step cap instead of wall-clock budgets.** `campaign.yml` runs `harness run --step-cap-factor 1.5`. The steps of the history a case is writing are its newest model number minus its first plus one, so a stage loaded at a high model number counts only its own steps (`12M_pre_ms_to_core_collapse` with optional stages skipped starts its last stage from the shipped `standard_lgTmax.mod`, and MESA ends it at model 2,916 after 325 steps). A case stops once that count exceeds `ceil(1.5 x S)`, with `S` MESA's steps over the whole case from its `testhub.yml` (decision 91); the running stage is not known, so the case total is used, which is never stricter than a per-stage cap. The verdict is `fail (step overrun)`, an undeclared failure unless the case is a declared gap. Against the baseline an overrun, like an early stop (decision 69), is compared as a prefix: it regresses when the baseline row was within the manifest tolerances, or when the rows it has diverge earlier than the baseline's. A case without a MESA reference runs as a smoke of at most 1,800 s (`no reference yet`); the zero-step artifact case `star/rsp_check_2nd_crossing` keeps `--timeout-sec 3000`. The only other wall limit is the 330-minute job: each shard computes its own `--deadline-sec` from its setup time (kept per shard, not compared across shards), a case running at the deadline is `inconclusive (timeout)`, one not started is `untested`, and a diagnostic rerun gets only the time left. The canary and `case-run.yml` keep `case_budgets.toml` until a follow-up.
+  2. **Shard packing.** Without `--case-budgets`, `--shard I/N` packs by MESA's wall time (`case_timings.toml`): a case over 3,600 s gets a shard of its own (three today), and the rest are packed longest first onto the remaining shards, each onto the lightest so far. A smoke-only case is weighted by its smoke limit, so it never takes a shard of its own.
+  3. **Missing shards.** Every shard report records the whole shard plan. `harness merge` reports the cases of a shard that sent no report, and any case a shard did not start, as `untested`: neither a pass nor a failure. The gate judges the measured cases, the case table names the untested ones, and the baseline candidate gives them `untested` rows that `merge_baseline_candidate.py` replaces with their committed rows.
+  4. **Setup retry.** A shard whose first attempt uploaded no cases-started marker failed before its first case (checkout, action download, toolchain, data or build) and is run once more as attempt 2; a shard with the marker is never retried. A second failure leaves its cases untested. The retried shards are listed in the run summary.
+- **Why**: a wall-clock budget made the outcome depend on runner speed, so cases came back `inconclusive (timeout)` and the budgets needed a generated table that moved with every engine change. A run that has taken half again as many steps as MESA cannot pass under decision 70, so stopping it is a measurement, not a cut-off. MESA's wall time is a fixed property of the case, unlike FlexMESA's. One failed runner used to fail the whole campaign although strict results do not depend on the shard.
+- **Supersedes**: the 3,000 s per-case budget of decision 73's first bullet and the campaign part of decision 57 (local campaigns keep 600 s); decision 58's round-robin dealing and its rule that a missing shard fails the gate. The generated per-case budgets (`#640`) had no decision entry.
+- **Alternatives Rejected**:
+  - *A cap on the raw model number*: a stage loaded at a high model number would get a cap several times MESA's step count. *A per-stage cap*: needs the stage of a running case, which a run that writes several histories does not expose.
+  - *A full run for cases without a reference*: up to 285 minutes a night on a case that cannot pass.
+  - *Packing in `do1_test_source` order*: that file lists 12 slow `star` cases and then the rest alphabetically, so it is not a longest-first order.
+  - *Step-level retry of the setup steps*: cannot cover an action download that fails in the job's set-up phase. *Re-running failed jobs through the API*: also re-runs shards that failed after their cases started.
+  - *Failing the campaign on a missing shard*: hides the measured cases behind one runner failure.
+
+## DECISIONS #91: Each MESA Reference Run's `testhub.yml` Is Committed Beside Its Reference History, with a Generated Counter Table
+
+- **Date**: 2026-11-29 (project lead)
+- **Decision**: the `testhub.yml` that each stored MESA `26.4.1` reference run wrote is committed verbatim as `benchmarks/history_harness/reference_histories/<suite>/<case>.testhub.yml` (106 files, 424 KB; they hold no paths or host names). `scripts/mesa_reference/extract_testhub.py` turns them into `benchmarks/history_harness/mesa_testhub_26_4_1.json`, one entry per counter block with the inlist name, `model_number`, `num_retries`, `steps`, `retries`, `redos`, `solver_calls_made`, `solver_calls_failed`, `solver_iterations` and the case's extra testhub values, and `--check` runs in CI. A block that MESA wrote several times under one inlist line (a multi-star run's trailing copy, one block per astero search track) is recorded as written and not summed. A test checks that the model numbers agree with `mesa_stage_steps.json` except in three explained cases.
+- **Why**: the counters are MESA's own record of each inlist's work (written by `star/job/test_suite_extras.inc:16-57` and `binary/job/binary_test_suite_extras.inc:16-81`), the reference against which FlexMESA's step, retry, redo and solver counts are compared. The `mesa-histories` bundle does not contain them.
+- **Alternatives Rejected**:
+  - *Adding them to the `mesa-histories` bundle as a `v3`*: needs a new release asset and a data download for a 424 KB set of text files that CI reads.
+  - *Case totals*: astero search runs do not reset every counter between tracks and a multi-star run repeats its last block, so a sum would be wrong for those cases.
+  - *Fields in `case_manifest.toml`*: the manifest is hand-edited and governed by decision 20; the counters are generated.
+
+## DECISIONS #92: `case_timings.toml` Records Each Measurement's Machine, Threads and Upstream Position, and Flags Strong Rank Departures
+
+- **Date**: 2026-11-29 (project lead)
+- **Decision**: `benchmarks/history_harness/case_timings.toml` is written by `scripts/audit/case_timings.py` (moved from `case_budgets.py --collect`). Each row adds `do1_position` (from `order_in_suite`) and names its two measurements, each a `[[measurements]]` entry with its machine or runner, `OMP_NUM_THREADS` and cases run at once (hosted runner, 4 threads, 2 at once; MESA reference machine, 4 threads, 3 at once). A generated `[[departures]]` list, checked in CI, flags a `star` case whose wall-time rank `r` in its suite departs strongly from upstream's slow head of `S = 12` cases (`star/test_suite/do1_test_source:5-18`): in the head with `r > 2S`, or outside it with `r <= S/2`. A cut-off or failed run's time is only a lower bound and is used only for the second flag. `binary` and `astero` have no slow head, so none of their cases is flagged.
+- **Why**: a factor of two in rank is symmetric in log-rank and leaves ranks between `S/2` and `2S` unflagged, where ordinary machine-to-machine spread would move cases across the head's edge. The flags point at cases whose cost differs from what upstream expects, by MESA itself on our machine or by FlexMESA.
+- **Alternatives Rejected**:
+  - *Comparing full rankings with a rank correlation*: gives one number per suite, not a list of cases to look at.
+  - *A ratio of FlexMESA to MESA wall time*: measures FlexMESA's speed, not departure from upstream's order; the table keeps both times for that.

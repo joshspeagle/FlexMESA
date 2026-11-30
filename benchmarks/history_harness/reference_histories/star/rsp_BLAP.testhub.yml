@@ -1,0 +1,12 @@
+    - inlist: inlist_rsp_BLAP_header
+      runtime_minutes:   1.14
+      model_number:         7318
+      star_age:     1.7032084381451663E-03
+      num_retries:            0
+      log_rel_run_E_err:        -5.7194864401345358
+      steps:         7318
+      retries:            0
+      redos:            0
+      solver_calls_made:         7318
+      solver_calls_failed:            0
+      solver_iterations:        21948

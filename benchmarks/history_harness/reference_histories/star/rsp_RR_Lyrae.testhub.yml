@@ -1,0 +1,12 @@
+    - inlist: inlist_rsp_RR_Lyrae_header
+      runtime_minutes:   1.19
+      model_number:         7220
+      star_age:     2.1564353322113899E-02
+      num_retries:            0
+      log_rel_run_E_err:        -8.1842527600428294
+      steps:         7220
+      retries:            0
+      redos:            0
+      solver_calls_made:         7220
+      solver_calls_failed:            0
+      solver_iterations:        21016

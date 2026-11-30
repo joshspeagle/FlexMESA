@@ -1,0 +1,12 @@
+    - inlist: inlist_accreted_material_j_header
+      runtime_minutes:   2.73
+      model_number:          452
+      star_age:     5.0007465445765474E+03
+      num_retries:            0
+      log_rel_run_E_err:        -9.5233733623574626
+      steps:          452
+      retries:            0
+      redos:            0
+      solver_calls_made:          452
+      solver_calls_failed:            0
+      solver_iterations:         1815

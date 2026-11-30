@@ -1,0 +1,16 @@
+    - inlist: inlist_example_astero_header
+      runtime_minutes:   8.21
+      model_number:          737
+      star_age:     4.7953343653668537E+09
+      num_retries:            0
+      log_rel_run_E_err:        -8.3987323563850413
+      steps:         1102
+      retries:            0
+      redos:            0
+      solver_calls_made:         1102
+      solver_calls_failed:            0
+      solver_iterations:         7067
+      extra_testhub_names:
+            - 'chi2'
+      extra_testhub_vals:
+            -     2.8004883039453650E+00

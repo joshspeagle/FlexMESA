@@ -1,0 +1,23 @@
+    - inlist: inlist_fast_from_file_header
+      runtime_minutes:   1.68
+      model_number:          508
+      star_age:     1.1791164715697277E+09
+      num_retries:            0
+      log_rel_run_E_err:       -10.0687090677595510
+      steps:          627
+      retries:            0
+      redos:            0
+      solver_calls_made:          627
+      solver_calls_failed:            0
+      solver_iterations:         2844
+      runtime_minutes:   1.69
+      model_number:          508
+      star_age:     1.1791164715697277E+09
+      num_retries:            0
+      log_rel_run_E_err:       -10.0687090677595510
+      steps:         1254
+      retries:            0
+      redos:            0
+      solver_calls_made:          627
+      solver_calls_failed:            0
+      solver_iterations:         2844

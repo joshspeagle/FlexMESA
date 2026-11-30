@@ -1,0 +1,12 @@
+    - inlist: inlist_astero_gyre_header
+      runtime_minutes:   5.17
+      model_number:          465
+      star_age:     4.2777030086888428E+09
+      num_retries:            0
+      log_rel_run_E_err:        -9.6712588357520453
+      steps:          468
+      retries:            0
+      redos:            0
+      solver_calls_made:          468
+      solver_calls_failed:            0
+      solver_iterations:         4524

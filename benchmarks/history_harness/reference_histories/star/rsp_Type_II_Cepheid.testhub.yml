@@ -1,0 +1,12 @@
+    - inlist: inlist_rsp_Type_II_Cepheid_header
+      runtime_minutes:   3.34
+      model_number:        14683
+      star_age:     5.0482972240958865E-02
+      num_retries:            0
+      log_rel_run_E_err:        -4.8522434865344639
+      steps:        14683
+      retries:            0
+      redos:            0
+      solver_calls_made:        14683
+      solver_calls_failed:            0
+      solver_iterations:        53654

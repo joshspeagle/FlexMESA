@@ -1,0 +1,12 @@
+    - inlist: inlist_wd_cool_0.6M_header
+      runtime_minutes:   4.24
+      model_number:          219
+      star_age:     9.8058741856574173E+09
+      num_retries:            3
+      log_rel_run_E_err:        -3.9117662484002449
+      steps:          219
+      retries:            3
+      redos:            0
+      solver_calls_made:          222
+      solver_calls_failed:            3
+      solver_iterations:         1236

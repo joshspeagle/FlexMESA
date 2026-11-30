@@ -1,0 +1,12 @@
+    - inlist: inlist_wd_diff_header
+      runtime_minutes:   2.19
+      model_number:         1559
+      star_age:     1.2489457649982822E+09
+      num_retries:            2
+      log_rel_run_E_err:        -5.9474151876005985
+      steps:          153
+      retries:            2
+      redos:            0
+      solver_calls_made:          155
+      solver_calls_failed:            2
+      solver_iterations:          866

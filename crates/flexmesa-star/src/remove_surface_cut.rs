@@ -228,6 +228,15 @@ pub fn do_relax_to_star_cut(
     new.aux.remesh_omega_storage =
         std::mem::take(&mut model.aux.remesh_omega_storage);
     new.aux.remesh_omega_storage.mark_fresh_load(0, new.nz);
+    // `s% gradT_excess_alpha` and `s% gradT_excess_alpha_old` are set to 0
+    // only when the star is allocated (`star/private/init.f90:701-702`, in
+    // `set_starting_star_data` from `alloc_star_data`), so they keep the
+    // values of the last step before the cut; the first relax step's
+    // `set_vars_if_needed` reads the old alpha before `set_gradT_excess_alpha`
+    // sets a new one (`star/private/evolve.f90:1769, 1791`).
+    new.aux.mixing.gradt_excess_alpha = model.aux.mixing.gradt_excess_alpha;
+    new.aux.mixing.gradt_excess_alpha_old =
+        model.aux.mixing.gradt_excess_alpha_old;
     new.eos_config = model.eos_config;
     new.kap_config = model.kap_config.clone();
     new.star_age_old = model.star_age_old;
@@ -415,6 +424,65 @@ mod tests {
         assert_eq!(model.generations, 1);
         assert!(model.aux.need_to_setvars);
         assert!(model.aux.relax_entropy.is_none());
+    }
+
+    /// Records `(gradT_excess_alpha, gradT_excess_alpha_old)` at the first
+    /// `other_alpha_mlt` call, then stops the cut.
+    struct RecordGradtExcessAlpha(std::sync::Mutex<Option<(f64, f64)>>);
+
+    impl crate::hydro_state::StarModelHook for RecordGradtExcessAlpha {
+        fn apply(&self, model: &mut StarModel) -> Result<(), StarError> {
+            let mut seen = self.0.lock().expect("recorder lock");
+            seen.get_or_insert((
+                model.aux.mixing.gradt_excess_alpha,
+                model.aux.mixing.gradt_excess_alpha_old,
+            ));
+            Err(StarError::InvalidInput(String::from("recorded")))
+        }
+    }
+
+    struct AlphaRecorderExtras(crate::hydro_state::StarModelHookHandle);
+
+    impl crate::inlist_runner::StarExtras for AlphaRecorderExtras {
+        fn other_alpha_mlt_handle(
+            &self,
+        ) -> Option<crate::hydro_state::StarModelHookHandle> {
+            Some(self.0.clone())
+        }
+    }
+
+    /// `gradT_excess_alpha` and `gradT_excess_alpha_old` are zeroed only
+    /// when the star is allocated (`star/private/init.f90:701-702`), so the
+    /// first `set_vars` on the model inside the cut sees the values from
+    /// before the cut.
+    #[test]
+    fn cut_carries_gradt_excess_alpha_into_the_first_set_vars_after_the_load() {
+        let mut model = graded_zams_model();
+        prepare_new_model_for_relax(&mut model, &mut DefaultStarExtras)
+            .expect("prepare");
+        model.aux.mixing.gradt_excess_alpha = 0.375;
+        model.aux.mixing.gradt_excess_alpha_old = 0.25;
+        model.controls.use_other_alpha_mlt = true;
+        let recorder = std::sync::Arc::new(RecordGradtExcessAlpha(
+            std::sync::Mutex::new(None),
+        ));
+        let mut extras = AlphaRecorderExtras(
+            crate::hydro_state::StarModelHookHandle(recorder.clone()),
+        );
+        let err = do_relax_to_star_cut(
+            &mut model,
+            300,
+            false,
+            false,
+            false,
+            None,
+            &mut extras,
+        )
+        .expect_err("the recorder stops the cut");
+        assert!(err.to_string().contains("recorded"), "{err}");
+        let seen = recorder.0.lock().expect("recorder lock").expect("called");
+        assert_eq!(seen.0.to_bits(), 0.375_f64.to_bits());
+        assert_eq!(seen.1.to_bits(), 0.25_f64.to_bits());
     }
 
     /// `entropy(:) = s% entropy(k_remove:nz)*avo*kerg` with `s% entropy =

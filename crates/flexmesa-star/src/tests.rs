@@ -111,6 +111,9 @@ fn test_set_hydro_vars_on_4msun_zams_model_populates_convective_core() {
     assert!(model.peos[k_center] > 1.0e16);
     assert!(model.t[k_center] > 2.0e7);
     assert!(model.eps_nuc[k_center] > 100.0);
+    // `set_vars` does not evaluate the surface BC; the equations do
+    // (`star/private/hydro_eqns.f90:838`).
+    crate::hydro_brunt_surf::eval_surf_bc(&mut model).expect("surface BC");
     assert!(model.teff > 1.0e4 && model.teff < 2.5e4);
     assert!(model.ln_peos_surf_ad.val.is_finite());
     assert!(model.ln_t_surf_ad.val.is_finite());
@@ -522,6 +525,9 @@ fn test_default_star_controls_zbase_sentinel_and_wind_surface_z_fallback() {
     }
     m_lowz.finish_init_model().expect("finish_init_model");
     set_hydro_vars(&mut m_lowz, true, true).expect("Type 1 hydro_vars");
+    // `finish_load_model` ends in `do_report`, whose `set_phot_info` sets
+    // `Teff` (`star/private/report.f90:327`); `set_vars` does not.
+    crate::report_utils::set_phot_info(&mut m_lowz);
     let mut m_solarz = m_lowz.clone();
     m_solarz.kap_config.zbase = 0.02;
 
@@ -654,6 +660,41 @@ fn test_verify_photo_restart_parity_succeeds_after_max_age_termination() {
     let (s1, s2) = verify_photo_restart_parity(&at_max_secs, 1)
         .expect("photo restart parity must succeed at max_age_in_seconds");
     assert_eq!(s1, s2);
+}
+
+/// `prepare_for_new_step` calls `set_phot_info` after `set_vars_if_needed`
+/// (`star/private/evolve.f90:1891-1893`), and `new_generation` then stores
+/// that `Teff` as `Teff_old` (`star/private/evolve_support.f90:94`), which
+/// the `delta_lgTeff` and `delta_HR` timestep limits read
+/// (`star/private/timestep.f90:1270-1271, 1998-2000`). `set_vars` does not
+/// set `Teff`, so a stale value before the step must not reach `Teff_old`.
+#[test]
+fn test_teff_old_is_the_prepare_for_new_step_photosphere_teff() {
+    let controls = StarControls {
+        initial_mass: 1.0,
+        initial_z: 0.02,
+        zbase: 0.02,
+        ..StarControls::default()
+    };
+    let mut model = load_zams_model(controls, StarJobControls::default())
+        .expect("1 Msun ZAMS");
+    set_hydro_vars(&mut model, false, false).expect("init hydro");
+    star_evolve_step(&mut model, false, false, true).expect("first step");
+    // `L(1)` and `r(1)` do not change before `new_generation` without a
+    // remesh, and `tau_factor = 1` puts the photosphere at the surface.
+    assert!(model.controls.tau_factor >= 1.0);
+    let expected =
+        crate::report_utils::eval_photosphere_info(&model).black_body_t;
+    model.teff = -1.0;
+    let rep =
+        star_evolve_step(&mut model, false, false, true).expect("second step");
+    assert!(rep.converged);
+    assert_eq!(
+        model.aux.step_hist.teff_old.to_bits(),
+        expected.to_bits(),
+        "Teff_old {} vs prepare_for_new_step Teff {expected}",
+        model.aux.step_hist.teff_old
+    );
 }
 
 /// With `okay_to_remesh` and not the first model of the run, upstream calls

@@ -66,6 +66,10 @@ print(
 
 ::: flexmesa.testing.case_manifest
 
+Cases whose upstream starting model MESA `26.4.1` itself cannot complete from (`DECISIONS #93`) declare a replacement in `[[cases.regenerated_inputs]]`; the harness stages a copy of the case directory with that model in place and refuses a missing file or a SHA-256 mismatch:
+
+::: flexmesa.testing.regenerated_inputs
+
 ::: flexmesa.testing.history_compare
 
 ::: flexmesa.testing.harness_runner

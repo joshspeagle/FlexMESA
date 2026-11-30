@@ -592,7 +592,8 @@ static PULSE_TAP_EVAL: AtomicUsize = AtomicUsize::new(0);
 /// `adipls` changes). Floating-point values are the lower-case hexadecimal of
 /// their binary64 bits, as in MESA's `*_bits` columns. The tap only reads the
 /// results: it changes no value, branch or order of arithmetic, and a write
-/// error is ignored.
+/// error is ignored (a lost row shows as a one-sided call in the comparison).
+/// The evaluation counter is process-wide, so one run per process.
 fn pulse_tap_write(model_number: usize, stored: bool, modes: &[OscResult]) {
     let Some(dir) = std::env::var_os("FLEXMESA_PULSE_TAP") else {
         return;

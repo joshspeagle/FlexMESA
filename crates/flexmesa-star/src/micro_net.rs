@@ -302,8 +302,7 @@ fn do_net_inner(
     let use_suzuki = model.job.use_suzuki_weak_rates;
     let weak_rate_factor = model.controls.weak_rate_factor;
     let max_abs_eps_nuc = model.controls.max_abs_eps_nuc;
-    let other_screening =
-        crate::other_micro_hooks::other_screening_for(model)?;
+    let other_screening = crate::other_micro_hooks::other_screening_for(model);
     let screening = crate::other_micro_hooks::screening(
         model.controls.screening_mode,
         other_screening.as_ref(),

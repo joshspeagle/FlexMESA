@@ -1247,6 +1247,67 @@ mod tests {
         assert!(model.teff > 0.0);
     }
 
+    /// `PT_eqns_surf` runs after the cell equations and only when all of them
+    /// succeeded (`star/private/hydro_eqns.f90:279-285`): a failing cell
+    /// equation returns its own error, and the atmosphere does not run, so
+    /// `tau_base`, `tau_factor`, `Teff` and the surface P/T keep their values.
+    #[test]
+    fn failing_cell_equation_returns_its_error_before_the_atmosphere_runs() {
+        let mut model = load_1m_zams_with_hydro();
+        model.dt = 1.0;
+        model.controls.atm_option = AtmOption::IrradiatedGrey;
+        model.controls.atm_irradiated_opacity = AtmIrradiatedOpacity::Fixed;
+        model.controls.atm_irradiated_t_eq = 1000.0;
+        model.controls.atm_irradiated_kap_v = 4.0e-3;
+        model.controls.atm_irradiated_kap_v_div_kap_th = 0.0;
+        model.controls.atm_irradiated_p_surf = 1.0e6;
+        model.controls.atm_irradiated_errtol = 1.0e-9;
+        model.controls.atm_irradiated_max_iters = 50;
+        model.save_start_values().expect("save_start_values");
+        crate::evolve_support::record_start_of_step_energy_integrals(
+            &mut model,
+        );
+        let sentinel = crate::model::SurfPt {
+            ln_t: -3.0,
+            ln_p: -5.0,
+            ..crate::model::SurfPt::default()
+        };
+        model.tau_base = 10.0;
+        model.teff = -1.0;
+        model.surf_pt = sentinel;
+        let tau_factor = model.controls.tau_factor;
+        let nz = model.nz;
+        let dm_center = model.dm[nz - 1];
+        // `rp13 + dr3 <= 0` in the innermost density equation.
+        model.dm[nz - 1] = -dm_center;
+
+        let mut sys = crate::hydro_eqns::HenyeySystem::new(0, 0, Vec::new());
+        let err = crate::hydro_eqns::assemble_henyey_system(
+            &mut model, false, &mut sys,
+        )
+        .expect_err("the innermost density equation fails");
+        assert!(
+            err.to_string().contains(&format!(
+                "non-positive inner volume at zone {}",
+                nz - 1
+            )),
+            "{err}"
+        );
+        assert_eq!(model.tau_base.to_bits(), 10.0_f64.to_bits());
+        assert_eq!(model.controls.tau_factor.to_bits(), tau_factor.to_bits());
+        assert_eq!(model.teff.to_bits(), (-1.0_f64).to_bits());
+        assert_eq!(model.surf_pt, sentinel);
+
+        // With the cell equations passing, the same assembly runs the
+        // atmosphere, which resets `tau_base` (`atm_support.f90:201-204`).
+        model.dm[nz - 1] = dm_center;
+        crate::hydro_eqns::assemble_henyey_system(&mut model, false, &mut sys)
+            .expect("assembly");
+        assert_eq!(model.tau_base.to_bits(), (2.0_f64 / 3.0).to_bits());
+        assert_ne!(model.surf_pt, sentinel);
+        assert!(model.teff > 0.0);
+    }
+
     /// The atmosphere's density guess takes the cell value `s% abar(1)`
     /// (`star/private/atm_support.f90:1211-1213`), while its opacity takes
     /// the `zbar` of the current `xa(:,1)`, which `kap_get` recomputes

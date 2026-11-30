@@ -900,21 +900,13 @@ pub fn assemble_henyey_system(
 
     check_unported_eval_equ_switches(model)?;
     crate::hydro_energy::capture_pvsc_start(model);
-    // `PT_eqns_surf` calls `get_PT_bc_ad`, which calls
-    // `set_Teff_info_for_eqns` and so `get_surf_PT` on every evaluation of
-    // the equations (`star/private/hydro_eqns.f90:770, 838`), with the
-    // current `xa`, `opacity`, `L` and `r`. Values cached from the last
-    // `set_vars` miss changes made after it, such as `relax_composition`'s
-    // `adjust_model` (`star/private/relax.f90:4064-4066, 434-511`).
-    crate::hydro_brunt_surf::eval_surf_bc(model)?;
-    do_surf_bc_eqns(model, sys)?;
 
     model.aux.ergs_error.resize(nz, 0.0);
     let mut tot_e_equ_err = 0.0_f64;
     for k in 0..nz {
         do1_density_eqn(model, k, sys)?;
         // Row `0` of the momentum equation is the surface boundary
-        // condition written by `do_surf_bc_eqns`
+        // condition written by `do_surf_bc_eqns` after this loop
         // (`star/private/hydro_eqns.f90:176`: `if (k > 1)`).
         if k > 0 {
             if model.controls.u_flag {
@@ -955,6 +947,20 @@ pub fn assemble_henyey_system(
     if model.controls.rsp2_flag {
         crate::rsp2_ad::eval_and_save_rsp2_eqns(model, sys);
     }
+    // `PT_eqns_surf` runs after the cell loop, only when every cell equation
+    // succeeded and the surface cell is in the evaluated range
+    // (`star/private/hydro_eqns.f90:279-285`: `ierr == 0 .and. nzlo == 1`);
+    // a cell error returns above, and this assembly always covers every
+    // cell. Its `get_PT_bc_ad` calls `set_Teff_info_for_eqns` and so
+    // `get_surf_PT` on every evaluation of the equations (`:770, 838`), with
+    // the current `xa`, `opacity`, `L` and `r`. Values cached from the last
+    // `set_vars` miss changes made after it, such as `relax_composition`'s
+    // `adjust_model` (`star/private/relax.f90:4064-4066, 434-511`). The cell
+    // equations read none of the values it writes, and it writes rows the
+    // cell equations do not, so the order changes nothing on a successful
+    // evaluation.
+    crate::hydro_brunt_surf::eval_surf_bc(model)?;
+    do_surf_bc_eqns(model, sys)?;
     Ok(())
 }
 

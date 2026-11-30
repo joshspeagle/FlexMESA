@@ -581,15 +581,24 @@
       "testhub_sha256": "e75cef432807490e9e7ef990f2143a90374f4c596ebca4b7a086be5fa1f0b69a"
     },
     "star/1.4M_ms_op_mono": {
-      "complete": false,
+      "complete": true,
       "inlists": [
         {
           "block": 1,
-          "complete": false,
-          "inlist": "inlist_1.4M_ms_op_mono_header"
+          "complete": true,
+          "extra_testhub": {},
+          "inlist": "inlist_1.4M_ms_op_mono_header",
+          "model_number": 10,
+          "num_retries": 0,
+          "redos": 0,
+          "retries": 0,
+          "solver_calls_failed": 0,
+          "solver_calls_made": 10,
+          "solver_iterations": 100,
+          "steps": 10
         }
       ],
-      "testhub_sha256": "b285797ac1eef3095f11e2f347144db30b0d146cbf49670cc80312e37aa0e26a"
+      "testhub_sha256": "9b239170e6a9176304a82c2ba2a14ab45d2e9cf2897051b1d8451ae155486afd"
     },
     "star/1.5M_with_diffusion": {
       "complete": true,
@@ -1925,15 +1934,24 @@
       "testhub_sha256": "6f186a2b0b00be4840a7b1b9e02898d9d89ac8a95a6838cb72ec0b59846b5639"
     },
     "star/make_pre_ccsn_13bvn": {
-      "complete": false,
+      "complete": true,
       "inlists": [
         {
           "block": 1,
-          "complete": false,
-          "inlist": "inlist_to_cc_header"
+          "complete": true,
+          "extra_testhub": {},
+          "inlist": "inlist_to_cc_header",
+          "model_number": 3920,
+          "num_retries": 88,
+          "redos": 0,
+          "retries": 88,
+          "solver_calls_failed": 88,
+          "solver_calls_made": 501,
+          "solver_iterations": 5394,
+          "steps": 413
         }
       ],
-      "testhub_sha256": "1d0303a56c8f5313b3729abe7c6f9791781c3cf18dec4484f97dcf526a095243"
+      "testhub_sha256": "b088a1203aa8959d8a3a12085e6ae3dfcb7fc252d0f134fb16847cf25bf5e738"
     },
     "star/make_sdb": {
       "complete": true,
@@ -2152,15 +2170,24 @@
       "testhub_sha256": "6df12785af5638b446fdf3da897d16ccc914a6763676d390f81a553a26010531"
     },
     "star/radiative_levitation": {
-      "complete": false,
+      "complete": true,
       "inlists": [
         {
           "block": 1,
-          "complete": false,
-          "inlist": "inlist_radiative_levitation_header"
+          "complete": true,
+          "extra_testhub": {},
+          "inlist": "inlist_radiative_levitation_header",
+          "model_number": 89,
+          "num_retries": 16,
+          "redos": 0,
+          "retries": 16,
+          "solver_calls_failed": 16,
+          "solver_calls_made": 105,
+          "solver_iterations": 946,
+          "steps": 89
         }
       ],
-      "testhub_sha256": "f08e32673d6c66dfba4de17b7c326af290b492433dac318e723ea5938ed1e802"
+      "testhub_sha256": "15e1daf5d6b39f8e1cc044b97517b35857d8c2c0c53b906ab9f033441031faf9"
     },
     "star/relax_composition_j_entropy": {
       "complete": true,

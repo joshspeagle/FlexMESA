@@ -58,7 +58,7 @@ def test_case_manifest_covers_all_106_mesa_26_4_1_cases_and_known_gaps() -> (
         if c.reference_status == "mesa_26_4_1_artifact"
     )
     n_26 = sum(1 for c in manifest.cases if c.reference_status == "mesa_26_4_1")
-    assert (n_26, n_art, n_interim, n_none) == (102, 1, 0, 3)
+    assert (n_26, n_art, n_interim, n_none) == (105, 1, 0, 0)
 
     by_key = manifest.by_key()
     assert (

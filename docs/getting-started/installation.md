@@ -126,7 +126,7 @@ flexmesa data status
 flexmesa data clean-cache
 ```
 
-  To also download the `SHA-256`-verified MESA release `26.4.1` `test_output` fixtures, Fortran source, `test_suite` inputs (`mesa-test-inputs-v2`), exact IEEE-754 hexadecimal module test outputs (`mesa-module-hex-v1`), stored reference trajectories (`mesa-histories-v2`), solver step dumps for `flexmesa trace --compare` (`mesa-stepdumps-v2`), the history of every search track of the `astero` search cases (`mesa-astero-tracks-v1`), and MESA's star state and pulsation files at `export_pulse_data` calls (`mesa-pulse-export-v1`) into `~/.cache/flexmesa/`, pass `--include-test-inputs`:
+  To also download the `SHA-256`-verified MESA release `26.4.1` `test_output` fixtures, Fortran source, `test_suite` inputs (`mesa-test-inputs-v2`), exact IEEE-754 hexadecimal module test outputs (`mesa-module-hex-v1`), stored reference trajectories (`mesa-histories-v3`), solver step dumps for `flexmesa trace --compare` (`mesa-stepdumps-v2`), the history of every search track of the `astero` search cases (`mesa-astero-tracks-v1`), and MESA's star state and pulsation files at `export_pulse_data` calls (`mesa-pulse-export-v1`) into `~/.cache/flexmesa/`, pass `--include-test-inputs`:
 
 ```bash
 flexmesa data fetch --include-test-inputs
@@ -144,6 +144,13 @@ flexmesa data fetch --include-test-inputs
   ```bash
   flexmesa data fetch --bundle mesa_stepdump_windows
   flexmesa data verify --bundle mesa_stepdump_windows
+  ```
+
+  The full-chain MESA `26.4.1` run of `star/make_pre_ccsn_13bvn` that produced the case's regenerated part-6 starting model (`mesa-13bvn-full-chain-v1`: all six parts, 4 MB compressed and 31 MB unpacked; `DECISIONS #93`) is provenance only and opt-in in the same way; the harness reads the committed model:
+
+  ```bash
+  flexmesa data fetch --bundle mesa_13bvn_full_chain
+  flexmesa data verify --bundle mesa_13bvn_full_chain
   ```
 
   `--bundle` is repeatable and replaces the default selection; an unknown name is an error. `flexmesa data status` lists the bundle as optional and reports whether it is present.

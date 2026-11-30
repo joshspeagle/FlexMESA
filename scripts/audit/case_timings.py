@@ -81,7 +81,7 @@ FLEX_MEASUREMENT = {
     "source": "shard reports of campaign run {run} (campaign.yml)",
 }
 #: The MESA measurement: the stored MESA 26.4.1 reference campaign.
-MESA_MEASUREMENT = {
+MESA_MEASUREMENT: dict[str, Any] = {
     "id": "mesa-26.4.1-reference",
     "kind": "mesa",
     "machine": (
@@ -94,6 +94,25 @@ MESA_MEASUREMENT = {
         "case_result.json (wall_seconds, total_steps_all_stages, "
         "order_in_suite) of each stored run of the mesa-histories bundle"
     ),
+}
+#: The MESA runs that ``mesa-histories-v3`` added to the reference campaign
+#: (``case_result.json`` records ``omp_num_threads = 2``): same build and
+#: machine, at most two MESA runs at once.
+MESA_MEASUREMENT_V3 = dict(
+    MESA_MEASUREMENT,
+    id="mesa-26.4.1-reference-v3",
+    threads=2,
+    cases_at_once=2,
+    source=(
+        "case_result.json (wall_seconds, total_steps_all_stages, "
+        "order_in_suite) of each stored run that mesa-histories-v3 added "
+        "to the mesa-histories bundle (omp_num_threads = 2)"
+    ),
+)
+#: MESA measurements by the run's ``OMP_NUM_THREADS``; a ``case_result.json``
+#: without ``omp_num_threads`` is from the reference campaign (4 threads).
+MESA_MEASUREMENTS_BY_THREADS = {
+    int(m["threads"]): m for m in (MESA_MEASUREMENT, MESA_MEASUREMENT_V3)
 }
 
 _HEADER = """\
@@ -264,23 +283,35 @@ def apply_shards(
 
 
 def apply_mesa_runs(data: dict[str, Any], runs_dir: pathlib.Path) -> None:
-    """Rewrite the ``mesa_*`` columns and ``do1_position`` from MESA runs."""
+    """Rewrite the ``mesa_*`` columns and ``do1_position`` from MESA runs.
+
+    Raises:
+        ValueError: If a run's ``omp_num_threads`` names no MESA measurement.
+    """
+    used: dict[str, dict[str, Any]] = {}
     for row in data["cases"]:
         res = json.loads(
             (
                 runs_dir / row["suite"] / row["case"] / "case_result.json"
             ).read_text(encoding="utf-8")
         )
+        threads = int(res.get("omp_num_threads", MESA_MEASUREMENT["threads"]))
+        measurement = MESA_MEASUREMENTS_BY_THREADS.get(threads)
+        if measurement is None:
+            raise ValueError(
+                f"{_key(row)}: no MESA measurement with {threads} threads"
+            )
+        used[str(measurement["id"])] = measurement
         row.update(
             mesa_status=str(res["status"]),
             mesa_wall_sec=float(res.get("wall_seconds") or 0.0),
             mesa_steps=int(res.get("total_steps_all_stages") or 0),
-            mesa_measurement=MESA_MEASUREMENT["id"],
+            mesa_measurement=measurement["id"],
             do1_position=int(res["order_in_suite"]),
         )
     data["measurements"] = [
         m for m in data["measurements"] if m["kind"] != "mesa"
-    ] + [dict(MESA_MEASUREMENT)]
+    ] + [dict(m) for _, m in sorted(used.items())]
 
 
 def load(text: str) -> dict[str, Any]:

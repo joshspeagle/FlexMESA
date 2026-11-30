@@ -526,12 +526,37 @@ def test_flexmesa_plot_cli_explicit_dir_auto_trace_and_fast_fail(
     rc2 = plot_cli.main(["profile", str(prof), "--out", str(out_prof2)])
     assert rc2 == 0 and out_prof2.is_file()
 
-    # No-reference case rejects before launching tracer
+    # No-reference case rejects before launching tracer. Every manifest
+    # case has a reference since mesa-histories-v3, so a copy of the
+    # manifest takes one case's reference away.
     def _forbid_run(*_args: Any, **_kwargs: Any) -> Any:
         raise AssertionError("must not invoke tracer without reference")
 
+    real = case_manifest.default_manifest_path().read_text(encoding="utf-8")
+    with_ref = (
+        'reference_status = "mesa_26_4_1"\n'
+        'reference_path = "benchmarks/history_harness/reference_histories/'
+        'star/1.4M_ms_op_mono.data"\n'
+    )
+    assert real.count(with_ref) == 1
+    noref_manifest = tmp_path / "case_manifest.toml"
+    noref_manifest.write_text(
+        real.replace(
+            with_ref,
+            'reference_status = "no_reference_yet"\nreference_path = ""\n',
+        ),
+        encoding="utf-8",
+    )
     monkeypatch.setattr(harness_runner, "run_case_with_diagnostic", _forbid_run)
-    rc_noref = cli.main(["plot", "compare", "1.4M_ms_op_mono"])
+    rc_noref = cli.main(
+        [
+            "plot",
+            "compare",
+            "1.4M_ms_op_mono",
+            "--manifest",
+            str(noref_manifest),
+        ]
+    )
     assert rc_noref == 2
     assert "no stored reference_path" in capsys.readouterr().err
     monkeypatch.undo()

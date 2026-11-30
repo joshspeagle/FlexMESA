@@ -658,6 +658,38 @@ pub struct StageRunReport {
     pub final_history: HistoryRow,
     /// Complete sequence of [`HistoryRow`] records across the stage.
     pub history_rows: Vec<HistoryRow>,
+    /// Run counters of the stage's model when the stage ended, or `None`
+    /// when the stage did not run its own evolve loop.
+    pub counters: Option<StageCounters>,
+}
+
+/// Cumulative run counters of a stage's model when the stage ended, read
+/// for comparison with the per-inlist counters MESA writes to `testhub.yml`
+/// (`star/job/test_suite_extras.inc:39-50`). Reporting only: nothing reads
+/// them back into the run.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct StageCounters {
+    /// `num_retries` (`s% num_retries`).
+    pub num_retries: usize,
+    /// Newton iterations of the stage's model (`total_num_solver_iterations`).
+    pub total_num_solver_iterations: usize,
+    /// `solve_henyey_step` calls of the stage's model
+    /// (`total_num_solver_calls`); `None` for an `RSP` stage, whose steps do
+    /// not count solver calls.
+    pub total_num_solver_calls: Option<usize>,
+}
+
+impl StageCounters {
+    /// Reads the counters of `model`.
+    #[must_use]
+    pub fn of_model(model: &StarModel) -> Self {
+        Self {
+            num_retries: model.num_retries,
+            total_num_solver_iterations: model.total_num_solver_iterations,
+            total_num_solver_calls: (!model.controls.rsp_flag)
+                .then_some(model.total_num_solver_calls),
+        }
+    }
 }
 
 /// Telemetry and stage reports returned by a full multi-stage `test_suite` case.
@@ -1232,6 +1264,7 @@ fn run_inlist_stage_with_logs_inner(
             runtime_sec: t0.elapsed().as_secs_f64(),
             final_history,
             history_rows,
+            counters: Some(StageCounters::of_model(model)),
         },
         terminated_by_extras,
     ))
@@ -1520,6 +1553,7 @@ pub fn run_test_suite_case_with_extras(
                             runtime_sec: t0.elapsed().as_secs_f64(),
                             final_history: HistoryRow::default(),
                             history_rows: Vec::new(),
+                            counters: None,
                         });
                         break;
                     }
@@ -1640,4 +1674,36 @@ pub fn run_test_suite_case_with_extras(
         photo_restart_verified,
         assertions_passed,
     })
+}
+
+#[cfg(test)]
+mod stage_counters_tests {
+    use super::StageCounters;
+    use crate::{StarControls, StarJobControls, StarModel};
+
+    #[test]
+    fn test_stage_counters_read_model_totals_and_omit_rsp_solver_calls() {
+        let mut model = StarModel::new(
+            3,
+            vec![1],
+            StarJobControls::default(),
+            StarControls::default(),
+        );
+        model.num_retries = 2;
+        model.total_num_solver_iterations = 17;
+        model.total_num_solver_calls = 5;
+        assert_eq!(
+            StageCounters::of_model(&model),
+            StageCounters {
+                num_retries: 2,
+                total_num_solver_iterations: 17,
+                total_num_solver_calls: Some(5),
+            }
+        );
+        model.controls.rsp_flag = true;
+        assert_eq!(
+            StageCounters::of_model(&model).total_num_solver_calls,
+            None
+        );
+    }
 }

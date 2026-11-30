@@ -33,6 +33,7 @@ pgo-data/
 !crates/**/data/*.bin
 *.mod
 !tests/fixtures/**/*.mod
+!benchmarks/history_harness/regenerated_inputs/**/*.mod
 *.h5
 *.hdf5
 *.safetensors

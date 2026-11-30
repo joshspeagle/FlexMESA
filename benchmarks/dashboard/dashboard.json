@@ -21,8 +21,8 @@
         "verified_total": 5640,
         "pct_ported": 35.6,
         "pct_verified": 4.7,
-        "rust_lines": 119553,
-        "python_jax_lines": 3985
+        "rust_lines": 119950,
+        "python_jax_lines": 4009
       },
       {
         "module": "star_data",
@@ -55,7 +55,7 @@
         "verified_total": 0,
         "pct_ported": 18.7,
         "pct_verified": 0.0,
-        "rust_lines": 15756,
+        "rust_lines": 15762,
         "python_jax_lines": 1244
       },
       {
@@ -72,7 +72,7 @@
         "verified_total": 0,
         "pct_ported": 0.0,
         "pct_verified": 0.0,
-        "rust_lines": 12484,
+        "rust_lines": 12613,
         "python_jax_lines": 1295
       },
       {
@@ -455,8 +455,8 @@
       "upstream_panel_modules": 46
     },
     "infrastructure_lines": {
-      "rust_bridge_testing_bench": 23688,
-      "python_testing_bench": 28731
+      "rust_bridge_testing_bench": 23706,
+      "python_testing_bench": 30139
     }
   },
   "numerics": {
@@ -591,14 +591,14 @@
     "by_suite": {
       "star": {
         "total": 90,
-        "mesa_26_4_1_ref": 87,
-        "no_reference_yet": 3,
+        "mesa_26_4_1_ref": 90,
+        "no_reference_yet": 0,
         "strict_validated": 79,
         "diagnostic_runs": 11,
         "reached_termination": 82,
         "within_numeric_tol": 75,
         "passing": 74,
-        "declared_gaps": 13,
+        "declared_gaps": 16,
         "undeclared_failures": 0
       },
       "binary": {
@@ -621,7 +621,7 @@
         "diagnostic_runs": 0,
         "reached_termination": 8,
         "within_numeric_tol": 8,
-        "passing": 6,
+        "passing": 8,
         "declared_gaps": 0,
         "undeclared_failures": 0
       }
@@ -635,11 +635,12 @@
     ],
     "gaps_by_issue": {
       "#161": 6,
-      "#162": 3,
       "#154": 2,
       "#157": 2,
       "#158": 2,
-      "#231": 1
+      "#231": 2,
+      "#286": 2,
+      "#162": 1
     },
     "comparison_figures_count": 0
   },
@@ -1151,7 +1152,7 @@
         "issues": "#143, #160"
       },
       {
-        "location": "crates/flexmesa-star/src/tests.rs:286",
+        "location": "crates/flexmesa-star/src/tests.rs:289",
         "reason": "10-yr step on a coarse (d_log10_P = 0.15) pre-MS model ends singular with the upstream pre-MS builder; setup not run in MESA; tracked in #154",
         "issues": "#154"
       }
@@ -1282,14 +1283,14 @@
     "unlinked_locations": []
   },
   "test_taxonomy": {
-    "total_files": 360,
-    "total_tests": 2280,
+    "total_files": 365,
+    "total_tests": 2329,
     "by_kind": {
       "oracle": {
         "files": 137
       },
       "invariant": {
-        "files": 221
+        "files": 226
       },
       "regression": {
         "files": 2
@@ -1297,12 +1298,12 @@
     },
     "by_language": {
       "rust": {
-        "files": 248,
-        "tests": 1276
+        "files": 249,
+        "tests": 1282
       },
       "python": {
-        "files": 112,
-        "tests": 1004
+        "files": 116,
+        "tests": 1047
       }
     },
     "mislabeled_count": 2,
@@ -1420,10 +1421,10 @@
       {
         "module": "astero",
         "oracle_files": 1,
-        "invariant_files": 9,
+        "invariant_files": 10,
         "regression_files": 0,
-        "total_files": 10,
-        "total_tests": 56,
+        "total_files": 11,
+        "total_tests": 62,
         "mislabeled_files": 0,
         "mapped_routines": 93,
         "listed_oracle_routines": 0,
@@ -1684,10 +1685,10 @@
       {
         "module": "tooling",
         "oracle_files": 2,
-        "invariant_files": 49,
+        "invariant_files": 53,
         "regression_files": 1,
-        "total_files": 52,
-        "total_tests": 566,
+        "total_files": 56,
+        "total_tests": 609,
         "mislabeled_files": 0,
         "mapped_routines": 0,
         "listed_oracle_routines": 0,
@@ -1798,7 +1799,7 @@
       },
       {
         "phase": "Phase C",
-        "open": 16,
+        "open": 17,
         "closed": 20,
         "issues": [
           {
@@ -1874,6 +1875,11 @@
           {
             "number": 231,
             "title": "[Audit C17] Port the remaining upstream per-case extras to test-side hooks",
+            "state": "open"
+          },
+          {
+            "number": 286,
+            "title": "[Audit C5/C10] Port OP monochromatic opacities (op_mono) and radiative levitation",
             "state": "open"
           },
           {
@@ -2037,8 +2043,8 @@
     ],
     "open_pull_requests": [
       {
-        "number": 853,
-        "title": "star: make_co_wd stage 4, three upstream orderings (gradT_excess_alpha across the cut, surface P/T per equation evaluation, cell abar/zbar in atm callbacks)",
+        "number": 878,
+        "title": "star: solver iterations skip set_basic_vars' xa clamp and renormalization (make_co_wd cause 4)",
         "draft": false
       }
     ],
@@ -2928,7 +2934,7 @@
         "title": "[Deferred bug] astero interpolate_ratio_r02 pairs ratio i with model_freq(0,i) and never advances i_lo",
         "state": "open",
         "kind": "upstream-bug",
-        "parity_pending": true,
+        "parity_pending": false,
         "needs_confirmation": false
       }
     ]
@@ -5116,6 +5122,32 @@
       "python_cov_pct": "87.8",
       "closed_140": "35",
       "total_140": "56",
+      "deferred_169": "111"
+    },
+    {
+      "date_utc": "2026-11-30",
+      "commit": "5398abf6",
+      "event": "main merge",
+      "engine_ported_pct": "31.1",
+      "all_verified_pct": "1.1",
+      "cases_passing": "87",
+      "rust_cov_pct": "77.0",
+      "python_cov_pct": "87.8",
+      "closed_140": "35",
+      "total_140": "57",
+      "deferred_169": "111"
+    },
+    {
+      "date_utc": "2026-11-30",
+      "commit": "1032edd2",
+      "event": "main merge",
+      "engine_ported_pct": "31.1",
+      "all_verified_pct": "1.1",
+      "cases_passing": "89",
+      "rust_cov_pct": "77.0",
+      "python_cov_pct": "87.8",
+      "closed_140": "35",
+      "total_140": "57",
       "deferred_169": "111"
     }
   ]

@@ -24,7 +24,14 @@ from typing import Any
 
 from flexmesa import _dispatch, _rust
 from flexmesa.data import fetch
-from flexmesa.testing import baseline_regression, early_stop, history_compare
+from flexmesa.testing import (
+    baseline_regression,
+    case_manifest,
+    early_stop,
+    history_compare,
+    regenerated_inputs,
+    testhub_counters,
+)
 from flexmesa.testing._case_verdict import (
     CaseHarnessRecord,
     TraceRunOutcome,
@@ -143,10 +150,17 @@ def resolve_case_dir(
         mesa_dir: Optional MESA test-inputs root override.
 
     Returns:
-        Resolved ``pathlib.Path`` to the case directory.
+        Resolved ``pathlib.Path`` to the case directory. For a case name whose
+        manifest entry declares ``[[cases.regenerated_inputs]]``, a staged
+        copy with those files replaced (``DECISIONS #93``); an explicit
+        directory path is returned as given.
 
     Raises:
-        FileNotFoundError: If the target case directory does not exist.
+        FileNotFoundError: If the target case directory does not exist, the
+            case manifest is not found, or a declared regenerated input is
+            missing.
+        ValueError: If a regenerated input's SHA-256 differs from the
+            manifest.
     """
     direct = pathlib.Path(case_or_path)
     if direct.is_dir() and (
@@ -157,7 +171,27 @@ def resolve_case_dir(
     target = base / suite / "test_suite" / case_or_path
     if not target.is_dir():
         raise FileNotFoundError(f"missing {suite} case directory: {target}")
-    return target.resolve()
+    target = target.resolve()
+    manifest_path = case_manifest.default_manifest_path()
+    if not manifest_path.is_file():
+        # Without the manifest nothing says whether the case replaces a
+        # shipped input (DECISIONS #93), so the shipped directory is not a
+        # safe answer.
+        raise FileNotFoundError(
+            f"case manifest not found at {manifest_path}: cannot tell "
+            f"whether {suite}/{case_or_path} declares regenerated inputs; "
+            "run from a FlexMESA checkout or pass the case directory path"
+        )
+    entry = (
+        case_manifest.load_case_manifest(manifest_path)
+        .by_key()
+        .get((suite, case_or_path))
+    )
+    if entry is None or not entry.regenerated_inputs:
+        return target
+    return regenerated_inputs.stage_case_dir(
+        suite, target, entry.regenerated_inputs, case_manifest.repo_root()
+    )
 
 
 def _proc_rss_kb(pid: int) -> int:
@@ -719,6 +753,14 @@ _RUST_WORKER_BOOTSTRAP = "\n".join(
         "        for st in rep.get('stages', ())",
         "        if 'model_number' in st",
         "    ],",
+        "    'stage_counters': [",
+        "        {k: st.get(k) for k in (",
+        "            'inlist_name', 'model_number', 'num_retries',",
+        "            'total_num_solver_iterations', 'total_num_solver_calls',",
+        "        )}",
+        "        for st in rep.get('stages', ())",
+        "        if 'num_retries' in st",
+        "    ],",
         "    'total_retries': int(",
         "        rep.get('total_retries', rep.get('binary_retries', 0))",
         "    ),",
@@ -1013,6 +1055,9 @@ def _run_traced_worker(
                     payload.get("star1_final_model_number")
                 ),
                 star1_retries=_opt_int(payload.get("star1_retries")),
+                stage_counters=testhub_counters.counters_from_report(
+                    {"stages": payload.get("stage_counters", ())}
+                ),
             )
 
         return TraceRunOutcome(
@@ -1228,6 +1273,11 @@ def _run_traced_case_once(
                 rep.get("star1_final_model_number")
             ),
             star1_retries=_opt_int(rep.get("star1_retries")),
+            stage_counters=(
+                testhub_counters.counters_from_report(rep)
+                if suite == "star"
+                else ()
+            ),
             retries=rep_retries,
             wall_time_sec=wall,
             peak_rss_gb=proc_rss_gb(os.getpid()),

@@ -465,7 +465,8 @@ fn test_ratios_max_seq_trim_and_r02_fixed_pairing_identity() {
         r010.l0_first,
         r010.l1_first,
         &obs_r02,
-    );
+    )
+    .expect("every r02 index lies inside the model modes");
     // (950 - 924)/100 = 0.26 uses fixed index `1` (`924.0`), NOT skipped!
     assert!((r02_mod[0] - 0.26).abs() <= 1.0e-12);
     assert!((r02_mod[1] - 0.06).abs() <= 1.0e-12);

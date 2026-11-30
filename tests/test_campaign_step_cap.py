@@ -106,7 +106,9 @@ def test_mesa_case_steps_falls_back_to_a_single_stage_model_number() -> None:
 def test_committed_case_steps_count_steps_not_model_numbers() -> None:
     steps = stage_steps.load_mesa_case_steps()
     assert steps[("star", "1M_pre_ms_to_wd")] == 388 + 294 + 1989 + 551 + 429
-    assert ("star", "make_pre_ccsn_13bvn") not in steps
+    # Part 6 from the regenerated model: 413 steps, ending at model 3920
+    # (MESA 26.4.1 testhub.yml, DECISIONS #93).
+    assert steps[("star", "make_pre_ccsn_13bvn")] == 413
 
 
 def _history(path: pathlib.Path, rows: list[str], tail: str = "") -> None:
@@ -309,14 +311,17 @@ def test_capped_case_has_no_wall_limit_and_uncounted_case_keeps_fallback(
     assert trace_cli._case_timeout(ns, artifact) == 3000.0
 
 
-@pytest.mark.parametrize(
-    "label", ["star/make_pre_ccsn_13bvn", "star/radiative_levitation"]
-)
 def test_case_without_reference_runs_as_a_short_smoke(
-    manifest: case_manifest.HarnessManifest, label: str
+    manifest: case_manifest.HarnessManifest,
 ) -> None:
+    # Every manifest case has a reference since mesa-histories-v3, so the
+    # entry is a real case with its reference status set to none yet.
     ns = _run_ns(step_cap_factor=1.5, timeout_sec=3000.0)
-    entry = _entry(manifest, label)
+    entry = dataclasses.replace(
+        _entry(manifest, "star/radiative_levitation"),
+        reference_status="no_reference_yet",
+        reference_path="",
+    )
     assert trace_cli._step_cap(ns, entry) is None
     assert trace_cli._case_timeout(ns, entry) == 1800.0
 

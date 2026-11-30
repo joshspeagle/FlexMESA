@@ -353,6 +353,16 @@
       "number": 872,
       "title": "testing: per-stage counters beside MESA's testhub.yml, photo-restart check status, per-case verdict history (DECISIONS #94)",
       "draft": false
+    },
+    {
+      "number": 876,
+      "title": "astero: port upstream interpolate_ratio_r02; fast_from_file and fast_scan_grid pass (#868)",
+      "draft": false
+    },
+    {
+      "number": 878,
+      "title": "star: solver iterations skip set_basic_vars' xa clamp and renormalization (make_co_wd cause 4)",
+      "draft": false
     }
   ],
   "deferred_169": [

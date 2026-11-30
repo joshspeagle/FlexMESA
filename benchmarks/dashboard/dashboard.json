@@ -456,7 +456,7 @@
     },
     "infrastructure_lines": {
       "rust_bridge_testing_bench": 23688,
-      "python_testing_bench": 28979
+      "python_testing_bench": 28987
     }
   },
   "numerics": {
@@ -1284,7 +1284,7 @@
   },
   "test_taxonomy": {
     "total_files": 361,
-    "total_tests": 2289,
+    "total_tests": 2291,
     "by_kind": {
       "oracle": {
         "files": 137
@@ -1303,7 +1303,7 @@
       },
       "python": {
         "files": 113,
-        "tests": 1013
+        "tests": 1015
       }
     },
     "mislabeled_count": 2,
@@ -1688,7 +1688,7 @@
         "invariant_files": 50,
         "regression_files": 1,
         "total_files": 53,
-        "total_tests": 575,
+        "total_tests": 577,
         "mislabeled_files": 0,
         "mapped_routines": 0,
         "listed_oracle_routines": 0,
@@ -2050,6 +2050,16 @@
       {
         "number": 872,
         "title": "testing: per-stage counters beside MESA's testhub.yml, photo-restart check status, per-case verdict history (DECISIONS #94)",
+        "draft": false
+      },
+      {
+        "number": 876,
+        "title": "astero: port upstream interpolate_ratio_r02; fast_from_file and fast_scan_grid pass (#868)",
+        "draft": false
+      },
+      {
+        "number": 878,
+        "title": "star: solver iterations skip set_basic_vars' xa clamp and renormalization (make_co_wd cause 4)",
         "draft": false
       }
     ],
@@ -5127,6 +5137,19 @@
       "python_cov_pct": "87.8",
       "closed_140": "35",
       "total_140": "56",
+      "deferred_169": "111"
+    },
+    {
+      "date_utc": "2026-11-30",
+      "commit": "5398abf6",
+      "event": "main merge",
+      "engine_ported_pct": "31.1",
+      "all_verified_pct": "1.1",
+      "cases_passing": "87",
+      "rust_cov_pct": "77.0",
+      "python_cov_pct": "87.8",
+      "closed_140": "35",
+      "total_140": "57",
       "deferred_169": "111"
     }
   ]

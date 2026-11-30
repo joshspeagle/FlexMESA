@@ -1194,6 +1194,10 @@ pub(crate) fn star_evolve_step_outcome_checked(
         model.aux.okay_to_set_mlt_vc = true;
         return Err(e);
     }
+    // `call set_phot_info(s)  ! this sets Teff and other stuff`
+    // (`star/private/evolve.f90:1893`), before `new_generation` copies
+    // `Teff` to `Teff_old` (`evolve_support.f90:94`).
+    crate::report_utils::set_phot_info(model);
     snapshot_step_old_extras(model);
     // `new_generation` stores `model_number_old = model_number` and
     // `power_*_old = power_*` (`star/private/evolve_support.f90:80, 94-99`).

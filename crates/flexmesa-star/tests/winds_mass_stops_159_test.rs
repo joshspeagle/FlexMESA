@@ -57,6 +57,9 @@ fn zams_model(mass_msun: f64) -> StarModel {
     let mut model =
         load_zams_model(ctrl, StarJobControls::default()).expect("load zams");
     set_hydro_vars(&mut model, false, false).expect("set_hydro_vars");
+    // `finish_load_model` ends in `do_report`, whose `set_phot_info` sets
+    // `Teff` (`star/private/report.f90:327`); `set_vars` does not.
+    flexmesa_star::report_utils::set_phot_info(&mut model);
     model.save_old_values();
     model
 }

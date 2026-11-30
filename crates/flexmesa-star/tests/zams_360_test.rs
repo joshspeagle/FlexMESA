@@ -13,7 +13,7 @@ use flexmesa_star::{
     extract_history_row, interp_q, load_zams_model,
     load_zams_model_from_catalog, read_mesa_log_file, set_hydro_vars,
     star_evolve_step, yrs_for_init_timestep, StarControls, StarError,
-    StarJobControls, ZamsCatalog, ZamsEntry,
+    StarJobControls, StarModel, ZamsCatalog, ZamsEntry,
 };
 use flexmesa_utils::{
     require_mesa_test_input_path, require_zero_skips_enabled,
@@ -313,9 +313,10 @@ fn test_zams_360_exact_min_and_out_of_range_masses_clamp_per_upstream() {
     }
 }
 
-#[test]
-fn test_zams_360_1msun_matches_mesa_26_4_1_reference_first_model_nz_and_state()
-{
+/// The 1 Msun ZAMS model after `set_vars` and the `set_phot_info` of
+/// `finish_load_model`'s `do_report`, which sets `Teff`
+/// (`star/private/report.f90:327`); `set_vars` does not.
+fn loaded_1msun_zams_model() -> StarModel {
     let mut model = load_zams_model(
         StarControls {
             initial_mass: 1.0,
@@ -327,6 +328,14 @@ fn test_zams_360_1msun_matches_mesa_26_4_1_reference_first_model_nz_and_state()
     )
     .expect("load 1.0 Msun ZAMS");
     set_hydro_vars(&mut model, false, false).expect("set_hydro_vars");
+    flexmesa_star::report_utils::set_phot_info(&mut model);
+    model
+}
+
+#[test]
+fn test_zams_360_1msun_matches_mesa_26_4_1_reference_first_model_nz_and_state()
+{
+    let model = loaded_1msun_zams_model();
     let row0 = extract_history_row(&model);
     assert_eq!(row0.num_zones, 3813);
 

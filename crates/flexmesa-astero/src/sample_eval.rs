@@ -675,10 +675,18 @@ pub(crate) fn eval_model_astero_sample_with_output_root(
 
     let (mut r02_obs_vec, mut r02_sig_vec, mut r02_mod_vec) =
         (Vec::new(), Vec::new(), Vec::new());
-    let mut obs_r02 = vec![0.0_f64; ctrl.nl[0]];
+    // Results columns `r02_obs_<k>`, `r02_obs_sigmas_<k>`, `r02_<k>` for
+    // `k = 1..nl(0)` (`astero_def.f90:1231-1236`): upstream's ratio arrays
+    // start as NaN (`fill_with_NaNs`, `astero_support.f90:435`) and the
+    // sigmas as 0, and every entry is written whatever its sigma.
+    let mut obs_r02 = vec![f64::NAN; ctrl.nl[0]];
     let mut obs_r02_sigmas = vec![0.0_f64; ctrl.nl[0]];
-    let mut model_r02 = vec![0.0_f64; ctrl.nl[0]];
-    if ctrl.weights.chi2_seismo_r_02_fraction > 0.0
+    let mut model_r02 = vec![f64::NAN; ctrl.nl[0]];
+    // Upstream's gate (`astero_support.f90:1451`): `max_el >= 2` exactly
+    // when `nl(2) > 0` or `nl(3) > 0` (`extras_support.f90:382-390`).
+    let r02_gate = ctrl.weights.chi2_seismo_r_02_fraction > 0.0
+        && (ctrl.nl[2] > 0 || ctrl.nl[3] > 0);
+    if r02_gate
         && ctrl.nl[0] > 0
         && ctrl.nl[1] > 0
         && ctrl.nl[2] > 0
@@ -695,19 +703,48 @@ pub(crate) fn eval_model_astero_sample_with_output_root(
             ratios_l0_first,
             ratios_l1_first,
         );
-        let (rm, fm) = eval_r02_model_with_indices(
-            &model_freqs_corr[0],
-            &model_freqs_corr[1],
-            &model_freqs_corr[2],
-            ratios_l0_first,
-            ratios_l1_first,
-            &obs_r2,
-        );
-        for k in 0..obs_r2.ratios_r02.len() {
-            let s = obs_r2.sigmas_r02[k];
-            if s > 0.0 && !rm.is_empty() {
-                let val_m =
-                    interpolate_ratio_r02(obs_r2.r02_freqs[k], &fm, &rm);
+        for (k, (&r, &s)) in
+            obs_r2.ratios_r02.iter().zip(&obs_r2.sigmas_r02).enumerate()
+        {
+            if k < ctrl.nl[0] {
+                obs_r02[k] = r;
+                obs_r02_sigmas[k] = s;
+            }
+        }
+        // `max_el_for_chi2 >= 2` (`extras_support.f90:422-425`,
+        // `astero_support.f90:1451`): the l = 1, 2 modes were found.
+        if !model_freqs_corr[1].is_empty() && !model_freqs_corr[2].is_empty() {
+            let (rm, _) = eval_r02_model_with_indices(
+                &model_freqs_corr[0],
+                &model_freqs_corr[1],
+                &model_freqs_corr[2],
+                ratios_l0_first,
+                ratios_l1_first,
+                &obs_r2,
+            )?;
+            // The `r02_<k>` columns and the best-sample r02 table write the
+            // model ratio `model_ratios_r02(k)` itself, not the interpolated
+            // value (`astero_def.f90:1235,1414-1416`, through
+            // `best_ratios_r02`, `extras_support.f90:740`).
+            for (k, &r) in rm.iter().enumerate().take(ctrl.nl[0]) {
+                model_r02[k] = r;
+            }
+            // `astero_support.f90:1451-1476`: `do i=1,nl(0)`, skipping
+            // `sigmas_r02(i) == 0`, interpolated on the uncorrected
+            // `model_freq(0,:)` (deferred upstream bug #870).
+            for i in 1..=ctrl.nl[0] {
+                let s = obs_r2.sigmas_r02.get(i - 1).copied().unwrap_or(0.0);
+                if s == 0.0 {
+                    continue;
+                }
+                let k = i - 1;
+                let val_m = interpolate_ratio_r02(
+                    ctrl.freq_target[0][i + ratios_l0_first],
+                    &model_freqs[0],
+                    &rm,
+                    &obs_r2.sigmas_r02,
+                    ctrl.nl[0],
+                );
                 if ctrl.trace_chi2_seismo_ratios_info {
                     println!(
                         "r02_obs={:.6} r02_mod={:.6} sigma={:.6}",
@@ -717,13 +754,19 @@ pub(crate) fn eval_model_astero_sample_with_output_root(
                 r02_obs_vec.push(obs_r2.ratios_r02[k]);
                 r02_sig_vec.push(s);
                 r02_mod_vec.push(val_m);
-                if k < ctrl.nl[0] {
-                    obs_r02[k] = obs_r2.ratios_r02[k];
-                    obs_r02_sigmas[k] = s;
-                    model_r02[k] = val_m;
-                }
             }
         }
+    }
+    // `astero_support.f90:1467-1471`: under upstream's gate, no evaluable
+    // r02 term is an error (`ierr = -1`), not a zero chi2. This includes
+    // `nl(0) = 0`, `nl(1) = 0` and no ratio overlap, where every
+    // `sigmas_r02` is 0 (`:607`).
+    if r02_gate && r02_mod_vec.is_empty() {
+        return Err(StarError::InvalidInput(
+            "chi2_seismo_r_02_fraction > 0 but cannot evaluate r_02 \
+             (astero/private/astero_support.f90:1467-1471)"
+                .to_string(),
+        ));
     }
 
     let (chi2, chi2_seismo, chi2_spectro, mut chi2_radial, chi2_r010, chi2_r02) =

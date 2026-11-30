@@ -4,9 +4,9 @@
 //! conditions (`eval_surf_bc` in `star/private/hydro_vars.f90`).
 
 use flexmesa_atm::{
-    atm_black_body_t, eval_irradiated, eval_t_tau_uniform, eval_t_tau_varying,
-    eval_table, get_t_tau_base, get_table_alfa_beta, get_table_base,
-    AtmEosCallbackResult, AtmError, AtmEvalOutput, AtmKapCallbackResult,
+    eval_irradiated, eval_t_tau_uniform, eval_t_tau_varying, eval_table,
+    get_t_tau_base, get_table_alfa_beta, get_table_base, AtmEosCallbackResult,
+    AtmError, AtmEvalOutput, AtmKapCallbackResult,
 };
 use flexmesa_const::{BOLTZ_SIGMA, CRAD, FOUR_PI, LN10};
 use flexmesa_eos::{
@@ -294,7 +294,17 @@ pub(crate) fn get_atm_tau_base(
 /// $(P_{\mathrm{surf}}, T_{\mathrm{surf}})$ and its 3-cell stencil
 /// [`StarAdOrder1`] partials (`get_surf_PT` in
 /// `star/private/hydro_vars.f90:779-1030` and `get_atm_PT` in
-/// `star/private/atm_support.f90:37-147`).
+/// `star/private/atm_support.f90:37-147`), as `set_Teff_info_for_eqns`
+/// (`star/private/hydro_vars.f90:388-469`).
+///
+/// Upstream runs it from `PT_eqns_surf` on every evaluation of the equations
+/// (`star/private/hydro_eqns.f90:838`, here
+/// [`crate::hydro_eqns::assemble_henyey_system`]), from `set_Teff` for `RSP`
+/// (`star/private/rsp.f90:317`), and, as `set_phot_info` with `get_atm_PT`,
+/// before the `RSP2` remesh (`star/private/hydro_rsp2_support.f90:62-63`).
+/// `set_vars` does not run it, so a `table` atmosphere switches
+/// `s% tau_base` (`star/private/atm_support.f90:548-566`) only between
+/// evaluations of the equations.
 ///
 /// # Errors
 /// Returns [`StarError::InvalidInput`] if `use_other_surface_pt` is set
@@ -310,9 +320,7 @@ pub fn eval_surf_bc(model: &mut StarModel) -> Result<(), StarError> {
     // (`hydro_vars.f90:418-419`, `star/private/star_utils.f90:1094-1106`),
     // and `get_surf_PT` passes that `Teff` to the atmosphere
     // (`hydro_vars.f90:821, 962-966`).
-    let phot = crate::report_utils::eval_photosphere_info(model);
-    let teff = atm_black_body_t(phot.l_erg, phot.r_cm);
-    model.teff = teff;
+    let teff = crate::report_utils::set_phot_info(model);
     if model.controls.rsp_flag {
         // `hydro_vars.f90:421-433`: `RSP_flag` sets `T_surf = T(1)` and
         // `P_surf = Peos(1)` with zero atmosphere partials.
@@ -615,6 +623,26 @@ fn opacity_start_1(model: &StarModel) -> Result<f64, StarError> {
     }
 }
 
+/// Composition for the atmosphere's EOS and opacity callbacks.
+///
+/// Upstream's `eos_proc` and `kap_proc` read the current `s% xa(:,1)`, but
+/// the density guess uses the cell value `s% abar(1)`
+/// (`star/private/atm_support.f90:1211-1213`), the value the last `set_vars`
+/// stored, which differs from the mean of the current `xa` when `xa` changed
+/// since, as in `relax_composition`'s `adjust_model`
+/// (`star/private/relax.f90:4064-4066`). `kap_proc` passes `s% zbar(1)` to
+/// `get_kap` (`atm_support.f90:1262-1263`), but `get_kap` uses that argument
+/// only on its OP-mono paths (`star/private/kap_support.f90:394, 400, 439`),
+/// which are not ported; the standard path calls `kap_get` without it
+/// (`star/private/kap_support.f90:488-493`), and `kap_get` recomputes `zbar`
+/// from `xa` (`kap/public/kap_lib.f90:207-209`). So the opacity sees the
+/// `zbar` of the current `xa`, as [`RspChemCache::from_model_zone0`] sets it.
+fn atm_callback_chem(model: &StarModel) -> Result<RspChemCache, StarError> {
+    let mut chem = RspChemCache::from_model_zone0(model)?;
+    chem.abar = model.abar[0];
+    Ok(chem)
+}
+
 fn atm_eos_proc(
     ht: &HelmTable,
     chem: &RspChemCache,
@@ -857,7 +885,7 @@ fn eval_irradiated_surf(model: &mut StarModel) -> Result<SurfPt, StarError> {
             out
         }
         AtmIrradiatedOpacity::Iterated => {
-            let chem = RspChemCache::from_model_zone0(model)?;
+            let chem = atm_callback_chem(model)?;
             let ht = crate::micro::builtin_helm_table()?;
             let eos_cb = |ln_p: f64, ln_t: f64| {
                 atm_eos_proc(
@@ -983,7 +1011,7 @@ pub(crate) fn eval_grey_t_tau_surf(
 
     // Live EOS and opacity callbacks matching `eos_proc` and `kap_proc` in
     // `star/private/atm_support.f90:1176-1287`.
-    let chem = RspChemCache::from_model_zone0(model)?;
+    let chem = atm_callback_chem(model)?;
     let ht = crate::micro::builtin_helm_table()?;
     let eos_cb =
         |ln_p: f64, ln_t: f64| -> Result<AtmEosCallbackResult, AtmError> {
@@ -1170,6 +1198,138 @@ mod tests {
         model.controls.rsp_flag = true;
         eval_surf_bc(&mut model)
             .expect("RSP_flag precedes use_other_surface_pt");
+    }
+
+    /// `set_hydro_vars` never calls `get_surf_PT`; `PT_eqns_surf` does, on
+    /// every evaluation of the equations (`star/private/hydro_eqns.f90:770,
+    /// 838`). So `set_vars` leaves `Teff` and the surface P/T alone, and the
+    /// assembly's surface BC uses the cell-1 opacity as it is at assembly,
+    /// including a change made after the last `set_vars`.
+    #[test]
+    fn set_vars_leaves_surface_bc_and_assembly_reads_opacity_changed_after_it()
+    {
+        let mut model = load_1m_zams_with_hydro();
+        model.dt = 1.0;
+        assert_eq!(model.controls.atm_t_tau_opacity, AtmTTauOpacity::Fixed);
+        model.save_start_values().expect("save_start_values");
+        crate::evolve_support::record_start_of_step_energy_integrals(
+            &mut model,
+        );
+
+        let sentinel = crate::model::SurfPt {
+            ln_t: -3.0,
+            ln_p: -5.0,
+            ..crate::model::SurfPt::default()
+        };
+        model.teff = -1.0;
+        model.surf_pt = sentinel;
+        set_hydro_vars(&mut model, false, false).expect("set_hydro_vars");
+        assert_eq!(model.teff.to_bits(), (-1.0_f64).to_bits());
+        assert_eq!(model.surf_pt, sentinel);
+
+        // As `adjust_model` changes `xa` after `set_vars`
+        // (`star/private/relax.f90:4064-4066`), here its opacity.
+        let mut stale = model.clone();
+        eval_surf_bc(&mut stale).expect("surface BC before the change");
+        model.opacity[0] *= 1.25;
+        let mut expected = model.clone();
+        eval_surf_bc(&mut expected).expect("surface BC after the change");
+        assert_ne!(
+            expected.surf_pt.ln_p.to_bits(),
+            stale.surf_pt.ln_p.to_bits()
+        );
+
+        let mut sys = crate::hydro_eqns::HenyeySystem::new(0, 0, Vec::new());
+        crate::hydro_eqns::assemble_henyey_system(&mut model, false, &mut sys)
+            .expect("assembly");
+        assert_eq!(model.surf_pt, expected.surf_pt);
+        assert_eq!(model.teff.to_bits(), expected.teff.to_bits());
+        assert!(model.teff > 0.0);
+    }
+
+    /// `PT_eqns_surf` runs after the cell equations and only when all of them
+    /// succeeded (`star/private/hydro_eqns.f90:279-285`): a failing cell
+    /// equation returns its own error, and the atmosphere does not run, so
+    /// `tau_base`, `tau_factor`, `Teff` and the surface P/T keep their values.
+    #[test]
+    fn failing_cell_equation_returns_its_error_before_the_atmosphere_runs() {
+        let mut model = load_1m_zams_with_hydro();
+        model.dt = 1.0;
+        model.controls.atm_option = AtmOption::IrradiatedGrey;
+        model.controls.atm_irradiated_opacity = AtmIrradiatedOpacity::Fixed;
+        model.controls.atm_irradiated_t_eq = 1000.0;
+        model.controls.atm_irradiated_kap_v = 4.0e-3;
+        model.controls.atm_irradiated_kap_v_div_kap_th = 0.0;
+        model.controls.atm_irradiated_p_surf = 1.0e6;
+        model.controls.atm_irradiated_errtol = 1.0e-9;
+        model.controls.atm_irradiated_max_iters = 50;
+        model.save_start_values().expect("save_start_values");
+        crate::evolve_support::record_start_of_step_energy_integrals(
+            &mut model,
+        );
+        let sentinel = crate::model::SurfPt {
+            ln_t: -3.0,
+            ln_p: -5.0,
+            ..crate::model::SurfPt::default()
+        };
+        model.tau_base = 10.0;
+        model.teff = -1.0;
+        model.surf_pt = sentinel;
+        let tau_factor = model.controls.tau_factor;
+        let nz = model.nz;
+        let dm_center = model.dm[nz - 1];
+        // `rp13 + dr3 <= 0` in the innermost density equation.
+        model.dm[nz - 1] = -dm_center;
+
+        let mut sys = crate::hydro_eqns::HenyeySystem::new(0, 0, Vec::new());
+        let err = crate::hydro_eqns::assemble_henyey_system(
+            &mut model, false, &mut sys,
+        )
+        .expect_err("the innermost density equation fails");
+        assert!(
+            err.to_string().contains(&format!(
+                "non-positive inner volume at zone {}",
+                nz - 1
+            )),
+            "{err}"
+        );
+        assert_eq!(model.tau_base.to_bits(), 10.0_f64.to_bits());
+        assert_eq!(model.controls.tau_factor.to_bits(), tau_factor.to_bits());
+        assert_eq!(model.teff.to_bits(), (-1.0_f64).to_bits());
+        assert_eq!(model.surf_pt, sentinel);
+
+        // With the cell equations passing, the same assembly runs the
+        // atmosphere, which resets `tau_base` (`atm_support.f90:201-204`).
+        model.dm[nz - 1] = dm_center;
+        crate::hydro_eqns::assemble_henyey_system(&mut model, false, &mut sys)
+            .expect("assembly");
+        assert_eq!(model.tau_base.to_bits(), (2.0_f64 / 3.0).to_bits());
+        assert_ne!(model.surf_pt, sentinel);
+        assert!(model.teff > 0.0);
+    }
+
+    /// The atmosphere's density guess takes the cell value `s% abar(1)`
+    /// (`star/private/atm_support.f90:1211-1213`), while its opacity takes
+    /// the `zbar` of the current `xa(:,1)`, which `kap_get` recomputes
+    /// (`kap/public/kap_lib.f90:207-209`) whatever `s% zbar(1)` is: with
+    /// `xa` unchanged, changing the cell `abar` changes the iterated `T_tau`
+    /// surface P/T and changing the cell `zbar` does not.
+    #[test]
+    fn iterated_t_tau_atmosphere_reads_cell_abar_and_current_xa_zbar() {
+        let mut model = load_1m_zams_with_hydro();
+        model.controls.atm_option = AtmOption::TTau;
+        model.controls.atm_t_tau_opacity = AtmTTauOpacity::Iterated;
+        let mut base = model.clone();
+        eval_surf_bc(&mut base).expect("cell abar, zbar");
+
+        let mut zbar_changed = model.clone();
+        zbar_changed.zbar[0] *= 1.5;
+        eval_surf_bc(&mut zbar_changed).expect("changed cell zbar");
+        assert_eq!(zbar_changed.surf_pt, base.surf_pt);
+
+        model.abar[0] *= 1.5;
+        eval_surf_bc(&mut model).expect("changed cell abar");
+        assert_ne!(model.surf_pt, base.surf_pt);
     }
 
     #[test]

@@ -335,11 +335,14 @@ jobs:
             fi
             PYTHONPATH=src python3 -m flexmesa.cli dashboard render
             PYTHONPATH=src python3 -m flexmesa.cli dashboard check
+            # Each case's verdict at each rebaseline, read from the full
+            # history this checkout has (DECISIONS #94).
+            PYTHONPATH=src python3 scripts/docs/render_case_status_history.py
             if [ -z "$(git status --porcelain)" ]; then
               echo "Dashboard already matches latest main."
               break
             fi
-            git add README.md docs/index.md docs/benchmarks/progress-dashboard.md benchmarks/dashboard/
+            git add README.md docs/index.md docs/benchmarks/progress-dashboard.md docs/benchmarks/case-status-history.md benchmarks/dashboard/
             git commit -m "chore(dashboard): auto-refresh generated progress dashboard"
             if git push origin HEAD:main; then
               PUSHED="true"

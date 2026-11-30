@@ -899,7 +899,9 @@ pub enum StartOfStepCall {
 /// `set_rotation_info(s, .true.)` (`hydro_rotation.f90:617`), refreshing
 /// `i_rot`, `omega`, `fp_rot` and `ft_rot` ([`do_report_rotation_info`],
 /// issue #782); then `star_age` is derived from `time`
-/// (`report.f90:215-223`, [`do_report_age`]). `do_report` does not set the `power_*` values
+/// (`report.f90:215-223`, [`do_report_age`]); and `set_phot_info` sets
+/// `s% Teff` (`report.f90:327`, [`crate::report_utils::set_phot_info`]).
+/// `do_report` does not set the `power_*` values
 /// that `new_generation` copies (`evolve_support.f90:94-98`): those come
 /// from `set_power_info` at the end of the previous step (`evolve.f90:715`,
 /// `report.f90:54-136`).
@@ -935,6 +937,9 @@ pub fn set_start_of_step_info(
         // `do_report` (`evolve.f90:1774`).
         do_report_rotation_info(model);
         do_report_age(model);
+        // `call set_phot_info(s)` (`report.f90:327`) sets `s% Teff`, which
+        // `set_mdot` reads next (`evolve.f90:427`).
+        crate::report_utils::set_phot_info(model);
     }
     // `evolve.f90:1784, 1787`.
     if model.nz > 0 {

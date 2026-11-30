@@ -263,9 +263,14 @@ def test_bundles_manifest_and_directory_resolution(
         "mesa_replay",
         "mesa_stepdump_windows",
         "mesa_adipls_captures",
+        "mesa_13bvn_full_chain",
     }
     on_demand = {b.name for b in bundles if b.on_demand}
-    assert on_demand == {"mesa_replay", "mesa_stepdump_windows"}
+    assert on_demand == {
+        "mesa_replay",
+        "mesa_stepdump_windows",
+        "mesa_13bvn_full_chain",
+    }
     data_pkg_dir = pathlib.Path(fetch.__file__).resolve().parent
     for b in bundles:
         assert manifest.is_valid_sha256_hex(b.archive_sha256)

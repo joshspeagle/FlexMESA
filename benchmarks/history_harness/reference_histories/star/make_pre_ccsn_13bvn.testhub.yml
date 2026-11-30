@@ -1,1 +1,12 @@
     - inlist: inlist_to_cc_header
+      runtime_minutes:  50.45
+      model_number:         3920
+      star_age:     1.7935944837191924E+07
+      num_retries:           88
+      log_rel_run_E_err:        -4.5545650551867087
+      steps:          413
+      retries:           88
+      redos:            0
+      solver_calls_made:          501
+      solver_calls_failed:           88
+      solver_iterations:         5394

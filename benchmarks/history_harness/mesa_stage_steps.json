@@ -312,12 +312,20 @@
       ]
     },
     "star/1.4M_ms_op_mono": {
-      "out_txt_sha256": "3a7258c1321606204f76b99cef6700b215f8432c50662ba989f5321be3b1f8a6",
-      "stage_retries": [],
-      "stage_retries_continued": [],
-      "stage_steps": [],
-      "stage_steps_source": "none (run not completed or skipped)",
-      "termination_codes": []
+      "out_txt_sha256": "7ecf668f51969ee91c2175ecb28906bdccf185c7efb9ccf2560818d4662fbbdc",
+      "stage_retries": [
+        0
+      ],
+      "stage_retries_continued": [
+        false
+      ],
+      "stage_steps": [
+        10
+      ],
+      "stage_steps_source": "out.txt",
+      "termination_codes": [
+        "max_model_number"
+      ]
     },
     "star/1.5M_with_diffusion": {
       "out_txt_sha256": "4008c2ebfbad94461b712d88d6047599db444890d84a37c728d623aa7ac4470e",
@@ -1206,12 +1214,20 @@
       ]
     },
     "star/make_pre_ccsn_13bvn": {
-      "out_txt_sha256": "5d7031489e42c60cfe5385d9e777b6447baa3c4f72a4f584d57189d6f23eee36",
-      "stage_retries": [],
-      "stage_retries_continued": [],
-      "stage_steps": [],
-      "stage_steps_source": "none (run not completed or skipped)",
-      "termination_codes": []
+      "out_txt_sha256": "749debd0cef3b891dafed51c6caad39ebfa4b7044e5934049004514938f793fb",
+      "stage_retries": [
+        88
+      ],
+      "stage_retries_continued": [
+        false
+      ],
+      "stage_steps": [
+        3920
+      ],
+      "stage_steps_source": "out.txt",
+      "termination_codes": [
+        "fe_core_infall_limit"
+      ]
     },
     "star/make_sdb": {
       "out_txt_sha256": "97dd7a29b11a791ab81879490769086cb1501d3243c174c8263497279dc944c5",
@@ -1378,12 +1394,20 @@
       ]
     },
     "star/radiative_levitation": {
-      "out_txt_sha256": "c238126df86b6f1b81eb2db4a81ecd5000af0d2ce26b200d3a49f4ecf0c62735",
-      "stage_retries": [],
-      "stage_retries_continued": [],
-      "stage_steps": [],
-      "stage_steps_source": "none (run not completed or skipped)",
-      "termination_codes": []
+      "out_txt_sha256": "63325d527b0cc659c27cd27608ecc178eb97e2ee3ebb73f3f5ed7e738bb86e22",
+      "stage_retries": [
+        16
+      ],
+      "stage_retries_continued": [
+        false
+      ],
+      "stage_steps": [
+        89
+      ],
+      "stage_steps_source": "out.txt",
+      "termination_codes": [
+        "max_age"
+      ]
     },
     "star/relax_composition_j_entropy": {
       "out_txt_sha256": "92737d18e0e5d6c05556441725bedfd02365d23dbefae1b7431f13a03c59c51f",
@@ -1795,7 +1819,7 @@
     }
   },
   "provenance": {
-    "bundle": "mesa-histories-v1",
+    "bundle": "mesa-histories-v3",
     "compiler": "GNU Fortran (GCC) 15.2.0",
     "mesa_git_commit": "c8c202662922a22b3efefa824473ad615c623afd",
     "mesa_git_tag": "26.4.1",

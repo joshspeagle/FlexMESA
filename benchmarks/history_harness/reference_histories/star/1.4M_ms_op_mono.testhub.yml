@@ -1,1 +1,12 @@
     - inlist: inlist_1.4M_ms_op_mono_header
+      runtime_minutes:   0.31
+      model_number:           10
+      star_age:     1.8857168854774868E+09
+      num_retries:            0
+      log_rel_run_E_err:        -7.5554015580385139
+      steps:           10
+      retries:            0
+      redos:            0
+      solver_calls_made:           10
+      solver_calls_failed:            0
+      solver_iterations:          100

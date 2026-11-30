@@ -136,32 +136,6 @@ source_text = "ierr = -1"
 message = "failed in other_rsp_build_model"
 
 [[exceptions]]
-suite = "star"
-case = "1.4M_ms_op_mono"
-manifest = "max_model_number"
-kind = "no_mesa_run"
-source = "star/test_suite/1.4M_ms_op_mono/inlist_1.4M_ms_op_mono:47"
-source_text = "max_model_number = 10"
-message = "this test was intentionally skipped"
-
-[[exceptions]]
-suite = "star"
-case = "radiative_levitation"
-manifest = "max_age"
-kind = "no_mesa_run"
-source = "star/test_suite/radiative_levitation/inlist_radiative_levitation:15"
-source_text = "required_termination_code_string = 'max_age'"
-message = "this test was intentionally skipped"
-
-[[exceptions]]
-suite = "star"
-case = "make_pre_ccsn_13bvn"
-manifest = "fe_core_infall_limit"
-kind = "no_mesa_run"
-source = "star/test_suite/make_pre_ccsn_13bvn/inlist_to_cc:24"
-source_text = "fe_core_infall_limit = 3d7"
-
-[[exceptions]]
 suite = "binary"
 case = "double_bh"
 manifest = "extras_binary_finish_step"

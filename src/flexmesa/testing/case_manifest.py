@@ -14,7 +14,7 @@ import re
 import tomllib
 from typing import Any, Literal
 
-from flexmesa.testing import artifact_compare
+from flexmesa.testing import artifact_compare, regenerated_inputs
 
 SuiteName = Literal["star", "binary", "astero"]
 ReferenceStatus = Literal[
@@ -166,6 +166,9 @@ class CaseManifestEntry:
             comparison when ``reference_status`` is
             ``"mesa_26_4_1_artifact"``; with ``"no_reference_yet"`` the
             comparison is reported but the verdict does not use it.
+        regenerated_inputs: Upstream case files replaced by models
+            regenerated with MESA ``26.4.1`` (``[[cases.regenerated_inputs]]``,
+            ``DECISIONS #93``); empty for the shipped inputs.
     """
 
     suite: SuiteName
@@ -187,6 +190,7 @@ class CaseManifestEntry:
     departures: tuple[DepartureSpec, ...] = ()
     track_reference_dir: str = ""
     artifact: artifact_compare.ArtifactSpec | None = None
+    regenerated_inputs: tuple[regenerated_inputs.RegeneratedInput, ...] = ()
     component_independent_var: str = "star_age"
     component_final_tolerances: dict[str, float] = dataclasses.field(
         default_factory=lambda: dict(_DEFAULT_STAR_FINAL_TOLERANCES)
@@ -485,6 +489,9 @@ def load_case_manifest(
                 f"{ctx}: track_reference_dir needs suite 'astero' and "
                 "reference_status 'mesa_26_4_1'"
             )
+        regen = regenerated_inputs.parse_regenerated_inputs(
+            raw.get("regenerated_inputs"), ctx
+        )
         star_x, star_ftol, star_ttol, _, _, _ = suite_defaults["star"]
         comp_ftol = _parse_tol_map(
             raw.get("component_final_tolerances"),
@@ -518,6 +525,7 @@ def load_case_manifest(
                 departures=tuple(deps),
                 track_reference_dir=track_ref_dir,
                 artifact=artifact,
+                regenerated_inputs=regen,
                 component_independent_var=star_x,
                 component_final_tolerances=comp_ftol,
                 component_track_tolerances=comp_ttol,

@@ -181,7 +181,10 @@ fn freeze_microphysics_tangents(m: &mut StarModel) {
     // assembly (`star/private/hydro_eqns.f90:770, 838`) from the current
     // `L`, `r` and cell-1 opacity, so its `L` and `lnR` partials follow the
     // perturbed state. Its `lnd`/`lnT` partials come from the cell-1 opacity
-    // tangents, which are frozen with the opacity value they belong to.
+    // tangents, and the temperature equation of every face reads the face
+    // opacity with its tangents (`do1_temperature_eqn`, from `opacity`,
+    // `d_opacity_dlnd` and `d_opacity_dlnt`), so the opacity tangents of all
+    // cells are frozen with the opacity values they belong to.
     for buf in [
         &mut m.d_opacity_dlnd,
         &mut m.d_opacity_dlnt,

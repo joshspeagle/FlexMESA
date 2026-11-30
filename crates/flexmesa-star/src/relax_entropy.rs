@@ -107,7 +107,12 @@ impl RelaxEntropyTarget {
             model.aux.extra_heat[k] = (1.0
                 - flexmesa_math::exp(model.ln_s[k]) / vals[k])
                 * flexmesa_math::exp(model.ln_e[k]);
-            model.aux.extra_heat[k] /= timescale * SECYER;
+            // `extra_heat` is an `auto_diff_real_star_order1`, and its
+            // division by a real is `div_self_real`, which multiplies by
+            // `powm1(y) = 1/y`
+            // (`auto_diff/private/auto_diff_real_star_order1_module.f90:1077-1085`,
+            // `math/private/math_pown.f90:64-71`), not a true division.
+            model.aux.extra_heat[k] *= 1.0 / (timescale * SECYER);
         }
         Ok(())
     }

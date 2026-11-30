@@ -1029,6 +1029,11 @@ pub struct ConvAndMixSummary {
 
 /// Evaluates [`ConvAndMixSummary`] matching `mix_info.f90:472-529` and
 /// `report.f90:456-501, 595-730, 1389-1417`.
+///
+/// # Panics
+///
+/// Panics if the stored `cz_bot_mass` and `cz_top_mass` differ in length,
+/// which only a bug can cause: `set_cz_bdy_mass` writes them together.
 #[must_use]
 pub fn eval_conv_and_mx_summary(model: &StarModel) -> ConvAndMixSummary {
     let nz = model.nz;
@@ -1046,30 +1051,25 @@ pub fn eval_conv_and_mx_summary(model: &StarModel) -> ConvAndMixSummary {
         eval_cz_bdy_dq(model)
     };
 
-    // 1. `set_cz_bdy_mass` (`mix_info.f90:472-517`, ordered center -> surface).
-    let mut cz_regions: Vec<(f64, f64)> = Vec::new();
-    let mut in_conv = model.mixing_type[nz - 1] == MixingType::ConvectiveMixing;
-    let mut cur_bot_mass = model.m_center;
-    if nz >= 3 {
-        for k in (1..(nz - 1)).rev() {
-            let is_conv = model.mixing_type[k] == MixingType::ConvectiveMixing;
-            if in_conv {
-                if !is_conv {
-                    let top_m = model.m_center
-                        + (model.q[k] - cz_bdy_dq[k]) * model.xmstar;
-                    cz_regions.push((cur_bot_mass, top_m));
-                    in_conv = false;
-                }
-            } else if is_conv {
-                cur_bot_mass =
-                    model.m_center + (model.q[k] - cz_bdy_dq[k]) * model.xmstar;
-                in_conv = true;
-            }
-        }
-    }
-    if in_conv {
-        cz_regions.push((cur_bot_mass, model.mstar));
-    }
+    // 1. `set_mass_conv_core` reads `s% cz_bot_mass`/`s% cz_top_mass` and
+    // `s% n_conv_regions` as the last `set_cz_bdy_mass` left them
+    // (`report.f90:456-475`), set inside `set_mixing_info` with that
+    // moment's `q` and `xmstar` (`mix_info.f90:236-238, 472-517`). Before
+    // mixing info has ever been set they hold `n_conv_regions = 0`
+    // (`star/private/init.f90:719-721`), so `mass_conv_core` is 0.
+    let mx = &model.aux.mixing;
+    assert_eq!(
+        mx.cz_bot_mass.len(),
+        mx.cz_top_mass.len(),
+        "cz_bot_mass and cz_top_mass must hold one entry per convective \
+         region (set together by set_cz_bdy_mass)"
+    );
+    let cz_regions: Vec<(f64, f64)> = mx
+        .cz_bot_mass
+        .iter()
+        .copied()
+        .zip(mx.cz_top_mass.iter().copied())
+        .collect();
 
     // 2. `set_mass_conv_core` (`report.f90:456-475`).
     let gap_dq = model.controls.conv_core_gap_dq_limit.max(0.0);
@@ -2279,6 +2279,49 @@ mod tests {
         model.dq = dq;
         model.controls.output.center_avg_value_dq = target;
         model
+    }
+
+    fn make_conv_core_test_model() -> StarModel {
+        let mut model = make_center_test_model(vec![0.5, 0.3, 0.2], 1.0e-8);
+        // Every zone convective: a recomputation from the end-of-step state
+        // would find a convective core of the whole star.
+        model.mixing_type = vec![MixingType::ConvectiveMixing; 3];
+        model.xmstar = M_SUN;
+        model.mstar = M_SUN;
+        model.m_center = 0.0;
+        model.q = vec![1.0, 0.5, 0.2];
+        model.m = vec![M_SUN, 0.5 * M_SUN, 0.2 * M_SUN];
+        model
+    }
+
+    #[test]
+    fn test_mass_conv_core_is_zero_before_mixing_info_is_set() {
+        // `init.f90:719-721`: `n_conv_regions = 0` until the first
+        // `set_cz_bdy_mass`, so `set_mass_conv_core` finds no region.
+        let model = make_conv_core_test_model();
+        assert_eq!(model.aux.mixing.cz_bot_mass, [] as [f64; 0]);
+        let summary = eval_conv_and_mx_summary(&model);
+        assert_eq!(summary.mass_conv_core.to_bits(), 0.0_f64.to_bits());
+    }
+
+    #[test]
+    fn test_mass_conv_core_reads_the_stored_conv_regions() {
+        // `report.f90:456-475` reads the stored `cz_bot_mass`/`cz_top_mass`,
+        // whatever the current mixing types say.
+        let mut model = make_conv_core_test_model();
+        model.aux.mixing.cz_bot_mass = vec![0.0];
+        model.aux.mixing.cz_top_mass = vec![0.3 * M_SUN];
+        let summary = eval_conv_and_mx_summary(&model);
+        assert_eq!(summary.mass_conv_core.to_bits(), 0.3_f64.to_bits());
+    }
+
+    #[test]
+    #[should_panic(expected = "one entry per convective region")]
+    fn test_mass_conv_core_rejects_mismatched_conv_region_arrays() {
+        let mut model = make_conv_core_test_model();
+        model.aux.mixing.cz_bot_mass = vec![0.0, 0.5 * M_SUN];
+        model.aux.mixing.cz_top_mass = vec![0.3 * M_SUN];
+        let _ = eval_conv_and_mx_summary(&model);
     }
 
     #[test]

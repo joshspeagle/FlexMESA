@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import math
 import pathlib
 import tomllib
 from typing import Any
@@ -316,3 +317,55 @@ def test_live_case_extras_emit_profile_columns_and_header_items(
         )
         assert scols[-1] == "zbar_div_abar"
         assert 0.5 < float(srows[0][-1]) <= 1.0
+
+
+def test_ms_op_mono_extras_run_live_through_the_adapter(
+    tmp_path: pathlib.Path,
+) -> None:
+    """`MsOpMonoStarExtras` runs through `PyStarExtrasAdapter` (#286).
+
+    Its `extras_controls` reads `op_mono_data_path` from the adapter's
+    snapshot and stops the run when `a06.140` is missing, as upstream's
+    `ierr = -1` does (`1.4M_ms_op_mono/src/run_star_extras.f90:50-65`), and
+    its `dlnkap_dlnd`/`dlnkap_dlnT` columns (`:164-189`) reach the profile.
+    The synthetic case keeps OP mono off (default `high_logT_op_mono_full_off
+    = -99`), so no OP data are read.
+    """
+    data_dir = tmp_path / "op_mono"
+    data_dir.mkdir()
+    case_dir = tmp_path / "synth_op_mono"
+    _write_minimal_case(case_dir)
+    inlist = case_dir / "inlist_test"
+    inlist.write_text(
+        inlist.read_text(encoding="utf-8").replace(
+            "&controls\n",
+            f"&controls\n  op_mono_data_path = '{data_dir}'\n",
+        ),
+        encoding="utf-8",
+    )
+    with pytest.raises(Exception, match=r"a06\.140"):
+        harness_runner.run_trace_inprocess(
+            "star",
+            case_dir,
+            tmp_path / "out_missing",
+            max_steps=1,
+            write_profiles=True,
+            extras=star_extras.MsOpMonoStarExtras(),
+        )
+
+    (data_dir / "a06.140").write_bytes(b"")
+    out = tmp_path / "out_op_mono"
+    harness_runner.run_trace_inprocess(
+        "star",
+        case_dir,
+        out,
+        max_steps=1,
+        write_profiles=True,
+        extras=star_extras.MsOpMonoStarExtras(),
+    )
+    _, cols, rows = _parse_6line_header_and_cols(out / "LOGS" / "profile1.data")
+    assert cols[-2:] == ["dlnkap_dlnd", "dlnkap_dlnT"]
+    assert len(rows) > 10
+    for row in rows:
+        assert math.isfinite(float(row[-2]))
+        assert math.isfinite(float(row[-1]))

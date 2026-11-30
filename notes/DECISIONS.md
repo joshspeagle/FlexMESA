@@ -110,6 +110,7 @@ Scope and the `v0.1.0` definition are in [`SCOPE.md`](SCOPE.md). Work is tracked
 | 94 | The Harness Reports FlexMESA's Per-Stage Counters Beside MESA's `testhub.yml` Where the Definitions Agree, Records Upstream's Photo-Restart Check as Unsupported, and Publishes Each Case's Verdict History | In force | below |
 | 95 | Multi-Star Runs Use a Library Port of `do_run_multi_stars` on a Resumable Per-Star Stepper | In force | below |
 | 96 | `set_vars_for_solver` Checks Every Zone and Reports the First Failure in Zone Order, Where Upstream's Retry Message Depends on Thread Order (`#157`) | In force | below |
+| 97 | Case Rate Tables in HDF5 Are Read by a Minimal Pure-Rust Reader That Errors on Any Feature Outside the Subset MESA's Files Use (`#161`) | In force | below |
 
 ## Pre-audit decisions still in force
 
@@ -1286,3 +1287,13 @@ The text of these four entries predates the audit of 2026-11-16. The decisions s
 - **Alternatives Rejected**:
   - *Last failure in zone order*, which mimics a single-thread MESA: just as arbitrary, and a parallel MESA does not reproduce it either.
   - *All failures*: upstream never prints more than one.
+
+## DECISIONS #97: Case Rate Tables in HDF5 Are Read by a Minimal Pure-Rust Reader That Errors on Any Feature Outside the Subset MESA's Files Use (`#161`)
+
+- **Date**: 2026-11-30 (lane A)
+- **Decision**: `star/custom_rates` reads weak-rate tables from HDF5 files in its own directory (`rates/private/load_weak.f90:467-707`). FlexMESA reads them with `crates/flexmesa-rates/src/hdf5_min.rs`, a pure-Rust reader under `#![forbid(unsafe_code)]` that supports what those files use: superblock version 0 with 8-byte offsets and lengths, a symbol-table root group (version 1 B-tree and local heap), version 1 object headers and dataspaces, little-endian `float64` data and version 3 contiguous layout. Any other feature is an explicit error naming it. The Fortran HDF5 interface reverses dimensions, so the stored arrays are transposed into MESA's `data(iT, iRho)` order.
+- **Why**: the case must read its own unmodified inputs, and the workspace keeps `unsafe` to one crate (`flexmesa-crlibm-sys`) with strict mode bit-identical across machines. The values read are bit-identical to an `h5py` dump of the same files.
+- **Alternatives Rejected**:
+  - *An HDF5 C-library binding crate*: brings `unsafe` and a native dependency outside the one allowed crate, and its behaviour depends on the installed library version.
+  - *Converted text copies of the tables in a bundle*: the case would no longer read its own inputs, and a user's own HDF5 tables would not load.
+

@@ -99,17 +99,13 @@ fn test_eval_single_weak_blended_neut_h1_low_t_matches_weaklib() {
             true,
             t9,
             ye_rho,
-            temp,
-            rho,
-            1.5,
-            1.0,
-            1.5,
             0.0,
             0.0,
             0.0,
             false,
-            false,
-        );
+            None,
+        )
+        .expect("weak rate evaluation");
         let wl_p2n = eval_weak_reaction_pair("h1", "neut", t9, ye_rho, false)
             .expect("h1->neut weaklib");
         let expected_p2n = exp10(-99.999_f64) + exp10(-99.999_f64);
@@ -124,17 +120,13 @@ fn test_eval_single_weak_blended_neut_h1_low_t_matches_weaklib() {
             true,
             t9,
             ye_rho,
-            temp,
-            rho,
-            1.5,
-            1.0,
-            1.5,
             0.0,
             0.0,
             0.0,
             false,
-            false,
-        );
+            None,
+        )
+        .expect("weak rate evaluation");
         let wl_n2p = eval_weak_reaction_pair("neut", "h1", t9, ye_rho, false)
             .expect("neut->h1 weaklib");
         let expected_n2p = exp10(-2.959_f64) + exp10(-99.999_f64);
@@ -159,17 +151,13 @@ fn test_eval_single_weak_blended_weaklib_only_in_weak_info_skips_halflife() {
             true,
             t9,
             ye_rho,
-            t9 * 1.0e9,
-            20.0,
-            54.0,
-            25.0,
-            625.0,
             0.0,
             0.0,
             0.0,
             false,
-            false,
-        );
+            None,
+        )
+        .expect("weak rate evaluation");
         let wl = eval_weak_reaction_pair("mn54", "fe54", t9, ye_rho, false)
             .expect("mn54->fe54 weaklib");
         assert_eq!(ev.lambda.to_bits(), wl.lambda.to_bits());

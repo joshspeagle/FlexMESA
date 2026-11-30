@@ -308,7 +308,6 @@ pub fn burn_1_zone(
                 input.screening_mode,
                 g.use_3a_fl87,
                 g.use_suzuki_weak_rates,
-                false,
             )?;
             let cats = match w.outputs() {
                 NetWorkOutputs::DirectCgs {

@@ -3,16 +3,16 @@
 //! and special reaction updates (`net_derivs_support.f90` and `net_eval.f90`).
 
 use flexmesa_chem::NuclideCatalog;
-use flexmesa_const::{AVO, CLIGHT, KEV, LN2, ME, MEV_TO_ERGS, QCONV};
+use flexmesa_const::{AVO, LN2, QCONV};
 use flexmesa_rates::{
-    eval_ecapture_pair_with_derivs, eval_fl_epsnuc_3alf_with_derivs,
-    eval_reaclib_terms, eval_weak_reaction_pair, CoulombMuiOption,
-    CoulombVsOption, RatesCatalog, ReaclibTerm, WeakRateEval,
+    coulomb_set_context, eval_fl_epsnuc_3alf_with_derivs, eval_reaclib_terms,
+    eval_weak_reaction_pair, eval_weak_reaction_with_table, CoulombInfo,
+    RatesCatalog, ReaclibTerm, SpecialWeakRates, WeakRateEval, WeakTable,
     DEFAULT_REACLIB_MIN_T9,
 };
 
 use crate::types::{
-    NetGeneralInfo, IC12, IHE4, IN14, INE20, NUM_CATEGORIES, NUM_RVS,
+    NetError, NetGeneralInfo, IC12, IHE4, IN14, INE20, NUM_CATEGORIES, NUM_RVS,
 };
 use flexmesa_math::Quad;
 
@@ -287,25 +287,23 @@ impl NetWorkState {
     }
 }
 
-/// Evaluates a single weak reaction with low-$T_9$ Reaclib/halflife blending
-/// (`eval_weak_reaction_info` in `rates/private/eval_weak.f90`).
+/// The weaklib and low-$T$ part of the weak rate evaluation
+/// (`do_eval_weak_reaction_info`, `rates/private/eval_weak.f90`), without the
+/// special weak-rate override.
+///
+/// `user_table` is the user weak table (`weak_rate_list.txt`) that replaces
+/// the built-in table of the pair (`rates/private/load_weak.f90:618`); the
+/// evaluation reads whichever table sits at the pair's index
+/// (`eval_weak.f90:207`).
 #[must_use]
-pub fn eval_single_weak_blended(
+pub fn eval_weak_blended_no_special(
     rxn_name: &str,
     weak_info: [u16; 2],
     has_weaklib: bool,
+    user_table: Option<&WeakTable>,
     t9: f64,
     ye_rho: f64,
-    temp: f64,
-    _rho: f64,
-    abar: f64,
-    zbar: f64,
-    z2bar: f64,
-    eta: f64,
-    d_eta_dln_t: f64,
-    d_eta_dln_rho: f64,
     use_suzuki: bool,
-    do_ecapture: bool,
 ) -> WeakRateEval {
     let nuclides = NuclideCatalog::builtin_ref();
     let cat = RatesCatalog::builtin();
@@ -317,7 +315,16 @@ pub fn eval_single_weak_blended(
     let e_lhs = nuclides.get_by_id(cid_lhs).unwrap();
     let e_rhs = nuclides.get_by_id(cid_rhs).unwrap();
 
-    let mut ev = if has_weaklib {
+    let mut ev = if let (true, Some(table)) = (has_weaklib, user_table) {
+        eval_weak_reaction_with_table(
+            table,
+            &e_lhs.name,
+            &e_rhs.name,
+            t9,
+            ye_rho,
+            use_suzuki,
+        )
+    } else if has_weaklib {
         // Optional weaklib pair lookup: fall back to Reaclib / half-life below
         // when the pair has no tabulated weaklib entry (upstream weaklib table guard).
         eval_weak_reaction_pair(
@@ -363,43 +370,117 @@ pub fn eval_single_weak_blended(
             ev.dlambda_dln_rho *= alfa;
         }
     }
+    ev
+}
 
-    let _ = (temp, z2bar);
-    // Optional special electron-capture override matching upstream
-    // `rates/private/eval_ecapture.f90:99-126` (`do_eval_ecapture`): requires a
-    // valid weaklib entry (`ids(i) > 0`), positive thermodynamic inputs, and
-    // sufficient electron degeneracy (`eta + beta >= 2 * beta`); otherwise the
-    // weaklib/low-T evaluation in `ev` is preserved untouched.
-    if do_ecapture
-        && has_weaklib
-        && t9 > 0.0
-        && ye_rho > 0.0
-        && zbar > 0.0
-        && abar > 0.0
-    {
-        let kbt = (1.0e3 * KEV) * t9;
-        let mec2 = ME * CLIGHT * CLIGHT / MEV_TO_ERGS;
-        let beta = mec2 * (1.0 / kbt);
-        if eta + beta >= 2.0 * beta {
-            if let Ok(ec) = eval_ecapture_pair_with_derivs(
-                &e_lhs.name,
-                &e_rhs.name,
-                t9,
-                ye_rho,
-                eta,
-                d_eta_dln_t,
-                d_eta_dln_rho,
-                CoulombMuiOption::Pcr2009,
-                CoulombVsOption::Itoh2002,
-                zbar,
-                abar,
-            ) {
+/// Evaluates a single weak reaction with low-$T_9$ Reaclib/halflife blending
+/// (`do_eval_weak_reaction_info` in `rates/private/eval_weak.f90`), followed
+/// by the special weak-rate override when `special_weak` is given
+/// (`eval_weak_reaction_info`, `rates/public/rates_lib.f90:729-767`).
+///
+/// `special_weak` carries the network's [`SpecialWeakRates`] (upstream
+/// `do_ecapture = .true.`) and the [`CoulombInfo`] that `get_weaklib_rates`
+/// filled from the net's `(temp, rho, zbar, abar)`.
+///
+/// # Errors
+/// Returns [`NetError::IntegrationError`] when the special weak-rate
+/// evaluation fails where upstream stops (see
+/// [`SpecialWeakRates::eval_reaction`]).
+#[allow(clippy::too_many_arguments)]
+pub fn eval_single_weak_blended(
+    rxn_name: &str,
+    weak_info: [u16; 2],
+    has_weaklib: bool,
+    t9: f64,
+    ye_rho: f64,
+    eta: f64,
+    d_eta_dln_t: f64,
+    d_eta_dln_rho: f64,
+    use_suzuki: bool,
+    special_weak: Option<(&SpecialWeakRates, &CoulombInfo)>,
+) -> Result<WeakRateEval, NetError> {
+    eval_single_weak_blended_with_table(
+        rxn_name,
+        weak_info,
+        has_weaklib,
+        None,
+        t9,
+        ye_rho,
+        eta,
+        d_eta_dln_t,
+        d_eta_dln_rho,
+        use_suzuki,
+        special_weak,
+    )
+}
+
+/// [`eval_single_weak_blended`] with an optional user weak table
+/// (`weak_rate_list.txt`) that replaces the built-in table of the pair
+/// (`rates/private/load_weak.f90:618`, read by `eval_weak.f90:207`).
+///
+/// # Errors
+/// As [`eval_single_weak_blended`].
+#[allow(clippy::too_many_arguments)]
+pub fn eval_single_weak_blended_with_table(
+    rxn_name: &str,
+    weak_info: [u16; 2],
+    has_weaklib: bool,
+    user_table: Option<&WeakTable>,
+    t9: f64,
+    ye_rho: f64,
+    eta: f64,
+    d_eta_dln_t: f64,
+    d_eta_dln_rho: f64,
+    use_suzuki: bool,
+    special_weak: Option<(&SpecialWeakRates, &CoulombInfo)>,
+) -> Result<WeakRateEval, NetError> {
+    let mut ev = eval_weak_blended_no_special(
+        rxn_name,
+        weak_info,
+        has_weaklib,
+        user_table,
+        t9,
+        ye_rho,
+        use_suzuki,
+    );
+    let nuclides = NuclideCatalog::builtin_ref();
+    let cid_lhs = weak_info[0] as usize;
+    let cid_rhs = weak_info[1] as usize;
+    if cid_lhs == 0 || cid_rhs == 0 {
+        return Ok(ev);
+    }
+    let e_lhs = nuclides.get_by_id(cid_lhs).unwrap();
+    let e_rhs = nuclides.get_by_id(cid_rhs).unwrap();
+
+    // `rates/public/rates_lib.f90:758-767`: `if (.not. do_ecapture) return`,
+    // then `do_eval_ecapture_reaction_info` (`rates/private/eval_ecapture.f90`)
+    // overrides reactions that have a weaklib index (`ir > 0`,
+    // `eval_ecapture.f90:121-126`) and appear in the transitions file.
+    if let Some((sw, cc)) = special_weak {
+        if has_weaklib {
+            let ec = sw
+                .eval_reaction(
+                    cc,
+                    &e_lhs.name,
+                    &e_rhs.name,
+                    t9,
+                    eta,
+                    d_eta_dln_t,
+                    d_eta_dln_rho,
+                )
+                .map_err(|e| {
+                    NetError::IntegrationError(format!(
+                        "special weak rate '{rxn_name}' ({} -> {}): {e}",
+                        e_lhs.name, e_rhs.name
+                    ))
+                })?;
+            if let Some(ec) = ec {
                 ev = ec;
             }
         }
     }
 
-    ev
+    Ok(ev)
 }
 
 /// Returns `true` when `term` is MESA's weaklib-only `reaclib_rates`
@@ -468,7 +549,14 @@ fn weak_low_t_rate(
 }
 
 /// Populates `w.wk_*` arrays for all weak reactions in `g` (`get_weaklib_rates`
-/// in `net/private/net_eval.f90`).
+/// in `net/private/net_eval.f90:675-726`).
+///
+/// The special weak-rate override is active when `g.special_weak_rates` is
+/// set (upstream `do_ecapture`).
+///
+/// # Errors
+/// Returns [`NetError`] when a special weak-rate evaluation fails
+/// (upstream `ierr /= 0` or `stop`).
 pub fn get_weaklib_rates(
     g: &NetGeneralInfo,
     w: &mut NetWorkState,
@@ -477,37 +565,37 @@ pub fn get_weaklib_rates(
     ye: f64,
     abar: f64,
     zbar: f64,
-    z2bar: f64,
     eta: f64,
     d_eta_dln_t: f64,
     d_eta_dln_rho: f64,
     weak_rate_factor: f64,
     use_suzuki: bool,
-    do_ecapture: bool,
-) {
+) -> Result<(), NetError> {
+    // `net_eval.f90:704`: the Coulomb context the ecapture routines read.
+    let special = g
+        .special_weak_rates
+        .as_deref()
+        .map(|sw| (sw, coulomb_set_context(temp, rho, zbar, abar)));
+    // `net_eval.f90:710`: `T9 = n% temp*1d-9`, `YeRho = n% ye * n% rho`.
     let t9 = temp * 1.0e-9;
     let ye_rho = ye * rho;
     for k in 0..g.num_wk_reactions {
         let rxn_idx = g.weak_reaction_num[k] - 1;
         let rxn = &g.reactions[rxn_idx];
         let has_weaklib = g.weaklib_ids[k] > 0;
-        let ev = eval_single_weak_blended(
+        let ev = eval_single_weak_blended_with_table(
             &rxn.name,
             rxn.weak_isos,
             has_weaklib,
+            g.user_weak_table(rxn.weak_isos),
             t9,
             ye_rho,
-            temp,
-            rho,
-            abar,
-            zbar,
-            z2bar,
             eta,
             d_eta_dln_t,
             d_eta_dln_rho,
             use_suzuki,
-            do_ecapture,
-        );
+            special.as_ref().map(|(sw, cc)| (*sw, cc)),
+        )?;
         let fac = if weak_rate_factor < 1.0 {
             weak_rate_factor
         } else {
@@ -521,6 +609,7 @@ pub fn get_weaklib_rates(
         w.wk_dqneu_dln_t[k] = ev.dqneu_dln_t;
         w.wk_dqneu_dln_rho[k] = ev.dqneu_dln_rho;
     }
+    Ok(())
 }
 
 /// Accumulates reaction rate and Jacobian contributions for reaction `i` (0-based)

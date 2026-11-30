@@ -39,6 +39,7 @@ _STRICT_VALID_TIER1_CASES = frozenset(
         "make_env",
         "carbon_kh",
         "check_pulse_atm",
+        "custom_rates",
     }
 )
 

@@ -664,8 +664,13 @@ fn test_147_inventory_parity_and_excluded_keys_still_rejected() {
     for (idx, body) in [
         "&controls\n  atm_off_table_option = 'simple'\n/\n",
         "&controls\n  fill_arrays_with_nans = .true.\n/\n",
-        "&star_job\n  electron_coulomb_corrections = 'Itoh2002'\n/\n",
-        "&star_job\n  ion_coulomb_corrections = 'PCR2009'\n/\n",
+        // Unknown strings stop upstream `get_vs_value` / `get_mui_value`
+        // (`rates/public/rates_lib.f90:930-971`).
+        "&star_job\n  electron_coulomb_corrections = 'itoh2002'\n/\n",
+        "&star_job\n  ion_coulomb_corrections = 'PCR2010'\n/\n",
+        // `rates_init` fails when the special weak files cannot be opened
+        // (`rates/private/load_ecapture.f90:66-69`).
+        "&star_job\n  use_special_weak_rates = .true.\n  special_weak_states_file = 'missing.states'\n/\n",
         "&star_job\n  use_w_div_wc_flag_with_rotation = .true.\n/\n",
     ]
     .iter()
@@ -1331,4 +1336,95 @@ fn test_147_ns_he_inlists_parse_strict_without_unsupported_controls() {
         }
         assert!(n > 0, "expected ns_he stages");
     }
+}
+
+#[test]
+fn test_special_weak_rate_controls_parse_and_resolve_against_case_dir() {
+    // `star/test_suite/wd_aic/inlist_wd_aic:29-33`.
+    let tmp = TempCaseGuard::new("special_weak");
+    fs::write(tmp.root.join("aic.states"), "ne20 1\n0.0 0\n")
+        .expect("write states");
+    fs::write(tmp.root.join("aic.transitions"), "! none\n")
+        .expect("write transitions");
+    let p = tmp.root.join("inlist_special_weak");
+    fs::write(
+        &p,
+        "&star_job\n  use_special_weak_rates = .true.\n  \
+         special_weak_states_file = 'aic.states'\n  \
+         special_weak_transitions_file = 'aic.transitions'\n  \
+         ion_coulomb_corrections = 'PCR2009'\n  \
+         electron_coulomb_corrections = 'Itoh2002'\n/\n",
+    )
+    .expect("write inlist");
+    let bundle = InlistBundle::from_file(&p).expect("special weak inlist");
+    let job = &bundle.job;
+    assert!(job.use_special_weak_rates);
+    assert_eq!(job.ion_coulomb_corrections, "PCR2009");
+    assert_eq!(job.electron_coulomb_corrections, "Itoh2002");
+    // Upstream opens the files relative to its working directory, the case
+    // directory.
+    assert_eq!(
+        std::path::Path::new(&job.special_weak_states_file),
+        tmp.root.join("aic.states")
+    );
+    assert_eq!(
+        std::path::Path::new(&job.special_weak_transitions_file),
+        tmp.root.join("aic.transitions")
+    );
+
+    // Defaults (`star/defaults/star_job.defaults:2716-2797`); the default
+    // file names are not opened while `use_special_weak_rates` is false.
+    let p = tmp.root.join("inlist_default");
+    fs::write(&p, "&star_job\n/\n").expect("write inlist");
+    let job = InlistBundle::from_file(&p).expect("default inlist").job;
+    assert!(!job.use_special_weak_rates);
+    assert_eq!(job.special_weak_states_file, "special_weak_rates.states");
+    assert_eq!(
+        job.special_weak_transitions_file,
+        "special_weak_rates.transitions"
+    );
+    assert_eq!(job.ion_coulomb_corrections, "none");
+    assert_eq!(job.electron_coulomb_corrections, "none");
+
+    // Every upstream option string is accepted.
+    for (ion, ele) in [
+        ("none", "none"),
+        ("DGC1973", "ThomasFermi"),
+        ("I1993", "Itoh2002"),
+    ] {
+        let p = tmp.root.join(format!("inlist_{ion}"));
+        fs::write(
+            &p,
+            format!(
+                "&star_job\n  ion_coulomb_corrections = '{ion}'\n  \
+                 electron_coulomb_corrections = '{ele}'\n/\n"
+            ),
+        )
+        .expect("write inlist");
+        let job = InlistBundle::from_file(&p).expect("valid options").job;
+        assert_eq!(job.ion_coulomb_corrections, ion);
+        assert_eq!(job.electron_coulomb_corrections, ele);
+    }
+}
+
+#[test]
+fn test_rate_tables_dir_and_rate_cache_suffix_parse_strictly() {
+    let tmp = TempCaseGuard::new("rate_tables_dir");
+    let path = tmp.root.join("inlist_rate_tables");
+    fs::write(
+        &path,
+        "&star_job\n  rate_tables_dir = 'tables_hashimoto'\n  \
+         rate_cache_suffix = 'hashimoto'\n/\n",
+    )
+    .expect("write inlist");
+    let bundle = InlistBundle::from_file(&path).expect("strict parse");
+    assert_eq!(bundle.job.rate_tables_dir, "tables_hashimoto");
+    assert_eq!(bundle.job.rate_cache_suffix, "hashimoto");
+
+    // `star/defaults/star_job.defaults:2606,2618`.
+    let empty = tmp.root.join("inlist_empty");
+    fs::write(&empty, "&star_job\n/\n").expect("write inlist");
+    let bundle = InlistBundle::from_file(&empty).expect("strict parse");
+    assert_eq!(bundle.job.rate_tables_dir, "rate_tables");
+    assert_eq!(bundle.job.rate_cache_suffix, "");
 }

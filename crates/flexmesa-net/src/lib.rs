@@ -146,7 +146,6 @@ pub fn net_get<'s>(
         g.use_3a_fl87,
         g.use_suzuki_weak_rates,
         false,
-        false,
     )
 }
 
@@ -195,7 +194,6 @@ pub fn net_get_symbolic_d_dxdt_dx<'s>(
         screening,
         g.use_3a_fl87,
         g.use_suzuki_weak_rates,
-        false,
         true,
     )?;
     Ok(res.d_dxdt_dx)

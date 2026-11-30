@@ -234,9 +234,21 @@ pub struct NetGeneralInfo {
     pub use_3a_fl87: bool,
     /// Use Suzuki et al. (2016) `sd`-shell weak rates (`false` default).
     pub use_suzuki_weak_rates: bool,
+    /// Special weak rates (`use_special_weak_rates`): when present, upstream's
+    /// `do_ecapture` is true and `eval_weak_reaction_info` overrides the
+    /// weaklib values of the reactions in its transitions file
+    /// (`rates/public/rates_lib.f90:74-81`, `729-767`). `None` by default.
+    pub special_weak_rates:
+        Option<std::sync::Arc<flexmesa_rates::SpecialWeakRates>>,
     /// Maximum $\log_{10} T$ above which raw reaction rates are clamped
     /// (`max_safe_logT_for_rates`, `10.0` default; `rates_def.f90:818`).
     pub max_safe_logt_for_rates: f64,
+    /// User weak tables from `<rate_tables_dir>/weak_rate_list.txt`, keyed by
+    /// 1-based `(lhs, rhs)` `chem_id`; each replaces the built-in table of its
+    /// pair (`load_user_weak_tables`, `rates/private/load_weak.f90:467-707`).
+    /// Empty unless a run directory supplies a local list.
+    pub user_weak_tables:
+        std::collections::HashMap<(u16, u16), Arc<flexmesa_rates::WeakTable>>,
 }
 
 impl NetGeneralInfo {

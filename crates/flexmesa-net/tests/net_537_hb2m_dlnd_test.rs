@@ -336,7 +336,6 @@ fn eval_net_variants(
         ScreeningMode::Chugunov,
         g.use_3a_fl87,
         g.use_suzuki_weak_rates,
-        false,
     )
     .expect("eval_net_with_work");
 
@@ -365,7 +364,6 @@ fn eval_net_variants(
                 ScreeningMode::Chugunov,
                 g.use_3a_fl87,
                 g.use_suzuki_weak_rates,
-                false,
             )
         })
         .expect("with_thread_local_work");

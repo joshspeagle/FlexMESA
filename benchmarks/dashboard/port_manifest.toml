@@ -6995,7 +6995,7 @@ flexmesa_files = ["crates/flexmesa-rates/src/lib.rs"]
 routine_map_partial = ["do_eval_ecapture_reaction_info"]
 notes = "seeded from coverage-map.md section 7: partial / uncompared"
 [files.routine_map]
-"do_eval_ecapture_reaction_info" = "crates/flexmesa-rates/src/ecapture.rs::eval_ecapture_with_data" # partial: per-pair evaluation from caller-resolved tables instead of the dict lookups; the eta < 2*beta exit returns q = q_tot with zero rates where upstream leaves the outputs untouched; out-of-range state index is an error (#737)
+"do_eval_ecapture_reaction_info" = "crates/flexmesa-rates/src/ecapture.rs::eval_ecapture_reaction" # the eta < 2*beta gate and the transitions-dictionary lookup as upstream; missing states, a bad index and |dZ| != 1 are errors (DECISIONS #43)
 
 [[files]]
 upstream_path = "rates/private/eval_psi.f90"
@@ -7007,9 +7007,9 @@ flexmesa_files = ["crates/flexmesa-rates/src/lib.rs"]
 routine_map_partial = ["do_psi_Iec_and_Jec", "do_psi_Iee_and_Jee"]
 notes = "seeded from coverage-map.md section 7: partial / uncompared"
 [files.routine_map]
-"fd_integral" = "crates/flexmesa-rates/src/ecapture.rs::fd_complete_ad"
-"do_psi_Iec_and_Jec" = "crates/flexmesa-rates/src/ecapture.rs::eval_ecapture_with_data" # partial: inlined; returns zero where upstream stops for zeta > -beta (#737)
-"do_psi_Iee_and_Jee" = "crates/flexmesa-rates/src/ecapture.rs::eval_ecapture_with_data" # partial: inlined; returns zero where upstream stops for zeta < beta (#737)
+"fd_integral" = "crates/flexmesa-rates/src/ecapture.rs::fd_integral"
+"do_psi_Iec_and_Jec" = "crates/flexmesa-rates/src/ecapture.rs::psi_iec_and_jec" # upstream's stop for zeta > -beta is an explicit error (#884)
+"do_psi_Iee_and_Jee" = "crates/flexmesa-rates/src/ecapture.rs::psi_iee_and_jee" # upstream's stop for zeta < beta is an explicit error (#884)
 
 [[files]]
 upstream_path = "rates/private/eval_weak.f90"

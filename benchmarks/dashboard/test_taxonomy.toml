@@ -1544,6 +1544,12 @@ module = "star"
 kind = "invariant"
 
 [[tests]]
+path = "crates/flexmesa-star/tests/multi_stars_job_test.rs"
+language = "rust"
+module = "star"
+kind = "invariant"
+
+[[tests]]
 path = "crates/flexmesa-star/tests/newton_retry_semantics_152_test.rs"
 language = "rust"
 module = "star"
@@ -1828,6 +1834,12 @@ kind = "invariant"
 
 [[tests]]
 path = "crates/flexmesa-star/tests/stage_handoff_reload_test.rs"
+language = "rust"
+module = "star"
+kind = "invariant"
+
+[[tests]]
+path = "crates/flexmesa-star/tests/stage_stepper_counters_test.rs"
 language = "rust"
 module = "star"
 kind = "invariant"

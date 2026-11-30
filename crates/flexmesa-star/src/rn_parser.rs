@@ -36,6 +36,113 @@ pub enum RnStage {
     },
 }
 
+/// Controls of `&multi_stars_job` (`star/job/multi_stars_extras_def.inc`)
+/// for an `./rn` whose `do_one` runs `do_run_multi_stars`
+/// (`star/job/multi_stars_extras.inc:3-173`). The parsed stages hold one
+/// `do_one` per star, `stages[first_stage..first_stage + num_stars]`, which
+/// the case runner evolves together in upstream's youngest-first loop.
+#[derive(Debug, Clone, PartialEq)]
+pub struct MultiStarsJob {
+    /// `num_stars` (`1..=MAX_NUM_STARS`).
+    pub num_stars: usize,
+    /// `inlist_names(1:num_stars)`, the entry inlist of each star.
+    pub inlist_names: Vec<String>,
+    /// `stopping_age` (yr): checked before each step of a star
+    /// (`multi_stars_extras.inc:74-77`); upstream default `1d99`.
+    pub stopping_age: f64,
+    /// `stop_when_1st_finishes`: end the loop for every star when one star
+    /// terminates normally (`multi_stars_extras.inc:83-86`); upstream
+    /// default `.true.`.
+    pub stop_when_1st_finishes: bool,
+    /// Index in the parsed stages of the first star's `do_one`.
+    pub first_stage: usize,
+}
+
+/// `max_num_stars` (`star/job/multi_stars_extras_def.inc:1`).
+pub const MAX_NUM_STARS: usize = 10;
+
+/// Reads `case_dir/inlist_multi_stars_job` as upstream's `read_controls`
+/// does (`star/job/multi_stars_extras.inc:128-171`, defaults at `:136-142`).
+///
+/// # Errors
+/// Returns [`StarError::IoError`] if the file cannot be parsed, and
+/// [`StarError::InvalidInput`] for an unknown `&multi_stars_job` key, for
+/// `num_stars` outside `1..=MAX_NUM_STARS` (upstream stops without evolving,
+/// `:25-33`), for a missing `inlist_names(i)`, and for `restart_flag =
+/// .true.`: FlexMESA's case runner has no restart from `.photo` files
+/// (`restart_names`, `:35,50-53`).
+pub fn read_multi_stars_job(
+    case_dir: &Path,
+) -> Result<MultiStarsJob, StarError> {
+    const SEC: &str = "multi_stars_job";
+    const KEYS: [&str; 7] = [
+        "num_stars",
+        "inlist_names",
+        "restart_flag",
+        "restart_names",
+        "which_for_pgstar",
+        "stopping_age",
+        "stop_when_1st_finishes",
+    ];
+    let ms_path = case_dir.join("inlist_multi_stars_job");
+    let blocks = parse_namelist_file(&ms_path).map_err(|e| {
+        StarError::IoError(format!(
+            "failed parsing '{}': {e}",
+            ms_path.display()
+        ))
+    })?;
+    let mut sec = SectionControls::default();
+    for b in &blocks {
+        for a in &b.assignments {
+            sec.insert(a);
+        }
+    }
+    if let Some(k) = sec
+        .all_keys()
+        .into_iter()
+        .find(|k| !KEYS.contains(&k.as_str()))
+    {
+        return Err(StarError::InvalidInput(format!(
+            "unknown control '&{SEC}::{k}' in '{}'",
+            ms_path.display()
+        )));
+    }
+    let num_stars = sec.try_get_i64(SEC, "num_stars")?.unwrap_or(0);
+    if num_stars < 1 || num_stars > MAX_NUM_STARS as i64 {
+        return Err(StarError::InvalidInput(format!(
+            "'&{SEC}::num_stars' = {num_stars} in '{}' is outside 1..={MAX_NUM_STARS} \
+             (star/job/multi_stars_extras.inc:25-33)",
+            ms_path.display()
+        )));
+    }
+    let num_stars = num_stars as usize;
+    if sec.try_get_bool(SEC, "restart_flag")?.unwrap_or(false) {
+        return Err(StarError::InvalidInput(format!(
+            "'&{SEC}::restart_flag' = .true. in '{}': multi-star restarts are not ported",
+            ms_path.display()
+        )));
+    }
+    let stop_when_1st_finishes = sec
+        .try_get_bool(SEC, "stop_when_1st_finishes")?
+        .unwrap_or(true);
+    let stopping_age = sec.try_get_f64(SEC, "stopping_age")?.unwrap_or(1.0e99);
+    let all_names = sec.try_get_indexed_strings(SEC, "inlist_names")?;
+    if all_names.len() < num_stars {
+        return Err(StarError::InvalidInput(format!(
+            "'&{SEC}::inlist_names' in '{}' names {} stars, num_stars = {num_stars}",
+            ms_path.display(),
+            all_names.len()
+        )));
+    }
+    Ok(MultiStarsJob {
+        num_stars,
+        inlist_names: all_names[..num_stars].to_vec(),
+        stopping_age,
+        stop_when_1st_finishes,
+        first_stage: 0,
+    })
+}
+
 #[derive(Clone, Copy)]
 enum ShellQuote {
     None,
@@ -190,6 +297,18 @@ pub fn parse_rn_stages(
     case_dir: &Path,
     skip_optional: bool,
 ) -> Result<Vec<RnStage>, StarError> {
+    parse_rn_stages_with_multi_stars(case_dir, skip_optional).map(|(s, _)| s)
+}
+
+/// [`parse_rn_stages`], also returning the [`MultiStarsJob`] when a `do_one`
+/// expands `inlist_multi_stars_job` into one stage per star.
+///
+/// # Errors
+/// As [`parse_rn_stages`].
+pub fn parse_rn_stages_with_multi_stars(
+    case_dir: &Path,
+    skip_optional: bool,
+) -> Result<(Vec<RnStage>, Option<MultiStarsJob>), StarError> {
     let rn_path = case_dir.join("rn");
     if !rn_path.exists() {
         let default_inlist = if case_dir.join("inlist_project").exists() {
@@ -197,11 +316,14 @@ pub fn parse_rn_stages(
         } else {
             String::from("inlist")
         };
-        return Ok(vec![RnStage::DoOne {
-            inlist: default_inlist,
-            output_mod: None,
-            logs_dir: None,
-        }]);
+        return Ok((
+            vec![RnStage::DoOne {
+                inlist: default_inlist,
+                output_mod: None,
+                logs_dir: None,
+            }],
+            None,
+        ));
     }
     let text = fs::read_to_string(&rn_path).map_err(|e| {
         StarError::IoError(format!(
@@ -211,6 +333,7 @@ pub fn parse_rn_stages(
     })?;
 
     let mut stages = Vec::new();
+    let mut multi_stars: Option<MultiStarsJob> = None;
     let mut if_stack: Vec<IfFrame> = Vec::new();
     let logical_lines = join_continued_lines(&text);
 
@@ -291,30 +414,16 @@ pub fn parse_rn_stages(
                     && !case_dir.join("inlist").exists()
                     && case_dir.join("inlist_multi_stars_job").exists()
                 {
-                    let ms_path = case_dir.join("inlist_multi_stars_job");
-                    let blocks =
-                        parse_namelist_file(&ms_path).map_err(|e| {
-                            StarError::IoError(format!(
-                                "failed parsing '{}': {e}",
-                                ms_path.display()
-                            ))
-                        })?;
-                    let mut sec = SectionControls::default();
-                    for b in &blocks {
-                        for a in &b.assignments {
-                            sec.insert(a);
-                        }
-                    }
-                    let names = sec.try_get_indexed_strings(
-                        "multi_stars_job",
-                        "inlist_names",
-                    )?;
-                    if names.is_empty() {
+                    let mut job = read_multi_stars_job(case_dir)?;
+                    if multi_stars.is_some() {
                         return Err(StarError::InvalidInput(format!(
-                            "no 'inlist_names' entries found in '{}'",
-                            ms_path.display()
+                            "more than one multi-star 'do_one' in '{}'",
+                            rn_path.display()
                         )));
                     }
+                    job.first_stage = stages.len();
+                    let names = job.inlist_names.clone();
+                    multi_stars = Some(job);
                     for n in names {
                         stages.push(RnStage::DoOne {
                             inlist: n,
@@ -374,5 +483,5 @@ pub fn parse_rn_stages(
             rn_path.display()
         )));
     }
-    Ok(stages)
+    Ok((stages, multi_stars))
 }

@@ -3787,6 +3787,22 @@ impl IncrementalHistoryWriter {
                 ))
             })?;
         }
+        // Upstream opens the file for every row: it replaces the file on the
+        // first row of a run and appends after that
+        // (`star/private/history.f90:307-321`). Appending from here on keeps
+        // the rows another writer adds to the same file in between (the
+        // stars of a multi-star run, `star/job/multi_stars_extras.inc`).
+        if self.rows_written == 0 && self.writer.is_some() {
+            let f = OpenOptions::new().append(true).open(&self.path).map_err(
+                |e| {
+                    StarError::IoError(format!(
+                        "failed to reopen {} for appending: {e}",
+                        self.path.display()
+                    ))
+                },
+            )?;
+            self.writer = Some(BufWriter::new(f));
+        }
         self.rows_written += 1;
         self.last_model_number = Some(model.model_number);
         Ok(())

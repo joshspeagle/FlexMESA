@@ -2197,11 +2197,12 @@ pub fn restore_prev_mesh_dq_on_retry(
 /// `use_xh_to_update_i_rot`, then `set_rotation_info(s, .true.)`.
 ///
 /// The rest of the block has no effect to port: `set_cgrav` (`:341`) sets
-/// `cgrav = standard_cgrav` unless `use_other_cgrav`, which the step drivers
-/// refuse (`check_other_cgrav_step_call_points`); `r` and `rmid` (`:345-349`)
-/// are set from `lnR` already; and `s% total_angular_momentum` (`:344`) is
-/// set again by `set_start_of_step_info` (`evolve.f90:1773`) before anything
-/// reads it, except `new_generation` on a step without the
+/// `cgrav = standard_cgrav` unless `use_other_cgrav` with an installed hook,
+/// which the step drivers refuse (`check_other_cgrav_step_call_points`;
+/// upstream's default hook also sets `standard_cgrav`); `r` and `rmid`
+/// (`:345-349`) are set from `lnR` already; and `s% total_angular_momentum`
+/// (`:344`) is set again by `set_start_of_step_info` (`evolve.f90:1773`)
+/// before anything reads it, except `new_generation` on a step without the
 /// `'before do_mesh'` call, where the value
 /// [`crate::core_boundaries::snapshot_step_history_old`] copies is the same
 /// `dm_bar . j_rot` (`star/private/star_utils.f90:1838-1846`), since neither

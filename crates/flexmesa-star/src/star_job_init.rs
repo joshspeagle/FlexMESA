@@ -459,69 +459,55 @@ pub(crate) fn apply_active_extras_hooks(model: &mut StarModel) {
     });
 }
 
-/// Copies the hooks `extras_controls` installed on the pre-load star onto the
-/// loaded model (upstream installs them on the one `s`, so they persist).
-/// A `use_other_*` flag whose case handler is not ported (no hook installed
-/// after `extras_controls`) is an unsupported control (`#147`): a strict run
-/// is rejected with the standard message, and under
+/// Rejects `use_other_kap` set without an `other_kap_get` hook after
+/// `extras_controls`.
+///
+/// Upstream installs a default routine for most hooks before
+/// `extras_controls` (`star/private/init.f90:615-634`), so a flag set without
+/// a case hook runs that default. The defaults of `use_other_cgrav` and
+/// `use_other_alpha_mlt` (`default_other_cgrav`, `default_other_alpha_mlt`)
+/// are reproduced at their call sites in [`crate::hydro_vars`].
+/// `use_other_screening` has no default (`other_screening => null()`) and
+/// then has no effect upstream; see
+/// [`crate::other_micro_hooks::other_screening_for`].
+///
+/// `use_other_kap`'s default `null_other_kap_get` sets `ierr = -1`, so a
+/// strict run is an explicit error whose message cites it
+/// ([`crate::other_micro_hooks::NULL_OTHER_KAP_GET_ERROR`]) ahead of the
+/// standard unsupported-control text the harness reads (`#147`). Under
 /// `--allow-unsupported-controls` the flag is cleared so the run continues as
-/// a diagnostic run that ignored it (`DECISIONS #26`). Upstream always has the
-/// case's procedure set (`star/job/run_star_support.f90:429-459`), so there
-/// is no defined behaviour without one.
+/// a diagnostic run that ignored it (`DECISIONS #26`).
 ///
 /// # Errors
-/// Returns [`StarError::InvalidInput`] in a strict run when a flag is set
-/// without its hook.
+/// Returns [`StarError::InvalidInput`] in a strict run when `use_other_kap`
+/// is set without its hook.
 fn reject_hook_flags_without_handler(
     shell: &mut StarModel,
     allow_unsupported_controls: bool,
 ) -> Result<(), StarError> {
-    let mut missing: Vec<(String, String)> = Vec::new();
-    if shell.controls.use_other_cgrav && shell.aux.other_cgrav.is_none() {
-        missing
-            .push((String::from("controls"), String::from("use_other_cgrav")));
-        if allow_unsupported_controls {
-            shell.controls.use_other_cgrav = false;
-        }
-    }
-    if shell.controls.use_other_alpha_mlt && shell.aux.other_alpha_mlt.is_none()
-    {
-        missing.push((
-            String::from("controls"),
-            String::from("use_other_alpha_mlt"),
-        ));
-        if allow_unsupported_controls {
-            shell.controls.use_other_alpha_mlt = false;
-        }
-    }
-    if shell.controls.use_other_screening && shell.aux.other_screening.is_none()
-    {
-        missing.push((
-            String::from("controls"),
-            String::from("use_other_screening"),
-        ));
-        if allow_unsupported_controls {
-            shell.controls.use_other_screening = false;
-        }
-    }
-    if shell.controls.use_other_kap && shell.aux.other_kap_get.is_none() {
-        missing.push((String::from("controls"), String::from("use_other_kap")));
-        if allow_unsupported_controls {
-            shell.controls.use_other_kap = false;
-        }
-    }
-    if missing.is_empty() {
+    if !shell.controls.use_other_kap || shell.aux.other_kap_get.is_some() {
         return Ok(());
     }
+    if allow_unsupported_controls {
+        shell.controls.use_other_kap = false;
+    }
     let report = flexmesa_schema::ControlValidationReport {
-        unsupported_controls: missing,
+        unsupported_controls: vec![(
+            String::from("controls"),
+            String::from("use_other_kap"),
+        )],
         ..Default::default()
     };
-    report
-        .into_result(allow_unsupported_controls)
-        .map_err(|e| StarError::InvalidInput(e.to_string()))
+    report.into_result(allow_unsupported_controls).map_err(|e| {
+        StarError::InvalidInput(format!(
+            "{}; {e}",
+            crate::other_micro_hooks::NULL_OTHER_KAP_GET_ERROR
+        ))
+    })
 }
 
+/// Copies the hooks `extras_controls` installed on the pre-load star onto the
+/// loaded model (upstream installs them on the one `s`, so they persist).
 fn carry_extras_hooks(
     src: &crate::hydro_state::HydroAuxState,
     model: &mut StarModel,
@@ -1322,4 +1308,59 @@ fn init_or_update_model_impl(
     }
 
     Ok(InitModelOutcome::Model(Box::new(model)))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::controls::{StarControls, StarJobControls};
+
+    fn shell(controls: StarControls) -> StarModel {
+        StarModel::new(0, Vec::new(), StarJobControls::default(), controls)
+    }
+
+    #[test]
+    fn cgrav_alpha_mlt_and_screening_flags_without_hooks_are_accepted() {
+        let mut s = shell(StarControls {
+            use_other_cgrav: true,
+            use_other_alpha_mlt: true,
+            use_other_screening: true,
+            ..StarControls::default()
+        });
+        reject_hook_flags_without_handler(&mut s, false)
+            .expect("upstream's behaviour without a case hook is reproduced");
+        assert!(s.controls.use_other_cgrav);
+        assert!(s.controls.use_other_alpha_mlt);
+        assert!(s.controls.use_other_screening);
+    }
+
+    #[test]
+    fn use_other_kap_without_hook_strict_error_cites_null_other_kap_get() {
+        let mut s = shell(StarControls {
+            use_other_kap: true,
+            ..StarControls::default()
+        });
+        let err = reject_hook_flags_without_handler(&mut s, false)
+            .expect_err("null_other_kap_get sets ierr = -1");
+        let msg = err.to_string();
+        assert!(msg.contains("null_other_kap_get"), "{msg}");
+        assert!(msg.contains("star/other/other_kap.f90:70-71"), "{msg}");
+        // The harness reruns a `#147` rejection as a diagnostic run only
+        // when it reads this text (`is_unsupported_controls_rejection`).
+        assert!(msg.contains("unsupported control(s) (1)"), "{msg}");
+        assert!(s.controls.use_other_kap);
+    }
+
+    #[test]
+    fn use_other_kap_without_hook_is_cleared_in_a_diagnostic_run() {
+        let mut s = shell(StarControls {
+            use_other_kap: true,
+            use_other_screening: true,
+            ..StarControls::default()
+        });
+        reject_hook_flags_without_handler(&mut s, true)
+            .expect("diagnostic run continues");
+        assert!(!s.controls.use_other_kap);
+        assert!(s.controls.use_other_screening);
+    }
 }

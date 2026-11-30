@@ -47,22 +47,20 @@ impl std::fmt::Debug for OtherScreeningHandle {
 /// which the latest `do_net` set from the same flag; a net evaluation during
 /// model load precedes the first step, so the choice follows the flag.
 ///
-/// # Errors
-/// [`StarError::InvalidInput`] if `use_other_screening` is set without an
-/// installed hook: upstream would call a disassociated procedure pointer
-/// (`DECISIONS #43`).
-pub fn other_screening_for(
-    model: &StarModel,
-) -> Result<Option<OtherScreeningHandle>, StarError> {
-    if !model.controls.use_other_screening {
-        return Ok(None);
+/// With `use_other_screening` set and no hook installed this is none as
+/// well. Upstream installs no default routine: `s% other_screening` starts
+/// as `null()` (`star_data/public/star_data_procedures.inc:121-122`), so
+/// `net.f90:81` points `rates_other_screening` at a null procedure,
+/// `associated(rates_other_screening)` is false at
+/// `rates/public/rates_lib.f90:632`, and the configured `screening_mode`
+/// runs: the flag has no effect.
+#[must_use]
+pub fn other_screening_for(model: &StarModel) -> Option<OtherScreeningHandle> {
+    if model.controls.use_other_screening {
+        model.aux.other_screening.clone()
+    } else {
+        None
     }
-    model.aux.other_screening.clone().map(Some).ok_or_else(|| {
-        StarError::InvalidInput(String::from(
-            "use_other_screening = .true. requires an other_screening hook \
-             (star/private/net.f90:79-82)",
-        ))
-    })
 }
 
 /// The [`Screening`] for `screening_mode` and the routine from
@@ -150,6 +148,16 @@ pub struct OtherKapGetResult {
     pub dlnkap_dlnt: f64,
     pub dlnkap_dxa: Vec<f64>,
 }
+
+/// Error for `use_other_kap` without an `other_kap_get` hook: upstream then
+/// calls its default, which fails at the first opacity evaluation.
+pub(crate) const NULL_OTHER_KAP_GET_ERROR: &str = concat!(
+    "use_other_kap = .true. without an other_kap_get hook: upstream calls its ",
+    "default null_other_kap_get (star/other/other_kap.f90:31-73, installed ",
+    "at star/private/init.f90:634), which writes 'no implementation for ",
+    "other_kap_get' and sets ierr = -1 (star/other/other_kap.f90:70-71) at ",
+    "the opacity call (star/private/kap_support.f90:481-487)",
+);
 
 /// User-defined opacity routine replacing `kap_get` when `use_other_kap` is
 /// set (`star/private/kap_support.f90:481-487`).

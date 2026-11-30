@@ -662,6 +662,41 @@ fn test_verify_photo_restart_parity_succeeds_after_max_age_termination() {
     assert_eq!(s1, s2);
 }
 
+/// `prepare_for_new_step` calls `set_phot_info` after `set_vars_if_needed`
+/// (`star/private/evolve.f90:1891-1893`), and `new_generation` then stores
+/// that `Teff` as `Teff_old` (`star/private/evolve_support.f90:94`), which
+/// the `delta_lgTeff` and `delta_HR` timestep limits read
+/// (`star/private/timestep.f90:1270-1271, 1998-2000`). `set_vars` does not
+/// set `Teff`, so a stale value before the step must not reach `Teff_old`.
+#[test]
+fn test_teff_old_is_the_prepare_for_new_step_photosphere_teff() {
+    let controls = StarControls {
+        initial_mass: 1.0,
+        initial_z: 0.02,
+        zbase: 0.02,
+        ..StarControls::default()
+    };
+    let mut model = load_zams_model(controls, StarJobControls::default())
+        .expect("1 Msun ZAMS");
+    set_hydro_vars(&mut model, false, false).expect("init hydro");
+    star_evolve_step(&mut model, false, false, true).expect("first step");
+    // `L(1)` and `r(1)` do not change before `new_generation` without a
+    // remesh, and `tau_factor = 1` puts the photosphere at the surface.
+    assert!(model.controls.tau_factor >= 1.0);
+    let expected =
+        crate::report_utils::eval_photosphere_info(&model).black_body_t;
+    model.teff = -1.0;
+    let rep =
+        star_evolve_step(&mut model, false, false, true).expect("second step");
+    assert!(rep.converged);
+    assert_eq!(
+        model.aux.step_hist.teff_old.to_bits(),
+        expected.to_bits(),
+        "Teff_old {} vs prepare_for_new_step Teff {expected}",
+        model.aux.step_hist.teff_old
+    );
+}
+
 /// With `okay_to_remesh` and not the first model of the run, upstream calls
 /// `set_start_of_step_info(s, 'before do_mesh')` (`star/private/evolve.f90:
 /// 1882-1885`), whose `set_gradT_excess_alpha` (`evolve.f90:1790-1793`)

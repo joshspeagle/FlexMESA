@@ -1045,7 +1045,13 @@ pub(crate) fn sync_vars_for_new_step_star(
     // deformation hook a second refresh moves `i_rot` and `omega`.
     let res = flexmesa_star::hydro_vars::set_hydro_vars_keep_rotation_info(star);
     star.aux.mixing.have_new_generation = prev_have_new_gen;
-    res
+    res?;
+    // `call set_phot_info(s)` after that `set_vars_if_needed`
+    // (`star/private/evolve.f90:1893`): the snapshot taken next holds the
+    // `Teff` of the remeshed model, as `Teff_old` does
+    // (`star/private/evolve_support.f90:94`).
+    flexmesa_star::report_utils::set_phot_info(star);
+    Ok(())
 }
 
 /// Prepared part-1 stellar step state and clamped controls for a coupled binary

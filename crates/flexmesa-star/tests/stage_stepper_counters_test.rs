@@ -221,5 +221,15 @@ fn two_star_run_without_stop_when_1st_finishes_runs_every_star_to_its_end() {
     // Both stars start at model 0, so each takes `max_model_number` steps.
     let steps: Vec<usize> = rep.stages.iter().map(|s| s.steps_taken).collect();
     assert_eq!(steps, [3, 6]);
-    assert!(tmp.root.join("star1_final.mod").is_file());
+    // The saved model is star 1's terminal state (model 3), not a later one:
+    // star 2 runs on to model 6 in the same loop.
+    let saved = std::fs::read_to_string(tmp.root.join("star1_final.mod"))
+        .expect("star 1's termination model is written");
+    let model_number: Option<u64> = saved.lines().find_map(|l| {
+        let mut it = l.split_whitespace();
+        (it.next() == Some("model_number"))
+            .then(|| it.next().and_then(|v| v.parse().ok()))
+            .flatten()
+    });
+    assert_eq!(model_number, Some(3));
 }

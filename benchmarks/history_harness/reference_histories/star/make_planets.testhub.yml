@@ -1,0 +1,36 @@
+    - inlist: inlist_create_header
+      runtime_minutes:   0.13
+      model_number:           76
+      star_age:     5.0000000000000000E+01
+      num_retries:            0
+      log_rel_run_E_err:        -7.9046062626166043
+      steps:           76
+      retries:            0
+      redos:            0
+      solver_calls_made:           76
+      solver_calls_failed:            0
+      solver_iterations:          202
+    - inlist: inlist_core_header
+      runtime_minutes:   0.05
+      model_number:           22
+      star_age:     2.0000000000000000E+03
+      num_retries:            0
+      log_rel_run_E_err:        -5.7199324778243783
+      steps:           92
+      retries:            0
+      redos:            0
+      solver_calls_made:           92
+      solver_calls_failed:            0
+      solver_iterations:          315
+    - inlist: inlist_evolve_header
+      runtime_minutes:   0.25
+      model_number:          112
+      star_age:     1.0000000000000000E+10
+      num_retries:            1
+      log_rel_run_E_err:       -10.6271033031938771
+      steps:           90
+      retries:            1
+      redos:            0
+      solver_calls_made:           91
+      solver_calls_failed:            1
+      solver_iterations:          618

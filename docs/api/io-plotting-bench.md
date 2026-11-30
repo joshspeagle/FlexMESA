@@ -74,11 +74,13 @@ print(
 
 ::: flexmesa.testing.baseline_regression
 
-`flexmesa.testing.harness_shards` splits a harness campaign into disjoint shards (`flexmesa harness run --shard I/N`) and checks that the shard reports form one complete campaign before `flexmesa harness merge` combines them (`#389`).
+`flexmesa.testing.harness_shards` splits a harness campaign into disjoint shards (`flexmesa harness run --shard I/N`) and combines their reports for `flexmesa harness merge` (`#389`). Without `--case-budgets` the shards are packed by MESA `26.4.1`'s own wall time on each case, read by `flexmesa.testing.case_timings` from `benchmarks/history_harness/case_timings.toml`, and a case over one hour gets a shard of its own. The cases of a shard that sent no report are reported as `untested` and the gate judges the rest (`DECISIONS #90`).
 
 ::: flexmesa.testing.harness_shards
 
-`flexmesa.testing.harness_budgets` derives per-case wall-time and step budgets for a campaign from recorded wall times and the MESA step counts (`flexmesa harness run --budget-from-baseline`, `--mesa-step-factor`), and `flexmesa.testing.early_stop` stops a running `star` case once its partial history is out of an along-track tolerance (`--early-stop-on-divergence`, `#554`, `DECISIONS #69`). `flexmesa.testing.stage_steps` pairs FlexMESA's per-stage step counts with those of the stored MESA runs (`--enforce-step-counts`, `--stop-on-excess-steps`).
+::: flexmesa.testing.case_timings
+
+`flexmesa.testing.harness_budgets` derives per-case wall-time and step budgets for a campaign from recorded wall times and the MESA step counts (`flexmesa harness run --budget-from-baseline`, `--mesa-step-factor`), and `flexmesa.testing.early_stop` stops a running `star` case once its partial history is out of an along-track tolerance (`--early-stop-on-divergence`, `#554`, `DECISIONS #69`). `flexmesa.testing.stage_steps` pairs FlexMESA's per-stage step counts with those of the stored MESA runs (`--enforce-step-counts`, `--stop-on-excess-steps`) and gives the step cap of `--step-cap-factor`, which stops a case as `fail (step overrun)` once the history it is writing records more than that multiple of MESA's steps over the case, counted from MESA's own `testhub.yml` counters (`DECISIONS #90`).
 
 ::: flexmesa.testing.harness_budgets
 

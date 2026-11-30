@@ -1,0 +1,60 @@
+    - inlist: inlist_start_header
+      runtime_minutes:   0.00
+      model_number:            1
+      star_age:     1.0000000000000001E-05
+      num_retries:            0
+      log_rel_run_E_err:       -12.4797892901518246
+      steps:          388
+      retries:            1
+      redos:            0
+      solver_calls_made:          389
+      solver_calls_failed:            1
+      solver_iterations:         1061
+    - inlist: inlist_to_end_core_h_burn_header
+      runtime_minutes:   1.28
+      model_number:          295
+      star_age:     9.2629100141011810E+09
+      num_retries:            0
+      log_rel_run_E_err:       -10.3226755753459685
+      steps:          294
+      retries:            0
+      redos:            0
+      solver_calls_made:          294
+      solver_calls_failed:            0
+      solver_iterations:         1981
+    - inlist: inlist_to_end_core_he_burn_header
+      runtime_minutes:  27.94
+      model_number:        11578
+      star_age:     1.2359651692709625E+10
+      num_retries:           50
+      log_rel_run_E_err:        -2.6347244787580131
+      steps:         1989
+      retries:           50
+      redos:            0
+      solver_calls_made:         2039
+      solver_calls_failed:           50
+      solver_iterations:         9124
+    - inlist: inlist_to_end_agb_header
+      runtime_minutes:  11.63
+      model_number:        12129
+      star_age:     1.2390663651076286E+10
+      num_retries:            2
+      log_rel_run_E_err:        -3.0495945364504355
+      steps:          551
+      retries:            2
+      redos:            0
+      solver_calls_made:          553
+      solver_calls_failed:            2
+      solver_iterations:         3191
+    - inlist: inlist_to_wd_header
+      runtime_minutes:   3.72
+      model_number:        12558
+      star_age:     1.2409252546853722E+10
+      num_retries:           10
+      log_rel_run_E_err:        -3.1590009348548569
+      steps:          429
+      retries:           10
+      redos:            0
+      solver_calls_made:          439
+      solver_calls_failed:           10
+      solver_iterations:         2340

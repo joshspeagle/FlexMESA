@@ -6,8 +6,10 @@ The scheduled campaign uploads `baseline_candidate.json`, a regression
 snapshot of every harness case on a GitHub runner. A runner is slower than
 the machines some committed rows came from, so a case that reached its
 termination condition in the committed baseline can end on the time budget
-in the candidate. Such a row is kept; every other row is taken from the
-candidate (`notes/DECISIONS.md` #51).
+in the candidate. Such a row is kept, and so is the row of a case the
+campaign did not measure (an `untested` candidate row: its shard sent no
+report or it never started, `notes/DECISIONS.md` #90); every other row is
+taken from the candidate (`notes/DECISIONS.md` #51).
 
 Usage:
     python scripts/ci/merge_baseline_candidate.py CANDIDATE BASELINE
@@ -29,9 +31,12 @@ def keeps_committed_row(old: dict[str, Any], new: dict[str, Any]) -> bool:
         new: The candidate row of the same case.
 
     Returns:
-        True when the committed run ended on a termination condition other
-        than the time budget and the candidate run ended on the time budget.
+        True when the candidate case was not run (``executed`` false), or
+        when the committed run ended on a termination condition other than
+        the time budget and the candidate run ended on the time budget.
     """
+    if not new.get("executed", True):
+        return True
     old_ended = old.get("run_status") == "ok" and old.get(
         "observed_termination"
     ) not in ("", "timeout", None)

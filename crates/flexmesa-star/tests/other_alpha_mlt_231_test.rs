@@ -81,14 +81,50 @@ fn test_set_hydro_vars_invokes_other_alpha_mlt_leaving_do1_mlt_2_scalar() {
             "mlt_vc mismatch at k={k}"
         );
     }
+}
 
-    // Strict error when `use_other_alpha_mlt = true` without an installed hook.
-    let mut m_missing = m_scalar;
-    m_missing.controls.use_other_alpha_mlt = true;
-    m_missing.aux.other_alpha_mlt = None;
-    let err = set_hydro_vars(&mut m_missing, false, false)
-        .expect_err("missing other_alpha_mlt hook must fail loudly");
-    assert!(matches!(err, StarError::InvalidInput(_)));
+#[test]
+fn test_use_other_alpha_mlt_without_hook_runs_default_bit_identical_to_flag_off(
+) {
+    let base_ctrl = StarControls {
+        initial_mass: 4.0,
+        zbase: 0.02,
+        mixing_length_alpha: 2.0,
+        ..StarControls::default()
+    };
+    let mut m_scalar = load_zams_model(base_ctrl, StarJobControls::default())
+        .expect("4 Msun ZAMS");
+    let mut m_default = m_scalar.clone();
+    set_hydro_vars(&mut m_scalar, false, false)
+        .expect("baseline set_hydro_vars");
+
+    // `use_other_alpha_mlt = true` without an installed hook runs upstream's
+    // default `default_other_alpha_mlt`, `alpha_mlt(:) = mixing_length_alpha`
+    // (`star/other/other_alpha_mlt.f90:30-39`, installed at
+    // `star/private/init.f90:617`): the same values the flag-off path sets
+    // (`star/private/hydro_vars.f90:571`), so the result is bit-identical.
+    let nz = m_scalar.nz;
+    m_default.controls.use_other_alpha_mlt = true;
+    m_default.aux.other_alpha_mlt = None;
+    set_hydro_vars(&mut m_default, false, false)
+        .expect("default other_alpha_mlt set_hydro_vars");
+    for k in 0..nz {
+        assert_eq!(
+            m_default.aux.mixing.alpha_mlt[k].to_bits(),
+            2.0_f64.to_bits(),
+            "default alpha_mlt at k={k}"
+        );
+        assert_eq!(
+            m_default.gradt[k].to_bits(),
+            m_scalar.gradt[k].to_bits(),
+            "default gradt mismatch at k={k}"
+        );
+        assert_eq!(
+            m_default.mlt_vc[k].to_bits(),
+            m_scalar.mlt_vc[k].to_bits(),
+            "default mlt_vc mismatch at k={k}"
+        );
+    }
 }
 
 #[test]

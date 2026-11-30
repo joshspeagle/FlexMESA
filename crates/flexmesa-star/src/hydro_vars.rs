@@ -1522,28 +1522,51 @@ fn fill_reset_starting_vectors(model: &mut StarModel) {
     }
 }
 
-/// `set_cgrav` (`star/private/hydro_vars.f90:763-776`): the installed
-/// `other_cgrav` hook when `use_other_cgrav`, else `cgrav(1:nz) =
-/// standard_cgrav`.
+/// `set_cgrav` (`star/private/hydro_vars.f90:763-776`): the `other_cgrav`
+/// hook when `use_other_cgrav`, else `cgrav(1:nz) = standard_cgrav`. With no
+/// hook installed the hook is upstream's default, `default_other_cgrav`
+/// (`star/other/other_cgrav.f90:33-43`, installed at
+/// `star/private/init.f90:615`), which sets `cgrav(:) = standard_cgrav`.
 ///
 /// # Errors
-/// Returns [`StarError`] if `use_other_cgrav` is set without an installed
-/// hook, together with `rotation_flag` or `RSP_flag` (see
-/// [`check_other_cgrav_step_call_points`]), or if the hook fails.
+/// Returns [`StarError`] if an installed `other_cgrav` hook is combined with
+/// `rotation_flag` or `RSP_flag` (see [`check_other_cgrav_step_call_points`]),
+/// or if the hook fails.
 fn set_cgrav(model: &mut StarModel) -> Result<(), StarError> {
     if model.controls.use_other_cgrav {
         check_other_cgrav_step_call_points(model)?;
-        let hook = model.aux.other_cgrav.clone().ok_or_else(|| {
-            StarError::InvalidInput(String::from(
-                "use_other_cgrav is set but no other_cgrav hook is installed",
-            ))
-        })?;
-        hook.apply(model)
+        if let Some(hook) = model.aux.other_cgrav.clone() {
+            hook.apply(model)
+        } else {
+            default_other_cgrav(model);
+            Ok(())
+        }
     } else {
         let nz = model.nz;
         model.cgrav[..nz].fill(flexmesa_const::STANDARD_CGRAV);
         Ok(())
     }
+}
+
+/// `default_other_cgrav` (`star/other/other_cgrav.f90:33-43`), the
+/// `other_cgrav` routine upstream installs before `extras_controls`
+/// (`star/private/init.f90:615`) and so runs when `use_other_cgrav` is set
+/// without a case hook: `s%cgrav(:) = standard_cgrav` (`:42`).
+pub(crate) fn default_other_cgrav(model: &mut StarModel) {
+    model.cgrav.fill(flexmesa_const::STANDARD_CGRAV);
+}
+
+/// `default_other_alpha_mlt` (`star/other/other_alpha_mlt.f90:30-39`), the
+/// `other_alpha_mlt` routine upstream installs before `extras_controls`
+/// (`star/private/init.f90:617`) and so runs when `use_other_alpha_mlt` is
+/// set without a case hook: `s%alpha_mlt(:) = s%mixing_length_alpha`
+/// (`:38`).
+pub(crate) fn default_other_alpha_mlt(model: &mut StarModel) {
+    model
+        .aux
+        .mixing
+        .alpha_mlt
+        .fill(model.controls.mixing_length_alpha);
 }
 
 /// Besides `set_hydro_vars`, upstream calls `set_cgrav` from the step driver
@@ -1553,17 +1576,20 @@ fn set_cgrav(model: &mut StarModel) -> Result<(), StarError> {
 /// (`star/private/evolve.f90:583-586`). With the default `set_cgrav` both
 /// rewrite `standard_cgrav` and change nothing; with an `other_cgrav` hook
 /// they set `cgrav` from the state at those points. Neither call point is
-/// ported, so `use_other_cgrav` with either flag is an explicit error. No
-/// upstream test-suite inlist combines them.
+/// ported, so `use_other_cgrav` with an installed hook and either flag is an
+/// explicit error. With no hook installed the hook is `default_other_cgrav`
+/// (`star/other/other_cgrav.f90:33-43`), which also rewrites
+/// `standard_cgrav`, so both call points change nothing and the check passes.
+/// No upstream test-suite inlist combines them.
 ///
 /// # Errors
-/// Returns [`StarError::InvalidInput`] when `use_other_cgrav` is set with
-/// `rotation_flag` or `RSP_flag`.
+/// Returns [`StarError::InvalidInput`] when `use_other_cgrav` is set with an
+/// installed hook and `rotation_flag` or `RSP_flag`.
 pub(crate) fn check_other_cgrav_step_call_points(
     model: &StarModel,
 ) -> Result<(), StarError> {
     let c = &model.controls;
-    if !c.use_other_cgrav {
+    if !c.use_other_cgrav || model.aux.other_cgrav.is_none() {
         return Ok(());
     }
     if c.rotation_flag {
@@ -1705,12 +1731,10 @@ pub(crate) fn set_hydro_vars_with_skips(
                 .fill(model.controls.mixing_length_alpha);
             // `star/private/hydro_vars.f90:572-579`.
             if model.controls.use_other_alpha_mlt {
-                let hook = model.aux.other_alpha_mlt.clone().ok_or_else(|| {
-                    StarError::InvalidInput(String::from(
-                        "use_other_alpha_mlt is set but no other_alpha_mlt hook is installed",
-                    ))
-                })?;
-                hook.apply(model)?;
+                match model.aux.other_alpha_mlt.clone() {
+                    Some(hook) => hook.apply(model)?,
+                    None => default_other_alpha_mlt(model),
+                }
             }
         }
         if model.controls.mix_wind.use_t_tau_gradr_factor {
@@ -1742,8 +1766,12 @@ pub(crate) fn set_hydro_vars_with_skips(
         check_for_redo_mlt(model)?;
     }
 
+    // `set_hydro_vars` does not evaluate the surface boundary condition:
+    // `get_surf_PT` runs in `PT_eqns_surf` on every evaluation of the
+    // equations (`star/private/hydro_eqns.f90:838`), here
+    // `assemble_henyey_system`, and in `set_Teff` for `RSP`
+    // (`star/private/rsp.f90:65, 317`).
     if model.controls.rsp2_flag {
-        eval_surf_bc(model)?;
         // `set_vars` does not evaluate `eps_grav`; the energy equation does
         // (`star/private/hydro_vars.f90`, `star/private/hydro_energy.f90:389-418`).
         crate::hydro_eqns::check_start_of_step_arrays(model)?;
@@ -1795,7 +1823,6 @@ pub(crate) fn set_hydro_vars_with_skips(
             )?;
         }
     }
-    eval_surf_bc(model)?;
     // `set_vars` does not evaluate `eps_grav`; the energy equation does
     // (`star/private/hydro_vars.f90`, `star/private/hydro_energy.f90:389-418`).
     if model.controls.u_flag {
@@ -1841,10 +1868,23 @@ mod tests {
 
     /// #557: no `h1` in the network is an explicit error for the options
     /// that read `XH1`, and an unread `NaN` for `Kippenhahn`.
+    /// A case `other_cgrav` hook that scales `cgrav` by a constant.
+    struct HalfCgrav;
+
+    impl crate::hydro_state::StarModelHook for HalfCgrav {
+        fn apply(&self, model: &mut StarModel) -> Result<(), StarError> {
+            let nz = model.nz;
+            model.cgrav[..nz].fill(0.5 * flexmesa_const::STANDARD_CGRAV);
+            Ok(())
+        }
+    }
+
     #[test]
-    fn other_cgrav_with_rotation_or_rsp_is_an_explicit_error() {
+    fn other_cgrav_hook_with_rotation_or_rsp_is_an_explicit_error() {
         let mut m = model(&["h1", "he4"], &[0.7, 0.3, 0.7, 0.3]);
         m.controls.use_other_cgrav = true;
+        m.aux.other_cgrav =
+            Some(crate::hydro_state::StarModelHookHandle::new(HalfCgrav));
         assert!(check_other_cgrav_step_call_points(&m).is_ok());
         m.controls.rotation_flag = true;
         let err = check_other_cgrav_step_call_points(&m).unwrap_err();
@@ -1855,6 +1895,49 @@ mod tests {
         assert!(format!("{err}").contains("evolve.f90:583-586"), "{err}");
         m.controls.use_other_cgrav = false;
         assert!(check_other_cgrav_step_call_points(&m).is_ok());
+    }
+
+    /// With no hook installed upstream calls `default_other_cgrav`
+    /// (`star/other/other_cgrav.f90:33-43`), which rewrites
+    /// `standard_cgrav` at the rotation and RSP call points too, so neither
+    /// is an error.
+    #[test]
+    fn use_other_cgrav_without_hook_passes_rotation_and_rsp_call_points() {
+        let mut m = model(&["h1", "he4"], &[0.7, 0.3, 0.7, 0.3]);
+        m.controls.use_other_cgrav = true;
+        m.controls.rotation_flag = true;
+        assert!(check_other_cgrav_step_call_points(&m).is_ok());
+        m.controls.rotation_flag = false;
+        m.controls.rsp_flag = true;
+        assert!(check_other_cgrav_step_call_points(&m).is_ok());
+    }
+
+    /// `default_other_cgrav` sets `cgrav(:) = standard_cgrav`
+    /// (`star/other/other_cgrav.f90:42`); an installed hook replaces it.
+    #[test]
+    fn set_cgrav_without_hook_runs_default_and_with_hook_runs_the_hook() {
+        let mut m = model(&["h1", "he4"], &[0.7, 0.3, 0.7, 0.3]);
+        m.controls.use_other_cgrav = true;
+        m.cgrav.fill(-1.0);
+        set_cgrav(&mut m).expect("default other_cgrav");
+        assert_eq!(m.cgrav.len(), m.nz);
+        for (k, g) in m.cgrav.iter().enumerate() {
+            assert_eq!(
+                g.to_bits(),
+                flexmesa_const::STANDARD_CGRAV.to_bits(),
+                "k={k}"
+            );
+        }
+        m.aux.other_cgrav =
+            Some(crate::hydro_state::StarModelHookHandle::new(HalfCgrav));
+        set_cgrav(&mut m).expect("hooked other_cgrav");
+        for (k, g) in m.cgrav.iter().enumerate() {
+            assert_eq!(
+                g.to_bits(),
+                (0.5 * flexmesa_const::STANDARD_CGRAV).to_bits(),
+                "k={k}"
+            );
+        }
     }
 
     #[test]

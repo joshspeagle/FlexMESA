@@ -363,6 +363,10 @@ pub fn star_evolve_step_part1(
     // `need_to_setvars = .true.  ! always start fresh` at the start of
     // `do_step_part1`, before `prepare_for_new_step` (`evolve.f90:319, 378`).
     model.aux.need_to_setvars = true;
+    // `s% rotational_mdot_boost = 0d0` at the start of every try of
+    // `do_step_part1` (`star/private/evolve.f90:316`); `set_mdot` sets it
+    // again only when `rotation_enhancement` runs (`winds.f90:426-474`).
+    model.aux.step_hist.rotational_mdot_boost_old = 0.0;
     // `set_qs`, `set_m_and_dm`, `set_dm_bar`, then the rotation block of
     // `do_step_part1`, on every try (`star/private/evolve.f90:335-353`). On a
     // first try the binary step loop has run them already, before it resets
@@ -410,6 +414,10 @@ pub fn star_evolve_step_part1(
             model.aux.okay_to_set_mlt_vc = true;
             return Err(e);
         }
+        // `call set_phot_info(s)  ! this sets Teff and other stuff`
+        // (`star/private/evolve.f90:1893`), before `new_generation` copies
+        // `Teff` to `Teff_old` (`evolve_support.f90:94`).
+        crate::report_utils::set_phot_info(model);
     }
     snapshot_step_old_extras(model);
     // `new_generation` stores `model_number_old = model_number` and
@@ -812,8 +820,10 @@ pub fn star_evolve_step_part2(
             // `star/private/evolve.f90:717`.
             model.aux.step_hist.total_angular_momentum =
                 Some(crate::hydro_rotation::total_angular_momentum(model));
-            // `do_report` (`star/private/evolve.f90:720`).
+            // `do_report` (`star/private/evolve.f90:720`), with
+            // `set_phot_info` (`star/private/report.f90:327`).
             crate::evolve_support::do_report_rotation_info(model);
+            crate::report_utils::set_phot_info(model);
             return Ok(StarStepAttemptOutcome::Converged(StarStepConverged {
                 solver_report: rep,
                 dt: dt_try,
@@ -1302,6 +1312,15 @@ pub(crate) fn star_evolve_step_outcome_checked(
         // `need_to_setvars = .true.  ! always start fresh`
         // (`star/private/evolve.f90:319`).
         model.aux.need_to_setvars = true;
+        // `s% rotational_mdot_boost = 0d0` at the start of every try of
+        // `do_step_part1` (`star/private/evolve.f90:316`); `set_mdot` sets it
+        // again only when `rotation_enhancement` runs (`winds.f90:426-474`).
+        model.aux.step_hist.rotational_mdot_boost_old = 0.0;
+        // An mdot redo inside this try puts back the value of this try's
+        // start, after the reset above, not the previous step's: upstream
+        // resets it only here and `set_current_to_old` leaves it alone
+        // (`star/private/evolve.f90:316`, `evolve_support.f90:147-240`).
+        let try_rot_boost = model.aux.step_hist.rotational_mdot_boost_old;
         // `do_step_part1` runs `set_qs`, `set_m_and_dm`, `set_dm_bar` and its
         // rotation block on every try (`star/private/evolve.f90:335-353`); the
         // first try ran them before `prepare_for_new_step`.
@@ -1374,7 +1393,7 @@ pub(crate) fn star_evolve_step_outcome_checked(
                 m.dt = dt_try;
                 m.dt_old = prev_dt_old;
                 m.dt_limit_ratio_old = prev_dt_limit_ratio_old;
-                m.aux.step_hist.rotational_mdot_boost_old = prev_rot_boost_old;
+                m.aux.step_hist.rotational_mdot_boost_old = try_rot_boost;
                 m.mstar_dot = next_mdot;
                 Ok(())
             };
@@ -1501,8 +1520,10 @@ pub(crate) fn star_evolve_step_outcome_checked(
                 // `star/private/evolve.f90:717`.
                 model.aux.step_hist.total_angular_momentum =
                     Some(crate::hydro_rotation::total_angular_momentum(model));
-                // `do_report` (`star/private/evolve.f90:720`).
+                // `do_report` (`star/private/evolve.f90:720`), with
+                // `set_phot_info` (`star/private/report.f90:327`).
                 crate::evolve_support::do_report_rotation_info(model);
+                crate::report_utils::set_phot_info(model);
 
                 // Upstream runs `do_check_limits` before `extras_check_model`
                 // and `pick_next_timestep` (`run_star_support.f90:211-213`);
@@ -2100,7 +2121,11 @@ fn restore_attempt_state(
     };
     model.dt_old = saved.dt_old;
     model.dt_limit_ratio_old = saved.dt_limit_ratio_old;
-    model.aux.step_hist.rotational_mdot_boost_old = saved.rot_boost_old;
+    // `rotational_mdot_boost` is not restored: upstream resets it to zero at
+    // the start of every try (`star/private/evolve.f90:316`), which the next
+    // retry or redo does here too, and `set_current_to_old`
+    // (`star/private/evolve_support.f90:147-240`) never touches it, so an
+    // abandoned step keeps the value of its last try.
     model.aux.step_hist.was_in_implicit_wind_limit = saved.was_in_limit;
     model.time_sec = saved.time_sec;
     model.time_old_sec = saved.time_old_sec;
@@ -2197,11 +2222,12 @@ pub fn restore_prev_mesh_dq_on_retry(
 /// `use_xh_to_update_i_rot`, then `set_rotation_info(s, .true.)`.
 ///
 /// The rest of the block has no effect to port: `set_cgrav` (`:341`) sets
-/// `cgrav = standard_cgrav` unless `use_other_cgrav`, which the step drivers
-/// refuse (`check_other_cgrav_step_call_points`); `r` and `rmid` (`:345-349`)
-/// are set from `lnR` already; and `s% total_angular_momentum` (`:344`) is
-/// set again by `set_start_of_step_info` (`evolve.f90:1773`) before anything
-/// reads it, except `new_generation` on a step without the
+/// `cgrav = standard_cgrav` unless `use_other_cgrav` with an installed hook,
+/// which the step drivers refuse (`check_other_cgrav_step_call_points`;
+/// upstream's default hook also sets `standard_cgrav`); `r` and `rmid`
+/// (`:345-349`) are set from `lnR` already; and `s% total_angular_momentum`
+/// (`:344`) is set again by `set_start_of_step_info` (`evolve.f90:1773`)
+/// before anything reads it, except `new_generation` on a step without the
 /// `'before do_mesh'` call, where the value
 /// [`crate::core_boundaries::snapshot_step_history_old`] copies is the same
 /// `dm_bar . j_rot` (`star/private/star_utils.f90:1838-1846`), since neither

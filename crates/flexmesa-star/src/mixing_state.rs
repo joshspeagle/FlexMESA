@@ -206,7 +206,8 @@ impl MixingAuxState {
 
     /// Resizes all zone-indexed vectors in [`MixingAuxState`] to `nz`,
     /// clearing zone-index boundary tables whenever `nz` changes so stale
-    /// indices cannot survive across a shrinking remesh or rollback.
+    /// indices cannot survive across a shrinking remesh or rollback. The
+    /// convective-region masses `cz_bot_mass`/`cz_top_mass` are kept.
     pub fn resize(&mut self, nz: usize) {
         let len_changed = self.mlt_mixing_type.len() != nz;
         self.mlt_mixing_type.resize(nz, MixingType::NoMixing);
@@ -240,8 +241,11 @@ impl MixingAuxState {
             self.burn_h_conv_region.clear();
             self.burn_he_conv_region.clear();
             self.burn_z_conv_region.clear();
-            self.cz_top_mass.clear();
-            self.cz_bot_mass.clear();
+            // `cz_bot_mass`/`cz_top_mass` are kept: upstream's fixed-size
+            // arrays (`star_data_step_work.inc:586-587`) are written only by
+            // `set_cz_bdy_mass` (`mix_info.f90:484-517`) and at
+            // initialization (`init.f90:719-721`), never by a remesh, and
+            // they hold masses, not zone indices.
             self.mix_bdy_loc.clear();
             self.mix_bdy_q.clear();
             self.top_mix_bdy.clear();

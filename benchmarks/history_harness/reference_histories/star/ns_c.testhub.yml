@@ -1,0 +1,12 @@
+    - inlist: inlist_to_c_flash_header
+      runtime_minutes:  15.53
+      model_number:          261
+      star_age:     4.1408303998438868E+02
+      num_retries:           26
+      log_rel_run_E_err:        -2.8180491307940980
+      steps:          261
+      retries:           26
+      redos:            0
+      solver_calls_made:          287
+      solver_calls_failed:           26
+      solver_iterations:         1877

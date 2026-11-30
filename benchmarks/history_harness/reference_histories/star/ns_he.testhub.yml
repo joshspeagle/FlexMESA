@@ -1,0 +1,12 @@
+    - inlist: inlist_to_flash_header
+      runtime_minutes:   8.23
+      model_number:          546
+      star_age:     2.2306576198885963E-01
+      num_retries:           26
+      log_rel_run_E_err:        -3.2204552101383710
+      steps:          557
+      retries:           15
+      redos:            0
+      solver_calls_made:          572
+      solver_calls_failed:           15
+      solver_iterations:         3178

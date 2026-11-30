@@ -338,7 +338,13 @@
       ]
     }
   ],
-  "open_pull_requests": [],
+  "open_pull_requests": [
+    {
+      "number": 853,
+      "title": "star: make_co_wd stage 4, three upstream orderings (gradT_excess_alpha across the cut, surface P/T per equation evaluation, cell abar/zbar in atm callbacks)",
+      "draft": false
+    }
+  ],
   "deferred_169": [
     {
       "number": 175,
@@ -1195,6 +1201,38 @@
       "kind": "upstream-bug",
       "parity_pending": false,
       "needs_confirmation": true
+    },
+    {
+      "number": 835,
+      "title": "[Deferred bug] binary: pick_mdot_for_implicit_rlo can read implicit_function_lo/hi before either is assigned",
+      "state": "open",
+      "kind": "upstream-bug",
+      "parity_pending": false,
+      "needs_confirmation": true
+    },
+    {
+      "number": 842,
+      "title": "[Deferred bug] binary: the implicit-wind skip reads star 2's was_in_implicit_wind_limit through a stale pointer; FlexMESA reads the accretor's",
+      "state": "open",
+      "kind": "upstream-bug",
+      "parity_pending": false,
+      "needs_confirmation": false
+    },
+    {
+      "number": 866,
+      "title": "[Deferred bug] make_pre_ccsn_13bvn: the shipped standard_after_si_burn.mod stalls part 6 under MESA 26.4.1 (skip-optional path never reaches core collapse)",
+      "state": "open",
+      "kind": "upstream-bug",
+      "parity_pending": false,
+      "needs_confirmation": false
+    },
+    {
+      "number": 870,
+      "title": "[Deferred bug] astero interpolate_ratio_r02 pairs ratio i with model_freq(0,i) and never advances i_lo",
+      "state": "open",
+      "kind": "upstream-bug",
+      "parity_pending": true,
+      "needs_confirmation": false
     }
   ]
 }

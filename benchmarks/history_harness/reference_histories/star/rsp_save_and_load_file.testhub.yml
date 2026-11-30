@@ -1,0 +1,24 @@
+    - inlist: inlist_rsp_save_file_header
+      runtime_minutes:   0.01
+      model_number:           50
+      star_age:     3.9606759832457950E-04
+      num_retries:            0
+      log_rel_run_E_err:       -11.7466948452132680
+      steps:           50
+      retries:            0
+      redos:            0
+      solver_calls_made:           50
+      solver_calls_failed:            0
+      solver_iterations:          104
+    - inlist: inlist_rsp_load_file_header
+      runtime_minutes:   0.90
+      model_number:         7216
+      star_age:     1.2152282650696888E-01
+      num_retries:            0
+      log_rel_run_E_err:        -7.5281542384447180
+      steps:         7216
+      retries:            0
+      redos:            0
+      solver_calls_made:         7216
+      solver_calls_failed:            0
+      solver_iterations:        21632

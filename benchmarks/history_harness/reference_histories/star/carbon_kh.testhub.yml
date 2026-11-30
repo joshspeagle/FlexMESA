@@ -1,0 +1,12 @@
+    - inlist: inlist_carbon_kh_header
+      runtime_minutes:   2.26
+      model_number:         2362
+      star_age:     1.9560838124304623E+05
+      num_retries:            0
+      log_rel_run_E_err:        -5.8420590504045613
+      steps:         2363
+      retries:            0
+      redos:            0
+      solver_calls_made:         2363
+      solver_calls_failed:            0
+      solver_iterations:         4851

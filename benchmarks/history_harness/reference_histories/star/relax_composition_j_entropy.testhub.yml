@@ -1,0 +1,12 @@
+    - inlist: inlist_relax_composition_j_entropy_header
+      runtime_minutes:   3.82
+      model_number:          260
+      star_age:     9.3153481571000477E+05
+      num_retries:            3
+      log_rel_run_E_err:        -7.8914034274784441
+      steps:          259
+      retries:            3
+      redos:            0
+      solver_calls_made:          262
+      solver_calls_failed:            3
+      solver_iterations:         1687

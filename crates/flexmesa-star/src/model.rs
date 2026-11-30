@@ -464,12 +464,15 @@ pub struct StarModel {
     pub mlt_cdc_ad: Vec<StarAdOrder1>,
 
     // --- Surface Boundary Conditions ---
-    /// Effective temperature $T_{\mathrm{eff}}$ in K (`Teff`).
+    /// Effective temperature $T_{\mathrm{eff}}$ in K (`Teff`), as the last
+    /// `set_phot_info` stored it ([`crate::report_utils::set_phot_info`]).
     pub teff: f64,
     /// Atmosphere surface $\ln P_{\mathrm{surf}}$ and $\ln T_{\mathrm{surf}}$
     /// with their partials in $(L, \ln R, \ln M, \ln \kappa)$, as
     /// `get_surf_PT` returns them (`star/private/hydro_vars.f90:779-1030`).
-    /// The surface equations read these (`get_PT_bc_ad`).
+    /// The surface equations read these (`get_PT_bc_ad`). They hold the
+    /// values of the last evaluation of the equations, as `s% T_surf` and
+    /// `s% P_surf` do (`star/private/hydro_eqns.f90:854-855`).
     #[serde(default)]
     pub surf_pt: SurfPt,
     /// Diagnostic $\ln P_{\mathrm{surf}}$ with stencil partials, derived from

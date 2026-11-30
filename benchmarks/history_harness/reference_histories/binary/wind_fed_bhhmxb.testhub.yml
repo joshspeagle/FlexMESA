@@ -1,0 +1,12 @@
+    - inlist: inlist
+      runtime_minutes:  20.49
+      model_number:          393
+      star_age:     1.2827335700298639E+07
+      num_retries:            4
+      log_rel_run_E_err:        -8.8795260919171408
+      steps:         2969
+      retries:            0
+      redos:            0
+      solver_calls_made:         2969
+      solver_calls_failed:            0
+      solver_iterations:        23211

@@ -1,0 +1,12 @@
+    - inlist: inlist_conserve_J_header
+      runtime_minutes:   4.37
+      model_number:          537
+      star_age:     1.2315976089998549E+10
+      num_retries:            0
+      log_rel_run_E_err:        -2.9130358081664904
+      steps:          537
+      retries:            0
+      redos:            0
+      solver_calls_made:          537
+      solver_calls_failed:            0
+      solver_iterations:         3208

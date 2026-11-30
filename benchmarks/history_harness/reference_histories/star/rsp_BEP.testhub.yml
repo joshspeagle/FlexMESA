@@ -1,0 +1,12 @@
+    - inlist: inlist_rsp_BEP_header
+      runtime_minutes:   1.14
+      model_number:         7255
+      star_age:     1.9444211511807388E-02
+      num_retries:            0
+      log_rel_run_E_err:        -6.6660410273936934
+      steps:         7255
+      retries:            0
+      redos:            0
+      solver_calls_made:         7255
+      solver_calls_failed:            0
+      solver_iterations:        21691

@@ -1,0 +1,36 @@
+    - inlist: inlist_zams_header
+      runtime_minutes:   2.19
+      model_number:          856
+      star_age:     7.0591256729251443E+04
+      num_retries:            0
+      log_rel_run_E_err:        -9.6078553431065927
+      steps:         1273
+      retries:            1
+      redos:            0
+      solver_calls_made:         1274
+      solver_calls_failed:            1
+      solver_iterations:         3991
+    - inlist: inlist_to_he_burn_header
+      runtime_minutes:  21.49
+      model_number:         3180
+      star_age:     1.2898512615404969E+07
+      num_retries:            2
+      log_rel_run_E_err:        -8.6664651056306319
+      steps:         3182
+      retries:            0
+      redos:            0
+      solver_calls_made:         3182
+      solver_calls_failed:            0
+      solver_iterations:        15101
+    - inlist: inlist_15M_dynamo_header
+      runtime_minutes:   6.88
+      model_number:         3834
+      star_age:     1.3159900437575571E+07
+      num_retries:            0
+      log_rel_run_E_err:        -8.6414204361615354
+      steps:          654
+      retries:            0
+      redos:            0
+      solver_calls_made:          654
+      solver_calls_failed:            0
+      solver_iterations:         2977

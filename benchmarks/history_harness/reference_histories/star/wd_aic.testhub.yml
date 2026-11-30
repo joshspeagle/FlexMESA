@@ -1,0 +1,12 @@
+    - inlist: inlist_wd_aic_header
+      runtime_minutes:  10.83
+      model_number:          524
+      star_age:     2.4885950041552132E+05
+      num_retries:           28
+      log_rel_run_E_err:        -3.6861753820229910
+      steps:          524
+      retries:           28
+      redos:            0
+      solver_calls_made:          552
+      solver_calls_failed:           28
+      solver_iterations:         4902

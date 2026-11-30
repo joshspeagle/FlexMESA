@@ -1,0 +1,16 @@
+    - inlist: inlist_to_cc_header
+      runtime_minutes:  42.76
+      model_number:         2383
+      star_age:     1.0136396734303411E+07
+      num_retries:           23
+      log_rel_run_E_err:        -4.5080786699681923
+      steps:          285
+      retries:           23
+      redos:            0
+      solver_calls_made:          308
+      solver_calls_failed:           23
+      solver_iterations:         1967
+      extra_testhub_names:
+            - 'fe_core_mass'
+      extra_testhub_vals:
+            -     1.7567227547895243E+00

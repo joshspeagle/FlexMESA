@@ -111,6 +111,9 @@ fn test_set_hydro_vars_on_4msun_zams_model_populates_convective_core() {
     assert!(model.peos[k_center] > 1.0e16);
     assert!(model.t[k_center] > 2.0e7);
     assert!(model.eps_nuc[k_center] > 100.0);
+    // `set_vars` does not evaluate the surface BC; the equations do
+    // (`star/private/hydro_eqns.f90:838`).
+    crate::hydro_brunt_surf::eval_surf_bc(&mut model).expect("surface BC");
     assert!(model.teff > 1.0e4 && model.teff < 2.5e4);
     assert!(model.ln_peos_surf_ad.val.is_finite());
     assert!(model.ln_t_surf_ad.val.is_finite());
@@ -522,6 +525,9 @@ fn test_default_star_controls_zbase_sentinel_and_wind_surface_z_fallback() {
     }
     m_lowz.finish_init_model().expect("finish_init_model");
     set_hydro_vars(&mut m_lowz, true, true).expect("Type 1 hydro_vars");
+    // `finish_load_model` ends in `do_report`, whose `set_phot_info` sets
+    // `Teff` (`star/private/report.f90:327`); `set_vars` does not.
+    crate::report_utils::set_phot_info(&mut m_lowz);
     let mut m_solarz = m_lowz.clone();
     m_solarz.kap_config.zbase = 0.02;
 

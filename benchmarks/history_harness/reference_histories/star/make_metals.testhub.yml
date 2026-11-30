@@ -1,0 +1,12 @@
+    - inlist: inlist_make_metals_header
+      runtime_minutes:   2.93
+      model_number:          511
+      star_age:     2.2391640827583474E+08
+      num_retries:            4
+      log_rel_run_E_err:        -7.1274664707864961
+      steps:          852
+      retries:            4
+      redos:            0
+      solver_calls_made:          856
+      solver_calls_failed:            4
+      solver_iterations:         4122

@@ -1,0 +1,12 @@
+    - inlist: inlist_env_header
+      runtime_minutes:   0.44
+      model_number:          172
+      star_age:     1.0000000000000000E+07
+      num_retries:            0
+      log_rel_run_E_err:       -10.4020129442503571
+      steps:          172
+      retries:            0
+      redos:            0
+      solver_calls_made:          172
+      solver_calls_failed:            0
+      solver_iterations:          872

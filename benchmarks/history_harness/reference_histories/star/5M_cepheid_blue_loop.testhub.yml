@@ -1,0 +1,12 @@
+    - inlist: inlist_cepheid_blue_loop_header
+      runtime_minutes:   8.06
+      model_number:         2358
+      star_age:     1.0772008269217448E+08
+      num_retries:            4
+      log_rel_run_E_err:        -8.7856054639339671
+      steps:          248
+      retries:            4
+      redos:            0
+      solver_calls_made:          252
+      solver_calls_failed:            4
+      solver_iterations:         1641

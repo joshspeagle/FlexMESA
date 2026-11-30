@@ -2069,6 +2069,12 @@ module = "tooling"
 kind = "invariant"
 
 [[tests]]
+path = "tests/test_campaign_step_cap.py"
+language = "python"
+module = "tooling"
+kind = "invariant"
+
+[[tests]]
 path = "tests/test_case_budgets.py"
 language = "python"
 module = "tooling"
@@ -2282,6 +2288,12 @@ kind = "invariant"
 
 [[tests]]
 path = "tests/test_extract_stage_steps.py"
+language = "python"
+module = "tooling"
+kind = "invariant"
+
+[[tests]]
+path = "tests/test_extract_testhub.py"
 language = "python"
 module = "tooling"
 kind = "invariant"

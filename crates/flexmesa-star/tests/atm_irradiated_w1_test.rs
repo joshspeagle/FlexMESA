@@ -638,6 +638,9 @@ fn test_eval_surf_bc_irradiated_grey_fixed_mode_and_tau_factor() {
     model.tau_base = 10.0;
 
     set_hydro_vars(&mut model, false, false).expect("set_hydro_vars");
+    // `set_vars` does not evaluate the atmosphere; the surface equations do
+    // (`star/private/hydro_eqns.f90:838`).
+    eval_surf_bc(&mut model).expect("eval_surf_bc fixed");
 
     assert!((model.tau_base - 2.0 / 3.0).abs() <= 1.0e-15);
     let expected_tau_surf = model.controls.atm_irradiated_p_surf

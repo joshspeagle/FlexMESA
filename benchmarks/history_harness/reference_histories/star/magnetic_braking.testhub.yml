@@ -1,0 +1,24 @@
+    - inlist: inlist_zams_header
+      runtime_minutes:   1.09
+      model_number:          572
+      star_age:     6.2045358299195956E+04
+      num_retries:            0
+      log_rel_run_E_err:        -9.3103287338895662
+      steps:          905
+      retries:            1
+      redos:            0
+      solver_calls_made:          906
+      solver_calls_failed:            1
+      solver_iterations:         2580
+    - inlist: inlist_braking_header
+      runtime_minutes:   2.13
+      model_number:          219
+      star_age:     1.2956679669017261E+07
+      num_retries:            0
+      log_rel_run_E_err:        -9.4837687198283493
+      steps:          242
+      retries:            0
+      redos:            0
+      solver_calls_made:          242
+      solver_calls_failed:            0
+      solver_iterations:         1857

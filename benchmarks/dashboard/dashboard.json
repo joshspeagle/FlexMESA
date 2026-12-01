@@ -456,7 +456,7 @@
     },
     "infrastructure_lines": {
       "rust_bridge_testing_bench": 24303,
-      "python_testing_bench": 30184
+      "python_testing_bench": 30323
     }
   },
   "numerics": {
@@ -1328,14 +1328,14 @@
     "unlinked_locations": []
   },
   "test_taxonomy": {
-    "total_files": 381,
-    "total_tests": 2396,
+    "total_files": 382,
+    "total_tests": 2409,
     "by_kind": {
       "oracle": {
         "files": 146
       },
       "invariant": {
-        "files": 233
+        "files": 234
       },
       "regression": {
         "files": 2
@@ -1347,8 +1347,8 @@
         "tests": 1334
       },
       "python": {
-        "files": 117,
-        "tests": 1062
+        "files": 118,
+        "tests": 1075
       }
     },
     "mislabeled_count": 2,
@@ -1730,10 +1730,10 @@
       {
         "module": "tooling",
         "oracle_files": 2,
-        "invariant_files": 53,
+        "invariant_files": 54,
         "regression_files": 1,
-        "total_files": 56,
-        "total_tests": 614,
+        "total_files": 57,
+        "total_tests": 627,
         "mislabeled_files": 0,
         "mapped_routines": 0,
         "listed_oracle_routines": 0,
@@ -2153,8 +2153,8 @@
         "draft": false
       },
       {
-        "number": 939,
-        "title": "harness: compare a declared stdout reference with the run's captured output (#925)",
+        "number": 940,
+        "title": "star, py: set_u_flag, mid-run star_read_controls, other_before_struct_burn_mix, extras ops (ppisn P2, DECISIONS #101)",
         "draft": false
       }
     ],
@@ -5538,6 +5538,19 @@
     {
       "date_utc": "2026-12-01",
       "commit": "b2b74401",
+      "event": "main merge",
+      "engine_ported_pct": "31.1",
+      "all_verified_pct": "1.1",
+      "cases_passing": "96",
+      "rust_cov_pct": "82.8",
+      "python_cov_pct": "88.3",
+      "closed_140": "36",
+      "total_140": "69",
+      "deferred_169": "134"
+    },
+    {
+      "date_utc": "2026-12-01",
+      "commit": "ec41e430",
       "event": "main merge",
       "engine_ported_pct": "31.1",
       "all_verified_pct": "1.1",

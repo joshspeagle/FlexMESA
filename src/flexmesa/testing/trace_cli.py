@@ -221,6 +221,14 @@ def _build_trace_parser() -> argparse.ArgumentParser:
         help="Optional resident-memory ceiling in GB.",
     )
     parser.add_argument(
+        "--case-rss-ceilings",
+        action="store_true",
+        help=(
+            "Raise --max-rss-gb to the case's manifest max_rss_gb when that "
+            "is higher (for hosts with the memory, such as CI runners)."
+        ),
+    )
+    parser.add_argument(
         "--compare",
         default=None,
         metavar="MESA_STEPDUMP",
@@ -380,13 +388,15 @@ def trace_main(argv: list[str] | None = None) -> int:
     )
     # Without --extras-factory, run the case with its manifest extras, as the
     # harness does, so a traced run matches the campaign run of the case.
+    # Under --case-rss-ceilings its memory ceiling is raised to the
+    # manifest's max_rss_gb the same way.
+    entry = case_manifest.load_case_manifest().by_key().get((ns.suite, ns.case))
     extras_factory = ns.extras_factory
-    if extras_factory is None:
-        entry = (
-            case_manifest.load_case_manifest().by_key().get((ns.suite, ns.case))
-        )
-        if entry is not None and entry.extras_factory:
-            extras_factory = entry.extras_factory
+    if extras_factory is None and entry is not None and entry.extras_factory:
+        extras_factory = entry.extras_factory
+    max_rss_gb = (
+        ns.max_rss_gb if entry is None else _report_raised_ceiling(ns, entry)
+    )
     outcome = harness_runner.run_traced_case(
         ns.suite,
         case_dir,
@@ -400,7 +410,7 @@ def trace_main(argv: list[str] | None = None) -> int:
         allow_unsupported_controls=bool(ns.allow_unsupported_controls),
         extras_factory=extras_factory,
         timeout_sec=ns.timeout_sec,
-        max_rss_gb=ns.max_rss_gb,
+        max_rss_gb=max_rss_gb,
     )
     hist_str = str(outcome.history_path) if outcome.history_path else "none"
     print(
@@ -755,7 +765,30 @@ def _build_harness_parser() -> argparse.ArgumentParser:
     p_run.set_defaults(
         budgets={}, budgeted_keys=frozenset(), case_budget_table={}
     )
-    p_run.add_argument("--max-rss-gb", type=float, default=6.0)
+    p_run.add_argument(
+        "--max-rss-gb",
+        type=float,
+        default=6.0,
+        help="Resident-memory ceiling (GB) of each case.",
+    )
+    p_run.add_argument(
+        "--case-rss-ceilings",
+        action="store_true",
+        help=(
+            "Run a case whose manifest max_rss_gb is above --max-rss-gb "
+            "with that ceiling and with no other case at the same time. "
+            "Off by default, so a local memory budget holds."
+        ),
+    )
+    p_run.add_argument(
+        "--list-bundles",
+        action="store_true",
+        help=(
+            "Print the on-demand data bundles (manifest data_bundles) of "
+            "the cases this run would execute, after --preset, --cases and "
+            "--shard, one name per line, and exit without running them."
+        ),
+    )
     p_run.add_argument("--markdown-out", default=None)
     p_run.add_argument("--json-out", default=None)
     p_run.add_argument(
@@ -1332,6 +1365,56 @@ def _append_progress(
         fh.write(line + "\n")
 
 
+def _case_rss_cap(
+    ns: argparse.Namespace, entry: case_manifest.CaseManifestEntry
+) -> float | None:
+    """Return the resident-memory ceiling (``GB``) of one case.
+
+    Under ``--case-rss-ceilings`` a case whose manifest ``max_rss_gb`` is
+    above the run's ``--max-rss-gb`` gets its own ceiling. Every other case,
+    and every case without the flag, keeps the run's. A run without a
+    ceiling stays without one.
+    """
+    run_cap: float | None = ns.max_rss_gb
+    if (
+        run_cap is None
+        or entry.max_rss_gb is None
+        or not getattr(ns, "case_rss_ceilings", False)
+    ):
+        return run_cap
+    return max(run_cap, entry.max_rss_gb)
+
+
+def _report_raised_ceiling(
+    ns: argparse.Namespace, entry: case_manifest.CaseManifestEntry
+) -> float | None:
+    """Return :func:`_case_rss_cap`, saying on stderr when it is raised."""
+    cap = _case_rss_cap(ns, entry)
+    if cap is not None and cap != ns.max_rss_gb:
+        print(
+            f"[harness] {entry.suite}/{entry.case}: memory ceiling raised to "
+            f"{cap:g} GB by its manifest max_rss_gb (--case-rss-ceilings)",
+            file=sys.stderr,
+            flush=True,
+        )
+    return cap
+
+
+def _runs_alone(
+    ns: argparse.Namespace, entry: case_manifest.CaseManifestEntry
+) -> bool:
+    """Return whether a case runs with no other case at the same time.
+
+    That is, under ``--case-rss-ceilings``, a case whose manifest
+    ``max_rss_gb`` is above the run's ``--max-rss-gb`` (or that declares one
+    when the run has none): two such cases, or one beside the others, could
+    exhaust the host's memory.
+    """
+    if entry.max_rss_gb is None or not getattr(ns, "case_rss_ceilings", False):
+        return False
+    return ns.max_rss_gb is None or entry.max_rss_gb > ns.max_rss_gb
+
+
 def _run_selected_entries(
     selected: list[case_manifest.CaseManifestEntry],
     gaps: dict[tuple[str, str], case_manifest.KnownGapSpec],
@@ -1339,84 +1422,72 @@ def _run_selected_entries(
     ns: argparse.Namespace,
     base_dir: pathlib.Path | None,
 ) -> list[harness_runner.CaseHarnessRecord]:
+    """Run the selected cases and return their records in selection order.
+
+    With ``--jobs 1`` the cases run one after another in selection order.
+    Otherwise the cases that must run alone (:func:`_runs_alone`) run first,
+    one after another, and the rest then share ``--jobs`` workers.
+    """
     jobs = max(1, int(ns.jobs))
     deadline = (
         time.monotonic() + float(ns.deadline_sec)
         if getattr(ns, "deadline_sec", None) is not None
         else None
     )
-    if jobs == 1:
-        records: list[harness_runner.CaseHarnessRecord] = []
-        for idx, entry in enumerate(selected, start=1):
-            rec = _execute_one_entry(
-                entry,
-                gaps,
-                work_root,
-                ns.mesa_dir,
-                ns.max_steps,
-                ns.numerics_mode,
-                bool(ns.allow_unsupported_controls),
-                ns.extras_factory,
-                _case_timeout(ns, entry),
-                ns.max_rss_gb,
-                base_dir,
-                _monitor_factory(ns, entry),
-                ns.early_stop_interval_sec,
-                bool(ns.enforce_step_counts),
-                _step_cap(ns, entry),
-                deadline,
-            )
-            records.append(rec)
-            if rec.executed:
-                _append_progress(work_root, rec)
-            print(
-                f"[harness] [{idx}/{len(selected)}] {rec.suite}/{rec.case}: "
-                f"verdict={rec.verdict} mode={rec.run_mode} "
-                f"term={rec.observed_termination or 'none'} "
-                f"steps={rec.steps} wall={rec.wall_time_sec:.1f}s",
-                flush=True,
-            )
-        return records
 
-    indexed_records: dict[int, harness_runner.CaseHarnessRecord] = {}
-    with concurrent.futures.ThreadPoolExecutor(max_workers=jobs) as pool:
-        fut_to_idx = {
-            pool.submit(
-                _execute_one_entry,
-                entry,
-                gaps,
-                work_root,
-                ns.mesa_dir,
-                ns.max_steps,
-                ns.numerics_mode,
-                bool(ns.allow_unsupported_controls),
-                ns.extras_factory,
-                _case_timeout(ns, entry),
-                ns.max_rss_gb,
-                base_dir,
-                _monitor_factory(ns, entry),
-                ns.early_stop_interval_sec,
-                bool(ns.enforce_step_counts),
-                _step_cap(ns, entry),
-                deadline,
-            ): idx
-            for idx, entry in enumerate(selected)
-        }
-        for fut in concurrent.futures.as_completed(fut_to_idx):
-            idx = fut_to_idx[fut]
-            rec = fut.result()
-            indexed_records[idx] = rec
-            if rec.executed:
-                _append_progress(work_root, rec)
-            print(
-                f"[harness] [{len(indexed_records)}/{len(selected)}] "
-                f"{rec.suite}/{rec.case}: verdict={rec.verdict} "
-                f"mode={rec.run_mode} "
-                f"term={rec.observed_termination or 'none'} "
-                f"steps={rec.steps} wall={rec.wall_time_sec:.1f}s",
-                flush=True,
-            )
-    return [indexed_records[i] for i in range(len(selected))]
+    def run(
+        entry: case_manifest.CaseManifestEntry,
+    ) -> harness_runner.CaseHarnessRecord:
+        cap = _report_raised_ceiling(ns, entry)
+        rec = _execute_one_entry(
+            entry,
+            gaps,
+            work_root,
+            ns.mesa_dir,
+            ns.max_steps,
+            ns.numerics_mode,
+            bool(ns.allow_unsupported_controls),
+            ns.extras_factory,
+            _case_timeout(ns, entry),
+            cap,
+            base_dir,
+            _monitor_factory(ns, entry),
+            ns.early_stop_interval_sec,
+            bool(ns.enforce_step_counts),
+            _step_cap(ns, entry),
+            deadline,
+        )
+        return dataclasses.replace(rec, max_rss_gb=cap)
+
+    done: dict[int, harness_runner.CaseHarnessRecord] = {}
+
+    def finish(idx: int, rec: harness_runner.CaseHarnessRecord) -> None:
+        done[idx] = rec
+        if rec.executed:
+            _append_progress(work_root, rec)
+        print(
+            f"[harness] [{len(done)}/{len(selected)}] "
+            f"{rec.suite}/{rec.case}: verdict={rec.verdict} "
+            f"mode={rec.run_mode} "
+            f"term={rec.observed_termination or 'none'} "
+            f"steps={rec.steps} wall={rec.wall_time_sec:.1f}s",
+            flush=True,
+        )
+
+    alone = [
+        idx
+        for idx, entry in enumerate(selected)
+        if jobs == 1 or _runs_alone(ns, entry)
+    ]
+    for idx in alone:
+        finish(idx, run(selected[idx]))
+    shared = [idx for idx in range(len(selected)) if idx not in done]
+    if shared:
+        with concurrent.futures.ThreadPoolExecutor(max_workers=jobs) as pool:
+            fut_to_idx = {pool.submit(run, selected[i]): i for i in shared}
+            for fut in concurrent.futures.as_completed(fut_to_idx):
+                finish(fut_to_idx[fut], fut.result())
+    return [done[i] for i in range(len(selected))]
 
 
 def _render_harness_figures(
@@ -1852,11 +1923,12 @@ def harness_main(argv: list[str] | None = None) -> int:
             )
             return 1
 
-    print(
-        f"[harness] upstream reference: "
-        f"{fetch.load_upstream_reference().summary_line()}",
-        flush=True,
-    )
+    if not ns.list_bundles:
+        print(
+            f"[harness] upstream reference: "
+            f"{fetch.load_upstream_reference().summary_line()}",
+            flush=True,
+        )
     manifest = case_manifest.load_case_manifest(ns.manifest)
     gaps = case_manifest.load_known_gaps(ns.known_gaps)
     base_records = _baseline_records(ns)
@@ -1892,11 +1964,16 @@ def harness_main(argv: list[str] | None = None) -> int:
             return 1
         shard_plan = [[_label(e.key) for e in part] for part in plan]
         selected = plan[ns.shard[0] - 1]
-        print(
-            f"[harness] shard {ns.shard[0]}/{ns.shard[1]}: "
-            f"{len(selected)} cases",
-            flush=True,
-        )
+        if not ns.list_bundles:
+            print(
+                f"[harness] shard {ns.shard[0]}/{ns.shard[1]}: "
+                f"{len(selected)} cases",
+                flush=True,
+            )
+    if ns.list_bundles:
+        for name in sorted({n for e in selected for n in e.data_bundles}):
+            print(name)
+        return 0
     ns.short_budget_keys = _short_budget_keys(ns, selected)
     try:
         ns.budgets = _case_budgets(ns, selected, base_records)

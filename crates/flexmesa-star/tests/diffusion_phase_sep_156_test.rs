@@ -851,6 +851,7 @@ fn test_do_solve_diffusion_be_and_isolve_match_mesa_26_4_1_oracles() {
             isolve_solver_name: solver_name,
             nzlo_in: 0,
             nzhi_in: nz - 1,
+            op_mono_rad: None,
         };
         let mut out = SolveDiffusionOutput {
             typical_charge: &mut typ_q,
@@ -1841,12 +1842,14 @@ fn test_diffusion_dump_call_number_and_deferred_286_287_288_guards() {
         let mut xm_f = vec![0.0; nz];
         let mut rad_f = vec![0.0; nz * m];
         let mut g_rad = vec![0.0; nz * nc];
+        let mut lg_rad = vec![0.0; nz * nc];
         let res = setup_struct_info(
             nzlo, nzhi, nc, m, &zeros, &zeros, &zeros, &ones, &ones, &ones,
             &temps, &lnts, &rhos, &lnds, &ones, &ones, &class_z, calc_ion, 1,
             -1.0, &flexmesa_star::controls_op_mono::OpMonoControls::default(),
-            &mut rho_f, &mut t_f, &mut fpr, &mut dlnp, &mut dlnt,
+            None, &mut rho_f, &mut t_f, &mut fpr, &mut dlnp, &mut dlnt,
             &mut dlnr, &mut z, &mut typ_q, &mut xm_f, &mut rad_f, &mut g_rad,
+            &mut lg_rad,
         );
         (res, typ_q)
     };

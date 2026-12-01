@@ -52,10 +52,6 @@ const MAX_ITER_FOR_SOLVE: usize = 100;
 const IMAX: usize = 100;
 /// `min_mass_for_create_pre_ms` (`star/private/init.f90:877`).
 const MIN_MASS_FOR_CREATE_PRE_MS: f64 = 0.03;
-/// `&controls initial_he3` default (`star/defaults/controls.defaults:87`).
-/// `StarControls` does not yet carry `&controls::initial_he3` (distinct from
-/// `&star_job::initial_he3`), so pre-MS uses the upstream default `-1.0`.
-const CONTROLS_INITIAL_HE3: f64 = -1.0;
 
 /// `Radiation_Pressure` (`eos/public/eos_lib.f90:88-92`).
 fn radiation_pressure(t: f64) -> f64 {
@@ -823,21 +819,23 @@ pub fn build_pre_ms_model_with_configs(
     // Composition (`pre_ms_model.f90:89-130`).
     let initial_h1 = (1.0 - (initial_z + initial_y)).clamp(0.0, 1.0);
     let initial_h2 = 0.0;
-    let (initial_he3, initial_he4) = if CONTROLS_INITIAL_HE3 < 0.0 {
+    // `s% initial_he3`, the `&controls` value (`pre_ms_model.f90:100-107`).
+    let controls_initial_he3 = controls.initial_he3;
+    let (initial_he3, initial_he4) = if controls_initial_he3 < 0.0 {
         let xsol_he3 = chem_xsol("he3");
         let xsol_he4 = chem_xsol("he4");
         (
             initial_y * xsol_he3 / (xsol_he3 + xsol_he4),
             initial_y * xsol_he4 / (xsol_he3 + xsol_he4),
         )
-    } else if CONTROLS_INITIAL_HE3 < initial_y {
-        (CONTROLS_INITIAL_HE3, initial_y - CONTROLS_INITIAL_HE3)
+    } else if controls_initial_he3 < initial_y {
+        (controls_initial_he3, initial_y - controls_initial_he3)
     } else {
         // Upstream sets `ierr = -1` but continues, and
         // `get_xa_for_standard_metals` resets `ierr` and reads the unset
         // `initial_he3`/`initial_he4`: no defined behaviour (DECISIONS #43, deferred #397).
         return Err(StarError::InvalidInput(format!(
-            "ERROR: initial_he3 ({CONTROLS_INITIAL_HE3}) is larger than \
+            "ERROR: initial_he3 ({controls_initial_he3}) is larger than \
              initial_y ({initial_y}) (`star/private/pre_ms_model.f90:101-104`)"
         )));
     };

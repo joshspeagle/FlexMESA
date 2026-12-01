@@ -1,0 +1,6 @@
+! The &kap controls of star/radiative_levitation
+! (inlist_radiative_levitation), for gen_hu_kap_oracle.
+&kap
+      Zbase = 0.02d0
+      kap_file_prefix = 'OP_gs98'
+/ ! end of kap namelist

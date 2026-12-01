@@ -50,11 +50,11 @@ Progress is tracked by **upstream MESA `26.4.1` lines by manifest status** and b
 
 ## Namelist Controls & Defaults Alignment
 
-Compared against MESA `26.4.1` `.defaults` schemas, **225 / 1,444** `&controls` keys (`15.6%`) and **231 / 455** `&star_job` keys (`50.8%`) are currently unimplemented (details in [`notes/audit/defaults_diff_26_4_1.md`](https://github.com/joshspeagle/FlexMESA/blob/main/notes/audit/defaults_diff_26_4_1.md); loud rejection of unsupported keys is tracked in `#147` and default alignment in `#149`):
+Compared against MESA `26.4.1` `.defaults` schemas, **224 / 1,444** `&controls` keys (`15.5%`) and **231 / 455** `&star_job` keys (`50.8%`) are currently unimplemented (details in [`notes/audit/defaults_diff_26_4_1.md`](https://github.com/joshspeagle/FlexMESA/blob/main/notes/audit/defaults_diff_26_4_1.md); loud rejection of unsupported keys is tracked in `#147` and default alignment in `#149`):
 
 | Namelist | Upstream Scalars | Matched in FlexMESA | Defaults Agree | Value Mismatch | Disabled (`none`/limit) | Non-Scalar Rust | Unimplemented |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `star &controls` | 1,444 | 1,202 | 1,202 | 0 | 0 | 17 | 225 |
+| `star &controls` | 1,444 | 1,203 | 1,203 | 0 | 0 | 17 | 224 |
 | `star &star_job` | 455 | 223 | 223 | 0 | 0 | 1 | 231 |
 | `binary &binary_controls + &binary_job` | 209 | 152 | 152 | 0 | 0 | 1 | 56 |
 | `astero &astero_search_controls` | 150 | 137 | 137 | 0 | 0 | 1 | 12 |

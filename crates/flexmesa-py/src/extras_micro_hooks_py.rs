@@ -14,7 +14,8 @@ use std::sync::Arc;
 use flexmesa_kap::KapConfig;
 use flexmesa_rates::{OtherScreening, RatesError, ScreenEval, ScreenInfo};
 use flexmesa_star::other_micro_hooks::{
-    OtherKapGetArgs, OtherKapGetHook, OtherKapGetResult,
+    OtherKapGetArgs, OtherKapGetHook, OtherKapGetResult, SetOpMonoFactorsArgs,
+    SetOpMonoFactorsHook,
 };
 use flexmesa_star::StarError;
 use pyo3::exceptions::PyValueError;
@@ -282,6 +283,44 @@ impl OtherKapGetHook for PyOtherKapGetHook {
             .map_err(|e| {
                 StarError::MicrophysicsError(format!(
                     "other_kap_get: {}",
+                    py_err_string(py, &e)
+                ))
+            })
+        })
+    }
+}
+
+/// Calls the extras object's `set_op_mono_factors(state)`
+/// (`s% set_op_mono_factors`, `star/private/net.f90:676-683`), which returns
+/// `op_mono_factors(1:species)`. `state` holds `species`, `chem_names`,
+/// `net_iso_<name>` (1-based, for each species of the net) and `x_ctrl`; a
+/// raised exception is upstream's non-zero `ierr`.
+pub(crate) struct PySetOpMonoFactorsHook {
+    pub(crate) py_obj: Arc<Py<PyAny>>,
+}
+
+impl SetOpMonoFactorsHook for PySetOpMonoFactorsHook {
+    fn set_op_mono_factors(
+        &self,
+        args: &SetOpMonoFactorsArgs<'_>,
+    ) -> Result<Vec<f64>, StarError> {
+        Python::attach(|py| {
+            (|| -> PyResult<Vec<f64>> {
+                let state = pyo3::types::PyDict::new(py);
+                state.set_item("species", args.chem_id.len())?;
+                state.set_item("chem_names", args.names.to_vec())?;
+                for (i, name) in args.names.iter().enumerate() {
+                    state.set_item(format!("net_iso_{name}"), i + 1)?;
+                }
+                state.set_item("x_ctrl", args.x_ctrl.to_vec())?;
+                self.py_obj
+                    .bind(py)
+                    .call_method1("set_op_mono_factors", (state,))?
+                    .extract()
+            })()
+            .map_err(|e| {
+                StarError::InvalidInput(format!(
+                    "set_op_mono_factors: {}",
                     py_err_string(py, &e)
                 ))
             })

@@ -113,6 +113,7 @@ Scope and the `v0.1.0` definition are in [`SCOPE.md`](SCOPE.md). Work is tracked
 | 97 | Case Rate Tables in HDF5 Are Read by a Minimal Pure-Rust Reader That Errors on Any Feature Outside the Subset MESA's Files Use (`#161`) | In force | below |
 | 98 | An Unknown `op_mono_method` Is Rejected When the Inlist Is Read, Not Only Where Upstream Dispatches on It (`#286`) | In force | below |
 | 99 | OP4STARS Data Are Parsed From Text on Every Load; MESA's OP Cache Is Neither Read Nor Written (`#286`) | In force | below |
+| 100 | A Failed 'hu' OP Mono Evaluation in `get_kap` Returns `ierr = 1`, as MESA 26.4.1's `-finit-real=snan` Reference Build Does (`#286`, `#918`) | In force | below |
 
 ## Pre-audit decisions still in force
 
@@ -1315,4 +1316,14 @@ The text of these four entries predates the audit of 2026-11-16. The decisions s
 - **Alternatives Rejected**:
   - *Reading MESA's cache*: a second input path that could go stale.
   - *Writing it*: a 1.36 GB side effect in the data or bundle directory.
+
+## DECISIONS #100: A Failed 'hu' OP Mono Evaluation in `get_kap` Returns `ierr = 1`, as MESA 26.4.1's `-finit-real=snan` Reference Build Does (`#286`, `#918`)
+
+- **Date**: 2026-11-30 (project lead)
+- **Decision**: for `op_mono_method = 'hu'`, when `kap_get_op_mono` returns a nonzero `ierr` inside `get_kap`'s `beta > 0` block, FlexMESA returns `ierr = 1` from `get_kap`, so the solver retries. Upstream sets `beta = 0` and `ierr = 0` but stays in the block and tests `is_bad(kap_op)` on the local the failed call never set (`star/private/kap_support.f90:446-461`); under the reference build's `-finit-real=snan` that is a signalling NaN, so `get_kap` returns `ierr = 1`. The source comment's fallback to the standard opacity never happens. 'mombarg' goes through the same block but no test case reaches it there, so it keeps the explicit error (`#906`, DECISIONS #43); every other unset read stays an explicit error.
+- **Why**: the exception of DECISIONS #83: a test case depends on the read, and the value is fixed by the reference build. An instrumented copy of the reference build (SDK x86_64-linux-26.6.1, gfortran 15.2.0, stdout taps at `star/private/kap_support.f90:447, 459`) reproduced `star/radiative_levitation`'s reference run (89 steps, history rows byte-identical): all 51 'hu' OP failures read `kap_op = 0x7FF4000000000000`, `is_bad` is true and `get_kap` returns `ierr = 1`; the six affected solver calls each retry at the same model (6 of the run's 16 retries). An explicit error would stop the case at model 24; with this decision it passes strict (89 = 89 steps, 16 = 16 retries), and the 'hu' `get_kap` oracle matches MESA's `ierr = 1` on 255/255 calls.
+- **Alternatives Rejected**:
+  - *The explicit error of DECISIONS #43*: stops a case whose MESA result is known and deterministic under the reference flags.
+  - *The commented fallback to the standard opacity*: not what MESA does; it changes step and retry counts.
+  - *Applying it to 'mombarg' too*: no test case depends on that read.
 

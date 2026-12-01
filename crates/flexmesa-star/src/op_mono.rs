@@ -33,15 +33,31 @@
 //!   output column that reads them errors ([`check_kap_frac_column`],
 //!   `#907`).
 //!
-//! Not ported (track B): `op_mono_method = 'hu'`, whose uses still return
-//! [`StarError::InvalidInput`] containing [`OP_MONO_NOT_PORTED`] where MESA
-//! `26.4.1` first reads OP4STARS data:
+//! Ported for `op_mono_method = 'hu'` (package P3): the OP4STARS load of
+//! `prepare_kap` (`star/private/micro.f90:104-109`,
+//! `star/private/kap_support.f90:37-117`) and of element diffusion
+//! (`star/private/diffusion.f90:192-201`), and the `'hu'` branch of `get_kap`
+//! (`star/private/kap_support.f90:319-411`, with the fallback of `:446-466`).
+//! The opacity is `flexmesa_kap::op_mono::hu`.
 //!
-//! - `star/private/micro.f90:106-109` (`prepare_kap`);
-//! - `star/private/kap_support.f90:319-411`, per cell in `get_kap`;
-//! - `star/private/diffusion.f90:192-201` and
-//!   `star/private/diffusion_procs.f90:1141-1163`, for radiative
-//!   accelerations in element diffusion (also `'mombarg'`).
+//! Where `kap_get_op_mono` returns an `ierr` without setting `kap`, `get_kap`
+//! reads the unset `kap_op` (`:459`). MESA's build initialises it to a
+//! signalling NaN (`-finit-real=snan`), so `is_bad(kap_op)` returns
+//! `ierr = 1`, a retry; FlexMESA reproduces that for `'hu'` (`DECISIONS #100`,
+//! deferred `#918`; the `findne` failures of `star/radiative_levitation` take
+//! this path; see [`get_kap_op_mono`]). `'mombarg'` stays an explicit error
+//! (`#906`).
+//!
+//! The `'hu'` radiative accelerations of element diffusion are
+//! `crate::diffusion_procs::calc_g_rad_hu` (package P4).
+//!
+//! Not ported: the `'mombarg'` radiative accelerations
+//! (`calc_g_rad_mombarg`, `star/private/diffusion_procs.f90:1141-1150`),
+//! `use_op_mono_alt_get_kap` (`op_mono_alt_get_kap`),
+//! `other_kap_get_op_mono`, and the `'hu'` opacity of the atmosphere
+//! (`get_kap` with `k = 0`, `star/private/atm_support.f90:1263`), which
+//! return
+//! [`StarError::InvalidInput`] containing [`OP_MONO_NOT_PORTED`].
 
 use std::path::Path;
 use std::sync::{Mutex, PoisonError};
@@ -50,7 +66,8 @@ use flexmesa_chem::NuclideCatalog;
 use flexmesa_const::LN10;
 use flexmesa_kap::op_mono::mombarg::{maxval_masked, mixture_fk};
 use flexmesa_kap::op_mono::{
-    call_load_op_master, loaded_master_grid, mombarg_state, OpMonoError, NEL,
+    call_load_op_master, get_op_mono_args, kap_get_op_mono, loaded_master_grid,
+    loaded_op4stars, mombarg_state, Op4Stars, OpMonoError, NEL,
 };
 use flexmesa_kap::KapConfig;
 use flexmesa_utils::is_bad;
@@ -297,7 +314,10 @@ pub fn check_get_kap_op_mono(
     let beta = op_mono_beta_for_cell(c, k, log_t)?.val;
     if beta > 0.0 {
         let call = match c.op_mono_method {
-            OpMonoMethod::Hu => "kap_get_op_mono (star/private/kap_support.f90:319-411)",
+            OpMonoMethod::Hu => {
+                "kap_get_op_mono (star/private/kap_support.f90:319-411), which \
+                 needs the cell composition (s% xa(:,1), atm_support.f90:1263)"
+            }
             OpMonoMethod::Mombarg => {
                 "call_compute_kappa_mombarg (star/private/kap_support.f90:413-441), \
                  which needs the cell composition"
@@ -327,6 +347,13 @@ pub struct OpMonoCell<'a> {
     pub xa: &'a [f64],
     /// `(chem_isos% name, chem_isos% W)` of each species.
     pub species: &'a [(&'a str, f64)],
+    /// `(chem_isos% Z, chem_isos% Z_plus_N)` of each species (`'hu'`).
+    pub z_and_a: &'a [(i32, i32)],
+    /// `s% op_mono_factors(1:species)` (`'hu'`).
+    pub factors: &'a [f64],
+    /// `use_other_kap`, which makes `'hu'` call `other_kap_get_op_mono`
+    /// (`star/private/kap_support.f90:392-397`).
+    pub use_other_kap: bool,
 }
 
 /// What the OP mono part of `get_kap` leaves for the rest of it
@@ -376,17 +403,12 @@ pub fn get_kap_op_mono(
 ) -> Result<OpMonoKap, StarError> {
     let k = cell.k;
     let log_t = cell.log_t;
-    let mut beta = op_mono_beta_for_cell(c, k, log_t)?;
+    let beta = op_mono_beta_for_cell(c, k, log_t)?;
     if beta.val.is_nan() || beta.val <= 0.0 {
         return Ok(OpMonoKap::Standard);
     }
     match c.op_mono_method {
-        OpMonoMethod::Hu => Err(not_ported(&format!(
-            "get_kap at cell {k}, logT = {log_t}: op_mono_method = 'hu' \
-             blends OP mono with fraction {} through kap_get_op_mono \
-             (star/private/kap_support.f90:319-411)",
-            beta.val
-        ))),
+        OpMonoMethod::Hu => get_kap_op_mono_hu(c, kap_cfg, cell, beta),
         OpMonoMethod::Mombarg => {
             // `:414`: only `3.5 < logT < 8` sets `kap_op`; outside it
             // upstream reads `kap_op` unset (DECISIONS #43, #904).
@@ -427,38 +449,180 @@ pub fn get_kap_op_mono(
                     cell.zbar,
                 )
                 .map_err(|e| mombarg_error(k, &e))?;
-            let kap_op = res.kap;
-            if res.ierr != 0 {
-                // `:446-450`: fall back to the standard opacity.
-                beta = Ad2::constant(0.0);
-            } else if beta.val == 1.0 {
-                return Ok(OpMonoKap::OpMono {
-                    kap: kap_op,
-                    dlnkap_dlnd: res.dlnkap_dlnrho,
-                    dlnkap_dlnt: res.dlnkap_dlnt,
-                });
-            }
-            // `:458-466`.
-            if is_bad(kap_op) || kap_op <= 0.0 {
-                return Err(StarError::MicrophysicsError(format!(
-                    "get_kap: OP mono opacity kap_op = {kap_op} at cell {k} \
-                     (logT = {log_t}, logRho = {}), ierr = 1 \
-                     (star/private/kap_support.f90:458-466)",
-                    cell.log_rho
-                )));
-            }
-            if beta.val == 0.0 {
-                return Ok(OpMonoKap::Standard);
-            }
-            // `:468-470`.
-            let lnkap_op = Ad2 {
-                val: flexmesa_math::log(kap_op),
-                d1val1: res.dlnkap_dlnrho,
-                d1val2: res.dlnkap_dlnt,
-            };
-            Ok(OpMonoKap::Blend { beta, lnkap_op })
+            op_mono_tail(
+                k,
+                log_t,
+                cell.log_rho,
+                beta,
+                res.ierr,
+                res.kap,
+                res.dlnkap_dlnrho,
+                res.dlnkap_dlnt,
+            )
         }
     }
+}
+
+/// The `'hu'` branch of `get_kap` (`star/private/kap_support.f90:319-411`)
+/// and its fallback (`:446-473`), for a cell with blend fraction `beta > 0`.
+///
+/// `ierr` handling, as upstream:
+/// - `get_op_mono_args` failing returns its `ierr` from `get_kap` (`:323-326`)
+///   after printing "error in get_op_mono_args": a
+///   [`StarError::MicrophysicsError`], so a retry.
+/// - `kap_get_op_mono` failing sets `beta = 0` (`:447-451`), but `get_kap`
+///   still tests `kap_op` (`:459-467`). When `combine_rad_with_conduction`
+///   failed, `kap_op` holds its bad value or a good one (only a partial was
+///   bad), and the test passes or fails on it. When the OP evaluation itself
+///   failed (`findne`'s density range, `ierr = 101`, and the other
+///   `eval_op_ev` codes), `kap_op` is the local upstream never set. MESA's
+///   build (`-finit-real=snan`, `utils/makefile_header`) makes it a
+///   signalling NaN on every call, so `is_bad(kap_op)` gives `ierr = 1`.
+///   FlexMESA returns that `ierr = 1` (a retry), the value the reference
+///   build reads (measured by the `get_kap` oracle in
+///   `benchmarks/fortran_mesa/op_mono_hu_kap/`); this is an exception to
+///   `DECISIONS #43` for the `'hu'` path (`DECISIONS #100`, deferred `#918`).
+///   `star/radiative_levitation` reaches it 51 times in MESA's run.
+///   The `'mombarg'` failures (`#906`) go through the same upstream block
+///   (`:447-461`); `DECISIONS #100` covers `'hu'` only, so they still return
+///   the explicit error.
+fn get_kap_op_mono_hu(
+    c: &OpMonoControls,
+    kap_cfg: &KapConfig,
+    cell: &OpMonoCell<'_>,
+    beta: Ad2,
+) -> Result<OpMonoKap, StarError> {
+    let k = cell.k;
+    let log_t = cell.log_t;
+    let (z, a): (Vec<i32>, Vec<i32>) = cell.z_and_a.iter().copied().unzip();
+    // `:320-326`.
+    let args = get_op_mono_args(
+        cell.xa,
+        c.op_mono_min_x_to_include,
+        &z,
+        &a,
+        cell.factors,
+    )
+    .map_err(|e| match e {
+        OpMonoError::Ierr(ierr, msg) => {
+            println!(
+                " error in get_op_mono_args, ierr = {}",
+                flexmesa_kap::op_mono::fortran_write::int(ierr)
+            );
+            StarError::MicrophysicsError(format!(
+                "get_kap at cell {k}: get_op_mono_args returned ierr = {ierr} \
+                 ({msg}; star/private/kap_support.f90:320-326)"
+            ))
+        }
+        other => {
+            StarError::InvalidInput(format!("get_kap at cell {k}: {other}"))
+        }
+    })?;
+    // `:328-383`: the per-thread work arrays, or a local allocation after
+    // loading the data; either way the OP4STARS data are loaded.
+    let data = match loaded_op4stars() {
+        Some(d) => d,
+        None => load_op_mono_data(
+            c,
+            "get_kap (star/private/kap_support.f90:364-370)",
+        )?,
+    };
+    if c.use_op_mono_alt_get_kap {
+        return Err(not_ported(&format!(
+            "get_kap at cell {k}: use_op_mono_alt_get_kap = .true. calls \
+             op_mono_alt_get_kap (eval_alt_op, kap/public/kap_lib.f90:580-608)"
+        )));
+    }
+    if cell.use_other_kap {
+        return Err(not_ported(&format!(
+            "get_kap at cell {k}: use_other_kap = .true. calls \
+             s% other_kap_get_op_mono (star/private/kap_support.f90:392-397)"
+        )));
+    }
+    // `:391, 399-403`.
+    let res = kap_get_op_mono(
+        &data,
+        kap_cfg,
+        cell.zbar,
+        cell.log_rho,
+        log_t,
+        &args,
+        true,
+    );
+    let (kap_op, dlnkap_op_dlnrho, dlnkap_op_dlnt, ierr) = match res {
+        Ok(r) => (r.kap, r.dlnkap_dlnrho, r.dlnkap_dlnt, r.ierr),
+        Err(OpMonoError::Ierr(ierr, msg)) => {
+            // `:447-461`: `kap_op` unset, a NaN in MESA's build, so
+            // `is_bad(kap_op)` returns `ierr = 1` (see the function docs).
+            return Err(StarError::MicrophysicsError(format!(
+                "get_kap: OP mono opacity at cell {k} (logT = {log_t}, \
+                 logRho = {}): kap_get_op_mono returned ierr = {ierr} ({msg}) \
+                 without setting kap_op, which MESA's -finit-real=snan build \
+                 leaves a NaN, so is_bad(kap_op) gives ierr = 1 \
+                 (star/private/kap_support.f90:446-461; DECISIONS #100, #918)",
+                cell.log_rho
+            )));
+        }
+        Err(e) => {
+            return Err(StarError::InvalidInput(format!(
+                "get_kap at cell {k}: kap_get_op_mono: {e}"
+            )));
+        }
+    };
+    op_mono_tail(
+        k,
+        log_t,
+        cell.log_rho,
+        beta,
+        ierr,
+        kap_op,
+        dlnkap_op_dlnrho,
+        dlnkap_op_dlnt,
+    )
+}
+
+/// `star/private/kap_support.f90:446-473`, after the OP mono call returned
+/// with `kap_op` set: the `ierr` fallback, the `beta = 1` return, the
+/// `kap_op` tests and the packing of `lnkap_op`.
+#[allow(clippy::too_many_arguments)]
+fn op_mono_tail(
+    k: usize,
+    log_t: f64,
+    log_rho: f64,
+    mut beta: Ad2,
+    ierr: i32,
+    kap_op: f64,
+    dlnkap_op_dlnrho: f64,
+    dlnkap_op_dlnt: f64,
+) -> Result<OpMonoKap, StarError> {
+    if ierr != 0 {
+        // `:447-451`: fall back to the standard opacity.
+        beta = Ad2::constant(0.0);
+    } else if beta.val == 1.0 {
+        return Ok(OpMonoKap::OpMono {
+            kap: kap_op,
+            dlnkap_dlnd: dlnkap_op_dlnrho,
+            dlnkap_dlnt: dlnkap_op_dlnt,
+        });
+    }
+    // `:459-467`.
+    if is_bad(kap_op) || kap_op <= 0.0 {
+        return Err(StarError::MicrophysicsError(format!(
+            "get_kap: OP mono opacity kap_op = {kap_op} at cell {k} \
+             (logT = {log_t}, logRho = {log_rho}), ierr = 1 \
+             (star/private/kap_support.f90:458-466)"
+        )));
+    }
+    if beta.val == 0.0 {
+        return Ok(OpMonoKap::Standard);
+    }
+    // `:469-471`.
+    let lnkap_op = Ad2 {
+        val: flexmesa_math::log(kap_op),
+        d1val1: dlnkap_op_dlnrho,
+        d1val2: dlnkap_op_dlnt,
+    };
+    Ok(OpMonoKap::Blend { beta, lnkap_op })
 }
 
 /// The blend of the standard opacity with OP mono in $\ln\kappa$
@@ -584,6 +748,35 @@ pub fn species_names_and_weights(
         .collect()
 }
 
+/// `(chem_isos% Z, chem_isos% Z_plus_N)` of each species of `chem_id`, from
+/// the nuclide catalog (`kap/public/kap_lib.f90:642, 663`).
+///
+/// # Errors
+/// [`StarError::InvalidInput`] for an unknown `chem_id`.
+pub fn species_z_and_a(
+    chem_id: &[usize],
+) -> Result<Vec<(i32, i32)>, StarError> {
+    let catalog = NuclideCatalog::builtin_ref();
+    chem_id
+        .iter()
+        .map(|&cid| {
+            let e = catalog.get_by_id(cid).ok_or_else(|| {
+                StarError::InvalidInput(format!("unknown chem_id {cid}"))
+            })?;
+            let z = i32::try_from(e.z).map_err(|_| {
+                StarError::InvalidInput(format!("chem_id {cid}: Z = {}", e.z))
+            })?;
+            let a = i32::try_from(e.z_plus_n).map_err(|_| {
+                StarError::InvalidInput(format!(
+                    "chem_id {cid}: Z_plus_N = {}",
+                    e.z_plus_n
+                ))
+            })?;
+            Ok((z, a))
+        })
+        .collect()
+}
+
 /// Whether OP mono can take part in the opacities: a `'mombarg'` grid setup
 /// in `set_micro_vars`, or a blend fraction that can be positive. Upstream
 /// evaluates these with side effects on process-global state (the kappa grid
@@ -623,10 +816,15 @@ static MICRO_GRID: Mutex<MicroGridState> = Mutex::new(MicroGridState {
 ///   > 0`, the first call loads the master grid and computes the kappa grid
 ///   for the centre composition (`micro.f90:110-149`).
 ///
+/// The per-thread work arrays `setup_for_op_mono` allocates
+/// (`star/private/kap_support.f90:91-115`) have no counterpart: FlexMESA's
+/// `'hu'` opacity uses per-call arrays, and every call writes all it reads
+/// (`flexmesa_kap::op_mono::hu`).
+///
 /// # Errors
-/// [`StarError::InvalidInput`] when upstream would load OP mono data here:
-/// naming the missing control, environment variable and bundle when the data
-/// is absent, and [`OP_MONO_NOT_PORTED`] otherwise.
+/// [`StarError::InvalidInput`] when upstream would load OP mono data here and
+/// they are absent (naming the missing control, environment variable and
+/// bundle) or fail to load.
 pub fn prepare_op_mono(model: &StarModel) -> Result<(), StarError> {
     let c = &model.controls.op_mono;
     match c.op_mono_method {
@@ -651,6 +849,7 @@ pub fn prepare_op_mono(model: &StarModel) -> Result<(), StarError> {
                 return Ok(());
             }
             load_op_mono_data(c, "prepare_kap (star/private/micro.f90:106-109)")
+                .map(|_| ())
         }
         OpMonoMethod::Mombarg => {
             if c.high_logt_op_mono_full_on - c.low_logt_op_mono_full_on > 0.0 {
@@ -729,9 +928,9 @@ fn grid_error(e: &OpMonoError) -> StarError {
 /// surface cell is at or below `diffusion_max_T_for_radaccel`.
 ///
 /// # Errors
-/// [`StarError::InvalidInput`] when the condition holds: naming the missing
-/// control, environment variable and bundle when the data is absent, and
-/// [`OP_MONO_NOT_PORTED`] otherwise.
+/// [`StarError::InvalidInput`] when the condition holds and the data are
+/// absent (naming the missing control, environment variable and bundle) or
+/// fail to load.
 pub fn check_diffusion_op_mono_load(
     c: &OpMonoControls,
     t_surface: f64,
@@ -741,7 +940,8 @@ pub fn check_diffusion_op_mono_load(
         return load_op_mono_data(
             c,
             "do_solve_diffusion (star/private/diffusion.f90:192-201)",
-        );
+        )
+        .map(|_| ());
     }
     Ok(())
 }
@@ -751,8 +951,9 @@ pub fn check_diffusion_op_mono_load(
 /// `kmax_rad_accel` cells below `diffusion_max_T_for_radaccel`.
 ///
 /// # Errors
-/// Always [`StarError::InvalidInput`] with [`OP_MONO_NOT_PORTED`]: neither
-/// `calc_g_rad_mombarg` nor `calc_g_rad_hu` is ported.
+/// Always [`StarError::InvalidInput`] with [`OP_MONO_NOT_PORTED`]; used for
+/// `calc_g_rad_mombarg`, which is not ported (`calc_g_rad_hu` is
+/// `crate::diffusion_procs::calc_g_rad_hu`).
 pub fn calc_g_rad_not_ported(
     c: &OpMonoControls,
     kmax_rad_accel: usize,
@@ -770,43 +971,76 @@ pub fn calc_g_rad_not_ported(
 }
 
 /// `load_op_mono_data` → `op_dload` (`kap/public/kap_lib.f90:420-430`,
-/// `kap/private/op_load.f:33-394`).
+/// `kap/private/op_load.f:33-394`), through the load-once guard of
+/// [`flexmesa_kap::op_mono::load_op_mono_data`].
 ///
-/// Upstream reads the cache file when it opens, and otherwise opens
-/// `<op_mono_data_path>/m01.index` first, failing with `ierr = -1` when it
-/// cannot (`kap/private/op_load.f:94-141`).
-fn load_op_mono_data(c: &OpMonoControls, site: &str) -> Result<(), StarError> {
-    let cache = c.op_mono_data_cache_filename.trim_end();
-    let cache_readable =
-        !cache.is_empty() && std::fs::File::open(cache).is_ok();
-    if !cache_readable {
-        let path = c.op_mono_data_path.trim_end();
-        let index = format!("{path}/m01.index");
-        if path.is_empty() || std::fs::File::open(&index).is_err() {
-            let what = if path.is_empty() {
-                format!(
-                    "op_mono_data_path is blank and ${ENV_OP_MONO_DATA_PATH} \
-                     is unset"
-                )
-            } else {
-                format!("cannot open '{index}'")
-            };
-            return Err(StarError::InvalidInput(format!(
-                "{site}: OP mono data for op_mono_method = 'hu' is missing: \
-                 {what} (op_dload, kap/private/op_load.f:136-141; \
-                 the cache file op_mono_data_cache_filename = '{cache}' is not \
-                 readable either). Set &controls::op_mono_data_path, or leave \
-                 it blank and set ${ENV_OP_MONO_DATA_PATH} (and optionally \
-                 ${ENV_OP_MONO_DATA_CACHE_FILENAME}), to the OP4STARS_1.3/mono \
-                 directory of the '{OP4STARS_BUNDLE}' data bundle \
-                 (flexmesa data fetch --bundle {OP4STARS_BUNDLE})"
-            )));
-        }
+/// Upstream reads `op_mono_data_cache_filename` when it can open it, and
+/// otherwise opens `<op_mono_data_path>/m01.index` first, failing with
+/// `ierr = -1` when it cannot (`kap/private/op_load.f:94-141`). FlexMESA
+/// always loads the data files and never reads or writes the cache (the cache
+/// holds the same values; module docs of `flexmesa_kap::op_mono::op4stars`),
+/// so it needs `op_mono_data_path` even where a cache would do upstream.
+/// Prints `op_dload`'s "loading OP mono data..." lines (`op_load.f:130`) to
+/// standard output when it loads, as upstream.
+///
+/// The `kap_is_initialized` test of `load_op_mono_data` (`:425-428`) always
+/// passes in a star run (`star_init` calls `kap_init`) and is not mirrored.
+///
+/// # Errors
+/// [`StarError::InvalidInput`] naming the control, environment variable and
+/// bundle when the data are missing, or with the loader's error.
+fn load_op_mono_data(
+    c: &OpMonoControls,
+    site: &str,
+) -> Result<std::sync::Arc<Op4Stars>, StarError> {
+    if let Some(d) = loaded_op4stars() {
+        return Ok(d);
     }
-    Err(not_ported(&format!(
-        "{site}: loading the OP4STARS data (load_op_mono_data, \
-         kap/public/kap_lib.f90:420-430)"
-    )))
+    let cache = c.op_mono_data_cache_filename.trim_end();
+    let path = c.op_mono_data_path.trim_end();
+    let index = format!("{path}/m01.index");
+    if path.is_empty() || std::fs::File::open(&index).is_err() {
+        let what = if path.is_empty() {
+            format!(
+                "op_mono_data_path is blank and ${ENV_OP_MONO_DATA_PATH} \
+                 is unset"
+            )
+        } else {
+            format!("cannot open '{index}'")
+        };
+        return Err(StarError::InvalidInput(format!(
+            "{site}: OP mono data for op_mono_method = 'hu' is missing: \
+             {what} (op_dload, kap/private/op_load.f:136-141; FlexMESA does \
+             not read the cache op_mono_data_cache_filename = '{cache}'). Set \
+             &controls::op_mono_data_path, or leave it blank and set \
+             ${ENV_OP_MONO_DATA_PATH} (and optionally \
+             ${ENV_OP_MONO_DATA_CACHE_FILENAME}), to the OP4STARS_1.3/mono \
+             directory of the '{OP4STARS_BUNDLE}' data bundle \
+             (flexmesa data fetch --bundle {OP4STARS_BUNDLE})"
+        )));
+    }
+    println!(" loading OP mono data...");
+    let d = flexmesa_kap::op_mono::load_op_mono_data(Path::new(path)).map_err(
+        |e| {
+            println!(" error while loading OP data, ierr = {}", ierr_of(&e));
+            StarError::InvalidInput(format!(
+                "{site}: load_op_mono_data (kap/public/kap_lib.f90:420-430) \
+                 failed for '{path}': {e}"
+            ))
+        },
+    )?;
+    println!(" done loading OP mono data");
+    Ok(d)
+}
+
+/// The list-directed `ierr` upstream prints for a loader failure
+/// (`star/private/kap_support.f90:84-86`).
+fn ierr_of(e: &OpMonoError) -> String {
+    let code = match e {
+        OpMonoError::Ierr(code, _) => *code,
+        _ => -1,
+    };
+    flexmesa_kap::op_mono::fortran_write::int(code)
 }
 
 /// `call_load_op_master` → `load_op_master`
@@ -992,6 +1226,9 @@ mod tests {
             zbar: 1.0,
             xa: &[0.7, 0.3],
             species: &species,
+            z_and_a: &[(1, 1), (2, 4)],
+            factors: &[1.0, 1.0],
+            use_other_kap: false,
         };
         let err = get_kap_op_mono(&c, &KapConfig::default(), &cell)
             .unwrap_err()
@@ -1078,7 +1315,10 @@ mod tests {
             op_mono_data_path: String::from("/nonexistent/op_mono"),
             ..OpMonoControls::default()
         };
-        let msg = load_op_mono_data(&c, "site").unwrap_err().to_string();
+        let msg = load_op_mono_data(&c, "site")
+            .map(|_| ())
+            .unwrap_err()
+            .to_string();
         assert!(msg.contains("op_mono_data_path"), "{msg}");
         assert!(msg.contains("/nonexistent/op_mono/m01.index"), "{msg}");
         assert!(!msg.contains(OP_MONO_NOT_PORTED), "{msg}");
@@ -1096,7 +1336,7 @@ mod tests {
     }
 
     #[test]
-    fn present_data_reaches_the_not_ported_error() {
+    fn present_data_reaches_the_loaders() {
         let dir = std::env::temp_dir()
             .join(format!("flexmesa_op_mono_test_{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
@@ -1108,14 +1348,20 @@ mod tests {
             emesh_data_for_op_mono_path: grid.to_string_lossy().into_owned(),
             ..OpMonoControls::default()
         };
-        let hu = load_op_mono_data(&c, "site").unwrap_err().to_string();
+        let hu = load_op_mono_data(&c, "site")
+            .map(|_| ())
+            .unwrap_err()
+            .to_string();
         // An empty master grid reaches the loader, which rejects it
         // (unless a grid is already loaded in this process).
         let mb = load_op_master(&c, "site").map(|_| ()).unwrap_err();
         std::fs::remove_file(dir.join("m01.index")).unwrap();
         std::fs::remove_file(&grid).unwrap();
         std::fs::remove_dir(&dir).unwrap();
-        assert!(hu.contains(OP_MONO_NOT_PORTED), "{hu}");
+        // An unreadable index reaches the OP4STARS loader, which rejects it
+        // (unless data are already loaded in this process).
+        assert!(hu.contains("load_op_mono_data"), "{hu}");
+        assert!(!hu.contains(OP_MONO_NOT_PORTED), "{hu}");
         let mb = mb.to_string();
         assert!(mb.contains("call_load_op_master"), "{mb}");
     }

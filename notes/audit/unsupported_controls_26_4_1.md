@@ -6,9 +6,9 @@ Generated mechanically against **MESA 26.4.1** (git tag `26.4.1`, commit `c8c202
 ## Summary
 
 - **Total manifest cases scanned**: `106`
-- **Cases passing strict `#147` validation**: `105`
-- **Cases rejected by strict `#147` validation**: `1`
-- **Distinct unsupported physics/solver controls encountered**: `4`
+- **Cases passing strict `#147` validation**: `106`
+- **Cases rejected by strict `#147` validation**: `0`
+- **Distinct unsupported physics/solver controls encountered**: `0`
 - **Distinct unknown/misspelled controls encountered**: `0`
 - **Cases using headless plotting controls (`#173` / `DECISIONS #25`)**: `78` (`895` distinct keys)
 
@@ -19,7 +19,7 @@ Generated mechanically against **MESA 26.4.1** (git tag `26.4.1`, commit `c8c202
 | `&star_job` | 455 | 237 | 4 | 3 | 8 | 203 |
 | `&eos` | 102 | 91 | 0 | 0 | 9 | 2 |
 | `&kap` | 51 | 39 | 0 | 0 | 10 | 2 |
-| `&controls` | 1448 | 1268 | 15 | 0 | 19 | 146 |
+| `&controls` | 1448 | 1272 | 14 | 0 | 19 | 143 |
 | `&binary_job` | 37 | 22 | 0 | 1 | 1 | 13 |
 | `&binary_controls` | 176 | 124 | 0 | 0 | 2 | 50 |
 | `&astero_search_controls` | 153 | 153 | 0 | 0 | 0 | 0 |
@@ -28,10 +28,6 @@ Generated mechanically against **MESA 26.4.1** (git tag `26.4.1`, commit `c8c202
 
 | Control | Category | Cases | Sample Cases |
 | :--- | :--- | ---: | :--- |
-| `&controls::fill_arrays_with_nans` | `unimplemented` | 1 | `star/ppisn` |
-| `&controls::initial_he3` | `unimplemented` | 1 | `star/ppisn` |
-| `&controls::use_other_eval_fp_ft` | `unimplemented` | 1 | `star/ppisn` |
-| `&controls::use_other_kap` | `unused` | 1 | `star/ppisn` |
 
 ## Terminal-Output Controls (`DECISIONS #26`)
 
@@ -191,7 +187,7 @@ Per `DECISIONS #25` (matching upstream `USE_PGSTAR = NO`), keys in `&pgstar`, `&
 | `star` | `ns_he` | `pass` | 0 | 0 | 64 |
 | `star` | `other_physics_hooks` | `pass` | 0 | 0 | 0 |
 | `star` | `pisn` | `pass` | 0 | 0 | 288 |
-| `star` | `ppisn` | `fail_unsupported` | 4 | 0 | 76 |
+| `star` | `ppisn` | `pass` | 0 | 0 | 76 |
 | `star` | `radiative_levitation` | `pass` | 0 | 0 | 14 |
 | `star` | `relax_composition_j_entropy` | `pass` | 0 | 0 | 0 |
 | `star` | `rsp_BEP` | `pass` | 0 | 0 | 75 |

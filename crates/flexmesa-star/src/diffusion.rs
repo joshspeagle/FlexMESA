@@ -10,6 +10,7 @@ use flexmesa_mtx::solve_block_tridiag_bcyclic;
 
 use crate::diffusion_procs::{
     fixup, get_limit_coeffs, set_new_xa, setup_struct_info,
+    update_rad_accel_face,
 };
 use crate::diffusion_support::{
     get1_burgers_coeffs, get1_diffusion_velocities, get1_gradient_coeffs,
@@ -490,6 +491,28 @@ pub struct SolveDiffusionInput<'a> {
     pub nzlo_in: usize,
     /// Initial innermost active zone (`0`-based `nzhi`).
     pub nzhi_in: usize,
+    /// Inputs of the `'hu'` radiative accelerations
+    /// (`diffusion_procs.f90:1151-1159`); `None` when the caller has none
+    /// (radiative accelerations then error where upstream computes them).
+    pub op_mono_rad: Option<OpMonoRadInputs<'a>>,
+}
+
+/// The per-run inputs of the `'hu'` radiative accelerations that
+/// [`do_solve_diffusion`] passes on to `calc_g_rad_hu`
+/// (`diffusion_procs.f90:1151-1159`).
+#[derive(Debug, Clone, Copy)]
+pub struct OpMonoRadInputs<'a> {
+    /// Face luminosity `s% L` (erg/s), length `nz`.
+    pub l_face: &'a [f64],
+    /// `op_mono_factors(net_iso(class_chem_id(i)))` per class; `None` where
+    /// the class representative is not in the net.
+    pub class_fac: &'a [Option<f64>],
+    /// `diffusion_min_Z_for_radaccel`.
+    pub min_z_for_radaccel: isize,
+    /// `diffusion_max_Z_for_radaccel`.
+    pub max_z_for_radaccel: isize,
+    /// `diffusion_screening_for_radaccel`.
+    pub screening: bool,
 }
 
 /// Output buffers updated by [`do_solve_diffusion`], mirroring
@@ -705,8 +728,27 @@ pub fn do_solve_diffusion(
     let mut z = vec![0.0_f64; nz * m];
     let mut xm_face = vec![0.0_f64; nz];
     let mut rad_accel_face = vec![0.0_f64; nz * m];
+    let mut log10_g_rad = vec![0.0_f64; nz * nc];
 
-    let _kmax_rad_accel = setup_struct_info(
+    // `calc_g_rad_hu` reads the OP4STARS data that `diffusion.f90:192-201`
+    // loaded above.
+    let op_data = flexmesa_kap::op_mono::loaded_op4stars();
+    let rad_hu = match (&inp.op_mono_rad, &op_data) {
+        (Some(r), Some(d)) => Some(crate::diffusion_procs::RadAccelHu {
+            data: d,
+            x: &x,
+            a: &a,
+            class_z: inp.class_z,
+            class_fac: r.class_fac,
+            l_face: r.l_face,
+            min_t_for_radaccel: inp.min_t_for_radaccel,
+            min_z_for_radaccel: r.min_z_for_radaccel,
+            max_z_for_radaccel: r.max_z_for_radaccel,
+            screening: r.screening,
+        }),
+        _ => None,
+    };
+    let kmax_rad_accel = setup_struct_info(
         nzlo,
         nzhi,
         nc,
@@ -728,6 +770,7 @@ pub fn do_solve_diffusion(
         inp.nsmooth_typical_charge,
         inp.max_t_for_radaccel,
         inp.op_mono,
+        rad_hu.as_ref(),
         &mut rho_face,
         &mut t_face,
         &mut four_pi_r2_rho_face,
@@ -739,7 +782,22 @@ pub fn do_solve_diffusion(
         &mut xm_face,
         &mut rad_accel_face,
         out.g_rad_face,
+        &mut log10_g_rad,
     )?;
+
+    // `update_coeffs(kmax_rad_accel > 0 .and. steps_used > 1)`
+    // (`diffusion.f90:863, 1102-1115`): from the second backward-Euler
+    // substep on, `rad_accel_face = pow(10d0, log10_g_rad)`. `log10_g_rad`
+    // does not change during the solve, so the updated accelerations are the
+    // same at every substep; they are computed once here.
+    let rad_accel_face_upd = match kmax_rad_accel {
+        Some(kmax) => {
+            let mut upd = rad_accel_face.clone();
+            update_rad_accel_face(nzlo, nc, m, kmax, &log10_g_rad, &mut upd)?;
+            Some(upd)
+        }
+        None => None,
+    };
 
     let mut mtotal = 0.0;
     for &dm_k in &cell_dm[nzlo..=nzhi] {
@@ -855,6 +913,12 @@ pub fn do_solve_diffusion(
         alfa_face: &alfa_face,
         rad_accel_face: &rad_accel_face,
     };
+    // The same inputs with the accelerations of `update_rad_accel_face`.
+    let coeff_inp_upd =
+        rad_accel_face_upd.as_ref().map(|upd| MatrixCoeffsInput {
+            rad_accel_face: upd,
+            ..coeff_inp
+        });
 
     let mut steps_used = 0_usize;
     let mut total_num_iters = 0_usize;
@@ -1381,6 +1445,13 @@ pub fn do_solve_diffusion(
             && steps_used < inp.max_steps
         {
             steps_used += 1;
+            // `update_coeffs((kmax_rad_accel > 0 .and. steps_used > 1))`
+            // (`diffusion.f90:863`): every coefficient evaluation of this
+            // substep uses the updated accelerations from the second on.
+            let ci = match (&coeff_inp_upd, steps_used > 1) {
+                (Some(upd), true) => upd,
+                _ => &coeff_inp,
+            };
 
             {
                 let mut coeff_out = MatrixCoeffsOutput {
@@ -1410,7 +1481,7 @@ pub fn do_solve_diffusion(
                     sig_face: &mut sig_face,
                     sigma_lnc: &mut sigma_lnc,
                 };
-                get_matrix_coeffs(&coeff_inp, &mut coeff_out)?;
+                get_matrix_coeffs(ci, &mut coeff_out)?;
             }
 
             let remaining_time = inp.total_time - time;
@@ -1495,7 +1566,7 @@ pub fn do_solve_diffusion(
                             sig_face: &mut sig_face,
                             sigma_lnc: &mut sigma_lnc,
                         };
-                        get_matrix_coeffs(&coeff_inp, &mut coeff_out)?;
+                        get_matrix_coeffs(ci, &mut coeff_out)?;
                     }
                 }
                 have_changed_matrix_coeffs = false;
@@ -1647,7 +1718,7 @@ pub fn do_solve_diffusion(
                             sig_face: &mut sig_face,
                             sigma_lnc: &mut sigma_lnc,
                         };
-                        get_matrix_coeffs(&coeff_inp, &mut coeff_out)?;
+                        get_matrix_coeffs(ci, &mut coeff_out)?;
                     }
                     have_changed_matrix_coeffs = true;
                 }

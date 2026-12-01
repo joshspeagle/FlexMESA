@@ -565,7 +565,17 @@ class MsOpMonoStarExtras:
     """OP monochromatic opacity data-path check and partial-derivative profile
     columns
     (`star/test_suite/1.4M_ms_op_mono/src/run_star_extras.f90:38-202`).
+
+    `extras_after_evolve` (`:90-103`) only writes a success line and calls
+    the output-only `test_suite_after_evolve`.
     """
+
+    upstream_routines: ClassVar[dict[str, str]] = {
+        "data_for_extra_profile_columns": "extra_profile_columns",
+        "extras_after_evolve": "output",
+        "extras_controls": "extras_controls",
+        "how_many_extra_profile_columns": "extra_profile_columns",
+    }
 
     def extras_controls(self, state: dict[str, Any]) -> None:
         """Verify `op_mono_data_path/a06.140` exists on disk (`:38-75`)."""

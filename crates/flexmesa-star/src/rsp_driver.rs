@@ -765,7 +765,7 @@ pub fn rsp_after_step_map(
             model.controls.rsp.map_zone_interval,
             ibotom,
             phase,
-        );
+        )?;
         if !rows.is_empty() {
             if let Some(dir) = log_dir {
                 let map_path = dir.join(model.controls.rsp.map_filename.trim());

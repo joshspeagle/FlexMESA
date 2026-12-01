@@ -1165,7 +1165,6 @@ def test_unported_extras_run_is_labelled_diagnostic_and_not_strict() -> None:
 # its handler is served.
 _UNPORTED_EXTRAS_CASES = frozenset(
     {
-        ("star", "1.4M_ms_op_mono"),
         ("star", "ccsn_IIp"),
         ("star", "ppisn"),
         ("star", "radiative_levitation"),

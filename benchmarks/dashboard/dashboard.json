@@ -21,7 +21,7 @@
         "verified_total": 5640,
         "pct_ported": 35.6,
         "pct_verified": 4.7,
-        "rust_lines": 122515,
+        "rust_lines": 123233,
         "python_jax_lines": 4009
       },
       {
@@ -106,7 +106,7 @@
         "verified_total": 0,
         "pct_ported": 0.0,
         "pct_verified": 0.0,
-        "rust_lines": 8240,
+        "rust_lines": 11521,
         "python_jax_lines": 3359
       },
       {
@@ -593,12 +593,12 @@
         "total": 90,
         "mesa_26_4_1_ref": 90,
         "no_reference_yet": 0,
-        "strict_validated": 79,
-        "diagnostic_runs": 11,
-        "reached_termination": 82,
-        "within_numeric_tol": 75,
-        "passing": 74,
-        "declared_gaps": 16,
+        "strict_validated": 85,
+        "diagnostic_runs": 5,
+        "reached_termination": 83,
+        "within_numeric_tol": 81,
+        "passing": 80,
+        "declared_gaps": 10,
         "undeclared_failures": 0
       },
       "binary": {
@@ -608,9 +608,9 @@
         "strict_validated": 8,
         "diagnostic_runs": 0,
         "reached_termination": 8,
-        "within_numeric_tol": 7,
-        "passing": 7,
-        "declared_gaps": 1,
+        "within_numeric_tol": 8,
+        "passing": 8,
+        "declared_gaps": 0,
         "undeclared_failures": 0
       },
       "astero": {
@@ -629,18 +629,17 @@
     "within_tol_non_pass": [
       {
         "suite": "star",
-        "case": "pisn",
-        "issue": "#161"
+        "case": "1.4M_ms_op_mono",
+        "issue": "#286"
       }
     ],
     "gaps_by_issue": {
-      "#161": 6,
+      "#161": 3,
       "#154": 2,
-      "#157": 2,
-      "#158": 2,
-      "#231": 2,
       "#286": 2,
-      "#162": 1
+      "#157": 1,
+      "#162": 1,
+      "#231": 1
     },
     "comparison_figures_count": 0
   },
@@ -1085,7 +1084,7 @@
     }
   },
   "skips": {
-    "rust_ignore_count": 16,
+    "rust_ignore_count": 19,
     "rust_ignores": [
       {
         "location": "crates/flexmesa-astero/tests/astero_suite.rs:606",
@@ -1163,9 +1162,24 @@
         "issues": "#286"
       },
       {
+        "location": "crates/flexmesa-kap/tests/op_mono_mombarg_kap_286_test.rs:78",
+        "reason": "#286: needs the op_mono_master_grid bundle (MESA_OP_MONO_MASTER_GRID) and about 4.5 GB",
+        "issues": "#286"
+      },
+      {
+        "location": "crates/flexmesa-kap/tests/op_mono_op4stars_286_test.rs:117",
+        "reason": "#286: needs the on-demand op_mono_op4stars bundle (set MESA_OP_MONO_DATA_PATH)",
+        "issues": "#286"
+      },
+      {
         "location": "crates/flexmesa-star/src/tests.rs:289",
         "reason": "10-yr step on a coarse (d_log10_P = 0.15) pre-MS model ends singular with the upstream pre-MS builder; setup not run in MESA; tracked in #154",
         "issues": "#154"
+      },
+      {
+        "location": "crates/flexmesa-star/tests/op_mono_get_kap_286_test.rs:84",
+        "reason": "#286: needs the op_mono_master_grid bundle (MESA_OP_MONO_MASTER_GRID) and about 4.5 GB",
+        "issues": "#286"
       }
     ],
     "python_xfail_or_skip_count": 24,
@@ -1294,11 +1308,11 @@
     "unlinked_locations": []
   },
   "test_taxonomy": {
-    "total_files": 370,
-    "total_tests": 2366,
+    "total_files": 373,
+    "total_tests": 2370,
     "by_kind": {
       "oracle": {
-        "files": 139
+        "files": 142
       },
       "invariant": {
         "files": 229
@@ -1309,12 +1323,12 @@
     },
     "by_language": {
       "rust": {
-        "files": 254,
-        "tests": 1314
+        "files": 257,
+        "tests": 1317
       },
       "python": {
         "files": 116,
-        "tests": 1052
+        "tests": 1053
       }
     },
     "mislabeled_count": 2,
@@ -1407,11 +1421,11 @@
     "by_module": [
       {
         "module": "star",
-        "oracle_files": 40,
+        "oracle_files": 41,
         "invariant_files": 96,
         "regression_files": 1,
-        "total_files": 137,
-        "total_tests": 840,
+        "total_files": 138,
+        "total_tests": 842,
         "mislabeled_files": 2,
         "mapped_routines": 1197,
         "listed_oracle_routines": 20,
@@ -1455,11 +1469,11 @@
       },
       {
         "module": "kap",
-        "oracle_files": 6,
+        "oracle_files": 8,
         "invariant_files": 2,
         "regression_files": 0,
-        "total_files": 8,
-        "total_tests": 35,
+        "total_files": 10,
+        "total_tests": 37,
         "mislabeled_files": 0,
         "mapped_routines": 91,
         "listed_oracle_routines": 0,
@@ -3041,6 +3055,62 @@
       {
         "number": 914,
         "title": "[Deferred bug] IMESH reads U(101) and leaves NN unset when the mesh never exceeds U",
+        "state": "open",
+        "kind": "upstream-bug",
+        "parity_pending": false,
+        "needs_confirmation": true
+      },
+      {
+        "number": 918,
+        "title": "[Deferred bug] get_kap's OP mono fallback reads the unset kap_op, so a failed OP evaluation is a retry, not a fallback",
+        "state": "open",
+        "kind": "upstream-bug",
+        "parity_pending": false,
+        "needs_confirmation": false
+      },
+      {
+        "number": 919,
+        "title": "[Deferred bug] FUNS small-A series uses A+0.125 where the series pattern gives A*0.125",
+        "state": "open",
+        "kind": "upstream-bug",
+        "parity_pending": false,
+        "needs_confirmation": true
+      },
+      {
+        "number": 920,
+        "title": "[Deferred bug] screen2 sets p(1)=f(1) instead of adding the screening term",
+        "state": "open",
+        "kind": "upstream-bug",
+        "parity_pending": false,
+        "needs_confirmation": true
+      },
+      {
+        "number": 921,
+        "title": "[Deferred bug] rd applies the element factor fac(n) to the full ff dimension instead of the n_tot entries it filled",
+        "state": "open",
+        "kind": "upstream-bug",
+        "parity_pending": false,
+        "needs_confirmation": false
+      },
+      {
+        "number": 922,
+        "title": "[Deferred bug] findne edge cases: stop on no match, clamped jm can read outside the set flrh range, ierr not reset",
+        "state": "open",
+        "kind": "upstream-bug",
+        "parity_pending": false,
+        "needs_confirmation": true
+      },
+      {
+        "number": 923,
+        "title": "[Deferred bug] BRCKR continues with an unset ETA when FDETA fails",
+        "state": "open",
+        "kind": "upstream-bug",
+        "parity_pending": false,
+        "needs_confirmation": true
+      },
+      {
+        "number": 928,
+        "title": "[Deferred bug] update_rad_accel_face gives g_rad = 10 cm/s^2 to non-target classes and failed faces (log10_g_rad = 1, then pow(10, ...))",
         "state": "open",
         "kind": "upstream-bug",
         "parity_pending": false,
@@ -5310,6 +5380,32 @@
       "closed_140": "35",
       "total_140": "57",
       "deferred_169": "124"
+    },
+    {
+      "date_utc": "2026-12-01",
+      "commit": "6624fede",
+      "event": "main merge",
+      "engine_ported_pct": "31.1",
+      "all_verified_pct": "1.1",
+      "cases_passing": "89",
+      "rust_cov_pct": "82.8",
+      "python_cov_pct": "88.3",
+      "closed_140": "35",
+      "total_140": "57",
+      "deferred_169": "131"
+    },
+    {
+      "date_utc": "2026-12-01",
+      "commit": "bb90aa69",
+      "event": "main merge",
+      "engine_ported_pct": "31.1",
+      "all_verified_pct": "1.1",
+      "cases_passing": "96",
+      "rust_cov_pct": "82.8",
+      "python_cov_pct": "88.3",
+      "closed_140": "35",
+      "total_140": "57",
+      "deferred_169": "131"
     }
   ]
 }

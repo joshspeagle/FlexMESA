@@ -19,7 +19,6 @@ from tests import case_extras
 from tests.case_extras import astero_extras, star_extras
 
 _EXPECTED_UNPORTED_STAR: dict[str, type[Any]] = {
-    "1.4M_ms_op_mono": star_extras.MsOpMonoStarExtras,
     "ccsn_IIp": star_extras.CcsnIIpStarExtras,
     "ppisn": star_extras.PpisnStarExtras,
     "radiative_levitation": star_extras.RadiativeLevitationStarExtras,
@@ -387,6 +386,15 @@ def test_wave3_ledger_counts_and_unported_audit() -> None:
         assert callable(matched.extras_after_evolve)
         assert case_extras.classify_case_extras("astero", case_dir) == "ported"
 
+    # `MsOpMonoStarExtras` is served: every custom routine of
+    # `star/test_suite/1.4M_ms_op_mono/src/run_star_extras.f90` is declared
+    # (#286).
+    op_dir = harness_runner.resolve_case_dir("star", "1.4M_ms_op_mono")
+    op_handler = case_extras.resolve_case_extras("star", op_dir)
+    assert isinstance(op_handler, star_extras.MsOpMonoStarExtras)
+    assert case_extras.uncovered_routines("star", op_dir, op_handler) == ()
+    assert case_extras.classify_case_extras("star", op_dir) == "ported"
+
     ex_dir = harness_runner.resolve_case_dir("astero", "example_astero")
     ex_matched = case_extras.match_case_extras("astero", ex_dir)
     assert isinstance(ex_matched, astero_extras.ExampleAsteroExtras)
@@ -405,6 +413,7 @@ def test_wave3_ledger_counts_and_unported_audit() -> None:
     assert by_case[("star", "make_sdb")]["status"] == "ported"
     assert by_case[("star", "tzo")]["status"] == "ported"
     assert by_case[("star", "other_physics_hooks")]["status"] == "ported"
+    assert by_case[("star", "1.4M_ms_op_mono")]["status"] == "ported"
     assert by_case[("astero", "example_astero")]["status"] == "ported"
     assert (
         by_case[("star", "relax_composition_j_entropy")]["status"] == "ported"

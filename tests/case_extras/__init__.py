@@ -149,10 +149,14 @@ STOCK_EXTRAS_DIGESTS: frozenset[str] = frozenset(
 #   is adapter-served (`other_surface_PT` at `:211` through the
 #   `other_surface_pt` hook, custom `t_xtra1` `'flame reached halfway point'`
 #   at `:488-489` via `DECISIONS #77`; `other_photo_read`/`write` at
-#   `:214-215` run only on a restart, where `extras_startup` raises);
-#   `MsOpMonoStarExtras` (`op_mono_data_path` absent from `extras_controls`
-#   snapshot at `:50-65` and `op_mono` opacities `#286`),
-#   `RadiativeLevitationStarExtras` (`set_op_mono_factors` at `:89`, `#286`).
+#   `:214-215` run only on a restart, where `extras_startup` raises).
+#   `MsOpMonoStarExtras` is adapter-served: its `a06.140` check (`:50-65`)
+#   reads `op_mono_data_path`, which `extras_py.rs` exposes after a blank
+#   path has taken `$MESA_OP_MONO_DATA_PATH` (`run_star_support.f90:407-417`),
+#   and its `dlnkap_dlnd`/`dlnkap_dlnT` profile columns (`:164-189`) read
+#   `opacity`, `d_opacity_dlnd` and `d_opacity_dlnt`; the `'mombarg'` opacity
+#   it exercises is ported (`#286`). `RadiativeLevitationStarExtras` stays
+#   unserved (`set_op_mono_factors` at `:89`, `#286` track B).
 #   `OtherPhysicsHooksStarExtras` is adapter-served: `other_kap_get` (`:63`)
 #   and `other_screening` (`:72`) run through the engine hooks; the EOS,
 #   rate, gap and pressure hooks of `:65-81` are declared inert (its class
@@ -206,6 +210,7 @@ ADAPTER_SERVED_STAR_HANDLERS: frozenset[str] = frozenset(
         "MakeONeWdStarExtras",
         "MakePreCcsn13bvnStarExtras",
         "MakeSdbStarExtras",
+        "MsOpMonoStarExtras",
         "NeutronStarEnvStarExtras",
         "OtherPhysicsHooksStarExtras",
         "PisnStarExtras",

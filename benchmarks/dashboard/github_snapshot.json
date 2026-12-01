@@ -1336,6 +1336,62 @@
       "kind": "upstream-bug",
       "parity_pending": false,
       "needs_confirmation": true
+    },
+    {
+      "number": 918,
+      "title": "[Deferred bug] get_kap's OP mono fallback reads the unset kap_op, so a failed OP evaluation is a retry, not a fallback",
+      "state": "open",
+      "kind": "upstream-bug",
+      "parity_pending": false,
+      "needs_confirmation": false
+    },
+    {
+      "number": 919,
+      "title": "[Deferred bug] FUNS small-A series uses A+0.125 where the series pattern gives A*0.125",
+      "state": "open",
+      "kind": "upstream-bug",
+      "parity_pending": false,
+      "needs_confirmation": true
+    },
+    {
+      "number": 920,
+      "title": "[Deferred bug] screen2 sets p(1)=f(1) instead of adding the screening term",
+      "state": "open",
+      "kind": "upstream-bug",
+      "parity_pending": false,
+      "needs_confirmation": true
+    },
+    {
+      "number": 921,
+      "title": "[Deferred bug] rd applies the element factor fac(n) to the full ff dimension instead of the n_tot entries it filled",
+      "state": "open",
+      "kind": "upstream-bug",
+      "parity_pending": false,
+      "needs_confirmation": false
+    },
+    {
+      "number": 922,
+      "title": "[Deferred bug] findne edge cases: stop on no match, clamped jm can read outside the set flrh range, ierr not reset",
+      "state": "open",
+      "kind": "upstream-bug",
+      "parity_pending": false,
+      "needs_confirmation": true
+    },
+    {
+      "number": 923,
+      "title": "[Deferred bug] BRCKR continues with an unset ETA when FDETA fails",
+      "state": "open",
+      "kind": "upstream-bug",
+      "parity_pending": false,
+      "needs_confirmation": true
+    },
+    {
+      "number": 928,
+      "title": "[Deferred bug] update_rad_accel_face gives g_rad = 10 cm/s^2 to non-target classes and failed faces (log10_g_rad = 1, then pow(10, ...))",
+      "state": "open",
+      "kind": "upstream-bug",
+      "parity_pending": false,
+      "needs_confirmation": true
     }
   ]
 }

@@ -571,6 +571,58 @@ impl std::fmt::Debug for StarModelHookHandle {
     }
 }
 
+/// Callback trait for `other_before_struct_burn_mix(id, dt, res)`, which
+/// `do_struct_burn_mix` calls before the structure, burn and mix solve when
+/// `use_other_before_struct_burn_mix` is set
+/// (`star/private/struct_burn_mix.f90:64-67`,
+/// `star/other/other_before_struct_burn_mix.f90`).
+pub trait OtherBeforeStructBurnMix: Send + Sync {
+    /// Runs the hook for a step of `dt` seconds and returns its `res`
+    /// (`keep_going`, `redo`, `retry` or `terminate`).
+    ///
+    /// # Errors
+    /// Returns [`crate::controls::StarError`] if the hook fails.
+    fn call(
+        &self,
+        model: &mut crate::model::StarModel,
+        dt: f64,
+    ) -> Result<crate::inlist_runner::ExtrasDirective, crate::controls::StarError>;
+}
+
+/// Cloneable reference-counted handle wrapping an
+/// [`OtherBeforeStructBurnMix`].
+#[derive(Clone)]
+pub struct OtherBeforeStructBurnMixHandle(
+    pub std::sync::Arc<dyn OtherBeforeStructBurnMix>,
+);
+
+impl OtherBeforeStructBurnMixHandle {
+    /// Wraps an [`OtherBeforeStructBurnMix`] implementation in a handle.
+    #[must_use]
+    pub fn new(hook: impl OtherBeforeStructBurnMix + 'static) -> Self {
+        Self(std::sync::Arc::new(hook))
+    }
+
+    /// Invokes the underlying hook.
+    ///
+    /// # Errors
+    /// Propagates any [`crate::controls::StarError`] returned by the hook.
+    pub fn call(
+        &self,
+        model: &mut crate::model::StarModel,
+        dt: f64,
+    ) -> Result<crate::inlist_runner::ExtrasDirective, crate::controls::StarError>
+    {
+        self.0.call(model, dt)
+    }
+}
+
+impl std::fmt::Debug for OtherBeforeStructBurnMixHandle {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("OtherBeforeStructBurnMixHandle(..)")
+    }
+}
+
 const fn default_k_below_const_q() -> usize {
     1
 }
@@ -975,6 +1027,11 @@ pub struct HydroAuxState {
     /// (`other_surface_PT`, `star/private/hydro_vars.f90:435-440`).
     #[serde(skip)]
     pub other_surface_pt: Option<OtherSurfacePtHandle>,
+    /// Optional hook run at the start of `do_struct_burn_mix`
+    /// (`other_before_struct_burn_mix`,
+    /// `star/private/struct_burn_mix.f90:64-67`).
+    #[serde(skip)]
+    pub other_before_struct_burn_mix: Option<OtherBeforeStructBurnMixHandle>,
     /// Brunt-Väisälä composition buoyancy term $N_{\mu,k}^2$ in $\mathrm{s^{-2}}$ (`brunt_N2_composition_term`).
     pub brunt_n2_composition_term: Vec<f64>,
     /// Binomial-smoothed Ledoux composition buoyancy term $B_{\mathrm{smooth},k}$ (`smoothed_brunt_B`).
@@ -1212,6 +1269,7 @@ impl HydroAuxState {
             set_op_mono_factors: None,
             op_mono_factors: None,
             other_surface_pt: None,
+            other_before_struct_burn_mix: None,
             brunt_n2_composition_term: vec![0.0; nz],
             smoothed_brunt_b: vec![0.0; nz],
             mass_correction: vec![1.0; nz],

@@ -114,6 +114,7 @@ Scope and the `v0.1.0` definition are in [`SCOPE.md`](SCOPE.md). Work is tracked
 | 98 | An Unknown `op_mono_method` Is Rejected When the Inlist Is Read, Not Only Where Upstream Dispatches on It (`#286`) | In force | below |
 | 99 | OP4STARS Data Are Parsed From Text on Every Load; MESA's OP Cache Is Neither Read Nor Written (`#286`) | In force | below |
 | 100 | A Failed 'hu' OP Mono Evaluation in `get_kap` Returns `ierr = 1`, as MESA 26.4.1's `-finit-real=snan` Reference Build Does (`#286`, `#918`) | In force | below |
+| 101 | Extras Hooks Request Mid-Routine `star_lib` Calls as an Ordered `ops` List With a Named Continuation | In force | below |
 | 102 | Cases Declare Their On-Demand Data Bundles and a Memory Ceiling; CI Honours the Ceiling Only Under `--case-rss-ceilings` (`#286`) | In force | below |
 
 ## Pre-audit decisions still in force
@@ -1327,6 +1328,15 @@ The text of these four entries predates the audit of 2026-11-16. The decisions s
   - *The explicit error of DECISIONS #43*: stops a case whose MESA result is known and deterministic under the reference flags.
   - *The commented fallback to the standard opacity*: not what MESA does; it changes step and retry counts.
   - *Applying it to 'mombarg' too*: no test case depends on that read.
+
+## DECISIONS #101: Extras Hooks Request Mid-Routine `star_lib` Calls as an Ordered `ops` List With a Named Continuation
+
+- **Date**: 2026-12-01 (lane A)
+- **Decision**: a Python extras hook that calls `star_lib` routines partway through, as upstream's `run_star_extras.f90` does, returns those calls as an ordered `ops` list: `read_controls`, `set_u_flag`, `set_v_flag`, `relax_to_star_cut`, `write_profile`, `write_model`, and `updates` items for the assignments made between them (`star/public/star_lib.f90:483-489, 663-669, 872-889, 1748-1758, 2540-2550`). The adapter runs them in order after the hook returns. When the routine goes on to read state the calls changed, the hook names the handler method holding the rest of the routine in `continue_with`; that method is called next with a fresh snapshot and may return more ops. An unknown op or argument, a malformed value, `updates` beside `ops`, a `continue_with` that does not keep going or names no handler method, and a failing call are errors that stop the run. For most calls that matches upstream, where the case returns on `ierr /= 0`; `star_read_controls` is the exception, since upstream's `read_controls` discards the read's `ierr` and a missing file is ignored (`star/private/ctrls_io.f90:628-638`, `#941`), and FlexMESA keeps the error (`#147`). The op set is the calls the test cases make; others are added when a case needs them. The `v0.2.0` hook and field mapping builds on this interface.
+- **Why**: a flat request list applied after the hook cannot reproduce a routine that reads the star between calls. `ppisn`'s `extras_start_step` reads the controls, turns `u_flag` off, relaxes to a cut, writes a profile and a model, and then integrates over the relaxed star in the same call, and its `other_before_struct_burn_mix` re-reads an inlist on every solver try before setting controls. Ops run in Rust with the case's extras available (the relax needs them), the order of every change is explicit, and the run stays deterministic.
+- **Alternatives Rejected**:
+  - *A mutable PyO3 model handle passed into the hook*, with calls made from Python as upstream does: the model would move into a Python object for the call, and `relax_to_star_cut` would re-enter the extras object already in use, so the adapter would need re-entrant extras.
+  - *A flat list of requests applied after the hook* (the existing surface-cut key): cannot express calls followed by reads of the changed state.
 
 ## DECISIONS #102: Cases Declare Their On-Demand Data Bundles and a Memory Ceiling; CI Honours the Ceiling Only Under `--case-rss-ceilings` (`#286`)
 

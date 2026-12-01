@@ -9,7 +9,7 @@ use flexmesa_turb::{MltOption, SemiconvectionOption, ThermohalineOption};
 
 use crate::controls::{
     AtmIrradiatedOpacity, AtmOption, AtmTTauOpacity, AtmTTauRelation,
-    EnergyEqnOption, StarError,
+    EnergyEqnOption, StarControls, StarError, StarJobControls,
 };
 use crate::inlist::{InlistBundle, SectionControls};
 
@@ -190,6 +190,68 @@ impl InlistBundle {
             &mut self.controls,
         )?;
         Ok(())
+    }
+
+    /// `store_controls` for a mid-run read (`star/private/ctrls_io.f90:694`,
+    /// `:767-2486`): validates the `&controls` namelist state `namelist`
+    /// and stores it, starting from [`StarControls::default`], with the
+    /// routines [`Self::populate_typed_structs_with_options`] uses for the
+    /// `&controls` group, in the same order. Returns the stored controls and
+    /// `job` with the two `&controls` variables kept in [`StarJobControls`]
+    /// (`use_other_build_initial_model`, `pulse_data_format`) stored into it.
+    ///
+    /// # Errors
+    /// Returns [`StarError::InvalidInput`] for an unknown or unsupported
+    /// control (unless `allow_unsupported_controls`) and for any value the
+    /// store rejects.
+    pub(crate) fn store_controls_from_namelist(
+        case_dir: &std::path::Path,
+        namelist: &SectionControls,
+        job: &StarJobControls,
+        allow_unsupported_controls: bool,
+    ) -> Result<(StarControls, StarJobControls), StarError> {
+        let mut b = Self {
+            case_dir: case_dir.to_path_buf(),
+            entry_inlist: String::new(),
+            job: job.clone(),
+            controls: StarControls::default(),
+            eos_config: flexmesa_eos::EosConfig::default(),
+            kap_config: flexmesa_kap::KapConfig::default(),
+            validation_report:
+                flexmesa_schema::ControlValidationReport::default(),
+            sections: std::collections::HashMap::from([(
+                String::from("controls"),
+                namelist.clone(),
+            )]),
+            allow_unsupported_controls,
+        };
+        b.validate_star_sections()
+            .into_result(allow_unsupported_controls)
+            .map_err(|e| StarError::InvalidInput(e.to_string()))?;
+        b.populate_controls_micro()?;
+        b.populate_controls_physics()?;
+        b.populate_controls_output()?;
+        b.populate_controls_solver()?;
+        b.populate_controls_limits()?;
+        b.populate_controls_phase5b()?;
+        if let Some(ctrl) = b.sections.get("controls") {
+            crate::controls_diffusion::populate_diffusion_controls(
+                ctrl,
+                &mut b.controls.diffusion,
+            )?;
+            crate::controls_op_mono::populate_op_mono_controls(
+                ctrl,
+                &mut b.controls.op_mono,
+            )?;
+        }
+        b.populate_user_x_controls()?;
+        crate::rsp_config::populate_rsp_inlist(
+            None,
+            b.sections.get("controls"),
+            &mut b.job,
+            &mut b.controls,
+        )?;
+        Ok((b.controls, b.job))
     }
 
     #[rustfmt::skip]
@@ -572,7 +634,8 @@ impl InlistBundle {
             op_split_burn, accrete_same_as_surface, set_rho_to_dm_div_dv,
             accrete_given_mass_fractions, do_element_diffusion, do_conv_premix,
             do_phase_separation, do_phase_separation_heating, use_other_cgrav,
-            use_other_alpha_mlt, use_other_wind, use_other_adjust_mdot, use_other_torque,
+            use_other_alpha_mlt, use_other_before_struct_burn_mix, use_other_wind,
+            use_other_adjust_mdot, use_other_torque,
             use_other_torque_implicit,
             use_other_energy, use_other_eps_grav, use_other_neu, use_other_kap,
             use_other_screening,

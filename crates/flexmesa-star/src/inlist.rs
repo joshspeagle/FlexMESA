@@ -776,6 +776,46 @@ impl InlistBundle {
         Ok(())
     }
 
+    /// Reads the `&controls` group of `filename` (and the extra controls
+    /// inlists it names) on top of `namelist`, the values earlier reads left
+    /// in the namelist variables (`read_controls_file`,
+    /// `star/private/ctrls_io.f90:652-711`). Other groups in the file are
+    /// not read, as `read(unit, nml=controls)` reads only `&controls`.
+    ///
+    /// # Errors
+    /// Returns [`StarError::IoError`] when `filename` cannot be found in
+    /// `case_dir` (upstream's "Failed to open control namelist file",
+    /// `ctrls_io.f90:672-675`) or cannot be parsed, and
+    /// [`StarError::InvalidInput`] for too deeply nested extra inlists.
+    pub(crate) fn read_controls_group_onto(
+        case_dir: &Path,
+        filename: &str,
+        namelist: SectionControls,
+    ) -> Result<SectionControls, StarError> {
+        let Some(path) = Self::resolve_inlist_path(case_dir, filename) else {
+            return Err(StarError::IoError(format!(
+                "Failed to open control namelist file '{filename}' in '{}'",
+                case_dir.display()
+            )));
+        };
+        let mut sections: HashMap<String, SectionControls> =
+            HashMap::from([(String::from("controls"), namelist)]);
+        // `read_extra_controls_inlist(i)` and `extra_controls_inlist_name(i)`
+        // are reset after each read (`ctrls_io.f90:698-701`), so only the
+        // extra inlists this file names are read.
+        let mut slots: HashMap<String, ExtraSlots> = HashMap::new();
+        Self::load_file_recursive(
+            case_dir,
+            &path,
+            Some("controls"),
+            &mut sections,
+            &mut slots,
+            1,
+            None,
+        )?;
+        Ok(sections.remove("controls").unwrap_or_default())
+    }
+
     fn load_file_recursive(
         case_dir: &Path,
         file_path: &Path,

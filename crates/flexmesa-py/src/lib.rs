@@ -67,6 +67,9 @@ pub mod eos_py;
 pub mod eos_solver_py;
 /// Per-cell `other_screening` and `other_kap_get` bridges for test-side extras.
 pub mod extras_micro_hooks_py;
+/// Ordered `star_lib` calls (`ops`) and continuations requested by
+/// test-side extras hooks.
+pub mod extras_ops;
 /// PyO3 callback adapters and RSP/GYRE helpers for test-side extras.
 pub mod extras_py;
 /// GYRE's `gyre_mesa_m` interface for test-side star extras (`#170`).
@@ -96,10 +99,10 @@ pub mod rates_py;
 pub mod star_e2e_py;
 /// Internal helper routines for [`star_py::PyStarModel`].
 pub mod star_helpers_py;
-/// Tier A/B/C bindings for `star` (stellar structure, ZAMS/pre-MS, I/O, microphysics).
-pub mod star_py;
 /// `star_lib` subset for test-side model builders (`StarLibModel`).
 pub mod star_lib_py;
+/// Tier A/B/C bindings for `star` (stellar structure, ZAMS/pre-MS, I/O, microphysics).
+pub mod star_py;
 /// Tier A/B bindings for Wave 5.2 `star` hydrodynamics and pulsation export.
 pub mod star_wave5_2_py;
 /// Tier B/C bindings for Wave 5.1 `star` extensions (diffusion, rotation, premix).

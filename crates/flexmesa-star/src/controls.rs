@@ -471,6 +471,10 @@ pub struct StarControls {
     pub use_other_cgrav: bool,
     /// Enable custom `other_alpha_mlt` hook (`use_other_alpha_mlt`).
     pub use_other_alpha_mlt: bool,
+    /// Call the `other_before_struct_burn_mix` hook at the start of
+    /// `do_struct_burn_mix` (`use_other_before_struct_burn_mix`,
+    /// `star/private/struct_burn_mix.f90:64-67`).
+    pub use_other_before_struct_burn_mix: bool,
     /// Enable custom `other_wind` hook (`use_other_wind`).
     pub use_other_wind: bool,
     /// Enable custom `other_adjust_mdot` hook (`use_other_adjust_mdot`).

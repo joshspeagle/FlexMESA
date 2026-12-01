@@ -108,7 +108,6 @@ pub mod job_controls;
 pub(crate) mod job_rotation;
 pub mod mass_utils;
 pub mod mdot_redo;
-pub(crate) mod multi_stars;
 pub mod mesa_history;
 pub mod mesa_log_reader;
 pub mod mesa_profile;
@@ -125,6 +124,7 @@ pub(crate) mod mixing_micro;
 pub mod mixing_state;
 pub mod model;
 pub mod model_io;
+pub(crate) mod multi_stars;
 pub mod omega_mix;
 pub mod op_mono;
 pub mod other_micro_hooks;
@@ -146,13 +146,14 @@ pub mod pulse_modes;
 pub mod pulse_osc;
 pub mod pulse_utils;
 pub mod pulse_write;
+pub mod read_controls;
+pub mod recycled_omega;
 pub mod relax;
 pub mod relax_comp;
 pub(crate) mod relax_driver;
 pub mod relax_entropy;
 pub(crate) mod relax_mass_comp;
 pub mod remove_center;
-pub mod recycled_omega;
 pub mod remove_surface_cut;
 pub(crate) mod replay_tap;
 pub mod report_utils;
@@ -443,6 +444,10 @@ pub use relax::{
     apply_uniform_rotation, excise_core_by_temperature,
     set_uniform_initial_composition,
 };
+pub use remove_center::{
+    do_remove_center, do_remove_center_by_entropy, do_remove_fallback,
+    do_remove_inner_fraction_q,
+};
 pub use report_utils::{
     center_avg_x_by_name, center_value, center_value_by,
     eval_conv_and_mx_summary, eval_conv_time_scale_zone, eval_conv_time_scales,
@@ -459,10 +464,6 @@ pub use report_utils::{
 pub use riemann::{
     eval_hllc_face, eval_hllc_surface_face, eval_riemann_momentum_residual,
     eval_riemann_profile, HllcFaceState,
-};
-pub use remove_center::{
-    do_remove_center, do_remove_center_by_entropy, do_remove_fallback,
-    do_remove_inner_fraction_q,
 };
 pub use riemann_ad::{
     calc_ptot_cell_ad, do1_riemann_momentum_eqn, do_uface_and_pface,

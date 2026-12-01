@@ -1167,7 +1167,6 @@ _UNPORTED_EXTRAS_CASES = frozenset(
     {
         ("star", "1.4M_ms_op_mono"),
         ("star", "ccsn_IIp"),
-        ("star", "make_pre_ccsn_13bvn"),
         ("star", "ppisn"),
         ("star", "radiative_levitation"),
     }

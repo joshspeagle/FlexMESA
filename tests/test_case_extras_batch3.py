@@ -273,7 +273,8 @@ def test_make_pre_ccsn_13bvn_drag_and_mass_change_hooks() -> None:
         )
         == "keep_going"
     )
-    # `run_star_extras.f90:238-240`: envelope >= 0.1 Msun gives -1d-3.
+    # `star/test_suite/make_pre_ccsn_13bvn/src/run_star_extras.f90:238-240`:
+    # envelope >= 0.1 Msun gives -1d-3.
     assert bvn.extras_finish_step(
         {
             "star_mass": 3.5,

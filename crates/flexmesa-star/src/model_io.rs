@@ -100,14 +100,18 @@ pub fn write_mod_string(model: &StarModel) -> Result<String, StarError> {
     writeln!(out, "            species      {sp:26}").unwrap();
     let c_err = model.aux.cumulative_energy_error;
     for (k_str, val, show) in [
-        ("xmstar", model.xmstar, model.m_center > 0.0),
+        // `if (s% M_center /= 0)`, `if (s% R_center /= 0)`,
+        // `if (s% L_center /= 0)` (`star/private/write_model.f90:131, 136,
+        // 145`): a negative `L_center` (a core that absorbs energy, as in
+        // `ccsn_IIp`) is written too.
+        ("xmstar", model.xmstar, model.m_center != 0.0),
         (
             "M_center",
             model.m_center,
-            model.m_center > 0.0 && !write_rsp,
+            model.m_center != 0.0 && !write_rsp,
         ),
-        ("R_center", model.r_center, model.r_center > 0.0),
-        ("L_center", model.l_center, model.l_center > 0.0),
+        ("R_center", model.r_center, model.r_center != 0.0),
+        ("L_center", model.l_center, model.l_center != 0.0),
         ("v_center", model.v_center, model.v_center != 0.0),
         (
             "tau_factor",

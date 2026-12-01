@@ -15,9 +15,9 @@
 //!
 //! Where `kap_get_op_mono` fails (`findne`'s density range, `ierr = 101`),
 //! MESA's `get_kap` reads the unset `kap_op`, a NaN under `-finit-real=snan`,
-//! and returns `ierr = 1`; `FlexMESA` returns an explicit error there
-//! (`DECISIONS #43`, `#918`). Those calls are counted as "both fail", never
-//! as identical, and the test requires MESA's `ierr = 1` on each of them.
+//! and returns `ierr = 1`; `FlexMESA` returns a retry
+//! ([`StarError::MicrophysicsError`]) there, and the test requires MESA's
+//! `ierr = 1` on exactly those calls.
 //!
 //! The data are the on-demand `op_mono_op4stars` bundle, so the test is
 //! `#[ignore]` and declared in `benchmarks/history_harness/known_gaps.toml`.
@@ -151,14 +151,10 @@ fn get_kap_hu_matches_mesa_26_4_1_bit_for_bit() {
                         );
                         ("blend", Some([kap, d_rho, d_t]))
                     }
-                    Err(StarError::InvalidInput(ref m))
-                        if m.contains("DECISIONS #43, #918") =>
+                    Err(StarError::MicrophysicsError(ref m))
+                        if m.contains("snan") =>
                     {
-                        (
-                            "explicit error (DECISIONS #43, #918; kap_op unset \
-                             after an OP ierr)",
-                            None,
-                        )
+                        ("ierr = 1 (kap_op unset after an OP ierr)", None)
                     }
                     Err(StarError::MicrophysicsError(_)) => {
                         ("ierr (other)", None)
@@ -191,14 +187,7 @@ fn get_kap_hu_matches_mesa_26_4_1_bit_for_bit() {
     kinds.sort();
     for kind in kinds {
         let (total, same) = counts[*kind];
-        if kind.contains("explicit error") {
-            eprintln!(
-                "get_kap {kind}: {same}/{total} both fail (FlexMESA explicit \
-                 error, MESA ierr=1)"
-            );
-        } else {
-            eprintln!("get_kap {kind}: {same}/{total} identical to MESA");
-        }
+        eprintln!("get_kap {kind}: {same}/{total} identical to MESA");
     }
     for m in &mismatches {
         eprintln!("MISMATCH {m}");

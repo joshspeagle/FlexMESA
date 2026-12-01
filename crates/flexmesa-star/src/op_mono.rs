@@ -41,9 +41,12 @@
 //! The opacity is `flexmesa_kap::op_mono::hu`.
 //!
 //! Where `kap_get_op_mono` returns an `ierr` without setting `kap`, `get_kap`
-//! reads the unset `kap_op` (`:459`); FlexMESA returns an explicit error
-//! there (`DECISIONS #43`, `#918`), as for `'mombarg'` (`#906`). The `findne`
-//! failures of `star/radiative_levitation` take this path.
+//! reads the unset `kap_op` (`:459`). MESA's build initialises it to a
+//! signalling NaN (`-finit-real=snan`), so `is_bad(kap_op)` returns
+//! `ierr = 1`, a retry; FlexMESA reproduces that for `'hu'` (`DECISIONS #100`,
+//! deferred `#918`; the `findne` failures of `star/radiative_levitation` take
+//! this path; see [`get_kap_op_mono`]). `'mombarg'` stays an explicit error
+//! (`#906`).
 //!
 //! Not ported: the radiative accelerations (`calc_g_rad_hu`,
 //! `calc_g_rad_mombarg`, `star/private/diffusion_procs.f90:1141-1163`),
@@ -385,9 +388,8 @@ pub enum OpMonoKap {
 ///   (`DECISIONS #43`): `kap_op` when $\log T \le 3.5$ or $\ge 8$ with
 ///   $\beta > 0$ (`:414`, `#904`), and `kap_op` after
 ///   `call_compute_kappa_mombarg` returns an `ierr` without setting it
-///   (`:458`, `#906`), and the same unset `kap_op` after a failed `'hu'`
-///   evaluation (`:446-461`, `#918`); also cell `k > 3000` (`#905`) and an
-///   unset `ii_min`/`jj_min` (`#903`).
+///   (`:458`, `#906`); also cell `k > 3000` (`#905`) and an unset
+///   `ii_min`/`jj_min` (`#903`).
 /// - [`StarError::MicrophysicsError`] where upstream returns `ierr = 1`
 ///   for a bad or non-positive `kap_op` (`:458-466`), which leads to a retry.
 pub fn get_kap_op_mono(
@@ -469,11 +471,17 @@ pub fn get_kap_op_mono(
 ///   failed, `kap_op` holds its bad value or a good one (only a partial was
 ///   bad), and the test passes or fails on it. When the OP evaluation itself
 ///   failed (`findne`'s density range, `ierr = 101`, and the other
-///   `eval_op_ev` codes), `kap_op` is the local upstream never set, and
-///   FlexMESA returns an explicit error (`DECISIONS #43`, `#918`), as for
-///   `'mombarg'` (`#906`). MESA's build (`-finit-real=snan`) reads a NaN
-///   there and returns `ierr = 1`; `star/radiative_levitation` reaches this
-///   51 times in MESA's run.
+///   `eval_op_ev` codes), `kap_op` is the local upstream never set. MESA's
+///   build (`-finit-real=snan`, `utils/makefile_header`) makes it a
+///   signalling NaN on every call, so `is_bad(kap_op)` gives `ierr = 1`.
+///   FlexMESA returns that `ierr = 1` (a retry), the value the reference
+///   build reads (measured by the `get_kap` oracle in
+///   `benchmarks/fortran_mesa/op_mono_hu_kap/`); this is an exception to
+///   `DECISIONS #43` for the `'hu'` path (`DECISIONS #100`, deferred `#918`).
+///   `star/radiative_levitation` reaches it 51 times in MESA's run.
+///   The `'mombarg'` failures (`#906`) go through the same upstream block
+///   (`:447-461`); `DECISIONS #100` covers `'hu'` only, so they still return
+///   the explicit error.
 fn get_kap_op_mono_hu(
     c: &OpMonoControls,
     kap_cfg: &KapConfig,
@@ -540,13 +548,14 @@ fn get_kap_op_mono_hu(
     let (kap_op, dlnkap_op_dlnrho, dlnkap_op_dlnt, ierr) = match res {
         Ok(r) => (r.kap, r.dlnkap_dlnrho, r.dlnkap_dlnt, r.ierr),
         Err(OpMonoError::Ierr(ierr, msg)) => {
-            // DECISIONS #43, #918: `get_kap` then reads `kap_op` unset
-            // (`:447-461`).
-            return Err(StarError::InvalidInput(format!(
-                "get_kap at cell {k} (logT = {log_t}, logRho = {}): \
-                 kap_get_op_mono returned ierr = {ierr} ({msg}) without \
-                 setting kap; get_kap then reads kap_op unset \
-                 (star/private/kap_support.f90:446-461, DECISIONS #43, #918)",
+            // `:447-461`: `kap_op` unset, a NaN in MESA's build, so
+            // `is_bad(kap_op)` returns `ierr = 1` (see the function docs).
+            return Err(StarError::MicrophysicsError(format!(
+                "get_kap: OP mono opacity at cell {k} (logT = {log_t}, \
+                 logRho = {}): kap_get_op_mono returned ierr = {ierr} ({msg}) \
+                 without setting kap_op, which MESA's -finit-real=snan build \
+                 leaves a NaN, so is_bad(kap_op) gives ierr = 1 \
+                 (star/private/kap_support.f90:446-461; DECISIONS #100, #918)",
                 cell.log_rho
             )));
         }

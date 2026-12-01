@@ -521,16 +521,8 @@ pub(crate) fn refresh_mixing_state(
         eff_mix_factor,
         model.controls.sig_term_limit,
     )?;
-    if model.controls.rti_flag
-        && model.controls.do_mix
-        && model.controls.mix_factor > 0.0
-    {
-        // `set_mixing_info` already invokes `set_rti_mixing_info`,
-        // `set_dpdr_drhodr_info`, and `add_rti_turbulence` (`mix_info.f90:79-84,
-        // 230-231`), so `d_mix` and `sig` already include RTI diffusivity; only
-        // refresh `sig_rti`/`sigmid_rti` for the active step `dt`.
-        crate::hydro_rti::set_rti_mixing_info(model)?;
-    }
+    // `set_RTI_mixing_info` runs only from `set_mixing_info`
+    // (`star/private/mix_info.f90:82-87`), with the `s% dt` of that call.
     Ok(())
 }
 
@@ -554,16 +546,22 @@ fn run_struct_burn_mix_core(
     // `set_hydro_vars_with_skips` latches post-burn `csound`
     // (`star/private/micro.f90:84-88`), and `save_start_values` copies that
     // post-burn `csound` forward (`struct_burn_mix.f90:112, 297`).
+    // `rho_start` and `r_start` are latched with `lnd_start` and `lnR_start`
+    // (`star/private/hydro_vars.f90:720-723, 744`).
     let pre_burn_start = (
         model.lnd.clone(),
         model.ln_t.clone(),
         model.ln_r.clone(),
         model.v.clone(),
+        model.rho.clone(),
+        model.r.clone(),
     );
     model.lnd_start.clone_from(&pre_burn_start.0);
     model.ln_t_start.clone_from(&pre_burn_start.1);
     model.ln_r_start.clone_from(&pre_burn_start.2);
     model.v_start.clone_from(&pre_burn_start.3);
+    model.aux.rho_start.clone_from(&pre_burn_start.4);
+    model.aux.r_start.clone_from(&pre_burn_start.5);
 
     // `star/private/struct_burn_mix.f90:82-84`: only clear `burn_num_iters`
     // (and `burn_avg_epsnuc`) when `op_split_burn` is active so non-split runs
@@ -657,6 +655,8 @@ fn run_struct_burn_mix_core(
         model.ln_t_start,
         model.ln_r_start,
         model.v_start,
+        model.aux.rho_start,
+        model.aux.r_start,
     ) = pre_burn_start;
 
     // `do_chem = (s% do_burn .or. s% do_mix)` with `s% do_burn =

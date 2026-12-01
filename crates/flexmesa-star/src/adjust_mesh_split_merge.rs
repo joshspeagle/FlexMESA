@@ -653,6 +653,8 @@ fn do_merge(
         // (`adjust_mesh_split_merge.f90:629-667`); see `remesh_split_merge_with`.
         &mut model.aux.dpdr_drhodr_info,
         &mut model.aux.alpha_rti,
+        // `xh(i_alpha_RTI,:)` moves with the `xh` rows (`:636`).
+        &mut model.aux.alpha_rti_xh,
         &mut model.aux.i_rot,
         &mut model.aux.fp_rot,
         &mut model.aux.ft_rot,
@@ -669,6 +671,13 @@ fn do_merge(
     has_undergone.copy_within((ip0 + 1)..nz, ip0);
     has_undergone.truncate(nz - 1);
     has_undergone[i0] = true;
+    // `xh(q,im) = xh(q,i0)` moves every `xh` row, so `xh(i_alpha_RTI,:)`
+    // (`alpha_rti_xh`, moved with the cells above) keeps its unclamped
+    // values, then `xh(i_alpha_RTI,i) = alpha_RTI(i)`
+    // (`star/private/adjust_mesh_split_merge.f90:636, 678`).
+    if model.controls.rti_flag {
+        model.aux.alpha_rti_xh[i0] = model.aux.alpha_rti[i0];
+    }
 
     model.resize_zones(nz - 1);
     update_xh_eos(model, i0)?;
@@ -866,6 +875,8 @@ fn do_split(
             // (`adjust_mesh_split_merge.f90:1015-1047`).
             &mut model.aux.dpdr_drhodr_info,
             &mut model.aux.alpha_rti,
+            // `xh(i_alpha_RTI,:)` moves with the `xh` rows (`:1021`).
+            &mut model.aux.alpha_rti_xh,
             &mut model.aux.i_rot,
             &mut model.aux.fp_rot,
             &mut model.aux.ft_rot,
@@ -1028,6 +1039,10 @@ fn do_split(
         // Upstream `star/private/adjust_mesh_split_merge.f90:1245` overwrites
         // `alpha_RTI(ip) = alpha_RTI(i)` after `split1_non_negative` (`:1172-1173`).
         model.aux.alpha_rti[ip0] = model.aux.alpha_rti[i0];
+        // `xh(i_alpha_RTI,i) = alpha_RTI(i)`, `xh(i_alpha_RTI,ip) =
+        // alpha_RTI(ip)` (`adjust_mesh_split_merge.f90:1298-1301`).
+        model.aux.alpha_rti_xh[i0] = model.aux.alpha_rti[i0];
+        model.aux.alpha_rti_xh[ip0] = model.aux.alpha_rti[ip0];
     }
 
     if model.controls.rotation_flag {

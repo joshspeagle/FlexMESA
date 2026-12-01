@@ -289,6 +289,17 @@ const SUPPORTED_PROFILE_SCALARS: &[&str] = &[
     "dPdr_dRhodr_info",
     "log_source_plus_alpha_RTI",
     "log_source_minus_alpha_RTI",
+    "dudt_RTI",
+    "dedt_RTI",
+    "boost_for_eta_RTI",
+    "log_boost_for_eta_RTI",
+    "lambda_RTI",
+    "log_lambda_RTI_div_Hrho",
+    "dPdr_info",
+    "dRhodr_info",
+    "log_D_rayleigh_taylor",
+    "RTI_du_diffusion_kick",
+    "log_du_kick_div_du",
     "log_L_div_Ledd",
     "log_Lrad_div_Ledd",
     "logQ",
@@ -1280,6 +1291,82 @@ fn eval_profile_scalar(
             } else {
                 0.0
             })
+        }
+        // `profile_getval.f90:1285-1290, 1311-1319, 1332-1344, 2222-2228`.
+        "dudt_RTI" => MesaCellValue::Float(if model.controls.rti_flag {
+            model.aux.dudt_rti[k]
+        } else {
+            0.0
+        }),
+        "dedt_RTI" => MesaCellValue::Float(if model.controls.rti_flag {
+            model.aux.dedt_rti[k]
+        } else {
+            0.0
+        }),
+        "boost_for_eta_RTI" => {
+            MesaCellValue::Float(if model.controls.rti_flag {
+                model.aux.boost_for_eta_rti[k]
+            } else {
+                0.0
+            })
+        }
+        "log_boost_for_eta_RTI" => {
+            MesaCellValue::Float(if model.controls.rti_flag {
+                safe_log10(model.aux.boost_for_eta_rti[k].abs())
+            } else {
+                0.0
+            })
+        }
+        "lambda_RTI" => MesaCellValue::Float(if model.controls.rti_flag {
+            model.aux.alpha_rti[k].sqrt() * model.r[k]
+        } else {
+            0.0
+        }),
+        "log_lambda_RTI_div_Hrho" => {
+            MesaCellValue::Float(if model.controls.rti_flag {
+                safe_log10(
+                    model.aux.alpha_rti[k].sqrt() * model.r[k] / model.rho[k]
+                        * model.aux.drhodr_info[k].abs(),
+                )
+            } else {
+                0.0
+            })
+        }
+        "dPdr_info" => MesaCellValue::Float(if model.controls.rti_flag {
+            model.aux.dpdr_info[k]
+        } else {
+            0.0
+        }),
+        "dRhodr_info" => MesaCellValue::Float(if model.controls.rti_flag {
+            model.aux.drhodr_info[k]
+        } else {
+            0.0
+        }),
+        "log_D_rayleigh_taylor" => {
+            MesaCellValue::Float(if model.controls.rti_flag {
+                safe_log10(model.aux.eta_rti[k])
+            } else {
+                -99.0
+            })
+        }
+        "RTI_du_diffusion_kick" => {
+            MesaCellValue::Float(if model.controls.u_flag {
+                model.aux.rti_du_diffusion_kick[k]
+            } else {
+                0.0
+            })
+        }
+        "log_du_kick_div_du" => {
+            let mut val = 0.0;
+            if model.controls.u_flag && k > 0 {
+                let u_face = model.aux.u_face_ad[k].val;
+                if u_face.abs() > 1.0 {
+                    val = safe_log10(
+                        (model.aux.rti_du_diffusion_kick[k] / u_face).abs(),
+                    );
+                }
+            }
+            MesaCellValue::Float(val)
         }
 
         // `p_log_L_div_Ledd` vs `p_log_Lrad_div_Ledd` (`profile_getval.f90:456-457, 491-492`).

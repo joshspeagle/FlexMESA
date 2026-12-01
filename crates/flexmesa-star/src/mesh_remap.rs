@@ -9,6 +9,7 @@ use flexmesa_chem::{get_composition_info, NuclideCatalog};
 use flexmesa_const::{FOUR_THIRDS_PI, LN10, ONE_THIRD, STANDARD_CGRAV};
 use flexmesa_eos::{eos_dt_get_t, I_LN_E};
 use flexmesa_interp1d::interpolate_vector_pm;
+use flexmesa_utils::is_bad;
 
 use crate::adjust_mesh_support::{
     fortran_maxloc_0based, fortran_minloc_0based,
@@ -639,6 +640,48 @@ pub fn get_old_value_integral(
     integral
 }
 
+/// `set_lnT_for_energy` (`star/private/mesh_adjust.f90:1627-1683`), with
+/// upstream's own error handling: `Ok(None)` when it sets `ierr`, that is
+/// when `solve_eos_given_DE` fails or `lnT` is bad (`:1676-1683`).
+/// Unlike [`solve_cell_lnt_for_energy`] it checks neither the energy nor
+/// `logRho` beforehand, nor the revised energy, which no caller reads here.
+///
+/// # Errors
+/// Returns [`StarError`] only if the EOS tables cannot be loaded.
+pub(crate) fn set_lnt_for_energy(
+    model: &StarModel,
+    xa_k: &[f64],
+    log_rho: f64,
+    energy: f64,
+    lnt_guess: f64,
+) -> Result<Option<f64>, StarError> {
+    let ht = crate::micro::builtin_helm_table()?;
+    // `logT_tol = logE_tol = 1d-11`; `solve_eos_given_DE` passes
+    // `logE*ln10` and `logE_tol*ln10` (`star/private/eos_support.f90:131-137`).
+    let tol = 1.0e-11;
+    let log_e = flexmesa_math::log10(energy);
+    let Ok(inv) = eos_dt_get_t(
+        ht,
+        &model.chem_id,
+        xa_k,
+        log_rho,
+        I_LN_E as isize,
+        log_e * LN10,
+        lnt_guess / LN10,
+        tol,
+        tol * LN10,
+        100,
+        &model.eos_config,
+    ) else {
+        return Ok(None);
+    };
+    let lnt = inv.log10_result * LN10;
+    if is_bad(lnt) {
+        return Ok(None);
+    }
+    Ok(Some(lnt))
+}
+
 /// Solves EOS $\ln T(\rho, e, \mathbf{X})$ at a single zone (`set_lnT_for_energy_with_tol`
 /// in `star/private/mesh_adjust.f90:1627-1702` and `solve_eos_given_DE` in
 /// `star/private/eos_support.f90:106-143`).
@@ -1260,7 +1303,9 @@ pub(crate) fn execute_adjust_mesh_from_plan_with(
             .collect()
     };
     let hp_face_old = model.aux.rsp.hp_face.clone();
-    let alpha_rti_old = model.aux.alpha_rti.clone();
+    // `do_alpha_RTI` interpolates `xh_old(i_alpha_RTI,:)`, the unclamped
+    // values (`star/private/mesh_adjust.f90:779`).
+    let alpha_rti_xh_old: Vec<f64> = model.aux.alpha_rti_xh[..nz_old].to_vec();
     let dpdr_drhodr_old = model.aux.dpdr_drhodr_info.clone();
     let j_rot_old = model.j_rot.clone();
     // `resize_star_info_arrays` gives the star the arrays held in
@@ -1392,19 +1437,28 @@ pub(crate) fn execute_adjust_mesh_from_plan_with(
         false,
     )?;
 
+    // `do_alpha_RTI` (`star/private/mesh_adjust.f90:757-810`): in the
+    // remeshed range `xh = max(0d0, alpha_RTI_new)`, outside it `xh` copies
+    // `xh_old`, and `alpha_RTI = max(0d0, xh)` follows when the variables
+    // are unpacked (`hydro_vars.f90:343`).
     if model.controls.rti_flag {
+        let mut alpha_rti_xh_new = vec![0.0; nz];
         do_interp_pt_val(
             nz,
             nz_old,
             nzlo1,
             nzhi1,
-            &mut model.aux.alpha_rti,
-            &alpha_rti_old,
+            &mut alpha_rti_xh_new,
+            &alpha_rti_xh_old,
             0.0,
             &xq_old_plus1,
             &xq_new_slice,
             true,
         )?;
+        for (a, &x) in model.aux.alpha_rti.iter_mut().zip(&alpha_rti_xh_new) {
+            *a = x.max(0.0);
+        }
+        model.aux.alpha_rti_xh.clone_from(&alpha_rti_xh_new);
         do_interp_pt_val(
             nz,
             nz_old,
@@ -2073,6 +2127,7 @@ pub fn do_prune_mesh_surface(
         &mut model.aux.fp_rot,
         &mut model.aux.ft_rot,
         &mut model.aux.alpha_rti,
+        &mut model.aux.alpha_rti_xh,
         &mut model.aux.dpdr_drhodr_info,
     ] {
         if vec.len() >= nz_old {

@@ -21,7 +21,7 @@
         "verified_total": 5640,
         "pct_ported": 35.6,
         "pct_verified": 4.7,
-        "rust_lines": 123261,
+        "rust_lines": 123292,
         "python_jax_lines": 4009
       },
       {
@@ -647,12 +647,12 @@
     {
       "namelist": "star &controls",
       "upstream_scalars": 1444,
-      "matched_in_flexmesa": 1202,
-      "defaults_agree": 1202,
+      "matched_in_flexmesa": 1203,
+      "defaults_agree": 1203,
       "value_mismatch": 0,
       "disabled_limit_none": 0,
       "skipped_unparseable_rust": 17,
-      "unimplemented": 225
+      "unimplemented": 224
     },
     {
       "namelist": "star &star_job",

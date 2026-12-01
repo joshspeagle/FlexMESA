@@ -17,9 +17,8 @@ digest = "4b7b570f3a144678fa67d368b2c5b485ad89e03f9b43abe8575c1635939c1a5a"
 [[cases]]
 suite = "star"
 case = "1.4M_ms_op_mono"
-status = "unported"
+status = "ported"
 digest = "100edda082a098f4eda3ff7c66df17fecf75f966c2130ee3136bde159f2f7027"
-issue = "#231"
 
 [[cases]]
 suite = "star"

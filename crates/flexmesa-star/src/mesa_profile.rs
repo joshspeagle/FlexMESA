@@ -1656,6 +1656,8 @@ fn format_star_profile_parts_with_extras_impl(
         for (sp, &slot) in specs.iter().zip(&spec_slots) {
             match sp {
                 ProfileColumnSpec::Scalar(name) => {
+                    // `kap_frac_*` of a cell `get_kap` left unset (#907).
+                    crate::op_mono::check_kap_frac_column(name, model, kk)?;
                     match eval_profile_scalar(name, model, ctx, &prefixes, kk) {
                         MesaCellValue::Int(v) => {
                             write_mesa_int_width(
@@ -2571,7 +2573,10 @@ pub fn format_rsp_map_header(col_names: &[String]) -> String {
 
 /// Evaluates and formats one step's zone rows for `RSP_write_map`
 /// (`add_to_map` in `star/private/rsp.f90:538-556`).
-#[must_use]
+///
+/// # Errors
+/// [`StarError::InvalidInput`] when a `kap_frac_*` column reads fractions
+/// `get_kap` left unset (`#907`, [`crate::op_mono::check_kap_frac_column`]).
 pub fn format_rsp_map_rows(
     model: &StarModel,
     cols: &[RspMapColumn],
@@ -2579,7 +2584,7 @@ pub fn format_rsp_map_rows(
     zone_interval: usize,
     ibotom: usize,
     phase: f64,
-) -> String {
+) -> Result<String, StarError> {
     let nz = model.nz;
     let stride = zone_interval.max(1);
     let mut builtin_specs = Vec::with_capacity(cols.len());
@@ -2614,6 +2619,7 @@ pub fn format_rsp_map_rows(
             for (col, &slot) in cols.iter().zip(&nuclide_slots) {
                 let v = match col {
                     RspMapColumn::Builtin(ProfileColumnSpec::Scalar(name)) => {
+                        crate::op_mono::check_kap_frac_column(name, model, kk)?;
                         match eval_profile_scalar(
                             name, model, &ctx, &prefixes, kk,
                         ) {
@@ -2643,7 +2649,7 @@ pub fn format_rsp_map_rows(
             out.push('\n');
         }
     }
-    out
+    Ok(out)
 }
 
 #[cfg(test)]

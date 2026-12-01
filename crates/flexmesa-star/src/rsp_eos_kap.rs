@@ -243,11 +243,12 @@ pub fn compute_standard_metals_xa(
         let x4 = chem_xsol("he4");
         let denom = x3 + x4;
         (initial_y * x3 / denom, initial_y * x4 / denom)
-    } else if initial_he3 <= initial_y {
+    } else if initial_he3 < initial_y {
+        // Strict `<`: rsp_eval_eos_and_kap.f90:80 rejects initial_he3 == initial_y.
         (initial_he3, initial_y - initial_he3)
     } else {
         return Err(StarError::InvalidInput(format!(
-            "initial_he3 ({initial_he3}) > initial_y ({initial_y})"
+            "initial_he3 ({initial_he3}) >= initial_y ({initial_y})"
         )));
     };
 

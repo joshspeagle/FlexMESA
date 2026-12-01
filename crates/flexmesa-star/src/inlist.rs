@@ -637,11 +637,13 @@ impl InlistBundle {
                         &empty,
                         &inv.controls_terminal_output,
                     );
-                    // Supported at their upstream default `.false.` only.
+                    // Supported at their upstream default `.false.` only; a
+                    // `.true.` or a non-logical value is reported.
                     for &key in CONTROLS_SUPPORTED_ONLY_FALSE {
-                        if ctrls.try_get_bool(sec, key).ok().flatten()
-                            == Some(true)
-                        {
+                        if !matches!(
+                            ctrls.try_get_bool(sec, key),
+                            Ok(None | Some(false))
+                        ) {
                             report
                                 .unsupported_controls
                                 .push((sec.clone(), key.to_string()));

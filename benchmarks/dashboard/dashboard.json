@@ -21,7 +21,7 @@
         "verified_total": 5640,
         "pct_ported": 35.6,
         "pct_verified": 4.7,
-        "rust_lines": 123233,
+        "rust_lines": 123261,
         "python_jax_lines": 4009
       },
       {
@@ -3115,6 +3115,30 @@
         "kind": "upstream-bug",
         "parity_pending": false,
         "needs_confirmation": true
+      },
+      {
+        "number": 929,
+        "title": "[Deferred bug] calc_g_rad_hu leaves log10_g_rad unset below diffusion_min_T_for_radaccel, and update_rad_accel_face reads it",
+        "state": "open",
+        "kind": "upstream-bug",
+        "parity_pending": false,
+        "needs_confirmation": true
+      },
+      {
+        "number": 930,
+        "title": "[Deferred bug] op_radacc abund does not reset k1 for each selected element",
+        "state": "open",
+        "kind": "upstream-bug",
+        "parity_pending": false,
+        "needs_confirmation": true
+      },
+      {
+        "number": 931,
+        "title": "[Deferred bug] op_radacc rd indexes umesh/semesh past ntot without a bounds check",
+        "state": "open",
+        "kind": "upstream-bug",
+        "parity_pending": false,
+        "needs_confirmation": true
       }
     ]
   },
@@ -5406,6 +5430,19 @@
       "closed_140": "35",
       "total_140": "57",
       "deferred_169": "131"
+    },
+    {
+      "date_utc": "2026-12-01",
+      "commit": "46a7498f",
+      "event": "main merge",
+      "engine_ported_pct": "31.1",
+      "all_verified_pct": "1.1",
+      "cases_passing": "96",
+      "rust_cov_pct": "82.8",
+      "python_cov_pct": "88.3",
+      "closed_140": "35",
+      "total_140": "57",
+      "deferred_169": "134"
     }
   ]
 }

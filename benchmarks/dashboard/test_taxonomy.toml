@@ -2819,3 +2819,21 @@ language = "python"
 module = "rates"
 kind = "oracle"
 provenance = "tests/fixtures/golden/rates/test_output.txt & benchmarks/fortran_mesa/rates_oracles/"
+
+[[tests]]
+path = "tests/test_extras_ops.py"
+language = "python"
+module = "star"
+kind = "invariant"
+
+[[tests]]
+path = "crates/flexmesa-star/tests/read_controls_test.rs"
+language = "rust"
+module = "star"
+kind = "invariant"
+
+[[tests]]
+path = "crates/flexmesa-star/tests/set_u_flag_test.rs"
+language = "rust"
+module = "star"
+kind = "invariant"

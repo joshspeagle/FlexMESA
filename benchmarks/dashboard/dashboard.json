@@ -21,7 +21,7 @@
         "verified_total": 5640,
         "pct_ported": 35.6,
         "pct_verified": 4.7,
-        "rust_lines": 124175,
+        "rust_lines": 124700,
         "python_jax_lines": 4009
       },
       {
@@ -455,8 +455,8 @@
       "upstream_panel_modules": 46
     },
     "infrastructure_lines": {
-      "rust_bridge_testing_bench": 23766,
-      "python_testing_bench": 30145
+      "rust_bridge_testing_bench": 24287,
+      "python_testing_bench": 30184
     }
   },
   "numerics": {
@@ -647,12 +647,12 @@
     {
       "namelist": "star &controls",
       "upstream_scalars": 1444,
-      "matched_in_flexmesa": 1203,
-      "defaults_agree": 1203,
+      "matched_in_flexmesa": 1204,
+      "defaults_agree": 1204,
       "value_mismatch": 0,
       "disabled_limit_none": 0,
       "skipped_unparseable_rust": 17,
-      "unimplemented": 224
+      "unimplemented": 223
     },
     {
       "namelist": "star &star_job",
@@ -1328,14 +1328,14 @@
     "unlinked_locations": []
   },
   "test_taxonomy": {
-    "total_files": 377,
-    "total_tests": 2374,
+    "total_files": 380,
+    "total_tests": 2393,
     "by_kind": {
       "oracle": {
         "files": 146
       },
       "invariant": {
-        "files": 229
+        "files": 232
       },
       "regression": {
         "files": 2
@@ -1343,12 +1343,12 @@
     },
     "by_language": {
       "rust": {
-        "files": 261,
-        "tests": 1321
+        "files": 263,
+        "tests": 1331
       },
       "python": {
-        "files": 116,
-        "tests": 1053
+        "files": 117,
+        "tests": 1062
       }
     },
     "mislabeled_count": 2,
@@ -1442,10 +1442,10 @@
       {
         "module": "star",
         "oracle_files": 43,
-        "invariant_files": 96,
+        "invariant_files": 99,
         "regression_files": 1,
-        "total_files": 140,
-        "total_tests": 844,
+        "total_files": 143,
+        "total_tests": 859,
         "mislabeled_files": 2,
         "mapped_routines": 1197,
         "listed_oracle_routines": 20,
@@ -1733,7 +1733,7 @@
         "invariant_files": 53,
         "regression_files": 1,
         "total_files": 56,
-        "total_tests": 610,
+        "total_tests": 614,
         "mislabeled_files": 0,
         "mapped_routines": 0,
         "listed_oracle_routines": 0,

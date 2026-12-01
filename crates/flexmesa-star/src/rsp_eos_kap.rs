@@ -120,7 +120,9 @@ impl RspChemCache {
             chem_id,
             controls.rsp_x,
             controls.rsp_z,
-            job.initial_he3,
+            // `s% initial_he3`, the `&controls` value
+            // (`star/private/rsp_eval_eos_and_kap.f90:75`).
+            controls.initial_he3,
             job.initial_zfracs.max(1) as usize,
             controls.rsp.initial_dump_missing_heaviest,
         )?;

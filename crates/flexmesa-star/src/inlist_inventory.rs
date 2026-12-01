@@ -627,6 +627,14 @@ pub const COLORS_SUPPORTED: &[&str] = &[
     "z_over_x_ref",
 ];
 
+/// `&controls` keys in [`CONTROLS_SUPPORTED`] that are supported only at
+/// their upstream default `.false.`: the debugging fill of arrays with NaNs
+/// (`fill_arrays_with_NaNs`, `star/defaults/controls.defaults:11574`) and the
+/// `other_eval_fp_ft` hook (`use_other_eval_fp_ft`, `:11765`), neither of
+/// which is ported. Set to `.true.`, they are unsupported controls (`#147`).
+pub(crate) const CONTROLS_SUPPORTED_ONLY_FALSE: &[&str] =
+    &["fill_arrays_with_nans", "use_other_eval_fp_ft"];
+
 /// Supported `&controls` keys.
 pub const CONTROLS_SUPPORTED: &[&str] = &[
     "abs_diff_lg_lh_lg_ls_limit",
@@ -994,6 +1002,7 @@ pub const CONTROLS_SUPPORTED: &[&str] = &[
     "fe_core_mass_limit",
     "fgong_ivers",
     "fgong_zero_a_inside_r",
+    "fill_arrays_with_nans",
     "fixed_psurf",
     "fixed_vsurf",
     "force_timestep",
@@ -1080,6 +1089,7 @@ pub const CONTROLS_SUPPORTED: &[&str] = &[
     "include_u_in_correction_limits",
     "include_v_in_correction_limits",
     "include_w_in_correction_limits",
+    "initial_he3",
     "initial_mass",
     "initial_y",
     "initial_z",
@@ -1793,6 +1803,8 @@ pub const CONTROLS_SUPPORTED: &[&str] = &[
     "use_other_alpha_mlt",
     "use_other_build_initial_model",
     "use_other_cgrav",
+    "use_other_eval_fp_ft",
+    "use_other_kap",
     "use_other_mesh_delta_coeff_factor",
     "use_other_mesh_functions",
     "use_other_rsp_build_model",
@@ -1912,7 +1924,6 @@ pub const CONTROLS_UNUSED: &[&str] = &[
     "use_other_diffusion_factor",
     "use_other_energy",
     "use_other_eps_grav",
-    "use_other_kap",
     "use_other_momentum",
     "use_other_momentum_implicit",
     "use_other_neu",

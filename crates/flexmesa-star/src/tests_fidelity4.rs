@@ -56,6 +56,30 @@ fn test_mod_io_extended_headers_and_columns_roundtrip() {
     }
 }
 
+/// A negative `L_center` is written and read back bit for bit, as upstream
+/// writes it whenever `L_center /= 0` (`star/private/write_model.f90:145`)
+/// and reads it at `read_model.f90:837`.
+#[test]
+fn test_mod_io_writes_negative_l_center() {
+    let controls = StarControls {
+        initial_mass: 1.0,
+        ..StarControls::default()
+    };
+    let job = StarJobControls::default();
+    let mut model = load_zams_model(controls.clone(), job.clone())
+        .expect("1 Msun ZAMS should load");
+    model.m_center = 0.05 * M_SUN;
+    model.xmstar = model.mstar - model.m_center;
+    model.r_center = 1.0e9;
+    model.l_center = -9.548_053_712_778_199_5e38;
+
+    let mod_text = write_mod_string(&model).expect("write_mod_string");
+    assert!(mod_text.contains("L_center"), "L_center not written");
+    let restored =
+        read_mod_str(&mod_text, controls, job).expect("read_mod_str");
+    assert_eq!(restored.l_center.to_bits(), model.l_center.to_bits());
+}
+
 #[test]
 fn test_read_mod_str_parses_w_and_w_div_wc_columns() {
     let mod_sample = "\

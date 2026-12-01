@@ -1474,21 +1474,26 @@ fn eval_scalar_column(
             MesaCellValue::Float(safe_log10(model.star_age * SECYER))
         }
         "star_age_min" => MesaCellValue::Float(model.star_age * SECYER / 60.0),
-        "star_age_hr" => MesaCellValue::Float(model.star_age * SECYER / 3600.0),
+        // `s% star_age * secyer / 60 / 60` and `/ 60 / 60 / 24`
+        // (`star/private/history.f90:1406, 1408`), divided in that order.
+        "star_age_hr" => {
+            MesaCellValue::Float(model.star_age * SECYER / 60.0 / 60.0)
+        }
         "star_age_day" | "day" => {
-            MesaCellValue::Float(model.star_age * SECYER / SECDAY)
+            MesaCellValue::Float(model.star_age * SECYER / 60.0 / 60.0 / 24.0)
         }
 
         "time_step" => MesaCellValue::Float(time_step_yr),
         "log_dt" => MesaCellValue::Float(safe_log10(time_step_yr)),
         "time_step_sec" => MesaCellValue::Float(model.dt),
         "log_dt_sec" => MesaCellValue::Float(safe_log10(time_step_yr * SECYER)),
+        // `s% time_step * secyer / 60 / 60 / 24` (`history.f90:1423, 1425`).
         "time_step_days" => {
-            MesaCellValue::Float(time_step_yr * SECYER / SECDAY)
+            MesaCellValue::Float(time_step_yr * SECYER / 60.0 / 60.0 / 24.0)
         }
-        "log_dt_days" => {
-            MesaCellValue::Float(safe_log10(time_step_yr * SECYER / SECDAY))
-        }
+        "log_dt_days" => MesaCellValue::Float(safe_log10(
+            time_step_yr * SECYER / 60.0 / 60.0 / 24.0,
+        )),
 
         "star_mass" | "Mass" => MesaCellValue::Float(star_mass),
         "log_star_mass" => MesaCellValue::Float(safe_log10(star_mass)),
@@ -1825,7 +1830,8 @@ fn eval_scalar_column(
             ctx.phot.column_density.unwrap_or(f64::NAN),
         )),
         "photosphere_v_km_s" | "v_phot_km_s" => {
-            MesaCellValue::Float(ctx.phot.v_cm_s * 1.0e-5)
+            // `s% photosphere_v / 1d5` (`star/private/history.f90:1740`).
+            MesaCellValue::Float(ctx.phot.v_cm_s / 1.0e5)
         }
         "photosphere_v_div_cs" => {
             MesaCellValue::Float(ctx.phot.v_cm_s / ctx.phot.csound.max(1.0e-99))

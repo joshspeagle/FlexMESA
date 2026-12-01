@@ -64,13 +64,11 @@ use std::sync::{Arc, LazyLock, Mutex, PoisonError, RwLock};
 
 use flexmesa_chem::NuclideCatalog;
 use flexmesa_math::{exp10, libm_log10};
-use flexmesa_utils::is_bad;
 use rayon::prelude::*;
 
 use super::cubic_interpolator::Interpolator;
 use super::master_grid::{MasterGrid, NEL, NP, NPTOT};
 use super::OpMonoError;
-use crate::eval::combine_rad_with_conduction;
 use crate::types::KapConfig;
 
 /// Cells held by the per-cell cache, `nzm` (`kap_lib.f90:36`).
@@ -1027,7 +1025,7 @@ impl MombargKap {
         // `kap_lib.f90:843-850`.
         let log_kap_rad_cell = kappa.lkap_ross_cell;
         let kap_rad = exp10(log_kap_rad_cell);
-        let (kap, d_rho, d_t) = combine_rad_with_conduction(
+        let (kap, dlnkap_dlnrho, dlnkap_dlnt, ierr) = super::combine_with_ierr(
             cfg,
             log_rho_cntr,
             log_t_cntr,
@@ -1036,30 +1034,12 @@ impl MombargKap {
             kappa.dlnkap_rad_dlnrho,
             kappa.dlnkap_rad_dlnt,
         )
-        .map_err(|e| {
-            OpMonoError::Ierr(
-                -1,
-                format!(
-                    "combine_rad_with_conduction \
-                     (kap/private/kap_eval.f90:731-735) at k = {k}: {e}"
-                ),
-            )
-        })?;
-        // `kap/private/kap_eval.f90:751-781`: each bad value returns
-        // `ierr = -1` before the later outputs are set.
-        let (mut ierr, mut dlnkap_dlnrho, mut dlnkap_dlnt) = (0, d_rho, d_t);
-        if cfg.include_electron_conduction {
-            if is_bad(kap) {
-                ierr = -1;
-                dlnkap_dlnrho = f64::NAN;
-                dlnkap_dlnt = f64::NAN;
-            } else if is_bad(d_rho) {
-                ierr = -1;
-                dlnkap_dlnt = f64::NAN;
-            } else if is_bad(d_t) {
-                ierr = -1;
+        .map_err(|e| match e {
+            OpMonoError::Ierr(code, msg) => {
+                OpMonoError::Ierr(code, format!("{msg} at k = {k}"))
             }
-        }
+            other => other,
+        })?;
         Ok(MombargKapResult {
             kap,
             dlnkap_dlnt,

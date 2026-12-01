@@ -408,7 +408,11 @@ pub fn get_matrix_coeffs(
             }
             out.ad_face[k] = ad_boost_factor * sigmax;
             if sum_dm > ad_dm_full_on {
-                out.ad_face[k] *= (sum_dm - ad_dm_full_off)
+                // `AD_face(k) = AD_face(k) * (sum_dm - AD_dm_full_off)/
+                // (AD_dm_full_on - AD_dm_full_off)` evaluates left to right:
+                // the product first, then the division
+                // (`star/private/diffusion_support.f90:219-222`).
+                out.ad_face[k] = out.ad_face[k] * (sum_dm - ad_dm_full_off)
                     / (ad_dm_full_on - ad_dm_full_off);
             }
         }

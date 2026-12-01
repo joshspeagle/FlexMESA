@@ -263,6 +263,7 @@ fn run_isolve_case(
         isolve_solver_name: solver_name,
         nzlo_in: 0,
         nzhi_in: nz - 1,
+        op_mono_rad: None,
     };
     let mut out = SolveDiffusionOutput {
         typical_charge: &mut typ_q,

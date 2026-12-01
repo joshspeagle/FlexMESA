@@ -400,6 +400,31 @@ pub fn do_element_diffusion_step(
     let mut e_field = vec![0.0_f64; nz];
     let mut g_field = vec![0.0_f64; nz];
 
+    // `s% op_mono_factors(net_iso(class_chem_id(i)))` per class, read by
+    // `set1_g_rad_hu` (`star/private/diffusion_procs.f90:1632-1639`) when
+    // `'hu'` radiative accelerations can be computed.
+    let class_op_mono_fac: Option<Vec<Option<f64>>> = if op_mono.op_mono_method
+        == crate::controls_op_mono::OpMonoMethod::Hu
+        && dctrl.diffusion_max_t_for_radaccel > 0.0
+    {
+        let f = crate::other_micro_hooks::op_mono_factors(model)?;
+        Some(
+            class_chem_id
+                .iter()
+                .map(|&cid| {
+                    model
+                        .net_iso
+                        .get(cid)
+                        .copied()
+                        .flatten()
+                        .and_then(|j| f.get(j).copied())
+                })
+                .collect(),
+        )
+    } else {
+        None
+    };
+
     let solve_inp = SolveDiffusionInput {
         nz,
         species,
@@ -477,6 +502,15 @@ pub fn do_element_diffusion_step(
         isolve_solver_name: &dctrl.diffusion_isolve_solver,
         nzlo_in: nzlo,
         nzhi_in: nzhi,
+        op_mono_rad: class_op_mono_fac.as_deref().map(|class_fac| {
+            crate::diffusion::OpMonoRadInputs {
+                l_face: &model.lum,
+                class_fac,
+                min_z_for_radaccel: dctrl.diffusion_min_z_for_radaccel,
+                max_z_for_radaccel: dctrl.diffusion_max_z_for_radaccel,
+                screening: dctrl.diffusion_screening_for_radaccel,
+            }
+        }),
     };
 
     let solve_res = {

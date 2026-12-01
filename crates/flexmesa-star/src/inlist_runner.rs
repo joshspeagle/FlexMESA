@@ -326,6 +326,15 @@ pub trait StarExtras {
         None
     }
 
+    /// Optional `set_op_mono_factors` routine installed onto
+    /// `model.aux.set_op_mono_factors` (`s% set_op_mono_factors`, called from
+    /// `set_net`, `star/private/net.f90:676-683`).
+    fn set_op_mono_factors_handle(
+        &self,
+    ) -> Option<crate::other_micro_hooks::SetOpMonoFactorsHandle> {
+        None
+    }
+
     /// Optional custom outer-boundary temperature and pressure hook installed
     /// onto `model.aux.other_surface_pt` (`other_surface_PT`,
     /// `star/private/hydro_vars.f90:435-440`).
@@ -383,6 +392,9 @@ pub fn install_star_aux_hooks<E: StarExtras + ?Sized>(
     }
     if let Some(handle) = extras.other_kap_get_handle() {
         model.aux.other_kap_get = Some(handle);
+    }
+    if let Some(handle) = extras.set_op_mono_factors_handle() {
+        model.aux.set_op_mono_factors = Some(handle);
     }
     if let Some(handle) = extras.other_surface_pt_handle() {
         model.aux.other_surface_pt = Some(handle);

@@ -620,6 +620,13 @@ pub fn read_mod_str_with_dir(
                 *dst = parse_fortran_f64(toks[offset + idx])?;
             }
         }
+        // `xh(i_alpha_RTI,k) = vec(j)` (`star/private/read_model.f90:633`);
+        // `alpha_RTI = max(0d0, xh)` follows when the variables are unpacked.
+        if rti_idx.is_some() {
+            model.aux.alpha_rti_xh.resize(model.nz, 0.0);
+            model.aux.alpha_rti_xh[k] = model.aux.alpha_rti[k];
+            model.aux.alpha_rti[k] = model.aux.alpha_rti_xh[k].max(0.0);
+        }
         if let Some(idx) = w_idx {
             let w_val = parse_fortran_f64(toks[offset + idx])?;
             let et = w_val * w_val;

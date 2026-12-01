@@ -1778,6 +1778,11 @@ pub(crate) fn set_hydro_vars_with_skips(
     // `assemble_henyey_system`, and in `set_Teff` for `RSP`
     // (`star/private/rsp.f90:65, 317`).
     if model.controls.rsp2_flag {
+        // `if (.not. skip_mixing_info) call set_abs_du_div_cs(s)` runs for
+        // `RSP2` too (`star/private/hydro_vars.f90:555-563`).
+        if !skips.solver && model.aux.mixing.okay_to_set_mixing_info {
+            crate::mesa_history::set_abs_du_div_cs(model);
+        }
         // `set_vars` does not evaluate `eps_grav`; the energy equation does
         // (`star/private/hydro_vars.f90`, `star/private/hydro_energy.f90:389-418`).
         crate::hydro_eqns::check_start_of_step_arrays(model)?;

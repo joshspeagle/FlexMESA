@@ -392,33 +392,6 @@ impl StarModel {
         }
     }
 
-    /// Value of the `alpha_RTI` slot of `xh` at zone `k` that is consistent
-    /// with `alpha_rti[k]`.
-    ///
-    /// Upstream holds the variable in `xh` and derives
-    /// `alpha_RTI(k) = max(0d0, xh(i_alpha_RTI,k))` (`unpack_xh`,
-    /// `star/private/hydro_vars.f90:343`; `set_vars_for_solver`,
-    /// `solver_support.f90:1259`), so `xh` may hold a negative value that
-    /// `alpha_RTI` reads as zero, and the next step starts from it
-    /// (`xh = xh_start + solver_dx`, `struct_burn_mix.f90:772`;
-    /// `xh_start = xh`, `:336-340`). The `xh` value is kept whenever
-    /// `max(0, xh) == alpha_rti[k]`. Otherwise `alpha_rti` was set directly,
-    /// as upstream's mesh routines do before writing
-    /// `xh(i_alpha_RTI,k) = alpha_RTI(k)` (`adjust_mesh_split_merge.f90:678,
-    /// 1299-1300`), and that value is returned.
-    #[must_use]
-    pub(crate) fn alpha_rti_xh_value(&self, k: usize) -> f64 {
-        let a = self.aux.alpha_rti[k];
-        let Some(ia) = self.layout.i_alpha_rti else {
-            return a;
-        };
-        let nvar = self.layout.nvar_hydro;
-        match self.xh.get(k * nvar + ia) {
-            Some(&x) if x.max(0.0) == a => x,
-            _ => a,
-        }
-    }
-
     /// Packs `(lnd, ln_t, ln_r, lum, [v | u], [w, hp])` into `xh` (`pack_xh`).
     pub fn pack_xh(&mut self) {
         let nvar = self.layout.nvar_hydro;
@@ -441,8 +414,10 @@ impl StarModel {
             if let Some(ihp) = self.layout.i_hp {
                 self.xh[base + ihp] = self.aux.rsp.hp_face[k].max(1.0);
             }
+            // `xh(i_alpha_RTI,k)` is the stored unclamped value
+            // (`HydroAuxState::alpha_rti_xh`).
             if let Some(ia) = self.layout.i_alpha_rti {
-                self.xh[base + ia] = self.alpha_rti_xh_value(k);
+                self.xh[base + ia] = self.aux.alpha_rti_xh[k];
             }
             // `s% xh(s% i_w_div_wc,:s% nz) = s% w_div_w_crit_roche(:s% nz)`
             // before `save_start_values` (`star/private/struct_burn_mix.f90:150-152`).
@@ -465,10 +440,9 @@ impl StarModel {
         if self.layout.i_u.is_some() && self.aux.dxh_u.len() != self.nz {
             self.aux.dxh_u.resize(self.nz, 0.0);
         }
-        if self.layout.i_alpha_rti.is_some()
-            && self.aux.dxh_alpha_rti.len() != self.nz
-        {
+        if self.layout.i_alpha_rti.is_some() {
             self.aux.dxh_alpha_rti.resize(self.nz, 0.0);
+            self.aux.alpha_rti_xh.resize(self.nz, 0.0);
         }
         for k in 0..self.nz {
             let base = k * nvar;
@@ -505,8 +479,9 @@ impl StarModel {
                 let raw_a = self.xh[base + ia];
                 // `s% alpha_RTI(k) = max(0d0, s% xh(i_alpha_RTI,k))`; `xh`
                 // keeps the unclamped value (`star/private/hydro_vars.f90:343`).
-                let a = if raw_a < 0.0 { 0.0 } else { raw_a };
-                self.aux.alpha_rti[k] = a;
+                // gfortran's `max(0d0, NaN)` is 0, as is `f64::max`.
+                self.aux.alpha_rti_xh[k] = raw_a;
+                self.aux.alpha_rti[k] = raw_a.max(0.0);
                 // `s% dxh_alpha_RTI(k) = 0d0` (`star/private/hydro_vars.f90:344`).
                 self.aux.dxh_alpha_rti[k] = 0.0;
             }
@@ -535,10 +510,12 @@ impl StarModel {
         self.lnd_start.clone_from(&self.lnd);
         self.ln_t_start.clone_from(&self.ln_t);
         self.ln_r_start.clone_from(&self.ln_r);
-        // `rho_start` with `lnd_start` and `r_start` with `lnR_start`
-        // (`star/private/hydro_vars.f90:720-723, 744`).
-        self.aux.rho_start.clone_from(&self.rho);
-        self.aux.r_start.clone_from(&self.r);
+        // `save_start_values` leaves `rho_start` and `r_start` alone
+        // (`star/private/struct_burn_mix.f90:292-295`): `set_basic_vars`
+        // latches them after `reset_starting_vectors`
+        // (`star/private/hydro_vars.f90:720-723, 744`), here in
+        // `fill_reset_starting_vectors` and the step's start-value latch in
+        // `run_struct_burn_mix_core`.
         self.lum_start.clone_from(&self.lum);
         self.v_start.clone_from(&self.v);
         self.u_start.clone_from(&self.u);

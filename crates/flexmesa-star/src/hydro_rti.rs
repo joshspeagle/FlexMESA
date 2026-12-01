@@ -772,28 +772,59 @@ mod tests {
         assert_eq!(m.aux.source_minus_alpha_rti[1], 0.0);
     }
 
-    /// `xh` keeps the unclamped `alpha_RTI` value: `unpack_xh` reads
-    /// `alpha_RTI = max(0, xh)` without writing `xh`
-    /// (`hydro_vars.f90:343`), `pack_xh` keeps an `xh` value consistent with
-    /// `alpha_RTI`, and a directly set `alpha_RTI` replaces it, as upstream's
-    /// mesh routines write `xh(i_alpha_RTI,k) = alpha_RTI(k)`.
+    /// `xh(i_alpha_RTI,:)` is stored unclamped in `alpha_rti_xh`:
+    /// `unpack_xh` reads `alpha_RTI = max(0, xh)` and keeps the raw value
+    /// (`hydro_vars.f90:343`), and `pack_xh` writes the raw value back. A
+    /// `NaN` gives `alpha_RTI = 0`, as gfortran's `max(0d0, NaN)` does at run
+    /// time, and stays in `xh`.
     #[test]
     fn test_xh_keeps_unclamped_alpha_rti() {
         let mut m = rti_model();
+        m.aux.alpha_rti_xh.clone_from(&m.aux.alpha_rti);
         m.pack_xh();
         let nv = m.layout.nvar_hydro;
         let ia = m.layout.i_alpha_rti.expect("i_alpha_rti");
         m.xh[ia] = -0.01;
         m.xh[nv + ia] = 0.25;
+        m.xh[2 * nv + ia] = f64::NAN;
         m.unpack_xh();
         assert_eq!(m.aux.alpha_rti[0], 0.0);
         assert_eq!(m.aux.alpha_rti[1], 0.25);
-        assert_eq!(m.xh[ia], -0.01);
+        assert_eq!(m.aux.alpha_rti[2], 0.0);
+        assert_eq!(m.aux.alpha_rti_xh[0], -0.01);
         m.pack_xh();
         assert_eq!(m.xh[ia], -0.01);
+        assert!(m.xh[2 * nv + ia].is_nan());
+        // A write of `alpha_RTI` alone does not move `xh`; upstream writes
+        // `xh(i_alpha_RTI,k)` explicitly where it means to.
         m.aux.alpha_rti[0] = 0.3;
         m.pack_xh();
-        assert_eq!(m.xh[ia], 0.3);
+        assert_eq!(m.xh[ia], -0.01);
+    }
+
+    /// When `set_lnT_for_energy` fails in `RTI_check_after_converge`, MESA
+    /// returns with the step accepted (`struct_burn_mix.f90:633, 644-649`):
+    /// cell `k` keeps the floor energy and its `lnE`, its `lnT` and velocity
+    /// are unchanged, and later cells are not visited.
+    #[test]
+    fn test_rti_check_after_converge_accepts_failed_lnt_inversion() {
+        let mut m = rti_model();
+        m.aux.alpha_rti_xh.clone_from(&m.aux.alpha_rti);
+        m.pack_xh();
+        m.controls.rti_energy_floor = f64::INFINITY;
+        m.aux.alpha_rti = vec![0.1, 0.2, 0.3, 0.4, 0.5];
+        m.energy = vec![1.0e15; NZ];
+        m.ln_e = vec![flexmesa_math::log(1.0e15); NZ];
+        m.ln_t = vec![15.0; NZ];
+        m.u = vec![1.0e7, 2.0e7, 3.0e7, 4.0e7, 5.0e7];
+        let (lnt0, u0) = (m.ln_t.clone(), m.u.clone());
+        crate::solver_support::rti_check_after_converge(&mut m)
+            .expect("the step is accepted");
+        assert_eq!(m.energy[0], f64::INFINITY);
+        assert_eq!(m.ln_e[0], f64::INFINITY);
+        assert_eq!(m.ln_t, lnt0);
+        assert_eq!(m.u, u0);
+        assert_eq!(&m.energy[1..], &[1.0e15; NZ - 1]);
     }
 
     /// `set_dPdr_dRhodr_info` runs once per step: a non-negative

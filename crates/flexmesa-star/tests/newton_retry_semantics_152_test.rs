@@ -120,6 +120,7 @@ fn test_bdomain_damps_neg_xa_clips_rti_alpha_and_edit_lnr_projects_radii() {
     m.resize_zones(2);
     m.r_center = 1.0e9;
     m.aux.alpha_rti = vec![0.05, 0.05];
+    m.aux.alpha_rti_xh = vec![0.05, 0.05];
     m.aux.alpha_rti_start = vec![0.05, 0.05];
     m.pack_xh();
     let xh_start = m.xh.clone();

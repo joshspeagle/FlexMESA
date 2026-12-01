@@ -280,6 +280,7 @@ pub fn set_vars_for_solver(
     model.aux.dxh_v.resize(nz, 0.0);
     model.aux.dxh_u.resize(nz, 0.0);
     model.aux.dxh_alpha_rti.resize(nz, 0.0);
+    model.aux.alpha_rti_xh.resize(nz, 0.0);
     let i_lnd = model.layout.i_lnd;
     let i_lnt = model.layout.i_lnt;
     let i_lnr = model.layout.i_lnr;
@@ -428,15 +429,19 @@ pub fn set_vars_for_solver(
         // Optional `alpha_RTI` (`solver_support.f90:1258-1274`).
         if let Some(ia) = i_alpha_rti {
             let raw_a = model.xh[h_base + ia];
-            if !raw_a.is_finite() {
-                fail!(format!("bad num for alpha_RTI at zone {k}"));
-            }
             // `s% alpha_RTI(k) = max(0d0, x(i_alpha_RTI))` with `x` local, so
             // `xh` keeps `xh_start + solver_dx` unclamped; the following
             // `if (alpha_RTI(k) < 0) x(i_alpha_RTI) = 0` never fires
-            // (`star/private/solver_support.f90:1258-1274`).
+            // (`star/private/solver_support.f90:1258-1274`). gfortran's
+            // `max(0d0, NaN)` is 0, as is `f64::max`, so only an infinite
+            // `x` makes `alpha_RTI` bad (`is_bad_num(s% alpha_RTI(k))`,
+            // `:1263`).
             let a_k = raw_a.max(0.0);
+            model.aux.alpha_rti_xh[k] = raw_a;
             model.aux.alpha_rti[k] = a_k;
+            if !a_k.is_finite() {
+                fail!(format!("bad num for alpha_RTI at zone {k}"));
+            }
             // `s% dxh_alpha_RTI(k) = s% solver_dx(i_alpha_RTI,k)`
             // (`star/private/solver_support.f90:1260`).
             model.aux.dxh_alpha_rti[k] = solver_dx[s_base + ia];
@@ -672,7 +677,9 @@ pub fn check_after_converge(model: &StarModel) -> Result<(), String> {
 /// unchanged, as upstream does.
 ///
 /// # Errors
-/// Returns [`StarError`] if EOS temperature inversion fails.
+/// Returns [`StarError`] only if the EOS tables cannot be loaded. A failed
+/// temperature inversion ends the routine with the step accepted, as
+/// upstream does (`:644-649`).
 pub fn rti_check_after_converge(
     model: &mut StarModel,
 ) -> Result<(), StarError> {
@@ -698,15 +705,23 @@ pub fn rti_check_after_converge(
             model.ln_e[k] = flexmesa_math::log(model.energy[k]);
             let log_rho = model.lnd[k] / LN10;
             let xa_k = model.xa[k * species..(k + 1) * species].to_vec();
-            let (new_lnt, _rev_e) =
-                crate::mesh_remap::solve_cell_lnt_for_energy(
-                    model,
-                    &xa_k,
-                    log_rho,
-                    model.energy[k],
-                    model.ln_t[k],
-                    1.0e-11,
-                )?;
+            // `call set_lnT_for_energy(...); if (ierr /= 0) return`
+            // (`:644-649`).
+            // The return keeps `converged = .true.` (`:633`) and the caller
+            // does not read `ierr` (`:594-595`), so MESA accepts the step:
+            // cell `k` keeps the floor energy and its new `lnE`, its `lnT`,
+            // `xh` and velocity are left as they were, and the cells after
+            // it are not visited (deferred #945).
+            let Some(new_lnt) = crate::mesh_remap::set_lnt_for_energy(
+                model,
+                &xa_k,
+                log_rho,
+                model.energy[k],
+                model.ln_t[k],
+            )?
+            else {
+                return Ok(());
+            };
             // `store_lnT_in_xh` then `get_T_and_lnT_from_xh`.
             model.xh[k * nvar_hydro + i_lnt] = new_lnt;
             model.ln_t[k] = model.xh[k * nvar_hydro + i_lnt];

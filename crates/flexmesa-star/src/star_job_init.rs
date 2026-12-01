@@ -967,6 +967,11 @@ fn init_or_update_model_impl(
         if model.aux.alpha_rti.len() != model.nz {
             model.aux.alpha_rti.resize(model.nz, 0.0);
         }
+        // `xh(i_alpha_RTI,:)` holds the values `alpha_rti` was set from
+        // (`star/private/set_flags.f90:259` zeroes both when RTI is turned on).
+        if model.aux.alpha_rti_xh.len() != model.nz {
+            model.aux.alpha_rti_xh.clone_from(&model.aux.alpha_rti);
+        }
         if model.aux.alpha_rti_start.len() != model.nz {
             model.aux.alpha_rti_start.resize(model.nz, 0.0);
         }

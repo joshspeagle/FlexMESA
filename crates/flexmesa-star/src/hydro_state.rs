@@ -844,6 +844,16 @@ pub struct HydroAuxState {
     pub alpha_rti: Vec<f64>,
     /// Start-of-step Rayleigh-Taylor amplitude $\alpha_{\mathrm{RTI,start},k}$ (`alpha_RTI_start`).
     pub alpha_rti_start: Vec<f64>,
+    /// The `alpha_RTI` slot of the solver variables, `s% xh(i_alpha_RTI,k)`.
+    /// Upstream keeps it unclamped and derives
+    /// `alpha_RTI(k) = max(0d0, xh(i_alpha_RTI,k))` from it (`unpack_xh`,
+    /// `star/private/hydro_vars.f90:343`; `set_vars_for_solver`,
+    /// `solver_support.f90:1259`), so it may be negative (or `NaN`, which
+    /// `max` maps to 0) where `alpha_rti` is 0. Written where upstream
+    /// writes `xh(i_alpha_RTI,:)` and moved with the cells; `pack_xh`
+    /// copies it into `xh`. Length `nz`.
+    #[serde(default)]
+    pub alpha_rti_xh: Vec<f64>,
     /// Previous-step Rayleigh-Taylor amplitude $\alpha_{\mathrm{RTI,old},k}$ for step retry.
     pub alpha_rti_old: Vec<f64>,
     /// HLLC Riemann contact velocity $u_{\mathrm{face},k}$ with 3-cell AD partials (`u_face_ad`).
@@ -1155,6 +1165,7 @@ impl HydroAuxState {
             alpha_rti: vec![0.0; nz],
             alpha_rti_start: vec![0.0; nz],
             alpha_rti_old: vec![0.0; nz],
+            alpha_rti_xh: vec![0.0; nz],
             u_face_ad: vec![StarAdOrder1::ZERO; nz],
             p_face_ad: vec![StarAdOrder1::ZERO; nz],
             u_face_start: vec![0.0; nz],
@@ -1290,6 +1301,7 @@ impl HydroAuxState {
             &mut self.alpha_rti,
             &mut self.alpha_rti_start,
             &mut self.alpha_rti_old,
+            &mut self.alpha_rti_xh,
             &mut self.u_face_start,
             &mut self.w_div_wc,
             &mut self.d_fp_rot_dlnr,

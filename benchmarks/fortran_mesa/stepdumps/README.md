@@ -150,6 +150,13 @@ values at solver entry. `--xtra-zones` adds per-zone values (the equations and
 `lnd lnT lnR L Peos opacity gradT gradr mlt_vc Cp energy` after each
 residual evaluation); `--xtra-corr-zones` (default: the same list) adds
 `soln` and `dx` at each correction.
+At the `--xtra-corr-zones` zones the dump also holds the Jacobian blocks
+as `solve_equ` hands them to the factorization: `JAC_L` (`k > 1`), `JAC_D`
+and `JAC_U` (`k < nz`), written `XTRA <tag> model iter i j k hex decimal`
+with `i` the equation, `j` the variable and `iter` the solver iteration.
+FlexMESA writes the same records when `FLEXMESA_STEPDUMP_XTRA_JAC_ZONES`
+names the zones (for example `1:3`), so the two can be compared block by
+block.
 
 ```bash
 python run_stepdumps.py --mesa-dir "$MESA_DIR" --mesasdk-root "$MESASDK_ROOT" \

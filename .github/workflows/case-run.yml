@@ -52,7 +52,10 @@ on:
         type: string
         default: ""
       max_rss_gb:
-        description: "Per-case RSS memory budget in GiB"
+        description: >-
+          Per-case RSS memory budget in GiB; the runs pass
+          --case-rss-ceilings, so a case whose manifest max_rss_gb is higher
+          runs with that instead
         required: false
         type: string
         default: "5.5"
@@ -192,6 +195,14 @@ jobs:
           echo "FLEXMESA_DATA_DIR=$HOME/.cache/flexmesa/data" >> "$GITHUB_ENV"
           echo "MESA_DIR=$HOME/.cache/flexmesa/mesa_test_inputs" >> "$GITHUB_ENV"
 
+      # On-demand bundles the case reads (manifest data_bundles), such as the
+      # OP monochromatic opacity data, outside the cached directory.
+      - name: Fetch the on-demand data bundles of the case
+        uses: ./.github/actions/fetch-case-bundles
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          harness-args: --cases ${{ matrix.suite }}/${{ matrix.case }}
+
       - name: Run the case
         id: run
         env:
@@ -216,6 +227,7 @@ jobs:
                 --jobs 1 \
                 --timeout-sec "$TIMEOUT_SEC" \
                 --max-rss-gb "$MAX_RSS_GB" \
+                --case-rss-ceilings \
                 --work-dir "$OUT_DIR/logs" \
                 --markdown-out "$OUT_DIR/case_table.md" \
                 --json-out "$OUT_DIR/case_table.json" \
@@ -227,6 +239,7 @@ jobs:
                 --numerics-mode strict \
                 --timeout-sec "$TIMEOUT_SEC" \
                 --max-rss-gb "$MAX_RSS_GB" \
+                --case-rss-ceilings \
                 > "$LOG" 2>&1 || STATUS=$?
               ;;
             compare)
@@ -250,6 +263,7 @@ jobs:
                   $WINDOW_ARGS \
                   --timeout-sec "$TIMEOUT_SEC" \
                   --max-rss-gb "$MAX_RSS_GB" \
+                  --case-rss-ceilings \
                   --compare "$DUMP" \
                   > "$LOG" 2>&1 || STATUS=$?
               fi

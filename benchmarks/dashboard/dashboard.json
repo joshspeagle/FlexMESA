@@ -456,7 +456,7 @@
     },
     "infrastructure_lines": {
       "rust_bridge_testing_bench": 23766,
-      "python_testing_bench": 30184
+      "python_testing_bench": 30323
     }
   },
   "numerics": {
@@ -1328,14 +1328,14 @@
     "unlinked_locations": []
   },
   "test_taxonomy": {
-    "total_files": 377,
-    "total_tests": 2378,
+    "total_files": 378,
+    "total_tests": 2391,
     "by_kind": {
       "oracle": {
         "files": 146
       },
       "invariant": {
-        "files": 229
+        "files": 230
       },
       "regression": {
         "files": 2
@@ -1347,8 +1347,8 @@
         "tests": 1321
       },
       "python": {
-        "files": 116,
-        "tests": 1057
+        "files": 117,
+        "tests": 1070
       }
     },
     "mislabeled_count": 2,
@@ -1730,10 +1730,10 @@
       {
         "module": "tooling",
         "oracle_files": 2,
-        "invariant_files": 53,
+        "invariant_files": 54,
         "regression_files": 1,
-        "total_files": 56,
-        "total_tests": 614,
+        "total_files": 57,
+        "total_tests": 627,
         "mislabeled_files": 0,
         "mapped_routines": 0,
         "listed_oracle_routines": 0,
@@ -2147,11 +2147,6 @@
       }
     ],
     "open_pull_requests": [
-      {
-        "number": 937,
-        "title": "ci, harness: fetch each case's on-demand data bundles; per-case memory ceilings (#286)",
-        "draft": false
-      },
       {
         "number": 940,
         "title": "star, py: set_u_flag, mid-run star_read_controls, other_before_struct_burn_mix, extras ops (ppisn P2, DECISIONS #101)",
@@ -3230,6 +3225,14 @@
         "kind": "upstream-bug",
         "parity_pending": false,
         "needs_confirmation": true
+      },
+      {
+        "number": 941,
+        "title": "[Deferred bug] `read_controls` discards the read's `ierr`: a missing controls inlist is silently ignored",
+        "state": "open",
+        "kind": "upstream-bug",
+        "parity_pending": true,
+        "needs_confirmation": false
       }
     ]
   },
@@ -5560,6 +5563,19 @@
       "closed_140": "36",
       "total_140": "69",
       "deferred_169": "134"
+    },
+    {
+      "date_utc": "2026-12-01",
+      "commit": "db0273dd",
+      "event": "main merge",
+      "engine_ported_pct": "31.1",
+      "all_verified_pct": "1.1",
+      "cases_passing": "96",
+      "rust_cov_pct": "82.8",
+      "python_cov_pct": "88.3",
+      "closed_140": "36",
+      "total_140": "69",
+      "deferred_169": "135"
     }
   ]
 }

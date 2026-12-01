@@ -114,6 +114,7 @@ Scope and the `v0.1.0` definition are in [`SCOPE.md`](SCOPE.md). Work is tracked
 | 98 | An Unknown `op_mono_method` Is Rejected When the Inlist Is Read, Not Only Where Upstream Dispatches on It (`#286`) | In force | below |
 | 99 | OP4STARS Data Are Parsed From Text on Every Load; MESA's OP Cache Is Neither Read Nor Written (`#286`) | In force | below |
 | 100 | A Failed 'hu' OP Mono Evaluation in `get_kap` Returns `ierr = 1`, as MESA 26.4.1's `-finit-real=snan` Reference Build Does (`#286`, `#918`) | In force | below |
+| 102 | Cases Declare Their On-Demand Data Bundles and a Memory Ceiling; CI Honours the Ceiling Only Under `--case-rss-ceilings` (`#286`) | In force | below |
 
 ## Pre-audit decisions still in force
 
@@ -1327,3 +1328,15 @@ The text of these four entries predates the audit of 2026-11-16. The decisions s
   - *The commented fallback to the standard opacity*: not what MESA does; it changes step and retry counts.
   - *Applying it to 'mombarg' too*: no test case depends on that read.
 
+## DECISIONS #102: Cases Declare Their On-Demand Data Bundles and a Memory Ceiling; CI Honours the Ceiling Only Under `--case-rss-ceilings` (`#286`)
+
+- **Date**: 2026-12-01 (lane A)
+- **Decision**:
+  1. A case manifest entry may name the on-demand bundles it reads (`data_bundles`, validated against `bundles.toml`) and a resident-memory ceiling (`max_rss_gb`). `star/1.4M_ms_op_mono` names `op_mono_op4stars` and `op_mono_master_grid`, `star/radiative_levitation` names `op_mono_op4stars`, and both set 12 GB.
+  2. `flexmesa harness run --list-bundles` prints the bundles of the cases a run or shard would execute. `campaign-shard.yml` and `case-run.yml` fetch those into the runner's temporary directory, outside the cached `~/.cache/flexmesa`, and export the bundles' environment variables.
+  3. `max_rss_gb` applies only under `--case-rss-ceilings`, which both workflows pass. Under the flag, a case whose ceiling is above `--max-rss-gb` runs with its own ceiling and with no other case at the same time. The harness then prints one stderr line naming the case, and the report row records the ceiling. Without the flag every case keeps the run's ceiling.
+- **Why**: FlexMESA's OP runs peaked at 7.4 GB (`1.4M_ms_op_mono`) and 6.1 GB (`radiative_levitation`; MESA's own run of it, 9.7 GB), above the campaign's 5.5 GB per case. Hosted runners have 16 GB, so one such case fits alone there. On the shared 15 GiB development machine the 5.5 GB local budget (decision 57) must hold, so the manifest cannot raise it silently. The 7.6 GB master grid would not fit under the repository's 10 GB cache limit.
+- **Alternatives Rejected**:
+  - *A higher global `--max-rss-gb`*: with two workers per shard, two large cases could exhaust a 16 GB runner, and every other case would lose its memory guard.
+  - *A subset of the OP data limited to the elements the two cases use*: a repackaged bundle with its own provenance instead of the published Zenodo archives MESA's reference runs read, to be redone whenever a case's composition changes.
+  - *Never running the OP cases in CI*: the nightly campaign would leave two cases unmeasured, and a regression in them would go unseen.

@@ -1,0 +1,67 @@
+name: Fetch On-Demand Data Bundles of the Selected Cases
+description: >-
+  Fetch the on-demand data bundles (case manifest data_bundles) that the
+  cases selected by a `flexmesa harness run` argument list read, into the
+  runner's temporary directory rather than the cached ~/.cache/flexmesa, and
+  export the environment variables that point upstream's data controls at
+  them. Does nothing when the selected cases need no such bundle.
+inputs:
+  harness-args:
+    description: >-
+      The case selection arguments of the `flexmesa harness run` that follows
+      (--preset, --cases, --shard and every option that changes the shard
+      packing), so the listing uses the same cases.
+    required: true
+  github-token:
+    description: GitHub token used for release bundle downloads.
+    required: true
+
+runs:
+  using: "composite"
+  steps:
+    - name: Fetch on-demand bundles into the runner's temporary directory
+      shell: bash
+      env:
+        GITHUB_TOKEN: ${{ inputs.github-token }}
+        HARNESS_ARGS: ${{ inputs.harness-args }}
+      run: |
+        set -euo pipefail
+        # shellcheck disable=SC2086
+        BUNDLES=$(flexmesa harness run $HARNESS_ARGS --list-bundles)
+        if [ -z "$BUNDLES" ]; then
+          echo "The selected cases need no on-demand data bundle."
+          exit 0
+        fi
+        echo "On-demand bundles: $(echo $BUNDLES)"
+        # Outside ~/.cache/flexmesa, which actions/cache saves under the
+        # repository's 10 GB cache limit (the master grid alone is 7.6 GB).
+        DEST="$RUNNER_TEMP/flexmesa-on-demand"
+        mkdir -p "$DEST"
+        # Peak disk use: every bundle unpacked, plus the largest archive,
+        # which is deleted once it is unpacked, plus 2 GiB for the runs.
+        # shellcheck disable=SC2086
+        NEED=$(python -c 'import sys; from flexmesa.data import fetch; b = {x.name: x for x in fetch.load_bundles_manifest()[2]}; s = [b[n] for n in sys.argv[1:]]; print(sum(x.unpacked_size_bytes for x in s) + max(x.archive_size_bytes for x in s) + 2 * 1024**3)' $BUNDLES)
+        avail() { df --output=avail -B1 "$DEST" | tail -n 1 | tr -d ' '; }
+        echo "Disk needed: $((NEED / 1024**2)) MiB; available: $(( $(avail) / 1024**2 )) MiB"
+        if [ "$(avail)" -lt "$NEED" ]; then
+          # Preinstalled toolchains this job does not use.
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc \
+            /usr/local/.ghcup /opt/hostedtoolcache/CodeQL
+          sudo docker image prune --all --force >/dev/null 2>&1 || true
+          echo "Available after freeing preinstalled toolchains: $(( $(avail) / 1024**2 )) MiB"
+          if [ "$(avail)" -lt "$NEED" ]; then
+            echo "::error::not enough disk for the on-demand bundles ($NEED bytes needed)"
+            exit 1
+          fi
+        fi
+        ARGS=()
+        for b in $BUNDLES; do ARGS+=(--bundle "$b"); done
+        flexmesa data fetch "${ARGS[@]}" --dest "$DEST"
+        # The harness workers keep a variable that is already set
+        # (harness_runner._build_worker_env), so these take precedence.
+        ENV_LINES=$(python -c 'import sys; from flexmesa.data import fetch; print("\n".join(f"{k}={v}" for k, v in sorted(fetch.bundle_environment(sys.argv[1]).items())))' "$DEST")
+        if [ -z "$ENV_LINES" ]; then
+          echo "::error::the fetched bundles exported no environment variable"
+          exit 1
+        fi
+        echo "$ENV_LINES" | tee -a "$GITHUB_ENV"

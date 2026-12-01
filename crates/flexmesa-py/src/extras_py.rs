@@ -1820,9 +1820,6 @@ pub(crate) fn apply_star_updates(
                 model.controls.ts_stop.delta_lgl_hard_limit =
                     val.extract::<f64>()?;
             }
-            "cumulative_energy_error" => {
-                model.aux.cumulative_energy_error = val.extract::<f64>()?;
-            }
             "v_center" => model.v_center = val.extract::<f64>()?,
             // `s% xa(1:species,1:nz)` rewritten by a `run_star_extras`
             // routine (`ccsn_IIp`'s `set_nico_mass` and

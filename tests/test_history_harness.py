@@ -1970,7 +1970,8 @@ def test_flexmesa_import_respects_worker_rust_only_env(
     cam_dir = harness_runner.resolve_case_dir(
         "star", "conserve_angular_momentum"
     )
-    unserved_dir = harness_runner.resolve_case_dir("star", "ccsn_IIp")
+    # A stock case: upstream ships no custom extras, so no handler is active.
+    unserved_dir = harness_runner.resolve_case_dir("star", "1.3M_ms_high_Z")
     assert not harness_runner._has_active_extras_handler("star", amj_dir, None)
     assert not harness_runner._has_active_extras_handler(
         "star", unserved_dir, "tests.case_extras:resolve_case_extras"

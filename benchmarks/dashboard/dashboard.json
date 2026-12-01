@@ -2146,13 +2146,7 @@
         ]
       }
     ],
-    "open_pull_requests": [
-      {
-        "number": 951,
-        "title": "tests, star, py: serve ppisn's run_star_extras (ppisn P3)",
-        "draft": false
-      }
-    ],
+    "open_pull_requests": [],
     "deferred_169": [
       {
         "number": 175,
@@ -5638,6 +5632,19 @@
     {
       "date_utc": "2026-12-01",
       "commit": "c8b6ac4f",
+      "event": "main merge",
+      "engine_ported_pct": "31.1",
+      "all_verified_pct": "1.1",
+      "cases_passing": "96",
+      "rust_cov_pct": "82.8",
+      "python_cov_pct": "88.3",
+      "closed_140": "36",
+      "total_140": "69",
+      "deferred_169": "139"
+    },
+    {
+      "date_utc": "2026-12-01",
+      "commit": "f89d72f6",
       "event": "main merge",
       "engine_ported_pct": "31.1",
       "all_verified_pct": "1.1",

@@ -591,6 +591,9 @@ impl StarModel {
         self.aux.et_rsp_old.clone_from(&self.aux.rsp.et_rsp);
         self.aux.hp_face_old.clone_from(&self.aux.rsp.hp_face);
         self.aux.alpha_rti_old.clone_from(&self.aux.alpha_rti);
+        // `s% xh_old(j,k) = s% xh(j,k)` keeps the unclamped `alpha_RTI` row
+        // (`star/private/evolve_support.f90:69-71`).
+        self.aux.alpha_rti_xh_old.clone_from(&self.aux.alpha_rti_xh);
         self.aux.mlt_vc_old.clone_from(&self.mlt_vc);
         crate::core_boundaries::snapshot_step_history_old(self);
     }

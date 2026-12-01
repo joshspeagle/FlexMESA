@@ -854,6 +854,11 @@ pub struct HydroAuxState {
     /// copies it into `xh`. Length `nz`.
     #[serde(default)]
     pub alpha_rti_xh: Vec<f64>,
+    /// `alpha_rti_xh` at the end of the previous step, the `alpha_RTI` row of
+    /// `xh_old` (`xh_old = xh`, `star/private/evolve_support.f90:69-71`),
+    /// restored on a retry or redo (`xh = xh_old`, `:186-188`). Length `nz`.
+    #[serde(default)]
+    pub alpha_rti_xh_old: Vec<f64>,
     /// Previous-step Rayleigh-Taylor amplitude $\alpha_{\mathrm{RTI,old},k}$ for step retry.
     pub alpha_rti_old: Vec<f64>,
     /// HLLC Riemann contact velocity $u_{\mathrm{face},k}$ with 3-cell AD partials (`u_face_ad`).
@@ -1166,6 +1171,7 @@ impl HydroAuxState {
             alpha_rti_start: vec![0.0; nz],
             alpha_rti_old: vec![0.0; nz],
             alpha_rti_xh: vec![0.0; nz],
+            alpha_rti_xh_old: vec![0.0; nz],
             u_face_ad: vec![StarAdOrder1::ZERO; nz],
             p_face_ad: vec![StarAdOrder1::ZERO; nz],
             u_face_start: vec![0.0; nz],
@@ -1302,6 +1308,7 @@ impl HydroAuxState {
             &mut self.alpha_rti_start,
             &mut self.alpha_rti_old,
             &mut self.alpha_rti_xh,
+            &mut self.alpha_rti_xh_old,
             &mut self.u_face_start,
             &mut self.w_div_wc,
             &mut self.d_fp_rot_dlnr,

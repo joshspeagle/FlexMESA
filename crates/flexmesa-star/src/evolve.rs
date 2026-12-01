@@ -164,7 +164,19 @@ pub fn restore_from_old(model: &mut StarModel) -> Result<(), StarError> {
     model.dq.clone_from(&model.dq_old);
     model.aux.rsp.et_rsp.clone_from(&model.aux.et_rsp_old);
     model.aux.rsp.hp_face.clone_from(&model.aux.hp_face_old);
-    model.aux.alpha_rti.clone_from(&model.aux.alpha_rti_old);
+    // `s% xh(j,k) = s% xh_old(j,k)` restores the unclamped `alpha_RTI` row
+    // (`star/private/evolve_support.f90:186-188`), and the variables follow
+    // from it: `alpha_RTI(k) = max(0d0, xh(i_alpha_RTI,k))`
+    // (`hydro_vars.f90:343`).
+    model
+        .aux
+        .alpha_rti_xh
+        .clone_from(&model.aux.alpha_rti_xh_old);
+    model.aux.alpha_rti.clear();
+    model
+        .aux
+        .alpha_rti
+        .extend(model.aux.alpha_rti_xh.iter().map(|&x| x.max(0.0)));
     model.mlt_vc.clone_from(&model.aux.mlt_vc_old);
     model.conv_vel.clone_from(&model.aux.mlt_vc_old);
     model.aux.okay_to_set_mlt_vc = false;

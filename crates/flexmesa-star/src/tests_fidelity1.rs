@@ -1443,6 +1443,48 @@ fn test_start_of_step_check_covers_structure_and_velocity_starts() {
     }
 }
 
+/// A retry restores the unclamped `alpha_RTI` row of `xh` from `xh_old`
+/// (`star/private/evolve_support.f90:69-71, 186-188`), and `alpha_RTI`
+/// follows as `max(0d0, xh)` (`hydro_vars.f90:343`): the failed try's values
+/// of both are discarded, and negative raw values come back unclamped.
+#[test]
+fn test_restore_from_old_restores_unclamped_alpha_rti_row() {
+    let mut model = build_solar_test_model(false);
+    model.controls.rti_flag = true;
+    model.layout = crate::controls::VarLayout::from_controls(
+        model.species,
+        &model.controls,
+    );
+    let nz = model.nz;
+    let raw: Vec<f64> = (0..nz)
+        .map(|k| {
+            if k % 3 == 0 {
+                -1.0e-3
+            } else {
+                1.0e-2 * f64::from(u32::try_from(k).expect("k"))
+            }
+        })
+        .collect();
+    model.aux.alpha_rti_xh.clone_from(&raw);
+    model.aux.alpha_rti = raw.iter().map(|&x| x.max(0.0)).collect();
+    model.pack_xh();
+    model.save_old_values();
+    // The failed try moved both the variable and its raw `xh` row.
+    model.aux.alpha_rti_xh.fill(0.5);
+    model.aux.alpha_rti.fill(0.5);
+    crate::evolve::restore_from_old(&mut model).expect("restore");
+    let ia = model.layout.i_alpha_rti.expect("i_alpha_RTI");
+    let nv = model.layout.nvar_hydro;
+    for k in 0..nz {
+        assert_eq!(model.aux.alpha_rti_xh[k].to_bits(), raw[k].to_bits());
+        assert_eq!(model.aux.alpha_rti[k].to_bits(), raw[k].max(0.0).to_bits());
+    }
+    model.pack_xh();
+    for k in 0..nz {
+        assert_eq!(model.xh[k * nv + ia].to_bits(), raw[k].to_bits());
+    }
+}
+
 /// A retry that restores a larger mesh gives the regained zones
 /// `alpha_mlt = mixing_length_alpha`, which the remesh's resize wrote over
 /// `max(prev_mesh_nz, nz)` (`star/private/alloc.f90:488, 980-984`), even when
@@ -1468,6 +1510,10 @@ fn test_restore_from_old_regained_zones_hold_mixing_length_alpha() {
     model.aux.et_rsp_old.clone_from(&snap.aux.et_rsp_old);
     model.aux.hp_face_old.clone_from(&snap.aux.hp_face_old);
     model.aux.alpha_rti_old.clone_from(&snap.aux.alpha_rti_old);
+    model
+        .aux
+        .alpha_rti_xh_old
+        .clone_from(&snap.aux.alpha_rti_xh_old);
     model.aux.mixing.okay_to_set_mixing_info = false;
     crate::evolve::restore_from_old(&mut model).expect("restore");
     assert_eq!(model.nz, nz);

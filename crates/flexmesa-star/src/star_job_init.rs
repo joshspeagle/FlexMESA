@@ -978,6 +978,12 @@ fn init_or_update_model_impl(
         if model.aux.alpha_rti_old.len() != model.nz {
             model.aux.alpha_rti_old.resize(model.nz, 0.0);
         }
+        if model.aux.alpha_rti_xh_old.len() != model.nz {
+            model
+                .aux
+                .alpha_rti_xh_old
+                .clone_from(&model.aux.alpha_rti_old);
+        }
     }
     model.layout = VarLayout::from_controls(model.species, &model.controls);
 

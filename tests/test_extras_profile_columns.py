@@ -326,7 +326,7 @@ def test_ms_op_mono_extras_run_live_through_the_adapter(
 
     Its `extras_controls` reads `op_mono_data_path` from the adapter's
     snapshot and stops the run when `a06.140` is missing, as upstream's
-    `ierr = -1` does (`1.4M_ms_op_mono/src/run_star_extras.f90:50-65`), and
+    `ierr = -1` does (`star/test_suite/1.4M_ms_op_mono/src/run_star_extras.f90:50-65`), and
     its `dlnkap_dlnd`/`dlnkap_dlnT` columns (`:164-189`) reach the profile.
     The synthetic case keeps OP mono off (default `high_logT_op_mono_full_off
     = -99`), so no OP data are read.

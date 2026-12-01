@@ -388,7 +388,7 @@ def test_wave3_ledger_counts_and_unported_audit() -> None:
         assert case_extras.classify_case_extras("astero", case_dir) == "ported"
 
     # `MsOpMonoStarExtras` is served: every custom routine of
-    # `1.4M_ms_op_mono/src/run_star_extras.f90` is declared (#286).
+    # `star/test_suite/1.4M_ms_op_mono/src/run_star_extras.f90` is declared (#286).
     op_dir = harness_runner.resolve_case_dir("star", "1.4M_ms_op_mono")
     op_handler = case_extras.resolve_case_extras("star", op_dir)
     assert isinstance(op_handler, star_extras.MsOpMonoStarExtras)

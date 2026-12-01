@@ -21,14 +21,14 @@
 //! error instead (`DECISIONS #43`), citing the deferred issue:
 //!
 //! - `kap_op` when $\log T \le 3.5$ or $\ge 8$ with a positive fraction
-//!   (`kap_support.f90:414`, read at `:451-466`): `#904`;
+//!   (`star/private/kap_support.f90:414`, read at `:451-466`): `#904`;
 //! - `kap_op` after `call_compute_kappa_mombarg` returns an `ierr` without
-//!   setting it (`kap_lib.f90:818-826, 843`, read at `kap_support.f90:458`):
+//!   setting it (`kap_lib.f90:818-826, 843`, read at `star/private/kap_support.f90:458`):
 //!   `#906`;
 //! - cell `k > 3000` in the per-cell cache (`kap_lib.f90:36-39, 807-830`):
 //!   `#905`; no `ii_min`/`jj_min` branch (`op_eval_mombarg.f90:713-731,
 //!   1009-1026`): `#903` (both raised in `flexmesa_kap`);
-//! - `kap_fracs` when the fraction is 1 (`kap_support.f90:451-456`,
+//! - `kap_fracs` when the fraction is 1 (`star/private/kap_support.f90:451-456`,
 //!   `micro.f90:569, 605-608`): stored as [`KAP_FRAC_UNSET_BITS`], and any
 //!   output column that reads them errors ([`check_kap_frac_column`],
 //!   `#907`).
@@ -489,7 +489,7 @@ pub fn blend_op_mono(
 fn mombarg_error(k: usize, e: &OpMonoError) -> StarError {
     match e {
         // DECISIONS #43, #906: `kap_op` is unset when `is_bad(kap_op)` reads
-        // it (kap_support.f90:458).
+        // it (star/private/kap_support.f90:458).
         OpMonoError::Ierr(ierr, msg) => StarError::InvalidInput(format!(
             "get_kap at cell {k}: call_compute_kappa_mombarg returned ierr = \
              {ierr} without setting kap ({msg}); get_kap then reads kap_op \

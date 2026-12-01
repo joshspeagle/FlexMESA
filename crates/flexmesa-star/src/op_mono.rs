@@ -694,15 +694,15 @@ fn prepare_mombarg_grid(model: &StarModel) -> Result<(), StarError> {
             c,
             "the kappa grid setup (star/private/micro.f90:136-141)",
         )?;
-        eprintln!(" Computing kappa grid for initial mixture.");
+        println!(" Computing kappa grid for initial mixture.");
         mombarg_state()
             .call_compute_kappa_grid_mombarg(&grid, &fk)
             .map_err(|e| grid_error(&e))?;
         st.fk_pcg_old = fk;
         st.initialize_kap_grid = false;
     } else if delta > 1.0e-4 {
-        eprintln!(" Computing kappa grid for core mixture.");
-        eprintln!("   {delta:.16E}");
+        println!(" Computing kappa grid for core mixture.");
+        println!("   {delta:.16E}");
         let grid = loaded_master_grid().ok_or_else(|| {
             StarError::InvalidInput(String::from(
                 "Mombarg kappa grid recompute (star/private/micro.f90:142-148) \

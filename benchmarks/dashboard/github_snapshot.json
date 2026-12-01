@@ -343,13 +343,7 @@
       ]
     }
   ],
-  "open_pull_requests": [
-    {
-      "number": 926,
-      "title": "Rebaseline from the nightly campaign on 21c80a74: 7 gaps now pass (89 -> 96)",
-      "draft": false
-    }
-  ],
+  "open_pull_requests": [],
   "deferred_169": [
     {
       "number": 175,

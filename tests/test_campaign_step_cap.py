@@ -216,20 +216,20 @@ def _overrun(
 def test_step_overrun_of_a_terminated_out_of_tolerance_row_is_a_prefix() -> (
     None
 ):
-    """The 20M_z2m2_high_rotation shape: no regression at the cap.
+    """The make_pre_ccsn_13bvn shape: no regression at the cap.
 
-    Its baseline row reached upstream's termination after 5001 steps but is
-    outside the manifest tolerances; a run stopped at the cap (4203) with
+    Its baseline row reached upstream's termination after 515 steps but is
+    outside the manifest tolerances; a run stopped at the cap (620) with
     the same first divergence reproduces a prefix of it (DECISIONS #90).
     """
     _, _, base = case_report.build_manifest_inventory_records()
-    row = next(b for b in base if b.case == "20M_z2m2_high_rotation")
-    assert row.termination_matches and row.steps == 5001
+    row = next(b for b in base if b.case == "make_pre_ccsn_13bvn")
+    assert row.termination_matches and row.steps == 515
     assert not row.is_within_tolerances
     cap = stage_steps.step_cap(
         stage_steps.load_mesa_case_steps()[(row.suite, row.case)], 1.5
     )
-    assert cap == 4203
+    assert cap == 620
     rec = _overrun(row, cap)
     assert baseline_regression.find_baseline_regressions([rec], base) == []
 

@@ -53,8 +53,9 @@ on:
         default: ""
       max_rss_gb:
         description: >-
-          Per-case RSS memory budget in GiB; a case whose manifest max_rss_gb
-          is higher runs with that instead
+          Per-case RSS memory budget in GiB; the runs pass
+          --case-rss-ceilings, so a case whose manifest max_rss_gb is higher
+          runs with that instead
         required: false
         type: string
         default: "5.5"
@@ -226,6 +227,7 @@ jobs:
                 --jobs 1 \
                 --timeout-sec "$TIMEOUT_SEC" \
                 --max-rss-gb "$MAX_RSS_GB" \
+                --case-rss-ceilings \
                 --work-dir "$OUT_DIR/logs" \
                 --markdown-out "$OUT_DIR/case_table.md" \
                 --json-out "$OUT_DIR/case_table.json" \
@@ -237,6 +239,7 @@ jobs:
                 --numerics-mode strict \
                 --timeout-sec "$TIMEOUT_SEC" \
                 --max-rss-gb "$MAX_RSS_GB" \
+                --case-rss-ceilings \
                 > "$LOG" 2>&1 || STATUS=$?
               ;;
             compare)
@@ -260,6 +263,7 @@ jobs:
                   $WINDOW_ARGS \
                   --timeout-sec "$TIMEOUT_SEC" \
                   --max-rss-gb "$MAX_RSS_GB" \
+                  --case-rss-ceilings \
                   --compare "$DUMP" \
                   > "$LOG" 2>&1 || STATUS=$?
               fi

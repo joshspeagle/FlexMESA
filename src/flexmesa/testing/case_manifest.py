@@ -176,9 +176,9 @@ class CaseManifestEntry:
             environment variable; empty for a case that needs only the
             default bundles.
         max_rss_gb: Resident-memory ceiling (``GB``) the case needs when it
-            is above a run's ``--max-rss-gb``. Such a case runs with that
-            ceiling and with no other case at the same time. ``None`` keeps
-            the run's ceiling.
+            is above a run's ``--max-rss-gb``. Under ``--case-rss-ceilings``
+            such a case runs with that ceiling and with no other case at the
+            same time; otherwise, and when ``None``, it keeps the run's.
     """
 
     suite: SuiteName

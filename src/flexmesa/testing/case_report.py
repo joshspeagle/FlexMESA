@@ -236,6 +236,8 @@ def record_to_dict(rec: harness_runner.CaseHarnessRecord) -> dict[str, Any]:
         out["step_count_differs"] = rec.step_count_differs
     if rec.photo_restart is not None:
         out["photo_restart"] = rec.photo_restart.to_dict()
+    if rec.max_rss_gb is not None:
+        out["max_rss_gb"] = rec.max_rss_gb
     if rec.stage_counters:
         # FlexMESA's per-stage counters beside MESA's testhub.yml block.
         out["stage_counters"] = [
@@ -310,10 +312,13 @@ def build_deterministic_baseline_payload(
 
     Returns:
         JSON-serializable dictionary with ``wall_time_sec`` and ``peak_rss_gb``
-        normalized to ``0.0`` for deterministic git diffs.
+        normalized to ``0.0``, and ``max_rss_gb`` omitted, for deterministic
+        git diffs.
     """
     normalized = [
-        dataclasses.replace(r, wall_time_sec=0.0, peak_rss_gb=0.0)
+        dataclasses.replace(
+            r, wall_time_sec=0.0, peak_rss_gb=0.0, max_rss_gb=None
+        )
         for r in records
     ]
     return build_report_payload(

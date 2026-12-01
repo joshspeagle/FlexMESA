@@ -217,6 +217,9 @@ class CaseHarnessRecord:
     artifact_comparison: artifact_compare.ArtifactComparison | None = None
     stage_counters: tuple[testhub_counters.StageCounters, ...] = ()
     photo_restart: photo_restart.RestartCheck | None = None
+    # Effective resident-memory ceiling (GB) the case ran with; None when
+    # unknown (a record rebuilt from a report or a normalized baseline).
+    max_rss_gb: float | None = None
 
     @property
     def stage_counter_pairs(

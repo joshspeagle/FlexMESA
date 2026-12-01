@@ -127,8 +127,9 @@ jobs:
           # reported as 'no reference yet'; a case with a reference but no
           # MESA step count gets --timeout-sec seconds. The shards are
           # packed by MESA wall time, a case over one hour on a shard of its
-          # own (smoke cases by their smoke limit). A case whose manifest
-          # max_rss_gb exceeds MAX_RSS runs alone with that ceiling. No
+          # own (smoke cases by their smoke limit). With
+          # --case-rss-ceilings a case whose manifest max_rss_gb exceeds
+          # MAX_RSS runs alone with that ceiling (the runner has 16 GB). No
           # --gate here: the merge job gates the whole campaign.
           ELAPSED=$(( $(date +%s) - JOB_START ))
           DEADLINE=$(( 330 * 60 - ELAPSED - 15 * 60 ))
@@ -139,6 +140,7 @@ jobs:
             --jobs "$JOBS" \
             --deadline-sec "$DEADLINE" \
             --max-rss-gb "$MAX_RSS" \
+            --case-rss-ceilings \
             --work-dir "$OUT_DIR/logs" \
             --json-out "$OUT_DIR/shard_${{ matrix.shard }}.json"
 

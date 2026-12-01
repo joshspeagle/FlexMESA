@@ -221,6 +221,14 @@ def _build_trace_parser() -> argparse.ArgumentParser:
         help="Optional resident-memory ceiling in GB.",
     )
     parser.add_argument(
+        "--case-rss-ceilings",
+        action="store_true",
+        help=(
+            "Raise --max-rss-gb to the case's manifest max_rss_gb when that "
+            "is higher (for hosts with the memory, such as CI runners)."
+        ),
+    )
+    parser.add_argument(
         "--compare",
         default=None,
         metavar="MESA_STEPDUMP",
@@ -380,12 +388,15 @@ def trace_main(argv: list[str] | None = None) -> int:
     )
     # Without --extras-factory, run the case with its manifest extras, as the
     # harness does, so a traced run matches the campaign run of the case.
-    # Its memory ceiling is raised to the manifest's max_rss_gb the same way.
+    # Under --case-rss-ceilings its memory ceiling is raised to the
+    # manifest's max_rss_gb the same way.
     entry = case_manifest.load_case_manifest().by_key().get((ns.suite, ns.case))
     extras_factory = ns.extras_factory
     if extras_factory is None and entry is not None and entry.extras_factory:
         extras_factory = entry.extras_factory
-    max_rss_gb = ns.max_rss_gb if entry is None else _case_rss_cap(ns, entry)
+    max_rss_gb = (
+        ns.max_rss_gb if entry is None else _report_raised_ceiling(ns, entry)
+    )
     outcome = harness_runner.run_traced_case(
         ns.suite,
         case_dir,
@@ -758,10 +769,15 @@ def _build_harness_parser() -> argparse.ArgumentParser:
         "--max-rss-gb",
         type=float,
         default=6.0,
+        help="Resident-memory ceiling (GB) of each case.",
+    )
+    p_run.add_argument(
+        "--case-rss-ceilings",
+        action="store_true",
         help=(
-            "Resident-memory ceiling (GB) of each case. A case whose "
-            "manifest max_rss_gb is higher runs with that ceiling and with "
-            "no other case at the same time."
+            "Run a case whose manifest max_rss_gb is above --max-rss-gb "
+            "with that ceiling and with no other case at the same time. "
+            "Off by default, so a local memory budget holds."
         ),
     )
     p_run.add_argument(
@@ -1352,14 +1368,34 @@ def _case_rss_cap(
 ) -> float | None:
     """Return the resident-memory ceiling (``GB``) of one case.
 
-    A case whose manifest ``max_rss_gb`` is above the run's ``--max-rss-gb``
-    gets its own ceiling; every other case keeps the run's. A run without a
+    Under ``--case-rss-ceilings`` a case whose manifest ``max_rss_gb`` is
+    above the run's ``--max-rss-gb`` gets its own ceiling. Every other case,
+    and every case without the flag, keeps the run's. A run without a
     ceiling stays without one.
     """
     run_cap: float | None = ns.max_rss_gb
-    if run_cap is None or entry.max_rss_gb is None:
+    if (
+        run_cap is None
+        or entry.max_rss_gb is None
+        or not getattr(ns, "case_rss_ceilings", False)
+    ):
         return run_cap
     return max(run_cap, entry.max_rss_gb)
+
+
+def _report_raised_ceiling(
+    ns: argparse.Namespace, entry: case_manifest.CaseManifestEntry
+) -> float | None:
+    """Return :func:`_case_rss_cap`, saying on stderr when it is raised."""
+    cap = _case_rss_cap(ns, entry)
+    if cap is not None and cap != ns.max_rss_gb:
+        print(
+            f"[harness] {entry.suite}/{entry.case}: memory ceiling raised to "
+            f"{cap:g} GB by its manifest max_rss_gb (--case-rss-ceilings)",
+            file=sys.stderr,
+            flush=True,
+        )
+    return cap
 
 
 def _runs_alone(
@@ -1367,11 +1403,12 @@ def _runs_alone(
 ) -> bool:
     """Return whether a case runs with no other case at the same time.
 
-    That is a case whose manifest ``max_rss_gb`` is above the run's
-    ``--max-rss-gb`` (or that declares one when the run has none): two such
-    cases, or one beside the others, could exhaust the host's memory.
+    That is, under ``--case-rss-ceilings``, a case whose manifest
+    ``max_rss_gb`` is above the run's ``--max-rss-gb`` (or that declares one
+    when the run has none): two such cases, or one beside the others, could
+    exhaust the host's memory.
     """
-    if entry.max_rss_gb is None:
+    if entry.max_rss_gb is None or not getattr(ns, "case_rss_ceilings", False):
         return False
     return ns.max_rss_gb is None or entry.max_rss_gb > ns.max_rss_gb
 
@@ -1399,7 +1436,8 @@ def _run_selected_entries(
     def run(
         entry: case_manifest.CaseManifestEntry,
     ) -> harness_runner.CaseHarnessRecord:
-        return _execute_one_entry(
+        cap = _report_raised_ceiling(ns, entry)
+        rec = _execute_one_entry(
             entry,
             gaps,
             work_root,
@@ -1409,7 +1447,7 @@ def _run_selected_entries(
             bool(ns.allow_unsupported_controls),
             ns.extras_factory,
             _case_timeout(ns, entry),
-            _case_rss_cap(ns, entry),
+            cap,
             base_dir,
             _monitor_factory(ns, entry),
             ns.early_stop_interval_sec,
@@ -1417,6 +1455,7 @@ def _run_selected_entries(
             _step_cap(ns, entry),
             deadline,
         )
+        return dataclasses.replace(rec, max_rss_gb=cap)
 
     done: dict[int, harness_runner.CaseHarnessRecord] = {}
 

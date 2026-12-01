@@ -16,6 +16,7 @@ import contextlib
 import dataclasses
 import io
 import pathlib
+import re
 import threading
 import time
 from typing import Any
@@ -23,8 +24,14 @@ from typing import Any
 import pytest
 
 from flexmesa.data import fetch
-from flexmesa.testing import case_manifest, harness_runner, trace_cli
+from flexmesa.testing import (
+    case_manifest,
+    case_report,
+    harness_runner,
+    trace_cli,
+)
 
+REPO = pathlib.Path(__file__).resolve().parents[1]
 OP4STARS = "op_mono_op4stars"
 MASTER_GRID = "op_mono_master_grid"
 OP_MONO = ("star", "1.4M_ms_op_mono")
@@ -151,14 +158,38 @@ def test_case_ceiling_is_the_larger_and_a_raised_case_runs_alone(
     expected: float | None,
     alone: bool,
 ) -> None:
-    """A manifest ceiling above the run's replaces it and isolates the case."""
+    """Under the flag a higher manifest ceiling applies and isolates a case."""
     entry = dataclasses.replace(manifest.by_key()[OP_MONO], max_rss_gb=case_cap)
-    ns = argparse.Namespace(max_rss_gb=run_cap)
+    ns = argparse.Namespace(max_rss_gb=run_cap, case_rss_ceilings=True)
     assert trace_cli._case_rss_cap(ns, entry) == expected
     assert trace_cli._runs_alone(ns, entry) is alone
 
 
-def _run_namespace(jobs: int) -> argparse.Namespace:
+@pytest.mark.parametrize("run_cap", [5.5, None])
+def test_manifest_ceiling_is_ignored_without_the_flag(
+    manifest: case_manifest.HarnessManifest, run_cap: float | None
+) -> None:
+    """Without --case-rss-ceilings a case keeps the run's ceiling."""
+    entry = manifest.by_key()[LEVITATION]
+    ns = argparse.Namespace(max_rss_gb=run_cap, case_rss_ceilings=False)
+    assert trace_cli._case_rss_cap(ns, entry) == run_cap
+    assert not trace_cli._runs_alone(ns, entry)
+
+
+@pytest.mark.parametrize("flag", ["--case-rss-ceilings", None])
+def test_harness_and_trace_parsers_default_the_flag_off(
+    flag: str | None,
+) -> None:
+    """Both commands accept the flag, and it is off unless given."""
+    extra = [flag] if flag else []
+    run_ns = trace_cli._build_harness_parser().parse_args(["run", *extra])
+    trace_ns = trace_cli._build_trace_parser().parse_args(
+        ["star", "x", "--out", "o", *extra]
+    )
+    assert run_ns.case_rss_ceilings is trace_ns.case_rss_ceilings is bool(flag)
+
+
+def _run_namespace(jobs: int, ceilings: bool = True) -> argparse.Namespace:
     return argparse.Namespace(
         jobs=jobs,
         deadline_sec=None,
@@ -169,6 +200,7 @@ def _run_namespace(jobs: int) -> argparse.Namespace:
         extras_factory=None,
         timeout_sec=600.0,
         max_rss_gb=5.5,
+        case_rss_ceilings=ceilings,
         early_stop_interval_sec=1.0,
         enforce_step_counts=True,
         step_cap_factor=None,
@@ -181,49 +213,109 @@ def _run_namespace(jobs: int) -> argparse.Namespace:
     )
 
 
+def _run_with_intervals(
+    manifest: case_manifest.HarnessManifest,
+    tmp_path: pathlib.Path,
+    monkeypatch: pytest.MonkeyPatch,
+    ns: argparse.Namespace,
+) -> tuple[
+    list[case_manifest.CaseManifestEntry],
+    list[harness_runner.CaseHarnessRecord],
+    dict[tuple[str, str], tuple[float, float]],
+    dict[tuple[str, str], float | None],
+]:
+    """Run eight cases (two OP cases among them) with a stubbed executor.
+
+    Returns the selection, the records, each case's ``(start, end)``
+    monotonic interval and the ceiling each case was given.
+    """
+    by_key = manifest.by_key()
+    others = [e for e in manifest.cases if e.max_rss_gb is None][:6]
+    selected = [others[0], by_key[OP_MONO], *others[1:3], by_key[LEVITATION]]
+    selected += others[3:]
+    lock = threading.Lock()
+    spans: dict[tuple[str, str], tuple[float, float]] = {}
+    caps: dict[tuple[str, str], float | None] = {}
+
+    def fake_execute(
+        entry: case_manifest.CaseManifestEntry, *args: Any
+    ) -> harness_runner.CaseHarnessRecord:
+        start = time.monotonic()
+        time.sleep(0.03)
+        end = time.monotonic()
+        with lock:
+            spans[entry.key] = (start, end)
+            caps[entry.key] = args[8]
+        return harness_runner.evaluate_case_record(entry, {}, None)
+
+    monkeypatch.setattr(trace_cli, "_execute_one_entry", fake_execute)
+    records = trace_cli._run_selected_entries(selected, {}, tmp_path, ns, None)
+    return selected, records, spans, caps
+
+
+def _overlap(a: tuple[float, float], b: tuple[float, float]) -> bool:
+    return a[0] < b[1] and b[0] < a[1]
+
+
 @pytest.mark.parametrize("jobs", [1, 2, 3])
 def test_raised_ceiling_case_never_overlaps_another_case(
     manifest: case_manifest.HarnessManifest,
     tmp_path: pathlib.Path,
     monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
     jobs: int,
 ) -> None:
-    """The OP mono cases run alone at 12 GB; the rest share workers at 5.5."""
-    by_key = manifest.by_key()
-    others = [e for e in manifest.cases if e.max_rss_gb is None][:5]
-    selected = [others[0], by_key[OP_MONO], *others[1:3], by_key[LEVITATION]]
-    selected += others[3:]
-    lock = threading.Lock()
-    running: set[tuple[str, str]] = set()
-    overlaps: list[tuple[tuple[str, str], frozenset[tuple[str, str]]]] = []
-    caps: dict[tuple[str, str], float | None] = {}
-    peak = [0]
-
-    def fake_execute(
-        entry: case_manifest.CaseManifestEntry, *args: Any
-    ) -> harness_runner.CaseHarnessRecord:
-        with lock:
-            running.add(entry.key)
-            peak[0] = max(peak[0], len(running))
-            caps[entry.key] = args[8]
-        time.sleep(0.02)
-        with lock:
-            overlaps.append((entry.key, frozenset(running)))
-            running.discard(entry.key)
-        return harness_runner.evaluate_case_record(entry, {}, None)
-
-    monkeypatch.setattr(trace_cli, "_execute_one_entry", fake_execute)
-    records = trace_cli._run_selected_entries(
-        selected, {}, tmp_path, _run_namespace(jobs), None
+    """The OP cases run alone at 12 GB; the rest share workers at 5.5."""
+    selected, records, spans, caps = _run_with_intervals(
+        manifest, tmp_path, monkeypatch, _run_namespace(jobs)
     )
     assert [r.case for r in records] == [e.case for e in selected]
-    for key, seen in overlaps:
-        if key in (OP_MONO, LEVITATION):
-            assert seen == {key}
+    for op in (OP_MONO, LEVITATION):
+        for key, span in spans.items():
+            if key != op:
+                assert not _overlap(spans[op], span), (op, key)
+    rest = [k for k in spans if k not in (OP_MONO, LEVITATION)]
     assert caps[OP_MONO] == caps[LEVITATION] == 12.0
-    assert all(caps[e.key] == 5.5 for e in others)
-    if jobs > 1:
-        assert peak[0] > 1  # the other cases still share the workers
+    assert all(caps[k] == 5.5 for k in rest)
+    if jobs > 1:  # the other cases still share the workers
+        assert any(
+            _overlap(spans[a], spans[b]) for a in rest for b in rest if a < b
+        )
+    by_case = {(r.suite, r.case): r for r in records}
+    assert by_case[OP_MONO].max_rss_gb == 12.0
+    assert by_case[rest[0]].max_rss_gb == 5.5
+    row = case_report.record_to_dict(by_case[LEVITATION])
+    assert row["max_rss_gb"] == 12.0
+    err = capsys.readouterr().err
+    assert "star/1.4M_ms_op_mono: memory ceiling raised to 12 GB" in err
+    assert "star/radiative_levitation: memory ceiling raised to 12 GB" in err
+
+
+def test_without_the_flag_op_cases_share_workers_at_the_run_ceiling(
+    manifest: case_manifest.HarnessManifest,
+    tmp_path: pathlib.Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """The local budget holds: every case gets 5.5 GB and none is isolated."""
+    _, records, _, caps = _run_with_intervals(
+        manifest, tmp_path, monkeypatch, _run_namespace(2, ceilings=False)
+    )
+    assert set(caps.values()) == {5.5}
+    assert {r.max_rss_gb for r in records} == {5.5}
+    assert "memory ceiling raised" not in capsys.readouterr().err
+
+
+def test_normalized_baseline_omits_the_case_ceiling(
+    manifest: case_manifest.HarnessManifest,
+) -> None:
+    """The committed baseline stays free of run-dependent ceilings."""
+    entry = manifest.by_key()[OP_MONO]
+    rec = dataclasses.replace(
+        harness_runner.evaluate_case_record(entry, {}, None), max_rss_gb=12.0
+    )
+    payload = case_report.build_deterministic_baseline_payload(manifest, [rec])
+    assert all("max_rss_gb" not in row for row in payload["cases"])
 
 
 # --- bundle listing --------------------------------------------------------
@@ -260,3 +352,60 @@ def test_list_bundles_follows_the_campaign_shard_plan(
         assert names == sorted({n for e in part for n in e.data_bundles})
         union.update(names)
     assert union == {OP4STARS, MASTER_GRID}
+
+
+# --- campaign shard workflow ----------------------------------------------
+
+#: Options of ``flexmesa harness run`` that change which cases a shard runs.
+PACKING_FLAGS = (
+    "--preset",
+    "--cases",
+    "--shard",
+    "--step-cap-factor",
+    "--no-reference-timeout-sec",
+    "--timeout-sec",
+    "--case-budgets",
+)
+
+
+def _workflow_steps(text: str) -> list[str]:
+    """Split a workflow's text into its steps, dropping comment lines."""
+    parts = re.split(r"\n(?=      - name: )", text)
+    return [
+        "\n".join(
+            ln for ln in part.splitlines() if not ln.lstrip().startswith("#")
+        )
+        for part in parts[1:]
+    ]
+
+
+def test_campaign_shard_lists_bundles_with_the_run_selection() -> None:
+    """The bundle listing and the run read one HARNESS_SELECT, so they agree.
+
+    The workflow is read as text (the project carries no YAML parser): the
+    job's folded ``HARNESS_SELECT`` block holds every packing flag, the
+    fetch step passes it whole, and the run step adds none of its own.
+    """
+    path = REPO / ".github" / "workflows" / "campaign-shard.yml"
+    text = path.read_text(encoding="utf-8")
+    block = re.search(r"\n      HARNESS_SELECT: >-\n((?:        .*\n)+)", text)
+    assert block is not None
+    select = block.group(1).split()
+    for flag in ("--preset", "--shard", "--step-cap-factor", "--timeout-sec"):
+        assert flag in select
+    assert "--no-reference-timeout-sec" in select
+    steps = _workflow_steps(text)
+    fetch_steps = [s for s in steps if "fetch-case-bundles" in s]
+    assert len(fetch_steps) == 1
+    assert re.search(
+        r"^ +harness-args: \$\{\{ env\.HARNESS_SELECT \}\}$",
+        fetch_steps[0],
+        re.MULTILINE,
+    )
+    run_steps = [s for s in steps if "flexmesa harness run" in s]
+    assert len(run_steps) == 1
+    assert "$HARNESS_SELECT" in run_steps[0]
+    for step in (fetch_steps[0], run_steps[0]):
+        words = set(step.split())
+        assert not words & set(PACKING_FLAGS), step
+    assert "--case-rss-ceilings" in run_steps[0].split()

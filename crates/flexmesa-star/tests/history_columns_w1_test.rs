@@ -15,7 +15,7 @@
 use std::fs;
 
 use flexmesa_const::{
-    MixingType, FOUR_PI, LN10, L_SUN, M_SUN, PI, R_SUN, SECYER,
+    MixingType, AVO, FOUR_PI, KERG, LN10, L_SUN, M_SUN, PI, R_SUN, SECYER,
 };
 use flexmesa_star::report_utils::{
     eval_shock_info, eval_surface_w_div_w_kep, gravity_darkening_l_coeff,
@@ -368,7 +368,12 @@ fn test_shock_columns_outward_inward_glitch_and_absent() {
     assert_eq!(as_float(&row_out[6].1), model.lnd[k_s] / LN10);
     assert_eq!(as_float(&row_out[7].1), model.ln_peos[k_s] / LN10);
     assert_eq!(as_float(&row_out[8].1), model.gamma1[k_s]);
-    assert_eq!(as_float(&row_out[9].1), model.entropy[k_s]);
+    // `shock_entropy = s% entropy(k)` read after `report.f90:278` sets
+    // `s% entropy(k) = exp(s% lnS(k))/(avo*kerg)`.
+    assert_eq!(
+        as_float(&row_out[9].1),
+        flexmesa_math::exp(model.ln_s[k_s]) / (AVO * KERG)
+    );
     assert_eq!(as_float(&row_out[10].1), model.tau[k_s]);
     assert_eq!(as_int(&row_out[11].1), (k_s + 1) as i64);
     assert_eq!(as_float(&row_out[12].1), 0.0);

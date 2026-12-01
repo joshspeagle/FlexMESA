@@ -18,7 +18,7 @@ use std::sync::OnceLock;
 
 use flexmesa_chem::{NuclideCatalog, NUM_CATEGORIES};
 use flexmesa_const::{
-    MixingType, AMU, CLIGHT, CRAD, FOUR_PI, KERG, LN10, L_SUN, M_SUN, PI,
+    MixingType, AMU, AVO, CLIGHT, CRAD, FOUR_PI, KERG, LN10, L_SUN, M_SUN, PI,
     R_SUN, SECYER,
 };
 use flexmesa_interp2d::{
@@ -1967,7 +1967,11 @@ pub fn eval_shock_info(model: &StarModel) -> ShockInfo {
         lg_rho: model.lnd[k_shock] / LN10,
         lg_p: model.ln_peos[k_shock] / LN10,
         gamma1: model.gamma1[k_shock],
-        entropy: model.entropy[k_shock],
+        // `shock_entropy = s% entropy(k)` (`star/private/star_utils.f90:1482`)
+        // after `do_report` has set `s% entropy(k) =
+        // exp(s% lnS(k))/(avo*kerg)` (`star/private/report.f90:278`, before
+        // `get_shock_info` at `:907`): entropy per baryon in units of `kerg`.
+        entropy: flexmesa_math::exp(model.ln_s[k_shock]) / (AVO * KERG),
         tau: model.tau[k_shock],
         k_1based: k_shock + 1,
     }

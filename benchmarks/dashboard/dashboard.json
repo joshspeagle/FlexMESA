@@ -2148,8 +2148,8 @@
     ],
     "open_pull_requests": [
       {
-        "number": 940,
-        "title": "star, py: set_u_flag, mid-run star_read_controls, other_before_struct_burn_mix, extras ops (ppisn P2, DECISIONS #101)",
+        "number": 946,
+        "title": "star: alpha_RTI equation and RTI paths as upstream; ccsn_IIp stage 4 bit-identical (#743, #880)",
         "draft": false
       }
     ],
@@ -3232,6 +3232,14 @@
         "state": "open",
         "kind": "upstream-bug",
         "parity_pending": true,
+        "needs_confirmation": false
+      },
+      {
+        "number": 945,
+        "title": "[Deferred bug] RTI_check_after_converge accepts the step after set_lnT_for_energy fails, leaving the cell half-updated",
+        "state": "open",
+        "kind": "upstream-bug",
+        "parity_pending": false,
         "needs_confirmation": false
       }
     ]
@@ -5576,6 +5584,19 @@
       "closed_140": "36",
       "total_140": "69",
       "deferred_169": "135"
+    },
+    {
+      "date_utc": "2026-12-01",
+      "commit": "f6a64bae",
+      "event": "main merge",
+      "engine_ported_pct": "31.1",
+      "all_verified_pct": "1.1",
+      "cases_passing": "96",
+      "rust_cov_pct": "82.8",
+      "python_cov_pct": "88.3",
+      "closed_140": "36",
+      "total_140": "69",
+      "deferred_169": "136"
     }
   ]
 }

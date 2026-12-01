@@ -484,6 +484,14 @@ pub struct StarModel {
     /// Auxiliary start-of-step thermodynamic arrays, heating channels,
     /// rotational factors, RTI profiles, and EOS composition partials (`aux`).
     pub aux: HydroAuxState,
+    /// The `&controls` namelist variables as the last read left them: every
+    /// assignment of the run's inlists, then of each mid-run
+    /// [`crate::read_controls::star_read_controls`]. Upstream keeps these
+    /// in the `ctrls_io` module variables, which persist between reads
+    /// (`star/private/ctrls_io.f90:600-711`). `None` for a model not built
+    /// from an inlist. Not part of a saved model or photo.
+    #[serde(skip)]
+    pub controls_namelist: Option<crate::read_controls::ControlsNamelist>,
 }
 
 impl StarModel {
@@ -714,6 +722,7 @@ impl StarModel {
             ln_peos_surf_ad: StarAdOrder1::ZERO,
             ln_t_surf_ad: StarAdOrder1::ZERO,
             aux: HydroAuxState::new(nz, species),
+            controls_namelist: None,
         };
         // `allocate_star_info_arrays` sets
         // `s% alpha_mlt(1:nz) = s% mixing_length_alpha`
@@ -1059,6 +1068,143 @@ impl StarModel {
         self.controls.v_flag = v_flag;
         self.layout = new_layout;
         // `set_var_info` sets `s% need_to_setvars = .true.` (`alloc.f90:2435`).
+        self.aux.need_to_setvars = true;
+        Ok(())
+    }
+
+    /// Toggles `controls.u_flag` by inserting or deleting the cell velocity
+    /// column `i_u` in `xh` and `xh_start` (`star_set_u_flag`,
+    /// `star/public/star_lib.f90:883-889`; `set_u_flag`,
+    /// `star/private/set_flags.f90:122-219`), updates `layout`, and sets
+    /// `aux.need_to_setvars = true` (`set_var_info`, `alloc.f90:2435`).
+    ///
+    /// Turning `u_flag` on inserts a zero column at `i_u`, which upstream's
+    /// `set_var_info` places right after `i_v` when `v_flag` is also set
+    /// (`alloc.f90:2301-2437`). With `v_flag` set, the cell velocities
+    /// come from the face velocities, `u(k) = (v(k) + v(k+1))/2` and
+    /// `u(nz) = (v(nz) + v_center)/2` (`set_flags.f90:165-171`), and then
+    /// `set_v_flag(.false.)` removes the `v` column (`:184-186`, `:51-55`),
+    /// leaving `v` and `v_start` untouched and zeroing `v_old` as
+    /// [`Self::set_v_flag`] does. Without `v_flag` the column stays zero
+    /// (`:172-176`). Upstream writes only `xh(i_u, :)` and relies on a later
+    /// `unpack_xh`; as in [`Self::set_v_flag`], `self.u` is set to the same
+    /// values here and `u_start` is zeroed to match `insert(s% xh_start)`.
+    /// `u_face_ad` and `P_face_ad` are filled with zeros (`:178-179`).
+    ///
+    /// Turning `u_flag` off deletes the `i_u` column and leaves `u` and
+    /// `u_start` untouched (`:146-150`). In both directions `u_old` is
+    /// zeroed when `generations > 1 && dq_old.len() == nz`, the `StarModel`
+    /// equivalent of `del`/`insert(s% xh_old)` (`:149`, `:177`).
+    ///
+    /// # Errors
+    /// Returns [`StarError::InvalidInput`] without modifying `self` when
+    /// `xh`, `xh_start`, or the cell-velocity buffers do not match
+    /// `nz` / `layout.nvar_hydro`, or when `layout.i_u` / `layout.i_v` is
+    /// inconsistent with `controls`.
+    pub fn set_u_flag(&mut self, u_flag: bool) -> Result<(), StarError> {
+        if self.controls.u_flag == u_flag {
+            return Ok(());
+        }
+        let nz = self.nz;
+        let old_nvar = self.layout.nvar_hydro;
+        let update_old = self.generations > 1 && self.dq_old.len() == nz;
+        if self.xh.len() != nz * old_nvar
+            || self.xh_start.len() != nz * old_nvar
+        {
+            return Err(StarError::InvalidInput(format!(
+                "set_u_flag: xh/xh_start lengths ({}, {}) != nz ({nz}) * \
+                 nvar_hydro ({old_nvar})",
+                self.xh.len(),
+                self.xh_start.len(),
+            )));
+        }
+        if self.u.len() != nz
+            || self.u_start.len() != nz
+            || (update_old && self.u_old.len() != nz)
+        {
+            return Err(StarError::InvalidInput(format!(
+                "set_u_flag: u-velocity vector lengths (u={}, u_start={}, \
+                 u_old={}) must match nz ({nz})",
+                self.u.len(),
+                self.u_start.len(),
+                self.u_old.len(),
+            )));
+        }
+        let v_flag = self.controls.v_flag;
+        if u_flag {
+            if v_flag
+                && (self.layout.i_v.is_none()
+                    || self.v.len() != nz
+                    || (update_old && self.v_old.len() != nz))
+            {
+                return Err(StarError::InvalidInput(String::from(
+                    "set_u_flag(true): v_flag is set but layout.i_v or the \
+                     v buffers do not match",
+                )));
+            }
+            // `set_var_info` with both flags set: `i_u` follows `i_v`, or
+            // `i_lum` without `v_flag`.
+            let i_u = self.layout.i_v.map_or(self.layout.i_lum + 1, |i| i + 1);
+            let mid_nvar = old_nvar + 1;
+            let mut xh = shift_insert_hydro_col(&self.xh, nz, old_nvar, i_u);
+            let mut xh_start =
+                shift_insert_hydro_col(&self.xh_start, nz, old_nvar, i_u);
+            if let (true, Some(i_v)) = (v_flag, self.layout.i_v) {
+                for k in 0..nz {
+                    let v_p1 = if k + 1 < nz {
+                        xh[(k + 1) * mid_nvar + i_v]
+                    } else {
+                        self.v_center
+                    };
+                    xh[k * mid_nvar + i_u] =
+                        0.5 * (xh[k * mid_nvar + i_v] + v_p1);
+                }
+            }
+            for k in 0..nz {
+                self.u[k] = xh[k * mid_nvar + i_u];
+            }
+            self.u_start.fill(0.0);
+            if update_old {
+                self.u_old.fill(0.0);
+            }
+            self.aux.u_face_ad.clear();
+            self.aux.u_face_ad.resize(nz, StarAdOrder1::ZERO);
+            self.aux.p_face_ad.clear();
+            self.aux.p_face_ad.resize(nz, StarAdOrder1::ZERO);
+            if let (true, Some(i_v)) = (v_flag, self.layout.i_v) {
+                // `set_v_flag(id, .false., ierr)` (`set_flags.f90:184-186`):
+                // `del` the `v` column of `xh`, `xh_start` and `xh_old`.
+                xh = shift_del_hydro_col(&xh, nz, mid_nvar, i_v);
+                xh_start = shift_del_hydro_col(&xh_start, nz, mid_nvar, i_v);
+                if update_old {
+                    self.v_old.fill(0.0);
+                }
+                self.controls.v_flag = false;
+            }
+            self.xh = xh;
+            self.xh_start = xh_start;
+        } else {
+            let i_u = self.layout.i_u.ok_or_else(|| {
+                StarError::InvalidInput(String::from(
+                    "set_u_flag(false): u_flag is set but layout.i_u is None",
+                ))
+            })?;
+            self.xh = shift_del_hydro_col(&self.xh, nz, old_nvar, i_u);
+            self.xh_start =
+                shift_del_hydro_col(&self.xh_start, nz, old_nvar, i_u);
+            if update_old {
+                self.u_old.fill(0.0);
+            }
+        }
+        self.controls.u_flag = u_flag;
+        self.layout = VarLayout::with_flags(
+            self.species,
+            self.controls.v_flag,
+            u_flag,
+            self.controls.rsp2_flag,
+            self.controls.rti_flag,
+        )
+        .with_w_div_wc(self.controls.w_div_wc_flag);
         self.aux.need_to_setvars = true;
         Ok(())
     }

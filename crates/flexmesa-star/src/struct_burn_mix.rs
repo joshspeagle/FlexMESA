@@ -696,6 +696,33 @@ pub fn do_struct_burn_mix(
     model.v_start.clone_from(&model.v);
     model.aux.doing_struct_burn_mix = true;
     model.aux.non_epsnuc_energy_change_from_split_burn = 0.0;
+
+    // `if (s% use_other_before_struct_burn_mix) call
+    // s% other_before_struct_burn_mix(s% id, dt, do_struct_burn_mix)`, before
+    // `do_burn` and `do_mix` are set (`star/private/struct_burn_mix.f90:64-67`).
+    if model.controls.use_other_before_struct_burn_mix {
+        let res = match model.aux.other_before_struct_burn_mix.clone() {
+            Some(hook) => hook.call(model, dt),
+            None => Err(StarError::InvalidInput(String::from(
+                "use_other_before_struct_burn_mix = .true. requires an \
+                 other_before_struct_burn_mix hook",
+            ))),
+        };
+        match res {
+            Ok(crate::inlist_runner::ExtrasDirective::KeepGoing) => {}
+            Ok(other) => {
+                model.controls.op_split_burn = saved_op_split;
+                return Err(StarError::InvalidInput(format!(
+                    "other_before_struct_burn_mix returned {other:?}: only \
+                     keep_going is ported (struct_burn_mix.f90:64-67)"
+                )));
+            }
+            Err(e) => {
+                model.controls.op_split_burn = saved_op_split;
+                return Err(e);
+            }
+        }
+    }
     model.aux.step_hist.burn_max_num_substeps = 0;
 
     // `struct_burn_mix.f90:79-80`: `s% do_burn` and `s% do_mix` are assigned,

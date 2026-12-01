@@ -21,6 +21,7 @@ use flexmesa_eos::{
 };
 use flexmesa_star::hydro_state::{
     OtherAdjustMltGradtFractionHandle, OtherAdjustMltGradtFractionHook,
+    OtherBeforeStructBurnMix, OtherBeforeStructBurnMixHandle,
     OtherOvershootingSchemeHandle, OtherOvershootingSchemeHook,
     OtherSurfacePtHandle, OtherSurfacePtHook, StarModelHook,
     StarModelHookHandle,
@@ -59,6 +60,7 @@ use crate::binary_py::PyBinarySystem;
 use crate::extras_micro_hooks_py::{
     PyOtherKapGetHook, PyOtherScreeningHook, PySetOpMonoFactorsHook,
 };
+use crate::extras_ops::OpsRequest;
 use crate::star_helpers_py::to_py_err;
 use crate::star_py::PyStarModel;
 
@@ -854,6 +856,10 @@ fn set_star_control_scalars(
     d.set_item("zbase", c.zbase)?;
     d.set_item("use_other_cgrav", c.use_other_cgrav)?;
     d.set_item("use_other_alpha_mlt", c.use_other_alpha_mlt)?;
+    d.set_item(
+        "use_other_before_struct_burn_mix",
+        c.use_other_before_struct_burn_mix,
+    )?;
     d.set_item("use_other_wind", c.use_other_wind)?;
     d.set_item("use_other_adjust_mdot", c.use_other_adjust_mdot)?;
     d.set_item(
@@ -1561,7 +1567,7 @@ fn apply_star_job_or_overshoot_update(
 }
 
 #[allow(clippy::too_many_lines)]
-fn apply_star_updates(
+pub(crate) fn apply_star_updates(
     model: &mut StarModel,
     updates: &Bound<'_, PyDict>,
 ) -> PyResult<()> {
@@ -1624,6 +1630,10 @@ fn apply_star_updates(
             }
             "use_other_alpha_mlt" => {
                 model.controls.use_other_alpha_mlt = val.extract::<bool>()?;
+            }
+            "use_other_before_struct_burn_mix" => {
+                model.controls.use_other_before_struct_burn_mix =
+                    val.extract::<bool>()?;
             }
             "reimers_scaling_factor" => {
                 model.controls.reimers_scaling_factor = val.extract::<f64>()?;
@@ -2302,6 +2312,71 @@ impl OtherOvershootingSchemeHook for PyOtherOvershootingSchemeHook {
     }
 }
 
+/// `other_before_struct_burn_mix(id, dt, res)` forwarded to the handler's
+/// `other_before_struct_burn_mix(star, dt)`
+/// (`star/private/struct_burn_mix.f90:64-67`). Its result is a directive
+/// like an `extras_start_step` result, with `ops` and `continue_with`
+/// (see [`crate::extras_ops`]); `relax_to_star_cut` is not available inside
+/// the solve.
+struct PyOtherBeforeStructBurnMixHook {
+    py_obj: Arc<Py<PyAny>>,
+    state: Arc<PyAdapterState>,
+}
+
+impl OtherBeforeStructBurnMix for PyOtherBeforeStructBurnMixHook {
+    fn call(
+        &self,
+        model: &mut StarModel,
+        dt: f64,
+    ) -> Result<ExtrasDirective, StarError> {
+        self.state.take_pending_star_err()?;
+        let case_dir = self.state.staged_dir_string();
+        let case_path = self.state.staged_dir_path().unwrap_or_default();
+        let mut name = String::from("other_before_struct_burn_mix");
+        loop {
+            let (dir, req) = Python::attach(|py| {
+                let wrap = |e: &PyErr| {
+                    StarError::InvalidInput(format!(
+                        "{name}: {}",
+                        format_py_err(py, e)
+                    ))
+                };
+                let snap = build_star_snapshot(py, model, &case_dir, false)
+                    .map_err(|e| wrap(&e))?;
+                let res = self
+                    .py_obj
+                    .bind(py)
+                    .call_method1(name.as_str(), (snap, dt))
+                    .map_err(|e| wrap(&e))?;
+                let req = crate::extras_ops::extract_ops_request(
+                    &res,
+                    &name,
+                    self.py_obj.bind(py),
+                )
+                .map_err(|e| wrap(&e))?;
+                let dir = parse_star_directive(
+                    &res,
+                    "other_before_struct_burn_mix",
+                    false,
+                    model,
+                )
+                .map_err(|e| wrap(&e))?;
+                Ok::<_, StarError>((dir, req))
+            })?;
+            let Some(req) = req else {
+                return Ok(dir);
+            };
+            crate::extras_ops::run_star_ops(
+                req.ops, model, &case_path, &name, None,
+            )?;
+            match req.continue_with {
+                Some(next) => name = next,
+                None => return Ok(dir),
+            }
+        }
+    }
+}
+
 struct PyOtherCgravHook {
     py_obj: Arc<Py<PyAny>>,
     state: Arc<PyAdapterState>,
@@ -2671,6 +2746,7 @@ pub struct PyStarExtrasAdapter {
     has_after_evolve: bool,
     has_other_cgrav: bool,
     has_other_alpha_mlt: bool,
+    has_other_before_struct_burn_mix: bool,
     has_other_screening: bool,
     has_other_kap_get: bool,
     has_set_op_mono_factors: bool,
@@ -2713,6 +2789,8 @@ impl PyStarExtrasAdapter {
             has_after_evolve: b.hasattr("extras_after_evolve")?,
             has_other_cgrav: b.hasattr("other_cgrav")?,
             has_other_alpha_mlt: b.hasattr("other_alpha_mlt")?,
+            has_other_before_struct_burn_mix: b
+                .hasattr("other_before_struct_burn_mix")?,
             has_other_screening: b.hasattr("other_screening")?,
             has_other_kap_get: b.hasattr("other_kap_get")?,
             has_set_op_mono_factors: b.hasattr("set_op_mono_factors")?,
@@ -2773,19 +2851,76 @@ impl PyStarExtrasAdapter {
     }
 
     fn call_directive_hook(
-        &self,
+        &mut self,
         enabled: bool,
         method: &str,
         default_terminate: &str,
         model: &mut StarModel,
     ) -> ExtrasDirective {
-        self.call_directive_hook_with_requests(
+        self.call_directive_hook_with_ops(
             enabled,
             method,
             default_terminate,
             model,
         )
         .0
+    }
+
+    /// Calls a directive hook, runs the `star_lib` calls its result lists
+    /// in `ops` and, while it names a `continue_with` method, calls that
+    /// method with a fresh snapshot and runs its ops in turn (see
+    /// [`crate::extras_ops`]). Returns the last call's directive and any
+    /// surface-cut request, which may not be combined with ops.
+    fn call_directive_hook_with_ops(
+        &mut self,
+        enabled: bool,
+        method: &str,
+        default_terminate: &str,
+        model: &mut StarModel,
+    ) -> (ExtrasDirective, Option<usize>) {
+        let mut name = method.to_string();
+        let mut enabled = enabled;
+        loop {
+            let (dir, cut, req) = self.call_directive_hook_with_requests(
+                enabled,
+                &name,
+                method,
+                default_terminate,
+                model,
+            );
+            let Some(req) = req else {
+                return (dir, cut);
+            };
+            if matches!(dir, ExtrasDirective::Error(_)) {
+                return (dir, None);
+            }
+            if cut.is_some() {
+                return (
+                    ExtrasDirective::Error(format!(
+                        "{name}: a result with ops may not also request a \
+                         surface cut; use a relax_to_star_cut op"
+                    )),
+                    None,
+                );
+            }
+            let case_dir = self.state.staged_dir_path().unwrap_or_default();
+            if let Err(e) = crate::extras_ops::run_star_ops(
+                req.ops,
+                model,
+                &case_dir,
+                &name,
+                Some(self),
+            ) {
+                return (ExtrasDirective::Error(e.to_string()), None);
+            }
+            match req.continue_with {
+                Some(next) => {
+                    name = next;
+                    enabled = true;
+                }
+                None => return (dir, None),
+            }
+        }
     }
 
     /// Calls a directive hook and also returns the 1-based cell of a
@@ -2796,18 +2931,19 @@ impl PyStarExtrasAdapter {
         &self,
         enabled: bool,
         method: &str,
+        hook: &str,
         default_terminate: &str,
         model: &mut StarModel,
-    ) -> (ExtrasDirective, Option<usize>) {
+    ) -> (ExtrasDirective, Option<usize>, Option<OpsRequest>) {
         if let Some(msg) = self.state.take_pending_msg() {
-            return (ExtrasDirective::Error(msg), None);
+            return (ExtrasDirective::Error(msg), None, None);
         }
         if !enabled {
-            return (ExtrasDirective::KeepGoing, None);
+            return (ExtrasDirective::KeepGoing, None, None);
         }
         let case_dir = self.state.staged_dir_string();
         let in_post_solve_checks =
-            matches!(method, "extras_check_model" | "extras_finish_step");
+            matches!(hook, "extras_check_model" | "extras_finish_step");
         Python::attach(|py| {
             let snap = match build_star_snapshot(py, model, &case_dir, false)
                 .and_then(|s| {
@@ -2827,6 +2963,7 @@ impl PyStarExtrasAdapter {
                             format_py_err(py, &e)
                         )),
                         None,
+                        None,
                     );
                 }
             };
@@ -2837,11 +2974,20 @@ impl PyStarExtrasAdapter {
                         format_py_err(py, e)
                     )),
                     None,
+                    None,
                 )
             };
             match self.py_obj.bind(py).call_method1(method, (snap,)) {
                 Ok(res) => {
-                    let cut = match extract_surface_cut_request(&res, method) {
+                    let req = match crate::extras_ops::extract_ops_request(
+                        &res,
+                        method,
+                        self.py_obj.bind(py),
+                    ) {
+                        Ok(req) => req,
+                        Err(e) => return as_error(&e),
+                    };
+                    let cut = match extract_surface_cut_request(&res, hook) {
                         Ok(cut) => cut,
                         Err(e) => return as_error(&e),
                     };
@@ -2851,7 +2997,7 @@ impl PyStarExtrasAdapter {
                         true,
                         model,
                     ) {
-                        Ok(dir) => (dir, cut),
+                        Ok(dir) => (dir, cut, req),
                         Err(e) => as_error(&e),
                     }
                 }
@@ -3109,7 +3255,7 @@ impl StarExtras for PyStarExtrasAdapter {
     }
 
     fn extras_finish_step(&mut self, model: &mut StarModel) -> ExtrasDirective {
-        let (dir, cut) = self.call_directive_hook_with_requests(
+        let (dir, cut) = self.call_directive_hook_with_ops(
             self.has_finish_step,
             "extras_finish_step",
             "extras_finish_step",
@@ -3520,6 +3666,19 @@ impl StarExtras for PyStarExtrasAdapter {
                 py_obj: Arc::clone(&self.py_obj),
                 state: Arc::clone(&self.state),
             })
+        })
+    }
+
+    fn other_before_struct_burn_mix_handle(
+        &self,
+    ) -> Option<OtherBeforeStructBurnMixHandle> {
+        self.has_other_before_struct_burn_mix.then(|| {
+            OtherBeforeStructBurnMixHandle::new(
+                PyOtherBeforeStructBurnMixHook {
+                    py_obj: Arc::clone(&self.py_obj),
+                    state: Arc::clone(&self.state),
+                },
+            )
         })
     }
 

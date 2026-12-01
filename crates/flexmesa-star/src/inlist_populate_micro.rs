@@ -913,6 +913,12 @@ impl InlistBundle {
             }
         }
 
+        self.populate_controls_micro()
+    }
+
+    /// Stores the opacity and network `&controls` variables (part of
+    /// `store_controls`, `star/private/ctrls_io.f90:767-2486`).
+    pub(crate) fn populate_controls_micro(&mut self) -> Result<(), StarError> {
         if let Some(ctrl) = self.sections.get("controls") {
             let c = &mut self.controls;
             ctrl.try_bool_into(

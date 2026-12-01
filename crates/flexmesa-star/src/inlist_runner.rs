@@ -344,6 +344,15 @@ pub trait StarExtras {
         None
     }
 
+    /// Optional hook installed onto `model.aux.other_before_struct_burn_mix`
+    /// (`other_before_struct_burn_mix`,
+    /// `star/private/struct_burn_mix.f90:64-67`).
+    fn other_before_struct_burn_mix_handle(
+        &self,
+    ) -> Option<crate::hydro_state::OtherBeforeStructBurnMixHandle> {
+        None
+    }
+
     /// Optional custom mesh spacing functions handle installed onto
     /// `model.aux.other_mesh_functions` (`other_mesh_functions` in
     /// `star/other/other_mesh_functions.f90`).
@@ -404,6 +413,9 @@ pub fn install_star_aux_hooks<E: StarExtras + ?Sized>(
     }
     if let Some(handle) = extras.other_mesh_delta_coeff_factor_handle() {
         model.aux.other_mesh_delta_coeff_factor = Some(handle);
+    }
+    if let Some(handle) = extras.other_before_struct_burn_mix_handle() {
+        model.aux.other_before_struct_burn_mix = Some(handle);
     }
 }
 

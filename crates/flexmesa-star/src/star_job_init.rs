@@ -548,6 +548,10 @@ fn carry_extras_hooks(
         aux.other_mesh_delta_coeff_factor
             .clone_from(&src.other_mesh_delta_coeff_factor);
     }
+    if src.other_before_struct_burn_mix.is_some() {
+        aux.other_before_struct_burn_mix
+            .clone_from(&src.other_before_struct_burn_mix);
+    }
 }
 
 /// As [`init_or_update_model_from_bundle`], for a model the caller has just
@@ -581,6 +585,34 @@ pub(crate) fn init_or_update_model_from_bundle_outcome(
 }
 
 fn init_or_update_model_impl(
+    bundle: &InlistBundle,
+    existing_model: Option<StarModel>,
+    extras: &mut dyn StarExtras,
+    existing_is_zams_seed: bool,
+) -> Result<InitModelOutcome, StarError> {
+    let mut outcome = init_or_update_model_impl_inner(
+        bundle,
+        existing_model,
+        extras,
+        existing_is_zams_seed,
+    )?;
+    // The `&controls` namelist variables keep the values the run's inlists
+    // gave them, for a later `star_read_controls`
+    // (`star/private/ctrls_io.f90:600-711`).
+    if let InitModelOutcome::Model(m) = &mut outcome {
+        m.controls_namelist = Some(crate::read_controls::ControlsNamelist {
+            section: bundle
+                .sections
+                .get("controls")
+                .cloned()
+                .unwrap_or_default(),
+            allow_unsupported_controls: bundle.allow_unsupported_controls,
+        });
+    }
+    Ok(outcome)
+}
+
+fn init_or_update_model_impl_inner(
     bundle: &InlistBundle,
     mut existing_model: Option<StarModel>,
     extras: &mut dyn StarExtras,

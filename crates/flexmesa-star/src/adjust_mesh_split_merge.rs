@@ -669,6 +669,18 @@ fn do_merge(
     has_undergone.copy_within((ip0 + 1)..nz, ip0);
     has_undergone.truncate(nz - 1);
     has_undergone[i0] = true;
+    // `xh(q,im) = xh(q,i0)` moves every `xh` row, so `xh(i_alpha_RTI,:)`
+    // keeps its unclamped values, then `xh(i_alpha_RTI,i) = alpha_RTI(i)`
+    // (`star/private/adjust_mesh_split_merge.f90:636, 678`).
+    if let Some(ia) =
+        model.layout.i_alpha_rti.filter(|_| model.controls.rti_flag)
+    {
+        let nv = model.layout.nvar_hydro;
+        for k in ip0..(nz - 1) {
+            model.xh[k * nv + ia] = model.xh[(k + 1) * nv + ia];
+        }
+        model.xh[i0 * nv + ia] = model.aux.alpha_rti[i0];
+    }
 
     model.resize_zones(nz - 1);
     update_xh_eos(model, i0)?;
@@ -875,6 +887,16 @@ fn do_split(
             vec.copy_within(i0..nz_old, ip0);
         }
         has_undergone.copy_within(i0..nz_old, ip0);
+        // `xh(q,jp) = xh(q,j)` moves every `xh` row, including the
+        // unclamped `xh(i_alpha_RTI,:)` (`adjust_mesh_split_merge.f90:1021`).
+        if let Some(ia) =
+            model.layout.i_alpha_rti.filter(|_| model.controls.rti_flag)
+        {
+            let nv = model.layout.nvar_hydro;
+            for j in (i0..nz_old).rev() {
+                model.xh[(j + 1) * nv + ia] = model.xh[j * nv + ia];
+            }
+        }
     }
     has_undergone[i0] = true;
     has_undergone[ip0] = true;
@@ -1028,6 +1050,13 @@ fn do_split(
         // Upstream `star/private/adjust_mesh_split_merge.f90:1245` overwrites
         // `alpha_RTI(ip) = alpha_RTI(i)` after `split1_non_negative` (`:1172-1173`).
         model.aux.alpha_rti[ip0] = model.aux.alpha_rti[i0];
+        // `xh(i_alpha_RTI,i) = alpha_RTI(i)`, `xh(i_alpha_RTI,ip) =
+        // alpha_RTI(ip)` (`adjust_mesh_split_merge.f90:1298-1301`).
+        if let Some(ia) = model.layout.i_alpha_rti {
+            let nv = model.layout.nvar_hydro;
+            model.xh[i0 * nv + ia] = model.aux.alpha_rti[i0];
+            model.xh[ip0 * nv + ia] = model.aux.alpha_rti[ip0];
+        }
     }
 
     if model.controls.rotation_flag {

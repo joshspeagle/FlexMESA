@@ -217,16 +217,10 @@ pub fn compute_x_scale_into(
                 .abs();
             x_scale[base + ihp] = hp.max(1.0);
         }
+        // `max(xscale_min, abs(xh_start(i_alpha_RTI,k)))`, with `xh_start`
+        // unclamped (`star/private/solver_support.f90:58-64`).
         if let Some(ia) = layout.i_alpha_rti {
-            let a_s = model
-                .aux
-                .alpha_rti_start
-                .get(k)
-                .copied()
-                .unwrap_or_else(|| {
-                    model.aux.alpha_rti.get(k).copied().unwrap_or(0.0)
-                })
-                .abs();
+            let a_s = model.xh_start[k * layout.nvar_hydro + ia].abs();
             x_scale[base + ia] = a_s.max(1.0);
         }
         // `x_scale = max(xscale_min, abs(xh_start))` with `xscale_min = 1`
@@ -815,7 +809,8 @@ fn check_unported_eval_equ_switches(
 /// cover all `nz` zones: `lnd_start`, `ln_t_start`, `ln_r_start` (`s% r_start`),
 /// `lum_start`, `mlt_vc_old`, `v_start` with `v_flag`, `u_start` with `u_flag`,
 /// and with `RSP2_flag` the `w_start`, `Ptrb_start` (`ptrb_start`),
-/// `csound_start`, `Lt_start` and `energy_start` arrays. Upstream allocates
+/// `csound_start`, `Lt_start` and `energy_start` arrays, and with an
+/// `alpha_RTI` variable the arrays `do1_dalpha_RTI_dt_eqn` reads. Upstream allocates
 /// all of them with the model (`star/private/alloc.f90`) and sets them at the
 /// start of the step (`set_start_of_step_info` and `set_basic_vars`,
 /// `star/private/hydro_vars.f90:719-744`; `mlt_vc_old` in `new_generation`,
@@ -833,7 +828,10 @@ pub(crate) fn check_start_of_step_arrays(
     let c = &model.controls;
     let rsp = &model.aux.rsp;
     let layout = &model.layout;
-    let checks: [(&str, usize, bool); 12] = [
+    let rti = layout.i_alpha_rti.is_some();
+    let aux = &model.aux;
+    let nvh = layout.nvar_hydro.max(1);
+    let checks: [(&str, usize, bool); 22] = [
         ("lnd_start", model.lnd_start.len(), true),
         ("ln_t_start", model.ln_t_start.len(), true),
         ("ln_r_start", model.ln_r_start.len(), true),
@@ -858,6 +856,27 @@ pub(crate) fn check_start_of_step_arrays(
         ("csound_start_rsp", rsp.csound_start_rsp.len(), c.rsp2_flag),
         ("lt_start", rsp.lt_start.len(), c.rsp2_flag),
         ("energy_start", model.energy_start.len(), c.rsp2_flag),
+        // `do1_dalpha_RTI_dt_eqn` (`hydro_alpha_rti_eqns.f90:66-154`).
+        ("rho_start", aux.rho_start.len(), rti),
+        ("r_start", aux.r_start.len(), rti),
+        ("csound_start", aux.csound_start.len(), rti),
+        ("alpha_rti_start", aux.alpha_rti_start.len(), rti),
+        ("dxh_alpha_rti", aux.dxh_alpha_rti.len(), rti),
+        ("sig_rti", aux.sig_rti.len(), rti),
+        ("dpdr_drhodr_info", aux.dpdr_drhodr_info.len(), rti),
+        (
+            "source_plus_alpha_rti",
+            aux.source_plus_alpha_rti.len(),
+            rti,
+        ),
+        (
+            "source_minus_alpha_rti",
+            aux.source_minus_alpha_rti.len(),
+            rti,
+        ),
+        // `xh_start(i_alpha_RTI,:)` sets `x_scale` and the solver's start
+        // (`star/private/solver_support.f90:58-64`).
+        ("xh_start", model.xh_start.len() / nvh, rti),
     ];
     for (name, len, needed) in checks {
         if needed && len < nz {
@@ -939,11 +958,24 @@ pub fn assemble_henyey_system(
         model.aux.fdotv_drag_energy[k] =
             crate::hydro_energy::fdotv_drag_energy_value(model, k);
         tot_e_equ_err += ergs_k;
+        // `s% dedt_RTI(k) = diffusion_eps_ad%val` in `setup_RTI_diffusion`
+        // and `s% dudt_RTI(k) = diffusion_source_ad%val/dm` in
+        // `do1_dudt_eqn` (`star/private/hydro_energy.f90:351`,
+        // `hydro_riemann.f90:283`), profile diagnostics of the evaluation.
+        if model.controls.rti_flag {
+            model.aux.dedt_rti[k] =
+                crate::hydro_energy::setup_rti_diffusion(model, k).val;
+            if model.controls.u_flag {
+                model.aux.dudt_rti[k] = crate::riemann_eqns::rti_dudt(model, k);
+            }
+        }
         if model.layout.i_dlnr_dt.is_some() {
             do1_radius_eqn(model, k, sys)?;
         }
-        if model.controls.rti_flag {
-            crate::hydro_rti::do1_dalpha_rti_dt_eqn(model, k, sys);
+        // `do_alpha_RTI = (i_alpha_RTI > 0 .and. i_alpha_RTI <= nvar)`
+        // (`star/private/hydro_eqns.f90:107, 202-208`).
+        if model.layout.i_alpha_rti.is_some() {
+            crate::hydro_rti::do1_dalpha_rti_dt_eqn(model, k, sys)?;
         }
         // `if (do_w_div_wc) call do1_w_div_wc_eqn(s, k, nvar, op_err)`
         // (`star/private/hydro_eqns.f90:108, 210-216`).

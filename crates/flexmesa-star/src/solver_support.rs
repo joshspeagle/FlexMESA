@@ -279,6 +279,7 @@ pub fn set_vars_for_solver(
     model.aux.dxh_lnt.resize(nz, 0.0);
     model.aux.dxh_v.resize(nz, 0.0);
     model.aux.dxh_u.resize(nz, 0.0);
+    model.aux.dxh_alpha_rti.resize(nz, 0.0);
     let i_lnd = model.layout.i_lnd;
     let i_lnt = model.layout.i_lnt;
     let i_lnr = model.layout.i_lnr;
@@ -430,9 +431,15 @@ pub fn set_vars_for_solver(
             if !raw_a.is_finite() {
                 fail!(format!("bad num for alpha_RTI at zone {k}"));
             }
+            // `s% alpha_RTI(k) = max(0d0, x(i_alpha_RTI))` with `x` local, so
+            // `xh` keeps `xh_start + solver_dx` unclamped; the following
+            // `if (alpha_RTI(k) < 0) x(i_alpha_RTI) = 0` never fires
+            // (`star/private/solver_support.f90:1258-1274`).
             let a_k = raw_a.max(0.0);
-            model.xh[h_base + ia] = a_k;
             model.aux.alpha_rti[k] = a_k;
+            // `s% dxh_alpha_RTI(k) = s% solver_dx(i_alpha_RTI,k)`
+            // (`star/private/solver_support.f90:1260`).
+            model.aux.dxh_alpha_rti[k] = solver_dx[s_base + ia];
         }
 
         // Optional `w_div_wc` (`solver_support.f90:1276-1293`): the clip to
@@ -654,9 +661,15 @@ pub fn check_after_converge(model: &StarModel) -> Result<(), String> {
     Ok(())
 }
 
-/// Enforces `rti_energy_floor` after Henyey convergence when `rti_flag` is
-/// active (`RTI_check_after_converge` in
-/// `star/private/struct_burn_mix.f90:619-676`).
+/// `RTI_check_after_converge` (`star/private/struct_burn_mix.f90:619-676`),
+/// run after a converged solve when `RTI_flag` is set (`:594-595`).
+///
+/// For every cell with `alpha_RTI(k) >= 1d-10`, and always for `k == nz`,
+/// it raises `energy` to `RTI_energy_floor` when below it, and then, whether
+/// or not the energy moved, sets the velocity from the kinetic energy
+/// `KE + IE_old - IE_new`, writing it back into `xh` (`:633-674`). The round
+/// trip through `KE` changes `u` in its last bits even when the energy is
+/// unchanged, as upstream does.
 ///
 /// # Errors
 /// Returns [`StarError`] if EOS temperature inversion fails.
@@ -673,58 +686,49 @@ pub fn rti_check_after_converge(
     let i_lnt = model.layout.i_lnt;
 
     for k in 0..nz {
-        if k + 1 < nz
-            && model.aux.alpha_rti.get(k).copied().unwrap_or(0.0) < 1.0e-10
-        {
+        // `if (k < nz .and. s% alpha_RTI(k) < 1d-10) cycle` (`:634`).
+        if k + 1 < nz && model.aux.alpha_rti[k] < 1.0e-10 {
             continue;
         }
         let old_energy = model.energy[k];
-        if old_energy >= floor {
-            continue;
-        }
-        model.energy[k] = floor;
-        if floor > 0.0 {
-            model.ln_e[k] = flexmesa_math::log(floor);
-        }
-        let log_rho = model.lnd[k] / LN10;
-        let xa_k = model.xa[k * species..(k + 1) * species].to_vec();
-        let (new_lnt, _rev_e) = crate::mesh_remap::solve_cell_lnt_for_energy(
-            model,
-            &xa_k,
-            log_rho,
-            model.energy[k],
-            model.ln_t[k],
-            1.0e-11,
-        )?;
-        model.ln_t[k] = new_lnt;
-        model.t[k] = flexmesa_math::exp(new_lnt);
-        if model.xh.len() == nz * nvar_hydro {
-            model.xh[k * nvar_hydro + i_lnt] = new_lnt;
-        }
         let old_ie = old_energy * model.dm[k];
+        if model.energy[k] < floor {
+            // Take the energy to the floor (`:637-651`).
+            model.energy[k] = floor;
+            model.ln_e[k] = flexmesa_math::log(model.energy[k]);
+            let log_rho = model.lnd[k] / LN10;
+            let xa_k = model.xa[k * species..(k + 1) * species].to_vec();
+            let (new_lnt, _rev_e) =
+                crate::mesh_remap::solve_cell_lnt_for_energy(
+                    model,
+                    &xa_k,
+                    log_rho,
+                    model.energy[k],
+                    model.ln_t[k],
+                    1.0e-11,
+                )?;
+            // `store_lnT_in_xh` then `get_T_and_lnT_from_xh`.
+            model.xh[k * nvar_hydro + i_lnt] = new_lnt;
+            model.ln_t[k] = model.xh[k * nvar_hydro + i_lnt];
+            model.t[k] = flexmesa_math::exp(model.ln_t[k]);
+        }
         let new_ie = model.energy[k] * model.dm[k];
         if model.controls.u_flag {
+            // `:653-663`.
             let old_ke = 0.5 * model.dm[k] * model.u[k] * model.u[k];
             let new_ke = (old_ke + old_ie - new_ie).max(0.0);
-            let new_u = (new_ke / (0.5 * model.dm[k].max(1.0e-99))).sqrt();
+            let new_u = (new_ke / (0.5 * model.dm[k])).sqrt();
             model.u[k] = if model.u[k] > 0.0 { new_u } else { -new_u };
-            if let Some(iu) = model
-                .layout
-                .i_u
-                .filter(|_| model.xh.len() == nz * nvar_hydro)
-            {
+            if let Some(iu) = model.layout.i_u {
                 model.xh[k * nvar_hydro + iu] = model.u[k];
             }
         } else if model.controls.v_flag {
+            // `:664-672`.
             let old_ke = 0.5 * model.dm_bar[k] * model.v[k] * model.v[k];
             let new_ke = (old_ke + old_ie - new_ie).max(0.0);
-            let new_v = (new_ke / (0.5 * model.dm_bar[k].max(1.0e-99))).sqrt();
+            let new_v = (new_ke.max(0.0) / (0.5 * model.dm_bar[k])).sqrt();
             model.v[k] = if model.v[k] > 0.0 { new_v } else { -new_v };
-            if let Some(iv) = model
-                .layout
-                .i_v
-                .filter(|_| model.xh.len() == nz * nvar_hydro)
-            {
+            if let Some(iv) = model.layout.i_v {
                 model.xh[k * nvar_hydro + iv] = model.v[k];
             }
         }

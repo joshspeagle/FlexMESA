@@ -368,6 +368,9 @@ pub fn star_evolve_step_part1(
     // `need_to_setvars = .true.  ! always start fresh` at the start of
     // `do_step_part1`, before `prepare_for_new_step` (`evolve.f90:319, 378`).
     model.aux.need_to_setvars = true;
+    // `reset_starting_vectors` at the start of every try marks
+    // `dPdr_dRhodr_info` unset (`evolve.f90:333`, `star_utils.f90:1578`).
+    crate::hydro_rti::reset_dpdr_drhodr_info(model);
     // `s% rotational_mdot_boost = 0d0` at the start of every try of
     // `do_step_part1` (`star/private/evolve.f90:316`); `set_mdot` sets it
     // again only when `rotation_enhancement` runs (`winds.f90:426-474`).
@@ -554,6 +557,9 @@ pub fn star_evolve_step_part1(
     // `set_current_to_old` (`star/private/evolve.f90:319, 401`), then
     // `set_start_of_step_info` (`evolve.f90:409`).
     model.aux.need_to_setvars = true;
+    // `reset_starting_vectors` at the start of every try marks
+    // `dPdr_dRhodr_info` unset (`evolve.f90:333`, `star_utils.f90:1578`).
+    crate::hydro_rti::reset_dpdr_drhodr_info(model);
     set_current_to_old_rotation(model);
     if let Err(e) =
         set_start_of_step_info(model, StartOfStepCall::AfterPrepareForNewTry)
@@ -1157,6 +1163,9 @@ pub(crate) fn star_evolve_step_outcome_checked(
     // `need_to_setvars = .true.  ! always start fresh` at the start of
     // `do_step_part1`, before `prepare_for_new_step` (`evolve.f90:319, 378`).
     model.aux.need_to_setvars = true;
+    // `reset_starting_vectors` at the start of every try marks
+    // `dPdr_dRhodr_info` unset (`evolve.f90:333`, `star_utils.f90:1578`).
+    crate::hydro_rti::reset_dpdr_drhodr_info(model);
     // `set_qs`, `set_m_and_dm`, `set_dm_bar` and the rotation block of
     // `do_step_part1` (`star/private/evolve.f90:335-353`) for the first try;
     // a redo or retry runs them at the top of the try loop.
@@ -1338,6 +1347,9 @@ pub(crate) fn star_evolve_step_outcome_checked(
         // `need_to_setvars = .true.  ! always start fresh`
         // (`star/private/evolve.f90:319`).
         model.aux.need_to_setvars = true;
+        // `reset_starting_vectors` at the start of every try marks
+        // `dPdr_dRhodr_info` unset (`evolve.f90:333`, `star_utils.f90:1578`).
+        crate::hydro_rti::reset_dpdr_drhodr_info(model);
         // `s% rotational_mdot_boost = 0d0` at the start of every try of
         // `do_step_part1` (`star/private/evolve.f90:316`); `set_mdot` sets it
         // again only when `rotation_enhancement` runs (`winds.f90:426-474`).

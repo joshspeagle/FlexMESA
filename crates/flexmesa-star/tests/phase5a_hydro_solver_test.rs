@@ -93,6 +93,9 @@ fn build_compact_zams(
     m.sync_mesh_and_pack().expect("sync mesh should succeed");
     m.reconstruct_ln_r_from_lnd_and_dm();
     m.finish_init_model().expect("compact init should succeed");
+    // Start of a step: `reset_starting_vectors` marks `dPdr_dRhodr_info`
+    // unset (`evolve.f90:333`), so `set_mixing_info` computes it.
+    flexmesa_star::reset_dpdr_drhodr_info(&mut m);
     set_hydro_vars(&mut m, false, false).expect("initial set_hydro_vars");
     m.save_start_values().expect("save_start_values");
     flexmesa_star::record_start_of_step_energy_integrals(&mut m);
@@ -208,11 +211,13 @@ fn freeze_microphysics_tangents(m: &mut StarModel) {
 /// (`star/private/solver_support.f90:1311`). Upstream's partials check
 /// perturbs `solver_dx` with `edit_lnR` off (`:1071`), so the radius residual
 /// follows the perturbed `lnR` through `dxh_lnR`. `dxh_v` and `dxh_u` follow
-/// `v` and `u` the same way (`solver_support.f90:1246`).
+/// `v` and `u` the same way (`solver_support.f90:1246`), and `dxh_alpha_RTI`
+/// follows `alpha_RTI` (`solver_support.f90:1260`).
 fn sync_solver_dxh_lnr(m: &mut StarModel) {
     m.aux.dxh_lnr.resize(m.nz, 0.0);
     m.aux.dxh_v.resize(m.nz, 0.0);
     m.aux.dxh_u.resize(m.nz, 0.0);
+    m.aux.dxh_alpha_rti.resize(m.nz, 0.0);
     for k in 0..m.nz {
         m.aux.dxh_lnr[k] = m.ln_r[k] - m.ln_r_start[k];
         if k < m.v.len() && k < m.v_start.len() {
@@ -220,6 +225,10 @@ fn sync_solver_dxh_lnr(m: &mut StarModel) {
         }
         if k < m.u.len() && k < m.u_start.len() {
             m.aux.dxh_u[k] = m.u[k] - m.u_start[k];
+        }
+        if k < m.aux.alpha_rti.len() && k < m.aux.alpha_rti_start.len() {
+            m.aux.dxh_alpha_rti[k] =
+                m.aux.alpha_rti[k] - m.aux.alpha_rti_start[k];
         }
     }
 }
@@ -823,6 +832,12 @@ fn test_coupled_v_flag_rti_jacobian_with_active_baroclinic_source_diffusion_and_
     model.aux.alpha_rti[5] = 1.5 * model.controls.rti_max_alpha;
     set_hydro_vars(&mut model, false, true).expect("rti hydro vars");
     model.save_start_values().expect("save_start_values");
+    // `set_mixing_info` sets the RTI information once per step after
+    // `reset_starting_vectors` (`mix_info.f90:82-87, 2140`); here it is
+    // computed for the adjusted state.
+    flexmesa_star::set_rti_mixing_info(&mut model).expect("rti mixing info");
+    flexmesa_star::reset_dpdr_drhodr_info(&mut model);
+    flexmesa_star::set_dpdr_drhodr_info(&mut model).expect("dPdr info");
     flexmesa_star::record_start_of_step_energy_integrals(&mut model);
 
     assert_eq!(model.aux.dpdr_drhodr_info[0], 0.0);

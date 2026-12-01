@@ -1260,7 +1260,10 @@ pub(crate) fn execute_adjust_mesh_from_plan_with(
             .collect()
     };
     let hp_face_old = model.aux.rsp.hp_face.clone();
-    let alpha_rti_old = model.aux.alpha_rti.clone();
+    // `do_alpha_RTI` interpolates `xh_old(i_alpha_RTI,:)`, the unclamped
+    // values (`star/private/mesh_adjust.f90:779`).
+    let alpha_rti_xh_old: Vec<f64> =
+        (0..nz_old).map(|k| model.alpha_rti_xh_value(k)).collect();
     let dpdr_drhodr_old = model.aux.dpdr_drhodr_info.clone();
     let j_rot_old = model.j_rot.clone();
     // `resize_star_info_arrays` gives the star the arrays held in
@@ -1392,19 +1395,28 @@ pub(crate) fn execute_adjust_mesh_from_plan_with(
         false,
     )?;
 
+    // `do_alpha_RTI` (`star/private/mesh_adjust.f90:757-810`): in the
+    // remeshed range `xh = max(0d0, alpha_RTI_new)`, outside it `xh` copies
+    // `xh_old`, and `alpha_RTI = max(0d0, xh)` follows when the variables
+    // are unpacked (`hydro_vars.f90:343`).
+    let mut alpha_rti_xh_new = Vec::new();
     if model.controls.rti_flag {
+        alpha_rti_xh_new = vec![0.0; nz];
         do_interp_pt_val(
             nz,
             nz_old,
             nzlo1,
             nzhi1,
-            &mut model.aux.alpha_rti,
-            &alpha_rti_old,
+            &mut alpha_rti_xh_new,
+            &alpha_rti_xh_old,
             0.0,
             &xq_old_plus1,
             &xq_new_slice,
             true,
         )?;
+        for (a, &x) in model.aux.alpha_rti.iter_mut().zip(&alpha_rti_xh_new) {
+            *a = if x < 0.0 { 0.0 } else { x };
+        }
         do_interp_pt_val(
             nz,
             nz_old,
@@ -1937,6 +1949,14 @@ pub(crate) fn execute_adjust_mesh_from_plan_with(
     }
 
     model.pack_xh();
+    if let Some(ia) =
+        model.layout.i_alpha_rti.filter(|_| model.controls.rti_flag)
+    {
+        let nvar = model.layout.nvar_hydro;
+        for (k, &x) in alpha_rti_xh_new.iter().enumerate() {
+            model.xh[k * nvar + ia] = x;
+        }
+    }
     if finish {
         model.aux.okay_to_set_mlt_vc = false;
         // `skip_set_cz_bdy_mass = .true.` as in the `set_vars` of

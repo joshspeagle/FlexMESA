@@ -312,8 +312,8 @@ pub use hydro_rotation::{
     use_xh_to_update_i_rot_and_j_rot, w_div_w_roche_jrot, w_div_w_roche_omega,
 };
 pub use hydro_rti::{
-    do1_dalpha_rti_dt_eqn, eval_alpha_rti_sources, set_dpdr_drhodr_info,
-    set_rti_mixing_info,
+    do1_dalpha_rti_dt_eqn, reset_dpdr_drhodr_info, set_dpdr_drhodr_info,
+    set_rti_mixing_info, DPDR_DRHODR_INFO_UNSET,
 };
 pub use hydro_state::{
     BinaryOtherTorqueHandle, BinaryOtherTorqueHook, HydroAuxState,

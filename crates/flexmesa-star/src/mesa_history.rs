@@ -1230,165 +1230,148 @@ fn eval_ejecta_mass_g(model: &StarModel) -> f64 {
     0.0
 }
 
-/// Evaluates `min_dr_div_cs` and 1-based `min_k` matching `set_abs_du_div_cs` and
-/// `min_dr_div_cs` (`star/private/star_utils.f90:1268-1325, 1488-1541`).
+/// `set_abs_du_div_cs` (`star/private/star_utils.f90:1268-1325`): the
+/// velocity jump plus sound speed `abs_du_plus_cs` and the smoothed jump over
+/// sound speed `abs_du_div_cs` of each cell, from the start-of-step
+/// velocities and the current `csound`. `set_hydro_vars` calls it when it
+/// sets the mixing information (`star/private/hydro_vars.f90:555-563`), and
+/// `min_dr_div_cs` reads the stored values.
+pub(crate) fn set_abs_du_div_cs(model: &mut StarModel) {
+    let nz = model.nz;
+    let aux = &mut model.aux;
+    aux.abs_du_plus_cs.resize(nz, 1.0e99);
+    aux.abs_du_div_cs.resize(nz, 1.0e99);
+    // `maxval(s% csound(max(1,k-5):min(nz,k+5)))`, 0-based `k`.
+    let cs_window = |csound: &[f64], k: usize| -> f64 {
+        let lo = k.saturating_sub(5);
+        let hi = (k + 5).min(nz - 1);
+        csound[lo..=hi]
+            .iter()
+            .copied()
+            .fold(f64::NEG_INFINITY, f64::max)
+    };
+    let smooth = |d: &mut [f64]| {
+        // `do j = 1,3; do k=2,nz-1; abs_du_div_cs(k) =
+        // sum(abs_du_div_cs(k-1:k+1))/3d0`.
+        for _ in 0..3 {
+            for k in 1..nz - 1 {
+                d[k] = (d[k - 1] + d[k] + d[k + 1]) / 3.0;
+            }
+        }
+    };
+    if model.controls.v_flag {
+        let vs = &model.v_start;
+        for k in 1..nz {
+            let abs_du = (vs[k] - vs[k - 1]).abs();
+            let cs = cs_window(&model.csound, k);
+            aux.abs_du_plus_cs[k] = abs_du + cs;
+            aux.abs_du_div_cs[k] = abs_du / cs;
+        }
+        aux.abs_du_plus_cs[0] = aux.abs_du_plus_cs[1];
+        aux.abs_du_div_cs[0] = aux.abs_du_div_cs[1];
+        smooth(&mut aux.abs_du_div_cs);
+    } else if model.controls.u_flag {
+        let us = &model.u_start;
+        for k in 1..nz - 1 {
+            let abs_du =
+                (us[k] - us[k + 1]).abs().max((us[k] - us[k - 1]).abs());
+            let cs = cs_window(&model.csound, k);
+            aux.abs_du_plus_cs[k] = abs_du + cs;
+            aux.abs_du_div_cs[k] = abs_du / cs;
+        }
+        let k = nz - 1;
+        aux.abs_du_plus_cs[k] = (us[k] - us[k - 1]).abs() + aux.csound_start[k];
+        aux.abs_du_div_cs[k] = (us[k] - us[k - 1]).abs() / aux.csound_start[k];
+        let k = 1;
+        aux.abs_du_plus_cs[k] = (us[k] - us[k + 1]).abs() + aux.csound_start[k];
+        aux.abs_du_div_cs[k] = (us[k] - us[k + 1]).abs() / aux.csound_start[k];
+        aux.abs_du_plus_cs[0] = aux.abs_du_plus_cs[1];
+        aux.abs_du_div_cs[0] = aux.abs_du_div_cs[1];
+        smooth(&mut aux.abs_du_div_cs);
+    } else {
+        aux.abs_du_plus_cs.fill(1.0e99);
+        aux.abs_du_div_cs.fill(1.0e99);
+    }
+}
+
+/// `min_dr_div_cs` (`star/private/star_utils.f90:1488-1541`): the shortest
+/// sound (`v_flag`) or signal (`u_flag`) crossing time of the cells between
+/// `min_k_for_dt_div_min_dr_div_cs_limit` and `nz - 1` in the selected `q`
+/// range, with the 1-based cell, from the `abs_du_plus_cs` and
+/// `abs_du_div_cs` that `set_abs_du_div_cs` stored.
 pub(crate) fn eval_min_dr_div_cs(model: &StarModel) -> (f64, i64) {
     let nz = model.nz;
-    if nz == 0 {
-        return (1.0e99, 0);
-    }
     let mut min_k_1based = nz as i64;
-    if (!model.controls.v_flag && !model.controls.u_flag) || nz < 2 {
-        return (1.0e99, min_k_1based);
-    }
-
+    let mut min_dr_div_cs = 1.0e99_f64;
+    let o = &model.controls.output;
+    let min_q = o.min_q_for_dt_div_min_dr_div_cs_limit;
+    let max_q = o.max_q_for_dt_div_min_dr_div_cs_limit;
+    let k_min_0 = o.min_k_for_dt_div_min_dr_div_cs_limit.max(1) - 1;
     let remnant_mass = if model
         .controls
         .ts_stop
         .check_remnant_only_for_dt_div_min_dr_div_cs_limit
     {
+        // `get_remnant_mass` (`star_utils.f90:1918-1921`).
         model.m[0] - eval_ejecta_mass_g(model)
     } else {
         model.m[0]
     };
-
-    let o = &model.controls.output;
-    let mut abs_du_plus_cs = vec![1.0e99_f64; nz];
-    let mut abs_du_div_cs = vec![1.0e99_f64; nz];
+    let min_abs_u_div_cs = o.min_abs_u_div_cs_for_dt_div_min_dr_div_cs_limit;
+    let min_abs_du_div_cs = o.min_abs_du_div_cs_for_dt_div_min_dr_div_cs_limit;
+    let aux = &model.aux;
     if model.controls.v_flag {
-        let vs = if model.v_start.len() >= nz {
-            &model.v_start[..nz]
-        } else {
-            &model.v[..nz]
-        };
-        for k in 1..nz {
-            let abs_du = (vs[k] - vs[k - 1]).abs();
-            let lo = k.saturating_sub(5);
-            let hi = (k + 5).min(nz - 1);
-            let cs = model.csound[lo..=hi]
-                .iter()
-                .copied()
-                .fold(1.0e-99, f64::max);
-            abs_du_plus_cs[k] = abs_du + cs;
-            abs_du_div_cs[k] = abs_du / cs;
-        }
-        abs_du_plus_cs[0] = abs_du_plus_cs[1];
-        abs_du_div_cs[0] = abs_du_div_cs[1];
-    } else {
-        let us = if model.u_start.len() >= nz {
-            &model.u_start[..nz]
-        } else {
-            &model.u[..nz]
-        };
-        let cs_start = if model.aux.csound_start.len() >= nz {
-            &model.aux.csound_start[..nz]
-        } else {
-            &model.csound[..nz]
-        };
-        for k in 1..(nz - 1) {
-            let abs_du =
-                (us[k] - us[k + 1]).abs().max((us[k] - us[k - 1]).abs());
-            let lo = k.saturating_sub(5);
-            let hi = (k + 5).min(nz - 1);
-            let cs = model.csound[lo..=hi]
-                .iter()
-                .copied()
-                .fold(1.0e-99, f64::max);
-            abs_du_plus_cs[k] = abs_du + cs;
-            abs_du_div_cs[k] = abs_du / cs;
-        }
-        let k_last = nz - 1;
-        let cs_last = cs_start[k_last].max(1.0e-99);
-        abs_du_plus_cs[k_last] = (us[k_last] - us[k_last - 1]).abs() + cs_last;
-        abs_du_div_cs[k_last] = (us[k_last] - us[k_last - 1]).abs() / cs_last;
-        if nz >= 3 {
-            let cs1 = cs_start[1].max(1.0e-99);
-            abs_du_plus_cs[1] = (us[1] - us[2]).abs() + cs1;
-            abs_du_div_cs[1] = (us[1] - us[2]).abs() / cs1;
-        }
-        abs_du_plus_cs[0] = abs_du_plus_cs[1];
-        abs_du_div_cs[0] = abs_du_div_cs[1];
-    }
-    for _ in 0..3 {
-        for k in 1..(nz - 1) {
-            abs_du_div_cs[k] = (abs_du_div_cs[k - 1]
-                + abs_du_div_cs[k]
-                + abs_du_div_cs[k + 1])
-                / 3.0;
-        }
-    }
-
-    let k_min_0 = o.min_k_for_dt_div_min_dr_div_cs_limit.max(1) - 1;
-    let mut best = 1.0e99_f64;
-    if model.controls.v_flag {
-        let vs = if model.v_start.len() >= nz {
-            &model.v_start[..nz]
-        } else {
-            &model.v[..nz]
-        };
-        for k in k_min_0..(nz - 1) {
+        for k in k_min_0..nz.saturating_sub(1) {
             if model.m[k] > remnant_mass {
                 continue;
             }
-            if model.q[k] > o.max_q_for_dt_div_min_dr_div_cs_limit {
+            if model.q[k] > max_q {
                 continue;
             }
-            if model.q[k] < o.min_q_for_dt_div_min_dr_div_cs_limit {
+            if model.q[k] < min_q {
                 break;
             }
-            let cs = model.csound[k].max(1.0e-99);
-            if vs[k].abs() / cs
-                < o.min_abs_u_div_cs_for_dt_div_min_dr_div_cs_limit
-            {
+            if model.v_start[k].abs() / model.csound[k] < min_abs_u_div_cs {
                 continue;
             }
-            if abs_du_div_cs[k]
-                < o.min_abs_du_div_cs_for_dt_div_min_dr_div_cs_limit
-            {
+            if aux.abs_du_div_cs[k] < min_abs_du_div_cs {
                 continue;
             }
-            let dt_cs = (model.r[k] - model.r[k + 1]) / cs;
-            if dt_cs < best {
-                best = dt_cs;
+            let dr_div_cs = (model.r[k] - model.r[k + 1]) / model.csound[k];
+            if dr_div_cs < min_dr_div_cs {
+                min_dr_div_cs = dr_div_cs;
                 min_k_1based = (k + 1) as i64;
             }
         }
-    } else {
-        let us = if model.u_start.len() >= nz {
-            &model.u_start[..nz]
-        } else {
-            &model.u[..nz]
-        };
-        for k in k_min_0..(nz - 1) {
-            if model.m[k] > remnant_mass {
-                continue;
-            }
-            if model.q[k] > o.max_q_for_dt_div_min_dr_div_cs_limit {
-                continue;
-            }
-            if model.q[k] < o.min_q_for_dt_div_min_dr_div_cs_limit {
-                break;
-            }
-            let cs = model.csound[k].max(1.0e-99);
-            if us[k].abs() / cs
-                < o.min_abs_u_div_cs_for_dt_div_min_dr_div_cs_limit
-            {
-                continue;
-            }
-            if abs_du_div_cs[k]
-                < o.min_abs_du_div_cs_for_dt_div_min_dr_div_cs_limit
-            {
-                continue;
-            }
-            let dt_cs =
-                (model.r[k] - model.r[k + 1]) / abs_du_plus_cs[k].max(1.0e-99);
-            if dt_cs < best {
-                best = dt_cs;
-                min_k_1based = (k + 1) as i64;
-            }
+        return (min_dr_div_cs, min_k_1based);
+    }
+    if !model.controls.u_flag {
+        return (min_dr_div_cs, min_k_1based);
+    }
+    for k in k_min_0..nz.saturating_sub(1) {
+        if model.m[k] > remnant_mass {
+            continue;
+        }
+        if model.q[k] > max_q {
+            continue;
+        }
+        if model.q[k] < min_q {
+            break;
+        }
+        if model.u_start[k].abs() / model.csound[k] < min_abs_u_div_cs {
+            continue;
+        }
+        if aux.abs_du_div_cs[k] < min_abs_du_div_cs {
+            continue;
+        }
+        let dr = model.r[k] - model.r[k + 1];
+        let dt = dr / aux.abs_du_plus_cs[k];
+        if dt < min_dr_div_cs {
+            min_dr_div_cs = dt;
+            min_k_1based = (k + 1) as i64;
         }
     }
-    (best, min_k_1based)
+    (min_dr_div_cs, min_k_1based)
 }
 
 pub(crate) fn eval_min_cell_collapse_time(model: &StarModel) -> f64 {

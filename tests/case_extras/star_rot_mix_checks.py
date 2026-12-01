@@ -344,7 +344,16 @@ class RadiativeLevitationStarExtras:
     r"""OP monochromatic $^{56}\mathrm{Fe}$ factor and $^{56}\mathrm{Fe}$ /
     $^{58}\mathrm{Ni}$ accumulation checks from
     `star/test_suite/radiative_levitation/src/run_star_extras.f90:39-243`.
+
+    The remaining routines of the file are the stock hooks of
+    `test_suite_extras.inc`.
     """
+
+    upstream_routines: ClassVar[dict[str, str]] = {
+        "extras_after_evolve": "extras_after_evolve",
+        "extras_controls": "extras_controls",
+        "set_op_mono_factors": "set_op_mono_factors",
+    }
 
     def __init__(self) -> None:
         self.levitation_ok: bool | None = None
@@ -373,6 +382,8 @@ class RadiativeLevitationStarExtras:
                 f': the file "{fname}" does not exist, so skip this test; '
                 "this test was intentionally skipped (:75-86)"
             )
+        # `:88`: list-directed `write(*,*)`.
+        print(" extras_controls set pointer to set_op_mono_factors", flush=True)
 
     def set_op_mono_factors(self, state: dict[str, Any]) -> list[float]:
         """Return `s% op_mono_factors(1:species)` (`:39-59`), installed by

@@ -823,6 +823,13 @@ kind = "oracle"
 provenance = "MESA 26.4.1 kap/public/kap_lib.f90 get_op_mono_args, op_mono_get_kap and kap_get_op_mono (kap/private/op_eval.f90 eval_op_ev, op_ev.f90, op_common.f, op_load.f) via the committed Fortran driver in benchmarks/fortran_mesa/op_mono_hu_kap (2,193 calls, 0 ULP; needs the op_mono_op4stars bundle, #286)"
 
 [[tests]]
+path = "crates/flexmesa-kap/tests/op_mono_hu_radacc_286_test.rs"
+language = "rust"
+module = "kap"
+kind = "oracle"
+provenance = "MESA 26.4.1 kap/public/kap_lib.f90 op_mono_get_radacc (kap/private/op_eval.f90 eval_op_radacc, op_radacc.f90) via the committed Fortran driver in benchmarks/fortran_mesa/op_mono_hu_radacc (782 calls, 0 ULP; needs the op_mono_op4stars bundle, #286)"
+
+[[tests]]
 path = "crates/flexmesa-kap/tests/op_mono_master_grid_286_test.rs"
 language = "rust"
 module = "kap"
@@ -1622,6 +1629,13 @@ language = "rust"
 module = "star"
 kind = "oracle"
 provenance = "MESA 26.4.1 star/private/kap_support.f90 frac_op_mono and get_kap ('hu' branch, ierr fallback and blend) via the committed Fortran driver in benchmarks/fortran_mesa/op_mono_hu_kap (2,193 calls identical; needs the op_mono_op4stars bundle, #286)"
+
+[[tests]]
+path = "crates/flexmesa-star/tests/op_mono_hu_radacc_286_test.rs"
+language = "rust"
+module = "star"
+kind = "oracle"
+provenance = "MESA 26.4.1 star/private/diffusion_procs.f90 setup_struct_info, calc_g_rad_hu, set1_g_rad_hu and update_rad_accel_face via the committed Fortran driver in benchmarks/fortran_mesa/op_mono_hu_radacc (2,193 faces in 3 runs identical; needs the op_mono_op4stars bundle, #286)"
 
 [[tests]]
 path = "crates/flexmesa-star/tests/other_alpha_mlt_231_test.rs"

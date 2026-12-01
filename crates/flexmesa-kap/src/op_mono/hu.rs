@@ -83,7 +83,7 @@ pub const NUM_OP_MONO_ELEMENTS: usize = 17;
 pub const OP_MONO_ELEMENT_Z: [i32; NUM_OP_MONO_ELEMENTS] = KZ;
 
 /// `AMASS` (`kap/private/op_def.f90:61-63`), default-`REAL` literals.
-const AMASS: [f32; IPE] = [
+pub(super) const AMASS: [f32; IPE] = [
     1.0080, 4.0026, 12.0111, 14.0067, 15.9994, 20.179, 22.9898, 24.305,
     26.9815, 28.086, 32.06, 39.948, 40.08, 51.996, 54.9380, 55.847, 58.71,
 ];
@@ -118,7 +118,7 @@ const JE: [i32; 181] = [
 ];
 
 /// Mesh type `q = 'm'`: `i3 = 2` (`op_eval.f90:288-289`).
-const I3: i32 = 2;
+pub(super) const I3: i32 = 2;
 
 /// Lower bound of the second index of `efa` and `flrh`, `7:118`
 /// (`op_common.f:66`).
@@ -311,7 +311,7 @@ pub fn op_mono_get_kap(
     eval_op_ev(data, args, fltp, flrhop, screening)
 }
 
-fn emit(line: &str) {
+pub(super) fn emit(line: &str) {
     println!("{line}");
 }
 
@@ -321,7 +321,7 @@ fn unset_findne(msg: &str) -> OpMonoError {
     OpMonoError::Unset(format!("{msg} (DECISIONS #43, #922)"))
 }
 
-fn unset(msg: &str) -> OpMonoError {
+pub(super) fn unset(msg: &str) -> OpMonoError {
     OpMonoError::Unset(format!("{msg} (DECISIONS #43, #286)"))
 }
 
@@ -498,7 +498,7 @@ fn abund(
 /// `xindex` (`kap/private/op_common.f:8-37`) for `i3 = 2`; `None` is
 /// `ierr = 102`.
 #[allow(clippy::cast_possible_truncation)]
-fn xindex(flt: f32) -> Option<([i32; 4], f32, [i32; 4])> {
+pub(super) fn xindex(flt: f32) -> Option<([i32; 4], f32, [i32; 4])> {
     if flt < 3.5 || flt > 8.0 {
         return None;
     }
@@ -528,7 +528,7 @@ fn js_je(table: &[i32; 181], i: i32, what: &str) -> Result<i32, OpMonoError> {
 }
 
 /// `jrange` (`kap/private/op_common.f:40-53`).
-fn jrange(ih: &[i32; 4]) -> Result<(i32, i32), OpMonoError> {
+pub(super) fn jrange(ih: &[i32; 4]) -> Result<(i32, i32), OpMonoError> {
     let mut jhmin = 0;
     let mut jhmax = 1000;
     for &h in ih {
@@ -541,7 +541,7 @@ fn jrange(ih: &[i32; 4]) -> Result<(i32, i32), OpMonoError> {
 /// `fint` (`kap/private/op_common.f:205-216`) and the statement function `P`
 /// of `solve` (`op_load.f:482-486`): a cubic through `u` at `R = -3, -1, 1,
 /// 3`.
-fn fint(u: &[f32; 4], r: f32) -> f32 {
+pub(super) fn fint(u: &[f32; 4], r: f32) -> f32 {
     let [u1, u2, u3, u4] = *u;
     let c = -(3.0_f32 * (u3 - u2)) + (u4 - u1);
     let b = (-(3.0_f32 * (u2 + u3)) + 3.0_f32 * (u4 + u1)) + r * c;
@@ -551,7 +551,7 @@ fn fint(u: &[f32; 4], r: f32) -> f32 {
 
 /// `fintp` (`kap/private/op_common.f:218-228`) and the statement function
 /// `PP` of `solve` (`op_load.f:488-491`): the derivative of [`fint`].
-fn fintp(u: &[f32; 4], r: f32) -> f32 {
+pub(super) fn fintp(u: &[f32; 4], r: f32) -> f32 {
     let [u1, u2, u3, u4] = *u;
     let c = -(3.0_f32 * (u3 - u2)) + (u4 - u1);
     let b = (-(3.0_f32 * (u2 + u3)) + 3.0_f32 * (u4 + u1)) + (3.0_f32 * r) * c;
@@ -575,14 +575,14 @@ fn solve(u: &[f32; 4], v: f32) -> Option<(f32, f32)> {
 }
 
 /// What `findne` returns (`kap/private/op_common.f:56-163`).
-struct Findne {
-    flne: f32,
-    uy: f32,
-    epa: f32,
+pub(super) struct Findne {
+    pub(super) flne: f32,
+    pub(super) uy: f32,
+    pub(super) epa: f32,
     /// `flr(i, j)` as `flr[i-1][j-1]`.
-    flr: [[f32; 4]; 4],
+    pub(super) flr: [[f32; 4]; 4],
     /// `jhmax` after `findne` lowered it (`intent(inout)`).
-    jhmax: i32,
+    pub(super) jhmax: i32,
 }
 
 fn jh_slot(jh: i32) -> Option<usize> {
@@ -594,7 +594,11 @@ fn jh_slot(jh: i32) -> Option<usize> {
 }
 
 /// 1-based `itt` of a temperature label, checked against `1..=91`.
-fn itt_of(d: &Op4Stars, ilab: i32, what: &str) -> Result<usize, OpMonoError> {
+pub(super) fn itt_of(
+    d: &Op4Stars,
+    ilab: i32,
+    what: &str,
+) -> Result<usize, OpMonoError> {
     let itt = (ilab - d.ite1) / 2 + 1;
     usize::try_from(itt)
         .ok()
@@ -603,7 +607,7 @@ fn itt_of(d: &Op4Stars, ilab: i32, what: &str) -> Result<usize, OpMonoError> {
 }
 
 /// 1-based `jnn` of a density label at `itt`, checked against `1..=25`.
-fn jnn_of(
+pub(super) fn jnn_of(
     d: &Op4Stars,
     jne: i32,
     itt: usize,
@@ -618,7 +622,7 @@ fn jnn_of(
 
 /// `findne` (`kap/private/op_common.f:56-163`).
 #[allow(clippy::too_many_arguments)]
-fn findne(
+pub(super) fn findne(
     d: &Op4Stars,
     ilab: &[i32; 4],
     fa: &[f32; IPE],
@@ -773,7 +777,7 @@ fn findne(
 
 /// `yindex` (`kap/private/op_common.f:166-184`).
 #[allow(clippy::cast_possible_truncation, clippy::cast_precision_loss)]
-fn yindex(jhmin: i32, jhmax: i32, flne: f32) -> ([i32; 4], f32) {
+pub(super) fn yindex(jhmin: i32, jhmax: i32, flne: f32) -> ([i32; 4], f32) {
     let y = 4.0_f32 * flne / 2.0_f32;
     let mut j = y as i32;
     j = j.max(jhmin + 2);
@@ -787,7 +791,7 @@ fn yindex(jhmin: i32, jhmax: i32, flne: f32) -> ([i32; 4], f32) {
 }
 
 /// `findux` (`kap/private/op_common.f:187-202`).
-fn findux(flr: &[[f32; 4]; 4], xi: f32, eta: f32) -> f32 {
+pub(super) fn findux(flr: &[[f32; 4]; 4], xi: f32, eta: f32) -> f32 {
     let mut uxj = [0.0_f32; 4];
     for j in 0..4 {
         let u = [flr[0][j], flr[1][j], flr[2][j], flr[3][j]];
@@ -895,7 +899,7 @@ fn rd_mix(
 /// element's offset, times `fac(n)` in double precision when it is not 1.
 #[inline]
 #[allow(clippy::float_cmp)]
-fn ff(d: &Op4Stars, off: usize, k: usize, fac: f64) -> f32 {
+pub(super) fn ff(d: &Op4Stars, off: usize, k: usize, fac: f64) -> f32 {
     let v = d.yy2[off + k];
     if fac == 1.0 {
         v
@@ -922,7 +926,7 @@ fn ft_fne(ih: i32, jh: i32) -> (f32, f32) {
     clippy::cast_possible_truncation,
     clippy::cast_precision_loss
 )]
-fn scatt(
+pub(super) fn scatt(
     ih: &[i32; 4],
     jh: &[i32; 4],
     rion: &[[f32; 28]],
@@ -1185,7 +1189,7 @@ fn fdf1f2(eta: f32) -> (f32, f32) {
 /// (`kap/private/op_load.f:708-764`): the Debye screening correction, added
 /// to `rs`.
 #[allow(clippy::too_many_arguments)]
-fn screen1(
+pub(super) fn screen1(
     d: &Op4Stars,
     ih: &[i32; 4],
     jh: &[i32; 4],

@@ -48,11 +48,15 @@
 //! this path; see [`get_kap_op_mono`]). `'mombarg'` stays an explicit error
 //! (`#906`).
 //!
-//! Not ported: the radiative accelerations (`calc_g_rad_hu`,
-//! `calc_g_rad_mombarg`, `star/private/diffusion_procs.f90:1141-1163`),
-//! `use_op_mono_alt_get_kap` (`op_mono_alt_get_kap`), `other_kap_get_op_mono`,
-//! and the `'hu'` opacity of the atmosphere (`get_kap` with `k = 0`,
-//! `star/private/atm_support.f90:1263`), which return
+//! The `'hu'` radiative accelerations of element diffusion are
+//! `crate::diffusion_procs::calc_g_rad_hu` (package P4).
+//!
+//! Not ported: the `'mombarg'` radiative accelerations
+//! (`calc_g_rad_mombarg`, `star/private/diffusion_procs.f90:1141-1150`),
+//! `use_op_mono_alt_get_kap` (`op_mono_alt_get_kap`),
+//! `other_kap_get_op_mono`, and the `'hu'` opacity of the atmosphere
+//! (`get_kap` with `k = 0`, `star/private/atm_support.f90:1263`), which
+//! return
 //! [`StarError::InvalidInput`] containing [`OP_MONO_NOT_PORTED`].
 
 use std::path::Path;
@@ -947,8 +951,9 @@ pub fn check_diffusion_op_mono_load(
 /// `kmax_rad_accel` cells below `diffusion_max_T_for_radaccel`.
 ///
 /// # Errors
-/// Always [`StarError::InvalidInput`] with [`OP_MONO_NOT_PORTED`]: neither
-/// `calc_g_rad_mombarg` nor `calc_g_rad_hu` is ported.
+/// Always [`StarError::InvalidInput`] with [`OP_MONO_NOT_PORTED`]; used for
+/// `calc_g_rad_mombarg`, which is not ported (`calc_g_rad_hu` is
+/// `crate::diffusion_procs::calc_g_rad_hu`).
 pub fn calc_g_rad_not_ported(
     c: &OpMonoControls,
     kmax_rad_accel: usize,

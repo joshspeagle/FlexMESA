@@ -9,7 +9,8 @@
 //! that `op_mono_method = 'hu'` evaluates (`kap/private/op_load.f`,
 //! [`op4stars`]) and the `'hu'` opacity itself (`kap/private/op_eval.f90`,
 //! `op_ev.f90`, `op_common.f` and the `'hu'` routines of `kap_lib.f90`,
-//! [`hu`]). The `'hu'` radiative accelerations follow in a later package.
+//! [`hu`]) and its radiative accelerations (`kap/private/op_radacc.f90` and
+//! `eval_op_radacc`, [`radacc`]).
 
 use std::fmt;
 
@@ -21,6 +22,7 @@ pub mod hu;
 pub mod master_grid;
 pub mod mombarg;
 pub mod op4stars;
+pub mod radacc;
 
 pub use hu::{
     get_op_mono_args, kap_get_op_mono, op_mono_get_kap, HuKap, OpMonoArgs,
@@ -32,6 +34,7 @@ pub use master_grid::{
 };
 pub use mombarg::{mombarg_state, MombargBranch, MombargKap, MombargKapResult};
 pub use op4stars::{load_op_mono_data, loaded_op4stars, Op4Stars};
+pub use radacc::{op_mono_get_radacc, OpMonoRadacc};
 
 /// Failure of an OP mono routine, classified by what upstream does there.
 #[derive(Debug, Clone, PartialEq, Eq)]

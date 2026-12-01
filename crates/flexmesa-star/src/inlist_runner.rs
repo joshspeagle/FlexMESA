@@ -976,8 +976,6 @@ pub(crate) struct StageStepper<'a> {
     cap: usize,
     iterations: usize,
     done: bool,
-    do_remesh: bool,
-    op_split_burn: bool,
     init_hr: HistoryRow,
     steps_taken: usize,
     total_newton_iterations: usize,
@@ -1031,10 +1029,6 @@ impl<'a> StageStepper<'a> {
             };
             50_000_usize.max(min_job_cap)
         });
-        let do_remesh = model.controls.okay_to_remesh
-            && model.controls.mesh_delta_coeff > 0.0;
-        let op_split_burn = model.controls.op_split_burn;
-
         let init_hr = extract_history_row(model);
         let mut stepper = Self {
             bundle,
@@ -1044,8 +1038,6 @@ impl<'a> StageStepper<'a> {
             cap,
             iterations: 0,
             done: false,
-            do_remesh,
-            op_split_burn,
             init_hr,
             steps_taken: 0,
             total_newton_iterations: 0,
@@ -1158,11 +1150,20 @@ impl<'a> StageStepper<'a> {
         // `star/private/hydro_vars.f90:572-579`) from the installed
         // `model.aux` handles.
 
+        // Read every step, as upstream does: `okay_to_remesh` in
+        // `prepare_for_new_step` and `do_mesh` (`star/private/evolve.f90:1882,
+        // 1970`), `mesh_delta_coeff` in `adjust_mesh`
+        // (`star/private/adjust_mesh.f90:145`) and `op_split_burn` in
+        // `do_struct_burn_mix` (`struct_burn_mix.f90:82,100`). Extras and
+        // `star_read_controls` may change them between steps.
+        let do_remesh = model.controls.okay_to_remesh
+            && model.controls.mesh_delta_coeff > 0.0;
+        let op_split_burn = model.controls.op_split_burn;
         let (step_rep, check_term_opt) =
             match star_evolve_step_outcome_with_extras(
                 model,
-                self.do_remesh,
-                self.op_split_burn,
+                do_remesh,
+                op_split_burn,
                 true,
                 extras,
             ) {

@@ -2331,7 +2331,6 @@ impl OtherBeforeStructBurnMix for PyOtherBeforeStructBurnMixHook {
     ) -> Result<ExtrasDirective, StarError> {
         self.state.take_pending_star_err()?;
         let case_dir = self.state.staged_dir_string();
-        let case_path = self.state.staged_dir_path().unwrap_or_default();
         let mut name = String::from("other_before_struct_burn_mix");
         loop {
             let (dir, req) = Python::attach(|py| {
@@ -2366,6 +2365,12 @@ impl OtherBeforeStructBurnMix for PyOtherBeforeStructBurnMixHook {
             let Some(req) = req else {
                 return Ok(dir);
             };
+            let case_path = self.state.staged_dir_path().ok_or_else(|| {
+                StarError::InvalidInput(format!(
+                    "{name}: no staged case directory to resolve op file \
+                     names against"
+                ))
+            })?;
             crate::extras_ops::run_star_ops(
                 req.ops, model, &case_path, &name, None,
             )?;
@@ -2903,7 +2908,15 @@ impl PyStarExtrasAdapter {
                     None,
                 );
             }
-            let case_dir = self.state.staged_dir_path().unwrap_or_default();
+            let Some(case_dir) = self.state.staged_dir_path() else {
+                return (
+                    ExtrasDirective::Error(format!(
+                        "{name}: no staged case directory to resolve op file \
+                         names against"
+                    )),
+                    None,
+                );
+            };
             if let Err(e) = crate::extras_ops::run_star_ops(
                 req.ops,
                 model,

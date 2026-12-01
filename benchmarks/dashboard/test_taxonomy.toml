@@ -2837,3 +2837,9 @@ path = "crates/flexmesa-star/tests/set_u_flag_test.rs"
 language = "rust"
 module = "star"
 kind = "invariant"
+
+[[tests]]
+path = "crates/flexmesa-star/tests/before_struct_burn_mix_test.rs"
+language = "rust"
+module = "star"
+kind = "invariant"

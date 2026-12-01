@@ -65,6 +65,8 @@ pub fn star_read_controls(
         )));
     };
     let allow = state.allow_unsupported_controls;
+    // A failed read is an error here; upstream's `read_controls` discards the
+    // read's `ierr` and goes on with the old controls (#941).
     let section = InlistBundle::read_controls_group_onto(
         case_dir,
         filename,
@@ -125,6 +127,8 @@ pub(crate) fn keep_star_state(
     // `FlexMESA` fields with no upstream star variable behind them.
     stored.min_t_for_neu = current.min_t_for_neu;
     stored.use_brunt_gradmux_form = current.use_brunt_gradmux_form;
+    stored.use_other_overshooting_scheme =
+        current.use_other_overshooting_scheme;
     stored.ts_stop.check_mass_sum_for_infall =
         current.ts_stop.check_mass_sum_for_infall;
     // `Zbase` is a `&kap` variable (`kap/private/kap_ctrls_io.f90:31`) and

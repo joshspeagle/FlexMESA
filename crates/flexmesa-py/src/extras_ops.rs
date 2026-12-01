@@ -265,8 +265,9 @@ pub(crate) fn extract_ops_request(
 
 /// Runs `ops` on `model` in order (`case_dir` resolves file names, as the
 /// case's working directory does upstream). `extras` is the case's extras,
-/// which the relaxation of `relax_to_star_cut` runs with; a hook that has
-/// none to give (one called inside the solve) cannot request it.
+/// which the relaxation of `relax_to_star_cut` runs with and the extra
+/// profile columns of `write_profile` come from; a hook that has none to
+/// give (one called inside the solve) cannot request either.
 ///
 /// # Errors
 /// Returns the first op's [`StarError`] (upstream `ierr /= 0`); later ops
@@ -314,19 +315,21 @@ pub(crate) fn run_star_ops(
                 .map_err(ctx)?;
             }
             StarOp::WriteProfile(f) => {
+                // The extra columns come from the extras, which a hook called
+                // inside the solve does not give.
+                let Some(ex) = extras.as_deref_mut() else {
+                    return Err(ctx(StarError::InvalidInput(String::from(
+                        "write_profile is not available from this hook",
+                    ))));
+                };
                 let specs =
                     flexmesa_star::mesa_profile::resolve_star_profile_columns(
                         model,
                         Some(case_dir),
                     )
                     .map_err(ctx)?;
-                let (hdr, cols) = match extras.as_deref_mut() {
-                    Some(ex) => (
-                        ex.extra_profile_header_items(model).map_err(ctx)?,
-                        ex.extra_profile_columns(model).map_err(ctx)?,
-                    ),
-                    None => (Vec::new(), Vec::new()),
-                };
+                let hdr = ex.extra_profile_header_items(model).map_err(ctx)?;
+                let cols = ex.extra_profile_columns(model).map_err(ctx)?;
                 let text = flexmesa_star::mesa_profile::format_star_profile_text_with_extras(
                     model, &specs, &hdr, &cols,
                 )

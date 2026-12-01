@@ -1088,7 +1088,8 @@ impl StarModel {
     /// [`Self::set_v_flag`] does. Without `v_flag` the column stays zero
     /// (`:172-176`). Upstream writes only `xh(i_u, :)` and relies on a later
     /// `unpack_xh`; as in [`Self::set_v_flag`], `self.u` is set to the same
-    /// values here and `u_start` is zeroed to match `insert(s% xh_start)`.
+    /// values here. `insert(s% xh_start)` zeroes the new `xh_start` column;
+    /// `u_start` is left alone, as upstream never sets `s% u_start` here.
     /// `u_face_ad` and `P_face_ad` are filled with zeros (`:178-179`).
     ///
     /// Turning `u_flag` off deletes the `i_u` column and leaves `u` and
@@ -1163,7 +1164,6 @@ impl StarModel {
             for k in 0..nz {
                 self.u[k] = xh[k * mid_nvar + i_u];
             }
-            self.u_start.fill(0.0);
             if update_old {
                 self.u_old.fill(0.0);
             }

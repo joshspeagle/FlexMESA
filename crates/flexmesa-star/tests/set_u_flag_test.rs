@@ -110,7 +110,8 @@ fn test_set_u_flag_on_from_v_flag_averages_faces_and_drops_v_column() {
     assert_eq!(model.layout.i_v, None);
     assert_eq!(model.layout.nvar_hydro, 5);
     assert_eq!(model.u, vec![15.0, 30.0, 70.0, 71.0]);
-    assert_eq!(model.u_start, vec![0.0; 4]);
+    // `s% u_start` is untouched (`set_flags.f90:122-219` never sets it).
+    assert_eq!(model.u_start, vec![-5.0, -6.0, -7.0, -8.0]);
     assert_eq!(model.u_old, vec![0.0; 4]);
     assert_eq!(model.v, vec![10.0, 20.0, 40.0, 100.0]);
     assert_eq!(model.v_start, vec![1.0, 2.0, 3.0, 4.0]);
@@ -137,7 +138,8 @@ fn test_set_u_flag_on_without_v_flag_inserts_zero_column() {
     assert_eq!(model.layout.i_u, Some(4));
     assert_eq!(model.layout.nvar_hydro, 5);
     assert_eq!(model.u, vec![0.0; 4]);
-    assert_eq!(model.u_start, vec![0.0; 4]);
+    // `s% u_start` is untouched (`set_flags.f90:122-219` never sets it).
+    assert_eq!(model.u_start, vec![-5.0, -6.0, -7.0, -8.0]);
     assert_eq!(model.u_old, vec![0.0; 4]);
     for k in 0..4 {
         assert_eq!(model.xh[k * 5 + 4], 0.0);

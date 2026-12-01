@@ -16,6 +16,8 @@ import pytest
 from flexmesa.testing import harness_runner
 
 _PREFIX = "tests.test_extras_ops:"
+# The case's own controls inlist.
+_CASE_INLIST = "inlist_accreted_material_j"
 
 
 class _OpsExtras:
@@ -50,7 +52,7 @@ def _ordered_factory(suite: str, case_dir: pathlib.Path) -> object:
 
 def _read_controls_factory(suite: str, case_dir: pathlib.Path) -> object:
     return _OpsExtras(
-        {"ops": [{"op": "read_controls", "filename": "inlist_accreted_material_j"}]}
+        {"ops": [{"op": "read_controls", "filename": _CASE_INLIST}]}
     )
 
 
@@ -85,7 +87,7 @@ def _burn_mix_read_controls_factory(
     suite: str, case_dir: pathlib.Path
 ) -> object:
     return _BurnMixHookExtras(
-        {"ops": [{"op": "read_controls", "filename": "inlist_accreted_material_j"}]}
+        {"ops": [{"op": "read_controls", "filename": _CASE_INLIST}]}
     )
 
 
@@ -102,6 +104,14 @@ def _burn_mix_relax_factory(suite: str, case_dir: pathlib.Path) -> object:
                 }
             ]
         }
+    )
+
+
+def _burn_mix_write_profile_factory(
+    suite: str, case_dir: pathlib.Path
+) -> object:
+    return _BurnMixHookExtras(
+        {"ops": [{"op": "write_profile", "filename": "p.data"}]}
     )
 
 
@@ -205,12 +215,15 @@ def test_before_struct_burn_mix_hook_runs_and_rereads_controls(
     ("factory", "match"),
     [
         ("_burn_mix_relax_factory", "not available from this hook"),
+        ("_burn_mix_write_profile_factory", "not available from this hook"),
         ("_burn_mix_retry_factory", "only keep_going is ported"),
     ],
 )
 def test_before_struct_burn_mix_hook_unported_results_are_errors(
     tmp_path: pathlib.Path, factory: str, match: str
 ) -> None:
-    """A relax inside the solve and a non-`keep_going` result stop the run."""
+    """A relax or a profile with extra columns inside the solve, and a
+    non-`keep_going` result, stop the run.
+    """
     with pytest.raises(Exception, match=match):
         _run(tmp_path, factory)

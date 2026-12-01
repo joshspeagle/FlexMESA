@@ -680,7 +680,7 @@ pub fn do_struct_burn_mix(
     overshoot_configs: &[OvershootConfig],
 ) -> Result<HenyeySolverReport, StarError> {
     model.dt = dt;
-    let saved_op_split = model.controls.op_split_burn;
+    let mut saved_op_split = model.controls.op_split_burn;
     model.controls.op_split_burn = op_split_burn;
     model.aux.doing_struct_burn_mix = false;
 
@@ -722,7 +722,13 @@ pub fn do_struct_burn_mix(
                 return Err(e);
             }
         }
+        // A `star_read_controls` in the hook sets `op_split_burn` for the
+        // rest of the run: keep the value it left.
+        saved_op_split = model.controls.op_split_burn;
     }
+    // Upstream reads `s% op_split_burn` here, after the hook
+    // (`star/private/struct_burn_mix.f90:82, 100`).
+    let op_split_burn = model.controls.op_split_burn;
     model.aux.step_hist.burn_max_num_substeps = 0;
 
     // `struct_burn_mix.f90:79-80`: `s% do_burn` and `s% do_mix` are assigned,

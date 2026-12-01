@@ -1801,6 +1801,7 @@ pub const CONTROLS_SUPPORTED: &[&str] = &[
     "use_op_mono_alt_get_kap",
     "use_other_adjust_mdot",
     "use_other_alpha_mlt",
+    "use_other_before_struct_burn_mix",
     "use_other_build_initial_model",
     "use_other_cgrav",
     "use_other_eval_fp_ft",

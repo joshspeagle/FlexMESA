@@ -1291,7 +1291,9 @@ def _compare_run_artifact(
         (r for r in roots if (r / entry.artifact.reference).is_file()),
         roots[-1],
     )
-    return artifact_compare.compare_files(entry.artifact, root, run_dirs)
+    return artifact_compare.compare_files(
+        entry.artifact, root, run_dirs, run_stdout=outcome.stdout_text
+    )
 
 
 def _with_photo_restart(

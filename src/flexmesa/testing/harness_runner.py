@@ -864,6 +864,9 @@ def _run_traced_worker(
         worker_tmp.mkdir(parents=True, exist_ok=True)
         meta_json = meta_root / "result.json"
         stderr_path = meta_root / "stderr.log"
+        # The worker's terminal output is kept for cases whose artifact
+        # declares a stdout reference (#925), then echoed as before.
+        stdout_path = meta_root / "stdout.log"
 
         use_rust_only = not _has_active_extras_handler(
             suite, case_dir, extras_factory
@@ -920,8 +923,10 @@ def _run_traced_worker(
 
         with (
             stderr_path.open("w", encoding="utf-8") as err_fh,
+            stdout_path.open("w", encoding="utf-8") as out_fh,
             subprocess.Popen(
                 cmd,
+                stdout=out_fh,
                 stderr=err_fh,
                 env=worker_env,
                 start_new_session=(os.name == "posix"),
@@ -991,6 +996,10 @@ def _run_traced_worker(
         err_text = stderr_path.read_text(
             encoding="utf-8", errors="replace"
         ).strip()
+        stdout_text = stdout_path.read_text(encoding="utf-8", errors="replace")
+        if stdout_text:
+            sys.stdout.write(stdout_text)
+            sys.stdout.flush()
         payload_ok = retcode == 0 and meta_json.is_file() and not kill_status
         payload: dict[str, Any] = (
             json.loads(meta_json.read_text(encoding="utf-8"))
@@ -1028,6 +1037,7 @@ def _run_traced_worker(
                 mean_iters=hist_mean_iters,
                 stages_total=n_stages,
                 stage_reached=reached,
+                stdout_text=stdout_text,
             )
 
         if payload_ok:
@@ -1057,6 +1067,7 @@ def _run_traced_worker(
                 mean_iters=hist_mean_iters,
                 stages_total=n_stages,
                 stage_reached=reached,
+                stdout_text=stdout_text,
                 star1_final_model_number=_opt_int(
                     payload.get("star1_final_model_number")
                 ),
@@ -1078,6 +1089,7 @@ def _run_traced_worker(
             history_path=hist,
             stages_total=n_stages,
             stage_reached=reached,
+            stdout_text=stdout_text,
             error_message=(
                 _summarize_worker_error(err_text)
                 if err_text

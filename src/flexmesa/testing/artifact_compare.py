@@ -470,8 +470,10 @@ def compare_artifact(
         run_text: Contents of the file `FlexMESA` wrote, or ``None`` when it
             wrote none.
         reference_stdout: Committed per-model terminal lines, when declared.
-        run_stdout: Captured per-model terminal lines of the run. Without
-            them the stdout groups are not compared and the result says so.
+        run_stdout: Captured terminal output of the run. When the spec
+            declares a stdout reference and the run's output is ``None``,
+            the comparison is ``missing`` rather than a check of the data
+            file alone (``#925``).
 
     Returns:
         The :class:`ArtifactComparison`.
@@ -486,6 +488,14 @@ def compare_artifact(
     except ValueError as err:
         return ArtifactComparison(
             "unparsable", message=f"artifact {spec.file}: {err}"
+        )
+    if reference_stdout is not None and run_stdout is None:
+        return ArtifactComparison(
+            "missing",
+            message=(
+                f"artifact {spec.file}: the run's terminal output was not "
+                "captured, so the declared stdout reference cannot be compared"
+            ),
         )
     diffs, notes = _strip_fields(ref, run, spec.tolerances)
     stdout_checked = False

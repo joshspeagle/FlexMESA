@@ -52,7 +52,9 @@ on:
         type: string
         default: ""
       max_rss_gb:
-        description: "Per-case RSS memory budget in GiB"
+        description: >-
+          Per-case RSS memory budget in GiB; a case whose manifest max_rss_gb
+          is higher runs with that instead
         required: false
         type: string
         default: "5.5"
@@ -191,6 +193,14 @@ jobs:
           fi
           echo "FLEXMESA_DATA_DIR=$HOME/.cache/flexmesa/data" >> "$GITHUB_ENV"
           echo "MESA_DIR=$HOME/.cache/flexmesa/mesa_test_inputs" >> "$GITHUB_ENV"
+
+      # On-demand bundles the case reads (manifest data_bundles), such as the
+      # OP monochromatic opacity data, outside the cached directory.
+      - name: Fetch the on-demand data bundles of the case
+        uses: ./.github/actions/fetch-case-bundles
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          harness-args: --cases ${{ matrix.suite }}/${{ matrix.case }}
 
       - name: Run the case
         id: run

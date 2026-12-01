@@ -59,6 +59,18 @@ jobs:
       fail-fast: false
       matrix:
         shard: ${{ fromJSON(inputs.shards) }}
+    # The case selection of this shard. The bundle listing and the run read
+    # the same arguments, since the smoke limit and the step cap change how
+    # the cases are packed.
+    env:
+      HARNESS_SELECT: >-
+        --preset all
+        --numerics-mode strict
+        --enforce-step-counts
+        --shard ${{ matrix.shard }}/${{ inputs.n_shards }}
+        --step-cap-factor ${{ inputs.step_cap_factor }}
+        --timeout-sec ${{ inputs.fallback_timeout_sec }}
+        --no-reference-timeout-sec 1800
     steps:
       - name: Record the job start
         run: echo "JOB_START=$(date +%s)" >> "$GITHUB_ENV"
@@ -73,6 +85,14 @@ jobs:
           pip-spec: '-e ".[test]"'
           release: "true"
           rust-cache-key: campaign-harness
+
+      # The OP monochromatic opacity data of the OP mono cases, for example,
+      # are on-demand bundles fetched only by the shard that runs the case.
+      - name: Fetch the on-demand data bundles of this shard's cases
+        uses: ./.github/actions/fetch-case-bundles
+        with:
+          github-token: ${{ github.token }}
+          harness-args: ${{ env.HARNESS_SELECT }}
 
       # Everything before this step is setup. A shard without this marker
       # failed before its first case started, so campaign.yml runs it once
@@ -95,35 +115,28 @@ jobs:
 
       - name: Execute one shard of the strict harness with the step cap
         env:
-          N_SHARDS: ${{ inputs.n_shards }}
           JOBS: ${{ inputs.harness_jobs }}
           MAX_RSS: ${{ inputs.max_rss_gb }}
-          STEP_CAP: ${{ inputs.step_cap_factor }}
-          FALLBACK: ${{ inputs.fallback_timeout_sec }}
         run: |
           OUT_DIR="${{ runner.temp }}/campaign-harness-shard"
           mkdir -p "$OUT_DIR"
           # Each case stops once the history it is writing records more
-          # than STEP_CAP x MESA's steps over the case (last minus first
-          # model number, plus one), a definitive 'fail (step overrun)'. A
-          # case without a MESA reference runs a 1800 s smoke reported as
-          # 'no reference yet'; a case with a reference but no MESA step
-          # count gets FALLBACK seconds. The shards are packed by MESA wall
-          # time, a case over one hour on a shard of its own (smoke cases
-          # by their smoke limit). No --gate here: the merge job gates the
-          # whole campaign.
+          # than --step-cap-factor x MESA's steps over the case (last minus
+          # first model number, plus one), a definitive 'fail (step
+          # overrun)'. A case without a MESA reference runs a 1800 s smoke
+          # reported as 'no reference yet'; a case with a reference but no
+          # MESA step count gets --timeout-sec seconds. The shards are
+          # packed by MESA wall time, a case over one hour on a shard of its
+          # own (smoke cases by their smoke limit). A case whose manifest
+          # max_rss_gb exceeds MAX_RSS runs alone with that ceiling. No
+          # --gate here: the merge job gates the whole campaign.
           ELAPSED=$(( $(date +%s) - JOB_START ))
           DEADLINE=$(( 330 * 60 - ELAPSED - 15 * 60 ))
           if [ "$DEADLINE" -lt 60 ]; then DEADLINE=60; fi
+          # shellcheck disable=SC2086
           flexmesa harness run \
-            --preset all \
-            --numerics-mode strict \
-            --enforce-step-counts \
-            --shard "${{ matrix.shard }}/$N_SHARDS" \
+            $HARNESS_SELECT \
             --jobs "$JOBS" \
-            --step-cap-factor "$STEP_CAP" \
-            --timeout-sec "$FALLBACK" \
-            --no-reference-timeout-sec 1800 \
             --deadline-sec "$DEADLINE" \
             --max-rss-gb "$MAX_RSS" \
             --work-dir "$OUT_DIR/logs" \

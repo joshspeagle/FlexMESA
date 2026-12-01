@@ -14,6 +14,7 @@ import re
 import tomllib
 from typing import Any, Literal
 
+from flexmesa.data import fetch
 from flexmesa.testing import artifact_compare, regenerated_inputs
 
 SuiteName = Literal["star", "binary", "astero"]
@@ -169,6 +170,15 @@ class CaseManifestEntry:
         regenerated_inputs: Upstream case files replaced by models
             regenerated with MESA ``26.4.1`` (``[[cases.regenerated_inputs]]``,
             ``DECISIONS #93``); empty for the shipped inputs.
+        data_bundles: Names of the on-demand data bundles
+            (``src/flexmesa/data/bundles.toml``) the case reads, such as the
+            OP monochromatic opacity data that upstream locates through an
+            environment variable; empty for a case that needs only the
+            default bundles.
+        max_rss_gb: Resident-memory ceiling (``GB``) the case needs when it
+            is above a run's ``--max-rss-gb``. Such a case runs with that
+            ceiling and with no other case at the same time. ``None`` keeps
+            the run's ceiling.
     """
 
     suite: SuiteName
@@ -191,6 +201,8 @@ class CaseManifestEntry:
     track_reference_dir: str = ""
     artifact: artifact_compare.ArtifactSpec | None = None
     regenerated_inputs: tuple[regenerated_inputs.RegeneratedInput, ...] = ()
+    data_bundles: tuple[str, ...] = ()
+    max_rss_gb: float | None = None
     component_independent_var: str = "star_age"
     component_final_tolerances: dict[str, float] = dataclasses.field(
         default_factory=lambda: dict(_DEFAULT_STAR_FINAL_TOLERANCES)
@@ -273,6 +285,41 @@ def _parse_tol_map(
     return merged
 
 
+def _parse_data_bundles(
+    raw: Any, known: frozenset[str], context: str
+) -> tuple[str, ...]:
+    """Validate a case's ``data_bundles`` against the on-demand bundles.
+
+    Every other bundle is installed by the default fetch, so only an
+    on-demand bundle (``on_demand = true`` in ``bundles.toml``) is named.
+    """
+    if raw is None:
+        return ()
+    if not isinstance(raw, list) or not all(isinstance(n, str) for n in raw):
+        raise ValueError(f"{context}: data_bundles must be a list of names")
+    names = tuple(n.strip() for n in raw)
+    unknown = sorted(set(names) - known)
+    if unknown:
+        raise ValueError(
+            f"{context}: data_bundles {unknown} are not on-demand bundles"
+        )
+    if len(set(names)) != len(names):
+        raise ValueError(f"{context}: data_bundles repeats a name")
+    return names
+
+
+def _parse_max_rss_gb(raw: Any, context: str) -> float | None:
+    """Validate a case's ``max_rss_gb`` (positive, in ``GB``)."""
+    if raw is None:
+        return None
+    if isinstance(raw, bool) or not isinstance(raw, int | float):
+        raise ValueError(f"{context}: max_rss_gb must be a number")
+    value = float(raw)
+    if not value > 0.0:
+        raise ValueError(f"{context}: max_rss_gb must be positive ({value})")
+    return value
+
+
 EXTRAS_STATUS_FILENAME = "extras_status.toml"
 _EXTRAS_STATUSES = ("ported", "stock", "unported")
 
@@ -326,8 +373,8 @@ def load_case_manifest(
 
     Raises:
         FileNotFoundError: If ``path`` does not exist.
-        ValueError: If any suite, status, tolerance, issue link, or duplicate
-            case entry is invalid.
+        ValueError: If any suite, status, tolerance, issue link, data
+            bundle name, memory ceiling, or duplicate case entry is invalid.
     """
     manifest_path = (
         default_manifest_path() if path is None else pathlib.Path(path)
@@ -336,6 +383,9 @@ def load_case_manifest(
         data = tomllib.load(fh)
 
     extras_ledger = _load_extras_status(manifest_path.parent)
+    on_demand = frozenset(
+        b.name for b in fetch.load_bundles_manifest()[2] if b.on_demand
+    )
 
     meta = data.get("metadata", {})
     mesa_release = str(meta.get("mesa_release", ""))
@@ -526,6 +576,10 @@ def load_case_manifest(
                 track_reference_dir=track_ref_dir,
                 artifact=artifact,
                 regenerated_inputs=regen,
+                data_bundles=_parse_data_bundles(
+                    raw.get("data_bundles"), on_demand, ctx
+                ),
+                max_rss_gb=_parse_max_rss_gb(raw.get("max_rss_gb"), ctx),
                 component_independent_var=star_x,
                 component_final_tolerances=comp_ftol,
                 component_track_tolerances=comp_ttol,

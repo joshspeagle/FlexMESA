@@ -14,6 +14,13 @@
 # track, `track_0001.data` ... `track_NNNN.data`. MESA
 # rewrites LOGS/history.data for every track, so `reference_path` is the last
 # track's history; FlexMESA's track i is compared with MESA's track i instead.
+#
+# `data_bundles` names the on-demand bundles of src/flexmesa/data/bundles.toml
+# a case reads; `flexmesa harness run --list-bundles` prints those of the
+# selected cases so a CI job fetches them. `max_rss_gb` is the resident-memory
+# ceiling (GB) of a case that needs more than a run's --max-rss-gb; under
+# --case-rss-ceilings (CI runners) such a case runs with its own ceiling and
+# with no other case at the same time, and otherwise at the run's ceiling.
 
 [metadata]
 mesa_release = "26.4.1"
@@ -90,6 +97,11 @@ case = "1.4M_ms_op_mono"
 reference_status = "mesa_26_4_1"
 reference_path = "benchmarks/history_harness/reference_histories/star/1.4M_ms_op_mono.data"
 required_termination = "max_model_number"
+# The OP4STARS data (the extras check for a06.140) and the Mombarg master
+# grid; reading the grid peaks near 7.4 GB resident, above the campaign's
+# per-case ceiling, so the case runs alone with a 12 GB ceiling.
+data_bundles = ["op_mono_op4stars", "op_mono_master_grid"]
+max_rss_gb = 12.0
 
 [[cases]]
 suite = "star"
@@ -566,6 +578,10 @@ case = "radiative_levitation"
 reference_status = "mesa_26_4_1"
 reference_path = "benchmarks/history_harness/reference_histories/star/radiative_levitation.data"
 required_termination = "max_age"
+# The OP4STARS data; the run peaks near 6.1 GB resident, above the
+# campaign's per-case ceiling, so the case runs alone with a 12 GB ceiling.
+data_bundles = ["op_mono_op4stars"]
+max_rss_gb = 12.0
 
 [[cases]]
 suite = "star"

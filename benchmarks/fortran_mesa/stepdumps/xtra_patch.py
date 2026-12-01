@@ -40,7 +40,7 @@ and neither is applied unless ``run_stepdumps.py`` is given ``--xtra``.
       inputs) as ``XTRA <tag> model iter p k hex decimal``, ``p = 0`` the
       value and ``p = 1..33`` the ``d1Array`` partials.
     * ``SCALAR_gradT_excess_alpha``: ``s% gradT_excess_alpha`` at the same
-      point, once per Newton solve (``j = k = 0``).
+      point, once per solver iteration (``j = k = 0``).
 
 ``binary-rlo`` (``binary/private/binary_mdot.f90``, written to a separate file)
     Records ``XTRA <tag> model rlo_iter name hex decimal`` for each iteration

@@ -19,12 +19,12 @@ routines = []
 [[cases]]
 suite = "star"
 case = "1.4M_ms_op_mono"
-handler = "-"
+handler = "MsOpMonoStarExtras"
 routines = [
-  { file = "run_star_extras.f90", name = "data_for_extra_profile_columns", role = "undeclared" },
-  { file = "run_star_extras.f90", name = "extras_after_evolve", role = "undeclared" },
-  { file = "run_star_extras.f90", name = "extras_controls", role = "undeclared" },
-  { file = "run_star_extras.f90", name = "how_many_extra_profile_columns", role = "undeclared" },
+  { file = "run_star_extras.f90", name = "data_for_extra_profile_columns", role = "extra_profile_columns" },
+  { file = "run_star_extras.f90", name = "extras_after_evolve", role = "output" },
+  { file = "run_star_extras.f90", name = "extras_controls", role = "extras_controls" },
+  { file = "run_star_extras.f90", name = "how_many_extra_profile_columns", role = "extra_profile_columns" },
 ]
 
 [[cases]]

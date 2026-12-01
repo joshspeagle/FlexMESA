@@ -749,10 +749,9 @@ impl MicrophysicsCache {
         fix_xa: bool,
     ) -> Result<(), StarError> {
         let matched_slot = self.slots.iter().position(|slot| {
-            slot.as_ref()
-                .is_some_and(|e| {
-                    e.fix_xa == fix_xa && e.key.matches(model, doing_split)
-                })
+            slot.as_ref().is_some_and(|e| {
+                e.fix_xa == fix_xa && e.key.matches(model, doing_split)
+            })
         });
 
         if let Some(idx) = matched_slot {
@@ -821,9 +820,13 @@ impl MicrophysicsCache {
     ) -> Result<(), StarError> {
         // A user hook is called every time upstream evaluates; restoring a
         // cached result would skip those calls.
+        // OP mono evaluations change process-global state (the Mombarg
+        // kappa grid and per-cell cache, `kap/public/kap_lib.f90:31-41`), so
+        // each upstream evaluation is repeated rather than restored.
         if model.controls.use_other_kap
             || model.controls.use_other_neu
             || model.controls.use_other_screening
+            || crate::op_mono::op_mono_may_be_active(&model.controls.op_mono)
         {
             model.micro_cache_misses += 1;
             return eval_raw_microphysics(

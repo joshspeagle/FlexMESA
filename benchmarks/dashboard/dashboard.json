@@ -2066,13 +2066,7 @@
         ]
       }
     ],
-    "open_pull_requests": [
-      {
-        "number": 926,
-        "title": "Rebaseline from the nightly campaign on 21c80a74: 7 gaps now pass (89 -> 96)",
-        "draft": false
-      }
-    ],
+    "open_pull_requests": [],
     "deferred_169": [
       {
         "number": 175,
@@ -5394,6 +5388,19 @@
       "engine_ported_pct": "31.1",
       "all_verified_pct": "1.1",
       "cases_passing": "89",
+      "rust_cov_pct": "82.8",
+      "python_cov_pct": "88.3",
+      "closed_140": "35",
+      "total_140": "57",
+      "deferred_169": "131"
+    },
+    {
+      "date_utc": "2026-12-01",
+      "commit": "bb90aa69",
+      "event": "main merge",
+      "engine_ported_pct": "31.1",
+      "all_verified_pct": "1.1",
+      "cases_passing": "96",
       "rust_cov_pct": "82.8",
       "python_cov_pct": "88.3",
       "closed_140": "35",

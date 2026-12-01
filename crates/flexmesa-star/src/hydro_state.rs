@@ -813,6 +813,56 @@ pub struct HydroAuxState {
     /// after `unpack_xh` (`star/private/hydro_vars.f90:339`). Length `nz`.
     #[serde(default)]
     pub dxh_u: Vec<f64>,
+    /// Accumulated solver correction to `alpha_RTI` in this step
+    /// (`s% dxh_alpha_RTI(k) = s% solver_dx(i_alpha_RTI,k)`,
+    /// `star/private/solver_support.f90:1260`); zero after `unpack_xh`
+    /// (`star/private/hydro_vars.f90:344`). Length `nz`.
+    #[serde(default)]
+    pub dxh_alpha_rti: Vec<f64>,
+    /// Start-of-step density $\rho_{\mathrm{start},k}$ in $\mathrm{g\,cm^{-3}}$
+    /// (`rho_start`), latched from `rho` together with `lnd_start`
+    /// (`star/private/hydro_vars.f90:720-723`). Length `nz`.
+    #[serde(default)]
+    pub rho_start: Vec<f64>,
+    /// Start-of-step face radius $r_{\mathrm{start},k}$ in cm (`r_start`),
+    /// latched from `r` together with `lnR_start`
+    /// (`star/private/hydro_vars.f90:744`). Length `nz`.
+    #[serde(default)]
+    pub r_start: Vec<f64>,
+    /// RTI momentum diffusion source per unit mass (`dudt_RTI`,
+    /// `star/private/hydro_riemann.f90:283`), a profile diagnostic.
+    #[serde(default)]
+    pub dudt_rti: Vec<f64>,
+    /// $|\Delta u| + c_s$ per cell (`abs_du_plus_cs`), set by
+    /// `set_abs_du_div_cs` when `set_hydro_vars` sets the mixing information
+    /// (`star/private/star_utils.f90:1268-1325`, `hydro_vars.f90:555-563`)
+    /// and read by `min_dr_div_cs` (`star_utils.f90:1488-1541`).
+    #[serde(default)]
+    pub abs_du_plus_cs: Vec<f64>,
+    /// Smoothed $|\Delta u| / c_s$ per cell (`abs_du_div_cs`), set with
+    /// `abs_du_plus_cs`.
+    #[serde(default)]
+    pub abs_du_div_cs: Vec<f64>,
+    /// RTI energy diffusion term (`dedt_RTI`,
+    /// `star/private/hydro_energy.f90:351`), a profile diagnostic.
+    #[serde(default)]
+    pub dedt_rti: Vec<f64>,
+    /// Boost of `RTI_C` in `eta_RTI`, `C/RTI_C` (`boost_for_eta_RTI`,
+    /// `star/private/mix_info.f90:2053`), a profile diagnostic.
+    #[serde(default)]
+    pub boost_for_eta_rti: Vec<f64>,
+    /// RTI density kick added to `u_face` (`RTI_du_diffusion_kick`,
+    /// `star/private/hydro_riemann.f90:341, 431`), a profile diagnostic.
+    #[serde(default)]
+    pub rti_du_diffusion_kick: Vec<f64>,
+    /// Smoothed `dP/dr` of `set_dPdr_dRhodr_info` (`dPdr_info`,
+    /// `star/private/mix_info.f90:2220`), a profile diagnostic.
+    #[serde(default)]
+    pub dpdr_info: Vec<f64>,
+    /// Smoothed `drho/dr` of `set_dPdr_dRhodr_info` (`dRhodr_info`,
+    /// `star/private/mix_info.f90:2221`), a profile diagnostic.
+    #[serde(default)]
+    pub drhodr_info: Vec<f64>,
     /// Start-of-step face convective velocity $v_{c,\mathrm{old},k}$ in $\mathrm{cm\,s^{-1}}$ (`mlt_vc_old`).
     pub mlt_vc_old: Vec<f64>,
     /// Whether `mlt_vc` holds valid convective velocities from the prior step (`have_mlt_vc`).
@@ -846,6 +896,21 @@ pub struct HydroAuxState {
     pub alpha_rti: Vec<f64>,
     /// Start-of-step Rayleigh-Taylor amplitude $\alpha_{\mathrm{RTI,start},k}$ (`alpha_RTI_start`).
     pub alpha_rti_start: Vec<f64>,
+    /// The `alpha_RTI` slot of the solver variables, `s% xh(i_alpha_RTI,k)`.
+    /// Upstream keeps it unclamped and derives
+    /// `alpha_RTI(k) = max(0d0, xh(i_alpha_RTI,k))` from it (`unpack_xh`,
+    /// `star/private/hydro_vars.f90:343`; `set_vars_for_solver`,
+    /// `solver_support.f90:1259`), so it may be negative (or `NaN`, which
+    /// `max` maps to 0) where `alpha_rti` is 0. Written where upstream
+    /// writes `xh(i_alpha_RTI,:)` and moved with the cells; `pack_xh`
+    /// copies it into `xh`. Length `nz`.
+    #[serde(default)]
+    pub alpha_rti_xh: Vec<f64>,
+    /// `alpha_rti_xh` at the end of the previous step, the `alpha_RTI` row of
+    /// `xh_old` (`xh_old = xh`, `star/private/evolve_support.f90:69-71`),
+    /// restored on a retry or redo (`xh = xh_old`, `:186-188`). Length `nz`.
+    #[serde(default)]
+    pub alpha_rti_xh_old: Vec<f64>,
     /// Previous-step Rayleigh-Taylor amplitude $\alpha_{\mathrm{RTI,old},k}$ for step retry.
     pub alpha_rti_old: Vec<f64>,
     /// HLLC Riemann contact velocity $u_{\mathrm{face},k}$ with 3-cell AD partials (`u_face_ad`).
@@ -1135,6 +1200,17 @@ impl HydroAuxState {
             dxh_lnt: vec![0.0; nz],
             dxh_v: vec![0.0; nz],
             dxh_u: vec![0.0; nz],
+            dxh_alpha_rti: vec![0.0; nz],
+            rho_start: vec![0.0; nz],
+            r_start: vec![0.0; nz],
+            dudt_rti: vec![0.0; nz],
+            abs_du_plus_cs: vec![1.0e99; nz],
+            abs_du_div_cs: vec![1.0e99; nz],
+            dedt_rti: vec![0.0; nz],
+            boost_for_eta_rti: vec![0.0; nz],
+            rti_du_diffusion_kick: vec![0.0; nz],
+            dpdr_info: vec![0.0; nz],
+            drhodr_info: vec![0.0; nz],
             mlt_vc_old: vec![0.0; nz],
             have_mlt_vc: false,
             have_j_rot: false,
@@ -1151,6 +1227,8 @@ impl HydroAuxState {
             alpha_rti: vec![0.0; nz],
             alpha_rti_start: vec![0.0; nz],
             alpha_rti_old: vec![0.0; nz],
+            alpha_rti_xh: vec![0.0; nz],
+            alpha_rti_xh_old: vec![0.0; nz],
             u_face_ad: vec![StarAdOrder1::ZERO; nz],
             p_face_ad: vec![StarAdOrder1::ZERO; nz],
             u_face_start: vec![0.0; nz],
@@ -1265,6 +1343,17 @@ impl HydroAuxState {
             &mut self.csound_start,
             &mut self.dxh_v,
             &mut self.dxh_u,
+            &mut self.dxh_alpha_rti,
+            &mut self.rho_start,
+            &mut self.r_start,
+            &mut self.dudt_rti,
+            &mut self.abs_du_plus_cs,
+            &mut self.abs_du_div_cs,
+            &mut self.dedt_rti,
+            &mut self.boost_for_eta_rti,
+            &mut self.rti_du_diffusion_kick,
+            &mut self.dpdr_info,
+            &mut self.drhodr_info,
             &mut self.mlt_vc_old,
             &mut self.eta_rti,
             &mut self.etamid_rti,
@@ -1276,6 +1365,8 @@ impl HydroAuxState {
             &mut self.alpha_rti,
             &mut self.alpha_rti_start,
             &mut self.alpha_rti_old,
+            &mut self.alpha_rti_xh,
+            &mut self.alpha_rti_xh_old,
             &mut self.u_face_start,
             &mut self.w_div_wc,
             &mut self.d_fp_rot_dlnr,

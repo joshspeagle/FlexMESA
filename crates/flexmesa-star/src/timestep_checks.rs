@@ -1586,18 +1586,17 @@ pub(crate) fn check_dt_div_min_dr_div_cs(
     if model.aux.doing_relax || ts.dt_div_min_dr_div_cs_limit <= 0.0 {
         return Ok(());
     }
+    // `ratio = dt/dt_x` (`star/private/timestep.f90:2084-2091`).
     let (dt_x, _) = eval_min_dr_div_cs(model);
-    if dt_x > 0.0 {
-        check_change(
-            model.dt / dt_x,
-            ts.dt_div_min_dr_div_cs_limit,
-            ts.dt_div_min_dr_div_cs_hard_limit,
-            ts.time_delta_coeff,
-            "dt_div_min_dr_div_cs",
-            ctx.skip,
-            slot,
-        )?;
-    }
+    check_change(
+        model.dt / dt_x,
+        ts.dt_div_min_dr_div_cs_limit,
+        ts.dt_div_min_dr_div_cs_hard_limit,
+        ts.time_delta_coeff,
+        "dt_div_min_dr_div_cs",
+        ctx.skip,
+        slot,
+    )?;
     Ok(())
 }
 

@@ -106,7 +106,7 @@ pub fn set_mixing_info_with_skip(
 
     if model.controls.rti_flag {
         crate::hydro_rti::set_rti_mixing_info(model)?;
-        crate::hydro_rti::set_dpdr_drhodr_info(model);
+        crate::hydro_rti::set_dpdr_drhodr_info(model)?;
     }
 
     let rsp2_or_rsp = model.controls.rsp_flag || model.controls.rsp2_flag;

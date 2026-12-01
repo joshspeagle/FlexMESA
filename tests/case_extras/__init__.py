@@ -178,8 +178,17 @@ STOCK_EXTRAS_DIGESTS: frozenset[str] = frozenset(
 #   because `use_other_remove_surface` stays `.false.` (`:57` is commented
 #   out and no `pisn` inlist sets it), and `extras_controls` raises if it is
 #   enabled.
-# - `#172` (CCSN/STELLA + relax controls): `CcsnIIpStarExtras`
-#   (`#152`/`#154`/`#172`).
+# - `#172` (CCSN/STELLA + relax controls): `CcsnIIpStarExtras` is
+#   adapter-served: its `extras_start_step` control changes (`max_timestep`,
+#   `turn_off_rti`, `adjust_delta_lgL`, `adjust_v_center`, `:877-948`) and
+#   the part-1 `cumulative_energy_error` reset (`:481-482`) are returned as
+#   updates that `extras_py.rs` applies, and `extras_finish_step` stops the
+#   stage when the shock reaches `stop_m` (`:952-985`). The composition
+#   edits in `extras_startup` (`smooth_xa_by_boxcar_mass`, `set_nico_mass`,
+#   `:453-479`) and `restore_nico_mass` at termination (`:972, 986-997`) are
+#   served as `xa` updates. The STELLA output (`write_stella_data`, `#172`)
+#   is not run, and part 5 with `add_csm` (`x_ctrl(19) > 0`, `:616-733`)
+#   still raises.
 #
 # Attaching an unserved handler stops a run that otherwise takes steps, so
 # `resolve_case_extras` leaves it detached and the case stays `unported` (it
@@ -191,6 +200,7 @@ ADAPTER_SERVED_STAR_HANDLERS: frozenset[str] = frozenset(
         "C13PocketStarExtras",
         "CarbonKhStarExtras",
         "CburnInwardStarExtras",
+        "CcsnIIpStarExtras",
         "CepheidBlueLoopStarExtras",
         "CheckPulseAtmStarExtras",
         "CheckRedoStarExtras",

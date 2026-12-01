@@ -15,8 +15,8 @@ use flexmesa_star::report_utils::{
 use flexmesa_star::solver::compute_corr_coeff;
 use flexmesa_star::solver_norms::compute_model_correction_norms;
 use flexmesa_star::{
-    do1_dalpha_rti_dt_eqn, eval_alpha_rti_sources, eval_h211_factor,
-    eval_varcontrol, load_zams_model, set_dpdr_drhodr_info, set_hydro_vars,
+    do1_dalpha_rti_dt_eqn, eval_h211_factor, eval_varcontrol, load_zams_model,
+    reset_dpdr_drhodr_info, set_dpdr_drhodr_info, set_hydro_vars,
     set_rti_mixing_info, solve_henyey_step, timestep_controller, StarControls,
     StarJobControls, StarModel, TimestepAction,
 };
@@ -126,6 +126,8 @@ fn make_rti_test_model(nz: usize, v_flag: bool, u_flag: bool) -> StarModel {
     }
     model.ln_r_start.clone_from(&model.ln_r);
     model.lnd_start.clone_from(&model.lnd);
+    model.aux.r_start.clone_from(&model.r);
+    model.aux.rho_start.clone_from(&model.rho);
     model.aux.csound_start.clone_from(&model.csound);
     model.aux.alpha_rti_start = vec![0.0; nz];
     model
@@ -473,7 +475,9 @@ fn test_rti_dpdr_drhodr_defaults_to_unsmoothed_and_zero_cs_is_not_skipped() {
     // Zone 4: below `alpha_rti_src_min_v_div_cs` with `alpha_rti_start == 0`.
     model.u[4] = 0.0;
 
-    set_dpdr_drhodr_info(&mut model);
+    reset_dpdr_drhodr_info(&mut model);
+
+    set_dpdr_drhodr_info(&mut model).expect("set_dpdr_drhodr_info");
 
     // Exact unsmoothed indicator in zone 3:
     // `p_face[3]=3.5e10`, `p_face[4]=4.5e10`, `rho_face[3]=2.0`, `rho_face[4]=1.5`.
@@ -591,13 +595,25 @@ fn test_rti_eqn_active_without_do_mix_uses_i_equ_scale_and_matches_fd() {
     model.rho = vec![1.0, 2.0, 2.5, 1.5, 1.0, 1.0];
     model.lnd = model.rho.iter().map(|&r| flexmesa_math::log(r)).collect();
     model.lnd_start.clone_from(&model.lnd);
+    model.aux.rho_start.clone_from(&model.rho);
     // Keep `v < csound` so shock_q stays inactive and test both supersaturation
     // (`alpha_rti > rti_max_alpha`) and subsaturation (`< rti_max_alpha`).
     model.v = vec![0.5e6; 6];
     model.aux.alpha_rti_start = vec![0.1, 0.2, 0.2, 0.2, 0.2, 0.1];
     model.aux.alpha_rti = vec![0.2, 0.3, 0.8, 0.25, 0.4, 0.1];
+    // `dxh_alpha_RTI` is the accumulated solver correction, which moves
+    // one for one with `alpha_RTI` (`solver_support.f90:1259-1260`).
+    model.aux.dxh_alpha_rti = model
+        .aux
+        .alpha_rti
+        .iter()
+        .zip(&model.aux.alpha_rti_start)
+        .map(|(a, a0)| a - a0)
+        .collect();
 
-    set_dpdr_drhodr_info(&mut model);
+    reset_dpdr_drhodr_info(&mut model);
+
+    set_dpdr_drhodr_info(&mut model).expect("set_dpdr_drhodr_info");
     set_rti_mixing_info(&mut model).expect("set_rti_mixing_info");
     assert!(model.aux.dpdr_drhodr_info[2] < 0.0);
     assert!(model.aux.sig_rti[2] > 0.0);
@@ -615,7 +631,7 @@ fn test_rti_eqn_active_without_do_mix_uses_i_equ_scale_and_matches_fd() {
 
     let k = 2_usize;
     let mut sys = HenyeySystem::new(model.nz, nvar, x_scale.clone());
-    do1_dalpha_rti_dt_eqn(&model, k, &mut sys);
+    do1_dalpha_rti_dt_eqn(&mut model, k, &mut sys).expect("rti eqn");
 
     // Check `do_mix = false` still couples `(k-1, k, k+1)` and matches central FD.
     let blk_sz = nvar * nvar;
@@ -632,13 +648,15 @@ fn test_rti_eqn_active_without_do_mix_uses_i_equ_scale_and_matches_fd() {
     ] {
         let mut m_p = model.clone();
         m_p.aux.alpha_rti[kv] += eps;
+        m_p.aux.dxh_alpha_rti[kv] += eps;
         let mut sys_p = HenyeySystem::new(m_p.nz, nvar, x_scale.clone());
-        do1_dalpha_rti_dt_eqn(&m_p, k, &mut sys_p);
+        do1_dalpha_rti_dt_eqn(&mut m_p, k, &mut sys_p).expect("rti eqn");
 
         let mut m_m = model.clone();
         m_m.aux.alpha_rti[kv] -= eps;
+        m_m.aux.dxh_alpha_rti[kv] -= eps;
         let mut sys_m = HenyeySystem::new(m_m.nz, nvar, x_scale.clone());
-        do1_dalpha_rti_dt_eqn(&m_m, k, &mut sys_m);
+        do1_dalpha_rti_dt_eqn(&mut m_m, k, &mut sys_m).expect("rti eqn");
 
         let fd = (sys_p.equ[k * nvar + i_equ] - sys_m.equ[k * nvar + i_equ])
             / (2.0 * eps);
@@ -661,13 +679,18 @@ fn test_rti_eqn_active_without_do_mix_uses_i_equ_scale_and_matches_fd() {
     }
     let mut sys_split =
         HenyeySystem::new(split_model.nz, nvar, split_scale.clone());
-    do1_dalpha_rti_dt_eqn(&split_model, k, &mut sys_split);
+    do1_dalpha_rti_dt_eqn(&mut split_model, k, &mut sys_split)
+        .expect("rti eqn");
     assert!(
         (sys_split.equ[k * nvar + alt_equ] - sys.equ[k * nvar + i_equ]).abs()
             <= 1.0e-14
     );
 
-    let (sp, _, sm, _) = eval_alpha_rti_sources(&model, k);
+    // The equation stores the sources it used (`:146-147`).
+    let (sp, sm) = (
+        model.aux.source_plus_alpha_rti[k],
+        model.aux.source_minus_alpha_rti[k],
+    );
     assert!(sp > 0.0 && sm > 0.0);
 }
 
@@ -714,6 +737,10 @@ fn test_rti_boost_masses_read_from_controls() {
     assert!((model.aux.eta_rti[1] - want1).abs() <= 1.0e-12 * want1);
     let want3 = 1.0e2 * base(3);
     assert!((model.aux.eta_rti[3] - want3).abs() <= 1.0e-12 * want3);
+    // `boost_for_eta_RTI(k) = C/RTI_C` (`mix_info.f90:2053`).
+    assert_eq!(model.aux.boost_for_eta_rti[0], 0.2 / 0.2);
+    let c3 = 0.2 * flexmesa_math::exp10(2.0);
+    assert_eq!(model.aux.boost_for_eta_rti[3], c3 / 0.2);
 }
 
 #[test]
@@ -773,8 +800,10 @@ fn test_rti_smooth_fraction_applies_three_point_stencil() {
     }
     let mut smooth = raw.clone();
     smooth.controls.rti_smooth_fraction = 0.5;
-    set_dpdr_drhodr_info(&mut raw);
-    set_dpdr_drhodr_info(&mut smooth);
+    reset_dpdr_drhodr_info(&mut raw);
+    set_dpdr_drhodr_info(&mut raw).expect("set_dpdr_drhodr_info");
+    reset_dpdr_drhodr_info(&mut smooth);
+    set_dpdr_drhodr_info(&mut smooth).expect("set_dpdr_drhodr_info");
 
     // Independent raw gradients (`p_face`, `rho_face`: alfa = 1/2 here).
     let nz = 6;
@@ -828,9 +857,12 @@ fn test_rti_mass_smoothing_is_inactive_for_zero_iterations() {
     b.controls.rti_smooth_iterations = 0;
     c.controls.rti_smooth_mass = 0.5;
     c.controls.rti_smooth_iterations = 2;
-    set_dpdr_drhodr_info(&mut a);
-    set_dpdr_drhodr_info(&mut b);
-    set_dpdr_drhodr_info(&mut c);
+    reset_dpdr_drhodr_info(&mut a);
+    set_dpdr_drhodr_info(&mut a).expect("set_dpdr_drhodr_info");
+    reset_dpdr_drhodr_info(&mut b);
+    set_dpdr_drhodr_info(&mut b).expect("set_dpdr_drhodr_info");
+    reset_dpdr_drhodr_info(&mut c);
+    set_dpdr_drhodr_info(&mut c).expect("set_dpdr_drhodr_info");
     assert_eq!(a.aux.dpdr_drhodr_info, b.aux.dpdr_drhodr_info);
     assert!(c
         .aux

@@ -197,7 +197,7 @@ fn wrap_e_cell_00(model: &StarModel, k: usize) -> StarAdOrder1 {
 /// Evaluates Rayleigh-Taylor instability (`RTI`) internal energy diffusion
 /// (`setup_RTI_diffusion` in `star/private/hydro_energy.f90:312-352`).
 #[must_use]
-fn setup_rti_diffusion(model: &StarModel, k: usize) -> StarAdOrder1 {
+pub(crate) fn setup_rti_diffusion(model: &StarModel, k: usize) -> StarAdOrder1 {
     let mut diffusion_factor = model.controls.dedt_rti_diffusion_factor;
     let do_diffusion = model.controls.rti_flag && diffusion_factor > 0.0;
     if !do_diffusion {

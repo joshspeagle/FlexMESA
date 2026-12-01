@@ -120,6 +120,11 @@ pub fn do_uface_and_pface(model: &mut StarModel) -> Result<(), StarError> {
         model.aux.u_face_start.resize(nz, 0.0);
     }
 
+    // `s% RTI_du_diffusion_kick(k) = 0d0` at the start of every face
+    // (`star/private/hydro_riemann.f90:341`).
+    model.aux.rti_du_diffusion_kick.clear();
+    model.aux.rti_du_diffusion_kick.resize(nz, 0.0);
+
     // `hydro_riemann.f90:344-348`: surface face returns before updating
     // `u_face_start` / `P_face_start`.
     model.aux.u_face_ad[0] = StarAdOrder1::variable(model.u[0], I_V_00);
@@ -206,21 +211,22 @@ pub fn do_uface_and_pface(model: &mut StarModel) -> Result<(), StarError> {
         let p_face_r = rho_r_ad * (u_r_ad - s_r) * (u_r_ad - s_star) + p_r_star;
 
         let mut u_f = s_star;
-        if k + 1 < nz
-            && model.controls.rti_flag
-            && model.controls.dlnddt_rti_diffusion_factor > 0.0
-            && model.dt > 0.0
-        {
-            let eta_k = model.aux.eta_rti.get(k).copied().unwrap_or(0.0);
-            if eta_k > 0.0 {
-                let dm_bar = if model.dm_bar[k] == 0.0 {
-                    1.0e-30
-                } else {
-                    model.dm_bar[k]
-                };
-                let f_rti =
-                    model.controls.dlnddt_rti_diffusion_factor * eta_k / dm_bar;
-                u_f = u_f + area_ad * (rho_l_ad - rho_r_ad) * f_rti;
+        // RTI density kick (`star/private/hydro_riemann.f90:425-434`):
+        // `f = dlnddt_RTI_diffusion_factor*eta_RTI(k)/dm_bar(k)` in reals and
+        // `du_ad = f*A_ad*(rhoL_ad - rhoR_ad)`, evaluated as
+        // `(f*A_ad)*(rhoL_ad - rhoR_ad)`.
+        if k + 1 < nz && model.controls.rti_flag {
+            let eta_k = model.aux.eta_rti[k];
+            if eta_k > 0.0
+                && model.controls.dlnddt_rti_diffusion_factor > 0.0
+                && model.dt > 0.0
+            {
+                let f_rti = model.controls.dlnddt_rti_diffusion_factor * eta_k
+                    / model.dm_bar[k];
+                let du_ad = f_rti * area_ad * (rho_l_ad - rho_r_ad);
+                // `s% RTI_du_diffusion_kick(k) = du_ad%val` (`:431`).
+                model.aux.rti_du_diffusion_kick[k] = du_ad.val;
+                u_f = u_f + du_ad;
             }
         }
         if model.controls.rsp2_flag {

@@ -101,38 +101,7 @@ pub fn do1_riemann_momentum_eqn(
     };
     let gravity_source = gs_l + gs_r;
 
-    let u_00 = StarAdOrder1::variable(model.u[k], I_V_00);
-    let diffusion_source = if model.controls.rti_flag
-        && model.controls.dudt_rti_diffusion_factor > 0.0
-    {
-        let fac = model.controls.dudt_rti_diffusion_factor;
-        let term_00 = if k > 0 {
-            let sig00 = model.aux.sig_rti.get(k).copied().unwrap_or(0.0) * fac;
-            if sig00 > 0.0 {
-                let u_m1 = StarAdOrder1::variable(model.u[k - 1], I_V_M1);
-                (u_m1 - u_00) * sig00
-            } else {
-                StarAdOrder1::ZERO
-            }
-        } else {
-            StarAdOrder1::ZERO
-        };
-        let term_p1 = if k + 1 < nz {
-            let sigp1 =
-                model.aux.sig_rti.get(k + 1).copied().unwrap_or(0.0) * fac;
-            if sigp1 > 0.0 {
-                let u_p1 = StarAdOrder1::variable(model.u[k + 1], I_V_P1);
-                (u_00 - u_p1) * sigp1
-            } else {
-                StarAdOrder1::ZERO
-            }
-        } else {
-            StarAdOrder1::ZERO
-        };
-        term_00 - term_p1
-    } else {
-        StarAdOrder1::ZERO
-    };
+    let diffusion_source = rti_diffusion_source(model, k);
 
     let dm_k = if model.dm[k] == 0.0 {
         1.0e-30
@@ -273,4 +242,42 @@ pub fn eval_u_flag_total_energy_rates_ad(
     let dwork_dm = (work_00 - work_p1) / model.dm[k].max(1.0e-30);
 
     dwork_dm + dke_dt + dpe_dt + de_dt
+}
+
+/// `setup_diffusion_source` (`star/private/hydro_riemann.f90:254-282`): the
+/// RTI momentum diffusion source of cell `k`.
+fn rti_diffusion_source(model: &StarModel, k: usize) -> StarAdOrder1 {
+    let nz = model.nz;
+    let u_00 = StarAdOrder1::variable(model.u[k], I_V_00);
+    if model.controls.rti_flag && model.controls.dudt_rti_diffusion_factor > 0.0
+    {
+        let fac = model.controls.dudt_rti_diffusion_factor;
+        let (sigp1, u_p1) = if k + 1 < nz {
+            (
+                fac * model.aux.sig_rti[k + 1],
+                StarAdOrder1::variable(model.u[k + 1], I_V_P1),
+            )
+        } else {
+            (0.0, StarAdOrder1::ZERO)
+        };
+        let (sig00, u_m1) = if k > 0 {
+            (
+                fac * model.aux.sig_rti[k],
+                StarAdOrder1::variable(model.u[k - 1], I_V_M1),
+            )
+        } else {
+            (0.0, StarAdOrder1::ZERO)
+        };
+        // `diffusion_source_ad = sig00*(u_m1 - u_00) - sigp1*(u_00 - u_p1)`.
+        sig00 * (u_m1 - u_00) - sigp1 * (u_00 - u_p1)
+    } else {
+        StarAdOrder1::ZERO
+    }
+}
+
+/// `s% dudt_RTI(k) = diffusion_source_ad%val/dm`, with `dm = s% dm(k)`
+/// (`star/private/hydro_riemann.f90:283`), stored by the assembly loop.
+#[must_use]
+pub(crate) fn rti_dudt(model: &StarModel, k: usize) -> f64 {
+    rti_diffusion_source(model, k).val / model.dm[k]
 }

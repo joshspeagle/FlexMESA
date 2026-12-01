@@ -5,7 +5,8 @@
 //! Both files carry `alpha_RTI`, so `RTI_flag` is set at load
 //! (`star/private/read_model.f90:351`) and `finish_load_model`'s `set_vars`
 //! (`read_model.f90:162`) reaches `set_RTI_mixing_info`
-//! (`star/private/mix_info.f90:83`). Upstream loads them only from stages that
+//! (`star/private/mix_info.f90:83`). Reading the file does not run it, so the
+//! test calls it after the read, as that `set_vars` does. Upstream loads them only from stages that
 //! read `inlist_shock_common`, which sets
 //! `RTI_min_dm_behind_shock_for_full_on = 0.01` (line 51); with that the load
 //! succeeds. With the default `0` the shock taper
@@ -15,7 +16,9 @@
 
 use std::path::PathBuf;
 
-use flexmesa_star::{read_mod_str_with_dir, StarControls, StarJobControls};
+use flexmesa_star::{
+    read_mod_str_with_dir, set_rti_mixing_info, StarControls, StarJobControls,
+};
 
 fn require_zero_skips_enabled() -> bool {
     !matches!(
@@ -71,7 +74,7 @@ fn shock_mods_load_with_shock_common_min_dm_and_fail_with_default() {
             rti_min_dm_behind_shock_for_full_on: 0.01,
             ..StarControls::default()
         };
-        let model = read_mod_str_with_dir(
+        let mut model = read_mod_str_with_dir(
             &text,
             controls,
             StarJobControls::default(),
@@ -80,15 +83,20 @@ fn shock_mods_load_with_shock_common_min_dm_and_fail_with_default() {
         .unwrap_or_else(|e| panic!("{name} with min_dm = 0.01: {e}"));
         assert!(model.nz >= 2, "{name}: nz = {}", model.nz);
         assert!(model.controls.rti_flag, "{name}: RTI_flag not set at load");
+        set_rti_mixing_info(&mut model)
+            .unwrap_or_else(|e| panic!("{name} with min_dm = 0.01: {e}"));
 
         // The default `0` divides by zero in the shock taper, as upstream.
-        let err = read_mod_str_with_dir(
+        let mut model = read_mod_str_with_dir(
             &text,
             StarControls::default(),
             StarJobControls::default(),
             Some(&dir),
         )
-        .expect_err("default RTI_min_dm_behind_shock_for_full_on must fail");
+        .unwrap_or_else(|e| panic!("{name} read with default min_dm: {e}"));
+        let err = set_rti_mixing_info(&mut model).expect_err(
+            "default RTI_min_dm_behind_shock_for_full_on must fail",
+        );
         assert!(
             err.to_string().contains("non-finite eta_RTI"),
             "{name}: unexpected error {err}"

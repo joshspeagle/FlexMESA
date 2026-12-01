@@ -12,7 +12,7 @@ Covers:
 from __future__ import annotations
 
 import pathlib
-from typing import Any
+from typing import Any, ClassVar
 
 from flexmesa import constants
 from flexmesa.chem import catalog as chem_catalog
@@ -36,6 +36,19 @@ def _parse_nml_scalar(raw: str) -> Any:
     if any(ch in low for ch in (".", "d", "e")):
         return float(text.replace("D", "e").replace("d", "e"))
     return int(text)
+
+
+def fortran_sum(values: Any) -> float:
+    """Sum left to right from 0, as gfortran's `sum` and `dot_product` do at
+    MESA's `-O2 -ffp-contract=off` (`utils/makefile_header:50, 158`).
+
+    Python's builtin `sum` of floats is compensated (Neumaier) since 3.12,
+    so it can differ from upstream in the last bit.
+    """
+    acc = 0.0
+    for v in values:
+        acc = acc + float(v)
+    return acc
 
 
 def set_nico_mass_arrays(
@@ -73,7 +86,7 @@ def set_nico_mass_arrays(
     for k in range(nz):
         for j in range(species):
             xa[j][k] = max(0.0, min(1.0, float(xa[j][k])))
-        xsum = sum(xa[j][k] for j in range(species))
+        xsum = fortran_sum(xa[j][k] for j in range(species))
         if abs(xsum - 1.0) > 1.0e-12:
             for j in range(species):
                 xa[j][k] = xa[j][k] / xsum
@@ -112,7 +125,9 @@ def set_nico_mass_arrays(
                     for j in range(species):
                         xa[j][k] = f_rem * xa[j][k]
                     xa[ni56][k] = 0.0
-                    xa[ni56][k] = 1.0 - sum(xa[j][k] for j in range(species))
+                    xa[ni56][k] = 1.0 - fortran_sum(
+                        xa[j][k] for j in range(species)
+                    )
         else:
             min_m = max(min_m, m_center)
             if min_m >= max_m:
@@ -137,10 +152,22 @@ def set_nico_mass_arrays(
                     raise RuntimeError("set_nico_mass: too much ni for cell")
                 xa[ni56][k] = new_ni_frac * dm_ov / float(dm[k])
                 xa[jmax][k] -= xa[ni56][k]
-        mass_ni56 = sum(float(dm[k]) * xa[ni56][k] for k in range(nz)) / msun
+        mass_ni56 = (
+            fortran_sum(float(dm[k]) * xa[ni56][k] for k in range(nz)) / msun
+        )
         if abs(mass_ni56 - new_ni) > 1.0e-6 * new_ni:
             raise RuntimeError("set_nico_mass: bad new ni")
         return mass_ni56
+
+    # `write(*,*) 'rescale Ni profile'` and the second abundance fixup
+    # (`:291-300`).
+    for k in range(nz):
+        for j in range(species):
+            xa[j][k] = max(0.0, min(1.0, float(xa[j][k])))
+        xsum = fortran_sum(xa[j][k] for j in range(species))
+        if abs(xsum - 1.0) > 1.0e-12:
+            for j in range(species):
+                xa[j][k] = xa[j][k] / xsum
 
     kcut = nz
     if final_call and stella_skip_inner_dm > 0.0:
@@ -159,8 +186,12 @@ def set_nico_mass_arrays(
     for k in range(nz):
         xa[ni56][k] += xa[co56][k]
         xa[co56][k] = 0.0
-    mass_ni56 = sum(float(dm[k]) * xa[ni56][k] for k in range(kcut)) / msun
-    mass_co56 = sum(float(dm[k]) * xa[co56][k] for k in range(kcut)) / msun
+    mass_ni56 = (
+        fortran_sum(float(dm[k]) * xa[ni56][k] for k in range(kcut)) / msun
+    )
+    mass_co56 = (
+        fortran_sum(float(dm[k]) * xa[co56][k] for k in range(kcut)) / msun
+    )
     old_nico = mass_ni56 + mass_co56
     if new_ni < 0.0:
         raise RuntimeError("bad mass set_nico_mass")
@@ -179,10 +210,111 @@ def set_nico_mass_arrays(
             xa[jmax][k] -= dxnico
             if xa[jmax][k] <= 0.0:
                 raise RuntimeError("failed in set_nico_mass")
-    check_ni56 = sum(float(dm[k]) * xa[ni56][k] for k in range(kcut)) / msun
+    check_ni56 = (
+        fortran_sum(float(dm[k]) * xa[ni56][k] for k in range(kcut)) / msun
+    )
     if abs(check_ni56 - new_ni) > 1.0e-10 * max(1.0e-10, new_ni):
         raise RuntimeError("bad check mass in set_nico_mass")
     return new_ni
+
+
+def do_boxcar_mixing(
+    xa: list[list[float]],
+    m_arr: list[float],
+    dm: list[float],
+    min_mass: float,
+    max_mass: float,
+    boxcar_nominal_mass: float,
+    number_iterations: int,
+) -> None:
+    r"""Port of `do_boxcar_mixing` (`star/private/star_utils.f90:1983-2026`,
+    called through `smooth_xa_by_boxcar_mass`, `star/public/star_lib.f90:
+    2691-2704`), mutating species-major `xa` `(species, nz)` in place.
+
+    Each pass walks `k_inner` from the centre outwards and replaces the
+    composition of the cells from `k_inner` out to where the summed mass
+    first exceeds the boxcar by their mass-weighted mean. Masses are in
+    $M_\odot$; `m_arr` and `dm` in g. The caller sets `need_to_setvars`,
+    as upstream does at `:2025`.
+    """
+    nz = len(dm)
+    species = len(xa)
+    msun = constants.MSUN
+    target_mass = boxcar_nominal_mass * msun
+    min_m = min_mass * msun
+    max_m = max_mass * msun
+    for _ in range(number_iterations):
+        for k_inner in range(nz - 1, -1, -1):
+            if float(m_arr[k_inner]) < min_m:
+                continue
+            dm_sum = 0.0
+            k_outer = 0
+            for k in range(k_inner, -1, -1):
+                dm_sum = dm_sum + float(dm[k])
+                if dm_sum > target_mass:
+                    k_outer = k
+                    break
+            if float(m_arr[k_outer]) > max_m:
+                continue
+            actual_mass = dm_sum
+            for j in range(species):
+                xsum = 0.0
+                for k in range(k_outer, k_inner + 1):
+                    xsum = xsum + xa[j][k] * float(dm[k])
+                for k in range(k_outer, k_inner + 1):
+                    xa[j][k] = xsum / dm_sum
+            if actual_mass < target_mass:
+                break
+
+
+def species_major_xa(state: dict[str, Any]) -> list[list[float]]:
+    """Return the snapshot's `xa` `(nz, species)` as `(species, nz)` lists."""
+    xa_zone = state["xa"]
+    nz = int(state["nz"])
+    species = int(state["species"])
+    return [[float(xa_zone[k][j]) for k in range(nz)] for j in range(species)]
+
+
+def zone_major_xa(xa: list[list[float]]) -> list[list[float]]:
+    """Return species-major `xa` as the `(nz, species)` `xa` update."""
+    species = len(xa)
+    nz = len(xa[0]) if species else 0
+    return [[xa[j][k] for j in range(species)] for k in range(nz)]
+
+
+def call_set_nico_mass(
+    state: dict[str, Any],
+    xa: list[list[float]],
+    new_ni: float,
+    final_call: bool,
+    stella_params: dict[str, Any],
+) -> float:
+    """Call `set_nico_mass(s, ni56, co56, new_ni, final_call, ...)` on
+    species-major `xa` with the star's slots, masses and controls
+    (`:193-381`).
+    """
+    x_ctrl = state["x_ctrl"]
+    return set_nico_mass_arrays(
+        xa,
+        state["dm"],
+        state["m"],
+        i_o16_1=int(state["net_iso_o16"]),
+        i_ni56_1=int(state["net_iso_ni56"]),
+        i_co56_1=int(state["net_iso_co56"]),
+        new_ni=new_ni,
+        m_center=float(state["m_center"]),
+        he_core_mass=float(state["he_core_mass"]),
+        x_ni_mass_start=float(x_ctrl[34]),
+        x_ni_mass_end=float(x_ctrl[35]),
+        u_flag=bool(state["u_flag"]),
+        u_arr=state["u"] if bool(state["u_flag"]) else None,
+        min_cntr_u=float(x_ctrl[36]),
+        final_call=final_call,
+        stella_skip_inner_dm=float(stella_params["stella_skip_inner_dm"]),
+        stella_skip_inner_v_limit=float(
+            stella_params["stella_skip_inner_v_limit"]
+        ),
+    )
 
 
 def enable_magnetar(state: dict[str, Any]) -> None:
@@ -221,6 +353,27 @@ class CcsnIIpStarExtras:
     `star/test_suite/ccsn_IIp/src/run_star_extras.f90:31-1065` and
     `star/test_suite/ccsn_IIp/src/stella/stella.inc:2-646`.
     """
+
+    upstream_routines: ClassVar[dict[str, str]] = {
+        "alpha_mlt_routine": "other_alpha_mlt",
+        "data_for_extra_profile_columns": "extra_profile_columns",
+        "enable_magnetar": "extras_start_step",
+        "extras_after_evolve": "extras_after_evolve",
+        "extras_controls": "extras_controls",
+        "extras_finish_step": "extras_finish_step",
+        "extras_photo_read": "restart",
+        "extras_photo_write": "restart",
+        "extras_start_step": "extras_start_step",
+        "extras_startup": "extras_startup",
+        "how_many_extra_profile_columns": "extra_profile_columns",
+        "low_density_wind_routine": "other_wind",
+        "read_inlist_stella": "extras_controls",
+        "set_nico_mass": "extras_startup",
+        # STELLA input files only
+        # (`star/test_suite/ccsn_IIp/src/stella/stella.inc:44-646`, `#172`).
+        "write_stella_data": "output",
+        "write_stella_files": "output",
+    }
 
     def __init__(self) -> None:
         self.stella_params: dict[str, Any] = {
@@ -310,10 +463,34 @@ class CcsnIIpStarExtras:
             return 0.0
         return (msum / constants.MSUN) / (float(state["dt"]) / constants.SECYER)
 
-    def find_stop_m(self, state: dict[str, Any]) -> tuple[float, float]:
+    def find_stop_m(
+        self,
+        state: dict[str, Any],
+        xa: list[list[float]] | None = None,
+    ) -> tuple[float, float]:
         r"""Compute `(start_m, stop_m)` in $M_\odot$ for shock parts `1..5`
         (`:484-614`).
+
+        The `find_inlist_partN_stop_m` searches read `s% xa` after
+        `extras_startup` has smoothed it and run `set_nico_mass` (`:453-479`),
+        so `xa`, species-major `(species, nz)`, is that edited abundance when
+        the startup changed it; `None` reads the snapshot's.
         """
+
+        def xa_row(name: str) -> Any:
+            # `s% xa(net_iso(i<name>), :)` (`:406-408`).
+            if xa is None:
+                return state[f"xa_{name}"]
+            net_iso = state["net_iso"]
+            if isinstance(net_iso, dict):
+                slot = int(net_iso.get(name, 0))
+            else:
+                chem_id = chem_catalog.get_nuclide_index(name)
+                slot = int(net_iso[chem_id - 1])
+            if slot <= 0:
+                raise KeyError(f"ccsn_IIp: find_stop_m: {name} not in net")
+            return xa[slot - 1]
+
         nz = int(state["nz"])
         msun = constants.MSUN
         m_center = float(state["m_center"])
@@ -337,8 +514,8 @@ class CcsnIIpStarExtras:
         if force_stop > 0.0:
             stop_m = force_stop
         elif part == 1:
-            xa_o16 = state["xa_o16"]
-            xa_he4 = state["xa_he4"]
+            xa_o16 = xa_row("o16")
+            xa_he4 = xa_row("he4")
             for k in range(nz):
                 if float(xa_o16[k]) > float(xa_he4[k]):
                     m_k = float(m_arr[k])
@@ -355,9 +532,9 @@ class CcsnIIpStarExtras:
                     raise RuntimeError("failed to find stop_m")
                 stop_m = default_stop
         elif part == 2:
-            xa_h1 = state["xa_h1"]
-            xa_he4 = state["xa_he4"]
-            xa_o16 = state["xa_o16"]
+            xa_h1 = xa_row("h1")
+            xa_he4 = xa_row("he4")
+            xa_o16 = xa_row("o16")
             k1 = -1
             for k in range(nz):
                 if float(xa_he4[k]) > float(xa_h1[k]):
@@ -377,8 +554,8 @@ class CcsnIIpStarExtras:
                     raise RuntimeError("failed to find stop_m")
                 stop_m = default_stop
         elif part == 3:
-            xa_h1 = state["xa_h1"]
-            xa_he4 = state["xa_he4"]
+            xa_h1 = xa_row("h1")
+            xa_he4 = xa_row("he4")
             for k in range(nz):
                 if float(xa_he4[k]) > float(xa_h1[k]):
                     stop_m = 0.95 * float(m_arr[k]) / msun + 0.05 * (
@@ -408,15 +585,27 @@ class CcsnIIpStarExtras:
         m_arr = state["m"]
         xa_matrix = state["xa"]
 
+        def net_iso_of(chem_id: int) -> int:
+            # `s% net_iso(chem_id)`: the snapshot gives `net_iso` as a dict of
+            # isotope name to 1-based slot (absent isotopes are 0), a test
+            # may give upstream's chem-id-indexed array.
+            if isinstance(net_iso, dict):
+                name = chem_catalog.get_nuclide_info(chem_id).name.lower()
+                return int(net_iso.get(name, 0))
+            return int(net_iso[chem_id - 1])
+
         ih1 = chem_catalog.get_nuclide_index("h1")
-        first_slot = int(net_iso[ih1 - 1])
-        if first_slot <= 0 or first_slot > len(net_iso):
+        first_slot = net_iso_of(ih1)
+        # A net slot is at most `species`, far below the number of chem ids,
+        # so only a list shorter than that can make the second index fail.
+        n_chem = first_slot if isinstance(net_iso, dict) else len(net_iso)
+        if first_slot <= 0 or first_slot > n_chem:
             raise IndexError(
                 f"ccsn_IIp: check_rti (:775) net_iso(ih1)={first_slot} out of "
                 "bounds for double net_iso lookup (#246, #169)"
             )
         # Reproduce `s% net_iso(s% net_iso(ih1))` verbatim (#246, #169).
-        second_slot = int(net_iso[first_slot - 1])
+        second_slot = net_iso_of(first_slot)
         if second_slot <= 0 or second_slot > species:
             raise IndexError(
                 "ccsn_IIp: check_rti (:775) double lookup "
@@ -430,7 +619,8 @@ class CcsnIIpStarExtras:
                 float(m_arr[k]) >= self.max_mass_h
                 and float(m_arr[k + 1]) <= self.max_mass_h
             ):
-                h1_mass = float(xa_matrix[second_slot - 1][k])
+                # The snapshot's `xa` is `(nz, species)`.
+                h1_mass = float(xa_matrix[k][second_slot - 1])
                 break
         if h1_mass < 0.0:
             raise RuntimeError("Error: Could not find h1 limit")
@@ -494,35 +684,57 @@ class CcsnIIpStarExtras:
                 "ccsn_IIp: add_csm (:616-733) requires in-place hydro/EOS "
                 "cell reconstruction (#154)"
             )
-        if (
-            float(x_ctrl[46]) > 0.0 and int(state["x_integer_ctrl"][2]) > 0
-        ) or (float(x_ctrl[49]) > 0.0 and int(state["x_integer_ctrl"][3]) > 0):
-            raise NotImplementedError(
-                "ccsn_IIp: smooth_xa_by_boxcar_mass (:459, 476) is not "
-                "exposed in flexmesa-star StarExtras (#158)"
-            )
-        if (
-            int(state["net_iso_ni56"]) > 0
-            and int(state["net_iso_co56"]) > 0
-            and float(x_ctrl[11]) > 0.0
-        ):
-            raise NotImplementedError(
-                "ccsn_IIp: set_nico_mass (:466) mutates s% xa in place, which "
-                "flexmesa-star StarExtras updates do not expose (#158)"
-            )
-        if part == 1:
-            raise NotImplementedError(
-                "ccsn_IIp: extras_startup part 1 resets "
-                "s% cumulative_energy_error = 0 (:481-482), which StarExtras "
-                "updates do not expose (#152)"
-            )
+        updates: dict[str, Any] = {}
+        x_integer_ctrl = state["x_integer_ctrl"]
+        m_center_msun = float(state["m_center"]) / constants.MSUN
+        he_core_mass = float(state["he_core_mass"])
+        xa: list[list[float]] | None = None
 
-        self.start_m, self.stop_m = self.find_stop_m(state)
+        def smooth(i_start: int, i_end: int, i_box: int, i_iters: int) -> None:
+            nonlocal xa
+            # `smooth_xa_by_boxcar_mass` with `min_mass = x_ctrl(start) +
+            # M_center/Msun` and `max_mass = x_ctrl(end) + he_core_mass`
+            # (`:453-460, 470-477`).
+            if float(x_ctrl[i_box]) > 0.0 and int(x_integer_ctrl[i_iters]) > 0:
+                if xa is None:
+                    xa = species_major_xa(state)
+                do_boxcar_mixing(
+                    xa,
+                    state["m"],
+                    state["dm"],
+                    float(x_ctrl[i_start]) + m_center_msun,
+                    float(x_ctrl[i_end]) + he_core_mass,
+                    float(x_ctrl[i_box]),
+                    int(x_integer_ctrl[i_iters]),
+                )
+
+        smooth(44, 45, 46, 2)
+        # `set_nico_mass(s, ni56, co56, x_ctrl(X_NI_MASS), .false., ...)`
+        # (`:462-468`).
+        if int(state["net_iso_ni56"]) > 0 and int(state["net_iso_co56"]) > 0:
+            xni56 = 0.0
+            if float(x_ctrl[11]) > 0.0:
+                if xa is None:
+                    xa = species_major_xa(state)
+                xni56 = call_set_nico_mass(
+                    state, xa, float(x_ctrl[11]), False, self.stella_params
+                )
+            self.initial_nico = xni56
+        smooth(47, 48, 49, 3)
+        if xa is not None:
+            updates["xa"] = zone_major_xa(xa)
+        if part == 1:
+            # `s% cumulative_energy_error = 0d0  ! set to 0 at start of part1`
+            # (`:481-482`).
+            updates["cumulative_energy_error"] = 0.0
+
+        self.start_m, self.stop_m = self.find_stop_m(state, xa)
         if self.stop_m > 0.0:
+            # `s% x_ctrl(X_STOP_M) = stop_m` (`:537-538`).
             new_x_ctrl = [float(v) for v in x_ctrl]
             new_x_ctrl[1] = self.stop_m
-            return {"x_ctrl": new_x_ctrl}
-        return None
+            updates["x_ctrl"] = new_x_ctrl
+        return updates or None
 
     def extras_check_model(self, _state: dict[str, Any]) -> str:
         """Return `keep_going` (`:796-806`)."""
@@ -536,14 +748,19 @@ class CcsnIIpStarExtras:
             return [("du", [0.0] * int(state["nz"]))]
         return []
 
-    def extras_start_step(self, state: dict[str, Any]) -> str:
-        """Run magnetar/RTI/center-velocity step-start checks (`:877-948`)."""
+    def extras_start_step(
+        self, state: dict[str, Any]
+    ) -> str | tuple[str, dict[str, Any]]:
+        """Run the step-start control changes of `extras_start_step`
+        (`:877-948`): the part-1 `max_timestep` release, `turn_off_rti`,
+        `enable_magnetar`, `adjust_delta_lgL` and `adjust_v_center`, returned
+        as updates applied before the step.
+        """
+        updates: dict[str, Any] = {}
         part = int(state["x_integer_ctrl"][0])
         if part == 1 and int(state["model_number"]) >= 1000:
-            raise NotImplementedError(
-                "ccsn_IIp: extras_start_step sets s% max_timestep = 0 "
-                "(:891-892), which StarExtras updates do not expose (#152)"
-            )
+            # `s% max_timestep = 0  ! turn off limit` (`:891-892`).
+            updates["max_timestep"] = 0.0
         x_ctrl = state["x_ctrl"]
         age_days = float(state["star_age"]) * 365.25
         if (
@@ -551,28 +768,34 @@ class CcsnIIpStarExtras:
             and age_days >= float(x_ctrl[13])
             and float(state["rti_c"]) > 0.0
         ):
-            raise NotImplementedError(
-                "ccsn_IIp: turn_off_rti (:896-899, 914-925) mutates RTI "
-                "controls, which StarExtras updates do not expose (#152)"
+            # `turn_off_rti` (`:896-899, 914-925`).
+            updates.update(
+                {
+                    "rti_c": 0.0,
+                    "rti_log_max_boost": 0.0,
+                    "rti_m_full_boost": -1.0,
+                    "rti_m_no_boost": 0.0,
+                    "dedt_rti_diffusion_factor": 1.0,
+                    "composition_rti_diffusion_factor": 1.0,
+                }
             )
         enable_magnetar(state)
         if age_days >= float(x_ctrl[31]):
-            raise NotImplementedError(
-                "ccsn_IIp: adjust_delta_lgL (:903-905, 941-946) mutates "
-                "s% delta_lgL_limit, which StarExtras updates do not expose "
-                "(#152)"
-            )
+            # `adjust_delta_lgL` (`:903-905, 941-946`): with the default
+            # `x_ctrl(32) = 0` this runs every step, zeroing the inlists'
+            # `delta_lgL` limits, as upstream does (deferred #949).
+            updates["delta_lgl_limit"] = float(x_ctrl[32])
+            updates["delta_lgl_hard_limit"] = float(x_ctrl[33])
         if bool(state["x_logical_ctrl"][0]) and float(state["dt"]) > 0.0:
-            _ = compute_adjusted_v_center(state)
-            raise NotImplementedError(
-                "ccsn_IIp: adjust_v_center (:907-909, 928-938) mutates "
-                "s% v_center, which StarExtras updates do not expose (#152)"
-            )
+            # `adjust_v_center` (`:907-909, 928-938`).
+            updates["v_center"] = compute_adjusted_v_center(state)
+        if updates:
+            return ("keep_going", updates)
         return "keep_going"
 
     def extras_finish_step(
         self, state: dict[str, Any]
-    ) -> str | tuple[str, str]:
+    ) -> str | tuple[str, Any]:
         """Stop when `shock_mass >= x_ctrl(2)` and guard `restore_nico_mass` /
         STELLA output (`:952-1000`).
         """
@@ -580,40 +803,42 @@ class CcsnIIpStarExtras:
         stop_m_target = float(x_ctrl[1])
         if stop_m_target <= 0.0:
             return "keep_going"
-        result: str | tuple[str, str] = "keep_going"
+        result: str | tuple[str, Any] = "keep_going"
         if float(state["shock_mass"]) >= stop_m_target:
+            result = ("terminate", "shock has reached target location")
+            # `restore_nico_mass` (`:972, 986-997`).
             if (
                 int(state["net_iso_ni56"]) > 0
                 and int(state["net_iso_co56"]) > 0
                 and float(x_ctrl[11]) > 0.0
             ):
-                raise NotImplementedError(
-                    "ccsn_IIp: restore_nico_mass (:972, 986-997) mutates "
-                    "s% xa in place (#158)"
+                xa = species_major_xa(state)
+                call_set_nico_mass(
+                    state, xa, float(x_ctrl[11]), True, self.stella_params
                 )
-            result = ("terminate", "shock has reached target location")
-        if int(state["x_integer_ctrl"][0]) == 5 and int(
-            state["model_number"]
-        ) == int(self.stella_params["save_stella_data_for_model_number"]):
-            raise NotImplementedError(
-                "ccsn_IIp: write_stella_data (:978-982; "
-                "star/test_suite/ccsn_IIp/src/stella/stella.inc:44-646) "
-                "is deferred to STELLA (#172)"
-            )
+                result = ("terminate", {"xa": zone_major_xa(xa)})
+        # `write_stella_data` at `save_stella_data_for_model_number` in part 5
+        # (`:978-982`) writes STELLA input files
+        # (`star/test_suite/ccsn_IIp/src/stella/stella.inc:44-646`, `#172`);
+        # it is not run, and with it go its `stop 'write_stella_files'`
+        # checks (see `extras_after_evolve`).
         return result
 
     def extras_after_evolve(self, state: dict[str, Any]) -> None:
-        """Guard part-5 STELLA export (`#172`) and run part-4 `check_rti`
-        (`:738-792`).
+        """Run part-4 `check_rti` (`:738-792`).
+
+        The part-5 `write_stella_data` (`:748-752`), reached at termination
+        because `save_stella_data_when_terminate` is set, writes STELLA input
+        files (`star/test_suite/ccsn_IIp/src/stella/stella.inc:44-646`,
+        `#172`) and is not run. Skipping it also skips the checks inside it
+        that end the process with `stop 'write_stella_files'`
+        (`star/test_suite/ccsn_IIp/src/stella/stella.inc`): a raw `xsum`
+        outside `[0.9, 1.1]` or bad (`:406-409, 513-516`), a
+        renormalized `xsum` outside `[0.9999, 1.0001]` (`:434-437, 541-544`),
+        a bad running `co56 + ni56` total (`:440-444`), an `o16` fraction
+        outside `[0, 10]` (`:453-456`), and an `interpolate_vector` failure
+        (`:640-642`). A run that would stop there upstream ends normally here.
         """
         part = int(state["x_integer_ctrl"][0])
-        if part == 5 and bool(
-            self.stella_params["save_stella_data_when_terminate"]
-        ):
-            raise NotImplementedError(
-                "ccsn_IIp: write_stella_data (:748-752; "
-                "star/test_suite/ccsn_IIp/src/stella/stella.inc:44-646) "
-                "is deferred to STELLA (#172)"
-            )
         if part == 4 and bool(state["rti_flag"]):
             self.check_rti(state)

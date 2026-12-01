@@ -1503,9 +1503,15 @@ pub fn set_hydro_vars_keep_rotation_info(
 /// those variables are in use, plus resetting `csound_start = -1e99` to be
 /// latched on the subsequent EOS evaluation (`star/private/micro.f90:84-88`).
 fn fill_reset_starting_vectors(model: &mut StarModel) {
+    // `s% dPdr_dRhodr_info(k) = -1d99` (`star/private/star_utils.f90:1578`).
+    crate::hydro_rti::reset_dpdr_drhodr_info(model);
     model.lnd_start.clone_from(&model.lnd);
+    // `s% rho_start(k) = s% rho(k)` with `lnd_start` and
+    // `s% r_start(k) = s% r(k)` (`star/private/hydro_vars.f90:722, 744`).
+    model.aux.rho_start.clone_from(&model.rho);
     model.ln_t_start.clone_from(&model.ln_t);
     model.ln_r_start.clone_from(&model.ln_r);
+    model.aux.r_start.clone_from(&model.r);
     if model.aux.csound_start.len() == model.nz {
         model.aux.csound_start.fill(-1.0e99);
     } else {
@@ -1772,6 +1778,11 @@ pub(crate) fn set_hydro_vars_with_skips(
     // `assemble_henyey_system`, and in `set_Teff` for `RSP`
     // (`star/private/rsp.f90:65, 317`).
     if model.controls.rsp2_flag {
+        // `if (.not. skip_mixing_info) call set_abs_du_div_cs(s)` runs for
+        // `RSP2` too (`star/private/hydro_vars.f90:555-563`).
+        if !skips.solver && model.aux.mixing.okay_to_set_mixing_info {
+            crate::mesa_history::set_abs_du_div_cs(model);
+        }
         // `set_vars` does not evaluate `eps_grav`; the energy equation does
         // (`star/private/hydro_vars.f90`, `star/private/hydro_energy.f90:389-418`).
         crate::hydro_eqns::check_start_of_step_arrays(model)?;
@@ -1816,6 +1827,11 @@ pub(crate) fn set_hydro_vars_with_skips(
     if !skips.solver {
         do_brunt_n2(model)?;
         if model.aux.mixing.okay_to_set_mixing_info {
+            // `if (.not. skip_mixing_info) call set_abs_du_div_cs(s)`
+            // (`star/private/hydro_vars.f90:555-563`); it reads only the
+            // start velocities and the sound speeds, which the MLT and mixing
+            // calls between there and here leave alone.
+            crate::mesa_history::set_abs_du_div_cs(model);
             let skip_set_cz_bdy_mass = !model.aux.mixing.have_new_generation;
             crate::mix_info::set_mixing_info_with_skip(
                 model,

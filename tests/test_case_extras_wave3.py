@@ -18,9 +18,7 @@ from flexmesa.testing import harness_runner
 from tests import case_extras
 from tests.case_extras import astero_extras, star_extras
 
-_EXPECTED_UNPORTED_STAR: dict[str, type[Any]] = {
-    "ppisn": star_extras.PpisnStarExtras,
-}
+_EXPECTED_UNPORTED_STAR: dict[str, type[Any]] = {}
 
 _EXPECTED_UNPORTED_ASTERO: dict[str, type[Any]] = {}
 

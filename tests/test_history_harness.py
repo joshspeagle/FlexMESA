@@ -1163,11 +1163,7 @@ def test_unported_extras_run_is_labelled_diagnostic_and_not_strict() -> None:
 # Cases whose upstream extras logic FlexMESA does not execute at the MESA
 # 26.4.1 baseline (`extras_status.toml`); a case leaves this set only when
 # its handler is served.
-_UNPORTED_EXTRAS_CASES = frozenset(
-    {
-        ("star", "ppisn"),
-    }
-)
+_UNPORTED_EXTRAS_CASES: frozenset[tuple[str, str]] = frozenset()
 
 
 def test_committed_baseline_labels_unported_extras_and_keeps_passes() -> None:
@@ -1974,7 +1970,8 @@ def test_flexmesa_import_respects_worker_rust_only_env(
     cam_dir = harness_runner.resolve_case_dir(
         "star", "conserve_angular_momentum"
     )
-    unserved_dir = harness_runner.resolve_case_dir("star", "ppisn")
+    # A stock case: upstream ships no custom extras, so no handler is active.
+    unserved_dir = harness_runner.resolve_case_dir("star", "1.3M_ms_high_Z")
     assert not harness_runner._has_active_extras_handler("star", amj_dir, None)
     assert not harness_runner._has_active_extras_handler(
         "star", unserved_dir, "tests.case_extras:resolve_case_extras"

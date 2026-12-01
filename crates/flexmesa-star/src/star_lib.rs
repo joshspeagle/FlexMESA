@@ -347,3 +347,45 @@ pub fn star_write_model(
         ))
     })
 }
+
+/// `star_relax_uniform_omega(id, kind_of_relax, target_value,
+/// num_steps_to_relax_rotation, relax_omega_max_yrs_dt, ierr)`
+/// (`star/public/star_lib.f90:1536-1546`, `do_relax_uniform_omega` in
+/// `star/private/relax.f90:1234-1391`). `kind_of_relax` is
+/// `relax_to_new_omega` (0), `relax_to_new_omega_div_omega_crit` (1) or
+/// `relax_to_new_surface_rotation_v` (2)
+/// (`star_data/public/star_data_def.inc:306-308`). The relax steps run with
+/// `extras`, whose hooks the star keeps during the relax.
+///
+/// # Errors
+/// Returns [`StarError::InvalidInput`] for any other `kind_of_relax`, and
+/// the errors of the relax.
+pub fn star_relax_uniform_omega(
+    model: &mut StarModel,
+    kind_of_relax: i64,
+    target_value: f64,
+    num_steps_to_relax_rotation: isize,
+    relax_omega_max_yrs_dt: f64,
+    extras: &mut dyn crate::inlist_runner::StarExtras,
+) -> Result<(), StarError> {
+    use crate::relax_driver::RelaxOmegaKind;
+    let kind = match kind_of_relax {
+        0 => RelaxOmegaKind::NewOmega,
+        1 => RelaxOmegaKind::NewOmegaDivOmegaCrit,
+        2 => RelaxOmegaKind::NewSurfaceRotationV,
+        other => {
+            return Err(StarError::InvalidInput(format!(
+                "star_relax_uniform_omega: kind_of_relax = {other} is not \
+                 0, 1 or 2 (star_data/public/star_data_def.inc:306-308)"
+            )));
+        }
+    };
+    crate::relax_driver::do_relax_uniform_omega(
+        model,
+        kind,
+        target_value,
+        num_steps_to_relax_rotation,
+        relax_omega_max_yrs_dt,
+        extras,
+    )
+}

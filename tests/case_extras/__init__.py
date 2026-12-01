@@ -217,6 +217,7 @@ ADAPTER_SERVED_STAR_HANDLERS: frozenset[str] = frozenset(
         "NeutronStarEnvStarExtras",
         "OtherPhysicsHooksStarExtras",
         "PisnStarExtras",
+        "PpisnStarExtras",
         "RadiativeLevitationStarExtras",
         "PreMs12MCoreCollapseStarExtras",
         "PreMs1MToWdStarExtras",

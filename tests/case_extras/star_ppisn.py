@@ -10,8 +10,9 @@ Covers:
 from __future__ import annotations
 
 import math
+import sys
 from collections.abc import Sequence
-from typing import Any
+from typing import Any, ClassVar
 
 from flexmesa import _rust, constants
 from flexmesa import math as fm_math
@@ -34,11 +35,13 @@ def compute_gamma1_integral(
     gamma1_int = 0.0
     four_thirds = 4.0 / 3.0
     for k in range(len(dm)):
-        weight = (
-            (float(pgas[k]) + float(prad[k])) * float(dm[k]) / float(rho[k])
-        )
-        integral_norm += weight
-        gamma1_int += (float(gamma1[k]) - four_thirds) * weight
+        p_k = float(pgas[k]) + float(prad[k])
+        integral_norm = integral_norm + p_k * float(dm[k]) / float(rho[k])
+        # Fortran evaluates `(gamma1 - 4/3)*(Pgas + Prad)*dm/rho` left to
+        # right.
+        gamma1_int = gamma1_int + (
+            float(gamma1[k]) - four_thirds
+        ) * p_k * float(dm[k]) / float(rho[k])
     return gamma1_int / max(1.0e-99, integral_norm)
 
 
@@ -115,37 +118,31 @@ def eval_roche_fp_ft(
     }
 
 
-def eval_surface_escape_kap_override(
-    state: dict[str, Any], k_1based: int
-) -> tuple[float, float, float] | None:
-    r"""Evaluate `my_other_kap_get` surface escape-velocity electron-scattering
-    override (`star/test_suite/ppisn/src/run_star_extras.f90:408-493`).
-
-    Returns `(kap, dln_kap_dlnRho, dln_kap_dlnT)` when `k_1based == 1`,
-    `u_flag` is true, and surface velocity exceeds local escape velocity, or
-    `None` when standard `kap_get` applies.
-    """
-    if k_1based != 1 or not bool(state["u_flag"]):
-        return None
-    if int(state["solver_iter"]) > 0:
-        velocity = float(state["xh_start_u_1"])
-        radius = float(state["r_start_1"])
-    else:
-        velocity = float(state["u"][0])
-        radius = float(state["r"][0])
-    v_esc = math.sqrt(
-        2.0 * float(state["cgrav"][0]) * float(state["m"][0]) / radius
-    )
-    if velocity > v_esc:
-        return (0.2 * (1.0 + float(state["x"][0])), 0.0, 0.0)
-    return None
-
-
 class PpisnStarExtras:
     """Brott et al. (2011) wind (`Z_solar = 0.0142`), `mstar_dot` 5%-per-step
     damper, 22-column ejecta/core history, and pulse-relaxation hooks from
     `star/test_suite/ppisn/src/run_star_extras.f90:38-1381`.
     """
+
+    upstream_routines: ClassVar[dict[str, str]] = {
+        "extras_controls": "extras_controls",
+        "extras_startup": "extras_startup",
+        "extras_start_step": "extras_start_step",
+        "extras_finish_step": "extras_finish_step",
+        "brott_wind": "other_wind",
+        "my_adjust_mdot": "other_adjust_mdot",
+        "my_before_struct_burn_mix": "other_before_struct_burn_mix",
+        "my_other_kap_get": "other_kap_get",
+        "how_many_extra_history_columns": "extra_history_columns",
+        "data_for_extra_history_columns": "extra_history_columns",
+        "how_many_extra_profile_columns": "extra_profile_columns",
+        "data_for_extra_profile_columns": "extra_profile_columns",
+        # `use_other_eval_fp_ft = .false.` in `inlist_ppisn`.
+        "my_other_eval_fp_ft": "inert",
+        "re_from_rpsi_factor": "inert",
+        # A binary hook the single-star run never calls.
+        "null_binary_controls": "inert",
+    }
 
     def __init__(self) -> None:
         self.lx_hydro_on = False
@@ -166,6 +163,7 @@ class PpisnStarExtras:
         self.in_inlist_pulses = False
         self.num_steps_before_relax = 0
         self.ctrl_params: dict[str, float] = {}
+        self._step: dict[str, Any] = {}
 
     def extras_controls(self, state: dict[str, Any]) -> None:
         """Cache `x_ctrl(1:17)` and guard `other_kap_get` / `other_eval_fp_ft`
@@ -200,12 +198,6 @@ class PpisnStarExtras:
         self.num_steps_before_relax = int(state["x_integer_ctrl"][0])
         self.stop_100d_after_pulse = bool(state["x_logical_ctrl"][0])
         self.in_inlist_pulses = bool(state["x_logical_ctrl"][1])
-        if bool(state["use_other_kap"]):
-            raise NotImplementedError(
-                "ppisn: extras_controls registers s% other_kap_get => "
-                "my_other_kap_get (:136, 408-493), which flexmesa-star "
-                "StarExtras does not expose (#161)"
-            )
         if bool(state["use_other_eval_fp_ft"]):
             raise NotImplementedError(
                 "ppisn: extras_controls registers s% other_eval_fp_ft => "
@@ -319,14 +311,16 @@ class PpisnStarExtras:
         return mdot
 
     def extras_startup(self, _state: dict[str, Any], restart: bool) -> None:
-        """Initialize `lxtra`/`xtra`/`ixtra` trackers or require `#150`/`#152`
-        on restart (`:495-542`).
+        """Reset the `lxtra`/`xtra`/`ixtra` trackers (`:494-521`).
+
+        The `pg%` interval writes (`:519-520`) only throttle `pgstar`. A
+        restart re-reads the hydro inlists (`:522-540`); the harness never
+        restarts from a photo.
         """
         if restart:
             raise NotImplementedError(
-                "ppisn: extras_startup(restart=True) requires persistent "
-                "lxtra/xtra/ixtra photo state (#150) and star_read_controls/"
-                "star_set_u_flag (:524-540, #152, #162)"
+                "ppisn: extras_startup(restart=True) restores lxtra/xtra/ixtra "
+                "from the photo (:522-540); the harness never restarts"
             )
         self.lx_hydro_on = False
         self.lx_hydro_has_been_on = False
@@ -337,11 +331,11 @@ class PpisnStarExtras:
         self.x_dyn_time = -1.0
         self.x_gamma_int_bound = -1.0
         self.x_time_since_first_gamma_zero = 0.0
-        self.x_star_age_at_relax = -1.0
         self.ix_steps_met_relax_cond = 0
         self.ix_num_relaxations = 0
         self.ix_steps_since_relax = 0
         self.ix_steps_since_hydro_on = 0
+        self.x_star_age_at_relax = -1.0
 
     def extras_check_model(self, _state: dict[str, Any]) -> str:
         """Return `keep_going` (`:559-570`)."""
@@ -543,24 +537,606 @@ class PpisnStarExtras:
             ("spin_parameter", spin),
         ]
 
-    def extras_start_step(self, _state: dict[str, Any]) -> str:
-        """Fail loudly on `other_before_struct_burn_mix` and dynamic hydro/relax
-        switching (`:814-1228`).
+    # -- extras_start_step (`:814-1228`) -----------------------------------
+    #
+    # Upstream calls `star_lib` routines partway through and reads the state
+    # they change, so the routine is split where it does: each part returns
+    # its calls as `ops`, and `continue_with` names the next part, which gets
+    # a fresh snapshot (DECISIONS #101). Fortran locals that span parts are
+    # kept in `self._step`. Terminal `write(*,*)` lines and the `pg%`
+    # interval writes (`pgstar` only) are not reproduced.
+
+    def extras_start_step(self, state: dict[str, Any]) -> dict[str, Any]:
+        """`:827-858`: turn the hook flag on, `star_set_power_info`, and the
+        uniform-omega relax at helium ZAMS.
         """
-        raise NotImplementedError(
-            "ppisn: extras_start_step enables "
-            "s% use_other_before_struct_burn_mix (:833, 1225), switches "
-            "inlist_hydro_on/inlist_hydro_off via star_read_controls, and "
-            "calls star_set_u_flag/star_relax_to_star_cut (:1045-1165), which "
-            "flexmesa-star StarExtras does not expose (#152, #154, #162, #231)"
+        ops: list[dict[str, Any]] = [
+            _upd(use_other_before_struct_burn_mix=True),
+            {"op": "set_power_info"},
+        ]
+        # `star_set_power_info` sets `L_nuc_burn_total = power_nuc_burn`
+        # (`star/private/report.f90:112`); the snapshot's `power_nuc_burn` is
+        # computed from the same state.
+        if (
+            not self.in_inlist_pulses
+            and not self.lx_he_zams
+            and bool(state["change_rotation_flag"])
+            and bool(state["new_rotation_flag"])
+        ):
+            lburn_div_lsurf = abs(
+                float(state["power_nuc_burn"])
+                * constants.LSUN
+                / float(state["l"][0])
+            )
+            if lburn_div_lsurf > 0.0 and (
+                abs(_rust.log10(lburn_div_lsurf)) < 0.01
+                and (
+                    float(state["star_age"]) > 1.0e3
+                    or float(state["center_he4"]) < 0.98
+                )
+            ):
+                ops += [
+                    _upd(use_other_before_struct_burn_mix=False),
+                    {
+                        "op": "relax_uniform_omega",
+                        "kind_of_relax": 1,
+                        "target_value": float(
+                            state["new_omega_div_omega_crit"]
+                        ),
+                        "num_steps_to_relax_rotation": int(
+                            state["num_steps_to_relax_rotation"]
+                        ),
+                        "relax_omega_max_yrs_dt": 1.0,
+                    },
+                    _upd(use_other_before_struct_burn_mix=True),
+                ]
+                self.lx_he_zams = True
+                return {"ops": ops, "continue_with": "_start_step_main"}
+        return self._start_step_main(state, ops)
+
+    def _start_step_main(
+        self, state: dict[str, Any], ops: list[dict[str, Any]] | None = None
+    ) -> dict[str, Any]:
+        """`:860-1103`: energy-error reset, ejecta boundary, relax checks and
+        the relax to a lower mass.
+        """
+        ops = [] if ops is None else ops
+        if not self.lx_hydro_has_been_on:
+            ops.append(
+                _upd(cumulative_energy_error=0.0, cumulative_extra_heating=0.0)
+            )
+        nz = int(state["nz"])
+        u_flag = bool(state["u_flag"])
+        cgrav, m, r = state["cgrav"], state["m"], state["r"]
+        u = state["u"] if u_flag else ()
+
+        def v_esc(k1: int) -> float:
+            i = k1 - 1
+            return math.sqrt(2 * float(cgrav[i]) * float(m[i]) / float(r[i]))
+
+        # Fortran `do k = s% nz-1, 1, -1 ... exit` leaves `k = 0` when no
+        # cell exits.
+        k = 0
+        if u_flag:
+            for kk in range(nz - 1, 0, -1):
+                if float(u[kk - 1]) > v_esc(kk):
+                    k = kk
+                    break
+            if 0 < k < nz:
+                k += 1
+        self.x_gamma_int_bound = -1.0
+        ops.append(_upd(profile_interval=100))
+
+        if u_flag and k > 0 and self.x_time_start_pulse > 0.0:
+            relax = self._pulse_block(state, k, ops)
+            if relax is not None:
+                return relax
+        return self._start_step_gamma(state, ops, just_did_relax=False)
+
+    def _pulse_block(
+        self, state: dict[str, Any], k: int, ops: list[dict[str, Any]]
+    ) -> dict[str, Any] | None:
+        """`:895-1030`: energy and escape velocity of the outer layers, the
+        relax conditions and the start of the relax. Returns the result of
+        the step when it relaxes or terminates, otherwise `None`.
+        """
+        p = self.ctrl_params
+        nz = int(state["nz"])
+        cgrav, m, r = state["cgrav"], state["m"], state["r"]
+        u, dm, energy = state["u"], state["dm"], state["energy"]
+        q, csound = state["q"], state["csound"]
+
+        def g(i: int) -> float:
+            return float(cgrav[i])
+
+        avg_v_div_vesc = 0.0
+        energy_removed_layers = 0.0
+        for k0 in range(1, k + 1):
+            i = k0 - 1
+            dm_i, u_i = float(dm[i]), float(u[i])
+            avg_v_div_vesc = avg_v_div_vesc + dm_i * u_i / math.sqrt(
+                2 * g(i) * float(m[i]) / float(r[i])
+            )
+            energy_removed_layers = (
+                energy_removed_layers
+                + 0.5 * dm_i * u_i * u_i
+                - dm_i * g(i) * float(m[i]) / float(r[i])
+                + float(energy[i]) * dm_i
+            )
+        if energy_removed_layers > 0.0:
+            for k0 in range(k + 1, nz + 1):
+                i = k0 - 1
+                u_i = float(u[i])
+                denergy = (
+                    0.5 * u_i * u_i
+                    - g(i) * float(m[i]) / float(r[i])
+                    + float(energy[i])
+                )
+                if denergy < 0.0:
+                    k = k0 - 1
+                    break
+                energy_removed_layers = energy_removed_layers + denergy * float(
+                    dm[i]
+                )
+                avg_v_div_vesc = avg_v_div_vesc + float(dm[i]) * u_i / (
+                    math.sqrt(2 * g(i) * float(m[i]) / float(r[i]))
+                )
+        avg_v_div_vesc = avg_v_div_vesc / (float(m[0]) - float(m[k - 1]))
+        self._step = {"k": k}
+
+        gamma1_integral = compute_gamma1_integral(
+            state["pgas"][k - 1 :],
+            state["prad"][k - 1 :],
+            dm[k - 1 :],
+            state["rho"][k - 1 :],
+            state["gamma1"][k - 1 :],
+        )
+        self.x_gamma_int_bound = gamma1_integral
+
+        for k1 in range(1, nz + 1):
+            if float(q[k1 - 1]) < 0.9:
+                if (float(u[k1 - 1]) > 5.0e7 and float(u[0]) < 5.0e7) or (
+                    self.ix_num_relaxations == 0
+                    and gamma1_integral < 0.0
+                    and float(u[0]) < 5.0e7
+                ):
+                    ops.append(_upd(profile_interval=10))
+                else:
+                    ops.append(_upd(profile_interval=100))
+                break
+
+        # Fortran leaves `k0 = nz + 1` when no cell exits; `u(k0:nz)` is
+        # then empty and `maxval` returns `-huge(1d0)`.
+        k0 = nz + 1
+        for kk in range(k, nz + 1):
+            if float(q[kk - 1]) < p["q_for_relax_check"] * float(q[k - 1]):
+                k0 = kk
+                break
+        inner = range(k0 - 1, nz)
+        max_v = max(
+            (abs(float(u[i])) for i in inner), default=-sys.float_info.max
+        )
+        max_mach = max(
+            (abs(float(u[i]) / float(csound[i])) for i in inner),
+            default=-sys.float_info.max,
         )
 
-    def extras_finish_step(self, state: dict[str, Any]) -> str:
-        """Update pulse/relaxation step counters and guard custom `t_xtra1`
-        termination string (`:1344-1381`).
+        if float(q[k - 1]) > 1.0e-3:
+            if (
+                self.lx_hydro_on
+                and self.x_time_start_pulse > 0.0
+                and float(state["time"])
+                > self.x_time_start_pulse
+                + self.x_dyn_time * p["num_dyn_ts_for_relax"]
+                and max_v / 1.0e5 < p["max_v_for_relax"]
+                and max_mach < p["max_machn_for_relax"]
+                and gamma1_integral > p["min_gamma_sub_43_for_hydro"]
+                and _rust.log10(float(state["power_neutrinos"]))
+                < p["max_lneu_for_relax"]
+                and _rust.log10(float(state["power_nuc_burn"]))
+                < p["max_lnuc_for_relax"]
+                and energy_removed_layers > 0.0
+            ):
+                self.ix_steps_met_relax_cond += 1
+            else:
+                self.ix_steps_met_relax_cond = 0
+        else:
+            # `:996-1013`: every cell above the boundary escaping is a PISN.
+            k_esc = 0
+            for kk in range(k, 0, -1):
+                i = kk - 1
+                if float(u[i]) < math.sqrt(
+                    2 * g(i) * float(m[i]) / float(r[i])
+                ):
+                    k_esc = kk
+                    break
+            if k_esc == 0:
+                ops.append(
+                    {"op": "write_profile", "filename": "LOGS/pisn_prof.data"}
+                )
+                return {"action": "terminate", "ops": ops}
+
+        if (
+            self.ix_steps_met_relax_cond >= self.num_steps_before_relax
+            and float(q[k - 1]) > 1.0e-3
+        ):
+            n = self.ix_num_relaxations + 1
+            self.ix_num_relaxations = n
+            self.x_star_age_at_relax = float(state["star_age"])
+            ops.append(
+                {
+                    "op": "write_profile",
+                    "filename": f"LOGS/prerelax_prof{n:03d}.data",
+                }
+            )
+            self.lx_hydro_on = False
+            self.lx_have_saved_gamma_prof = False
+            self.ix_steps_since_relax = 0
+            self._step.update(
+                max_center_cell_dq=float(state["max_center_cell_dq"]),
+                dt=float(state["dt"]),
+                dt_next=float(state["dt_next"]),
+            )
+            ops += [
+                _upd(max_center_cell_dq=float(state["dq"][nz - 1])),
+                {"op": "read_controls", "filename": "inlist_hydro_off"},
+                {"op": "set_u_flag", "value": False},
+            ]
+            return {"ops": ops, "continue_with": "_relax_to_cut"}
+        return None
+
+    def _relax_to_cut(self, state: dict[str, Any]) -> dict[str, Any]:
+        """`:1052-1103`: `my_before_struct_burn_mix`, the relax to the star
+        cut, and the profile and model saved after it.
+        """
+        n = self.ix_num_relaxations
+        sv = self._step
+        ops = self._before_struct_burn_mix_ops(state)
+        # `max_years_for_timestep` is read after `star_read_controls`.
+        sv["max_years_for_timestep"] = float(state["max_years_for_timestep"])
+        ops += [
+            _upd(
+                max_years_for_timestep=1.0,
+                delta_lgl_nuc_limit=-1.0,
+                delta_lgl_nuc_hard_limit=-1.0,
+                use_other_before_struct_burn_mix=False,
+                timestep_hold=0,
+            ),
+            {
+                "op": "relax_to_star_cut",
+                "k_remove": int(sv["k"]),
+                "do_jrot": True,
+                "do_entropy": True,
+                "turn_off_energy_sources_and_sinks": True,
+            },
+            _upd(
+                max_years_for_timestep=sv["max_years_for_timestep"],
+                photo_interval=100,
+                dt_next=min(1.0e2, sv["dt_next"]),
+                dt=min(1.0e2, sv["dt"]),
+            ),
+        ]
+        self.ix_steps_met_relax_cond = 0
+        ops += [
+            _upd(max_center_cell_dq=sv["max_center_cell_dq"]),
+            {
+                "op": "write_profile",
+                "filename": f"LOGS/postrelax_prof{n:03d}.data",
+            },
+            {
+                "op": "write_model",
+                "filename": f"LOGS/postrelax_model{n:03d}.mod",
+            },
+            _upd(use_other_before_struct_burn_mix=True),
+        ]
+        return {"ops": ops, "continue_with": "_start_step_after_relax"}
+
+    def _start_step_after_relax(self, state: dict[str, Any]) -> dict[str, Any]:
+        """`:1104-1131` after a relax (`just_did_relax`)."""
+        return self._start_step_gamma(state, [], just_did_relax=True)
+
+    def _start_step_gamma(
+        self,
+        state: dict[str, Any],
+        ops: list[dict[str, Any]],
+        *,
+        just_did_relax: bool,
+    ) -> dict[str, Any]:
+        """`:1104-1176`: whole-star gamma integral and turning on Riemann
+        hydro.
+        """
+        p = self.ctrl_params
+        gamma1_integral = compute_gamma1_integral(
+            state["pgas"],
+            state["prad"],
+            state["dm"],
+            state["rho"],
+            state["gamma1"],
+        )
+        if self.x_gamma_int_bound == -1.0:
+            self.x_gamma_int_bound = gamma1_integral
+        if gamma1_integral < 0.0 and not self.lx_have_saved_gamma_prof:
+            self.lx_have_saved_gamma_prof = True
+            ops.append(
+                {
+                    "op": "write_profile",
+                    "filename": (
+                        f"LOGS/gamma1_prof{self.ix_num_relaxations + 1:03d}"
+                        ".data"
+                    ),
+                }
+            )
+        if just_did_relax:
+            return {"ops": ops}
+        self._step = {"gamma1_integral": gamma1_integral}
+        if (
+            self.ix_steps_since_relax > 10
+            and not self.lx_hydro_on
+            and gamma1_integral < p["min_gamma_sub_43_for_hydro"]
+        ):
+            n = self.ix_num_relaxations + 1
+            ops += [
+                {"op": "read_controls", "filename": "inlist_hydro_on"},
+                {"op": "read_controls", "filename": "inlist_after_first_pulse"},
+                _upd(
+                    dt_next=min(1.0e2, float(state["dt_next"])),
+                    dt=min(1.0e2, float(state["dt"])),
+                    was_in_implicit_wind_limit=False,
+                ),
+                {
+                    "op": "write_profile",
+                    "filename": f"LOGS/prehydro_prof{n:03d}.data",
+                },
+                {
+                    "op": "write_model",
+                    "filename": f"LOGS/prehydro_model{n:03d}.mod",
+                },
+                {"op": "set_v_flag", "value": False},
+                {"op": "set_u_flag", "value": True},
+                # `s% xh(s% i_u,:) = 0`, `s% xh_old(s% i_u,:) = 0` and
+                # `s% generations = 1` (`:1167-1169`); `set_u_flag` has
+                # already zeroed the old cell velocities.
+                _upd(xh_u=[0.0] * int(state["nz"]), generations=1),
+            ]
+            self.lx_hydro_on = True
+            self.lx_hydro_has_been_on = True
+            self.x_time_start_pulse = -1.0
+            self.ix_steps_since_hydro_on = 0
+            return {"ops": ops, "continue_with": "_start_step_end"}
+        return self._start_step_end(state, ops)
+
+    def _start_step_end(
+        self, state: dict[str, Any], ops: list[dict[str, Any]] | None = None
+    ) -> dict[str, Any]:
+        """`:1172-1227`: pulse onset, `v_flag` after a relax, and the closing
+        `my_before_struct_burn_mix`.
+        """
+        ops = [] if ops is None else ops
+        p = self.ctrl_params
+        nz = int(state["nz"])
+        q, m, r = state["q"], state["m"], state["r"]
+        gamma1_integral = self._step["gamma1_integral"]
+        k0 = nz + 1
+        for kk in range(1, nz + 1):
+            if float(q[kk - 1]) < p["q_for_relax_check"]:
+                k0 = kk
+                break
+        if self.lx_hydro_on and self.x_time_start_pulse < 0.0:
+            xh_u = state["xh_u"]
+            max_u = max(
+                (abs(float(xh_u[i])) for i in range(k0 - 1, nz)),
+                default=-sys.float_info.max,
+            )
+            if max_u / 1.0e5 > p["max_v_for_pulse"] or gamma1_integral < 1.0e-3:
+                core_mass = float(m[0])
+                if float(state["co_core_mass"]) > 0.0:
+                    core_mass = float(state["co_core_mass"]) * constants.MSUN
+                elif float(state["he_core_mass"]) > 0.0:
+                    core_mass = float(state["he_core_mass"]) * constants.MSUN
+                k = nz + 1
+                for kk in range(1, nz + 1):
+                    if float(m[kk - 1]) / core_mass < p["q_for_dyn_ts"]:
+                        k = kk
+                        break
+                if k > nz:
+                    raise ValueError(
+                        "ppisn extras_start_step: no cell has m/core_mass < "
+                        "q_for_dyn_ts, and upstream then reads m(nz+1) and "
+                        "r(nz+1) past the arrays (:1196-1201, DECISIONS #43)"
+                    )
+                r_k = float(r[k - 1])
+                tdyn = 1.0 / math.sqrt(
+                    float(m[k - 1])
+                    / (4.0 / 3.0 * math.pi * (r_k * r_k * r_k))
+                    * constants.STANDARD_CGRAV
+                )
+                self.x_time_start_pulse = float(state["time"])
+                self.x_dyn_time = tdyn
+        t_center = float(state["t"][nz - 1])
+        if (
+            (
+                p["logt_for_v_flag"] < _rust.log10(t_center)
+                or p["loglneu_for_v_flag"]
+                < _rust.safe_log10(float(state["power_neutrinos"]))
+            )
+            and not bool(state["u_flag"])
+            and not bool(state["v_flag"])
+        ):
+            ops += [
+                {"op": "set_v_flag", "value": True},
+                _upd(
+                    dt_next=min(1.0e2, float(state["dt_next"])),
+                    dt=min(1.0e2, float(state["dt"])),
+                ),
+            ]
+        # `call my_before_struct_burn_mix(s% id, s% dt, extras_start_step)`
+        # then `extras_start_step = keep_going` (`:1222-1226`).
+        ops += self._before_struct_burn_mix_ops(state)
+        return {"ops": ops}
+
+    # -- my_before_struct_burn_mix (`:1229-1334`) --------------------------
+
+    def other_before_struct_burn_mix(
+        self, state: dict[str, Any], dt: float
+    ) -> dict[str, Any]:
+        """`my_before_struct_burn_mix` before each solve (`:1229-1334`)."""
+        return {"ops": self._before_struct_burn_mix_ops(state)}
+
+    def _before_struct_burn_mix_ops(
+        self, state: dict[str, Any]
+    ) -> list[dict[str, Any]]:
+        """`my_before_struct_burn_mix` as ops (`:1229-1334`).
+
+        Everything it reads after `star_read_controls` and
+        `star_set_power_info` (velocities, temperatures, the photo and
+        neutrino powers) is unchanged by them, so it is computed from the
+        snapshot taken before the calls.
+        """
+        p = self.ctrl_params
+        nz = int(state["nz"])
+        vsurf = 1.0e5 * p["vsurf_for_fixed_bc"]
+        ops: list[dict[str, Any]] = []
+        if bool(state["u_flag"]):
+            upd: dict[str, Any] = {}
+            ops.append({"op": "read_controls", "filename": "inlist_hydro_on"})
+            if self.x_time_start_pulse > 0.0:
+                upd["max_timestep"] = 1.0e99
+            else:
+                upd["max_timestep"] = p["max_dt_before_pulse"]
+            xh_u = [min(float(x), vsurf) for x in state["xh_u"][:nz]]
+            upd["xh_u"] = xh_u
+            if xh_u[0] >= vsurf:
+                upd.update(
+                    use_fixed_vsurf_outer_bc=True,
+                    use_momentum_outer_bc=False,
+                    fixed_vsurf=vsurf,
+                )
+            else:
+                upd.update(
+                    use_fixed_vsurf_outer_bc=False, use_momentum_outer_bc=True
+                )
+            ops.append(_upd(**upd))
+        else:
+            ops += [
+                _upd(max_timestep=1.0e99),
+                {"op": "read_controls", "filename": "inlist_hydro_off"},
+            ]
+        ops.append({"op": "set_power_info"})
+        # `dot_product(dm, eps_nuc_categories(iphoto,:))/Lsun` is
+        # `L_by_category(iphoto)` (`star/private/report.f90:64`; `iphoto` = 21,
+        # `chem/public/chem_def.f90:439`).
+        power_photo = float(state["l_by_category"][20])
+        lg_photo = _rust.safe_log10(abs(power_photo))
+        upd2: dict[str, Any] = {}
+        lim = p["delta_lglnuc_limit"]
+        if lg_photo > p["max_lphoto_for_lglnuc_limit2"]:
+            upd2.update(
+                delta_lgl_nuc_limit=-1.0,
+                delta_lgl_nuc_hard_limit=-1.0,
+                delta_lgl_power_photo_limit=-1.0,
+                delta_lgl_power_photo_hard_limit=-1.0,
+            )
+        else:
+            if (
+                self.ix_steps_since_relax == 0
+                or lg_photo > p["max_lphoto_for_lglnuc_limit"]
+            ):
+                upd2.update(
+                    delta_lgl_nuc_limit=-1.0, delta_lgl_nuc_hard_limit=-1.0
+                )
+            else:
+                upd2.update(
+                    delta_lgl_nuc_limit=lim, delta_lgl_nuc_hard_limit=2.0 * lim
+                )
+            if lg_photo > p["max_lphoto_for_lglnuc_limit"]:
+                upd2.update(
+                    delta_lgl_power_photo_limit=lim,
+                    delta_lgl_power_photo_hard_limit=2.0 * lim,
+                )
+            else:
+                upd2.update(
+                    delta_lgl_power_photo_limit=-1.0,
+                    delta_lgl_power_photo_hard_limit=-1.0,
+                )
+        if (
+            self.ix_steps_since_relax < 50
+            or _rust.safe_log10(float(state["power_neutrinos"]))
+            > p["max_lneu_for_mass_loss"]
+            or bool(state["u_flag"])
+        ):
+            upd2.update(use_other_wind=False, was_in_implicit_wind_limit=False)
+        else:
+            upd2["use_other_wind"] = True
+        # `maxval(s% T(1:s% nz)) > 9.8d0` compares a temperature in K with
+        # what reads as a log10 threshold, so it is always true for a star;
+        # reproduced as written.
+        if max(float(t) for t in state["t"][:nz]) > 9.8:
+            upd2["delta_lgrho_cntr_hard_limit"] = -1.0
+        else:
+            upd2["delta_lgrho_cntr_hard_limit"] = p[
+                "delta_lgrho_cntr_hard_limit"
+            ]
+        upd2["use_other_before_struct_burn_mix"] = True
+        ops.append(_upd(**upd2))
+        return ops
+
+    # -- other_kap_get (`:408-493`) -----------------------------------------
+
+    def other_kap_get(
+        self, call: Any
+    ) -> tuple[list[float], float, float, float, list[float]]:
+        """`my_other_kap_get`: electron scattering at the surface cell while
+        it escapes, otherwise `kap_get` (`:408-493`).
+
+        On the escape path upstream returns without setting `kap_fracs`
+        (`intent(out)`, `:460-465`); star copies them only into the
+        `kap_frac_*` profile arrays, which this case does not write. NaN is
+        returned there so that any other use shows.
+        """
+        sc = call.surface
+        if sc is not None and bool(sc["u_flag"]):
+            if int(sc["solver_iter"]) > 0:
+                velocity = float(sc["xh_start_u_1"])
+                radius = float(sc["r_start_1"])
+            else:
+                velocity = float(sc["xh_u_1"])
+                radius = float(sc["r_1"])
+            if velocity > math.sqrt(
+                2 * float(sc["cgrav_1"]) * float(sc["m_1"]) / radius
+            ):
+                kap = 0.2 * (1 + float(sc["x_1"]))
+                return (
+                    [math.nan] * 4,
+                    kap,
+                    0.0,
+                    0.0,
+                    [0.0] * int(call.species),
+                )
+        result: tuple[list[float], float, float, float, list[float]] = (
+            call.kap_get(
+                call.xa,
+                call.log10_rho,
+                call.log10_t,
+                call.lnfree_e,
+                call.d_lnfree_e_dlnrho,
+                call.d_lnfree_e_dlnt,
+                call.eta,
+                call.d_eta_dlnrho,
+                call.d_eta_dlnt,
+            )
+        )
+        return result
+
+    # -- extras_finish_step (`:1342-1379`) ----------------------------------
+
+    def extras_finish_step(self, state: dict[str, Any]) -> Any:
+        """Pulse and relax counters, and the test's termination 100 days
+        after the first relax (`:1342-1379`).
         """
         if self.lx_have_reached_gamma_limit:
-            self.x_time_since_first_gamma_zero += float(state["dt"])
+            self.x_time_since_first_gamma_zero = (
+                self.x_time_since_first_gamma_zero + float(state["dt"])
+            )
         self.ix_steps_since_relax += 1
         self.ix_steps_since_hydro_on += 1
         if (
@@ -569,9 +1145,16 @@ class PpisnStarExtras:
             and float(state["star_age"]) - self.x_star_age_at_relax
             > 100.0 / constants.DAYYER
         ):
-            raise NotImplementedError(
-                "ppisn: extras_finish_step sets custom termination_code_str "
-                "'Successful test: evolved 100 days past first relax' (:1374-"
-                "1375), which StarExtras cannot emit (#231)"
-            )
+            return {
+                "action": "terminate",
+                "termination_code_slot": "t_xtra1",
+                "termination_code_str": (
+                    "Successful test: evolved 100 days past first relax"
+                ),
+            }
         return "keep_going"
+
+
+def _upd(**fields: Any) -> dict[str, Any]:
+    """An `updates` op: assignments to star fields, in order with the calls."""
+    return {"op": "updates", "updates": fields}

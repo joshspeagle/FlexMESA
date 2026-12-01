@@ -265,6 +265,17 @@ pub trait StarExtras {
     /// so caller-supplied extras write auxiliary outputs inside the staged copy.
     fn set_staged_case_dir(&mut self, _case_dir: &Path) {}
 
+    /// Receives whether the run writes radial profiles before stage
+    /// execution. A run started with profiles off (the history harness)
+    /// skips the profiles extras request with `star_write_profile_info`,
+    /// as it skips its own; profiles do not change the star.
+    fn set_profile_output(&mut self, _enabled: bool) {}
+
+    /// Receives the directory the stage writes its logs to (upstream's
+    /// `log_directory`, relative to the case's working directory), so that
+    /// files extras write under `log_directory` land beside the history.
+    fn set_logs_dir(&mut self, _logs_dir: Option<&Path>) {}
+
     /// Receives the optional stage output directory (`output_root`, or parent
     /// of `explicit_history_file`) before stage execution so caller-supplied
     /// extras write auxiliary artifacts outside shared test-suite inputs.
@@ -1663,6 +1674,7 @@ pub fn run_test_suite_case_with_extras(
     let case_dir = staging.staged_dir.as_path();
     let _net_dir_guard = crate::micro::NetSearchDirGuard::new(case_dir);
     extras.set_staged_case_dir(case_dir);
+    extras.set_profile_output(logs_opts.write_profiles_override.unwrap_or(true));
     let output_dir = logs_opts.output_root.or_else(|| {
         logs_opts
             .explicit_history_file
@@ -1827,6 +1839,9 @@ pub fn run_test_suite_case_with_extras(
                     logs_dir.as_deref(),
                     extras,
                 )?;
+                extras.set_logs_dir(
+                    stage_logs.as_ref().map(StarLogsWriter::log_dir),
+                );
 
                 let (rep, stage_terminated_by_extras) =
                     run_inlist_stage_with_logs_inner(

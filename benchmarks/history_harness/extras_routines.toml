@@ -681,23 +681,23 @@ routines = [
 [[cases]]
 suite = "star"
 case = "ppisn"
-handler = "-"
+handler = "PpisnStarExtras"
 routines = [
-  { file = "run_star_extras.f90", name = "brott_wind", role = "undeclared" },
-  { file = "run_star_extras.f90", name = "data_for_extra_history_columns", role = "undeclared" },
-  { file = "run_star_extras.f90", name = "data_for_extra_profile_columns", role = "undeclared" },
-  { file = "run_star_extras.f90", name = "extras_controls", role = "undeclared" },
-  { file = "run_star_extras.f90", name = "extras_finish_step", role = "undeclared" },
-  { file = "run_star_extras.f90", name = "extras_start_step", role = "undeclared" },
-  { file = "run_star_extras.f90", name = "extras_startup", role = "undeclared" },
-  { file = "run_star_extras.f90", name = "how_many_extra_history_columns", role = "undeclared" },
-  { file = "run_star_extras.f90", name = "how_many_extra_profile_columns", role = "undeclared" },
-  { file = "run_star_extras.f90", name = "my_adjust_mdot", role = "undeclared" },
-  { file = "run_star_extras.f90", name = "my_before_struct_burn_mix", role = "undeclared" },
-  { file = "run_star_extras.f90", name = "my_other_eval_fp_ft", role = "undeclared" },
-  { file = "run_star_extras.f90", name = "my_other_kap_get", role = "undeclared" },
-  { file = "run_star_extras.f90", name = "null_binary_controls", role = "undeclared" },
-  { file = "run_star_extras.f90", name = "re_from_rpsi_factor", role = "undeclared" },
+  { file = "run_star_extras.f90", name = "brott_wind", role = "other_wind" },
+  { file = "run_star_extras.f90", name = "data_for_extra_history_columns", role = "extra_history_columns" },
+  { file = "run_star_extras.f90", name = "data_for_extra_profile_columns", role = "extra_profile_columns" },
+  { file = "run_star_extras.f90", name = "extras_controls", role = "extras_controls" },
+  { file = "run_star_extras.f90", name = "extras_finish_step", role = "extras_finish_step" },
+  { file = "run_star_extras.f90", name = "extras_start_step", role = "extras_start_step" },
+  { file = "run_star_extras.f90", name = "extras_startup", role = "extras_startup" },
+  { file = "run_star_extras.f90", name = "how_many_extra_history_columns", role = "extra_history_columns" },
+  { file = "run_star_extras.f90", name = "how_many_extra_profile_columns", role = "extra_profile_columns" },
+  { file = "run_star_extras.f90", name = "my_adjust_mdot", role = "other_adjust_mdot" },
+  { file = "run_star_extras.f90", name = "my_before_struct_burn_mix", role = "other_before_struct_burn_mix" },
+  { file = "run_star_extras.f90", name = "my_other_eval_fp_ft", role = "inert" },
+  { file = "run_star_extras.f90", name = "my_other_kap_get", role = "other_kap_get" },
+  { file = "run_star_extras.f90", name = "null_binary_controls", role = "inert" },
+  { file = "run_star_extras.f90", name = "re_from_rpsi_factor", role = "inert" },
 ]
 
 [[cases]]

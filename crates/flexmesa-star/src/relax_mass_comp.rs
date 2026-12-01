@@ -1373,6 +1373,14 @@ impl StarExtras for RelaxExtrasAdapter<'_> {
         self.inner.set_staged_case_dir(case_dir);
     }
 
+    fn set_profile_output(&mut self, enabled: bool) {
+        self.inner.set_profile_output(enabled);
+    }
+
+    fn set_logs_dir(&mut self, logs_dir: Option<&Path>) {
+        self.inner.set_logs_dir(logs_dir);
+    }
+
     fn other_overshooting_scheme_handle(
         &self,
     ) -> Option<OtherOvershootingSchemeHandle> {

@@ -50,9 +50,9 @@ macro_rules! screen_info_getters {
 }
 
 screen_info_getters!(
-    temp, den, log_t, log_rho, zbar, abar, z2bar, zbar13, z1pt58bar, ytot,
-    rr, tempi, dtempi, deni, pp, dppdt, dppdd, qlam0z, qlam0zdt, qlam0zdd,
-    taufac, taufacdt, xni, dxnidd, aa, daadt, daadd, ntot, a_e,
+    temp, den, log_t, log_rho, zbar, abar, z2bar, zbar13, z1pt58bar, ytot, rr,
+    tempi, dtempi, deni, pp, dppdt, dppdd, qlam0z, qlam0zdt, qlam0zdd, taufac,
+    taufacdt, xni, dxnidd, aa, daadt, daadd, ntot, a_e,
 );
 
 /// Calls the extras object's `other_screening(sc, z1, z2, a1, a2)`, which
@@ -119,6 +119,50 @@ pub(crate) struct PyKapGetCall {
     eta: f64,
     d_eta_dlnrho: f64,
     d_eta_dlnt: f64,
+    surface: Option<SurfaceCellState>,
+}
+
+/// Star values at cell 1 that an `other_kap_get` hook may read for the
+/// surface cell (`s% u_flag`, `s% solver_iter`, `s% xh(s% i_u, 1)`,
+/// `s% xh_start(s% i_u, 1)`, `s% r(1)`, `s% r_start(1)`, `s% cgrav(1)`,
+/// `s% m(1)`, `s% X(1)`). `s% r_start(1)` is `exp(lnR_start(1))`, as
+/// `set_start_of_step_info` stores it from `r`.
+#[derive(Clone, Copy)]
+struct SurfaceCellState {
+    u_flag: bool,
+    solver_iter: usize,
+    xh_u_1: Option<f64>,
+    xh_start_u_1: Option<f64>,
+    r_1: f64,
+    r_start_1: f64,
+    cgrav_1: f64,
+    m_1: f64,
+    x_1: f64,
+}
+
+impl SurfaceCellState {
+    fn from_model(model: &flexmesa_star::StarModel) -> Option<Self> {
+        if model.nz == 0 {
+            return None;
+        }
+        // Cell 1 is the first row of the zone-major `xh`.
+        let col =
+            |xs: &[f64]| model.layout.i_u.and_then(|i| xs.get(i).copied());
+        Some(Self {
+            u_flag: model.controls.u_flag,
+            solver_iter: model.aux.solver_iter,
+            xh_u_1: col(&model.xh),
+            xh_start_u_1: col(&model.xh_start),
+            r_1: model.r[0],
+            r_start_1: model
+                .ln_r_start
+                .first()
+                .map_or(f64::NAN, |&l| flexmesa_math::exp(l)),
+            cgrav_1: model.cgrav[0],
+            m_1: model.m[0],
+            x_1: model.xh_mass[0],
+        })
+    }
 }
 
 type KapGetTuple = (Vec<f64>, f64, f64, f64, Vec<f64>);
@@ -129,6 +173,30 @@ impl PyKapGetCall {
     #[getter]
     const fn k(&self) -> usize {
         self.k
+    }
+    /// For the surface cell (`k == 1`), a dict of the star values at cell 1
+    /// (`u_flag`, `solver_iter`, `xh_u_1`, `xh_start_u_1`, `r_1`,
+    /// `r_start_1`, `cgrav_1`, `m_1`, `x_1`; the `xh_*` entries are `None`
+    /// without `u_flag`); `None` for other cells.
+    #[getter]
+    fn surface<'py>(
+        &self,
+        py: Python<'py>,
+    ) -> PyResult<Option<Bound<'py, pyo3::types::PyDict>>> {
+        let Some(sc) = self.surface else {
+            return Ok(None);
+        };
+        let d = pyo3::types::PyDict::new(py);
+        d.set_item("u_flag", sc.u_flag)?;
+        d.set_item("solver_iter", sc.solver_iter)?;
+        d.set_item("xh_u_1", sc.xh_u_1)?;
+        d.set_item("xh_start_u_1", sc.xh_start_u_1)?;
+        d.set_item("r_1", sc.r_1)?;
+        d.set_item("r_start_1", sc.r_start_1)?;
+        d.set_item("cgrav_1", sc.cgrav_1)?;
+        d.set_item("m_1", sc.m_1)?;
+        d.set_item("x_1", sc.x_1)?;
+        Ok(Some(d))
     }
     /// Number of species in the net.
     #[getter]
@@ -257,6 +325,11 @@ impl OtherKapGetHook for PyOtherKapGetHook {
                         eta: args.eta,
                         d_eta_dlnrho: args.d_eta_dlnrho,
                         d_eta_dlnt: args.d_eta_dlnt,
+                        surface: if args.k == 1 {
+                            SurfaceCellState::from_model(args.model)
+                        } else {
+                            None
+                        },
                     },
                 )?;
                 let (fracs, kap, dlnkap_dlnrho, dlnkap_dlnt, dlnkap_dxa): KapGetTuple =

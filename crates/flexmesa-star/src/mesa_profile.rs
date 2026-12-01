@@ -290,6 +290,10 @@ const SUPPORTED_PROFILE_SCALARS: &[&str] = &[
     "log_source_plus_alpha_RTI",
     "log_source_minus_alpha_RTI",
     "log_L_div_Ledd",
+    "log_Ledd",
+    "Frad_div_cUrad",
+    "log_J_inside",
+    "log_am_nu",
     "log_Lrad_div_Ledd",
     "logQ",
     "logS_per_baryon",
@@ -1291,6 +1295,36 @@ fn eval_profile_scalar(
         "log_Lrad_div_Ledd" => {
             MesaCellValue::Float(safe_log10(get_lrad_div_ledd(model, k)))
         }
+        // `p_log_Ledd` (`star/private/profile_getval.f90:487-488`).
+        "log_Ledd" => MesaCellValue::Float(safe_log10(get_ledd(model, k) / L_SUN)),
+        // `p_Frad_div_cUrad` (`profile_getval.f90:420-422`).
+        "Frad_div_cUrad" => {
+            let r = model.r[k];
+            MesaCellValue::Float(
+                ((model.lum[k] - model.aux.mixing.l_conv[k]) / (FOUR_PI * (r * r)))
+                    / (flexmesa_const::CLIGHT * model.prad[k] * 3.0),
+            )
+        }
+        // `p_log_J_inside`: `dot_product(j_rot(k:nz), dm(k:nz))` with
+        // rotation, else -99 (`profile_getval.f90:1437-1442`).
+        "log_J_inside" => MesaCellValue::Float(if model.controls.rotation_flag {
+            let mut sum = 0.0;
+            for i in k..model.nz {
+                sum += model.j_rot[i] * model.dm[i];
+            }
+            safe_log10(sum)
+        } else {
+            -99.0
+        }),
+        // `p_log_am_nu`: `if_rot(am_nu_rot) + if_rot(am_nu_non_rot)`, both 0
+        // without rotation (`profile_getval.f90:1500-1501, 2433-2446`).
+        "log_am_nu" => MesaCellValue::Float(safe_log10(
+            if model.controls.rotation_flag {
+                model.aux.am_nu_rot[k] + model.aux.am_nu_non_rot[k]
+            } else {
+                0.0
+            },
+        )),
 
         "eps_nuc_plus_nuc_neu" => {
             MesaCellValue::Float(model.eps_nuc[k] + model.eps_nuc_neu_total[k])

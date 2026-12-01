@@ -384,9 +384,8 @@ digest = "671bb9ec338e2a07a8d7ef3d7fc81913ea8841cc5ac657132a8d463adf97b4d7"
 [[cases]]
 suite = "star"
 case = "ppisn"
-status = "unported"
+status = "ported"
 digest = "4674df76f81332b6cf3ce971bae1f200d87733c0a35b701221f452eba29b8d4c"
-issue = "#231"
 
 [[cases]]
 suite = "star"

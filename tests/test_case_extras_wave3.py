@@ -20,7 +20,6 @@ from tests.case_extras import astero_extras, star_extras
 
 _EXPECTED_UNPORTED_STAR: dict[str, type[Any]] = {
     "ccsn_IIp": star_extras.CcsnIIpStarExtras,
-    "ppisn": star_extras.PpisnStarExtras,
 }
 
 _EXPECTED_UNPORTED_ASTERO: dict[str, type[Any]] = {}
@@ -355,7 +354,7 @@ def test_relax_composition_j_entropy_surface_l_lsun_fallback_and_controls(
 
 
 def test_wave3_ledger_counts_and_unported_audit() -> None:
-    """All 3 unported `star` cases and no `astero` case match ledger/guards."""
+    """The unported `star` case and no `astero` case match ledger/guards."""
     for case_name, expected_cls in _EXPECTED_UNPORTED_STAR.items():
         case_dir = harness_runner.resolve_case_dir("star", case_name)
         assert (

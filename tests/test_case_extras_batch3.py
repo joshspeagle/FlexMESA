@@ -10,7 +10,7 @@ import math
 import pathlib
 import shutil
 from collections.abc import Sequence
-from typing import Any
+from typing import Any, ClassVar
 
 import numpy as np
 import pytest
@@ -674,8 +674,6 @@ def test_ppisn_wind_roche_kap_and_columns() -> None:
         "use_other_eval_fp_ft": False,
     }
     pp.extras_controls(base_ctrl)
-    with pytest.raises(NotImplementedError, match="#161"):
-        pp.extras_controls({**base_ctrl, "use_other_kap": True})
 
     w_msun = pp.other_wind(
         {"surface_h1": 0.7, "surface_he4": 0.28, "zbase": 0.0142},
@@ -706,21 +704,30 @@ def test_ppisn_wind_roche_kap_and_columns() -> None:
         (rp["ft"] - rm["ft"]) / (2.0 * eps), rel=1.0e-6
     )
 
-    kap_ov = star_ppisn.eval_surface_escape_kap_override(
-        {
+    # `my_other_kap_get` (`:455-466`): at cell 1 with `u_flag`, an escaping
+    # surface (here `solver_iter = 0`, so `xh(i_u,1)` and `r(1)`) gets
+    # `0.2*(1 + X(1))` with zero partials and no `kap_get` call.
+    class _Call:
+        species = 2
+        surface: ClassVar[dict[str, Any]] = {
             "u_flag": True,
             "solver_iter": 0,
-            "u": [1.0e9],
-            "r": [1.0e11],
-            "cgrav": [constants.STANDARD_CGRAV],
-            "m": [10.0 * constants.MSUN],
-            "x": [0.2],
-        },
-        1,
-    )
-    assert kap_ov is not None
-    assert kap_ov[0] == pytest.approx(0.24)
-    assert kap_ov[1:] == (0.0, 0.0)
+            "xh_u_1": 1.0e9,
+            "xh_start_u_1": 0.0,
+            "r_1": 1.0e11,
+            "r_start_1": 1.0e11,
+            "cgrav_1": constants.STANDARD_CGRAV,
+            "m_1": 10.0 * constants.MSUN,
+            "x_1": 0.2,
+        }
+
+        def kap_get(self, *args: Any) -> Any:
+            raise AssertionError("kap_get must not be called")
+
+    fracs, kap, dlnrho, dlnt, dxa = pp.other_kap_get(_Call())
+    assert kap == 0.2 * (1 + 0.2)
+    assert (dlnrho, dlnt, dxa) == (0.0, 0.0, [0.0, 0.0])
+    assert len(fracs) == 4
 
     msun = constants.MSUN
     hstate = {

@@ -8,9 +8,9 @@
   },
   "summary": {
     "total_cases": 106,
-    "strict_pass_cases": 105,
-    "strict_fail_cases": 1,
-    "distinct_unsupported_controls": 4,
+    "strict_pass_cases": 106,
+    "strict_fail_cases": 0,
+    "distinct_unsupported_controls": 0,
     "distinct_unknown_controls": 0,
     "cases_with_headless_plotting": 78,
     "distinct_headless_plotting_keys": 895
@@ -46,11 +46,11 @@
     {
       "section": "controls",
       "upstream_keys": 1448,
-      "supported_keys": 1268,
-      "unused_keys": 15,
+      "supported_keys": 1272,
+      "unused_keys": 14,
       "headless_gui_keys": 0,
       "terminal_output_keys": 19,
-      "unimplemented_upstream_keys": 146
+      "unimplemented_upstream_keys": 143
     },
     {
       "section": "binary_job",
@@ -80,44 +80,7 @@
       "unimplemented_upstream_keys": 0
     }
   ],
-  "unsupported_controls": [
-    {
-      "section": "controls",
-      "key": "fill_arrays_with_nans",
-      "category": "unimplemented",
-      "case_count": 1,
-      "cases": [
-        "star/ppisn"
-      ]
-    },
-    {
-      "section": "controls",
-      "key": "initial_he3",
-      "category": "unimplemented",
-      "case_count": 1,
-      "cases": [
-        "star/ppisn"
-      ]
-    },
-    {
-      "section": "controls",
-      "key": "use_other_eval_fp_ft",
-      "category": "unimplemented",
-      "case_count": 1,
-      "cases": [
-        "star/ppisn"
-      ]
-    },
-    {
-      "section": "controls",
-      "key": "use_other_kap",
-      "category": "unused",
-      "case_count": 1,
-      "cases": [
-        "star/ppisn"
-      ]
-    }
-  ],
+  "unsupported_controls": [],
   "terminal_output_controls": {
     "decision": "DECISIONS #26",
     "keys": [
@@ -5891,16 +5854,11 @@
     {
       "suite": "star",
       "case": "ppisn",
-      "strict_ok": false,
+      "strict_ok": true,
       "entry_files": [
         "inlist_pulses_header"
       ],
-      "unsupported_controls": [
-        "controls::fill_arrays_with_nans::unimplemented",
-        "controls::initial_he3::unimplemented",
-        "controls::use_other_eval_fp_ft::unimplemented",
-        "controls::use_other_kap::unused"
-      ],
+      "unsupported_controls": [],
       "unknown_controls": [],
       "headless_plotting_keys_count": 76,
       "terminal_output_keys": [

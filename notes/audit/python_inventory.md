@@ -11,7 +11,7 @@ Scope: `src/flexmesa/<pkg>/` (excluding `testing/` and `plotting/`) and external
 
 ## Per-Subpackage Summary
 
-Headline totals: **701** public Python items (**235** pure-python mirror, **211** PyO3 wrapper, **200** JAX kernel, **55** frozen JAX twin; **495** `mirror-current`, **172** `mirror-stale`, **34** `python-only`), plus **1513** `rust-only` public items and **21** `#295` JAX `xfail` tests.
+Headline totals: **701** public Python items (**235** pure-python mirror, **211** PyO3 wrapper, **200** JAX kernel, **55** frozen JAX twin; **495** `mirror-current`, **172** `mirror-stale`, **34** `python-only`), plus **1511** `rust-only` public items and **21** `#295` JAX `xfail` tests.
 
 | Subpackage | Python | `pure-python mirror` | `PyO3 wrapper` | `JAX kernel` | `JAX engine twin (frozen)` | `mirror-current` | `mirror-stale` | `python-only` | `rust-only` | `#295` xfails |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -39,10 +39,10 @@ Headline totals: **701** public Python items (**235** pure-python mirror, **211*
 | `rates` | 25 | 3 | 16 | 6 | 0 | 19 | 6 | 0 | 19 | 0 |
 | `replay` | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 29 | 0 |
 | `schema` | 16 | 12 | 4 | 0 | 0 | 16 | 0 | 0 | 9 | 0 |
-| `star` | 46 | 0 | 15 | 0 | 31 | 26 | 17 | 3 | 665 | 8 |
+| `star` | 46 | 0 | 15 | 0 | 31 | 26 | 17 | 3 | 663 | 8 |
 | `turb` | 47 | 44 | 1 | 2 | 0 | 35 | 12 | 0 | 2 | 0 |
 | `utils` | 11 | 5 | 5 | 1 | 0 | 10 | 1 | 0 | 19 | 0 |
-| **TOTAL** | **701** | **235** | **211** | **200** | **55** | **495** | **172** | **34** | **1513** | **21** |
+| **TOTAL** | **701** | **235** | **211** | **200** | **55** | **495** | **172** | **34** | **1511** | **21** |
 
 ## Oldest `mirror-stale` Rows
 
@@ -801,7 +801,7 @@ Headline totals: **701** public Python items (**235** pure-python mirror, **211*
 | `src/flexmesa/utils/__init__.py:282` (`tokenize`) | `crates/flexmesa-utils/src/lib.rs:696` | `PyO3 wrapper` | `mirror-current` | - |
 | `src/flexmesa/utils/__init__.py:302` (`Tokenizer`) | `crates/flexmesa-utils/src/lib.rs:569` | `pure-python mirror` | `mirror-stale` | - |
 
-## Public Rust Items With No Python Access (1513)
+## Public Rust Items With No Python Access (1511)
 
 | Crate | Rust path:line | Item kind | Name | State |
 | :--- | :--- | :--- | :--- | :--- |
@@ -1817,11 +1817,9 @@ Headline totals: **701** public Python items (**235** pure-python mirror, **211*
 | `flexmesa-star` | `crates/flexmesa-star/src/hydro_rotation.rs:677` | `fn` | `get1_am_sig` | `rust-only` |
 | `flexmesa-star` | `crates/flexmesa-star/src/hydro_rotation.rs:728` | `fn` | `get_rotation_sigmas` | `rust-only` |
 | `flexmesa-star` | `crates/flexmesa-star/src/hydro_rotation.rs:766` | `fn` | `total_angular_momentum` | `rust-only` |
-| `flexmesa-star` | `crates/flexmesa-star/src/hydro_rti.rs:27` | `fn` | `set_dpdr_drhodr_info` | `rust-only` |
-| `flexmesa-star` | `crates/flexmesa-star/src/hydro_rti.rs:238` | `fn` | `set_rti_mixing_info` | `rust-only` |
-| `flexmesa-star` | `crates/flexmesa-star/src/hydro_rti.rs:391` | `fn` | `augment_mixing_with_rti` | `rust-only` |
-| `flexmesa-star` | `crates/flexmesa-star/src/hydro_rti.rs:414` | `fn` | `eval_alpha_rti_sources` | `rust-only` |
-| `flexmesa-star` | `crates/flexmesa-star/src/hydro_rti.rs:487` | `fn` | `do1_dalpha_rti_dt_eqn` | `rust-only` |
+| `flexmesa-star` | `crates/flexmesa-star/src/hydro_rti.rs:52` | `fn` | `set_dpdr_drhodr_info` | `rust-only` |
+| `flexmesa-star` | `crates/flexmesa-star/src/hydro_rti.rs:259` | `fn` | `set_rti_mixing_info` | `rust-only` |
+| `flexmesa-star` | `crates/flexmesa-star/src/hydro_rti.rs:427` | `fn` | `do1_dalpha_rti_dt_eqn` | `rust-only` |
 | `flexmesa-star` | `crates/flexmesa-star/src/hydro_state.rs:17` | `struct` | `StepHistoryScalars` | `rust-only` |
 | `flexmesa-star` | `crates/flexmesa-star/src/hydro_state.rs:276` | `struct` | `TidalShellDeformation` | `rust-only` |
 | `flexmesa-star` | `crates/flexmesa-star/src/hydro_state.rs:296` | `trait` | `TidalDeformationHook` | `rust-only` |

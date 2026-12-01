@@ -414,8 +414,10 @@ impl StarModel {
             if let Some(ihp) = self.layout.i_hp {
                 self.xh[base + ihp] = self.aux.rsp.hp_face[k].max(1.0);
             }
+            // `xh(i_alpha_RTI,k)` is the stored unclamped value
+            // (`HydroAuxState::alpha_rti_xh`).
             if let Some(ia) = self.layout.i_alpha_rti {
-                self.xh[base + ia] = self.aux.alpha_rti[k].max(0.0);
+                self.xh[base + ia] = self.aux.alpha_rti_xh[k];
             }
             // `s% xh(s% i_w_div_wc,:s% nz) = s% w_div_w_crit_roche(:s% nz)`
             // before `save_start_values` (`star/private/struct_burn_mix.f90:150-152`).
@@ -437,6 +439,10 @@ impl StarModel {
         }
         if self.layout.i_u.is_some() && self.aux.dxh_u.len() != self.nz {
             self.aux.dxh_u.resize(self.nz, 0.0);
+        }
+        if self.layout.i_alpha_rti.is_some() {
+            self.aux.dxh_alpha_rti.resize(self.nz, 0.0);
+            self.aux.alpha_rti_xh.resize(self.nz, 0.0);
         }
         for k in 0..self.nz {
             let base = k * nvar;
@@ -471,9 +477,13 @@ impl StarModel {
             }
             if let Some(ia) = self.layout.i_alpha_rti {
                 let raw_a = self.xh[base + ia];
-                let a = if raw_a < 0.0 { 0.0 } else { raw_a };
-                self.xh[base + ia] = a;
-                self.aux.alpha_rti[k] = a;
+                // `s% alpha_RTI(k) = max(0d0, s% xh(i_alpha_RTI,k))`; `xh`
+                // keeps the unclamped value (`star/private/hydro_vars.f90:343`).
+                // gfortran's `max(0d0, NaN)` is 0, as is `f64::max`.
+                self.aux.alpha_rti_xh[k] = raw_a;
+                self.aux.alpha_rti[k] = raw_a.max(0.0);
+                // `s% dxh_alpha_RTI(k) = 0d0` (`star/private/hydro_vars.f90:344`).
+                self.aux.dxh_alpha_rti[k] = 0.0;
             }
         }
     }
@@ -500,6 +510,12 @@ impl StarModel {
         self.lnd_start.clone_from(&self.lnd);
         self.ln_t_start.clone_from(&self.ln_t);
         self.ln_r_start.clone_from(&self.ln_r);
+        // `save_start_values` leaves `rho_start` and `r_start` alone
+        // (`star/private/struct_burn_mix.f90:292-295`): `set_basic_vars`
+        // latches them after `reset_starting_vectors`
+        // (`star/private/hydro_vars.f90:720-723, 744`), here in
+        // `fill_reset_starting_vectors` and the step's start-value latch in
+        // `run_struct_burn_mix_core`.
         self.lum_start.clone_from(&self.lum);
         self.v_start.clone_from(&self.v);
         self.u_start.clone_from(&self.u);
@@ -543,17 +559,14 @@ impl StarModel {
         if self.sig.iter().all(|&s| s == 0.0) {
             crate::hydro_vars::update_sig_from_d_mix(self)?;
         }
-        if self.controls.rti_flag {
-            crate::hydro_rti::set_rti_mixing_info(self)?;
-        }
+        // `save_start_values` sets neither the RTI mixing information nor
+        // `dPdr_dRhodr_info`; `set_mixing_info` does
+        // (`star/private/struct_burn_mix.f90:268-356`, `mix_info.f90:82-87`).
         if self.controls.u_flag {
             self.aux.p_face_start.resize(self.nz, -1.0);
             self.aux.p_face_start.fill(-1.0);
             self.aux.u_face_start.resize(self.nz, 0.0);
             crate::riemann_ad::do_uface_and_pface(self)?;
-        }
-        if self.controls.rti_flag {
-            crate::hydro_rti::set_dpdr_drhodr_info(self);
         }
         Ok(())
     }
@@ -578,6 +591,9 @@ impl StarModel {
         self.aux.et_rsp_old.clone_from(&self.aux.rsp.et_rsp);
         self.aux.hp_face_old.clone_from(&self.aux.rsp.hp_face);
         self.aux.alpha_rti_old.clone_from(&self.aux.alpha_rti);
+        // `s% xh_old(j,k) = s% xh(j,k)` keeps the unclamped `alpha_RTI` row
+        // (`star/private/evolve_support.f90:69-71`).
+        self.aux.alpha_rti_xh_old.clone_from(&self.aux.alpha_rti_xh);
         self.aux.mlt_vc_old.clone_from(&self.mlt_vc);
         crate::core_boundaries::snapshot_step_history_old(self);
     }

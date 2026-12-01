@@ -327,7 +327,7 @@
       "mirror_current": 26,
       "mirror_stale": 17,
       "python_only": 3,
-      "rust_only": 665,
+      "rust_only": 663,
       "xfail_295": 8
     },
     {
@@ -367,7 +367,7 @@
     "mirror_current": 495,
     "mirror_stale": 172,
     "python_only": 34,
-    "rust_only": 1513,
+    "rust_only": 1511,
     "xfail_295": 21
   },
   "oldest_mirror_stale": [
@@ -28108,8 +28108,8 @@
       "group": "star",
       "crate": "flexmesa-star",
       "rust_path": "crates/flexmesa-star/src/hydro_rti.rs",
-      "rust_line": 27,
-      "rust_path_line": "crates/flexmesa-star/src/hydro_rti.rs:27",
+      "rust_line": 52,
+      "rust_path_line": "crates/flexmesa-star/src/hydro_rti.rs:52",
       "item_kind": "fn",
       "rust_name": "set_dpdr_drhodr_info",
       "state": "rust-only"
@@ -28118,8 +28118,8 @@
       "group": "star",
       "crate": "flexmesa-star",
       "rust_path": "crates/flexmesa-star/src/hydro_rti.rs",
-      "rust_line": 238,
-      "rust_path_line": "crates/flexmesa-star/src/hydro_rti.rs:238",
+      "rust_line": 259,
+      "rust_path_line": "crates/flexmesa-star/src/hydro_rti.rs:259",
       "item_kind": "fn",
       "rust_name": "set_rti_mixing_info",
       "state": "rust-only"
@@ -28128,28 +28128,8 @@
       "group": "star",
       "crate": "flexmesa-star",
       "rust_path": "crates/flexmesa-star/src/hydro_rti.rs",
-      "rust_line": 391,
-      "rust_path_line": "crates/flexmesa-star/src/hydro_rti.rs:391",
-      "item_kind": "fn",
-      "rust_name": "augment_mixing_with_rti",
-      "state": "rust-only"
-    },
-    {
-      "group": "star",
-      "crate": "flexmesa-star",
-      "rust_path": "crates/flexmesa-star/src/hydro_rti.rs",
-      "rust_line": 414,
-      "rust_path_line": "crates/flexmesa-star/src/hydro_rti.rs:414",
-      "item_kind": "fn",
-      "rust_name": "eval_alpha_rti_sources",
-      "state": "rust-only"
-    },
-    {
-      "group": "star",
-      "crate": "flexmesa-star",
-      "rust_path": "crates/flexmesa-star/src/hydro_rti.rs",
-      "rust_line": 487,
-      "rust_path_line": "crates/flexmesa-star/src/hydro_rti.rs:487",
+      "rust_line": 427,
+      "rust_path_line": "crates/flexmesa-star/src/hydro_rti.rs:427",
       "item_kind": "fn",
       "rust_name": "do1_dalpha_rti_dt_eqn",
       "state": "rust-only"

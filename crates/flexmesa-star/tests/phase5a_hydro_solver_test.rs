@@ -93,11 +93,25 @@ fn build_compact_zams(
     m.sync_mesh_and_pack().expect("sync mesh should succeed");
     m.reconstruct_ln_r_from_lnd_and_dm();
     m.finish_init_model().expect("compact init should succeed");
+    // Start of a step: `reset_starting_vectors` marks `dPdr_dRhodr_info`
+    // unset (`evolve.f90:333`), so `set_mixing_info` computes it.
+    flexmesa_star::reset_dpdr_drhodr_info(&mut m);
     set_hydro_vars(&mut m, false, false).expect("initial set_hydro_vars");
     m.save_start_values().expect("save_start_values");
+
+    latch_start_and_alpha_xh(&mut m);
     flexmesa_star::record_start_of_step_energy_integrals(&mut m);
     m.save_old_values();
     m
+}
+
+/// Start-of-step latches that `set_vars` makes after `reset_starting_vectors`
+/// (`star/private/hydro_vars.f90:720-723, 744`), and the solver variable
+/// `xh(i_alpha_RTI,:)` that the test sets through `alpha_rti`.
+fn latch_start_and_alpha_xh(m: &mut StarModel) {
+    m.aux.rho_start.clone_from(&m.rho);
+    m.aux.r_start.clone_from(&m.r);
+    m.aux.alpha_rti_xh.clone_from(&m.aux.alpha_rti);
 }
 
 fn lookup_block_entry(
@@ -208,11 +222,13 @@ fn freeze_microphysics_tangents(m: &mut StarModel) {
 /// (`star/private/solver_support.f90:1311`). Upstream's partials check
 /// perturbs `solver_dx` with `edit_lnR` off (`:1071`), so the radius residual
 /// follows the perturbed `lnR` through `dxh_lnR`. `dxh_v` and `dxh_u` follow
-/// `v` and `u` the same way (`solver_support.f90:1246`).
+/// `v` and `u` the same way (`solver_support.f90:1246`), and `dxh_alpha_RTI`
+/// follows `alpha_RTI` (`solver_support.f90:1260`).
 fn sync_solver_dxh_lnr(m: &mut StarModel) {
     m.aux.dxh_lnr.resize(m.nz, 0.0);
     m.aux.dxh_v.resize(m.nz, 0.0);
     m.aux.dxh_u.resize(m.nz, 0.0);
+    m.aux.dxh_alpha_rti.resize(m.nz, 0.0);
     for k in 0..m.nz {
         m.aux.dxh_lnr[k] = m.ln_r[k] - m.ln_r_start[k];
         if k < m.v.len() && k < m.v_start.len() {
@@ -220,6 +236,10 @@ fn sync_solver_dxh_lnr(m: &mut StarModel) {
         }
         if k < m.u.len() && k < m.u_start.len() {
             m.aux.dxh_u[k] = m.u[k] - m.u_start[k];
+        }
+        if k < m.aux.alpha_rti.len() && k < m.aux.alpha_rti_start.len() {
+            m.aux.dxh_alpha_rti[k] =
+                m.aux.alpha_rti[k] - m.aux.alpha_rti_start[k];
         }
     }
 }
@@ -588,6 +608,8 @@ fn frozen_microphysics_star_ad_jacobian_matches_central_fd_to_1e_10_at(
         }
         set_hydro_vars(&mut base, false, false).expect("hydro vars");
         base.save_start_values().expect("save_start_values");
+
+        latch_start_and_alpha_xh(&mut base);
         flexmesa_star::record_start_of_step_energy_integrals(&mut base);
         for k in 0..base.nz {
             base.lnd[k] += 1.0e-3 * (usize_to_f64(k) - 2.0);
@@ -681,6 +703,8 @@ fn coupled_hydro_chem_jacobian_matches_central_fd_across_sinks_and_spherical_v_f
         set_pure_helm(&mut model);
         set_hydro_vars(&mut model, false, false).expect("helm hydro vars");
         model.save_start_values().expect("save_start_values");
+
+        latch_start_and_alpha_xh(&mut model);
         flexmesa_star::record_start_of_step_energy_integrals(&mut model);
         if opt == EnergyEqnOption::Dedt {
             for k in 0..model.nz {
@@ -714,6 +738,8 @@ fn coupled_hydro_chem_jacobian_matches_central_fd_across_sinks_and_spherical_v_f
     }
     set_hydro_vars(&mut model_v, false, false).expect("v_flag hydro vars");
     model_v.save_start_values().expect("save_start_values");
+
+    latch_start_and_alpha_xh(&mut model_v);
     flexmesa_star::record_start_of_step_energy_integrals(&mut model_v);
     for k in 0..model_v.nz {
         model_v.v[k] *= 1.03;
@@ -777,6 +803,8 @@ fn coupled_u_flag_hllc_jacobian_across_all_outer_bcs_and_chem_rti_at(
         }
         set_hydro_vars(&mut model, false, !include_chem).expect("u_flag vars");
         model.save_start_values().expect("save_start_values");
+
+        latch_start_and_alpha_xh(&mut model);
         flexmesa_star::record_start_of_step_energy_integrals(&mut model);
         for k in 0..model.nz {
             model.u[k] *= 1.02;
@@ -823,6 +851,14 @@ fn test_coupled_v_flag_rti_jacobian_with_active_baroclinic_source_diffusion_and_
     model.aux.alpha_rti[5] = 1.5 * model.controls.rti_max_alpha;
     set_hydro_vars(&mut model, false, true).expect("rti hydro vars");
     model.save_start_values().expect("save_start_values");
+
+    latch_start_and_alpha_xh(&mut model);
+    // `set_mixing_info` sets the RTI information once per step after
+    // `reset_starting_vectors` (`mix_info.f90:82-87, 2140`); here it is
+    // computed for the adjusted state.
+    flexmesa_star::set_rti_mixing_info(&mut model).expect("rti mixing info");
+    flexmesa_star::reset_dpdr_drhodr_info(&mut model);
+    flexmesa_star::set_dpdr_drhodr_info(&mut model).expect("dPdr info");
     flexmesa_star::record_start_of_step_energy_integrals(&mut model);
 
     assert_eq!(model.aux.dpdr_drhodr_info[0], 0.0);
@@ -834,6 +870,7 @@ fn test_coupled_v_flag_rti_jacobian_with_active_baroclinic_source_diffusion_and_
         model.aux.alpha_rti[k] *= 1.04;
         model.v[k] *= 1.01;
     }
+    model.aux.alpha_rti_xh.clone_from(&model.aux.alpha_rti);
     model.pack_xh();
 
     let sys0 = eval_iterate(&mut model.clone(), false).expect("sys0");

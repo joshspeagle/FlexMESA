@@ -37,7 +37,7 @@ use flexmesa_star::other_micro_hooks::{
     OtherKapGetHandle, OtherScreeningHandle, SetOpMonoFactorsHandle,
 };
 use flexmesa_star::remove_surface_cut::remove_surface_at_cell_k;
-use flexmesa_star::report_utils::surface_avg_x_slot;
+use flexmesa_star::report_utils::{eval_shock_info, surface_avg_x_slot};
 use flexmesa_star::{
     AtmTTauOpacity, AtmTTauRelation, InertiaNormKind, InlistBundle,
     OtherMeshDeltaCoeffFactorHandle, OtherMeshDeltaCoeffFactorHook,
@@ -1505,6 +1505,7 @@ fn build_star_snapshot<'py>(
     d.set_item("case_dir", case_dir)?;
     set_star_control_scalars(&d, model)?;
     set_user_controls(&d, &model.controls)?;
+    set_star_center_and_rti_scalars(&d, model)?;
     d.set_item("need_to_save_profiles_now", false)?;
     if model.controls.rsp_flag {
         d.set_item("rsp_num_periods", model.aux.rsp.num_periods)?;
@@ -1540,6 +1541,41 @@ fn build_star_snapshot<'py>(
         }
     }
     Ok(d)
+}
+
+/// Centre boundary, shock, `RTI` and EOS-limit scalars that a
+/// `run_star_extras` reads from `star_info`: `s% v_center`, `s% R_center`,
+/// `s% center_R_lower_limit` (upstream default `-1`,
+/// `star/defaults/controls.defaults:1784`, when the inlist leaves it unset),
+/// `s% shock_mass` in $M_\odot$ (`get_shock_info`,
+/// `star/private/star_utils.f90:1328-1485`, which `do_report` calls before
+/// `extras_finish_step`), `s% RTI_flag`, `s% RTI_C`,
+/// `s% total_mass_for_inject_extra_ergs_sec`,
+/// `s% eos_rq% logRho_min_OPAL_SCVH_limit` and the 1-based `s% i_lnd`.
+fn set_star_center_and_rti_scalars(
+    d: &Bound<'_, PyDict>,
+    model: &StarModel,
+) -> PyResult<()> {
+    let c = &model.controls;
+    d.set_item("v_center", model.v_center)?;
+    d.set_item("r_center", model.r_center)?;
+    d.set_item(
+        "center_r_lower_limit",
+        c.center_r_lower_limit.unwrap_or(-1.0),
+    )?;
+    d.set_item("shock_mass", eval_shock_info(model).mass_msun)?;
+    d.set_item("rti_flag", c.rti_flag)?;
+    d.set_item("rti_c", c.rti_c)?;
+    d.set_item(
+        "total_mass_for_inject_extra_ergs_sec",
+        c.mix_wind.total_mass_for_inject_extra_ergs_sec,
+    )?;
+    d.set_item(
+        "logrho_min_opal_scvh_limit",
+        model.eos_config.opal_scvh.log_rho_min_opal_scvh_limit,
+    )?;
+    d.set_item("i_lnd", model.layout.i_lnd + 1)?;
+    Ok(())
 }
 
 fn copy_prefix_slice<T: Clone>(dst: &mut [T], src: &[T]) {
@@ -1776,6 +1812,55 @@ pub(crate) fn apply_star_updates(
             }
             "max_timestep" => {
                 model.controls.ts_stop.max_timestep = val.extract::<f64>()?;
+            }
+            "delta_lgl_limit" => {
+                model.controls.ts_stop.delta_lgl_limit = val.extract::<f64>()?;
+            }
+            "delta_lgl_hard_limit" => {
+                model.controls.ts_stop.delta_lgl_hard_limit =
+                    val.extract::<f64>()?;
+            }
+            "cumulative_energy_error" => {
+                model.aux.cumulative_energy_error = val.extract::<f64>()?;
+            }
+            "v_center" => model.v_center = val.extract::<f64>()?,
+            // `s% xa(1:species,1:nz)` rewritten by a `run_star_extras`
+            // routine (`ccsn_IIp`'s `set_nico_mass` and
+            // `smooth_xa_by_boxcar_mass`); `do_boxcar_mixing` sets
+            // `need_to_setvars` (`star/private/star_utils.f90:2025`).
+            // Upstream's `set_nico_mass` alone does not; setting it here for
+            // both is harmless, as `do_step_part1` sets it at the start of
+            // every step anyway (`star/private/evolve.f90:319`).
+            "xa" => {
+                let rows: Vec<Vec<f64>> = val.extract()?;
+                let (nz, ns) = (model.nz, model.species);
+                if rows.len() != nz || rows.iter().any(|r| r.len() != ns) {
+                    return Err(PyValueError::new_err(format!(
+                        "xa update must be (nz, species) = ({nz}, {ns})"
+                    )));
+                }
+                for (k, row) in rows.iter().enumerate() {
+                    model.xa[k * ns..(k + 1) * ns].copy_from_slice(row);
+                }
+                model.aux.need_to_setvars = true;
+            }
+            "rti_c" => model.controls.rti_c = val.extract::<f64>()?,
+            "rti_log_max_boost" => {
+                model.controls.rti_log_max_boost = val.extract::<f64>()?;
+            }
+            "rti_m_full_boost" => {
+                model.controls.rti_m_full_boost = val.extract::<f64>()?;
+            }
+            "rti_m_no_boost" => {
+                model.controls.rti_m_no_boost = val.extract::<f64>()?;
+            }
+            "dedt_rti_diffusion_factor" => {
+                model.controls.dedt_rti_diffusion_factor =
+                    val.extract::<f64>()?;
+            }
+            "composition_rti_diffusion_factor" => {
+                model.controls.composition_rti_diffusion_factor =
+                    val.extract::<f64>()?;
             }
             "initial_mass" => {
                 model.controls.initial_mass = val.extract::<f64>()?;

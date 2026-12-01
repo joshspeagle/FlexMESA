@@ -776,6 +776,9 @@ fn update_radius(model: &mut StarModel) {
         if model.ln_r_start.len() == nz {
             model.ln_r_start[j] = model.ln_r[j];
         }
+        if model.aux.r_start.len() == nz {
+            model.aux.r_start[j] = model.r[j];
+        }
     }
 }
 

@@ -131,9 +131,8 @@ digest = "d2f88bf4e0736355e0674a6b081cef2aac5d145226719e1f7b77b0454b71c450"
 [[cases]]
 suite = "star"
 case = "ccsn_IIp"
-status = "unported"
+status = "ported"
 digest = "6c3742469311bbb791f29c5864f158951e28e8e24f825f336c06deabe0648430"
-issue = "#231"
 
 [[cases]]
 suite = "star"

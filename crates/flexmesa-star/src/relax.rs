@@ -197,6 +197,11 @@ pub fn excise_core_by_temperature(
             .aux
             .alpha_rti
             .copy_from_slice(&model.aux.alpha_rti[..k_cut]);
+        trimmed.aux.alpha_rti_xh.resize(k_cut, 0.0);
+        trimmed
+            .aux
+            .alpha_rti_xh
+            .copy_from_slice(&model.aux.alpha_rti_xh[..k_cut]);
     }
     trimmed.dq.copy_from_slice(&model.dq[..k_cut]);
     trimmed.xa.copy_from_slice(&model.xa[..k_cut * species]);

@@ -1163,11 +1163,7 @@ def test_unported_extras_run_is_labelled_diagnostic_and_not_strict() -> None:
 # Cases whose upstream extras logic FlexMESA does not execute at the MESA
 # 26.4.1 baseline (`extras_status.toml`); a case leaves this set only when
 # its handler is served.
-_UNPORTED_EXTRAS_CASES = frozenset(
-    {
-        ("star", "ccsn_IIp"),
-    }
-)
+_UNPORTED_EXTRAS_CASES: frozenset[tuple[str, str]] = frozenset()
 
 
 def test_committed_baseline_labels_unported_extras_and_keeps_passes() -> None:

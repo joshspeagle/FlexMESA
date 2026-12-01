@@ -21,7 +21,7 @@
         "verified_total": 5640,
         "pct_ported": 35.6,
         "pct_verified": 4.7,
-        "rust_lines": 124811,
+        "rust_lines": 125622,
         "python_jax_lines": 4009
       },
       {
@@ -455,7 +455,7 @@
       "upstream_panel_modules": 46
     },
     "infrastructure_lines": {
-      "rust_bridge_testing_bench": 24683,
+      "rust_bridge_testing_bench": 24768,
       "python_testing_bench": 30323
     }
   },
@@ -1328,14 +1328,14 @@
     "unlinked_locations": []
   },
   "test_taxonomy": {
-    "total_files": 382,
-    "total_tests": 2411,
+    "total_files": 383,
+    "total_tests": 2422,
     "by_kind": {
       "oracle": {
         "files": 146
       },
       "invariant": {
-        "files": 234
+        "files": 235
       },
       "regression": {
         "files": 2
@@ -1347,8 +1347,8 @@
         "tests": 1335
       },
       "python": {
-        "files": 118,
-        "tests": 1076
+        "files": 119,
+        "tests": 1087
       }
     },
     "mislabeled_count": 2,
@@ -1442,10 +1442,10 @@
       {
         "module": "star",
         "oracle_files": 43,
-        "invariant_files": 100,
+        "invariant_files": 101,
         "regression_files": 1,
-        "total_files": 144,
-        "total_tests": 864,
+        "total_files": 145,
+        "total_tests": 875,
         "mislabeled_files": 2,
         "mapped_routines": 1197,
         "listed_oracle_routines": 20,

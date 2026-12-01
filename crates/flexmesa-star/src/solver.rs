@@ -144,11 +144,10 @@ fn build_xh_start_buffer(model: &StarModel) -> Vec<f64> {
                     model.aux.rsp.hp_face.get(k).copied().unwrap_or(1.0)
                 });
         }
+        // `xh_start(i_alpha_RTI,k) = xh(i_alpha_RTI,k)`, unclamped
+        // (`star/private/struct_burn_mix.f90:336-340`).
         if let Some(ia) = layout.i_alpha_rti {
-            buf[base + ia] =
-                model.aux.alpha_rti_start.get(k).copied().unwrap_or_else(
-                    || model.aux.alpha_rti.get(k).copied().unwrap_or(0.0),
-                );
+            buf[base + ia] = model.xh_start[base + ia];
         }
         // `xh_start(i_w_div_wc,k)` is copied from `xh` in `save_start_values`
         // (`star/private/struct_burn_mix.f90:336-340`).
@@ -686,8 +685,8 @@ pub fn solve_henyey_step(
 
     model.pack_xh();
     // The variables were set from `xh` before the solve (`unpack_xh`), which
-    // zeroes `dxh_lnd`, `dxh_lnT`, `dxh_lnR`, and `dxh_v`
-    // (`star/private/hydro_vars.f90:296-334`).
+    // zeroes `dxh_lnd`, `dxh_lnT`, `dxh_lnR`, `dxh_v`, `dxh_u`, and
+    // `dxh_alpha_RTI` (`star/private/hydro_vars.f90:296-344`).
     model.aux.dxh_lnr.clear();
     model.aux.dxh_lnr.resize(nz, 0.0);
     model.aux.dxh_lnd.clear();
@@ -698,6 +697,8 @@ pub fn solve_henyey_step(
     model.aux.dxh_v.resize(nz, 0.0);
     model.aux.dxh_u.clear();
     model.aux.dxh_u.resize(nz, 0.0);
+    model.aux.dxh_alpha_rti.clear();
+    model.aux.dxh_alpha_rti.resize(nz, 0.0);
     let xh_start_buf = build_xh_start_buffer(model);
     let mut solver_dx = vec![0.0_f64; nz * nvar];
     for k in 0..nz {

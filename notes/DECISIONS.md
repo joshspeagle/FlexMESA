@@ -112,6 +112,7 @@ Scope and the `v0.1.0` definition are in [`SCOPE.md`](SCOPE.md). Work is tracked
 | 96 | `set_vars_for_solver` Checks Every Zone and Reports the First Failure in Zone Order, Where Upstream's Retry Message Depends on Thread Order (`#157`) | In force | below |
 | 97 | Case Rate Tables in HDF5 Are Read by a Minimal Pure-Rust Reader That Errors on Any Feature Outside the Subset MESA's Files Use (`#161`) | In force | below |
 | 98 | An Unknown `op_mono_method` Is Rejected When the Inlist Is Read, Not Only Where Upstream Dispatches on It (`#286`) | In force | below |
+| 99 | OP4STARS Data Are Parsed From Text on Every Load; MESA's OP Cache Is Neither Read Nor Written (`#286`) | In force | below |
 
 ## Pre-audit decisions still in force
 
@@ -1305,4 +1306,13 @@ The text of these four entries predates the audit of 2026-11-16. The decisions s
 - **Why**: an unknown option string must fail loudly (`#147`). The only runs that differ are ones with an invalid method and OP mono inactive, which MESA runs and FlexMESA rejects; no test case sets an invalid method, and in every run that reaches the dispatch both stop.
 - **Alternatives Rejected**:
   - *Store the string and error only at the dispatch points*: matches upstream's timing exactly, but leaves a typo in an inactive control silently accepted.
+
+## DECISIONS #99: OP4STARS Data Are Parsed From Text on Every Load; MESA's OP Cache Is Neither Read Nor Written (`#286`)
+
+- **Date**: 2026-11-30 (lane A)
+- **Decision**: FlexMESA loads the OP4STARS data from the text files on every load and does not read or write MESA's `op_mono_data_cache_filename`. Upstream's `op_dload` reads that cache when it exists and writes it after a text load (`kap/private/op_load.f:96-118, 354-361`).
+- **Why**: the cache only saves time, and its contents equal the parsed text. All 340,879,287 values of the cache MESA wrote in its reference `radiative_levitation` run equal FlexMESA's text load, and a cache written fresh by MESA's own `op_dload` is byte-identical to that file. Parsing takes about 1.5 s.
+- **Alternatives Rejected**:
+  - *Reading MESA's cache*: a second input path that could go stale.
+  - *Writing it*: a 1.36 GB side effect in the data or bundle directory.
 

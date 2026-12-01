@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Single-field formatted input as gfortran performs it, for the edit
-//! descriptors the OP mono master grid uses (`Iw`, `Fw.d`, `Ew.dEe`).
+//! Formatted input as gfortran performs it: single fields of the edit
+//! descriptors the OP mono master grid uses (`Iw`, `Fw.d`, `Ew.dEe`), and the
+//! list-directed `READ(u,*)` of the OP4STARS `.index` files ([`ListDirected`]).
 //!
 //! The rules follow libgfortran's `read_decimal` and `read_f` (`io/read.c`) for
 //! a unit opened with the default specifiers, as
@@ -73,6 +74,24 @@ pub(crate) fn read_int(field: &[u8]) -> Result<i32, &'static str> {
 /// libgfortran `read_f` does, with `d` the digits-after-point count of the
 /// descriptor.
 pub(crate) fn read_real(field: &[u8], d: i64) -> Result<f64, &'static str> {
+    canonical_real(field, d)?
+        .parse::<f64>()
+        .map_err(|_| "unconvertible text in a real field")
+}
+
+/// [`read_real`] for a default-kind (`REAL(4)`) item: the canonical decimal is
+/// converted once, correctly rounded to `f32`, as libgfortran's
+/// `convert_real` does with `strtof` for kind 4 (never through `f64`, which
+/// could round twice).
+pub(crate) fn read_real_f32(field: &[u8], d: i64) -> Result<f32, &'static str> {
+    canonical_real(field, d)?
+        .parse::<f32>()
+        .map_err(|_| "unconvertible text in a real field")
+}
+
+/// The field rewritten as a canonical decimal string (sign, digits, one
+/// decimal point, exponent); `"0"` for the forms `read_f` reads as zero.
+fn canonical_real(field: &[u8], d: i64) -> Result<String, &'static str> {
     // Canonical form: optional '-', mantissa digits with one '.', exponent.
     let mut buf = [0_u8; 160];
     let mut len = 0_usize;
@@ -92,7 +111,7 @@ pub(crate) fn read_real(field: &[u8], d: i64) -> Result<f64, &'static str> {
     }
     if i == w {
         // All blank: read_f's `zero` label.
-        return Ok(0.0);
+        return Ok(String::from("0"));
     }
     if field[i] == b'-' || field[i] == b'+' {
         if field[i] == b'-' {
@@ -105,7 +124,7 @@ pub(crate) fn read_real(field: &[u8], d: i64) -> Result<f64, &'static str> {
     }
     if i == w {
         // A sign followed only by blanks: read_f's `zero` label as well.
-        return Ok(0.0);
+        return Ok(String::from("0"));
     }
     if matches!(field[i], b'i' | b'I' | b'n' | b'N') {
         return Err("Inf/NaN text in a real field is not supported");
@@ -197,10 +216,114 @@ pub(crate) fn read_real(field: &[u8], d: i64) -> Result<f64, &'static str> {
             push(b, &mut len)?;
         }
     }
-    let text = std::str::from_utf8(&buf[..len])
-        .map_err(|_| "non-ASCII text in a real field")?;
-    text.parse::<f64>()
-        .map_err(|_| "unconvertible text in a real field")
+    std::str::from_utf8(&buf[..len])
+        .map(str::to_string)
+        .map_err(|_| "non-ASCII text in a real field")
+}
+
+/// List-directed input (`READ(u,*) v1, v2, ...`) of a formatted sequential
+/// file, for integer and real items, as libgfortran's `list_read.c` performs
+/// it on the OP4STARS `.index` files (`kap/private/op_load.f:142-146`).
+///
+/// Each [`ListDirected::read_items`] call is one READ statement. It starts at
+/// the next record, takes values separated by blanks, tabs or a comma (the end
+/// of a record counts as a blank), goes on into later records while values are
+/// still owed, and on completion skips the rest of the record holding the last
+/// value, so trailing text such as `: IZ, AMAMU` is never examined.
+///
+/// The forms gfortran accepts that this reader rejects with an error, because
+/// no input of the port holds them (`#147`): null values (two separators
+/// with nothing between, or a leading comma), repeat counts (`r*c`), a slash
+/// ending the statement early, and character constants. A statement that
+/// runs past the last record is an error, as gfortran's end-of-file
+/// condition is.
+pub(crate) struct ListDirected<'a> {
+    records: Vec<&'a [u8]>,
+    next: usize,
+}
+
+impl<'a> ListDirected<'a> {
+    /// Split `text` into records at line feeds; a final line feed ends the last
+    /// record rather than starting an empty one.
+    pub(crate) fn new(text: &'a [u8]) -> Self {
+        let mut records: Vec<&[u8]> = text.split(|&b| b == b'\n').collect();
+        if text.last() == Some(&b'\n') {
+            records.pop();
+        }
+        Self { records, next: 0 }
+    }
+
+    /// One READ statement of `n` items: the `n` value tokens, in order.
+    pub(crate) fn read_items(
+        &mut self,
+        n: usize,
+    ) -> Result<Vec<&'a [u8]>, &'static str> {
+        let mut out: Vec<&'a [u8]> = Vec::with_capacity(n);
+        // A comma right after a value (or after the blanks that follow it)
+        // is that value's separator; any other comma is a null value.
+        let mut comma_allowed = false;
+        while out.len() < n {
+            let Some(&rec) = self.records.get(self.next) else {
+                return Err("end of file inside a list-directed read");
+            };
+            self.next += 1;
+            let mut i = 0;
+            while i < rec.len() && out.len() < n {
+                match rec[i] {
+                    b' ' | b'\t' | b'\r' => i += 1,
+                    b',' => {
+                        if !comma_allowed {
+                            return Err("null value in a list-directed read");
+                        }
+                        comma_allowed = false;
+                        i += 1;
+                    }
+                    b'/' => {
+                        return Err("slash in a list-directed read");
+                    }
+                    _ => {
+                        let start = i;
+                        while i < rec.len()
+                            && !matches!(
+                                rec[i],
+                                b' ' | b'\t' | b'\r' | b',' | b'/'
+                            )
+                        {
+                            i += 1;
+                        }
+                        let token = &rec[start..i];
+                        if token.contains(&b'*') {
+                            return Err("repeat count in a list-directed read");
+                        }
+                        out.push(token);
+                        comma_allowed = true;
+                    }
+                }
+            }
+            // End of record: a blank separator. A comma may still follow on
+            // the next record as this value's separator.
+        }
+        Ok(out)
+    }
+}
+
+/// A list-directed integer value (`read_integer`): an optional sign and
+/// decimal digits, in the default (32-bit) kind.
+pub(crate) fn list_int(token: &[u8]) -> Result<i32, &'static str> {
+    if !token.iter().any(u8::is_ascii_digit) {
+        return Err("bad integer in a list-directed read");
+    }
+    read_int(token)
+}
+
+/// A list-directed default-kind real value (`read_real` then
+/// `convert_real`/`strtof`): the same number syntax as an `F` field without a
+/// scale, converted once to the correctly rounded `f32`.
+pub(crate) fn list_real_f32(token: &[u8]) -> Result<f32, &'static str> {
+    if !token.iter().any(u8::is_ascii_digit) {
+        return Err("bad real in a list-directed read");
+    }
+    read_real_f32(token, 0)
 }
 
 #[cfg(test)]
@@ -330,5 +453,112 @@ mod tests {
         assert_eq!(read_int(b"1 2"), Ok(12));
         assert!(read_int(b" -").is_err());
         assert!(read_int(b"1x").is_err());
+    }
+    #[test]
+    fn list_directed_reads_take_values_across_records_and_skip_the_rest() {
+        let text = b"         1    1.0080  : IZ, AMAMU\n\
+                     140  320\n    2  : ITE1, ITE2, ITE3\n\
+                     7.32E-02,2.00E+01 , 9 9\n\
+                     1\t10000\r\n";
+        let mut l = ListDirected::new(text);
+        let t = l.read_items(2).unwrap();
+        assert_eq!(list_int(t[0]), Ok(1));
+        assert_eq!(
+            list_real_f32(t[1]).map(f32::to_bits),
+            Ok(1.008_f32.to_bits())
+        );
+        // Three values over two records.
+        let t = l.read_items(3).unwrap();
+        assert_eq!(t, [&b"140"[..], b"320", b"2"]);
+        let t = l.read_items(2).unwrap();
+        assert_eq!(
+            list_real_f32(t[0]).map(f32::to_bits),
+            Ok(7.32e-2_f32.to_bits())
+        );
+        assert_eq!(list_real_f32(t[1]), Ok(20.0));
+        let t = l.read_items(2).unwrap();
+        assert_eq!((list_int(t[0]), list_int(t[1])), (Ok(1), Ok(10000)));
+        assert!(l.read_items(1).is_err());
+    }
+
+    #[test]
+    fn list_directed_reals_round_once_to_f32() {
+        // Halfway between 1 and the next f32, plus a little: rounds up only
+        // when converted directly (through f64 it would round to even).
+        let t = b"1.00000005960464477539062500001";
+        assert_eq!(list_real_f32(t), Ok(1.000_000_1_f32));
+        assert_eq!(list_real_f32(b"1.0d-3"), Ok(1.0e-3_f32));
+        assert_eq!(list_real_f32(b"2.5+1"), Ok(25.0));
+        assert_eq!(list_real_f32(b"-0.0").map(f32::to_bits), Ok(0x8000_0000));
+        assert_eq!(list_real_f32(b"7"), Ok(7.0));
+    }
+
+    #[test]
+    fn unsupported_or_malformed_list_directed_input_is_an_error() {
+        assert!(ListDirected::new(b",1 2\n").read_items(2).is_err());
+        assert!(ListDirected::new(b"1,,2\n").read_items(2).is_err());
+        assert!(ListDirected::new(b"2*5\n").read_items(2).is_err());
+        assert!(ListDirected::new(b"1 /\n").read_items(2).is_err());
+        assert!(ListDirected::new(b"1\n").read_items(2).is_err());
+        assert!(list_int(b"1.0").is_err());
+        assert!(list_int(b"+").is_err());
+        assert!(list_real_f32(b"+").is_err());
+        assert!(list_real_f32(b"7.32X-02").is_err());
+        assert!(list_real_f32(b":").is_err());
+    }
+    /// Every value of `op_mono_op4stars/synthetic_list.txt` reads exactly as
+    /// MESA's gfortran read it list-directed (`gen_op4stars_oracle.f90`,
+    /// `synth_*` rows of the committed reference). Needs no data bundle.
+    #[test]
+    fn synthetic_list_values_match_the_gfortran_reference_bit_for_bit() {
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../benchmarks/fortran_mesa/op_mono_op4stars");
+        let lines =
+            std::fs::read_to_string(dir.join("synthetic_list.txt")).unwrap();
+        let reference = std::fs::read_to_string(
+            dir.join("mesa_26_4_1_op4stars_reference.tsv"),
+        )
+        .unwrap();
+        let lines: Vec<&str> = lines.lines().collect();
+        let mut checked = 0;
+        for row in reference.lines().filter(|l| l.starts_with("synth_")) {
+            let cols: Vec<&str> = row.split('\t').collect();
+            let line = cols[1].parse::<usize>().unwrap();
+            let rec = lines[line - 1];
+            let (code, text) = (&rec[..1], &rec[2..]);
+            let got_real = || {
+                let mut l = ListDirected::new(text.as_bytes());
+                l.read_items(1).and_then(|t| list_real_f32(t[0]))
+            };
+            let got_int = || {
+                let mut l = ListDirected::new(text.as_bytes());
+                l.read_items(1).and_then(|t| list_int(t[0]))
+            };
+            match cols[0] {
+                "synth_real" => {
+                    let want = u32::from_str_radix(cols[5], 16).unwrap();
+                    let got = got_real().unwrap().to_bits();
+                    assert_eq!(got, want, "line {line} {rec:?}: {got:08X}");
+                }
+                "synth_int" => {
+                    let want = cols[5].parse::<i32>().unwrap();
+                    assert_eq!(got_int(), Ok(want), "line {line} {rec:?}");
+                }
+                "synth_err" => {
+                    let failed = if code == "I" {
+                        got_int().is_err()
+                    } else {
+                        got_real().is_err()
+                    };
+                    assert!(
+                        failed,
+                        "line {line} {rec:?}: gfortran rejected it"
+                    );
+                }
+                other => panic!("unknown kind {other}"),
+            }
+            checked += 1;
+        }
+        assert_eq!(checked, lines.len());
     }
 }

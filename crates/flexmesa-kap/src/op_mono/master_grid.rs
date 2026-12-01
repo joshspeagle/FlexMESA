@@ -471,16 +471,22 @@ pub fn loaded_master_grid() -> Option<Arc<MasterGrid>> {
         .clone()
 }
 
-pub(crate) fn load_once(
-    slot: &Mutex<Option<Arc<MasterGrid>>>,
+/// Load-once guard shared by the OP mono loaders: `loaded_op_master`
+/// (`op_load_master.f90:30,50`) here, `have_loaded_op` (`op_load.f:29,82,86`)
+/// for the OP4STARS data. The first successful load fills `slot`; a failure
+/// leaves it empty.
+pub(crate) fn load_once<T, E>(
+    slot: &Mutex<Option<Arc<T>>>,
     path: &Path,
-    load: impl FnOnce(&Path) -> Result<MasterGrid, KapError>,
-) -> Result<Arc<MasterGrid>, KapError> {
+    load: impl FnOnce(&Path) -> Result<T, E>,
+) -> Result<Arc<T>, E> {
     let mut guard = slot.lock().unwrap_or_else(PoisonError::into_inner);
     // `if (loaded_op_master) return` (op_load_master.f90:50, guard declared
-    // at :30): once a grid is loaded, every later call gets it back without
-    // its path being looked at, so a different path silently keeps the
-    // first grid, as upstream (deferred enhancement #913).
+    // at :30), and `if (have_loaded_op) return` (op_load.f:82, re-checked
+    // inside the critical section at :86): once data are loaded, every later
+    // call gets them back without its path being looked at, so a different
+    // path silently keeps the first data, as upstream (deferred enhancement
+    // #913).
     if let Some(grid) = guard.as_ref() {
         return Ok(Arc::clone(grid));
     }
@@ -676,10 +682,11 @@ mod tests {
         assert_eq!(g1.sig(1, 1, 1), 0.111);
         // Every later call returns the first grid without reading anything,
         // whatever path it names (op_load_master.f90:50).
-        let g2 = load_once(&slot, &a, |_| unreachable!()).unwrap();
-        let g3 = load_once(&slot, &b, |_| unreachable!()).unwrap();
-        let g4 = load_once(&slot, &dir.join("missing.txt"), |_| unreachable!())
-            .unwrap();
+        let never =
+            |_: &Path| -> Result<MasterGrid, KapError> { unreachable!() };
+        let g2 = load_once(&slot, &a, never).unwrap();
+        let g3 = load_once(&slot, &b, never).unwrap();
+        let g4 = load_once(&slot, &dir.join("missing.txt"), never).unwrap();
         for g in [&g2, &g3, &g4] {
             assert!(Arc::ptr_eq(&g1, g));
         }

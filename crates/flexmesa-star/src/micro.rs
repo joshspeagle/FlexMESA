@@ -1943,6 +1943,14 @@ pub(crate) fn eval_kap_for_range(
     let kap_cfg = &model.kap_config;
     let chem_id = &model.chem_id;
     let op_mono = &model.controls.op_mono;
+    // `(chem_isos% name, chem_isos% W)` per species for the OP mono mixture
+    // (`star/private/kap_support.f90:415-434`), built only when OP mono can
+    // be reached, so runs without it neither pay for it nor fail on it.
+    let op_mono_species = if crate::op_mono::op_mono_may_be_active(op_mono) {
+        crate::op_mono::species_names_and_weights(chem_id)?
+    } else {
+        Vec::new()
+    };
     let model_ref: &StarModel = model;
 
     let kap_cell = |k: usize| -> Result<(f64, f64, f64, [f64; 4]), StarError> {
@@ -2010,14 +2018,43 @@ pub(crate) fn eval_kap_for_range(
 
         let log_rho = model.lnd[k] / LN10;
         let log_t = model.ln_t[k] / LN10;
-        // `star/private/kap_support.f90:309-444`: after the
-        // `use_simple_es_for_kap` return, a positive OP mono blend fraction
-        // evaluates the OP mono opacity, which is not ported (#286).
-        if !use_simple_es {
-            crate::op_mono::check_get_kap_op_mono(op_mono, k + 1, log_t)?;
-        }
+        // `star/private/kap_support.f90:309-466`: after the
+        // `use_simple_es_for_kap` return, the OP mono part of `get_kap` runs
+        // before the standard opacity.
+        let op_mono_kap = if use_simple_es {
+            crate::op_mono::OpMonoKap::Standard
+        } else {
+            crate::op_mono::get_kap_op_mono(
+                op_mono,
+                kap_cfg,
+                &crate::op_mono::OpMonoCell {
+                    k: k + 1,
+                    log_rho,
+                    log_t,
+                    zbar: zbar_k,
+                    xa: xa_k,
+                    species: &op_mono_species,
+                },
+            )?
+        };
         let (kap_raw, dlnkap_dlnd, dlnkap_dlnt, kap_fracs) = if use_simple_es {
             (0.2 * (1.0 + xh_k), 0.0, 0.0, [0.0; 4])
+        } else if let crate::op_mono::OpMonoKap::OpMono {
+            kap,
+            dlnkap_dlnd,
+            dlnkap_dlnt,
+        } = op_mono_kap
+        {
+            // `star/private/kap_support.f90:451-456`: `get_kap` returns
+            // the OP mono opacity before the standard one and leaves
+            // `kap_fracs` unset. They are read only for output, which
+            // errors on the marker (DECISIONS #43, #907).
+            (
+                kap,
+                dlnkap_dlnd,
+                dlnkap_dlnt,
+                crate::op_mono::kap_fracs_unset(),
+            )
         } else if let Some(hook) = &other_kap {
             let args = crate::other_micro_hooks::OtherKapGetArgs {
                 model: model_ref,
@@ -2066,6 +2103,22 @@ pub(crate) fn eval_kap_for_range(
             })?;
             (out.kap, out.dlnkap_dln_rho, out.dlnkap_dln_t, out.kap_fracs)
         };
+
+        // `star/private/kap_support.f90:499-523`: blend with OP mono.
+        let (kap_raw, dlnkap_dlnd, dlnkap_dlnt) =
+            if let crate::op_mono::OpMonoKap::Blend { beta, lnkap_op } =
+                op_mono_kap
+            {
+                crate::op_mono::blend_op_mono(
+                    beta,
+                    lnkap_op,
+                    kap_raw,
+                    dlnkap_dlnd,
+                    dlnkap_dlnt,
+                )
+            } else {
+                (kap_raw, dlnkap_dlnd, dlnkap_dlnt)
+            };
 
         if is_bad(kap_raw) {
             return Err(StarError::MicrophysicsError(format!(

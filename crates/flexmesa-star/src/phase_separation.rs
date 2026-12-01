@@ -458,6 +458,9 @@ fn update_model_range(
             };
         }
     }
+    // `set_micro_vars` runs the OP mono setup before the opacities
+    // (`star/private/micro.f90:104-149`).
+    crate::op_mono::prepare_op_mono(model)?;
     eval_kap_for_range(model, kc_t, kc_hi)?;
 
     // 3. Brassard Brunt-B (`brunt.f90:74-105, 231-315`) storing

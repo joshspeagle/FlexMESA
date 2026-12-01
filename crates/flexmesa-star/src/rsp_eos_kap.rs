@@ -539,3 +539,18 @@ pub fn eval_mesa_eos_and_kap(
 ) -> Result<RspEosKapOut, StarError> {
     eval1_mesa_eos_and_kap(model, chem, cell_k, false, t, vol)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::compute_standard_metals_xa;
+
+    #[test]
+    fn initial_he3_equal_to_initial_y_is_an_error_as_upstream() {
+        // rsp_eval_eos_and_kap.f90:80 requires initial_he3 < initial_y.
+        let (x, z) = (0.7, 0.02);
+        let y = 1.0 - (x + z);
+        let err = compute_standard_metals_xa(&[0], x, z, y, 6, false)
+            .expect_err("initial_he3 == initial_y");
+        assert!(err.to_string().contains(">= initial_y"), "{err}");
+    }
+}

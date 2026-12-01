@@ -1944,8 +1944,13 @@ pub(crate) fn eval_kap_for_range(
     let chem_id = &model.chem_id;
     let op_mono = &model.controls.op_mono;
     // `(chem_isos% name, chem_isos% W)` per species for the OP mono mixture
-    // (`star/private/kap_support.f90:415-434`).
-    let op_mono_species = crate::op_mono::species_names_and_weights(chem_id)?;
+    // (`star/private/kap_support.f90:415-434`), built only when OP mono can
+    // be reached, so runs without it neither pay for it nor fail on it.
+    let op_mono_species = if crate::op_mono::op_mono_may_be_active(op_mono) {
+        crate::op_mono::species_names_and_weights(chem_id)?
+    } else {
+        Vec::new()
+    };
     let model_ref: &StarModel = model;
 
     let kap_cell = |k: usize| -> Result<(f64, f64, f64, [f64; 4]), StarError> {

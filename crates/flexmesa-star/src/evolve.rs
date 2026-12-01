@@ -168,6 +168,11 @@ pub fn restore_from_old(model: &mut StarModel) -> Result<(), StarError> {
     model.mlt_vc.clone_from(&model.aux.mlt_vc_old);
     model.conv_vel.clone_from(&model.aux.mlt_vc_old);
     model.aux.okay_to_set_mlt_vc = false;
+    // `set_current_to_old` (`star/private/evolve_support.f90:177-178`).
+    model.aux.mixing.gradt_excess_alpha =
+        model.aux.mixing.gradt_excess_alpha_old;
+    model.aux.crystal_core_boundary_mass =
+        model.aux.mixing.crystal_core_boundary_mass_old;
     if model.aux.omega_old.len() == model.nz {
         model.omega.clone_from(&model.aux.omega_old);
         model.j_rot.clone_from(&model.aux.j_rot_old);
@@ -420,6 +425,16 @@ pub fn star_evolve_step_part1(
         crate::report_utils::set_phot_info(model);
     }
     snapshot_step_old_extras(model);
+    // `new_generation`, once per step: `gradT_excess_alpha_old =
+    // gradT_excess_alpha` and `crystal_core_boundary_mass_old =
+    // crystal_core_boundary_mass` (`star/private/evolve_support.f90:104-105`;
+    // #777: not on every try, so retries keep the step's `alpha_old`).
+    if first_try {
+        model.aux.mixing.gradt_excess_alpha_old =
+            model.aux.mixing.gradt_excess_alpha;
+        model.aux.mixing.crystal_core_boundary_mass_old =
+            model.aux.crystal_core_boundary_mass;
+    }
     // `new_generation` stores `model_number_old = model_number` and
     // `power_*_old = power_*` (`star/private/evolve_support.f90:80, 94-99`).
     model.save_old_values();
@@ -1199,6 +1214,13 @@ pub(crate) fn star_evolve_step_outcome_checked(
     // `Teff` to `Teff_old` (`evolve_support.f90:94`).
     crate::report_utils::set_phot_info(model);
     snapshot_step_old_extras(model);
+    // `new_generation`: `gradT_excess_alpha_old = gradT_excess_alpha` and
+    // `crystal_core_boundary_mass_old = crystal_core_boundary_mass`
+    // (`star/private/evolve_support.f90:104-105`).
+    model.aux.mixing.gradt_excess_alpha_old =
+        model.aux.mixing.gradt_excess_alpha;
+    model.aux.mixing.crystal_core_boundary_mass_old =
+        model.aux.crystal_core_boundary_mass;
     // `new_generation` stores `model_number_old = model_number` and
     // `power_*_old = power_*` (`star/private/evolve_support.f90:80, 94-99`).
     model.save_old_values();

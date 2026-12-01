@@ -273,15 +273,25 @@ def test_make_pre_ccsn_13bvn_drag_and_mass_change_hooks() -> None:
         )
         == "keep_going"
     )
-    with pytest.raises(NotImplementedError, match="#159"):
-        bvn.extras_finish_step(
-            {
-                "star_mass": 3.5,
-                "he_core_mass": 3.0,
-                "x_logical_ctrl": [True],
-                "star_species_mass_min_limit": 1.0e-5,
-            }
-        )
+    # `star/test_suite/make_pre_ccsn_13bvn/src/run_star_extras.f90:238-240`:
+    # envelope >= 0.1 Msun gives -1d-3.
+    assert bvn.extras_finish_step(
+        {
+            "star_mass": 3.5,
+            "he_core_mass": 3.0,
+            "x_logical_ctrl": [True],
+            "star_species_mass_min_limit": 1.0e-5,
+        }
+    ) == {"action": "keep_going", "updates": {"mass_change": -1.0e-3}}
+    # `:245-246`: without `x_logical_ctrl(1)` upstream sets `mass_change = 0`.
+    assert bvn.extras_finish_step(
+        {
+            "star_mass": 3.5,
+            "he_core_mass": 3.0,
+            "x_logical_ctrl": [False],
+            "star_species_mass_min_limit": 1.0e-5,
+        }
+    ) == {"action": "keep_going", "updates": {"mass_change": 0.0}}
 
 
 def test_dynamo_and_thermohaline_checks() -> None:

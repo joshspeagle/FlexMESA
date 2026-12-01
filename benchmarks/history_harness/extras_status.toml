@@ -324,9 +324,8 @@ digest = "4b7b570f3a144678fa67d368b2c5b485ad89e03f9b43abe8575c1635939c1a5a"
 [[cases]]
 suite = "star"
 case = "make_pre_ccsn_13bvn"
-status = "unported"
+status = "ported"
 digest = "bd72c797723f68598706ef806662369cf2ae4b37bc158f0de659aa217eaa37ab"
-issue = "#231"
 
 [[cases]]
 suite = "star"

@@ -10,6 +10,8 @@ from __future__ import annotations
 
 import dataclasses
 import pathlib
+import subprocess
+import sys
 
 import pytest
 
@@ -18,6 +20,7 @@ from flexmesa.testing import (
     case_manifest,
     case_report,
     harness_runner,
+    trace_cli,
 )
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[1]
@@ -340,3 +343,107 @@ def test_committed_reference_matches_its_provenance_checksums() -> None:
         digest = hashlib.sha256((ref_dir / name).read_bytes()).hexdigest()
         assert digest == prov["files"][name]
     assert prov["source"]["mesa_release"] == "26.4.1"
+
+
+def test_declared_stdout_reference_without_run_stdout_is_missing(
+    spec: artifact_compare.ArtifactSpec, ref_text: str
+) -> None:
+    """A declared stdout reference the run did not capture is not skipped.
+
+    Comparing only the data file would let the case pass on half of its
+    declared reference (``#925``).
+    """
+    stdout = (REPO_ROOT / spec.stdout_reference).read_text(encoding="utf-8")
+    cmp = artifact_compare.compare_artifact(
+        spec, ref_text, ref_text, reference_stdout=stdout, run_stdout=None
+    )
+    assert cmp.status == "missing"
+    assert not cmp.ok
+    assert "terminal output was not captured" in cmp.message
+
+
+def test_harness_artifact_comparison_uses_the_runs_captured_stdout(
+    spec: artifact_compare.ArtifactSpec, ref_text: str, tmp_path: pathlib.Path
+) -> None:
+    """The harness passes the worker's stdout to the artifact comparison.
+
+    Without captured output the case is ``missing``; with the reference's
+    own lines it is compared in full, stdout groups included (``#925``).
+    """
+    entry = case_manifest.load_case_manifest().by_key()[KEY]
+    (tmp_path / spec.file).write_text(ref_text, encoding="utf-8")
+    stdout = (REPO_ROOT / spec.stdout_reference).read_text(encoding="utf-8")
+
+    def outcome(text: str | None) -> harness_runner.TraceRunOutcome:
+        return harness_runner.TraceRunOutcome(
+            suite="star",
+            case=KEY[1],
+            status="ok",
+            termination_code="",
+            steps=0,
+            retries=0,
+            wall_time_sec=0.0,
+            peak_rss_gb=0.0,
+            history_path=None,
+            stdout_text=text,
+        )
+
+    none = trace_cli._compare_run_artifact(
+        entry, outcome(None), [tmp_path], None
+    )
+    assert none is not None and none.status == "missing"
+    full = trace_cli._compare_run_artifact(
+        entry, outcome("noise before\n" + stdout), [tmp_path], None
+    )
+    assert full is not None and full.ok and full.stdout_checked
+    empty = trace_cli._compare_run_artifact(
+        entry, outcome(""), [tmp_path], None
+    )
+    assert empty is not None and not empty.ok and empty.stdout_checked
+
+
+def test_failed_lina_block_is_skipped_and_counts_as_a_difference(
+    spec: artifact_compare.ArtifactSpec, ref_text: str
+) -> None:
+    """A failed linear analysis in the run is a difference, not unparsable."""
+    stdout = (REPO_ROOT / spec.stdout_reference).read_text(encoding="utf-8")
+    lines = stdout.splitlines(keepends=True)
+    failed = lines[0] + " failed in star_do1_rsp_build\n" + "".join(lines[3:])
+    assert len(artifact_compare.parse_stdout_models(failed)) == 15
+    cmp = artifact_compare.compare_artifact(
+        spec, ref_text, ref_text, reference_stdout=stdout, run_stdout=failed
+    )
+    assert cmp.status == "differs"
+    assert "stdout models 15 vs 16" in cmp.message
+
+
+def test_worker_stdout_is_captured_on_the_outcome(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path
+) -> None:
+    """The worker's standard output reaches ``TraceRunOutcome.stdout_text``.
+
+    The worker command is replaced by one that only prints, so the run
+    itself errors (no result file); the captured text must still come back
+    on the outcome (``#925``).
+    """
+    real_popen = subprocess.Popen
+
+    def fake_popen(cmd: list[str], **kwargs: object) -> object:
+        script = "print(' call star_do1_rsp_build model Teff L 1 2 3')"
+        return real_popen(  # type: ignore[call-overload]
+            [sys.executable, "-c", script], **kwargs
+        )
+
+    monkeypatch.setattr(subprocess, "Popen", fake_popen)
+    case_dir = tmp_path / "case"
+    case_dir.mkdir()
+    out = harness_runner.run_traced_case(
+        "star",
+        case_dir,
+        tmp_path / "LOGS",
+        timeout_sec=60.0,
+        extras_factory="",
+    )
+    assert out.status == "error"
+    assert out.stdout_text is not None
+    assert "call star_do1_rsp_build model Teff L 1 2 3" in out.stdout_text

@@ -285,6 +285,8 @@ def parse_stdout_models(text: str) -> list[StdoutModel]:
 
     Each block is the line ``call star_do1_rsp_build model Teff L <n> <Teff>
     <L>``, a ``P(days) growth`` header, and one line ``<mode> <P> <growth>``.
+    A block followed by ``failed in star_do1_rsp_build`` has no values and
+    is skipped.
 
     Args:
         text: Terminal output (or the extract kept as the reference).
@@ -302,6 +304,12 @@ def parse_stdout_models(text: str) -> list[StdoutModel]:
         m = _STDOUT_MODEL_RE.search(lines[i])
         if m is None:
             i += 1
+            continue
+        if i + 1 < len(lines) and "failed in" in lines[i + 1]:
+            # The case's extras print this instead of the period block when
+            # the linear analysis fails; the model has no values, so the
+            # block count differs from the reference's.
+            i += 2
             continue
         if i + 2 >= len(lines) or "P(days)" not in lines[i + 1]:
             raise ValueError(f"incomplete per-model block at line {i + 1}")
@@ -470,8 +478,10 @@ def compare_artifact(
         run_text: Contents of the file `FlexMESA` wrote, or ``None`` when it
             wrote none.
         reference_stdout: Committed per-model terminal lines, when declared.
-        run_stdout: Captured per-model terminal lines of the run. Without
-            them the stdout groups are not compared and the result says so.
+        run_stdout: Captured terminal output of the run. When the spec
+            declares a stdout reference and the run's output is ``None``,
+            the comparison is ``missing`` rather than a check of the data
+            file alone (``#925``).
 
     Returns:
         The :class:`ArtifactComparison`.
@@ -486,6 +496,14 @@ def compare_artifact(
     except ValueError as err:
         return ArtifactComparison(
             "unparsable", message=f"artifact {spec.file}: {err}"
+        )
+    if reference_stdout is not None and run_stdout is None:
+        return ArtifactComparison(
+            "missing",
+            message=(
+                f"artifact {spec.file}: the run's terminal output was not "
+                "captured, so the declared stdout reference cannot be compared"
+            ),
         )
     diffs, notes = _strip_fields(ref, run, spec.tolerances)
     stdout_checked = False

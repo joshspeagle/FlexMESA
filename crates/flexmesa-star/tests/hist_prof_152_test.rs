@@ -408,3 +408,38 @@ fn test_report_utils_surf_avg_tau_reads_canonical_output_controls() {
     assert!(ledd_thin > ledd_wide);
     assert!(rot_thin.v_div_v_crit < rot_wide.v_div_v_crit);
 }
+
+#[test]
+fn test_profile_ledd_frad_j_inside_and_am_nu_columns_follow_profile_getval() {
+    let mut model = load_zams_hydro(1.0);
+    let nz = model.nz;
+    let k = nz / 2;
+    model.controls.rotation_flag = false;
+    let specs = parse_star_profile_columns(
+        "zone\nlog_Ledd\nFrad_div_cUrad\nlog_J_inside\nlog_am_nu\n",
+        None,
+    )
+    .expect("parse profile columns");
+    let tbl = read_mesa_log_str(&format_star_profile_text(&model, &specs))
+        .expect("parse profile text");
+    // `p_log_Ledd` (`profile_getval.f90:487-488`).
+    let want_ledd = flexmesa_math::log10(
+        flexmesa_star::report_utils::get_ledd(&model, k) / L_SUN,
+    );
+    let got_ledd = tbl.column("log_Ledd").expect("log_Ledd")[k];
+    assert!(rel_err(got_ledd, want_ledd) <= 1.0e-13, "{got_ledd} {want_ledd}");
+    // `p_Frad_div_cUrad` (`:420-422`).
+    let r = model.r[k];
+    let want_frad = ((model.lum[k] - model.aux.mixing.l_conv[k])
+        / (4.0 * std::f64::consts::PI * (r * r)))
+        / (flexmesa_const::CLIGHT * model.prad[k] * 3.0);
+    let got_frad = tbl.column("Frad_div_cUrad").expect("Frad_div_cUrad")[k];
+    assert!(rel_err(got_frad, want_frad) <= 1.0e-13, "{got_frad} {want_frad}");
+    // Without rotation `log_J_inside` is -99 (`:1437-1442`) and `log_am_nu`
+    // is `safe_log10(0) = log10(1d-99)` (`:1500-1501`).
+    assert_eq!(tbl.column("log_J_inside").expect("log_J_inside")[k], -99.0);
+    assert_eq!(
+        tbl.column("log_am_nu").expect("log_am_nu")[k],
+        flexmesa_math::log10(1.0e-99)
+    );
+}

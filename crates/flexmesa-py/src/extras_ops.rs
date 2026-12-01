@@ -21,6 +21,8 @@
 //! | `relax_to_star_cut` | `star_relax_to_star_cut` (`star_lib.f90:2540-2550`) |
 //! | `write_profile` | `star_write_profile_info` (`star_lib.f90:1748-1758`) |
 //! | `write_model` | `star_write_model` (`star_lib.f90:483-489`) |
+//! | `set_power_info` | `star_set_power_info` (`star_lib.f90:1724-1728`; `report.f90:54-136`) |
+//! | `relax_uniform_omega` | `star_relax_uniform_omega` (`star_lib.f90:1536-1546`) |
 //! | `updates` | assignments to `s%` fields |
 //!
 //! Each routine returns `ierr`; a nonzero `ierr` here is an error that ends
@@ -60,6 +62,21 @@ pub(crate) enum StarOp {
     WriteProfile(String),
     /// `star_write_model(id, filename, ierr)`.
     WriteModel(String),
+    /// `star_set_power_info(s)`: stores `power_nuc_burn`, `power_h_burn`,
+    /// `power_he_burn`, `power_z_burn` and `power_photo`, the values
+    /// `new_generation` copies to their `_old` (`evolve_support.f90:95-99`).
+    /// The other values upstream stores (`L_by_category`, the neutrino
+    /// powers, `L_nuc_burn_total`, `center_eps_burn`; `report.f90:54-133`)
+    /// are recomputed from the zone arrays wherever they are read.
+    SetPowerInfo,
+    /// `star_relax_uniform_omega(id, kind_of_relax, target_value,
+    /// num_steps_to_relax_rotation, relax_omega_max_yrs_dt, ierr)`.
+    RelaxUniformOmega {
+        kind_of_relax: i64,
+        target_value: f64,
+        num_steps_to_relax_rotation: isize,
+        relax_omega_max_yrs_dt: f64,
+    },
     /// Assignments to star fields, applied as a hook's `updates` dict.
     Updates(Py<PyDict>),
 }
@@ -103,6 +120,38 @@ fn get_bool(
     v.extract::<bool>()
 }
 
+fn get_int(
+    d: &Bound<'_, PyDict>,
+    key: &str,
+    method: &str,
+    i: usize,
+) -> PyResult<i64> {
+    let v = d
+        .get_item(key)?
+        .ok_or_else(|| op_err(method, i, &format!("missing '{key}'")))?;
+    if v.is_instance_of::<PyBool>() {
+        return Err(op_err(method, i, &format!("'{key}' must be an integer")));
+    }
+    v.extract::<i64>()
+        .map_err(|_| op_err(method, i, &format!("'{key}' must be an integer")))
+}
+
+fn get_f64(
+    d: &Bound<'_, PyDict>,
+    key: &str,
+    method: &str,
+    i: usize,
+) -> PyResult<f64> {
+    let v = d
+        .get_item(key)?
+        .ok_or_else(|| op_err(method, i, &format!("missing '{key}'")))?;
+    if v.is_instance_of::<PyBool>() {
+        return Err(op_err(method, i, &format!("'{key}' must be a number")));
+    }
+    v.extract::<f64>()
+        .map_err(|_| op_err(method, i, &format!("'{key}' must be a number")))
+}
+
 fn parse_op(
     item: &Bound<'_, PyAny>,
     method: &str,
@@ -125,6 +174,14 @@ fn parse_op(
             "turn_off_energy_sources_and_sinks",
         ],
         "updates" => &["op", "updates"],
+        "set_power_info" => &["op"],
+        "relax_uniform_omega" => &[
+            "op",
+            "kind_of_relax",
+            "target_value",
+            "num_steps_to_relax_rotation",
+            "relax_omega_max_yrs_dt",
+        ],
         other => {
             return Err(op_err(method, i, &format!("unknown op '{other}'")));
         }
@@ -151,38 +208,9 @@ fn parse_op(
         "write_model" => StarOp::WriteModel(get_str(d, "filename", method, i)?),
         "set_u_flag" => StarOp::SetUFlag(get_bool(d, "value", method, i)?),
         "set_v_flag" => StarOp::SetVFlag(get_bool(d, "value", method, i)?),
-        "relax_to_star_cut" => {
-            let k = d
-                .get_item("k_remove")?
-                .ok_or_else(|| op_err(method, i, "missing 'k_remove'"))?;
-            if k.is_instance_of::<PyBool>() {
-                return Err(op_err(method, i, "'k_remove' must be an integer"));
-            }
-            let k: i64 = k.extract().map_err(|_| {
-                op_err(method, i, "'k_remove' must be an integer")
-            })?;
-            let k_remove = usize::try_from(k)
-                .ok()
-                .filter(|&k| k >= 1)
-                .ok_or_else(|| {
-                    op_err(
-                        method,
-                        i,
-                        &format!("'k_remove' = {k} is not a 1-based cell"),
-                    )
-                })?;
-            StarOp::RelaxToStarCut {
-                k_remove,
-                do_jrot: get_bool(d, "do_jrot", method, i)?,
-                do_entropy: get_bool(d, "do_entropy", method, i)?,
-                turn_off_energy_sources_and_sinks: get_bool(
-                    d,
-                    "turn_off_energy_sources_and_sinks",
-                    method,
-                    i,
-                )?,
-            }
-        }
+        "set_power_info" => StarOp::SetPowerInfo,
+        "relax_uniform_omega" => parse_relax_uniform_omega(d, method, i)?,
+        "relax_to_star_cut" => parse_relax_to_star_cut(d, method, i)?,
         _ => {
             let u = d
                 .get_item("updates")?
@@ -191,6 +219,70 @@ fn parse_op(
                 .cast::<PyDict>()
                 .map_err(|_| op_err(method, i, "'updates' must be a dict"))?;
             StarOp::Updates(u.clone().unbind())
+        }
+    })
+}
+
+fn parse_relax_uniform_omega(
+    d: &Bound<'_, PyDict>,
+    method: &str,
+    i: usize,
+) -> PyResult<StarOp> {
+    Ok({
+        let n = get_int(d, "num_steps_to_relax_rotation", method, i)?;
+        StarOp::RelaxUniformOmega {
+            kind_of_relax: get_int(d, "kind_of_relax", method, i)?,
+            target_value: get_f64(d, "target_value", method, i)?,
+            num_steps_to_relax_rotation: isize::try_from(n).map_err(|_| {
+                op_err(
+                    method,
+                    i,
+                    "'num_steps_to_relax_rotation' is out of range",
+                )
+            })?,
+            relax_omega_max_yrs_dt: get_f64(
+                d,
+                "relax_omega_max_yrs_dt",
+                method,
+                i,
+            )?,
+        }
+    })
+}
+
+fn parse_relax_to_star_cut(
+    d: &Bound<'_, PyDict>,
+    method: &str,
+    i: usize,
+) -> PyResult<StarOp> {
+    Ok({
+        let k = d
+            .get_item("k_remove")?
+            .ok_or_else(|| op_err(method, i, "missing 'k_remove'"))?;
+        if k.is_instance_of::<PyBool>() {
+            return Err(op_err(method, i, "'k_remove' must be an integer"));
+        }
+        let k: i64 = k
+            .extract()
+            .map_err(|_| op_err(method, i, "'k_remove' must be an integer"))?;
+        let k_remove =
+            usize::try_from(k).ok().filter(|&k| k >= 1).ok_or_else(|| {
+                op_err(
+                    method,
+                    i,
+                    &format!("'k_remove' = {k} is not a 1-based cell"),
+                )
+            })?;
+        StarOp::RelaxToStarCut {
+            k_remove,
+            do_jrot: get_bool(d, "do_jrot", method, i)?,
+            do_entropy: get_bool(d, "do_entropy", method, i)?,
+            turn_off_energy_sources_and_sinks: get_bool(
+                d,
+                "turn_off_energy_sources_and_sinks",
+                method,
+                i,
+            )?,
         }
     })
 }
@@ -263,11 +355,37 @@ pub(crate) fn extract_ops_request(
     Ok(Some(req))
 }
 
+/// Where a run's ops resolve file names and whether it writes profiles.
+pub(crate) struct OpsRun<'a> {
+    /// The case's working directory.
+    pub(crate) case_dir: &'a Path,
+    /// The directory the stage writes its logs to, when it writes any.
+    pub(crate) logs_dir: Option<&'a Path>,
+    /// The run writes radial profiles.
+    pub(crate) write_profiles: bool,
+}
+
+impl OpsRun<'_> {
+    /// Resolves a file name as upstream's working directory would: a name
+    /// under `log_directory` goes to the stage's logs directory (where the
+    /// harness puts `log_directory`), any other relative to the case.
+    fn resolve(&self, model: &StarModel, f: &str) -> std::path::PathBuf {
+        let p = Path::new(f);
+        let log_dir = Path::new(&model.controls.output.log_directory);
+        if let (Some(logs), Ok(rest)) = (self.logs_dir, p.strip_prefix(log_dir))
+        {
+            return logs.join(rest);
+        }
+        self.case_dir.join(p)
+    }
+}
+
 /// Runs `ops` on `model` in order (`case_dir` resolves file names, as the
 /// case's working directory does upstream). `extras` is the case's extras,
-/// which the relaxation of `relax_to_star_cut` runs with and the extra
-/// profile columns of `write_profile` come from; a hook that has none to
-/// give (one called inside the solve) cannot request either.
+/// which the relaxation of `relax_to_star_cut` runs with; a hook that has
+/// none to give (one called inside the solve) cannot request it.
+/// `write_profiles` is false when the run writes no radial profiles; the
+/// `write_profile` ops are then skipped, as profiles do not change the star.
 ///
 /// # Errors
 /// Returns the first op's [`StarError`] (upstream `ierr /= 0`); later ops
@@ -275,10 +393,12 @@ pub(crate) fn extract_ops_request(
 pub(crate) fn run_star_ops(
     ops: Vec<StarOp>,
     model: &mut StarModel,
-    case_dir: &Path,
+    run: &OpsRun<'_>,
     method: &str,
     mut extras: Option<&mut dyn StarExtras>,
 ) -> Result<(), StarError> {
+    let case_dir = run.case_dir;
+    let write_profiles = run.write_profiles;
     for (i, op) in ops.into_iter().enumerate() {
         let ctx = |e: StarError| -> StarError {
             StarError::InvalidInput(format!("{method}: ops[{i}]: {e}"))
@@ -315,37 +435,48 @@ pub(crate) fn run_star_ops(
                 .map_err(ctx)?;
             }
             StarOp::WriteProfile(f) => {
-                // The extra columns come from the extras, which a hook called
-                // inside the solve does not give.
                 let Some(ex) = extras.as_deref_mut() else {
                     return Err(ctx(StarError::InvalidInput(String::from(
                         "write_profile is not available from this hook",
                     ))));
                 };
-                let specs =
-                    flexmesa_star::mesa_profile::resolve_star_profile_columns(
-                        model,
-                        Some(case_dir),
-                    )
+                // Output only: a profile changes no star state. The skip
+                // follows the run's own profile switch (the harness runs
+                // with profiles off), never the case.
+                if write_profiles {
+                    let path = run.resolve(model, &f);
+                    write_profile(model, case_dir, &path, ex).map_err(ctx)?;
+                }
+            }
+            StarOp::SetPowerInfo => {
+                flexmesa_star::core_boundaries::set_power_info_checked(model)
                     .map_err(ctx)?;
-                let hdr = ex.extra_profile_header_items(model).map_err(ctx)?;
-                let cols = ex.extra_profile_columns(model).map_err(ctx)?;
-                let text = flexmesa_star::mesa_profile::format_star_profile_text_with_extras(
-                    model, &specs, &hdr, &cols,
+            }
+            StarOp::RelaxUniformOmega {
+                kind_of_relax,
+                target_value,
+                num_steps_to_relax_rotation,
+                relax_omega_max_yrs_dt,
+            } => {
+                let Some(ex) = extras.as_deref_mut() else {
+                    return Err(ctx(StarError::InvalidInput(String::from(
+                        "relax_uniform_omega is not available from this hook",
+                    ))));
+                };
+                flexmesa_star::star_lib::star_relax_uniform_omega(
+                    model,
+                    kind_of_relax,
+                    target_value,
+                    num_steps_to_relax_rotation,
+                    relax_omega_max_yrs_dt,
+                    ex,
                 )
                 .map_err(ctx)?;
-                let path = case_dir.join(&f);
-                std::fs::write(&path, text).map_err(|e| {
-                    ctx(StarError::IoError(format!(
-                        "failed to write {}: {e}",
-                        path.display()
-                    )))
-                })?;
             }
             StarOp::WriteModel(f) => {
                 flexmesa_star::star_lib::star_write_model(
                     model,
-                    &case_dir.join(&f),
+                    &run.resolve(model, &f),
                 )
                 .map_err(ctx)?;
             }
@@ -359,4 +490,27 @@ pub(crate) fn run_star_ops(
         }
     }
     Ok(())
+}
+
+/// `star_write_profile_info(id, filename, ierr)`: the profile with the
+/// case's extra columns (from `ex`), written to `filename` in `case_dir`.
+fn write_profile(
+    model: &StarModel,
+    case_dir: &Path,
+    path: &Path,
+    ex: &mut dyn StarExtras,
+) -> Result<(), StarError> {
+    let specs = flexmesa_star::mesa_profile::resolve_star_profile_columns(
+        model,
+        Some(case_dir),
+    )?;
+    let hdr = ex.extra_profile_header_items(model)?;
+    let cols = ex.extra_profile_columns(model)?;
+    let text =
+        flexmesa_star::mesa_profile::format_star_profile_text_with_extras(
+            model, &specs, &hdr, &cols,
+        )?;
+    std::fs::write(path, text).map_err(|e| {
+        StarError::IoError(format!("failed to write {}: {e}", path.display()))
+    })
 }

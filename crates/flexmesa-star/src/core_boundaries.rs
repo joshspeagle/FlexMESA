@@ -7,6 +7,7 @@
 use flexmesa_chem::{NuclideCatalog, NUM_CATEGORIES};
 use flexmesa_const::{LN10, L_SUN, M_SUN, R_SUN};
 
+use crate::controls::StarError;
 use crate::model::StarModel;
 
 /// Category index for proton-proton burning (`"pp"`, `CATEGORY_NAME[0]`).
@@ -452,6 +453,12 @@ pub fn compute_core_masses(model: &StarModel) -> CoreMasses {
 
 /// Computes integrated nuclear burning category luminosities and neutrino
 /// losses in $L_\odot$ (`star/private/report.f90:76-113`).
+///
+/// Upstream's zone arrays always hold `nz` cells. This function relies on
+/// the same: a cell missing from `eps_nuc_categories` is skipped, and missing
+/// `eps_nuc_neu_total`, `non_nuc_neu` or `lnT_start` entries read as 0 or
+/// the current `lnT`. Callers that cannot guarantee full-size arrays use
+/// [`compute_power_categories_checked`].
 #[must_use]
 pub fn compute_power_categories(model: &StarModel) -> PowerCategories {
     let nz = model.nz;
@@ -532,6 +539,45 @@ pub fn compute_power_categories(model: &StarModel) -> PowerCategories {
         power_neutrinos: power_nuc_neutrinos + power_non_nuc_neu,
         l_by_category_lsun,
     }
+}
+
+/// [`compute_power_categories`] after checking that every zone array it
+/// reads holds `nz` cells, as upstream's always do.
+///
+/// # Errors
+/// Returns [`StarError::InvalidInput`] naming the first short array.
+pub fn compute_power_categories_checked(
+    model: &StarModel,
+) -> Result<PowerCategories, StarError> {
+    let nz = model.nz;
+    let short = |name: &str, len: usize| -> Result<(), StarError> {
+        if len < nz {
+            return Err(StarError::InvalidInput(format!(
+                "set_power_info: {name} holds {len} cells for nz = {nz}"
+            )));
+        }
+        Ok(())
+    };
+    short("dm", model.dm.len())?;
+    short("eps_nuc", model.eps_nuc.len())?;
+    short("eps_nuc_categories", model.aux.eps_nuc_categories.len())?;
+    short("eps_nuc_neu_total", model.eps_nuc_neu_total.len())?;
+    short("non_nuc_neu", model.non_nuc_neu.len())?;
+    if model.controls.op_split_burn {
+        short("lnT_start", model.ln_t_start.len())?;
+        short("burn_avg_epsnuc", model.aux.burn_avg_epsnuc.len())?;
+    }
+    Ok(compute_power_categories(model))
+}
+
+/// [`set_power_info`] through [`compute_power_categories_checked`].
+///
+/// # Errors
+/// As [`compute_power_categories_checked`].
+pub fn set_power_info_checked(model: &mut StarModel) -> Result<(), StarError> {
+    compute_power_categories_checked(model)?;
+    set_power_info(model);
+    Ok(())
 }
 
 /// Updates persisted end-of-step `power_*` scalars on

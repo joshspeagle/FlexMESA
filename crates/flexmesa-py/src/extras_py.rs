@@ -45,7 +45,7 @@ use flexmesa_star::{
     MesaRanmar, OuterBoundKind, RspChemCache, StarControls, StarError,
     StarModel, SurfPt,
     center_avg_x_by_name, center_value, compute_core_masses,
-    compute_power_categories, do_rsp_build_model_with_rng,
+    do_rsp_build_model_with_rng,
     eval_conv_and_mx_summary,
     eval_core_infall_and_rebound_cms, eval_photosphere_info,
     eval_surf_avg_rotation_info, export_gyre, get_or_load_net,
@@ -568,6 +568,11 @@ struct PyAdapterState {
     staged_case_dir: Mutex<Option<(PathBuf, String)>>,
     output_dir: Mutex<Option<PathBuf>>,
     pending_err: Mutex<Option<String>>,
+    /// The run writes no radial profiles, so `write_profile` ops are
+    /// skipped ([`StarExtras::set_profile_output`]).
+    skip_profile_writes: std::sync::atomic::AtomicBool,
+    /// The stage's logs directory ([`StarExtras::set_logs_dir`]).
+    logs_dir: Mutex<Option<PathBuf>>,
 }
 
 impl PyAdapterState {
@@ -579,6 +584,24 @@ impl PyAdapterState {
 
     fn set_output_dir(&self, output_dir: Option<&Path>) {
         *lock_unpoisoned(&self.output_dir) = output_dir.map(Path::to_path_buf);
+    }
+
+    fn logs_dir_path(&self) -> Option<PathBuf> {
+        lock_unpoisoned(&self.logs_dir).clone()
+    }
+
+    fn ops_run<'a>(
+        &self,
+        case_dir: &'a Path,
+        logs_dir: Option<&'a Path>,
+    ) -> crate::extras_ops::OpsRun<'a> {
+        crate::extras_ops::OpsRun {
+            case_dir,
+            logs_dir,
+            write_profiles: !self
+                .skip_profile_writes
+                .load(std::sync::atomic::Ordering::Relaxed),
+        }
     }
 
     fn output_dir_path(&self) -> Option<PathBuf> {
@@ -979,7 +1002,9 @@ fn set_star_report_scalars(
     let cores = compute_core_masses(model);
     let (fe_core_infall, _, _) =
         eval_core_infall_and_rebound_cms(model, &cores);
-    let powers = compute_power_categories(model);
+    let powers =
+        flexmesa_star::core_boundaries::compute_power_categories_checked(model)
+            .map_err(|e| PyValueError::new_err(e.to_string()))?;
     let phot = eval_photosphere_info(model);
     let mix = eval_conv_and_mx_summary(model);
     let surf_rot = eval_surf_avg_rotation_info(model);
@@ -1298,6 +1323,8 @@ fn set_star_radial_arrays(
     set_f64("m", &model.m)?;
     // `s% X` (`star/private/micro.f90:322`, `basic_composition_info`).
     set_f64("x", &model.xh_mass)?;
+    // `s% Y` (`star/private/micro.f90:322`).
+    set_f64("y", &model.yhe_mass)?;
     set_f64("q", &model.q)?;
     set_f64("dq", &model.dq)?;
     set_f64("dm", &model.dm)?;
@@ -1327,6 +1354,15 @@ fn set_star_radial_arrays(
     set_f64("tau", &model.tau)?;
     set_f64("v", &model.v)?;
     set_f64("u", &model.u)?;
+    set_f64("l", &model.lum)?;
+    // `s% xh(s% i_u, :)`, which upstream hooks read beside `s% u`.
+    if let Some(i_u) = model.layout.i_u {
+        let nvar = model.layout.nvar_hydro;
+        if model.xh.len() >= nz * nvar {
+            let col: Vec<f64> = (0..nz).map(|k| model.xh[k * nvar + i_u]).collect();
+            d.set_item("xh_u", PyArray1::from_slice(py, &col))?;
+        }
+    }
     set_f64("cgrav", &model.cgrav)?;
     set_f64("grav", &model.grav)?;
     set_f64("omega", &model.omega)?;
@@ -1388,6 +1424,39 @@ fn eval_need_to_save_profiles_now(
             && (is_first_step || mnum.is_multiple_of(o.profile_interval)))
 }
 
+/// Step state and controls an extras routine reads between `star_lib`
+/// calls: energy accounting, the implicit-wind flag, the solver iteration,
+/// `max_center_cell_dq` and the `&star_job` rotation-relax settings.
+fn set_star_step_scalars(
+    d: &Bound<'_, PyDict>,
+    model: &StarModel,
+) -> PyResult<()> {
+    d.set_item(
+        "cumulative_extra_heating",
+        model.aux.step_hist.cumulative_extra_heating,
+    )?;
+    d.set_item(
+        "was_in_implicit_wind_limit",
+        model.aux.step_hist.was_in_implicit_wind_limit,
+    )?;
+    d.set_item("solver_iter", model.aux.solver_iter)?;
+    d.set_item(
+        "max_center_cell_dq",
+        model.controls.mix_wind.max_center_cell_dq,
+    )?;
+    d.set_item("change_rotation_flag", model.job.change_rotation_flag)?;
+    d.set_item("new_rotation_flag", model.job.new_rotation_flag)?;
+    d.set_item(
+        "new_omega_div_omega_crit",
+        model.job.new_omega_div_omega_crit,
+    )?;
+    d.set_item(
+        "num_steps_to_relax_rotation",
+        model.job.num_steps_to_relax_rotation,
+    )?;
+    Ok(())
+}
+
 fn build_star_snapshot<'py>(
     py: Python<'py>,
     model: &StarModel,
@@ -1432,6 +1501,7 @@ fn build_star_snapshot<'py>(
     d.set_item("total_energy", model.aux.total_energy)?;
     d.set_item("total_energy_end", model.aux.step_hist.total_energy_end)?;
     d.set_item("cumulative_energy_error", model.aux.cumulative_energy_error)?;
+    set_star_step_scalars(&d, model)?;
     d.set_item("nz", model.nz)?;
     d.set_item("species", model.species)?;
     d.set_item("case_dir", case_dir)?;
@@ -1671,6 +1741,58 @@ pub(crate) fn apply_star_updates(
                 model.controls.use_other_before_struct_burn_mix =
                     val.extract::<bool>()?;
             }
+            "use_other_wind" => {
+                model.controls.use_other_wind = val.extract::<bool>()?;
+            }
+            "use_fixed_vsurf_outer_bc" => {
+                model.controls.use_fixed_vsurf_outer_bc = val.extract::<bool>()?;
+            }
+            "use_momentum_outer_bc" => {
+                model.controls.use_momentum_outer_bc = val.extract::<bool>()?;
+            }
+            "fixed_vsurf" => model.controls.fixed_vsurf = val.extract::<f64>()?,
+            "profile_interval" => {
+                model.controls.output.profile_interval = val.extract()?;
+            }
+            "photo_interval" => {
+                model.controls.output.photo_interval = val.extract()?;
+            }
+            "max_center_cell_dq" => {
+                model.controls.mix_wind.max_center_cell_dq =
+                    val.extract::<f64>()?;
+            }
+            "delta_lgl_nuc_limit" => {
+                model.controls.ts_stop.delta_lgl_nuc_limit =
+                    val.extract::<f64>()?;
+            }
+            "delta_lgl_nuc_hard_limit" => {
+                model.controls.ts_stop.delta_lgl_nuc_hard_limit =
+                    val.extract::<f64>()?;
+            }
+            "delta_lgl_power_photo_limit" => {
+                model.controls.ts_stop.delta_lgl_power_photo_limit =
+                    val.extract::<f64>()?;
+            }
+            "delta_lgl_power_photo_hard_limit" => {
+                model.controls.ts_stop.delta_lgl_power_photo_hard_limit =
+                    val.extract::<f64>()?;
+            }
+            "delta_lgrho_cntr_hard_limit" => {
+                model.controls.ts_stop.delta_lgrho_cntr_hard_limit =
+                    val.extract::<f64>()?;
+            }
+            "cumulative_energy_error" => {
+                model.aux.cumulative_energy_error = val.extract::<f64>()?;
+            }
+            "cumulative_extra_heating" => {
+                model.aux.step_hist.cumulative_extra_heating = val.extract::<f64>()?;
+            }
+            "was_in_implicit_wind_limit" => {
+                model.aux.step_hist.was_in_implicit_wind_limit =
+                    val.extract::<bool>()?;
+            }
+            "generations" => model.generations = val.extract()?,
+            "xh_u" => apply_xh_u_update(model, &val)?,
             "reimers_scaling_factor" => {
                 model.controls.reimers_scaling_factor = val.extract::<f64>()?;
             }
@@ -1699,9 +1821,6 @@ pub(crate) fn apply_star_updates(
             "delta_lgl_hard_limit" => {
                 model.controls.ts_stop.delta_lgl_hard_limit =
                     val.extract::<f64>()?;
-            }
-            "cumulative_energy_error" => {
-                model.aux.cumulative_energy_error = val.extract::<f64>()?;
             }
             "v_center" => model.v_center = val.extract::<f64>()?,
             // `s% xa(1:species,1:nz)` rewritten by a `run_star_extras`
@@ -1780,6 +1899,33 @@ pub(crate) fn apply_star_updates(
     }
     if center_changed || v_flag_changed {
         model.aux.need_to_setvars = true;
+    }
+    Ok(())
+}
+
+/// Writes `s% xh(s% i_u, :)` and `s% u` together (the hook writes both,
+/// or relies on the next `unpack_xh`; `StarModel` keeps them separately).
+fn apply_xh_u_update(
+    model: &mut StarModel,
+    val: &Bound<'_, PyAny>,
+) -> PyResult<()> {
+    let vals: Vec<f64> = val.extract()?;
+    let Some(i_u) = model.layout.i_u else {
+        return Err(PyValueError::new_err(
+            "xh_u update needs u_flag (no i_u variable)",
+        ));
+    };
+    let nz = model.nz;
+    if vals.len() != nz {
+        return Err(PyValueError::new_err(format!(
+            "xh_u update has {} values for nz = {nz}",
+            vals.len()
+        )));
+    }
+    let nvar = model.layout.nvar_hydro;
+    for (k, &v) in vals.iter().enumerate() {
+        model.xh[k * nvar + i_u] = v;
+        model.u[k] = v;
     }
     Ok(())
 }
@@ -2456,9 +2602,9 @@ impl OtherBeforeStructBurnMix for PyOtherBeforeStructBurnMixHook {
                      names against"
                 ))
             })?;
-            crate::extras_ops::run_star_ops(
-                req.ops, model, &case_path, &name, None,
-            )?;
+            let logs_dir = self.state.logs_dir_path();
+            let run = self.state.ops_run(&case_path, logs_dir.as_deref());
+            crate::extras_ops::run_star_ops(req.ops, model, &run, &name, None)?;
             match req.continue_with {
                 Some(next) => name = next,
                 None => return Ok(dir),
@@ -3002,10 +3148,13 @@ impl PyStarExtrasAdapter {
                     None,
                 );
             };
+            let logs_dir = self.state.logs_dir_path();
+            let state = Arc::clone(&self.state);
+            let run = state.ops_run(&case_dir, logs_dir.as_deref());
             if let Err(e) = crate::extras_ops::run_star_ops(
                 req.ops,
                 model,
-                &case_dir,
+                &run,
                 &name,
                 Some(self),
             ) {
@@ -3173,6 +3322,16 @@ impl PyStarExtrasAdapter {
 impl StarExtras for PyStarExtrasAdapter {
     fn set_staged_case_dir(&mut self, case_dir: &Path) {
         self.state.set_staged_case_dir(case_dir);
+    }
+
+    fn set_profile_output(&mut self, enabled: bool) {
+        self.state
+            .skip_profile_writes
+            .store(!enabled, std::sync::atomic::Ordering::Relaxed);
+    }
+
+    fn set_logs_dir(&mut self, logs_dir: Option<&Path>) {
+        *lock_unpoisoned(&self.state.logs_dir) = logs_dir.map(Path::to_path_buf);
     }
 
     fn set_output_dir(&mut self, output_dir: Option<&Path>) {
@@ -3828,7 +3987,9 @@ fn set_binary_star_scalars(
     prefix: &str,
     star: &StarModel,
 ) -> PyResult<()> {
-    let powers = compute_power_categories(star);
+    let powers =
+        flexmesa_star::core_boundaries::compute_power_categories_checked(star)
+            .map_err(|e| PyValueError::new_err(e.to_string()))?;
     let cores = compute_core_masses(star);
     d.set_item(format!("{prefix}_star_age"), star.star_age)?;
     d.set_item(

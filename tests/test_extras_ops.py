@@ -50,6 +50,29 @@ def _ordered_factory(suite: str, case_dir: pathlib.Path) -> object:
     )
 
 
+class _SecondStepOpsExtras(_OpsExtras):
+    """Returns `reply` from the second `extras_start_step`, once the first
+    step's history row has created the logs directory (upstream creates
+    `log_directory` when it first writes there, `star/private/history.f90:308`).
+    """
+
+    def __init__(self, reply: dict[str, Any]) -> None:
+        super().__init__(reply)
+        self._calls = 0
+
+    def extras_start_step(self, state: dict[str, Any]) -> Any:
+        self._calls += 1
+        if self._calls < 2:
+            return "keep_going"
+        return super().extras_start_step(state)
+
+
+def _logs_model_factory(suite: str, case_dir: pathlib.Path) -> object:
+    return _SecondStepOpsExtras(
+        {"ops": [{"op": "write_model", "filename": "LOGS/ops_logs.mod"}]}
+    )
+
+
 def _read_controls_factory(suite: str, case_dir: pathlib.Path) -> object:
     return _OpsExtras(
         {"ops": [{"op": "read_controls", "filename": _CASE_INLIST}]}
@@ -141,13 +164,15 @@ _missing_file_factory = _bad(
 )
 
 
-def _run(tmp_path: pathlib.Path, factory: str) -> dict[str, Any]:
+def _run(
+    tmp_path: pathlib.Path, factory: str, max_steps: int = 1
+) -> dict[str, Any]:
     case_dir = harness_runner.resolve_case_dir("star", "accreted_material_j")
     rep: dict[str, Any] = harness_runner.run_trace_inprocess(
         "star",
         case_dir,
         tmp_path / factory,
-        max_steps=1,
+        max_steps=max_steps,
         allow_unsupported_controls=True,
         extras_factory=_PREFIX + factory,
     )
@@ -227,3 +252,16 @@ def test_before_struct_burn_mix_hook_unported_results_are_errors(
     """
     with pytest.raises(Exception, match=match):
         _run(tmp_path, factory)
+
+
+def test_file_under_log_directory_lands_in_the_stage_logs(
+    tmp_path: pathlib.Path,
+) -> None:
+    """A name under `log_directory` (`LOGS/...`) is written to the stage's
+    logs directory, where the run puts `log_directory`, as upstream's
+    working directory would hold it.
+    """
+    rep = _run(tmp_path, "_logs_model_factory", max_steps=2)
+    assert rep["total_steps"] == 2
+    found = list(tmp_path.rglob("ops_logs.mod"))
+    assert len(found) == 1, found

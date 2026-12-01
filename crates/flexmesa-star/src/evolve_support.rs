@@ -404,17 +404,13 @@ pub fn apply_step_pre_physics_with_extras(
     model.aux.mixing.okay_to_set_mixing_info = true;
     model.aux.mixing.have_new_cz_bdy_info = false;
     model.aux.phase_sep_mixing_mass = -1.0;
-    // Upstream copies these two `*_old` values once per step, in
-    // `new_generation` (`star/private/evolve_support.f90:104-105`), and
-    // restores them in `set_current_to_old` (`evolve_support.f90:177-178`);
-    // copying them here on every try, after the mass change, is issue #777.
-    model.aux.mixing.gradt_excess_alpha_old =
-        model.aux.mixing.gradt_excess_alpha;
-    model.aux.mixing.crystal_core_boundary_mass_old =
-        model.aux.crystal_core_boundary_mass;
-    if !model.controls.rsp_flag {
-        crate::mix_info::set_gradt_excess_alpha(model);
-    }
+    // `gradT_excess_alpha_old` is copied once per step at `new_generation`
+    // and `gradT_excess_alpha` is set in `set_start_of_step_info`, before
+    // the mass change (`evolve.f90:409, 1790-1793`; `evolve_support.f90:
+    // 104-105`), not here (#777). Copying `alpha_old = alpha` here on every
+    // try made each retry age alpha again from the failed try's value
+    // (`turb_info.f90:502-505` blends with `alpha_old`), where upstream
+    // starts every try of a step from the same `alpha_old`.
 
     // Refresh hydro and mixing info before operator-split pre-physics
     // (`evolve.f90:569,606`): `set_vars_if_needed`.
@@ -910,10 +906,9 @@ pub enum StartOfStepCall {
 /// `surf_r_equatorial`, `surf_csound` and `surf_rho` (`:1779-1786`) have
 /// no counterpart: nothing in MESA 26.4.1 reads them.
 ///
-/// Last, without RSP, `set_gradT_excess_alpha` (`:1790-1793`), for
-/// [`StartOfStepCall::BeforeDoMesh`] only. The try's call runs it later, in
-/// [`apply_step_pre_physics_with_extras`], after the mass change
-/// (issue #777).
+/// Last, without RSP, `set_gradT_excess_alpha` (`:1790-1793`), on every
+/// call: before `do_mesh` and on every try, before `set_mdot` (`:409,
+/// 427`). Each try computes it from the step's `gradT_excess_alpha_old`.
 ///
 /// # Errors
 ///
@@ -947,7 +942,7 @@ pub fn set_start_of_step_info(
         model.aux.step_hist.prev_ledd =
             Some(crate::report_utils::eval_ledd_erg_s(model));
     }
-    if !model.controls.rsp_flag && call == StartOfStepCall::BeforeDoMesh {
+    if !model.controls.rsp_flag {
         // `evolve.f90:1790-1793`.
         crate::mix_info::set_gradt_excess_alpha(model);
     }

@@ -798,6 +798,8 @@ fn set_star_control_scalars(
     d.set_item("rsp_flag", c.rsp_flag)?;
     d.set_item("u_flag", c.u_flag)?;
     d.set_item("v_flag", c.v_flag)?;
+    d.set_item("drag_coefficient", c.drag_coefficient)?;
+    d.set_item("min_q_for_drag", c.min_q_for_drag)?;
     d.set_item("rotation_flag", c.rotation_flag)?;
     d.set_item(
         "create_pre_main_sequence_model",
@@ -1174,6 +1176,14 @@ fn set_star_energy_and_start_arrays(
         &model.aux.de_drho_start,
     )?;
     set_star_f64_prefix(py, d, nz, "ergs_error", &model.aux.ergs_error)?;
+    set_star_f64_prefix(py, d, nz, "dvdt_drag", &model.aux.dvdt_drag)?;
+    set_star_f64_prefix(
+        py,
+        d,
+        nz,
+        "fdotv_drag_energy",
+        &model.aux.fdotv_drag_energy,
+    )?;
     set_star_f64_prefix(py, d, nz, "lnt_start", &model.ln_t_start)?;
     if model.ln_t_start.len() >= nz {
         let t_start: Vec<f64> = model.ln_t_start[..nz]

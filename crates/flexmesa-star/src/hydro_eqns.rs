@@ -902,6 +902,13 @@ pub fn assemble_henyey_system(
     crate::hydro_energy::capture_pvsc_start(model);
 
     model.aux.ergs_error.resize(nz, 0.0);
+    model.aux.dvdt_drag.resize(nz, 0.0);
+    model.aux.fdotv_drag_energy.resize(nz, 0.0);
+    // `if (s% drag_coefficient > 0) s% dvdt_drag(1) = 0`: the surface face's
+    // momentum row is the boundary condition (`hydro_eqns.f90:750-755`).
+    if model.controls.drag_coefficient > 0.0 && nz > 0 {
+        model.aux.dvdt_drag[0] = 0.0;
+    }
     let mut tot_e_equ_err = 0.0_f64;
     for k in 0..nz {
         do1_density_eqn(model, k, sys)?;
@@ -915,6 +922,8 @@ pub fn assemble_henyey_system(
                 );
             } else {
                 do1_momentum_eqn(model, k, sys);
+                model.aux.dvdt_drag[k] =
+                    crate::hydro_momentum::dvdt_drag_value(model, k);
             }
         }
         if !model.controls.rsp2_flag {
@@ -927,6 +936,8 @@ pub fn assemble_henyey_system(
             sys,
         )?;
         model.aux.ergs_error[k] = ergs_k;
+        model.aux.fdotv_drag_energy[k] =
+            crate::hydro_energy::fdotv_drag_energy_value(model, k);
         tot_e_equ_err += ergs_k;
         if model.layout.i_dlnr_dt.is_some() {
             do1_radius_eqn(model, k, sys)?;

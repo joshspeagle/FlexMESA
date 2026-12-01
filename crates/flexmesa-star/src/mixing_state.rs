@@ -403,9 +403,11 @@ impl MixingPrimarySnapshot {
     pub(crate) fn restore_pre_hydro(&self, m: &mut MixingAuxState) {
         m.alpha_mlt.clone_from(&self.alpha_mlt);
         m.gradt_excess_alpha = self.gradt_excess_alpha;
-        m.gradt_excess_alpha_old = self.gradt_excess_alpha_old;
         m.crystal_core_boundary_mass = self.crystal_core_boundary_mass;
-        m.crystal_core_boundary_mass_old = self.crystal_core_boundary_mass_old;
+        // The `_old` values are not restored: every snapshot restore is a
+        // retry or redo within a step, and upstream sets these once per step
+        // at `new_generation` (`star/private/evolve_support.f90:104-105`); a
+        // snapshot taken before that copy holds the previous step's (#777).
         m.phase_sep_mixing_mass = self.phase_sep_mixing_mass;
         m.okay_to_set_mixing_info = false;
     }
@@ -681,4 +683,30 @@ pub fn driving_species_for_cid(cid: usize) -> DrivingSpecies {
         }
     }
     DrivingSpecies::he4()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{MixingAuxState, MixingPrimarySnapshot};
+
+    #[test]
+    fn test_restore_pre_hydro_keeps_the_steps_gradt_excess_alpha_old_777() {
+        let mut live = MixingAuxState::new(4);
+        live.gradt_excess_alpha = 0.5;
+        live.gradt_excess_alpha_old = 0.25;
+        live.crystal_core_boundary_mass_old = 1.5;
+        let mut snap = MixingPrimarySnapshot::default();
+        snap.capture_from(&live);
+        // This step's `new_generation` copy runs after the snapshot.
+        live.gradt_excess_alpha_old = 0.75;
+        live.crystal_core_boundary_mass_old = 2.5;
+        live.gradt_excess_alpha = 0.9;
+        snap.restore_pre_hydro(&mut live);
+        assert_eq!(live.gradt_excess_alpha.to_bits(), 0.5_f64.to_bits());
+        assert_eq!(live.gradt_excess_alpha_old.to_bits(), 0.75_f64.to_bits());
+        assert_eq!(
+            live.crystal_core_boundary_mass_old.to_bits(),
+            2.5_f64.to_bits()
+        );
+    }
 }

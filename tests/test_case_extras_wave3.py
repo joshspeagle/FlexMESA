@@ -20,7 +20,6 @@ from tests.case_extras import astero_extras, star_extras
 
 _EXPECTED_UNPORTED_STAR: dict[str, type[Any]] = {
     "ccsn_IIp": star_extras.CcsnIIpStarExtras,
-    "make_pre_ccsn_13bvn": star_extras.MakePreCcsn13bvnStarExtras,
     "ppisn": star_extras.PpisnStarExtras,
 }
 

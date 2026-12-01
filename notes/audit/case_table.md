@@ -80,7 +80,7 @@ Generated mechanically by `flexmesa harness` from `benchmarks/history_harness/ca
 | `star` | `make_metals` | `mesa_26_4_1` | `xa_central_lower_limit` | strict | `xa_central_lower_limit` | 511 (511) | 4 (4) | 6.5 [3309] (5.7 [40/7r]) | - | 0.00% (0) | +0.00% | `log_Teff`: 0.000e+00 | - | - | pass |
 | `star` | `make_o_ne_wd` | `mesa_26_4_1` | `log_L_lower_limit` | strict | `log_L_lower_limit` | [1099, 1267] ([1099, 1267]) | 0 (0) | 3.9 [660] (3.9 [71/18r]) | - | 0.00% (0) | +0.00% | `log_Teff`: 0.000e+00 | - | - | pass |
 | `star` | `make_planets` | `mesa_26_4_1` | `max_age` | strict | `max_age` | [76, 22, 112] ([76, 22, 112]) | 1 (1) | 6.6 [593] (6.6 [304/46r]) | - | 0.00% (0) | +0.00% | `log_Teff`: 0.000e+00 | - | - | pass |
-| `star` | `make_pre_ccsn_13bvn` | `mesa_26_4_1` | `fe_core_infall_limit` | diagnostic (extras unported: #231) | `fe_core_infall_limit` | 515 (413) | 105 (88) | 9.9 [5115] (10.5 [4336]) | - | 4.88% (63) | +0.00% | `log_center_Rho`: 6.803e-01 | 3522 | #231 | declared gap (#231) |
+| `star` | `make_pre_ccsn_13bvn` | `mesa_26_4_1` | `fe_core_infall_limit` | strict | `fe_core_infall_limit` | 515 (413) | 105 (88) | 9.9 [5115] (10.5 [4336]) | - | 4.88% (63) | +0.00% | `log_center_Rho`: 6.803e-01 | 3522 | #231 | declared gap (#231) |
 | `star` | `make_sdb` | `mesa_26_4_1` | `xa_central_upper_limit` | strict | `xa_central_upper_limit` | 61 (61) | 0 (0) | 5.1 [309] (5.1 [66/13r]) | - | 0.00% (0) | +0.00% | `log_Teff`: 0.000e+00 | - | - | pass |
 | `star` | `make_zams` | `mesa_26_4_1` | `Lnuc_div_L_zams_limit` | strict | `Lnuc_div_L_zams_limit` | 192 (192) | 1 (1) | 3.4 [655] (3.3 [133/40r]) | - | 0.00% (0) | +0.00% | `log_Teff`: 0.000e+00 | - | - | pass |
 | `star` | `make_zams_low_mass` | `mesa_26_4_1` | `Lnuc_div_L_zams_limit` | strict | `Lnuc_div_L_zams_limit` | 196 (196) | 0 (0) | 3.4 [660] (3.4 [140/41r]) | - | 0.00% (0) | +0.00% | `log_Teff`: 0.000e+00 | - | - | pass |
@@ -214,7 +214,7 @@ Generated mechanically from `baseline_run_26_4_1.json` / harness comparisons aga
 | `star` | `make_metals` | strict | `xa_central_lower_limit` | 511 (511) | `log_rel_run_E_err` | -7.127 | -7.127 | +0.000e+00 | 0.000e+00 | 0.000e+00 | - |
 | `star` | `make_o_ne_wd` | strict | `log_L_lower_limit` | [1099, 1267] ([1099, 1267]) | `log_rel_run_E_err` | -2.421 | -2.421 | +0.000e+00 | 0.000e+00 | 0.000e+00 | - |
 | `star` | `make_planets` | strict | `max_age` | [76, 22, 112] ([76, 22, 112]) | `log_rel_run_E_err` | -10.627 | -10.627 | +0.000e+00 | 0.000e+00 | 0.000e+00 | - |
-| `star` | `make_pre_ccsn_13bvn` | diagnostic (extras unported: #231) | `fe_core_infall_limit` | 515 (413) | `log_rel_run_E_err` | -4.489 | -4.555 | +6.603e-02 | 1.522e-01 | 6.802e-02 | #231 |
+| `star` | `make_pre_ccsn_13bvn` | strict | `fe_core_infall_limit` | 515 (413) | `log_rel_run_E_err` | -4.489 | -4.555 | +6.603e-02 | 1.522e-01 | 6.802e-02 | #231 |
 | `star` | `make_sdb` | strict | `xa_central_upper_limit` | 61 (61) | `log_rel_run_E_err` | -10.770 | -10.770 | +0.000e+00 | 0.000e+00 | 0.000e+00 | - |
 | `star` | `ns_c` | strict | `power_nuc_burn_upper_limit` | 261 (261) | `log_rel_run_E_err` | -2.818 | -2.818 | +0.000e+00 | 0.000e+00 | 0.000e+00 | - |
 | `star` | `pisn` | strict | `Star is unbound` | 332 (332) | `log_rel_run_E_err` | -3.078 | -3.078 | +0.000e+00 | 0.000e+00 | 0.000e+00 | - |

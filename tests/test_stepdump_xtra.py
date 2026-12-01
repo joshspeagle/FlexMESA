@@ -41,6 +41,7 @@ def _star_source() -> str:
     for anchor, _, _ in sdp.EDITS[2:]:
         parts.append(anchor)
     parts.append(xp.STAR_EDITS[1][0])
+    parts.append(xp.STAR_EDITS[3][0])
     parts.append(sdp.END_ANCHOR)
     return "".join(parts)
 
@@ -72,6 +73,23 @@ def test_star_patch_inserts_one_call_per_site_in_solver_order() -> None:
         assert out.count(call) == 1
     order = [out.index(f"'{t}'") for t in ("RESID0", "CORR")]
     assert order == sorted(order)
+
+
+def test_star_patch_writes_jacobian_blocks_just_before_the_factorization() -> (
+    None
+):
+    out = xp.patch_star(_star_source(), [1], [1, 2, 3])
+    call = "            call xtra_star_jac(s, nvar, nz)\n"
+    factor = (
+        "            call factor_mtx(ierr)\n"
+        "            if (ierr == 0) call solve_mtx(ierr)\n"
+    )
+    assert out.count(call) == 1
+    assert out.count(call + factor) == 1
+    # The block writer reads the corr zones, as the CORR_SOLN records do.
+    assert out.count("zc(3) = [integer :: 1, 2, 3]") == 2
+    for tag in ("'JAC_L'", "'JAC_D'", "'JAC_U'"):
+        assert tag in out
 
 
 def test_star_patch_zone_lists_default_and_override() -> None:

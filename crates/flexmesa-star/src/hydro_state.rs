@@ -662,6 +662,18 @@ pub struct HydroAuxState {
     /// in $\mathrm{erg}$ (`ergs_error`, `star/private/hydro_energy.f90:114`).
     #[serde(default)]
     pub ergs_error: Vec<f64>,
+    /// Per-face drag acceleration `dvdt_drag(k)` in $\mathrm{cm\,s^{-2}}$ as
+    /// recorded by the last momentum-equation evaluation
+    /// (`star/private/hydro_momentum.f90:400,424-427`,
+    /// `star/private/hydro_eqns.f90:750-755`); output only.
+    #[serde(default)]
+    pub dvdt_drag: Vec<f64>,
+    /// Per-cell drag heating `FdotV_drag_energy(k)` in
+    /// $\mathrm{erg\,g^{-1}\,s^{-1}}$ as recorded by the last
+    /// energy-equation evaluation (`star/private/hydro_energy.f90:281-299`);
+    /// output only.
+    #[serde(default)]
+    pub fdotv_drag_energy: Vec<f64>,
     /// Fraction of Potekhin-Chabrier (`PC`) EOS in cell `k` (`eos_frac_PC`).
     pub eos_frac_pc: Vec<f64>,
     /// Opacity regime blend fractions `[lowT, highT, Type2, Compton]` per cell (`kap_frac_*`).
@@ -1034,6 +1046,8 @@ impl HydroAuxState {
             cv_start: vec![0.0; nz],
             de_drho_start: vec![0.0; nz],
             ergs_error: vec![0.0; nz],
+            dvdt_drag: vec![0.0; nz],
+            fdotv_drag_energy: vec![0.0; nz],
             eos_frac_pc: vec![0.0; nz],
             kap_frac: vec![[0.0; 4]; nz],
             nonnucneu_channels: vec![[0.0; 5]; nz],

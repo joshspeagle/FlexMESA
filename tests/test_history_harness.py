@@ -1166,9 +1166,7 @@ def test_unported_extras_run_is_labelled_diagnostic_and_not_strict() -> None:
 _UNPORTED_EXTRAS_CASES = frozenset(
     {
         ("star", "ccsn_IIp"),
-        ("star", "make_pre_ccsn_13bvn"),
         ("star", "ppisn"),
-        ("star", "radiative_levitation"),
     }
 )
 

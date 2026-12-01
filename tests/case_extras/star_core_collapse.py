@@ -192,6 +192,22 @@ class MakePreCcsn13bvnStarExtras:
     `star/test_suite/make_pre_ccsn_13bvn/src/run_star_extras.f90:37-280`.
     """
 
+    upstream_routines: ClassVar[dict[str, str]] = {
+        "alpha_mlt_routine": "other_alpha_mlt",
+        "data_for_extra_history_columns": "extra_history_columns",
+        "data_for_extra_profile_columns": "extra_profile_columns",
+        "extras_controls": "other_alpha_mlt",
+        "extras_finish_step": "extras_finish_step",
+        # `extras_controls` (`:45-54`) assigns neither `extras_start_step`
+        # (`:211-222`, which only returns `keep_going`) nor the photo hooks
+        # (`:249-280`), so none of them is ever called.
+        "extras_photo_read": "inert",
+        "extras_photo_write": "inert",
+        "extras_start_step": "inert",
+        "how_many_extra_history_columns": "extra_history_columns",
+        "how_many_extra_profile_columns": "extra_profile_columns",
+    }
+
     def other_alpha_mlt(self, state: dict[str, Any]) -> list[float] | None:
         """Set per-cell `alpha_mlt(1:nz)` via H1 mass fraction (`:58-88`)."""
         return compute_alpha_mlt_vector(state)
@@ -270,15 +286,17 @@ class MakePreCcsn13bvnStarExtras:
             return None
         return 0.0
 
-    def extras_finish_step(self, state: dict[str, Any]) -> str:
-        """Evaluate `mass_change` schedule and require `#159` when mutated
-        (`:227-247`).
+    def extras_finish_step(self, state: dict[str, Any]) -> str | dict[str, Any]:
+        r"""Set `s% mass_change` from the envelope-removal schedule
+        (`:227-247`) and keep going.
+
+        Returns:
+            `"keep_going"` when upstream leaves `s% mass_change` unchanged,
+            else `{"action": "keep_going", "updates": {"mass_change": x}}`
+            with `x` in $M_\odot\,\mathrm{yr^{-1}}$, applied after the
+            hook as upstream's assignment is.
         """
         target = self.compute_target_mass_change(state)
         if target is None:
             return "keep_going"
-        raise NotImplementedError(
-            "make_pre_ccsn_13bvn: extras_finish_step sets s% mass_change = "
-            f"{target!r} (:238-246), which flexmesa-star StarExtras updates "
-            "do not expose (#159, #231)"
-        )
+        return {"action": "keep_going", "updates": {"mass_change": target}}

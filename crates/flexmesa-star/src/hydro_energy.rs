@@ -586,6 +586,49 @@ fn setup_de_dt(model: &StarModel, k: usize, dt: f64) -> StarAdOrder1 {
     de_dt
 }
 
+/// `s% FdotV_drag_energy(k)` as the energy equation of cell `k` records it
+/// (`star/private/hydro_energy.f90:281-299`): `0`, then for `k /= nz` the
+/// outer half-cell term `0.5*v_00*(drag_coefficient*v_00/dt)` when face `k`
+/// passes the drag gate, replaced by the running sum with the inner term
+/// `0.5*v_p1*(drag_coefficient*v_p1/dt)` when face `k+1` passes it. The
+/// velocities are `wrap_v_00`/`wrap_v_p1`: `u_face` with `u_flag`, else
+/// `s% v`, which is `0` without `v_flag` (`hydro_vars.f90:354`).
+#[must_use]
+pub(crate) fn fdotv_drag_energy_value(model: &StarModel, k: usize) -> f64 {
+    let c = &model.controls;
+    let mut val = 0.0;
+    if k + 1 < model.nz {
+        let v_at = |j: usize| {
+            if c.u_flag {
+                model.aux.u_face_ad[j].val
+            } else if model.layout.i_v.is_some() {
+                model.v[j]
+            } else {
+                0.0
+            }
+        };
+        let gate = |j: usize| {
+            model.q[j] > c.min_q_for_drag
+                && c.drag_coefficient > 0.0
+                && c.use_drag_energy
+        };
+        let mut drag_energy = 0.0;
+        if gate(k) {
+            let v_00 = v_at(k);
+            let drag_force = c.drag_coefficient * v_00 / model.dt;
+            drag_energy = 0.5 * v_00 * drag_force;
+            val = drag_energy;
+        }
+        if gate(k + 1) {
+            let v_p1 = v_at(k + 1);
+            let drag_force = c.drag_coefficient * v_p1 / model.dt;
+            drag_energy += 0.5 * v_p1 * drag_force;
+            val = drag_energy;
+        }
+    }
+    val
+}
+
 pub(crate) fn do1_energy_eqn_with_ergs_error(
     model: &StarModel,
     k: usize,

@@ -343,13 +343,7 @@
       ]
     }
   ],
-  "open_pull_requests": [
-    {
-      "number": 926,
-      "title": "Rebaseline from the nightly campaign on 21c80a74: 7 gaps now pass (89 -> 96)",
-      "draft": false
-    }
-  ],
+  "open_pull_requests": [],
   "deferred_169": [
     {
       "number": 175,
@@ -1394,6 +1388,30 @@
     {
       "number": 928,
       "title": "[Deferred bug] update_rad_accel_face gives g_rad = 10 cm/s^2 to non-target classes and failed faces (log10_g_rad = 1, then pow(10, ...))",
+      "state": "open",
+      "kind": "upstream-bug",
+      "parity_pending": false,
+      "needs_confirmation": true
+    },
+    {
+      "number": 929,
+      "title": "[Deferred bug] calc_g_rad_hu leaves log10_g_rad unset below diffusion_min_T_for_radaccel, and update_rad_accel_face reads it",
+      "state": "open",
+      "kind": "upstream-bug",
+      "parity_pending": false,
+      "needs_confirmation": true
+    },
+    {
+      "number": 930,
+      "title": "[Deferred bug] op_radacc abund does not reset k1 for each selected element",
+      "state": "open",
+      "kind": "upstream-bug",
+      "parity_pending": false,
+      "needs_confirmation": true
+    },
+    {
+      "number": 931,
+      "title": "[Deferred bug] op_radacc rd indexes umesh/semesh past ntot without a bounds check",
       "state": "open",
       "kind": "upstream-bug",
       "parity_pending": false,

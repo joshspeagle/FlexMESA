@@ -351,23 +351,37 @@ class RadiativeLevitationStarExtras:
         self.outcome: str | None = None
 
     def extras_controls(self, state: dict[str, Any]) -> None:
-        """Check `x_ctrl(1) > 0` and require `set_op_mono_factors` (`#161`)
-        (`:62-101`).
+        """Check the OP mono data path when `x_ctrl(1) > 0` (`:62-101`).
+
+        Upstream sets `ierr = -1` when `op_mono_data_path` is blank or lacks
+        `a06.140`, which stops the run (`:73-87`); this raises instead. The
+        `set_op_mono_factors` routine it installs (`:89`) is
+        [`set_op_mono_factors`].
         """
         if float(state["x_ctrl"][0]) <= 0.0:
             return
         op_path = str(state["op_mono_data_path"]).strip()
-        has_a06 = bool(op_path) and (pathlib.Path(op_path) / "a06.140").exists()
-        detail = (
-            "a06.140 present"
-            if has_a06
-            else f"op_mono_data_path={op_path!r} missing a06.140"
-        )
-        raise NotImplementedError(
-            "radiative_levitation: extras_controls registers "
-            f"s% set_op_mono_factors (:89; {detail}), which flexmesa-star "
-            "StarExtras does not expose (#161)"
-        )
+        if not op_path:
+            raise RuntimeError(
+                "radiative_levitation: op_mono_data_path is blank; this test "
+                "was intentionally skipped (:73-74, 83-86)"
+            )
+        fname = pathlib.Path(op_path) / "a06.140"
+        if not fname.exists():
+            raise RuntimeError(
+                f'radiative_levitation: control op_mono_data_path = "{op_path}"'
+                f': the file "{fname}" does not exist, so skip this test; '
+                "this test was intentionally skipped (:75-86)"
+            )
+
+    def set_op_mono_factors(self, state: dict[str, Any]) -> list[float]:
+        """Return `s% op_mono_factors(1:species)` (`:39-59`), installed by
+        `extras_controls` when `x_ctrl(1) > 0` (`:89`); otherwise upstream's
+        default sets every factor to 1 (`star/private/net.f90:779-787`).
+        """
+        if float(state["x_ctrl"][0]) <= 0.0:
+            return [1.0] * int(state["species"])
+        return compute_op_mono_factors(state)
 
     def extras_after_evolve(self, state: dict[str, Any]) -> None:
         r"""Verify convective zone and $^{56}\mathrm{Fe}$/$^{58}\mathrm{Ni}$

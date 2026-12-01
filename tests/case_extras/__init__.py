@@ -155,7 +155,9 @@ STOCK_EXTRAS_DIGESTS: frozenset[str] = frozenset(
 #   and its `dlnkap_dlnd`/`dlnkap_dlnT` profile columns (`:164-189`) read
 #   `opacity`, `d_opacity_dlnd` and `d_opacity_dlnt`; the `'mombarg'` opacity
 #   it exercises is ported (`#286`). `RadiativeLevitationStarExtras` stays
-#   unserved (`set_op_mono_factors` at `:89`, `#286` track B).
+#   unserved: its `set_op_mono_factors` (`:39-59, 89`) now runs through the
+#   engine hook, but the case needs the OP mono radiative accelerations
+#   (`calc_g_rad_hu`, `#286` package P4) before it can run.
 #   `OtherPhysicsHooksStarExtras` is adapter-served: `other_kap_get` (`:63`)
 #   and `other_screening` (`:72`) run through the engine hooks; the EOS,
 #   rate, gap and pressure hooks of `:65-81` are declared inert (its class

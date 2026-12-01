@@ -414,8 +414,18 @@ def test_diffusion_smoothness_and_radiative_levitation() -> None:
     ) == [1.0, 1.75, 1.0]
     lev = star_rot_mix_checks.RadiativeLevitationStarExtras()
     lev.extras_controls({"x_ctrl": [0.0]})
-    with pytest.raises(NotImplementedError, match="#161"):
+    with pytest.raises(RuntimeError, match="intentionally skipped"):
         lev.extras_controls({"x_ctrl": [1.0], "op_mono_data_path": ""})
+    with pytest.raises(RuntimeError, match=r"a06\.140"):
+        lev.extras_controls(
+            {"x_ctrl": [1.0], "op_mono_data_path": "/nonexistent/op_mono"}
+        )
+    assert lev.set_op_mono_factors(
+        {"species": 3, "net_iso_fe56": 2, "x_ctrl": [1.75]}
+    ) == [1.0, 1.75, 1.0]
+    assert lev.set_op_mono_factors(
+        {"species": 2, "net_iso_fe56": 0, "x_ctrl": [0.0]}
+    ) == [1.0, 1.0]
     lev.extras_after_evolve(
         {
             "x_ctrl": [1.0],

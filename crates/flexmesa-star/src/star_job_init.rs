@@ -537,6 +537,9 @@ fn carry_extras_hooks(
     if src.other_kap_get.is_some() {
         aux.other_kap_get.clone_from(&src.other_kap_get);
     }
+    if src.set_op_mono_factors.is_some() {
+        aux.set_op_mono_factors.clone_from(&src.set_op_mono_factors);
+    }
     if src.other_mesh_functions.is_some() {
         aux.other_mesh_functions
             .clone_from(&src.other_mesh_functions);

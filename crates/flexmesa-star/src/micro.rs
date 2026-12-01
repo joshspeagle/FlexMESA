@@ -1877,6 +1877,16 @@ pub(crate) fn eval_kap_for_range(
     k_lo: usize,
     k_hi: usize,
 ) -> Result<(), StarError> {
+    // `s% op_mono_factors` (`star/private/net.f90:676-683`), which the
+    // `'hu'` OP mono opacity reads (`star/private/kap_support.f90:320-322`).
+    let op_mono_factors = if model.controls.op_mono.op_mono_method
+        == crate::controls_op_mono::OpMonoMethod::Hu
+        && crate::op_mono::op_mono_may_be_active(&model.controls.op_mono)
+    {
+        crate::other_micro_hooks::op_mono_factors(model)?
+    } else {
+        Vec::new()
+    };
     // `star/private/kap_support.f90:481-487`: `other_kap_get` replaces
     // `kap_get` when `use_other_kap` is set.
     let other_kap = if model.controls.use_other_kap {
@@ -1948,6 +1958,13 @@ pub(crate) fn eval_kap_for_range(
     // be reached, so runs without it neither pay for it nor fail on it.
     let op_mono_species = if crate::op_mono::op_mono_may_be_active(op_mono) {
         crate::op_mono::species_names_and_weights(chem_id)?
+    } else {
+        Vec::new()
+    };
+    // `(chem_isos% Z, chem_isos% Z_plus_N)` per species for `'hu'`
+    // (`kap/public/kap_lib.f90:641-663`).
+    let op_mono_z_a = if crate::op_mono::op_mono_may_be_active(op_mono) {
+        crate::op_mono::species_z_and_a(chem_id)?
     } else {
         Vec::new()
     };
@@ -2034,6 +2051,9 @@ pub(crate) fn eval_kap_for_range(
                     zbar: zbar_k,
                     xa: xa_k,
                     species: &op_mono_species,
+                    z_and_a: &op_mono_z_a,
+                    factors: &op_mono_factors,
+                    use_other_kap: model.controls.use_other_kap,
                 },
             )?
         };

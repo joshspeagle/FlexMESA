@@ -172,6 +172,9 @@ fn get_kap_mombarg_matches_mesa_26_4_1_bit_for_bit() {
                     zbar: *zbar,
                     xa,
                     species: &species,
+                    z_and_a: &[],
+                    factors: &[],
+                    use_other_kap: false,
                 };
                 let out = get_kap_op_mono(&controls, &kap_cfg, &cell);
                 let (kind, expected): (&str, Option<[f64; 3]>) = match out {

@@ -816,6 +816,13 @@ kind = "oracle"
 provenance = "mesa-module-hex-v1.tar.zst bundle (MESA 26.4.1 kap IEEE-754 hex outputs)"
 
 [[tests]]
+path = "crates/flexmesa-kap/tests/op_mono_hu_kap_286_test.rs"
+language = "rust"
+module = "kap"
+kind = "oracle"
+provenance = "MESA 26.4.1 kap/public/kap_lib.f90 get_op_mono_args, op_mono_get_kap and kap_get_op_mono (kap/private/op_eval.f90 eval_op_ev, op_ev.f90, op_common.f, op_load.f) via the committed Fortran driver in benchmarks/fortran_mesa/op_mono_hu_kap (2,193 calls, 0 ULP; needs the op_mono_op4stars bundle, #286)"
+
+[[tests]]
 path = "crates/flexmesa-kap/tests/op_mono_master_grid_286_test.rs"
 language = "rust"
 module = "kap"
@@ -1608,6 +1615,13 @@ language = "rust"
 module = "star"
 kind = "oracle"
 provenance = "MESA 26.4.1 star/private/kap_support.f90 fraction_of_op_mono and get_kap ('mombarg' branch and blend) via the committed Fortran driver in benchmarks/fortran_mesa/op_mono_mombarg_kap (2,917 calls identical; needs the op_mono_master_grid bundle, #286)"
+
+[[tests]]
+path = "crates/flexmesa-star/tests/op_mono_hu_get_kap_286_test.rs"
+language = "rust"
+module = "star"
+kind = "oracle"
+provenance = "MESA 26.4.1 star/private/kap_support.f90 frac_op_mono and get_kap ('hu' branch, ierr fallback and blend) via the committed Fortran driver in benchmarks/fortran_mesa/op_mono_hu_kap (2,193 calls identical; needs the op_mono_op4stars bundle, #286)"
 
 [[tests]]
 path = "crates/flexmesa-star/tests/other_alpha_mlt_231_test.rs"

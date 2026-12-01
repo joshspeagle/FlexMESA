@@ -197,3 +197,118 @@ impl std::fmt::Debug for OtherKapGetHandle {
         f.write_str("OtherKapGetHandle(..)")
     }
 }
+
+/// What a `set_op_mono_factors` routine sees: the species of the net and the
+/// star's `x_ctrl` (`star/private/net.f90:676-683`; the test-suite routine
+/// reads `s% net_iso` and `s% x_ctrl`).
+#[derive(Debug, Clone, Copy)]
+pub struct SetOpMonoFactorsArgs<'a> {
+    /// `chem_id(1:species)`, MESA nuclide ids.
+    pub chem_id: &'a [usize],
+    /// `chem_isos% name` of each species.
+    pub names: &'a [&'a str],
+    /// `x_ctrl(1:)`.
+    pub x_ctrl: &'a [f64],
+}
+
+/// User-defined routine filling `s% op_mono_factors(1:species)`, the
+/// per-species scale factors of the OP monochromatic cross sections
+/// (`s% set_op_mono_factors`, called from `set_net`,
+/// `star/private/net.f90:676-683`). The default,
+/// `default_set_op_mono_factors` (`:779-787`), sets every factor to 1.
+pub trait SetOpMonoFactorsHook: Send + Sync {
+    /// Returns `op_mono_factors(1:species)`.
+    ///
+    /// # Errors
+    /// A non-zero upstream `ierr` ("set_net failed in
+    /// s% set_op_mono_factors", `net.f90:680-683`).
+    fn set_op_mono_factors(
+        &self,
+        args: &SetOpMonoFactorsArgs<'_>,
+    ) -> Result<Vec<f64>, StarError>;
+}
+
+/// Cloneable handle on an installed `set_op_mono_factors` routine.
+#[derive(Clone)]
+pub struct SetOpMonoFactorsHandle(pub Arc<dyn SetOpMonoFactorsHook>);
+
+impl SetOpMonoFactorsHandle {
+    /// Wraps a [`SetOpMonoFactorsHook`] implementation in a handle.
+    #[must_use]
+    pub fn new(hook: impl SetOpMonoFactorsHook + 'static) -> Self {
+        Self(Arc::new(hook))
+    }
+}
+
+impl std::fmt::Debug for SetOpMonoFactorsHandle {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("SetOpMonoFactorsHandle(..)")
+    }
+}
+
+/// `s% op_mono_factors` for the net they were set for.
+#[derive(Debug, Clone, PartialEq)]
+pub struct OpMonoFactors {
+    /// `chem_id` of the net at the time.
+    pub chem_id: Vec<usize>,
+    /// `op_mono_factors(1:species)`.
+    pub factors: Vec<f64>,
+}
+
+/// `s% op_mono_factors(1:species)` for the current net
+/// (`star/private/net.f90:676-683`).
+///
+/// Upstream fills them in `set_net`, every time a net is set, through
+/// `s% set_op_mono_factors` (the installed routine, or
+/// `default_set_op_mono_factors`, `:779-787`, which sets them all to 1).
+/// They are read only by the OP mono opacity and radiative accelerations, so
+/// FlexMESA fills them on the first such use after the net changes: the
+/// routine sees the same net and controls as at `set_net`, so the values are
+/// the same.
+///
+/// # Errors
+/// [`StarError::InvalidInput`] when the installed routine fails or returns a
+/// vector of the wrong length.
+pub fn op_mono_factors(model: &mut StarModel) -> Result<Vec<f64>, StarError> {
+    if let Some(f) = &model.aux.op_mono_factors {
+        if f.chem_id == model.chem_id {
+            return Ok(f.factors.clone());
+        }
+    }
+    let species = model.chem_id.len();
+    let factors = if let Some(hook) = model.aux.set_op_mono_factors.clone() {
+        let catalog = flexmesa_chem::NuclideCatalog::builtin_ref();
+        let names: Vec<&str> = model
+            .chem_id
+            .iter()
+            .map(|&c| catalog.get_by_id(c).map_or("", |e| e.name.as_str()))
+            .collect();
+        let args = SetOpMonoFactorsArgs {
+            chem_id: &model.chem_id,
+            names: &names,
+            x_ctrl: &model.controls.x_ctrl,
+        };
+        let f = hook.0.set_op_mono_factors(&args).map_err(|e| {
+            StarError::InvalidInput(format!(
+                "set_net failed in s% set_op_mono_factors \
+                 (star/private/net.f90:679-683): {e}"
+            ))
+        })?;
+        if f.len() != species {
+            return Err(StarError::InvalidInput(format!(
+                "set_op_mono_factors returned {} factors for {species} species \
+                 (s% op_mono_factors(s% species), star/private/net.f90:677)",
+                f.len()
+            )));
+        }
+        f
+    } else {
+        // `default_set_op_mono_factors` (`net.f90:786`).
+        vec![1.0; species]
+    };
+    model.aux.op_mono_factors = Some(OpMonoFactors {
+        chem_id: model.chem_id.clone(),
+        factors: factors.clone(),
+    });
+    Ok(factors)
+}

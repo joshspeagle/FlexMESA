@@ -33,7 +33,7 @@ use flexmesa_star::overshoot::{
     OverBdyAnchorCache, eval_conv_bdy_hp, eval_over_bdy_params,
 };
 use flexmesa_star::other_micro_hooks::{
-    OtherKapGetHandle, OtherScreeningHandle,
+    OtherKapGetHandle, OtherScreeningHandle, SetOpMonoFactorsHandle,
 };
 use flexmesa_star::remove_surface_cut::remove_surface_at_cell_k;
 use flexmesa_star::report_utils::surface_avg_x_slot;
@@ -56,7 +56,9 @@ use pyo3::prelude::*;
 use pyo3::types::{PyDict, PyList, PyTuple};
 
 use crate::binary_py::PyBinarySystem;
-use crate::extras_micro_hooks_py::{PyOtherKapGetHook, PyOtherScreeningHook};
+use crate::extras_micro_hooks_py::{
+    PyOtherKapGetHook, PyOtherScreeningHook, PySetOpMonoFactorsHook,
+};
 use crate::star_helpers_py::to_py_err;
 use crate::star_py::PyStarModel;
 
@@ -2661,6 +2663,7 @@ pub struct PyStarExtrasAdapter {
     has_other_alpha_mlt: bool,
     has_other_screening: bool,
     has_other_kap_get: bool,
+    has_set_op_mono_factors: bool,
     has_other_surface_pt: bool,
     has_other_wind: bool,
     has_other_adjust_mdot: bool,
@@ -2702,6 +2705,7 @@ impl PyStarExtrasAdapter {
             has_other_alpha_mlt: b.hasattr("other_alpha_mlt")?,
             has_other_screening: b.hasattr("other_screening")?,
             has_other_kap_get: b.hasattr("other_kap_get")?,
+            has_set_op_mono_factors: b.hasattr("set_op_mono_factors")?,
             has_other_surface_pt: b.hasattr("other_surface_pt")?,
             has_other_wind: b.hasattr("other_wind")?,
             has_other_adjust_mdot: b.hasattr("other_adjust_mdot")?,
@@ -3529,6 +3533,14 @@ impl StarExtras for PyStarExtrasAdapter {
     fn other_kap_get_handle(&self) -> Option<OtherKapGetHandle> {
         self.has_other_kap_get.then(|| {
             OtherKapGetHandle::new(PyOtherKapGetHook {
+                py_obj: Arc::clone(&self.py_obj),
+            })
+        })
+    }
+
+    fn set_op_mono_factors_handle(&self) -> Option<SetOpMonoFactorsHandle> {
+        self.has_set_op_mono_factors.then(|| {
+            SetOpMonoFactorsHandle::new(PySetOpMonoFactorsHook {
                 py_obj: Arc::clone(&self.py_obj),
             })
         })

@@ -21,7 +21,7 @@
         "verified_total": 5640,
         "pct_ported": 35.6,
         "pct_verified": 4.7,
-        "rust_lines": 122295,
+        "rust_lines": 123005,
         "python_jax_lines": 4009
       },
       {
@@ -106,7 +106,7 @@
         "verified_total": 0,
         "pct_ported": 0.0,
         "pct_verified": 0.0,
-        "rust_lines": 8240,
+        "rust_lines": 11521,
         "python_jax_lines": 3359
       },
       {
@@ -1079,7 +1079,7 @@
     }
   },
   "skips": {
-    "rust_ignore_count": 16,
+    "rust_ignore_count": 19,
     "rust_ignores": [
       {
         "location": "crates/flexmesa-astero/tests/astero_suite.rs:606",
@@ -1157,9 +1157,24 @@
         "issues": "#286"
       },
       {
+        "location": "crates/flexmesa-kap/tests/op_mono_mombarg_kap_286_test.rs:78",
+        "reason": "#286: needs the op_mono_master_grid bundle (MESA_OP_MONO_MASTER_GRID) and about 4.5 GB",
+        "issues": "#286"
+      },
+      {
+        "location": "crates/flexmesa-kap/tests/op_mono_op4stars_286_test.rs:117",
+        "reason": "#286: needs the on-demand op_mono_op4stars bundle (set MESA_OP_MONO_DATA_PATH)",
+        "issues": "#286"
+      },
+      {
         "location": "crates/flexmesa-star/src/tests.rs:289",
         "reason": "10-yr step on a coarse (d_log10_P = 0.15) pre-MS model ends singular with the upstream pre-MS builder; setup not run in MESA; tracked in #154",
         "issues": "#154"
+      },
+      {
+        "location": "crates/flexmesa-star/tests/op_mono_get_kap_286_test.rs:84",
+        "reason": "#286: needs the op_mono_master_grid bundle (MESA_OP_MONO_MASTER_GRID) and about 4.5 GB",
+        "issues": "#286"
       }
     ],
     "python_xfail_or_skip_count": 24,
@@ -1288,11 +1303,11 @@
     "unlinked_locations": []
   },
   "test_taxonomy": {
-    "total_files": 370,
-    "total_tests": 2365,
+    "total_files": 373,
+    "total_tests": 2369,
     "by_kind": {
       "oracle": {
-        "files": 139
+        "files": 142
       },
       "invariant": {
         "files": 229
@@ -1303,12 +1318,12 @@
     },
     "by_language": {
       "rust": {
-        "files": 254,
-        "tests": 1314
+        "files": 257,
+        "tests": 1317
       },
       "python": {
         "files": 116,
-        "tests": 1051
+        "tests": 1052
       }
     },
     "mislabeled_count": 2,
@@ -1401,11 +1416,11 @@
     "by_module": [
       {
         "module": "star",
-        "oracle_files": 40,
+        "oracle_files": 41,
         "invariant_files": 96,
         "regression_files": 1,
-        "total_files": 137,
-        "total_tests": 840,
+        "total_files": 138,
+        "total_tests": 842,
         "mislabeled_files": 2,
         "mapped_routines": 1197,
         "listed_oracle_routines": 20,
@@ -1449,11 +1464,11 @@
       },
       {
         "module": "kap",
-        "oracle_files": 6,
+        "oracle_files": 8,
         "invariant_files": 2,
         "regression_files": 0,
-        "total_files": 8,
-        "total_tests": 35,
+        "total_files": 10,
+        "total_tests": 37,
         "mislabeled_files": 0,
         "mapped_routines": 91,
         "listed_oracle_routines": 0,

@@ -21,7 +21,7 @@ reason = "Diagnostic run (1 unsupported control ignored) ends on the 3000 s camp
 suite = "star"
 case = "ccsn_IIp"
 issue = "#161"
-reason = "Diagnostic run (1 unsupported control ignored) ends on the 3000 s campaign budget after 1759 history rows (91 retries; runner dependent); MESA takes [34, 42, 284, 529, 8335, 8621] steps; final values out of tolerance: rel_star_age, log_L, log_Teff, log_R, log_center_T, log_center_Rho; track columns out of tolerance: log_L, log_Teff, log_R, log_center_T, log_center_Rho, rel_num_zones (Train 15 campaign; #161)."
+reason = "The baseline row is from the nightly campaign on 21c80a74 (#926), which predates the alpha_RTI port (#946) and the served run_star_extras handler (#948). That strict run passed the step cap (6308 steps against a cap of 6279) in stage 1 of 6, so its history was not compared with the final-stage MESA reference. MESA takes [34, 42, 284, 529, 8335, 8621] steps. No uncapped run with the handler has been compared yet; the row is updated from the next nightly campaign (#161)."
 [[gaps]]
 suite = "star"
 case = "custom_rates"

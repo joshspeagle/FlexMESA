@@ -299,3 +299,33 @@ def test_fortran_sum_accumulates_left_to_right_without_compensation() -> None:
     right from 0; Python's compensated `sum` would give 1.0 here.
     """
     assert star_ccsn_iip.fortran_sum([1.0e16, 1.0, -1.0e16]) == 0.0
+
+
+def test_find_stop_m_part3_reads_xa_edited_by_startup() -> None:
+    """`find_inlist_part3_stop_m` reads `s% xa` after `extras_startup`
+    smoothed it and ran `set_nico_mass` (`run_star_extras.f90:453-479,
+    506-518, 603-611`): the first cell with `he4 > h1` comes from the edited
+    abundances, not the snapshot's.
+    """
+    msun = constants.MSUN
+    x_ctrl = [0.0] * 100
+    state = _step_state(
+        x_ctrl=x_ctrl,
+        x_integer_ctrl=[3] + [0] * 99,
+        nz=3,
+        m=[10.0 * msun, 8.0 * msun, 6.0 * msun],
+        m_center=1.0 * msun,
+        star_mass=10.0,
+        shock_mass=2.0,
+        # Snapshot: he4 > h1 first at cell 3.
+        xa_h1=[0.7, 0.6, 0.1],
+        xa_he4=[0.3, 0.4, 0.9],
+        net_iso={"h1": 1, "he4": 2},
+    )
+    extras = star_ccsn_iip.CcsnIIpStarExtras()
+    _, stop_snapshot = extras.find_stop_m(state)
+    assert stop_snapshot == 0.95 * (6.0 * msun) / msun + 0.05 * (10.0 - 0.1)
+    # Edited: he4 > h1 first at cell 2.
+    xa = [[0.7, 0.4, 0.1], [0.3, 0.6, 0.9]]
+    _, stop_edited = extras.find_stop_m(state, xa)
+    assert stop_edited == 0.95 * (8.0 * msun) / msun + 0.05 * (10.0 - 0.1)

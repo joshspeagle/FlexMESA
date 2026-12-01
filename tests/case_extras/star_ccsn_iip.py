@@ -463,10 +463,34 @@ class CcsnIIpStarExtras:
             return 0.0
         return (msum / constants.MSUN) / (float(state["dt"]) / constants.SECYER)
 
-    def find_stop_m(self, state: dict[str, Any]) -> tuple[float, float]:
+    def find_stop_m(
+        self,
+        state: dict[str, Any],
+        xa: list[list[float]] | None = None,
+    ) -> tuple[float, float]:
         r"""Compute `(start_m, stop_m)` in $M_\odot$ for shock parts `1..5`
         (`:484-614`).
+
+        The `find_inlist_partN_stop_m` searches read `s% xa` after
+        `extras_startup` has smoothed it and run `set_nico_mass` (`:453-479`),
+        so `xa`, species-major `(species, nz)`, is that edited abundance when
+        the startup changed it; `None` reads the snapshot's.
         """
+
+        def xa_row(name: str) -> Any:
+            # `s% xa(net_iso(i<name>), :)` (`:406-408`).
+            if xa is None:
+                return state[f"xa_{name}"]
+            net_iso = state["net_iso"]
+            if isinstance(net_iso, dict):
+                slot = int(net_iso.get(name, 0))
+            else:
+                chem_id = chem_catalog.get_nuclide_index(name)
+                slot = int(net_iso[chem_id - 1])
+            if slot <= 0:
+                raise KeyError(f"ccsn_IIp: find_stop_m: {name} not in net")
+            return xa[slot - 1]
+
         nz = int(state["nz"])
         msun = constants.MSUN
         m_center = float(state["m_center"])
@@ -490,8 +514,8 @@ class CcsnIIpStarExtras:
         if force_stop > 0.0:
             stop_m = force_stop
         elif part == 1:
-            xa_o16 = state["xa_o16"]
-            xa_he4 = state["xa_he4"]
+            xa_o16 = xa_row("o16")
+            xa_he4 = xa_row("he4")
             for k in range(nz):
                 if float(xa_o16[k]) > float(xa_he4[k]):
                     m_k = float(m_arr[k])
@@ -508,9 +532,9 @@ class CcsnIIpStarExtras:
                     raise RuntimeError("failed to find stop_m")
                 stop_m = default_stop
         elif part == 2:
-            xa_h1 = state["xa_h1"]
-            xa_he4 = state["xa_he4"]
-            xa_o16 = state["xa_o16"]
+            xa_h1 = xa_row("h1")
+            xa_he4 = xa_row("he4")
+            xa_o16 = xa_row("o16")
             k1 = -1
             for k in range(nz):
                 if float(xa_he4[k]) > float(xa_h1[k]):
@@ -530,8 +554,8 @@ class CcsnIIpStarExtras:
                     raise RuntimeError("failed to find stop_m")
                 stop_m = default_stop
         elif part == 3:
-            xa_h1 = state["xa_h1"]
-            xa_he4 = state["xa_he4"]
+            xa_h1 = xa_row("h1")
+            xa_he4 = xa_row("he4")
             for k in range(nz):
                 if float(xa_he4[k]) > float(xa_h1[k]):
                     stop_m = 0.95 * float(m_arr[k]) / msun + 0.05 * (
@@ -704,7 +728,7 @@ class CcsnIIpStarExtras:
             # (`:481-482`).
             updates["cumulative_energy_error"] = 0.0
 
-        self.start_m, self.stop_m = self.find_stop_m(state)
+        self.start_m, self.stop_m = self.find_stop_m(state, xa)
         if self.stop_m > 0.0:
             # `s% x_ctrl(X_STOP_M) = stop_m` (`:537-538`).
             new_x_ctrl = [float(v) for v in x_ctrl]
@@ -758,7 +782,8 @@ class CcsnIIpStarExtras:
         enable_magnetar(state)
         if age_days >= float(x_ctrl[31]):
             # `adjust_delta_lgL` (`:903-905, 941-946`): with the default
-            # `x_ctrl(32) = 0` this runs every step.
+            # `x_ctrl(32) = 0` this runs every step, zeroing the inlists'
+            # `delta_lgL` limits, as upstream does (deferred #949).
             updates["delta_lgl_limit"] = float(x_ctrl[32])
             updates["delta_lgl_hard_limit"] = float(x_ctrl[33])
         if bool(state["x_logical_ctrl"][0]) and float(state["dt"]) > 0.0:
@@ -793,16 +818,25 @@ class CcsnIIpStarExtras:
                 )
                 result = ("terminate", {"xa": zone_major_xa(xa)})
         # `write_stella_data` at `save_stella_data_for_model_number` in part 5
-        # (`:978-982`) only writes STELLA input files
+        # (`:978-982`) writes STELLA input files
         # (`star/test_suite/ccsn_IIp/src/stella/stella.inc:44-646`, `#172`);
-        # it is not run.
+        # it is not run, and with it go its `stop 'write_stella_files'`
+        # checks (see `extras_after_evolve`).
         return result
 
     def extras_after_evolve(self, state: dict[str, Any]) -> None:
-        """Run part-4 `check_rti` (`:738-792`). The part-5
-        `write_stella_data` (`:748-752`) only writes STELLA input files
-        (`star/test_suite/ccsn_IIp/src/stella/stella.inc:44-646`, `#172`) and
-        is not run.
+        """Run part-4 `check_rti` (`:738-792`).
+
+        The part-5 `write_stella_data` (`:748-752`), reached at termination
+        because `save_stella_data_when_terminate` is set, writes STELLA input
+        files (`star/test_suite/ccsn_IIp/src/stella/stella.inc:44-646`,
+        `#172`) and is not run. Skipping it also skips the checks inside it
+        that end the process with `stop 'write_stella_files'`: a raw `xsum`
+        outside `[0.9, 1.1]` or bad (`stella.inc:406-409, 513-516`), a
+        renormalized `xsum` outside `[0.9999, 1.0001]` (`:434-437, 541-544`),
+        a bad running `co56 + ni56` total (`:440-444`), an `o16` fraction
+        outside `[0, 10]` (`:453-456`), and an `interpolate_vector` failure
+        (`:640-642`). A run that would stop there upstream ends normally here.
         """
         part = int(state["x_integer_ctrl"][0])
         if part == 4 and bool(state["rti_flag"]):

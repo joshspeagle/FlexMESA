@@ -1708,6 +1708,9 @@ pub(crate) fn apply_star_updates(
             // routine (`ccsn_IIp`'s `set_nico_mass` and
             // `smooth_xa_by_boxcar_mass`); `do_boxcar_mixing` sets
             // `need_to_setvars` (`star/private/star_utils.f90:2025`).
+            // Upstream's `set_nico_mass` alone does not; setting it here for
+            // both is harmless, as `do_step_part1` sets it at the start of
+            // every step anyway (`star/private/evolve.f90:319`).
             "xa" => {
                 let rows: Vec<Vec<f64>> = val.extract()?;
                 let (nz, ns) = (model.nz, model.species);

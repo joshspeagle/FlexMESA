@@ -730,58 +730,58 @@
     "rust": {
       "tool": "cargo llvm-cov",
       "overall": {
-        "lines": 143539,
-        "covered": 110497,
-        "percent": 77.0
+        "lines": 184904,
+        "covered": 153146,
+        "percent": 82.8
       },
       "by_crate": [
         {
           "crate": "flexmesa-adipls",
-          "lines": 6282,
-          "covered": 4993,
-          "percent": 79.5
+          "lines": 6321,
+          "covered": 5084,
+          "percent": 80.4
         },
         {
           "crate": "flexmesa-astero",
-          "lines": 4304,
-          "covered": 1664,
-          "percent": 38.7
+          "lines": 8805,
+          "covered": 6601,
+          "percent": 75.0
         },
         {
           "crate": "flexmesa-atm",
-          "lines": 1792,
-          "covered": 1573,
-          "percent": 87.8
+          "lines": 1814,
+          "covered": 1653,
+          "percent": 91.1
         },
         {
           "crate": "flexmesa-autodiff",
           "lines": 3599,
-          "covered": 1651,
+          "covered": 1652,
           "percent": 45.9
         },
         {
           "crate": "flexmesa-bench",
-          "lines": 3529,
-          "covered": 2367,
-          "percent": 67.1
+          "lines": 3393,
+          "covered": 2232,
+          "percent": 65.8
         },
         {
           "crate": "flexmesa-binary",
-          "lines": 8468,
-          "covered": 5696,
-          "percent": 67.3
+          "lines": 10441,
+          "covered": 8590,
+          "percent": 82.3
         },
         {
           "crate": "flexmesa-chem",
-          "lines": 911,
-          "covered": 671,
-          "percent": 73.7
+          "lines": 1079,
+          "covered": 1046,
+          "percent": 96.9
         },
         {
           "crate": "flexmesa-colors",
-          "lines": 2279,
-          "covered": 1671,
-          "percent": 73.3
+          "lines": 2578,
+          "covered": 2051,
+          "percent": 79.6
         },
         {
           "crate": "flexmesa-const",
@@ -797,93 +797,99 @@
         },
         {
           "crate": "flexmesa-data",
-          "lines": 948,
-          "covered": 666,
-          "percent": 70.3
+          "lines": 1032,
+          "covered": 734,
+          "percent": 71.1
         },
         {
           "crate": "flexmesa-eos",
-          "lines": 10678,
-          "covered": 8815,
-          "percent": 82.6
+          "lines": 10919,
+          "covered": 9553,
+          "percent": 87.5
         },
         {
           "crate": "flexmesa-gyre",
-          "lines": 5939,
-          "covered": 5128,
-          "percent": 86.3
+          "lines": 10385,
+          "covered": 8939,
+          "percent": 86.1
         },
         {
           "crate": "flexmesa-interp1d",
-          "lines": 668,
-          "covered": 565,
-          "percent": 84.6
+          "lines": 645,
+          "covered": 570,
+          "percent": 88.4
         },
         {
           "crate": "flexmesa-interp2d",
-          "lines": 1691,
-          "covered": 1303,
-          "percent": 77.1
+          "lines": 1824,
+          "covered": 1533,
+          "percent": 84.0
         },
         {
           "crate": "flexmesa-ionization",
-          "lines": 2072,
-          "covered": 1788,
-          "percent": 86.3
+          "lines": 1991,
+          "covered": 1835,
+          "percent": 92.2
         },
         {
           "crate": "flexmesa-kap",
-          "lines": 4998,
-          "covered": 3864,
-          "percent": 77.3
+          "lines": 4981,
+          "covered": 3918,
+          "percent": 78.7
         },
         {
           "crate": "flexmesa-math",
-          "lines": 1070,
-          "covered": 926,
-          "percent": 86.5
+          "lines": 1537,
+          "covered": 1377,
+          "percent": 89.6
         },
         {
           "crate": "flexmesa-mtx",
-          "lines": 2763,
-          "covered": 2434,
-          "percent": 88.1
+          "lines": 11813,
+          "covered": 9822,
+          "percent": 83.1
         },
         {
           "crate": "flexmesa-net",
-          "lines": 8085,
-          "covered": 7284,
-          "percent": 90.1
+          "lines": 9681,
+          "covered": 9180,
+          "percent": 94.8
         },
         {
           "crate": "flexmesa-neu",
-          "lines": 1020,
-          "covered": 989,
-          "percent": 97.0
+          "lines": 1034,
+          "covered": 1000,
+          "percent": 96.7
         },
         {
           "crate": "flexmesa-num",
-          "lines": 2991,
-          "covered": 2603,
-          "percent": 87.0
+          "lines": 4822,
+          "covered": 4313,
+          "percent": 89.4
         },
         {
           "crate": "flexmesa-rates",
-          "lines": 2752,
-          "covered": 2480,
-          "percent": 90.1
+          "lines": 4448,
+          "covered": 3992,
+          "percent": 89.7
+        },
+        {
+          "crate": "flexmesa-replay",
+          "lines": 1331,
+          "covered": 975,
+          "percent": 73.3
         },
         {
           "crate": "flexmesa-schema",
           "lines": 790,
-          "covered": 660,
-          "percent": 83.5
+          "covered": 659,
+          "percent": 83.4
         },
         {
           "crate": "flexmesa-star",
-          "lines": 62817,
-          "covered": 48239,
-          "percent": 76.8
+          "lines": 76202,
+          "covered": 62916,
+          "percent": 82.6
         },
         {
           "crate": "flexmesa-testing",
@@ -893,24 +899,24 @@
         },
         {
           "crate": "flexmesa-turb",
-          "lines": 1400,
-          "covered": 1225,
-          "percent": 87.5
+          "lines": 1666,
+          "covered": 1576,
+          "percent": 94.6
         },
         {
           "crate": "flexmesa-utils",
-          "lines": 1347,
-          "covered": 951,
-          "percent": 70.6
+          "lines": 1427,
+          "covered": 1054,
+          "percent": 73.9
         }
       ]
     },
     "python": {
       "tool": "pytest --cov",
       "overall": {
-        "statements": 27031,
-        "covered": 23723,
-        "percent": 87.8
+        "statements": 32140,
+        "covered": 28364,
+        "percent": 88.3
       },
       "by_subpackage": [
         {
@@ -939,8 +945,8 @@
         },
         {
           "subpackage": "flexmesa.bench",
-          "statements": 1388,
-          "covered": 1383,
+          "statements": 1354,
+          "covered": 1349,
           "percent": 99.6
         },
         {
@@ -957,9 +963,9 @@
         },
         {
           "subpackage": "flexmesa.colors",
-          "statements": 445,
-          "covered": 367,
-          "percent": 82.5
+          "statements": 450,
+          "covered": 372,
+          "percent": 82.7
         },
         {
           "subpackage": "flexmesa.constants",
@@ -969,9 +975,9 @@
         },
         {
           "subpackage": "flexmesa.data",
-          "statements": 698,
-          "covered": 573,
-          "percent": 82.1
+          "statements": 725,
+          "covered": 602,
+          "percent": 83.0
         },
         {
           "subpackage": "flexmesa.eos",
@@ -1011,9 +1017,9 @@
         },
         {
           "subpackage": "flexmesa.mtx",
-          "statements": 610,
-          "covered": 517,
-          "percent": 84.8
+          "statements": 640,
+          "covered": 532,
+          "percent": 83.1
         },
         {
           "subpackage": "flexmesa.net",
@@ -1029,15 +1035,15 @@
         },
         {
           "subpackage": "flexmesa.num",
-          "statements": 1596,
-          "covered": 1401,
-          "percent": 87.8
+          "statements": 1699,
+          "covered": 1503,
+          "percent": 88.5
         },
         {
           "subpackage": "flexmesa.plotting",
-          "statements": 4235,
-          "covered": 3709,
-          "percent": 87.6
+          "statements": 4386,
+          "covered": 3919,
+          "percent": 89.4
         },
         {
           "subpackage": "flexmesa.rates",
@@ -1053,15 +1059,15 @@
         },
         {
           "subpackage": "flexmesa.star",
-          "statements": 1305,
-          "covered": 1262,
-          "percent": 96.7
+          "statements": 1314,
+          "covered": 1168,
+          "percent": 88.9
         },
         {
           "subpackage": "flexmesa.testing",
-          "statements": 4934,
-          "covered": 4009,
-          "percent": 81.3
+          "statements": 9748,
+          "covered": 8414,
+          "percent": 86.3
         },
         {
           "subpackage": "flexmesa.turb",
@@ -1071,9 +1077,9 @@
         },
         {
           "subpackage": "flexmesa.utils",
-          "statements": 86,
-          "covered": 80,
-          "percent": 93.0
+          "statements": 90,
+          "covered": 83,
+          "percent": 92.2
         }
       ]
     }

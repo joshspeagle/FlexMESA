@@ -1514,6 +1514,14 @@
       "kind": "upstream-bug",
       "parity_pending": false,
       "needs_confirmation": true
+    },
+    {
+      "number": 953,
+      "title": "[Deferred bug] ppisn `my_other_kap_get` returns without setting `kap_fracs` on its surface escape path",
+      "state": "open",
+      "kind": "upstream-bug",
+      "parity_pending": false,
+      "needs_confirmation": true
     }
   ]
 }

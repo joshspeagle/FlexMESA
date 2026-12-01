@@ -3257,6 +3257,14 @@
         "kind": "upstream-bug",
         "parity_pending": false,
         "needs_confirmation": true
+      },
+      {
+        "number": 953,
+        "title": "[Deferred bug] ppisn `my_other_kap_get` returns without setting `kap_fracs` on its surface escape path",
+        "state": "open",
+        "kind": "upstream-bug",
+        "parity_pending": false,
+        "needs_confirmation": true
       }
     ]
   },
@@ -5626,6 +5634,19 @@
       "closed_140": "36",
       "total_140": "69",
       "deferred_169": "138"
+    },
+    {
+      "date_utc": "2026-12-01",
+      "commit": "c8b6ac4f",
+      "event": "main merge",
+      "engine_ported_pct": "31.1",
+      "all_verified_pct": "1.1",
+      "cases_passing": "96",
+      "rust_cov_pct": "82.8",
+      "python_cov_pct": "88.3",
+      "closed_140": "36",
+      "total_140": "69",
+      "deferred_169": "139"
     }
   ]
 }

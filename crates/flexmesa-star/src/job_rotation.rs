@@ -160,6 +160,21 @@ fn set_rotation_flag_on(model: &mut StarModel) {
     if model.controls.rotation_flag {
         return;
     }
+    set_flags_rotation_flag_on(model);
+    // `if (rotation_flag .and. .not. previous_rotation_flag) call
+    // set_rotation_info(s, .false., ierr)` (`star_lib.f90:911-913`).
+    crate::hydro_rotation::set_rotation_info(model, false);
+}
+
+/// `set_rotation_flag(id, .true., ierr)` (`star/private/set_flags.f90:748-804`)
+/// alone, without the `set_rotation_info` that `star_set_rotation_flag`
+/// adds: switches rotation on with zero `omega`, `j_rot` and `am_nu_rot`.
+/// The notes on [`set_rotation_flag_on`] about unported and unstored arrays
+/// apply.
+pub(crate) fn set_flags_rotation_flag_on(model: &mut StarModel) {
+    if model.controls.rotation_flag {
+        return;
+    }
     let nz = model.nz;
     model.controls.rotation_flag = true;
     model.omega.resize(nz, 0.0);
@@ -167,9 +182,6 @@ fn set_rotation_flag_on(model: &mut StarModel) {
     model.j_rot.resize(nz, 0.0);
     model.j_rot.fill(0.0);
     model.aux.am_nu_rot.fill(0.0);
-    // `if (rotation_flag .and. .not. previous_rotation_flag) call
-    // set_rotation_info(s, .false., ierr)` (`star_lib.f90:911-913`).
-    crate::hydro_rotation::set_rotation_info(model, false);
 }
 
 /// `do_rotation_near_zams` (`star/job/run_star_support.f90:994-1067`): the

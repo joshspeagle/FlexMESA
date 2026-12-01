@@ -508,6 +508,12 @@ impl InlistBundle {
             num_timescales_for_relax_entropy,
         ]);
         sj.try_usize_into("star_job", &mut j.max_steps_to_relax_entropy, "max_steps_to_relax_entropy", 0)?;
+        map_f64s!("star_job", sj, j, [
+            timescale_for_relax_angular_momentum, max_dt_for_relax_angular_momentum,
+            num_timescales_for_relax_angular_momentum,
+        ]);
+        sj.try_usize_into("star_job", &mut j.max_steps_to_relax_angular_momentum, "max_steps_to_relax_angular_momentum", 0)?;
+        map_bools!("star_job", sj, j, [relax_angular_momentum_constant_omega_center]);
         map_bools!("star_job", sj, j, [
             set_tau_factor, set_initial_tau_factor, relax_tau_factor, relax_initial_tau_factor,
             relax_core, relax_initial_core, relax_m_center, relax_initial_m_center,

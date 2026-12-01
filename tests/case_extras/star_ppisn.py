@@ -1069,7 +1069,7 @@ class PpisnStarExtras:
             upd2["use_other_wind"] = True
         # `maxval(s% T(1:s% nz)) > 9.8d0` compares a temperature in K with
         # what reads as a log10 threshold, so it is always true for a star;
-        # reproduced as written.
+        # reproduced as written (deferred #952).
         if max(float(t) for t in state["t"][:nz]) > 9.8:
             upd2["delta_lgrho_cntr_hard_limit"] = -1.0
         else:

@@ -303,8 +303,9 @@ def test_fortran_sum_accumulates_left_to_right_without_compensation() -> None:
 
 def test_find_stop_m_part3_reads_xa_edited_by_startup() -> None:
     """`find_inlist_part3_stop_m` reads `s% xa` after `extras_startup`
-    smoothed it and ran `set_nico_mass` (`run_star_extras.f90:453-479,
-    506-518, 603-611`): the first cell with `he4 > h1` comes from the edited
+    smoothed it and ran `set_nico_mass`
+    (`star/test_suite/ccsn_IIp/src/run_star_extras.f90:453-479, 506-518,
+    603-611`): the first cell with `he4 > h1` comes from the edited
     abundances, not the snapshot's.
     """
     msun = constants.MSUN

@@ -831,8 +831,9 @@ class CcsnIIpStarExtras:
         because `save_stella_data_when_terminate` is set, writes STELLA input
         files (`star/test_suite/ccsn_IIp/src/stella/stella.inc:44-646`,
         `#172`) and is not run. Skipping it also skips the checks inside it
-        that end the process with `stop 'write_stella_files'`: a raw `xsum`
-        outside `[0.9, 1.1]` or bad (`stella.inc:406-409, 513-516`), a
+        that end the process with `stop 'write_stella_files'`
+        (`star/test_suite/ccsn_IIp/src/stella/stella.inc`): a raw `xsum`
+        outside `[0.9, 1.1]` or bad (`:406-409, 513-516`), a
         renormalized `xsum` outside `[0.9999, 1.0001]` (`:434-437, 541-544`),
         a bad running `co56 + ni56` total (`:440-444`), an `o16` fraction
         outside `[0, 10]` (`:453-456`), and an `interpolate_vector` failure

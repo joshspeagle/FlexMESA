@@ -799,13 +799,14 @@ def test_ccsn_iip_wind_nico_magnetar_and_rti() -> None:
 
     ccsn.max_mass_h = 5.0 * msun
     # approx21-like layout: neut (chem_id=1) -> slot 1, h1 (ih1=2) -> slot 2.
+    # The snapshot's `xa` is `(nz, species)`.
     h1_val = ccsn.check_rti(
         {
             "nz": 3,
             "species": 2,
             "net_iso": [1, 2, 0],
             "m": [6.0 * msun, 4.0 * msun, 2.0 * msun],
-            "xa": [[0.65, 0.95, 1.0], [0.35, 0.05, 0.0]],
+            "xa": [[0.65, 0.35], [0.95, 0.05], [1.0, 0.0]],
         }
     )
     assert h1_val == pytest.approx(0.35)
@@ -818,7 +819,7 @@ def test_ccsn_iip_wind_nico_magnetar_and_rti() -> None:
                 "species": 2,
                 "net_iso": [0, 1, 2],
                 "m": [6.0 * msun, 4.0 * msun, 2.0 * msun],
-                "xa": [[0.35, 0.05, 0.0], [0.65, 0.95, 1.0]],
+                "xa": [[0.35, 0.65], [0.05, 0.95], [0.0, 1.0]],
             }
         )
 
@@ -829,7 +830,7 @@ def test_ccsn_iip_wind_nico_magnetar_and_rti() -> None:
                 "species": 2,
                 "net_iso": [1, 0, 2],
                 "m": [6.0 * msun, 4.0 * msun, 2.0 * msun],
-                "xa": [[0.65, 0.95, 1.0], [0.35, 0.05, 0.0]],
+                "xa": [[0.65, 0.35], [0.95, 0.05], [1.0, 0.0]],
             }
         )
 

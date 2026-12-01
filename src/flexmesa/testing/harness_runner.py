@@ -1247,6 +1247,9 @@ def _run_traced_case_once(
             step_cap=step_cap,
         )
 
+    # The in-process path does not capture stdout (stdout_text stays None),
+    # so a case declaring an artifact stdout_reference is reported
+    # `missing` here; `harness run` always takes the worker path (#925).
     try:
         rep = run_trace_inprocess(
             suite,

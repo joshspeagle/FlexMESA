@@ -10,6 +10,8 @@ from __future__ import annotations
 
 import dataclasses
 import pathlib
+import subprocess
+import sys
 
 import pytest
 
@@ -398,3 +400,50 @@ def test_harness_artifact_comparison_uses_the_runs_captured_stdout(
         entry, outcome(""), [tmp_path], None
     )
     assert empty is not None and not empty.ok and empty.stdout_checked
+
+
+def test_failed_lina_block_is_skipped_and_counts_as_a_difference(
+    spec: artifact_compare.ArtifactSpec, ref_text: str
+) -> None:
+    """A failed linear analysis in the run is a difference, not unparsable."""
+    stdout = (REPO_ROOT / spec.stdout_reference).read_text(encoding="utf-8")
+    lines = stdout.splitlines(keepends=True)
+    failed = lines[0] + " failed in star_do1_rsp_build\n" + "".join(lines[3:])
+    assert len(artifact_compare.parse_stdout_models(failed)) == 15
+    cmp = artifact_compare.compare_artifact(
+        spec, ref_text, ref_text, reference_stdout=stdout, run_stdout=failed
+    )
+    assert cmp.status == "differs"
+    assert "stdout models 15 vs 16" in cmp.message
+
+
+def test_worker_stdout_is_captured_on_the_outcome(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path
+) -> None:
+    """The worker's standard output reaches ``TraceRunOutcome.stdout_text``.
+
+    The worker command is replaced by one that only prints, so the run
+    itself errors (no result file); the captured text must still come back
+    on the outcome (``#925``).
+    """
+    real_popen = subprocess.Popen
+
+    def fake_popen(cmd: list[str], **kwargs: object) -> object:
+        script = "print(' call star_do1_rsp_build model Teff L 1 2 3')"
+        return real_popen(  # type: ignore[call-overload]
+            [sys.executable, "-c", script], **kwargs
+        )
+
+    monkeypatch.setattr(subprocess, "Popen", fake_popen)
+    case_dir = tmp_path / "case"
+    case_dir.mkdir()
+    out = harness_runner.run_traced_case(
+        "star",
+        case_dir,
+        tmp_path / "LOGS",
+        timeout_sec=60.0,
+        extras_factory="",
+    )
+    assert out.status == "error"
+    assert out.stdout_text is not None
+    assert "call star_do1_rsp_build model Teff L 1 2 3" in out.stdout_text

@@ -285,6 +285,8 @@ def parse_stdout_models(text: str) -> list[StdoutModel]:
 
     Each block is the line ``call star_do1_rsp_build model Teff L <n> <Teff>
     <L>``, a ``P(days) growth`` header, and one line ``<mode> <P> <growth>``.
+    A block followed by ``failed in star_do1_rsp_build`` has no values and
+    is skipped.
 
     Args:
         text: Terminal output (or the extract kept as the reference).
@@ -302,6 +304,12 @@ def parse_stdout_models(text: str) -> list[StdoutModel]:
         m = _STDOUT_MODEL_RE.search(lines[i])
         if m is None:
             i += 1
+            continue
+        if i + 1 < len(lines) and "failed in" in lines[i + 1]:
+            # The case's extras print this instead of the period block when
+            # the linear analysis fails; the model has no values, so the
+            # block count differs from the reference's.
+            i += 2
             continue
         if i + 2 >= len(lines) or "P(days)" not in lines[i + 1]:
             raise ValueError(f"incomplete per-model block at line {i + 1}")

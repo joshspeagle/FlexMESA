@@ -45,7 +45,7 @@ use flexmesa_star::{
     MesaRanmar, OuterBoundKind, RspChemCache, StarControls, StarError,
     StarModel, SurfPt,
     center_avg_x_by_name, center_value, compute_core_masses,
-    compute_power_categories, do_rsp_build_model_with_rng,
+    do_rsp_build_model_with_rng,
     eval_conv_and_mx_summary,
     eval_core_infall_and_rebound_cms, eval_photosphere_info,
     eval_surf_avg_rotation_info, export_gyre, get_or_load_net,
@@ -1002,7 +1002,9 @@ fn set_star_report_scalars(
     let cores = compute_core_masses(model);
     let (fe_core_infall, _, _) =
         eval_core_infall_and_rebound_cms(model, &cores);
-    let powers = compute_power_categories(model);
+    let powers =
+        flexmesa_star::core_boundaries::compute_power_categories_checked(model)
+            .map_err(|e| PyValueError::new_err(e.to_string()))?;
     let phot = eval_photosphere_info(model);
     let mix = eval_conv_and_mx_summary(model);
     let surf_rot = eval_surf_avg_rotation_info(model);
@@ -3985,7 +3987,9 @@ fn set_binary_star_scalars(
     prefix: &str,
     star: &StarModel,
 ) -> PyResult<()> {
-    let powers = compute_power_categories(star);
+    let powers =
+        flexmesa_star::core_boundaries::compute_power_categories_checked(star)
+            .map_err(|e| PyValueError::new_err(e.to_string()))?;
     let cores = compute_core_masses(star);
     d.set_item(format!("{prefix}_star_age"), star.star_age)?;
     d.set_item(

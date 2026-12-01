@@ -792,7 +792,11 @@ class PpisnStarExtras:
         n = self.ix_num_relaxations
         sv = self._step
         ops = self._before_struct_burn_mix_ops(state)
-        # `max_years_for_timestep` is read after `star_read_controls`.
+        # Upstream reads `max_years_for_timestep` after the hook's own
+        # `star_read_controls('inlist_hydro_off')` (`:1052-1060`); this
+        # snapshot is taken after the first read of the same file, before
+        # the hook's. Both reads leave the same namelist state and the hook
+        # does not set `max_years_for_timestep`, so the value is the same.
         sv["max_years_for_timestep"] = float(state["max_years_for_timestep"])
         ops += [
             _upd(
@@ -894,8 +898,10 @@ class PpisnStarExtras:
                 {"op": "set_v_flag", "value": False},
                 {"op": "set_u_flag", "value": True},
                 # `s% xh(s% i_u,:) = 0`, `s% xh_old(s% i_u,:) = 0` and
-                # `s% generations = 1` (`:1167-1169`); `set_u_flag` has
-                # already zeroed the old cell velocities.
+                # `s% generations = 1` (`:1167-1169`). The `xh_old` write is
+                # not reproduced: `new_generation` copies `xh` to `xh_old`
+                # in the coming step's `prepare_for_new_step`
+                # (`star/private/evolve.f90:1895`) before the step reads it.
                 _upd(xh_u=[0.0] * int(state["nz"]), generations=1),
             ]
             self.lx_hydro_on = True
@@ -1096,6 +1102,11 @@ class PpisnStarExtras:
         sc = call.surface
         if sc is not None and bool(sc["u_flag"]):
             if int(sc["solver_iter"]) > 0:
+                if sc["r_start_1"] is None or sc["xh_start_u_1"] is None:
+                    raise ValueError(
+                        "ppisn other_kap_get: solver_iter > 0 but the star "
+                        "has no start-of-step state (r_start, xh_start)"
+                    )
                 velocity = float(sc["xh_start_u_1"])
                 radius = float(sc["r_start_1"])
             else:
@@ -1105,6 +1116,8 @@ class PpisnStarExtras:
                 2 * float(sc["cgrav_1"]) * float(sc["m_1"]) / radius
             ):
                 kap = 0.2 * (1 + float(sc["x_1"]))
+                # Upstream leaves `kap_fracs` unset here; the reference
+                # build's caller local holds a NaN (#953).
                 return (
                     [math.nan] * 4,
                     kap,

@@ -62,7 +62,12 @@ pub(crate) enum StarOp {
     WriteProfile(String),
     /// `star_write_model(id, filename, ierr)`.
     WriteModel(String),
-    /// `star_set_power_info(s)`.
+    /// `star_set_power_info(s)`: stores `power_nuc_burn`, `power_h_burn`,
+    /// `power_he_burn`, `power_z_burn` and `power_photo`, the values
+    /// `new_generation` copies to their `_old` (`evolve_support.f90:95-99`).
+    /// The other values upstream stores (`L_by_category`, the neutrino
+    /// powers, `L_nuc_burn_total`, `center_eps_burn`; `report.f90:54-133`)
+    /// are recomputed from the zone arrays wherever they are read.
     SetPowerInfo,
     /// `star_relax_uniform_omega(id, kind_of_relax, target_value,
     /// num_steps_to_relax_rotation, relax_omega_max_yrs_dt, ierr)`.
@@ -367,7 +372,8 @@ impl OpsRun<'_> {
     fn resolve(&self, model: &StarModel, f: &str) -> std::path::PathBuf {
         let p = Path::new(f);
         let log_dir = Path::new(&model.controls.output.log_directory);
-        if let (Some(logs), Ok(rest)) = (self.logs_dir, p.strip_prefix(log_dir)) {
+        if let (Some(logs), Ok(rest)) = (self.logs_dir, p.strip_prefix(log_dir))
+        {
             return logs.join(rest);
         }
         self.case_dir.join(p)
@@ -443,7 +449,8 @@ pub(crate) fn run_star_ops(
                 }
             }
             StarOp::SetPowerInfo => {
-                flexmesa_star::core_boundaries::set_power_info(model);
+                flexmesa_star::core_boundaries::set_power_info_checked(model)
+                    .map_err(ctx)?;
             }
             StarOp::RelaxUniformOmega {
                 kind_of_relax,

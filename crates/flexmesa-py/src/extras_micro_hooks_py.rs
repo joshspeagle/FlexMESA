@@ -125,8 +125,7 @@ pub(crate) struct PyKapGetCall {
 /// Star values at cell 1 that an `other_kap_get` hook may read for the
 /// surface cell (`s% u_flag`, `s% solver_iter`, `s% xh(s% i_u, 1)`,
 /// `s% xh_start(s% i_u, 1)`, `s% r(1)`, `s% r_start(1)`, `s% cgrav(1)`,
-/// `s% m(1)`, `s% X(1)`). `s% r_start(1)` is `exp(lnR_start(1))`, as
-/// `set_start_of_step_info` stores it from `r`.
+/// `s% m(1)`, `s% X(1)`).
 #[derive(Clone, Copy)]
 struct SurfaceCellState {
     u_flag: bool,
@@ -134,7 +133,7 @@ struct SurfaceCellState {
     xh_u_1: Option<f64>,
     xh_start_u_1: Option<f64>,
     r_1: f64,
-    r_start_1: f64,
+    r_start_1: Option<f64>,
     cgrav_1: f64,
     m_1: f64,
     x_1: f64,
@@ -154,10 +153,12 @@ impl SurfaceCellState {
             xh_u_1: col(&model.xh),
             xh_start_u_1: col(&model.xh_start),
             r_1: model.r[0],
-            r_start_1: model
-                .ln_r_start
-                .first()
-                .map_or(f64::NAN, |&l| flexmesa_math::exp(l)),
+            // `r_start(1)` is reset at the start of the step
+            // (`star/private/star_utils.f90:1569`) and set to `r(1)` by the
+            // first `set_vars` of the step (`hydro_vars.f90:744`), when `r(1)`
+            // is still `exp(lnR(1))` of the start-of-step `lnR`, so it is
+            // `exp(lnR_start(1))`; `None` before any start of step.
+            r_start_1: model.ln_r_start.first().map(|&l| flexmesa_math::exp(l)),
             cgrav_1: model.cgrav[0],
             m_1: model.m[0],
             x_1: model.xh_mass[0],

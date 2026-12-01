@@ -520,6 +520,124 @@ fn stepdump_line(
     );
 }
 
+/// Writes the MESA overlay's `XTRA JAC_L`/`JAC_D`/`JAC_U` records
+/// (`benchmarks/fortran_mesa/stepdumps/xtra_patch.py`): the Jacobian blocks
+/// as they go to the linear solve, at the 1-based zones listed in
+/// `FLEXMESA_STEPDUMP_XTRA_JAC_ZONES` (for example `1:3,262`), with `i` the
+/// equation and `j` the variable (partials times `x_scale`), in the overlay's
+/// order and line format. Output only; nothing is written without the
+/// variable.
+fn stepdump_xtra_jacobian(model: &StarModel, sys: &HenyeySystem) {
+    let Ok(spec) = std::env::var("FLEXMESA_STEPDUMP_XTRA_JAC_ZONES") else {
+        return;
+    };
+    let mut zones: Vec<usize> = Vec::new();
+    for part in spec.split(',').map(str::trim).filter(|p| !p.is_empty()) {
+        match part.split_once(':') {
+            Some((a, b)) => {
+                if let (Ok(a), Ok(b)) = (a.parse::<usize>(), b.parse::<usize>())
+                {
+                    zones.extend(a..=b);
+                }
+            }
+            None => {
+                if let Ok(z) = part.parse::<usize>() {
+                    zones.push(z);
+                }
+            }
+        }
+    }
+    let (nvar, nz) = (sys.nvar, sys.nz);
+    let m = model.model_number;
+    let iter = model.aux.solver_iter;
+    crate::stepdump::record(
+        m,
+        || stepdump_names(model, nvar),
+        |buf, _, _| {
+            use std::fmt::Write as _;
+            fn rec(
+                buf: &mut String,
+                tag: &str,
+                m: usize,
+                iter: usize,
+                ints: &[usize],
+                v: f64,
+            ) {
+                let _ = write!(buf, "XTRA {tag} {m} {iter}");
+                for i in ints {
+                    let _ = write!(buf, " {i}");
+                }
+                let _ = writeln!(buf, " {:016X} {v:.16E}", v.to_bits());
+            }
+            rec(
+                buf,
+                "SCALAR_gradT_excess_alpha",
+                m,
+                iter,
+                &[0, 0],
+                model.aux.mixing.gradt_excess_alpha,
+            );
+            for &z in &zones {
+                if z == 0 || z > nz {
+                    continue;
+                }
+                let base = (z - 1) * nvar * nvar;
+                for j in 0..nvar {
+                    for i in 0..nvar {
+                        let idx = base + i * nvar + j;
+                        if z > 1 {
+                            rec(
+                                buf,
+                                "JAC_L",
+                                m,
+                                iter,
+                                &[i + 1, j + 1, z],
+                                sys.lblk[idx],
+                            );
+                        }
+                        rec(
+                            buf,
+                            "JAC_D",
+                            m,
+                            iter,
+                            &[i + 1, j + 1, z],
+                            sys.dblk[idx],
+                        );
+                        if z < nz {
+                            rec(
+                                buf,
+                                "JAC_U",
+                                m,
+                                iter,
+                                &[i + 1, j + 1, z],
+                                sys.ublk[idx],
+                            );
+                        }
+                    }
+                }
+                // `MLT_<field>`: the face values the temperature equation
+                // reads, `p = 0` the value and `p = 1..` the partials.
+                let k = z - 1;
+                let fields: [(&str, Option<&crate::StarAdOrder1>); 6] = [
+                    ("MLT_gradT", model.gradt_ad.get(k)),
+                    ("MLT_gradr", model.gradr_ad.get(k)),
+                    ("MLT_grada_face", model.aux.mixing.grada_face_ad.get(k)),
+                    ("MLT_scale_height", model.scale_height_ad.get(k)),
+                    ("MLT_gradL", model.gradl_ad.get(k)),
+                    ("MLT_mlt_vc", model.mlt_vc_ad.get(k)),
+                ];
+                for (tag, ad) in fields {
+                    let Some(ad) = ad else { continue };
+                    rec(buf, tag, m, iter, &[0, z], ad.val);
+                    for (p, &d) in ad.d1.iter().enumerate() {
+                        rec(buf, tag, m, iter, &[p + 1, z], d);
+                    }
+                }
+            }
+        },
+    );
+}
+
 /// Executes a single implicit damped Newton-Raphson Henyey solve
 /// (`do_solver_converge` and `do_solver_work` in
 /// `star/private/struct_burn_mix.f90:359-799` and
@@ -710,6 +828,9 @@ pub fn solve_henyey_step(
             iter,
         );
 
+        if crate::stepdump::active() {
+            stepdump_xtra_jacobian(model, &sys);
+        }
         let mut soln =
             match solve_linear_henyey_system(&sys, use_bcyclic, &mut rhs_buf) {
                 Ok(v) => v,

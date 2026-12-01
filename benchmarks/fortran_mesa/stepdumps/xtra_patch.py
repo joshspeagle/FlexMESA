@@ -27,6 +27,20 @@ and neither is applied unless ``run_stepdumps.py`` is given ``--xtra``.
       energy`` at the zones of ``--xtra-zones``; ``CORR_SOLN`` and
       ``CORR_DX`` (``soln(j,k)`` and ``s% solver_dx(j,k)`` before the
       correction is applied) at the zones of ``--xtra-corr-zones``.
+    * ``JAC_L``/``JAC_D``/``JAC_U`` at the zones of ``--xtra-corr-zones``:
+      the Jacobian blocks ``s% lblk/dblk/ublk(i,j,k)`` (``i`` the equation,
+      ``j`` the variable; partials times ``x_scale``) as ``solve_equ``
+      passes them to ``factor_mtx``, one set per Newton solve. These records
+      carry one more integer: ``XTRA <tag> model iter i j k hex decimal``,
+      with ``iter`` = ``s% solver_iter``. ``JAC_L`` is written for ``k > 1``
+      and ``JAC_U`` for ``k < nz``.
+    * ``MLT_gradT``, ``MLT_gradr``, ``MLT_grada_face``, ``MLT_scale_height``,
+      ``MLT_gradL`` and ``MLT_mlt_vc`` at the same zones and point: the face
+      values the temperature equation reads (``s% gradT_ad(k)`` and its
+      inputs) as ``XTRA <tag> model iter p k hex decimal``, ``p = 0`` the
+      value and ``p = 1..33`` the ``d1Array`` partials.
+    * ``SCALAR_gradT_excess_alpha``: ``s% gradT_excess_alpha`` at the same
+      point, once per Newton solve (``j = k = 0``).
 
 ``binary-rlo`` (``binary/private/binary_mdot.f90``, written to a separate file)
     Records ``XTRA <tag> model rlo_iter name hex decimal`` for each iteration
@@ -119,6 +133,12 @@ STAR_EDITS: list[tuple[str, str, str]] = [
         "               call xtra_star(s, nvar, nz, 'RESID', iter, soln)\n",
         "after",
     ),
+    (
+        "            call factor_mtx(ierr)\n"
+        "            if (ierr == 0) call solve_mtx(ierr)\n",
+        "            call xtra_star_jac(s, nvar, nz)\n",
+        "before",
+    ),
 ]
 
 _STAR_HELPER = """
@@ -202,6 +222,80 @@ _STAR_HELPER = """
             end do
          end if
       end subroutine xtra_star
+
+      subroutine xtra_w3(u, tag, model, iter, i, j, k, v)
+         integer, intent(in) :: u, model, iter, i, j, k
+         character(len=*), intent(in) :: tag
+         real(dp), intent(in) :: v
+         write(u,'(A,1X,A,5(1X,I0),1X,Z16.16,1X,ES25.16E3)') &
+            'XTRA', trim(tag), model, iter, i, j, k, transfer(v, 0_8), v
+      end subroutine xtra_w3
+
+      subroutine xtra_star_jac(s, nvar, nz)
+         ! Jacobian blocks at the corr zones, as solve_equ hands them to
+         ! factor_mtx: JAC_L (k > 1), JAC_D and JAC_U (k < nz) with
+         ! i = equation and j = variable, s% lblk/dblk/ublk(i,j,k).
+         type (star_info), pointer :: s
+         integer, intent(in) :: nvar, nz
+         integer, parameter :: zc(@NC@) = [integer :: @ZC@]
+         integer :: u, i, j, k, n, m, p
+         logical :: nw
+         u = stepdump_unit(s, nw)
+         if (u == 0) return
+         m = s% model_number
+         call xtra_w(u, 'SCALAR_gradT_excess_alpha', m, s% solver_iter, 0, 0, &
+            s% gradT_excess_alpha)
+         do n = 1, size(zc)
+            k = zc(n)
+            if (k < 1 .or. k > nz) cycle
+            do j = 1, nvar
+               do i = 1, nvar
+                  if (k > 1) call xtra_w3(u, 'JAC_L', m, s% solver_iter, &
+                     i, j, k, s% lblk(i,j,k))
+                  call xtra_w3(u, 'JAC_D', m, s% solver_iter, &
+                     i, j, k, s% dblk(i,j,k))
+                  if (k < nz) call xtra_w3(u, 'JAC_U', m, s% solver_iter, &
+                     i, j, k, s% ublk(i,j,k))
+               end do
+            end do
+            call xtra_w(u, 'MLT_gradT', m, s% solver_iter, 0, k, &
+               s% gradT_ad(k)% val)
+            do p = 1, size(s% gradT_ad(k)% d1Array)
+               call xtra_w(u, 'MLT_gradT', m, s% solver_iter, p, k, &
+                  s% gradT_ad(k)% d1Array(p))
+            end do
+            call xtra_w(u, 'MLT_gradr', m, s% solver_iter, 0, k, &
+               s% gradr_ad(k)% val)
+            do p = 1, size(s% gradr_ad(k)% d1Array)
+               call xtra_w(u, 'MLT_gradr', m, s% solver_iter, p, k, &
+                  s% gradr_ad(k)% d1Array(p))
+            end do
+            call xtra_w(u, 'MLT_grada_face', m, s% solver_iter, 0, k, &
+               s% grada_face_ad(k)% val)
+            do p = 1, size(s% grada_face_ad(k)% d1Array)
+               call xtra_w(u, 'MLT_grada_face', m, s% solver_iter, p, k, &
+                  s% grada_face_ad(k)% d1Array(p))
+            end do
+            call xtra_w(u, 'MLT_scale_height', m, s% solver_iter, 0, k, &
+               s% scale_height_ad(k)% val)
+            do p = 1, size(s% scale_height_ad(k)% d1Array)
+               call xtra_w(u, 'MLT_scale_height', m, s% solver_iter, p, k, &
+                  s% scale_height_ad(k)% d1Array(p))
+            end do
+            call xtra_w(u, 'MLT_gradL', m, s% solver_iter, 0, k, &
+               s% gradL_ad(k)% val)
+            do p = 1, size(s% gradL_ad(k)% d1Array)
+               call xtra_w(u, 'MLT_gradL', m, s% solver_iter, p, k, &
+                  s% gradL_ad(k)% d1Array(p))
+            end do
+            call xtra_w(u, 'MLT_mlt_vc', m, s% solver_iter, 0, k, &
+               s% mlt_vc_ad(k)% val)
+            do p = 1, size(s% mlt_vc_ad(k)% d1Array)
+               call xtra_w(u, 'MLT_mlt_vc', m, s% solver_iter, p, k, &
+                  s% mlt_vc_ad(k)% d1Array(p))
+            end do
+         end do
+      end subroutine xtra_star_jac
 """
 
 _STAR_END = "      end module star_solver\n"

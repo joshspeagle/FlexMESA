@@ -593,8 +593,11 @@ pub fn species_names_and_weights(
 pub fn op_mono_may_be_active(c: &OpMonoControls) -> bool {
     (c.op_mono_method == OpMonoMethod::Mombarg
         && c.high_logt_op_mono_full_on - c.low_logt_op_mono_full_on > 0.0)
-        || (c.high_logt_op_mono_full_off > 0.0
-            && c.high_logt_op_mono_full_on > 0.0)
+        // The negation of frac_op_mono's early return
+        // (`star/private/kap_support.f90:167-170`), so a NaN limit, which
+        // passes that return upstream, also counts as possibly active.
+        || !(c.high_logt_op_mono_full_off <= 0.0
+            || c.high_logt_op_mono_full_on <= 0.0)
 }
 
 /// `initialize_kap_grid` and `fk_pcg_old` of `star/private/micro.f90:38-39`,

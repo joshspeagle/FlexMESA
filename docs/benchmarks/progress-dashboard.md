@@ -13,8 +13,8 @@ Generated mechanically by `flexmesa dashboard render` from [`port_manifest.toml`
 | Strict mode bit-identical across machines (`#165`) | gated in CI by scripts/check_strict_determinism.py (x86_64 vs aarch64, 1 vs 4 threads; 474,062 math vectors + uncapped star/1.3M_ms_high_Z + binary/jdot_gr_check run with unsupported controls ignored; a bit-identity check, not a comparison with MESA) | [#165](https://github.com/joshspeagle/FlexMESA/issues/165) |
 | Strict-mode kernels bit-identical to MESA `26.4.1` (`#165`) | math: 403,258/403,258 CRMATH 0 ULP (70,804 libm <= 1 ULP); 305,967/305,967 probed module hex 0 ULP (12 with every probed value at 0 ULP, 16 non-math probed) | [#165](https://github.com/joshspeagle/FlexMESA/issues/165) |
 | Test line coverage (Rust `llvm-cov` / Python `pytest --cov`) | 82.8% (153,146/184,904) / 88.3% (28,364/32,140) | [`coverage_summary.json`](https://github.com/joshspeagle/FlexMESA/blob/main/benchmarks/dashboard/coverage_summary.json) |
-| Road-to-`v0.1.0` packages ([#140](https://github.com/joshspeagle/FlexMESA/issues/140)) & open PRs | 36 closed, 33 open; 2 open PR(s) | [`github_snapshot.json`](https://github.com/joshspeagle/FlexMESA/blob/main/benchmarks/dashboard/github_snapshot.json) |
-| Deferred upstream-divergence backlog ([#169](https://github.com/joshspeagle/FlexMESA/issues/169)) | 134 open (127 upstream bugs, 7 enhancements, 8 `parity-pending`) | [`github_snapshot.json`](https://github.com/joshspeagle/FlexMESA/blob/main/benchmarks/dashboard/github_snapshot.json) |
+| Road-to-`v0.1.0` packages ([#140](https://github.com/joshspeagle/FlexMESA/issues/140)) & open PRs | 36 closed, 33 open; 1 open PR(s) | [`github_snapshot.json`](https://github.com/joshspeagle/FlexMESA/blob/main/benchmarks/dashboard/github_snapshot.json) |
+| Deferred upstream-divergence backlog ([#169](https://github.com/joshspeagle/FlexMESA/issues/169)) | 135 open (128 upstream bugs, 7 enhancements, 9 `parity-pending`) | [`github_snapshot.json`](https://github.com/joshspeagle/FlexMESA/blob/main/benchmarks/dashboard/github_snapshot.json) |
 
 ### 1. Port Coverage by Module (MESA `26.4.1`)
 
@@ -231,8 +231,8 @@ Full scalar diff: [`notes/audit/defaults_diff_26_4_1.md`](https://github.com/jos
 | Phase E | 1 | 1 | [#173](https://github.com/joshspeagle/FlexMESA/issues/173) |
 | Deferred scope | 0 | 13 | [#477](https://github.com/joshspeagle/FlexMESA/issues/477), [#706](https://github.com/joshspeagle/FlexMESA/issues/706), [#707](https://github.com/joshspeagle/FlexMESA/issues/707), [#708](https://github.com/joshspeagle/FlexMESA/issues/708), [#709](https://github.com/joshspeagle/FlexMESA/issues/709), [#710](https://github.com/joshspeagle/FlexMESA/issues/710), [#711](https://github.com/joshspeagle/FlexMESA/issues/711), [#712](https://github.com/joshspeagle/FlexMESA/issues/712), [#713](https://github.com/joshspeagle/FlexMESA/issues/713), [#714](https://github.com/joshspeagle/FlexMESA/issues/714), [#715](https://github.com/joshspeagle/FlexMESA/issues/715), [#716](https://github.com/joshspeagle/FlexMESA/issues/716), [#721](https://github.com/joshspeagle/FlexMESA/issues/721) |
 
-- **Open pull requests (2)**: [#937](https://github.com/joshspeagle/FlexMESA/pull/937), [#940](https://github.com/joshspeagle/FlexMESA/pull/940).
-- **Deferred upstream-divergence backlog ([#169](https://github.com/joshspeagle/FlexMESA/issues/169))**: `134` open issues (`127` `upstream-bug`, `7` `enhancement`; `8` marked `parity-pending` for upstream restoration before `v0.1.0`).
+- **Open pull requests (1)**: [#940](https://github.com/joshspeagle/FlexMESA/pull/940).
+- **Deferred upstream-divergence backlog ([#169](https://github.com/joshspeagle/FlexMESA/issues/169))**: `135` open issues (`128` `upstream-bug`, `7` `enhancement`; `9` marked `parity-pending` for upstream restoration before `v0.1.0`).
 
 ### 7. Headline History Across Merges
 
@@ -417,4 +417,5 @@ Full scalar diff: [`notes/audit/defaults_diff_26_4_1.md`](https://github.com/jos
 | `2026-12-01` | `46a7498f` | main merge | 31.1% | 1.1% | 96/106 | 82.8% | 88.3% | 35/57 | 134 |
 | `2026-12-01` | `b2b74401` | main merge | 31.1% | 1.1% | 96/106 | 82.8% | 88.3% | 36/69 | 134 |
 | `2026-12-01` | `ec41e430` | main merge | 31.1% | 1.1% | 96/106 | 82.8% | 88.3% | 36/69 | 134 |
+| `2026-12-01` | `db0273dd` | main merge | 31.1% | 1.1% | 96/106 | 82.8% | 88.3% | 36/69 | 135 |
 <!-- END GENERATED DASHBOARD -->

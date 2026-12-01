@@ -2148,11 +2148,6 @@
     ],
     "open_pull_requests": [
       {
-        "number": 937,
-        "title": "ci, harness: fetch each case's on-demand data bundles; per-case memory ceilings (#286)",
-        "draft": false
-      },
-      {
         "number": 940,
         "title": "star, py: set_u_flag, mid-run star_read_controls, other_before_struct_burn_mix, extras ops (ppisn P2, DECISIONS #101)",
         "draft": false
@@ -3230,6 +3225,14 @@
         "kind": "upstream-bug",
         "parity_pending": false,
         "needs_confirmation": true
+      },
+      {
+        "number": 941,
+        "title": "[Deferred bug] `read_controls` discards the read's `ierr`: a missing controls inlist is silently ignored",
+        "state": "open",
+        "kind": "upstream-bug",
+        "parity_pending": true,
+        "needs_confirmation": false
       }
     ]
   },
@@ -5560,6 +5563,19 @@
       "closed_140": "36",
       "total_140": "69",
       "deferred_169": "134"
+    },
+    {
+      "date_utc": "2026-12-01",
+      "commit": "db0273dd",
+      "event": "main merge",
+      "engine_ported_pct": "31.1",
+      "all_verified_pct": "1.1",
+      "cases_passing": "96",
+      "rust_cov_pct": "82.8",
+      "python_cov_pct": "88.3",
+      "closed_140": "36",
+      "total_140": "69",
+      "deferred_169": "135"
     }
   ]
 }

@@ -2148,8 +2148,8 @@
     ],
     "open_pull_requests": [
       {
-        "number": 946,
-        "title": "star: alpha_RTI equation and RTI paths as upstream; ccsn_IIp stage 4 bit-identical (#743, #880)",
+        "number": 951,
+        "title": "tests, star, py: serve ppisn's run_star_extras (ppisn P3)",
         "draft": false
       }
     ],
@@ -3241,6 +3241,22 @@
         "kind": "upstream-bug",
         "parity_pending": false,
         "needs_confirmation": false
+      },
+      {
+        "number": 949,
+        "title": "[Deferred bug] ccsn_IIp's adjust_delta_lgL zeroes the inlists' delta_lgL limits every step",
+        "state": "open",
+        "kind": "upstream-bug",
+        "parity_pending": false,
+        "needs_confirmation": false
+      },
+      {
+        "number": 952,
+        "title": "[Deferred bug] ppisn `my_before_struct_burn_mix` compares a temperature in K with a log10 threshold, so the central-density hard limit is always off",
+        "state": "open",
+        "kind": "upstream-bug",
+        "parity_pending": false,
+        "needs_confirmation": true
       }
     ]
   },
@@ -5597,6 +5613,19 @@
       "closed_140": "36",
       "total_140": "69",
       "deferred_169": "136"
+    },
+    {
+      "date_utc": "2026-12-01",
+      "commit": "c3f75192",
+      "event": "main merge",
+      "engine_ported_pct": "31.1",
+      "all_verified_pct": "1.1",
+      "cases_passing": "96",
+      "rust_cov_pct": "82.8",
+      "python_cov_pct": "88.3",
+      "closed_140": "36",
+      "total_140": "69",
+      "deferred_169": "138"
     }
   ]
 }

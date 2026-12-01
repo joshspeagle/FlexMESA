@@ -202,6 +202,7 @@ impl Default for StarControls {
             rsp: crate::rsp_config::RspConfig::default(),
             rsp2: crate::rsp_config::Rsp2Controls::default(),
             use_other_cgrav: false,
+            use_other_before_struct_burn_mix: false,
             use_other_alpha_mlt: false,
             use_other_wind: false,
             use_other_adjust_mdot: false,

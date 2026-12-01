@@ -137,10 +137,11 @@ STOCK_EXTRAS_DIGESTS: frozenset[str] = frozenset(
 #   `burn_num_iters` are now adapter-served via `#231`):
 #   `PreMs12MCoreCollapseStarExtras`, `PreMs20MCoreCollapseStarExtras`
 #   (`20M_pre_ms_to_core_collapse` and `zams_to_cc_80`), and
-#   `SplitBurnBigNetStarExtras` are graduated below;
-#   `MakePreCcsn13bvnStarExtras` remains unserved because `dvdt_drag` /
-#   `fdotv_drag_energy` at `make_pre_ccsn_13bvn:151, 187-188` are absent from
-#   `extras_py.rs`.
+#   `SplitBurnBigNetStarExtras` are graduated below, as is
+#   `MakePreCcsn13bvnStarExtras` (`dvdt_drag` / `FdotV_drag_energy` at
+#   `make_pre_ccsn_13bvn:151, 187-188` are recorded by the equations and
+#   exposed by `extras_py.rs`; its `extras_finish_step` sets `mass_change`
+#   through the `updates` dict).
 # - `#159` (rotation-distortion hooks): `PpisnStarExtras` (`other_kap_get` at
 #   `:136`, `other_eval_fp_ft` at `:135`, `other_before_struct_burn_mix` at
 #   `:134`, plus `#152`/`#154`/`#231`).
@@ -203,6 +204,7 @@ ADAPTER_SERVED_STAR_HANDLERS: frozenset[str] = frozenset(
         "MakeCoWdStarExtras",
         "MakeEnvStarExtras",
         "MakeONeWdStarExtras",
+        "MakePreCcsn13bvnStarExtras",
         "MakeSdbStarExtras",
         "NeutronStarEnvStarExtras",
         "OtherPhysicsHooksStarExtras",

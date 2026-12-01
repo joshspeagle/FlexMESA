@@ -640,6 +640,20 @@ pub fn do1_radius_eqn(
     Ok(())
 }
 
+/// `s% dvdt_drag(k)` as the momentum equation of face `k` records it
+/// (`star/private/hydro_momentum.f90:400,424-427`): `0` unless `v_flag`,
+/// `q(k) > min_q_for_drag` and `drag_coefficient > 0`, then
+/// `(-drag_coefficient*v_00/dt)%val` with `v_00 = s% v(k)`.
+#[must_use]
+pub(crate) fn dvdt_drag_value(model: &StarModel, k: usize) -> f64 {
+    let c = &model.controls;
+    if c.v_flag && model.q[k] > c.min_q_for_drag && c.drag_coefficient > 0.0 {
+        -(c.drag_coefficient * model.v[k]) / model.dt
+    } else {
+        0.0
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use std::fs;

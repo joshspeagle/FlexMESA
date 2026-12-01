@@ -657,7 +657,7 @@ pub(crate) fn set_lnt_for_energy(
 ) -> Result<Option<f64>, StarError> {
     let ht = crate::micro::builtin_helm_table()?;
     // `logT_tol = logE_tol = 1d-11`; `solve_eos_given_DE` passes
-    // `logE*ln10` and `logE_tol*ln10` (`eos_support.f90:131-137`).
+    // `logE*ln10` and `logE_tol*ln10` (`star/private/eos_support.f90:131-137`).
     let tol = 1.0e-11;
     let log_e = flexmesa_math::log10(energy);
     let Ok(inv) = eos_dt_get_t(

@@ -21,7 +21,7 @@
         "verified_total": 5640,
         "pct_ported": 35.6,
         "pct_verified": 4.7,
-        "rust_lines": 123261,
+        "rust_lines": 124175,
         "python_jax_lines": 4009
       },
       {
@@ -106,7 +106,7 @@
         "verified_total": 0,
         "pct_ported": 0.0,
         "pct_verified": 0.0,
-        "rust_lines": 11521,
+        "rust_lines": 13713,
         "python_jax_lines": 3359
       },
       {
@@ -455,8 +455,8 @@
       "upstream_panel_modules": 46
     },
     "infrastructure_lines": {
-      "rust_bridge_testing_bench": 23715,
-      "python_testing_bench": 30237
+      "rust_bridge_testing_bench": 23766,
+      "python_testing_bench": 30323
     }
   },
   "numerics": {
@@ -647,12 +647,12 @@
     {
       "namelist": "star &controls",
       "upstream_scalars": 1444,
-      "matched_in_flexmesa": 1202,
-      "defaults_agree": 1202,
+      "matched_in_flexmesa": 1203,
+      "defaults_agree": 1203,
       "value_mismatch": 0,
       "disabled_limit_none": 0,
       "skipped_unparseable_rust": 17,
-      "unimplemented": 225
+      "unimplemented": 224
     },
     {
       "namelist": "star &star_job",
@@ -1084,7 +1084,7 @@
     }
   },
   "skips": {
-    "rust_ignore_count": 19,
+    "rust_ignore_count": 23,
     "rust_ignores": [
       {
         "location": "crates/flexmesa-astero/tests/astero_suite.rs:606",
@@ -1157,6 +1157,16 @@
         "issues": "#143, #160"
       },
       {
+        "location": "crates/flexmesa-kap/tests/op_mono_hu_kap_286_test.rs:56",
+        "reason": "#286: needs the on-demand op_mono_op4stars bundle (MESA_OP_MONO_DATA_PATH) and about 1.3 GB",
+        "issues": "#286"
+      },
+      {
+        "location": "crates/flexmesa-kap/tests/op_mono_hu_radacc_286_test.rs:44",
+        "reason": "#286: needs the on-demand op_mono_op4stars bundle (MESA_OP_MONO_DATA_PATH) and about 1.3 GB",
+        "issues": "#286"
+      },
+      {
         "location": "crates/flexmesa-kap/tests/op_mono_master_grid_286_test.rs:197",
         "reason": "#286: needs the on-demand op_mono_master_grid bundle (set MESA_OP_MONO_MASTER_GRID)",
         "issues": "#286"
@@ -1179,6 +1189,16 @@
       {
         "location": "crates/flexmesa-star/tests/op_mono_get_kap_286_test.rs:84",
         "reason": "#286: needs the op_mono_master_grid bundle (MESA_OP_MONO_MASTER_GRID) and about 4.5 GB",
+        "issues": "#286"
+      },
+      {
+        "location": "crates/flexmesa-star/tests/op_mono_hu_get_kap_286_test.rs:55",
+        "reason": "#286: needs the on-demand op_mono_op4stars bundle (MESA_OP_MONO_DATA_PATH) and about 1.3 GB",
+        "issues": "#286"
+      },
+      {
+        "location": "crates/flexmesa-star/tests/op_mono_hu_radacc_286_test.rs:91",
+        "reason": "#286: needs the on-demand op_mono_op4stars bundle (MESA_OP_MONO_DATA_PATH) and about 1.3 GB",
         "issues": "#286"
       }
     ],
@@ -1308,11 +1328,11 @@
     "unlinked_locations": []
   },
   "test_taxonomy": {
-    "total_files": 374,
-    "total_tests": 2378,
+    "total_files": 378,
+    "total_tests": 2391,
     "by_kind": {
       "oracle": {
-        "files": 142
+        "files": 146
       },
       "invariant": {
         "files": 230
@@ -1323,12 +1343,12 @@
     },
     "by_language": {
       "rust": {
-        "files": 257,
-        "tests": 1317
+        "files": 261,
+        "tests": 1321
       },
       "python": {
         "files": 117,
-        "tests": 1061
+        "tests": 1070
       }
     },
     "mislabeled_count": 2,
@@ -1421,11 +1441,11 @@
     "by_module": [
       {
         "module": "star",
-        "oracle_files": 41,
+        "oracle_files": 43,
         "invariant_files": 96,
         "regression_files": 1,
-        "total_files": 138,
-        "total_tests": 842,
+        "total_files": 140,
+        "total_tests": 844,
         "mislabeled_files": 2,
         "mapped_routines": 1197,
         "listed_oracle_routines": 20,
@@ -1469,11 +1489,11 @@
       },
       {
         "module": "kap",
-        "oracle_files": 8,
+        "oracle_files": 10,
         "invariant_files": 2,
         "regression_files": 0,
-        "total_files": 10,
-        "total_tests": 37,
+        "total_files": 12,
+        "total_tests": 39,
         "mislabeled_files": 0,
         "mapped_routines": 91,
         "listed_oracle_routines": 0,
@@ -1713,7 +1733,7 @@
         "invariant_files": 54,
         "regression_files": 1,
         "total_files": 57,
-        "total_tests": 618,
+        "total_tests": 627,
         "mislabeled_files": 0,
         "mapped_routines": 0,
         "listed_oracle_routines": 0,
@@ -1824,8 +1844,8 @@
       },
       {
         "phase": "Phase C",
-        "open": 17,
-        "closed": 20,
+        "open": 16,
+        "closed": 21,
         "issues": [
           {
             "number": 152,
@@ -2010,7 +2030,7 @@
           {
             "number": 587,
             "title": "[Parity] Step counts differ from MESA 26.4.1 in five cases that are within tolerance (high_z, ns_h, make_planets, wd_he_shell_ignition, wind_fed_bhhmxb)",
-            "state": "open"
+            "state": "closed"
           }
         ]
       },
@@ -2055,18 +2075,89 @@
       },
       {
         "phase": "Deferred scope",
-        "open": 1,
+        "open": 13,
         "closed": 0,
         "issues": [
           {
             "number": 477,
             "title": "[Parked] Licence model, post-v0.1.0 roadmap (v0.2.0 strict overhaul, v0.3.0 non-strict) and project name",
             "state": "open"
+          },
+          {
+            "number": 706,
+            "title": "[Parity] atm: Python mirror is behind the Rust implementation on 1 function (P1.5 mirror-stale triage)",
+            "state": "open"
+          },
+          {
+            "number": 707,
+            "title": "[Parity] auto_diff: Python mirror is behind the Rust implementation on 1 function (P1.5 mirror-stale triage)",
+            "state": "open"
+          },
+          {
+            "number": 708,
+            "title": "[Parity] colors: Python mirror is behind the Rust implementation on 1 function (P1.5 mirror-stale triage)",
+            "state": "open"
+          },
+          {
+            "number": 709,
+            "title": "[Parity] data: Python mirror is behind the Rust implementation on 1 function (P1.5 mirror-stale triage)",
+            "state": "open"
+          },
+          {
+            "number": 710,
+            "title": "[Parity] interp_1d: Python mirror is behind the Rust implementation on 1 function (P1.5 mirror-stale triage)",
+            "state": "open"
+          },
+          {
+            "number": 711,
+            "title": "[Parity] kap: Python mirror is behind the Rust implementation on 3 functions (P1.5 mirror-stale triage)",
+            "state": "open"
+          },
+          {
+            "number": 712,
+            "title": "[Parity] math: Python mirror is behind the Rust implementation on 1 function (P1.5 mirror-stale triage)",
+            "state": "open"
+          },
+          {
+            "number": 713,
+            "title": "[Parity] net: Python mirror is behind the Rust implementation on 2 functions (P1.5 mirror-stale triage)",
+            "state": "open"
+          },
+          {
+            "number": 714,
+            "title": "[Parity] num: Python mirror is behind the Rust implementation on 7 functions (P1.5 mirror-stale triage)",
+            "state": "open"
+          },
+          {
+            "number": 715,
+            "title": "[Parity] rates: Python mirror is behind the Rust implementation on 2 functions (P1.5 mirror-stale triage)",
+            "state": "open"
+          },
+          {
+            "number": 716,
+            "title": "[Parity] turb: Python mirror is behind the Rust implementation on 6 functions (P1.5 mirror-stale triage)",
+            "state": "open"
+          },
+          {
+            "number": 721,
+            "title": "[Parity] 20 Python mirrors differ from Rust only in floating-point operation order (P1.5 triage tracking)",
+            "state": "open"
           }
         ]
       }
     ],
-    "open_pull_requests": [],
+    "open_pull_requests": [
+      {
+        "number": 937,
+        "title": "ci, harness: fetch each case's on-demand data bundles; per-case memory ceilings (#286)",
+        "draft": false
+      },
+      {
+        "number": 940,
+        "title": "star, py: set_u_flag, mid-run star_read_controls, other_before_struct_burn_mix, extras ops (ppisn P2, DECISIONS #101)",
+        "draft": false
+      }
+    ],
     "deferred_169": [
       {
         "number": 175,
@@ -5442,6 +5533,32 @@
       "python_cov_pct": "88.3",
       "closed_140": "35",
       "total_140": "57",
+      "deferred_169": "134"
+    },
+    {
+      "date_utc": "2026-12-01",
+      "commit": "b2b74401",
+      "event": "main merge",
+      "engine_ported_pct": "31.1",
+      "all_verified_pct": "1.1",
+      "cases_passing": "96",
+      "rust_cov_pct": "82.8",
+      "python_cov_pct": "88.3",
+      "closed_140": "36",
+      "total_140": "69",
+      "deferred_169": "134"
+    },
+    {
+      "date_utc": "2026-12-01",
+      "commit": "ec41e430",
+      "event": "main merge",
+      "engine_ported_pct": "31.1",
+      "all_verified_pct": "1.1",
+      "cases_passing": "96",
+      "rust_cov_pct": "82.8",
+      "python_cov_pct": "88.3",
+      "closed_140": "36",
+      "total_140": "69",
       "deferred_169": "134"
     }
   ]

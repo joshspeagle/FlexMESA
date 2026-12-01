@@ -120,7 +120,9 @@ impl RspChemCache {
             chem_id,
             controls.rsp_x,
             controls.rsp_z,
-            job.initial_he3,
+            // `s% initial_he3`, the `&controls` value
+            // (`star/private/rsp_eval_eos_and_kap.f90:75`).
+            controls.initial_he3,
             job.initial_zfracs.max(1) as usize,
             controls.rsp.initial_dump_missing_heaviest,
         )?;
@@ -241,11 +243,12 @@ pub fn compute_standard_metals_xa(
         let x4 = chem_xsol("he4");
         let denom = x3 + x4;
         (initial_y * x3 / denom, initial_y * x4 / denom)
-    } else if initial_he3 <= initial_y {
+    } else if initial_he3 < initial_y {
+        // Strict `<`: rsp_eval_eos_and_kap.f90:80 rejects initial_he3 == initial_y.
         (initial_he3, initial_y - initial_he3)
     } else {
         return Err(StarError::InvalidInput(format!(
-            "initial_he3 ({initial_he3}) > initial_y ({initial_y})"
+            "initial_he3 ({initial_he3}) >= initial_y ({initial_y})"
         )));
     };
 
@@ -535,4 +538,19 @@ pub fn eval_mesa_eos_and_kap(
     vol: f64,
 ) -> Result<RspEosKapOut, StarError> {
     eval1_mesa_eos_and_kap(model, chem, cell_k, false, t, vol)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::compute_standard_metals_xa;
+
+    #[test]
+    fn initial_he3_equal_to_initial_y_is_an_error_as_upstream() {
+        // rsp_eval_eos_and_kap.f90:80 requires initial_he3 < initial_y.
+        let (x, z) = (0.7, 0.02);
+        let y = 1.0 - (x + z);
+        let err = compute_standard_metals_xa(&[0], x, z, y, 6, false)
+            .expect_err("initial_he3 == initial_y");
+        assert!(err.to_string().contains(">= initial_y"), "{err}");
+    }
 }

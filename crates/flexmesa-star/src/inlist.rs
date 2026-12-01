@@ -20,7 +20,9 @@ use flexmesa_schema::{
 };
 
 use crate::controls::{StarControls, StarError, StarJobControls};
-use crate::inlist_inventory::supported_star_control_inventory;
+use crate::inlist_inventory::{
+    supported_star_control_inventory, CONTROLS_SUPPORTED_ONLY_FALSE,
+};
 
 /// `max_extra_inlists` (`const/public/const_def.f90:39`).
 const MAX_EXTRA_INLISTS: usize = 5;
@@ -635,6 +637,18 @@ impl InlistBundle {
                         &empty,
                         &inv.controls_terminal_output,
                     );
+                    // Supported at their upstream default `.false.` only; a
+                    // `.true.` or a non-logical value is reported.
+                    for &key in CONTROLS_SUPPORTED_ONLY_FALSE {
+                        if !matches!(
+                            ctrls.try_get_bool(sec, key),
+                            Ok(None | Some(false))
+                        ) {
+                            report
+                                .unsupported_controls
+                                .push((sec.clone(), key.to_string()));
+                        }
+                    }
                 }
                 other => {
                     report.validate_other_section(other);

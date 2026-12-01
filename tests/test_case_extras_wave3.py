@@ -21,7 +21,6 @@ from tests.case_extras import astero_extras, star_extras
 _EXPECTED_UNPORTED_STAR: dict[str, type[Any]] = {
     "ccsn_IIp": star_extras.CcsnIIpStarExtras,
     "ppisn": star_extras.PpisnStarExtras,
-    "radiative_levitation": star_extras.RadiativeLevitationStarExtras,
 }
 
 _EXPECTED_UNPORTED_ASTERO: dict[str, type[Any]] = {}
@@ -356,7 +355,7 @@ def test_relax_composition_j_entropy_surface_l_lsun_fallback_and_controls(
 
 
 def test_wave3_ledger_counts_and_unported_audit() -> None:
-    """All 4 unported `star` cases and no `astero` case match ledger/guards."""
+    """All 3 unported `star` cases and no `astero` case match ledger/guards."""
     for case_name, expected_cls in _EXPECTED_UNPORTED_STAR.items():
         case_dir = harness_runner.resolve_case_dir("star", case_name)
         assert (
@@ -395,6 +394,14 @@ def test_wave3_ledger_counts_and_unported_audit() -> None:
     assert case_extras.uncovered_routines("star", op_dir, op_handler) == ()
     assert case_extras.classify_case_extras("star", op_dir) == "ported"
 
+    # `RadiativeLevitationStarExtras` is served: every custom routine of
+    # `radiative_levitation/src/run_star_extras.f90` is declared (#286).
+    rl_dir = harness_runner.resolve_case_dir("star", "radiative_levitation")
+    rl_handler = case_extras.resolve_case_extras("star", rl_dir)
+    assert isinstance(rl_handler, star_extras.RadiativeLevitationStarExtras)
+    assert case_extras.uncovered_routines("star", rl_dir, rl_handler) == ()
+    assert case_extras.classify_case_extras("star", rl_dir) == "ported"
+
     ex_dir = harness_runner.resolve_case_dir("astero", "example_astero")
     ex_matched = case_extras.match_case_extras("astero", ex_dir)
     assert isinstance(ex_matched, astero_extras.ExampleAsteroExtras)
@@ -414,6 +421,7 @@ def test_wave3_ledger_counts_and_unported_audit() -> None:
     assert by_case[("star", "tzo")]["status"] == "ported"
     assert by_case[("star", "other_physics_hooks")]["status"] == "ported"
     assert by_case[("star", "1.4M_ms_op_mono")]["status"] == "ported"
+    assert by_case[("star", "radiative_levitation")]["status"] == "ported"
     assert by_case[("astero", "example_astero")]["status"] == "ported"
     assert (
         by_case[("star", "relax_composition_j_entropy")]["status"] == "ported"

@@ -703,11 +703,11 @@ routines = [
 [[cases]]
 suite = "star"
 case = "radiative_levitation"
-handler = "-"
+handler = "RadiativeLevitationStarExtras"
 routines = [
-  { file = "run_star_extras.f90", name = "extras_after_evolve", role = "undeclared" },
-  { file = "run_star_extras.f90", name = "extras_controls", role = "undeclared" },
-  { file = "run_star_extras.f90", name = "set_op_mono_factors", role = "undeclared" },
+  { file = "run_star_extras.f90", name = "extras_after_evolve", role = "extras_after_evolve" },
+  { file = "run_star_extras.f90", name = "extras_controls", role = "extras_controls" },
+  { file = "run_star_extras.f90", name = "set_op_mono_factors", role = "set_op_mono_factors" },
 ]
 
 [[cases]]

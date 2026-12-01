@@ -1012,19 +1012,19 @@ pub fn get_limit_coeffs(
 
 /// Populates face structure quantities (`T_face`, `rho_face`,
 /// `four_pi_r2_rho_face`, `dlnP_dr_face`, `dlnT_dr_face`, `dlnRho_dr_face`,
-/// `xm_face`), ionization charges `typical_charge` and `Z`, and validates that
-/// radiative levitation (`op_mono`) is not requested
-/// (`diffusion_procs.f90:1042-1211`).
+/// `xm_face`), ionization charges `typical_charge` and `Z`, and the radiative
+/// accelerations `log10_g_rad`, `g_rad` and `rad_accel_face` of the faces at
+/// or below `max_T_for_radaccel` (`diffusion_procs.f90:1042-1211`).
 ///
-/// Returns `Ok(kmax_rad_accel)` (always `0` while OP monochromatic opacities
-/// are unported).
+/// Returns `Ok(Some(kmax_rad_accel))`, the 0-based last such face, or
+/// `Ok(None)` where upstream sets `kmax_rad_accel = 0` (`:1127-1130`).
 ///
 /// # Errors
 ///
 /// Returns [`StarError::InvalidInput`] if `nsmooth_typical_charge > 0` hits
-/// the two-zone out-of-bounds/uninitialized read tracked in `#288`, or if
-/// `T_face[nzlo + 1] <= max_t_for_radaccel`, because radiative levitation via
-/// OP monochromatic opacities (`op_mono`, `#286`) is not yet implemented.
+/// the two-zone out-of-bounds/uninitialized read tracked in `#288`; for
+/// `op_mono_method = 'mombarg'` radiative accelerations, which are not ported
+/// (`#286`); and as [`calc_g_rad_hu`] for `'hu'`.
 #[allow(clippy::too_many_arguments, clippy::similar_names)]
 pub fn setup_struct_info(
     nzlo: usize,
@@ -1048,6 +1048,7 @@ pub fn setup_struct_info(
     nsmooth_typical_charge: usize,
     max_t_for_radaccel: f64,
     op_mono: &crate::controls_op_mono::OpMonoControls,
+    rad_hu: Option<&RadAccelHu<'_>>,
     rho_face: &mut [f64],
     t_face: &mut [f64],
     four_pi_r2_rho_face: &mut [f64],
@@ -1059,7 +1060,8 @@ pub fn setup_struct_info(
     xm_face: &mut [f64],
     rad_accel_face: &mut [f64],
     g_rad: &mut [f64],
-) -> Result<usize, StarError> {
+    log10_g_rad: &mut [f64],
+) -> Result<Option<usize>, StarError> {
     for k in nzlo..=nzhi {
         if k > nzlo {
             let alfa = alfa_face[k];
@@ -1150,7 +1152,7 @@ pub fn setup_struct_info(
     }
 
     if t_face[nzlo + 1] > max_t_for_radaccel {
-        return Ok(0);
+        return Ok(None);
     }
 
     // `diffusion_procs.f90:1132-1139`: last face at or below
@@ -1163,10 +1165,350 @@ pub fn setup_struct_info(
         }
     }
 
-    // `diffusion_procs.f90:1141-1163`: `calc_g_rad_mombarg` or
-    // `calc_g_rad_hu`; neither is ported (#286). An unknown `op_mono_method`
-    // is rejected when the inlist is read.
-    Err(crate::op_mono::calc_g_rad_not_ported(op_mono, kmax + 1))
+    // `diffusion_procs.f90:1141-1163`: `calc_g_rad_mombarg` (not ported,
+    // #286) or `calc_g_rad_hu`. An unknown `op_mono_method` is rejected when
+    // the inlist is read.
+    match op_mono.op_mono_method {
+        crate::controls_op_mono::OpMonoMethod::Mombarg => {
+            Err(crate::op_mono::calc_g_rad_not_ported(op_mono, kmax + 1))
+        }
+        crate::controls_op_mono::OpMonoMethod::Hu => {
+            let rad = rad_hu.ok_or_else(|| {
+                StarError::InvalidInput(String::from(
+                    "setup_struct_info: radiative accelerations for \
+                     op_mono_method = 'hu' reached without their inputs \
+                     (diffusion_procs.f90:1151-1159)",
+                ))
+            })?;
+            calc_g_rad_hu(
+                nzlo,
+                nzhi,
+                nc,
+                m,
+                kmax,
+                rad,
+                rho_face,
+                r_face,
+                t_face,
+                alfa_face,
+                log10_g_rad,
+                g_rad,
+                rad_accel_face,
+            )?;
+            Ok(Some(kmax))
+        }
+    }
+}
+
+/// What `calc_g_rad_hu` needs beyond the face structure
+/// (`diffusion_procs.f90:1464-1471`).
+#[derive(Debug, Clone, Copy)]
+pub struct RadAccelHu<'a> {
+    /// The loaded OP4STARS data (`load_op_mono_data`, `diffusion.f90:192-201`).
+    pub data: &'a flexmesa_kap::op_mono::Op4Stars,
+    /// Class mass fractions `X(1:m, k)`, flat `(nz, m)`.
+    pub x: &'a [f64],
+    /// Class atomic masses `A(1:m)`.
+    pub a: &'a [f64],
+    /// Class atomic numbers, `chem_isos% Z(class_chem_id(1:nc))`.
+    pub class_z: &'a [usize],
+    /// `op_mono_factors(net_iso(class_chem_id(i)))` per class; `None` where
+    /// the class representative is not in the net (`:1632-1639`).
+    pub class_fac: &'a [Option<f64>],
+    /// Face luminosity `s% L` (erg/s), length `nz`.
+    pub l_face: &'a [f64],
+    /// `diffusion_min_T_for_radaccel` (K).
+    pub min_t_for_radaccel: f64,
+    /// `diffusion_min_Z_for_radaccel`.
+    pub min_z_for_radaccel: isize,
+    /// `diffusion_max_Z_for_radaccel`.
+    pub max_z_for_radaccel: isize,
+    /// `diffusion_screening_for_radaccel`.
+    pub screening: bool,
+}
+
+/// Bit pattern stored in `log10_g_rad` where `calc_g_rad_hu` leaves it unset:
+/// the faces below `min_T_for_radaccel` (`diffusion_procs.f90:1540-1546`;
+/// deferred `#929`). A quiet NaN with a payload no computation produces;
+/// [`update_rad_accel_face`] errors on it.
+pub const LOG10_G_RAD_UNSET_BITS: u64 = 0x7FF8_0000_0000_0286;
+
+/// `calc_g_rad_hu` (`diffusion_procs.f90:1464-1591`): `log10_g_rad`, `g_rad`
+/// and `rad_accel_face` for faces `nzlo+1..=kmax` (0-based), from
+/// [`set1_g_rad_hu`] at each face.
+///
+/// Upstream runs the faces in an OpenMP loop with per-thread work arrays;
+/// each face's result depends only on its own inputs (every work-array entry
+/// read is written by the same call), so FlexMESA evaluates them in parallel
+/// and writes them, and prints the `ierr = 101` lines, in face order.
+///
+/// # Errors
+/// As [`set1_g_rad_hu`].
+#[allow(clippy::too_many_arguments)]
+pub fn calc_g_rad_hu(
+    nzlo: usize,
+    nzhi: usize,
+    nc: usize,
+    m: usize,
+    kmax: usize,
+    rad: &RadAccelHu<'_>,
+    rho_face: &[f64],
+    r_face: &[f64],
+    t_face: &[f64],
+    alfa_face: &[f64],
+    log10_g_rad: &mut [f64],
+    g_rad: &mut [f64],
+    rad_accel_face: &mut [f64],
+) -> Result<(), StarError> {
+    use rayon::prelude::*;
+
+    // `:1503-1507`.
+    for k in (kmax + 1)..=nzhi {
+        for i in 0..nc {
+            g_rad[k * nc + i] = 0.0;
+            log10_g_rad[k * nc + i] = 1.0;
+        }
+    }
+    for i in 0..nc {
+        g_rad[nzlo * nc + i] = 0.0;
+        log10_g_rad[nzlo * nc + i] = 1.0;
+    }
+    // `:1509-1518`.
+    let iz: Vec<i32> = rad
+        .class_z
+        .iter()
+        .map(|&z| i32::try_from(z).unwrap_or(i32::MAX))
+        .collect();
+    let iz_rad: Vec<i32> = iz
+        .iter()
+        .copied()
+        .filter(|&z| {
+            let z = z as isize;
+            z >= rad.min_z_for_radaccel && z <= rad.max_z_for_radaccel
+        })
+        .collect();
+
+    // `:1538-1582`.
+    let faces: Vec<usize> = ((nzlo + 1)..=kmax).collect();
+    let results: Vec<Result<Option<Set1>, StarError>> = faces
+        .par_iter()
+        .map(|&k| {
+            if t_face[k] < rad.min_t_for_radaccel {
+                return Ok(None);
+            }
+            let alfa = alfa_face[k];
+            let beta = 1.0 - alfa;
+            let x_face: Vec<f64> = (0..nc)
+                .map(|j| {
+                    alfa * rad.x[k * m + j] + beta * rad.x[(k - 1) * m + j]
+                })
+                .collect();
+            set1_g_rad_hu(
+                k,
+                &iz,
+                &iz_rad,
+                t_face[k],
+                rho_face[k],
+                rad.l_face[k],
+                r_face[k],
+                rad.a,
+                &x_face,
+                rad.screening,
+                rad.class_fac,
+                rad.data,
+            )
+            .map(Some)
+        })
+        .collect();
+    for (&k, res) in faces.iter().zip(results) {
+        match res? {
+            None => {
+                // `:1540-1546`: `log10_g_rad(:,k)` is left unset (deferred
+                // #929) and `g_rad(:,k)` keeps setup's zero.
+                for j in 0..nc {
+                    rad_accel_face[k * m + j] = 0.0;
+                    log10_g_rad[k * nc + j] =
+                        f64::from_bits(LOG10_G_RAD_UNSET_BITS);
+                }
+                rad_accel_face[k * m + nc] = 0.0;
+            }
+            Some(r) => {
+                if let Some(line) = &r.message {
+                    println!("{line}");
+                }
+                for j in 0..nc {
+                    log10_g_rad[k * nc + j] = r.log10_g_rad[j];
+                    g_rad[k * nc + j] = r.g_rad[j];
+                    rad_accel_face[k * m + j] = g_rad[k * nc + j];
+                }
+                rad_accel_face[k * m + nc] = 0.0;
+            }
+        }
+    }
+    // `:1586-1589`.
+    for j in 0..m {
+        rad_accel_face[nzlo * m + j] = rad_accel_face[(nzlo + 1) * m + j];
+    }
+    Ok(())
+}
+
+/// What [`set1_g_rad_hu`] returns for one face.
+#[derive(Debug, Clone)]
+pub struct Set1 {
+    /// `log10_g_rad(1:nc)`.
+    pub log10_g_rad: Vec<f64>,
+    /// `g_rad(1:nc)`.
+    pub g_rad: Vec<f64>,
+    /// The line upstream writes for `ierr = 101` (`:1669`).
+    pub message: Option<String>,
+}
+
+/// `set1_g_rad_hu` (`diffusion_procs.f90:1594-1685`): the radiative
+/// accelerations of the classes with `min_Z_for_radaccel <= Z <=
+/// max_Z_for_radaccel` at one face, from `op_mono_get_radacc`; `log10_g_rad
+/// = 1` and `g_rad = 0` for the other classes and where the density is out
+/// of the OP range (`ierr = 101`, tolerated with a printed line).
+///
+/// # Errors
+/// [`StarError::InvalidInput`] where upstream calls `mesa_error`: a class
+/// representative missing from the net (`:1633-1639`), and any other
+/// `op_mono_get_radacc` failure (`:1673`).
+#[allow(clippy::too_many_arguments)]
+pub fn set1_g_rad_hu(
+    k: usize,
+    iz: &[i32],
+    iz_rad: &[i32],
+    t: f64,
+    rho: f64,
+    l: f64,
+    r: f64,
+    a: &[f64],
+    x: &[f64],
+    screening: bool,
+    class_fac: &[Option<f64>],
+    data: &flexmesa_kap::op_mono::Op4Stars,
+) -> Result<Set1, StarError> {
+    use flexmesa_kap::op_mono::fortran_write::{a55, d26_16};
+    use flexmesa_kap::op_mono::{op_mono_get_radacc, OpMonoArgs, OpMonoError};
+
+    let nc = iz.len();
+    // `:1627-1643`.
+    let mut tot = 0.0_f64;
+    let mut fa = vec![0.0_f64; nc];
+    let mut fac = vec![0.0_f64; nc];
+    for i in 0..nc {
+        fa[i] = x[i] / a[i];
+        tot += fa[i];
+        fac[i] = class_fac[i].ok_or_else(|| {
+            StarError::InvalidInput(format!(
+                "set1_g_rad: bad class_chem_id? class {} is not in the net \
+                 (diffusion_procs.f90:1633-1639, mesa_error)",
+                i + 1
+            ))
+        })?;
+    }
+    for f in &mut fa {
+        *f /= tot;
+    }
+    // `:1645-1647`.
+    let log_t = flexmesa_math::log10(t);
+    let log_rho = flexmesa_math::log10(rho);
+    let flux = l / (PI4 * r * r);
+    let args = OpMonoArgs {
+        nel: nc,
+        izzp: iz.to_vec(),
+        fap: fa,
+        fac,
+    };
+    let res = op_mono_get_radacc(
+        data, iz_rad, &args, flux, log_t, log_rho, screening,
+    );
+    // `:1662-1665`.
+    let mut g_rad = vec![0.0_f64; nc];
+    let mut log10_g_rad = vec![1.0_f64; nc];
+    let grl1 = match res {
+        Ok(r) => r.grl1,
+        // `:1667-1671`.
+        Err(OpMonoError::Ierr(101, _)) => {
+            let message = format!(
+                "{}{:>12}{}{}",
+                a55("op_mono_get_radacc bad logT logRho"),
+                k + 1,
+                d26_16(log_t),
+                d26_16(log_rho)
+            );
+            return Ok(Set1 {
+                log10_g_rad,
+                g_rad,
+                message: Some(message),
+            });
+        }
+        // `:1673`.
+        Err(e) => {
+            return Err(StarError::InvalidInput(format!(
+                "set1_g_rad at face {}: op_mono_get_radacc failed ({e}); \
+                 upstream calls mesa_error (diffusion_procs.f90:1673)",
+                k + 1
+            )));
+        }
+    };
+    // `:1675-1683`.
+    for (ii, &z) in iz_rad.iter().enumerate() {
+        if let Some(i) = iz.iter().position(|&zi| zi == z) {
+            log10_g_rad[i] = grl1[ii];
+            g_rad[i] = flexmesa_math::exp10(grl1[ii]);
+        }
+    }
+    Ok(Set1 {
+        log10_g_rad,
+        g_rad,
+        message: None,
+    })
+}
+
+/// `update_rad_accel_face` (`diffusion_procs.f90:1687-1713`):
+/// `rad_accel_face(i, k) = pow(10d0, log10_g_rad(i, k))` for faces
+/// `nzlo+1..=kmax` (0-based), then the `nzlo` row copied from `nzlo+1`.
+///
+/// `pow` is `math_lib`'s, [`flexmesa_math::pow`]; `calc_g_rad_hu` sets the
+/// same accelerations with `exp10` (`:1679`). The classes outside
+/// `min_Z..max_Z_for_radaccel`, and every class at a face where the density
+/// was out of the OP range, have `log10_g_rad = 1` and `g_rad = 0`, so here
+/// they get `rad_accel_face = 10` (deferred bug `#928`).
+///
+/// # Errors
+/// [`StarError::InvalidInput`] where `log10_g_rad` was left unset, at faces
+/// below `min_T_for_radaccel` (`:1540-1546`; `DECISIONS #43`, deferred
+/// `#929`).
+pub fn update_rad_accel_face(
+    nzlo: usize,
+    nc: usize,
+    m: usize,
+    kmax: usize,
+    log10_g_rad: &[f64],
+    rad_accel_face: &mut [f64],
+) -> Result<(), StarError> {
+    for k in (nzlo + 1)..=kmax {
+        for i in 0..nc {
+            let lg = log10_g_rad[k * nc + i];
+            if lg.to_bits() == LOG10_G_RAD_UNSET_BITS {
+                return Err(StarError::InvalidInput(format!(
+                    "update_rad_accel_face reads log10_g_rad({}, {}), which \
+                     calc_g_rad_hu leaves unset below min_T_for_radaccel \
+                     (diffusion_procs.f90:1540-1546, 1703; DECISIONS #43, \
+                     #929)",
+                    i + 1,
+                    k + 1
+                )));
+            }
+            rad_accel_face[k * m + i] = flexmesa_math::pow(10.0, lg);
+        }
+        rad_accel_face[k * m + nc] = 0.0;
+    }
+    for j in 0..m {
+        rad_accel_face[nzlo * m + j] = rad_accel_face[(nzlo + 1) * m + j];
+    }
+    Ok(())
 }
 
 /// Maps diffused class mass fractions `X` back onto individual network

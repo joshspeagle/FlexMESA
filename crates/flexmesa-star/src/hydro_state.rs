@@ -896,6 +896,16 @@ pub struct HydroAuxState {
     /// `star/private/kap_support.f90:481-487`).
     #[serde(skip)]
     pub other_kap_get: Option<crate::other_micro_hooks::OtherKapGetHandle>,
+    /// Optional `set_op_mono_factors` routine (`s% set_op_mono_factors`,
+    /// `star/private/net.f90:676-683`); `None` is
+    /// `default_set_op_mono_factors` (`:779-787`).
+    #[serde(skip)]
+    pub set_op_mono_factors:
+        Option<crate::other_micro_hooks::SetOpMonoFactorsHandle>,
+    /// `s% op_mono_factors` for the net they were set for
+    /// ([`crate::other_micro_hooks::op_mono_factors`]).
+    #[serde(skip)]
+    pub op_mono_factors: Option<crate::other_micro_hooks::OpMonoFactors>,
     /// Optional custom outer-boundary `lnT_surf`/`lnP_surf` hook
     /// (`other_surface_PT`, `star/private/hydro_vars.f90:435-440`).
     #[serde(skip)]
@@ -1121,6 +1131,8 @@ impl HydroAuxState {
             other_alpha_mlt: None,
             other_screening: None,
             other_kap_get: None,
+            set_op_mono_factors: None,
+            op_mono_factors: None,
             other_surface_pt: None,
             brunt_n2_composition_term: vec![0.0; nz],
             smoothed_brunt_b: vec![0.0; nz],

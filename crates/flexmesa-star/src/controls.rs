@@ -23,6 +23,12 @@ pub struct StarControls {
     pub initial_z: f64,
     /// Initial helium mass fraction $Y$ ($< 0$ uses $0.24 + 2 Z$).
     pub initial_y: f64,
+    /// `&controls initial_he3`: the $^3$He part of $Y$ for a pre-main-sequence
+    /// or RSP model ($< 0$ splits $Y$ by the solar He3/He4 ratio;
+    /// `star/private/pre_ms_model.f90:100-107`,
+    /// `rsp_eval_eos_and_kap.f90:75-82`). Distinct from
+    /// `&star_job initial_he3`.
+    pub initial_he3: f64,
     /// Base metallicity $Z_{\mathrm{base}}$ for Type 2 opacities.
     pub zbase: f64,
     /// Optional custom ZAMS filename (`zams_filename`).

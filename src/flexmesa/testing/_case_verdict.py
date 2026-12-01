@@ -85,6 +85,9 @@ class TraceRunOutcome:
         stage_counters: Run counters at the end of each ``star`` stage the
             run completed, for comparison with MESA's ``testhub.yml``
             counters (:mod:`flexmesa.testing.testhub_counters`).
+        stdout_text: The worker's standard output, compared with a declared
+            artifact ``stdout_reference`` (``#925``); ``None`` when the run
+            did not capture it.
     """
 
     suite: str
@@ -109,6 +112,7 @@ class TraceRunOutcome:
     star1_final_model_number: int | None = None
     star1_retries: int | None = None
     stage_counters: tuple[testhub_counters.StageCounters, ...] = ()
+    stdout_text: str | None = None
 
     @property
     def final_stage_reached(self) -> bool:

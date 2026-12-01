@@ -1408,6 +1408,12 @@ impl StarExtras for RelaxExtrasAdapter<'_> {
     ) -> Option<crate::other_micro_hooks::OtherKapGetHandle> {
         self.inner.other_kap_get_handle()
     }
+
+    fn set_op_mono_factors_handle(
+        &self,
+    ) -> Option<crate::other_micro_hooks::SetOpMonoFactorsHandle> {
+        self.inner.set_op_mono_factors_handle()
+    }
 }
 
 fn validate_angular_momentum_relax_inputs(

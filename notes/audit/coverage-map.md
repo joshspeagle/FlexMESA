@@ -219,7 +219,7 @@ Rust file paths are under `crates/flexmesa-star/src/` unless a crate is named. N
 | `star/private/read_model.f90` | 977 | PARTIAL | model_io.rs `read_mod_str` (:235-529) | quick. Reads header and columns; `read_properties` variants, `mlt_vc`/`RSP` extras partially; error handling replaced by defaults (lead L6) |
 | `star/private/reconstructed_face_support.f90` | 534 | ABSENT | none | quick. 0/15 names; no PPM reconstruction |
 | `star/private/relax.f90` | 4215 | STUB | relax.rs (573), relax_comp.rs (246) | deep (C1-2, C1-3, C1-4). 11/126 routine names; no `do_internal_evolve`-driven relaxations |
-| `star/private/remove_shells.f90` | 1397 | ABSENT | relax.rs `excise_core_by_temperature` only | quick. 0/32 names; one of ~15 remove_* operations has an analogue |
+| `star/private/remove_shells.f90` | 1397 | ABSENT | `remove_center.rs` (`do_remove_center*`), `remove_surface_cut.rs` | historical C1 snapshot updated (#972): replaced `relax.rs` center-removal stub with `remove_center.rs`; see `port_manifest.toml` for current status |
 | `star/private/report.f90` | 1419 | PARTIAL | core_boundaries.rs (443), history.rs | quick. Core masses and power categories; most of `do_report` integrals absent |
 | `star/private/rotation_mix_info.f90` | 1371 | PARTIAL | rotation_mix.rs (398), rotation.rs | quick. Heger-type DSI/SH/SSI/ES/GSF and Spruit-Tayler present by name; smoothing and `D_omega`/`am_nu` time smoothing not found (2/13 names) |
 | `star/private/rsp.f90` | 1030 | PORTED | rsp_driver.rs, rsp_build.rs, rsp_stats.rs | quick. 14/19 names |

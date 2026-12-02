@@ -106,17 +106,19 @@ fn saved_entropy_profile(model: &StarModel, kr: usize) -> Vec<f64> {
 /// (`remove_shells.f90:1386`), so `star_age` is `0` until the next
 /// `do_report`.
 ///
-/// As upstream, the velocity flags are restored afterwards, but
-/// `rotation_flag` and `RTI_flag` are not (`remove_shells.f90:1271-1280,
-/// 1328-1330, 1375-1382`; `RTI_flag`: #533), and `v` and `u` restart at zero.
+/// As upstream, the velocity flags are restored afterwards, and `v` and `u`
+/// restart at zero (`remove_shells.f90:1373-1382`). `RTI_flag` is not
+/// restored (#533). Rotation comes back only with `do_jrot`, which relaxes
+/// `j_rot` to the saved profile with `do_relax_angular_momentum` after the
+/// composition relax (`:1327-1342`); without it the model stays
+/// non-rotating (`:1277-1280`).
 ///
 /// # Errors
 /// Returns [`StarError::InvalidInput`] when `k_remove` is outside `1..=nz`
-/// (upstream would index outside the arrays), when `do_jrot` is set for a
-/// rotating model (`do_relax_angular_momentum` is not ported, `#436`), when
-/// `initial_mass` of the cut lies outside the ZAMS catalog
-/// (`get_zams_model` would run `do_relax_mass`, `#154`), and the errors of
-/// the net change and the two relaxes.
+/// (upstream would index outside the arrays), when `initial_mass` of the
+/// cut lies outside the ZAMS catalog (`get_zams_model` would run
+/// `do_relax_mass`, `#154`), and the errors of the net change and the
+/// relaxes.
 pub fn do_relax_to_star_cut(
     model: &mut StarModel,
     k_remove: usize,
@@ -133,14 +135,8 @@ pub fn do_relax_to_star_cut(
              (star/private/remove_shells.f90:1206-1222)"
         )));
     }
-    if do_jrot && model.controls.rotation_flag {
-        return Err(StarError::InvalidInput(String::from(
-            "do_relax_to_star_cut with do_jrot on a rotating model needs \
-             do_relax_angular_momentum \
-             (star/private/remove_shells.f90:1328-1341), which is not ported \
-             (#436)",
-        )));
-    }
+    // `rotation_flag = do_jrot .and. s% rotation_flag` (`remove_shells.f90:1210-1214`).
+    let rotation_flag = do_jrot && model.controls.rotation_flag;
     let kr = k_remove - 1;
     let species = model.species;
     let num_pts = nz - kr;
@@ -167,6 +163,8 @@ pub fn do_relax_to_star_cut(
     // `xa(:,:) = s% xa(:,k_remove:s% nz)` (`remove_shells.f90:1248`).
     let xa = model.xa[kr * species..nz * species].to_vec();
     let entropy = saved_entropy_profile(model, kr);
+    // `j_rot(:) = s% j_rot(k_remove:s% nz)` (`remove_shells.f90:1249-1251`).
+    let j_rot = rotation_flag.then(|| model.j_rot[kr..nz].to_vec());
     let profile = CompositionProfile {
         num_pts,
         species,
@@ -199,6 +197,17 @@ pub fn do_relax_to_star_cut(
     // Upstream saves `RTI_flag` but never restores it (#533).
     controls.rti_flag = false;
     controls.rotation_flag = false;
+    // `set_rotation_flag(id, .false., ierr)` also turns `w_div_wc_flag` and
+    // `j_rot_flag` off (`star/private/set_flags.f90:766-772`), and the
+    // `set_rotation_flag(id, .true., ierr)` after the composition relax turns
+    // them back on only with `use_w_div_wc_flag_with_rotation` (`:775-783`,
+    // not ported, #505; default `.false.`). The ZAMS model is built without
+    // the `w_div_wc` variable and the run goes on without it. The call runs
+    // only `if (s% rotation_flag)` (`remove_shells.f90:1278-1279`), so a model
+    // already without rotation keeps its `w_div_wc_flag`.
+    if model.controls.rotation_flag {
+        controls.w_div_wc_flag = false;
+    }
     controls.output.photo_interval = 10_000_000;
     controls.initial_z = 0.02;
     controls.initial_y = 0.28;
@@ -240,8 +249,16 @@ pub fn do_relax_to_star_cut(
     new.eos_config = model.eos_config;
     new.kap_config = model.kap_config.clone();
     new.star_age_old = model.star_age_old;
+    // The `&controls` namelist variables live in `ctrls_io`, not in the
+    // star, so a load leaves them as the last read set them
+    // (`star/private/ctrls_io.f90:600-711`).
+    new.controls_namelist = model.controls_namelist.take();
     new.total_num_solver_iterations = model.total_num_solver_iterations;
     new.total_num_solver_calls = model.total_num_solver_calls;
+    // `num_retries` is zeroed only when the star is allocated
+    // (`set_starting_star_data`, `star/private/init.f90:500, 739`), not by
+    // `load_zams_model`, so the run's count carries across the cut.
+    new.num_retries = model.num_retries;
     // `dt_next` stays unless it is not positive, and `model_builder` then
     // limits it by `max_years_for_timestep` (`init.f90:1018-1022, 1068-1069`).
     if model.dt_next > 0.0 {
@@ -276,6 +293,28 @@ pub fn do_relax_to_star_cut(
         &profile,
         extras,
     )?;
+    // Rotation back on, then relax `j_rot` to the saved profile
+    // (`remove_shells.f90:1327-1342`).
+    if let Some(j_rot) = j_rot {
+        crate::job_rotation::set_flags_rotation_flag_on(model);
+        crate::hydro_rotation::set_rotation_info(model, false);
+        crate::rotation_mix_info::set_rotation_mixing_info(model)?;
+        let job = &model.job;
+        let config = crate::relax_mass_comp::RelaxAngularMomentumConfig {
+            timescale_for_relax_angular_momentum: job
+                .timescale_for_relax_angular_momentum,
+            max_dt_for_relax_angular_momentum: job
+                .max_dt_for_relax_angular_momentum,
+            num_timescales_for_relax_angular_momentum: job
+                .num_timescales_for_relax_angular_momentum,
+            constant_omega_center: job
+                .relax_angular_momentum_constant_omega_center,
+        };
+        let max_steps = job.max_steps_to_relax_angular_momentum;
+        crate::relax_mass_comp::do_relax_angular_momentum(
+            model, max_steps, &j_rot, &xq, config, extras,
+        )?;
+    }
     if let Some(target) = entropy_target {
         let max_steps = model.job.max_steps_to_relax_entropy;
         do_relax_entropy(model, max_steps, target, extras)?;
@@ -372,6 +411,11 @@ mod tests {
         model.star_age = 3.5e6;
         model.time_sec = 11.0;
         model.dt_next = 1.0e3;
+        model.num_retries = 9;
+        model.controls_namelist = Some(crate::read_controls::ControlsNamelist {
+            section: crate::inlist::SectionControls::default(),
+            allow_unsupported_controls: false,
+        });
         let before = (
             model.model_number,
             model.time_sec,
@@ -424,6 +468,12 @@ mod tests {
         assert_eq!(model.generations, 1);
         assert!(model.aux.need_to_setvars);
         assert!(model.aux.relax_entropy.is_none());
+        // The `&controls` namelist state survives the load
+        // (`star/private/ctrls_io.f90:600-711`), for a later
+        // `star_read_controls`.
+        assert!(model.controls_namelist.is_some());
+        // `num_retries` keeps the run's count (`init.f90:500, 739`).
+        assert_eq!(model.num_retries, 9);
     }
 
     /// Records `(gradT_excess_alpha, gradT_excess_alpha_old)` at the first
@@ -592,10 +642,62 @@ mod tests {
         assert!(run(&mut model, nz + 1, false).is_err());
         // The innermost cell holds a mass below the ZAMS catalog.
         assert!(run(&mut model, nz, false).is_err());
-        model.controls.rotation_flag = true;
-        let e = run(&mut model, 300, true).unwrap_err().to_string();
-        assert!(e.contains("do_relax_angular_momentum"), "{e}");
         assert_eq!(model.nz, nz);
+    }
+
+    /// With `do_jrot` on a rotating star, rotation comes back on and
+    /// `do_relax_angular_momentum` relaxes `j_rot` toward the saved profile
+    /// (`remove_shells.f90:1327-1342`); without `do_jrot` the model stays
+    /// non-rotating (`:1277-1280`).
+    #[test]
+    fn cut_with_do_jrot_relaxes_angular_momentum_and_keeps_rotation() {
+        let rotating = || {
+            let mut model = graded_zams_model();
+            prepare_new_model_for_relax(&mut model, &mut DefaultStarExtras)
+                .expect("prepare");
+            crate::job_rotation::set_flags_rotation_flag_on(&mut model);
+            crate::relax::apply_uniform_rotation(&mut model, 1.0e-6);
+            // Few steps of the angular-momentum relax keep the test short.
+            model.job.max_steps_to_relax_angular_momentum = 3;
+            model
+        };
+        let kr = 300;
+
+        let mut model = rotating();
+        let j_target = model.j_rot[kr - 1];
+        // `set_rotation_flag(id, .false.)` turns `w_div_wc_flag` off for the
+        // cut (`set_flags.f90:766-772`), and it stays off after it.
+        model.controls.w_div_wc_flag = true;
+        do_relax_to_star_cut(
+            &mut model,
+            kr,
+            true,
+            false,
+            true,
+            None,
+            &mut DefaultStarExtras,
+        )
+        .expect("cut with do_jrot");
+        assert!(model.controls.rotation_flag);
+        assert!(!model.controls.w_div_wc_flag);
+        assert_eq!(model.j_rot.len(), model.nz);
+        assert!(model.j_rot.iter().all(|j| j.is_finite()));
+        // The surface cell's `j_rot` has moved from the zero
+        // `set_rotation_flag` leaves toward the saved value.
+        assert!(model.j_rot[0] > 0.0 && model.j_rot[0] <= j_target);
+
+        let mut model = rotating();
+        do_relax_to_star_cut(
+            &mut model,
+            kr,
+            false,
+            false,
+            true,
+            None,
+            &mut DefaultStarExtras,
+        )
+        .expect("cut without do_jrot");
+        assert!(!model.controls.rotation_flag);
     }
 
     #[test]

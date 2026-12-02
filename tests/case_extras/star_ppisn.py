@@ -17,6 +17,7 @@ from typing import Any, ClassVar
 from flexmesa import _rust, constants
 from flexmesa import math as fm_math
 from tests.case_extras import _helpers
+from tests.case_extras._helpers import fortran_sum
 
 _LOG_TERM_POWER: float = 5.626
 
@@ -405,8 +406,14 @@ class PpisnStarExtras:
             total_j_bel = 0.0
         else:
             j_rot = state["j_rot"]
-            total_j = sum(float(dm_bar[i]) * float(j_rot[i]) for i in range(nz))
-            total_j_bel = sum(
+            # `dot_product`
+            # (`star/test_suite/ppisn/src/run_star_extras.f90:705-706`)
+            # accumulates left to right; Python's builtin `sum` is
+            # compensated since 3.12.
+            total_j = fortran_sum(
+                float(dm_bar[i]) * float(j_rot[i]) for i in range(nz)
+            )
+            total_j_bel = fortran_sum(
                 float(dm_bar[i]) * float(j_rot[i]) for i in range(k_1 - 1, nz)
             )
 

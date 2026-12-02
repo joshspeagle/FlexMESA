@@ -37,14 +37,14 @@ use flexmesa_star::{
     eval_surf_avg_w_div_w_crit, eval_van_loon_wind, eval_vink_wind,
     evaluate_star_history_row, get_ejecta_mass, get_remnant_mass,
     get_shock_mass_msun, get_xa_for_accretion, load_zams_model,
-    parse_star_history_columns, run_inlist_stage, set_hydro_vars,
-    set_phase_of_evolution, star_evolve, star_evolve_step, DutchLowTScheme,
-    ExtrasDirective, InlistBundle, LimitCheckOutcome, MesaCellValue,
-    StarControls, StarError, StarExtras, StarJobControls, StarModel,
-    StepReportContext, WindScheme, PHASE_C_BURN, PHASE_HE_BURN, PHASE_IAMS,
-    PHASE_NE_BURN, PHASE_O_BURN, PHASE_PREMS, PHASE_RELAX, PHASE_SI_BURN,
-    PHASE_STARTING, PHASE_TACHEB, PHASE_TAMS, PHASE_TP_AGB, PHASE_WDCS,
-    PHASE_ZACHEB, PHASE_ZAMS,
+    parse_star_history_columns, read_mesa_log_file, run_inlist_stage,
+    set_hydro_vars, set_phase_of_evolution, star_evolve, star_evolve_step,
+    DutchLowTScheme, ExtrasDirective, InlistBundle, LimitCheckOutcome,
+    MesaCellValue, StarControls, StarError, StarExtras, StarJobControls,
+    StarLogsWriter, StarModel, StepReportContext, WindScheme, PHASE_C_BURN,
+    PHASE_HE_BURN, PHASE_IAMS, PHASE_NE_BURN, PHASE_O_BURN, PHASE_PREMS,
+    PHASE_RELAX, PHASE_SI_BURN, PHASE_STARTING, PHASE_TACHEB, PHASE_TAMS,
+    PHASE_TP_AGB, PHASE_WDCS, PHASE_ZACHEB, PHASE_ZAMS,
 };
 
 fn zams_model(mass_msun: f64) -> StarModel {
@@ -1224,6 +1224,102 @@ fn test_when_to_stop_rtol_atol_redo_convergence_and_max_age_graded_approach() {
         10.0 * SECDAY,
         rep_days.dt
     );
+}
+
+// Analytical/control-flow oracle from MESA 26.4.1
+// `star/private/evolve.f90:1941-1942, 2148-2173` and
+// `star/private/do_one_utils.f90:514-536, 1501-1540`: a `Redo` triggered by
+// `do_check_limits` latches `need_to_update_history_now` (when
+// `history_interval > 0`) and `need_to_save_profiles_now` across the redo
+// attempts onto the accepted step, then resets at `prepare_for_new_step`.
+#[test]
+fn test_redo_latches_history_and_profile_flags_until_next_step() {
+    let mut probe = zams_model(2.0);
+    probe.dt = 1.0 * SECYER;
+    probe.dt_next = probe.dt;
+    star_evolve_step(&mut probe, false, false, true).expect("warmup step");
+    probe.dt = 1.0e5 * SECYER;
+    probe.dt_next = probe.dt;
+    let h1_init =
+        flexmesa_star::center_avg_x_by_name(&probe, "h1").expect("center h1");
+    star_evolve_step(&mut probe, false, false, true).expect("probe step");
+    let h1_after =
+        flexmesa_star::center_avg_x_by_name(&probe, "h1").expect("center h1");
+    let drop = h1_init - h1_after;
+
+    let mut m = zams_model(2.0);
+    m.controls.output.history_interval = 50;
+    m.controls.output.profile_interval = 50;
+    m.controls.output.write_profiles_flag = true;
+    m.dt = 1.0 * SECYER;
+    m.dt_next = m.dt;
+    star_evolve_step(&mut m, false, false, true).expect("step 1 warmup");
+    assert!(!m.doing_first_model_of_run);
+    m.dt = 1.0e5 * SECYER;
+    m.dt_next = m.dt;
+    m.controls.xa_central_lower_limit_species = vec![String::from("h1")];
+    m.controls.xa_central_lower_limit = vec![h1_init - 0.45 * drop];
+    m.controls.ts_stop.when_to_stop_atol = 0.15 * drop;
+    m.controls.ts_stop.when_to_stop_rtol = 0.0;
+
+    // Step 2 hits `Redo` -> converges on an off-cadence model (`mnum % 50 != 0`).
+    star_evolve_step(&mut m, false, false, true).expect("redo step");
+    assert!(m.num_redos >= 1 && !m.model_number.is_multiple_of(50));
+    assert!(m.aux.step_hist.need_to_update_history_now);
+    assert!(m.aux.step_hist.need_to_save_profiles_now);
+
+    let tmp_dir = std::env::temp_dir().join(format!(
+        "flexmesa_star_1007_redo_hist_{}",
+        std::process::id()
+    ));
+    let _ = std::fs::remove_dir_all(&tmp_dir);
+    std::fs::create_dir_all(&tmp_dir).expect("mkdir");
+
+    let mut lw_hist_only =
+        StarLogsWriter::for_stage(&m, &tmp_dir, &tmp_dir, None, Some(false))
+            .expect("writer hist_only");
+    let lw_with_prof =
+        StarLogsWriter::for_stage(&m, &tmp_dir, &tmp_dir, None, Some(true))
+            .expect("writer with_prof");
+    assert!(lw_hist_only.is_history_due(&m, false, false));
+    assert!(!lw_hist_only.is_profile_due(&m, false, false));
+    assert!(lw_with_prof.is_profile_due(&m, false, false));
+
+    lw_hist_only
+        .record_step(&m, false, false)
+        .expect("record latched row");
+    let hist = read_mesa_log_file(&tmp_dir.join("LOGS").join("history.data"))
+        .expect("read history");
+    assert_eq!(hist.num_rows, 1);
+
+    // Step 3 without `Redo` resets both latched flags (`evolve.f90:1941-1942`).
+    m.controls.xa_central_lower_limit.clear();
+    m.controls.xa_central_lower_limit_species.clear();
+    star_evolve_step(&mut m, false, false, true).expect("step 3");
+    assert!(!m.model_number.is_multiple_of(50));
+    assert!(!m.aux.step_hist.need_to_update_history_now);
+    assert!(!m.aux.step_hist.need_to_save_profiles_now);
+    assert!(!lw_hist_only.is_history_due(&m, false, false));
+
+    // When `history_interval == 0` on a non-first step, `do_check_limits`
+    // `Redo` must NOT latch `need_to_update_history_now` (`do_one_utils.f90:514-517`).
+    let mut m_nohist = zams_model(2.0);
+    m_nohist.controls.output.history_interval = 0;
+    m_nohist.dt = 1.0 * SECYER;
+    m_nohist.dt_next = m_nohist.dt;
+    star_evolve_step(&mut m_nohist, false, false, true)
+        .expect("nohist step 1 warmup");
+    m_nohist.dt = 1.0e5 * SECYER;
+    m_nohist.dt_next = m_nohist.dt;
+    m_nohist.controls.xa_central_lower_limit_species = vec![String::from("h1")];
+    m_nohist.controls.xa_central_lower_limit = vec![h1_init - 0.45 * drop];
+    m_nohist.controls.ts_stop.when_to_stop_atol = 0.15 * drop;
+    m_nohist.controls.ts_stop.when_to_stop_rtol = 0.0;
+    star_evolve_step(&mut m_nohist, false, false, true).expect("nohist redo");
+    assert!(!m_nohist.aux.step_hist.need_to_update_history_now);
+    assert!(!lw_hist_only.is_history_due(&m_nohist, false, false));
+
+    let _ = std::fs::remove_dir_all(&tmp_dir);
 }
 
 #[test]

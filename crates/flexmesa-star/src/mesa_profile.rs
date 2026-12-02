@@ -2362,8 +2362,12 @@ impl StarLogsWriter {
         let mnum = model.model_number;
         let match_prof_model =
             o.profile_model >= 0 && (mnum as isize) == o.profile_model;
+        let latched_prof = model.aux.step_hist.need_to_save_profiles_now;
+        let latched_hist =
+            model.aux.step_hist.need_to_update_history_now && hist_int > 0;
         let prof_due = write_profs
             && (is_terminating
+                || latched_prof
                 || match_prof_model
                 || (o.profile_interval > 0
                     && (is_first_step
@@ -2371,6 +2375,7 @@ impl StarLogsWriter {
         let hist_due = self.history_writer.is_some()
             && (is_first_step
                 || is_terminating
+                || latched_hist
                 || prof_due
                 || (hist_int > 0 && mnum.is_multiple_of(hist_int)));
         (prof_due, hist_due, match_prof_model)
@@ -2472,7 +2477,8 @@ impl StarLogsWriter {
         if prof_due {
             let priority = if is_terminating {
                 3
-            } else if match_prof_model
+            } else if model.aux.step_hist.need_to_save_profiles_now
+                || match_prof_model
                 || is_first_step
                 || (o.priority_profile_interval > 0
                     && mnum.is_multiple_of(o.priority_profile_interval))

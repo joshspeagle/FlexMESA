@@ -56,7 +56,7 @@ Compared against MESA `26.4.1` `.defaults` schemas, **223 / 1,444** `&controls` 
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | `star &controls` | 1,444 | 1,204 | 1,204 | 0 | 0 | 17 | 223 |
 | `star &star_job` | 455 | 228 | 228 | 0 | 0 | 1 | 226 |
-| `binary &binary_controls + &binary_job` | 209 | 152 | 152 | 0 | 0 | 1 | 56 |
+| `binary &binary_controls + &binary_job` | 209 | 155 | 155 | 0 | 0 | 1 | 53 |
 | `astero &astero_search_controls` | 150 | 137 | 137 | 0 | 0 | 1 | 12 |
 | `eos &eos` | 102 | 60 | 60 | 0 | 0 | 0 | 42 |
 | `kap &kap` | 36 | 21 | 21 | 0 | 0 | 0 | 15 |

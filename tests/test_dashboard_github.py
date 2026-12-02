@@ -154,3 +154,79 @@ def test_a_child_without_a_body_contributes_no_rows(
     monkeypatch.setattr(gh, "_gh_api_json", fake)
     payload = gh.sync_github_snapshot(tmp_path / "s.json")
     assert [x["number"] for x in payload["deferred_169"]] == [5]
+
+
+def test_parse_next_link_extracts_relative_rel_next() -> None:
+    """RFC 8288 Link header parser extracts only rel='next' relative path."""
+    header = (
+        "<https://api.github.com/repositories/123/issues?state=all&page=1>; "
+        'rel="prev", '
+        "<https://api.github.com/repositories/123/issues?state=all&page=3>; "
+        'rel="next", '
+        "<https://api.github.com/repositories/123/issues?state=all&page=11>; "
+        'rel="last"'
+    )
+    assert gh._parse_next_link(header) == (
+        "repositories/123/issues?state=all&page=3"
+    )
+    last_only = (
+        '<https://api.github.com/repos/o/r/issues?page=1>; rel="prev", '
+        '<https://api.github.com/repos/o/r/issues?page=1>; rel="first"'
+    )
+    assert gh._parse_next_link(last_only) is None
+    assert gh._parse_next_link(None) is None
+
+
+def test_gh_api_paged_follows_rel_next_across_short_intermediate_page(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Short pages must not stop pagination when rel='next' link remains."""
+    responses = {
+        "repos/o/r/issues?state=all&per_page=100&page=1": (
+            [_issue(i) for i in range(99)],
+            "repositories/123/issues?state=all&per_page=100&page=2",
+        ),
+        "repositories/123/issues?state=all&per_page=100&page=2": (
+            [_issue(i) for i in range(99, 114)],
+            None,
+        ),
+    }
+
+    def fake_with_next(endpoint: str) -> tuple[Any, str | None]:
+        return responses[endpoint]
+
+    monkeypatch.setattr(gh, "_gh_api_json_with_next", fake_with_next)
+    items = gh._gh_api_paged("repos/o/r/issues?state=all")
+    assert len(items) == 114
+
+
+def test_gh_api_paged_errors_on_empty_page_with_rel_next(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """An empty response while rel='next' remains must fail loudly."""
+
+    def fake_with_next(endpoint: str) -> tuple[Any, str | None]:
+        del endpoint
+        return [], "repos/o/r/issues?state=all&per_page=100&page=2"
+
+    monkeypatch.setattr(gh, "_gh_api_json_with_next", fake_with_next)
+    with pytest.raises(RuntimeError, match="rel='next'"):
+        gh._gh_api_paged("repos/o/r/issues?state=all")
+
+
+def test_sync_github_snapshot_fails_when_known_gaps_issue_missing(
+    tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Reject truncated snapshots missing issues cited by known_gaps.toml."""
+    toml_path = tmp_path / "benchmarks" / "history_harness" / "known_gaps.toml"
+    toml_path.parent.mkdir(parents=True)
+    toml_path.write_text(
+        '[[gaps]]\nsuite = "star"\ncase = "x"\nissue = "#286"\n',
+        encoding="utf-8",
+    )
+    snap = tmp_path / "benchmarks" / "dashboard" / "github_snapshot.json"
+    fake = _FakeGitHub(children=[], issues=[_issue(524, BUG)])
+    monkeypatch.setattr(gh, "_gh_api_json", fake)
+    with pytest.raises(RuntimeError, match="286"):
+        gh.sync_github_snapshot(snap)
+    assert not snap.exists()

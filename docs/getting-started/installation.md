@@ -126,11 +126,13 @@ flexmesa data status
 flexmesa data clean-cache
 ```
 
-  To also download the `SHA-256`-verified MESA release `26.4.1` `test_output` fixtures, Fortran source, `test_suite` inputs (`mesa-test-inputs-v2`), exact IEEE-754 hexadecimal module test outputs (`mesa-module-hex-v1`), stored reference trajectories (`mesa-histories-v3`), solver step dumps for `flexmesa trace --compare` (`mesa-stepdumps-v2`), the history of every search track of the `astero` search cases (`mesa-astero-tracks-v1`), and MESA's star state and pulsation files at `export_pulse_data` calls (`mesa-pulse-export-v1`) into `~/.cache/flexmesa/`, pass `--include-test-inputs`:
+  To also download the `SHA-256`-verified MESA release `26.4.1` `test_output` fixtures, Fortran source, `test_suite` inputs (`mesa-test-inputs-v2`), exact IEEE-754 hexadecimal module test outputs (`mesa-module-hex-v1`), full reference trajectories (`mesa-histories-v4`, adding per-stage `stage_logs/`, unthinned `53`-column `astero` search `tracks/`, `testhub.yml`, `command.txt`, and `inlists/` alongside `thinned/`), solver step dumps for `flexmesa trace --compare` (`mesa-stepdumps-v2`), the thinned search track archive (`mesa-astero-tracks-v1`), and MESA's star state and pulsation files at `export_pulse_data` calls (`mesa-pulse-export-v1`) into `~/.cache/flexmesa/`, pass `--include-test-inputs`:
 
 ```bash
 flexmesa data fetch --include-test-inputs
 ```
+
+  To reproduce or reassemble the full `mesa-histories-v4` bundle from local MESA `26.4.1` runs (`scripts/mesa_reference/run_mesa_case_26_4_1.sh` with `CAPTURE_STAGE_LOGS=1` / `HISTORY_TAP_OBJ`, orchestrated for the 16 multi-stage/multi-track cases by `scripts/mesa_reference/capture_gap_cases.py`), run `scripts/mesa_reference/assemble_mesa_bundle.py`.
 
   The record/replay routine oracles of MESA `26.4.1` (`mesa-replay-v1`: the first two models of 18 `star` cases, 664 MB compressed and 4.7 GB unpacked) are opt-in and are never fetched by `--include-test-inputs`, nor required by `flexmesa data verify` or `flexmesa data status`. Name the bundle to fetch or verify it; it unpacks to `mesa_replay/star/<case>.replay` and `<case>.stepdump` under the data directory (`flexmesa data path`):
 

@@ -2113,6 +2113,12 @@ module = "tooling"
 kind = "invariant"
 
 [[tests]]
+path = "tests/test_assemble_mesa_bundle.py"
+language = "python"
+module = "tooling"
+kind = "invariant"
+
+[[tests]]
 path = "tests/test_astero_empty_set_param.py"
 language = "python"
 module = "astero"

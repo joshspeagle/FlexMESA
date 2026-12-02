@@ -525,7 +525,7 @@ impl CachedMicroOutputs {
         }
     }
 
-    fn restore_pre_net(&self, model: &mut StarModel) {
+    fn restore_pre_net(&self, model: &mut StarModel) -> Result<(), StarError> {
         model.set_m_and_dm();
         copy_pre_net_fields!(
             model,
@@ -591,7 +591,7 @@ impl CachedMicroOutputs {
                 dln_peos_dxa_for_partials
             ]
         );
-        model.set_m_grav_and_grav();
+        model.set_m_grav_and_grav()
     }
 
     fn restore_net(
@@ -760,7 +760,10 @@ impl MicrophysicsCache {
                 || (entry.out.has_net
                     && (skip_net_jacobian || entry.out.has_net_jac));
             if net_ready {
-                entry.out.restore_pre_net(model);
+                if fix_xa {
+                    model.set_rmid()?;
+                }
+                entry.out.restore_pre_net(model)?;
                 crate::micro::latch_csound_start(model);
                 if !skip_net {
                     entry.out.restore_net(
@@ -775,7 +778,10 @@ impl MicrophysicsCache {
             }
 
             // Pre-net outputs match; populate only `do_net` (or its Jacobian).
-            entry.out.restore_pre_net(model);
+            if fix_xa {
+                model.set_rmid()?;
+            }
+            entry.out.restore_pre_net(model)?;
             crate::micro::latch_csound_start(model);
             model.micro_cache_misses += 1;
             let net_info = resolve_model_net(model)?;

@@ -213,8 +213,9 @@ pub fn restore_from_old(model: &mut StarModel) -> Result<(), StarError> {
     model.set_qs();
     model.set_xqs();
     model.set_m_and_dm();
-    model.set_m_grav_and_grav();
     model.pack_xh();
+    model.try_unpack_xh()?;
+    model.set_m_grav_and_grav()?;
     // `set_current_to_old` (`star/private/evolve_support.f90:205-219`):
     // `j_rot = j_rot_old`, `use_xh_to_update_i_rot`, then
     // `omega = j_rot/i_rot`. `fp_rot` and `ft_rot` are left alone.

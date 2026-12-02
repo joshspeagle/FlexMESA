@@ -1002,7 +1002,7 @@ fn test_set_hydro_vars_runs_set_qs_after_adjust_mass_and_skips_rsp() {
         sum_dq += model.dq[k];
     }
     model.set_m_and_dm();
-    model.set_m_grav_and_grav();
+    model.set_m_grav_and_grav().expect("set_m_grav_and_grav");
     assert_hex_eq("pre-set_qs sumdq q[2]", model.q[2], 0x3FEF_FFFF_FFFF_BB28);
     assert_hex_eq(
         "pre-set_qs sumdq m_grav[2]",
@@ -1013,7 +1013,9 @@ fn test_set_hydro_vars_runs_set_qs_after_adjust_mass_and_skips_rsp() {
     let mut expected_ref = model.clone();
     expected_ref.set_qs();
     expected_ref.set_m_and_dm();
-    expected_ref.set_m_grav_and_grav();
+    expected_ref
+        .set_m_grav_and_grav()
+        .expect("set_m_grav_and_grav");
     set_hydro_vars(&mut expected_ref, false, false)
         .expect("ref set_hydro_vars");
 

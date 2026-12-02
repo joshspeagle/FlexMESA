@@ -361,7 +361,7 @@ fn store_eos_cell(
     rho: f64,
     t: f64,
     eos: &EosEvalOutput,
-) -> f64 {
+) -> Result<f64, StarError> {
     let lnd = flexmesa_math::log(rho);
     let rho_stored = flexmesa_math::exp(lnd);
     let ln_t = flexmesa_math::log(t);
@@ -370,6 +370,8 @@ fn store_eos_cell(
     model.rho[k] = rho_stored;
     model.ln_t[k] = ln_t;
     model.t[k] = t_stored;
+    model.store_cell_lnd_in_xh(k)?;
+    model.store_cell_lnt_in_xh(k)?;
     model.abar[k] = chem.abar;
     model.zbar[k] = chem.zbar;
     model.z53bar[k] = chem.z53bar;
@@ -396,7 +398,7 @@ fn store_eos_cell(
     model.eos_res[k] = eos.res;
     model.eos_d_dlnd[k] = eos.d_dlnd;
     model.eos_d_dlnt[k] = eos.d_dln_t;
-    csound
+    Ok(csound)
 }
 
 fn eval1_kap_with_eos(
@@ -464,9 +466,10 @@ pub fn eval1_mesa_eos_and_kap(
     let log_t = flexmesa_math::log10(t);
     let dlnd_dv = -rho;
     let eos = chem.eval_eos_dt(model, rho, log_rho, t, log_t)?;
-    let csnd_stored = cell_k
-        .filter(|&idx| idx < model.nz)
-        .map(|k| store_eos_cell(model, chem, k, rho, t, &eos));
+    let csnd_stored = match cell_k.filter(|&idx| idx < model.nz) {
+        Some(k) => Some(store_eos_cell(model, chem, k, rho, t, &eos)?),
+        None => None,
+    };
     let (op, opv, opt) = if skip_kap {
         (0.0, 0.0, 0.0)
     } else {

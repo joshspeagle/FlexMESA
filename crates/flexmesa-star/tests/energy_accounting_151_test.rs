@@ -265,6 +265,7 @@ fn test_non_solver_energy_perturbation_detected_accurately() {
     for ln_t in &mut pert.ln_t[k_lo..k_hi] {
         *ln_t += 2.0e-3;
     }
+    pert.pack_xh();
     set_hydro_vars(&mut pert, false, false).expect("perturbed hydro_vars");
     let e_after_pert = eval_total_energy_integrals(&pert).5;
     let delta_e_inj = e_after_pert - e_old;

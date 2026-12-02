@@ -72,6 +72,8 @@ Cases whose upstream starting model MESA `26.4.1` itself cannot complete from (`
 
 ::: flexmesa.testing.history_compare
 
+::: flexmesa.testing.full_history_compare
+
 ::: flexmesa.testing.harness_runner
 
 ::: flexmesa.testing.case_report

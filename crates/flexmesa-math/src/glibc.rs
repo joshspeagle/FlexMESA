@@ -36,8 +36,10 @@
 //! than by arithmetic so that they too are machine-independent.
 
 mod exp_pow;
+mod hypot;
 
 pub use exp_pow::{exp, pow};
+pub use hypot::hypot;
 
 use crate::fast_ops::fused_mul_add;
 use crate::glibc_log_data::{LN2HI, LN2LO, POLY, POLY1, TAB};

@@ -400,8 +400,11 @@ pub fn do_lina(
             / 86_400.0;
 
         let vtts = get_cpx(4 * nzn - 3, col);
-        let vrrs = vtts.abs();
-        let scale = Cpx::new(grid.r[nzn], 0.0).div(vtts);
+        // `rsp_lina.f90:985-986` evaluates `sqrt(re**2 + im**2)` explicitly,
+        // whereas `abs(complex)` calls glibc `cabs` (`Cpx::abs`).
+        let vrrs = (vtts.re * vtts.re + vtts.im * vtts.im).sqrt();
+        // `rsp_lina.f90:990`: `SCALE(J) = R(NZN) / VTTS(J)`.
+        let scale = Cpx::real_div(grid.r[nzn], vtts);
 
         let mut ek = 0.0_f64;
         let mut vel = vec![0.0_f64; len];
@@ -412,7 +415,7 @@ pub fn do_lina(
         let mut qwk = vec![0.0_f64; len];
         let mut qwkev = vec![0.0_f64; len];
         let mut qwkpt = vec![0.0_f64; len];
-        let mut normc = 1.0e-99_f64;
+        let mut normc = -1.0e50_f64;
 
         for i in 1..=nzn {
             vrr[i] = get_cpx(4 * i - 3, col);
@@ -421,34 +424,35 @@ pub fn do_lina(
             vrc[i] = get_cpx(4 * i, col);
             normc = normc.max(vrc[i].abs());
 
-            let dvrr = vrr[i].mul(scale).scale(1.0 / grid.r[i]);
+            // `rsp_lina.f90:1010`: `DVRR(I,J) = VRR(I,J) / R(I) * SCALE(J)`.
+            let dvrr = vrr[i].div_real(grid.r[i]).mul(scale);
             let phr = dvrr.arg();
             ek += 0.5
                 * grid.dm_bar[i]
                 * flexmesa_math::pow2(omeg * vrr[i].mul(scale).abs());
 
             let dv_0 = if i == 1 {
-                vrr[i].scale(mc.dvr[i]).mul(scale)
+                vrr[i].mul_real(mc.dvr[i]).mul(scale)
             } else {
                 vrr[i]
-                    .scale(mc.dvr[i])
-                    .add(vrr[i - 1].scale(mc.dvrm[i]))
+                    .mul_real(mc.dvr[i])
+                    .add(vrr[i - 1].mul_real(mc.dvrm[i]))
                     .mul(scale)
             };
             let dp_0 = dv_0
-                .scale(mc.dpv[i])
-                .add(vrt[i].mul(scale).scale(mc.dp_dt_00[i]));
-            let mut dpev = vru[i].scale(tb.evuu0[i]);
+                .mul_real(mc.dpv[i])
+                .add(vrt[i].mul_real(mc.dp_dt_00[i]).mul(scale));
+            let mut dpev = vru[i].mul_real(tb.evuu0[i]);
             if i >= 2 {
-                dpev = dpev.add(vru[i - 1].scale(tb.evuum[i]));
+                dpev = dpev.add(vru[i - 1].mul_real(tb.evuum[i]));
             }
             dpev = dpev.mul(scale);
 
             let mut dptrb = vrr[i]
-                .scale(tb.dptrb_dr_00[i])
-                .add(vrc[i].scale(tb.dptrb_dw_00[i]));
+                .mul_real(tb.dptrb_dr_00[i])
+                .add(vrc[i].mul_real(tb.dptrb_dw_00[i]));
             if i >= 2 {
-                dptrb = dptrb.add(vrr[i - 1].scale(tb.dptrb_dr_in[i]));
+                dptrb = dptrb.add(vrr[i - 1].mul_real(tb.dptrb_dr_in[i]));
             }
             dptrb = dptrb.mul(scale);
 
@@ -457,12 +461,14 @@ pub fn do_lina(
             if dc.alfam < 0.0 {
                 qwkev[i] = -PI * grid.dm[i] * dpev.conj_mul_imag(dv_0);
             } else if dc.alfam > 0.0 {
-                let strain = dv_0
-                    .scale(1.0 / flexmesa_math::pow3(grid.r[i]))
-                    .add(vrr[i].mul(scale).scale(
-                        -3.0 * grid.vol[i]
-                            / flexmesa_math::powi_f90(grid.r[i], 4),
-                    ));
+                let strain = dv_0.div_real(flexmesa_math::pow3(grid.r[i])).sub(
+                    vrr[i]
+                        .mul_real(
+                            3.0 * grid.vol[i]
+                                / flexmesa_math::powi_f90(grid.r[i], 4),
+                        )
+                        .mul(scale),
+                );
                 qwkev[i] = PI * grid.dm[i] * dpev.conj_mul_imag(strain);
             }
 

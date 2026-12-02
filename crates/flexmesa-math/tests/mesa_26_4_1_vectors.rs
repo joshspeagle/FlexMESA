@@ -477,6 +477,7 @@ fn test_function_mapping_toml_covers_all_math_lib_crmath_public_symbols() {
         "intrinsic_pow",
         "libm_exp",
         "libm_pow",
+        "libm_hypot",
         "hypot",
         "powi_f90",
         "fma",

@@ -22,15 +22,15 @@ use crate::model::StarModel;
 use crate::report_utils::{
     center_avg_x_by_name, center_avg_x_slot, center_value, center_value_by,
     csound_face_at, equatorial_and_polar_r_cm, eval_astero_report_scalars,
-    eval_conv_time_scales, eval_history_burning_regions,
-    eval_history_mixing_regions, eval_ledd_erg_s, eval_shock_info,
-    eval_surface_w_div_w_kep, eval_upstream_omega_crit, format_mesa_dbl,
-    format_mesa_header_str, get_lrad_div_ledd, gravity_darkening_l_coeff,
-    gravity_darkening_teff_coeff, iso_slot_for_chem_id,
-    parse_quoted_include_arg, push_mesa_6line_header, resolve_iso_slot,
-    safe_log10, star_avg_x_slot, surface_avg_x_by_name, surface_avg_x_slot,
-    write_mesa_dbl_width, write_mesa_int_width, StepReportContext,
-    MESA_REF_VERSION_NUMBER, STAR_LOG_COL_WIDTH,
+    eval_cell_entropy_kerg, eval_conv_time_scales,
+    eval_history_burning_regions, eval_history_mixing_regions, eval_ledd_erg_s,
+    eval_shock_info, eval_surface_w_div_w_kep, eval_upstream_omega_crit,
+    format_mesa_dbl, format_mesa_header_str, get_lrad_div_ledd,
+    gravity_darkening_l_coeff, gravity_darkening_teff_coeff,
+    iso_slot_for_chem_id, parse_quoted_include_arg, push_mesa_6line_header,
+    resolve_iso_slot, safe_log10, star_avg_x_slot, surface_avg_x_by_name,
+    surface_avg_x_slot, write_mesa_dbl_width, write_mesa_int_width,
+    StepReportContext, MESA_REF_VERSION_NUMBER, STAR_LOG_COL_WIDTH,
 };
 
 /// Active column declarations from upstream MESA `26.4.1`
@@ -1880,7 +1880,9 @@ fn eval_scalar_column(
         )),
 
         "total_entropy" => MesaCellValue::Float(
-            (0..nz).map(|k| model.dm[k] * model.entropy[k]).sum(),
+            (0..nz)
+                .map(|k| model.dm[k] * eval_cell_entropy_kerg(model, k))
+                .sum(),
         ),
         "total_internal_energy_after_adjust_mass" => {
             MesaCellValue::Float(sh.total_internal_energy_after_adjust_mass)
@@ -2383,11 +2385,11 @@ fn eval_scalar_column(
             }
         }
         "m4" => {
-            if nz >= 2 && model.entropy[0] > 4.0 {
+            if nz >= 2 && eval_cell_entropy_kerg(model, 0) > 4.0 {
                 let mut k0 = 0_usize;
                 for k in (0..(nz - 1)).rev() {
                     k0 = k;
-                    if model.entropy[k] > 4.0 {
+                    if eval_cell_entropy_kerg(model, k) > 4.0 {
                         break;
                     }
                 }
@@ -2398,11 +2400,11 @@ fn eval_scalar_column(
         }
         "mu4" => {
             let deltam = 0.3 * M_SUN;
-            if nz >= 2 && model.entropy[0] > 4.0 {
+            if nz >= 2 && eval_cell_entropy_kerg(model, 0) > 4.0 {
                 let mut k0 = 0_usize;
                 for k in (0..(nz - 1)).rev() {
                     k0 = k;
-                    if model.entropy[k] > 4.0 {
+                    if eval_cell_entropy_kerg(model, k) > 4.0 {
                         break;
                     }
                 }
@@ -2591,7 +2593,15 @@ fn eval_scalar_column(
             model.ln_t.first().copied().unwrap_or(0.0) / LN10,
         ),
         "surface_cell_entropy" => {
-            MesaCellValue::Float(model.entropy.first().copied().unwrap_or(0.0))
+            if nz == 0 {
+                return Err(StarError::InvalidInput(String::from(
+                    "surface_cell_entropy requires nz > 0 \
+                     (star/private/history.f90:2384-2385)",
+                )));
+            }
+            // Bit-identical to `s% entropy(1)` (`report.f90:278`) after
+            // `do_report_entropy`, and safe on pre-report callers.
+            MesaCellValue::Float(eval_cell_entropy_kerg(model, 0))
         }
         "log_surf_cell_P" | "log_surf_cell_pressure" => MesaCellValue::Float(
             model.ln_peos.first().copied().unwrap_or(0.0) / LN10,
@@ -2811,13 +2821,13 @@ fn eval_scalar_column(
         } else {
             0.0
         }),
-        "rsp_phase" => MesaCellValue::Float(
-            if model.controls.rsp_flag && model.aux.rsp.period > 0.0 {
-                (model.time_sec - model.aux.rsp.tt1) / model.aux.rsp.period
-            } else {
-                0.0
-            },
-        ),
+        // `star/private/history.f90:2893-2894`:
+        // `if (s% RSP_flag) val = (s% time - rsp_phase_time0()) / RSP_period`.
+        "rsp_phase" => MesaCellValue::Float(if model.controls.rsp_flag {
+            (model.time_sec - model.aux.rsp.tt1) / model.aux.rsp.period
+        } else {
+            0.0
+        }),
         "rsp_period_in_days" => {
             MesaCellValue::Float(if model.controls.rsp_flag {
                 model.aux.rsp.period / SECDAY

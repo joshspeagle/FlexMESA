@@ -78,13 +78,14 @@ pub fn remove_surface_at_cell_k(
 ///
 /// Upstream reads `s% entropy` as `do_report` last left it,
 /// `exp(lnS)/(avo*kerg)` in $k_B$ per baryon (`star/private/report.f90:278`;
-/// `do_report` ends every step, `evolve.f90:721`, and `finish_load_model`,
-/// `read_model.f90:198`), whereas `model.entropy` holds the `exp(lnS)` that
-/// `set_vars` stores (`star/private/micro.f90:470`). Both roundings are kept.
+/// `do_report` runs in `finish_load_model`, `read_model.f90:198`,
+/// `set_start_of_step_info`, `evolve.f90:1774`, and at step end,
+/// `evolve.f90:721`). Both roundings (`/ (AVO * KERG)` then `* AVO * KERG`)
+/// are preserved.
 fn saved_entropy_profile(model: &StarModel, kr: usize) -> Vec<f64> {
-    model.ln_s[kr..model.nz]
+    model.entropy[kr..model.nz]
         .iter()
-        .map(|&ln_s| flexmesa_math::exp(ln_s) / (AVO * KERG) * AVO * KERG)
+        .map(|&s| s * AVO * KERG)
         .collect()
 }
 
@@ -551,10 +552,16 @@ mod tests {
             let ln_s = model.ln_s[kr + j];
             let report = flexmesa_math::exp(ln_s) / (AVO * KERG);
             assert_eq!(s.to_bits(), (report * AVO * KERG).to_bits(), "{j}");
+            // `prepare_new_model_for_relax` ends in `do_report_entropy`, so
+            // `model.entropy` holds `exp(lnS)/(AVO*KERG)` (`report.f90:278`).
+            assert_eq!(
+                report.to_bits(),
+                model.entropy[kr + j].to_bits(),
+                "{j}"
+            );
             // Within rounding of the cgs `exp(lnS)` that `set_vars` stores.
             let cgs = flexmesa_math::exp(ln_s);
             assert!((s - cgs).abs() <= 4.0 * f64::EPSILON * cgs, "{j}");
-            assert_eq!(cgs.to_bits(), model.entropy[kr + j].to_bits(), "{j}");
         }
     }
 

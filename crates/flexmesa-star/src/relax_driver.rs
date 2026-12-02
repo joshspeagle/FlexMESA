@@ -368,6 +368,9 @@ fn refresh_after_accepted_step(model: &mut StarModel) -> Result<(), StarError> {
     crate::struct_burn_mix::refresh_mixing_state(model, model.dt, &[])?;
     model.save_start_values()?;
     crate::evolve_support::snapshot_step_start_extras(model);
+    // No direct `do_report` counterpart in `star/private/relax.f90` (upstream
+    // relax steps go through `do_step_part2` `evolve.f90:721`, ref `#761`).
+    crate::report_utils::do_report_entropy(model)?;
     Ok(())
 }
 

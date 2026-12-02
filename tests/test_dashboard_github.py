@@ -93,16 +93,30 @@ class _FakeGitHub:
         self.issues = issues
         self.calls: list[str] = []
 
-    def __call__(self, endpoint: str) -> Any:
+    def __call__(self, endpoint: str) -> tuple[Any, str | None]:
         self.calls.append(endpoint)
         if endpoint.endswith("/issues/140"):
-            return _issue(140, ("tracking",), body="## Work packages\n")
+            return _issue(140, ("tracking",), body="## Work packages\n"), None
         if "/issues/727/sub_issues" in endpoint:
-            page = int(endpoint.rsplit("page=", 1)[1])
-            return self.children[(page - 1) * 100 : page * 100]
+            prefix, page_s = endpoint.rsplit("page=", 1)
+            page = int(page_s)
+            batch = self.children[(page - 1) * 100 : page * 100]
+            next_ep = (
+                f"{prefix}page={page + 1}"
+                if page * 100 < len(self.children)
+                else None
+            )
+            return batch, next_ep
         if "/issues?state=all" in endpoint:
-            page = int(endpoint.rsplit("page=", 1)[1])
-            return self.issues[(page - 1) * 100 : page * 100]
+            prefix, page_s = endpoint.rsplit("page=", 1)
+            page = int(page_s)
+            batch = self.issues[(page - 1) * 100 : page * 100]
+            next_ep = (
+                f"{prefix}page={page + 1}"
+                if page * 100 < len(self.issues)
+                else None
+            )
+            return batch, next_ep
         raise AssertionError(endpoint)
 
 
@@ -120,7 +134,7 @@ def test_sync_reads_register_bodies_of_all_727_children(
             {**_issue(30), "pull_request": {}, "draft": True},
         ],
     )
-    monkeypatch.setattr(gh, "_gh_api_json", fake)
+    monkeypatch.setattr(gh, "_gh_api_json_with_next", fake)
     snap = tmp_path / "s" / "github_snapshot.json"
     payload = gh.sync_github_snapshot(snap)
     assert [x["number"] for x in payload["deferred_169"]] == [20, 21]
@@ -139,7 +153,7 @@ def test_sub_issues_pages_past_one_hundred_children(
     """Children are read page by page until a short page."""
     kids = [_issue(1000 + i) for i in range(130)]
     fake = _FakeGitHub(children=kids, issues=[])
-    monkeypatch.setattr(gh, "_gh_api_json", fake)
+    monkeypatch.setattr(gh, "_gh_api_json_with_next", fake)
     assert len(gh._sub_issues("o/r", 727)) == 130
     assert len([c for c in fake.calls if "sub_issues" in c]) == 2
 
@@ -151,7 +165,7 @@ def test_a_child_without_a_body_contributes_no_rows(
     child = _issue(728, ("tracking",))
     child["body"] = None
     fake = _FakeGitHub(children=[child], issues=[_issue(5, BUG)])
-    monkeypatch.setattr(gh, "_gh_api_json", fake)
+    monkeypatch.setattr(gh, "_gh_api_json_with_next", fake)
     payload = gh.sync_github_snapshot(tmp_path / "s.json")
     assert [x["number"] for x in payload["deferred_169"]] == [5]
 
@@ -226,7 +240,7 @@ def test_sync_github_snapshot_fails_when_known_gaps_issue_missing(
     )
     snap = tmp_path / "benchmarks" / "dashboard" / "github_snapshot.json"
     fake = _FakeGitHub(children=[], issues=[_issue(524, BUG)])
-    monkeypatch.setattr(gh, "_gh_api_json", fake)
+    monkeypatch.setattr(gh, "_gh_api_json_with_next", fake)
     with pytest.raises(RuntimeError, match="286"):
         gh.sync_github_snapshot(snap)
     assert not snap.exists()

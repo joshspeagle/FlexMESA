@@ -197,6 +197,13 @@ pub fn do_relax_to_star_cut(
     // Upstream saves `RTI_flag` but never restores it (#533).
     controls.rti_flag = false;
     controls.rotation_flag = false;
+    // `set_rotation_flag(id, .false., ierr)` also turns `w_div_wc_flag` and
+    // `j_rot_flag` off (`star/private/set_flags.f90:766-772`), and the
+    // `set_rotation_flag(id, .true., ierr)` after the composition relax turns
+    // them back on only with `use_w_div_wc_flag_with_rotation` (`:775-783`,
+    // not ported, #505; default `.false.`). The ZAMS model is built without
+    // the `w_div_wc` variable and the run goes on without it.
+    controls.w_div_wc_flag = false;
     controls.output.photo_interval = 10_000_000;
     controls.initial_z = 0.02;
     controls.initial_y = 0.28;
@@ -654,6 +661,9 @@ mod tests {
 
         let mut model = rotating();
         let j_target = model.j_rot[kr - 1];
+        // `set_rotation_flag(id, .false.)` turns `w_div_wc_flag` off for the
+        // cut (`set_flags.f90:766-772`), and it stays off after it.
+        model.controls.w_div_wc_flag = true;
         do_relax_to_star_cut(
             &mut model,
             kr,
@@ -665,6 +675,7 @@ mod tests {
         )
         .expect("cut with do_jrot");
         assert!(model.controls.rotation_flag);
+        assert!(!model.controls.w_div_wc_flag);
         assert_eq!(model.j_rot.len(), model.nz);
         assert!(model.j_rot.iter().all(|j| j.is_finite()));
         // The surface cell's `j_rot` has moved from the zero

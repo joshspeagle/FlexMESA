@@ -152,10 +152,8 @@ fn adjust_tau_factor(model: &mut StarModel) {
 /// with `set_rotation_flag` (`star/private/set_flags.f90:748-804`).
 ///
 /// `use_w_div_wc_flag_with_rotation` and `use_j_rot_flag_with_rotation` are
-/// not ported (`#505`); they default to `.false.`. `D_omega`, `nu_ST`,
-/// `D_ST`, `D_DSI`, `D_SH`, `D_SSI`, `D_ES`, `D_GSF`, `prev_mesh_omega` and
-/// `prev_mesh_j_rot` are not stored by FlexMESA, so zeroing them has no
-/// counterpart.
+/// not ported (`#505`); they default to `.false.`, so `w_div_wc_flag` is not
+/// turned on here.
 fn set_rotation_flag_on(model: &mut StarModel) {
     if model.controls.rotation_flag {
         return;
@@ -182,6 +180,21 @@ pub(crate) fn set_flags_rotation_flag_on(model: &mut StarModel) {
     model.j_rot.resize(nz, 0.0);
     model.j_rot.fill(0.0);
     model.aux.am_nu_rot.fill(0.0);
+    // `nu_ST`, `D_ST`, `D_DSI`, `D_SH`, `D_SSI`, `D_ES` and `D_GSF` are zeroed
+    // (`set_flags.f90:784-790`). `D_omega` (`:764`) and `prev_mesh_omega`,
+    // `prev_mesh_j_rot` (`:792-793`) have no `StarModel` field.
+    let rm = &mut model.aux.rotmix;
+    for v in [
+        &mut rm.nu_st,
+        &mut rm.d_st,
+        &mut rm.d_dsi,
+        &mut rm.d_sh,
+        &mut rm.d_ssi,
+        &mut rm.d_es,
+        &mut rm.d_gsf,
+    ] {
+        v.fill(0.0);
+    }
 }
 
 /// `do_rotation_near_zams` (`star/job/run_star_support.f90:994-1067`): the

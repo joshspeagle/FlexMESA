@@ -9,6 +9,19 @@ import math
 from typing import Any
 
 
+def fortran_sum(values: Any) -> float:
+    """Sum left to right from 0, as gfortran's `sum` and `dot_product` do at
+    MESA's `-O2 -ffp-contract=off` (`utils/makefile_header:50, 158`).
+
+    Python's builtin `sum` of floats is compensated (Neumaier) since 3.12,
+    so it can differ from upstream in the last bit.
+    """
+    acc = 0.0
+    for v in values:
+        acc = acc + float(v)
+    return acc
+
+
 def fdiv(num: float, den: float) -> float:
     """Divide in IEEE-754 `float64` without raising `ZeroDivisionError`.
 

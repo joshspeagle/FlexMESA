@@ -21,7 +21,7 @@
         "verified_total": 5640,
         "pct_ported": 35.6,
         "pct_verified": 4.7,
-        "rust_lines": 125838,
+        "rust_lines": 125909,
         "python_jax_lines": 4009
       },
       {
@@ -2148,24 +2148,19 @@
     ],
     "open_pull_requests": [
       {
-        "number": 960,
-        "title": "star: relax_to_star_cut relaxes angular momentum with do_jrot; ppisn passes strict (#436)",
-        "draft": false
-      },
-      {
         "number": 976,
         "title": "testing: add RSP HYD step-dump emission and comparator (#963)",
-        "draft": false
-      },
-      {
-        "number": 977,
-        "title": "Engine batch 23: rotation off at the surface cut, ppisn total_J, mixing-region cap (#960)",
         "draft": false
       },
       {
         "number": 978,
         "title": "testing, ci: add cluster known-gaps gate and v4 parity regression checks (#962, #969)",
         "draft": true
+      },
+      {
+        "number": 979,
+        "title": "testing: enforce strict bit-identity verdict and full-history manifest (#865)",
+        "draft": false
       }
     ],
     "deferred_169": [
@@ -5705,6 +5700,19 @@
     {
       "date_utc": "2026-12-02",
       "commit": "d44b0798",
+      "event": "main merge",
+      "engine_ported_pct": "31.1",
+      "all_verified_pct": "1.1",
+      "cases_passing": "96",
+      "rust_cov_pct": "82.8",
+      "python_cov_pct": "88.3",
+      "closed_140": "36",
+      "total_140": "69",
+      "deferred_169": "139"
+    },
+    {
+      "date_utc": "2026-12-02",
+      "commit": "9bf5ef05",
       "event": "main merge",
       "engine_ported_pct": "31.1",
       "all_verified_pct": "1.1",

@@ -433,11 +433,6 @@
       "number": 984,
       "title": "testing, star: add phase-boundary instrumentation taps for relax, remesh, and AMR (#961)",
       "draft": false
-    },
-    {
-      "number": 986,
-      "title": "star: preserve doing_first_model_of_run for step limits and history cadence (#967)",
-      "draft": false
     }
   ],
   "deferred_169": [

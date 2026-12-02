@@ -21,7 +21,7 @@
         "verified_total": 5640,
         "pct_ported": 35.6,
         "pct_verified": 4.7,
-        "rust_lines": 126843,
+        "rust_lines": 126863,
         "python_jax_lines": 4009
       },
       {
@@ -55,7 +55,7 @@
         "verified_total": 0,
         "pct_ported": 18.7,
         "pct_verified": 0.0,
-        "rust_lines": 15762,
+        "rust_lines": 15820,
         "python_jax_lines": 1244
       },
       {
@@ -667,12 +667,12 @@
     {
       "namelist": "binary &binary_controls + &binary_job",
       "upstream_scalars": 209,
-      "matched_in_flexmesa": 152,
-      "defaults_agree": 152,
+      "matched_in_flexmesa": 155,
+      "defaults_agree": 155,
       "value_mismatch": 0,
       "disabled_limit_none": 0,
       "skipped_unparseable_rust": 1,
-      "unimplemented": 56
+      "unimplemented": 53
     },
     {
       "namelist": "astero &astero_search_controls",
@@ -1319,7 +1319,7 @@
   },
   "test_taxonomy": {
     "total_files": 389,
-    "total_tests": 2480,
+    "total_tests": 2484,
     "by_kind": {
       "oracle": {
         "files": 146
@@ -1334,7 +1334,7 @@
     "by_language": {
       "rust": {
         "files": 267,
-        "tests": 1351
+        "tests": 1355
       },
       "python": {
         "files": 122,
@@ -1435,7 +1435,7 @@
         "invariant_files": 103,
         "regression_files": 1,
         "total_files": 147,
-        "total_tests": 886,
+        "total_tests": 888,
         "mislabeled_files": 2,
         "mapped_routines": 1197,
         "listed_oracle_routines": 20,
@@ -1447,7 +1447,7 @@
         "invariant_files": 17,
         "regression_files": 0,
         "total_files": 22,
-        "total_tests": 108,
+        "total_tests": 110,
         "mislabeled_files": 0,
         "mapped_routines": 116,
         "listed_oracle_routines": 0,
@@ -2165,11 +2165,6 @@
       {
         "number": 984,
         "title": "testing, star: add phase-boundary instrumentation taps for relax, remesh, and AMR (#961)",
-        "draft": false
-      },
-      {
-        "number": 986,
-        "title": "star: preserve doing_first_model_of_run for step limits and history cadence (#967)",
         "draft": false
       }
     ],
@@ -5822,6 +5817,19 @@
     {
       "date_utc": "2026-12-02",
       "commit": "ef0fbaf5",
+      "event": "main merge",
+      "engine_ported_pct": "31.1",
+      "all_verified_pct": "1.1",
+      "cases_passing": "96",
+      "rust_cov_pct": "82.8",
+      "python_cov_pct": "88.3",
+      "closed_140": "36",
+      "total_140": "69",
+      "deferred_169": "140"
+    },
+    {
+      "date_utc": "2026-12-02",
+      "commit": "6eef6a66",
       "event": "main merge",
       "engine_ported_pct": "31.1",
       "all_verified_pct": "1.1",

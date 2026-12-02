@@ -697,6 +697,122 @@ fn test_teff_old_is_the_prepare_for_new_step_photosphere_teff() {
     );
 }
 
+/// `set_phot_info` populates `model.photosphere`; mutating radii later (as in
+/// `do_adjust_mass`) without calling `set_phot_info` leaves
+/// `cached_photosphere_info` at the cached snapshot while
+/// `eval_photosphere_info` reflects the live mesh
+/// (`star/private/star_utils.f90:1094-1125`), and `PrimaryStateBuffer`
+/// round-trips the snapshot across rollbacks.
+#[test]
+fn test_cached_photosphere_info_tracks_last_set_phot_info_and_buffer() {
+    let controls = StarControls {
+        initial_mass: 1.0,
+        initial_z: 0.02,
+        zbase: 0.02,
+        ..StarControls::default()
+    };
+    let mut model = load_zams_model(controls, StarJobControls::default())
+        .expect("1 Msun ZAMS");
+    set_hydro_vars(&mut model, false, false).expect("init hydro");
+    assert!(model.photosphere.is_none());
+
+    let teff = crate::report_utils::set_phot_info(&mut model);
+    let snap = crate::report_utils::cached_photosphere_info(&model);
+    assert_eq!(model.teff.to_bits(), teff.to_bits());
+    assert_eq!(snap.black_body_t.to_bits(), teff.to_bits());
+
+    let buf = PrimaryStateBuffer::from_model(&model);
+    model.r[0] *= 0.99;
+    model.ln_r[0] = flexmesa_math::log(model.r[0]);
+    let cached_after = crate::report_utils::cached_photosphere_info(&model);
+    let live_after = crate::report_utils::eval_photosphere_info(&model);
+    assert_eq!(cached_after.r_rsun.to_bits(), snap.r_rsun.to_bits());
+    assert_ne!(cached_after.r_rsun.to_bits(), live_after.r_rsun.to_bits());
+
+    model.photosphere = None;
+    buf.restore_into(&mut model).expect("restore_into");
+    assert_eq!(
+        crate::report_utils::cached_photosphere_info(&model)
+            .r_rsun
+            .to_bits(),
+        snap.r_rsun.to_bits()
+    );
+}
+
+/// Inside a mass-losing rotating step with `premix_omega = .true.`, `other_torque`
+/// at `premix_omega` runs after `do_adjust_mass` and before any solver
+/// `set_Teff_info_for_eqns` call (`star/private/evolve.f90:590-627`).
+/// `cached_photosphere_info` therefore retains the pre-`do_adjust_mass`
+/// photospheric radius set in `set_start_of_step_info` (`:409`, `report.f90:327`),
+/// rather than the shifted live `r(1)/Rsun`.
+#[test]
+fn test_premix_omega_other_torque_reads_cached_pre_adjust_mass_photosphere() {
+    struct TorqueRecorder {
+        calls: std::cell::RefCell<Vec<(f64, f64)>>,
+    }
+    impl crate::inlist_runner::StarExtras for TorqueRecorder {
+        fn other_torque(&self, model: &StarModel) -> Option<Vec<f64>> {
+            let cached =
+                crate::report_utils::cached_photosphere_info(model).r_rsun;
+            let live = crate::report_utils::eval_photosphere_info(model).r_rsun;
+            self.calls.borrow_mut().push((cached, live));
+            Some(vec![0.0; model.nz])
+        }
+    }
+
+    let mut controls = StarControls {
+        initial_mass: 15.0,
+        initial_z: 0.02,
+        zbase: 0.02,
+        mass_change: -1.0e-5,
+        rotation_flag: true,
+        d_omega_flag: true,
+        use_other_torque: true,
+        ..StarControls::default()
+    };
+    controls.mix_wind.premix_omega = true;
+
+    let mut model = load_zams_model(controls, StarJobControls::default())
+        .expect("15 Msun ZAMS");
+    crate::relax::apply_uniform_rotation(&mut model, 1.0e-5);
+    set_hydro_vars(&mut model, false, false).expect("init hydro");
+    let init_r = crate::report_utils::set_phot_info(&mut model);
+    assert!(init_r > 0.0);
+    let expected_pre_step_r =
+        crate::report_utils::cached_photosphere_info(&model).r_rsun;
+    model.save_old_values();
+    model.save_start_values().expect("save_start_values");
+
+    let mut recorder = TorqueRecorder {
+        calls: std::cell::RefCell::new(Vec::new()),
+    };
+    let rep = crate::evolve::star_evolve_step_with_extras(
+        &mut model,
+        false,
+        false,
+        true,
+        &mut recorder,
+    )
+    .expect("step converges");
+    assert!(rep.converged);
+    let calls = recorder.calls.borrow();
+    assert!(
+        calls.len() >= 2,
+        "expected premix and post-Henyey other_torque calls"
+    );
+    let (premix_cached_r, premix_live_r) = calls[0];
+    assert_ne!(
+        premix_cached_r.to_bits(),
+        premix_live_r.to_bits(),
+        "do_adjust_mass must shift live surface radius relative to cached"
+    );
+    assert_eq!(
+        premix_cached_r.to_bits(),
+        expected_pre_step_r.to_bits(),
+        "premix_omega other_torque must see pre-do_adjust_mass photosphere_r"
+    );
+}
+
 /// With `okay_to_remesh` and not the first model of the run, upstream calls
 /// `set_start_of_step_info(s, 'before do_mesh')` (`star/private/evolve.f90:
 /// 1882-1885`), whose `set_gradT_excess_alpha` (`evolve.f90:1790-1793`)

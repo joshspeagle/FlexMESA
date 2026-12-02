@@ -619,7 +619,9 @@ pub fn eval_ledd_erg_s(model: &StarModel) -> f64 {
 
 /// Photosphere summary matching `get_phot_info` + `set_phot_info`
 /// (`star/private/star_utils.f90:1094-1207`).
-#[derive(Debug, Clone, Copy)]
+#[derive(
+    Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize,
+)]
 pub struct PhotosphereInfo {
     /// Photospheric radius in cm (`r` of `get_phot_info`, before the
     /// division by `Rsun` in `set_phot_info`).
@@ -777,20 +779,33 @@ pub fn eval_photosphere_info(model: &StarModel) -> PhotosphereInfo {
     }
 }
 
-/// `set_phot_info` (`star/private/star_utils.f90:1094-1125`): stores
-/// `s% Teff = photosphere_black_body_T` in [`StarModel::teff`] and returns
-/// it. The other photosphere values are evaluated on demand by
-/// [`eval_photosphere_info`].
+/// `set_phot_info` (`star/private/star_utils.f90:1094-1125`): computes the
+/// photosphere scalars from the current mesh, stores `Teff` in
+/// [`StarModel::teff`] and the full [`PhotosphereInfo`] snapshot in
+/// [`StarModel::photosphere`], and returns `Teff`.
 ///
 /// Upstream calls it from `set_Teff_info_for_eqns` on every evaluation of the
 /// equations (`star/private/hydro_vars.f90:418, 467`), from `do_report`
 /// (`star/private/report.f90:327`), and from `prepare_for_new_step` after
-/// `set_vars_if_needed` (`star/private/evolve.f90:1893`); `set_vars` does not
-/// call it.
+/// `set_vars_if_needed` (`star/private/evolve.f90:1893`); `set_vars` and
+/// `do_adjust_mass` do not call it, so callers reading cached `s% photosphere_*`
+/// via [`cached_photosphere_info`] retain the last `set_phot_info` snapshot.
 pub fn set_phot_info(model: &mut StarModel) -> f64 {
-    let teff = eval_photosphere_info(model).black_body_t;
-    model.teff = teff;
-    teff
+    let info = eval_photosphere_info(model);
+    model.teff = info.black_body_t;
+    model.photosphere = Some(info);
+    info.black_body_t
+}
+
+/// Returns the cached [`PhotosphereInfo`] stored by the last
+/// [`set_phot_info`] call (`s% photosphere_r`, `s% photosphere_L`, etc.),
+/// falling back to [`eval_photosphere_info`] when [`StarModel::photosphere`]
+/// has not yet been populated.
+#[must_use]
+pub fn cached_photosphere_info(model: &StarModel) -> PhotosphereInfo {
+    model
+        .photosphere
+        .unwrap_or_else(|| eval_photosphere_info(model))
 }
 
 /// Surface optical-depth-averaged rotation diagnostics matching

@@ -87,7 +87,8 @@ fn model_scalar_copy_to_buf(dst: &mut PrimaryStateBuffer, src: &StarModel) {
             solver_first_try_of_step,
             adjust_j_q,
             tau_base,
-            teff
+            teff,
+            photosphere
         ]
     );
 }
@@ -136,7 +137,8 @@ fn model_scalar_copy_from_buf(dst: &mut StarModel, src: &PrimaryStateBuffer) {
             solver_first_try_of_step,
             adjust_j_q,
             tau_base,
-            teff
+            teff,
+            photosphere
         ]
     );
 }
@@ -418,6 +420,7 @@ pub struct PrimaryStateBuffer {
     pub(crate) adjust_j_q: f64,
     pub(crate) tau_base: f64,
     pub(crate) teff: f64,
+    pub(crate) photosphere: Option<crate::report_utils::PhotosphereInfo>,
 
     pub(crate) lnd: Vec<f64>,
     pub(crate) ln_t: Vec<f64>,
@@ -611,6 +614,7 @@ macro_rules! make_empty_buf {
             k_below_const_q: 1,
             k_const_mass: 0,
             total_internal_energy_start: None,
+            photosphere: None,
             $( $v: Vec::new(), )+
             $( $z: 0.0, )+
             $( $b: false, )+

@@ -277,7 +277,7 @@ fn do_rotation_near_zams(
 fn do_rotation(model: &mut StarModel) {
     let mn = isize::try_from(model.model_number).unwrap_or(isize::MAX);
     if mn <= model.job.set_surf_rotation_v_step_limit {
-        let phot = crate::report_utils::eval_photosphere_info(model);
+        let phot = crate::report_utils::cached_photosphere_info(model);
         model.job.new_omega =
             model.job.new_surface_rotation_v * 1.0e5 / (phot.r_rsun * R_SUN);
         let w = model.job.new_omega;

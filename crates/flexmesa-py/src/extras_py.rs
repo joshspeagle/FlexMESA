@@ -39,17 +39,15 @@ use flexmesa_star::other_micro_hooks::{
 use flexmesa_star::remove_surface_cut::remove_surface_at_cell_k;
 use flexmesa_star::report_utils::{eval_shock_info, surface_avg_x_slot};
 use flexmesa_star::{
-    AtmTTauOpacity, AtmTTauRelation, InertiaNormKind, InlistBundle,
-    OtherMeshDeltaCoeffFactorHandle, OtherMeshDeltaCoeffFactorHook,
-    OtherMeshFunctionColumn, OtherMeshFunctionsHandle, OtherMeshFunctionsHook,
-    MesaRanmar, OuterBoundKind, RspChemCache, StarControls, StarError,
-    StarModel, SurfPt,
-    center_avg_x_by_name, center_value, compute_core_masses,
-    do_rsp_build_model_with_rng,
-    eval_conv_and_mx_summary,
+    cached_photosphere_info, center_avg_x_by_name, center_value,
+    compute_core_masses, do_rsp_build_model_with_rng, eval_conv_and_mx_summary,
     eval_core_infall_and_rebound_cms, eval_photosphere_info,
     eval_surf_avg_rotation_info, export_gyre, get_or_load_net,
-    parse_gyre_mesa_model, safe_log10, solve_bvp_eigenmodes,
+    parse_gyre_mesa_model, safe_log10, solve_bvp_eigenmodes, AtmTTauOpacity,
+    AtmTTauRelation, InertiaNormKind, InlistBundle, MesaRanmar,
+    OtherMeshDeltaCoeffFactorHandle, OtherMeshDeltaCoeffFactorHook,
+    OtherMeshFunctionColumn, OtherMeshFunctionsHandle, OtherMeshFunctionsHook,
+    OuterBoundKind, RspChemCache, StarControls, StarError, StarModel, SurfPt,
 };
 use numpy::{PyArray1, PyArrayMethods};
 use pyo3::exceptions::{PyRuntimeError, PyValueError};
@@ -1005,7 +1003,7 @@ fn set_star_report_scalars(
     let powers =
         flexmesa_star::core_boundaries::compute_power_categories_checked(model)
             .map_err(|e| PyValueError::new_err(e.to_string()))?;
-    let phot = eval_photosphere_info(model);
+    let phot = cached_photosphere_info(model);
     let mix = eval_conv_and_mx_summary(model);
     let surf_rot = eval_surf_avg_rotation_info(model);
 

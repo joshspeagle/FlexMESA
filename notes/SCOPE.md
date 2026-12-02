@@ -47,7 +47,8 @@ its unmodified inlists to upstream's termination condition, taking exactly as
 many steps in each stage as MESA's own run (`DECISIONS #70`, `#84`),
 reproduces MESA's full history bit-for-bit across every column, row, part, and
 non-provenance header scalar (`DECISIONS #103`), and matches any declared
-artifact file byte-for-byte in strict mode; tolerance-only passes
+artifact file byte-for-byte in strict mode (profiles, photos, and final saved
+models are not yet compared in the harness, `#1024`); tolerance-only passes
 (`tolerance pass`) are reported separately and do not satisfy `v0.1.0`; module
 reference tests pass exactly; strict mode is
 bit-identical across machines; there are no undeclared gaps and no departures

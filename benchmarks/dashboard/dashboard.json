@@ -21,7 +21,7 @@
         "verified_total": 5640,
         "pct_ported": 35.6,
         "pct_verified": 4.7,
-        "rust_lines": 126544,
+        "rust_lines": 126843,
         "python_jax_lines": 4009
       },
       {
@@ -456,7 +456,7 @@
     },
     "infrastructure_lines": {
       "rust_bridge_testing_bench": 24777,
-      "python_testing_bench": 35855
+      "python_testing_bench": 37014
     }
   },
   "numerics": {
@@ -597,7 +597,10 @@
         "diagnostic_runs": 5,
         "reached_termination": 83,
         "within_numeric_tol": 81,
-        "passing": 80,
+        "passing": 0,
+        "tolerance_pass": 0,
+        "unmeasured_pre_strict": 80,
+        "bit_identical": 0,
         "declared_gaps": 10,
         "undeclared_failures": 0
       },
@@ -609,7 +612,10 @@
         "diagnostic_runs": 0,
         "reached_termination": 8,
         "within_numeric_tol": 8,
-        "passing": 8,
+        "passing": 0,
+        "tolerance_pass": 0,
+        "unmeasured_pre_strict": 8,
+        "bit_identical": 0,
         "declared_gaps": 0,
         "undeclared_failures": 0
       },
@@ -621,7 +627,10 @@
         "diagnostic_runs": 0,
         "reached_termination": 8,
         "within_numeric_tol": 8,
-        "passing": 8,
+        "passing": 0,
+        "tolerance_pass": 0,
+        "unmeasured_pre_strict": 8,
+        "bit_identical": 0,
         "declared_gaps": 0,
         "undeclared_failures": 0
       }
@@ -633,6 +642,7 @@
         "issue": "#286"
       }
     ],
+    "full_history_diffs": [],
     "gaps_by_issue": {
       "#161": 3,
       "#154": 2,
@@ -1328,14 +1338,14 @@
     "unlinked_locations": []
   },
   "test_taxonomy": {
-    "total_files": 388,
-    "total_tests": 2472,
+    "total_files": 389,
+    "total_tests": 2493,
     "by_kind": {
       "oracle": {
         "files": 146
       },
       "invariant": {
-        "files": 240
+        "files": 241
       },
       "regression": {
         "files": 2
@@ -1343,12 +1353,12 @@
     },
     "by_language": {
       "rust": {
-        "files": 266,
-        "tests": 1343
+        "files": 267,
+        "tests": 1351
       },
       "python": {
         "files": 122,
-        "tests": 1129
+        "tests": 1142
       }
     },
     "mislabeled_count": 2,
@@ -1442,10 +1452,10 @@
       {
         "module": "star",
         "oracle_files": 43,
-        "invariant_files": 102,
+        "invariant_files": 103,
         "regression_files": 1,
-        "total_files": 146,
-        "total_tests": 878,
+        "total_files": 147,
+        "total_tests": 886,
         "mislabeled_files": 2,
         "mapped_routines": 1197,
         "listed_oracle_routines": 20,
@@ -1469,7 +1479,7 @@
         "invariant_files": 10,
         "regression_files": 0,
         "total_files": 11,
-        "total_tests": 62,
+        "total_tests": 63,
         "mislabeled_files": 0,
         "mapped_routines": 93,
         "listed_oracle_routines": 0,
@@ -1733,7 +1743,7 @@
         "invariant_files": 57,
         "regression_files": 1,
         "total_files": 60,
-        "total_tests": 669,
+        "total_tests": 681,
         "mislabeled_files": 0,
         "mapped_routines": 0,
         "listed_oracle_routines": 0,

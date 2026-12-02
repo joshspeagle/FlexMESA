@@ -1019,27 +1019,24 @@ def test_self_comparison_against_cached_mesa_26_4_1_runs(
     tracks_dir: pathlib.Path | None = None
     run_target = runs_dir
     if suite == "astero":
-        tracks_root = fetch.resolve_mesa_astero_tracks_dir()
+        cand_tracks = runs_dir / "tracks"
         if not known_gaps_gate.require_upstream_file(
-            tracks_root / "PROVENANCE.json",
-            label="mesa-astero-tracks-v1 bundle",
+            cand_tracks / "track_0001.data",
+            label=f"mesa-histories v4 {suite}/{case} tracks",
         ):
             return
-        cand_tracks = tracks_root / "astero" / case
-        if cand_tracks.is_dir():
-            tracks_dir = cand_tracks
-            run_copy = tmp_path / "ast_run"
-            run_copy.mkdir(parents=True)
-            (run_copy / "LOGS").mkdir()
-            (run_copy / "LOGS" / "history.data").write_bytes(
-                (runs_dir / "LOGS" / "history.data").read_bytes()
+        run_copy = tmp_path / "ast_run"
+        run_copy.mkdir(parents=True)
+        (run_copy / "LOGS").mkdir()
+        (run_copy / "LOGS" / "history.data").write_bytes(
+            (runs_dir / "LOGS" / "history.data").read_bytes()
+        )
+        for tp in sorted(cand_tracks.glob("track_*.data")):
+            idx = tp.stem.split("_", 1)[1]
+            (run_copy / f"sample_{idx}_history.data").write_bytes(
+                tp.read_bytes()
             )
-            for tp in sorted(cand_tracks.glob("track_*.data")):
-                idx = tp.stem.split("_", 1)[1]
-                (run_copy / f"sample_{idx}_history.data").write_bytes(
-                    tp.read_bytes()
-                )
-            run_target = run_copy
+        run_target = run_copy
 
     comp = fhc.compare_case_runs(
         runs_dir,

@@ -23,7 +23,6 @@ from flexmesa.testing import (
     case_manifest,
     case_report,
     early_stop,
-    full_history_compare,
     harness_budgets,
     harness_runner,
     harness_shards,
@@ -229,24 +228,14 @@ def test_budget_from_baseline_sets_case_timeouts(
 def test_passes_preset_selects_the_baseline_pass_cases(
     manifest: case_manifest.HarnessManifest, baseline_records: list[Record]
 ) -> None:
-    assert harness_budgets.passing_keys(baseline_records) == frozenset()
-    strict_keys = {
-        (r.suite, r.case)
-        for r in baseline_records
-        if r.verdict == "unmeasured (pre-strict)"
-    }
-    strict_base = [
-        dataclasses.replace(r, verdict="pass")
-        if (r.suite, r.case) in strict_keys
-        else r
-        for r in baseline_records
-    ]
-    passing = harness_budgets.passing_keys(strict_base)
-    assert passing == strict_keys
+    passing = harness_budgets.passing_keys(baseline_records)
+    assert passing
     chosen = trace_cli._select_entries(manifest, "passes", None, passing)
     assert {e.key for e in chosen} == passing
     assert all(
-        r.verdict == "pass" for r in strict_base if (r.suite, r.case) in passing
+        r.verdict == "pass"
+        for r in baseline_records
+        if (r.suite, r.case) in passing
     )
     # Explicit --cases still wins over the preset.
     one = trace_cli._select_entries(
@@ -352,9 +341,7 @@ def test_early_stopped_case_without_gap_is_an_undeclared_fail(
 def test_early_stop_of_a_passing_baseline_case_is_a_regression(
     baseline_records: list[Record],
 ) -> None:
-    base = next(
-        r for r in baseline_records if r.executed and r.is_within_tolerances
-    )
+    base = next(r for r in baseline_records if r.verdict == "pass")
     stopped = dataclasses.replace(
         base,
         run_status="diverged",
@@ -473,7 +460,7 @@ def test_early_check_is_sound_on_real_reference_histories(
 ) -> None:
     """An early hit on a prefix implies the final comparison fails.
 
-    For perturbed copies of the committed MESA reference histories, every
+    For perturbed copies of MESA 26.4.1 ``runs/`` reference histories, every
     prefix flagged by the early check belongs to a run whose complete
     comparison fails that column, and a run within tolerance everywhere is
     never flagged.
@@ -779,10 +766,7 @@ def test_step_bound_adds_the_larger_margin() -> None:
 
 
 def _executed_pass(baseline_records: list[Record]) -> Record:
-    rec = next(
-        r for r in baseline_records if r.executed and r.is_within_tolerances
-    )
-    return dataclasses.replace(rec, verdict="pass")
+    return next(r for r in baseline_records if r.verdict == "pass")
 
 
 def test_pass_with_other_step_count_is_a_warning_not_a_verdict_change(
@@ -854,7 +838,7 @@ def test_stop_on_excess_steps_is_refused_for_baseline_updates() -> None:
 def _stored_pass_rows(
     key: tuple[str, str], stages: tuple[int, ...]
 ) -> dict[tuple[str, str], dict[str, object]]:
-    """Return the committed baseline row of ``key`` with strict evidence."""
+    """Return the committed baseline row of ``key`` with run stage counts."""
     root = case_manifest.repo_root()
     raw = json.loads(
         (
@@ -867,39 +851,7 @@ def _stored_pass_rows(
         if (r["suite"], r["case"]) == key and r["executed"]
     )
     assert row["verdict"] == "pass"
-    strict_fc = full_history_compare.comparison_to_dict(
-        full_history_compare.FullHistoryComparison(
-            suite=key[0],
-            case=key[1],
-            status="bit_identical",
-            bit_identical=True,
-            byte_identical=True,
-            judged_part="LOGS/history.data",
-            identical_rows=10,
-            total_ref_rows=10,
-            total_run_rows=10,
-            compared_rows=10,
-            identical_cols=5,
-            total_ref_cols=5,
-            total_run_cols=5,
-            columns_only_in_ref=(),
-            columns_only_in_run=(),
-            first_diff=None,
-            max_abs_diff_per_col={},
-            max_rel_diff_per_col={},
-            max_ulp_diff_per_col={},
-            differing_columns=(),
-            parts=(),
-        )
-    )
-    return {
-        key: {
-            **row,
-            "stage_steps": list(stages),
-            "bit_identical": True,
-            "full_history_comparison": strict_fc,
-        }
-    }
+    return {key: {**row, "stage_steps": list(stages)}}
 
 
 def _verdict(

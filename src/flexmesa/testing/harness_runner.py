@@ -783,6 +783,9 @@ _RUST_WORKER_BOOTSTRAP = "\n".join(
         "    ),",
         "    'rss_gb': rss_kb / 1.0e6,",
         "}",
+        "for key in ('status', 'error', 'error_message'):",
+        "    if rep.get(key) is not None:",
+        "        payload[key] = str(rep[key])",
         "for key in ('star1_final_model_number', 'star1_retries'):",
         "    if rep.get(key) is not None:",
         "        payload[key] = int(rep[key])",
@@ -1068,7 +1071,7 @@ def _run_traced_worker(
             return TraceRunOutcome(
                 suite=suite,
                 case=case_name,
-                status="ok",
+                status=str(payload.get("status") or "ok"),
                 termination_code=str(payload.get("termination_code", "")),
                 steps=int(payload.get("total_steps", 0)),
                 stage_steps=tuple(
@@ -1080,6 +1083,9 @@ def _run_traced_worker(
                     peak_kb / 1.0e6, float(payload.get("rss_gb", 0.0))
                 ),
                 history_path=hist,
+                error_message=str(
+                    payload.get("error_message") or payload.get("error") or ""
+                ),
                 iters=hist_iters,
                 mean_iters=hist_mean_iters,
                 stages_total=n_stages,
@@ -1301,7 +1307,7 @@ def _run_traced_case_once(
         return TraceRunOutcome(
             suite=suite,
             case=case_name,
-            status="ok",
+            status=str(rep.get("status") or "ok"),
             termination_code=str(rep.get("termination_code", "")),
             steps=int(rep.get("total_steps", 0)),
             stage_steps=stage_model_numbers(rep),
@@ -1320,6 +1326,9 @@ def _run_traced_case_once(
             wall_time_sec=wall,
             peak_rss_gb=proc_rss_gb(os.getpid()),
             history_path=hist,
+            error_message=str(
+                rep.get("error_message") or rep.get("error") or ""
+            ),
             iters=hist_iters,
             mean_iters=hist_mean_iters,
         )

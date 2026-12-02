@@ -20,6 +20,7 @@ from __future__ import annotations
 import importlib.util
 import json
 import pathlib
+import re
 import sys
 from typing import Protocol, cast
 
@@ -320,7 +321,7 @@ def test_known_gaps_mutated_counts_and_within_tol_guard(
     md_empty = gaps_mod.render_known_gaps_markdown(tmp_path)
     assert "assert len(manifest.cases) == 2" in md_empty
     assert "assert len(gaps) == 1" in md_empty
-    assert "102" not in md_empty
+    assert re.search(r"\b(?:102|106)\b", md_empty) is None
     assert (
         "- **Within Numeric Tolerance While Governed as Gaps**: `0` cases."
         in md_empty

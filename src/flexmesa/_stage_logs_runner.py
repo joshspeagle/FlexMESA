@@ -24,7 +24,7 @@ import re
 import shlex
 import shutil
 import tempfile
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from typing import Any
 
 from flexmesa import _rust
@@ -382,8 +382,32 @@ def _find_stage_written_history(
     return max(cands, key=lambda p: p.stat().st_mtime_ns)
 
 
+def _stage_failed(
+    rep: Mapping[str, Any],
+    *,
+    max_steps: int | None = None,
+    out_mod_ok: bool = True,
+) -> bool:
+    raw_status = rep.get("status")
+    if raw_status is not None and str(raw_status) != "ok":
+        return True
+    if rep.get("error") or rep.get("error_message"):
+        return True
+    if rep.get("assertions_passed") is False:
+        return True
+    if rep.get("passed") is False:
+        is_capped_smoke = (
+            max_steps is not None
+            and str(rep.get("termination_code", "")) == "max_steps_cap"
+            and out_mod_ok
+        )
+        return not is_capped_smoke
+    return False
+
+
 def _merge_stage_reports(stage_reps: list[dict[str, Any]]) -> dict[str, Any]:
-    merged = dict(stage_reps[-1])
+    failed = next((r for r in stage_reps if _stage_failed(r)), None)
+    merged = dict(failed if failed is not None else stage_reps[-1])
     merged["stages"] = [
         st for rep in stage_reps for st in rep.get("stages", ())
     ]
@@ -405,7 +429,9 @@ def _merge_stage_reports(stage_reps: list[dict[str, Any]]) -> dict[str, Any]:
     merged["wall_time_ms"] = sum(
         float(r.get("wall_time_ms", 0.0)) for r in stage_reps
     )
-    merged["passed"] = all(bool(r.get("passed", True)) for r in stage_reps)
+    merged["passed"] = failed is None and all(
+        bool(r.get("passed", True)) for r in stage_reps
+    )
     merged["photo_restart_verified"] = all(
         bool(r.get("photo_restart_verified", True)) for r in stage_reps
     )
@@ -542,5 +568,8 @@ def run_star_case_with_stage_logs(
                 map_hist = written_hist.parent / "map_history.data"
                 if map_hist.is_file():
                     shutil.copy2(map_hist, snap_dir / "map_history.data")
+            out_mod_ok = (not out_mod) or (staged_dir / out_mod).is_file()
+            if _stage_failed(rep, max_steps=max_steps, out_mod_ok=out_mod_ok):
+                break
 
     return _merge_stage_reports(stage_reps)

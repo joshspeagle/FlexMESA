@@ -1678,7 +1678,6 @@ def resolve_case_reference_parts(
         ``(parts, has_history)`` where ``has_history`` is False for
         zero-step artifact cases such as ``star/rsp_check_2nd_crossing``.
     """
-    use_host_cache = ref_dir is None
     if ref_dir is None:
         rdir = fetch.resolve_mesa_histories_dir() / "runs" / suite / case
     else:
@@ -1713,16 +1712,11 @@ def resolve_case_reference_parts(
 
     if suite == "astero" and include_astero_tracks:
         tdir: pathlib.Path | None = None
-        track_kind: ReferenceKind = "thinned_track"
+        track_kind: ReferenceKind = "full"
         if astero_tracks_dir is not None:
             tdir = pathlib.Path(astero_tracks_dir)
         elif (rdir / "tracks").is_dir():
             tdir = rdir / "tracks"
-            track_kind = "full"
-        elif use_host_cache:
-            cand = fetch.resolve_mesa_astero_tracks_dir() / "astero" / case
-            if cand.is_dir():
-                tdir = cand
         if tdir is not None and tdir.is_dir():
             tracks: dict[int, pathlib.Path] = {}
             for tp in tdir.iterdir():

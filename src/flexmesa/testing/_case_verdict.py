@@ -405,19 +405,9 @@ def resolve_binary_component_reference_paths(
     found: dict[str, pathlib.Path] = {}
     for comp_name in ("LOGS1", "LOGS2"):
         for sroot in search_roots:
-            for prefix in ("runs", "thinned"):
-                cand = (
-                    sroot
-                    / prefix
-                    / "binary"
-                    / case
-                    / comp_name
-                    / "history.data"
-                )
-                if cand.is_file():
-                    found[comp_name] = cand
-                    break
-            if comp_name in found:
+            cand = sroot / "runs" / "binary" / case / comp_name / "history.data"
+            if cand.is_file():
+                found[comp_name] = cand
                 break
     return found
 
@@ -609,10 +599,6 @@ def resolve_track_reference_paths(
     if norm.startswith("runs/"):
         candidates.append(
             fetch.resolve_mesa_histories_dir() / track_reference_dir
-        )
-    else:
-        candidates.append(
-            fetch.resolve_mesa_astero_tracks_dir() / track_reference_dir
         )
     for cand in candidates:
         if cand.is_dir():
@@ -1065,13 +1051,6 @@ def _resolve_astero_tracks_dir(
         ):
             if cand.is_dir():
                 return cand
-        return None
-    for cand in (
-        base / "thinned" / spec.track_reference_dir,
-        fetch.resolve_mesa_astero_tracks_dir() / spec.track_reference_dir,
-    ):
-        if cand.is_dir():
-            return cand
     return None
 
 
@@ -1237,6 +1216,49 @@ def _evaluate_full_history_comparison(
                     error="; ".join(filter(None, [comp.error, err_msg])),
                 )
         return comp
+
+    if is_runs_ref:
+        err_msg = (
+            f"runs/ reference {norm_ref!r} requires a runs-layout output "
+            f"(LOGS*/history.data or binary_history.data), "
+            f"got {run_file.name!r}"
+        )
+        return full_history_compare.FullHistoryComparison(
+            suite=spec.suite,
+            case=spec.case,
+            status="error",
+            bit_identical=False,
+            byte_identical=False,
+            judged_part=None,
+            identical_rows=0,
+            total_ref_rows=0,
+            total_run_rows=0,
+            compared_rows=0,
+            identical_cols=0,
+            total_ref_cols=0,
+            total_run_cols=0,
+            columns_only_in_ref=(),
+            columns_only_in_run=(),
+            first_diff=full_history_compare.FirstDiff(
+                part=run_file.name,
+                kind="missing_run_dir",
+                model_number=None,
+                row_index=-1,
+                run_row_index=None,
+                column="",
+                ref_value=norm_ref,
+                run_value=str(run_file),
+                abs_diff=None,
+                rel_diff=None,
+                ulp_diff=None,
+            ),
+            max_abs_diff_per_col={},
+            max_rel_diff_per_col={},
+            max_ulp_diff_per_col={},
+            differing_columns=(),
+            parts=(),
+            error=err_msg,
+        )
 
     part_pairs: list[tuple[str, pathlib.Path, pathlib.Path]] = []
     if spec.track_reference_dir:

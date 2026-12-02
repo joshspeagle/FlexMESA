@@ -339,30 +339,32 @@ fn test_zams_360_1msun_matches_mesa_26_4_1_reference_first_model_nz_and_state()
     let row0 = extract_history_row(&model);
     assert_eq!(row0.num_zones, 3813);
 
-    // Repo-checked MESA 26.4.1 reference histories for 1.0 Msun ZAMS cases
-    // where model 1 precedes any remesh: both record `num_zones = 3813` (not 3817).
+    // MESA 26.4.1 full reference histories (`mesa_histories` v4) for
+    // 1.0 Msun ZAMS cases where model 1 precedes any remesh: both record
+    // `num_zones = 3813` (not 3817).
     let nz_expected_f64 =
         f64::from(u32::try_from(row0.num_zones).expect("nz fits u32"));
-    let repo_root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     for rel in [
-        "benchmarks/history_harness/reference_histories/star/T_tau_gradr.data",
-        "benchmarks/history_harness/reference_histories/star/check_pulse_atm.data",
+        "runs/star/T_tau_gradr/LOGS/history.data",
+        "runs/star/check_pulse_atm/LOGS/history.data",
     ] {
-        let tbl = read_mesa_log_file(&repo_root.join(rel))
-            .expect("read repo MESA 26.4.1 reference history");
-        let model_nums = tbl.column("model_number").expect("model_number");
-        let num_zones = tbl.column("num_zones").expect("num_zones");
-        let star_mass = tbl.column("star_mass").expect("star_mass");
-        assert_eq!(model_nums[0], 1.0, "{rel}: expected model 1 first");
-        assert!(
-            (star_mass[0] - 1.0).abs() <= 1.0e-12,
-            "{rel}: expected 1.0 Msun"
-        );
-        assert_eq!(
-            num_zones[0], 3813.0,
-            "{rel}: MESA 26.4.1 first-model num_zones must be 3813"
-        );
-        assert_eq!(nz_expected_f64, num_zones[0]);
+        if let Some(hist_path) = require_mesa_history_path(rel) {
+            let tbl = read_mesa_log_file(&hist_path)
+                .expect("read cached MESA 26.4.1 reference history");
+            let model_nums = tbl.column("model_number").expect("model_number");
+            let num_zones = tbl.column("num_zones").expect("num_zones");
+            let star_mass = tbl.column("star_mass").expect("star_mass");
+            assert_eq!(model_nums[0], 1.0, "{rel}: expected model 1 first");
+            assert!(
+                (star_mass[0] - 1.0).abs() <= 1.0e-12,
+                "{rel}: expected 1.0 Msun"
+            );
+            assert_eq!(
+                num_zones[0], 3813.0,
+                "{rel}: MESA 26.4.1 first-model num_zones must be 3813"
+            );
+            assert_eq!(nz_expected_f64, num_zones[0]);
+        }
     }
 
     // Data-cache MESA 26.4.1 binary star-1 histories (`evolve_both_stars/LOGS1`

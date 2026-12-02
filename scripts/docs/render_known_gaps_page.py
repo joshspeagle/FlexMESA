@@ -148,8 +148,9 @@ def render_known_gaps_markdown(repo_root: pathlib.Path) -> str:
         "in-library case overrides or pulsation scaffolding, match MESA's "
         "full history bit-identically across every column, row, and part, "
         "and match any declared artifact byte-for-byte "
-        "(`notes/SCOPE.md`, `DECISIONS #17`, `DECISIONS #19`, "
-        "`DECISIONS #103`).",
+        "(profiles, photos, and final saved models are not yet compared in "
+        "the harness, `#1024`; `notes/SCOPE.md`, `DECISIONS #17`, "
+        "`DECISIONS #19`, `DECISIONS #103`).",
         "",
         "Instead of capping steps or loosening checks to force passing runs, "
         "unfinished or diverging cases are declared in "

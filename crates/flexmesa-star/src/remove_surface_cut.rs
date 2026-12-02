@@ -137,6 +137,8 @@ pub fn do_relax_to_star_cut(
     }
     // `rotation_flag = do_jrot .and. s% rotation_flag` (`remove_shells.f90:1210-1214`).
     let rotation_flag = do_jrot && model.controls.rotation_flag;
+    let tap = crate::phase_tap::RelaxScope::enter("star_cut", model);
+    crate::phase_tap::relax_sub_kind("star_cut", "cut_pre", model);
     let kr = k_remove - 1;
     let species = model.species;
     let num_pts = nz - kr;
@@ -281,6 +283,7 @@ pub fn do_relax_to_star_cut(
     // `load_zams_model` ends in `finish_load_model`.
     prepare_new_model_for_relax(model, extras)?;
     model.aux.have_mlt_vc = have_mlt_vc;
+    crate::phase_tap::relax_sub_kind("star_cut", "cut_zams_net", model);
 
     if turn_off_energy_sources_and_sinks {
         model.controls.non_nuc_neu_factor = 0.0;
@@ -293,6 +296,7 @@ pub fn do_relax_to_star_cut(
         &profile,
         extras,
     )?;
+    crate::phase_tap::relax_sub_kind("star_cut", "cut_post_comp", model);
     // Rotation back on, then relax `j_rot` to the saved profile
     // (`remove_shells.f90:1327-1342`).
     if let Some(j_rot) = j_rot {
@@ -314,10 +318,12 @@ pub fn do_relax_to_star_cut(
         crate::relax_mass_comp::do_relax_angular_momentum(
             model, max_steps, &j_rot, &xq, config, extras,
         )?;
+        crate::phase_tap::relax_sub_kind("star_cut", "cut_post_jrot", model);
     }
     if let Some(target) = entropy_target {
         let max_steps = model.job.max_steps_to_relax_entropy;
         do_relax_entropy(model, max_steps, target, extras)?;
+        crate::phase_tap::relax_sub_kind("star_cut", "cut_post_entropy", model);
     }
 
     // `s% generations = 1`, then the velocity flags come back with zero
@@ -355,6 +361,8 @@ pub fn do_relax_to_star_cut(
     ) = initial;
     model.controls.output.photo_interval = photo_interval;
     model.aux.need_to_setvars = true;
+    crate::phase_tap::relax_sub_kind("star_cut", "cut_post_restore", model);
+    tap.exit(model);
     Ok(())
 }
 

@@ -1787,6 +1787,7 @@ pub fn run_test_suite_case_with_extras(
                 logs_dir,
             } => {
                 crate::stepdump::begin_stage();
+                crate::phase_tap::begin_stage();
                 let bundle = InlistBundle::from_file_in_case_dir_with_options(
                     case_dir, inlist, load_opts,
                 )?;

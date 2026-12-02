@@ -1267,6 +1267,8 @@ pub(crate) fn execute_adjust_mesh_from_plan_with(
     let specific_ke_old: Vec<f64> =
         (0..nz_old).map(|k| cell_specific_ke(model, k)).collect();
     model.aux.mesh_call_number += 1;
+    crate::phase_tap::remesh_enter(model);
+    crate::phase_tap::remesh_plan(model, &plan);
 
     let dq_old = plan.dq_old;
     let xq_old = plan.xq_old;
@@ -1496,6 +1498,7 @@ pub(crate) fn execute_adjust_mesh_from_plan_with(
         &mut model.lnd,
         &mut density_new,
     )?;
+    crate::phase_tap::remesh_sub("post_lnr_lnd", model, None, false);
 
     if model.controls.v_flag {
         let mut old_ke = vec![0.0_f64; nz_old];
@@ -1590,6 +1593,7 @@ pub(crate) fn execute_adjust_mesh_from_plan_with(
             )));
         }
     }
+    crate::phase_tap::remesh_sub("post_vel", model, None, false);
 
     if model.controls.rsp2_flag {
         let mut old_et = vec![0.0_f64; nz_old];
@@ -1834,6 +1838,7 @@ pub(crate) fn execute_adjust_mesh_from_plan_with(
             )?;
         }
     }
+    crate::phase_tap::remesh_sub("post_comp_rot", model, None, true);
 
     let mut energy_new = vec![0.0; nz];
     for k in 0..nz {
@@ -1962,6 +1967,7 @@ pub(crate) fn execute_adjust_mesh_from_plan_with(
             "mesh_adjust IE conservation error {ie_err} > 1e-8"
         )));
     }
+    crate::phase_tap::remesh_sub("post_lnt", model, Some(&energy_new), true);
 
     // `check_species_conservation` (`mesh_adjust.f90:469-498`).
     for j in 0..species {
@@ -1991,6 +1997,7 @@ pub(crate) fn execute_adjust_mesh_from_plan_with(
     }
 
     model.pack_xh();
+    crate::phase_tap::remesh_exit(model);
     if finish {
         model.aux.okay_to_set_mlt_vc = false;
         // `skip_set_cz_bdy_mass = .true.` as in the `set_vars` of

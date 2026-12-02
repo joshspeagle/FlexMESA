@@ -1200,15 +1200,30 @@ pub(crate) fn remesh_split_merge_with(
     let tau_center = model.tau[k_c]
         + (model.dm[k_c] * model.opacity[k_c])
             / (FOUR_PI * model.rmid[k_c] * model.rmid[k_c]);
+    let old_j_tap = if model.controls.rotation_flag {
+        old_j
+    } else {
+        0.0
+    };
+    crate::phase_tap::amr_enter(model, tau_center, old_j_tap);
 
     for iter in 1..=max_iters {
         let (too_big, too_small, i_too_big, i_too_small) =
             biggest_smallest(model, tau_center, &has_undergone)?;
         if iter % 2 == 0 {
             if i_too_small > 0 && too_small > max_too_small {
+                let nz_before = model.nz;
                 do_merge(model, i_too_small as usize, &mut has_undergone)?;
                 num_merge += 1;
+                crate::phase_tap::amr_merge(
+                    model,
+                    "iter",
+                    iter,
+                    i_too_small as usize,
+                    nz_before,
+                );
             } else if i_too_big > 0 && too_big > max_too_big {
+                let nz_before = model.nz;
                 do_split(
                     model,
                     i_too_big as usize,
@@ -1216,10 +1231,18 @@ pub(crate) fn remesh_split_merge_with(
                     &mut has_undergone,
                 )?;
                 num_split += 1;
+                crate::phase_tap::amr_split(
+                    model,
+                    "iter",
+                    iter,
+                    i_too_big as usize,
+                    nz_before,
+                );
             } else {
                 break;
             }
         } else if i_too_big > 0 && too_big > max_too_big {
+            let nz_before = model.nz;
             do_split(
                 model,
                 i_too_big as usize,
@@ -1227,15 +1250,30 @@ pub(crate) fn remesh_split_merge_with(
                 &mut has_undergone,
             )?;
             num_split += 1;
+            crate::phase_tap::amr_split(
+                model,
+                "iter",
+                iter,
+                i_too_big as usize,
+                nz_before,
+            );
         } else if i_too_small > 0 && too_small > max_too_small {
+            let nz_before = model.nz;
             do_merge(model, i_too_small as usize, &mut has_undergone)?;
             num_merge += 1;
+            crate::phase_tap::amr_merge(
+                model,
+                "iter",
+                iter,
+                i_too_small as usize,
+                nz_before,
+            );
         } else {
             break;
         }
     }
 
-    for _ in 1..=100 {
+    for iter in 1..=100 {
         let i_small = emergency_merge_1based(model);
         if i_small == 0 {
             break;
@@ -1248,11 +1286,13 @@ pub(crate) fn remesh_split_merge_with(
         {
             break;
         }
+        let nz_before = model.nz;
         do_merge(model, i_small, &mut has_undergone)?;
         num_merge += 1;
+        crate::phase_tap::amr_merge(model, "emerg", iter, i_small, nz_before);
     }
 
-    for _ in 1..=100 {
+    for iter in 1..=100 {
         let i_big = emergency_split_1based(model);
         if i_big == 0 {
             break;
@@ -1265,8 +1305,10 @@ pub(crate) fn remesh_split_merge_with(
         {
             break;
         }
+        let nz_before = model.nz;
         do_split(model, i_big, tau_center, &mut has_undergone)?;
         num_split += 1;
+        crate::phase_tap::amr_split(model, "emerg", iter, i_big, nz_before);
     }
 
     model.aux.mesh_call_number += 1;
@@ -1281,6 +1323,7 @@ pub(crate) fn remesh_split_merge_with(
         model.set_m_grav_and_grav();
     }
 
+    let mut new_j_tap = 0.0_f64;
     if model.controls.rotation_flag {
         // Verbatim `amr` post-split/merge rotation update
         // (`star/private/adjust_mesh_split_merge.f90:165-174`).
@@ -1325,7 +1368,12 @@ pub(crate) fn remesh_split_merge_with(
                  old_J={old_j}, new_J={new_j}"
             )));
         }
+        new_j_tap = new_j;
     }
+
+    crate::phase_tap::amr_exit(
+        model, nz_start, num_split, num_merge, old_j_tap, new_j_tap,
+    );
 
     if num_split + num_merge > 0 && !finish {
         model.pack_xh();

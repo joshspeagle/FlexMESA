@@ -233,7 +233,7 @@ checksums) to emit deterministic IEEE-754 hex oracles:
   live call fixture (`IN` inputs and `RMX` diffusivities).
 - `recycled_omega/`: `mesa_omega_tap.patch` (`adjust_mesh.f90`, `mesh_adjust.f90`)
   and `compare_omega_reads.py` for recycled `omega` reads in `binary/double_bh`.
-- `eos_ierr_tap/`: `eos_ierr_tap.patch` verifying zero `other_eos_results` errors
+- `eos_ierr_tap/`: `eos_ierr_tap.patch` checking zero `other_eos_results` errors
   in `star/other_physics_hooks`.
 
 ### 4. Asteroseismology, Pulsation, & Linear Stability Captures and Overlays (`6` directories)

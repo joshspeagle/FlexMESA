@@ -179,10 +179,13 @@ pub(crate) fn set_flags_rotation_flag_on(model: &mut StarModel) {
     model.omega.fill(0.0);
     model.j_rot.resize(nz, 0.0);
     model.j_rot.fill(0.0);
+    // `s% D_omega(1:s% nz) = 0` (`set_flags.f90:764`).
+    model.aux.rotmix.d_omega.resize(nz, 0.0);
+    model.aux.rotmix.d_omega.fill(0.0);
     model.aux.am_nu_rot.fill(0.0);
     // `nu_ST`, `D_ST`, `D_DSI`, `D_SH`, `D_SSI`, `D_ES` and `D_GSF` are zeroed
-    // (`set_flags.f90:784-790`). `D_omega` (`:764`) and `prev_mesh_omega`,
-    // `prev_mesh_j_rot` (`:792-793`) have no `StarModel` field.
+    // (`set_flags.f90:784-790`). `prev_mesh_omega` and `prev_mesh_j_rot`
+    // (`:792-793`) have no `StarModel` field.
     let rm = &mut model.aux.rotmix;
     for v in [
         &mut rm.nu_st,

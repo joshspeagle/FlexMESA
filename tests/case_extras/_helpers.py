@@ -10,8 +10,10 @@ from typing import Any
 
 
 def fortran_sum(values: Any) -> float:
-    """Sum left to right from 0, as gfortran's `sum` and `dot_product` do at
-    MESA's `-O2 -ffp-contract=off` (`utils/makefile_header:50, 158`).
+    """Sum left to right from 0, as gfortran's `sum` and `dot_product` do in
+    MESA's build (`-O2 -ftree-vectorize`, `utils/makefile_header:46, 158`):
+    without `-ffast-math` gfortran does not reorder floating-point
+    reductions, and the x86_64 baseline has no FMA to contract into.
 
     Python's builtin `sum` of floats is compensated (Neumaier) since 3.12,
     so it can differ from upstream in the last bit.

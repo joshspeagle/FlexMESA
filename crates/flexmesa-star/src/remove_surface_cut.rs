@@ -202,8 +202,12 @@ pub fn do_relax_to_star_cut(
     // `set_rotation_flag(id, .true., ierr)` after the composition relax turns
     // them back on only with `use_w_div_wc_flag_with_rotation` (`:775-783`,
     // not ported, #505; default `.false.`). The ZAMS model is built without
-    // the `w_div_wc` variable and the run goes on without it.
-    controls.w_div_wc_flag = false;
+    // the `w_div_wc` variable and the run goes on without it. The call runs
+    // only `if (s% rotation_flag)` (`remove_shells.f90:1278-1279`), so a model
+    // already without rotation keeps its `w_div_wc_flag`.
+    if model.controls.rotation_flag {
+        controls.w_div_wc_flag = false;
+    }
     controls.output.photo_interval = 10_000_000;
     controls.initial_z = 0.02;
     controls.initial_y = 0.28;

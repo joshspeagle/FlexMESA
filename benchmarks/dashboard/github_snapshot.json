@@ -413,11 +413,6 @@
       "number": 968,
       "title": "testing: add full-history bit-identity comparator against MESA 26.4.1",
       "draft": false
-    },
-    {
-      "number": 970,
-      "title": "testing: add IEEE-754 .mod file comparator and flexmesa diff mod CLI",
-      "draft": false
     }
   ],
   "deferred_169": [

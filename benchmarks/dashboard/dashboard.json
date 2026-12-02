@@ -456,7 +456,7 @@
     },
     "infrastructure_lines": {
       "rust_bridge_testing_bench": 24777,
-      "python_testing_bench": 30323
+      "python_testing_bench": 32767
     }
   },
   "numerics": {
@@ -1328,14 +1328,14 @@
     "unlinked_locations": []
   },
   "test_taxonomy": {
-    "total_files": 383,
-    "total_tests": 2422,
+    "total_files": 384,
+    "total_tests": 2439,
     "by_kind": {
       "oracle": {
         "files": 146
       },
       "invariant": {
-        "files": 235
+        "files": 236
       },
       "regression": {
         "files": 2
@@ -1347,8 +1347,8 @@
         "tests": 1335
       },
       "python": {
-        "files": 119,
-        "tests": 1087
+        "files": 120,
+        "tests": 1104
       }
     },
     "mislabeled_count": 2,
@@ -1730,10 +1730,10 @@
       {
         "module": "tooling",
         "oracle_files": 2,
-        "invariant_files": 54,
+        "invariant_files": 55,
         "regression_files": 1,
-        "total_files": 57,
-        "total_tests": 627,
+        "total_files": 58,
+        "total_tests": 644,
         "mislabeled_files": 0,
         "mapped_routines": 0,
         "listed_oracle_routines": 0,
@@ -2155,11 +2155,6 @@
       {
         "number": 968,
         "title": "testing: add full-history bit-identity comparator against MESA 26.4.1",
-        "draft": false
-      },
-      {
-        "number": 970,
-        "title": "testing: add IEEE-754 .mod file comparator and flexmesa diff mod CLI",
         "draft": false
       }
     ],
@@ -5674,6 +5669,19 @@
     {
       "date_utc": "2026-12-02",
       "commit": "cf436894",
+      "event": "main merge",
+      "engine_ported_pct": "31.1",
+      "all_verified_pct": "1.1",
+      "cases_passing": "96",
+      "rust_cov_pct": "82.8",
+      "python_cov_pct": "88.3",
+      "closed_140": "36",
+      "total_140": "69",
+      "deferred_169": "139"
+    },
+    {
+      "date_utc": "2026-12-02",
+      "commit": "02cd8f7c",
       "event": "main merge",
       "engine_ported_pct": "31.1",
       "all_verified_pct": "1.1",

@@ -348,3 +348,38 @@ fn test_binary_history_edot_columns_report_applied_terms() {
         sys.last_edot.edot_enhance.to_bits()
     );
 }
+
+/// `binarydata_init` (`binary/private/binary_evolve.f90:74-87`) initializes
+/// `initial_mass(i)` from `b% m1` / `b% m2` directly for point-mass components
+/// (no `* Msun / Msun` round-trip) and `s% mstar / Msun` for evolved stars.
+#[test]
+fn test_binary_history_header_point_mass_preserves_m2_without_msun_roundtrip() {
+    let donor_ctrl = StarControls {
+        initial_mass: 1.0,
+        initial_z: 0.02,
+        zbase: 0.02,
+        ..StarControls::default()
+    };
+    let donor =
+        load_zams_model(donor_ctrl, StarJobControls::default()).expect("donor");
+    let sys_pm =
+        BinarySystem::new_point_mass(donor.clone(), 1.4, 0.5, 0.0, false, 0.0);
+    assert_eq!(sys_pm.initial_mass_msun[1].to_bits(), 1.4_f64.to_bits());
+    assert_eq!(
+        sys_pm.initial_mass_msun[0].to_bits(),
+        (donor.mstar / MSUN).to_bits()
+    );
+
+    let specs = default_binary_history_specs();
+    let header =
+        flexmesa_binary::format_binary_history_file_header(&sys_pm, &specs);
+    let parsed = read_mesa_log_str(&header).expect("parse header");
+    assert_eq!(
+        parsed.header_value("initial_acc_mass"),
+        Some(&MesaHeaderValue::Float(1.4))
+    );
+    assert!(
+        header.contains("1.3999999999999999E+000"),
+        "expected MESA verbatim 1.4 double in header:\n{header}"
+    );
+}

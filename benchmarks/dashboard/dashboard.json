@@ -1084,7 +1084,7 @@
     }
   },
   "skips": {
-    "rust_ignore_count": 23,
+    "rust_ignore_count": 21,
     "rust_ignores": [
       {
         "location": "crates/flexmesa-astero/tests/astero_suite.rs:606",
@@ -1110,16 +1110,6 @@
         "location": "crates/flexmesa-astero/tests/astero_suite.rs:630",
         "reason": "unverified uncapped astero campaign; tracked in #143 and #162",
         "issues": "#143, #162"
-      },
-      {
-        "location": "crates/flexmesa-binary/tests/binary_160_mesa_parity_test.rs:194",
-        "reason": "leaves the MESA 26.4.1 pin after #518's upstream Brunt face arithmetic; tracked in #160 (#530)",
-        "issues": "#160, #518, #530"
-      },
-      {
-        "location": "crates/flexmesa-binary/tests/binary_160_mesa_parity_test.rs:278",
-        "reason": "leaves the MESA 26.4.1 pin after #518's upstream Brunt face arithmetic; tracked in #160 (#530)",
-        "issues": "#160, #518, #530"
       },
       {
         "location": "crates/flexmesa-binary/tests/tier5_coupled_suite.rs:1061",
@@ -2155,7 +2145,7 @@
       {
         "number": 978,
         "title": "testing, ci: add cluster known-gaps gate and v4 parity regression checks (#962, #969)",
-        "draft": true
+        "draft": false
       },
       {
         "number": 979,
@@ -5819,6 +5809,19 @@
     {
       "date_utc": "2026-12-02",
       "commit": "4eb0abcb",
+      "event": "main merge",
+      "engine_ported_pct": "31.1",
+      "all_verified_pct": "1.1",
+      "cases_passing": "96",
+      "rust_cov_pct": "82.8",
+      "python_cov_pct": "88.3",
+      "closed_140": "36",
+      "total_140": "69",
+      "deferred_169": "140"
+    },
+    {
+      "date_utc": "2026-12-02",
+      "commit": "ef0fbaf5",
       "event": "main merge",
       "engine_ported_pct": "31.1",
       "all_verified_pct": "1.1",

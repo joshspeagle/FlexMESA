@@ -412,7 +412,7 @@
     {
       "number": 978,
       "title": "testing, ci: add cluster known-gaps gate and v4 parity regression checks (#962, #969)",
-      "draft": true
+      "draft": false
     },
     {
       "number": 979,

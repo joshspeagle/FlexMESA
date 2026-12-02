@@ -524,9 +524,10 @@ pub fn eval_conv_time_scale_zone(model: &StarModel, k_in: usize) -> f64 {
     if peos_face <= 0.0 || chirho_face == 0.0 {
         return 0.0;
     }
-    let f = (model.grav[k] * model.grav[k])
-        * (rho_face / peos_face)
-        * (chit_face / chirho_face);
+    // Left-to-right `pow2(s% grav(k))*rho_face/Peos_face*chiT_face/chiRho_face`
+    // (`star/private/star_utils.f90:3717`).
+    let f = model.grav[k] * model.grav[k] * rho_face / peos_face * chit_face
+        / chirho_face;
     let dlnp = model.ln_peos[k - 1] - model.ln_peos[k];
     let dlnt = model.ln_t[k - 1] - model.ln_t[k];
     let grada_face = alfa * model.grada[k] + beta * model.grada[k - 1];
@@ -2566,5 +2567,66 @@ mod tests {
             eval_epsnuc_zones_checked(&model),
             Err(StarError::InvalidInput(_))
         ));
+    }
+
+    #[test]
+    fn test_eval_conv_time_scale_zone_matches_left_to_right_upstream_order() {
+        // 1. Hand-derivable exact binary case (`star/private/star_utils.f90:3700-3727`):
+        //    g = 2.0, rho = 0.5, Peos = 1.0, chiT = 1.0, chiRho = 0.5,
+        //    brunt_B = 0.25, grada = 0.25, dlnT = 0 -> f = 4.0, brunt_N2 = 2.0,
+        //    tau_conv = 1 / sqrt(2).
+        let mut model = make_center_test_model(vec![0.5, 0.5], 1.0e-8);
+        model.controls.calculate_brunt_b = true;
+        model.grav = vec![2.0, 2.0];
+        model.rho = vec![0.5, 0.5];
+        model.peos = vec![1.0, 1.0];
+        model.chi_t = vec![1.0, 1.0];
+        model.chi_rho = vec![0.5, 0.5];
+        model.brunt_b = vec![0.25, 0.25];
+        model.grada = vec![0.25, 0.25];
+        model.ln_peos = vec![0.0, 0.0];
+        model.ln_t = vec![0.0, 0.0];
+        assert_eq!(
+            eval_conv_time_scale_zone(&model, 1).to_bits(),
+            (1.0_f64 / 2.0_f64.sqrt()).to_bits()
+        );
+
+        // 2. Independent MESA-SDK gfortran 15.2.0 oracle for
+        //    `star/private/star_utils.f90:3717`:
+        //    `f = pow2(grav)*rho_face/Peos_face*chiT_face/chiRho_face`
+        //    evaluated left-to-right at (g=3, rho=0.3, P=1.7, chiT=2.9, chiRho=2.3,
+        //    brunt_B=0.25, grada=0.25, dlnT=0) yields
+        //    `tau = 0x3FEF_FAC4_6506_2AF5` (`9.9936122638004454E-01`), whereas
+        //    pairwise grouping `(g*g)*(rho/P)*(chiT/chiRho)` differs by 1 ULP.
+        model.grav = vec![3.0, 3.0];
+        model.rho = vec![0.3, 0.3];
+        model.peos = vec![1.7, 1.7];
+        model.chi_t = vec![2.9, 2.9];
+        model.chi_rho = vec![2.3, 2.3];
+
+        let got_tau = eval_conv_time_scale_zone(&model, 1);
+        assert_eq!(got_tau.to_bits(), 0x3FEF_FAC4_6506_2AF5_u64);
+
+        let f_grouped = (3.0_f64 * 3.0) * (0.3 / 1.7) * (2.9 / 2.3);
+        let grouped_tau = 1.0_f64 / (f_grouped * 0.5).abs().sqrt();
+        assert_ne!(got_tau.to_bits(), grouped_tau.to_bits());
+
+        // `k_in = 0` clamps to face 1 (`k = max(2, k_in)` in 1-based Fortran).
+        assert_eq!(
+            eval_conv_time_scale_zone(&model, 0).to_bits(),
+            got_tau.to_bits()
+        );
+
+        // `brunt_B = 0` yields `0.0`, and `calculate_Brunt_B = false` yields
+        // sentinel `(min = 0.0, max = 1e99)`.
+        model.brunt_b[1] = 0.0;
+        assert_eq!(
+            eval_conv_time_scale_zone(&model, 1).to_bits(),
+            0.0_f64.to_bits()
+        );
+        model.controls.calculate_brunt_b = false;
+        let (min_tc, max_tc) = eval_conv_time_scales(&model);
+        assert_eq!(min_tc.to_bits(), 0.0_f64.to_bits());
+        assert_eq!(max_tc.to_bits(), 1.0e99_f64.to_bits());
     }
 }

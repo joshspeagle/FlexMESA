@@ -1534,6 +1534,54 @@ fn fill_reset_starting_vectors(model: &mut StarModel) {
     }
 }
 
+/// Sets `model.scale_height[0..nz]` (`set_scale_height` in
+/// `star/private/star_utils.f90:1716-1747`).
+///
+/// Upstream runs this unconditionally inside `set_hydro_vars`
+/// (`star/private/hydro_vars.f90:537`), prior to `set_mlt_vars`. When
+/// `skips.mlt` is `true` (such as `set_final_vars` when
+/// `need_to_setvars == false`), `set_mlt_vars` does not overwrite
+/// `scale_height`, so `set_mixing_info` subsequently updates `conv_vel` using
+/// the `Hp = min(Peos_face/(rho_face*grav), sqrt(Peos_face/cgrav)/rho_face)`
+/// values computed here.
+pub(crate) fn set_scale_height(model: &mut StarModel) {
+    let nz = model.nz;
+    if nz == 0 {
+        return;
+    }
+    if model.scale_height.len() < nz {
+        model.scale_height.resize(nz, 0.0);
+    }
+    for k in 0..nz {
+        let cgrav_k = model.cgrav[k];
+        if cgrav_k == 0.0 {
+            model.scale_height[k] = 0.0;
+            continue;
+        }
+        let alfa = if k == 0 {
+            1.0
+        } else {
+            model.dq[k - 1] / (model.dq[k - 1] + model.dq[k])
+        };
+        let beta = 1.0 - alfa;
+        let (rho_face, peos_face) = if alfa == 1.0 {
+            (model.rho[k], model.peos[k])
+        } else {
+            (
+                alfa * model.rho[k] + beta * model.rho[k - 1],
+                alfa * model.peos[k] + beta * model.peos[k - 1],
+            )
+        };
+        let hp = peos_face / (rho_face * model.grav[k]);
+        let alt_hp = if cgrav_k <= 0.0 {
+            model.r[k]
+        } else {
+            (peos_face / cgrav_k).sqrt() / rho_face
+        };
+        model.scale_height[k] = hp.min(alt_hp);
+    }
+}
+
 /// `set_cgrav` (`star/private/hydro_vars.f90:763-776`): the `other_cgrav`
 /// hook when `use_other_cgrav`, else `cgrav(1:nz) = standard_cgrav`. With no
 /// hook installed the hook is upstream's default, `default_other_cgrav`
@@ -1699,6 +1747,10 @@ pub(crate) fn set_hydro_vars_with_skips(
     if model.aux.mixing.mlt_mixing_type.len() != nz {
         model.aux.mixing.resize(nz);
     }
+
+    // `call set_scale_height(s)` runs unconditionally before `set_rotation_info`
+    // and `if (.not. skip_mlt)` (`star/private/hydro_vars.f90:537`).
+    set_scale_height(model);
 
     // `if (s% rotation_flag .and. (.not. skip_rotation .or. s% w_div_wc_flag))
     // call set_rotation_info(s, .true., ierr)`, before `do_brunt_B` and
@@ -2284,5 +2336,82 @@ mod tests {
         )
         .expect("skips.micro = true");
         assert_eq!(m.rmid[0].to_bits(), rmid0_before_skip.to_bits());
+    }
+
+    #[test]
+    fn set_scale_height_matches_upstream_formula_and_skips_mlt_path() {
+        // Hand-derivable cases from `star/private/star_utils.f90:1716-1747`:
+        // 1. Surface face (k=0) uses rho[0], peos[0] directly (`alfa = 1`).
+        // 2. Interior face interpolates `rho_face`, `peos_face`, computes
+        //    `peos_face / (rho_face * grav)` (distinct from `grav * rho_face`),
+        //    and applies `min(Hp, alt_Hp)` even with `alt_scale_height_flag = false`.
+        let mut m = StarModel::new(
+            4,
+            vec![cid("h1")],
+            StarJobControls::default(),
+            StarControls::default(),
+        );
+        m.controls.mix_wind.alt_scale_height_flag = false;
+        m.dq = vec![0.25, 0.25, 0.25, 0.25];
+        m.cgrav = vec![1.0, 1.0, 0.0, 1.0];
+        m.rho = vec![2.0, 4.0, 1.0, 1.0];
+        m.peos = vec![8.0, 16.0, 1.0, 1.0];
+        m.grav = vec![2.0, 1.0, 1.0, 1.0e-4];
+        m.r = vec![1.0, 1.0, 1.0, 100.0];
+
+        set_scale_height(&mut m);
+        // k=0: Hp = 8 / (2 * 2) = 2, alt_Hp = sqrt(8 / 1) / 2 = sqrt(2) -> min = sqrt(2).
+        let want_k0 = (8.0_f64 / 1.0).sqrt() / 2.0;
+        assert_eq!(m.scale_height[0].to_bits(), want_k0.to_bits());
+        // k=1: alfa = 0.5, rho_face = 3.0, peos_face = 12.0,
+        // Hp = 12 / (3 * 1) = 4, alt_Hp = sqrt(12) / 3 ~ 1.1547 -> alt_Hp wins.
+        let want_k1 = (12.0_f64 / 1.0).sqrt() / 3.0;
+        assert_eq!(m.scale_height[1].to_bits(), want_k1.to_bits());
+        // k=2: cgrav == 0 -> 0.0.
+        assert_eq!(m.scale_height[2].to_bits(), 0.0_f64.to_bits());
+        // k=3: peos_face = 1, rho_face = 1, grav = 1e-4 -> Hp = 1e4, alt_Hp = 1 -> 1.0.
+        assert_eq!(m.scale_height[3].to_bits(), 1.0_f64.to_bits());
+
+        // Under `set_final_vars` cadence (`skips.micro = true, skips.mlt = true,
+        // skips.solver = false`), `set_hydro_vars_with_skips` must still refresh
+        // `scale_height` via `set_scale_height` (leaving `scale_height_ad` alone)
+        // and update `conv_vel = 3 * D_mix / (alpha_mlt * scale_height)` in `set_mixing_info`.
+        let (mut zams, kz) = zams_with_cold_cache();
+        set_vars(&mut zams).expect("warm ZAMS state");
+        let stale_hp = zams.scale_height[kz] * 2.0;
+        zams.scale_height[kz] = stale_hp;
+        let expected_ad_val = zams.scale_height_ad[kz].val;
+        zams.aux.mixing.okay_to_set_mixing_info = true;
+        zams.d_mix[kz] = 1.0e12;
+        zams.mlt_d[kz] = 1.0e12;
+        set_hydro_vars_with_skips(
+            &mut zams,
+            true,
+            true,
+            SetHydroVarsSkips {
+                micro: true,
+                mlt: true,
+                solver: false,
+                reset_starting_vectors: false,
+                ..SetHydroVarsSkips::default()
+            },
+        )
+        .expect("set_final_vars skips.mlt path");
+
+        let (alfa, beta) = zams.get_face_weights(kz);
+        let rho_f = alfa * zams.rho[kz] + beta * zams.rho[kz - 1];
+        let peos_f = alfa * zams.peos[kz] + beta * zams.peos[kz - 1];
+        let hp = peos_f / (rho_f * zams.grav[kz]);
+        let alt_hp = (peos_f / zams.cgrav[kz]).sqrt() / rho_f;
+        let want_hp = hp.min(alt_hp);
+        assert_eq!(zams.scale_height[kz].to_bits(), want_hp.to_bits());
+        assert_ne!(zams.scale_height[kz].to_bits(), stale_hp.to_bits());
+        assert_eq!(
+            zams.scale_height_ad[kz].val.to_bits(),
+            expected_ad_val.to_bits()
+        );
+        let want_cv =
+            3.0 * zams.d_mix[kz] / (zams.aux.mixing.alpha_mlt[kz] * want_hp);
+        assert_eq!(zams.conv_vel[kz].to_bits(), want_cv.to_bits());
     }
 }

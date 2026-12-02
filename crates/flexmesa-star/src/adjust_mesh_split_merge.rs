@@ -3,7 +3,7 @@
 //! `biggest_smallest`, `do_merge`, `do_split`, `revise_star_radius`, `minmod`,
 //! and `get1_grad` in `star/private/adjust_mesh_split_merge.f90:1-1461`).
 
-use flexmesa_const::{FOUR_PI, FOUR_THIRDS_PI, LN10, ONE_THIRD};
+use flexmesa_const::{FOUR_PI, FOUR_THIRDS_PI, LN10};
 
 use crate::adjust_mesh_support::{
     fortran_maxloc_0based, fortran_minloc_0based,
@@ -92,23 +92,6 @@ fn revise_star_radius(model: &mut StarModel, star_pe0: f64, star_pe1: f64) {
         model.ln_r[k0] = flexmesa_math::log(model.r[k0]);
     }
     model.r_center *= frac;
-}
-
-fn set_rmid_cell(model: &mut StarModel, k0: usize) {
-    let r_inner = if k0 + 1 < model.nz {
-        model.r[k0 + 1]
-    } else {
-        model.r_center
-    };
-    model.rmid[k0] = if model.controls.rsp_flag {
-        0.5 * (model.r[k0] + r_inner)
-    } else {
-        flexmesa_math::pow(
-            0.5 * (flexmesa_math::pow3(model.r[k0])
-                + flexmesa_math::pow3(r_inner)),
-            ONE_THIRD,
-        )
-    };
 }
 
 fn get_cell_energies(
@@ -681,7 +664,10 @@ fn do_merge(
 
     model.resize_zones(nz - 1);
     update_xh_eos(model, i0)?;
-    set_rmid_cell(model, i0);
+    if model.aux.rmid_start.len() == nz - 1 {
+        model.aux.rmid_start[i0] = -1.0;
+    }
+    model.set_rmid_range(i0, i0 + 1)?;
 
     let star_pe1 = get_star_pe(model);
     revise_star_radius(model, star_pe0, star_pe1);
@@ -1080,8 +1066,11 @@ fn do_split(
 
     update_xh_eos(model, i0)?;
     update_xh_eos(model, ip0)?;
-    set_rmid_cell(model, i0);
-    set_rmid_cell(model, ip0);
+    if model.aux.rmid_start.len() == nz {
+        model.aux.rmid_start[i0] = -1.0;
+        model.aux.rmid_start[ip0] = -1.0;
+    }
+    model.set_rmid_range(i0, ip0 + 1)?;
 
     let star_pe1 = get_star_pe(model);
     revise_star_radius(model, star_pe0, star_pe1);
@@ -1319,9 +1308,6 @@ pub(crate) fn remesh_split_merge_with(
         model.set_xqs();
     }
     model.set_dm_bar();
-    if num_split + num_merge > 0 {
-        model.set_m_grav_and_grav();
-    }
 
     let mut new_j_tap = 0.0_f64;
     if model.controls.rotation_flag {

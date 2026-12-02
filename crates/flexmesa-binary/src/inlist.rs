@@ -355,6 +355,15 @@ pub struct BinaryInlistControls {
     /// Enable custom `other_accreted_material_j` hook (unported).
     #[serde(default)]
     pub use_other_accreted_material_j: bool,
+    /// Change `model_twins_flag` on any run (`change_model_twins_flag`, unported).
+    #[serde(default)]
+    pub change_model_twins_flag: bool,
+    /// Change `model_twins_flag` on initial run (`change_initial_model_twins_flag`, unported).
+    #[serde(default)]
+    pub change_initial_model_twins_flag: bool,
+    /// Target value for `model_twins_flag` (`new_model_twins_flag`, unported).
+    #[serde(default)]
+    pub new_model_twins_flag: bool,
 }
 
 impl Default for BinaryInlistControls {
@@ -513,12 +522,16 @@ impl Default for BinaryInlistControls {
             use_other_adjust_mdots: false,
             use_other_mdot_edd: false,
             use_other_accreted_material_j: false,
+            change_model_twins_flag: false,
+            change_initial_model_twins_flag: false,
+            new_model_twins_flag: false,
         }
     }
 }
 
-/// Rejects unported common-envelope and binary `use_other_*` driver controls
-/// when switched on (`CE_flag`, `CE_begin_at_max_implicit_abs_mdot`,
+/// Rejects unported common-envelope, twin-model, and binary `use_other_*`
+/// driver controls when switched on (`CE_flag`,
+/// `CE_begin_at_max_implicit_abs_mdot`, `model_twins_flag`,
 /// `use_other_{check_implicit_rlo,implicit_function_to_solve,rlo_mdot,
 /// adjust_mdots,mdot_edd,accreted_material_j}`).
 ///
@@ -533,6 +546,13 @@ pub fn ensure_no_unported_binary_driver_controls(
         return Err(StarError::InvalidInput(String::from(
             "CE_flag = true (run_binary_support.f90:389,417,498,511; \
              binary_mdot.f90:113,149) is not ported in flexmesa-binary",
+        )));
+    }
+    if ctrl.model_twins_requested() {
+        return Err(StarError::InvalidInput(String::from(
+            "model_twins_flag = true (binary_evolve.f90:56-58,81-86; \
+             run_binary_support.f90:153-154,919-922) is not ported in \
+             flexmesa-binary",
         )));
     }
     for (flag, name, loc) in [
@@ -582,6 +602,14 @@ pub fn ensure_no_unported_binary_driver_controls(
 }
 
 impl BinaryInlistControls {
+    /// Returns whether `&binary_job` enables `model_twins_flag`
+    /// (`binary_evolve.f90:56-57`; `run_binary_support.f90:153-154`).
+    #[must_use]
+    pub const fn model_twins_requested(&self) -> bool {
+        (self.change_initial_model_twins_flag || self.change_model_twins_flag)
+            && self.new_model_twins_flag
+    }
+
     /// Loads `&binary_job` and `&binary_controls` from `case_dir`, starting at
     /// `inlist` when present (recursively resolving `read_extra_binary_*` chains)
     /// and falling back to `inlist_project` only if `inlist` is absent, with strict
@@ -830,6 +858,12 @@ impl BinaryInlistControls {
                 &mut self.change_initial_period_eccentricity,
                 "change_initial_period_eccentricity",
             ),
+            (&mut self.change_model_twins_flag, "change_model_twins_flag"),
+            (
+                &mut self.change_initial_model_twins_flag,
+                "change_initial_model_twins_flag",
+            ),
+            (&mut self.new_model_twins_flag, "new_model_twins_flag"),
         ] {
             bjob.try_bool_into("binary_job", dst, key)?;
         }

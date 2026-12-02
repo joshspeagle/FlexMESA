@@ -213,8 +213,9 @@ pub fn restore_from_old(model: &mut StarModel) -> Result<(), StarError> {
     model.set_qs();
     model.set_xqs();
     model.set_m_and_dm();
-    model.set_m_grav_and_grav();
     model.pack_xh();
+    model.try_unpack_xh()?;
+    model.set_m_grav_and_grav()?;
     // `set_current_to_old` (`star/private/evolve_support.f90:205-219`):
     // `j_rot = j_rot_old`, `use_xh_to_update_i_rot`, then
     // `omega = j_rot/i_rot`. `fp_rot` and `ft_rot` are left alone.
@@ -1406,7 +1407,14 @@ pub(crate) fn star_evolve_step_outcome_checked(
                 // a relax runs its own `check_model` instead
                 // (`star/private/relax.f90:4073`).
                 let checked = match &mut checks {
-                    StepChecks::Run => do_check_limits(model, None, false),
+                    // Preserve `model.doing_first_model_of_run` for
+                    // `set_phase_of_evolution` before `finalize_accepted_step`
+                    // clears it (`evolve.f90:723,2366`, `star_utils.f90:2920`).
+                    StepChecks::Run => do_check_limits(
+                        model,
+                        None,
+                        model.doing_first_model_of_run,
+                    ),
                     StepChecks::Relax(hooks) => {
                         hooks.check_model(model).map(|r| match r {
                             RelaxHookResult::KeepGoing => {
@@ -2602,6 +2610,7 @@ pub fn star_evolve(
         if is_at_or_past_max_age(model) {
             break;
         }
+        let was_first_model = model.doing_first_model_of_run;
         let rep = match star_evolve_step(
             model,
             do_remesh,
@@ -2615,7 +2624,7 @@ pub fn star_evolve(
         reports.push(rep);
         if model.aux.step_hist.termination_code.is_some()
             || matches!(
-                do_check_limits(model, None, false)?,
+                do_check_limits(model, None, was_first_model)?,
                 LimitCheckOutcome::Terminate { .. }
             )
         {

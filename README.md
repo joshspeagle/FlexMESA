@@ -144,7 +144,7 @@ A case passes only when upstream's unmodified inlists run to upstream's stopping
 ### Work in flight
 
 - Packages under [#140](https://github.com/joshspeagle/FlexMESA/issues/140): **36 closed**, 33 open.
-- Open pull requests: 9.
+- Open pull requests: 6.
 - Deferred upstream issues ([#169](https://github.com/joshspeagle/FlexMESA/issues/169)): 140 open.
 - Test line coverage: Rust 82.8%, Python 88.3%.
 <!-- END GENERATED DASHBOARD -->

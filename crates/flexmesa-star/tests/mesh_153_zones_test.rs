@@ -63,7 +63,9 @@ fn test_set_m_grav_and_grav_respects_use_mass_corrections() {
         StarJobControls::default(),
         StarControls::default(),
     );
-    empty.set_m_grav_and_grav();
+    empty
+        .set_m_grav_and_grav()
+        .expect("empty set_m_grav_and_grav");
 
     let nz = 6_usize;
     let mut model = StarModel::new(
@@ -81,12 +83,14 @@ fn test_set_m_grav_and_grav_respects_use_mass_corrections() {
     model.set_m_and_dm();
     for k in 0..nz {
         model.ln_r[k] = log(1.0e7 - (k as f64) * 5.0e5);
+        model.r[k] = flexmesa_math::exp(model.ln_r[k]);
         model.cgrav[k] = STANDARD_CGRAV * (1.1 + 0.02 * (k as f64));
         model.aux.mass_correction[k] = 0.998 + 0.001 * (k as f64);
     }
 
+    model.pack_xh();
     model.controls.use_mass_corrections = false;
-    model.set_m_grav_and_grav();
+    model.set_m_grav_and_grav().expect("set_m_grav_and_grav");
     for k in 0..nz {
         assert_eq!(model.m_grav[k].to_bits(), model.m[k].to_bits());
         let expected_grav =
@@ -97,7 +101,7 @@ fn test_set_m_grav_and_grav_respects_use_mass_corrections() {
     }
 
     model.controls.use_mass_corrections = true;
-    model.set_m_grav_and_grav();
+    model.set_m_grav_and_grav().expect("set_m_grav_and_grav");
     let mut expected_mg = vec![0.0_f64; nz];
     expected_mg[nz - 1] =
         model.m_center + model.dm[nz - 1] * model.aux.mass_correction[nz - 1];

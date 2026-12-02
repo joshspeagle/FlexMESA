@@ -21,7 +21,7 @@
         "verified_total": 5640,
         "pct_ported": 35.6,
         "pct_verified": 4.7,
-        "rust_lines": 126504,
+        "rust_lines": 126863,
         "python_jax_lines": 4009
       },
       {
@@ -55,7 +55,7 @@
         "verified_total": 0,
         "pct_ported": 18.7,
         "pct_verified": 0.0,
-        "rust_lines": 15762,
+        "rust_lines": 15820,
         "python_jax_lines": 1244
       },
       {
@@ -456,7 +456,7 @@
     },
     "infrastructure_lines": {
       "rust_bridge_testing_bench": 24777,
-      "python_testing_bench": 35876
+      "python_testing_bench": 35855
     }
   },
   "numerics": {
@@ -667,12 +667,12 @@
     {
       "namelist": "binary &binary_controls + &binary_job",
       "upstream_scalars": 209,
-      "matched_in_flexmesa": 152,
-      "defaults_agree": 152,
+      "matched_in_flexmesa": 155,
+      "defaults_agree": 155,
       "value_mismatch": 0,
       "disabled_limit_none": 0,
       "skipped_unparseable_rust": 1,
-      "unimplemented": 56
+      "unimplemented": 53
     },
     {
       "namelist": "astero &astero_search_controls",
@@ -1084,7 +1084,7 @@
     }
   },
   "skips": {
-    "rust_ignore_count": 23,
+    "rust_ignore_count": 21,
     "rust_ignores": [
       {
         "location": "crates/flexmesa-astero/tests/astero_suite.rs:606",
@@ -1110,16 +1110,6 @@
         "location": "crates/flexmesa-astero/tests/astero_suite.rs:630",
         "reason": "unverified uncapped astero campaign; tracked in #143 and #162",
         "issues": "#143, #162"
-      },
-      {
-        "location": "crates/flexmesa-binary/tests/binary_160_mesa_parity_test.rs:194",
-        "reason": "leaves the MESA 26.4.1 pin after #518's upstream Brunt face arithmetic; tracked in #160 (#530)",
-        "issues": "#160, #518, #530"
-      },
-      {
-        "location": "crates/flexmesa-binary/tests/binary_160_mesa_parity_test.rs:278",
-        "reason": "leaves the MESA 26.4.1 pin after #518's upstream Brunt face arithmetic; tracked in #160 (#530)",
-        "issues": "#160, #518, #530"
       },
       {
         "location": "crates/flexmesa-binary/tests/tier5_coupled_suite.rs:1061",
@@ -1328,14 +1318,14 @@
     "unlinked_locations": []
   },
   "test_taxonomy": {
-    "total_files": 388,
-    "total_tests": 2472,
+    "total_files": 389,
+    "total_tests": 2484,
     "by_kind": {
       "oracle": {
         "files": 146
       },
       "invariant": {
-        "files": 240
+        "files": 241
       },
       "regression": {
         "files": 2
@@ -1343,8 +1333,8 @@
     },
     "by_language": {
       "rust": {
-        "files": 266,
-        "tests": 1343
+        "files": 267,
+        "tests": 1355
       },
       "python": {
         "files": 122,
@@ -1442,10 +1432,10 @@
       {
         "module": "star",
         "oracle_files": 43,
-        "invariant_files": 102,
+        "invariant_files": 103,
         "regression_files": 1,
-        "total_files": 146,
-        "total_tests": 878,
+        "total_files": 147,
+        "total_tests": 888,
         "mislabeled_files": 2,
         "mapped_routines": 1197,
         "listed_oracle_routines": 20,
@@ -1457,7 +1447,7 @@
         "invariant_files": 17,
         "regression_files": 0,
         "total_files": 22,
-        "total_tests": 108,
+        "total_tests": 110,
         "mislabeled_files": 0,
         "mapped_routines": 116,
         "listed_oracle_routines": 0,
@@ -2155,12 +2145,12 @@
       {
         "number": 978,
         "title": "testing, ci: add cluster known-gaps gate and v4 parity regression checks (#962, #969)",
-        "draft": true
+        "draft": false
       },
       {
         "number": 979,
         "title": "testing, docs, governance: enforce strict bit-identity verdict, v4 manifest, and DECISIONS #103 (#865, #969, #143)",
-        "draft": true
+        "draft": false
       },
       {
         "number": 980,
@@ -2173,23 +2163,8 @@
         "draft": true
       },
       {
-        "number": 983,
-        "title": "star: accumulate eps_nuc_categories during op_split_burn (Refs #626)",
-        "draft": false
-      },
-      {
         "number": 984,
         "title": "testing, star: add phase-boundary instrumentation taps for relax, remesh, and AMR (#961)",
-        "draft": false
-      },
-      {
-        "number": 986,
-        "title": "star: preserve doing_first_model_of_run for step limits and history cadence (#967)",
-        "draft": false
-      },
-      {
-        "number": 987,
-        "title": "star: port do_remove_center_by_temperature replacing excise_core_by_temperature (#972)",
         "draft": false
       }
     ],
@@ -5803,6 +5778,58 @@
     {
       "date_utc": "2026-12-02",
       "commit": "beb30343",
+      "event": "main merge",
+      "engine_ported_pct": "31.1",
+      "all_verified_pct": "1.1",
+      "cases_passing": "96",
+      "rust_cov_pct": "82.8",
+      "python_cov_pct": "88.3",
+      "closed_140": "36",
+      "total_140": "69",
+      "deferred_169": "140"
+    },
+    {
+      "date_utc": "2026-12-02",
+      "commit": "2df4bfc7",
+      "event": "main merge",
+      "engine_ported_pct": "31.1",
+      "all_verified_pct": "1.1",
+      "cases_passing": "96",
+      "rust_cov_pct": "82.8",
+      "python_cov_pct": "88.3",
+      "closed_140": "36",
+      "total_140": "69",
+      "deferred_169": "140"
+    },
+    {
+      "date_utc": "2026-12-02",
+      "commit": "4eb0abcb",
+      "event": "main merge",
+      "engine_ported_pct": "31.1",
+      "all_verified_pct": "1.1",
+      "cases_passing": "96",
+      "rust_cov_pct": "82.8",
+      "python_cov_pct": "88.3",
+      "closed_140": "36",
+      "total_140": "69",
+      "deferred_169": "140"
+    },
+    {
+      "date_utc": "2026-12-02",
+      "commit": "ef0fbaf5",
+      "event": "main merge",
+      "engine_ported_pct": "31.1",
+      "all_verified_pct": "1.1",
+      "cases_passing": "96",
+      "rust_cov_pct": "82.8",
+      "python_cov_pct": "88.3",
+      "closed_140": "36",
+      "total_140": "69",
+      "deferred_169": "140"
+    },
+    {
+      "date_utc": "2026-12-02",
+      "commit": "6eef6a66",
       "event": "main merge",
       "engine_ported_pct": "31.1",
       "all_verified_pct": "1.1",

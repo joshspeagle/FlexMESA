@@ -109,33 +109,12 @@ def _gh_api_json(endpoint: str) -> Any:
     return payload
 
 
-_DEFAULT_GH_API_JSON = _gh_api_json
-
-
 def _gh_api_paged(
     endpoint_prefix: str, *, per_page: int = 100
 ) -> list[dict[str, Any]]:
-    """Fetch all pages of a GitHub list endpoint via ``Link`` pagination.
-
-    When tests monkeypatch ``_gh_api_json``, preserves page-number iteration
-    against the mock callable so existing offline unit fakes need no headers.
-    """
+    """Fetch all pages of a GitHub list endpoint via ``Link`` pagination."""
     sep = "&" if "?" in endpoint_prefix else "?"
     out: list[dict[str, Any]] = []
-    if _gh_api_json is not _DEFAULT_GH_API_JSON:
-        page = 1
-        while True:
-            batch = _gh_api_json(
-                f"{endpoint_prefix}{sep}per_page={per_page}&page={page}"
-            )
-            if not isinstance(batch, list) or not batch:
-                break
-            out.extend(batch)
-            if len(batch) < per_page:
-                break
-            page += 1
-        return out
-
     next_endpoint: str | None = (
         f"{endpoint_prefix}{sep}per_page={per_page}&page=1"
     )

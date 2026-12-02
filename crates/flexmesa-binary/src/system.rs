@@ -513,11 +513,35 @@ impl BinarySystem {
             }
             BinaryCompanion::Star(_) => 0.0,
         };
-        let init_masses_msun = if donor_i == 1 {
-            [donor.mstar / MSUN, m_a / MSUN]
+        // `binary/private/binary_evolve.f90:74-87`: evolved stars record
+        // `s% mstar / Msun`, whereas a point mass reads `b% m1` / `b% m2`
+        // directly in solar masses without multiplying and dividing by `Msun`
+        // (which shifts values like `1.4` by 1 ULP to `1.3999999999999997`).
+        // When `point_mass_i == 2` and `model_twins_flag` is requested,
+        // `initial_mass(2) = initial_mass(1)` (`binary_evolve.f90:81-86`); fail
+        // explicitly because `model_twins_flag` is not yet ported.
+        let init_mass_1 = if point_mass_i == 1 {
+            controls.m1_msun
+        } else if donor_i == 1 {
+            donor.mstar / MSUN
         } else {
-            [m_a / MSUN, donor.mstar / MSUN]
+            m_a / MSUN
         };
+        let init_mass_2 = if point_mass_i == 2 {
+            if controls.model_twins_requested() {
+                return Err(StarError::InvalidInput(String::from(
+                    "model_twins_flag = true with point_mass_i == 2 \
+                     (binary_evolve.f90:81-86) is not ported in \
+                     flexmesa-binary",
+                )));
+            }
+            controls.m2_msun
+        } else if donor_i == 2 {
+            donor.mstar / MSUN
+        } else {
+            m_a / MSUN
+        };
+        let init_masses_msun = [init_mass_1, init_mass_2];
         let mut sys = Self {
             donor,
             companion,
@@ -678,7 +702,7 @@ impl BinarySystem {
                 doing_first_model_of_run: self.model_number == 0,
                 is_star_1,
                 is_donor: star_idx == self.donor_i,
-                model_twins_flag: false,
+                model_twins_flag: self.controls.model_twins_requested(),
                 separation: self.separation,
                 period: self.period,
                 eccentricity: self.eccentricity,

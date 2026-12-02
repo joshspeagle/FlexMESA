@@ -537,3 +537,71 @@ def test_canary_preset_is_the_passing_cases_within_the_projected_limit() -> (
         expected = {k for k in passing if projected.get(k, 1e300) <= limit}
         assert keys == expected
         assert keys, "the canary must not be empty"
+
+
+@dataclasses.dataclass(frozen=True)
+class _BitIdentityRecord(harness_runner.CaseHarnessRecord):
+    """Test subclass supplying optional bit-identity attributes."""
+
+    is_bit_identical: bool | None = None
+    full_comparison: object | None = None
+
+
+def test_find_baseline_regressions_detects_lost_bit_identity(
+    baseline_records: list[Record],
+) -> None:
+    """Fail bit-identical baselines when a rerun degrades to tolerance pass."""
+    find = baseline_regression.find_baseline_regressions
+    base_raw = next(
+        r
+        for r in baseline_records
+        if r.executed
+        and r.verdict == "pass"
+        and r.is_within_tolerances
+        and r.steps > 0
+    )
+
+    # Legacy baseline rows (no bit_identical evidence) do not report
+    # lost bit-identity when a rerun evaluates as tolerance pass.
+    tol_run = dataclasses.replace(base_raw, verdict="tolerance pass")
+    assert find([tol_run], baseline_records) == []
+
+    # When the baseline records bit-identity, degrading to tolerance pass
+    # must fail as "lost bit-identity" with first_diff details if available.
+    fields = {
+        f.name: getattr(base_raw, f.name)
+        for f in dataclasses.fields(harness_runner.CaseHarnessRecord)
+    }
+    bit_base: Record = _BitIdentityRecord(**fields, is_bit_identical=True)
+
+    @dataclasses.dataclass(frozen=True)
+    class _Diff:
+        part: str
+        model_number: int
+        column: str
+
+    @dataclasses.dataclass(frozen=True)
+    class _FullCmp:
+        bit_identical: bool
+        first_diff: _Diff
+
+    regressed: Record = _BitIdentityRecord(
+        **{**fields, "verdict": "tolerance pass"},
+        is_bit_identical=False,
+        full_comparison=_FullCmp(
+            bit_identical=False,
+            first_diff=_Diff(
+                part="LOGS/history.data",
+                model_number=1,
+                column="envelope_fraction_left",
+            ),
+        ),
+    )
+    (reg,) = find([regressed], [bit_base])
+    assert reg.kind == "lost bit-identity"
+    assert "model 1" in reg.detail
+    assert "envelope_fraction_left" in reg.detail
+
+    # Bit-identical baseline matched by bit-identical pass stays clean.
+    still_ok: Record = _BitIdentityRecord(**fields, is_bit_identical=True)
+    assert find([still_ok], [bit_base]) == []

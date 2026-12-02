@@ -244,3 +244,30 @@ def test_sync_github_snapshot_fails_when_known_gaps_issue_missing(
     with pytest.raises(RuntimeError, match="286"):
         gh.sync_github_snapshot(snap)
     assert not snap.exists()
+
+
+def test_sync_populates_parity_726_without_extra_api_calls(
+    tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Sync stores #726/#722/#546 and [Parity]/parity issue states offline."""
+    fake = _FakeGitHub(
+        children=[],
+        issues=[
+            _issue(546, ("tracking",)),
+            _issue(722, ("tracking", "parity")),
+            _issue(726, ("tracking",)),
+            {**_issue(781, ("parity",)), "title": "[Parity] Rot boost"},
+            {**_issue(880), "title": "[Parity] Auto-diff"},
+            _issue(999, state="open"),
+        ],
+    )
+    monkeypatch.setattr(gh, "_gh_api_json_with_next", fake)
+    payload = gh.sync_github_snapshot(tmp_path / "snap.json")
+    assert [x["number"] for x in payload["parity_726"]] == [
+        546,
+        722,
+        726,
+        781,
+        880,
+    ]
+    assert not any("/issues/726" in c for c in fake.calls)

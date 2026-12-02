@@ -54,7 +54,8 @@ class BaselineRegression:
         suite: Upstream suite (``star``, ``binary`` or ``astero``).
         case: Upstream case name.
         kind: One of ``"stopped taking steps"``,
-            ``"lost upstream termination"`` or ``"left tolerance"``.
+            ``"lost upstream termination"``, ``"left tolerance"`` or
+            ``"lost bit-identity"``.
         detail: Baseline and current values, for the report.
     """
 
@@ -71,6 +72,44 @@ class BaselineRegression:
 
 def _within_tolerance(rec: _case_verdict.CaseHarnessRecord) -> bool:
     return rec.is_within_tolerances
+
+
+def _is_bit_identical(rec: _case_verdict.CaseHarnessRecord) -> bool | None:
+    """Return tri-state bit-identity status if measured on ``rec``."""
+    raw = getattr(rec, "is_bit_identical", None)
+    if isinstance(raw, bool):
+        return raw
+    raw_prop = getattr(rec, "bit_identical", None)
+    if isinstance(raw_prop, bool):
+        return raw_prop
+    full_cmp = getattr(rec, "full_comparison", None)
+    if full_cmp is not None and isinstance(
+        getattr(full_cmp, "bit_identical", None), bool
+    ):
+        return bool(full_cmp.bit_identical)
+    if rec.verdict in ("tolerance pass", "fail (not bit-identical)"):
+        return False
+    return None
+
+
+def _bit_identity_loss_detail(rec: _case_verdict.CaseHarnessRecord) -> str:
+    """Format first-difference detail when a bit-identical case regresses."""
+    full_cmp = getattr(rec, "full_comparison", None)
+    diff = getattr(full_cmp, "first_diff", None)
+    if diff is not None:
+        model = getattr(diff, "model_number", None)
+        col = getattr(diff, "column", "")
+        part = getattr(diff, "part", "")
+        loc = []
+        if part:
+            loc.append(str(part))
+        if model is not None:
+            loc.append(f"model {model}")
+        if col:
+            loc.append(f"column {col}")
+        if loc:
+            return "baseline bit-identical, now differs at " + ", ".join(loc)
+    return "baseline bit-identical, now non-identical"
 
 
 def budget_limited_keys(
@@ -293,6 +332,11 @@ def find_baseline_regressions(
         elif _within_tolerance(base) and not _within_tolerance(rec):
             kind = "left tolerance"
             detail = "baseline within manifest tolerances, now outside"
+        elif (
+            _is_bit_identical(base) is True and _is_bit_identical(rec) is False
+        ):
+            kind = "lost bit-identity"
+            detail = _bit_identity_loss_detail(rec)
         if kind:
             found.append(BaselineRegression(rec.suite, rec.case, kind, detail))
     return found

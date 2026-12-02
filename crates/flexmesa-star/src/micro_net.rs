@@ -92,7 +92,8 @@ pub(crate) fn scale_eps_nuc_categories(
 
 /// Evaluates `do1_net(..., do_jac = .false.)` on a single zone to populate
 /// post-burn `eps_nuc_categories` (`star/private/struct_burn_mix.f90:1112` and
-/// `star/private/net.f90:180-372`).
+/// `star/private/net.f90:180-372`, passing `just_dxdt = .false.` at
+/// `net.f90:234,246`).
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn eval_zone_eps_nuc_categories(
     net_info: &NetGeneralInfo,
@@ -139,11 +140,14 @@ pub(crate) fn eval_zone_eps_nuc_categories(
         &mut heap_dydt[..]
     };
     with_thread_local_work(net_info, |w| {
+        // Upstream `do1_net` calls `net_get` with `just_dxdt = .false.`
+        // (`star/private/net.f90:234,246`); `true` skips `eps_nuc_categories`
+        // accumulation in paired REACLIB reactions (Refs #626).
         let (raw_eps, _, _, _) = eval_net_with_work(
             net_info,
             w,
             dydt,
-            true,
+            false,
             xa_k,
             t_k,
             log_t,
@@ -645,13 +649,16 @@ mod tests {
     use crate::micro::{do_eos, resolve_model_net, set_basic_vars};
     use flexmesa_eos::EosConfig;
 
-    #[test]
-    fn test_eval_zone_eps_nuc_categories_matches_do_net_approx21() {
-        let g =
-            NetGeneralInfo::from_name("approx21.net").expect("approx21.net");
+    fn assert_eval_zone_eps_nuc_categories_matches_do_net(
+        net_name: &str,
+        log10_rho: f64,
+        log10_t: f64,
+        abundances: &[(&str, f64)],
+    ) -> [f64; NUM_CATEGORIES] {
+        let g = NetGeneralInfo::from_name(net_name).expect("load network");
         let cat = NuclideCatalog::builtin_ref();
         let job = StarJobControls {
-            net_name: String::from("approx21.net"),
+            net_name: String::from(net_name),
             ..Default::default()
         };
         let ctrls = StarControls {
@@ -661,22 +668,20 @@ mod tests {
         };
         let mut model = StarModel::new(1, g.chem_id.clone(), job, ctrls);
         model.eos_config = EosConfig::default();
-        model.lnd[0] = 7.6 * LN10;
-        model.ln_t[0] = 8.95 * LN10;
+        model.lnd[0] = log10_rho * LN10;
+        model.ln_t[0] = log10_t * LN10;
         model.ln_r[0] = 20.0;
         model.dq[0] = 1.0;
         model.mstar = 1.988_409_870_698_051e33;
         model.xmstar = model.mstar;
         model.dm[0] = model.mstar;
         model.xa.fill(1.0e-20);
-        for (iso, val) in
-            [("he4", 0.08), ("c12", 0.42), ("o16", 0.45), ("ni56", 0.05)]
-        {
+        for &(iso, val) in abundances {
             let p = g
                 .chem_id
                 .iter()
                 .position(|&c| cat.get_by_id(c).is_some_and(|n| n.name == iso))
-                .expect("iso in approx21");
+                .unwrap_or_else(|| panic!("{iso} in {net_name}"));
             model.xa[p] = val;
         }
         let s: f64 = model.xa.iter().sum();
@@ -719,8 +724,43 @@ mod tests {
             assert_eq!(
                 zone_cats[c].to_bits(),
                 model.aux.eps_nuc_categories[0][c].to_bits(),
-                "cat {c} mismatch between do_net and eval_zone"
+                "{net_name} cat {c} mismatch between do_net and eval_zone"
             );
         }
+        zone_cats
+    }
+
+    #[test]
+    fn test_eval_zone_eps_nuc_categories_matches_do_net_approx21() {
+        let cats = assert_eval_zone_eps_nuc_categories_matches_do_net(
+            "approx21.net",
+            7.6,
+            8.95,
+            &[("he4", 0.08), ("c12", 0.42), ("o16", 0.45), ("ni56", 0.05)],
+        );
+        assert!(cats.iter().any(|&v| v != 0.0));
+    }
+
+    /// Paired REACLIB networks (`mesa_80.net`, `star/split_burn_big_net`)
+    /// populate `eps_nuc_categories` only when `eval_net_with_work` runs with
+    /// `just_dxdt = false`, matching `star/private/net.f90:245-246` (Refs #626).
+    #[test]
+    fn test_eval_zone_eps_nuc_categories_matches_do_net_mesa_80() {
+        let cats = assert_eval_zone_eps_nuc_categories_matches_do_net(
+            "mesa_80.net",
+            6.5,
+            9.05,
+            &[
+                ("h1", 0.02),
+                ("he4", 0.18),
+                ("c12", 0.35),
+                ("o16", 0.35),
+                ("ne20", 0.10),
+            ],
+        );
+        assert!(
+            cats.iter().any(|&v| v != 0.0),
+            "mesa_80.net must produce non-zero nuclear energy categories"
+        );
     }
 }

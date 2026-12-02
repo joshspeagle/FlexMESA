@@ -181,3 +181,73 @@ Standalone Fortran 2008 reference generators compiled against upstream MESA
   from `num/test/src/test_newuoa.f90` and astero `fast_newuoa`-shaped
   quadratics), direct-call `BIGDEN` cases, and per-run `gcov` counts
   (`make -C benchmarks/fortran_mesa/newuoa MESA_DIR=/path/to/mesa BUILD=/scratch/dir runs coverage`).
+
+## Role Index of All 42 Subdirectories
+
+All 42 subdirectories under `benchmarks/fortran_mesa/` stay at their current
+paths so CI, `crates/*/tests/`, `tests/`, `scripts/data/`, and
+`flexmesa trace bisect` keep working without broken path references. Note that
+Python **comparator** modules belong under `src/flexmesa/testing/` while
+`benchmarks/fortran_mesa/` holds MESA-side oracle generators, overlays, and
+experiment drivers (with release-level MESA build and hex/pulse capture
+scripts in `scripts/mesa_reference/`).
+
+### 1. Evolution Step Dumps, Routine Replay, & Trajectory Experiments (`4` directories)
+
+- `stepdumps/`: MESA `26.4.1` `star_solver` step-dump overlay
+  (`stepdump_patch.py`), opt-in `XTRA` scalars (`xtra_patch.py`), `#684` W1
+  window snapshots (`snapshot_patch.py`), overlay runner (`run_stepdumps.py`),
+  `windows.toml`, `regenerate_windows.py`, and `first_divergence_table.py`.
+- `replay/`: Live MESA `TDC`, `MLT`, `GETR`, and `EOS` routine capture overlay
+  (`replay_patch.py`, `run_capture.py`) paired with `crates/flexmesa-replay/`.
+- `binary_rlof_fixture/`: Synthetic point-mass binary RLOF fixture verifier
+  (`run_fixture_check.py`) and `instrumented/run_instrumented.py` state tap.
+- `ledoux_hb_2m_experiment/`: Reproducible `2x2` `use_Ledoux_criterion`
+  experiment on `star/hb_2M` (`run_ledoux_experiment.py`).
+
+### 2. Standalone Module-Level Microphysics, Math, & Solver Hex Oracles (`26` directories)
+
+Compiled against upstream MESA `r26.4.1` libraries (or extracted table binary
+checksums) to emit deterministic IEEE-754 hex oracles:
+
+- Math & optimizers: `math_hex_vectors/`, `newuoa/`
+- Equations of state & tables: `eos_oracles/`, `eos_pgas_ion_oracles/`, `excor7_oracles/`
+- Monochromatic opacities & radiative levitation: `op_mono_op4stars/`,
+  `op_mono_master_grid/`, `op_mono_hu_kap/`, `op_mono_hu_radacc/`,
+  `op_mono_mombarg_kap/`
+- Neutrinos, nuclear rates, & networks: `neu_oracles/`, `micro_neu_oracles/`,
+  `rates_oracles/`, `net_oracles/`, `net_oracles_516/`
+- Atmospheres, convection, mixing, & winds: `atm_oracles/`, `turb_mix_oracles/`,
+  `turb_tdc_oracles/`, `winds_oracles/`, `overshoot_cb_oracles/`,
+  `eps_mdot_oracles/`, `omega_mix_oracles/`, `diffusion_oracles/`
+- `GYRE` compiler/LAPACK primitive vectors: `gyre_g1_vectors/`,
+  `gyre_g2_vectors/`, `gyre_g4_vectors/`
+
+### 3. Stellar Structure Initial-State, Remesh, & Microphysics State Overlays (`6` directories)
+
+- `zams_1p0_oracle/`: `1.0 Msun` ZAMS model-0 `get_zams_model` hex oracle.
+- `adjust_mass_oracle/`: Standalone `4 Msun` `do_adjust_mass` `h1` zone oracle.
+- `relax_154_oracles/`: MESA `init.f90` overlay dumping `BUILD`/`LOADED`/`FINAL`
+  profiles during `create_initial_model`, `make_brown_dwarf`, and pre-MS setups.
+- `rotmix_oracles/`: `20M_z2m2_high_rotation` model-2 `update_rotation_mixing_info`
+  live call fixture (`IN` inputs and `RMX` diffusivities).
+- `recycled_omega/`: `mesa_omega_tap.patch` (`adjust_mesh.f90`, `mesh_adjust.f90`)
+  and `compare_omega_reads.py` for recycled `omega` reads in `binary/double_bh`.
+- `eos_ierr_tap/`: `eos_ierr_tap.patch` verifying zero `other_eos_results` errors
+  in `star/other_physics_hooks`.
+
+### 4. Asteroseismology, Pulsation, & Linear Stability Captures and Overlays (`6` directories)
+
+- `gyre_oracles/`: Standalone `gyre_oracle_driver.f90` and instrumented `GYRE`
+  overlays (`taps` + `gcov`/LAPACK reach) across MESA `GYRE` calls.
+- `adipls_oracles/`: `ADIPLS` `astero_glue_tap.inc`, standalone driver, and
+  `crlibm` vs. `libm` reach/mode captures.
+- `gyre_pulse_data/`: `pulse_state_tap.f90` (`-Wl,--wrap`) checking `get_gyre_data`
+  inputs plus live call comparators (`compare_pulse_live_run.py`,
+  `compare_astero_gyre_run.py`).
+- `pulse_export_tap/`: `-Wl,--wrap=__pulse_MOD_export_pulse_data` dumping
+  `star_info` hex inputs alongside `GYRE`, `FGONG`, and `OSC` outputs.
+- `astero_track_tap/`: `-Wl,--wrap=__run_star_support_MOD_run1_star` preserving
+  per-track `LOGS/history.data` files for `mesa-astero-tracks`.
+- `lina_dgeev_oracle/`: `-Wl,--wrap=dgeev_` (`dgeev_tap_wrap.c`) and standalone
+  `replay_dgeev.f90` capturing initial `RSP` linear non-adiabatic eigenproblems.

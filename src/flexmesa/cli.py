@@ -5,6 +5,36 @@ from __future__ import annotations
 
 import argparse
 import sys
+from typing import NoReturn
+
+
+class _DiffArgParser(argparse.ArgumentParser):
+    """ArgumentParser mapping usage errors on ``flexmesa diff`` to exit 1."""
+
+    def error(self, message: str) -> NoReturn:
+        self.print_usage(sys.stderr)
+        self.exit(1, f"{self.prog}: error: {message}\n")
+
+
+def _diff_main(argv: list[str]) -> int:
+    """Dispatch ``flexmesa diff`` bitwise comparison subcommands."""
+    if argv and argv[0] == "mod":
+        from flexmesa.testing import mod_compare
+
+        return mod_compare.main(argv[1:], prog="flexmesa diff mod")
+
+    parser = _DiffArgParser(
+        prog="flexmesa diff",
+        description="Compare MESA and FlexMESA outputs byte- or bit-for-bit.",
+    )
+    sub = parser.add_subparsers(dest="diff_command")
+    sub.add_parser(
+        "mod",
+        help="Compare two ASCII .mod files at byte and binary64 precision.",
+    )
+    parser.parse_args(argv)
+    parser.print_help(sys.stderr)
+    return 1
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -29,6 +59,8 @@ def main(argv: list[str] | None = None) -> int:
         from flexmesa.testing import trace_cli
 
         return trace_cli.harness_main(args_list[1:])
+    if args_list and args_list[0] == "diff":
+        return _diff_main(args_list[1:])
     if args_list and args_list[0] == "dashboard":
         from flexmesa.testing import dashboard
 
@@ -59,6 +91,10 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser(
         "harness",
         help="Generate the 106-case reference table or run trajectory gates.",
+    )
+    sub.add_parser(
+        "diff",
+        help="Compare MESA and FlexMESA outputs bit- or cell-for-cell.",
     )
     sub.add_parser(
         "dashboard",

@@ -857,6 +857,12 @@ module = "math"
 kind = "invariant"
 
 [[tests]]
+path = "crates/flexmesa-math/tests/glibc_hypot_vectors.rs"
+language = "rust"
+module = "math"
+kind = "invariant"
+
+[[tests]]
 path = "crates/flexmesa-math/tests/glibc_log_vectors.rs"
 language = "rust"
 module = "math"
@@ -1882,6 +1888,12 @@ recipe = "scripts/mesa_reference/gen_rsp_and_star_test_fixtures.py"
 precision = "print"
 tolerance = "5e-8"
 routines = ["star/private/rsp_lina.f90::do_LINA"]
+
+[[tests]]
+path = "crates/flexmesa-star/tests/rsp_step_cadence_test.rs"
+language = "rust"
+module = "star"
+kind = "invariant"
 
 [[tests]]
 path = "crates/flexmesa-star/tests/set_v_flag_579_test.rs"

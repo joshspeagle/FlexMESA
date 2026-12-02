@@ -2813,8 +2813,7 @@ fn eval_scalar_column(
         }),
         "rsp_phase" => MesaCellValue::Float(
             if model.controls.rsp_flag && model.aux.rsp.period > 0.0 {
-                (model.star_age * SECYER - model.aux.rsp.tt1)
-                    / model.aux.rsp.period
+                (model.time_sec - model.aux.rsp.tt1) / model.aux.rsp.period
             } else {
                 0.0
             },
@@ -3113,7 +3112,7 @@ pub fn evaluate_star_history_row(
     model: &StarModel,
     specs: &[HistoryColumnSpec],
 ) -> Result<Vec<(String, MesaCellValue)>, StarError> {
-    let ctx = StepReportContext::compute(model);
+    let ctx = StepReportContext::compute_checked(model)?;
     evaluate_star_history_row_with_ctx(model, specs, &ctx)
 }
 
@@ -3640,7 +3639,7 @@ impl IncrementalHistoryWriter {
         model: &StarModel,
         extra_cols: &[(String, f64)],
     ) -> Result<(), StarError> {
-        let ctx = StepReportContext::compute(model);
+        let ctx = StepReportContext::compute_checked(model)?;
         self.write_step_with_ctx_and_extra(model, &ctx, extra_cols)
     }
 

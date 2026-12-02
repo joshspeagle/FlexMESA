@@ -6,11 +6,11 @@
 
 use flexmesa_star::{
     do_adjust_mesh, eval_dxdt_mix, extract_history_row, format_history_row,
-    format_profile_string, interp_q, load_photo_bytes, pick_next_timestep,
-    read_mod_str_with_dir, set_hydro_vars, solve_composition_diffusion,
-    solve_henyey_step, try_write_photo_bytes, write_mod_string,
-    yrs_for_init_timestep, MeshFunctionConfig, StarControls, StarJobControls,
-    StarModel,
+    format_profile_string_checked, interp_q, load_photo_bytes,
+    pick_next_timestep, read_mod_str_with_dir, set_hydro_vars,
+    solve_composition_diffusion, solve_henyey_step, try_write_photo_bytes,
+    write_mod_string, yrs_for_init_timestep, MeshFunctionConfig, StarControls,
+    StarJobControls, StarModel,
 };
 use numpy::{
     PyArray1, PyArray2, PyArrayMethods, PyReadonlyArray1, PyReadonlyArray2,
@@ -452,8 +452,8 @@ macro_rules! impl_py_star_model {
             }
 
             /// Formats a radial MESA `profile.data` table string.
-            pub fn to_profile_str(&self) -> String {
-                format_profile_string(&self.inner)
+            pub fn to_profile_str(&self) -> PyResult<String> {
+                format_profile_string_checked(&self.inner).map_err(to_py_err)
             }
 
             $(

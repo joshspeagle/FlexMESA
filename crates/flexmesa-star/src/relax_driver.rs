@@ -618,7 +618,7 @@ impl RelaxHooks for RelaxToRadiativeCore {
         // `do_bare_bones_check_model` (`get_history_info`) and
         // `set_power_info` (`star/private/relax.f90:3510`).
         crate::core_boundaries::set_power_info(model);
-        let ctx = crate::report_utils::StepReportContext::compute(model);
+        let ctx = crate::report_utils::StepReportContext::compute_checked(model)?;
         let job = &model.job;
         if ctx.powers.power_nuc_burn / ctx.phot.l_lsun
             > job.pre_ms_check_radiative_core_lnuc_div_l_limit

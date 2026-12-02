@@ -21,10 +21,10 @@
 //!   directly (`#196`, `#198`, `DECISIONS #23`), [`atan2`] and
 //!   [`intrinsic_log`], [`intrinsic_log10`], [`intrinsic_exp`], and
 //!   [`intrinsic_pow`] route through `crlibm`'s round-to-nearest (`*_rn`) entry
-//!   points, except that the `#198` `log`, `log10`, `exp` and `pow` sites
-//!   call [`libm_log`], [`libm_log10`], [`libm_exp`] and [`libm_pow`], a
-//!   deterministic transcription of the reference
-//!   build's glibc 2.39 ([`glibc`], `DECISIONS #82`, until `v0.2.0`). This
+//!   points, except that the `#198` `log`, `log10`, `exp`, `pow` and `#823`
+//!   `cabs`/`hypot` sites call [`libm_log`], [`libm_log10`], [`libm_exp`],
+//!   [`libm_pow`] and [`libm_hypot`], a deterministic transcription of the
+//!   reference build's glibc 2.39 ([`glibc`], `DECISIONS #82`, until `v0.2.0`). This
 //!   contract is specified at the bit level so a future pure-Rust
 //!   correctly rounded backend can replace `flexmesa-crlibm-sys` and be
 //!   verified bit for bit against it.
@@ -535,6 +535,22 @@ pub fn libm_pow(x: f64, y: f64) -> f64 {
         glibc::pow(x, y)
     } else {
         fast_ops::powf(x, y)
+    }
+}
+
+/// Compute $\sqrt{x^{2} + y^{2}}$ (`cabs(x + i y)`) as the MESA `26.4.1`
+/// reference build's glibc 2.39 `cabs` / `hypot` does ([`glibc::hypot`]) in
+/// [`NumericsMode::Strict`], for upstream `abs(complex(dp))` calls compiled to
+/// `cabs` in `star/private/rsp_lina.f90` (`#823`, `DECISIONS #82`; `CRMATH`'s
+/// [`hypot`] differs on ~37% of general inputs). Removed in `v0.2.0`, when the
+/// libm pin is lifted.
+#[must_use]
+#[inline]
+pub fn libm_hypot(x: f64, y: f64) -> f64 {
+    if is_strict() {
+        glibc::hypot(x, y)
+    } else {
+        fast_ops::hypot(x, y)
     }
 }
 

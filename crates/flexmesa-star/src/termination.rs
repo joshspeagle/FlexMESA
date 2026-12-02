@@ -504,15 +504,32 @@ pub fn eval_phase_of_evolution(
 }
 
 /// Evaluates and stores `model.aux.step_hist.phase_of_evolution` matching
+/// `set_phase_of_evolution` in `star/private/star_utils.f90:2910-2969`,
+/// propagating `StepReportContext::compute_checked` errors.
+///
+/// # Errors
+/// Returns [`StarError`] when [`StepReportContext::compute_checked`] rejects
+/// an unmeasured `RSP` `burn_zone_mass` read (`DECISIONS #43`, `#991`) or when
+/// model array lengths are invalid.
+pub fn set_phase_of_evolution_checked(
+    model: &mut StarModel,
+    doing_first_model_of_run: bool,
+) -> Result<i32, StarError> {
+    let ctx = StepReportContext::compute_checked(model)?;
+    let phase =
+        eval_phase_of_evolution_checked(model, &ctx, doing_first_model_of_run)?;
+    model.aux.step_hist.phase_of_evolution = phase;
+    Ok(phase)
+}
+
+/// Evaluates and stores `model.aux.step_hist.phase_of_evolution` matching
 /// `set_phase_of_evolution` in `star/private/star_utils.f90:2910-2969`.
 pub fn set_phase_of_evolution(
     model: &mut StarModel,
     doing_first_model_of_run: bool,
 ) -> i32 {
-    let ctx = StepReportContext::compute(model);
-    let phase = eval_phase_of_evolution(model, &ctx, doing_first_model_of_run);
-    model.aux.step_hist.phase_of_evolution = phase;
-    phase
+    set_phase_of_evolution_checked(model, doing_first_model_of_run)
+        .expect("set_phase_of_evolution: invalid model state")
 }
 
 fn species_col_index(
@@ -1860,7 +1877,7 @@ pub fn do_check_limits(
     let report_ctx = if let Some(existing) = ctx {
         existing
     } else {
-        owned_ctx = StepReportContext::compute(model);
+        owned_ctx = StepReportContext::compute_checked(model)?;
         &owned_ctx
     };
     let phase = eval_phase_of_evolution_checked(
@@ -1900,7 +1917,7 @@ pub fn check_termination_limits_with_history(
     if model.nz == 0 {
         return Ok(LimitCheckOutcome::KeepGoing);
     }
-    let ctx = StepReportContext::compute(model);
+    let ctx = StepReportContext::compute_checked(model)?;
     let phase = eval_phase_of_evolution_checked(model, &ctx, false)?;
     eval_check_limits_core(model, &ctx, phase)
 }

@@ -10,16 +10,16 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use flexmesa_binary::{
-    BINARY_LOG_COL_WIDTH, BinaryLogsWriter, BinarySystem, DefaultBinaryExtras,
-    EdotBreakdown, IncrementalBinaryHistoryWriter,
     default_binary_history_specs, evaluate_binary_history_row,
-    parse_binary_history_columns,
+    parse_binary_history_columns, BinaryInlistControls, BinaryLogsWriter,
+    BinarySystem, DefaultBinaryExtras, EdotBreakdown,
+    IncrementalBinaryHistoryWriter, BINARY_LOG_COL_WIDTH,
 };
 use flexmesa_const::{MSUN, SECYER};
 use flexmesa_star::{
-    MesaCellValue, MesaHeaderValue, OutputControls, StarControls, StarError,
-    StarJobControls, load_zams_model, read_mesa_log_file, read_mesa_log_str,
-    safe_log10, set_hydro_vars,
+    load_zams_model, read_mesa_log_file, read_mesa_log_str, safe_log10,
+    set_hydro_vars, InlistLoadOptions, MesaCellValue, MesaHeaderValue,
+    OutputControls, StarControls, StarError, StarJobControls,
 };
 
 /// Verbatim 8-line prefix (6 header lines + first 2 data rows) from real Fortran
@@ -347,4 +347,114 @@ fn test_binary_history_edot_columns_report_applied_terms() {
         get("edot_enhance").to_bits(),
         sys.last_edot.edot_enhance.to_bits()
     );
+}
+
+/// `binarydata_init` (`binary/private/binary_evolve.f90:74-87`) initializes
+/// `initial_mass(i)` from `b% m1` / `b% m2` directly for point-mass components
+/// (no `* Msun / Msun` round-trip) and `s% mstar / Msun` for evolved stars.
+#[test]
+fn test_binary_history_header_point_mass_preserves_m2_without_msun_roundtrip() {
+    let donor_ctrl = StarControls {
+        initial_mass: 1.0,
+        initial_z: 0.02,
+        zbase: 0.02,
+        ..StarControls::default()
+    };
+    let donor =
+        load_zams_model(donor_ctrl, StarJobControls::default()).expect("donor");
+    let sys_pm =
+        BinarySystem::new_point_mass(donor.clone(), 1.4, 0.5, 0.0, false, 0.0);
+    assert_eq!(sys_pm.initial_mass_msun[1].to_bits(), 1.4_f64.to_bits());
+    assert_eq!(
+        sys_pm.initial_mass_msun[0].to_bits(),
+        (donor.mstar / MSUN).to_bits()
+    );
+
+    let specs = default_binary_history_specs();
+    let header =
+        flexmesa_binary::format_binary_history_file_header(&sys_pm, &specs);
+    let parsed = read_mesa_log_str(&header).expect("parse header");
+    assert_eq!(
+        parsed.header_value("initial_acc_mass"),
+        Some(&MesaHeaderValue::Float(1.4))
+    );
+    assert!(
+        header.contains("1.3999999999999999E+000"),
+        "expected MESA verbatim 1.4 double in header:\n{header}"
+    );
+}
+
+#[test]
+fn test_binary_point_mass_model_twins_flag_fails_explicitly() {
+    let donor_ctrl = StarControls {
+        initial_mass: 1.0,
+        initial_z: 0.02,
+        zbase: 0.02,
+        ..StarControls::default()
+    };
+    let donor =
+        load_zams_model(donor_ctrl, StarJobControls::default()).expect("donor");
+
+    for (change_initial, change_any) in [(true, false), (false, true)] {
+        let ctrl = BinaryInlistControls {
+            m1_msun: 1.0,
+            m2_msun: 1.4,
+            change_initial_model_twins_flag: change_initial,
+            change_model_twins_flag: change_any,
+            new_model_twins_flag: true,
+            ..BinaryInlistControls::default()
+        };
+        let err = BinarySystem::from_controls_point_mass(donor.clone(), ctrl)
+            .expect_err("point_mass_i == 2 with model_twins_flag must error");
+        assert!(matches!(err, StarError::InvalidInput(_)));
+        assert!(
+            err.to_string().contains("model_twins_flag"),
+            "unexpected error for ({change_initial}, {change_any}): {err}"
+        );
+    }
+
+    let ctrl_off = BinaryInlistControls {
+        m1_msun: 1.0,
+        m2_msun: 1.4,
+        change_initial_model_twins_flag: true,
+        change_model_twins_flag: false,
+        new_model_twins_flag: false,
+        ..BinaryInlistControls::default()
+    };
+    let sys_off =
+        BinarySystem::from_controls_point_mass(donor, ctrl_off).expect("ok");
+    assert_eq!(sys_off.initial_mass_msun[1].to_bits(), 1.4_f64.to_bits());
+
+    let tmp = TempTestDir::new("model_twins");
+    let on_dir = tmp.path().join("on");
+    fs::create_dir_all(&on_dir).expect("mkdir on");
+    fs::write(
+        on_dir.join("inlist"),
+        "&binary_job\n  change_initial_model_twins_flag = .true.\n  new_model_twins_flag = .true.\n/\n",
+    )
+    .expect("write on inlist");
+    let inlist_err = BinaryInlistControls::from_case_dir_with_options(
+        &on_dir,
+        InlistLoadOptions {
+            allow_unsupported_controls: true,
+        },
+    )
+    .expect_err("enabled model_twins_flag in &binary_job must error");
+    assert!(matches!(inlist_err, StarError::InvalidInput(_)));
+    assert!(inlist_err.to_string().contains("model_twins_flag"));
+
+    let off_dir = tmp.path().join("off");
+    fs::create_dir_all(&off_dir).expect("mkdir off");
+    fs::write(
+        off_dir.join("inlist"),
+        "&binary_job\n  change_initial_model_twins_flag = .true.\n  new_model_twins_flag = .false.\n/\n",
+    )
+    .expect("write off inlist");
+    assert!(BinaryInlistControls::from_case_dir_with_options(
+        &off_dir,
+        InlistLoadOptions {
+            allow_unsupported_controls: true,
+        },
+    )
+    .is_ok());
 }

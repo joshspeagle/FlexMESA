@@ -76,26 +76,31 @@ def _within_tolerance(rec: _case_verdict.CaseHarnessRecord) -> bool:
 
 def _is_bit_identical(rec: _case_verdict.CaseHarnessRecord) -> bool | None:
     """Return tri-state bit-identity status if measured on ``rec``."""
-    raw = getattr(rec, "is_bit_identical", None)
-    if isinstance(raw, bool):
-        return raw
     raw_prop = getattr(rec, "bit_identical", None)
     if isinstance(raw_prop, bool):
         return raw_prop
+    raw = getattr(rec, "is_bit_identical", None)
+    if isinstance(raw, bool):
+        return raw
     full_cmp = getattr(rec, "full_comparison", None)
     if full_cmp is not None and isinstance(
         getattr(full_cmp, "bit_identical", None), bool
     ):
         return bool(full_cmp.bit_identical)
-    if rec.verdict in ("tolerance pass", "fail (not bit-identical)"):
+    if (
+        rec.verdict.startswith("tolerance pass")
+        or rec.verdict == "fail (not bit-identical)"
+    ):
         return False
     return None
 
 
 def _bit_identity_loss_detail(rec: _case_verdict.CaseHarnessRecord) -> str:
     """Format first-difference detail when a bit-identical case regresses."""
-    full_cmp = getattr(rec, "full_comparison", None)
-    diff = getattr(full_cmp, "first_diff", None)
+    diff = getattr(rec, "first_diff", None)
+    if diff is None:
+        full_cmp = getattr(rec, "full_comparison", None)
+        diff = getattr(full_cmp, "first_diff", None)
     if diff is not None:
         model = getattr(diff, "model_number", None)
         col = getattr(diff, "column", "")
@@ -109,6 +114,10 @@ def _bit_identity_loss_detail(rec: _case_verdict.CaseHarnessRecord) -> str:
             loc.append(f"column {col}")
         if loc:
             return "baseline bit-identical, now differs at " + ", ".join(loc)
+    art_cmp = getattr(rec, "artifact_comparison", None)
+    art_msg = getattr(art_cmp, "message", "") if art_cmp is not None else ""
+    if art_msg:
+        return f"baseline bit-identical, now differs: {art_msg}"
     return "baseline bit-identical, now non-identical"
 
 

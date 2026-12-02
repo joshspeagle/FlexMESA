@@ -235,13 +235,23 @@ def test_sync_github_snapshot_fails_when_known_gaps_issue_missing(
     toml_path = tmp_path / "benchmarks" / "history_harness" / "known_gaps.toml"
     toml_path.parent.mkdir(parents=True)
     toml_path.write_text(
-        '[[gaps]]\nsuite = "star"\ncase = "x"\nissue = "#286"\n',
+        '[[gaps]]\nsuite = "star"\ncase = "x"\nissue = "#286"\n'
+        'cluster_issue = "#994"\n',
         encoding="utf-8",
     )
     snap = tmp_path / "benchmarks" / "dashboard" / "github_snapshot.json"
     fake = _FakeGitHub(children=[], issues=[_issue(524, BUG)])
     monkeypatch.setattr(gh, "_gh_api_json_with_next", fake)
     with pytest.raises(RuntimeError, match="286"):
+        gh.sync_github_snapshot(snap)
+    assert not snap.exists()
+
+    # Issue present but cluster_issue absent must also fail loudly.
+    fake_missing_cluster = _FakeGitHub(
+        children=[], issues=[_issue(286, BUG), _issue(524, BUG)]
+    )
+    monkeypatch.setattr(gh, "_gh_api_json_with_next", fake_missing_cluster)
+    with pytest.raises(RuntimeError, match="994"):
         gh.sync_github_snapshot(snap)
     assert not snap.exists()
 

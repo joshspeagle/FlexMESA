@@ -340,6 +340,7 @@ jobs:
             --gate || pr_rc=$?
           python -m flexmesa.testing.known_gaps_gate \
             --fail-on-imperative-skips \
+            --require-bit-identical-evidence \
             --harness-json "$OUT_DIR/case_table.json" \
             --markdown-out "$OUT_DIR/known_gaps_gate.md" \
             --json-out "$OUT_DIR/known_gaps_gate.json" || gate_rc=$?
@@ -469,6 +470,14 @@ jobs:
       fail-fast: false
       matrix:
         shard: [1, 2, 3, 4, 5, 6, 7, 8]
+    env:
+      HARNESS_SELECT: >-
+        --preset canary
+        --numerics-mode strict
+        --enforce-step-counts
+        --shard ${{ matrix.shard }}/8
+        --timeout-sec 1200
+        --case-budgets benchmarks/history_harness/case_budgets.toml
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
@@ -480,19 +489,46 @@ jobs:
           pip-spec: '-e ".[test]"'
           release: "true"
 
+      - name: Verify canary selection is non-empty
+        run: |
+          python3 - <<'PY'
+          from flexmesa.testing import (
+              case_budgets,
+              case_manifest,
+              case_report,
+              harness_budgets,
+          )
+
+          manifest = case_manifest.load_case_manifest()
+          _, _, base = case_report.build_manifest_inventory_records()
+          projected = case_budgets.load_projected_times(
+              case_budgets.default_path()
+          )
+          selected = harness_budgets.select_canary_keys(
+              list(manifest.cases),
+              base,
+              projected,
+              max_sec=1200.0,
+          )
+          print(f"T1 canary selected {len(selected)} cases")
+          PY
+
+      - name: Fetch on-demand data bundles for this canary shard
+        uses: ./.github/actions/fetch-case-bundles
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          harness-args: ${{ env.HARNESS_SELECT }}
+
       - name: Run one canary shard
         run: |
           OUT_DIR="${{ runner.temp }}/canary-shard"
           mkdir -p "$OUT_DIR"
+          # shellcheck disable=SC2086
           flexmesa harness run \
-            --preset canary \
-            --numerics-mode strict \
-            --enforce-step-counts \
-            --shard "${{ matrix.shard }}/8" \
+            $HARNESS_SELECT \
             --jobs 2 \
-            --timeout-sec 1200 \
-            --case-budgets benchmarks/history_harness/case_budgets.toml \
             --max-rss-gb 5.5 \
+            --case-rss-ceilings \
             --work-dir "$OUT_DIR/logs" \
             --json-out "$OUT_DIR/shard_${{ matrix.shard }}.json"
 
@@ -566,6 +602,8 @@ jobs:
             --gate || merge_rc=$?
           python -m flexmesa.testing.known_gaps_gate \
             --fail-on-imperative-skips \
+            --require-bit-identical-evidence \
+            --require-non-empty-harness \
             --harness-json "$OUT_DIR/case_table.json" \
             --markdown-out "$OUT_DIR/known_gaps_gate.md" \
             --json-out "$OUT_DIR/known_gaps_gate.json" || gate_rc=$?

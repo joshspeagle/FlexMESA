@@ -519,6 +519,148 @@ def test_harness_json_gate_separates_tolerance_pass_from_pass(
         for item in res_strict.undeclared_non_identical_cases
     )
 
+    # 4b. 'tolerance pass (#NNN)' checks known_gaps.toml issue & mismatches.
+    tol_issue_ok = _write_harness_report(
+        tmp_path / "tol_issue_ok.json",
+        [
+            {
+                "suite": "star",
+                "case": "synthetic_case",
+                "executed": True,
+                "verdict": "tolerance pass (#161)",
+                "bit_identical": False,
+                "is_undeclared_failure": False,
+            },
+        ],
+    )
+    res_tol_issue = known_gaps_gate.verify_known_gaps_gate(
+        tmp_path,
+        harness_report_paths=[tol_issue_ok],
+        require_bit_identical_evidence=True,
+    )
+    assert res_tol_issue.ok
+    assert res_tol_issue.history_tolerance_passes == (
+        "star/synthetic_case (#161)",
+    )
+
+    tol_issue_bad = _write_harness_report(
+        tmp_path / "tol_issue_bad.json",
+        [
+            {
+                "suite": "star",
+                "case": "synthetic_case",
+                "executed": True,
+                "verdict": "tolerance pass (#999)",
+                "bit_identical": False,
+            },
+        ],
+    )
+    res_tol_bad = known_gaps_gate.verify_known_gaps_gate(
+        tmp_path, harness_report_paths=[tol_issue_bad]
+    )
+    assert not res_tol_bad.ok
+    assert any(
+        "issue_mismatch" in item
+        for item in res_tol_bad.undeclared_non_identical_cases
+    )
+
+    # 4c. Stored pre-strict baseline rows ('unmeasured (pre-strict)') fail.
+    pre_strict = _write_harness_report(
+        tmp_path / "pre_strict.json",
+        [
+            {
+                "suite": "star",
+                "case": "synthetic_case",
+                "executed": True,
+                "verdict": "unmeasured (pre-strict)",
+                "bit_identical": None,
+            },
+        ],
+    )
+    res_pre = known_gaps_gate.verify_known_gaps_gate(
+        tmp_path, harness_report_paths=[pre_strict]
+    )
+    assert not res_pre.ok
+    assert res_pre.stale_history_gaps == ()
+    assert any(
+        "unmeasured_pre_strict" in item
+        for item in res_pre.undeclared_non_identical_cases
+    )
+
+    # 4d. Untested rows need no gap; undeclared inconclusive fails; declared
+    # inconclusive passes cleanly.
+    inc_undecl = _write_harness_report(
+        tmp_path / "inc_undecl.json",
+        [
+            {
+                "suite": "star",
+                "case": "slow_case",
+                "executed": True,
+                "verdict": "inconclusive (timeout)",
+                "bit_identical": False,
+            },
+        ],
+    )
+    res_inc = known_gaps_gate.verify_known_gaps_gate(
+        tmp_path, harness_report_paths=[inc_undecl]
+    )
+    assert not res_inc.ok
+    assert res_inc.inconclusive_harness_cases == (
+        "star/slow_case (inconclusive (timeout) [inconclusive_unverified])",
+    )
+
+    inc_decl_and_untested = _write_harness_report(
+        tmp_path / "inc_decl_untested.json",
+        [
+            {
+                "suite": "star",
+                "case": "synthetic_case",
+                "executed": True,
+                "verdict": "inconclusive (timeout)",
+                "bit_identical": False,
+            },
+            {
+                "suite": "star",
+                "case": "untested_case",
+                "executed": False,
+                "verdict": "untested",
+            },
+        ],
+    )
+    res_decl_inc = known_gaps_gate.verify_known_gaps_gate(
+        tmp_path, harness_report_paths=[inc_decl_and_untested]
+    )
+    assert res_decl_inc.ok
+    assert res_decl_inc.history_declared_gaps == (
+        "star/synthetic_case (inconclusive (timeout))",
+    )
+
+    # 4e. Canary empty harness guard fails when zero executed cases exist.
+    empty_canary = _write_harness_report(
+        tmp_path / "empty_canary.json",
+        [
+            {
+                "suite": "star",
+                "case": "untested_case",
+                "executed": False,
+                "verdict": "untested",
+            }
+        ],
+    )
+    assert (
+        known_gaps_gate.main(
+            [
+                "--repo-root",
+                str(tmp_path),
+                "--require-bit-identical-evidence",
+                "--require-non-empty-harness",
+                "--harness-json",
+                str(empty_canary),
+            ]
+        )
+        == 1
+    )
+
     # 5. A declared gap that achieves bit-identical pass triggers stale gap.
     stale_report = _write_harness_report(
         tmp_path / "stale.json",

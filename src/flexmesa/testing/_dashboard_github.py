@@ -279,9 +279,10 @@ def _verify_snapshot_covers_known_gaps(
         for item in raw.get(section, []):
             if not isinstance(item, dict):
                 continue
-            match = re.search(r"#([1-9][0-9]*)\b", str(item.get("issue", "")))
-            if match is not None:
-                referenced.add(int(match.group(1)))
+            for field in ("issue", "cluster_issue"):
+                match = re.search(r"#([1-9][0-9]*)\b", str(item.get(field, "")))
+                if match is not None:
+                    referenced.add(int(match.group(1)))
     missing = sorted(num for num in referenced if num not in issues_by_num)
     if missing:
         raise RuntimeError(

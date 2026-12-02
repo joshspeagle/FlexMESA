@@ -7,6 +7,7 @@ import copy
 import dataclasses
 import json
 import pathlib
+import re
 from typing import Any
 
 import pytest
@@ -180,6 +181,150 @@ def test_short_budget_case_with_terminating_baseline_uses_default_rules(
         [lost], baseline_records, short_budget=short
     )
     assert reg.kind == "lost upstream termination"
+
+
+@dataclasses.dataclass(frozen=True)
+class _BitIdentityRecord(harness_runner.CaseHarnessRecord):
+    """Test subclass supplying optional bit-identity attributes."""
+
+    is_bit_identical: bool | None = None
+
+
+def test_find_baseline_regressions_detects_lost_bit_identity(
+    baseline_records: list[Record],
+) -> None:
+    """Fail bit-identical baselines when a rerun degrades to tolerance pass."""
+    find = baseline_regression.find_baseline_regressions
+    base_raw = next(
+        r
+        for r in baseline_records
+        if r.executed
+        and r.verdict == "pass"
+        and r.is_within_tolerances
+        and r.steps > 0
+    )
+
+    # Legacy baseline rows (no bit_identical evidence) do not report
+    # lost bit-identity when a rerun evaluates as tolerance pass (#NNN).
+    tol_run = dataclasses.replace(base_raw, verdict="tolerance pass (#966)")
+    assert find([tol_run], baseline_records) == []
+
+    # When the baseline records bit-identity, degrading to tolerance pass (#NNN)
+    # must fail as "lost bit-identity" with first_diff details if available.
+    fields = {
+        f.name: getattr(base_raw, f.name)
+        for f in dataclasses.fields(harness_runner.CaseHarnessRecord)
+    }
+    bit_base: Record = _BitIdentityRecord(**fields, is_bit_identical=True)
+
+    @dataclasses.dataclass(frozen=True)
+    class _Diff:
+        part: str
+        model_number: int
+        column: str
+
+    @dataclasses.dataclass(frozen=True)
+    class _FullCmp:
+        bit_identical: bool
+        first_diff: _Diff
+
+    regressed: Record = _BitIdentityRecord(
+        **{**fields, "verdict": "tolerance pass (#966)"},
+        is_bit_identical=False,
+    )
+    object.__setattr__(
+        regressed,
+        "full_comparison",
+        _FullCmp(
+            bit_identical=False,
+            first_diff=_Diff(
+                part="LOGS/history.data",
+                model_number=1,
+                column="envelope_fraction_left",
+            ),
+        ),
+    )
+    (reg,) = find([regressed], [bit_base])
+    assert reg.kind == "lost bit-identity"
+    assert "model 1" in reg.detail
+    assert "envelope_fraction_left" in reg.detail
+
+    # Verdict-only tolerance pass (#NNN) fallback also detects regression.
+    tol_verdict_only: Record = _BitIdentityRecord(
+        **{**fields, "verdict": "tolerance pass (#966)"},
+        is_bit_identical=None,
+    )
+    (reg_verdict,) = find([tol_verdict_only], [bit_base])
+    assert reg_verdict.kind == "lost bit-identity"
+
+    # Bit-identical baseline matched by bit-identical pass stays clean.
+    still_ok: Record = _BitIdentityRecord(**fields, is_bit_identical=True)
+    assert find([still_ok], [bit_base]) == []
+
+
+def test_select_canary_keys_fails_when_empty(
+    baseline_records: list[Record],
+) -> None:
+    """T1 canary selection must fail loudly if zero baseline passes qualify."""
+    manifest = case_manifest.load_case_manifest()
+    projected = case_budgets.load_projected_times(case_budgets.default_path())
+    non_passing = [
+        dataclasses.replace(r, verdict="unmeasured (pre-strict)")
+        for r in baseline_records
+    ]
+    with pytest.raises(ValueError, match="zero baseline 'pass' cases"):
+        harness_budgets.select_canary_keys(
+            list(manifest.cases), non_passing, projected, max_sec=1200.0
+        )
+
+    with pytest.raises(ValueError, match="zero baseline 'pass' cases"):
+        harness_budgets.select_canary_keys(
+            list(manifest.cases),
+            baseline_records,
+            projected,
+            max_sec=0.0,
+        )
+
+
+def test_ci_tiers_enforce_bit_identity_and_non_empty_canary() -> None:
+    """T0/T1/T2 workflows enforce bit-identity, bundles, and non-empty T1."""
+    workflows = case_manifest.repo_root() / ".github" / "workflows"
+    ci_text = (workflows / "ci.yml").read_text(encoding="utf-8")
+    campaign_text = (workflows / "campaign.yml").read_text(encoding="utf-8")
+
+    # T0 history-harness and T2 campaign pass --require-bit-identical-evidence.
+    t0_match = re.search(
+        r"\n  history-harness:\n(.*?)(?=\n  strict-determinism:\n)",
+        ci_text,
+        re.DOTALL,
+    )
+    assert t0_match is not None
+    assert "--require-bit-identical-evidence" in t0_match.group(1)
+    assert "--require-bit-identical-evidence" in campaign_text
+
+    # T1 canary-shard checks non-empty selection, fetches bundles, sets RSS.
+    shard_match = re.search(
+        r"\n  train-canary-shard:\n(.*?)(?=\n  train-canary:\n)",
+        ci_text,
+        re.DOTALL,
+    )
+    assert shard_match is not None
+    shard_text = shard_match.group(1)
+    assert "Verify canary selection is non-empty" in shard_text
+    assert "select_canary_keys" in shard_text
+    assert "./.github/actions/fetch-case-bundles" in shard_text
+    assert "--case-rss-ceilings" in shard_text
+
+    # T1 train-canary merge passes both strict evidence and non-empty flags.
+    merge_match = re.search(
+        r"\n  train-canary:\n(.*?)\Z",
+        ci_text,
+        re.DOTALL,
+    )
+    assert merge_match is not None
+    merge_text = merge_match.group(1)
+    assert "--require-bit-identical-evidence" in merge_text
+    assert "--require-non-empty-harness" in merge_text
 
 
 def _completed_base(
@@ -537,71 +682,3 @@ def test_canary_preset_is_the_passing_cases_within_the_projected_limit() -> (
         expected = {k for k in passing if projected.get(k, 1e300) <= limit}
         assert keys == expected
         assert keys, "the canary must not be empty"
-
-
-@dataclasses.dataclass(frozen=True)
-class _BitIdentityRecord(harness_runner.CaseHarnessRecord):
-    """Test subclass supplying optional bit-identity attributes."""
-
-    is_bit_identical: bool | None = None
-    full_comparison: object | None = None
-
-
-def test_find_baseline_regressions_detects_lost_bit_identity(
-    baseline_records: list[Record],
-) -> None:
-    """Fail bit-identical baselines when a rerun degrades to tolerance pass."""
-    find = baseline_regression.find_baseline_regressions
-    base_raw = next(
-        r
-        for r in baseline_records
-        if r.executed
-        and r.verdict == "pass"
-        and r.is_within_tolerances
-        and r.steps > 0
-    )
-
-    # Legacy baseline rows (no bit_identical evidence) do not report
-    # lost bit-identity when a rerun evaluates as tolerance pass.
-    tol_run = dataclasses.replace(base_raw, verdict="tolerance pass")
-    assert find([tol_run], baseline_records) == []
-
-    # When the baseline records bit-identity, degrading to tolerance pass
-    # must fail as "lost bit-identity" with first_diff details if available.
-    fields = {
-        f.name: getattr(base_raw, f.name)
-        for f in dataclasses.fields(harness_runner.CaseHarnessRecord)
-    }
-    bit_base: Record = _BitIdentityRecord(**fields, is_bit_identical=True)
-
-    @dataclasses.dataclass(frozen=True)
-    class _Diff:
-        part: str
-        model_number: int
-        column: str
-
-    @dataclasses.dataclass(frozen=True)
-    class _FullCmp:
-        bit_identical: bool
-        first_diff: _Diff
-
-    regressed: Record = _BitIdentityRecord(
-        **{**fields, "verdict": "tolerance pass"},
-        is_bit_identical=False,
-        full_comparison=_FullCmp(
-            bit_identical=False,
-            first_diff=_Diff(
-                part="LOGS/history.data",
-                model_number=1,
-                column="envelope_fraction_left",
-            ),
-        ),
-    )
-    (reg,) = find([regressed], [bit_base])
-    assert reg.kind == "lost bit-identity"
-    assert "model 1" in reg.detail
-    assert "envelope_fraction_left" in reg.detail
-
-    # Bit-identical baseline matched by bit-identical pass stays clean.
-    still_ok: Record = _BitIdentityRecord(**fields, is_bit_identical=True)
-    assert find([still_ok], [bit_base]) == []

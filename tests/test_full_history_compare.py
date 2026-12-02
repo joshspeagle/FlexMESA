@@ -13,6 +13,7 @@ import pytest
 
 import flexmesa.testing.full_history_compare as fhc
 from flexmesa.data import fetch
+from flexmesa.testing import known_gaps_gate
 
 
 def _write_mesa_log(
@@ -49,15 +50,6 @@ def _flip_lowest_bit(val: float) -> float:
     bits = struct.unpack("<Q", struct.pack("<d", val))[0]
     flipped = bits ^ 1
     return float(struct.unpack("<d", struct.pack("<Q", flipped))[0])
-
-
-def _has_cached_mesa_runs() -> bool:
-    """Return True when the local MESA 26.4.1 ``runs/`` cache exists."""
-    try:
-        runs_dir = fetch.resolve_mesa_histories_dir() / "runs"
-    except FileNotFoundError:
-        return False
-    return (runs_dir / "star" / "ppisn" / "LOGS" / "history.data").is_file()
 
 
 def test_load_full_history_file_preserves_duplicates_and_raw_names(
@@ -210,7 +202,7 @@ def test_compare_history_files_reports_ulp_sign_zero_and_non_finite(
 def test_sparse_vs_dense_alignment_and_exact_row_match(
     tmp_path: pathlib.Path,
 ) -> None:
-    """Dense interval=1 runs align to sparse MESA rows unless exact match."""
+    """Default exact_row_match rejects extra/swapped rows; opt-out is subset."""
     ref_p = _write_mesa_log(
         tmp_path / "ref.data",
         ["model_number", "log_L"],
@@ -222,14 +214,97 @@ def test_sparse_vs_dense_alignment_and_exact_row_match(
         [[1.0, 0.2], [5.0, 1.0], [6.0, 1.2], [10.0, 2.0]],
     )
     default_res = fhc.compare_history_files(ref_p, run_p)
-    assert default_res.status == "bit_identical"
-    assert default_res.compared_rows == 2
-    assert default_res.identical_rows == 2
+    assert default_res.status == "diverged"
+    assert default_res.bit_identical is False
+    assert default_res.first_diff is not None
+    assert default_res.first_diff.kind == "row_count_mismatch"
+    assert fhc.main(["--ref", str(ref_p), "--run", str(run_p)]) == 2
 
-    strict_res = fhc.compare_history_files(ref_p, run_p, exact_row_match=True)
-    assert strict_res.status == "diverged"
-    assert strict_res.first_diff is not None
-    assert strict_res.first_diff.kind == "row_count_mismatch"
+    # Timing-style: 2 ref rows vs 50 run rows fails by default.
+    timing_ref = _write_mesa_log(
+        tmp_path / "timing_ref.data",
+        ["model_number", "x"],
+        [[1.0, 1.0], [50.0, 50.0]],
+    )
+    timing_run = _write_mesa_log(
+        tmp_path / "timing_run.data",
+        ["model_number", "x"],
+        [[float(i), float(i)] for i in range(1, 51)],
+    )
+    timing_comp = fhc.compare_case_runs(
+        timing_ref, timing_run, suite="star", case="timing"
+    )
+    assert timing_comp.status == "diverged"
+    assert timing_comp.bit_identical is False
+
+    subset_res = fhc.compare_history_files(ref_p, run_p, exact_row_match=False)
+    assert subset_res.status == "subset_identical"
+    assert subset_res.bit_identical is False
+    assert subset_res.compared_rows == 2
+    assert subset_res.identical_rows == 2
+    assert (
+        fhc.main(
+            ["--ref", str(ref_p), "--run", str(run_p), "--no-exact-row-match"]
+        )
+        == 0
+    )
+
+    # Swapped rows (1 <-> 10) must fail under both strict and subset modes.
+    swap_ref = _write_mesa_log(
+        tmp_path / "swap_ref.data",
+        ["model_number", "log_L"],
+        [[1.0, 1.0], [10.0, 2.0]],
+    )
+    swap_run = _write_mesa_log(
+        tmp_path / "swap_run.data",
+        ["model_number", "log_L"],
+        [[10.0, 2.0], [1.0, 1.0]],
+    )
+    swap_strict = fhc.compare_history_files(swap_ref, swap_run)
+    assert swap_strict.status == "diverged"
+    assert swap_strict.first_diff is not None
+    assert swap_strict.first_diff.kind == "row_order_mismatch"
+    swap_subset = fhc.compare_history_files(
+        swap_ref, swap_run, exact_row_match=False
+    )
+    assert swap_subset.status == "diverged"
+    assert swap_subset.first_diff is not None
+    assert swap_subset.first_diff.kind == "row_order_mismatch"
+
+
+def test_identical_and_mismatched_non_finite_values(
+    tmp_path: pathlib.Path,
+) -> None:
+    """Matching NaN/+Inf/-Inf count as equal; mismatched non-finite diverge."""
+    ref_eq = _write_mesa_log(
+        tmp_path / "nf_ref.data",
+        ["model_number", "n", "pinf", "minf"],
+        [[1.0, float("nan"), float("inf"), float("-inf")]],
+    )
+    run_eq = _write_mesa_log(
+        tmp_path / "nf_run.data",
+        ["model_number", "n", "pinf", "minf"],
+        [[1.0, float("nan"), float("inf"), float("-inf")]],
+    )
+    eq_comp = fhc.compare_case_runs(ref_eq, run_eq, suite="star", case="nf_eq")
+    assert eq_comp.status == "bit_identical"
+    assert eq_comp.bit_identical is True
+    assert eq_comp.identical_rows == 1
+    assert eq_comp.identical_cols == 4
+    json.dumps(fhc.comparison_to_dict(eq_comp), allow_nan=False)
+
+    run_bad_sign = _write_mesa_log(
+        tmp_path / "nf_sign.data",
+        ["model_number", "n", "pinf", "minf"],
+        [[1.0, float("nan"), float("-inf"), float("-inf")]],
+    )
+    bad_comp = fhc.compare_case_runs(
+        ref_eq, run_bad_sign, suite="star", case="nf_diff"
+    )
+    assert bad_comp.status == "diverged"
+    assert bad_comp.first_diff is not None
+    assert bad_comp.first_diff.kind == "non_finite"
+    assert bad_comp.first_diff.column == "pinf"
 
 
 def test_row_and_column_mismatch_kinds(tmp_path: pathlib.Path) -> None:
@@ -250,7 +325,12 @@ def test_row_and_column_mismatch_kinds(tmp_path: pathlib.Path) -> None:
     assert res_extra.columns_only_in_run == ("run_only",)
     assert res_extra.identical_rows == 0
     assert res_extra.first_diff is not None
-    assert res_extra.first_diff.kind == "extra_run_rows"
+    assert res_extra.first_diff.kind == "row_count_mismatch"
+    res_extra_subset = fhc.compare_history_files(
+        ref_p, run_extra, exact_row_match=False
+    )
+    assert res_extra_subset.first_diff is not None
+    assert res_extra_subset.first_diff.kind == "extra_run_rows"
 
     run_short = _write_mesa_log(
         tmp_path / "short.data",
@@ -313,15 +393,16 @@ def test_prefix_only_window_before_sparse_ref_and_mixed_parts(
     comp = fhc.compare_case_runs(
         ref_dir, run_dir, suite="binary", case="double_bh", prefix_only=True
     )
-    assert comp.status == "bit_identical"
-    assert comp.bit_identical is True
+    assert comp.status == "prefix_identical"
+    assert comp.bit_identical is False
+    assert comp.prefix_only is True
     assert comp.first_diff is None
     assert comp.parts[1].part == "LOGS1/history.data"
     assert comp.parts[1].status == "no_history"
     assert comp.parts[1].first_diff is not None
     assert comp.parts[1].first_diff.kind == "no_overlap"
 
-    # Single-part case stopping before ref_min_model yields no_history, exit 0.
+    # Vacuous single-part run before ref_min_model exits 2 (never 0).
     rc = fhc.main(
         [
             "--ref",
@@ -331,7 +412,30 @@ def test_prefix_only_window_before_sparse_ref_and_mixed_parts(
             "--prefix-only",
         ]
     )
-    assert rc == 0
+    assert rc == 2
+
+    # Deleting LOGS1 under --prefix-only must fail with exit 2.
+    (run_dir / "LOGS1" / "history.data").unlink()
+    rc_del = fhc.main(
+        [
+            "--suite",
+            "binary",
+            "--case",
+            "double_bh",
+            "--ref",
+            str(ref_dir),
+            "--run",
+            str(run_dir),
+            "--prefix-only",
+        ]
+    )
+    assert rc_del == 2
+    del_comp = fhc.compare_case_runs(
+        ref_dir, run_dir, suite="binary", case="double_bh", prefix_only=True
+    )
+    assert del_comp.status == "diverged"
+    assert del_comp.first_diff is not None
+    assert del_comp.first_diff.kind == "missing_run_file"
 
     # Window starting past MESA's final row still diverges cleanly.
     past_p = _write_mesa_log(
@@ -395,7 +499,94 @@ def test_map_history_multipart_v4_stage_logs_and_astero_tracks(
         p.part for p in comp.parts
     ]
 
-    # Early-stopped prefix_only trace ignores unreached LOGS_end cleanly.
+    # Asymmetric stage_logs fails cleanly (exit 2).
+    ref_only_sl = tmp_path / "ref_only_sl"
+    _write_mesa_log(
+        ref_only_sl / "LOGS" / "history.data",
+        ["model_number", "star_mass"],
+        [[1.0, 1.0]],
+    )
+    _write_mesa_log(
+        ref_only_sl / "stage_logs" / "part_01_init" / "history.data",
+        ["model_number", "star_mass"],
+        [[1.0, 1.0]],
+    )
+    run_no_sl = tmp_path / "run_no_sl"
+    _write_mesa_log(
+        run_no_sl / "LOGS" / "history.data",
+        ["model_number", "star_mass"],
+        [[1.0, 1.0]],
+    )
+    asym_comp = fhc.compare_case_runs(
+        ref_only_sl, run_no_sl, suite="star", case="asym"
+    )
+    assert asym_comp.status == "diverged"
+    assert asym_comp.first_diff is not None
+    assert asym_comp.first_diff.kind == "asymmetric_stage_logs"
+
+    # Extra run history file (plus run-only stage_logs) fails exit 2.
+    _write_mesa_log(
+        run_no_sl / "LOGS_extra" / "history.data",
+        ["model_number", "star_mass"],
+        [[1.0, 1.0]],
+    )
+    extra_comp = fhc.compare_case_runs(
+        run_no_sl,
+        run_no_sl,
+        suite="star",
+        case="extra",
+        part_pairs=None,
+    )
+    assert extra_comp.status == "bit_identical"
+
+    ref_plain = tmp_path / "ref_plain"
+    run_extra = tmp_path / "run_extra_files"
+    _write_mesa_log(
+        ref_plain / "LOGS" / "history.data",
+        ["model_number", "star_mass"],
+        [[1.0, 1.0]],
+    )
+    _write_mesa_log(
+        run_extra / "LOGS" / "history.data",
+        ["model_number", "star_mass"],
+        [[1.0, 1.0]],
+    )
+    _write_mesa_log(
+        run_extra / "LOGS_extra" / "history.data",
+        ["model_number", "star_mass"],
+        [[1.0, 1.0]],
+    )
+    ex_res = fhc.compare_case_runs(
+        ref_plain, run_extra, suite="star", case="extra"
+    )
+    assert ex_res.status == "diverged"
+    assert ex_res.extra_run_files == ("LOGS_extra/history.data",)
+    assert ex_res.first_diff is not None
+    assert ex_res.first_diff.kind == "extra_run_file"
+
+    # Early-stopped prefix_only trace compares reached stage cleanly.
+    ref_no_sl = tmp_path / "ref_no_sl"
+    _write_mesa_log(
+        ref_no_sl / "LOGS_start" / "history.data",
+        ["model_number", "star_mass"],
+        [[1.0, 1.0]],
+    )
+    _write_mesa_log(
+        ref_no_sl / "LOGS_end" / "history.data",
+        ["model_number", "star_mass"],
+        [[2.0, 0.9]],
+    )
+    (ref_no_sl / "case_result.json").write_text(
+        json.dumps(
+            {
+                "history_files": [
+                    "LOGS_start/history.data",
+                    "LOGS_end/history.data",
+                ]
+            }
+        ),
+        encoding="utf-8",
+    )
     early_run = tmp_path / "early_run"
     _write_mesa_log(
         early_run / "LOGS_start" / "history.data",
@@ -403,9 +594,10 @@ def test_map_history_multipart_v4_stage_logs_and_astero_tracks(
         [[1.0, 1.0]],
     )
     early_comp = fhc.compare_case_runs(
-        ref_star, early_run, suite="star", case="mp", prefix_only=True
+        ref_no_sl, early_run, suite="star", case="mp", prefix_only=True
     )
-    assert early_comp.status == "bit_identical"
+    assert early_comp.status == "prefix_identical"
+    assert early_comp.bit_identical is False
     assert len(early_comp.parts) == 1
 
     # Astero with v4 full-column ref/tracks/track_0001.data.
@@ -445,7 +637,7 @@ def test_map_history_multipart_v4_stage_logs_and_astero_tracks(
 def test_no_history_artifact_case_and_json_roundtrip_and_cli(
     tmp_path: pathlib.Path,
 ) -> None:
-    """Zero-step artifacts yield no_history and JSON round-trips strictly."""
+    """Zero-step artifacts exit 2; extra files diverge; JSON round-trips."""
     ref_dir = tmp_path / "ref_empty"
     run_dir = tmp_path / "run_empty"
     ref_dir.mkdir()
@@ -460,6 +652,23 @@ def test_no_history_artifact_case_and_json_roundtrip_and_cli(
     assert empty_comp.bit_identical is False
     assert empty_comp.judged_part is None
     assert "no_history" in fhc.format_report(empty_comp)
+    assert fhc.main(["--ref", str(ref_dir), "--run", str(run_dir)]) == 2
+
+    # Run writes history where reference had none -> diverged, exit 2.
+    run_nonempty = tmp_path / "run_nonempty"
+    _write_mesa_log(
+        run_nonempty / "LOGS" / "history.data",
+        ["model_number", "x"],
+        [[1.0, 1.0]],
+    )
+    unexp_comp = fhc.compare_case_runs(
+        ref_dir, run_nonempty, suite="star", case="rsp_check_2nd_crossing"
+    )
+    assert unexp_comp.status == "diverged"
+    assert unexp_comp.extra_run_files == ("LOGS/history.data",)
+    assert unexp_comp.first_diff is not None
+    assert unexp_comp.first_diff.kind == "extra_run_file"
+    assert fhc.main(["--ref", str(ref_dir), "--run", str(run_nonempty)]) == 2
 
     # JSON round-trip with NaN / Inf and CLI exit codes + --batch-dir.
     ref_f = _write_mesa_log(
@@ -478,12 +687,16 @@ def test_no_history_artifact_case_and_json_roundtrip_and_cli(
     raw_json = json.dumps(fhc.comparison_to_dict(div_comp), allow_nan=False)
     restored = fhc.comparison_from_dict(json.loads(raw_json))
     assert restored.status == "diverged"
+    assert restored.prefix_only is False
+    assert restored.exact_row_match is True
     assert restored.first_diff is not None
     assert restored.first_diff.kind == "non_finite"
     assert isinstance(restored.first_diff.run_value, float)
     assert math.isnan(restored.first_diff.run_value)
     assert math.isinf(restored.max_abs_diff_per_col["x"])
-    assert "top differing columns" in fhc.format_report(div_comp)
+    rep = fhc.format_report(div_comp)
+    assert "exact_row_match=True" in rep
+    assert "top differing columns" in rep
 
     run_inf = _write_mesa_log(
         tmp_path / "batch_inf" / "history.data",
@@ -508,6 +721,8 @@ def test_no_history_artifact_case_and_json_roundtrip_and_cli(
     assert rc_div == 2
     loaded = json.loads(out_json.read_text(encoding="utf-8"))
     assert loaded["status"] == "diverged"
+    assert loaded["prefix_only"] is False
+    assert loaded["exact_row_match"] is True
 
     rc_err = fhc.main(["--ref", str(ref_f)])
     assert rc_err == 1
@@ -517,7 +732,7 @@ def test_cli_batch_dir_summarizes_and_writes_json(
     tmp_path: pathlib.Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Batch CLI mode evaluates selected manifest cases and writes JSON."""
+    """Batch CLI evaluates cases, counts missing run dirs as errors."""
     cache_root = tmp_path / "mesa_cache"
     runs_root = cache_root / "runs" / "star"
     work_root = tmp_path / "work"
@@ -561,17 +776,36 @@ def test_cli_batch_dir_summarizes_and_writes_json(
     assert data["summary"] == {
         "total": 2,
         "bit_identical": 1,
+        "prefix_identical": 0,
+        "subset_identical": 0,
         "diverged": 1,
         "error": 0,
         "no_history": 0,
     }
     assert [c["case"] for c in data["cases"]] == ["make_zams", "timing"]
 
+    # Missing run dir inside --batch-dir must be recorded as an error (exit 1).
+    err_json = tmp_path / "batch_err.json"
+    rc_miss = fhc.main(
+        [
+            "--batch-dir",
+            str(work_root),
+            "--cases",
+            "star/make_zams",
+            "star/make_env",
+            "--json-out",
+            str(err_json),
+        ]
+    )
+    assert rc_miss == 1
+    err_data = json.loads(err_json.read_text(encoding="utf-8"))
+    assert err_data["summary"]["error"] == 1
+    assert {c["case"]: c["status"] for c in err_data["cases"]} == {
+        "make_env": "error",
+        "make_zams": "bit_identical",
+    }
 
-@pytest.mark.skipif(
-    not _has_cached_mesa_runs(),
-    reason="cached mesa_histories runs/ directory not available",
-)
+
 @pytest.mark.parametrize(
     ("suite", "case", "expected_status"),
     [
@@ -590,7 +824,16 @@ def test_self_comparison_against_cached_mesa_26_4_1_runs(
     tmp_path: pathlib.Path,
 ) -> None:
     """Self-compare cached MESA 26.4.1 fixtures for lossless parsing."""
-    runs_dir = fetch.resolve_mesa_histories_dir() / "runs" / suite / case
+    try:
+        hist_dir = fetch.resolve_mesa_histories_dir()
+    except FileNotFoundError:
+        hist_dir = pathlib.Path("missing_mesa_histories")
+    runs_dir = hist_dir / "runs" / suite / case
+    sentinel = runs_dir / "case_result.json"
+    if not known_gaps_gate.require_upstream_file(
+        sentinel, label=f"mesa-histories {suite}/{case}"
+    ):
+        return
     tracks_dir: pathlib.Path | None = None
     run_target = runs_dir
     if suite == "astero":
@@ -627,3 +870,18 @@ def test_self_comparison_against_cached_mesa_26_4_1_runs(
     else:
         assert comp.bit_identical is False
         assert not comp.parts
+        assert (
+            fhc.main(
+                [
+                    "--suite",
+                    suite,
+                    "--case",
+                    case,
+                    "--ref",
+                    str(runs_dir),
+                    "--run",
+                    str(run_target),
+                ]
+            )
+            == 2
+        )

@@ -2416,6 +2416,12 @@ module = "tooling"
 kind = "invariant"
 
 [[tests]]
+path = "tests/test_full_history_compare.py"
+language = "python"
+module = "tooling"
+kind = "invariant"
+
+[[tests]]
 path = "tests/test_golden.py"
 language = "python"
 module = "tooling"

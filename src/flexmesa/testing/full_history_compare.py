@@ -1,11 +1,14 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Full-history bit-identity comparator against MESA ``26.4.1`` ``runs/``.
 
-Compares every row, column, and part of a ``FlexMESA`` run's MESA-format
-history logs (``LOGS*/history.data``, ``map_history.data``,
-``binary_history.data``, ``LOGS1/``/``LOGS2/``, and ``astero`` search tracks)
-against stored ``mesa-histories-v3`` reference outputs using exact IEEE-754
-``float64`` bit comparisons without column aliasing or duplicate-row dropping.
+Compares parsed IEEE-754 ``float64`` data values across every row, column, and
+part of a ``FlexMESA`` run's MESA-format history logs (``LOGS*/history.data``,
+``map_history.data``, ``binary_history.data``, ``LOGS1/``/``LOGS2/``, and
+``astero`` search tracks) against stored reference outputs without column
+aliasing or duplicate-row dropping. By default ``exact_row_match=True``
+enforces identical row counts and ``model_number`` ordering (with zero extra
+run history files or asymmetric ``stage_logs``), while raw ASCII header text
+and column ordering are tracked separately via ``byte_identical``.
 """
 
 from __future__ import annotations
@@ -51,11 +54,25 @@ __all__ = [
     "resolve_case_reference_parts",
 ]
 
-StatusType = Literal["bit_identical", "diverged", "error", "no_history"]
-PartStatusType = Literal["bit_identical", "diverged", "error", "no_history"]
+StatusType = Literal[
+    "bit_identical",
+    "prefix_identical",
+    "subset_identical",
+    "diverged",
+    "error",
+    "no_history",
+]
+PartStatusType = StatusType
 ReferenceKind = Literal["full", "thinned_track"]
 _VALID_STATUSES: frozenset[str] = frozenset(
-    {"bit_identical", "diverged", "error", "no_history"}
+    {
+        "bit_identical",
+        "prefix_identical",
+        "subset_identical",
+        "diverged",
+        "error",
+        "no_history",
+    }
 )
 _VALID_REF_KINDS: frozenset[str] = frozenset({"full", "thinned_track"})
 DiffKind = Literal[
@@ -63,10 +80,14 @@ DiffKind = Literal[
     "missing_run_row",
     "extra_run_rows",
     "row_count_mismatch",
+    "row_order_mismatch",
     "missing_column",
     "extra_column",
     "missing_run_file",
     "missing_ref_file",
+    "missing_run_dir",
+    "extra_run_file",
+    "asymmetric_stage_logs",
     "empty_history",
     "non_finite",
     "no_overlap",
@@ -119,9 +140,11 @@ class FirstDiff:
             ``"binary_history.data"``).
         kind: Category of mismatch (``"value"``, ``"missing_run_row"``,
             ``"extra_run_rows"``, ``"row_count_mismatch"``,
-            ``"missing_column"``, ``"extra_column"``, ``"missing_run_file"``,
-            ``"missing_ref_file"``, ``"empty_history"``, ``"non_finite"``,
-            ``"no_overlap"``, or ``"parse_error"``).
+            ``"row_order_mismatch"``, ``"missing_column"``, ``"extra_column"``,
+            ``"missing_run_file"``, ``"missing_ref_file"``,
+            ``"missing_run_dir"``, ``"extra_run_file"``,
+            ``"asymmetric_stage_logs"``, ``"empty_history"``,
+            ``"non_finite"``, ``"no_overlap"``, or ``"parse_error"``).
         model_number: Evolutionary ``model_number`` at the divergence, or
             ``None`` for file-level or column-header mismatches.
         row_index: 0-based reference row index, or ``-1`` if not tied to a
@@ -161,13 +184,15 @@ class PartComparison:
         run_path: Candidate run file path string, or ``None`` when absent.
         reference_kind: ``"full"`` for full-column references or
             ``"thinned_track"`` for thinned ``astero`` search track files.
-        status: ``"bit_identical"``, ``"diverged"``, ``"error"``, or
-            ``"no_history"`` (when ``prefix_only=True`` and MESA logged zero
-            rows inside the run's model window).
+        status: ``"bit_identical"``, ``"prefix_identical"``,
+            ``"subset_identical"``, ``"diverged"``, ``"error"``, or
+            ``"no_history"``.
         bit_identical: True iff all reference columns, rows, and values match
-            bit-for-bit with zero extra/missing columns or trailing rows.
-        byte_identical: True iff the underlying reference and run files are
-            byte-for-byte identical.
+            bit-for-bit across all parsed IEEE-754 ``float64`` cells under
+            ``prefix_only=False`` and ``exact_row_match=True`` (header text and
+            column ordering are tracked separately by ``byte_identical``).
+        byte_identical: True iff the underlying reference and run ASCII files
+            are byte-for-byte identical (including headers and column order).
         ref_rows: Total data rows in the reference table.
         run_rows: Total data rows in the candidate run table.
         compared_rows: Number of reference rows aligned against the run.
@@ -231,12 +256,16 @@ class FullHistoryComparison:
     Attributes:
         suite: Suite name (``"star"``, ``"binary"``, or ``"astero"``).
         case: Case directory name.
-        status: ``"bit_identical"``, ``"diverged"``, ``"error"``, or
-            ``"no_history"`` (for zero-step artifact-only cases).
-        bit_identical: True iff ``parts`` is non-empty and every part has
-            ``bit_identical == True``.
-        byte_identical: True iff ``parts`` is non-empty and every part is
-            byte-identical on disk.
+        status: ``"bit_identical"``, ``"prefix_identical"``,
+            ``"subset_identical"``, ``"diverged"``, ``"error"``, or
+            ``"no_history"``.
+        bit_identical: True iff ``parts`` is non-empty, ``prefix_only=False``,
+            ``exact_row_match=True``, zero ``extra_run_files``, zero asymmetric
+            ``stage_logs``, and every part has ``bit_identical == True``. Header
+            text and column order are tracked separately via
+            ``byte_identical``.
+        byte_identical: True iff ``parts`` is non-empty and every part file is
+            byte-for-byte identical on disk (header, order, and rows).
         judged_part: Primary/final part label, or ``None`` if no history parts.
         identical_rows: Sum of ``identical_rows`` across ``parts``.
         total_ref_rows: Sum of ``ref_rows`` across ``parts``.
@@ -255,6 +284,9 @@ class FullHistoryComparison:
         differing_columns: Differing shared column keys across ``parts``.
         parts: Ordered tuple of ``PartComparison`` results.
         error: Diagnostic error summary if any part errored.
+        prefix_only: Whether prefix/windowed comparison mode was enabled.
+        exact_row_match: Whether strict 1-to-1 row count and ordering held.
+        extra_run_files: Relative run-side history files absent from reference.
     """
 
     suite: str
@@ -279,6 +311,9 @@ class FullHistoryComparison:
     differing_columns: tuple[str, ...]
     parts: tuple[PartComparison, ...]
     error: str = ""
+    prefix_only: bool = False
+    exact_row_match: bool = True
+    extra_run_files: tuple[str, ...] = ()
 
 
 def _disambiguate_column_names(raw_names: Sequence[str]) -> tuple[str, ...]:
@@ -792,9 +827,9 @@ def _align_rows(
             )
             break
 
-    if not prefix_only and trailing_diff is None:
-        if exact_row_match:
-            if run_models != ref_models and early_missing is None:
+    if trailing_diff is None and early_missing is None:
+        if not prefix_only and exact_row_match:
+            if run_models != ref_models:
                 first_extra_pos = next(
                     (
                         idx
@@ -810,41 +845,78 @@ def _align_rows(
                     if first_extra_pos < len(run_models)
                     else None
                 )
-                trailing_diff = FirstDiff(
-                    part=part,
-                    kind="row_count_mismatch",
-                    model_number=extra_m,
-                    row_index=first_extra_pos
-                    if first_extra_pos < len(ref_models)
-                    else -1,
-                    run_row_index=first_extra_pos
-                    if first_extra_pos < len(run_models)
-                    else None,
-                    column="model_number",
-                    ref_value=len(ref_models),
-                    run_value=len(run_models),
-                    abs_diff=float(abs(len(run_models) - len(ref_models))),
-                    rel_diff=None,
-                    ulp_diff=None,
-                )
-        else:
-            ref_last_m = ref_models[-1]
-            for run_i, rm in enumerate(run_models):
-                if rm > ref_last_m:
+                if len(run_models) == len(ref_models):
+                    ref_m = ref_models[first_extra_pos]
                     trailing_diff = FirstDiff(
                         part=part,
-                        kind="extra_run_rows",
-                        model_number=rm,
-                        row_index=-1,
-                        run_row_index=run_i,
+                        kind="row_order_mismatch",
+                        model_number=extra_m,
+                        row_index=first_extra_pos,
+                        run_row_index=first_extra_pos,
                         column="model_number",
-                        ref_value=ref_last_m,
-                        run_value=rm,
-                        abs_diff=float(rm - ref_last_m),
+                        ref_value=ref_m,
+                        run_value=extra_m,
+                        abs_diff=(
+                            float(abs(extra_m - ref_m))
+                            if extra_m is not None
+                            else None
+                        ),
+                        rel_diff=None,
+                        ulp_diff=None,
+                    )
+                else:
+                    trailing_diff = FirstDiff(
+                        part=part,
+                        kind="row_count_mismatch",
+                        model_number=extra_m,
+                        row_index=first_extra_pos
+                        if first_extra_pos < len(ref_models)
+                        else -1,
+                        run_row_index=first_extra_pos
+                        if first_extra_pos < len(run_models)
+                        else None,
+                        column="model_number",
+                        ref_value=len(ref_models),
+                        run_value=len(run_models),
+                        abs_diff=float(abs(len(run_models) - len(ref_models))),
+                        rel_diff=None,
+                        ulp_diff=None,
+                    )
+        else:
+            for pos in range(1, len(aligned_run)):
+                if aligned_run[pos] <= aligned_run[pos - 1]:
+                    trailing_diff = FirstDiff(
+                        part=part,
+                        kind="row_order_mismatch",
+                        model_number=aligned_models[pos],
+                        row_index=aligned_ref[pos],
+                        run_row_index=aligned_run[pos],
+                        column="model_number",
+                        ref_value=aligned_models[pos - 1],
+                        run_value=aligned_models[pos],
+                        abs_diff=None,
                         rel_diff=None,
                         ulp_diff=None,
                     )
                     break
+            if trailing_diff is None and not prefix_only:
+                ref_last_m = ref_models[-1]
+                for run_i, rm in enumerate(run_models):
+                    if rm > ref_last_m:
+                        trailing_diff = FirstDiff(
+                            part=part,
+                            kind="extra_run_rows",
+                            model_number=rm,
+                            row_index=-1,
+                            run_row_index=run_i,
+                            column="model_number",
+                            ref_value=ref_last_m,
+                            run_value=rm,
+                            abs_diff=float(rm - ref_last_m),
+                            rel_diff=None,
+                            ulp_diff=None,
+                        )
+                        break
 
     return (
         aligned_ref,
@@ -900,7 +972,8 @@ def _compare_aligned_columns(
         r_bits = r_vec.view(np.uint64)
         f_bits = f_vec.view(np.uint64)
         finite_mask = np.isfinite(r_vec) & np.isfinite(f_vec)
-        diff_mask = (r_bits != f_bits) | (~finite_mask)
+        equal_mask = (r_bits == f_bits) | (np.isnan(r_vec) & np.isnan(f_vec))
+        diff_mask = ~equal_mask
 
         if not bool(diff_mask.any()):
             identical_cols += 1
@@ -987,7 +1060,7 @@ def compare_history_tables(
     reference_kind: ReferenceKind = "full",
     byte_identical: bool = False,
     prefix_only: bool = False,
-    exact_row_match: bool = False,
+    exact_row_match: bool = True,
 ) -> PartComparison:
     """Compare two loaded ``FullHistoryTable`` objects bit-for-bit.
 
@@ -998,12 +1071,15 @@ def compare_history_tables(
         ref_path: Optional reference path string stored on the result.
         run_path: Optional run path string stored on the result.
         reference_kind: ``"full"`` or ``"thinned_track"``.
-        byte_identical: Precomputed raw-file byte-equality flag.
+        byte_identical: Precomputed raw-file byte-equality flag (covering
+            headers and column ordering in addition to data cells).
         prefix_only: When True, compare only reference rows whose
             ``model_number`` lies inside the run's covered range (for partial or
-            windowed ``trace --compare`` runs).
-        exact_row_match: When True, require 1-to-1 row alignment without extra
-            intermediate run rows (for ``--respect-intervals`` runs).
+            windowed ``trace --compare`` runs; emits ``"prefix_identical"``
+            with ``bit_identical=False`` when matching).
+        exact_row_match: When True (default), require 1-to-1 row counts and
+            ``model_number`` ordering without extra or reordered run rows. When
+            False, emits ``"subset_identical"`` with ``bit_identical=False``.
 
     Returns:
         Populated ``PartComparison`` dataclass.
@@ -1107,6 +1183,15 @@ def compare_history_tables(
         or early_row_diff.row_index < best_val_diff.row_index
     ):
         first_diff = early_row_diff
+    elif (
+        trailing_diff is not None
+        and trailing_diff.row_index >= 0
+        and (
+            best_val_diff is None
+            or trailing_diff.row_index < best_val_diff.row_index
+        )
+    ):
+        first_diff = trailing_diff
     elif best_val_diff is not None:
         first_diff = best_val_diff
     elif trailing_diff is not None:
@@ -1141,7 +1226,7 @@ def compare_history_tables(
         )
 
     is_vacuous = vacuous_window and not only_ref and not only_run
-    is_identical = (
+    all_values_match = (
         not is_vacuous
         and first_diff is None
         and not only_ref
@@ -1153,17 +1238,21 @@ def compare_history_tables(
     status: PartStatusType
     if is_vacuous:
         status = "no_history"
-    elif is_identical:
-        status = "bit_identical"
-    else:
+    elif not all_values_match:
         status = "diverged"
+    elif prefix_only:
+        status = "prefix_identical"
+    elif not exact_row_match:
+        status = "subset_identical"
+    else:
+        status = "bit_identical"
     return PartComparison(
         part=part,
         ref_path=ref_path,
         run_path=run_path,
         reference_kind=reference_kind,
         status=status,
-        bit_identical=is_identical,
+        bit_identical=(status == "bit_identical"),
         byte_identical=byte_identical,
         ref_rows=ref.num_rows,
         run_rows=run.num_rows,
@@ -1206,7 +1295,7 @@ def compare_history_files(
     join_map_history: bool = True,
     reference_kind: ReferenceKind = "full",
     prefix_only: bool = False,
-    exact_row_match: bool = False,
+    exact_row_match: bool = True,
 ) -> PartComparison:
     """Load and compare a reference history file against a run history file.
 
@@ -1454,18 +1543,64 @@ def _locate_run_file_for_part(
     return None
 
 
+def _scan_run_history_files(
+    run_root: pathlib.Path,
+    *,
+    include_tracks: bool = True,
+) -> list[pathlib.Path]:
+    """Return sorted deduplicated history files present inside ``run_root``."""
+    if not run_root.is_dir():
+        return []
+    seen: dict[pathlib.Path, pathlib.Path] = {}
+
+    def _add(cand: pathlib.Path) -> None:
+        if cand.is_file():
+            seen.setdefault(cand.resolve(), cand)
+
+    for single in ("binary_history.data", "history.data", MAP_HISTORY_NAME):
+        _add(run_root / single)
+    for pattern in (
+        "LOGS*/history.data",
+        f"LOGS*/{MAP_HISTORY_NAME}",
+        "part_*/LOGS*/history.data",
+        f"part_*/LOGS*/{MAP_HISTORY_NAME}",
+        "stage_logs/part_*/history.data",
+        f"stage_logs/part_*/{MAP_HISTORY_NAME}",
+        "stage_logs/part_*/LOGS*/history.data",
+    ):
+        for match in sorted(run_root.glob(pattern)):
+            _add(match)
+    if include_tracks:
+        for match in sorted(run_root.glob("tracks/track_*.data")):
+            if _TRACK_RE.match(match.name):
+                _add(match)
+        for match in sorted(run_root.rglob("sample_*_history.data")):
+            if _SAMPLE_RE.match(match.name):
+                _add(match)
+    return sorted(
+        seen.values(), key=lambda p: p.relative_to(run_root).as_posix()
+    )
+
+
 def _aggregate_case_comparison(
     suite: str,
     case: str,
     parts: tuple[PartComparison, ...],
     judged_part: str | None,
+    *,
+    prefix_only: bool = False,
+    exact_row_match: bool = True,
+    extra_run_files: tuple[str, ...] = (),
 ) -> FullHistoryComparison:
     """Aggregate per-part comparisons into a ``FullHistoryComparison``."""
     if not parts:
+        status_empty: StatusType = (
+            "diverged" if extra_run_files else "no_history"
+        )
         return FullHistoryComparison(
             suite=suite,
             case=case,
-            status="no_history",
+            status=status_empty,
             bit_identical=False,
             byte_identical=False,
             judged_part=None,
@@ -1485,6 +1620,9 @@ def _aggregate_case_comparison(
             differing_columns=(),
             parts=(),
             error="",
+            prefix_only=prefix_only,
+            exact_row_match=exact_row_match,
+            extra_run_files=extra_run_files,
         )
 
     multi = len(parts) > 1
@@ -1501,19 +1639,35 @@ def _aggregate_case_comparison(
     errors: list[str] = []
 
     has_err = any(p.status == "error" for p in parts)
-    has_div = any(p.status == "diverged" for p in parts)
+    has_div = any(p.status == "diverged" for p in parts) or bool(
+        extra_run_files
+    )
     active_parts = [p for p in parts if p.status != "no_history"]
-    all_bit = bool(active_parts) and all(p.bit_identical for p in active_parts)
-    all_byte = bool(active_parts) and all(p.byte_identical for p in parts)
+    compared_total = sum(p.compared_rows for p in parts)
     status: StatusType
     if has_err:
         status = "error"
     elif has_div:
         status = "diverged"
-    elif not active_parts:
+    elif not active_parts or compared_total == 0:
         status = "no_history"
+    elif prefix_only or any(
+        p.status == "prefix_identical" for p in active_parts
+    ):
+        status = "prefix_identical"
+    elif (not exact_row_match) or any(
+        p.status == "subset_identical" for p in active_parts
+    ):
+        status = "subset_identical"
     else:
         status = "bit_identical"
+
+    all_bit = status == "bit_identical"
+    all_byte = (
+        status in ("bit_identical", "prefix_identical", "subset_identical")
+        and bool(active_parts)
+        and all(p.byte_identical for p in parts)
+    )
 
     first_diff: FirstDiff | None = None
     for p in parts:
@@ -1548,7 +1702,7 @@ def _aggregate_case_comparison(
         identical_rows=sum(p.identical_rows for p in parts),
         total_ref_rows=sum(p.ref_rows for p in parts),
         total_run_rows=sum(p.run_rows for p in parts),
-        compared_rows=sum(p.compared_rows for p in parts),
+        compared_rows=compared_total,
         identical_cols=sum(p.identical_cols for p in parts),
         total_ref_cols=sum(p.total_ref_cols for p in parts),
         total_run_cols=sum(p.total_run_cols for p in parts),
@@ -1561,6 +1715,61 @@ def _aggregate_case_comparison(
         differing_columns=tuple(diff_cols),
         parts=parts,
         error="; ".join(errors),
+        prefix_only=prefix_only,
+        exact_row_match=exact_row_match,
+        extra_run_files=extra_run_files,
+    )
+
+
+def _extra_run_file_part(
+    rel: str,
+    run_fp: pathlib.Path,
+) -> PartComparison:
+    """Build a ``diverged`` ``PartComparison`` for an unexpected run file."""
+    run_cols: tuple[str, ...] = ()
+    run_rows = 0
+    try:
+        tbl = load_full_history_file(run_fp)
+        run_cols = tbl.column_names
+        run_rows = tbl.num_rows
+    except (OSError, ValueError):
+        pass
+    return PartComparison(
+        part=rel,
+        ref_path=None,
+        run_path=str(run_fp),
+        reference_kind="full",
+        status="diverged",
+        bit_identical=False,
+        byte_identical=False,
+        ref_rows=0,
+        run_rows=run_rows,
+        compared_rows=0,
+        identical_rows=0,
+        ref_columns=(),
+        run_columns=run_cols,
+        columns_only_in_ref=(),
+        columns_only_in_run=run_cols,
+        shared_cols=0,
+        identical_cols=0,
+        first_diff=FirstDiff(
+            part=rel,
+            kind="extra_run_file",
+            model_number=None,
+            row_index=-1,
+            run_row_index=0,
+            column="",
+            ref_value="absent",
+            run_value=rel,
+            abs_diff=None,
+            rel_diff=None,
+            ulp_diff=None,
+        ),
+        max_abs_diff_per_col={},
+        max_rel_diff_per_col={},
+        max_ulp_diff_per_col={},
+        differing_columns=(),
+        error="",
     )
 
 
@@ -1575,7 +1784,7 @@ def compare_case_runs(
     astero_tracks_dir: pathlib.Path | str | None = None,
     include_astero_tracks: bool = True,
     prefix_only: bool = False,
-    exact_row_match: bool = False,
+    exact_row_match: bool = True,
 ) -> FullHistoryComparison:
     """Compare all history parts of a FlexMESA run against MESA ``26.4.1``.
 
@@ -1592,10 +1801,12 @@ def compare_case_runs(
         astero_tracks_dir: Optional directory holding ``track_NNNN.data``.
         include_astero_tracks: Whether to compare per-track ``astero`` search
             files when available.
-        prefix_only: When True, compare only covered ``model_number`` ranges
-            and parts present on disk (for partial/windowed ``trace`` runs).
-        exact_row_match: When True, enforce 1-to-1 row counts and model
-            numbers (for ``--respect-intervals`` runs).
+        prefix_only: When True, compare covered ``model_number`` ranges and
+            reached parts only (for partial/windowed ``trace`` runs; emits
+            ``"prefix_identical"`` with ``bit_identical=False`` when matching).
+        exact_row_match: When True (default), enforce 1-to-1 row counts and
+            ``model_number`` ordering (for ``--respect-intervals`` runs). When
+            False, emits ``"subset_identical"`` with ``bit_identical=False``.
 
     Returns:
         Aggregated ``FullHistoryComparison`` covering every resolved part.
@@ -1617,7 +1828,14 @@ def compare_case_runs(
                 if p.part == "binary_history.data":
                     judged = p.part
                     break
-        return _aggregate_case_comparison(suite, case, parts, judged)
+        return _aggregate_case_comparison(
+            suite,
+            case,
+            parts,
+            judged,
+            prefix_only=prefix_only,
+            exact_row_match=exact_row_match,
+        )
 
     try:
         resolved_parts, has_history = resolve_case_reference_parts(
@@ -1637,10 +1855,14 @@ def compare_case_runs(
             str(exc),
             status="error",
         )
-        return _aggregate_case_comparison(suite, case, (err_part,), None)
-
-    if not has_history:
-        return _aggregate_case_comparison(suite, case, (), None)
+        return _aggregate_case_comparison(
+            suite,
+            case,
+            (err_part,),
+            None,
+            prefix_only=prefix_only,
+            exact_row_match=exact_row_match,
+        )
 
     run_root = pathlib.Path(run_dir)
     if ref_dir is None and suite and case:
@@ -1650,12 +1872,70 @@ def compare_case_runs(
     else:
         rdir = run_root
 
-    stage_parts: list[_ResolvedPart] = []
+    if not run_root.exists():
+        err_part = _error_part(
+            "LOGS/history.data",
+            str(rdir),
+            str(run_root),
+            "full",
+            "missing_run_dir",
+            f"missing run path: {run_root}",
+            status="error",
+        )
+        return _aggregate_case_comparison(
+            suite,
+            case,
+            (err_part,),
+            None,
+            prefix_only=prefix_only,
+            exact_row_match=exact_row_match,
+        )
+
+    ref_has_stage_logs = rdir.is_dir() and (rdir / "stage_logs").is_dir()
+    run_has_stage_logs = (
+        run_root.is_dir() and (run_root / "stage_logs").is_dir()
+    )
+    asym_parts: list[PartComparison] = []
     if (
         rdir.is_dir()
-        and (rdir / "stage_logs").is_dir()
-        and (run_root / "stage_logs").is_dir()
+        and run_root.is_dir()
+        and (ref_has_stage_logs != run_has_stage_logs)
     ):
+        asym_parts.append(
+            _error_part(
+                "stage_logs",
+                str(rdir / "stage_logs") if ref_has_stage_logs else None,
+                str(run_root / "stage_logs") if run_has_stage_logs else None,
+                "full",
+                "asymmetric_stage_logs",
+                "stage_logs directory exists on only one side",
+                status="diverged",
+            )
+        )
+
+    if not has_history:
+        extra_fps = _scan_run_history_files(
+            run_root, include_tracks=include_astero_tracks
+        )
+        extra_rels = tuple(
+            fp.relative_to(run_root).as_posix() for fp in extra_fps
+        )
+        extra_parts = [
+            _extra_run_file_part(rel, fp)
+            for rel, fp in zip(extra_rels, extra_fps, strict=True)
+        ]
+        return _aggregate_case_comparison(
+            suite,
+            case,
+            tuple([*asym_parts, *extra_parts]),
+            None,
+            prefix_only=prefix_only,
+            exact_row_match=exact_row_match,
+            extra_run_files=extra_rels,
+        )
+
+    stage_parts: list[_ResolvedPart] = []
+    if ref_has_stage_logs and run_has_stage_logs:
         existing = {rp.part for rp in resolved_parts}
         for sub in sorted((rdir / "stage_logs").glob("part_*/history.data")):
             rel = sub.relative_to(rdir).as_posix()
@@ -1673,34 +1953,50 @@ def compare_case_runs(
 
     n_main = sum(1 for rp in resolved_parts if not rp.part.startswith("track_"))
     judged_name = next((rp.part for rp in resolved_parts if rp.is_judged), None)
-    found_any = any(
+    located = [
         _locate_run_file_for_part(
             run_root,
             rp.part,
             n_main,
             is_astero_track=rp.part.startswith("track_"),
         )
-        is not None
+        for rp in resolved_parts
+    ]
+    is_concurrent_binary = suite == "binary" or any(
+        rp.part
+        in (
+            "binary_history.data",
+            "LOGS1/history.data",
+            "LOGS2/history.data",
+        )
         for rp in resolved_parts
     )
-    part_results: list[PartComparison] = []
+    last_found_idx = max(
+        (idx for idx, fp in enumerate(located) if fp is not None),
+        default=None,
+    )
 
-    for rp in resolved_parts:
+    part_results: list[PartComparison] = []
+    consumed_run_files: set[pathlib.Path] = set()
+
+    for idx, (rp, run_fp) in enumerate(
+        zip(resolved_parts, located, strict=True)
+    ):
         is_track = rp.part.startswith("track_")
-        run_fp = _locate_run_file_for_part(
-            run_root,
-            rp.part,
-            n_main,
-            is_astero_track=is_track,
-        )
         if run_fp is None:
-            if prefix_only and found_any:
+            if (
+                prefix_only
+                and not is_concurrent_binary
+                and last_found_idx is not None
+                and idx > last_found_idx
+            ):
                 continue
             expected = (
                 run_root / f"sample_{rp.part.split('_')[1]}_history.data"
                 if is_track
                 else run_root / rp.part
             )
+            miss_status: PartStatusType = "diverged" if prefix_only else "error"
             part_results.append(
                 _error_part(
                     rp.part,
@@ -1709,21 +2005,45 @@ def compare_case_runs(
                     rp.reference_kind,
                     "missing_run_file",
                     f"missing run history for {rp.part}: {expected}",
-                    status="error",
+                    status=miss_status,
                 )
             )
             continue
+
+        consumed_run_files.add(run_fp.resolve())
+        ref_has_map = (
+            not is_track
+            and rp.ref_path.name == "history.data"
+            and (rp.ref_path.parent / MAP_HISTORY_NAME).is_file()
+        )
+        if ref_has_map:
+            run_map_fp = run_fp.parent / MAP_HISTORY_NAME
+            if run_map_fp.is_file():
+                consumed_run_files.add(run_map_fp.resolve())
+
         part_results.append(
             compare_history_files(
                 rp.ref_path,
                 run_fp,
                 part=rp.part,
-                join_map_history=not is_track,
+                join_map_history=ref_has_map,
                 reference_kind=rp.reference_kind,
                 prefix_only=prefix_only,
                 exact_row_match=exact_row_match,
             )
         )
+
+    part_results.extend(asym_parts)
+
+    unexpected_files: list[str] = []
+    if run_root.is_dir():
+        for extra_fp in _scan_run_history_files(
+            run_root, include_tracks=include_astero_tracks
+        ):
+            if extra_fp.resolve() not in consumed_run_files:
+                rel = extra_fp.relative_to(run_root).as_posix()
+                unexpected_files.append(rel)
+                part_results.append(_extra_run_file_part(rel, extra_fp))
 
     present_parts = {p.part for p in part_results}
     if judged_name is not None and judged_name not in present_parts:
@@ -1734,6 +2054,9 @@ def compare_case_runs(
         case,
         tuple(part_results),
         judged_name,
+        prefix_only=prefix_only,
+        exact_row_match=exact_row_match,
+        extra_run_files=tuple(unexpected_files),
     )
 
 
@@ -1900,6 +2223,8 @@ def comparison_to_dict(comp: FullHistoryComparison) -> dict[str, Any]:
         "status": comp.status,
         "bit_identical": comp.bit_identical,
         "byte_identical": comp.byte_identical,
+        "prefix_only": comp.prefix_only,
+        "exact_row_match": comp.exact_row_match,
         "judged_part": comp.judged_part,
         "identical_rows": comp.identical_rows,
         "total_ref_rows": comp.total_ref_rows,
@@ -1910,6 +2235,7 @@ def comparison_to_dict(comp: FullHistoryComparison) -> dict[str, Any]:
         "total_run_cols": comp.total_run_cols,
         "columns_only_in_ref": list(comp.columns_only_in_ref),
         "columns_only_in_run": list(comp.columns_only_in_run),
+        "extra_run_files": list(comp.extra_run_files),
         "first_diff": _first_diff_to_dict(comp.first_diff),
         "max_abs_diff_per_col": {
             k: _json_safe_float(v) for k, v in comp.max_abs_diff_per_col.items()
@@ -1968,17 +2294,26 @@ def comparison_from_dict(raw: dict[str, Any]) -> FullHistoryComparison:
         ),
         parts=tuple(part_comparison_from_dict(p) for p in raw.get("parts", ())),
         error=str(raw.get("error", "")),
+        prefix_only=bool(raw.get("prefix_only", False)),
+        exact_row_match=bool(raw.get("exact_row_match", True)),
+        extra_run_files=tuple(str(f) for f in raw.get("extra_run_files", ())),
     )
 
 
 def format_report(comp: FullHistoryComparison) -> str:
     """Format a human-readable summary of a ``FullHistoryComparison``."""
     label = f"{comp.suite}/{comp.case}".strip("/") or "(files)"
+    mode_tag = (
+        f"prefix_only={comp.prefix_only} exact_row_match={comp.exact_row_match}"
+    )
     if comp.status == "no_history" and not comp.parts:
-        return f"{label}: no_history (0 history parts in reference)\n"
+        return (
+            f"{label}: status=no_history ({mode_tag}; "
+            f"0 history parts in reference)\n"
+        )
 
     lines = [
-        f"{label}: status={comp.status} "
+        f"{label}: status={comp.status} ({mode_tag}) "
         f"rows={comp.identical_rows}/{comp.total_ref_rows} "
         f"(compared={comp.compared_rows}, run={comp.total_run_rows}) "
         f"cols={comp.identical_cols}/{comp.total_ref_cols} "
@@ -1986,6 +2321,11 @@ def format_report(comp: FullHistoryComparison) -> str:
     ]
     if comp.error:
         lines.append(f"  error: {comp.error}")
+    if comp.extra_run_files:
+        lines.append(
+            f"  extra_run_files ({len(comp.extra_run_files)}): "
+            + ", ".join(comp.extra_run_files[:12])
+        )
     if comp.first_diff is not None:
         d = comp.first_diff
         rel_str = (
@@ -2112,8 +2452,19 @@ def _build_cli_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--exact-row-match",
+        dest="exact_row_match",
         action="store_true",
-        help="Require identical row counts and model spacing.",
+        default=True,
+        help="Require identical row counts and model ordering (default).",
+    )
+    parser.add_argument(
+        "--no-exact-row-match",
+        dest="exact_row_match",
+        action="store_false",
+        help=(
+            "Diagnostic mode: check reference rows only and emit "
+            "'subset_identical' instead of 'bit_identical'."
+        ),
     )
     parser.add_argument(
         "--json",
@@ -2136,9 +2487,9 @@ def _parse_suite_case(suite: str, case: str) -> tuple[str, str]:
 
 
 def _exit_code_for_status(status: StatusType) -> int:
-    if status in ("bit_identical", "no_history"):
+    if status in ("bit_identical", "prefix_identical", "subset_identical"):
         return 0
-    if status == "diverged":
+    if status in ("diverged", "no_history"):
         return 2
     return 1
 
@@ -2150,8 +2501,9 @@ def main(argv: list[str] | None = None) -> int:
         argv: Optional CLI argument list.
 
     Returns:
-        Exit code: ``0`` when bit-identical (or ``no_history``), ``2`` when
-        histories diverge, ``1`` on error or invalid CLI invocation.
+        Exit code: ``0`` when ``bit_identical``, ``prefix_identical``, or
+        ``subset_identical``; ``2`` on divergence or ``no_history``; ``1`` on
+        error or invalid CLI invocation.
     """
     ns = _build_cli_parser().parse_args(argv)
     if ns.batch_dir is not None:
@@ -2164,7 +2516,26 @@ def main(argv: list[str] | None = None) -> int:
             if wanted and label not in wanted and entry.case not in wanted:
                 continue
             rdir = batch_root / entry.suite / entry.case
-            if not rdir.exists():
+            if not rdir.is_dir():
+                miss_part = _error_part(
+                    "LOGS/history.data",
+                    None,
+                    str(rdir),
+                    "full",
+                    "missing_run_dir",
+                    f"missing run directory: {rdir}",
+                    status="error",
+                )
+                results.append(
+                    _aggregate_case_comparison(
+                        entry.suite,
+                        entry.case,
+                        (miss_part,),
+                        None,
+                        prefix_only=bool(ns.prefix_only),
+                        exact_row_match=bool(ns.exact_row_match),
+                    )
+                )
                 continue
             results.append(
                 compare_case_runs(
@@ -2183,6 +2554,12 @@ def main(argv: list[str] | None = None) -> int:
                 "total": len(results),
                 "bit_identical": sum(
                     1 for r in results if r.status == "bit_identical"
+                ),
+                "prefix_identical": sum(
+                    1 for r in results if r.status == "prefix_identical"
+                ),
+                "subset_identical": sum(
+                    1 for r in results if r.status == "subset_identical"
                 ),
                 "diverged": sum(1 for r in results if r.status == "diverged"),
                 "error": sum(1 for r in results if r.status == "error"),
@@ -2204,7 +2581,7 @@ def main(argv: list[str] | None = None) -> int:
                 sys.stdout.write(format_report(comp))
         if any(r.status == "error" for r in results):
             return 1
-        if any(r.status == "diverged" for r in results):
+        if any(r.status in ("diverged", "no_history") for r in results):
             return 2
         return 0
 

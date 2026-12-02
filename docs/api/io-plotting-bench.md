@@ -72,6 +72,8 @@ Cases whose upstream starting model MESA `26.4.1` itself cannot complete from (`
 
 ::: flexmesa.testing.history_compare
 
+The full-history bit-identity comparator compares parsed IEEE-754 `float64` values across every row, column, and part (`exact_row_match=True` by default, requiring identical row counts and `model_number` ordering with zero extra run files or asymmetric `stage_logs`), while header text and column order are reported separately via `byte_identical`:
+
 ::: flexmesa.testing.full_history_compare
 
 ::: flexmesa.testing.harness_runner

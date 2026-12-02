@@ -210,6 +210,7 @@ class CaseHarnessRecord:
     iters: int | None = None
     mean_iters: float | None = None
     mesa_steps: int | None = None
+    final_stage_steps: int | None = None
     mesa_retries: int | None = None
     mesa_total_steps: int | None = None
     mesa_total_retries: int | None = None
@@ -1428,6 +1429,7 @@ def evaluate_case_record(
             comp_err = "; ".join(filter(None, [comp_err, note]))
     run_iters = outcome.iters
     run_mean_iters = outcome.mean_iters
+    run_final_steps: int | None = None
     ref_file: pathlib.Path | None = None
 
     if comp is None and has_history_reference(spec) and stage_ok:
@@ -1461,12 +1463,15 @@ def evaluate_case_record(
         if outcome.history_path is not None and not spec.track_reference_dir:
             try:
                 run_tbl = history_compare.load_run_history(outcome.history_path)
-                if run_iters is None:
+                if run_iters is None or run_final_steps is None:
                     r_stats = history_compare.extract_history_run_stats(
                         run_tbl, spec.suite
                     )
-                    run_iters = r_stats.iters_sum
-                    run_mean_iters = r_stats.mean_iters
+                    if run_iters is None:
+                        run_iters = r_stats.iters_sum
+                        run_mean_iters = r_stats.mean_iters
+                    if run_final_steps is None:
+                        run_final_steps = r_stats.steps
                 comp = history_compare.compare_histories(ref_tbl, run_tbl, spec)
             except (OSError, ValueError, KeyError) as err:
                 err_s = _sanitize_error_message(str(err))
@@ -1474,7 +1479,7 @@ def evaluate_case_record(
     elif mesa_stats is None:
         mesa_stats = extract_reference_run_stats(spec, root_dir=base)
     if (
-        run_iters is None
+        (run_iters is None or (run_final_steps is None and stage_ok))
         and outcome.history_path is not None
         and outcome.history_path.is_file()
     ):
@@ -1483,8 +1488,11 @@ def evaluate_case_record(
             r_stats = history_compare.extract_history_run_stats(
                 r_tbl, spec.suite
             )
-            run_iters = r_stats.iters_sum
-            run_mean_iters = r_stats.mean_iters
+            if run_iters is None:
+                run_iters = r_stats.iters_sum
+                run_mean_iters = r_stats.mean_iters
+            if stage_ok and run_final_steps is None:
+                run_final_steps = r_stats.steps
         except (OSError, ValueError):
             pass
 
@@ -1900,6 +1908,7 @@ def evaluate_case_record(
         artifact_comparison=artifact_comparison,
         stage_counters=outcome.stage_counters,
         mesa_steps=mesa_stats.steps if mesa_stats is not None else None,
+        final_stage_steps=run_final_steps,
         mesa_retries=mesa_stats.retries if mesa_stats is not None else None,
         mesa_total_steps=total_counts[0],
         mesa_total_retries=total_counts[1],

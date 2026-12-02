@@ -3125,3 +3125,229 @@ def test_end_to_end_verdict_fails_on_one_ulp_missing_col_and_missing_part(
     assert rec_part.is_undeclared_failure is True
     assert rec_part.first_diff is not None
     assert rec_part.first_diff.kind == "asymmetric_stage_logs"
+
+
+def test_strict_pass_enforces_per_stage_step_counts(
+    tmp_path: pathlib.Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Enforced strict pass rejects any per-stage or stage-count mismatch."""
+    ref_rel = "runs/star/demo_steps/LOGS/history.data"
+    stage1_rows = [(1, 0.0, 0.1, 3.8, 1.0), (10, 1.0e5, 0.15, 3.805, 1.5)]
+    stage2_rows = [(11, 1.0e5, 0.2, 3.81, 2.0), (20, 2.0e5, 0.25, 3.815, 2.5)]
+    stage3_rows = [(31, 2.0e5, 0.3, 3.82, 3.0), (35, 3.0e5, 0.35, 3.825, 3.5)]
+    ref_root = tmp_path / "runs" / "star" / "demo_steps"
+    _write_mesa_hist(ref_root / "LOGS" / "history.data", stage3_rows)
+    _write_mesa_hist(
+        ref_root / "stage_logs" / "part_01_inlist_1" / "history.data",
+        stage1_rows,
+    )
+    _write_mesa_hist(
+        ref_root / "stage_logs" / "part_02_inlist_2" / "history.data",
+        stage2_rows,
+    )
+    _write_mesa_hist(
+        ref_root / "stage_logs" / "part_03_inlist_3" / "history.data",
+        stage3_rows,
+    )
+    run_root = tmp_path / "run_steps"
+    _write_mesa_hist(run_root / "LOGS" / "history.data", stage3_rows)
+    _write_mesa_hist(
+        run_root / "stage_logs" / "part_01_inlist_1" / "history.data",
+        stage1_rows,
+    )
+    _write_mesa_hist(
+        run_root / "stage_logs" / "part_02_inlist_2" / "history.data",
+        stage2_rows,
+    )
+    _write_mesa_hist(
+        run_root / "stage_logs" / "part_03_inlist_3" / "history.data",
+        stage3_rows,
+    )
+
+    spec = case_manifest.CaseManifestEntry(
+        suite="star",
+        case="demo_steps",
+        reference_status="mesa_26_4_1",
+        reference_path=ref_rel,
+        required_termination="max_age",
+        independent_var="star_age",
+        final_tolerances={"log_L": 0.01},
+        track_tolerances={"log_L": 0.01},
+    )
+    monkeypatch.setattr(
+        _case_verdict,
+        "_mesa_stage_table",
+        lambda: {("star", "demo_steps"): (10, 20, 35)},
+    )
+
+    def _outcome(
+        stage_steps: tuple[int, ...],
+    ) -> harness_runner.TraceRunOutcome:
+        return harness_runner.TraceRunOutcome(
+            suite="star",
+            case="demo_steps",
+            status="ok",
+            termination_code="max_age",
+            steps=25,
+            stage_steps=stage_steps,
+            stages_total=3,
+            stage_reached=3,
+            retries=0,
+            wall_time_sec=0.3,
+            peak_rss_gb=0.1,
+            history_path=run_root / "LOGS" / "history.data",
+        )
+
+    rec_ok = _case_verdict.evaluate_case_record(
+        spec,
+        {},
+        _outcome((10, 20, 35)),
+        enforce_step_counts=True,
+        root_dir=tmp_path,
+    )
+    assert rec_ok.verdict == "pass"
+    assert rec_ok.bit_identical is True
+    assert rec_ok.final_stage_steps == 5
+
+    # Even with bit-identical history evidence, any stage mismatch or
+    # missing/extra stage must fail the strict step-count gate.
+    mismatches = (
+        ((11, 20, 35), "stage 1 (11 vs 10)"),
+        ((10, 19, 35), "stage 2 (19 vs 20)"),
+        ((10, 20, 36), "stage 3 (36 vs 35)"),
+        ((10, 20), "step count differs from MESA at stage 1 (10 vs 20)"),
+        ((20, 35), "stage count differs from MESA (2 vs 3 stages)"),
+        ((10, 20, 35, 40), "step count differs from MESA at stage 1"),
+        ((), "no FlexMESA stage step count"),
+    )
+    for bad_stages, expected_note in mismatches:
+        rec_bad = _case_verdict.evaluate_case_record(
+            spec,
+            {},
+            _outcome(bad_stages),
+            enforce_step_counts=True,
+            precomputed_full_comparison=rec_ok.full_comparison,
+            root_dir=tmp_path,
+        )
+        assert rec_bad.verdict == "fail (step count)"
+        assert rec_bad.is_undeclared_failure is True
+        assert expected_note in rec_bad.error_message
+
+
+def test_multistage_case_report_reports_matching_scope_step_pairs(
+    tmp_path: pathlib.Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Case table JSON and Markdown pair per-stage counts on matching scope."""
+    ref_rel = "runs/star/demo_nsh/LOGS/history.data"
+    stage1_rows = [(1, 0.0, 0.1, 3.8, 1.0), (119, 1.0e5, 0.15, 3.805, 1.5)]
+    stage2_rows = [(1, 1.0e5, 0.2, 3.81, 2.0), (377, 2.0e5, 0.3, 3.82, 3.0)]
+    ref_root = tmp_path / "runs" / "star" / "demo_nsh"
+    _write_mesa_hist(ref_root / "LOGS" / "history.data", stage2_rows)
+    _write_mesa_hist(
+        ref_root / "stage_logs" / "part_01_inlist_1" / "history.data",
+        stage1_rows,
+    )
+    _write_mesa_hist(
+        ref_root / "stage_logs" / "part_02_inlist_2" / "history.data",
+        stage2_rows,
+    )
+    run_root = tmp_path / "run_nsh"
+    _write_mesa_hist(run_root / "LOGS" / "history.data", stage2_rows)
+    _write_mesa_hist(
+        run_root / "stage_logs" / "part_01_inlist_1" / "history.data",
+        stage1_rows,
+    )
+    _write_mesa_hist(
+        run_root / "stage_logs" / "part_02_inlist_2" / "history.data",
+        stage2_rows,
+    )
+    spec = case_manifest.CaseManifestEntry(
+        suite="star",
+        case="demo_nsh",
+        reference_status="mesa_26_4_1",
+        reference_path=ref_rel,
+        required_termination="max_age",
+        independent_var="star_age",
+        final_tolerances={"log_L": 0.01},
+        track_tolerances={"log_L": 0.01},
+    )
+    manifest = case_manifest.HarnessManifest(
+        mesa_release="26.4.1",
+        zenodo_record="19722306",
+        cases=(spec,),
+    )
+    monkeypatch.setattr(
+        _case_verdict,
+        "_mesa_stage_table",
+        lambda: {("star", "demo_nsh"): (119, 377)},
+    )
+    outcome = harness_runner.TraceRunOutcome(
+        suite="star",
+        case="demo_nsh",
+        status="ok",
+        termination_code="max_age",
+        steps=496,
+        stage_steps=(119, 377),
+        stages_total=2,
+        stage_reached=2,
+        retries=0,
+        wall_time_sec=0.4,
+        peak_rss_gb=0.1,
+        history_path=run_root / "LOGS" / "history.data",
+    )
+    rec = _case_verdict.evaluate_case_record(
+        spec, {}, outcome, enforce_step_counts=True, root_dir=tmp_path
+    )
+    assert rec.verdict == "pass"
+    assert rec.steps == 496
+    assert rec.mesa_steps == 377
+    assert rec.final_stage_steps == 377
+
+    row = case_report.record_to_dict(rec)
+    assert row["steps"] == 496
+    assert row["mesa_steps"] == 377
+    assert row["final_stage_steps"] == 377
+    assert row["steps_pair"] == "[119, 377] ([119, 377])"
+    assert row["stage_step_pairs"] == [
+        {"stage": 1, "flexmesa": 119, "mesa": 119, "delta": 0},
+        {"stage": 2, "flexmesa": 377, "mesa": 377, "delta": 0},
+    ]
+
+    payload = case_report.build_report_payload(
+        manifest, [rec], {}, numerics_mode="strict"
+    )
+    assert payload["cases"][0]["steps_pair"] == "[119, 377] ([119, 377])"
+    assert payload["cases"][0]["stage_step_pairs"] == row["stage_step_pairs"]
+
+    md = case_report.render_case_table_markdown(manifest, [rec])
+    assert "[119, 377] ([119, 377])" in md
+    assert "496 (377)" not in md
+
+    (rebuilt,) = case_report.records_from_stored_rows(
+        manifest,
+        {},
+        {spec.key: row},
+        base_dir=tmp_path,
+        enforce_step_counts=True,
+    )
+    assert rebuilt.final_stage_steps == 377
+    assert rebuilt.verdict == "pass"
+
+    # Multi-stage early stop without MESA stage counts avoids scalar fallback.
+    early = dataclasses.replace(
+        rec,
+        stages_total=3,
+        stage_steps=(119,),
+        mesa_stage_steps=(),
+    )
+    assert case_report._fmt_steps_pair(early) == "[119] (-)"
+    assert (
+        case_report._fmt_steps_pair(dataclasses.replace(early, stage_steps=()))
+        == "-"
+    )
+    assert case_report.stage_step_pairs((), (119, 377)) == [
+        {"stage": 1, "flexmesa": None, "mesa": 119, "delta": None},
+        {"stage": 2, "flexmesa": None, "mesa": 377, "delta": None},
+    ]

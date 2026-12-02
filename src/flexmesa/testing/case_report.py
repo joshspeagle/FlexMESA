@@ -200,6 +200,7 @@ def record_to_dict(rec: harness_runner.CaseHarnessRecord) -> dict[str, Any]:
         "observed_termination": rec.observed_termination,
         "termination_matches": rec.termination_matches,
         "steps": rec.steps,
+        "steps_pair": _fmt_steps_pair(rec),
         "retries": rec.retries,
         "iters": rec.iters,
         "mean_iters": rec.mean_iters,
@@ -245,10 +246,15 @@ def record_to_dict(rec: harness_runner.CaseHarnessRecord) -> dict[str, Any]:
         out["stage_reached"] = rec.stage_reached
     if rec.star1_final_model_number is not None:
         out["star1_final_model_number"] = rec.star1_final_model_number
+    if rec.final_stage_steps is not None:
+        out["final_stage_steps"] = rec.final_stage_steps
     if rec.stage_steps or rec.mesa_stage_steps:
         # MESA's counts do not depend on how FlexMESA's run ended, so a row
         # whose run timed out, was rejected or errored still carries them.
         out["mesa_stage_steps"] = list(rec.mesa_stage_steps)
+        out["stage_step_pairs"] = stage_step_pairs(
+            rec.stage_steps, rec.mesa_stage_steps
+        )
     if rec.stage_steps:
         out["stage_steps"] = list(rec.stage_steps)
         out["stage_step_deltas"] = [d.delta for d in rec.stage_step_deltas]
@@ -516,6 +522,39 @@ def format_harness_progress_line(
     )
 
 
+def stage_step_pairs(
+    run: tuple[int, ...],
+    mesa: tuple[int, ...],
+) -> list[dict[str, int | None]]:
+    """Pair FlexMESA and MESA per-stage end model numbers by stage index.
+
+    Args:
+        run: FlexMESA's model number at the end of each stage.
+        mesa: MESA's model number at the end of each stage.
+
+    Returns:
+        One mapping per stage slot with 1-based ``stage``, ``flexmesa``,
+        ``mesa``, and ``delta`` (``flexmesa - mesa`` when both are present).
+    """
+    n = max(len(run), len(mesa))
+    pairs: list[dict[str, int | None]] = []
+    for idx in range(n):
+        f_val = run[idx] if idx < len(run) else None
+        m_val = mesa[idx] if idx < len(mesa) else None
+        delta = (
+            f_val - m_val if f_val is not None and m_val is not None else None
+        )
+        pairs.append(
+            {
+                "stage": idx + 1,
+                "flexmesa": f_val,
+                "mesa": m_val,
+                "delta": delta,
+            }
+        )
+    return pairs
+
+
 def _fmt_steps_pair(rec: harness_runner.CaseHarnessRecord) -> str:
     """Format the `Steps (MESA)` cell with the same quantity on both sides.
 
@@ -525,7 +564,11 @@ def _fmt_steps_pair(rec: harness_runner.CaseHarnessRecord) -> str:
     than one stage, the cell instead pairs the model number at the end of
     each stage, the counts a pass must match (`DECISIONS #70`).
     """
-    if len(rec.stage_steps) > 1 or len(rec.mesa_stage_steps) > 1:
+    if (
+        len(rec.stage_steps) > 1
+        or len(rec.mesa_stage_steps) > 1
+        or rec.stages_total > 1
+    ):
         f_stages = (
             _fmt_stage_list(rec.stage_steps)
             if rec.executed and rec.stage_steps
@@ -536,6 +579,8 @@ def _fmt_steps_pair(rec: harness_runner.CaseHarnessRecord) -> str:
             if rec.mesa_stage_steps
             else "-"
         )
+        if f_stages == "-" and m_stages == "-":
+            return "-"
         return f"{f_stages} ({m_stages})"
     f_str = str(rec.steps) if rec.executed else "-"
     m_str = str(rec.mesa_steps) if rec.mesa_steps is not None else "-"
@@ -1402,8 +1447,10 @@ def render_case_table_markdown(
         "`26.4.1` reference history (`#152`). For a case with more than one "
         "stage it reports the model number at the end of each stage, "
         "`[n1, n2, ...]`, for FlexMESA followed in parentheses by MESA's "
-        "(`DECISIONS #70`), because FlexMESA's step total covers every stage "
-        "while the reference history covers only the last. `Retries (MESA)` "
+        "(`DECISIONS #70`), because FlexMESA's `steps` total covers every "
+        "stage while `mesa_steps` (and `final_stage_steps`) covers only the "
+        "final reference history; JSON reports also carry `steps_pair` and "
+        "`stage_step_pairs` on that same matching scope. `Retries (MESA)` "
         "reports FlexMESA retries summed over every stage followed in "
         "parentheses by the MESA `26.4.1` count over the same stages: the "
         "last reference-history row for a single-stage case, and for a case "
@@ -1714,9 +1761,19 @@ def records_from_stored_rows(
         )
         raw_tot_steps = stored.get("mesa_total_steps")
         raw_tot_retries = stored.get("mesa_total_retries")
-        if raw_tot_steps is not None or raw_tot_retries is not None:
+        raw_final_steps = stored.get("final_stage_steps")
+        if (
+            raw_tot_steps is not None
+            or raw_tot_retries is not None
+            or raw_final_steps is not None
+        ):
             rec = dataclasses.replace(
                 rec,
+                final_stage_steps=(
+                    int(raw_final_steps)
+                    if raw_final_steps is not None
+                    else rec.final_stage_steps
+                ),
                 mesa_total_steps=(
                     int(raw_tot_steps)
                     if raw_tot_steps is not None

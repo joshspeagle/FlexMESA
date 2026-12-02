@@ -417,7 +417,7 @@
     {
       "number": 979,
       "title": "testing, docs, governance: enforce strict bit-identity verdict, v4 manifest, and DECISIONS #103 (#865, #969, #143)",
-      "draft": true
+      "draft": false
     },
     {
       "number": 980,
@@ -437,16 +437,6 @@
     {
       "number": 986,
       "title": "star: preserve doing_first_model_of_run for step limits and history cadence (#967)",
-      "draft": false
-    },
-    {
-      "number": 987,
-      "title": "star: port do_remove_center_by_temperature replacing excise_core_by_temperature (#972)",
-      "draft": false
-    },
-    {
-      "number": 1019,
-      "title": "star: preserve xh[i_lnr] unpack order, set_rmid bounds/latches, and MicrophysicsCache sync (#837)",
       "draft": false
     }
   ],

@@ -448,6 +448,11 @@
       "number": 987,
       "title": "star: port do_remove_center_by_temperature replacing excise_core_by_temperature (#972)",
       "draft": true
+    },
+    {
+      "number": 990,
+      "title": "rsp_lina: glibc cabs/hypot and gfortran complex arithmetic (#823, #982)",
+      "draft": true
     }
   ],
   "deferred_169": [
@@ -1562,6 +1567,14 @@
       "kind": "upstream-bug",
       "parity_pending": false,
       "needs_confirmation": true
+    },
+    {
+      "number": 991,
+      "title": "[Deferred bug] RSP runs write epsnuc_M_* from burn_zone_mass that report.f90 never sets when rsp_flag is on",
+      "state": "open",
+      "kind": "upstream-bug",
+      "parity_pending": true,
+      "needs_confirmation": false
     }
   ]
 }

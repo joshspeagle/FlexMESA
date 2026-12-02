@@ -1328,14 +1328,14 @@
     "unlinked_locations": []
   },
   "test_taxonomy": {
-    "total_files": 385,
-    "total_tests": 2454,
+    "total_files": 386,
+    "total_tests": 2460,
     "by_kind": {
       "oracle": {
         "files": 146
       },
       "invariant": {
-        "files": 237
+        "files": 238
       },
       "regression": {
         "files": 2
@@ -1347,8 +1347,8 @@
         "tests": 1335
       },
       "python": {
-        "files": 121,
-        "tests": 1119
+        "files": 122,
+        "tests": 1125
       }
     },
     "mislabeled_count": 2,
@@ -1730,10 +1730,10 @@
       {
         "module": "tooling",
         "oracle_files": 2,
-        "invariant_files": 56,
+        "invariant_files": 57,
         "regression_files": 1,
-        "total_files": 59,
-        "total_tests": 659,
+        "total_files": 60,
+        "total_tests": 665,
         "mislabeled_files": 0,
         "mapped_routines": 0,
         "listed_oracle_routines": 0,
@@ -2190,6 +2190,11 @@
       {
         "number": 987,
         "title": "star: port do_remove_center_by_temperature replacing excise_core_by_temperature (#972)",
+        "draft": true
+      },
+      {
+        "number": 990,
+        "title": "rsp_lina: glibc cabs/hypot and gfortran complex arithmetic (#823, #982)",
         "draft": true
       }
     ],
@@ -3305,6 +3310,14 @@
         "kind": "upstream-bug",
         "parity_pending": false,
         "needs_confirmation": true
+      },
+      {
+        "number": 991,
+        "title": "[Deferred bug] RSP runs write epsnuc_M_* from burn_zone_mass that report.f90 never sets when rsp_flag is on",
+        "state": "open",
+        "kind": "upstream-bug",
+        "parity_pending": true,
+        "needs_confirmation": false
       }
     ]
   },
@@ -5765,6 +5778,19 @@
       "closed_140": "36",
       "total_140": "69",
       "deferred_169": "139"
+    },
+    {
+      "date_utc": "2026-12-02",
+      "commit": "c85a2c5f",
+      "event": "main merge",
+      "engine_ported_pct": "31.1",
+      "all_verified_pct": "1.1",
+      "cases_passing": "96",
+      "rust_cov_pct": "82.8",
+      "python_cov_pct": "88.3",
+      "closed_140": "36",
+      "total_140": "69",
+      "deferred_169": "140"
     }
   ]
 }

@@ -106,6 +106,7 @@ nav:
       - Custom Physics Hooks: guides/custom-physics-hooks.md
       - Backends & CPU/GPU Performance: guides/backends-and-performance.md
       - Diagnostic Plotting: guides/diagnostic-plotting.md
+      - Which Instrument for Which Symptom: guides/divergence-and-oracle-instruments.md
   - Verification & Benchmarks:
       - Live Progress Dashboard: benchmarks/progress-dashboard.md
       - Overview & Speedup Synthesis: benchmarks/overview.md

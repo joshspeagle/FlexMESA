@@ -221,6 +221,8 @@ with tempfile.TemporaryDirectory() as tmpdir:
 
 ## 5. Incremental Trajectory Tracing and Harness Comparisons (`flexmesa trace`, `flexmesa harness`)
 
+See [Which Instrument for Which Symptom](divergence-and-oracle-instruments.md) for a decision table covering history triage, solver step dumps (`--compare`), automated bisection (`trace bisect`), `XTRA` Jacobian diagnostics, routine record/replay, and module hex oracles.
+
 To run any upstream `star`, `binary`, or `astero` test-suite case and stream MESA-formatted `LOGS/history.data` or `binary_history.data` rows on every accepted step (preserving partial trajectories if a wall-clock or memory guard stops the run), invoke `flexmesa trace` (strict inlist validation fails loudly on unsupported controls unless `--allow-unsupported-controls` is passed):
 
 ```bash

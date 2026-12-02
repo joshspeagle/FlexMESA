@@ -2,7 +2,7 @@
 
 This reference page documents the configuration schema and Fortran `&namelist` parser (`flexmesa.schema`), the `.safetensors` memory-mapped data loader and `SHA-256` manifest verifier (`flexmesa.data`), the upstream `test_output` reference and MESA `26.4.1` trajectory comparators (`flexmesa.testing`), the publication-styled diagnostic plotting suite (`flexmesa.plotting`), and the 4-stage benchmark harness (`flexmesa.bench`).
 
-For hands-on guides, see [Inlists, Models & Data Caches](../guides/inlists-and-models.md), [Diagnostic Plotting](../guides/diagnostic-plotting.md), and [Backends & CPU/GPU Performance](../guides/backends-and-performance.md).
+For hands-on guides, see [Inlists, Models & Data Caches](../guides/inlists-and-models.md), [Diagnostic Plotting](../guides/diagnostic-plotting.md), [Backends & CPU/GPU Performance](../guides/backends-and-performance.md), and [Which Instrument for Which Symptom](../guides/divergence-and-oracle-instruments.md).
 
 ---
 

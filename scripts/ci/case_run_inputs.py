@@ -6,10 +6,10 @@ The workflow's free-text inputs reach this script only through environment
 variables or arguments, never through shell interpolation. Two subcommands:
 
 ``plan``
-    Reads ``CASES``, ``MODE``, ``WINDOW``, ``TIMEOUT_SEC`` and
-    ``MAX_RSS_GB`` from the environment, validates them against the case
-    manifest, and appends the job matrix and the per-job timeout to the file
-    named by ``--github-output``.
+    Reads ``CASES``, ``MODE``, ``WINDOW``, ``TIMEOUT_SEC``, ``MAX_RSS_GB``,
+    and ``RESPECT_INTERVALS`` from the environment, validates them against the
+    case manifest, and appends the job matrix and the per-job timeout to the
+    file named by ``--github-output``.
 
 ``dump``
     Prints the path of the MESA step dump that ``flexmesa trace --compare``
@@ -138,8 +138,8 @@ def plan(env: Mapping[str, str], root: pathlib.Path) -> dict[str, str]:
 
     Args:
         env: Mapping with ``CASES``, ``MODE``, ``WINDOW``, ``TIMEOUT_SEC``
-            (empty: the per-case budget of ``case_budgets.toml``) and
-            ``MAX_RSS_GB``.
+            (empty: the per-case budget of ``case_budgets.toml``),
+            ``MAX_RSS_GB``, and optional ``RESPECT_INTERVALS``.
         root: Repository root of the checked-out ref.
 
     Returns:
@@ -173,6 +173,9 @@ def plan(env: Mapping[str, str], root: pathlib.Path) -> dict[str, str]:
         raise InputError(f"timeout_sec must be in 1..{MAX_TIMEOUT_SEC}")
     if not (math.isfinite(rss) and 0.5 <= rss <= MAX_RSS_LIMIT_GB):
         raise InputError(f"max_rss_gb must be in 0.5..{MAX_RSS_LIMIT_GB}")
+    raw_ri = env.get("RESPECT_INTERVALS", "").strip().lower()
+    if raw_ri not in ("", "true", "false"):
+        raise InputError(f"bad respect_intervals: {raw_ri!r}")
     budgets = case_budget_table(root) if override is None else {}
     include = []
     for suite, case in cases:

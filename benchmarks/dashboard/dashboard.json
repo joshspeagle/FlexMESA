@@ -456,7 +456,7 @@
     },
     "infrastructure_lines": {
       "rust_bridge_testing_bench": 24777,
-      "python_testing_bench": 32767
+      "python_testing_bench": 35774
     }
   },
   "numerics": {
@@ -1328,14 +1328,14 @@
     "unlinked_locations": []
   },
   "test_taxonomy": {
-    "total_files": 384,
-    "total_tests": 2439,
+    "total_files": 385,
+    "total_tests": 2453,
     "by_kind": {
       "oracle": {
         "files": 146
       },
       "invariant": {
-        "files": 236
+        "files": 237
       },
       "regression": {
         "files": 2
@@ -1347,8 +1347,8 @@
         "tests": 1335
       },
       "python": {
-        "files": 120,
-        "tests": 1104
+        "files": 121,
+        "tests": 1118
       }
     },
     "mislabeled_count": 2,
@@ -1730,10 +1730,10 @@
       {
         "module": "tooling",
         "oracle_files": 2,
-        "invariant_files": 55,
+        "invariant_files": 56,
         "regression_files": 1,
-        "total_files": 58,
-        "total_tests": 644,
+        "total_files": 59,
+        "total_tests": 658,
         "mislabeled_files": 0,
         "mapped_routines": 0,
         "listed_oracle_routines": 0,
@@ -2153,9 +2153,19 @@
         "draft": false
       },
       {
-        "number": 968,
-        "title": "testing: add full-history bit-identity comparator against MESA 26.4.1",
+        "number": 976,
+        "title": "testing: add RSP HYD step-dump emission and comparator (#963)",
         "draft": false
+      },
+      {
+        "number": 977,
+        "title": "Engine batch 23: rotation off at the surface cut, ppisn total_J, mixing-region cap (#960)",
+        "draft": false
+      },
+      {
+        "number": 978,
+        "title": "testing, ci: add cluster known-gaps gate and v4 parity regression checks (#962, #969)",
+        "draft": true
       }
     ],
     "deferred_169": [
@@ -5682,6 +5692,19 @@
     {
       "date_utc": "2026-12-02",
       "commit": "02cd8f7c",
+      "event": "main merge",
+      "engine_ported_pct": "31.1",
+      "all_verified_pct": "1.1",
+      "cases_passing": "96",
+      "rust_cov_pct": "82.8",
+      "python_cov_pct": "88.3",
+      "closed_140": "36",
+      "total_140": "69",
+      "deferred_169": "139"
+    },
+    {
+      "date_utc": "2026-12-02",
+      "commit": "d44b0798",
       "event": "main merge",
       "engine_ported_pct": "31.1",
       "all_verified_pct": "1.1",

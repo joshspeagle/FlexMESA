@@ -410,9 +410,19 @@
       "draft": false
     },
     {
-      "number": 968,
-      "title": "testing: add full-history bit-identity comparator against MESA 26.4.1",
+      "number": 976,
+      "title": "testing: add RSP HYD step-dump emission and comparator (#963)",
       "draft": false
+    },
+    {
+      "number": 977,
+      "title": "Engine batch 23: rotation off at the surface cut, ppisn total_J, mixing-region cap (#960)",
+      "draft": false
+    },
+    {
+      "number": 978,
+      "title": "testing, ci: add cluster known-gaps gate and v4 parity regression checks (#962, #969)",
+      "draft": true
     }
   ],
   "deferred_169": [

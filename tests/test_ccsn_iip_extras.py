@@ -22,6 +22,7 @@ from flexmesa import constants
 from flexmesa.testing import harness_runner
 from tests import case_extras
 from tests.case_extras import star_ccsn_iip
+from tests.case_extras._helpers import fortran_sum
 
 pytestmark = pytest.mark.invariant
 
@@ -298,7 +299,7 @@ def test_fortran_sum_accumulates_left_to_right_without_compensation() -> None:
     """`set_nico_mass` sums as gfortran does (`sum`, `dot_product`), left to
     right from 0; Python's compensated `sum` would give 1.0 here.
     """
-    assert star_ccsn_iip.fortran_sum([1.0e16, 1.0, -1.0e16]) == 0.0
+    assert fortran_sum([1.0e16, 1.0, -1.0e16]) == 0.0
 
 
 def test_find_stop_m_part3_reads_xa_edited_by_startup() -> None:

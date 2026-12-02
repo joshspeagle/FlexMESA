@@ -12,7 +12,8 @@ pub use crate::evolve_support::snapshot_step_old_extras;
 use crate::evolve_support::{
     apply_step_pre_physics_with_extras, record_start_of_step_energy_integrals,
     remesh_star_before_step, set_start_of_step_info, set_vars_for_new_step,
-    snapshot_step_start_extras, update_step_energy_conservation,
+    set_vars_for_new_try, snapshot_step_start_extras,
+    update_rsp_step_energy_conservation, update_step_energy_conservation,
     StartOfStepCall,
 };
 use crate::hydro_vars::set_hydro_vars;
@@ -496,55 +497,15 @@ pub fn star_evolve_step_part1(
     };
 
     if first_try {
-        // Clip `dt_try` against `max_age*` (`evolve.f90:1899-1915`).
-        if model.controls.max_age > 0.0
-            && (pre_step_time_sec + dt_try) > model.controls.max_age * SECYER
+        if let Some(reason) =
+            clip_dt_for_new_step(model, pre_step_time_sec, &mut dt_try)
         {
-            dt_try =
-                (model.controls.max_age * SECYER - pre_step_time_sec).max(0.0);
-        } else if let Some(max_sec) = model
-            .controls
-            .max_age_in_seconds
-            .filter(|&s| s > 0.0 && (pre_step_time_sec + dt_try) > s)
-        {
-            dt_try = (max_sec - pre_step_time_sec).max(0.0);
-        } else if model.controls.ts_stop.max_age_in_days > 0.0
-            && (pre_step_time_sec + dt_try)
-                > model.controls.ts_stop.max_age_in_days * SECDAY
-        {
-            dt_try = (model.controls.ts_stop.max_age_in_days * SECDAY
-                - pre_step_time_sec)
-                .max(0.0);
-        }
-        if dt_try <= 0.0 {
             let _ =
                 abandon_step(model, pre_remesh_model.take(), saved, dt_prev);
-            let reason = check_max_age_reached_reason(model)
-                .unwrap_or_else(|| String::from("dt_is_zero"));
             return Err(StarError::Terminated {
                 model_number: model.model_number,
                 reason,
             });
-        }
-
-        let ts = &model.controls.ts_stop;
-        let force_min = if ts.force_timestep_min == 0.0 {
-            SECYER * ts.force_timestep_min_years
-        } else {
-            ts.force_timestep_min
-        };
-        if force_min > 0.0 && dt_try < force_min {
-            dt_try = (dt_try * ts.force_timestep_min_factor).min(force_min);
-        }
-        let force_dt = if ts.force_timestep == 0.0 {
-            SECYER * ts.force_timestep_years
-        } else {
-            ts.force_timestep
-        };
-        // `prepare_for_new_step` (`star/private/evolve.f90:1915-1928`)
-        // applies no `max_timestep` limit to `dt_next`.
-        if force_dt > 0.0 {
-            dt_try = force_dt;
         }
     }
 
@@ -836,17 +797,7 @@ pub fn star_evolve_step_part2(
                 });
             }
 
-            if model.controls.ts_stop.max_timestep_hi_t_limit > 0.0
-                && model.controls.max_years_for_timestep
-                    != model.controls.ts_stop.hi_t_max_years_for_timestep
-                && model.t.iter().copied().fold(0.0_f64, f64::max)
-                    >= model.controls.ts_stop.max_timestep_hi_t_limit
-            {
-                model.controls.max_years_for_timestep =
-                    model.controls.ts_stop.hi_t_max_years_for_timestep;
-                model.controls.ts_stop.max_timestep =
-                    SECYER * model.controls.max_years_for_timestep;
-            }
+            apply_max_timestep_hi_t_limit(model);
             // `star/private/evolve.f90:715`: update persisted end-of-step
             // burning powers after convergence (`set_power_info`).
             crate::core_boundaries::set_power_info(model);
@@ -1072,82 +1023,7 @@ pub(crate) fn star_evolve_step_outcome_checked(
         )));
     }
     if model.controls.rsp_flag {
-        if model.dt_next > 0.0 {
-            model.dt = model.dt_next;
-        }
-        let prev_dt_old = model.dt_old;
-        snapshot_step_old_extras(model);
-        model.save_old_values();
-        // `do_step_part1` runs for `RSP` too (`star/private/evolve.f90:386-396`).
-        set_step_switches_for_new_step(model);
-        model.generations = 2;
-        model.dt_old = prev_dt_old;
-        model.aux.rsp.time_old_sec = model.aux.rsp.time_sec;
-        let (e_old, _) = crate::rsp_driver::rsp_total_energy_integrals(model);
-        model.aux.rsp.total_energy_old = e_old;
-        model.model_number += 1;
-
-        let (iterations, retries) =
-            crate::rsp_driver::rsp_one_step_with_extras(model, None, extras)?;
-        model.total_num_solver_iterations += iterations;
-        model.num_retries += retries;
-        model.time_sec = model.aux.rsp.time_sec;
-        model.star_age = model.aux.rsp.time_sec / SECYER;
-        model.time_old_sec = model.aux.rsp.time_old_sec;
-        model.dt_next = model.aux.rsp.rsp_dt;
-        model.aux.step_hist.dt_next_unclipped = model.dt_next;
-        model.dt_old = model.dt;
-        model.doing_first_model_of_run = false;
-
-        let (etot, mut total_radiation) =
-            crate::rsp_driver::rsp_total_energy_integrals(model);
-        if model.aux.rsp.just_set_velocities {
-            model.aux.rsp.total_energy_old = etot;
-            total_radiation = 0.0;
-            model.aux.cumulative_energy_error = 0.0;
-            model.aux.step_hist.cumulative_energy_error_old = 0.0;
-        }
-        let err_e = etot - (model.aux.rsp.total_energy_old - total_radiation);
-        model.aux.cumulative_energy_error =
-            crate::evolve_support::next_cumulative_energy_error(model, err_e);
-        model.aux.total_energy = etot;
-        let sh = &mut model.aux.step_hist;
-        sh.total_internal_energy_end = model.aux.rsp.ethe;
-        sh.total_gravitational_energy_end = model.aux.rsp.egrv;
-        sh.total_radial_kinetic_energy_end = model.aux.rsp.ekin;
-        sh.total_rotational_kinetic_energy_end = 0.0;
-        sh.total_turbulent_energy_end = model.aux.rsp.econ;
-        sh.total_energy_end = etot;
-        sh.error_in_energy_conservation = err_e;
-        sh.total_energy_sources_and_sinks = -total_radiation;
-        crate::core_boundaries::set_power_info(model);
-        // `star/private/evolve.f90:717`.
-        model.aux.step_hist.total_angular_momentum =
-            Some(crate::hydro_rotation::total_angular_momentum(model));
-
-        let check_term = match extras.extras_check_model(model) {
-            ExtrasDirective::Terminate(reason) => Some(reason),
-            ExtrasDirective::Error(msg) => {
-                return Err(StarError::ConvergenceFailure(msg));
-            }
-            _ => None,
-        };
-
-        return Ok((
-            EvolveStepReport {
-                model_number: model.model_number,
-                star_age: model.star_age,
-                dt: model.dt,
-                dt_next: model.dt_next,
-                iterations,
-                retries,
-                num_splits: 0,
-                num_merges: 0,
-                varcontrol: 0.0,
-                converged: true,
-            },
-            check_term,
-        ));
+        return do_evolve_one_step_rsp(model, extras);
     }
 
     let dt_prev = model.dt;
@@ -1196,7 +1072,11 @@ pub(crate) fn star_evolve_step_outcome_checked(
     // `prev_mesh_dq` is kept unnormalized: every retry copies it into
     // `dq_old` before `normalize_dqs` (`evolve.f90:2196, 2202`).
     let prev_mesh = (!model.controls.rsp_flag).then(|| {
-        (model.species, model.layout.clone(), model.dq[..model.nz].to_vec())
+        (
+            model.species,
+            model.layout.clone(),
+            model.dq[..model.nz].to_vec(),
+        )
     });
 
     let has_prev_generation = !model.lnd_old.is_empty();
@@ -1287,60 +1167,16 @@ pub(crate) fn star_evolve_step_outcome_checked(
         accreted_material_j: model.controls.mix_wind.accreted_material_j,
     };
 
-    // Clip `dt_next_in` against `max_age*` (`evolve.f90:1899-1915, 550-555`).
-    if model.controls.max_age > 0.0
-        && (pre_step_time_sec + dt_next_in) > model.controls.max_age * SECYER
+    if let Some(reason) =
+        clip_dt_for_new_step(model, pre_step_time_sec, &mut dt_next_in)
     {
-        dt_next_in =
-            (model.controls.max_age * SECYER - pre_step_time_sec).max(0.0);
-    } else if let Some(max_sec) = model
-        .controls
-        .max_age_in_seconds
-        .filter(|&s| s > 0.0 && (pre_step_time_sec + dt_next_in) > s)
-    {
-        dt_next_in = (max_sec - pre_step_time_sec).max(0.0);
-    } else if model.controls.ts_stop.max_age_in_days > 0.0
-        && (pre_step_time_sec + dt_next_in)
-            > model.controls.ts_stop.max_age_in_days * SECDAY
-    {
-        dt_next_in = (model.controls.ts_stop.max_age_in_days * SECDAY
-            - pre_step_time_sec)
-            .max(0.0);
-    }
-    if dt_next_in <= 0.0 {
         let _ = abandon_step(model, pre_remesh_model.take(), saved, dt_prev);
-        let reason = check_max_age_reached_reason(model)
-            .unwrap_or_else(|| String::from("dt_is_zero"));
         return Err(StarError::Terminated {
             model_number: model.model_number,
             reason,
         });
     }
-
     let mut dt_try = dt_next_in;
-    {
-        let ts = &model.controls.ts_stop;
-        let force_min = if ts.force_timestep_min == 0.0 {
-            SECYER * ts.force_timestep_min_years
-        } else {
-            ts.force_timestep_min
-        };
-        if force_min > 0.0 && dt_try < force_min {
-            dt_try = (dt_try * ts.force_timestep_min_factor).min(force_min);
-        }
-        let force_dt = if ts.force_timestep == 0.0 {
-            SECYER * ts.force_timestep_years
-        } else {
-            ts.force_timestep
-        };
-        // `prepare_for_new_step` applies only `force_timestep_min` and
-        // `force_timestep` to `dt_next` (`star/private/evolve.f90:1915-1928`);
-        // `max_years_for_timestep` and `max_timestep` limit `dt_next` in
-        // `pick_next_timestep` and a retry, not here.
-        if force_dt > 0.0 {
-            dt_try = force_dt;
-        }
-    }
 
     // After `prepare_for_new_step` on the first try
     // (`star/private/evolve.f90:386-396`).
@@ -1553,17 +1389,7 @@ pub(crate) fn star_evolve_step_outcome_checked(
                         reason: String::from(reason),
                     });
                 }
-                if model.controls.ts_stop.max_timestep_hi_t_limit > 0.0
-                    && model.controls.max_years_for_timestep
-                        != model.controls.ts_stop.hi_t_max_years_for_timestep
-                    && model.t.iter().copied().fold(0.0_f64, f64::max)
-                        >= model.controls.ts_stop.max_timestep_hi_t_limit
-                {
-                    model.controls.max_years_for_timestep =
-                        model.controls.ts_stop.hi_t_max_years_for_timestep;
-                    model.controls.ts_stop.max_timestep =
-                        SECYER * model.controls.max_years_for_timestep;
-                }
+                apply_max_timestep_hi_t_limit(model);
                 // `star/private/evolve.f90:715`: update persisted end-of-step
                 // burning powers after convergence (`set_power_info`).
                 crate::core_boundaries::set_power_info(model);
@@ -2086,6 +1912,239 @@ struct PreAttemptScalars {
     accreted_material_j: f64,
 }
 
+fn clip_dt_for_new_step(
+    model: &StarModel,
+    pre_step_time_sec: f64,
+    dt_try: &mut f64,
+) -> Option<String> {
+    if model.controls.max_age > 0.0
+        && (pre_step_time_sec + *dt_try) > model.controls.max_age * SECYER
+    {
+        *dt_try =
+            (model.controls.max_age * SECYER - pre_step_time_sec).max(0.0);
+    } else if let Some(max_sec) = model
+        .controls
+        .max_age_in_seconds
+        .filter(|&s| s > 0.0 && (pre_step_time_sec + *dt_try) > s)
+    {
+        *dt_try = (max_sec - pre_step_time_sec).max(0.0);
+    } else if model.controls.ts_stop.max_age_in_days > 0.0
+        && (pre_step_time_sec + *dt_try)
+            > model.controls.ts_stop.max_age_in_days * SECDAY
+    {
+        *dt_try = (model.controls.ts_stop.max_age_in_days * SECDAY
+            - pre_step_time_sec)
+            .max(0.0);
+    }
+    if *dt_try <= 0.0 {
+        return Some(
+            check_max_age_reached_reason(model)
+                .unwrap_or_else(|| String::from("dt_is_zero")),
+        );
+    }
+
+    let ts = &model.controls.ts_stop;
+    let force_min = if ts.force_timestep_min == 0.0 {
+        SECYER * ts.force_timestep_min_years
+    } else {
+        ts.force_timestep_min
+    };
+    if force_min > 0.0 && *dt_try < force_min {
+        *dt_try = (*dt_try * ts.force_timestep_min_factor).min(force_min);
+    }
+    let force_dt = if ts.force_timestep == 0.0 {
+        SECYER * ts.force_timestep_years
+    } else {
+        ts.force_timestep
+    };
+    // `prepare_for_new_step` (`star/private/evolve.f90:1915-1928`)
+    // applies no `max_timestep` limit to `dt_next`.
+    if force_dt > 0.0 {
+        *dt_try = force_dt;
+    }
+    None
+}
+
+fn apply_max_timestep_hi_t_limit(model: &mut StarModel) {
+    if model.controls.ts_stop.max_timestep_hi_t_limit > 0.0
+        && model.controls.max_years_for_timestep
+            != model.controls.ts_stop.hi_t_max_years_for_timestep
+        && model.t.iter().copied().fold(0.0_f64, f64::max)
+            >= model.controls.ts_stop.max_timestep_hi_t_limit
+    {
+        model.controls.max_years_for_timestep =
+            model.controls.ts_stop.hi_t_max_years_for_timestep;
+        model.controls.ts_stop.max_timestep =
+            SECYER * model.controls.max_years_for_timestep;
+    }
+}
+
+/// Runs one nonlinear `RSP` evolutionary step following upstream's
+/// `do_step_part1` -> `prepare_for_new_step` -> `prepare_for_new_try` ->
+/// `do_step_part2` cadence (`star/private/evolve.f90:360-725, 1811-2035`).
+fn do_evolve_one_step_rsp(
+    model: &mut StarModel,
+    extras: &mut dyn StarExtras,
+) -> Result<(EvolveStepReport, Option<String>), StarError> {
+    let mut dt_try = if model.dt_next > 0.0 || model.dt <= 0.0 {
+        model.dt_next
+    } else {
+        model.dt
+    };
+    if dt_try <= 0.0 {
+        let reason = check_max_age_reached_reason(model)
+            .unwrap_or_else(|| String::from("dt_is_zero"));
+        return Err(StarError::Terminated {
+            model_number: model.model_number,
+            reason,
+        });
+    }
+    if dt_try < model.controls.min_timestep_limit {
+        return Err(StarError::Terminated {
+            model_number: model.model_number,
+            reason: String::from("min_timestep_limit"),
+        });
+    }
+    let prev_dt_old = model.dt_old;
+    let prev_mstar_dot_old = if model.controls.use_other_adjust_mdot {
+        model.aux.step_hist.mstar_dot_old
+    } else {
+        model.mstar_dot
+    };
+
+    // `do_step_part1` -> `prepare_for_new_step` (`evolve.f90:376-385, 1882-1897`).
+    model.aux.need_to_setvars = true;
+    crate::hydro_rti::reset_dpdr_drhodr_info(model);
+    model.aux.step_hist.rotational_mdot_boost_old = 0.0;
+    do_step_part1_set_qs_m_and_dm(model);
+    do_step_part1_rotation(model);
+
+    model.aux.okay_to_set_mlt_vc = false;
+    if model.controls.okay_to_remesh {
+        if let Err(e) =
+            set_start_of_step_info(model, StartOfStepCall::BeforeDoMesh)
+        {
+            model.aux.okay_to_set_mlt_vc = true;
+            return Err(e);
+        }
+        let mw = &model.controls.mix_wind;
+        let hold_after_retry = mw.restore_mesh_on_retry
+            && mw.num_steps_to_hold_mesh_after_retry > 0
+            && model.aux.step_hist.model_number_for_last_retry.is_some_and(
+                |m_ret| {
+                    (m_ret as isize) + mw.num_steps_to_hold_mesh_after_retry
+                        > (model.model_number as isize)
+                },
+            );
+        if !hold_after_retry {
+            model.aux.need_to_setvars = true;
+        }
+    }
+    if let Err(e) = set_vars_for_new_step(model) {
+        model.aux.okay_to_set_mlt_vc = true;
+        return Err(e);
+    }
+    crate::report_utils::set_phot_info(model);
+    snapshot_step_old_extras(model);
+    model.aux.mixing.gradt_excess_alpha_old =
+        model.aux.mixing.gradt_excess_alpha;
+    model.aux.mixing.crystal_core_boundary_mass_old =
+        model.aux.crystal_core_boundary_mass;
+    model.save_old_values();
+    model.aux.need_to_setvars = true;
+    model.generations = 2;
+
+    if let Some(reason) =
+        clip_dt_for_new_step(model, model.time_sec, &mut dt_try)
+    {
+        model.aux.okay_to_set_mlt_vc = true;
+        return Err(StarError::Terminated {
+            model_number: model.model_number,
+            reason,
+        });
+    }
+    model.dt = dt_try;
+    model.step_retry_cnt = 0;
+
+    set_step_switches_for_new_step(model);
+    model.aux.step_hist.mstar_dot_old = prev_mstar_dot_old;
+    model.time_old_sec = model.time_sec;
+    model.dt_old = prev_dt_old;
+    snapshot_step_start_extras(model);
+    model.aux.okay_to_set_mlt_vc = true;
+    model.model_number += 1;
+
+    set_start_of_step_info(model, StartOfStepCall::AfterPrepareForNewTry)?;
+    crate::mix_info::set_cz_bdy_mass(model);
+    model.mstar_dot = 0.0;
+    let (e_old, _) = crate::rsp_driver::rsp_total_energy_integrals(model);
+    model.aux.rsp.total_energy_old = e_old;
+    model.aux.step_hist.total_energy_old = e_old;
+    model.aux.rsp.time_old_sec = model.aux.rsp.time_sec;
+
+    // `do_step_part2` (`evolve.f90:580-723`).
+    if model.aux.need_to_setvars {
+        set_vars_for_new_try(model)?;
+    }
+    let (iterations, retries) =
+        crate::rsp_driver::rsp_one_step_with_extras(model, None, extras)?;
+    model.aux.step_hist.last_solver_iterations = iterations;
+    model.total_num_solver_iterations += iterations;
+    model.num_retries += retries;
+    model.time_sec = model.aux.rsp.time_sec;
+    model.star_age = model.aux.rsp.time_sec / SECYER;
+    model.time_old_sec = model.aux.rsp.time_old_sec;
+    model.dt_next = model.aux.rsp.rsp_dt;
+    model.aux.step_hist.dt_next_unclipped = model.dt_next;
+    model.dt_old = model.dt;
+
+    let (etot, mut total_radiation) =
+        crate::rsp_driver::rsp_total_energy_integrals(model);
+    if model.aux.rsp.just_set_velocities {
+        model.aux.rsp.total_energy_old = etot;
+        model.aux.step_hist.total_energy_old = etot;
+        total_radiation = 0.0;
+    }
+    update_rsp_step_energy_conservation(model, model.dt, etot, total_radiation);
+    apply_max_timestep_hi_t_limit(model);
+    crate::core_boundaries::set_power_info(model);
+    // `star/private/evolve.f90:717-723, 2366`.
+    model.aux.step_hist.total_angular_momentum =
+        Some(crate::hydro_rotation::total_angular_momentum(model));
+    crate::evolve_support::do_report_rotation_info(model);
+    crate::evolve_support::do_report_age(model);
+    crate::report_utils::set_phot_info(model);
+    crate::termination::set_phase_of_evolution_checked(
+        model,
+        model.doing_first_model_of_run,
+    )?;
+    model.doing_first_model_of_run = false;
+
+    let check_term = match extras.extras_check_model(model) {
+        ExtrasDirective::Terminate(reason) => Some(reason),
+        ExtrasDirective::Error(msg) => {
+            return Err(StarError::ConvergenceFailure(msg));
+        }
+        _ => None,
+    };
+
+    Ok((
+        EvolveStepReport {
+            model_number: model.model_number,
+            star_age: model.star_age,
+            dt: model.dt,
+            dt_next: model.dt_next,
+            iterations,
+            retries,
+            num_splits: 0,
+            num_merges: 0,
+            varcontrol: 0.0,
+            converged: true,
+        },
+        check_term,
+    ))
+}
+
 /// The per-step switches `do_step_part1` applies on a step's first try,
 /// after `prepare_for_new_step`, while `model_number` is still the previous
 /// model's: `using_velocity_time_centering`, then `MLT_option`
@@ -2386,6 +2445,7 @@ fn finalize_accepted_step(
     model.dt_old = dt_try;
     model.aux.step_hist.mstar_dot_old = model.mstar_dot;
     model.doing_first_model_of_run = false;
+    model.aux.burn_zone_mass_non_rsp_computed = true;
 
     EvolveStepReport {
         model_number: model.model_number,

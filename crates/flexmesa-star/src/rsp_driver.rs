@@ -227,9 +227,9 @@ pub(crate) fn init_rsp_model_from_bundle(
             m.eos_config = bundle.eos_config;
             m.kap_config = bundle.kap_config.clone();
             apply_rsp_job_overrides(&mut m, job);
+            crate::inlist_runner::install_star_aux_hooks(&*extras, &mut m);
             rsp_setup_model(&mut m, false, false)?;
             m.save_old_values();
-            crate::inlist_runner::install_star_aux_hooks(&*extras, &mut m);
             extras.extras_startup(&mut m, false)?;
             return Ok(InitRspOutcome::Model(Box::new(m)));
         }
@@ -266,6 +266,8 @@ pub fn rsp_setup_model(
         model.dt = model.aux.rsp.rsp_dt;
     } else {
         model.aux.rsp.iwork = 0;
+        model.aux.rsp.time_sec = model.time_sec;
+        model.aux.rsp.time_old_sec = model.time_old_sec;
         let mut dt_init = if model.dt_next > 0.0 {
             model.dt_next
         } else {
@@ -336,6 +338,22 @@ pub fn rsp_setup_model(
     calculate_work_integrals(model, &dc, None)?;
     model.controls.tau_factor = model.aux.rsp.rsp_tau_factor;
 
+    // `finish_load_model` (`star/private/read_model.f90:157-175`): run
+    // `set_vars` between `RSP_setup_part1` and `RSP_setup_part2` so EOS/net
+    // quantities (`ye`, `mu`, `eps_nuc`, `eps_nuc_categories`, `grada`, `grav`,
+    // `opacity`, ...) start populated rather than zeroed.
+    if !model.aux.have_mlt_vc {
+        model.aux.okay_to_set_mlt_vc = true;
+    }
+    model.aux.doing_finish_load_model = true;
+    let set_vars_res = crate::hydro_vars::set_vars(model);
+    model.aux.doing_finish_load_model = false;
+    set_vars_res?;
+    if model.controls.rotation_flag {
+        model.aux.step_hist.total_angular_momentum =
+            Some(crate::hydro_rotation::total_angular_momentum(model));
+    }
+
     finish_after_build_model(model);
     copy_results(model, &dc);
     // `call set_Teff(s, ierr)` (`star/private/rsp.f90:317`): with `RSP_flag`,
@@ -376,8 +394,49 @@ pub fn rsp_setup_model(
         model.controls.rsp.psurf =
             peos1 * model.controls.rsp.set_psurf_to_multiple_of_initial_p1;
     }
-    model.aux.total_energy = model.aux.rsp.etot;
-    model.aux.rsp.total_energy_old = model.aux.rsp.etot;
+
+    // Tail of `finish_load_model` (`star/private/read_model.f90:184-203`) and
+    // `model_builder` (`star/private/init.f90:1052-1064`).
+    model.aux.doing_finish_load_model = true;
+    let finish_post = (|| -> Result<(), StarError> {
+        if model.controls.calculate_brunt_b {
+            crate::hydro_brunt_surf::do_brunt_b(model)?;
+        }
+        if model.controls.calculate_brunt_n2 {
+            crate::hydro_brunt_surf::do_brunt_n2(model)?;
+        }
+        crate::evolve_support::do_report_rotation_info(model);
+        crate::evolve_support::do_report_age(model);
+        crate::report_utils::set_phot_info(model);
+        Ok(())
+    })();
+    model.aux.doing_finish_load_model = false;
+    finish_post?;
+
+    if build_flag {
+        if model.controls.max_years_for_timestep > 0.0 {
+            let cap_yr = model.controls.max_years_for_timestep * SECYER;
+            if model.dt_next > 0.0 {
+                model.dt_next = model.dt_next.min(cap_yr);
+            }
+        }
+        let (etot, _) = rsp_total_energy_integrals(model);
+        model.aux.total_energy = etot;
+        model.aux.rsp.total_energy_old = etot;
+        model.aux.step_hist.total_energy_old = etot;
+    } else {
+        model.aux.total_energy = model.aux.rsp.etot;
+        model.aux.rsp.total_energy_old = model.aux.rsp.etot;
+        model.aux.step_hist.total_energy_old = model.aux.rsp.etot;
+    }
+    if !restart_flag {
+        // `star/private/init.f90:921, 1054` (runs after `finish_load_model`
+        // for loaded and built models, skipped on `.photo` restarts at `:912`).
+        crate::termination::set_phase_of_evolution_checked(
+            model,
+            model.doing_first_model_of_run,
+        )?;
+    }
     Ok(())
 }
 
@@ -453,7 +512,6 @@ pub fn rsp_one_step_with_extras(
                     model.cell_xa_mut(k).copy_from_slice(&chem.xa);
                 }
             }
-            crate::hydro_vars::set_hydro_vars(model, false, false)?;
             for k in 0..nz {
                 let yf =
                     model.aux.rsp.y_face_rsp.get(k).copied().unwrap_or(0.0);

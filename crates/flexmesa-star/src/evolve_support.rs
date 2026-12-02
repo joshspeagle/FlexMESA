@@ -544,9 +544,55 @@ pub fn update_step_energy_conservation(model: &mut StarModel, dt: f64) {
     if model.controls.rsp_flag {
         return;
     }
-    let nz = model.nz;
     let (e_int, e_grav, e_kin, e_rot, e_turb, e_end) =
         eval_total_energy_integrals(model);
+    finish_energy_conservation_with_totals(
+        model, dt, e_int, e_grav, e_kin, e_rot, e_turb, e_end, None,
+    );
+}
+
+/// Evaluates `RSP` end-of-step total-energy conservation accounting matching
+/// `okay_energy_conservation` (`star/private/evolve.f90:1137-1373`) using the
+/// integrated energy components and `total_radiation` already populated by
+/// [`crate::rsp_driver::rsp_total_energy_integrals`].
+pub fn update_rsp_step_energy_conservation(
+    model: &mut StarModel,
+    dt: f64,
+    e_end: f64,
+    total_radiation: f64,
+) {
+    let (e_int, e_grav, e_kin, e_turb) = (
+        model.aux.rsp.ethe,
+        model.aux.rsp.egrv,
+        model.aux.rsp.ekin,
+        model.aux.rsp.econ,
+    );
+    finish_energy_conservation_with_totals(
+        model,
+        dt,
+        e_int,
+        e_grav,
+        e_kin,
+        0.0,
+        e_turb,
+        e_end,
+        Some(total_radiation),
+    );
+}
+
+#[allow(clippy::too_many_arguments)]
+fn finish_energy_conservation_with_totals(
+    model: &mut StarModel,
+    dt: f64,
+    e_int: f64,
+    e_grav: f64,
+    e_kin: f64,
+    e_rot: f64,
+    e_turb: f64,
+    e_end: f64,
+    rsp_total_radiation: Option<f64>,
+) {
+    let nz = model.nz;
 
     model.aux.total_energy = e_end;
     model.aux.step_hist.total_internal_energy_end = e_int;
@@ -620,18 +666,22 @@ pub fn update_step_energy_conservation(model: &mut StarModel, dt: f64) {
         dt * dot_dm(&model.eps_nuc)
     };
 
-    // `evolve.f90:1241-1244`
-    let mut neu_sum = 0.0_f64;
-    for k in 0..nz {
-        let neu_start = model
-            .non_nuc_neu_start
-            .get(k)
-            .copied()
-            .unwrap_or(model.non_nuc_neu[k]);
-        neu_sum += (model.non_nuc_neu[k] + neu_start) * model.dm[k];
-    }
-    let total_non_nuc_neu_cooling = dt * 0.5 * neu_sum;
-    let total_irradiation_heating = dt * dot_dm(&model.aux.irradiation_heat);
+    // `evolve.f90:1237-1245`
+    let (total_non_nuc_neu_cooling, total_irradiation_heating) =
+        if model.controls.rsp_flag {
+            (0.0, 0.0)
+        } else {
+            let mut neu_sum = 0.0_f64;
+            for k in 0..nz {
+                let neu_start = model
+                    .non_nuc_neu_start
+                    .get(k)
+                    .copied()
+                    .unwrap_or(model.non_nuc_neu[k]);
+                neu_sum += (model.non_nuc_neu[k] + neu_start) * model.dm[k];
+            }
+            (dt * 0.5 * neu_sum, dt * dot_dm(&model.aux.irradiation_heat))
+        };
 
     // `evolve.f90:1247-1269`
     let total_wd_sedimentation_heating = if model.controls.do_element_diffusion
@@ -663,17 +713,27 @@ pub fn update_step_energy_conservation(model: &mut StarModel, dt: f64) {
             0.0
         };
 
-    // `evolve.f90:1271-1288`
+    // `evolve.f90:1271-1288`: when `RSP_flag` is true, `do_struct_burn_mix`
+    // returns via `do_rsp_step` (`struct_burn_mix.f90:53-62`) without calling
+    // `eval1_work` (`hydro_energy.f90:177, 644, 769, 872`), so `evolve.f90:62`
+    // keeps `work_outward_at_surface = 0.0` and `work_inward_at_center = 0.0`.
     let phase2_total_energy_from_mdot = dt * dot_dm(&model.eps_mdot);
     let total_extra_heating = dt * dot_dm(&model.aux.extra_heat);
-    let (work_surf, work_center) =
-        crate::hydro_energy::eval_surface_and_center_work(model);
+    let (work_surf, work_center) = if model.controls.rsp_flag {
+        (0.0, 0.0)
+    } else {
+        crate::hydro_energy::eval_surface_and_center_work(model)
+    };
     let phase2_work = dt * (work_surf - work_center);
 
-    let l_theta = crate::hydro_energy::eval_l_theta(model, 0);
-    let l_start_0 = model.lum_start.first().copied().unwrap_or(model.lum[0]);
-    let l_surf = l_theta * model.lum[0] + (1.0 - l_theta) * l_start_0;
-    let total_radiation = dt * (l_surf - model.l_center);
+    // `evolve.f90:1278-1288`
+    let total_radiation = rsp_total_radiation.unwrap_or_else(|| {
+        let l_theta = crate::hydro_energy::eval_l_theta(model, 0);
+        let l_start_0 =
+            model.lum_start.first().copied().unwrap_or(model.lum[0]);
+        let l_surf = l_theta * model.lum[0] + (1.0 - l_theta) * l_start_0;
+        dt * (l_surf - model.l_center)
+    });
 
     // `evolve.f90:1310-1336` (exact upstream term order, without algebraic
     // cancellation of Phase 1 / Phase 2 operator-split terms).

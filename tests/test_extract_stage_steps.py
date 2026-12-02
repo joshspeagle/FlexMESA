@@ -170,16 +170,15 @@ def test_extract_rejects_binary_photo_model_that_misses_history(
 
 def test_committed_binary_rows_match_reference_history_final_model() -> None:
     """Every binary row ends at its reference history's last model."""
+    from flexmesa.testing import _case_verdict
+
     cases = json.loads(TABLE.read_text(encoding="utf-8"))["cases"]
     binaries = sorted(k for k in cases if k.startswith("binary/"))
     assert len(binaries) == 8
     for label in binaries:
-        ref = REPO.joinpath(
-            "benchmarks",
-            "history_harness",
-            "reference_histories",
-            f"{label}.data",
-        )
+        suite, case = label.split("/", 1)
+        ref = _case_verdict.resolve_full_reference_history_path(suite, case)
+        assert ref is not None, label
         tbl = history_compare.load_history_file(ref)
         last = round(float(tbl.columns["model_number"][-1]))
         assert cases[label]["stage_steps"] == [last], label

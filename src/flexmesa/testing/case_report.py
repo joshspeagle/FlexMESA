@@ -18,6 +18,7 @@ from flexmesa.testing import (
     _case_verdict,
     artifact_compare,
     case_manifest,
+    full_history_compare,
     harness_runner,
     history_compare,
     photo_restart,
@@ -119,6 +120,11 @@ def summarize_records(
         1 for r in records if r.executed and r.controls_ignored and r.steps > 0
     )
     n_pass_26 = sum(1 for r in records if r.verdict == "pass")
+    n_tol_pass_26 = sum(1 for r in records if r.is_tolerance_pass)
+    n_unmeasured_26 = sum(
+        1 for r in records if r.verdict == "unmeasured (pre-strict)"
+    )
+    n_bit_ident_26 = sum(1 for r in records if r.bit_identical is True)
     n_interim_within = sum(
         1 for r in records if r.verdict == "interim reference (within tol)"
     )
@@ -150,6 +156,9 @@ def summarize_records(
         "reaching_upstream_termination": n_term_ok,
         "diagnostic_reaching_upstream_termination": n_diag_term_ok,
         "passing_mesa_26_4_1": n_pass_26,
+        "tolerance_passing_mesa_26_4_1": n_tol_pass_26,
+        "unmeasured_pre_strict": n_unmeasured_26,
+        "bit_identical_mesa_26_4_1": n_bit_ident_26,
         "interim_within_tolerance": n_interim_within,
         "declared_known_gaps": n_declared_gaps_total,
         "undeclared_failures": undeclared_failures,
@@ -215,6 +224,16 @@ def record_to_dict(rec: harness_runner.CaseHarnessRecord) -> dict[str, Any]:
         ),
         "error_message": rec.error_message,
     }
+    if rec.mesa_total_steps is not None:
+        out["mesa_total_steps"] = rec.mesa_total_steps
+    if rec.mesa_total_retries is not None:
+        out["mesa_total_retries"] = rec.mesa_total_retries
+    if rec.bit_identical is not None:
+        out["bit_identical"] = rec.bit_identical
+    if rec.full_comparison is not None:
+        out["full_history_comparison"] = (
+            full_history_compare.comparison_to_dict(rec.full_comparison)
+        )
     if rec.executed and rec.wall_time_sec > 0.0:
         # Absent from a normalized baseline, whose wall time is zeroed, so the
         # committed baseline stays deterministic.
@@ -294,6 +313,71 @@ def default_baseline_json_path() -> pathlib.Path:
     )
 
 
+def _sanitize_header_diffs(
+    diffs: tuple[Any, ...],
+) -> tuple[Any, ...]:
+    cleaned: list[Any] = []
+    for hd in diffs:
+        clean_ref = (
+            _case_verdict._sanitize_error_message(hd.ref_value)
+            if isinstance(hd.ref_value, str)
+            else hd.ref_value
+        )
+        clean_run = (
+            _case_verdict._sanitize_error_message(hd.run_value)
+            if isinstance(hd.run_value, str)
+            else hd.run_value
+        )
+        cleaned.append(
+            dataclasses.replace(hd, ref_value=clean_ref, run_value=clean_run)
+        )
+    return tuple(cleaned)
+
+
+def _sanitize_full_comparison(
+    fc: full_history_compare.FullHistoryComparison,
+) -> full_history_compare.FullHistoryComparison:
+    """Strip host-specific paths from a full comparison before serialization."""
+    clean_parts = tuple(
+        dataclasses.replace(
+            p,
+            ref_path=p.part if p.ref_path is not None else None,
+            run_path=p.part if p.run_path is not None else None,
+            header_diffs=_sanitize_header_diffs(getattr(p, "header_diffs", ())),
+            error=_case_verdict._sanitize_error_message(p.error),
+        )
+        for p in fc.parts
+    )
+    clean_diff = fc.first_diff
+    if clean_diff is not None:
+        clean_ref = (
+            _case_verdict._sanitize_error_message(clean_diff.ref_value)
+            if isinstance(clean_diff.ref_value, str)
+            else clean_diff.ref_value
+        )
+        clean_run = (
+            _case_verdict._sanitize_error_message(clean_diff.run_value)
+            if isinstance(clean_diff.run_value, str)
+            else clean_diff.run_value
+        )
+        clean_diff = dataclasses.replace(
+            clean_diff, ref_value=clean_ref, run_value=clean_run
+        )
+    clean_extra = tuple(
+        _case_verdict._sanitize_error_message(x)
+        for x in getattr(fc, "extra_run_files", ())
+    )
+    clean_hdrs = _sanitize_header_diffs(getattr(fc, "header_diffs", ()))
+    return dataclasses.replace(
+        fc,
+        first_diff=clean_diff,
+        parts=clean_parts,
+        extra_run_files=clean_extra,
+        header_diffs=clean_hdrs,
+        error=_case_verdict._sanitize_error_message(fc.error),
+    )
+
+
 def build_deterministic_baseline_payload(
     manifest: case_manifest.HarnessManifest,
     records: list[harness_runner.CaseHarnessRecord],
@@ -317,7 +401,15 @@ def build_deterministic_baseline_payload(
     """
     normalized = [
         dataclasses.replace(
-            r, wall_time_sec=0.0, peak_rss_gb=0.0, max_rss_gb=None
+            r,
+            wall_time_sec=0.0,
+            peak_rss_gb=0.0,
+            max_rss_gb=None,
+            full_comparison=(
+                _sanitize_full_comparison(r.full_comparison)
+                if r.full_comparison is not None
+                else None
+            ),
         )
         for r in records
     ]
@@ -356,6 +448,72 @@ def _fmt_abs_sci(val: float | None) -> str:
 
 def _fmt_stage_list(stages: tuple[int, ...]) -> str:
     return "[" + ", ".join(str(n) for n in stages) + "]"
+
+
+def format_trace_summary_line(
+    *,
+    suite: str,
+    case: str,
+    status: str,
+    termination_code: str,
+    steps: int,
+    retries: int,
+    wall_time_sec: float,
+    peak_rss_gb: float,
+    history_path: pathlib.Path | None,
+    mesa_total_steps: int | None = None,
+    mesa_total_retries: int | None = None,
+) -> str:
+    """Format the single-line summary printed by ``flexmesa trace``.
+
+    When MESA's total across all executed stages is known, prints
+    ``steps=<run>/<mesa_total_steps>`` and
+    ``retries=<run>/<mesa_total_retries>`` rather than comparing total
+    FlexMESA steps against MESA's final stage.
+    """
+    hist_str = str(history_path) if history_path else "none"
+    steps_txt = (
+        f"{steps}/{mesa_total_steps}"
+        if mesa_total_steps is not None
+        else str(steps)
+    )
+    retries_txt = (
+        f"{retries}/{mesa_total_retries}"
+        if mesa_total_retries is not None
+        else str(retries)
+    )
+    return (
+        f"suite={suite} case={case} status={status} "
+        f"term={termination_code or 'none'} steps={steps_txt} "
+        f"retries={retries_txt} wall_s={wall_time_sec:.2f} "
+        f"peak_rss_gb={peak_rss_gb:.2f} history={hist_str}"
+    )
+
+
+def format_harness_progress_line(
+    done_count: int,
+    total_count: int,
+    rec: harness_runner.CaseHarnessRecord,
+) -> str:
+    """Format one ``[harness] [i/N]`` progress summary line."""
+    steps_txt = (
+        f"{rec.steps}/{rec.mesa_total_steps}"
+        if rec.mesa_total_steps is not None
+        else str(rec.steps)
+    )
+    retries_txt = (
+        f"{rec.retries}/{rec.mesa_total_retries}"
+        if rec.mesa_total_retries is not None
+        else str(rec.retries)
+    )
+    return (
+        f"[harness] [{done_count}/{total_count}] "
+        f"{rec.suite}/{rec.case}: verdict={rec.verdict} "
+        f"mode={rec.run_mode} "
+        f"term={rec.observed_termination or 'none'} "
+        f"steps={steps_txt} retries={retries_txt} "
+        f"wall={rec.wall_time_sec:.1f}s"
+    )
 
 
 def _fmt_steps_pair(rec: harness_runner.CaseHarnessRecord) -> str:
@@ -985,6 +1143,131 @@ def _render_time_budget_section(
     return lines
 
 
+def _fmt_bit_identical(rec: harness_runner.CaseHarnessRecord) -> str:
+    if rec.bit_identical is True:
+        return "yes"
+    if rec.bit_identical is False:
+        return "no"
+    if rec.executed and rec.reference_status in (
+        "mesa_26_4_1",
+        "mesa_26_4_1_artifact",
+    ):
+        return "unmeasured"
+    return "-"
+
+
+def _fmt_first_diff(rec: harness_runner.CaseHarnessRecord) -> str:
+    diff = rec.first_diff
+    if diff is None:
+        if (
+            rec.reference_status == "mesa_26_4_1_artifact"
+            and rec.artifact_comparison is not None
+            and not rec.artifact_comparison.byte_identical
+        ):
+            if rec.artifact_comparison.first_failure is not None:
+                return f"`{rec.artifact_comparison.first_failure.label}`"
+            return "bytes differ"
+        return "-"
+    if diff.model_number is not None:
+        loc = f"m{diff.model_number}"
+    elif diff.kind == "header_mismatch":
+        loc = "header"
+    elif diff.row_index >= 0:
+        loc = f"row {diff.row_index}"
+    else:
+        loc = ""
+    col = diff.column or diff.kind
+    multi = (
+        rec.full_comparison is not None and len(rec.full_comparison.parts) > 1
+    )
+    prefix = f"{diff.part}: " if multi else ""
+    detail = f"{loc} {col}".strip()
+    return f"`{prefix}{detail}`"
+
+
+def _sorted_full_diff_cols(
+    fc: full_history_compare.FullHistoryComparison,
+) -> list[str]:
+    def _sort_key(col: str) -> tuple[int, float, float, str]:
+        rel_v = fc.max_rel_diff_per_col.get(col)
+        abs_v = fc.max_abs_diff_per_col.get(col, 0.0)
+        rel_bad = rel_v is None or not math.isfinite(rel_v)
+        abs_bad = not math.isfinite(abs_v)
+        return (
+            0 if rel_bad else 1,
+            -(abs_v if not abs_bad else 0.0),
+            -(rel_v if rel_v is not None and not rel_bad else 0.0),
+            col,
+        )
+
+    return sorted(fc.differing_columns, key=_sort_key)
+
+
+def _fmt_col_diff_brief(
+    fc: full_history_compare.FullHistoryComparison, col: str
+) -> str:
+    rel_v = fc.max_rel_diff_per_col.get(col)
+    abs_v = fc.max_abs_diff_per_col.get(col)
+    if rel_v is not None:
+        return f"rel {_fmt_abs_sci(rel_v)}"
+    return f"abs {_fmt_abs_sci(abs_v)}"
+
+
+def _fmt_full_max_diff(rec: harness_runner.CaseHarnessRecord) -> str:
+    fc = rec.full_comparison
+    if fc is None:
+        return "-"
+    if fc.bit_identical:
+        return "0"
+    cols = _sorted_full_diff_cols(fc)
+    if not cols:
+        return fc.first_diff.kind if fc.first_diff is not None else "-"
+    top = cols[0]
+    brief = _fmt_col_diff_brief(fc, top)
+    if len(cols) > 1:
+        return f"`{top}`: {brief} (+{len(cols) - 1} more)"
+    return f"`{top}`: {brief}"
+
+
+def _render_full_history_diff_section(
+    records: list[harness_runner.CaseHarnessRecord],
+) -> list[str]:
+    """Render first-diff and per-column max diffs for non-identical cases."""
+    rows = [
+        r
+        for r in records
+        if r.full_comparison is not None
+        and (r.full_comparison.differing_columns or r.first_diff is not None)
+    ]
+    if not rows:
+        return []
+    lines = [
+        "",
+        "## Full-History First Divergence and Per-Column Max Diffs",
+        "",
+        "| Suite | Case | Verdict | First Diff | Cols Identical | "
+        "Per-Column Max Diffs (rel / abs / ulp) |",
+        "| :--- | :--- | :--- | :--- | ---: | :--- |",
+    ]
+    for r in rows:
+        fc = r.full_comparison
+        assert fc is not None
+        col_parts: list[str] = []
+        for col in _sorted_full_diff_cols(fc):
+            rel_s = _fmt_abs_sci(fc.max_rel_diff_per_col.get(col))
+            abs_s = _fmt_abs_sci(fc.max_abs_diff_per_col.get(col))
+            ulp_v = fc.max_ulp_diff_per_col.get(col)
+            ulp_s = str(ulp_v) if ulp_v is not None else "n/a"
+            col_parts.append(f"`{col}` (rel={rel_s}, abs={abs_s}, ulp={ulp_s})")
+        cols_cell = "; ".join(col_parts) if col_parts else "-"
+        lines.append(
+            f"| `{r.suite}` | `{r.case}` | {r.verdict} | "
+            f"{_fmt_first_diff(r)} | {fc.identical_cols}/{fc.total_ref_cols} | "
+            f"{cols_cell} |"
+        )
+    return lines
+
+
 def render_case_table_markdown(
     manifest: case_manifest.HarnessManifest,
     records: list[harness_runner.CaseHarnessRecord],
@@ -1069,8 +1352,23 @@ def render_case_table_markdown(
             f"{head['diagnostic_reaching_upstream_termination']} |"
         ),
         (
-            "| Acceptance passes against MESA `26.4.1` (`pass`) | "
+            "| Acceptance passes against MESA `26.4.1` "
+            "(`pass`, bit-identical) | "
             f"{head['passing_mesa_26_4_1']} |"
+        ),
+        (
+            "| Tolerance passes against MESA `26.4.1` (`tolerance pass (#NNN)`,"
+            " not bit-identical) | "
+            f"{head.get('tolerance_passing_mesa_26_4_1', 0)} |"
+        ),
+        (
+            "| Unmeasured legacy rows awaiting full-history check "
+            "(`unmeasured (pre-strict)`) | "
+            f"{head.get('unmeasured_pre_strict', 0)} |"
+        ),
+        (
+            "| Bit-identical full-history cases measured | "
+            f"{head.get('bit_identical_mesa_26_4_1', 0)} |"
         ),
         (
             "| Interim `0b2e6bb` comparisons within manifest tolerance | "
@@ -1124,15 +1422,25 @@ def render_case_table_markdown(
         "set size (`GB` in `10^6`-KiB units; `-` in normalized deterministic "
         "baselines or unexecuted cases). `num_zones Track Diff` reports the "
         "maximum along-track relative and absolute zone-count deviation "
-        "`rel% (abs)` against MESA `26.4.1` (`#153`, `DECISIONS #44`).",
+        "`rel% (abs)` against MESA `26.4.1` (`#153`, `DECISIONS #44`). "
+        "Full-history comparisons (`DECISIONS #103`) cover single-part `LOGS`, "
+        "multi-directory `LOGS_*` (`star/1M_pre_ms_to_wd`, `star/ccsn_IIp`), "
+        "binary `LOGS1`/`LOGS2`/`binary_history.data`, per-stage `stage_logs/` "
+        "captured by the harness on the 12 multi-part `star` cases sharing "
+        "`LOGS`, and all 22 full 53-column `tracks/` of the 5 `astero` search "
+        "cases; optional setup stages skipped by `MESA_SKIP_OPTIONAL=t` (43 "
+        "cases), interleaved multi-star `LOGS/history.data` "
+        "(`star/twin_studies`), and the zero-step artifact case "
+        "(`star/rsp_check_2nd_crossing`) are outside `stage_logs/`.",
         "",
         "| Suite | Case | Reference Status | Required Termination | "
         "Run Mode | Observed Term | Steps (MESA) | Retries (MESA) | "
         "Iters (MESA) | Peak RSS | num_zones Track Diff | Final Coord Diff | "
-        "Max Track Diff | First Div Step | Declared Gap | Verdict |"
+        "Max Track Diff | First Div Step | Bit-Identical | "
+        "First Diff (Model / Col) | Full Max Diff | Declared Gap | Verdict |"
         + (" Figure |" if include_figures else ""),
         "| :--- | :--- | :--- | :--- | :--- | :--- | ---: | ---: | ---: | "
-        "---: | ---: | ---: | :--- | ---: | :--- | :--- |"
+        "---: | ---: | ---: | :--- | ---: | :---: | :--- | :--- | :--- | :--- |"
         + (" :--- |" if include_figures else ""),
     ]
 
@@ -1159,7 +1467,9 @@ def render_case_table_markdown(
             f"{_fmt_iters_pair(rec)} | {_fmt_peak_rss(rec)} | "
             f"{_fmt_num_zones_diff(rec)} | "
             f"{_fmt_final_age_diff(rec)} | {_fmt_max_dev(rec)} | "
-            f"{first_div} | {gap_str} | {rec.verdict} |"
+            f"{first_div} | {_fmt_bit_identical(rec)} | "
+            f"{_fmt_first_diff(rec)} | {_fmt_full_max_diff(rec)} | "
+            f"{gap_str} | {rec.verdict} |"
             f"{fig_cell}"
         )
 
@@ -1171,6 +1481,7 @@ def render_case_table_markdown(
     lines.extend(_render_stage_counter_section(records))
     lines.extend(_render_photo_restart_section(records))
     lines.extend(_render_time_budget_section(records))
+    lines.extend(_render_full_history_diff_section(records))
     lines.append("")
     return "\n".join(lines)
 
@@ -1351,6 +1662,25 @@ def records_from_stored_rows(
             else None
         )
         raw_art = stored.get("artifact_comparison")
+        raw_full = stored.get("full_history_comparison")
+        full_comp = (
+            full_history_compare.comparison_from_dict(raw_full)
+            if isinstance(raw_full, dict)
+            else None
+        )
+        has_strict_artifact = (
+            entry.reference_status == "mesa_26_4_1_artifact"
+            and isinstance(raw_art, dict)
+            and isinstance(raw_art.get("byte_identical"), bool)
+        )
+        preserve_legacy = (
+            "unmeasured (pre-strict)"
+            if full_comp is None
+            and "bit_identical" not in stored
+            and not has_strict_artifact
+            and stored.get("verdict") in ("pass", "unmeasured (pre-strict)")
+            else None
+        )
         raw_ccomps = stored.get("component_comparisons")
         ccomps = (
             {
@@ -1379,7 +1709,25 @@ def records_from_stored_rows(
                 if isinstance(raw_art, dict)
                 else None
             ),
+            precomputed_full_comparison=full_comp,
+            preserve_legacy_verdict=preserve_legacy,
         )
+        raw_tot_steps = stored.get("mesa_total_steps")
+        raw_tot_retries = stored.get("mesa_total_retries")
+        if raw_tot_steps is not None or raw_tot_retries is not None:
+            rec = dataclasses.replace(
+                rec,
+                mesa_total_steps=(
+                    int(raw_tot_steps)
+                    if raw_tot_steps is not None
+                    else rec.mesa_total_steps
+                ),
+                mesa_total_retries=(
+                    int(raw_tot_retries)
+                    if raw_tot_retries is not None
+                    else rec.mesa_total_retries
+                ),
+            )
         raw_photo = stored.get("photo_restart")
         if isinstance(raw_photo, dict):
             rec = dataclasses.replace(

@@ -28,7 +28,12 @@ from flexmesa.testing import (
 matplotlib.use("Agg")
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
-REF_DIR = REPO_ROOT / "benchmarks" / "history_harness" / "reference_histories"
+
+
+def _full_ref(suite: str, case: str) -> pathlib.Path:
+    path = harness_runner.resolve_full_reference_history_path(suite, case)
+    assert path is not None, f"missing full reference for {suite}/{case}"
+    return path
 
 
 class _PgstarRenderer(Protocol):
@@ -187,22 +192,21 @@ def test_resolve_case_entry_supports_qualified_and_unqualified() -> None:
 
 
 @pytest.mark.parametrize(
-    ("suite", "case", "rel_ref", "check_inverted_x"),
+    ("suite", "case", "check_inverted_x"),
     [
-        ("star", "1.3M_ms_high_Z", "star/1.3M_ms_high_Z.data", True),
-        ("binary", "evolve_both_stars", "binary/evolve_both_stars.data", False),
-        ("astero", "example_astero", "astero/example_astero.data", True),
+        ("star", "1.3M_ms_high_Z", True),
+        ("binary", "evolve_both_stars", False),
+        ("astero", "example_astero", True),
     ],
 )
 def test_plot_case_comparison_suite_layouts(
     tmp_path: pathlib.Path,
     suite: str,
     case: str,
-    rel_ref: str,
     check_inverted_x: bool,
 ) -> None:
     """Comparison figures overplot MESA 26.4.1 histories and residuals."""
-    ref_path = REF_DIR / rel_ref
+    ref_path = _full_ref(suite, case)
     out_png = tmp_path / f"{suite}_cmp.png"
     fig, axes = plotting.plot_case_comparison(
         case,
@@ -316,7 +320,7 @@ def test_plot_case_comparison_handles_single_row_nonmonotonic_and_missing(
     tmp_path: pathlib.Path,
 ) -> None:
     """Handle single-row/non-monotonic runs gracefully and fail on missing."""
-    star_ref = REF_DIR / "star" / "1.3M_ms_high_Z.data"
+    star_ref = _full_ref("star", "1.3M_ms_high_Z")
     raw_lines = star_ref.read_text(encoding="utf-8").splitlines()
     one_row_hist = tmp_path / "one_row.data"
     one_row_hist.write_text("\n".join(raw_lines[:7]) + "\n", encoding="utf-8")
@@ -494,7 +498,7 @@ def test_flexmesa_plot_cli_explicit_dir_auto_trace_and_fast_fail(
     """CLI handles stored logs, profile, auto-run, and fast reference checks."""
     logs_dir = tmp_path / "run_out" / "LOGS"
     logs_dir.mkdir(parents=True)
-    star_ref = REF_DIR / "star" / "1.3M_ms_high_Z.data"
+    star_ref = _full_ref("star", "1.3M_ms_high_Z")
     (logs_dir / "history.data").write_text(
         star_ref.read_text(encoding="utf-8"), encoding="utf-8"
     )
@@ -535,8 +539,7 @@ def test_flexmesa_plot_cli_explicit_dir_auto_trace_and_fast_fail(
     real = case_manifest.default_manifest_path().read_text(encoding="utf-8")
     with_ref = (
         'reference_status = "mesa_26_4_1"\n'
-        'reference_path = "benchmarks/history_harness/reference_histories/'
-        'star/1.4M_ms_op_mono.data"\n'
+        'reference_path = "runs/star/1.4M_ms_op_mono/LOGS/history.data"\n'
     )
     assert real.count(with_ref) == 1
     noref_manifest = tmp_path / "case_manifest.toml"
@@ -593,7 +596,7 @@ def test_case_report_optional_figure_links() -> None:
         retries=0,
         wall_time_sec=0.1,
         peak_rss_gb=0.1,
-        history_path=REF_DIR / "star" / "1.3M_ms_high_Z.data",
+        history_path=_full_ref("star", "1.3M_ms_high_Z"),
     )
     rec = harness_runner.evaluate_case_record(
         entry, gaps, outcome, root_dir=REPO_ROOT
@@ -652,7 +655,7 @@ def test_harness_run_figures_dir_renders_and_survives_zero_row_history(
         logs = out_dir / "LOGS"
         logs.mkdir(parents=True, exist_ok=True)
         hist = logs / "history.data"
-        star_ref = REF_DIR / "star" / "1.3M_ms_high_Z.data"
+        star_ref = _full_ref("star", "1.3M_ms_high_Z")
         header_only = star_ref.read_text(encoding="utf-8").splitlines()[:6]
         hist.write_text("\n".join(header_only) + "\n", encoding="utf-8")
         return harness_runner.TraceRunOutcome(
@@ -761,7 +764,7 @@ def test_comparison_title_never_reports_a_diagnostic_or_smoke_run_as_pass(
     # DECISIONS #26: a run that ignored unsupported controls, or ran under a
     # step cap, is labelled as such even when its history is inside tolerance.
     entry = compare.resolve_case_entry("star/1.3M_ms_high_Z")
-    ref_path = REF_DIR / "star" / "1.3M_ms_high_Z.data"
+    ref_path = _full_ref("star", "1.3M_ms_high_Z")
 
     def _title(**kwargs: Any) -> str:
         fig, _ = plotting.plot_case_comparison(

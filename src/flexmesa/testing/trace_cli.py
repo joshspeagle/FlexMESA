@@ -412,12 +412,33 @@ def trace_main(argv: list[str] | None = None) -> int:
         timeout_sec=ns.timeout_sec,
         max_rss_gb=max_rss_gb,
     )
-    hist_str = str(outcome.history_path) if outcome.history_path else "none"
+    mesa_total_steps: int | None = None
+    mesa_total_retries: int | None = None
+    if (
+        entry is not None
+        and ns.max_steps is None
+        and _case_verdict.has_history_reference(entry)
+    ):
+        try:
+            mesa_total_steps, mesa_total_retries = (
+                _case_verdict.extract_reference_total_counts(entry)
+            )
+        except (FileNotFoundError, OSError, ValueError):
+            pass
     print(
-        f"suite={outcome.suite} case={outcome.case} status={outcome.status} "
-        f"term={outcome.termination_code or 'none'} steps={outcome.steps} "
-        f"retries={outcome.retries} wall_s={outcome.wall_time_sec:.2f} "
-        f"peak_rss_gb={outcome.peak_rss_gb:.2f} history={hist_str}"
+        case_report.format_trace_summary_line(
+            suite=outcome.suite,
+            case=outcome.case,
+            status=outcome.status,
+            termination_code=outcome.termination_code,
+            steps=outcome.steps,
+            retries=outcome.retries,
+            wall_time_sec=outcome.wall_time_sec,
+            peak_rss_gb=outcome.peak_rss_gb,
+            history_path=outcome.history_path,
+            mesa_total_steps=mesa_total_steps,
+            mesa_total_retries=mesa_total_retries,
+        )
     )
     if outcome.error_message and outcome.status != "ok":
         print(f"error: {outcome.error_message}", file=sys.stderr)
@@ -1280,6 +1301,7 @@ def _execute_one_entry(
         case_dir,
         out_dir,
         max_steps=max_steps,
+        respect_intervals=True,
         numerics_mode=numerics_mode,
         allow_unsupported_controls=allow_unsupported_controls,
         extras_factory=eff_extras_factory,
@@ -1300,6 +1322,7 @@ def _execute_one_entry(
         artifact_comparison=_compare_run_artifact(
             entry, outcome, [case_dir, out_dir], base_dir
         ),
+        respect_intervals=True,
     )
 
 
@@ -1466,11 +1489,9 @@ def _run_selected_entries(
         if rec.executed:
             _append_progress(work_root, rec)
         print(
-            f"[harness] [{len(done)}/{len(selected)}] "
-            f"{rec.suite}/{rec.case}: verdict={rec.verdict} "
-            f"mode={rec.run_mode} "
-            f"term={rec.observed_termination or 'none'} "
-            f"steps={rec.steps} wall={rec.wall_time_sec:.1f}s",
+            case_report.format_harness_progress_line(
+                len(done), len(selected), rec
+            ),
             flush=True,
         )
 

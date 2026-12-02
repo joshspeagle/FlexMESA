@@ -520,7 +520,7 @@ def test_map_history_multipart_v4_stage_logs_and_astero_tracks(
         p.part for p in comp.parts
     ]
 
-    # Asymmetric stage_logs fails cleanly (exit 2).
+    # Asymmetric stage_logs fails cleanly as error (exit 1).
     ref_only_sl = tmp_path / "ref_only_sl"
     _write_mesa_log(
         ref_only_sl / "LOGS" / "history.data",
@@ -541,7 +541,7 @@ def test_map_history_multipart_v4_stage_logs_and_astero_tracks(
     asym_comp = fhc.compare_case_runs(
         ref_only_sl, run_no_sl, suite="star", case="asym"
     )
-    assert asym_comp.status == "diverged"
+    assert asym_comp.status == "error"
     assert asym_comp.first_diff is not None
     assert asym_comp.first_diff.kind == "asymmetric_stage_logs"
 

@@ -23,7 +23,13 @@ import pathlib
 import sys
 from typing import Protocol, cast
 
-from flexmesa.testing import history_compare
+import pytest
+
+from flexmesa.testing import (
+    _case_verdict,
+    full_history_compare,
+    history_compare,
+)
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 
@@ -442,3 +448,157 @@ def test_renderer_cli_check_exit_codes(tmp_path: pathlib.Path) -> None:
         assert mod.main(["--repo-root", str(tmp_path), "--check"]) == 0
         out.write_text("stale\n", encoding="utf-8")
         assert mod.main(["--repo-root", str(tmp_path), "--check"]) == 1
+
+
+def test_known_gaps_renderer_separates_tolerance_pass_from_pass(
+    tmp_path: pathlib.Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Renderers separate `tolerance pass` from acceptance `pass`."""
+    _write_minimal_coverage_tree(tmp_path)
+    monkeypatch.setattr(_case_verdict, "_mesa_stage_steps", lambda _key: (10,))
+    gaps_mod = cast(
+        _KnownGapsRenderer,
+        _load_renderer_module(
+            "scripts/docs/render_known_gaps_page.py",
+            "render_known_gaps_page",
+        ),
+    )
+    comp = history_compare.HistoryComparison(
+        independent_var="star_age",
+        ref_rows=10,
+        run_rows=10,
+        overlap_min=0.0,
+        overlap_max=10.0,
+        final_diffs={"log_L": 0.0},
+        within_final_tolerances=True,
+        failed_final_columns=(),
+        track_deviations=(
+            history_compare.TrackDeviation(
+                column="log_L",
+                max_abs_diff=0.0,
+                median_abs_diff=0.0,
+                x_at_max=5.0,
+                tolerance=0.005,
+                within_tolerance=True,
+            ),
+        ),
+        within_track_tolerances=True,
+        failed_track_columns=(),
+        first_diverging_step=None,
+        first_diverging_x=None,
+        ref_span=10.0,
+    )
+    fc_pass = full_history_compare.FullHistoryComparison(
+        suite="star",
+        case="c_pass",
+        status="bit_identical",
+        bit_identical=True,
+        byte_identical=True,
+        judged_part="LOGS/history.data",
+        identical_rows=10,
+        total_ref_rows=10,
+        total_run_rows=10,
+        compared_rows=10,
+        identical_cols=2,
+        total_ref_cols=2,
+        total_run_cols=2,
+        columns_only_in_ref=(),
+        columns_only_in_run=(),
+        first_diff=None,
+        max_abs_diff_per_col={},
+        max_rel_diff_per_col={},
+        max_ulp_diff_per_col={},
+        differing_columns=(),
+        parts=(),
+    )
+    fc_tol = full_history_compare.FullHistoryComparison(
+        suite="star",
+        case="c_tol",
+        status="diverged",
+        bit_identical=False,
+        byte_identical=False,
+        judged_part="LOGS/history.data",
+        identical_rows=9,
+        total_ref_rows=10,
+        total_run_rows=10,
+        compared_rows=10,
+        identical_cols=1,
+        total_ref_cols=2,
+        total_run_cols=2,
+        columns_only_in_ref=(),
+        columns_only_in_run=(),
+        first_diff=full_history_compare.FirstDiff(
+            part="LOGS/history.data",
+            kind="value",
+            model_number=5,
+            row_index=4,
+            run_row_index=4,
+            column="extra_col",
+            ref_value=1.0,
+            run_value=1.1,
+            abs_diff=0.1,
+            rel_diff=0.1,
+            ulp_diff=100,
+        ),
+        max_abs_diff_per_col={"extra_col": 0.1},
+        max_rel_diff_per_col={"extra_col": 0.1},
+        max_ulp_diff_per_col={"extra_col": 100},
+        differing_columns=("extra_col",),
+        parts=(),
+    )
+    _write_minimal_harness_tree(
+        tmp_path,
+        cases_toml=(
+            '[[cases]]\nsuite = "star"\ncase = "c_tol"\n'
+            'reference_status = "mesa_26_4_1"\n'
+            'reference_path = "runs/star/c_tol/LOGS/history.data"\n'
+            "uses_library_extras = false\n"
+            'required_termination = "max_model_number"\n\n'
+            '[[cases]]\nsuite = "star"\ncase = "c_pass"\n'
+            'reference_status = "mesa_26_4_1"\n'
+            'reference_path = "runs/star/c_pass/LOGS/history.data"\n'
+            "uses_library_extras = false\n"
+            'required_termination = "max_model_number"\n'
+        ),
+        gaps_toml=(
+            '[[gaps]]\nsuite = "star"\ncase = "c_tol"\nissue = "#152"\n'
+            'reason = "extra column differs"\n'
+        ),
+        baseline_cases=[
+            {
+                "suite": "star",
+                "case": "c_tol",
+                "executed": True,
+                "run_status": "ok",
+                "observed_termination": "max_model_number",
+                "steps": 10,
+                "retries": 0,
+                "stage_steps": [10],
+                "bit_identical": False,
+                "full_history_comparison": (
+                    full_history_compare.comparison_to_dict(fc_tol)
+                ),
+                "comparison": history_compare.comparison_to_dict(comp),
+            },
+            {
+                "suite": "star",
+                "case": "c_pass",
+                "executed": True,
+                "run_status": "ok",
+                "observed_termination": "max_model_number",
+                "steps": 10,
+                "retries": 0,
+                "stage_steps": [10],
+                "bit_identical": True,
+                "full_history_comparison": (
+                    full_history_compare.comparison_to_dict(fc_pass)
+                ),
+                "comparison": history_compare.comparison_to_dict(comp),
+            },
+        ],
+    )
+    md = gaps_mod.render_known_gaps_markdown(tmp_path)
+    assert "| `star` | 2 | 2 | 0 | 2 | 0 | 2 | 1 | 1 | 1 |" in md
+    assert "| `star` | `c_tol` | [#152]" in md
+    assert "## Known-Gaps Registry (1 Cases)" in md

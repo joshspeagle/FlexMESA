@@ -21,6 +21,7 @@ from flexmesa.testing import (
     _case_verdict,
     case_manifest,
     case_report,
+    full_history_compare,
     harness_runner,
     history_compare,
     known_gaps_gate,
@@ -391,9 +392,16 @@ MESA_TRACK_COUNTS = {
 
 def test_manifest_track_references_resolve_from_the_bundle() -> None:
     """Every search case's track directory holds MESA 26.4.1 tracks 1..N."""
-    sentinel = fetch.resolve_mesa_astero_tracks_dir() / "PROVENANCE.json"
+    sentinel = (
+        fetch.resolve_mesa_histories_dir()
+        / "runs"
+        / "astero"
+        / "example_astero"
+        / "tracks"
+        / "track_0001.data"
+    )
     if not known_gaps_gate.require_upstream_file(
-        sentinel, label="mesa-astero-tracks-v1 bundle"
+        sentinel, label="mesa-histories-v4 bundle"
     ):
         return
     entries = {
@@ -403,6 +411,7 @@ def test_manifest_track_references_resolve_from_the_bundle() -> None:
     }
     assert sorted(entries) == sorted(MESA_TRACK_COUNTS)
     for case, entry in entries.items():
+        assert entry.track_reference_dir == f"runs/astero/{case}/tracks"
         paths = _case_verdict.resolve_track_reference_paths(
             entry.track_reference_dir
         )
@@ -411,3 +420,95 @@ def test_manifest_track_references_resolve_from_the_bundle() -> None:
             tbl = history_compare.load_history_file(path)
             assert tbl.mesa_version_number == "r26.4.1", path.name
             assert entry.independent_var in tbl.columns
+            assert "chi2" in tbl.columns
+            # Upstream astero tracks duplicate delta_nu; full_history_compare
+            # preserves all 53 columns (delta_nu and delta_nu#2).
+            ftbl = full_history_compare.load_full_history_file(path)
+            assert len(ftbl.column_names) >= 53, path.name
+
+
+def test_v4_runs_astero_tracks_compare_full_53_col_layout(
+    tmp_path: pathlib.Path,
+) -> None:
+    """Full ``runs/astero/<case>/tracks`` references compare with full kind."""
+    n_tracks = 2
+    ref_case_dir = tmp_path / "runs" / "astero" / "demo_search"
+    for track in range(1, n_tracks + 1):
+        _write_track(ref_case_dir / "tracks" / f"track_{track:04d}.data", track)
+    _write_track(ref_case_dir / "LOGS" / "history.data", n_tracks)
+
+    spec = case_manifest.CaseManifestEntry(
+        suite="astero",
+        case="demo_search",
+        reference_status="mesa_26_4_1",
+        reference_path="runs/astero/demo_search/LOGS/history.data",
+        required_termination="xtra1",
+        independent_var="star_age",
+        final_tolerances={"log_Teff": 0.005, "log_L": 0.01},
+        track_tolerances={"log_Teff": 0.005, "log_L": 0.01},
+        track_reference_dir="runs/astero/demo_search/tracks",
+    )
+
+    out_ok = tmp_path / "run_ok" / "outputs"
+    ok_tracks = tuple(
+        _write_track(out_ok / f"sample_{t:04d}_history.data", t)
+        for t in range(1, n_tracks + 1)
+    )
+    _write_track(tmp_path / "run_ok" / "LOGS" / "history.data", n_tracks)
+    rec_ok = _evaluate(
+        tmp_path,
+        dataclasses.replace(
+            _outcome(tmp_path, ok_tracks),
+            case="demo_search",
+            history_path=tmp_path / "run_ok" / "LOGS" / "history.data",
+        ),
+        spec=spec,
+    )
+    assert rec_ok.verdict == "pass"
+    assert rec_ok.bit_identical is True
+    assert rec_ok.full_comparison is not None
+    assert all(p.reference_kind == "full" for p in rec_ok.full_comparison.parts)
+
+    out_tol = tmp_path / "run_tol" / "outputs"
+    tol_tracks = (
+        _write_track(out_tol / "sample_0001_history.data", 1),
+        _write_track(
+            out_tol / "sample_0002_history.data", 2, teff_kick=(3, 1.0e-5)
+        ),
+    )
+    _write_track(
+        tmp_path / "run_tol" / "LOGS" / "history.data", 2, teff_kick=(3, 1.0e-5)
+    )
+    gap = {
+        ("astero", "demo_search"): case_manifest.KnownGapSpec(
+            suite="astero",
+            case="demo_search",
+            issue="#162",
+            reason="track 2 log_Teff differs",
+        )
+    }
+    rec_tol = harness_runner.evaluate_case_record(
+        spec,
+        gap,
+        dataclasses.replace(
+            _outcome(tmp_path, tol_tracks),
+            case="demo_search",
+            history_path=tmp_path / "run_tol" / "LOGS" / "history.data",
+        ),
+        root_dir=tmp_path,
+    )
+    assert rec_tol.verdict == "tolerance pass (#162)"
+    assert rec_tol.bit_identical is False
+
+    rec_fail = harness_runner.evaluate_case_record(
+        spec,
+        {},
+        dataclasses.replace(
+            _outcome(tmp_path, tol_tracks),
+            case="demo_search",
+            history_path=tmp_path / "run_tol" / "LOGS" / "history.data",
+        ),
+        root_dir=tmp_path,
+    )
+    assert rec_fail.verdict == "fail (not bit-identical)"
+    assert rec_fail.is_undeclared_failure is True

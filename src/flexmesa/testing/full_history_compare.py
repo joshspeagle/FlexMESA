@@ -2172,7 +2172,7 @@ def compare_case_runs(
                 "full",
                 "asymmetric_stage_logs",
                 "stage_logs directory exists on only one side",
-                status="diverged",
+                status="error",
             )
         )
 

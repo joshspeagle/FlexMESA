@@ -153,7 +153,7 @@ print(
 
 ## 4. Saved-Output `PGSTAR`, Kippenhahn, `PGBINARY` & `Grid` Panels (`flexmesa plot`)
 
-Every file-based diagnostic and comparison builder in `flexmesa.plotting` reads strictly from saved ASCII outputs (`history.data`, `binary_history.data`, `profileN.data`, bundled MESA `26.4.1` `data/star_data/plot_info/*.data` guide curves, and stored MESA `26.4.1` references in `benchmarks/history_harness/reference_histories/`) without recomputing physics inside plotting code (`#173`). Whenever a reference file is supplied, the figure title or subtitle records the reference provenance alongside the candidate run.
+Every file-based diagnostic and comparison builder in `flexmesa.plotting` reads strictly from saved ASCII outputs (`history.data`, `binary_history.data`, `profileN.data`, bundled MESA `26.4.1` `data/star_data/plot_info/*.data` guide curves, and stored MESA `26.4.1` full references resolved from the fetched `mesa_histories` `runs/` bundle) without recomputing physics inside plotting code (`#173`). Whenever a reference file is supplied, the figure title or subtitle records the reference provenance alongside the candidate run.
 
 - **Kippenhahn & RTI Evolution Diagrams (`plotting.plot_history_kippenhahn`, `plotting.plot_profile_kippenhahn`, `plotting.plot_rti_history`)**: Renders convective, overshoot, semiconvective, thermohaline, rotational, Rayleigh-Taylor, and leftover-convective mixing zones, signed nuclear burning and neutrino cooling regions, core mass boundaries (`he_core_mass` through `fe_core_mass`), and optional right-axis luminosities across `mass`, `q`, or `radius` versus `model_number` or `star_age` (including `log_xaxis` and `time_from_present`), plus dedicated Rayleigh-Taylor Instability (`rti`) tracks from `rti_type_*`, `mix_type_* == 6`, or profile `mixing_type`/`alpha_RTI`.
 - **Radial `pgstar` Profile & Nucleosynthesis Panels (`plotting.pgstar_panels`, `plotting.pgstar_summary`, `plotting.pgstar_extra`, `plotting.pgstar_nucleosyn`)**: Ports `TRho_Profile` (`plotting.plot_trho_profile`), 22-category nuclear reaction `Power` (`plotting.plot_power_profile`), ranked multi-isotope `Abundance` (`plotting.plot_abundance_profile`), log-diffusivity `Mixing` with all seven rotational diffusion curves (`D_ST`, `D_visc`, `D_DSI`, `D_SH`, `D_SSI`, `D_ES`, `D_GSF`; `plotting.plot_mixing_profile`), magnetic and rotational `Dynamo` (`plotting.plot_dynamo_profile`), `Network` chart of nuclides (`plotting.plot_network_chart`), stable-isotope `Production` factors (`plotting.plot_production_profile`), normalized `Summary_Profile` (`plotting.plot_summary_profile`), `Summary_Burn` (`plotting.plot_summary_burn_profile`), and dual-axis `Profile_Panels<N>` (`plotting.plot_profile_custom_panels`).
@@ -184,11 +184,15 @@ In Python, call the corresponding builders directly to inspect or customize `(fi
 ```python
 import matplotlib.pyplot as plt
 from flexmesa import plotting
-from flexmesa.testing import case_manifest
+from flexmesa.testing import harness_runner
 
-ref_root = case_manifest.repo_root() / "benchmarks" / "history_harness" / "reference_histories"
-ref_star = ref_root / "star" / "1.3M_ms_high_Z.data"
-ref_bin = ref_root / "binary" / "evolve_both_stars.data"
+ref_star = harness_runner.resolve_full_reference_history_path(
+    "star", "1.3M_ms_high_Z"
+)
+ref_bin = harness_runner.resolve_full_reference_history_path(
+    "binary", "evolve_both_stars"
+)
+assert ref_star is not None and ref_bin is not None
 
 fig_cmp, axes_cmp = plotting.plot_case_comparison(
     "1.3M_ms_high_Z",
@@ -236,16 +240,12 @@ import pathlib
 import shutil
 import tempfile
 from flexmesa import plotting
-from flexmesa.testing import case_manifest
+from flexmesa.testing import harness_runner
 
-ref_star = (
-    case_manifest.repo_root()
-    / "benchmarks"
-    / "history_harness"
-    / "reference_histories"
-    / "star"
-    / "1.3M_ms_high_Z.data"
+ref_star = harness_runner.resolve_full_reference_history_path(
+    "star", "1.3M_ms_high_Z"
 )
+assert ref_star is not None
 
 with tempfile.TemporaryDirectory() as tmp:
     logs_dir = pathlib.Path(tmp) / "LOGS"

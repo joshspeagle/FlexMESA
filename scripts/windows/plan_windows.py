@@ -528,6 +528,20 @@ def _inlist_has_relax(kv: dict[str, Any]) -> bool:
     return any("relax" in k and v is True for k, v in kv.items())
 
 
+def _resolve_star_reference_history(
+    case: str, ref_hist_dir: pathlib.Path
+) -> pathlib.Path:
+    cand = ref_hist_dir / f"{case}.data"
+    if ref_hist_dir != DEFAULT_REF_HIST_DIR:
+        return cand
+    from flexmesa.testing import _case_verdict
+
+    full = _case_verdict.resolve_full_reference_history_path("star", case)
+    if full is not None and full.is_file():
+        return full
+    return cand
+
+
 def plan_case_stages(
     case: str,
     stage_steps: list[int],
@@ -553,7 +567,9 @@ def plan_case_stages(
     if case_dir is not None and case_dir.is_dir():
         rn_stages, skipped_copies = _parse_rn_stages(case_dir)
 
-    hist_bounds = _history_first_last_model(ref_hist_dir / f"{case}.data")
+    hist_bounds = _history_first_last_model(
+        _resolve_star_reference_history(case, ref_hist_dir)
+    )
     out: list[StagePlanInput] = []
     saved_models: dict[str, int] = {}
 

@@ -4,16 +4,24 @@
 from __future__ import annotations
 
 import dataclasses
+import json
 import pathlib
 import re
 
+import pytest
+
 from flexmesa.data import fetch
 from flexmesa.testing import (
+    _case_verdict,
     _dashboard_collect,
     _dashboard_coverage,
     _dashboard_render,
     _port_parsers,
+    case_manifest,
+    case_report,
     dashboard,
+    harness_runner,
+    history_compare,
     port_manifest,
 )
 
@@ -490,3 +498,184 @@ def test_coverage_parsers_aggregate_crate_and_subpackage_totals() -> None:
         "flexmesa",
         "flexmesa.eos",
     ]
+
+
+def test_dashboard_separates_pass_and_tolerance_pass_and_surfaces_first_diff(
+    tmp_path: pathlib.Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Dashboard summary and renderers split pass vs tolerance pass."""
+    from flexmesa.testing import _dashboard_readme, full_history_compare
+
+    monkeypatch.setattr(_case_verdict, "_mesa_stage_steps", lambda _key: (2,))
+
+    hh_dir = tmp_path / "benchmarks" / "history_harness"
+    hh_dir.mkdir(parents=True)
+    (hh_dir / "figures").mkdir()
+    (hh_dir / "case_manifest.toml").write_text(
+        '[metadata]\nmesa_release = "26.4.1"\nzenodo_record = "19722306"\n\n'
+        "[defaults.star.final_tolerances]\nlog_L = 0.01\n"
+        "[defaults.star.track_tolerances]\nlog_L = 0.01\n\n"
+        '[[cases]]\nsuite = "star"\ncase = "c_pass"\n'
+        'reference_status = "mesa_26_4_1"\n'
+        'reference_path = "runs/star/c_pass/LOGS/history.data"\n'
+        'required_termination = "max_age"\n\n'
+        '[[cases]]\nsuite = "star"\ncase = "c_tol"\n'
+        'reference_status = "mesa_26_4_1"\n'
+        'reference_path = "runs/star/c_tol/LOGS/history.data"\n'
+        'required_termination = "max_age"\n\n'
+        '[[cases]]\nsuite = "star"\ncase = "c_fail"\n'
+        'reference_status = "mesa_26_4_1"\n'
+        'reference_path = "runs/star/c_fail/LOGS/history.data"\n'
+        'required_termination = "max_age"\n',
+        encoding="utf-8",
+    )
+    (hh_dir / "known_gaps.toml").write_text(
+        '[[gaps]]\nsuite = "star"\ncase = "c_tol"\nissue = "#152"\n'
+        'reason = "extra_col differs"\n',
+        encoding="utf-8",
+    )
+    manifest = case_manifest.load_case_manifest(hh_dir / "case_manifest.toml")
+    gaps = case_manifest.load_known_gaps(hh_dir / "known_gaps.toml")
+    comp_ok = history_compare.HistoryComparison(
+        independent_var="star_age",
+        ref_rows=2,
+        run_rows=2,
+        overlap_min=0.0,
+        overlap_max=1.0,
+        final_diffs={"log_L": 0.0},
+        within_final_tolerances=True,
+        failed_final_columns=(),
+        track_deviations=(
+            history_compare.TrackDeviation(
+                column="log_L",
+                max_abs_diff=0.0,
+                median_abs_diff=0.0,
+                x_at_max=1.0,
+                tolerance=0.01,
+                within_tolerance=True,
+            ),
+        ),
+        within_track_tolerances=True,
+        failed_track_columns=(),
+        first_diverging_step=None,
+        first_diverging_x=None,
+        ref_span=1.0,
+    )
+    fc_pass = full_history_compare.FullHistoryComparison(
+        suite="star",
+        case="c_pass",
+        status="bit_identical",
+        bit_identical=True,
+        byte_identical=True,
+        judged_part="LOGS/history.data",
+        identical_rows=2,
+        total_ref_rows=2,
+        total_run_rows=2,
+        compared_rows=2,
+        identical_cols=2,
+        total_ref_cols=2,
+        total_run_cols=2,
+        columns_only_in_ref=(),
+        columns_only_in_run=(),
+        first_diff=None,
+        max_abs_diff_per_col={"extra_col": 0.0},
+        max_rel_diff_per_col={"extra_col": 0.0},
+        max_ulp_diff_per_col={"extra_col": 0},
+        differing_columns=(),
+        parts=(),
+    )
+    fc_diff = full_history_compare.FullHistoryComparison(
+        suite="star",
+        case="c_tol",
+        status="diverged",
+        bit_identical=False,
+        byte_identical=False,
+        judged_part="LOGS/history.data",
+        identical_rows=1,
+        total_ref_rows=2,
+        total_run_rows=2,
+        compared_rows=2,
+        identical_cols=1,
+        total_ref_cols=2,
+        total_run_cols=2,
+        columns_only_in_ref=(),
+        columns_only_in_run=(),
+        first_diff=full_history_compare.FirstDiff(
+            part="LOGS/history.data",
+            kind="value",
+            model_number=2,
+            row_index=1,
+            run_row_index=1,
+            column="extra_col",
+            ref_value=2.0,
+            run_value=2.000001,
+            abs_diff=1.0e-6,
+            rel_diff=5.0e-7,
+            ulp_diff=4503599627,
+        ),
+        max_abs_diff_per_col={"extra_col": 1.0e-6},
+        max_rel_diff_per_col={"extra_col": 5.0e-7},
+        max_ulp_diff_per_col={"extra_col": 4503599627},
+        differing_columns=("extra_col",),
+        parts=(),
+    )
+    recs = [
+        harness_runner.evaluate_case_record(
+            manifest.cases[i],
+            gaps,
+            harness_runner.TraceRunOutcome(
+                suite="star",
+                case=manifest.cases[i].case,
+                status="ok",
+                termination_code="max_age",
+                steps=2,
+                retries=0,
+                wall_time_sec=0.1,
+                peak_rss_gb=0.1,
+                history_path=None,
+                stage_steps=(2,),
+            ),
+            precomputed_comparison=comp_ok,
+            precomputed_full_comparison=(
+                fc_pass
+                if i == 0
+                else dataclasses.replace(fc_diff, case=manifest.cases[i].case)
+            ),
+        )
+        for i in range(3)
+    ]
+    payload = case_report.build_deterministic_baseline_payload(
+        manifest, recs, gaps
+    )
+    (hh_dir / "baseline_run_26_4_1.json").write_text(
+        json.dumps(payload), encoding="utf-8"
+    )
+
+    hh = _dashboard_collect.collect_harness_summary(tmp_path)
+    st = hh["by_suite"]["star"]
+    assert st["passing"] == 1
+    assert st["tolerance_pass"] == 1
+    assert st["bit_identical"] == 1
+    assert st["declared_gaps"] == 1
+    assert st["undeclared_failures"] == 1
+    assert len(hh["full_history_diffs"]) == 2
+    assert hh["full_history_diffs"][0]["first_diff"]["column"] == "extra_col"
+    assert hh["full_history_diffs"][0]["first_diff"]["model_number"] == 2
+
+    real_data = dashboard.build_dashboard_data(
+        REPO_ROOT, fetch.resolve_mesa_test_inputs_dir()
+    )
+    real_data["harness"] = hh
+    idx_md = _dashboard_render.render_docs_index_summary(real_data)
+    assert "**1 / 3** end-to-end" in idx_md
+    assert "`1` tolerance pass" in idx_md
+    readme_lines = _dashboard_readme.render_readme_dashboard(
+        real_data, _dashboard_render.summarize_headline(real_data)
+    )
+    readme_text = "\n".join(readme_lines)
+    assert "(1 tolerance pass, 0 unmeasured pre-strict)" in readme_text
+    assert "| `star` | 3 | 3 | 3 | 1 | 1 | 0 | 1 |" in readme_text
+    docs_page = _dashboard_render.render_docs_page(real_data)
+    assert "`m2 extra_col`" in docs_page
+    assert "`extra_col` (5.000e-07)" in docs_page

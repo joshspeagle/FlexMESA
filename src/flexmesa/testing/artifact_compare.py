@@ -157,6 +157,8 @@ class ArtifactComparison:
         first_failure: First field out of tolerance, in comparison order.
         largest: Field with the largest ``excess`` (``None`` when empty).
         stdout_checked: Whether per-model standard-output lines were compared.
+        byte_identical: Whether the artifact file bytes (and any declared
+            stdout model blocks) match the reference verbatim.
         message: One-line description for the case table.
     """
 
@@ -166,6 +168,7 @@ class ArtifactComparison:
     first_failure: FieldDiff | None = None
     largest: FieldDiff | None = None
     stdout_checked: bool = False
+    byte_identical: bool = False
     message: str = ""
 
     @property
@@ -462,6 +465,36 @@ def _stdout_fields(
     return diffs, notes
 
 
+def _stdout_blocks_identical(reference_stdout: str, run_stdout: str) -> bool:
+    """Compare extracted 3-line scan blocks byte-for-byte without stripping.
+
+    ``run_stdout`` captures the full worker terminal output (which may contain
+    solver banners before or after the scan loop), whereas ``reference_stdout``
+    stores only the extracted ``call star_do1_rsp_build`` 3-line blocks.
+    """
+    if run_stdout == reference_stdout:
+        return True
+    ref_lines = reference_stdout.splitlines(keepends=True)
+    lines = run_stdout.splitlines(keepends=True)
+    run_lines: list[str] = []
+    i = 0
+    while i < len(lines):
+        if _STDOUT_MODEL_RE.search(lines[i]) is None:
+            i += 1
+            continue
+        if i + 1 < len(lines) and "failed in" in lines[i + 1]:
+            return False
+        if i + 2 >= len(lines) or "P(days)" not in lines[i + 1]:
+            return False
+        run_lines.extend((lines[i], lines[i + 1], lines[i + 2]))
+        i += 3
+    return run_lines == ref_lines
+
+
+def _diffs_nonzero(diffs: list[FieldDiff]) -> bool:
+    return any(d.run != d.reference for d in diffs)
+
+
 def compare_artifact(
     spec: ArtifactSpec,
     reference_text: str,
@@ -469,6 +502,8 @@ def compare_artifact(
     *,
     reference_stdout: str | None = None,
     run_stdout: str | None = None,
+    reference_bytes: bytes | None = None,
+    run_bytes: bytes | None = None,
 ) -> ArtifactComparison:
     """Compare a run's artifact with the committed `MESA` reference.
 
@@ -482,6 +517,10 @@ def compare_artifact(
             declares a stdout reference and the run's output is ``None``,
             the comparison is ``missing`` rather than a check of the data
             file alone (``#925``).
+        reference_bytes: Optional raw reference file bytes for strict
+            byte-equality checks.
+        run_bytes: Optional raw run artifact file bytes for strict
+            byte-equality checks.
 
     Returns:
         The :class:`ArtifactComparison`.
@@ -507,6 +546,7 @@ def compare_artifact(
         )
     diffs, notes = _strip_fields(ref, run, spec.tolerances)
     stdout_checked = False
+    stdout_exact = True
     if reference_stdout is not None and run_stdout is not None:
         try:
             s_diffs, s_notes = _stdout_fields(
@@ -519,17 +559,27 @@ def compare_artifact(
         diffs += s_diffs
         notes += s_notes
         stdout_checked = True
+        stdout_exact = _stdout_blocks_identical(reference_stdout, run_stdout)
+    file_byte_eq = (
+        run_bytes == reference_bytes
+        if reference_bytes is not None and run_bytes is not None
+        else run_text == reference_text
+    )
+    byte_identical = file_byte_eq and stdout_exact and not _diffs_nonzero(diffs)
     bad = [d for d in diffs if d.out_of_tolerance]
     first = bad[0] if bad else None
     largest = max(diffs, key=lambda d: d.excess, default=None)
     if not bad and not notes:
+        suffix = "byte-identical" if byte_identical else "not byte-identical"
         return ArtifactComparison(
             "ok",
             n_fields=len(diffs),
             largest=largest,
             stdout_checked=stdout_checked,
+            byte_identical=byte_identical,
             message=(
-                f"artifact {spec.file}: {len(diffs)} fields within tolerance"
+                f"artifact {spec.file}: {len(diffs)} fields within tolerance "
+                f"({suffix})"
             ),
         )
     parts = list(notes)
@@ -546,6 +596,7 @@ def compare_artifact(
         first_failure=first,
         largest=largest,
         stdout_checked=stdout_checked,
+        byte_identical=False,
         message=f"artifact {spec.file}: " + "; ".join(parts),
     )
 
@@ -571,17 +622,21 @@ def compare_files(
     Raises:
         FileNotFoundError: If a committed reference file is absent.
     """
-    reference_text = (root_dir / spec.reference).read_text(encoding="utf-8")
+    ref_path = root_dir / spec.reference
+    reference_bytes = ref_path.read_bytes()
+    reference_text = reference_bytes.decode("utf-8")
     ref_stdout = (
         (root_dir / spec.stdout_reference).read_text(encoding="utf-8")
         if spec.stdout_reference
         else None
     )
     run_text: str | None = None
+    run_bytes: bytes | None = None
     for d in run_dirs:
         cand = d / spec.file
         if cand.is_file():
-            run_text = cand.read_text(encoding="utf-8")
+            run_bytes = cand.read_bytes()
+            run_text = run_bytes.decode("utf-8")
             break
     return compare_artifact(
         spec,
@@ -589,6 +644,8 @@ def compare_files(
         run_text,
         reference_stdout=ref_stdout,
         run_stdout=run_stdout,
+        reference_bytes=reference_bytes,
+        run_bytes=run_bytes,
     )
 
 
@@ -625,6 +682,7 @@ def comparison_to_dict(c: ArtifactComparison) -> dict[str, Any]:
         "first_failure": _field_to_dict(c.first_failure),
         "largest": _field_to_dict(c.largest),
         "stdout_checked": c.stdout_checked,
+        "byte_identical": c.byte_identical,
         "message": c.message,
     }
 
@@ -638,5 +696,6 @@ def comparison_from_dict(d: dict[str, Any]) -> ArtifactComparison:
         first_failure=_field_from_dict(d.get("first_failure")),
         largest=_field_from_dict(d.get("largest")),
         stdout_checked=bool(d.get("stdout_checked", False)),
+        byte_identical=bool(d.get("byte_identical", False)),
         message=str(d.get("message", "")),
     )

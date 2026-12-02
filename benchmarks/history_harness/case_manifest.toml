@@ -9,11 +9,12 @@
 # Final tolerances on log quantities and masses are absolute differences;
 # `rel_<x>` is the relative difference in the independent variable.
 #
-# `track_reference_dir` (astero search cases only, #430) is a directory of the
-# mesa-astero-tracks-v1 data bundle holding one MESA history per search
-# track, `track_0001.data` ... `track_NNNN.data`. MESA
-# rewrites LOGS/history.data for every track, so `reference_path` is the last
-# track's history; FlexMESA's track i is compared with MESA's track i instead.
+# `track_reference_dir` (astero search cases only, #430) is the
+# `runs/astero/<case>/tracks` directory in the `mesa-histories-v4` data bundle
+# holding one full 53-column MESA history per search track, `track_0001.data`
+# ... `track_NNNN.data`. MESA rewrites LOGS/history.data for every track, so
+# `reference_path` is the last track's history; FlexMESA's track i is compared
+# with MESA's track i instead.
 #
 # `data_bundles` names the on-demand bundles of src/flexmesa/data/bundles.toml
 # a case reads; `flexmesa harness run --list-bundles` prints those of the
@@ -83,7 +84,7 @@ rel_num_zones = 0.02
 suite = "star"
 case = "1.3M_ms_high_Z"
 reference_status = "mesa_26_4_1"
-reference_path = "benchmarks/history_harness/reference_histories/star/1.3M_ms_high_Z.data"
+reference_path = "runs/star/1.3M_ms_high_Z/LOGS/history.data"
 required_termination = "log_L_upper_limit"
 pr_ci = true
 
@@ -95,7 +96,7 @@ case = "1.4M_ms_op_mono"
 # $MESA_OP_MONO_MASTER_GRID, Zenodo 6858178). The reference is MESA 26.4.1's
 # run with that data (mesa-histories-v3).
 reference_status = "mesa_26_4_1"
-reference_path = "benchmarks/history_harness/reference_histories/star/1.4M_ms_op_mono.data"
+reference_path = "runs/star/1.4M_ms_op_mono/LOGS/history.data"
 required_termination = "max_model_number"
 # The OP4STARS data (the extras check for a06.140) and the Mombarg master
 # grid; reading the grid peaks near 7.4 GB resident, above the campaign's
@@ -107,175 +108,175 @@ max_rss_gb = 12.0
 suite = "star"
 case = "1.5M_with_diffusion"
 reference_status = "mesa_26_4_1"
-reference_path = "benchmarks/history_harness/reference_histories/star/1.5M_with_diffusion.data"
+reference_path = "runs/star/1.5M_with_diffusion/LOGS/history.data"
 required_termination = "xa_central_lower_limit"
 
 [[cases]]
 suite = "star"
 case = "12M_pre_ms_to_core_collapse"
 reference_status = "mesa_26_4_1"
-reference_path = "thinned/star/12M_pre_ms_to_core_collapse.data"
+reference_path = "runs/star/12M_pre_ms_to_core_collapse/LOGS/history.data"
 required_termination = "fe_core_infall_limit"
 
 [[cases]]
 suite = "star"
 case = "15M_dynamo"
 reference_status = "mesa_26_4_1"
-reference_path = "benchmarks/history_harness/reference_histories/star/15M_dynamo.data"
+reference_path = "runs/star/15M_dynamo/LOGS/history.data"
 required_termination = "xa_central_lower_limit"
 
 [[cases]]
 suite = "star"
 case = "16M_conv_premix"
 reference_status = "mesa_26_4_1"
-reference_path = "benchmarks/history_harness/reference_histories/star/16M_conv_premix.data"
+reference_path = "runs/star/16M_conv_premix/LOGS/history.data"
 required_termination = "xa_central_lower_limit"
 
 [[cases]]
 suite = "star"
 case = "16M_predictive_mix"
 reference_status = "mesa_26_4_1"
-reference_path = "benchmarks/history_harness/reference_histories/star/16M_predictive_mix.data"
+reference_path = "runs/star/16M_predictive_mix/LOGS/history.data"
 required_termination = "xa_central_lower_limit"
 
 [[cases]]
 suite = "star"
 case = "1M_pre_ms_to_wd"
 reference_status = "mesa_26_4_1"
-reference_path = "benchmarks/history_harness/reference_histories/star/1M_pre_ms_to_wd.data"
+reference_path = "runs/star/1M_pre_ms_to_wd/LOGS_to_wd/history.data"
 required_termination = "log_L_lower_limit"
 
 [[cases]]
 suite = "star"
 case = "1M_thermohaline"
 reference_status = "mesa_26_4_1"
-reference_path = "thinned/star/1M_thermohaline.data"
+reference_path = "runs/star/1M_thermohaline/LOGS/history.data"
 required_termination = "he_core_mass_limit"
 
 [[cases]]
 suite = "star"
 case = "20M_pre_ms_to_core_collapse"
 reference_status = "mesa_26_4_1"
-reference_path = "thinned/star/20M_pre_ms_to_core_collapse.data"
+reference_path = "runs/star/20M_pre_ms_to_core_collapse/LOGS/history.data"
 required_termination = "fe_core_infall_limit"
 
 [[cases]]
 suite = "star"
 case = "20M_z2m2_high_rotation"
 reference_status = "mesa_26_4_1"
-reference_path = "thinned/star/20M_z2m2_high_rotation.data"
+reference_path = "runs/star/20M_z2m2_high_rotation/LOGS/history.data"
 required_termination = "xa_central_lower_limit"
 
 [[cases]]
 suite = "star"
 case = "5M_cepheid_blue_loop"
 reference_status = "mesa_26_4_1"
-reference_path = "benchmarks/history_harness/reference_histories/star/5M_cepheid_blue_loop.data"
+reference_path = "runs/star/5M_cepheid_blue_loop/LOGS/history.data"
 required_termination = "extras_check_model"
 
 [[cases]]
 suite = "star"
 case = "7M_prems_to_AGB"
 reference_status = "mesa_26_4_1"
-reference_path = "benchmarks/history_harness/reference_histories/star/7M_prems_to_AGB.data"
+reference_path = "runs/star/7M_prems_to_AGB/LOGS/history.data"
 required_termination = "log_L_upper_limit"
 
 [[cases]]
 suite = "star"
 case = "R_CrB_star"
 reference_status = "mesa_26_4_1"
-reference_path = "benchmarks/history_harness/reference_histories/star/R_CrB_star.data"
+reference_path = "runs/star/R_CrB_star/LOGS_R_CrB_star/history.data"
 required_termination = "Teff_lower_limit"
 
 [[cases]]
 suite = "star"
 case = "T_tau_gradr"
 reference_status = "mesa_26_4_1"
-reference_path = "benchmarks/history_harness/reference_histories/star/T_tau_gradr.data"
+reference_path = "runs/star/T_tau_gradr/LOGS/history.data"
 required_termination = "max_model_number"
 
 [[cases]]
 suite = "star"
 case = "accreted_material_j"
 reference_status = "mesa_26_4_1"
-reference_path = "benchmarks/history_harness/reference_histories/star/accreted_material_j.data"
+reference_path = "runs/star/accreted_material_j/LOGS/history.data"
 required_termination = "star_mass_max_limit"
 
 [[cases]]
 suite = "star"
 case = "adjust_net"
 reference_status = "mesa_26_4_1"
-reference_path = "benchmarks/history_harness/reference_histories/star/adjust_net.data"
+reference_path = "runs/star/adjust_net/LOGS/history.data"
 required_termination = "max_age"
 
 [[cases]]
 suite = "star"
 case = "c13_pocket"
 reference_status = "mesa_26_4_1"
-reference_path = "benchmarks/history_harness/reference_histories/star/c13_pocket.data"
+reference_path = "runs/star/c13_pocket/LOGS_c13_pocket/history.data"
 required_termination = "one thermal pulse cycle complete"
 
 [[cases]]
 suite = "star"
 case = "carbon_kh"
 reference_status = "mesa_26_4_1"
-reference_path = "benchmarks/history_harness/reference_histories/star/carbon_kh.data"
+reference_path = "runs/star/carbon_kh/LOGS/history.data"
 required_termination = "log_center_density_upper_limit"
 
 [[cases]]
 suite = "star"
 case = "cburn_inward"
 reference_status = "mesa_26_4_1"
-reference_path = "thinned/star/cburn_inward.data"
+reference_path = "runs/star/cburn_inward/LOGS/history.data"
 required_termination = "extras_finish_step"
 
 [[cases]]
 suite = "star"
 case = "ccsn_IIp"
 reference_status = "mesa_26_4_1"
-reference_path = "benchmarks/history_harness/reference_histories/star/ccsn_IIp.data"
+reference_path = "runs/star/ccsn_IIp/LOGS_part5/history.data"
 required_termination = "extras_finish_step"
 
 [[cases]]
 suite = "star"
 case = "check_pulse_atm"
 reference_status = "mesa_26_4_1"
-reference_path = "benchmarks/history_harness/reference_histories/star/check_pulse_atm.data"
+reference_path = "runs/star/check_pulse_atm/LOGS/history.data"
 required_termination = "max_model_number"
 
 [[cases]]
 suite = "star"
 case = "check_redo"
 reference_status = "mesa_26_4_1"
-reference_path = "benchmarks/history_harness/reference_histories/star/check_redo.data"
+reference_path = "runs/star/check_redo/LOGS/history.data"
 required_termination = "xa_central_lower_limit"
 
 [[cases]]
 suite = "star"
 case = "conductive_flame"
 reference_status = "mesa_26_4_1"
-reference_path = "benchmarks/history_harness/reference_histories/star/conductive_flame.data"
+reference_path = "runs/star/conductive_flame/LOGS/history.data"
 required_termination = "flame reached halfway point"
 
 [[cases]]
 suite = "star"
 case = "conserve_angular_momentum"
 reference_status = "mesa_26_4_1"
-reference_path = "benchmarks/history_harness/reference_histories/star/conserve_angular_momentum.data"
+reference_path = "runs/star/conserve_angular_momentum/LOGS/history.data"
 required_termination = "he_core_mass_limit"
 
 [[cases]]
 suite = "star"
 case = "conv_core_cpm"
 reference_status = "mesa_26_4_1"
-reference_path = "benchmarks/history_harness/reference_histories/star/conv_core_cpm.data"
+reference_path = "runs/star/conv_core_cpm/LOGS/history.data"
 required_termination = "xa_central_lower_limit"
 
 [[cases]]
 suite = "star"
 case = "custom_colors"
 reference_status = "mesa_26_4_1"
-reference_path = "thinned/star/custom_colors.data"
+reference_path = "runs/star/custom_colors/LOGS/history.data"
 required_termination = "xa_central_lower_limit"
 inherit_default_tolerances = false
 
@@ -295,70 +296,70 @@ rel_num_zones = 0.02
 suite = "star"
 case = "custom_rates"
 reference_status = "mesa_26_4_1"
-reference_path = "benchmarks/history_harness/reference_histories/star/custom_rates.data"
+reference_path = "runs/star/custom_rates/LOGS_NCO_flash/history.data"
 required_termination = "log_center_temp_upper_limit"
 
 [[cases]]
 suite = "star"
 case = "diffusion_smoothness"
 reference_status = "mesa_26_4_1"
-reference_path = "benchmarks/history_harness/reference_histories/star/diffusion_smoothness.data"
+reference_path = "runs/star/diffusion_smoothness/LOGS/history.data"
 required_termination = "max_age"
 
 [[cases]]
 suite = "star"
 case = "extended_convective_penetration"
 reference_status = "mesa_26_4_1"
-reference_path = "benchmarks/history_harness/reference_histories/star/extended_convective_penetration.data"
+reference_path = "runs/star/extended_convective_penetration/LOGS/history.data"
 required_termination = "xa_central_lower_limit"
 
 [[cases]]
 suite = "star"
 case = "gyre_in_mesa_bcep"
 reference_status = "mesa_26_4_1"
-reference_path = "benchmarks/history_harness/reference_histories/star/gyre_in_mesa_bcep.data"
+reference_path = "runs/star/gyre_in_mesa_bcep/LOGS/history.data"
 required_termination = "xa_central_lower_limit"
 
 [[cases]]
 suite = "star"
 case = "gyre_in_mesa_envelope"
 reference_status = "mesa_26_4_1"
-reference_path = "benchmarks/history_harness/reference_histories/star/gyre_in_mesa_envelope.data"
+reference_path = "runs/star/gyre_in_mesa_envelope/LOGS/history.data"
 required_termination = "max_model_number"
 
 [[cases]]
 suite = "star"
 case = "gyre_in_mesa_ms"
 reference_status = "mesa_26_4_1"
-reference_path = "benchmarks/history_harness/reference_histories/star/gyre_in_mesa_ms.data"
+reference_path = "runs/star/gyre_in_mesa_ms/LOGS/history.data"
 required_termination = "xa_central_lower_limit"
 
 [[cases]]
 suite = "star"
 case = "gyre_in_mesa_rsg"
 reference_status = "mesa_26_4_1"
-reference_path = "benchmarks/history_harness/reference_histories/star/gyre_in_mesa_rsg.data"
+reference_path = "runs/star/gyre_in_mesa_rsg/LOGS/history.data"
 required_termination = "max_model_number|extras_finish_step"
 
 [[cases]]
 suite = "star"
 case = "gyre_in_mesa_spb"
 reference_status = "mesa_26_4_1"
-reference_path = "benchmarks/history_harness/reference_histories/star/gyre_in_mesa_spb.data"
+reference_path = "runs/star/gyre_in_mesa_spb/LOGS/history.data"
 required_termination = "xa_central_lower_limit"
 
 [[cases]]
 suite = "star"
 case = "gyre_in_mesa_wd"
 reference_status = "mesa_26_4_1"
-reference_path = "benchmarks/history_harness/reference_histories/star/gyre_in_mesa_wd.data"
+reference_path = "runs/star/gyre_in_mesa_wd/LOGS/history.data"
 required_termination = "log_Teff_lower_limit"
 
 [[cases]]
 suite = "star"
 case = "hb_2M"
 reference_status = "mesa_26_4_1"
-reference_path = "benchmarks/history_harness/reference_histories/star/hb_2M.data"
+reference_path = "runs/star/hb_2M/LOGS/history.data"
 required_termination = "xa_central_lower_limit"
 
 [cases.final_tolerances]
@@ -371,105 +372,105 @@ mass_conv_core = 0.002
 suite = "star"
 case = "high_mass"
 reference_status = "mesa_26_4_1"
-reference_path = "benchmarks/history_harness/reference_histories/star/high_mass.data"
+reference_path = "runs/star/high_mass/LOGS/history.data"
 required_termination = "xa_central_lower_limit"
 
 [[cases]]
 suite = "star"
 case = "high_rot_darkening"
 reference_status = "mesa_26_4_1"
-reference_path = "benchmarks/history_harness/reference_histories/star/high_rot_darkening.data"
+reference_path = "runs/star/high_rot_darkening/LOGS/history.data"
 required_termination = "xa_central_lower_limit"
 
 [[cases]]
 suite = "star"
 case = "high_z"
 reference_status = "mesa_26_4_1"
-reference_path = "benchmarks/history_harness/reference_histories/star/high_z.data"
+reference_path = "runs/star/high_z/LOGS/history.data"
 required_termination = "xa_central_lower_limit"
 
 [[cases]]
 suite = "star"
 case = "hot_cool_wind"
 reference_status = "mesa_26_4_1"
-reference_path = "benchmarks/history_harness/reference_histories/star/hot_cool_wind.data"
+reference_path = "runs/star/hot_cool_wind/LOGS/history.data"
 required_termination = "log_L_upper_limit"
 
 [[cases]]
 suite = "star"
 case = "hse_riemann"
 reference_status = "mesa_26_4_1"
-reference_path = "benchmarks/history_harness/reference_histories/star/hse_riemann.data"
+reference_path = "runs/star/hse_riemann/LOGS/history.data"
 required_termination = "max_age"
 
 [[cases]]
 suite = "star"
 case = "irradiated_planet"
 reference_status = "mesa_26_4_1"
-reference_path = "benchmarks/history_harness/reference_histories/star/irradiated_planet.data"
+reference_path = "runs/star/irradiated_planet/LOGS/history.data"
 required_termination = "max_age"
 
 [[cases]]
 suite = "star"
 case = "low_z"
 reference_status = "mesa_26_4_1"
-reference_path = "benchmarks/history_harness/reference_histories/star/low_z.data"
+reference_path = "runs/star/low_z/LOGS/history.data"
 required_termination = "xa_central_lower_limit"
 
 [[cases]]
 suite = "star"
 case = "magnetic_braking"
 reference_status = "mesa_26_4_1"
-reference_path = "benchmarks/history_harness/reference_histories/star/magnetic_braking.data"
+reference_path = "runs/star/magnetic_braking/LOGS/history.data"
 required_termination = "xa_central_lower_limit"
 
 [[cases]]
 suite = "star"
 case = "make_brown_dwarf"
 reference_status = "mesa_26_4_1"
-reference_path = "benchmarks/history_harness/reference_histories/star/make_brown_dwarf.data"
+reference_path = "runs/star/make_brown_dwarf/LOGS/history.data"
 required_termination = "max_age"
 
 [[cases]]
 suite = "star"
 case = "make_co_wd"
 reference_status = "mesa_26_4_1"
-reference_path = "benchmarks/history_harness/reference_histories/star/make_co_wd.data"
+reference_path = "runs/star/make_co_wd/LOGS/history.data"
 required_termination = "log_L_lower_limit"
 
 [[cases]]
 suite = "star"
 case = "make_env"
 reference_status = "mesa_26_4_1"
-reference_path = "benchmarks/history_harness/reference_histories/star/make_env.data"
+reference_path = "runs/star/make_env/LOGS/history.data"
 required_termination = "max_age"
 
 [[cases]]
 suite = "star"
 case = "make_he_wd"
 reference_status = "mesa_26_4_1"
-reference_path = "benchmarks/history_harness/reference_histories/star/make_he_wd.data"
+reference_path = "runs/star/make_he_wd/LOGS/history.data"
 required_termination = "max_age"
 
 [[cases]]
 suite = "star"
 case = "make_metals"
 reference_status = "mesa_26_4_1"
-reference_path = "benchmarks/history_harness/reference_histories/star/make_metals.data"
+reference_path = "runs/star/make_metals/LOGS/history.data"
 required_termination = "xa_central_lower_limit"
 
 [[cases]]
 suite = "star"
 case = "make_o_ne_wd"
 reference_status = "mesa_26_4_1"
-reference_path = "benchmarks/history_harness/reference_histories/star/make_o_ne_wd.data"
+reference_path = "runs/star/make_o_ne_wd/LOGS/history.data"
 required_termination = "log_L_lower_limit"
 
 [[cases]]
 suite = "star"
 case = "make_planets"
 reference_status = "mesa_26_4_1"
-reference_path = "benchmarks/history_harness/reference_histories/star/make_planets.data"
+reference_path = "runs/star/make_planets/LOGS/history.data"
 required_termination = "max_age"
 
 [[cases]]
@@ -489,7 +490,7 @@ case = "make_pre_ccsn_13bvn"
 # README.md beside the regenerated model and the mesa-13bvn-full-chain-v1
 # data bundle.
 reference_status = "mesa_26_4_1"
-reference_path = "thinned/star/make_pre_ccsn_13bvn.data"
+reference_path = "runs/star/make_pre_ccsn_13bvn/LOGS/history.data"
 required_termination = "fe_core_infall_limit"
 
 [[cases.regenerated_inputs]]
@@ -502,70 +503,70 @@ issue = "#866"
 suite = "star"
 case = "make_sdb"
 reference_status = "mesa_26_4_1"
-reference_path = "benchmarks/history_harness/reference_histories/star/make_sdb.data"
+reference_path = "runs/star/make_sdb/LOGS/history.data"
 required_termination = "xa_central_upper_limit"
 
 [[cases]]
 suite = "star"
 case = "make_zams"
 reference_status = "mesa_26_4_1"
-reference_path = "benchmarks/history_harness/reference_histories/star/make_zams.data"
+reference_path = "runs/star/make_zams/LOGS/history.data"
 required_termination = "Lnuc_div_L_zams_limit"
 
 [[cases]]
 suite = "star"
 case = "make_zams_low_mass"
 reference_status = "mesa_26_4_1"
-reference_path = "benchmarks/history_harness/reference_histories/star/make_zams_low_mass.data"
+reference_path = "runs/star/make_zams_low_mass/LOGS/history.data"
 required_termination = "Lnuc_div_L_zams_limit"
 
 [[cases]]
 suite = "star"
 case = "make_zams_ultra_high_mass"
 reference_status = "mesa_26_4_1"
-reference_path = "benchmarks/history_harness/reference_histories/star/make_zams_ultra_high_mass.data"
+reference_path = "runs/star/make_zams_ultra_high_mass/LOGS/history.data"
 required_termination = "Lnuc_div_L_zams_limit"
 
 [[cases]]
 suite = "star"
 case = "ns_c"
 reference_status = "mesa_26_4_1"
-reference_path = "benchmarks/history_harness/reference_histories/star/ns_c.data"
+reference_path = "runs/star/ns_c/LOGS/history.data"
 required_termination = "power_nuc_burn_upper_limit"
 
 [[cases]]
 suite = "star"
 case = "ns_h"
 reference_status = "mesa_26_4_1"
-reference_path = "benchmarks/history_harness/reference_histories/star/ns_h.data"
+reference_path = "runs/star/ns_h/LOGS/history.data"
 required_termination = "max_age"
 
 [[cases]]
 suite = "star"
 case = "ns_he"
 reference_status = "mesa_26_4_1"
-reference_path = "benchmarks/history_harness/reference_histories/star/ns_he.data"
+reference_path = "runs/star/ns_he/LOGS/history.data"
 required_termination = "power_nuc_burn_upper_limit"
 
 [[cases]]
 suite = "star"
 case = "other_physics_hooks"
 reference_status = "mesa_26_4_1"
-reference_path = "benchmarks/history_harness/reference_histories/star/other_physics_hooks.data"
+reference_path = "runs/star/other_physics_hooks/LOGS/history.data"
 required_termination = "xa_central_lower_limit"
 
 [[cases]]
 suite = "star"
 case = "pisn"
 reference_status = "mesa_26_4_1"
-reference_path = "benchmarks/history_harness/reference_histories/star/pisn.data"
+reference_path = "runs/star/pisn/LOGS/history.data"
 required_termination = "fe_core_infall_limit|log_Rsurf_upper_limit|remnant_mass_min_limit|Star is unbound"
 
 [[cases]]
 suite = "star"
 case = "ppisn"
 reference_status = "mesa_26_4_1"
-reference_path = "thinned/star/ppisn.data"
+reference_path = "runs/star/ppisn/LOGS/history.data"
 required_termination = "Successful test: evolved 100 days past first relax"
 
 [[cases]]
@@ -576,7 +577,7 @@ case = "radiative_levitation"
 # $MESA_OP_MONO_MASTER_GRID, Zenodo 6858178). The reference is MESA 26.4.1's
 # run with that data (mesa-histories-v3).
 reference_status = "mesa_26_4_1"
-reference_path = "benchmarks/history_harness/reference_histories/star/radiative_levitation.data"
+reference_path = "runs/star/radiative_levitation/LOGS/history.data"
 required_termination = "max_age"
 # The OP4STARS data; the run peaks near 6.1 GB resident, above the
 # campaign's per-case ceiling, so the case runs alone with a 12 GB ceiling.
@@ -587,49 +588,49 @@ max_rss_gb = 12.0
 suite = "star"
 case = "relax_composition_j_entropy"
 reference_status = "mesa_26_4_1"
-reference_path = "benchmarks/history_harness/reference_histories/star/relax_composition_j_entropy.data"
+reference_path = "runs/star/relax_composition_j_entropy/LOGS/history.data"
 required_termination = "xa_central_lower_limit"
 
 [[cases]]
 suite = "star"
 case = "rsp_BEP"
 reference_status = "mesa_26_4_1"
-reference_path = "thinned/star/rsp_BEP.data"
+reference_path = "runs/star/rsp_BEP/LOGS/history.data"
 required_termination = "extras_finish_step"
 
 [[cases]]
 suite = "star"
 case = "rsp_BLAP"
 reference_status = "mesa_26_4_1"
-reference_path = "thinned/star/rsp_BLAP.data"
+reference_path = "runs/star/rsp_BLAP/LOGS/history.data"
 required_termination = "extras_finish_step"
 
 [[cases]]
 suite = "star"
 case = "rsp_Cepheid"
 reference_status = "mesa_26_4_1"
-reference_path = "thinned/star/rsp_Cepheid.data"
+reference_path = "runs/star/rsp_Cepheid/LOGS/history.data"
 required_termination = "extras_finish_step"
 
 [[cases]]
 suite = "star"
 case = "rsp_Delta_Scuti"
 reference_status = "mesa_26_4_1"
-reference_path = "thinned/star/rsp_Delta_Scuti.data"
+reference_path = "runs/star/rsp_Delta_Scuti/LOGS/history.data"
 required_termination = "extras_finish_step"
 
 [[cases]]
 suite = "star"
 case = "rsp_RR_Lyrae"
 reference_status = "mesa_26_4_1"
-reference_path = "thinned/star/rsp_RR_Lyrae.data"
+reference_path = "runs/star/rsp_RR_Lyrae/LOGS/history.data"
 required_termination = "extras_finish_step"
 
 [[cases]]
 suite = "star"
 case = "rsp_Type_II_Cepheid"
 reference_status = "mesa_26_4_1"
-reference_path = "thinned/star/rsp_Type_II_Cepheid.data"
+reference_path = "runs/star/rsp_Type_II_Cepheid/LOGS/history.data"
 required_termination = "extras_finish_step"
 
 [[cases]]
@@ -675,21 +676,21 @@ stdout_growth = { sig_digits = 5 }
 suite = "star"
 case = "rsp_gyre"
 reference_status = "mesa_26_4_1"
-reference_path = "thinned/star/rsp_gyre.data"
+reference_path = "runs/star/rsp_gyre/LOGS/history.data"
 required_termination = "extras_finish_step"
 
 [[cases]]
 suite = "star"
 case = "rsp_save_and_load_file"
 reference_status = "mesa_26_4_1"
-reference_path = "thinned/star/rsp_save_and_load_file.data"
+reference_path = "runs/star/rsp_save_and_load_file/LOGS/history.data"
 required_termination = "extras_finish_step"
 
 [[cases]]
 suite = "star"
 case = "semiconvection"
 reference_status = "mesa_26_4_1"
-reference_path = "benchmarks/history_harness/reference_histories/star/semiconvection.data"
+reference_path = "runs/star/semiconvection/LOGS/history.data"
 required_termination = "xa_central_lower_limit"
 pr_ci = true
 
@@ -697,21 +698,21 @@ pr_ci = true
 suite = "star"
 case = "simplex_solar_calibration"
 reference_status = "mesa_26_4_1"
-reference_path = "benchmarks/history_harness/reference_histories/star/simplex_solar_calibration.data"
+reference_path = "runs/star/simplex_solar_calibration/LOGS/history.data"
 required_termination = "extras_check_model"
 
 [[cases]]
 suite = "star"
 case = "split_burn_big_net"
 reference_status = "mesa_26_4_1"
-reference_path = "benchmarks/history_harness/reference_histories/star/split_burn_big_net.data"
+reference_path = "runs/star/split_burn_big_net/LOGS/history.data"
 required_termination = "xa_central_lower_limit"
 
 [[cases]]
 suite = "star"
 case = "starspots"
 reference_status = "mesa_26_4_1"
-reference_path = "thinned/star/starspots.data"
+reference_path = "runs/star/starspots/LOGS/history.data"
 required_termination = "max_age"
 # Reference history omits num_zones.
 inherit_default_tolerances = false
@@ -735,199 +736,199 @@ log_center_Rho = 0.005
 suite = "star"
 case = "timing"
 reference_status = "mesa_26_4_1"
-reference_path = "benchmarks/history_harness/reference_histories/star/timing.data"
+reference_path = "runs/star/timing/LOGS/history.data"
 required_termination = "xa_central_lower_limit"
 
 [[cases]]
 suite = "star"
 case = "twin_studies"
 reference_status = "mesa_26_4_1"
-reference_path = "benchmarks/history_harness/reference_histories/star/twin_studies.data"
+reference_path = "runs/star/twin_studies/LOGS/history.data"
 required_termination = "forced_stop"
 
 [[cases]]
 suite = "star"
 case = "tzo"
 reference_status = "mesa_26_4_1"
-reference_path = "thinned/star/tzo.data"
+reference_path = "runs/star/tzo/LOGS/history.data"
 required_termination = "PASS: Have reached requested NS mass"
 
 [[cases]]
 suite = "star"
 case = "wd_acc_small_dm"
 reference_status = "mesa_26_4_1"
-reference_path = "benchmarks/history_harness/reference_histories/star/wd_acc_small_dm.data"
+reference_path = "runs/star/wd_acc_small_dm/LOGS/history.data"
 required_termination = "max_age"
 
 [[cases]]
 suite = "star"
 case = "wd_aic"
 reference_status = "mesa_26_4_1"
-reference_path = "benchmarks/history_harness/reference_histories/star/wd_aic.data"
+reference_path = "runs/star/wd_aic/LOGS/history.data"
 required_termination = "PASS: A=20 electron captures have started a thermal runaway in the core"
 
 [[cases]]
 suite = "star"
 case = "wd_c_core_ignition"
 reference_status = "mesa_26_4_1"
-reference_path = "benchmarks/history_harness/reference_histories/star/wd_c_core_ignition.data"
+reference_path = "runs/star/wd_c_core_ignition/LOGS/history.data"
 required_termination = "power_nuc_burn_upper_limit"
 
 [[cases]]
 suite = "star"
 case = "wd_cool_0.6M"
 reference_status = "mesa_26_4_1"
-reference_path = "benchmarks/history_harness/reference_histories/star/wd_cool_0.6M.data"
+reference_path = "runs/star/wd_cool_0.6M/LOGS/history.data"
 required_termination = "log_center_temp_lower_limit"
 
 [[cases]]
 suite = "star"
 case = "wd_diffusion"
 reference_status = "mesa_26_4_1"
-reference_path = "benchmarks/history_harness/reference_histories/star/wd_diffusion.data"
+reference_path = "runs/star/wd_diffusion/LOGS/history.data"
 required_termination = "Teff_lower_limit"
 
 [[cases]]
 suite = "star"
 case = "wd_he_shell_ignition"
 reference_status = "mesa_26_4_1"
-reference_path = "benchmarks/history_harness/reference_histories/star/wd_he_shell_ignition.data"
+reference_path = "runs/star/wd_he_shell_ignition/LOGS/history.data"
 required_termination = "power_he_burn_upper_limit"
 
 [[cases]]
 suite = "star"
 case = "wd_nova_burst"
 reference_status = "mesa_26_4_1"
-reference_path = "benchmarks/history_harness/reference_histories/star/wd_nova_burst.data"
+reference_path = "runs/star/wd_nova_burst/LOGS/history.data"
 required_termination = "extras_check_model"
 
 [[cases]]
 suite = "star"
 case = "wd_stable_h_burn"
 reference_status = "mesa_26_4_1"
-reference_path = "benchmarks/history_harness/reference_histories/star/wd_stable_h_burn.data"
+reference_path = "runs/star/wd_stable_h_burn/LOGS/history.data"
 required_termination = "star_mass_max_limit"
 
 [[cases]]
 suite = "star"
 case = "zams_to_cc_80"
 reference_status = "mesa_26_4_1"
-reference_path = "benchmarks/history_harness/reference_histories/star/zams_to_cc_80.data"
+reference_path = "runs/star/zams_to_cc_80/LOGS/history.data"
 required_termination = "fe_core_infall_limit"
 
 [[cases]]
 suite = "binary"
 case = "double_bh"
 reference_status = "mesa_26_4_1"
-reference_path = "benchmarks/history_harness/reference_histories/binary/double_bh.data"
+reference_path = "runs/binary/double_bh/binary_history.data"
 required_termination = "extras_binary_finish_step"
 
 [[cases]]
 suite = "binary"
 case = "evolve_both_stars"
 reference_status = "mesa_26_4_1"
-reference_path = "benchmarks/history_harness/reference_histories/binary/evolve_both_stars.data"
+reference_path = "runs/binary/evolve_both_stars/binary_history.data"
 required_termination = "accretor_overflow_terminate"
 
 [[cases]]
 suite = "binary"
 case = "jdot_gr_check"
 reference_status = "mesa_26_4_1"
-reference_path = "benchmarks/history_harness/reference_histories/binary/jdot_gr_check.data"
+reference_path = "runs/binary/jdot_gr_check/binary_history.data"
 required_termination = "extras_binary_check_model"
 
 [[cases]]
 suite = "binary"
 case = "jdot_ls_check"
 reference_status = "mesa_26_4_1"
-reference_path = "benchmarks/history_harness/reference_histories/binary/jdot_ls_check.data"
+reference_path = "runs/binary/jdot_ls_check/binary_history.data"
 required_termination = "max_age|max_model_number"
 
 [[cases]]
 suite = "binary"
 case = "jdot_ml_check"
 reference_status = "mesa_26_4_1"
-reference_path = "benchmarks/history_harness/reference_histories/binary/jdot_ml_check.data"
+reference_path = "runs/binary/jdot_ml_check/binary_history.data"
 required_termination = "max_age"
 
 [[cases]]
 suite = "binary"
 case = "star_plus_point_mass"
 reference_status = "mesa_26_4_1"
-reference_path = "benchmarks/history_harness/reference_histories/binary/star_plus_point_mass.data"
+reference_path = "runs/binary/star_plus_point_mass/binary_history.data"
 required_termination = "xa_central_lower_limit"
 
 [[cases]]
 suite = "binary"
 case = "star_plus_point_mass_explicit_mdot"
 reference_status = "mesa_26_4_1"
-reference_path = "benchmarks/history_harness/reference_histories/binary/star_plus_point_mass_explicit_mdot.data"
+reference_path = "runs/binary/star_plus_point_mass_explicit_mdot/binary_history.data"
 required_termination = "xa_central_lower_limit"
 
 [[cases]]
 suite = "binary"
 case = "wind_fed_bhhmxb"
 reference_status = "mesa_26_4_1"
-reference_path = "benchmarks/history_harness/reference_histories/binary/wind_fed_bhhmxb.data"
+reference_path = "runs/binary/wind_fed_bhhmxb/binary_history.data"
 required_termination = "xa_central_lower_limit"
 
 [[cases]]
 suite = "astero"
 case = "astero_adipls"
 reference_status = "mesa_26_4_1"
-reference_path = "benchmarks/history_harness/reference_histories/astero/astero_adipls.data"
+reference_path = "runs/astero/astero_adipls/LOGS/history.data"
 required_termination = "xa_central_lower_limit"
 
 [[cases]]
 suite = "astero"
 case = "astero_gyre"
 reference_status = "mesa_26_4_1"
-reference_path = "benchmarks/history_harness/reference_histories/astero/astero_gyre.data"
+reference_path = "runs/astero/astero_gyre/LOGS/history.data"
 required_termination = "xa_central_lower_limit"
 
 [[cases]]
 suite = "astero"
 case = "example_astero"
 reference_status = "mesa_26_4_1"
-reference_path = "benchmarks/history_harness/reference_histories/astero/example_astero.data"
-track_reference_dir = "astero/example_astero"
+reference_path = "runs/astero/example_astero/LOGS/history.data"
+track_reference_dir = "runs/astero/example_astero/tracks"
 required_termination = "xtra1"
 
 [[cases]]
 suite = "astero"
 case = "fast_from_file"
 reference_status = "mesa_26_4_1"
-reference_path = "thinned/astero/fast_from_file.data"
-track_reference_dir = "astero/fast_from_file"
+reference_path = "runs/astero/fast_from_file/LOGS/history.data"
+track_reference_dir = "runs/astero/fast_from_file/tracks"
 required_termination = "limit_num_chi2_too_big"
 
 [[cases]]
 suite = "astero"
 case = "fast_newuoa"
 reference_status = "mesa_26_4_1"
-reference_path = "thinned/astero/fast_newuoa.data"
-track_reference_dir = "astero/fast_newuoa"
+reference_path = "runs/astero/fast_newuoa/LOGS/history.data"
+track_reference_dir = "runs/astero/fast_newuoa/tracks"
 required_termination = "age_target"
 
 [[cases]]
 suite = "astero"
 case = "fast_scan_grid"
 reference_status = "mesa_26_4_1"
-reference_path = "thinned/astero/fast_scan_grid.data"
-track_reference_dir = "astero/fast_scan_grid"
+reference_path = "runs/astero/fast_scan_grid/LOGS/history.data"
+track_reference_dir = "runs/astero/fast_scan_grid/tracks"
 required_termination = "limit_num_chi2_too_big"
 
 [[cases]]
 suite = "astero"
 case = "fast_simplex"
 reference_status = "mesa_26_4_1"
-reference_path = "thinned/astero/fast_simplex.data"
-track_reference_dir = "astero/fast_simplex"
+reference_path = "runs/astero/fast_simplex/LOGS/history.data"
+track_reference_dir = "runs/astero/fast_simplex/tracks"
 required_termination = "chi2_search_limit2"
 
 [[cases]]
 suite = "astero"
 case = "surface_effects"
 reference_status = "mesa_26_4_1"
-reference_path = "benchmarks/history_harness/reference_histories/astero/surface_effects.data"
+reference_path = "runs/astero/surface_effects/LOGS/history.data"
 required_termination = "max_model_number"

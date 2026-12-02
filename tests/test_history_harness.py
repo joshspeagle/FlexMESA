@@ -16,9 +16,11 @@ import pytest
 
 from flexmesa import _rust, cli
 from flexmesa.testing import (
+    _case_verdict,
     baseline_regression,
     case_manifest,
     case_report,
+    full_history_compare,
     harness_runner,
     history_compare,
     trace_cli,
@@ -447,8 +449,10 @@ def test_diagnostic_run_never_passes_and_is_labelled(
     assert as_dict["n_controls_ignored"] == 3
     assert as_dict["strict_rejection"] == rejection
 
-    # run_case_with_diagnostic reruns only on a strict control rejection.
-    calls: list[bool] = []
+    # run_case_with_diagnostic reruns only on a strict control rejection,
+    # forwarding respect_intervals=True by default so strict harness runs match
+    # MESA's history_interval row cadence.
+    calls: list[tuple[bool, bool]] = []
 
     def fake_run(
         suite: str,
@@ -457,7 +461,7 @@ def test_diagnostic_run_never_passes_and_is_labelled(
         **kwargs: Any,
     ) -> harness_runner.TraceRunOutcome:
         allow = bool(kwargs["allow_unsupported_controls"])
-        calls.append(allow)
+        calls.append((allow, bool(kwargs["respect_intervals"])))
         if allow:
             return identical
         return harness_runner.TraceRunOutcome(
@@ -477,7 +481,7 @@ def test_diagnostic_run_never_passes_and_is_labelled(
     out = harness_runner.run_case_with_diagnostic(
         "star", tmp_path / "demo", tmp_path / "out"
     )
-    assert calls == [False, True]
+    assert calls == [(False, True), (True, True)]
     assert out.controls_ignored
     assert out.n_controls_ignored == 3
     assert out.strict_rejection == rejection
@@ -490,7 +494,12 @@ def test_diagnostic_run_never_passes_and_is_labelled(
         out_target: pathlib.Path,
         **kwargs: Any,
     ) -> harness_runner.TraceRunOutcome:
-        calls.append(bool(kwargs["allow_unsupported_controls"]))
+        calls.append(
+            (
+                bool(kwargs["allow_unsupported_controls"]),
+                bool(kwargs["respect_intervals"]),
+            )
+        )
         return harness_runner.TraceRunOutcome(
             suite=suite,
             case=case_dir.name,
@@ -508,7 +517,7 @@ def test_diagnostic_run_never_passes_and_is_labelled(
     out_err = harness_runner.run_case_with_diagnostic(
         "star", tmp_path / "demo", tmp_path / "out"
     )
-    assert calls == [False]
+    assert calls == [(False, True)]
     assert not out_err.controls_ignored
 
 
@@ -1065,6 +1074,30 @@ def test_unported_extras_never_count_as_pass() -> None:
         history_path=None,
     )
 
+    full_comp = full_history_compare.FullHistoryComparison(
+        suite="star",
+        case="demo",
+        status="bit_identical",
+        bit_identical=True,
+        byte_identical=True,
+        judged_part="history.data",
+        identical_rows=10,
+        total_ref_rows=10,
+        total_run_rows=10,
+        compared_rows=10,
+        identical_cols=3,
+        total_ref_cols=3,
+        total_run_cols=3,
+        columns_only_in_ref=(),
+        columns_only_in_run=(),
+        first_diff=None,
+        max_abs_diff_per_col={"log_L": 0.0},
+        max_rel_diff_per_col={"log_L": 0.0},
+        max_ulp_diff_per_col={"log_L": 0},
+        differing_columns=(),
+        parts=(),
+    )
+
     def _verdict(status: str) -> str:
         spec = case_manifest.CaseManifestEntry(
             suite="star",
@@ -1079,7 +1112,11 @@ def test_unported_extras_never_count_as_pass() -> None:
             extras_issue="#231" if status == "unported" else "",
         )
         rec = harness_runner.evaluate_case_record(
-            spec, {}, outcome, precomputed_comparison=comp
+            spec,
+            {},
+            outcome,
+            precomputed_comparison=comp,
+            precomputed_full_comparison=full_comp,
         )
         return str(rec.verdict)
 
@@ -1194,8 +1231,13 @@ def test_committed_baseline_labels_unported_extras_and_keeps_passes() -> None:
         if row["verdict"] == "pass"
     }
     rebuilt_passes = {k for k, r in by_key.items() if r.verdict == "pass"}
-    assert rebuilt_passes == committed_passes
+    rebuilt_unmeasured = {
+        k for k, r in by_key.items() if r.verdict == "unmeasured (pre-strict)"
+    }
+    assert rebuilt_passes == set()
+    assert rebuilt_unmeasured == committed_passes
     assert not committed_passes & _UNPORTED_EXTRAS_CASES
+    assert all(by_key[k].verdict != "unmeasured (pre-strict)" for k in unported)
     assert all(by_key[k].run_mode == "strict" for k in committed_passes)
 
 
@@ -2050,6 +2092,546 @@ def test_compare_histories_sparse_reference_is_judged_only_at_its_rows(
     assert bad.first_diverging_step == 21
 
 
+def _write_mesa_hist(
+    path: pathlib.Path,
+    rows: list[tuple[int, float, float, float, float]],
+) -> None:
+    hdr_keys = ("version_number", "compiler", "build")
+    hdr_vals = ('"r26.4.1"', '"gfortran"', '"15.2.0"')
+    cols = ("model_number", "star_age", "log_L", "log_Teff", "extra_col")
+    lines = [
+        " ".join(f"{i:24d}" for i in range(1, len(hdr_keys) + 1)),
+        " ".join(f"{k:>24s}" for k in hdr_keys),
+        " ".join(f"{v:>24s}" for v in hdr_vals),
+        "",
+        " ".join(f"{i:24d}" for i in range(1, len(cols) + 1)),
+        " ".join(f"{c:>24s}" for c in cols),
+    ]
+    for m_num, age, log_l, log_teff, extra in rows:
+        lines.append(
+            f"{m_num:24d} {age:24.16e} {log_l:24.16e} "
+            f"{log_teff:24.16e} {extra:24.16e}"
+        )
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+def test_decisions_103_full_history_verdict_separates_pass_tol_fail(
+    tmp_path: pathlib.Path,
+) -> None:
+    """DECISIONS #103 separates bit-identical pass, tolerance pass, and fail."""
+    ref_rows = [
+        (1, 0.0, 0.1, 3.8, 1.0),
+        (2, 1.0e6, 0.2, 3.81, 2.0),
+        (3, 2.0e6, 0.3, 3.82, 3.0),
+    ]
+    ref_rel = "runs/star/demo_strict/LOGS/history.data"
+    _write_mesa_hist(tmp_path / ref_rel, ref_rows)
+
+    spec_pass = case_manifest.CaseManifestEntry(
+        suite="star",
+        case="demo_pass",
+        reference_status="mesa_26_4_1",
+        reference_path=ref_rel,
+        required_termination="max_age",
+        independent_var="star_age",
+        final_tolerances={"log_L": 0.01},
+        track_tolerances={"log_L": 0.01},
+    )
+    spec_tol = dataclasses.replace(spec_pass, case="demo_tol")
+    spec_fail = dataclasses.replace(spec_pass, case="demo_fail")
+    manifest = case_manifest.HarnessManifest(
+        mesa_release="26.4.1",
+        zenodo_record="19722306",
+        cases=(spec_pass, spec_tol, spec_fail),
+    )
+    gaps = {
+        ("star", "demo_tol"): case_manifest.KnownGapSpec(
+            suite="star",
+            case="demo_tol",
+            issue="#152",
+            reason="extra_col differs at model 2",
+        )
+    }
+
+    run_pass_hist = tmp_path / "run_pass" / "LOGS" / "history.data"
+    _write_mesa_hist(run_pass_hist, ref_rows)
+    tol_rows = [
+        (1, 0.0, 0.1, 3.8, 1.0),
+        (2, 1.0e6, 0.2, 3.81, 2.0 + 1.0e-6),
+        (3, 2.0e6, 0.3, 3.82, 3.0),
+    ]
+    run_tol_hist = tmp_path / "run_tol" / "LOGS" / "history.data"
+    _write_mesa_hist(run_tol_hist, tol_rows)
+    run_fail_hist = tmp_path / "run_fail" / "LOGS" / "history.data"
+    _write_mesa_hist(run_fail_hist, tol_rows)
+
+    def _outcome(
+        case_name: str, hist_path: pathlib.Path
+    ) -> harness_runner.TraceRunOutcome:
+        return harness_runner.TraceRunOutcome(
+            suite="star",
+            case=case_name,
+            status="ok",
+            termination_code="max_age",
+            steps=3,
+            retries=0,
+            wall_time_sec=0.5,
+            peak_rss_gb=0.1,
+            history_path=hist_path,
+        )
+
+    rec_pass = harness_runner.evaluate_case_record(
+        spec_pass, gaps, _outcome("demo_pass", run_pass_hist), root_dir=tmp_path
+    )
+    assert rec_pass.verdict == "pass"
+    assert rec_pass.bit_identical is True
+    assert rec_pass.first_diff is None
+    assert rec_pass.is_tolerance_pass is False
+
+    rec_tol = harness_runner.evaluate_case_record(
+        spec_tol, gaps, _outcome("demo_tol", run_tol_hist), root_dir=tmp_path
+    )
+    assert rec_tol.verdict == "tolerance pass (#152)"
+    assert rec_tol.bit_identical is False
+    assert rec_tol.is_tolerance_pass is True
+    assert rec_tol.is_stale_known_gap is False
+    assert rec_tol.is_undeclared_failure is False
+    assert rec_tol.first_diff is not None
+    assert rec_tol.first_diff.model_number == 2
+    assert rec_tol.first_diff.column == "extra_col"
+
+    rec_fail = harness_runner.evaluate_case_record(
+        spec_fail, gaps, _outcome("demo_fail", run_fail_hist), root_dir=tmp_path
+    )
+    assert rec_fail.verdict == "fail (not bit-identical)"
+    assert rec_fail.bit_identical is False
+    assert rec_fail.is_undeclared_failure is True
+
+    records = [rec_pass, rec_tol, rec_fail]
+    summary = case_report.summarize_records(manifest, records, gaps)
+    assert summary["passing_mesa_26_4_1"] == 1
+    assert summary["tolerance_passing_mesa_26_4_1"] == 1
+    assert summary["bit_identical_mesa_26_4_1"] == 1
+    assert summary["undeclared_failures"] == ["star/demo_fail"]
+
+    tol_dict = case_report.record_to_dict(rec_tol)
+    assert tol_dict["bit_identical"] is False
+    fc_dict = tol_dict["full_history_comparison"]
+    assert fc_dict is not None
+    assert fc_dict["first_diff"]["model_number"] == 2
+    assert fc_dict["first_diff"]["column"] == "extra_col"
+    assert fc_dict["max_abs_diff_per_col"]["extra_col"] == pytest.approx(1e-6)
+    assert fc_dict["max_rel_diff_per_col"]["extra_col"] > 0.0
+
+    # Baseline payload must strip temporary host paths.
+    det = case_report.build_deterministic_baseline_payload(
+        manifest, records, gaps
+    )
+    det_text = json.dumps(det)
+    assert str(tmp_path) not in det_text
+
+    # Stored row round-trip preserves DECISIONS #103 verdicts & diffs.
+    stored = {(str(r["suite"]), str(r["case"])): r for r in det["cases"]}
+    rebuilt = case_report.records_from_stored_rows(
+        manifest, gaps, stored, base_dir=tmp_path
+    )
+    assert [r.verdict for r in rebuilt] == [
+        "pass",
+        "tolerance pass (#152)",
+        "fail (not bit-identical)",
+    ]
+    assert rebuilt[1].first_diff is not None
+    assert rebuilt[1].first_diff.column == "extra_col"
+
+    # Legacy stored "pass" rows without full_history_comparison stay unmeasured.
+    legacy_row = {
+        k: v
+        for k, v in stored[("star", "demo_pass")].items()
+        if k not in ("bit_identical", "full_history_comparison")
+    }
+    legacy_rebuilt = case_report.records_from_stored_rows(
+        case_manifest.HarnessManifest(
+            mesa_release="26.4.1",
+            zenodo_record="19722306",
+            cases=(spec_pass,),
+        ),
+        {},
+        {("star", "demo_pass"): legacy_row},
+        base_dir=tmp_path,
+    )
+    assert legacy_rebuilt[0].verdict == "unmeasured (pre-strict)"
+    assert legacy_rebuilt[0].bit_identical is None
+    assert legacy_rebuilt[0].is_undeclared_failure is False
+
+    md = case_report.render_case_table_markdown(
+        manifest, records, known_gaps=gaps
+    )
+    assert (
+        "| Acceptance passes against MESA `26.4.1` (`pass`, bit-identical)"
+        " | 1 |"
+    ) in md
+    assert (
+        "| Tolerance passes against MESA `26.4.1` "
+        "(`tolerance pass (#NNN)`, not bit-identical) | 1 |"
+    ) in md
+    assert "## Full-History First Divergence and Per-Column Max Diffs" in md
+    assert "`m2 extra_col`" in md
+
+    # Extra-row and non-bit-identical strict statuses never earn `pass`.
+    assert rec_tol.full_comparison is not None
+    non_strict_statuses: tuple[full_history_compare.StatusType, ...] = (
+        "prefix_identical",
+        "subset_identical",
+    )
+    for fc_status in non_strict_statuses:
+        non_strict = dataclasses.replace(
+            rec_tol.full_comparison, status=fc_status, bit_identical=False
+        )
+        r_non_strict = harness_runner.evaluate_case_record(
+            spec_fail,
+            gaps,
+            _outcome("demo_fail", run_pass_hist),
+            root_dir=tmp_path,
+            precomputed_full_comparison=non_strict,
+        )
+        assert r_non_strict.verdict == "fail (not bit-identical)"
+    no_hist = dataclasses.replace(
+        rec_tol.full_comparison, status="no_history", bit_identical=False
+    )
+    r_no_hist = harness_runner.evaluate_case_record(
+        spec_fail,
+        gaps,
+        _outcome("demo_fail", run_pass_hist),
+        root_dir=tmp_path,
+        precomputed_full_comparison=no_hist,
+    )
+    assert r_no_hist.verdict == "fail (undeclared)"
+
+    # Extra row failing exact_row_match blocks `pass` under strict check.
+    extra_row_hist = tmp_path / "run_extra_row" / "LOGS" / "history.data"
+    _write_mesa_hist(extra_row_hist, [*ref_rows, (4, 3.0e6, 0.3, 3.82, 3.0)])
+    rec_extra_row = harness_runner.evaluate_case_record(
+        spec_fail,
+        gaps,
+        _outcome("demo_fail", extra_row_hist),
+        root_dir=tmp_path,
+    )
+    assert rec_extra_row.verdict == "fail (not bit-identical)"
+    assert rec_extra_row.bit_identical is False
+
+    # Non-ignored header mismatch (e.g. version_number) blocks `pass`.
+    hdr_diff_hist = tmp_path / "run_hdr_diff" / "LOGS" / "history.data"
+    _write_mesa_hist(hdr_diff_hist, ref_rows)
+    hdr_diff_hist.write_text(
+        hdr_diff_hist.read_text(encoding="utf-8").replace(
+            '"r26.4.1"', '"r26.4.0"'
+        ),
+        encoding="utf-8",
+    )
+    rec_hdr_diff = harness_runner.evaluate_case_record(
+        spec_fail,
+        gaps,
+        _outcome("demo_fail", hdr_diff_hist),
+        root_dir=tmp_path,
+    )
+    assert rec_hdr_diff.verdict == "fail (not bit-identical)"
+    assert rec_hdr_diff.bit_identical is False
+    assert rec_hdr_diff.first_diff is not None
+    assert rec_hdr_diff.first_diff.kind == "header_mismatch"
+    assert rec_hdr_diff.first_diff.column == "version_number"
+    md_hdr = case_report.render_case_table_markdown(
+        manifest, [rec_hdr_diff], known_gaps=gaps
+    )
+    assert "`header version_number`" in md_hdr
+
+
+def test_v4_stage_logs_judged_across_all_parts(
+    tmp_path: pathlib.Path,
+) -> None:
+    """Multi-part ``stage_logs/`` diffs fail even when final LOGS matches."""
+    p1_rows = [(1, 0.0, 0.05, 3.7, 1.0), (2, 1.0e5, 0.08, 3.72, 1.5)]
+    p2_rows = [(3, 2.0e5, 0.12, 3.75, 2.0), (4, 3.0e5, 0.16, 3.78, 2.5)]
+    ref_case = tmp_path / "runs" / "star" / "demo_multi"
+    _write_mesa_hist(
+        ref_case / "stage_logs" / "part_01_inlist_p1" / "history.data", p1_rows
+    )
+    _write_mesa_hist(
+        ref_case / "stage_logs" / "part_02_inlist_p2" / "history.data", p2_rows
+    )
+    _write_mesa_hist(ref_case / "LOGS" / "history.data", p2_rows)
+
+    spec = case_manifest.CaseManifestEntry(
+        suite="star",
+        case="demo_multi",
+        reference_status="mesa_26_4_1",
+        reference_path="runs/star/demo_multi/LOGS/history.data",
+        required_termination="max_age",
+        independent_var="star_age",
+        final_tolerances={"log_L": 0.01},
+        track_tolerances={"log_L": 0.01},
+    )
+
+    def _run_outcome(hist_path: pathlib.Path) -> harness_runner.TraceRunOutcome:
+        return harness_runner.TraceRunOutcome(
+            suite="star",
+            case="demo_multi",
+            status="ok",
+            termination_code="max_age",
+            steps=4,
+            retries=0,
+            wall_time_sec=0.2,
+            peak_rss_gb=0.1,
+            history_path=hist_path,
+        )
+
+    run_ok = tmp_path / "run_ok"
+    _write_mesa_hist(
+        run_ok / "stage_logs" / "part_01_inlist_p1" / "history.data", p1_rows
+    )
+    _write_mesa_hist(
+        run_ok / "stage_logs" / "part_02_inlist_p2" / "history.data", p2_rows
+    )
+    _write_mesa_hist(run_ok / "LOGS" / "history.data", p2_rows)
+    rec_ok = harness_runner.evaluate_case_record(
+        spec,
+        {},
+        _run_outcome(run_ok / "LOGS" / "history.data"),
+        root_dir=tmp_path,
+    )
+    assert rec_ok.verdict == "pass"
+    assert rec_ok.bit_identical is True
+
+    # Earlier stage 1 diff fails even though final LOGS/history.data is exact.
+    run_p1_diff = tmp_path / "run_p1_diff"
+    _write_mesa_hist(
+        run_p1_diff / "stage_logs" / "part_01_inlist_p1" / "history.data",
+        [(1, 0.0, 0.05, 3.7, 1.0), (2, 1.0e5, 0.08, 3.72, 1.5 + 1.0e-5)],
+    )
+    _write_mesa_hist(
+        run_p1_diff / "stage_logs" / "part_02_inlist_p2" / "history.data",
+        p2_rows,
+    )
+    _write_mesa_hist(run_p1_diff / "LOGS" / "history.data", p2_rows)
+    rec_diff = harness_runner.evaluate_case_record(
+        spec,
+        {},
+        _run_outcome(run_p1_diff / "LOGS" / "history.data"),
+        root_dir=tmp_path,
+    )
+    assert rec_diff.verdict == "fail (not bit-identical)"
+    assert rec_diff.first_diff is not None
+    assert rec_diff.first_diff.part == (
+        "stage_logs/part_01_inlist_p1/history.data"
+    )
+    assert rec_diff.first_diff.column == "extra_col"
+
+    # Missing run stage_logs/ fails as an explicit missing stage_logs error,
+    # even when known_gaps declares an issue on the case.
+    run_asym = tmp_path / "run_asym"
+    _write_mesa_hist(run_asym / "LOGS" / "history.data", p2_rows)
+    gap = case_manifest.KnownGapSpec(
+        suite="star", case="demo_multi", issue="#999", reason="drift"
+    )
+    for gaps_arg in ({}, {("star", "demo_multi"): gap}):
+        rec_asym = harness_runner.evaluate_case_record(
+            spec,
+            gaps_arg,
+            _run_outcome(run_asym / "LOGS" / "history.data"),
+            root_dir=tmp_path,
+        )
+        assert rec_asym.verdict == "fail (missing stage_logs)"
+        assert rec_asym.is_undeclared_failure is True
+        assert rec_asym.bit_identical is False
+        assert rec_asym.first_diff is not None
+        assert rec_asym.first_diff.kind == "asymmetric_stage_logs"
+
+    # Multi-part shared-LOGS case lacking stage_logs/ on BOTH sides also fails.
+    ref_no_sl = tmp_path / "runs" / "star" / "demo_both_no_sl"
+    _write_mesa_hist(ref_no_sl / "LOGS" / "history.data", p2_rows)
+    spec_no_sl = dataclasses.replace(
+        spec,
+        case="demo_both_no_sl",
+        reference_path="runs/star/demo_both_no_sl/LOGS/history.data",
+    )
+    rec_both_missing = harness_runner.evaluate_case_record(
+        spec_no_sl,
+        {("star", "demo_both_no_sl"): gap},
+        dataclasses.replace(
+            _run_outcome(run_asym / "LOGS" / "history.data"),
+            case="demo_both_no_sl",
+            stages_total=2,
+            stage_reached=2,
+            stage_steps=(2, 4),
+        ),
+        root_dir=tmp_path,
+    )
+    assert rec_both_missing.verdict == "fail (missing stage_logs)"
+    assert rec_both_missing.is_undeclared_failure is True
+    assert rec_both_missing.bit_identical is False
+    assert rec_both_missing.full_comparison is not None
+    assert rec_both_missing.full_comparison.status == "error"
+
+
+def test_stage_logs_runner_snapshots_shared_logs_and_skips_distinct(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path
+) -> None:
+    """Runner snapshots stage_logs/ on shared LOGS and skips distinct dirs."""
+    from flexmesa import _stage_logs_runner
+
+    shared_case = tmp_path / "suite" / "multi_shared"
+    shared_case.mkdir(parents=True)
+    (shared_case / "rn").write_text(
+        "do_one inlist_p1 p1.mod\n"
+        "cp p1.mod ready.mod\n"
+        "do_one inlist_p2 final.mod\n",
+        encoding="utf-8",
+    )
+    (shared_case / "inlist_p1").write_text("! p1\n", encoding="utf-8")
+    (shared_case / "inlist_p2").write_text("! p2\n", encoding="utf-8")
+    (shared_case / "p1.mod").write_text("seed\n", encoding="utf-8")
+
+    staged_calls: list[tuple[str, str]] = []
+
+    def fake_trace_star(
+        case_dir: str,
+        out_target: str,
+        **kwargs: object,
+    ) -> dict[str, object]:
+        cpath = pathlib.Path(case_dir)
+        opath = pathlib.Path(out_target)
+        rn_text = (cpath / "rn").read_text(encoding="utf-8")
+        assert kwargs["skip_optional"] is False
+        logs_dir = opath / "LOGS"
+        logs_dir.mkdir(parents=True, exist_ok=True)
+        if "inlist_p1" in rn_text:
+            staged_calls.append(("p1", rn_text))
+            _write_mesa_hist(
+                logs_dir / "history.data", [(1, 0.0, 0.0, 3.7, 1.0)]
+            )
+            _write_mesa_hist(
+                logs_dir / "map_history.data", [(1, 0.0, 0.0, 3.7, 1.0)]
+            )
+            return {
+                "termination_code": "max_age",
+                "total_steps": 1,
+                "total_retries": 0,
+                "stages": [
+                    {
+                        "inlist_name": "inlist_p1",
+                        "model_number": 1,
+                        "num_retries": 0,
+                        "total_num_solver_iterations": 2,
+                        "total_num_solver_calls": 1,
+                    }
+                ],
+            }
+        assert "cp p1.mod ready.mod" in rn_text
+        assert "inlist_p2" in rn_text
+        staged_calls.append(("p2", rn_text))
+        _write_mesa_hist(
+            logs_dir / "history.data", [(2, 1.0e5, 0.1, 3.72, 2.0)]
+        )
+        return {
+            "termination_code": "xa_central_lower_limit",
+            "total_steps": 2,
+            "total_retries": 1,
+            "stages": [
+                {
+                    "inlist_name": "inlist_p2",
+                    "model_number": 2,
+                    "num_retries": 1,
+                    "total_num_solver_iterations": 5,
+                    "total_num_solver_calls": 2,
+                }
+            ],
+        }
+
+    monkeypatch.setattr(_rust, "trace_star_case", fake_trace_star)
+
+    out_dir = tmp_path / "out_shared"
+    rep = harness_runner.run_trace_inprocess("star", shared_case, out_dir)
+    assert len(staged_calls) == 2
+    assert rep["total_steps"] == 3
+    assert rep["total_retries"] == 1
+    assert rep["termination_code"] == "xa_central_lower_limit"
+    assert harness_runner.stage_model_numbers(rep) == (1, 2)
+
+    p1_hist = out_dir / "stage_logs" / "part_01_inlist_p1" / "history.data"
+    p1_map = out_dir / "stage_logs" / "part_01_inlist_p1" / "map_history.data"
+    p2_hist = out_dir / "stage_logs" / "part_02_inlist_p2" / "history.data"
+    p2_map = out_dir / "stage_logs" / "part_02_inlist_p2" / "map_history.data"
+    final_hist = out_dir / "LOGS" / "history.data"
+    assert p1_hist.is_file() and p1_map.is_file()
+    assert p2_hist.is_file() and not p2_map.is_file()
+    assert final_hist.read_bytes() == p2_hist.read_bytes()
+    assert p1_hist.read_bytes() != p2_hist.read_bytes()
+    assert harness_runner.locate_written_history("star", out_dir, True) == (
+        final_hist
+    )
+    assert harness_runner._sole_history(out_dir) is True
+
+    # Stale stage_logs/ is removed cleanly at the start of a fresh run.
+    harness_runner._clear_stale_history_outputs(out_dir, True)
+    assert not (out_dir / "stage_logs").exists()
+
+    # Cases with distinct per-stage LOGS_* directories stay direct (no snap).
+    distinct_case = tmp_path / "suite" / "multi_distinct"
+    distinct_case.mkdir(parents=True)
+    (distinct_case / "rn").write_text(
+        "do_one inlist_a a.mod LOGS_a\ndo_one inlist_b b.mod LOGS_b\n",
+        encoding="utf-8",
+    )
+    (distinct_case / "inlist_a").write_text("! a\n", encoding="utf-8")
+    (distinct_case / "inlist_b").write_text("! b\n", encoding="utf-8")
+    direct_calls: list[str] = []
+
+    def fake_distinct(
+        case_dir: str, out_target: str, **kwargs: object
+    ) -> dict[str, object]:
+        direct_calls.append(case_dir)
+        return {"termination_code": "max_age", "total_steps": 2, "stages": []}
+
+    monkeypatch.setattr(_rust, "trace_star_case", fake_distinct)
+    out_distinct = tmp_path / "out_distinct"
+    _stage_logs_runner.run_star_case_with_stage_logs(
+        distinct_case, out_distinct
+    )
+    assert direct_calls == [str(distinct_case)]
+    assert not (out_distinct / "stage_logs").exists()
+
+
+def test_stage_logs_runner_keeps_rust_worker_free_of_jax() -> None:
+    """Importing ``flexmesa._stage_logs_runner`` under rust-only skips JAX."""
+    import os
+    import sys
+
+    src_root = str(case_manifest.repo_root() / "src")
+    env = dict(os.environ, PYTHONPATH=src_root, FLEXMESA_WORKER_RUST_ONLY="1")
+    probe = (
+        "import json, sys; "
+        "from flexmesa import _stage_logs_runner; "
+        "print(json.dumps({"
+        "'jax': 'jax' in sys.modules, "
+        "'mpl': 'matplotlib' in sys.modules, "
+        "'testing': 'flexmesa.testing' in sys.modules, "
+        "'rust': 'flexmesa._rust' in sys.modules"
+        "}))"
+    )
+    proc = subprocess.run(
+        [sys.executable, "-c", probe],
+        env=env,
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    mods = json.loads(proc.stdout)
+    assert mods["jax"] is False
+    assert mods["mpl"] is False
+    assert mods["testing"] is False
+    assert mods["rust"] is True
+
+
 @pytest.mark.parametrize(
     ("undeclared", "stale", "regressions", "problems", "expected"),
     [
@@ -2079,3 +2661,195 @@ def test_gate_status_reports_stale_gaps_alone_with_their_own_status(
         )
         == expected
     )
+
+
+def test_extract_reference_total_counts_uses_all_stage_totals(
+    tmp_path: pathlib.Path,
+) -> None:
+    """Multi-stage traces compare total steps/retries from case_result.json."""
+    ref_rel = "runs/star/ns_h/LOGS/history.data"
+    _write_mesa_hist(
+        tmp_path / ref_rel,
+        [(1, 0.0, 0.1, 3.8, 1.0), (377, 1.0e6, 0.2, 3.81, 2.0)],
+    )
+    spec = case_manifest.CaseManifestEntry(
+        suite="star",
+        case="ns_h",
+        reference_status="mesa_26_4_1",
+        reference_path=ref_rel,
+        required_termination="max_age",
+        independent_var="star_age",
+        final_tolerances={"log_L": 0.01},
+        track_tolerances={"log_L": 0.01},
+    )
+
+    # Multi-stage without case_result.json never substitutes final-stage steps.
+    missing_steps, missing_ret = _case_verdict.extract_reference_total_counts(
+        spec,
+        root_dir=tmp_path,
+        mesa_stages=(119, 377),
+    )
+    assert missing_steps is None
+    assert missing_ret is None
+
+    # Single-stage without case_result.json falls back to LOGS/history.data.
+    single_steps, _ = _case_verdict.extract_reference_total_counts(
+        spec,
+        root_dir=tmp_path,
+        mesa_stages=(377,),
+    )
+    assert single_steps == 377
+
+    # With case_result.json, multi-stage totals override final-stage counts.
+    cr_path = tmp_path / "runs" / "star" / "ns_h" / "case_result.json"
+    cr_path.write_text(
+        json.dumps(
+            {
+                "steps": 377,
+                "total_steps_all_stages": 496,
+                "retries": 2,
+                "total_retries_all_stages": 4,
+            }
+        ),
+        encoding="utf-8",
+    )
+    tot_steps, tot_ret = _case_verdict.extract_reference_total_counts(
+        spec,
+        root_dir=tmp_path,
+        mesa_stages=(119, 377),
+    )
+    assert (tot_steps, tot_ret) == (496, 4)
+
+    # Full record evaluation + round-trip preserves final vs all-stage counts.
+    run_hist = tmp_path / "run" / "LOGS" / "history.data"
+    _write_mesa_hist(
+        run_hist,
+        [(1, 0.0, 0.1, 3.8, 1.0), (377, 1.0e6, 0.2, 3.81, 2.0)],
+    )
+    outcome = harness_runner.TraceRunOutcome(
+        suite="star",
+        case="ns_h",
+        status="ok",
+        termination_code="max_age",
+        steps=496,
+        retries=4,
+        wall_time_sec=1.5,
+        peak_rss_gb=0.4,
+        history_path=run_hist,
+    )
+    rec = _case_verdict.evaluate_case_record(
+        spec, {}, outcome, root_dir=tmp_path
+    )
+    assert rec.mesa_steps == 377
+    assert rec.mesa_total_steps == 496
+    assert rec.mesa_total_retries == 4
+
+    mini_manifest = case_manifest.HarnessManifest(
+        mesa_release="26.4.1",
+        zenodo_record="19722306",
+        cases=(spec,),
+    )
+    restored = case_report.records_from_stored_rows(
+        mini_manifest,
+        {},
+        {(spec.suite, spec.case): case_report.record_to_dict(rec)},
+        base_dir=tmp_path,
+    )
+    assert len(restored) == 1
+    assert restored[0].mesa_total_steps == 496
+    assert restored[0].mesa_total_retries == 4
+
+    progress = case_report.format_harness_progress_line(1, 1, restored[0])
+    assert "steps=496/496" in progress
+    assert "steps=496/377" not in progress
+
+
+def test_trace_summary_line_and_cli_show_multistage_totals(
+    tmp_path: pathlib.Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Trace CLI summary reports all-stage step/retry totals (496/496)."""
+    known = case_report.format_trace_summary_line(
+        suite="star",
+        case="ns_h",
+        status="ok",
+        termination_code="max_age",
+        steps=496,
+        retries=4,
+        wall_time_sec=2.0,
+        peak_rss_gb=0.5,
+        history_path=tmp_path / "LOGS" / "history.data",
+        mesa_total_steps=496,
+        mesa_total_retries=4,
+    )
+    assert "steps=496/496 retries=4/4" in known
+
+    unknown = case_report.format_trace_summary_line(
+        suite="star",
+        case="ns_h",
+        status="ok",
+        termination_code="max_age",
+        steps=496,
+        retries=4,
+        wall_time_sec=2.0,
+        peak_rss_gb=0.5,
+        history_path=None,
+    )
+    assert "steps=496 retries=4" in unknown
+    assert "/None" not in unknown
+
+    fake_case = tmp_path / "case_ns_h"
+    fake_case.mkdir()
+    ref_case = tmp_path / "ref_ns_h"
+    ref_case.mkdir()
+    (ref_case / "case_result.json").write_text(
+        json.dumps(
+            {
+                "steps": 377,
+                "total_steps_all_stages": 496,
+                "retries": 2,
+                "total_retries_all_stages": 4,
+            }
+        ),
+        encoding="utf-8",
+    )
+    run_hist = tmp_path / "out_ns_h" / "LOGS" / "history.data"
+    _write_mesa_hist(run_hist, [(377, 1.0e6, 0.2, 3.81, 2.0)])
+
+    monkeypatch.setattr(
+        harness_runner,
+        "resolve_case_dir",
+        lambda _s, _c, mesa_dir=None: fake_case,
+    )
+    monkeypatch.setattr(
+        _case_verdict,
+        "resolve_full_reference_case_dir",
+        lambda _s, _c, root_dir=None: ref_case,
+    )
+    monkeypatch.setattr(
+        harness_runner,
+        "run_traced_case",
+        lambda suite, case_dir, out_dir, **kwargs: (
+            harness_runner.TraceRunOutcome(
+                suite=suite,
+                case=case_dir.name if case_dir.name == "ns_h" else "ns_h",
+                status="ok",
+                termination_code="max_age",
+                steps=496,
+                retries=4,
+                wall_time_sec=1.25,
+                peak_rss_gb=0.5,
+                history_path=run_hist,
+            )
+        ),
+    )
+
+    rc = trace_cli.trace_main(
+        ["star", "ns_h", "--out", str(tmp_path / "out_ns_h")]
+    )
+    out = capsys.readouterr().out
+    assert rc == 0
+    assert "steps=496/496 retries=4/4" in out
+    assert "steps=496/377" not in out
+    assert "retries=4/2" not in out

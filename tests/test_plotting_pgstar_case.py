@@ -12,17 +12,17 @@ import pytest
 
 from flexmesa import plotting
 from flexmesa.plotting import _plot_support, pgstar_case
-from flexmesa.testing import history_compare
+from flexmesa.testing import harness_runner, history_compare
 from tests.test_plotting_inc3 import _make_full_history, _make_full_profile
 
 matplotlib.use("Agg")
 
-REF_DIR = (
-    pathlib.Path(__file__).resolve().parent.parent
-    / "benchmarks"
-    / "history_harness"
-    / "reference_histories"
-)
+
+def _full_ref(suite: str, case: str) -> pathlib.Path:
+    path = harness_runner.resolve_full_reference_history_path(suite, case)
+    assert path is not None, f"missing full reference for {suite}/{case}"
+    return path
+
 
 _INLIST = """
 &pgstar
@@ -206,7 +206,7 @@ def test_real_mesa_history_renders_grid_cells_and_flags_missing_profiles(
     )
     results = pgstar_case.render_case_panels(
         [inlist],
-        history_path=REF_DIR / "star" / "1.3M_ms_high_Z.data",
+        history_path=_full_ref("star", "1.3M_ms_high_Z"),
         out_dir=tmp_path,
     )
     (grid,) = results

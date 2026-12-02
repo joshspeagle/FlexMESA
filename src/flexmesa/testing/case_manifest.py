@@ -122,8 +122,9 @@ class CaseManifestEntry:
             (``"no_reference_yet"``, ``"interim_0b2e6bb"``, or
             ``"mesa_26_4_1"``, or ``"mesa_26_4_1_artifact"`` for a case that
             takes zero steps and is judged by its ``artifact`` table, ``#606``).
-        reference_path: Repository-relative path to the stored reference file
-            (empty string when ``reference_status == "no_reference_yet"``).
+        reference_path: Path relative to the fetched ``mesa_histories`` cache or
+            repository root to the stored reference file (empty string when
+            ``reference_status == "no_reference_yet"``).
         required_termination: Expected upstream termination code string (may
             contain ``|``-separated accepted alternatives when upstream sets
             ``required_termination_code_string(1..N)``).
@@ -156,12 +157,11 @@ class CaseManifestEntry:
         extras_factory: Optional ``"module:callable"`` path returning test-side
             extras handlers for the case.
         departures: Tuple of documented ``DepartureSpec`` items.
-        track_reference_dir: Directory of the ``mesa-astero-tracks-v1`` data
-            bundle holding one MESA ``26.4.1`` history per search track
-            (``track_0001.data``, ``track_0002.data``, ...) for ``astero``
-            search cases, whose ``LOGS/history.data`` keeps only the last
-            track (``#430``). Empty when the case is compared against
-            ``reference_path`` alone.
+        track_reference_dir: Path to the per-track ``astero`` search references
+            (``runs/astero/<case>/tracks`` in ``mesa-histories-v4``, holding
+            full 53-column ``track_0001.data``, ``track_0002.data``, ...),
+            because ``LOGS/history.data`` keeps only the last track (``#430``).
+            Empty when the case is compared against ``reference_path`` alone.
         artifact: Optional ``[cases.artifact]`` declaration for a case with
             no history (``#606``). It is judged in place of the history
             comparison when ``reference_status`` is

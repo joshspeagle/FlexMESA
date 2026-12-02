@@ -122,7 +122,12 @@ def render_known_gaps_markdown(repo_root: pathlib.Path) -> str:
         and r.termination_matches
         and r.verdict != "pass"
     ]
-    gap_records = [r for r in records if r.verdict.startswith("declared gap")]
+    gap_records = [
+        r
+        for r in records
+        if r.verdict.startswith("declared gap")
+        or (r.is_tolerance_pass and bool(r.known_gap_issue))
+    ]
 
     issue_counts: collections.Counter[str] = collections.Counter()
     for rec in gap_records:
@@ -139,10 +144,12 @@ def render_known_gaps_markdown(repo_root: pathlib.Path) -> str:
         f"`{suites['astero']}` `astero`; Zenodo record "
         f"`{manifest.zenodo_record}`). An upstream case counts as passing only "
         "when unmodified release inlists run uncapped in Rust `strict` mode "
-        "to upstream's own termination code without in-library case overrides "
-        "or pulsation scaffolding and match stored real-MESA history tracks "
-        "within manifest tolerances (`notes/SCOPE.md`, `DECISIONS #17`, "
-        "`DECISIONS #19`).",
+        "with MESA's step counts to upstream's own termination code without "
+        "in-library case overrides or pulsation scaffolding, match MESA's "
+        "full history bit-identically across every column, row, and part, "
+        "and match any declared artifact byte-for-byte "
+        "(`notes/SCOPE.md`, `DECISIONS #17`, `DECISIONS #19`, "
+        "`DECISIONS #103`).",
         "",
         "Instead of capping steps or loosening checks to force passing runs, "
         "unfinished or diverging cases are declared in "
@@ -155,8 +162,9 @@ def render_known_gaps_markdown(repo_root: pathlib.Path) -> str:
         "",
         "| Suite | Target Cases | Stored `26.4.1` Refs | `no_reference_yet` | "
         "Strict-Validated | Diagnostic Runs | Reach Upstream Term | "
-        "Declared Gaps | Acceptance Pass (`pass`) |",
-        "| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
+        "Tolerance Pass | Declared Gaps | Acceptance Pass (`pass`) |",
+        "| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | "
+        "---: |",
     ]
 
     for suite in case_manifest.VALID_SUITES:
@@ -165,7 +173,8 @@ def render_known_gaps_markdown(repo_root: pathlib.Path) -> str:
             f"| `{suite}` | {st['total']} | {st['mesa_26_4_1_ref']} | "
             f"{st['no_reference_yet']} | {st['strict_validated']} | "
             f"{st['diagnostic_runs']} | {st['reached_termination']} | "
-            f"{st['declared_gaps']} | {st['passing']} |"
+            f"{st.get('tolerance_pass', 0)} | {st['declared_gaps']} | "
+            f"{st['passing']} |"
         )
 
     lines.extend(
@@ -176,6 +185,7 @@ def render_known_gaps_markdown(repo_root: pathlib.Path) -> str:
             f"**{hh_tot['strict_validated']}** | "
             f"**{hh_tot['diagnostic_runs']}** | "
             f"**{hh_tot['reached_termination']}** | "
+            f"**{hh_tot.get('tolerance_pass', 0)}** | "
             f"**{hh_tot['declared_gaps']}** | "
             f"**{hh_tot['passing']}** |",
             "",
@@ -187,6 +197,25 @@ def render_known_gaps_markdown(repo_root: pathlib.Path) -> str:
             "`Reach Upstream Term` counts runs of either kind.",
             "",
             f"- **Undeclared Failures**: `{hh_tot['undeclared_failures']}`",
+            (
+                "- **Unmeasured Pre-Strict Baseline Rows**: "
+                f"`{hh_tot.get('unmeasured_pre_strict', 0)}` legacy rows "
+                "await full-history bit-identity measurement and are excluded "
+                "from acceptance pass counts."
+            ),
+            (
+                "- **Full-History Reference Bundle Scope**: "
+                "`mesa-histories-v4` captures per-stage `stage_logs/` for all "
+                "12 multi-part `star` cases sharing `LOGS`, separate `LOGS_*` "
+                "for `star/1M_pre_ms_to_wd` and `star/ccsn_IIp`, and 22 full "
+                "53-column `tracks/` across the 5 `astero` search cases. "
+                "Cases with `MESA_SKIP_OPTIONAL=t` (43 cases) record only "
+                "executed non-optional stages, `star/twin_studies` uses one "
+                "interleaved `LOGS/history.data`, and "
+                "`star/rsp_check_2nd_crossing` is a zero-step artifact case; "
+                "multi-part `star` harness runs snapshot matching per-stage "
+                "`stage_logs/` while keeping final `LOGS/history.data`."
+            ),
             _format_within_tol_line(within_tol_non_pass),
             "",
             "## Cases Without a Stored `26.4.1` Reference (`no_reference_yet`)",

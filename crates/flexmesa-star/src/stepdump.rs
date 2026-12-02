@@ -144,7 +144,11 @@ struct DumpState {
     sel: Selector,
     nseen: [usize; MAX_IDS],
     last_model: [Option<usize>; MAX_IDS],
-    named: [bool; MAX_IDS],
+    /// Bitmask of solver schemas (`1 << 0` = Henyey `star_solver`,
+    /// `1 << 1` = `RSP` `HYD`) whose `NAMES`/`EQNAMES` headers have already been
+    /// emitted for each star slot in this stage, matching Fortran's separate
+    /// `sd_named` / `sd_rsp_named` `save` flags.
+    named_mask: [u8; MAX_IDS],
     /// Star has had its `nmax` models; nothing more is written for it, as in
     /// the MESA overlay. A relax restarts at model 0, so a later step can
     /// repeat the last dumped model number.
@@ -206,7 +210,7 @@ fn dump() -> Option<&'static Mutex<DumpState>> {
             },
             nseen: [0; MAX_IDS],
             last_model: [None; MAX_IDS],
-            named: [false; MAX_IDS],
+            named_mask: [0; MAX_IDS],
             finished: [false; MAX_IDS],
             done: false,
         }))
@@ -275,6 +279,18 @@ pub fn record(
     names: impl FnOnce() -> (Vec<String>, Vec<String>, usize, usize, usize),
     f: impl FnOnce(&mut String, usize, bool),
 ) {
+    record_kind(1, model, names, f);
+}
+
+/// Variant of [`record`] tagged with a solver schema `kind` (`1` = Henyey
+/// `star_solver`, `2` = `RSP` `HYD`) so each schema emits its
+/// `NAMES`/`EQNAMES` header once per star slot per stage, matching Fortran.
+pub fn record_kind(
+    kind: u8,
+    model: usize,
+    names: impl FnOnce() -> (Vec<String>, Vec<String>, usize, usize, usize),
+    f: impl FnOnce(&mut String, usize, bool),
+) {
     let Some(mtx) = dump() else { return };
     let id = CURRENT_ID.with(Cell::get);
     let Ok(mut st) = mtx.lock() else { return };
@@ -291,6 +307,7 @@ pub fn record(
         st.sel.reset_models();
         st.nseen = [0; MAX_IDS];
         st.last_model = [None; MAX_IDS];
+        st.named_mask = [0; MAX_IDS];
         st.finished = [false; MAX_IDS];
     }
     if let Some(prev) = st.sel.note_restart(slot, model) {
@@ -321,8 +338,7 @@ pub fn record(
         new_model = true;
     }
     let mut buf = String::new();
-    if !st.named[slot] {
-        st.named[slot] = true;
+    if should_emit_names(&mut st.named_mask, slot, kind) {
         let (vars, equs, nvar_hydro, species, nz) = names();
         let _ = write!(
             buf,
@@ -340,6 +356,17 @@ pub fn record(
     }
     f(&mut buf, id, new_model);
     let _ = st.file.write_all(buf.as_bytes());
+}
+
+fn should_emit_names(mask: &mut [u8; MAX_IDS], slot: usize, kind: u8) -> bool {
+    let bit = 1_u8
+        .checked_shl(u32::from(kind.saturating_sub(1)))
+        .unwrap_or(0);
+    if bit == 0 || (mask[slot] & bit) != 0 {
+        return false;
+    }
+    mask[slot] |= bit;
+    true
 }
 
 /// Appends ` <hex>` for the IEEE-754 bits of `x` (Fortran `Z16.16`).
@@ -514,5 +541,20 @@ mod tests {
         let mut s = String::new();
         push_line(&mut s, "CORR", 1, 7, &[2], &[1.0, -2.0], &[734, -1]);
         assert_eq!(s, "CORR 1 7 2 3FF0000000000000 C000000000000000 734 -1\n");
+    }
+
+    #[test]
+    fn test_named_mask_emits_each_solver_header_once_per_stage() {
+        let mut mask = [0_u8; MAX_IDS];
+        let mut seen =
+            [1_u8, 2, 1, 2].map(|k| should_emit_names(&mut mask, 0, k));
+        assert_eq!(seen, [true, true, false, false]);
+        // Independent star slot emits its own headers once.
+        assert!(should_emit_names(&mut mask, 1, 1));
+        assert!(!should_emit_names(&mut mask, 1, 1));
+        // Stage boundary reset clears per-process header flags as Fortran does.
+        mask = [0_u8; MAX_IDS];
+        seen = [1_u8, 2, 1, 2].map(|k| should_emit_names(&mut mask, 0, k));
+        assert_eq!(seen, [true, true, false, false]);
     }
 }

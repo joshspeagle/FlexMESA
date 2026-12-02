@@ -2732,6 +2732,12 @@ module = "tooling"
 kind = "invariant"
 
 [[tests]]
+path = "tests/test_stepdump_rsp.py"
+language = "python"
+module = "tooling"
+kind = "invariant"
+
+[[tests]]
 path = "tests/test_stepdump_stage_end.py"
 language = "python"
 module = "tooling"

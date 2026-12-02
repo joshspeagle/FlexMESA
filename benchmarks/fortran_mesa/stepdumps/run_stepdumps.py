@@ -3,8 +3,9 @@
 """MESA 26.4.1 step dumps for upstream test-suite cases (#372).
 
 Builds a private overlay of a compiled MESA 26.4.1 tree in which only
-``star/private/star_solver.f90`` gains the ``write`` statements of
-``stepdump_patch.py``, then runs each requested case through
+``star/private/star_solver.f90`` and ``star/private/rsp_step.f90`` gain the
+``write`` statements of ``stepdump_patch.py``, then runs each requested case
+through
 ``scripts/mesa_reference/run_mesa_case_26_4_1.sh`` (unmodified inlists,
 ``MESA_SKIP_OPTIONAL=t``, as for the stored reference histories) with the dump
 switched on. Each run stops after ``--steps`` models per star. By default
@@ -86,6 +87,9 @@ REPO = HERE.parents[2]
 POLL_SEC = 5.0  # how often a watched run is checked for a finished stage
 RUN_CASE = REPO / "scripts" / "mesa_reference" / "run_mesa_case_26_4_1.sh"
 SUITES = ("star", "binary", "astero")
+# Matches the 4-thread MESA 26.4.1 reference runs (including all RSP cases).
+# Covers 4-thread reference runs only; excludes the three 2-thread runs
+# recorded in PROVENANCE.json (e.g., make_pre_ccsn_13bvn, 1.4M_ms_op_mono).
 OMP_THREADS = 4
 
 
@@ -99,8 +103,18 @@ def sdk_env(
         mesa_dir: Value for ``MESA_DIR`` (the overlay).
 
     Returns:
-        The environment, with ``MESA_DIR`` and ``OMP_NUM_THREADS`` set.
+        The environment, with ``MESA_DIR`` and ``OMP_NUM_THREADS`` pinned to
+        ``OMP_THREADS`` (``4``), covering 4-thread reference runs only.
+
+    Raises:
+        SystemExit: If ``OMP_NUM_THREADS`` is already set to another value.
     """
+    env_omp = os.environ.get("OMP_NUM_THREADS")
+    if env_omp is not None and env_omp != str(OMP_THREADS):
+        raise SystemExit(
+            f"OMP_NUM_THREADS={env_omp!r} differs from MESA reference "
+            f"{OMP_THREADS}; unset it or set OMP_NUM_THREADS={OMP_THREADS}"
+        )
     out = subprocess.run(
         [
             "bash",
@@ -156,6 +170,21 @@ def build_overlay(
     if "star" in xtra:
         text = xtra_patch.patch_star(text, zones[0], zones[1])
     solver.write_text(stepdump_patch.patch_text(text), encoding="utf-8")
+    rsp_step = overlay / "star" / "private" / "rsp_step.f90"
+    rsp_step.write_text(
+        stepdump_patch.patch_rsp_text(rsp_step.read_text(encoding="utf-8")),
+        encoding="utf-8",
+    )
+    depend = overlay / "star" / "make" / ".depend"
+    if depend.exists():
+        dep_text = depend.read_text(encoding="utf-8")
+        dep_lines = [
+            f"{ln.rstrip()} star_solver.mod"
+            if ln.startswith("rsp_step.o") and "star_solver.mod" not in ln
+            else ln
+            for ln in dep_text.splitlines()
+        ]
+        depend.write_text("\n".join(dep_lines) + "\n", encoding="utf-8")
     if snapshots:
         rss = overlay / "star" / "job" / "run_star_support.f90"
         rss.write_text(
@@ -221,6 +250,7 @@ def build_meta(mesa_dir: pathlib.Path, env: dict[str, str]) -> dict[str, str]:
         .strip(),
         "compiler": "gfortran " + run(["gfortran", "-dumpfullversion"]),
         "mesa_sdk_version": run(["mesasdk_version"]),
+        "omp_num_threads": env.get("OMP_NUM_THREADS", str(OMP_THREADS)),
     }
 
 
@@ -238,7 +268,7 @@ def _header(
         f"# mesa_version: {meta['mesa_version']}",
         f"# compiler: {meta['compiler']}",
         f"# mesa_sdk_version: {meta['mesa_sdk_version']}",
-        f"# omp_num_threads: {OMP_THREADS}",
+        f"# omp_num_threads: {meta.get('omp_num_threads', str(OMP_THREADS))}",
         f"# steps_per_star: {steps}",
         f"# first_model: {meta.get('first_model', 'first of the run')}",
         f"# occurrence: {meta.get('occurrence', '1')}",

@@ -66,7 +66,9 @@ fn synthetic_split_merge_model(nz: usize, xmstar: f64) -> StarModel {
         model.r[k] = flexmesa_math::pow(v3, 1.0 / 3.0);
         model.ln_r[k] = flexmesa_math::log(model.r[k]);
     }
-    model.set_m_grav_and_grav();
+    model.pack_xh();
+    model.unpack_xh();
+    model.set_m_grav_and_grav().expect("set_m_grav_and_grav");
     for k in 0..nz {
         model.xa[k * sp..(k + 1) * sp].copy_from_slice(&xa_zone0);
     }

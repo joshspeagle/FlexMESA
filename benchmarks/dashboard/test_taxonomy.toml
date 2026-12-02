@@ -2885,3 +2885,9 @@ path = "crates/flexmesa-star/tests/before_struct_burn_mix_test.rs"
 language = "rust"
 module = "star"
 kind = "invariant"
+
+[[tests]]
+path = "crates/flexmesa-star/tests/unpack_xh_set_m_grav_837_test.rs"
+language = "rust"
+module = "star"
+kind = "invariant"

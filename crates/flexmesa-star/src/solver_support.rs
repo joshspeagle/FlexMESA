@@ -603,27 +603,7 @@ pub fn set_vars_for_solver(
         model.grav[k] = model.cgrav[k] * model.m_grav[k] / (r_k * r_k);
     }
 
-    for k in 0..nz {
-        let r_inner = if k + 1 < nz {
-            model.r[k + 1]
-        } else {
-            model.r_center
-        };
-        if model.r[k] < r_inner {
-            return Err(StarError::ConvergenceFailure(format!(
-                "set_rmid r[k] < r_inner at zone {k}"
-            )));
-        }
-        model.rmid[k] = if model.controls.rsp_flag {
-            0.5 * (model.r[k] + r_inner)
-        } else {
-            flexmesa_math::pow(
-                0.5 * (flexmesa_math::pow3(model.r[k])
-                    + flexmesa_math::pow3(r_inner)),
-                1.0 / 3.0,
-            )
-        };
-    }
+    model.set_rmid()?;
 
     Ok(())
 }

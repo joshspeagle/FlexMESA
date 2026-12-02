@@ -437,7 +437,7 @@ pub fn apply_step_pre_physics_with_extras(
         // (`hydro_vars.f90:226`), discarding the premix trial `lnd`.
         // `do_conv_premix` sets `need_to_setvars` (`conv_premix.f90:176`).
         if model.aux.need_to_setvars {
-            model.unpack_xh();
+            model.try_unpack_xh()?;
             crate::hydro_vars::set_vars(model)?;
             model.aux.need_to_setvars = false;
         }
@@ -462,7 +462,7 @@ pub fn apply_step_pre_physics_with_extras(
         // (`star/private/hydro_vars.f90:226`), restoring `lnd` before
         // `set_hydro_vars` and `do_element_diffusion` (#156).
         if model.aux.need_to_setvars {
-            model.unpack_xh();
+            model.try_unpack_xh()?;
             crate::hydro_vars::set_vars(model)?;
             model.aux.need_to_setvars = false;
         }

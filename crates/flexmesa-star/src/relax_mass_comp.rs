@@ -682,8 +682,12 @@ pub(crate) fn do_relax_composition(
 
 /// `do1_relax_R_center` (`star/private/relax.f90:2616-2637`): sets
 /// `R_center` and rebuilds every `lnR` outward from it so each cell keeps its
-/// density, as the first guess for the next model.
-fn do1_relax_r_center(model: &mut StarModel, new_r_center: f64) {
+/// density, writing `xh(i_lnR, k)` (`store_lnR_in_xh` at `relax.f90:2633`) as
+/// the first guess for the next model.
+fn do1_relax_r_center(
+    model: &mut StarModel,
+    new_r_center: f64,
+) -> Result<(), StarError> {
     model.r_center = new_r_center;
     let mut rp13 = model.r_center * model.r_center * model.r_center;
     for k in (0..model.nz).rev() {
@@ -693,19 +697,27 @@ fn do1_relax_r_center(model: &mut StarModel, new_r_center: f64) {
         let ln_r = flexmesa_math::log(rp13 + dr3) * ONE_THIRD;
         model.ln_r[k] = ln_r;
         model.r[k] = flexmesa_math::exp(ln_r);
+        model.store_cell_lnr_in_xh(k)?;
         rp13 += dr3;
     }
+    Ok(())
 }
 
 /// `do1_relax_L_center` (`star/private/relax.f90:2871-2889`): sets
-/// `L_center` and shifts every `L` by the change.
-fn do1_relax_l_center(model: &mut StarModel, new_l_center: f64) {
+/// `L_center` and shifts both `L` and `xh(i_lum, k)` (`relax.f90:2886`) by
+/// the change.
+fn do1_relax_l_center(
+    model: &mut StarModel,
+    new_l_center: f64,
+) -> Result<(), StarError> {
     let l_center_prev = model.l_center;
     model.l_center = new_l_center;
     let d_l = new_l_center - l_center_prev;
-    for l in &mut model.lum[..model.nz] {
-        *l += d_l;
+    for k in 0..model.nz {
+        model.lum[k] += d_l;
+        model.store_cell_lum_in_xh(k)?;
     }
+    Ok(())
 }
 
 /// `do1_relax_core` (`star/private/relax.f90:2178-2192`): `next` in
@@ -716,16 +728,16 @@ fn do1_relax_core(
     next: f64,
     core_avg_rho: f64,
     core_avg_eps: f64,
-) {
+) -> Result<(), StarError> {
     model.m_center = next * M_SUN;
     model.xmstar = model.mstar - model.m_center;
     let next_r_center = flexmesa_math::pow(
         model.m_center / (core_avg_rho * FOUR_THIRDS_PI),
         ONE_THIRD,
     );
-    do1_relax_r_center(model, next_r_center);
+    do1_relax_r_center(model, next_r_center)?;
     let next_l_center = model.m_center * core_avg_eps;
-    do1_relax_l_center(model, next_l_center);
+    do1_relax_l_center(model, next_l_center)
 }
 
 /// `before_evolve_relax_core` and `relax_core_check_model`
@@ -762,7 +774,7 @@ impl RelaxHooks for RelaxCore {
                 new_core_mass,
                 self.core_avg_rho,
                 self.core_avg_eps,
-            );
+            )?;
             return Ok(finished());
         }
 
@@ -797,7 +809,7 @@ impl RelaxHooks for RelaxCore {
             }
         };
 
-        do1_relax_core(model, next, self.core_avg_rho, self.core_avg_eps);
+        do1_relax_core(model, next, self.core_avg_rho, self.core_avg_eps)?;
 
         if end_now {
             return Ok(finished());
@@ -832,7 +844,7 @@ pub(crate) fn do_relax_core(
     }
     let current_core_mass = model.m_center / M_SUN;
     if (new_core_mass - current_core_mass).abs() <= 1.0e-12 * new_core_mass {
-        do1_relax_core(model, new_core_mass, core_avg_rho, core_avg_eps);
+        do1_relax_core(model, new_core_mass, core_avg_rho, core_avg_eps)?;
         return Ok(());
     }
     let max_model_number = model.controls.max_model_number;
@@ -1618,4 +1630,52 @@ pub fn do_relax_angular_momentum(
     model.aux.extra_jdot.fill(0.0);
     model.aux.extra_omegadot.fill(0.0);
     res
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{do1_relax_l_center, do1_relax_r_center};
+    use crate::{
+        hydro_vars::set_vars, load_zams_model, StarControls, StarJobControls,
+    };
+
+    #[test]
+    fn relax_r_center_and_l_center_sync_xh_across_set_vars_unpack_xh() {
+        let mut model = load_zams_model(
+            StarControls {
+                zbase: 0.02,
+                ..StarControls::default()
+            },
+            StarJobControls::default(),
+        )
+        .expect("load 1 Msun ZAMS");
+        model.pack_xh();
+
+        let new_r_center = 1.0e8_f64;
+        do1_relax_r_center(&mut model, new_r_center)
+            .expect("do1_relax_r_center");
+        let new_l_center = 2.5e32_f64;
+        do1_relax_l_center(&mut model, new_l_center)
+            .expect("do1_relax_l_center");
+
+        let want_lnr = model.ln_r.clone();
+        let want_lum = model.lum.clone();
+        let nvar = model.layout.nvar_hydro;
+        for k in 0..model.nz {
+            assert_eq!(
+                model.xh[k * nvar + model.layout.i_lnr].to_bits(),
+                want_lnr[k].to_bits()
+            );
+            assert_eq!(
+                model.xh[k * nvar + model.layout.i_lum].to_bits(),
+                want_lum[k].to_bits()
+            );
+        }
+
+        set_vars(&mut model).expect("set_vars unpack_xh must preserve relax");
+        for k in 0..model.nz {
+            assert_eq!(model.ln_r[k].to_bits(), want_lnr[k].to_bits());
+            assert_eq!(model.lum[k].to_bits(), want_lum[k].to_bits());
+        }
+    }
 }

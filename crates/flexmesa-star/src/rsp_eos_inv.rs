@@ -125,11 +125,15 @@ pub fn eval1_mesa_eos_degas_and_kap(
     egas: f64,
     vol: f64,
 ) -> Result<(f64, RspEosKapOut), StarError> {
+    let rho = 1.0 / vol;
+    model.rho[cell_k] = rho;
+    model.lnd[cell_k] = flexmesa_math::log10(rho) * LN10;
+    model.store_cell_lnd_in_xh(cell_k)?;
     let inv = eos_dt_get_t(
         crate::micro::builtin_helm_table()?,
         &chem.chem_id,
         &chem.xa,
-        flexmesa_math::log10(1.0 / vol),
+        flexmesa_math::log10(rho),
         WHICH_OTHER_EGAS,
         egas,
         log_t_guess_from_cell(model, cell_k),
@@ -157,11 +161,15 @@ pub fn eval1_mesa_eos_de_and_kap(
     energy: f64,
     vol: f64,
 ) -> Result<(f64, RspEosKapOut), StarError> {
+    let rho = 1.0 / vol;
+    model.rho[cell_k] = rho;
+    model.lnd[cell_k] = flexmesa_math::log10(rho) * LN10;
+    model.store_cell_lnd_in_xh(cell_k)?;
     let inv = eos_dt_get_t(
         crate::micro::builtin_helm_table()?,
         &chem.chem_id,
         &chem.xa,
-        flexmesa_math::log10(1.0 / vol),
+        flexmesa_math::log10(rho),
         I_LN_E as isize,
         flexmesa_math::log(energy),
         log_t_guess_from_cell(model, cell_k),
@@ -186,6 +194,9 @@ pub fn set_rho_for_new_pgas(
     chem: &RspChemCache,
     k: usize,
 ) -> Result<(), StarError> {
+    model.ln_t[k] = flexmesa_math::log(model.t[k]);
+    model.t[k] = flexmesa_math::exp(model.ln_t[k]);
+    model.store_cell_lnt_in_xh(k)?;
     let inv = eos_dt_get_rho(
         crate::micro::builtin_helm_table()?,
         &chem.chem_id,
@@ -203,6 +214,7 @@ pub fn set_rho_for_new_pgas(
         StarError::MicrophysicsError(format!("set_rho_for_new_pgas({k}): {e}"))
     })?;
     model.lnd[k] = inv.log10_result * LN10;
+    model.store_cell_lnd_in_xh(k)?;
     model.rho[k] = flexmesa_math::exp(model.lnd[k]);
     Ok(())
 }
@@ -233,6 +245,7 @@ pub fn set_t_for_new_egas(
     })?;
     model.ln_t[k] = inv.log10_result * LN10;
     model.t[k] = flexmesa_math::exp(model.ln_t[k]);
+    model.store_cell_lnt_in_xh(k)?;
     Ok(())
 }
 
@@ -261,6 +274,7 @@ pub fn set_t_for_new_pgas(
     })?;
     model.ln_t[k] = inv.log10_result * LN10;
     model.t[k] = flexmesa_math::exp(model.ln_t[k]);
+    model.store_cell_lnt_in_xh(k)?;
     Ok(())
 }
 
@@ -291,6 +305,7 @@ pub fn set_t_for_new_energy(
     })?;
     model.ln_t[k] = inv.log10_result * LN10;
     model.t[k] = flexmesa_math::exp(model.ln_t[k]);
+    model.store_cell_lnt_in_xh(k)?;
     Ok(())
 }
 

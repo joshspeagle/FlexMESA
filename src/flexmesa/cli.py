@@ -5,6 +5,15 @@ from __future__ import annotations
 
 import argparse
 import sys
+from typing import NoReturn
+
+
+class _DiffArgParser(argparse.ArgumentParser):
+    """ArgumentParser mapping usage errors on ``flexmesa diff`` to exit 1."""
+
+    def error(self, message: str) -> NoReturn:
+        self.print_usage(sys.stderr)
+        self.exit(1, f"{self.prog}: error: {message}\n")
 
 
 def _diff_main(argv: list[str]) -> int:
@@ -14,18 +23,18 @@ def _diff_main(argv: list[str]) -> int:
 
         return mod_compare.main(argv[1:], prog="flexmesa diff mod")
 
-    parser = argparse.ArgumentParser(
+    parser = _DiffArgParser(
         prog="flexmesa diff",
-        description="Compare MESA and FlexMESA outputs bit- or cell-for-cell.",
+        description="Compare MESA and FlexMESA outputs byte- or bit-for-bit.",
     )
     sub = parser.add_subparsers(dest="diff_command")
     sub.add_parser(
         "mod",
-        help="Compare two ASCII .mod files cell by cell at binary64 precision.",
+        help="Compare two ASCII .mod files at byte and binary64 precision.",
     )
     parser.parse_args(argv)
     parser.print_help(sys.stderr)
-    return 2
+    return 1
 
 
 def main(argv: list[str] | None = None) -> int:

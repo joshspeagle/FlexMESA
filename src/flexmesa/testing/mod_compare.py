@@ -1,22 +1,26 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Bit-for-bit comparator for MESA and FlexMESA ASCII ``.mod`` files.
+"""Bit-for-bit and byte-level comparator for MESA and FlexMESA ``.mod`` files.
 
-Promotes and hardens the cell-by-cell ``modcmp`` triage utility into the
-standard ``flexmesa.testing`` harness:
+Promotes and hardens the cell-by-cell ``modcmp`` comparison utility into
+``flexmesa.testing``:
 
-* Ignores non-semantic ``!`` comment lines while parsing ``file_type``
-  bitfields (``star/private/read_model.f90:27-43``), scalar header properties
-  (including inline ``!`` comments, multi-pair lines, and quoted strings), the
-  zone table without assuming a leading ``lnd`` column, and any structured
-  ``previous model`` section (scalar properties plus optional previous-model
-  zone table).
-* Compares floating-point values in headers, zone tables, and ``previous
-  model`` sections via exact IEEE-754 ``binary64`` ``uint64`` bit patterns,
-  distinguishing ``-0.0`` from ``+0.0`` (with opt-in ``allow_signed_zero``)
-  and handling ``NaN``/``Inf`` and Fortran ``D``/bare-exponent notation.
-* Reports exact 1-based first differing zone indices, hexadecimal bit patterns,
-  signed-magnitude ULP distances, relative differences, and RFC-8259-safe JSON
-  summaries.
+* Distinguishes exact file **byte equality** (``byte_identical``) from
+  **IEEE-754 binary64 value/structure equality** (``values_bit_identical``),
+  reporting formatting-only and metadata differences in ``text_differences``
+  (including ``file_type`` description text, standalone and inline ``!``
+  comments, header key ordering, quoting style, ``D`` vs ``E`` exponents,
+  ``3.77D+02`` vs ``377`` spelling, whitespace, and line endings).
+* Extracts and compares MESA's computed scalar values inside inline ``!``
+  comments on ``xmstar``, ``R_center``, and ``L_center`` header lines
+  (``star/private/write_model.f90:131-149``).
+* Parses ``file_type`` bitfields (``star/private/read_model.f90:27-43``),
+  multi-pair scalar header lines (``write_model.f90:170-174``), duplicate
+  header keys, arbitrary zone column orderings without assuming a leading
+  ``lnd`` column, structural zone mismatches (such as deleted cells or rows
+  leaving ``n_shells`` unchanged), and structured ``previous model`` blocks.
+* Exit codes follow CLI convention: ``0`` when ``byte_identical``, ``2`` when
+  differences are detected (value, structural, or text-only), and ``1`` on
+  usage, missing-input, parse, or I/O errors.
 """
 
 from __future__ import annotations
@@ -30,7 +34,7 @@ import re
 import struct
 import sys
 from collections.abc import Sequence
-from typing import Any, Literal
+from typing import Any, Literal, NoReturn
 
 import numpy as np
 import numpy.typing as npt
@@ -40,6 +44,7 @@ ScalarKind = Literal["int", "float", "str"]
 SIGN_BIT: int = 1 << 63
 EXP_MASK: int = 0x7FF0_0000_0000_0000
 FRAC_MASK: int = 0x000F_FFFF_FFFF_FFFF
+_MAX_TEXT_DIFF_EXAMPLES: int = 25
 
 # Bit positions defined in ``star/private/read_model.f90:27-43``.
 FILE_TYPE_BITS: dict[int, str] = {
@@ -57,6 +62,13 @@ FILE_TYPE_BITS: dict[int, str] = {
     12: "j_rot",
     15: "RSP",
     16: "no_L_basic_variable",
+}
+
+# Named derived scalars written in inline ``!`` comments by ``write_model.f90``.
+_MESA_COMMENT_VALUE_NAMES: dict[str, tuple[str, ...]] = {
+    "xmstar": ("core_mass_msun", "core_mass_grams"),
+    "R_center": ("r_rsun", "avg_core_density"),
+    "L_center": ("l_lsun", "avg_core_eps"),
 }
 
 _INT_RE = re.compile(r"^[+-]?\d+$")
@@ -98,6 +110,8 @@ class ModScalar:
             or ``cm``).
         bits: Unsigned 64-bit IEEE-754 representation when ``kind == "float"``.
         str_val: String content when ``kind == "str"``.
+        quoted: Whether the original token was quoted in the source file.
+        quote_char: Enclosing quote character (``"'"`` or ``'"'``) if quoted.
     """
 
     kind: ScalarKind
@@ -106,6 +120,15 @@ class ModScalar:
     float_val: float | None = None
     bits: int | None = None
     str_val: str | None = None
+    quoted: bool = False
+    quote_char: str | None = None
+
+    @property
+    def raw_token(self) -> str:
+        """Exact lexical token text including enclosing quotes if present."""
+        if self.quoted and self.quote_char is not None:
+            return f"{self.quote_char}{self.raw}{self.quote_char}"
+        return self.raw
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -115,17 +138,30 @@ class ZoneTable:
     Attributes:
         columns: Ordered zone column names (for example ``("lnd", "lnT",
             "lnR", "L", "dq", "h1", ...)``).
-        nz: Number of radial shells (zones) stored in each column array.
+        nz: Number of parsed zone rows stored in each column array.
         bits: Mapping from column name to 1D ``uint64`` array of shape
             ``(nz,)`` storing exact IEEE-754 binary64 bit patterns.
         values: Mapping from column name to 1D ``float64`` array of shape
             ``(nz,)`` in the file's native units (typically CGS).
+        raw_tokens: Mapping from column name to raw trimmed cell strings of
+            length ``nz`` (``"<missing>"`` when a truncated row lacks cells).
+        declared_nz: Header ``n_shells`` value if present, else ``None``.
+        zone_indices: Parsed 1-based leading zone indices for each row.
+        structural_issues: Structural anomalies encountered while reading the
+            table (for example ``nz != declared_nz``, gaps in zone numbering,
+            or rows with fewer/more values than ``len(columns)``).
     """
 
     columns: tuple[str, ...]
     nz: int
     bits: dict[str, npt.NDArray[np.uint64]]
     values: dict[str, npt.NDArray[np.float64]]
+    raw_tokens: dict[str, tuple[str, ...]] = dataclasses.field(
+        default_factory=dict
+    )
+    declared_nz: int | None = None
+    zone_indices: tuple[int, ...] = ()
+    structural_issues: tuple[str, ...] = ()
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -136,6 +172,12 @@ class PreviousModel:
         properties: Scalar key-value pairs inside ``previous model`` (such as
             ``previous n_shells``, ``previous mass (grams)``,
             ``timestep (seconds)``, ``dt_next (seconds)``).
+        property_order: Ordered list of scalar keys as encountered.
+        duplicate_keys: Any repeated property keys within ``previous model``.
+        comment_properties: Numeric scalars parsed from inline ``!`` comments
+            inside ``previous model``.
+        inline_comments: Mapping from property key to inline ``!`` comment text.
+        comment_lines: Standalone ``!`` comment lines inside the block.
         zones: Optional prior-step zone table present in archived models, or
             ``None`` when only scalar properties are stored.
         trailing_lines: Any unparsed non-blank, non-comment lines following the
@@ -143,6 +185,13 @@ class PreviousModel:
     """
 
     properties: dict[str, ModScalar]
+    property_order: tuple[str, ...] = ()
+    duplicate_keys: tuple[str, ...] = ()
+    comment_properties: dict[str, ModScalar] = dataclasses.field(
+        default_factory=dict
+    )
+    inline_comments: dict[str, str] = dataclasses.field(default_factory=dict)
+    comment_lines: tuple[str, ...] = ()
     zones: ZoneTable | None = None
     trailing_lines: tuple[str, ...] = ()
 
@@ -152,15 +201,26 @@ class ModFile:
     """Complete structured representation of a MESA ASCII ``.mod`` file.
 
     Attributes:
-        comments: Leading ``!`` comment lines preserved as metadata only.
-        file_type: Integer bitmask header (`read_model.f90:27-43`).
+        comments: Leading ``!`` comment lines stripped of ``!`` for inspection.
+        comment_lines: All standalone ``!`` comment lines in the main section
+            before ``previous model``.
+        file_type: Integer bitmask header (``read_model.f90:27-43``).
         file_type_description: Trailing description text on the ``file_type``
-            line, preserved as non-semantic metadata.
+            line.
         properties: Scalar key-value properties preceding the zone table.
+        property_order: Ordered scalar keys as encountered in the header.
+        duplicate_keys: Any scalar keys appearing more than once in the header.
+        comment_properties: Numeric scalars extracted from inline ``!``
+            comments (such as ``xmstar`` core mass, ``R_center`` core radius /
+            density, and ``L_center`` core luminosity / eps).
+        inline_comments: Mapping from header key to raw inline ``!`` text.
         zones: Primary stellar structure and composition zone table.
         previous: Parsed ``previous model`` block if present, else ``None``.
-        trailing_lines: Any non-blank, non-comment trailing lines outside a
-            ``previous model`` block.
+        trailing_lines: Non-blank, non-comment lines outside ``previous``.
+        raw_bytes: Exact raw bytes of the file (or UTF-8 encoding in memory).
+        raw_lines: Lines from ``splitlines()`` before comment stripping.
+        line_ending_style: Line ending signature (``"LF"``, ``"CRLF"``,
+            ``"mixed"``, or ``"none"``).
     """
 
     comments: tuple[str, ...]
@@ -170,6 +230,16 @@ class ModFile:
     zones: ZoneTable
     previous: PreviousModel | None = None
     trailing_lines: tuple[str, ...] = ()
+    comment_lines: tuple[str, ...] = ()
+    property_order: tuple[str, ...] = ()
+    duplicate_keys: tuple[str, ...] = ()
+    comment_properties: dict[str, ModScalar] = dataclasses.field(
+        default_factory=dict
+    )
+    inline_comments: dict[str, str] = dataclasses.field(default_factory=dict)
+    raw_bytes: bytes = b""
+    raw_lines: tuple[str, ...] = ()
+    line_ending_style: str = "LF"
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -193,6 +263,8 @@ class HeaderDiff:
     only_in_b: tuple[str, ...]
     value_diffs: tuple[ScalarDiff, ...]
     signed_zero_matches: int
+    duplicate_keys_a: tuple[str, ...] = ()
+    duplicate_keys_b: tuple[str, ...] = ()
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -268,6 +340,10 @@ class ZoneTableDiff:
     signed_zero_matches: int
     first_diff: FirstZoneCellDiff | None
     column_diffs: tuple[ColumnDiffSummary, ...]
+    zone_indices_equal: bool = True
+    structural_issues_a: tuple[str, ...] = ()
+    structural_issues_b: tuple[str, ...] = ()
+    has_structural_diff: bool = False
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -279,14 +355,50 @@ class PreviousModelDiff:
     has_zones_a: bool
     has_zones_b: bool
     header_diff: HeaderDiff
+    comment_header_diff: HeaderDiff
     zones_diff: ZoneTableDiff | None
     trailing_a: tuple[str, ...]
     trailing_b: tuple[str, ...]
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
+class TextDiffEntry:
+    """Single formatting, metadata, or raw-text discrepancy entry."""
+
+    kind: str
+    location: str
+    text_a: str
+    text_b: str
+
+
+@dataclasses.dataclass(frozen=True, slots=True)
+class TextDiffSummary:
+    """Summary of byte-level, formatting, comment, and ordering diffs."""
+
+    byte_identical: bool
+    raw_bytes_a: int
+    raw_bytes_b: int
+    line_endings_a: str
+    line_endings_b: str
+    first_byte_diff_offset: int | None
+    file_type_description_differs: bool
+    file_type_desc_a: str
+    file_type_desc_b: str
+    comments_differ: bool
+    inline_comments_differ: bool
+    header_order_differs: bool
+    header_order_a: tuple[str, ...]
+    header_order_b: tuple[str, ...]
+    previous_header_order_differs: bool
+    zone_format_diff_count: int
+    previous_zone_format_diff_count: int
+    raw_diff_line_count: int
+    entries: tuple[TextDiffEntry, ...]
+
+
+@dataclasses.dataclass(frozen=True, slots=True)
 class ModComparison:
-    """Complete bitwise comparison between two parsed ``.mod`` models."""
+    """Byte-level and binary64 bitwise comparison between two ``.mod`` files."""
 
     path_a: str | None
     path_b: str | None
@@ -294,12 +406,15 @@ class ModComparison:
     file_type_b: int
     file_type_flag_diffs: tuple[str, ...]
     header_diff: HeaderDiff
+    comment_header_diff: HeaderDiff
     zones_diff: ZoneTableDiff
     previous_diff: PreviousModelDiff
     trailing_a: tuple[str, ...]
     trailing_b: tuple[str, ...]
     allow_signed_zero: bool
-    is_identical: bool
+    byte_identical: bool
+    values_bit_identical: bool
+    text_differences: TextDiffSummary
     signed_zero_waived_total: int
 
 
@@ -332,7 +447,7 @@ def ulp_distance(bits_a: int, bits_b: int) -> int | None:
 
     Uses the same signed-magnitude ordering as ``crates/flexmesa-replay``
     (``compare.rs:12-30``): ``+0.0`` and ``-0.0`` are 1 ULP apart, while
-    identical bit patterns return ``0`` and pairs involving ``NaN`` return
+    identical bit patterns return ``0`` and asymmetric ``NaN`` pairs return
     ``None``.
 
     Args:
@@ -340,8 +455,8 @@ def ulp_distance(bits_a: int, bits_b: int) -> int | None:
         bits_b: Unsigned 64-bit IEEE-754 representation of the second value.
 
     Returns:
-        Non-negative integer ULP distance, or ``None`` if either input is
-        ``NaN``.
+        Non-negative integer ULP distance, or ``None`` if one or both inputs are
+        non-identical ``NaN`` patterns.
     """
     if bits_a == bits_b:
         return 0
@@ -424,9 +539,20 @@ def _is_numeric_token(token: str) -> bool:
     return _FLOAT_RE.match(stripped) is not None
 
 
-def _parse_scalar(token: str, *, quoted: bool = False) -> ModScalar:
+def _parse_scalar(
+    token: str,
+    *,
+    quoted: bool = False,
+    quote_char: str | None = None,
+) -> ModScalar:
     if quoted:
-        return ModScalar(kind="str", raw=token, str_val=token)
+        return ModScalar(
+            kind="str",
+            raw=token,
+            str_val=token,
+            quoted=True,
+            quote_char=quote_char,
+        )
     stripped = token.strip()
     if _INT_RE.match(stripped) is not None:
         return ModScalar(kind="int", raw=stripped, int_val=int(stripped))
@@ -439,8 +565,8 @@ def _parse_scalar(token: str, *, quoted: bool = False) -> ModScalar:
     return ModScalar(kind="str", raw=stripped, str_val=stripped)
 
 
-def _strip_inline_comment(line: str) -> str:
-    """Strip ``!`` comments outside single/double quotes."""
+def _split_inline_comment(line: str) -> tuple[str, str | None]:
+    """Split ``line`` at the first unquoted ``!`` into ``(code, comment)``."""
     in_quote: str | None = None
     for idx, ch in enumerate(line):
         if ch in ("'", '"'):
@@ -449,16 +575,52 @@ def _strip_inline_comment(line: str) -> str:
             elif in_quote is None:
                 in_quote = ch
         elif ch == "!" and in_quote is None:
-            return line[:idx]
-    return line
+            return line[:idx], line[idx + 1 :]
+    return line, None
 
 
-def _tokenize_header_line(line: str, line_no: int) -> list[tuple[str, bool]]:
-    """Split a comment-stripped header line into ``(token, quoted)`` pairs."""
-    cleaned = _strip_inline_comment(line).strip()
+def _extract_comment_scalars(
+    anchor_key: str,
+    comment_text: str,
+) -> dict[str, ModScalar]:
+    """Extract trailing numeric values from inline ``!`` comments.
+
+    Parses computed fields emitted by ``write_model.f90:131-149`` on
+    ``xmstar`` (``core_mass_msun``, ``core_mass_grams``), ``R_center``
+    (``r_rsun``, ``avg_core_density``), and ``L_center`` (``l_lsun``,
+    ``avg_core_eps``), plus any trailing numeric tokens on other property
+    lines.
+    """
+    tokens = comment_text.strip().split()
+    trailing: list[str] = []
+    for tok in reversed(tokens):
+        if _is_numeric_token(tok):
+            trailing.append(tok)
+        else:
+            break
+    trailing.reverse()
+    if not trailing:
+        return {}
+
+    names = _MESA_COMMENT_VALUE_NAMES.get(anchor_key)
+    extracted: dict[str, ModScalar] = {}
+    if names is not None and len(trailing) == len(names):
+        for suffix, tok in zip(names, trailing, strict=True):
+            extracted[f"{anchor_key}!{suffix}"] = _parse_scalar(tok)
+    else:
+        for idx, tok in enumerate(trailing, start=1):
+            extracted[f"{anchor_key}!comment_{idx}"] = _parse_scalar(tok)
+    return extracted
+
+
+def _tokenize_header_code(
+    code: str, raw_line: str, line_no: int
+) -> list[tuple[str, bool, str | None]]:
+    """Tokenize comment-stripped header text into ``(token, quoted, qchar)``."""
+    cleaned = code.strip()
     if not cleaned:
         return []
-    tokens: list[tuple[str, bool]] = []
+    tokens: list[tuple[str, bool, str | None]] = []
     idx = 0
     n = len(cleaned)
     while idx < n:
@@ -475,51 +637,50 @@ def _tokenize_header_line(line: str, line_no: int) -> list[tuple[str, bool]]:
                 idx += 1
             if idx >= n:
                 raise ModParseError(
-                    f"Line {line_no}: unclosed quoted literal {line!r}."
+                    f"Line {line_no}: unclosed quoted literal {raw_line!r}."
                 )
-            tokens.append((cleaned[start:idx], True))
+            tokens.append((cleaned[start:idx], True, quote))
             idx += 1
         else:
             start = idx
             while idx < n and not cleaned[idx].isspace():
                 idx += 1
-            tokens.append((cleaned[start:idx], False))
+            tokens.append((cleaned[start:idx], False, None))
     return tokens
 
 
 def _next_nonempty_line_index(lines: Sequence[str], start: int) -> int | None:
     idx = start
     while idx < len(lines):
-        stripped = _strip_inline_comment(lines[idx]).strip()
-        if stripped:
+        code, _ = _split_inline_comment(lines[idx])
+        if code.strip():
             return idx
         idx += 1
     return None
 
 
 def _is_column_header_candidate(
-    tokens: Sequence[tuple[str, bool]],
+    tokens: Sequence[tuple[str, bool, str | None]],
     next_line: str | None,
     *,
     had_blank_since_props: bool,
 ) -> bool:
     if not tokens:
         return False
-    if any(was_quoted for _, was_quoted in tokens):
+    if any(was_quoted for _, was_quoted, _ in tokens):
         return False
-    raw_tokens = [tok for tok, _ in tokens]
+    raw_tokens = [tok for tok, _, _ in tokens]
     if raw_tokens == ["previous", "model"] or raw_tokens == ["previous"]:
         return False
     if any(_is_numeric_token(tok) for tok in raw_tokens):
         return False
 
     if next_line is not None:
-        nxt_tokens = _strip_inline_comment(next_line).strip().split()
+        nxt_code, _ = _split_inline_comment(next_line)
+        nxt_tokens = nxt_code.strip().split()
         if (
             nxt_tokens
             and _INT_RE.match(nxt_tokens[0]) is not None
-            and int(nxt_tokens[0]) == 1
-            and len(nxt_tokens) == len(raw_tokens) + 1
             and all(_is_numeric_token(tok) for tok in nxt_tokens[1:])
         ):
             return True
@@ -532,8 +693,23 @@ def _is_column_header_candidate(
 
 
 def _is_previous_header_line(line: str) -> bool:
-    stripped = _strip_inline_comment(line).strip()
-    return stripped in ("previous model", "previous")
+    code, _ = _split_inline_comment(line)
+    return code.strip() in ("previous model", "previous")
+
+
+def _record_scalar_entry(
+    key: str,
+    scalar: ModScalar,
+    properties: dict[str, ModScalar],
+    order: list[str],
+    duplicates: list[str],
+) -> None:
+    if key in properties:
+        if key not in duplicates:
+            duplicates.append(key)
+    else:
+        order.append(key)
+    properties[key] = scalar
 
 
 def _parse_zone_table(
@@ -544,7 +720,7 @@ def _parse_zone_table(
     *,
     section_label: str,
 ) -> tuple[ZoneTable, int]:
-    """Parse consecutive 1-based zone rows for a header column list."""
+    """Parse consecutive integer-indexed zone rows for a column header list."""
     if not columns:
         raise ModParseError(f"{section_label}: empty column header list.")
     seen: set[str] = set()
@@ -558,16 +734,17 @@ def _parse_zone_table(
     ncols = len(columns)
     row_bits: list[list[int]] = [[] for _ in range(ncols)]
     row_vals: list[list[float]] = [[] for _ in range(ncols)]
+    row_raws: list[list[str]] = [[] for _ in range(ncols)]
+    zone_indices: list[int] = []
+    structural_issues: list[str] = []
     idx = start_idx
-    zone_count = 0
 
     while idx < len(lines):
-        if expected_nz is not None and zone_count >= expected_nz:
-            break
         raw_line = lines[idx]
-        stripped = _strip_inline_comment(raw_line).strip()
+        code, _ = _split_inline_comment(raw_line)
+        stripped = code.strip()
         if not stripped:
-            if expected_nz is None:
+            if expected_nz is None or len(zone_indices) >= expected_nz:
                 break
             idx += 1
             continue
@@ -576,55 +753,76 @@ def _parse_zone_table(
 
         parts = stripped.split()
         if _INT_RE.match(parts[0]) is None:
-            if expected_nz is None:
+            if expected_nz is None or len(zone_indices) >= expected_nz:
                 break
             raise ModParseError(
-                f"{section_label}: expected zone {zone_count + 1} at line "
-                f"{idx + 1}, got {raw_line!r}."
+                f"{section_label}: expected zone {len(zone_indices) + 1} at "
+                f"line {idx + 1}, got {raw_line!r}."
             )
+
+        if (
+            expected_nz is not None
+            and len(zone_indices) >= expected_nz
+            and not all(_is_numeric_token(tok) for tok in parts[1:])
+        ):
+            break
+
         row_zone = int(parts[0])
-        if row_zone != zone_count + 1:
-            raise ModParseError(
-                f"{section_label}: expected zone index {zone_count + 1} at "
+        expected_zone = len(zone_indices) + 1
+        if row_zone != expected_zone:
+            structural_issues.append(
+                f"{section_label}: expected zone index {expected_zone} at "
                 f"line {idx + 1}, got {row_zone}."
             )
-        if len(parts) != ncols + 1:
-            raise ModParseError(
-                f"{section_label}: zone {row_zone} at line {idx + 1} has "
-                f"{len(parts) - 1} values, expected {ncols}."
+        if row_zone < 1:
+            structural_issues.append(
+                f"{section_label}: non-positive zone index {row_zone} at line "
+                f"{idx + 1}."
             )
-        for col_idx, tok in enumerate(parts[1:]):
-            val, bits = parse_fortran_mod_float(tok)
-            row_vals[col_idx].append(val)
-            row_bits[col_idx].append(bits)
-        zone_count += 1
+
+        nvals = len(parts) - 1
+        if nvals != ncols:
+            structural_issues.append(
+                f"{section_label}: zone {row_zone} at line {idx + 1} has "
+                f"{nvals} values, expected {ncols}."
+            )
+
+        for tok in parts[1:]:
+            if not _is_numeric_token(tok):
+                raise ModParseError(
+                    f"{section_label}: invalid numeric token {tok!r} at zone "
+                    f"{row_zone} line {idx + 1}."
+                )
+
+        for col_idx in range(ncols):
+            if col_idx < nvals:
+                tok = parts[1 + col_idx]
+                val, bits = parse_fortran_mod_float(tok)
+                row_vals[col_idx].append(val)
+                row_bits[col_idx].append(bits)
+                row_raws[col_idx].append(tok)
+            else:
+                row_vals[col_idx].append(math.nan)
+                row_bits[col_idx].append(0)
+                row_raws[col_idx].append("<missing>")
+
+        zone_indices.append(row_zone)
         idx += 1
 
+    zone_count = len(zone_indices)
     if expected_nz is not None and zone_count != expected_nz:
-        raise ModParseError(
+        structural_issues.append(
             f"{section_label}: declared n_shells={expected_nz}, but parsed "
             f"{zone_count} zone rows."
         )
 
-    if expected_nz is not None:
-        nxt_idx = _next_nonempty_line_index(lines, idx)
-        if nxt_idx is not None:
-            nxt_parts = _strip_inline_comment(lines[nxt_idx]).strip().split()
-            if (
-                len(nxt_parts) == ncols + 1
-                and _INT_RE.match(nxt_parts[0]) is not None
-                and int(nxt_parts[0]) == expected_nz + 1
-            ):
-                raise ModParseError(
-                    f"{section_label}: found extra zone row {expected_nz + 1} "
-                    f"beyond declared n_shells={expected_nz}."
-                )
-
     bits_by_col: dict[str, npt.NDArray[np.uint64]] = {}
     vals_by_col: dict[str, npt.NDArray[np.float64]] = {}
+    raws_by_col: dict[str, tuple[str, ...]] = {}
     for col_idx, col_name in enumerate(columns):
         bits_by_col[col_name] = np.array(row_bits[col_idx], dtype=np.uint64)
         vals_by_col[col_name] = np.array(row_vals[col_idx], dtype=np.float64)
+        raws_by_col[col_name] = tuple(row_raws[col_idx])
 
     return (
         ZoneTable(
@@ -632,9 +830,30 @@ def _parse_zone_table(
             nz=zone_count,
             bits=bits_by_col,
             values=vals_by_col,
+            raw_tokens=raws_by_col,
+            declared_nz=expected_nz,
+            zone_indices=tuple(zone_indices),
+            structural_issues=tuple(structural_issues),
         ),
         idx,
     )
+
+
+def _record_line_comment_metadata(
+    anchor_key: str,
+    comment_text: str | None,
+    inline_comments: dict[str, str],
+    comment_props: dict[str, ModScalar],
+    comment_dups: list[str],
+) -> None:
+    if comment_text is None:
+        return
+    cleaned = comment_text.strip()
+    inline_comments[anchor_key] = cleaned
+    for ckey, cval in _extract_comment_scalars(anchor_key, cleaned).items():
+        if ckey in comment_props and ckey not in comment_dups:
+            comment_dups.append(ckey)
+        comment_props[ckey] = cval
 
 
 def _parse_previous_model(
@@ -642,6 +861,12 @@ def _parse_previous_model(
 ) -> PreviousModel:
     """Parse a structured ``previous model`` block and optional zone table."""
     properties: dict[str, ModScalar] = {}
+    prop_order: list[str] = []
+    dup_keys: list[str] = []
+    comment_props: dict[str, ModScalar] = {}
+    comment_dups: list[str] = []
+    inline_comments: dict[str, str] = {}
+    comment_lines: list[str] = []
     prev_zones: ZoneTable | None = None
     trailing: list[str] = []
     idx = start_idx
@@ -650,7 +875,12 @@ def _parse_previous_model(
 
     while idx < len(lines):
         raw_line = lines[idx]
-        stripped = _strip_inline_comment(raw_line).strip()
+        if raw_line.lstrip().startswith("!"):
+            comment_lines.append(raw_line.strip())
+            idx += 1
+            continue
+        code, bang = _split_inline_comment(raw_line)
+        stripped = code.strip()
         if not stripped:
             if properties:
                 had_blank_since_props = True
@@ -658,13 +888,13 @@ def _parse_previous_model(
             continue
 
         if not in_trailing and prev_zones is None:
-            tokens = _tokenize_header_line(raw_line, idx + 1)
+            tokens = _tokenize_header_code(code, raw_line, idx + 1)
             nxt_idx = _next_nonempty_line_index(lines, idx + 1)
             nxt_line = lines[nxt_idx] if nxt_idx is not None else None
             if _is_column_header_candidate(
                 tokens, nxt_line, had_blank_since_props=had_blank_since_props
             ):
-                cols = [tok for tok, _ in tokens]
+                cols = [tok for tok, _, _ in tokens]
                 prev_nshells = properties.get("previous n_shells")
                 expected_nz = (
                     prev_nshells.int_val
@@ -686,9 +916,15 @@ def _parse_previous_model(
                     f"previous model line {idx + 1}: expected key-value pair, "
                     f"got {raw_line!r}."
                 )
-            key = " ".join(tok for tok, _ in tokens[:-1])
-            val_tok, val_quoted = tokens[-1]
-            properties[key] = _parse_scalar(val_tok, quoted=val_quoted)
+            key = " ".join(tok for tok, _, _ in tokens[:-1])
+            val_tok, val_quoted, val_qchar = tokens[-1]
+            scalar = _parse_scalar(
+                val_tok, quoted=val_quoted, quote_char=val_qchar
+            )
+            _record_scalar_entry(key, scalar, properties, prop_order, dup_keys)
+            _record_line_comment_metadata(
+                key, bang, inline_comments, comment_props, comment_dups
+            )
             had_blank_since_props = False
             idx += 1
             continue
@@ -696,33 +932,60 @@ def _parse_previous_model(
         trailing.append(stripped)
         idx += 1
 
+    all_dups = tuple(dup_keys + [k for k in comment_dups if k not in dup_keys])
     return PreviousModel(
         properties=properties,
+        property_order=tuple(prop_order),
+        duplicate_keys=all_dups,
+        comment_properties=comment_props,
+        inline_comments=inline_comments,
+        comment_lines=tuple(comment_lines),
         zones=prev_zones,
         trailing_lines=tuple(trailing),
     )
 
 
-def parse_mod(text: str) -> ModFile:
+def _detect_line_ending_style(raw_bytes: bytes) -> str:
+    has_crlf = b"\r\n" in raw_bytes
+    stripped = raw_bytes.replace(b"\r\n", b"")
+    has_lf = b"\n" in stripped
+    if has_crlf and has_lf:
+        return "mixed"
+    if has_crlf:
+        return "CRLF"
+    if has_lf:
+        return "LF"
+    return "none"
+
+
+def parse_mod(text: str, *, raw_bytes: bytes | None = None) -> ModFile:
     """Parse a MESA or FlexMESA ASCII ``.mod`` file into structured sections.
 
     Mirrors ``star/private/read_model.f90:240-518`` without assuming a leading
-    ``lnd`` column name, handles inline ``!`` comments and multi-pair property
-    lines (``write_model.f90:170-174``), and separates ``previous model``
-    metadata (plus any embedded previous-model zone table) from trailing lines.
+    ``lnd`` column name, preserves formatting/comment metadata for byte-exact
+    checks, parses computed scalars inside ``!`` comments on ``xmstar``,
+    ``R_center``, and ``L_center`` lines (``write_model.f90:131-149``), handles
+    multi-pair property lines, detects duplicate header keys, captures
+    structural zone anomalies as data rather than fatal parse errors, and
+    separates ``previous model`` metadata from trailing lines.
 
     Args:
         text: Full UTF-8 contents of a ``.mod`` file.
+        raw_bytes: Optional raw byte buffer read from disk (defaults to UTF-8
+            encoding of ``text``).
 
     Returns:
         Structured :class:`ModFile`.
 
     Raises:
-        ModParseError: If the file lacks a valid ``file_type`` header, column
-            header, or well-formed zone rows matching ``n_shells``.
+        ModParseError: If the file lacks a valid ``file_type`` header, lacks
+            a zone column header, has unclosed quotes or unparseable float
+            tokens, or has negative ``n_shells``.
     """
+    payload_bytes = text.encode("utf-8") if raw_bytes is None else raw_bytes
     lines = text.splitlines()
-    comments: list[str] = []
+    leading_comments: list[str] = []
+    all_comments: list[str] = []
     idx = 0
     while idx < len(lines):
         raw = lines[idx].strip()
@@ -730,7 +993,8 @@ def parse_mod(text: str) -> ModFile:
             idx += 1
             continue
         if raw.startswith("!"):
-            comments.append(raw.lstrip("!").strip())
+            leading_comments.append(raw.lstrip("!").strip())
+            all_comments.append(raw)
             idx += 1
             continue
         break
@@ -752,28 +1016,35 @@ def parse_mod(text: str) -> ModFile:
     idx += 1
 
     properties: dict[str, ModScalar] = {}
+    prop_order: list[str] = []
+    dup_keys: list[str] = []
+    comment_props: dict[str, ModScalar] = {}
+    comment_dups: list[str] = []
+    inline_comments: dict[str, str] = {}
     had_blank_since_props = False
     columns: list[str] | None = None
 
     while idx < len(lines):
         raw_line = lines[idx]
         if raw_line.lstrip().startswith("!"):
+            all_comments.append(raw_line.strip())
             idx += 1
             continue
-        stripped = _strip_inline_comment(raw_line).strip()
+        code, bang = _split_inline_comment(raw_line)
+        stripped = code.strip()
         if not stripped:
             if properties:
                 had_blank_since_props = True
             idx += 1
             continue
 
-        tokens = _tokenize_header_line(raw_line, idx + 1)
+        tokens = _tokenize_header_code(code, raw_line, idx + 1)
         nxt_idx = _next_nonempty_line_index(lines, idx + 1)
         nxt_line = lines[nxt_idx] if nxt_idx is not None else None
         if _is_column_header_candidate(
             tokens, nxt_line, had_blank_since_props=had_blank_since_props
         ):
-            columns = [tok for tok, _ in tokens]
+            columns = [tok for tok, _, _ in tokens]
             idx += 1
             break
 
@@ -782,14 +1053,25 @@ def parse_mod(text: str) -> ModFile:
                 f"Line {idx + 1}: expected key-value pair(s) in header, got "
                 f"{raw_line!r}."
             )
+        last_key = ""
         for pair_idx in range(0, len(tokens), 2):
-            key_tok, key_quoted = tokens[pair_idx]
+            key_tok, key_quoted, _ = tokens[pair_idx]
             if key_quoted or _is_numeric_token(key_tok):
                 raise ModParseError(
                     f"Line {idx + 1}: invalid property key {key_tok!r}."
                 )
-            val_tok, val_quoted = tokens[pair_idx + 1]
-            properties[key_tok] = _parse_scalar(val_tok, quoted=val_quoted)
+            val_tok, val_quoted, val_qchar = tokens[pair_idx + 1]
+            scalar = _parse_scalar(
+                val_tok, quoted=val_quoted, quote_char=val_qchar
+            )
+            _record_scalar_entry(
+                key_tok, scalar, properties, prop_order, dup_keys
+            )
+            last_key = key_tok
+        if last_key:
+            _record_line_comment_metadata(
+                last_key, bang, inline_comments, comment_props, comment_dups
+            )
         had_blank_since_props = False
         idx += 1
 
@@ -813,7 +1095,12 @@ def parse_mod(text: str) -> ModFile:
     trailing: list[str] = []
     while idx < len(lines):
         raw_line = lines[idx]
-        stripped = _strip_inline_comment(raw_line).strip()
+        if raw_line.lstrip().startswith("!"):
+            all_comments.append(raw_line.strip())
+            idx += 1
+            continue
+        code, _ = _split_inline_comment(raw_line)
+        stripped = code.strip()
         if not stripped:
             idx += 1
             continue
@@ -823,14 +1110,23 @@ def parse_mod(text: str) -> ModFile:
         trailing.append(stripped)
         idx += 1
 
+    all_dups = tuple(dup_keys + [k for k in comment_dups if k not in dup_keys])
     return ModFile(
-        comments=tuple(comments),
+        comments=tuple(leading_comments),
+        comment_lines=tuple(all_comments),
         file_type=file_type,
         file_type_description=file_type_desc,
         properties=properties,
+        property_order=tuple(prop_order),
+        duplicate_keys=all_dups,
+        comment_properties=comment_props,
+        inline_comments=inline_comments,
         zones=zones,
         previous=previous,
         trailing_lines=tuple(trailing),
+        raw_bytes=payload_bytes,
+        raw_lines=tuple(lines),
+        line_ending_style=_detect_line_ending_style(payload_bytes),
     )
 
 
@@ -845,11 +1141,13 @@ def load_mod(path: pathlib.Path | str) -> ModFile:
 
     Raises:
         OSError: If the file cannot be read.
+        UnicodeDecodeError: If the file is not valid UTF-8.
         ModParseError: If the file contents cannot be parsed.
     """
     file_path = pathlib.Path(path)
-    text = file_path.read_text(encoding="utf-8", errors="strict")
-    return parse_mod(text)
+    raw_bytes = file_path.read_bytes()
+    text = raw_bytes.decode("utf-8", errors="strict")
+    return parse_mod(text, raw_bytes=raw_bytes)
 
 
 def _compare_scalar_pair(
@@ -859,17 +1157,15 @@ def _compare_scalar_pair(
     *,
     allow_signed_zero: bool,
 ) -> tuple[ScalarDiff | None, bool]:
-    """Compare two ``ModScalar`` entries."""
     if sa.kind == "int" and sb.kind == "int":
         if sa.int_val == sb.int_val:
             return None, False
         if sa.int_val is None or sb.int_val is None:
-            raise ModParseError(f"Header key {key!r} missing int value.")
-        fa_int = float(sa.int_val)
-        fb_int = float(sb.int_val)
-        ba, bb = float_to_bits(fa_int), float_to_bits(fb_int)
+            raise ModParseError(f"Header key {key!r} missing integer value.")
+        fa, fb = float(sa.int_val), float(sb.int_val)
+        ba, bb = float_to_bits(fa), float_to_bits(fb)
         int_abs = float(abs(sa.int_val - sb.int_val))
-        int_rel = int_abs / max(abs(fa_int), 1e-300)
+        int_rel = int_abs / max(abs(fa), 1.0)
         return (
             ScalarDiff(
                 key=key,
@@ -982,6 +1278,8 @@ def _compare_scalar_dicts(
     props_b: dict[str, ModScalar],
     *,
     allow_signed_zero: bool,
+    duplicate_keys_a: tuple[str, ...] = (),
+    duplicate_keys_b: tuple[str, ...] = (),
 ) -> HeaderDiff:
     only_a = tuple(k for k in props_a if k not in props_b)
     only_b = tuple(k for k in props_b if k not in props_a)
@@ -1005,6 +1303,18 @@ def _compare_scalar_dicts(
         only_in_b=only_b,
         value_diffs=tuple(diffs),
         signed_zero_matches=sz_matches,
+        duplicate_keys_a=duplicate_keys_a,
+        duplicate_keys_b=duplicate_keys_b,
+    )
+
+
+def _header_diff_clean(hd: HeaderDiff) -> bool:
+    return (
+        not hd.only_in_a
+        and not hd.only_in_b
+        and not hd.value_diffs
+        and not hd.duplicate_keys_a
+        and not hd.duplicate_keys_b
     )
 
 
@@ -1022,8 +1332,6 @@ def _vectorized_ulp_distances(
     equal_bits = bits_a == bits_b
     nan_mask = (~equal_bits) & (nan_a | nan_b)
 
-    # Map every non-NaN bit pattern monotonically into [0x000f..., 0xfff0...]
-    # within uint64 so unsigned subtraction never overflows.
     def _mono_u64(arr: npt.NDArray[np.uint64]) -> npt.NDArray[np.uint64]:
         nonneg = (arr & sign) == np.uint64(0)
         return np.where(
@@ -1107,7 +1415,11 @@ def _compare_zone_tables(
             max_rel_d = None
 
         first_pos = int(diff_idx[0])
-        first_zone = first_pos + 1
+        first_zone = (
+            ta.zone_indices[first_pos]
+            if first_pos < len(ta.zone_indices)
+            else first_pos + 1
+        )
         first_a = float(va_diff[0])
         first_b = float(vb_diff[0])
         first_bits_a = int(ba_diff[0])
@@ -1122,23 +1434,24 @@ def _compare_zone_tables(
             first_abs = None
             first_rel = None
 
-        col_summary = ColumnDiffSummary(
-            section=section,
-            column=col,
-            n_diff=int(diff_idx.size),
-            signed_zero_matches=active_sz,
-            first_zone=first_zone,
-            first_a=first_a,
-            first_b=first_b,
-            first_bits_a=first_bits_a,
-            first_bits_b=first_bits_b,
-            first_ulps=first_ulps,
-            max_ulps=max_ulps,
-            max_abs_diff=max_abs_d,
-            max_rel_diff=max_rel_d,
-            has_nan=has_nan,
+        col_diffs.append(
+            ColumnDiffSummary(
+                section=section,
+                column=col,
+                n_diff=int(diff_idx.size),
+                signed_zero_matches=active_sz,
+                first_zone=first_zone,
+                first_a=first_a,
+                first_b=first_b,
+                first_bits_a=first_bits_a,
+                first_bits_b=first_bits_b,
+                first_ulps=first_ulps,
+                max_ulps=max_ulps,
+                max_abs_diff=max_abs_d,
+                max_rel_diff=max_rel_d,
+                has_nan=has_nan,
+            )
         )
-        col_diffs.append(col_summary)
 
         rank = (first_zone, col_order_idx)
         if best_first is None or rank < (best_first[0], best_first[1]):
@@ -1156,6 +1469,17 @@ def _compare_zone_tables(
             )
             best_first = (first_zone, col_order_idx, cell)
 
+    zone_indices_eq = ta.zone_indices == tb.zone_indices
+    has_struct = (
+        ta.nz != tb.nz
+        or bool(only_in_a)
+        or bool(only_in_b)
+        or ta.columns != tb.columns
+        or not zone_indices_eq
+        or bool(ta.structural_issues)
+        or bool(tb.structural_issues)
+    )
+
     return ZoneTableDiff(
         nz_a=ta.nz,
         nz_b=tb.nz,
@@ -1169,6 +1493,10 @@ def _compare_zone_tables(
         signed_zero_matches=sz_total,
         first_diff=best_first[2] if best_first is not None else None,
         column_diffs=tuple(col_diffs),
+        zone_indices_equal=zone_indices_eq,
+        structural_issues_a=ta.structural_issues,
+        structural_issues_b=tb.structural_issues,
+        has_structural_diff=has_struct,
     )
 
 
@@ -1179,20 +1507,35 @@ def _compare_previous_models(
     allow_signed_zero: bool,
 ) -> PreviousModelDiff:
     if pa is None and pb is None:
+        empty_hd = HeaderDiff((), (), (), 0)
         return PreviousModelDiff(
             present_a=False,
             present_b=False,
             has_zones_a=False,
             has_zones_b=False,
-            header_diff=HeaderDiff((), (), (), 0),
+            header_diff=empty_hd,
+            comment_header_diff=empty_hd,
             zones_diff=None,
             trailing_a=(),
             trailing_b=(),
         )
     props_a = pa.properties if pa is not None else {}
     props_b = pb.properties if pb is not None else {}
+    dups_a = pa.duplicate_keys if pa is not None else ()
+    dups_b = pb.duplicate_keys if pb is not None else ()
     header_diff = _compare_scalar_dicts(
-        props_a, props_b, allow_signed_zero=allow_signed_zero
+        props_a,
+        props_b,
+        allow_signed_zero=allow_signed_zero,
+        duplicate_keys_a=dups_a,
+        duplicate_keys_b=dups_b,
+    )
+    cprops_a = pa.comment_properties if pa is not None else {}
+    cprops_b = pb.comment_properties if pb is not None else {}
+    comment_header_diff = _compare_scalar_dicts(
+        cprops_a,
+        cprops_b,
+        allow_signed_zero=allow_signed_zero,
     )
     zones_a = pa.zones if pa is not None else None
     zones_b = pb.zones if pb is not None else None
@@ -1212,9 +1555,249 @@ def _compare_previous_models(
         has_zones_a=zones_a is not None,
         has_zones_b=zones_b is not None,
         header_diff=header_diff,
+        comment_header_diff=comment_header_diff,
         zones_diff=zones_diff,
         trailing_a=pa.trailing_lines if pa is not None else (),
         trailing_b=pb.trailing_lines if pb is not None else (),
+    )
+
+
+def _collect_scalar_format_entries(
+    prefix: str,
+    order_a: Sequence[str],
+    props_a: dict[str, ModScalar],
+    props_b: dict[str, ModScalar],
+    out: list[TextDiffEntry],
+) -> None:
+    for key in order_a:
+        sa = props_a.get(key)
+        sb = props_b.get(key)
+        if sa is None or sb is None:
+            continue
+        if sa.quoted != sb.quoted or sa.quote_char != sb.quote_char:
+            out.append(
+                TextDiffEntry(
+                    kind="quoting",
+                    location=f"{prefix}:{key}",
+                    text_a=sa.raw_token,
+                    text_b=sb.raw_token,
+                )
+            )
+            continue
+        val_diff, _ = _compare_scalar_pair(key, sa, sb, allow_signed_zero=False)
+        if val_diff is None and sa.raw_token != sb.raw_token:
+            out.append(
+                TextDiffEntry(
+                    kind="scalar_format",
+                    location=f"{prefix}:{key}",
+                    text_a=sa.raw_token,
+                    text_b=sb.raw_token,
+                )
+            )
+
+
+def _collect_zone_format_entries(
+    section: str,
+    ta: ZoneTable,
+    tb: ZoneTable,
+    out: list[TextDiffEntry],
+) -> int:
+    set_b = set(tb.columns)
+    nz_common = min(ta.nz, tb.nz)
+    total = 0
+    for col in ta.columns:
+        if col not in set_b:
+            continue
+        ba = ta.bits[col][:nz_common]
+        bb = tb.bits[col][:nz_common]
+        raw_a = ta.raw_tokens.get(col, ())
+        raw_b = tb.raw_tokens.get(col, ())
+        for row_idx in range(nz_common):
+            if int(ba[row_idx]) == int(bb[row_idx]):
+                tok_a = raw_a[row_idx] if row_idx < len(raw_a) else ""
+                tok_b = raw_b[row_idx] if row_idx < len(raw_b) else ""
+                if tok_a != tok_b:
+                    total += 1
+                    if len(out) < _MAX_TEXT_DIFF_EXAMPLES:
+                        z_id = (
+                            ta.zone_indices[row_idx]
+                            if row_idx < len(ta.zone_indices)
+                            else row_idx + 1
+                        )
+                        out.append(
+                            TextDiffEntry(
+                                kind="zone_cell_format",
+                                location=f"{section}:z{z_id}:{col}",
+                                text_a=tok_a,
+                                text_b=tok_b,
+                            )
+                        )
+    return total
+
+
+def _first_byte_diff(bytes_a: bytes, bytes_b: bytes) -> int | None:
+    if bytes_a == bytes_b:
+        return None
+    limit = min(len(bytes_a), len(bytes_b))
+    for idx in range(limit):
+        if bytes_a[idx] != bytes_b[idx]:
+            return idx
+    return limit
+
+
+def _compare_text_metadata(
+    model_a: ModFile,
+    model_b: ModFile,
+) -> TextDiffSummary:
+    byte_eq = model_a.raw_bytes == model_b.raw_bytes
+    first_off = _first_byte_diff(model_a.raw_bytes, model_b.raw_bytes)
+    ft_desc_diff = (
+        model_a.file_type_description != model_b.file_type_description
+    )
+    comments_diff = model_a.comment_lines != model_b.comment_lines
+    inline_diff = model_a.inline_comments != model_b.inline_comments
+    hdr_order_diff = model_a.property_order != model_b.property_order
+    prev_a = model_a.previous
+    prev_b = model_b.previous
+    prev_order_diff = (
+        prev_a is not None
+        and prev_b is not None
+        and prev_a.property_order != prev_b.property_order
+    )
+
+    entries: list[TextDiffEntry] = []
+    if ft_desc_diff:
+        entries.append(
+            TextDiffEntry(
+                kind="file_type_description",
+                location="file_type line",
+                text_a=model_a.file_type_description,
+                text_b=model_b.file_type_description,
+            )
+        )
+    if comments_diff:
+        entries.append(
+            TextDiffEntry(
+                kind="comments",
+                location="comment lines",
+                text_a=" | ".join(model_a.comment_lines) or "<none>",
+                text_b=" | ".join(model_b.comment_lines) or "<none>",
+            )
+        )
+    if inline_diff:
+        all_ckeys = sorted(
+            set(model_a.inline_comments) | set(model_b.inline_comments)
+        )
+        for ckey in all_ckeys:
+            ca = model_a.inline_comments.get(ckey, "<none>")
+            cb = model_b.inline_comments.get(ckey, "<none>")
+            if ca != cb:
+                entries.append(
+                    TextDiffEntry(
+                        kind="inline_comment",
+                        location=f"header:{ckey}",
+                        text_a=ca,
+                        text_b=cb,
+                    )
+                )
+    if hdr_order_diff:
+        entries.append(
+            TextDiffEntry(
+                kind="header_order",
+                location="header",
+                text_a=", ".join(model_a.property_order),
+                text_b=", ".join(model_b.property_order),
+            )
+        )
+    if prev_order_diff and prev_a is not None and prev_b is not None:
+        entries.append(
+            TextDiffEntry(
+                kind="previous_header_order",
+                location="previous",
+                text_a=", ".join(prev_a.property_order),
+                text_b=", ".join(prev_b.property_order),
+            )
+        )
+
+    _collect_scalar_format_entries(
+        "header",
+        model_a.property_order,
+        model_a.properties,
+        model_b.properties,
+        entries,
+    )
+    if prev_a is not None and prev_b is not None:
+        _collect_scalar_format_entries(
+            "previous",
+            prev_a.property_order,
+            prev_a.properties,
+            prev_b.properties,
+            entries,
+        )
+
+    zone_fmt_count = _collect_zone_format_entries(
+        "main", model_a.zones, model_b.zones, entries
+    )
+    prev_zone_fmt_count = (
+        _collect_zone_format_entries(
+            "previous", prev_a.zones, prev_b.zones, entries
+        )
+        if prev_a is not None
+        and prev_b is not None
+        and prev_a.zones is not None
+        and prev_b.zones is not None
+        else 0
+    )
+
+    if model_a.line_ending_style != model_b.line_ending_style:
+        entries.append(
+            TextDiffEntry(
+                kind="line_endings",
+                location="file",
+                text_a=model_a.line_ending_style,
+                text_b=model_b.line_ending_style,
+            )
+        )
+
+    la = model_a.raw_lines
+    lb = model_b.raw_lines
+    max_lines = max(len(la), len(lb))
+    raw_diff_count = 0
+    for idx in range(max_lines):
+        sa_line = la[idx] if idx < len(la) else "<EOF>"
+        sb_line = lb[idx] if idx < len(lb) else "<EOF>"
+        if sa_line != sb_line:
+            raw_diff_count += 1
+            if len(entries) < _MAX_TEXT_DIFF_EXAMPLES:
+                entries.append(
+                    TextDiffEntry(
+                        kind="raw_line",
+                        location=f"line {idx + 1}",
+                        text_a=sa_line,
+                        text_b=sb_line,
+                    )
+                )
+
+    return TextDiffSummary(
+        byte_identical=byte_eq,
+        raw_bytes_a=len(model_a.raw_bytes),
+        raw_bytes_b=len(model_b.raw_bytes),
+        line_endings_a=model_a.line_ending_style,
+        line_endings_b=model_b.line_ending_style,
+        first_byte_diff_offset=first_off,
+        file_type_description_differs=ft_desc_diff,
+        file_type_desc_a=model_a.file_type_description,
+        file_type_desc_b=model_b.file_type_description,
+        comments_differ=comments_diff,
+        inline_comments_differ=inline_diff,
+        header_order_differs=hdr_order_diff,
+        header_order_a=model_a.property_order,
+        header_order_b=model_b.property_order,
+        previous_header_order_differs=prev_order_diff,
+        zone_format_diff_count=zone_fmt_count,
+        previous_zone_format_diff_count=prev_zone_fmt_count,
+        raw_diff_line_count=raw_diff_count,
+        entries=tuple(entries[:_MAX_TEXT_DIFF_EXAMPLES]),
     )
 
 
@@ -1226,19 +1809,19 @@ def compare_mods(
     path_a: str | None = None,
     path_b: str | None = None,
 ) -> ModComparison:
-    """Compare two parsed ``.mod`` models cell by cell at binary64 precision.
+    """Compare two parsed ``.mod`` models at byte and binary64 bit precision.
 
     Args:
         model_a: First parsed :class:`ModFile` (conventionally the reference).
         model_b: Second parsed :class:`ModFile` (conventionally the candidate).
         allow_signed_zero: If ``True``, treat ``-0.0`` and ``+0.0`` as equal
-            while still counting waived matches separately.
+            for ``values_bit_identical`` while keeping ``byte_identical`` exact.
         path_a: Optional display path for model A.
         path_b: Optional display path for model B.
 
     Returns:
-        Structured :class:`ModComparison` covering ``file_type``, scalar
-        headers, main zone table, ``previous model`` block, and trailing lines.
+        Structured :class:`ModComparison` separating ``byte_identical``,
+        ``values_bit_identical``, and ``text_differences``.
     """
     flag_diffs: list[str] = []
     if model_a.file_type != model_b.file_type:
@@ -1255,6 +1838,13 @@ def compare_mods(
         model_a.properties,
         model_b.properties,
         allow_signed_zero=allow_signed_zero,
+        duplicate_keys_a=model_a.duplicate_keys,
+        duplicate_keys_b=model_b.duplicate_keys,
+    )
+    comment_header_diff = _compare_scalar_dicts(
+        model_a.comment_properties,
+        model_b.comment_properties,
+        allow_signed_zero=allow_signed_zero,
     )
     zones_diff = _compare_zone_tables(
         model_a.zones,
@@ -1265,32 +1855,25 @@ def compare_mods(
     previous_diff = _compare_previous_models(
         model_a.previous, model_b.previous, allow_signed_zero=allow_signed_zero
     )
+    text_diff = _compare_text_metadata(model_a, model_b)
 
     prev_zones_ok = previous_diff.has_zones_a == previous_diff.has_zones_b and (
         previous_diff.zones_diff is None
         or (
-            previous_diff.zones_diff.nz_a == previous_diff.zones_diff.nz_b
-            and previous_diff.zones_diff.columns_order_equal
-            and not previous_diff.zones_diff.columns_only_in_a
-            and not previous_diff.zones_diff.columns_only_in_b
+            not previous_diff.zones_diff.has_structural_diff
             and not previous_diff.zones_diff.column_diffs
         )
     )
 
-    is_identical = (
+    values_bit_identical = (
         model_a.file_type == model_b.file_type
-        and not header_diff.only_in_a
-        and not header_diff.only_in_b
-        and not header_diff.value_diffs
-        and zones_diff.nz_a == zones_diff.nz_b
-        and zones_diff.columns_order_equal
-        and not zones_diff.columns_only_in_a
-        and not zones_diff.columns_only_in_b
+        and _header_diff_clean(header_diff)
+        and _header_diff_clean(comment_header_diff)
+        and not zones_diff.has_structural_diff
         and not zones_diff.column_diffs
         and previous_diff.present_a == previous_diff.present_b
-        and not previous_diff.header_diff.only_in_a
-        and not previous_diff.header_diff.only_in_b
-        and not previous_diff.header_diff.value_diffs
+        and _header_diff_clean(previous_diff.header_diff)
+        and _header_diff_clean(previous_diff.comment_header_diff)
         and prev_zones_ok
         and previous_diff.trailing_a == previous_diff.trailing_b
         and model_a.trailing_lines == model_b.trailing_lines
@@ -1298,8 +1881,10 @@ def compare_mods(
 
     sz_waived = (
         header_diff.signed_zero_matches
+        + comment_header_diff.signed_zero_matches
         + zones_diff.signed_zero_matches
         + previous_diff.header_diff.signed_zero_matches
+        + previous_diff.comment_header_diff.signed_zero_matches
         + (
             previous_diff.zones_diff.signed_zero_matches
             if previous_diff.zones_diff is not None
@@ -1314,12 +1899,15 @@ def compare_mods(
         file_type_b=model_b.file_type,
         file_type_flag_diffs=tuple(flag_diffs),
         header_diff=header_diff,
+        comment_header_diff=comment_header_diff,
         zones_diff=zones_diff,
         previous_diff=previous_diff,
         trailing_a=model_a.trailing_lines,
         trailing_b=model_b.trailing_lines,
         allow_signed_zero=allow_signed_zero,
-        is_identical=is_identical,
+        byte_identical=text_diff.byte_identical,
+        values_bit_identical=values_bit_identical,
+        text_differences=text_diff,
         signed_zero_waived_total=sz_waived,
     )
 
@@ -1335,7 +1923,11 @@ def _json_safe_float(value: float | None) -> float | str | None:
 
 
 def _scalar_to_dict(scalar: ModScalar) -> dict[str, Any]:
-    out: dict[str, Any] = {"kind": scalar.kind, "raw": scalar.raw}
+    out: dict[str, Any] = {
+        "kind": scalar.kind,
+        "raw": scalar.raw,
+        "quoted": scalar.quoted,
+    }
     if scalar.kind == "int":
         out["value"] = scalar.int_val
     elif scalar.kind == "float":
@@ -1350,6 +1942,8 @@ def _header_diff_to_dict(diff: HeaderDiff) -> dict[str, Any]:
     return {
         "only_in_a": list(diff.only_in_a),
         "only_in_b": list(diff.only_in_b),
+        "duplicate_keys_a": list(diff.duplicate_keys_a),
+        "duplicate_keys_b": list(diff.duplicate_keys_b),
         "signed_zero_matches": diff.signed_zero_matches,
         "value_diffs": [
             {
@@ -1376,6 +1970,10 @@ def _zone_diff_to_dict(diff: ZoneTableDiff) -> dict[str, Any]:
         "columns_order_equal": diff.columns_order_equal,
         "columns_only_in_a": list(diff.columns_only_in_a),
         "columns_only_in_b": list(diff.columns_only_in_b),
+        "zone_indices_equal": diff.zone_indices_equal,
+        "structural_issues_a": list(diff.structural_issues_a),
+        "structural_issues_b": list(diff.structural_issues_b),
+        "has_structural_diff": diff.has_structural_diff,
         "common_columns_checked": diff.common_columns_checked,
         "identical_columns": diff.identical_columns,
         "signed_zero_matches": diff.signed_zero_matches,
@@ -1417,11 +2015,54 @@ def _zone_diff_to_dict(diff: ZoneTableDiff) -> dict[str, Any]:
     }
 
 
+def _text_diff_to_dict(td: TextDiffSummary) -> dict[str, Any]:
+    return {
+        "byte_identical": td.byte_identical,
+        "raw_bytes_a": td.raw_bytes_a,
+        "raw_bytes_b": td.raw_bytes_b,
+        "line_endings_a": td.line_endings_a,
+        "line_endings_b": td.line_endings_b,
+        "first_byte_diff_offset": td.first_byte_diff_offset,
+        "file_type_description_differs": td.file_type_description_differs,
+        "file_type_desc_a": td.file_type_desc_a,
+        "file_type_desc_b": td.file_type_desc_b,
+        "comments_differ": td.comments_differ,
+        "inline_comments_differ": td.inline_comments_differ,
+        "header_order_differs": td.header_order_differs,
+        "header_order_a": list(td.header_order_a),
+        "header_order_b": list(td.header_order_b),
+        "previous_header_order_differs": td.previous_header_order_differs,
+        "zone_format_diff_count": td.zone_format_diff_count,
+        "previous_zone_format_diff_count": td.previous_zone_format_diff_count,
+        "raw_diff_line_count": td.raw_diff_line_count,
+        "entries": [
+            {
+                "kind": entry.kind,
+                "location": entry.location,
+                "text_a": entry.text_a,
+                "text_b": entry.text_b,
+            }
+            for entry in td.entries
+        ],
+    }
+
+
+def comparison_verdict(cmp: ModComparison) -> str:
+    """Return canonical verdict string for a :class:`ModComparison`."""
+    if cmp.byte_identical:
+        return "byte_identical"
+    if cmp.values_bit_identical:
+        return "values_bit_identical"
+    return "differs"
+
+
 def comparison_to_dict(cmp: ModComparison) -> dict[str, Any]:
     """Serialize a :class:`ModComparison` into an RFC-8259-safe dictionary."""
     prev = cmp.previous_diff
     return {
-        "verdict": "identical" if cmp.is_identical else "differs",
+        "verdict": comparison_verdict(cmp),
+        "byte_identical": cmp.byte_identical,
+        "values_bit_identical": cmp.values_bit_identical,
         "path_a": cmp.path_a,
         "path_b": cmp.path_b,
         "allow_signed_zero": cmp.allow_signed_zero,
@@ -1432,6 +2073,7 @@ def comparison_to_dict(cmp: ModComparison) -> dict[str, Any]:
         "file_type_flags_b": list(decode_file_type_bits(cmp.file_type_b)),
         "file_type_flag_diffs": list(cmp.file_type_flag_diffs),
         "header": _header_diff_to_dict(cmp.header_diff),
+        "comment_header": _header_diff_to_dict(cmp.comment_header_diff),
         "zones": _zone_diff_to_dict(cmp.zones_diff),
         "previous_model": {
             "present_a": prev.present_a,
@@ -1439,6 +2081,7 @@ def comparison_to_dict(cmp: ModComparison) -> dict[str, Any]:
             "has_zones_a": prev.has_zones_a,
             "has_zones_b": prev.has_zones_b,
             "header": _header_diff_to_dict(prev.header_diff),
+            "comment_header": _header_diff_to_dict(prev.comment_header_diff),
             "zones": (
                 _zone_diff_to_dict(prev.zones_diff)
                 if prev.zones_diff is not None
@@ -1449,17 +2092,26 @@ def comparison_to_dict(cmp: ModComparison) -> dict[str, Any]:
         },
         "trailing_a": list(cmp.trailing_a),
         "trailing_b": list(cmp.trailing_b),
+        "text_differences": _text_diff_to_dict(cmp.text_differences),
     }
 
 
 def _fmt_scalar(scalar: ModScalar) -> str:
     if scalar.kind == "float" and scalar.bits is not None:
         return f"{scalar.float_val!r} ({scalar.bits:016X})"
-    return scalar.raw
+    return scalar.raw_token
 
 
 def _fmt_header_block(title: str, hd: HeaderDiff) -> list[str]:
     lines: list[str] = []
+    if hd.duplicate_keys_a:
+        lines.append(
+            f"{title} duplicate keys in A: {', '.join(hd.duplicate_keys_a)}"
+        )
+    if hd.duplicate_keys_b:
+        lines.append(
+            f"{title} duplicate keys in B: {', '.join(hd.duplicate_keys_b)}"
+        )
     if hd.only_in_a:
         lines.append(f"{title} only in A: {', '.join(hd.only_in_a)}")
     if hd.only_in_b:
@@ -1486,6 +2138,17 @@ def _fmt_zone_block(label: str, zd: ZoneTableDiff) -> list[str]:
         f"identical_cols={zd.identical_columns}, "
         f"columns_order_equal={zd.columns_order_equal}"
     ]
+    if zd.structural_issues_a:
+        for issue in zd.structural_issues_a:
+            lines.append(f"  {label} A structural issue: {issue}")
+    if zd.structural_issues_b:
+        for issue in zd.structural_issues_b:
+            lines.append(f"  {label} B structural issue: {issue}")
+    if not zd.zone_indices_equal:
+        lines.append(f"  {label} zone indices differ between A and B")
+    if not zd.columns_order_equal:
+        lines.append(f"  {label} columns A: {' '.join(zd.columns_a)}")
+        lines.append(f"  {label} columns B: {' '.join(zd.columns_b)}")
     if zd.columns_only_in_a:
         lines.append(
             f"  {label} columns only in A: {', '.join(zd.columns_only_in_a)}"
@@ -1521,6 +2184,24 @@ def _fmt_zone_block(label: str, zd: ZoneTableDiff) -> list[str]:
     return lines
 
 
+def _fmt_text_diff_block(td: TextDiffSummary) -> list[str]:
+    if td.byte_identical:
+        return []
+    lines: list[str] = [
+        f"text differences: byte_identical=False, "
+        f"bytes=({td.raw_bytes_a} vs {td.raw_bytes_b}), "
+        f"first_byte_diff={td.first_byte_diff_offset}, "
+        f"raw_diff_lines={td.raw_diff_line_count}, "
+        f"zone_format_diffs={td.zone_format_diff_count}"
+    ]
+    for entry in td.entries:
+        lines.append(
+            f"  [{entry.kind}] {entry.location}: "
+            f"A={entry.text_a!r} | B={entry.text_b!r}"
+        )
+    return lines
+
+
 def format_report(cmp: ModComparison) -> str:
     """Format a concise human-readable report for a ``ModComparison``.
 
@@ -1535,19 +2216,33 @@ def format_report(cmp: ModComparison) -> str:
         lines.append(f"A: {cmp.path_a or '<memory>'}")
         lines.append(f"B: {cmp.path_b or '<memory>'}")
 
-    if cmp.is_identical:
+    if cmp.byte_identical:
+        lines.append(
+            f"byte-identical .mod files (values_bit_identical=True, "
+            f"file_type={cmp.file_type_a}, nz={cmp.zones_diff.nz_a}, "
+            f"cols={len(cmp.zones_diff.columns_a)})"
+        )
+        return "\n".join(lines) + "\n"
+
+    if cmp.values_bit_identical:
         sz_note = (
-            f" ({cmp.signed_zero_waived_total} signed-zero waived)"
+            f", {cmp.signed_zero_waived_total} signed-zero waived"
             if cmp.signed_zero_waived_total > 0
             else ""
         )
         lines.append(
-            f"bit-identical .mod files (file_type={cmp.file_type_a}, "
-            f"nz={cmp.zones_diff.nz_a}, "
-            f"cols={len(cmp.zones_diff.columns_a)}){sz_note}"
+            f"values bit-identical, text/formatting differs "
+            f"(byte_identical=False, values_bit_identical=True, "
+            f"file_type={cmp.file_type_a}, nz={cmp.zones_diff.nz_a}, "
+            f"cols={len(cmp.zones_diff.columns_a)}{sz_note})"
         )
+        lines.extend(_fmt_text_diff_block(cmp.text_differences))
         return "\n".join(lines) + "\n"
 
+    lines.append(
+        "values or structure differ "
+        "(byte_identical=False, values_bit_identical=False)"
+    )
     if cmp.file_type_a != cmp.file_type_b:
         delta = (
             f" ({', '.join(cmp.file_type_flag_diffs)})"
@@ -1562,6 +2257,7 @@ def format_report(cmp: ModComparison) -> str:
         lines.append(f"file_type match: {cmp.file_type_a}")
 
     lines.extend(_fmt_header_block("header", cmp.header_diff))
+    lines.extend(_fmt_header_block("comment-header", cmp.comment_header_diff))
     lines.extend(_fmt_zone_block("main", cmp.zones_diff))
 
     prev = cmp.previous_diff
@@ -1573,6 +2269,9 @@ def format_report(cmp: ModComparison) -> str:
             )
         else:
             lines.extend(_fmt_header_block("previous", prev.header_diff))
+            lines.extend(
+                _fmt_header_block("previous-comment", prev.comment_header_diff)
+            )
             if prev.has_zones_a != prev.has_zones_b:
                 lines.append(
                     f"previous model zone table presence differs: "
@@ -1596,6 +2295,7 @@ def format_report(cmp: ModComparison) -> str:
         lines.append(
             f"signed-zero cells/headers waived: {cmp.signed_zero_waived_total}"
         )
+    lines.extend(_fmt_text_diff_block(cmp.text_differences))
 
     return "\n".join(lines) + "\n"
 
@@ -1611,14 +2311,16 @@ def compare_files(
     Args:
         path_a: Path to the first ``.mod`` file.
         path_b: Path to the second ``.mod`` file.
-        allow_signed_zero: Whether ``-0.0`` and ``+0.0`` should be treated as
-            equal (tracked in ``signed_zero_waived_total``).
+        allow_signed_zero: Whether ``-0.0`` and ``+0.0`` should be waived
+            in ``values_bit_identical`` (tracked in
+            ``signed_zero_waived_total``).
 
     Returns:
         Tuple ``(report_text, comparison)``.
 
     Raises:
         OSError: If either input file cannot be read.
+        UnicodeDecodeError: If either file is not valid UTF-8.
         ModParseError: If either file violates ``.mod`` syntax.
     """
     pa = pathlib.Path(path_a)
@@ -1635,13 +2337,25 @@ def compare_files(
     return format_report(cmp), cmp
 
 
+class _ModArgParser(argparse.ArgumentParser):
+    """ArgumentParser mapping CLI usage errors to exit code ``1``."""
+
+    def error(self, message: str) -> NoReturn:
+        self.print_usage(sys.stderr)
+        self.exit(1, f"{self.prog}: error: {message}\n")
+
+
 def build_parser(prog: str = "flexmesa diff mod") -> argparse.ArgumentParser:
     """Build the CLI argument parser for ``flexmesa diff mod``."""
-    parser = argparse.ArgumentParser(
+    parser = _ModArgParser(
         prog=prog,
         description=(
-            "Compare two MESA or FlexMESA ASCII .mod files cell by cell at "
+            "Compare two MESA or FlexMESA ASCII .mod files at exact byte and "
             "IEEE-754 binary64 bit precision."
+        ),
+        epilog=(
+            "Exit codes: 0 = byte-identical, 2 = differs (value, structural, "
+            "or text), 1 = error (usage, missing file, parse, or I/O)."
         ),
     )
     parser.add_argument("a_mod", help="Path to the first .mod file.")
@@ -1656,8 +2370,8 @@ def build_parser(prog: str = "flexmesa diff mod") -> argparse.ArgumentParser:
         "--allow-signed-zero",
         action="store_true",
         help=(
-            "Treat +0.0 and -0.0 as equal (still counted in "
-            "signed_zero_matches)."
+            "Treat +0.0 and -0.0 as equal in values_bit_identical (still "
+            "counted in signed_zero_matches and flagged as a text diff)."
         ),
     )
     return parser
@@ -1676,9 +2390,9 @@ def main(
         prog: Program label shown in ``--help`` and usage messages.
 
     Returns:
-        ``0`` when bit-identical (within ``--allow-signed-zero`` if set),
-        ``2`` when differences are detected, and ``1`` on missing input, parse
-        failure, or I/O error.
+        ``0`` when ``byte_identical``, ``2`` when differences are detected
+        (value, structural, or text-only), and ``1`` on invalid arguments,
+        missing input, parse failure, or I/O error.
     """
     args = list(sys.argv[1:] if argv is None else argv)
     ns = build_parser(prog=prog).parse_args(args)
@@ -1709,7 +2423,7 @@ def main(
             return 1
 
     sys.stdout.write(report)
-    return 0 if cmp.is_identical else 2
+    return 0 if cmp.byte_identical else 2
 
 
 if __name__ == "__main__":

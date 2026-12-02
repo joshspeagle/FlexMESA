@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Unit and CLI tests for bitwise ``.mod`` comparison (`flexmesa diff mod`)."""
+"""Unit, fixture, and CLI tests for ``flexmesa.testing.mod_compare``."""
 
 from __future__ import annotations
 
@@ -7,6 +7,7 @@ import json
 import math
 import os
 import pathlib
+import re
 import subprocess
 import sys
 
@@ -14,7 +15,8 @@ import numpy as np
 import pytest
 
 from flexmesa import cli
-from flexmesa.testing import mod_compare
+from flexmesa.data import fetch
+from flexmesa.testing import known_gaps_gate, mod_compare
 
 pytestmark = pytest.mark.invariant
 
@@ -22,6 +24,7 @@ pytestmark = pytest.mark.invariant
 def _make_mod_text(
     *,
     file_type: int = 36,
+    file_type_desc: str = "model for mesa/star, cgs units.",
     comments: tuple[str, ...] = ("! note: initial lines can contain comments",),
     extra_headers: tuple[str, ...] = (),
     columns: tuple[str, ...] = (
@@ -72,7 +75,8 @@ def _make_mod_text(
         ]
     eff_nz = len(rows) if n_shells is None else n_shells
     lines: list[str] = list(comments)
-    lines.append(f"{file_type:14d} -- model for mesa/star, cgs units.")
+    ft_tail = f" -- {file_type_desc}" if file_type_desc else ""
+    lines.append(f"{file_type:14d}{ft_tail}")
     lines.append("")
     lines.extend(
         [
@@ -97,8 +101,10 @@ def _make_mod_text(
     return "\n".join(lines) + "\n"
 
 
-def test_identical_mod_and_fortran_d_vs_e_exponents_match_bitwise() -> None:
-    """Equivalent ``D`` and ``E`` notation and comment diffs match bitwise."""
+def test_byte_identical_vs_values_bit_identical_d_vs_e(
+    tmp_path: pathlib.Path,
+) -> None:
+    """Distinguish byte-identical (exit 0) from D-vs-E text diffs (exit 2)."""
     prev_a = "\n".join(
         [
             "        previous model",
@@ -122,17 +128,126 @@ def test_identical_mod_and_fortran_d_vs_e_exponents_match_bitwise() -> None:
     )
     mod_a = mod_compare.parse_mod(txt_a)
     mod_b = mod_compare.parse_mod(txt_b)
+
+    same_cmp = mod_compare.compare_mods(mod_a, mod_a)
+    assert same_cmp.byte_identical is True
+    assert same_cmp.values_bit_identical is True
+    assert mod_compare.comparison_verdict(same_cmp) == "byte_identical"
+    assert "byte-identical .mod files" in mod_compare.format_report(same_cmp)
+
     cmp = mod_compare.compare_mods(mod_a, mod_b)
-    assert cmp.is_identical is True
+    assert cmp.byte_identical is False
+    assert cmp.values_bit_identical is True
     assert cmp.zones_diff.first_diff is None
-    assert "bit-identical" in mod_compare.format_report(cmp)
+    assert cmp.text_differences.comments_differ is True
+    assert cmp.text_differences.zone_format_diff_count > 0
+    assert mod_compare.comparison_verdict(cmp) == "values_bit_identical"
+    report = mod_compare.format_report(cmp)
+    assert "values bit-identical, text/formatting differs" in report
+    assert "zone_cell_format" in report
+
+    pa = tmp_path / "d_exp.mod"
+    pb = tmp_path / "e_exp.mod"
+    pa.write_text(txt_a, encoding="utf-8")
+    pb.write_text(txt_b, encoding="utf-8")
+    assert cli.main(["diff", "mod", str(pa), str(pa)]) == 0
+    assert cli.main(["diff", "mod", str(pa), str(pb)]) == 2
 
 
-def test_multi_pair_headers_inline_comments_and_bare_exponents() -> None:
-    """Handle multi-pair headers, ``!`` comments, and missing-``E`` floats."""
+def test_text_only_and_duplicate_header_cases_are_caught() -> None:
+    """Catch exponent spelling, quoting, header swap, desc, comments, dups."""
+    base = _make_mod_text(
+        extra_headers=("                     tau_factor      3.77D+02",)
+    )
+    mod_base = mod_compare.parse_mod(base)
+
+    # 1) 3.77D+02 vs 377 (float vs int spelling, equal numeric value).
+    txt_int = base.replace("3.77D+02", "377")
+    cmp_int = mod_compare.compare_mods(mod_base, mod_compare.parse_mod(txt_int))
+    assert cmp_int.values_bit_identical is True
+    assert cmp_int.byte_identical is False
+    assert any(
+        e.kind == "scalar_format" and e.location == "header:tau_factor"
+        for e in cmp_int.text_differences.entries
+    )
+
+    # 2) Unquoted vs quoted version_number.
+    txt_unquoted = base.replace("'r26.4.1'", "r26.4.1")
+    cmp_quote = mod_compare.compare_mods(
+        mod_base, mod_compare.parse_mod(txt_unquoted)
+    )
+    assert cmp_quote.values_bit_identical is True
+    assert cmp_quote.byte_identical is False
+    assert any(
+        e.kind == "quoting" and e.location == "header:version_number"
+        for e in cmp_quote.text_differences.entries
+    )
+
+    # 3) Swapped header lines.
+    swapped = base.replace(
+        "                  version_number   'r26.4.1'\n"
+        "                          M/Msun      1.0000000000000000D+00",
+        "                          M/Msun      1.0000000000000000D+00\n"
+        "                  version_number   'r26.4.1'",
+    )
+    cmp_swap = mod_compare.compare_mods(
+        mod_base, mod_compare.parse_mod(swapped)
+    )
+    assert cmp_swap.values_bit_identical is True
+    assert cmp_swap.byte_identical is False
+    assert cmp_swap.text_differences.header_order_differs is True
+
+    # 4) file_type description difference.
+    txt_desc = base.replace(
+        "model for mesa/star, cgs units.", "custom description text."
+    )
+    cmp_desc = mod_compare.compare_mods(
+        mod_base, mod_compare.parse_mod(txt_desc)
+    )
+    assert cmp_desc.values_bit_identical is True
+    assert cmp_desc.byte_identical is False
+    assert cmp_desc.text_differences.file_type_description_differs is True
+
+    # 5) Standalone comment line inside headers.
+    txt_comment = base.replace(
+        "                       initial_z",
+        "! mid-header comment added\n                       initial_z",
+    )
+    cmp_comment = mod_compare.compare_mods(
+        mod_base, mod_compare.parse_mod(txt_comment)
+    )
+    assert cmp_comment.values_bit_identical is True
+    assert cmp_comment.byte_identical is False
+    assert cmp_comment.text_differences.comments_differ is True
+
+    # 6) Duplicate header key (same or conflicting value) must never pass.
+    txt_dup = _make_mod_text(
+        extra_headers=(
+            "                     tau_factor      3.77D+02",
+            "                     tau_factor      3.77D+02",
+        )
+    )
+    cmp_dup = mod_compare.compare_mods(mod_base, mod_compare.parse_mod(txt_dup))
+    assert cmp_dup.byte_identical is False
+    assert cmp_dup.values_bit_identical is False
+    assert cmp_dup.header_diff.duplicate_keys_b == ("tau_factor",)
+    assert "duplicate keys in B: tau_factor" in mod_compare.format_report(
+        cmp_dup
+    )
+
+
+def test_inline_comment_core_values_are_compared() -> None:
+    """Compare MESA computed values after ``!`` on core boundary lines."""
+    m_core = 1.5824102532811282
+    m_core_ulp = math.nextafter(m_core, math.inf)
     txt_a = _make_mod_text(
         extra_headers=(
-            "   xmstar      1.20D+30  ! above core (g):  2.59D-01  5.15D+32",
+            "   xmstar  2.02D+34  ! above core (g). core mass: Msun, grams:  "
+            f"{m_core:.16E}  3.1464801671179972E+33",
+            "   R_center  9.41D+09  ! radius of core (cm). R/Rsun, rho:  "
+            "1.3535127555538154E-01  8.9967016892945878E+02",
+            "   L_center  -5.84D+39  ! lum of core. L/Lsun, eps:  "
+            "-1.5279924947613885E+06  -1.8589518952233219E+06",
             "   cumulative_error/total_energy     -4.0D-03  "
             "log_rel_run_E_err     -2.3D+00",
         ),
@@ -152,23 +267,86 @@ def test_multi_pair_headers_inline_comments_and_bare_exponents() -> None:
             )
         ],
     )
+    txt_b = txt_a.replace(f"{m_core:.16E}", f"{m_core_ulp:.16E}")
     mod_a = mod_compare.parse_mod(txt_a)
-    assert math.isclose(
-        mod_a.properties["xmstar"].float_val or 0.0, 1.2e30, rel_tol=0.0
-    )
+    assert "xmstar!core_mass_msun" in mod_a.comment_properties
+    assert "R_center!avg_core_density" in mod_a.comment_properties
+    assert "L_center!avg_core_eps" in mod_a.comment_properties
     assert "cumulative_error/total_energy" in mod_a.properties
     assert "log_rel_run_E_err" in mod_a.properties
-    assert math.isclose(
-        mod_a.properties["log_rel_run_E_err"].float_val or 0.0,
-        -2.3,
-        rel_tol=0.0,
-    )
     assert mod_a.zones.values["lnd"][0] == -1.5e-102
     assert mod_a.zones.values["mlt_vc"][0] == 2.5e101
 
+    cmp = mod_compare.compare_mods(mod_a, mod_compare.parse_mod(txt_b))
+    assert cmp.byte_identical is False
+    assert cmp.values_bit_identical is False
+    diffs = cmp.comment_header_diff.value_diffs
+    assert [d.key for d in diffs] == ["xmstar!core_mass_msun"]
+    assert diffs[0].ulps == 1
+    assert "xmstar!core_mass_msun" in mod_compare.format_report(cmp)
+
+    # Omitting MESA's computed core comment is also flagged.
+    txt_no_comment = txt_a.split("\n")
+    txt_no_comment_str = "\n".join(
+        line.split("!", 1)[0]
+        if "core mass: Msun" in line and not line.startswith("!")
+        else line
+        for line in txt_no_comment
+    )
+    cmp_missing = mod_compare.compare_mods(
+        mod_a, mod_compare.parse_mod(txt_no_comment_str)
+    )
+    assert cmp_missing.values_bit_identical is False
+    assert cmp_missing.comment_header_diff.only_in_a == (
+        "xmstar!core_mass_msun",
+        "xmstar!core_mass_grams",
+    )
+
+
+def test_deleted_cell_or_row_with_unchanged_n_shells_is_structural_diff(
+    tmp_path: pathlib.Path,
+) -> None:
+    """Deleted zone row or cell value with ``n_shells`` kept exits 2."""
+    txt_a = _make_mod_text(n_shells=2)
+    lines_a = txt_a.splitlines()
+    # Delete the trailing zone row while keeping n_shells = 2.
+    txt_del_row = "\n".join(lines_a[:-1]) + "\n"
+    cmp_row = mod_compare.compare_mods(
+        mod_compare.parse_mod(txt_a), mod_compare.parse_mod(txt_del_row)
+    )
+    assert cmp_row.byte_identical is False
+    assert cmp_row.values_bit_identical is False
+    assert cmp_row.zones_diff.has_structural_diff is True
+    assert (cmp_row.zones_diff.nz_a, cmp_row.zones_diff.nz_b) == (2, 1)
+    assert cmp_row.zones_diff.structural_issues_b
+    report_row = mod_compare.format_report(cmp_row)
+    assert "declared n_shells=2, but parsed 1 zone rows" in report_row
+
+    # Delete a single cell token from row 2 while keeping n_shells = 2.
+    last_tokens = lines_a[-1].split()
+    lines_del_cell = [*lines_a[:-1], "  ".join(last_tokens[:-1])]
+    txt_del_cell = "\n".join(lines_del_cell) + "\n"
+    cmp_cell = mod_compare.compare_mods(
+        mod_compare.parse_mod(txt_a), mod_compare.parse_mod(txt_del_cell)
+    )
+    assert cmp_cell.byte_identical is False
+    assert cmp_cell.values_bit_identical is False
+    assert cmp_cell.zones_diff.has_structural_diff is True
+    assert cmp_cell.zones_diff.structural_issues_b
+
+    # Verify CLI exits 2 (structural diff), not 1 (error).
+    pa = tmp_path / "full.mod"
+    pb = tmp_path / "del_row.mod"
+    pc = tmp_path / "del_cell.mod"
+    pa.write_text(txt_a, encoding="utf-8")
+    pb.write_text(txt_del_row, encoding="utf-8")
+    pc.write_text(txt_del_cell, encoding="utf-8")
+    assert cli.main(["diff", "mod", str(pa), str(pb)]) == 2
+    assert cli.main(["diff", "mod", str(pa), str(pc)]) == 2
+
 
 def test_signed_zero_bit_diff_and_allow_signed_zero_waiver() -> None:
-    """Catch ``-0.0`` vs ``+0.0`` by default and waive cleanly on opt-in."""
+    """Catch ``-0.0`` vs ``+0.0``; opt-in waives values while bytes differ."""
     txt_pos = _make_mod_text(
         extra_headers=("   tau_factor      0.0000000000000000D+00",),
     )
@@ -180,7 +358,8 @@ def test_signed_zero_bit_diff_and_allow_signed_zero_waiver() -> None:
     mb = mod_compare.parse_mod(txt_neg)
 
     strict_cmp = mod_compare.compare_mods(ma, mb, allow_signed_zero=False)
-    assert strict_cmp.is_identical is False
+    assert strict_cmp.byte_identical is False
+    assert strict_cmp.values_bit_identical is False
     assert len(strict_cmp.header_diff.value_diffs) == 1
     assert strict_cmp.header_diff.value_diffs[0].signed_zero_only is True
     assert strict_cmp.header_diff.value_diffs[0].ulps == 1
@@ -191,7 +370,8 @@ def test_signed_zero_bit_diff_and_allow_signed_zero_waiver() -> None:
     assert fd.bits_b == (1 << 63)
 
     waived_cmp = mod_compare.compare_mods(ma, mb, allow_signed_zero=True)
-    assert waived_cmp.is_identical is True
+    assert waived_cmp.byte_identical is False
+    assert waived_cmp.values_bit_identical is True
     assert waived_cmp.signed_zero_waived_total == 2
     assert "signed-zero waived" in mod_compare.format_report(waived_cmp)
 
@@ -203,7 +383,8 @@ def test_nan_diff_reports_none_ulps_and_valid_json() -> None:
     cmp = mod_compare.compare_mods(
         mod_compare.parse_mod(txt_a), mod_compare.parse_mod(txt_b)
     )
-    assert cmp.is_identical is False
+    assert cmp.byte_identical is False
+    assert cmp.values_bit_identical is False
     fd = cmp.zones_diff.first_diff
     assert fd is not None
     assert (fd.zone, fd.column, fd.ulps) == (2, "mlt_vc", None)
@@ -211,10 +392,13 @@ def test_nan_diff_reports_none_ulps_and_valid_json() -> None:
     payload = mod_compare.comparison_to_dict(cmp)
     encoded = json.dumps(payload, allow_nan=False)
     decoded = json.loads(encoded)
+    assert decoded["verdict"] == "differs"
     assert decoded["zones"]["first_diff"]["b"] == "NaN"
     assert decoded["zones"]["first_diff"]["ulps"] is None
     mod_nan = mod_compare.parse_mod(txt_b)
-    assert mod_compare.compare_mods(mod_nan, mod_nan).is_identical is True
+    nan_same = mod_compare.compare_mods(mod_nan, mod_nan)
+    assert nan_same.byte_identical is True
+    assert nan_same.values_bit_identical is True
 
 
 def test_one_ulp_localization_picks_earliest_zone_across_columns() -> None:
@@ -224,8 +408,8 @@ def test_one_ulp_localization_picks_earliest_zone_across_columns() -> None:
     two = -19.0
     two_plus = math.nextafter(two, math.inf)
 
-    txt_a = _make_mod_text(
-        rows=[
+    def _rows(z2_lnt: float, z3_lnd: float) -> list[tuple[int, list[str]]]:
+        return [
             (
                 1,
                 [
@@ -243,7 +427,7 @@ def test_one_ulp_localization_picks_earliest_zone_across_columns() -> None:
                 2,
                 [
                     f"{two:.16e}",
-                    f"{one:.16e}",
+                    f"{z2_lnt:.16e}",
                     "2.5e+01",
                     "1.1e+37",
                     "0.3",
@@ -255,7 +439,7 @@ def test_one_ulp_localization_picks_earliest_zone_across_columns() -> None:
             (
                 3,
                 [
-                    f"{two:.16e}",
+                    f"{z3_lnd:.16e}",
                     f"{one:.16e}",
                     "2.4e+01",
                     "1.1e+37",
@@ -266,52 +450,10 @@ def test_one_ulp_localization_picks_earliest_zone_across_columns() -> None:
                 ],
             ),
         ]
-    )
-    txt_b = _make_mod_text(
-        rows=[
-            (
-                1,
-                [
-                    f"{two:.16e}",
-                    f"{one:.16e}",
-                    "2.6e+01",
-                    "1.1e+37",
-                    "0.3",
-                    "0.0",
-                    "0.7",
-                    "0.3",
-                ],
-            ),
-            (
-                2,
-                [
-                    f"{two:.16e}",
-                    f"{one_plus:.16e}",
-                    "2.5e+01",
-                    "1.1e+37",
-                    "0.3",
-                    "0.0",
-                    "0.7",
-                    "0.3",
-                ],
-            ),
-            (
-                3,
-                [
-                    f"{two_plus:.16e}",
-                    f"{one:.16e}",
-                    "2.4e+01",
-                    "1.1e+37",
-                    "0.4",
-                    "0.0",
-                    "0.7",
-                    "0.3",
-                ],
-            ),
-        ]
-    )
+
     cmp = mod_compare.compare_mods(
-        mod_compare.parse_mod(txt_a), mod_compare.parse_mod(txt_b)
+        mod_compare.parse_mod(_make_mod_text(rows=_rows(one, two))),
+        mod_compare.parse_mod(_make_mod_text(rows=_rows(one_plus, two_plus))),
     )
     fd = cmp.zones_diff.first_diff
     assert fd is not None
@@ -336,12 +478,13 @@ def test_non_lnd_leading_column_and_rsp_file_type_flags() -> None:
     assert mod_a.zones.columns[0] == "rho"
     assert mod_compare.decode_file_type_bits(32776) == ("v", "RSP")
     cmp = mod_compare.compare_mods(mod_a, mod_compare.parse_mod(txt_b))
-    assert cmp.is_identical is False
+    assert cmp.byte_identical is False
+    assert cmp.values_bit_identical is False
     assert cmp.file_type_flag_diffs == ("+mlt_vc",)
 
 
-def test_column_reorder_missing_extra_and_nz_mismatch() -> None:
-    """Still compare shared columns cleanly when ``nz`` or columns differ."""
+def test_column_swap_reports_both_column_orders_and_nz_mismatch() -> None:
+    """Report both column orders when columns swap plus missing/extra cols."""
     txt_a = _make_mod_text(
         columns=("lnd", "lnT", "lnR", "L", "dq", "mlt_vc", "h1", "he4"),
         rows=[
@@ -358,7 +501,8 @@ def test_column_reorder_missing_extra_and_nz_mismatch() -> None:
     cmp = mod_compare.compare_mods(
         mod_compare.parse_mod(txt_a), mod_compare.parse_mod(txt_b)
     )
-    assert cmp.is_identical is False
+    assert cmp.byte_identical is False
+    assert cmp.values_bit_identical is False
     zd = cmp.zones_diff
     assert (zd.nz_a, zd.nz_b) == (2, 1)
     assert zd.columns_only_in_a == ("mlt_vc",)
@@ -366,6 +510,9 @@ def test_column_reorder_missing_extra_and_nz_mismatch() -> None:
     assert zd.columns_order_equal is False
     assert zd.first_diff is not None
     assert (zd.first_diff.zone, zd.first_diff.column) == (1, "lnT")
+    report = mod_compare.format_report(cmp)
+    assert "main columns A: lnd lnT lnR L dq mlt_vc h1 he4" in report
+    assert "main columns B: lnd lnR lnT L dq h1 he4 c12" in report
 
 
 def test_structured_previous_model_properties_and_embedded_zones() -> None:
@@ -396,7 +543,7 @@ def test_structured_previous_model_properties_and_embedded_zones() -> None:
             _make_mod_text(file_type=40, previous_block=prev_b)
         ),
     )
-    assert cmp.is_identical is False
+    assert cmp.values_bit_identical is False
     assert cmp.zones_diff.first_diff is None
     assert cmp.previous_diff.present_a and cmp.previous_diff.present_b
     assert cmp.previous_diff.has_zones_a and cmp.previous_diff.has_zones_b
@@ -428,7 +575,7 @@ def test_header_key_and_string_diffs_are_reported() -> None:
     cmp = mod_compare.compare_mods(
         mod_compare.parse_mod(txt_a), mod_compare.parse_mod(txt_b)
     )
-    assert cmp.is_identical is False
+    assert cmp.values_bit_identical is False
     assert cmp.header_diff.only_in_a == ("tau_factor",)
     assert cmp.header_diff.only_in_b == ("opacity_factor",)
     assert [d.key for d in cmp.header_diff.value_diffs] == ["net_name"]
@@ -439,36 +586,41 @@ def test_header_key_and_string_diffs_are_reported() -> None:
     [
         "",
         "not_an_int -- model for mesa/star",
-        _make_mod_text(n_shells=3),
+        _make_mod_text().replace("lnd  lnT  lnR  L  dq  mlt_vc  h1  he4\n", ""),
         _make_mod_text(
             columns=("lnd", "lnd", "lnT", "L", "dq", "v", "h1", "he4")
         ),
+        _make_mod_text().replace("1.2500000000000000D+03", "not_a_float"),
     ],
 )
 def test_malformed_mod_raises_parse_error(bad_text: str) -> None:
-    """Reject empty, non-integer ``file_type``, truncated, or dup-col inputs."""
+    """Reject empty, non-integer ``file_type``, dup-col, or bad floats."""
     with pytest.raises(mod_compare.ModParseError):
         mod_compare.parse_mod(bad_text)
 
 
-def test_cli_flexmesa_diff_mod_exit_codes_and_json_out(
+def test_cli_exit_codes_argparse_errors_and_json_out(
     tmp_path: pathlib.Path,
 ) -> None:
-    """Verify ``flexmesa diff mod`` exit codes ``0``, ``2``, ``1`` and JSON."""
+    """Verify exit ``0`` byte-eq, ``2`` differs, ``1`` usage/parse/I/O err."""
     a_path = tmp_path / "a.mod"
     b_path = tmp_path / "b.mod"
+    e_path = tmp_path / "e_exp.mod"
     z_path = tmp_path / "neg_zero.mod"
     json_path = tmp_path / "report.json"
 
     txt_a = _make_mod_text()
+    txt_e = txt_a.replace("D+", "E+").replace("D-", "E-")
     txt_z = txt_a.replace("0.0000000000000000D+00", "-0.0000000000000000D+00")
     txt_b = txt_a.replace("9.8000000000000000D+00", "9.8000000000000018D+00")
 
     a_path.write_text(txt_a, encoding="utf-8")
+    e_path.write_text(txt_e, encoding="utf-8")
     z_path.write_text(txt_z, encoding="utf-8")
     b_path.write_text(txt_b, encoding="utf-8")
 
     assert cli.main(["diff", "mod", str(a_path), str(a_path)]) == 0
+    assert cli.main(["diff", "mod", str(a_path), str(e_path)]) == 2
     assert (
         cli.main(
             [
@@ -484,6 +636,8 @@ def test_cli_flexmesa_diff_mod_exit_codes_and_json_out(
     )
     payload = json.loads(json_path.read_text(encoding="utf-8"))
     assert payload["verdict"] == "differs"
+    assert payload["byte_identical"] is False
+    assert payload["values_bit_identical"] is False
     assert payload["zones"]["first_diff"]["column"] == "lnT"
 
     assert cli.main(["diff", "mod", str(a_path), str(z_path)]) == 2
@@ -491,9 +645,158 @@ def test_cli_flexmesa_diff_mod_exit_codes_and_json_out(
         cli.main(
             ["diff", "mod", str(a_path), str(z_path), "--allow-signed-zero"]
         )
-        == 0
+        == 2
     )
     assert cli.main(["diff", "mod", str(a_path), str(tmp_path / "no.mod")]) == 1
+
+    # Usage/argparse errors must exit 1 (never 2).
+    assert cli.main(["diff"]) == 1
+    with pytest.raises(SystemExit) as exc_info:
+        cli.main(["diff", "mod"])
+    assert exc_info.value.code == 1
+    with pytest.raises(SystemExit) as exc_flag:
+        cli.main(["diff", "mod", "--not-a-flag", str(a_path), str(b_path)])
+    assert exc_flag.value.code == 1
+
+
+def test_real_committed_mesa_mod_fixtures(tmp_path: pathlib.Path) -> None:
+    """Compare real committed RSP and pre-CCSN MESA ``.mod`` files."""
+    repo_root = pathlib.Path(__file__).resolve().parents[1]
+    init_mod = repo_root / "tests/fixtures/golden/rsp/rsp_BEP_init_26_4_1.mod"
+    step1_mod = repo_root / "tests/fixtures/golden/rsp/rsp_BEP_step1_26_4_1.mod"
+    si_burn = (
+        repo_root
+        / "benchmarks/history_harness/regenerated_inputs"
+        / "star/make_pre_ccsn_13bvn/after_si_burn.mod"
+    )
+    for path in (init_mod, step1_mod, si_burn):
+        assert path.is_file()
+        assert cli.main(["diff", "mod", str(path), str(path)]) == 0
+
+    json_out = tmp_path / "rsp_diff.json"
+    assert (
+        cli.main(
+            [
+                "diff",
+                "mod",
+                str(init_mod),
+                str(step1_mod),
+                "--json-out",
+                str(json_out),
+            ]
+        )
+        == 2
+    )
+    payload = json.loads(json_out.read_text(encoding="utf-8"))
+    assert payload["byte_identical"] is False
+    assert payload["values_bit_identical"] is False
+    assert payload["zones"]["first_diff"] is not None
+
+
+def test_real_mesa_bundle_mod_fixtures_and_perturbations(
+    tmp_path: pathlib.Path,
+) -> None:
+    """Exercise ``mod_compare`` on real cached MESA 26.4.1 ``.mod`` files."""
+    mesa_dir = fetch.resolve_mesa_test_inputs_dir()
+    hb_mod = mesa_dir / "star/test_suite/hb_2M/hb_2M.mod"
+    shock_mod = mesa_dir / "star/test_suite/ccsn_IIp/standard_shock_part2.mod"
+    he_burn = (
+        mesa_dir
+        / "star/test_suite/12M_pre_ms_to_core_collapse"
+        / "standard_after_core_he_burn.mod"
+    )
+    c_burn = (
+        mesa_dir
+        / "star/test_suite/12M_pre_ms_to_core_collapse"
+        / "standard_after_core_c_burn.mod"
+    )
+    for fixture in (hb_mod, shock_mod, he_burn, c_burn):
+        if not known_gaps_gate.require_upstream_file(
+            fixture, label=f"mesa-test-inputs {fixture.name}"
+        ):
+            return
+
+    # 1) Real hb_2M with embedded previous zones: byte-identical vs E->D copy.
+    parsed_hb = mod_compare.load_mod(hb_mod)
+    assert parsed_hb.previous is not None
+    assert parsed_hb.previous.zones is not None
+    assert cli.main(["diff", "mod", str(hb_mod), str(hb_mod)]) == 0
+    hb_raw = hb_mod.read_text(encoding="utf-8")
+    hb_d_text = re.sub(r"(\d)[Ee]([+-]\d+)", r"\1D\2", hb_raw)
+    assert hb_d_text != hb_raw
+    hb_d_copy = tmp_path / "hb_2M_d.mod"
+    hb_d_copy.write_text(hb_d_text, encoding="utf-8")
+    rep_d, cmp_d = mod_compare.compare_files(hb_mod, hb_d_copy)
+    assert cmp_d.byte_identical is False
+    assert cmp_d.values_bit_identical is True
+    assert cmp_d.text_differences.zone_format_diff_count > 0
+    assert "values bit-identical, text/formatting differs" in rep_d
+    assert cli.main(["diff", "mod", str(hb_mod), str(hb_d_copy)]) == 2
+
+    # 2) Real ccsn_IIp model with inline ! core values, row delete, col swap.
+    shock_parsed = mod_compare.load_mod(shock_mod)
+    assert "xmstar!core_mass_msun" in shock_parsed.comment_properties
+    assert "R_center!avg_core_density" in shock_parsed.comment_properties
+    assert "L_center!avg_core_eps" in shock_parsed.comment_properties
+
+    shock_lines = shock_mod.read_text(encoding="utf-8").splitlines()
+    # Perturb the core mass in the xmstar ! comment by 1 ULP.
+    xm_orig = shock_parsed.comment_properties["xmstar!core_mass_msun"]
+    assert xm_orig.float_val is not None
+    xm_pert = f"{math.nextafter(xm_orig.float_val, math.inf):.16E}".replace(
+        "E", "D"
+    )
+    shock_core_mod = tmp_path / "shock_core_diff.mod"
+    shock_core_mod.write_text(
+        "\n".join(
+            line.replace(xm_orig.raw, xm_pert) if "xmstar" in line else line
+            for line in shock_lines
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    _, cmp_core = mod_compare.compare_files(shock_mod, shock_core_mod)
+    assert cmp_core.values_bit_identical is False
+    assert cmp_core.comment_header_diff.value_diffs[0].ulps == 1
+
+    # Delete the final zone row leaving n_shells unchanged -> structural exit 2.
+    last_zone_idx = next(
+        i for i, ln in enumerate(shock_lines) if ln.lstrip().startswith("1164 ")
+    )
+    del_lines = [ln for i, ln in enumerate(shock_lines) if i != last_zone_idx]
+    shock_del = tmp_path / "shock_del_row.mod"
+    shock_del.write_text("\n".join(del_lines) + "\n", encoding="utf-8")
+    _, cmp_del = mod_compare.compare_files(shock_mod, shock_del)
+    assert cmp_del.zones_diff.has_structural_diff is True
+    assert cmp_del.zones_diff.nz_b == 1163
+    assert cli.main(["diff", "mod", str(shock_mod), str(shock_del)]) == 2
+
+    # Swap lnd/lnT header columns in-place -> both orders reported, exit 2.
+    col_hdr_idx = next(
+        i for i, ln in enumerate(shock_lines) if ln.lstrip().startswith("lnd")
+    )
+    swapped_lines = list(shock_lines)
+    swapped_lines[col_hdr_idx] = (
+        swapped_lines[col_hdr_idx]
+        .replace("lnd", "__TMP__", 1)
+        .replace("lnT", "lnd", 1)
+        .replace("__TMP__", "lnT", 1)
+    )
+    assert swapped_lines != shock_lines
+    shock_col_swap = tmp_path / "shock_col_swap.mod"
+    shock_col_swap.write_text("\n".join(swapped_lines) + "\n", encoding="utf-8")
+    rep_col, cmp_col = mod_compare.compare_files(shock_mod, shock_col_swap)
+    assert cmp_col.zones_diff.columns_order_equal is False
+    assert "main columns A:" in rep_col
+    assert "main columns B:" in rep_col
+    assert cli.main(["diff", "mod", str(shock_mod), str(shock_col_swap)]) == 2
+
+    # 3) Multi-pair headers on 12M core He burn vs core C burn -> JSON clean.
+    rep_12m, cmp_12m = mod_compare.compare_files(he_burn, c_burn)
+    assert cmp_12m.byte_identical is False
+    assert cmp_12m.values_bit_identical is False
+    assert "log_rel_run_E_err" in rep_12m
+    json.dumps(mod_compare.comparison_to_dict(cmp_12m), allow_nan=False)
 
 
 def test_module_entrypoint_runs_without_runtime_warning(
@@ -526,7 +829,7 @@ def test_module_entrypoint_runs_without_runtime_warning(
         check=False,
     )
     assert proc.returncode == 0, proc.stderr
-    assert "bit-identical" in proc.stdout
+    assert "byte-identical .mod files" in proc.stdout
 
 
 def test_vectorized_ulp_matches_scalar_ulp_on_edge_patterns() -> None:

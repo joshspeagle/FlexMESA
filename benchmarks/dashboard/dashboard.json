@@ -2146,7 +2146,23 @@
         ]
       }
     ],
-    "open_pull_requests": [],
+    "open_pull_requests": [
+      {
+        "number": 960,
+        "title": "star: relax_to_star_cut relaxes angular momentum with do_jrot; ppisn passes strict (#436)",
+        "draft": false
+      },
+      {
+        "number": 968,
+        "title": "testing: add full-history bit-identity comparator against MESA 26.4.1",
+        "draft": false
+      },
+      {
+        "number": 970,
+        "title": "testing: add IEEE-754 .mod file comparator and flexmesa diff mod CLI",
+        "draft": false
+      }
+    ],
     "deferred_169": [
       {
         "number": 175,
@@ -5645,6 +5661,19 @@
     {
       "date_utc": "2026-12-01",
       "commit": "f89d72f6",
+      "event": "main merge",
+      "engine_ported_pct": "31.1",
+      "all_verified_pct": "1.1",
+      "cases_passing": "96",
+      "rust_cov_pct": "82.8",
+      "python_cov_pct": "88.3",
+      "closed_140": "36",
+      "total_140": "69",
+      "deferred_169": "139"
+    },
+    {
+      "date_utc": "2026-12-02",
+      "commit": "cf436894",
       "event": "main merge",
       "engine_ported_pct": "31.1",
       "all_verified_pct": "1.1",

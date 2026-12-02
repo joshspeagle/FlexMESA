@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Core excision (`do_remove_center`, `do_remove_inner_fraction_q`,
-//! `do_remove_center_by_entropy`, and `do_remove_fallback`), porting
-//! `star/private/remove_shells.f90:268-367`, `:452-470`, and `:609-698`.
+//! `do_remove_center_by_temperature`, `do_remove_center_by_entropy`, and
+//! `do_remove_fallback`), porting `star/private/remove_shells.f90:75-93`,
+//! `:268-367`, `:452-470`, and `:609-698`.
 
 use flexmesa_const::{AVO, KERG};
 use flexmesa_math::exp;
@@ -141,6 +142,42 @@ pub fn do_remove_inner_fraction_q(
         return Ok(());
     };
     do_remove_center(model, k_cut, extras)
+}
+
+/// Scans outward-to-inward (`k = 0..model.nz`) for the first zone whose
+/// temperature `model.t[k]` (in K) satisfies `>= temperature`, then removes
+/// the interior via [`do_remove_inner_fraction_q`].
+///
+/// Mirrors `do_remove_center_by_temperature`
+/// (`star/private/remove_shells.f90:75-93`).
+///
+/// # Errors
+/// Returns [`StarError::InvalidInput`] if `temperature` is non-finite, if
+/// `model.t` or `model.q` is shorter than `model.nz`, or if no zone satisfies
+/// `T >= temperature` (upstream `ierr = -1`).
+pub fn do_remove_center_by_temperature(
+    model: &mut StarModel,
+    temperature: f64,
+    extras: &mut dyn StarExtras,
+) -> Result<(), StarError> {
+    if !temperature.is_finite() {
+        return Err(StarError::InvalidInput(format!(
+            "do_remove_center_by_temperature: non-finite temperature = {temperature}"
+        )));
+    }
+    if model.t.len() < model.nz || model.q.len() < model.nz {
+        return Err(StarError::InvalidInput(String::from(
+            "do_remove_center_by_temperature: model arrays shorter than nz",
+        )));
+    }
+    for k in 0..model.nz {
+        if model.t[k] >= temperature {
+            return do_remove_inner_fraction_q(model, model.q[k], extras);
+        }
+    }
+    Err(StarError::InvalidInput(format!(
+        "do_remove_center_by_temperature: no zone satisfies T >= {temperature} K (star/private/remove_shells.f90:75-93)"
+    )))
 }
 
 /// Scans outward-to-inward (`k = 0..model.nz`) for the first zone whose

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Model changes applied while a run starts (`star/job/run_star_support.f90`):
-//! `set_uniform_initial_composition`, uniform rotation (`star_set_uniform_omega`)
-//! and core excision by temperature. The relaxes that evolve the model are in
+//! `set_uniform_initial_composition` and uniform rotation
+//! (`star_set_uniform_omega`). The relaxes that evolve the model are in
 //! `crate::relax_driver` and `crate::relax_mass_comp`.
 
 use crate::controls::{StarError, StarJobControls};
@@ -119,109 +119,6 @@ pub fn apply_uniform_rotation(model: &mut StarModel, omega_0: f64) {
     crate::hydro_rotation::set_rotation_info(model, false);
     // `s% need_to_setvars = .true.` (`hydro_rotation.f90:534`).
     model.aux.need_to_setvars = true;
-}
-
-/// Excises all interior zones hotter than `t_cut_k` (`K`) and replaces the
-/// interior with a rigid radiative/hydrostatic inner boundary `(M_center, R_center, L_center)`
-/// (`remove_initial_center_by_temperature` in `star/private/relax.f90`).
-///
-/// # Errors
-/// Returns [`StarError`] if the mesh cannot be normalized and repacked before
-/// or after the excision.
-pub fn excise_core_by_temperature(
-    model: &mut StarModel,
-    t_cut_k: f64,
-) -> Result<(), StarError> {
-    if t_cut_k <= 0.0 || model.nz < 32 {
-        return Ok(());
-    }
-    let ln_t_cut = flexmesa_math::log(t_cut_k);
-    let Some(raw_cut) = (16..model.nz).find(|&k| model.ln_t[k] >= ln_t_cut)
-    else {
-        return Ok(());
-    };
-    let k_cut = raw_cut.min(model.nz - 4);
-    // Not an upstream port (#154); keeps the normalization this stand-in had
-    // through sync_mesh_and_pack before #381.
-    model.normalize_dqs()?;
-    model.sync_mesh_and_pack()?;
-
-    let m_c = model.m[k_cut];
-    let r_c = model.r[k_cut];
-    let l_c = model.lum[k_cut].max(1.0);
-    if m_c <= 0.0 || m_c >= 0.999999 * model.mstar || r_c <= 0.0 {
-        return Ok(());
-    }
-
-    let species = model.species;
-    let mut trimmed = StarModel::new(
-        k_cut,
-        model.chem_id.clone(),
-        model.job.clone(),
-        model.controls.clone(),
-    );
-    trimmed.eos_config = model.eos_config;
-    trimmed.kap_config = model.kap_config.clone();
-    trimmed.model_number = model.model_number;
-    trimmed.time_sec = model.time_sec;
-    trimmed.time_old_sec = model.time_old_sec;
-    trimmed.star_age = model.star_age;
-    trimmed.star_age_old = model.star_age_old;
-    trimmed.dt = model.dt;
-    trimmed.dt_next = model.dt_next;
-    trimmed.dt_old = model.dt_old;
-    trimmed.mstar = model.mstar;
-    trimmed.mstar_start = model.mstar;
-    trimmed.mstar_old = model.mstar;
-    trimmed.m_center = m_c;
-    trimmed.r_center = r_c;
-    trimmed.l_center = l_c;
-    trimmed.xmstar = (model.mstar - m_c).max(1.0);
-    trimmed.teff = model.teff;
-    trimmed.tau_base = model.tau_base;
-
-    trimmed.lnd.copy_from_slice(&model.lnd[..k_cut]);
-    trimmed.ln_t.copy_from_slice(&model.ln_t[..k_cut]);
-    trimmed.ln_r.copy_from_slice(&model.ln_r[..k_cut]);
-    trimmed.lum.copy_from_slice(&model.lum[..k_cut]);
-    if model.v.len() >= k_cut {
-        trimmed.v.copy_from_slice(&model.v[..k_cut]);
-    }
-    if model.u.len() >= k_cut {
-        trimmed.u.copy_from_slice(&model.u[..k_cut]);
-    }
-    if model.aux.alpha_rti.len() >= k_cut
-        && trimmed.aux.alpha_rti.len() == k_cut
-    {
-        trimmed
-            .aux
-            .alpha_rti
-            .copy_from_slice(&model.aux.alpha_rti[..k_cut]);
-        trimmed.aux.alpha_rti_xh.resize(k_cut, 0.0);
-        trimmed
-            .aux
-            .alpha_rti_xh
-            .copy_from_slice(&model.aux.alpha_rti_xh[..k_cut]);
-    }
-    trimmed.dq.copy_from_slice(&model.dq[..k_cut]);
-    trimmed.xa.copy_from_slice(&model.xa[..k_cut * species]);
-    trimmed.cgrav.copy_from_slice(&model.cgrav[..k_cut]);
-    if model.omega.len() >= k_cut && trimmed.omega.len() == k_cut {
-        trimmed.omega.copy_from_slice(&model.omega[..k_cut]);
-    }
-    if model.j_rot.len() >= k_cut && trimmed.j_rot.len() == k_cut {
-        trimmed.j_rot.copy_from_slice(&model.j_rot[..k_cut]);
-    }
-
-    let dq_sum: f64 = trimmed.dq.iter().sum();
-    if dq_sum > 0.0 {
-        for dq_k in &mut trimmed.dq {
-            *dq_k /= dq_sum;
-        }
-    }
-    trimmed.sync_mesh_and_pack()?;
-    *model = trimmed;
-    Ok(())
 }
 
 #[cfg(test)]

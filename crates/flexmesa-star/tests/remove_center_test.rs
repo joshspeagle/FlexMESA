@@ -10,16 +10,17 @@
 use std::fs;
 use std::path::PathBuf;
 
-use flexmesa_const::{AVO, KERG, SECYER};
+use flexmesa_const::{AVO, KERG, M_SUN, SECYER};
 use flexmesa_math::exp;
 use flexmesa_star::hydro_state::{StarModelHook, StarModelHookHandle};
 use flexmesa_star::inlist::InlistBundle;
 use flexmesa_star::inlist_inventory::{STAR_JOB_SUPPORTED, STAR_JOB_UNUSED};
 use flexmesa_star::inlist_runner::{DefaultStarExtras, StarExtras};
 use flexmesa_star::{
-    do_remove_center, do_remove_center_by_entropy, do_remove_inner_fraction_q,
+    do_remove_center, do_remove_center_by_entropy,
+    do_remove_center_by_temperature, do_remove_inner_fraction_q,
     init_or_update_model_from_bundle, load_zams_model, star_evolve_step,
-    StarControls, StarError, StarJobControls, StarModel,
+    write_mod_string, StarControls, StarError, StarJobControls, StarModel,
 };
 
 struct CcsnIipAlphaMltHook;
@@ -137,6 +138,7 @@ fn test_remove_center_controls_inventory_defaults_and_strict_parse() {
         "remove_center_by_entropy",
         "remove_center_set_zero_v_center",
         "remove_initial_center_by_entropy",
+        "remove_initial_center_by_temperature",
     ];
     for key in expected_keys {
         assert!(
@@ -446,4 +448,319 @@ fn test_do_remove_center_velocity_bcs_entropy_units_and_errors() {
             .expect_err("out-of-range q must fail");
         assert!(matches!(err, StarError::InvalidInput(_)));
     }
+}
+
+#[test]
+fn test_do_remove_center_by_temperature_cuts_and_errors() {
+    let mut extras = DefaultStarExtras;
+    let base = default_zams();
+    let nz0 = base.nz;
+    let target_k = nz0 / 2;
+    let t_cut = base.t[target_k];
+    assert!(
+        base.t[target_k - 1] < t_cut,
+        "expected outward T to be below interior T(target_k)"
+    );
+
+    // Direct `do_remove_center_by_temperature` matches upstream
+    // `remove_shells.f90:75-93`: cuts at first `t[k] >= temperature`, sets
+    // `dq = dm / new_xmstar`, does not clamp `l_center` to 1.0, and refreshes
+    // variables via `finish_load_model`.
+    let mut m = base.clone();
+    m.lum[target_k] = 0.25;
+    m.job.remove_center_adjust_l_center = true;
+    do_remove_center_by_temperature(&mut m, t_cut, &mut extras)
+        .expect("temperature cut succeeds");
+    assert_eq!(m.nz, target_k);
+    assert_eq!(m.m_center.to_bits(), base.m[target_k].to_bits());
+    assert_eq!(m.r_center.to_bits(), base.r[target_k].to_bits());
+    assert_eq!(m.l_center.to_bits(), 0.25_f64.to_bits());
+    let expected_xmstar = base.m[0] - base.m[target_k];
+    assert_eq!(m.xmstar.to_bits(), expected_xmstar.to_bits());
+    assert!(
+        m.teff.is_finite() && m.teff > 0.0,
+        "finish_load_model must refresh Teff"
+    );
+
+    // `NaN` in scanned outer zone temperatures evaluates `T(k) >= temperature`
+    // as false and continues (`star/private/remove_shells.f90:86-91`).
+    let mut m_nan_outer = base.clone();
+    m_nan_outer.t[0] = f64::NAN;
+    m_nan_outer.t[target_k - 1] = f64::NAN;
+    do_remove_center_by_temperature(&mut m_nan_outer, t_cut, &mut extras)
+        .expect("NaN outer zones must be skipped until target_k");
+    assert_eq!(m_nan_outer.nz, target_k);
+    assert_eq!(m_nan_outer.m_center.to_bits(), base.m[target_k].to_bits());
+
+    // If every remaining hot zone is `NaN`, no zone qualifies (`ierr = -1`).
+    let mut m_all_nan_hot = base.clone();
+    for t_val in &mut m_all_nan_hot.t[target_k..] {
+        *t_val = f64::NAN;
+    }
+    let err_nan_hot =
+        do_remove_center_by_temperature(&mut m_all_nan_hot, t_cut, &mut extras)
+            .expect_err("all-NaN hot interior must error with ierr = -1");
+    assert!(matches!(err_nan_hot, StarError::InvalidInput(_)));
+
+    // No zone reaching `temperature` returns an explicit error (`ierr = -1`).
+    let mut m_hot = base;
+    let too_hot = m_hot.t[nz0 - 1] * 2.0;
+    let err = do_remove_center_by_temperature(&mut m_hot, too_hot, &mut extras)
+        .expect_err("no zone >= too_hot must error");
+    assert!(matches!(err, StarError::InvalidInput(_)));
+
+    // Non-finite temperature must error cleanly.
+    let err_nan =
+        do_remove_center_by_temperature(&mut m_hot, f64::NAN, &mut extras)
+            .expect_err("non-finite temperature must error");
+    assert!(matches!(err_nan, StarError::InvalidInput(_)));
+}
+
+#[test]
+fn test_init_applies_and_zero_skips_remove_initial_center_by_temperature() {
+    let mut extras = DefaultStarExtras;
+    let base = default_zams();
+    let nz0 = base.nz;
+    let target_k = nz0 / 2;
+    let t_cut = base.t[target_k];
+    let mut direct = base.clone();
+    do_remove_center_by_temperature(&mut direct, t_cut, &mut extras)
+        .expect("direct cut succeeds");
+
+    let tmp = TempCaseGuard::new("temp_cut_init");
+    let inlist = tmp.root.join("inlist");
+    fs::write(
+        &inlist,
+        format!(
+            "&star_job\n\
+               create_pre_main_sequence_model = .false.\n\
+               remove_initial_center_by_temperature = {t_cut:.16e}\n\
+             /\n\
+             &controls\n\
+               initial_mass = 1.0d0\n\
+             /\n\
+             &kap\n\
+               zbase = 0.02d0\n\
+             /\n"
+        ),
+    )
+    .expect("write test inlist");
+    let bundle = InlistBundle::from_file(&inlist).expect("strict parse");
+
+    let mut extras_init = DefaultStarExtras;
+    let m_init =
+        init_or_update_model_from_bundle(&bundle, None, &mut extras_init)
+            .expect("init excises core by temperature");
+    assert_eq!(m_init.nz, target_k);
+    assert_eq!(m_init.m_center.to_bits(), direct.m_center.to_bits());
+    assert_eq!(m_init.r_center.to_bits(), direct.r_center.to_bits());
+    assert_eq!(m_init.xmstar.to_bits(), direct.xmstar.to_bits());
+    assert_eq!(m_init.dq.len(), target_k);
+    for (k, (&got, &want)) in m_init.dq.iter().zip(&direct.dq).enumerate() {
+        assert_eq!(
+            got.to_bits(),
+            want.to_bits(),
+            "init dq[{k}] must match direct do_remove_center_by_temperature"
+        );
+    }
+    let dq_sum: f64 = m_init.dq.iter().sum();
+    let max_sum_err =
+        f64::from(u32::try_from(target_k).expect("target_k fits u32"))
+            * f64::EPSILON;
+    assert!(
+        (dq_sum - 1.0).abs() <= max_sum_err,
+        "normalized dq_sum={dq_sum}"
+    );
+
+    // Zero threshold leaves `nz` untouched on an existing model.
+    let inlist_zero = tmp.root.join("inlist_zero");
+    fs::write(
+        &inlist_zero,
+        "&star_job\n\
+           create_pre_main_sequence_model = .false.\n\
+           remove_initial_center_by_temperature = 0.0d0\n\
+         /\n\
+         &controls\n\
+           initial_mass = 1.0d0\n\
+         /\n\
+         &kap\n\
+           zbase = 0.02d0\n\
+         /\n",
+    )
+    .expect("write zero test inlist");
+    let bundle_zero =
+        InlistBundle::from_file(&inlist_zero).expect("strict parse zero");
+    let mut m_keep_in = base;
+    m_keep_in.job = bundle_zero.job.clone();
+    m_keep_in.controls = bundle_zero.controls.clone();
+    let m_kept = init_or_update_model_from_bundle(
+        &bundle_zero,
+        Some(m_keep_in),
+        &mut extras_init,
+    )
+    .expect("zero remove_initial_center_by_temperature is a no-op");
+    assert_eq!(m_kept.nz, nz0);
+}
+
+#[test]
+fn test_remove_center_init_allows_load_saved_model_and_relax_core() {
+    let mut extras = DefaultStarExtras;
+    let base = default_zams();
+    let nz0 = base.nz;
+    let target_k = nz0 / 2;
+    let t_cut = base.t[target_k];
+
+    // 1. `load_saved_model` -> `finish_load_model` populates mesh and T/lnS and
+    //    succeeds with `remove_initial_center_by_temperature` without needing a
+    //    re-sync fallback.
+    let tmp = TempCaseGuard::new("load_and_relax_core");
+    let mod_path = tmp.root.join("saved.mod");
+    let mod_txt = write_mod_string(&base).expect("write saved.mod");
+    fs::write(&mod_path, mod_txt).expect("save mod file");
+    let inlist_load = tmp.root.join("inlist_load");
+    fs::write(
+        &inlist_load,
+        format!(
+            "&star_job\n\
+               load_saved_model = .true.\n\
+               load_model_filename = 'saved.mod'\n\
+               remove_initial_center_by_temperature = {t_cut:.16e}\n\
+             /\n\
+             &controls\n\
+               initial_mass = 1.0d0\n\
+             /\n\
+             &kap\n\
+               zbase = 0.02d0\n\
+             /\n"
+        ),
+    )
+    .expect("write load inlist");
+    let bundle_load =
+        InlistBundle::from_file(&inlist_load).expect("parse load inlist");
+    let m_loaded =
+        init_or_update_model_from_bundle(&bundle_load, None, &mut extras)
+            .expect("load_saved_model + remove_initial_center_by_temperature");
+    assert_eq!(m_loaded.nz, target_k);
+    assert_eq!(m_loaded.m_center.to_bits(), base.m[target_k].to_bits());
+
+    // 2. `relax_core` sets `need_to_setvars = true` (`relax.f90:4141`) yet leaves
+    //    `m`/`dm`/`q`/`t` valid, so `remove_initial_center_by_temperature`
+    //    immediately after `relax_core` succeeds cleanly.
+    let mut seed_core = base;
+    do_remove_inner_fraction_q(&mut seed_core, 0.9, &mut extras)
+        .expect("seed inner core boundary");
+    let core_nz = seed_core.nz;
+    let new_core_msun = (seed_core.m_center / M_SUN) * 1.001;
+    let core_rho = seed_core.rho[core_nz - 1];
+    let core_eps = seed_core.eps_nuc[core_nz - 1].max(1.0);
+    let t_cut_core = seed_core.t[core_nz / 2];
+    let core_mod_path = tmp.root.join("core_seed.mod");
+    fs::write(
+        &core_mod_path,
+        write_mod_string(&seed_core).expect("write core seed mod"),
+    )
+    .expect("save core_seed.mod");
+    let inlist_relax = tmp.root.join("inlist_relax");
+    fs::write(
+        &inlist_relax,
+        format!(
+            "&star_job\n\
+               load_saved_model = .true.\n\
+               load_model_filename = 'core_seed.mod'\n\
+               relax_core = .true.\n\
+               new_core_mass = {new_core_msun:.16e}\n\
+               dlg_core_mass_per_step = 0.05d0\n\
+               relax_core_years_for_dt = 1.0d-4\n\
+               core_avg_rho = {core_rho:.16e}\n\
+               core_avg_eps = {core_eps:.16e}\n\
+               remove_initial_center_by_temperature = {t_cut_core:.16e}\n\
+             /\n\
+             &controls\n\
+               initial_mass = 1.0d0\n\
+             /\n\
+             &kap\n\
+               zbase = 0.02d0\n\
+             /\n"
+        ),
+    )
+    .expect("write relax_core inlist");
+    let bundle_relax =
+        InlistBundle::from_file(&inlist_relax).expect("parse relax inlist");
+    let m_relaxed =
+        init_or_update_model_from_bundle(&bundle_relax, None, &mut extras)
+            .expect("relax_core + remove_initial_center_by_temperature");
+    assert_eq!(m_relaxed.nz, core_nz / 2);
+}
+
+#[test]
+fn test_remove_center_init_rejects_uninitialized_state() {
+    let mut extras = DefaultStarExtras;
+    let base = default_zams();
+    let tmp = TempCaseGuard::new("uninit_reject");
+
+    // Uninitialized mesh / thermodynamic state passed directly must error
+    // loudly rather than silently running `sync_mesh_and_pack` + `set_hydro_vars`.
+    let inlist_temp = tmp.root.join("inlist_temp");
+    fs::write(
+        &inlist_temp,
+        "&star_job\n\
+           create_pre_main_sequence_model = .false.\n\
+           remove_initial_center_by_temperature = 1.0d6\n\
+         /\n\
+         &controls\n\
+           initial_mass = 1.0d0\n\
+         /\n\
+         &kap\n\
+           zbase = 0.02d0\n\
+         /\n",
+    )
+    .expect("write temp inlist");
+    let bundle_temp =
+        InlistBundle::from_file(&inlist_temp).expect("parse temp inlist");
+    let mut uninit_temp = StarModel::new(
+        8,
+        base.chem_id.clone(),
+        bundle_temp.job.clone(),
+        bundle_temp.controls.clone(),
+    );
+    uninit_temp.dt_next = base.dt_next;
+    let err_temp = init_or_update_model_from_bundle(
+        &bundle_temp,
+        Some(uninit_temp),
+        &mut extras,
+    )
+    .expect_err("uninitialized model must fail loudly before temp cut");
+    assert!(matches!(err_temp, StarError::InvalidInput(_)));
+
+    let inlist_ent = tmp.root.join("inlist_ent");
+    fs::write(
+        &inlist_ent,
+        "&star_job\n\
+           create_pre_main_sequence_model = .false.\n\
+           remove_center_by_entropy = 4.0d0\n\
+         /\n\
+         &controls\n\
+           initial_mass = 1.0d0\n\
+         /\n\
+         &kap\n\
+           zbase = 0.02d0\n\
+         /\n",
+    )
+    .expect("write entropy inlist");
+    let bundle_ent =
+        InlistBundle::from_file(&inlist_ent).expect("parse entropy inlist");
+    let mut uninit_ent = StarModel::new(
+        8,
+        base.chem_id,
+        bundle_ent.job.clone(),
+        bundle_ent.controls.clone(),
+    );
+    uninit_ent.dt_next = base.dt_next;
+    let err_ent = init_or_update_model_from_bundle(
+        &bundle_ent,
+        Some(uninit_ent),
+        &mut extras,
+    )
+    .expect_err("uninitialized model must fail loudly before entropy cut");
+    assert!(matches!(err_ent, StarError::InvalidInput(_)));
 }

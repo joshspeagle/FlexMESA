@@ -417,7 +417,37 @@
     {
       "number": 979,
       "title": "testing: enforce strict bit-identity verdict and full-history manifest (#865)",
+      "draft": true
+    },
+    {
+      "number": 980,
+      "title": "star: reset mixing_type and adjust_mlt_gradT_fraction in update_vars (#971)",
+      "draft": true
+    },
+    {
+      "number": 981,
+      "title": "star: preserve controls initial_mass/initial_y and set xmstar=mstar fallback on .mod load (#966)",
+      "draft": true
+    },
+    {
+      "number": 983,
+      "title": "star: accumulate eps_nuc_categories during op_split_burn (Refs #626)",
       "draft": false
+    },
+    {
+      "number": 984,
+      "title": "testing, star: add phase-boundary instrumentation taps for relax, remesh, and AMR (#961)",
+      "draft": true
+    },
+    {
+      "number": 986,
+      "title": "star: preserve doing_first_model_of_run for step limits and history cadence (#967)",
+      "draft": true
+    },
+    {
+      "number": 987,
+      "title": "star: port do_remove_center_by_temperature replacing excise_core_by_temperature (#972)",
+      "draft": true
     }
   ],
   "deferred_169": [

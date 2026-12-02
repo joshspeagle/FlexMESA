@@ -116,6 +116,7 @@ Scope and the `v0.1.0` definition are in [`SCOPE.md`](SCOPE.md). Work is tracked
 | 100 | A Failed 'hu' OP Mono Evaluation in `get_kap` Returns `ierr = 1`, as MESA 26.4.1's `-finit-real=snan` Reference Build Does (`#286`, `#918`) | In force | below |
 | 101 | Extras Hooks Request Mid-Routine `star_lib` Calls as an Ordered `ops` List With a Named Continuation | In force | below |
 | 102 | Cases Declare Their On-Demand Data Bundles and a Memory Ceiling; CI Honours the Ceiling Only Under `--case-rss-ceilings` (`#286`) | In force | below |
+| 104 | `eval_epsnuc_zones_checked` Returns Measured `+0.0` Only for Fresh Active `RSP` Runs and Errors on Unmeasured Paths (`#822`, `#991`) | In force | below |
 
 ## Pre-audit decisions still in force
 
@@ -1353,7 +1354,7 @@ The text of these four entries predates the audit of 2026-11-16. The decisions s
 
 ## DECISIONS #104: `eval_epsnuc_zones_checked` Returns Measured `+0.0` Only for Fresh Active `RSP` Runs and Errors on Unmeasured Paths (`#822`, `#991`)
 
-- **Date**: 2026-12-02 (stream T-rsp, per `DECISIONS #43` and `#83`)
+- **Date**: 2026-12-02 (approved by the project lead under the exception policy of `DECISIONS #43` and `#83`)
 - **Decision**: when `controls.rsp_flag` is `true`, `eval_epsnuc_zones_checked` (`crates/flexmesa-star/src/report_utils.rs`) returns `[0.0; 12]` (`+0.0`, `0x0000000000000000`) ONLY when `nz > 0`, `!aux.burn_zone_mass_non_rsp_computed`, and `!(controls.rsp2.change_rsp_flag && controls.rsp2.new_rsp_flag)`. On all unmeasured `RSP` paths (`nz == 0`, prior non-`RSP` evolution or `.mod` load where `get_burn_zone_info` wrote `burn_zone_mass`, or transitions via `change_rsp_flag`), `eval_epsnuc_zones_checked` returns `Err(StarError::InvalidInput)` (`#991`), and every library caller (`mesa_history.rs`, `mesa_profile.rs`, `termination.rs`, `relax_driver.rs`, `rsp_driver.rs`, `evolve.rs`, `flexmesa-astero/src/search_methods.rs`, `flexmesa-py/src/star_py.rs`) uses `eval_epsnuc_zones_checked` / `StepReportContext::compute_checked` and propagates the error cleanly.
 - **Why**: the exception policy of `DECISIONS #83`: upstream skips `get_burn_zone_info` whenever `RSP_flag` is set (`star/private/report.f90:365`), leaving `history.f90:433-435` reading `s% burn_zone_mass(4, 3)` (`star_data/public/star_data_step_work.inc:607`) without writing it. Every `RSP` history row (`epsnuc_M_1..8`, `epsnuc_M_9..12`) depends on those 12 scalars. An instrumented scratch overlay of MESA `26.4.1` (SDK `x86_64-linux-26.6.1`, `gfortran 15.2.0` with `-fprotect-parens -fno-sign-zero -fbacktrace -ggdb -finit-real=snan`, `OMP_NUM_THREADS=4`, copying `star/lib/include`, building `./mk` and `./export` cleanly with pristine `libstar.a` untouched, and logging `(model_number, RSP_flag, transfer(s% burn_zone_mass(i, j), 0_8))` in `Z16.16` immediately before `star/private/history.f90:433` while running `star/rsp_Cepheid` and `star/rsp_save_and_load_file`) recorded `1,461 / 1,461` reads of `0x0000000000000000` across all 12 elements (`RSP_flag = T`).
 - **Alternatives Rejected**:

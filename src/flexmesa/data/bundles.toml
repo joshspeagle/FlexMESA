@@ -116,18 +116,18 @@ description = "3,853 MESA 26.4.1 test_output goldens, test_suite inputs, *.defau
 
 [[bundles]]
 name = "mesa_histories"
-archive = "mesa-histories-v3.tar.zst"
+archive = "mesa-histories-v4.tar.zst"
 kind = "tar_zst"
 bundle_root = "mesa_histories"
 target_relpath = "."
 manifest_file = "bundle_hashes/mesa_histories.sha256.tsv"
-sentinel_relpaths = ["PROVENANCE.json", "SUMMARY_TABLE.md", "thinned/star/1.3M_ms_high_Z.data", "thinned/star/make_pre_ccsn_13bvn.data", "thinned/binary/double_bh.data", "thinned/astero/example_astero.data"]
-archive_sha256 = "ec40f81ef5724bf3928b5c047d327938658361cedba9786322da32b3d3b44180"
-archive_size_bytes = 304706523
+sentinel_relpaths = ["PROVENANCE.json", "SUMMARY_TABLE.md", "runs/star/1.3M_ms_high_Z/LOGS/history.data", "runs/star/ns_h/stage_logs/stages.tsv", "runs/binary/double_bh/binary_history.data", "runs/astero/example_astero/tracks/track_0001.data"]
+archive_sha256 = "0d3ce7d5a9167faedf95ec0f0a388f51ab889452daeb1082d0ccc0336aa2f912"
+archive_size_bytes = 308800505
 unpacked_sha256 = ""
-unpacked_size_bytes = 1318776570
+unpacked_size_bytes = 1357026958
 test_only = true
-description = "105 MESA 26.4.1 6-line-header thinned and full reference histories, .mod files, and 34,393 GYRE/ADIPLS oscillation modes (SDK 26.6.1, gfortran 15.2.0). v2: the star/rsp_Delta_Scuti reference spans history.data and map_history.data (DECISIONS #78). v3: adds star/make_pre_ccsn_13bvn from its regenerated part-6 model (DECISIONS #93) and star/1.4M_ms_op_mono and star/radiative_levitation run with the OP monochromatic opacity data; every other run is unchanged."
+description = "Full MESA 26.4.1 reference histories, multi-part stage_logs (12 shared-LOGS star cases), full 53-column astero search tracks (5 cases, 22 tracks), declared artifacts, testhub.yml, sanitized input inlists, command.txt, and SHA-256 provenance for all 106 test-suite cases (SDK 26.6.1, gfortran 15.2.0)."
 
 [[bundles]]
 name = "mesa_module_hex"

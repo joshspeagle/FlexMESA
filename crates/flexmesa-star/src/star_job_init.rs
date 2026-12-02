@@ -16,10 +16,7 @@ use crate::job_controls::{AtmOption, AtmTTauOpacity, AtmTTauRelation};
 use crate::micro::{resolve_model_net, NetSearchDirGuard};
 use crate::model::StarModel;
 use crate::model_io::read_mod_str_with_dir;
-use crate::relax::{
-    apply_uniform_rotation, excise_core_by_temperature,
-    set_uniform_initial_composition,
-};
+use crate::relax::{apply_uniform_rotation, set_uniform_initial_composition};
 use crate::relax_comp::{parse_composition_profile_str, set_y, set_z};
 use crate::relax_driver::{
     do_relax_num_steps, do_relax_to_radiative_core, do_relax_uniform_omega,
@@ -1175,26 +1172,43 @@ fn init_or_update_model_impl_inner(
             extras,
         )?;
     }
-    // `star/job/run_star_support.f90:2499` and `3147-3162`: excise inner core
-    // by specific entropy in $k_{\mathrm{B}}/\mathrm{baryon}$ after `relax_core`
-    // and before `relax_M_center` (`run_star_support.f90:2502`). Ensure mesh
-    // `m`/`dm`/`q` and EOS `ln_s` are valid if an earlier step left
-    // `need_to_setvars` or uninitialized EOS state.
+    // `star/job/run_star_support.f90:2499`, `3028-3034`, and `3147-3162`: excise
+    // inner core by temperature or specific entropy in
+    // $k_{\mathrm{B}}/\mathrm{baryon}$ after `relax_core` and before
+    // `relax_M_center` (`run_star_support.f90:2502`). Upstream
+    // `star/private/remove_shells.f90:75-93, 452-470` has no `set_vars`
+    // re-sync here (and `do_relax_core` leaves `need_to_setvars = true` per
+    // `relax.f90:4141`), so require initialized mesh (`m`, `dm`, `q`) and
+    // target state (`t` / `ln_s`) loudly instead of silently re-syncing.
+    let want_initial_temp_cut =
+        job.remove_initial_center_by_temperature > 0.0 && !restart;
     let want_initial_entropy_cut =
         job.remove_initial_center_by_entropy > 0.0 && !restart;
     let want_entropy_cut = job.remove_center_by_entropy > 0.0;
-    if want_initial_entropy_cut || want_entropy_cut {
-        let needs_vars = model.aux.need_to_setvars
-            || model.ln_s.len() != model.nz
-            || model.m.len() != model.nz
+    if want_initial_temp_cut || want_initial_entropy_cut || want_entropy_cut {
+        let uninitialized_state = model.m.len() != model.nz
             || model.dm.len() != model.nz
             || model.q.len() != model.nz
             || model.m.first().copied().unwrap_or(0.0) <= 0.0
-            || model.ln_s.iter().all(|&x| x == 0.0);
-        if needs_vars {
-            model.sync_mesh_and_pack()?;
-            set_hydro_vars(&mut model, false, false)?;
-            model.aux.need_to_setvars = false;
+            || (want_initial_temp_cut
+                && (model.t.len() != model.nz
+                    || model.t.iter().all(|&x| x == 0.0)))
+            || ((want_initial_entropy_cut || want_entropy_cut)
+                && (model.ln_s.len() != model.nz
+                    || model.ln_s.iter().all(|&x| x == 0.0)));
+        if uninitialized_state {
+            return Err(StarError::InvalidInput(String::from(
+                "remove_center requires initialized mesh (m, dm, q) and \
+                 T/lnS state before do_remove_center (no upstream set_vars \
+                 fallback at star/private/remove_shells.f90:75-93, 452-470)",
+            )));
+        }
+        if want_initial_temp_cut {
+            crate::remove_center::do_remove_center_by_temperature(
+                &mut model,
+                job.remove_initial_center_by_temperature,
+                extras,
+            )?;
         }
         if want_initial_entropy_cut {
             crate::remove_center::do_remove_center_by_entropy(
@@ -1306,12 +1320,6 @@ fn init_or_update_model_impl_inner(
         }
     }
 
-    if job.remove_initial_center_by_temperature > 0.0 {
-        excise_core_by_temperature(
-            &mut model,
-            job.remove_initial_center_by_temperature,
-        )?;
-    }
     if model.controls.rsp2_flag {
         crate::rsp2_remesh::seed_rsp2_w_from_mlt_vc_if_needed(&mut model)?;
         if model.controls.rsp2.remesh_when_load

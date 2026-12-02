@@ -90,6 +90,8 @@ fn build_and_eval_zone(
     }
 
     with_numerics_mode(NumericsMode::Strict, || {
+        model.pack_xh();
+        model.unpack_xh();
         set_basic_vars(&mut model).expect("set_basic_vars");
         do_eos(&mut model).expect("do_eos");
         do_kap(&mut model).expect("do_kap");

@@ -440,12 +440,10 @@ pub use pulse_modes::{
     solve_adipls_fgong_modes, solve_bvp_eigenmodes, solve_gyre_mesa_modes,
     LinearOscillationMode,
 };
-pub use relax::{
-    apply_uniform_rotation, excise_core_by_temperature,
-    set_uniform_initial_composition,
-};
+pub use relax::{apply_uniform_rotation, set_uniform_initial_composition};
 pub use remove_center::{
-    do_remove_center, do_remove_center_by_entropy, do_remove_fallback,
+    do_remove_center, do_remove_center_by_entropy,
+    do_remove_center_by_temperature, do_remove_fallback,
     do_remove_inner_fraction_q,
 };
 pub use report_utils::{

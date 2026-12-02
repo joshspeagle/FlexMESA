@@ -409,6 +409,9 @@ pub fn cleanup_for_lina(
     model.aux.rsp.fr_rsp.fill(0.0);
     model.aux.rsp.lc_rsp.fill(0.0);
     model.aux.rsp.lt_rsp.fill(0.0);
+    if model.aux.rmid_start.len() == nzn {
+        model.aux.rmid_start.fill(-1.0);
+    }
     copy_results(model, dc);
 
     for i in 1..=nzn {
@@ -547,12 +550,12 @@ pub fn finish_build_rsp_model(
     model.set_qs();
     model.set_xqs();
     model.set_m_and_dm();
-    model.set_m_grav_and_grav();
+    model.pack_xh();
+    model.set_m_grav_and_grav()?;
     model.set_dm_bar();
 
     model.aux.rsp.f_edd_rsp.resize(nzn, F_EDD_ISOTROPIC);
     model.aux.rsp.f_edd_rsp.fill(F_EDD_ISOTROPIC);
-    model.pack_xh();
     Ok(())
 }
 
@@ -606,7 +609,7 @@ pub fn set_star_vars_rsp(
     }
     model.dm[nzn - 1] = model.m[nzn - 1] - model.m_center;
     model.set_dm_bar();
-    model.set_m_grav_and_grav();
+    model.set_m_grav_and_grav()?;
     for k in 0..nzn {
         let r_in = if k + 1 == nzn {
             model.r_center

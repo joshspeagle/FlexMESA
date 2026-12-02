@@ -729,8 +729,9 @@ pub fn read_mod_str_with_dir(
         model.set_qs();
         model.set_xqs();
         model.set_m_and_dm();
-        model.set_m_grav_and_grav();
         model.pack_xh();
+        model.set_m_grav_and_grav()?;
+        model.try_unpack_xh()?;
         crate::micro::set_basic_vars(&mut model)?;
         model.save_start_values()?;
         model.save_old_values();
@@ -744,7 +745,7 @@ pub fn read_mod_str_with_dir(
             model.set_qs();
             model.set_xqs();
             model.set_m_and_dm();
-            model.set_m_grav_and_grav();
+            model.set_m_grav_and_grav()?;
         }
     }
     if let Some(vc) = saved_vc {

@@ -1512,6 +1512,12 @@ fn fill_reset_starting_vectors(model: &mut StarModel) {
     model.ln_t_start.clone_from(&model.ln_t);
     model.ln_r_start.clone_from(&model.ln_r);
     model.aux.r_start.clone_from(&model.r);
+    // `s% rmid_start(k) = -1d99` (`star/private/star_utils.f90:1570`).
+    if model.aux.rmid_start.len() == model.nz {
+        model.aux.rmid_start.fill(-1.0e99);
+    } else {
+        model.aux.rmid_start.resize(model.nz, -1.0e99);
+    }
     if model.aux.csound_start.len() == model.nz {
         model.aux.csound_start.fill(-1.0e99);
     } else {
@@ -1617,6 +1623,12 @@ pub(crate) fn check_other_cgrav_step_call_points(
 /// # Errors
 /// Returns the [`StarError`] of [`set_hydro_vars`].
 pub(crate) fn set_vars(model: &mut StarModel) -> Result<(), StarError> {
+    // `update_vars` -> `unpack_xh` (`star/private/hydro_vars.f90:225-226`).
+    if model.nz > 0
+        && (model.aux.doing_finish_load_model || !model.controls.rsp_flag)
+    {
+        model.try_unpack_xh()?;
+    }
     set_hydro_vars_with_skips(
         model,
         false,
@@ -1670,7 +1682,7 @@ pub(crate) fn set_hydro_vars_with_skips(
     // (`star/private/hydro_vars.f90:525,533`).
     if !skips.solver {
         set_cgrav(model)?;
-        model.set_m_grav_and_grav();
+        model.set_m_grav_and_grav()?;
     }
     // Upstream calls `s% other_momentum` in `update_vars` when
     // `use_other_momentum` is set (`star/private/hydro_vars.f90:249-256`)
@@ -2173,5 +2185,104 @@ mod tests {
         assert_eq!((m.micro_cache_hits, m.micro_cache_misses), (1, 2));
         let fixed = upstream_fixed_xa(&bits);
         assert_cell_xa_and_moments(&m, k, &fixed, "set_vars");
+    }
+
+    /// Simulates `adjust_mesh_split_merge::revise_star_radius` followed by
+    /// `pack_xh` and `need_to_setvars = true`: `set_vars_for_new_step` must
+    /// unpack `r = exp(ln_r)` (`hydro_vars.f90:226, 311`) and update `rmid`
+    /// (`hydro_vars.f90:758`).
+    #[test]
+    #[allow(clippy::manual_midpoint)]
+    fn set_vars_for_new_step_unpacks_r_and_sets_rmid_after_revise_radius() {
+        let (mut m, _) = zams_with_cold_cache();
+        let nz = m.nz;
+        let frac = 1.0 + 1.0e-5;
+        for k in 0..nz {
+            m.r[k] *= frac;
+            m.ln_r[k] = flexmesa_math::log(m.r[k]);
+        }
+        m.pack_xh();
+        m.aux.need_to_setvars = true;
+        crate::evolve_support::set_vars_for_new_step(&mut m)
+            .expect("set_vars_for_new_step");
+
+        for k in 0..nz {
+            let want_r = flexmesa_math::exp(m.ln_r[k]);
+            assert_eq!(m.r[k].to_bits(), want_r.to_bits());
+            let r_in = if k + 1 < nz { m.r[k + 1] } else { m.r_center };
+            let want_rmid = flexmesa_math::pow(
+                0.5 * (flexmesa_math::pow3(m.r[k]) + flexmesa_math::pow3(r_in)),
+                1.0 / 3.0,
+            );
+            assert_eq!(m.rmid[k].to_bits(), want_rmid.to_bits());
+        }
+    }
+
+    #[test]
+    fn set_vars_errors_on_short_xh_instead_of_skipping() {
+        let (mut m, _) = zams_with_cold_cache();
+        m.xh.pop();
+        let err = set_vars(&mut m).expect_err("short xh must fail set_vars");
+        assert!(matches!(err, StarError::InvalidInput(_)), "{err}");
+    }
+
+    #[test]
+    fn set_basic_vars_preserves_r_and_set_rmid_skips_when_micro_skipped() {
+        let (mut m, _) = zams_with_cold_cache();
+        let sentinel_r0 = m.r[0] * (1.0 + 1.0e-7);
+        m.r[0] = sentinel_r0;
+        m.aux.rmid_start[0] = -1.0e99;
+
+        crate::micro::set_basic_vars(&mut m).expect("set_basic_vars");
+        assert_eq!(
+            m.r[0].to_bits(),
+            sentinel_r0.to_bits(),
+            "set_basic_vars must not overwrite r = exp(ln_r)"
+        );
+        let want_rmid0 = flexmesa_math::pow(
+            0.5 * (flexmesa_math::pow3(sentinel_r0)
+                + flexmesa_math::pow3(m.r[1])),
+            1.0 / 3.0,
+        );
+        assert_eq!(m.rmid[0].to_bits(), want_rmid0.to_bits());
+        assert_eq!(m.aux.rmid_start[0].to_bits(), want_rmid0.to_bits());
+
+        // Warm the cache cleanly, then force a cache hit with `set_vars`
+        // (`skips.micro = false`, `fix_xa = true`): `rmid` must still update.
+        m.unpack_xh();
+        set_vars(&mut m).expect("warm cache");
+        m.r[0] = sentinel_r0;
+        m.aux.rmid_start[0] = -1.0e99;
+        set_hydro_vars_with_skips(
+            &mut m,
+            false,
+            false,
+            SetHydroVarsSkips {
+                reset_starting_vectors: false,
+                ..SetHydroVarsSkips::default()
+            },
+        )
+        .expect("cache hit must still run set_rmid");
+        assert_eq!(m.micro_cache_hits, 1);
+        assert_eq!(m.rmid[0].to_bits(), want_rmid0.to_bits());
+        assert_eq!(m.aux.rmid_start[0].to_bits(), want_rmid0.to_bits());
+
+        // `set_final_vars` (`skips.micro = true`) must leave `rmid` alone.
+        let rmid0_before_skip = m.rmid[0];
+        m.r[0] = sentinel_r0 * 1.01;
+        set_hydro_vars_with_skips(
+            &mut m,
+            true,
+            true,
+            SetHydroVarsSkips {
+                micro: true,
+                mlt: true,
+                solver: false,
+                reset_starting_vectors: false,
+                ..SetHydroVarsSkips::default()
+            },
+        )
+        .expect("skips.micro = true");
+        assert_eq!(m.rmid[0].to_bits(), rmid0_before_skip.to_bits());
     }
 }

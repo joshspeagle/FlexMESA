@@ -269,7 +269,7 @@ fn eval_frozen_pde_system(
             .map_or(m.r_center, |&lr| flexmesa_math::exp(lr));
         m.rmid[k] = f64::midpoint(m.r[k], r_in);
     }
-    m.set_m_grav_and_grav();
+    m.set_m_grav_and_grav().expect("set_m_grav_and_grav");
     sync_solver_dxh_lnr(m);
     if m.controls.u_flag {
         do_uface_and_pface(m).expect("frozen u_flag HLLC faces");
@@ -329,7 +329,7 @@ fn assert_tridiagonal_jacobian_matches_fd(
                 m.pack_xh();
                 m.xh[k_var * nvar_hydro + j_var] += sgn * delta;
                 m.unpack_xh();
-                m.set_m_grav_and_grav();
+                m.set_m_grav_and_grav().expect("set_m_grav_and_grav");
                 sync_dxh_with_start(&mut m);
                 eval_iterate(&mut m, include_chem).expect("hydro fd")
             };
@@ -616,7 +616,9 @@ fn frozen_microphysics_star_ad_jacobian_matches_central_fd_to_1e_10_at(
             base.ln_t[k] -= 8.0e-4 * usize_to_f64(k);
             base.ln_r[k] += 3.0e-4;
         }
-        base.set_m_grav_and_grav();
+        base.pack_xh();
+        base.unpack_xh();
+        base.set_m_grav_and_grav().expect("set_m_grav_and_grav");
         set_hydro_vars(&mut base, false, false).expect("trial hydro vars");
         freeze_microphysics_tangents(&mut base);
         base.pack_xh();
@@ -712,7 +714,9 @@ fn coupled_hydro_chem_jacobian_matches_central_fd_across_sinks_and_spherical_v_f
                 model.ln_t[k] += 1.5e-3 * (0.4 - usize_to_f64(k) * 0.1);
             }
             model.reconstruct_ln_r_from_lnd_and_dm();
-            model.set_m_grav_and_grav();
+            model.pack_xh();
+            model.unpack_xh();
+            model.set_m_grav_and_grav().expect("set_m_grav_and_grav");
         }
         model.pack_xh();
         assert_tridiagonal_jacobian_matches_fd(&model, true, 2.0e-5, 1.0e-9);
@@ -746,7 +750,7 @@ fn coupled_hydro_chem_jacobian_matches_central_fd_across_sinks_and_spherical_v_f
         model_v.lnd[k] += 1.5e-3 * (usize_to_f64(k) * 0.2 - 0.4);
         model_v.ln_t[k] += 1.0e-3 * (0.3 - usize_to_f64(k) * 0.1);
     }
-    model_v.set_m_grav_and_grav();
+    model_v.set_m_grav_and_grav().expect("set_m_grav_and_grav");
     model_v.pack_xh();
     let sys_v = eval_iterate(&mut model_v.clone(), true).expect("v");
     let (i_e, j_x0) = (model_v.layout.i_dlne_dt, model_v.layout.nvar_hydro);
@@ -812,7 +816,9 @@ fn coupled_u_flag_hllc_jacobian_across_all_outer_bcs_and_chem_rti_at(
             model.ln_t[k] += 8.0e-4;
             model.ln_r[k] += 3.0e-4;
         }
-        model.set_m_grav_and_grav();
+        model.pack_xh();
+        model.unpack_xh();
+        model.set_m_grav_and_grav().expect("set_m_grav_and_grav");
         model.pack_xh();
         assert_tridiagonal_jacobian_matches_fd(
             &model,
@@ -843,7 +849,9 @@ fn test_coupled_v_flag_rti_jacobian_with_active_baroclinic_source_diffusion_and_
         model.ln_t[k] = model.ln_t[6] - 0.50 * step;
     }
     model.reconstruct_ln_r_from_lnd_and_dm();
-    model.set_m_grav_and_grav();
+    model.pack_xh();
+    model.unpack_xh();
+    model.set_m_grav_and_grav().expect("set_m_grav_and_grav");
     for k in 0..model.nz {
         model.v[k] = 2.0e5 * usize_to_f64(model.nz - k);
         model.aux.alpha_rti[k] = 0.05 + 0.02 * usize_to_f64(k);

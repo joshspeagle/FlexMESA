@@ -118,7 +118,9 @@ fn build_synthetic_model(controls: StarControls) -> StarModel {
     m.energy = vec![1.0e13, 1.5e13, 2.0e13];
     m.opacity = vec![0.4, 0.5, 0.6];
     sync_ideal_gas_eos(&mut m);
-    m.set_m_grav_and_grav();
+    m.pack_xh();
+    m.set_m_grav_and_grav().expect("set_m_grav_and_grav");
+    m.set_rmid().expect("set_rmid");
     m.save_start_values().expect("save_start_values");
     m.save_old_values();
     m

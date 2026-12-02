@@ -232,7 +232,7 @@ pub fn remesh_for_rsp2(model: &mut StarModel) -> Result<(), StarError> {
     }
     next.set_xqs();
     next.set_dm_bar();
-    next.set_m_grav_and_grav();
+    next.set_m_grav_and_grav()?;
 
     for k in 0..nz {
         let r3_00 = flexmesa_math::pow3(next.r[k]);

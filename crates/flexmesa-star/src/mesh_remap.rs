@@ -1767,7 +1767,7 @@ pub(crate) fn execute_adjust_mesh_from_plan_with(
         model.aux.mass_correction[k] = comp.mass_correction;
         model.r[k] = flexmesa_math::exp(model.ln_r[k]);
     }
-    model.set_m_grav_and_grav();
+    model.set_m_grav_and_grav()?;
 
     // Upstream runs `adjust1_omega` unconditionally for every face `k = 1..nz`
     // without a `cell_type` shortcut (`star/private/mesh_adjust.f90:232-236,
@@ -2169,8 +2169,8 @@ pub fn do_prune_mesh_surface(
         }
     }
     model.set_dm_bar();
-    model.set_m_grav_and_grav();
-    model.unpack_xh();
+    model.set_m_grav_and_grav()?;
+    model.try_unpack_xh()?;
     Ok(())
 }
 

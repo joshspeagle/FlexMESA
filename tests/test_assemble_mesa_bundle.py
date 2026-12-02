@@ -387,7 +387,7 @@ def test_assemble_complete_bundle_writes_valid_archive_manifest_and_toml(
     tmp_path: pathlib.Path,
 ) -> None:
     """Complete bundle assembly packs parts, tracks, provenance, and TOML."""
-    from compression import zstd
+    from flexmesa.data.fetch import _open_zstd_reader
 
     repo = _write_mini_repo(tmp_path / "repo")
     runs_root = tmp_path / "runs"
@@ -453,7 +453,7 @@ def test_assemble_complete_bundle_writes_valid_archive_manifest_and_toml(
     # Extract and verify zero machine paths in sanitized text files.
     prov_raw: bytes | None = None
     tsv_raw: bytes | None = None
-    with zstd.open(res.archive_path, "rb") as raw_fh:
+    with _open_zstd_reader(res.archive_path) as raw_fh:
         with tarfile.open(fileobj=raw_fh, mode="r|") as tf:
             for member in tf:
                 payload = tf.extractfile(member)

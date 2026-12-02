@@ -1884,6 +1884,12 @@ tolerance = "5e-8"
 routines = ["star/private/rsp_lina.f90::do_LINA"]
 
 [[tests]]
+path = "crates/flexmesa-star/tests/rsp_step_cadence_test.rs"
+language = "rust"
+module = "star"
+kind = "invariant"
+
+[[tests]]
 path = "crates/flexmesa-star/tests/set_v_flag_579_test.rs"
 language = "rust"
 module = "star"

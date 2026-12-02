@@ -8,7 +8,7 @@ use std::fs;
 use std::path::Path;
 
 use flexmesa_star::mesa_profile::{
-    format_star_profile_text, resolve_star_profile_columns,
+    format_star_profile_text_checked, resolve_star_profile_columns,
 };
 use flexmesa_star::pulse::default_fgong_header;
 use flexmesa_star::pulse_fgong::{get_fgong_data, PulseDataInput};
@@ -668,7 +668,7 @@ pub(crate) fn write_best_model_artifacts(
     }
     if ctrl.write_profile_for_best_model {
         let specs = resolve_star_profile_columns(model, Some(case_dir))?;
-        let txt = format_star_profile_text(model, &specs);
+        let txt = format_star_profile_text_checked(model, &specs)?;
         let p = out_dir.join(ctrl.best_model_profile_filename.trim());
         fs::write(&p, txt).map_err(|e| {
             StarError::IoError(format!(

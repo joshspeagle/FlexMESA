@@ -1141,6 +1141,12 @@ pub struct HydroAuxState {
     /// Per-model 2-slot microphysics cache (never duplicated on clone).
     #[serde(skip)]
     pub micro_cache: crate::micro_cache::MicrophysicsCache,
+    /// Whether non-`RSP` evolution (`get_burn_zone_info`, `report.f90:374`) or a
+    /// non-`RSP` `.mod` load has populated/carried non-`RSP` burning-zone state;
+    /// if `rsp_flag` is later active via `change_rsp_flag`, reading `burn_zone_mass`
+    /// is unmeasured (`DECISIONS #43`, `DECISIONS #104`, `#991`).
+    #[serde(skip)]
+    pub burn_zone_mass_non_rsp_computed: bool,
 }
 
 impl HydroAuxState {
@@ -1309,6 +1315,7 @@ impl HydroAuxState {
             other_mesh_delta_coeff_factor: None,
             planned_mesh: crate::mesh_adjust::PlannedMeshSlot::default(),
             micro_cache: crate::micro_cache::MicrophysicsCache::default(),
+            burn_zone_mass_non_rsp_computed: false,
         }
     }
 

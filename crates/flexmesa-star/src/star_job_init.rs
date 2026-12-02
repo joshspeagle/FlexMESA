@@ -976,6 +976,9 @@ fn init_or_update_model_impl_inner(
     }
 
     if model.controls.rsp2.change_rsp_flag {
+        if !model.controls.rsp_flag && model.controls.rsp2.new_rsp_flag {
+            model.aux.burn_zone_mass_non_rsp_computed = true;
+        }
         model.controls.rsp_flag = model.controls.rsp2.new_rsp_flag;
     }
     if model.controls.rsp2.change_rsp2_flag {

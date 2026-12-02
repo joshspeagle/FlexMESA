@@ -406,8 +406,10 @@ class PpisnStarExtras:
             total_j_bel = 0.0
         else:
             j_rot = state["j_rot"]
-            # `dot_product` (run_star_extras.f90:705-706) accumulates left to
-            # right; Python's builtin `sum` is compensated since 3.12.
+            # `dot_product`
+            # (`star/test_suite/ppisn/src/run_star_extras.f90:705-706`)
+            # accumulates left to right; Python's builtin `sum` is
+            # compensated since 3.12.
             total_j = fortran_sum(
                 float(dm_bar[i]) * float(j_rot[i]) for i in range(nz)
             )

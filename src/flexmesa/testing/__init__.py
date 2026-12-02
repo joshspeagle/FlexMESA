@@ -8,6 +8,12 @@ format with standard `E` or Fortran `D` exponents).
 
 from __future__ import annotations
 
+import importlib
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from flexmesa.testing import mod_compare
+
 from flexmesa.testing import (
     case_manifest,
     case_report,
@@ -29,7 +35,15 @@ __all__: list[str] = [
     "harness_runner",
     "history_compare",
     "known_gaps_gate",
+    "mod_compare",
     "module_hex_gate",
     "port_manifest",
     "trace_cli",
 ]
+
+
+def __getattr__(name: str) -> Any:
+    """Lazily expose ``mod_compare`` so ``-m`` avoids ``RuntimeWarning``."""
+    if name == "mod_compare":
+        return importlib.import_module("flexmesa.testing.mod_compare")
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")

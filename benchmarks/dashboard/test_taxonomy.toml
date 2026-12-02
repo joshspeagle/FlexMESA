@@ -2529,6 +2529,12 @@ module = "star"
 kind = "invariant"
 
 [[tests]]
+path = "tests/test_mod_compare.py"
+language = "python"
+module = "tooling"
+kind = "invariant"
+
+[[tests]]
 path = "tests/test_module_hex_gate.py"
 language = "python"
 module = "tooling"

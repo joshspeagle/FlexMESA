@@ -118,6 +118,10 @@ Cases whose upstream starting model MESA `26.4.1` itself cannot complete from (`
 
 ::: flexmesa.testing.trace_bisect
 
+`flexmesa.testing.mod_compare` compares two MESA or FlexMESA ASCII `.mod` files cell by cell at IEEE-754 binary64 bit precision, including scalar headers, multi-pair header lines, arbitrary zone column layouts, and structured `previous model` sections (`flexmesa diff mod <a.mod> <b.mod>`).
+
+::: flexmesa.testing.mod_compare
+
 ::: flexmesa.testing.known_gaps_gate
 
 ::: flexmesa.testing.module_hex_gate

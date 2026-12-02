@@ -448,8 +448,9 @@ pub use remove_center::{
 };
 pub use report_utils::{
     center_avg_x_by_name, center_value, center_value_by,
-    eval_conv_and_mx_summary, eval_conv_time_scale_zone, eval_conv_time_scales,
-    eval_epsnuc_zones, eval_epsnuc_zones_checked, eval_photosphere_info,
+    eval_center_omega_div_omega_crit, eval_conv_and_mx_summary,
+    eval_conv_time_scale_zone, eval_conv_time_scales, eval_epsnuc_zones,
+    eval_epsnuc_zones_checked, eval_photosphere_info,
     eval_surf_avg_rotation_info, eval_upstream_omega_crit, format_mesa_dbl,
     format_mesa_dbl_width, format_mesa_header_str,
     format_mesa_header_str_width, format_mesa_int, format_mesa_int_width,

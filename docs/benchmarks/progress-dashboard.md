@@ -22,7 +22,7 @@ Progress is measured by **upstream MESA `26.4.1` source lines by status**, never
 
 | Module | Upstream LOC | Absent | Stub | Partial | Ported (unverified) | Kernel ref. vectors | Case-level evidence | Rust LOC | Python/JAX LOC | % Ported | % Verified |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `star` | 120,509 | 17,101 | 6,378 | 54,084 | 37,306 | 5,640 | 0 | 126,504 | 4,009 | 35.6% | 4.7% |
+| `star` | 120,509 | 17,101 | 6,378 | 54,084 | 37,306 | 5,640 | 0 | 126,544 | 4,009 | 35.6% | 4.7% |
 | `star_data` | 4,870 | 34 | 0 | 4,836 | 0 | 0 | 0 | 0 | 0 | 0.0% | 0.0% |
 | `binary` | 11,638 | 2,885 | 0 | 6,572 | 2,181 | 0 | 0 | 15,762 | 1,244 | 18.7% | 0.0% |
 | `astero` | 7,935 | 2,185 | 0 | 5,750 | 0 | 0 | 0 | 12,613 | 1,295 | 0.0% | 0.0% |
@@ -48,10 +48,10 @@ Progress is measured by **upstream MESA `26.4.1` source lines by status**, never
 | `adipls` | 30,923 | 20,829 | 0 | 10,094 | 0 | 0 | 0 | 0 | 0 | 0.0% | 0.0% |
 | `stella` | 62,117 | 62,117 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0.0% | 0.0% |
 | `plotting` | 35,732 | 35,732 | 0 | 0 | 0 | 0 | 0 | 0 | 12,490 | 0.0% | 0.0% |
-| **Subtotal: star + star_data + binary + astero** | 144,952 | 22,205 | 6,378 | 71,242 | 39,487 | 5,640 | 0 | 154,879 | 6,548 | 31.1% | 3.9% |
-| **Total (all 26 modules)** | 497,703 | 210,855 | 6,378 | 231,783 | 43,047 | 5,640 | 0 | 267,852 | 58,967 | 9.8% | 1.1% |
+| **Subtotal: star + star_data + binary + astero** | 144,952 | 22,205 | 6,378 | 71,242 | 39,487 | 5,640 | 0 | 154,919 | 6,548 | 31.1% | 3.9% |
+| **Total (all 26 modules)** | 497,703 | 210,855 | 6,378 | 231,783 | 43,047 | 5,640 | 0 | 267,892 | 58,967 | 9.8% | 1.1% |
 
-*Notes*: `star_data` state structs reside in `crates/flexmesa-star`. Bridge, testing, and benchmark infrastructure account for an additional `24,777` Rust lines (`flexmesa-py`, `flexmesa-testing`, `flexmesa-bench`) and `35,876` Python lines (`flexmesa.testing`, `flexmesa.bench`). For plotting ([#173](https://github.com/joshspeagle/FlexMESA/issues/173)), `flexmesa.plotting` currently provides `34` `plot_*` builders against `46` upstream `pgstar`/`pgbinary` panel modules.
+*Notes*: `star_data` state structs reside in `crates/flexmesa-star`. Bridge, testing, and benchmark infrastructure account for an additional `24,777` Rust lines (`flexmesa-py`, `flexmesa-testing`, `flexmesa-bench`) and `35,855` Python lines (`flexmesa.testing`, `flexmesa.bench`). For plotting ([#173](https://github.com/joshspeagle/FlexMESA/issues/173)), `flexmesa.plotting` currently provides `34` `plot_*` builders against `46` upstream `pgstar`/`pgbinary` panel modules.
 
 ### 2. Verification & Numerics Status
 
@@ -231,7 +231,7 @@ Full scalar diff: [`notes/audit/defaults_diff_26_4_1.md`](https://github.com/jos
 | Phase E | 1 | 1 | [#173](https://github.com/joshspeagle/FlexMESA/issues/173) |
 | Deferred scope | 0 | 13 | [#477](https://github.com/joshspeagle/FlexMESA/issues/477), [#706](https://github.com/joshspeagle/FlexMESA/issues/706), [#707](https://github.com/joshspeagle/FlexMESA/issues/707), [#708](https://github.com/joshspeagle/FlexMESA/issues/708), [#709](https://github.com/joshspeagle/FlexMESA/issues/709), [#710](https://github.com/joshspeagle/FlexMESA/issues/710), [#711](https://github.com/joshspeagle/FlexMESA/issues/711), [#712](https://github.com/joshspeagle/FlexMESA/issues/712), [#713](https://github.com/joshspeagle/FlexMESA/issues/713), [#714](https://github.com/joshspeagle/FlexMESA/issues/714), [#715](https://github.com/joshspeagle/FlexMESA/issues/715), [#716](https://github.com/joshspeagle/FlexMESA/issues/716), [#721](https://github.com/joshspeagle/FlexMESA/issues/721) |
 
-- **Open pull requests (9)**: [#976](https://github.com/joshspeagle/FlexMESA/pull/976), [#978](https://github.com/joshspeagle/FlexMESA/pull/978) (draft), [#979](https://github.com/joshspeagle/FlexMESA/pull/979) (draft), [#980](https://github.com/joshspeagle/FlexMESA/pull/980) (draft), [#981](https://github.com/joshspeagle/FlexMESA/pull/981) (draft), [#983](https://github.com/joshspeagle/FlexMESA/pull/983), [#984](https://github.com/joshspeagle/FlexMESA/pull/984), [#986](https://github.com/joshspeagle/FlexMESA/pull/986), [#987](https://github.com/joshspeagle/FlexMESA/pull/987).
+- **Open pull requests (9)**: [#976](https://github.com/joshspeagle/FlexMESA/pull/976), [#978](https://github.com/joshspeagle/FlexMESA/pull/978) (draft), [#979](https://github.com/joshspeagle/FlexMESA/pull/979) (draft), [#980](https://github.com/joshspeagle/FlexMESA/pull/980) (draft), [#981](https://github.com/joshspeagle/FlexMESA/pull/981) (draft), [#984](https://github.com/joshspeagle/FlexMESA/pull/984), [#986](https://github.com/joshspeagle/FlexMESA/pull/986), [#987](https://github.com/joshspeagle/FlexMESA/pull/987), [#1019](https://github.com/joshspeagle/FlexMESA/pull/1019).
 - **Deferred upstream-divergence backlog ([#169](https://github.com/joshspeagle/FlexMESA/issues/169))**: `140` open issues (`133` `upstream-bug`, `7` `enhancement`; `10` marked `parity-pending` for upstream restoration before `v0.1.0`).
 
 ### 7. Headline History Across Merges
@@ -430,4 +430,5 @@ Full scalar diff: [`notes/audit/defaults_diff_26_4_1.md`](https://github.com/jos
 | `2026-12-02` | `c85a2c5f` | main merge | 31.1% | 1.1% | 96/106 | 82.8% | 88.3% | 36/69 | 140 |
 | `2026-12-02` | `cd35bc96` | main merge | 31.1% | 1.1% | 96/106 | 82.8% | 88.3% | 6/18 | 74 |
 | `2026-12-02` | `beb30343` | main merge | 31.1% | 1.1% | 96/106 | 82.8% | 88.3% | 36/69 | 140 |
+| `2026-12-02` | `2df4bfc7` | main merge | 31.1% | 1.1% | 96/106 | 82.8% | 88.3% | 36/69 | 140 |
 <!-- END GENERATED DASHBOARD -->

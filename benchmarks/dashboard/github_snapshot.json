@@ -430,11 +430,6 @@
       "draft": true
     },
     {
-      "number": 983,
-      "title": "star: accumulate eps_nuc_categories during op_split_burn (Refs #626)",
-      "draft": false
-    },
-    {
       "number": 984,
       "title": "testing, star: add phase-boundary instrumentation taps for relax, remesh, and AMR (#961)",
       "draft": false
@@ -447,6 +442,11 @@
     {
       "number": 987,
       "title": "star: port do_remove_center_by_temperature replacing excise_core_by_temperature (#972)",
+      "draft": false
+    },
+    {
+      "number": 1019,
+      "title": "star: preserve xh[i_lnr] unpack order, set_rmid bounds/latches, and MicrophysicsCache sync (#837)",
       "draft": false
     }
   ],

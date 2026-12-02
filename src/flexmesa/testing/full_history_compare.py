@@ -21,8 +21,8 @@ import pathlib
 import re
 import struct
 import sys
-from collections.abc import Sequence
-from typing import Any, Literal, cast
+from collections.abc import Collection, Sequence
+from typing import Any, Literal, NoReturn, cast
 
 import numpy as np
 
@@ -31,10 +31,14 @@ from flexmesa.data import fetch
 from flexmesa.testing import case_manifest, golden
 
 __all__ = [
+    "DEFAULT_IGNORED_HEADER_KEYS",
+    "EXIT_PARTIAL_IDENTICAL",
     "DiffKind",
     "FirstDiff",
     "FullHistoryComparison",
     "FullHistoryTable",
+    "HeaderDiff",
+    "HeaderDiffKind",
     "PartComparison",
     "PartStatusType",
     "ReferenceKind",
@@ -54,6 +58,16 @@ __all__ = [
     "resolve_case_reference_parts",
 ]
 
+EXIT_PARTIAL_IDENTICAL: int = 3
+DEFAULT_IGNORED_HEADER_KEYS: frozenset[str] = frozenset(
+    {
+        "date",
+        "compiler",
+        "build",
+        "MESA_SDK_version",
+        "math_backend",
+    }
+)
 StatusType = Literal[
     "bit_identical",
     "prefix_identical",
@@ -64,6 +78,13 @@ StatusType = Literal[
 ]
 PartStatusType = StatusType
 ReferenceKind = Literal["full", "thinned_track"]
+HeaderDiffKind = Literal[
+    "value",
+    "missing_in_run",
+    "missing_in_ref",
+    "type_mismatch",
+    "non_finite",
+]
 _VALID_STATUSES: frozenset[str] = frozenset(
     {
         "bit_identical",
@@ -75,8 +96,18 @@ _VALID_STATUSES: frozenset[str] = frozenset(
     }
 )
 _VALID_REF_KINDS: frozenset[str] = frozenset({"full", "thinned_track"})
+_VALID_HEADER_DIFF_KINDS: frozenset[str] = frozenset(
+    {
+        "value",
+        "missing_in_run",
+        "missing_in_ref",
+        "type_mismatch",
+        "non_finite",
+    }
+)
 DiffKind = Literal[
     "value",
+    "header_mismatch",
     "missing_run_row",
     "extra_run_rows",
     "row_count_mismatch",
@@ -138,19 +169,21 @@ class FirstDiff:
     Attributes:
         part: History part label (for example ``"LOGS/history.data"`` or
             ``"binary_history.data"``).
-        kind: Category of mismatch (``"value"``, ``"missing_run_row"``,
-            ``"extra_run_rows"``, ``"row_count_mismatch"``,
-            ``"row_order_mismatch"``, ``"missing_column"``, ``"extra_column"``,
-            ``"missing_run_file"``, ``"missing_ref_file"``,
-            ``"missing_run_dir"``, ``"extra_run_file"``,
-            ``"asymmetric_stage_logs"``, ``"empty_history"``,
-            ``"non_finite"``, ``"no_overlap"``, or ``"parse_error"``).
+        kind: Category of mismatch (``"value"``, ``"header_mismatch"``,
+            ``"missing_run_row"``, ``"extra_run_rows"``,
+            ``"row_count_mismatch"``, ``"row_order_mismatch"``,
+            ``"missing_column"``, ``"extra_column"``, ``"missing_run_file"``,
+            ``"missing_ref_file"``, ``"missing_run_dir"``,
+            ``"extra_run_file"``, ``"asymmetric_stage_logs"``,
+            ``"empty_history"``, ``"non_finite"``, ``"no_overlap"``, or
+            ``"parse_error"``).
         model_number: Evolutionary ``model_number`` at the divergence, or
             ``None`` for file-level or column-header mismatches.
         row_index: 0-based reference row index, or ``-1`` if not tied to a
             reference row.
         run_row_index: 0-based run row index, or ``None`` if absent.
-        column: Differing column label, or empty string for row/file diffs.
+        column: Differing column or header label, or empty string for
+            row/file diffs.
         ref_value: Reference scalar value (or descriptor string), else ``None``.
         run_value: Candidate run scalar value (or descriptor), else ``None``.
         abs_diff: Absolute difference ``|run_value - ref_value|``, else
@@ -172,6 +205,34 @@ class FirstDiff:
     abs_diff: float | None
     rel_diff: float | None
     ulp_diff: int | None
+
+
+@dataclasses.dataclass(frozen=True)
+class HeaderDiff:
+    """Mismatch on a single non-ignored MESA history header scalar.
+
+    Attributes:
+        part: History part label.
+        key: Header scalar name (for example ``"msun"`` or
+            ``"version_number"``).
+        kind: Mismatch category (``"value"``, ``"missing_in_run"``,
+            ``"missing_in_ref"``, ``"type_mismatch"``, or ``"non_finite"``).
+        ref_value: Reference header value, or ``None`` when absent.
+        run_value: Candidate run header value, or ``None`` when absent.
+        abs_diff: Absolute difference for numeric values, else ``None``.
+        rel_diff: Relative difference for numeric values, else ``None``.
+        ulp_diff: IEEE-754 binary64 ULP distance for finite floats, else
+            ``None``.
+    """
+
+    part: str
+    key: str
+    kind: HeaderDiffKind
+    ref_value: float | int | str | None
+    run_value: float | int | str | None
+    abs_diff: float | None = None
+    rel_diff: float | None = None
+    ulp_diff: int | None = None
 
 
 @dataclasses.dataclass(frozen=True)
@@ -212,6 +273,10 @@ class PartComparison:
             or ``None`` when a differing value is non-finite.
         differing_columns: Ordered shared columns with at least one difference.
         error: Diagnostic error message when ``status == "error"``.
+        header_diffs: Non-ignored MESA header scalar discrepancies.
+        ignored_header_keys: Sorted tuple of excluded header metadata keys
+            (default excludes ``date``, ``compiler``, ``build``,
+            ``MESA_SDK_version``, ``math_backend``).
     """
 
     part: str
@@ -237,6 +302,10 @@ class PartComparison:
     max_ulp_diff_per_col: dict[str, int | None]
     differing_columns: tuple[str, ...] = ()
     error: str = ""
+    header_diffs: tuple[HeaderDiff, ...] = ()
+    ignored_header_keys: tuple[str, ...] = tuple(
+        sorted(DEFAULT_IGNORED_HEADER_KEYS)
+    )
 
     @property
     def total_ref_cols(self) -> int:
@@ -287,6 +356,10 @@ class FullHistoryComparison:
         prefix_only: Whether prefix/windowed comparison mode was enabled.
         exact_row_match: Whether strict 1-to-1 row count and ordering held.
         extra_run_files: Relative run-side history files absent from reference.
+        header_diffs: Aggregated non-ignored header scalar discrepancies.
+        ignored_header_keys: Sorted tuple of excluded build/run metadata keys.
+        include_astero_tracks: Whether per-track ``astero`` search files were
+            included in the comparison.
     """
 
     suite: str
@@ -314,6 +387,11 @@ class FullHistoryComparison:
     prefix_only: bool = False
     exact_row_match: bool = True
     extra_run_files: tuple[str, ...] = ()
+    header_diffs: tuple[HeaderDiff, ...] = ()
+    ignored_header_keys: tuple[str, ...] = tuple(
+        sorted(DEFAULT_IGNORED_HEADER_KEYS)
+    )
+    include_astero_tracks: bool = True
 
 
 def _disambiguate_column_names(raw_names: Sequence[str]) -> tuple[str, ...]:
@@ -1050,6 +1128,114 @@ def _compare_aligned_columns(
     )
 
 
+def _compare_headers(
+    ref: FullHistoryTable,
+    run: FullHistoryTable,
+    part: str,
+    ignored_header_keys: Collection[str],
+) -> tuple[tuple[HeaderDiff, ...], tuple[str, ...]]:
+    """Compare non-ignored MESA header scalars bit-for-bit."""
+    ignored_keys = set(ignored_header_keys)
+    ignored_sorted = tuple(sorted(ignored_keys))
+    diffs: list[HeaderDiff] = []
+
+    for key in sorted((set(ref.header) | set(run.header)) - ignored_keys):
+        in_ref = key in ref.header
+        in_run = key in run.header
+        if not in_run:
+            diffs.append(
+                HeaderDiff(
+                    part=part,
+                    key=key,
+                    kind="missing_in_run",
+                    ref_value=ref.header[key],
+                    run_value=None,
+                )
+            )
+            continue
+        if not in_ref:
+            diffs.append(
+                HeaderDiff(
+                    part=part,
+                    key=key,
+                    kind="missing_in_ref",
+                    ref_value=None,
+                    run_value=run.header[key],
+                )
+            )
+            continue
+
+        rv = ref.header[key]
+        fv = run.header[key]
+        if isinstance(rv, float) and isinstance(fv, float):
+            if (math.isnan(rv) and math.isnan(fv)) or (
+                _float_bits(rv) == _float_bits(fv)
+            ):
+                continue
+            both_fin = math.isfinite(rv) and math.isfinite(fv)
+            abs_v = abs(fv - rv) if both_fin else float("inf")
+            if both_fin and rv != 0.0:
+                rel_v: float | None = abs_v / abs(rv)
+            elif both_fin and fv == 0.0:
+                rel_v = 0.0
+            else:
+                rel_v = None
+            diffs.append(
+                HeaderDiff(
+                    part=part,
+                    key=key,
+                    kind="value" if both_fin else "non_finite",
+                    ref_value=rv,
+                    run_value=fv,
+                    abs_diff=abs_v,
+                    rel_diff=rel_v,
+                    ulp_diff=_scalar_ulp_distance(rv, fv),
+                )
+            )
+        elif (
+            isinstance(rv, int)
+            and not isinstance(rv, bool)
+            and isinstance(fv, int)
+            and not isinstance(fv, bool)
+        ):
+            if rv != fv:
+                abs_i = float(abs(fv - rv))
+                rel_i: float | None = abs_i / abs(rv) if rv != 0 else None
+                diffs.append(
+                    HeaderDiff(
+                        part=part,
+                        key=key,
+                        kind="value",
+                        ref_value=rv,
+                        run_value=fv,
+                        abs_diff=abs_i,
+                        rel_diff=rel_i,
+                    )
+                )
+        elif isinstance(rv, str) and isinstance(fv, str):
+            if rv != fv:
+                diffs.append(
+                    HeaderDiff(
+                        part=part,
+                        key=key,
+                        kind="value",
+                        ref_value=rv,
+                        run_value=fv,
+                    )
+                )
+        else:
+            diffs.append(
+                HeaderDiff(
+                    part=part,
+                    key=key,
+                    kind="type_mismatch",
+                    ref_value=rv,
+                    run_value=fv,
+                )
+            )
+    return tuple(diffs), ignored_sorted
+
+
 def compare_history_tables(
     ref: FullHistoryTable,
     run: FullHistoryTable,
@@ -1061,6 +1247,7 @@ def compare_history_tables(
     byte_identical: bool = False,
     prefix_only: bool = False,
     exact_row_match: bool = True,
+    ignored_header_keys: Collection[str] = DEFAULT_IGNORED_HEADER_KEYS,
 ) -> PartComparison:
     """Compare two loaded ``FullHistoryTable`` objects bit-for-bit.
 
@@ -1080,6 +1267,9 @@ def compare_history_tables(
         exact_row_match: When True (default), require 1-to-1 row counts and
             ``model_number`` ordering without extra or reordered run rows. When
             False, emits ``"subset_identical"`` with ``bit_identical=False``.
+        ignored_header_keys: Header metadata keys excluded from scalar
+            comparison. Defaults to ``DEFAULT_IGNORED_HEADER_KEYS`` (``date``,
+            ``compiler``, ``build``, ``MESA_SDK_version``, ``math_backend``).
 
     Returns:
         Populated ``PartComparison`` dataclass.
@@ -1109,6 +1299,9 @@ def compare_history_tables(
             run_table=run,
         )
 
+    header_diffs, ignored_sorted = _compare_headers(
+        ref, run, part, ignored_header_keys
+    )
     ref_names = set(ref.column_names)
     run_names = set(run.column_names)
     shared_cols = [c for c in ref.column_names if c in run_names]
@@ -1178,6 +1371,21 @@ def compare_history_tables(
             rel_diff=None,
             ulp_diff=None,
         )
+    elif vacuous_window and header_diffs:
+        hd0 = header_diffs[0]
+        first_diff = FirstDiff(
+            part=part,
+            kind="header_mismatch",
+            model_number=None,
+            row_index=-1,
+            run_row_index=None,
+            column=hd0.key,
+            ref_value=hd0.ref_value,
+            run_value=hd0.run_value,
+            abs_diff=hd0.abs_diff,
+            rel_diff=hd0.rel_diff,
+            ulp_diff=hd0.ulp_diff,
+        )
     elif early_row_diff is not None and (
         best_val_diff is None
         or early_row_diff.row_index < best_val_diff.row_index
@@ -1224,11 +1432,29 @@ def compare_history_tables(
             rel_diff=None,
             ulp_diff=None,
         )
+    elif header_diffs:
+        hd0 = header_diffs[0]
+        first_diff = FirstDiff(
+            part=part,
+            kind="header_mismatch",
+            model_number=None,
+            row_index=-1,
+            run_row_index=None,
+            column=hd0.key,
+            ref_value=hd0.ref_value,
+            run_value=hd0.run_value,
+            abs_diff=hd0.abs_diff,
+            rel_diff=hd0.rel_diff,
+            ulp_diff=hd0.ulp_diff,
+        )
 
-    is_vacuous = vacuous_window and not only_ref and not only_run
+    is_vacuous = (
+        vacuous_window and not only_ref and not only_run and not header_diffs
+    )
     all_values_match = (
         not is_vacuous
         and first_diff is None
+        and not header_diffs
         and not only_ref
         and not only_run
         and compared_rows > 0
@@ -1270,6 +1496,8 @@ def compare_history_tables(
         max_ulp_diff_per_col=max_ulp,
         differing_columns=diff_cols,
         error="",
+        header_diffs=header_diffs,
+        ignored_header_keys=ignored_sorted,
     )
 
 
@@ -1296,6 +1524,7 @@ def compare_history_files(
     reference_kind: ReferenceKind = "full",
     prefix_only: bool = False,
     exact_row_match: bool = True,
+    ignored_header_keys: Collection[str] = DEFAULT_IGNORED_HEADER_KEYS,
 ) -> PartComparison:
     """Load and compare a reference history file against a run history file.
 
@@ -1307,6 +1536,9 @@ def compare_history_files(
         reference_kind: ``"full"`` or ``"thinned_track"``.
         prefix_only: Compare only the model range covered by the run.
         exact_row_match: Require 1-to-1 row counts and model numbers.
+        ignored_header_keys: Header metadata keys excluded from scalar checks
+            (default excludes ``date``, ``compiler``, ``build``,
+            ``MESA_SDK_version``, ``math_backend``).
 
     Returns:
         ``PartComparison`` describing bit-identity and differences.
@@ -1373,6 +1605,7 @@ def compare_history_files(
         byte_identical=byte_eq,
         prefix_only=prefix_only,
         exact_row_match=exact_row_match,
+        ignored_header_keys=ignored_header_keys,
     )
 
 
@@ -1591,8 +1824,11 @@ def _aggregate_case_comparison(
     prefix_only: bool = False,
     exact_row_match: bool = True,
     extra_run_files: tuple[str, ...] = (),
+    ignored_header_keys: Collection[str] = DEFAULT_IGNORED_HEADER_KEYS,
+    include_astero_tracks: bool = True,
 ) -> FullHistoryComparison:
     """Aggregate per-part comparisons into a ``FullHistoryComparison``."""
+    ignored_sorted = tuple(sorted(set(ignored_header_keys)))
     if not parts:
         status_empty: StatusType = (
             "diverged" if extra_run_files else "no_history"
@@ -1623,6 +1859,9 @@ def _aggregate_case_comparison(
             prefix_only=prefix_only,
             exact_row_match=exact_row_match,
             extra_run_files=extra_run_files,
+            header_diffs=(),
+            ignored_header_keys=ignored_sorted,
+            include_astero_tracks=include_astero_tracks,
         )
 
     multi = len(parts) > 1
@@ -1637,10 +1876,16 @@ def _aggregate_case_comparison(
     max_ulp: dict[str, int | None] = {}
     diff_cols: list[str] = []
     errors: list[str] = []
+    all_header_diffs: list[HeaderDiff] = []
+
+    for p in parts:
+        all_header_diffs.extend(p.header_diffs)
 
     has_err = any(p.status == "error" for p in parts)
-    has_div = any(p.status == "diverged" for p in parts) or bool(
-        extra_run_files
+    has_div = (
+        any(p.status == "diverged" for p in parts)
+        or bool(extra_run_files)
+        or bool(all_header_diffs)
     )
     active_parts = [p for p in parts if p.status != "no_history"]
     compared_total = sum(p.compared_rows for p in parts)
@@ -1655,8 +1900,10 @@ def _aggregate_case_comparison(
         p.status == "prefix_identical" for p in active_parts
     ):
         status = "prefix_identical"
-    elif (not exact_row_match) or any(
-        p.status == "subset_identical" for p in active_parts
+    elif (
+        (not exact_row_match)
+        or (not include_astero_tracks)
+        or any(p.status == "subset_identical" for p in active_parts)
     ):
         status = "subset_identical"
     else:
@@ -1718,6 +1965,9 @@ def _aggregate_case_comparison(
         prefix_only=prefix_only,
         exact_row_match=exact_row_match,
         extra_run_files=extra_run_files,
+        header_diffs=tuple(all_header_diffs),
+        ignored_header_keys=ignored_sorted,
+        include_astero_tracks=include_astero_tracks,
     )
 
 
@@ -1785,6 +2035,7 @@ def compare_case_runs(
     include_astero_tracks: bool = True,
     prefix_only: bool = False,
     exact_row_match: bool = True,
+    ignored_header_keys: Collection[str] = DEFAULT_IGNORED_HEADER_KEYS,
 ) -> FullHistoryComparison:
     """Compare all history parts of a FlexMESA run against MESA ``26.4.1``.
 
@@ -1800,13 +2051,18 @@ def compare_case_runs(
             part discovery.
         astero_tracks_dir: Optional directory holding ``track_NNNN.data``.
         include_astero_tracks: Whether to compare per-track ``astero`` search
-            files when available.
+            files when available. When False, emits ``"subset_identical"``
+            (never ``"bit_identical"``).
         prefix_only: When True, compare covered ``model_number`` ranges and
             reached parts only (for partial/windowed ``trace`` runs; emits
             ``"prefix_identical"`` with ``bit_identical=False`` when matching).
         exact_row_match: When True (default), enforce 1-to-1 row counts and
             ``model_number`` ordering (for ``--respect-intervals`` runs). When
             False, emits ``"subset_identical"`` with ``bit_identical=False``.
+        ignored_header_keys: Header metadata keys excluded from bit-for-bit
+            scalar comparison. Defaults to ``DEFAULT_IGNORED_HEADER_KEYS``
+            (``date``, ``compiler``, ``build``, ``MESA_SDK_version``,
+            ``math_backend``).
 
     Returns:
         Aggregated ``FullHistoryComparison`` covering every resolved part.
@@ -1819,6 +2075,7 @@ def compare_case_runs(
                 part=label,
                 prefix_only=prefix_only,
                 exact_row_match=exact_row_match,
+                ignored_header_keys=ignored_header_keys,
             )
             for label, rp, fp in part_pairs
         )
@@ -1835,6 +2092,8 @@ def compare_case_runs(
             judged,
             prefix_only=prefix_only,
             exact_row_match=exact_row_match,
+            ignored_header_keys=ignored_header_keys,
+            include_astero_tracks=include_astero_tracks,
         )
 
     try:
@@ -1862,6 +2121,8 @@ def compare_case_runs(
             None,
             prefix_only=prefix_only,
             exact_row_match=exact_row_match,
+            ignored_header_keys=ignored_header_keys,
+            include_astero_tracks=include_astero_tracks,
         )
 
     run_root = pathlib.Path(run_dir)
@@ -1889,6 +2150,8 @@ def compare_case_runs(
             None,
             prefix_only=prefix_only,
             exact_row_match=exact_row_match,
+            ignored_header_keys=ignored_header_keys,
+            include_astero_tracks=include_astero_tracks,
         )
 
     ref_has_stage_logs = rdir.is_dir() and (rdir / "stage_logs").is_dir()
@@ -1932,6 +2195,8 @@ def compare_case_runs(
             prefix_only=prefix_only,
             exact_row_match=exact_row_match,
             extra_run_files=extra_rels,
+            ignored_header_keys=ignored_header_keys,
+            include_astero_tracks=include_astero_tracks,
         )
 
     stage_parts: list[_ResolvedPart] = []
@@ -2030,6 +2295,7 @@ def compare_case_runs(
                 reference_kind=rp.reference_kind,
                 prefix_only=prefix_only,
                 exact_row_match=exact_row_match,
+                ignored_header_keys=ignored_header_keys,
             )
         )
 
@@ -2057,6 +2323,8 @@ def compare_case_runs(
         prefix_only=prefix_only,
         exact_row_match=exact_row_match,
         extra_run_files=tuple(unexpected_files),
+        ignored_header_keys=ignored_header_keys,
+        include_astero_tracks=include_astero_tracks,
     )
 
 
@@ -2114,6 +2382,50 @@ def _first_diff_from_dict(raw: dict[str, Any] | None) -> FirstDiff | None:
     )
 
 
+def _header_diff_to_dict(diff: HeaderDiff) -> dict[str, Any]:
+    """Serialize ``HeaderDiff`` into a strict JSON-safe dictionary."""
+    return {
+        "part": diff.part,
+        "key": diff.key,
+        "kind": diff.kind,
+        "ref_value": _json_safe_scalar(diff.ref_value),
+        "run_value": _json_safe_scalar(diff.run_value),
+        "abs_diff": _json_safe_float(diff.abs_diff),
+        "rel_diff": _json_safe_float(diff.rel_diff),
+        "ulp_diff": diff.ulp_diff,
+    }
+
+
+def _parse_header_diff_kind(value: Any) -> HeaderDiffKind:
+    """Validate and narrow a serialized ``HeaderDiffKind`` value."""
+    s = str(value)
+    if s not in _VALID_HEADER_DIFF_KINDS:
+        raise ValueError(f"invalid header diff kind: {s!r}")
+    return cast(HeaderDiffKind, s)
+
+
+def _header_diff_from_dict(raw: dict[str, Any]) -> HeaderDiff:
+    """Deserialize ``HeaderDiff`` from ``_header_diff_to_dict``."""
+    kind = _parse_header_diff_kind(raw["kind"])
+    raw_ref = raw.get("ref_value")
+    raw_run = raw.get("run_value")
+    if kind == "non_finite":
+        raw_ref = _restore_json_opt_float(raw_ref)
+        raw_run = _restore_json_opt_float(raw_run)
+    return HeaderDiff(
+        part=str(raw["part"]),
+        key=str(raw["key"]),
+        kind=kind,
+        ref_value=raw_ref,
+        run_value=raw_run,
+        abs_diff=_restore_json_opt_float(raw.get("abs_diff")),
+        rel_diff=_restore_json_opt_float(raw.get("rel_diff")),
+        ulp_diff=(
+            int(raw["ulp_diff"]) if raw.get("ulp_diff") is not None else None
+        ),
+    )
+
+
 def part_comparison_to_dict(part: PartComparison) -> dict[str, Any]:
     """Serialize a ``PartComparison`` into a strict JSON-safe dictionary."""
     return {
@@ -2139,6 +2451,8 @@ def part_comparison_to_dict(part: PartComparison) -> dict[str, Any]:
         "shared_cols": part.shared_cols,
         "identical_cols": part.identical_cols,
         "first_diff": _first_diff_to_dict(part.first_diff),
+        "header_diffs": [_header_diff_to_dict(h) for h in part.header_diffs],
+        "ignored_header_keys": list(part.ignored_header_keys),
         "max_abs_diff_per_col": {
             k: _json_safe_float(v) for k, v in part.max_abs_diff_per_col.items()
         },
@@ -2212,6 +2526,15 @@ def part_comparison_from_dict(raw: dict[str, Any]) -> PartComparison:
             str(c) for c in raw.get("differing_columns", ())
         ),
         error=str(raw.get("error", "")),
+        header_diffs=tuple(
+            _header_diff_from_dict(h) for h in raw.get("header_diffs", ())
+        ),
+        ignored_header_keys=tuple(
+            str(k)
+            for k in raw.get(
+                "ignored_header_keys", sorted(DEFAULT_IGNORED_HEADER_KEYS)
+            )
+        ),
     )
 
 
@@ -2225,6 +2548,8 @@ def comparison_to_dict(comp: FullHistoryComparison) -> dict[str, Any]:
         "byte_identical": comp.byte_identical,
         "prefix_only": comp.prefix_only,
         "exact_row_match": comp.exact_row_match,
+        "include_astero_tracks": comp.include_astero_tracks,
+        "ignored_header_keys": list(comp.ignored_header_keys),
         "judged_part": comp.judged_part,
         "identical_rows": comp.identical_rows,
         "total_ref_rows": comp.total_ref_rows,
@@ -2236,6 +2561,7 @@ def comparison_to_dict(comp: FullHistoryComparison) -> dict[str, Any]:
         "columns_only_in_ref": list(comp.columns_only_in_ref),
         "columns_only_in_run": list(comp.columns_only_in_run),
         "extra_run_files": list(comp.extra_run_files),
+        "header_diffs": [_header_diff_to_dict(h) for h in comp.header_diffs],
         "first_diff": _first_diff_to_dict(comp.first_diff),
         "max_abs_diff_per_col": {
             k: _json_safe_float(v) for k, v in comp.max_abs_diff_per_col.items()
@@ -2297,14 +2623,32 @@ def comparison_from_dict(raw: dict[str, Any]) -> FullHistoryComparison:
         prefix_only=bool(raw.get("prefix_only", False)),
         exact_row_match=bool(raw.get("exact_row_match", True)),
         extra_run_files=tuple(str(f) for f in raw.get("extra_run_files", ())),
+        header_diffs=tuple(
+            _header_diff_from_dict(h) for h in raw.get("header_diffs", ())
+        ),
+        ignored_header_keys=tuple(
+            str(k)
+            for k in raw.get(
+                "ignored_header_keys", sorted(DEFAULT_IGNORED_HEADER_KEYS)
+            )
+        ),
+        include_astero_tracks=bool(raw.get("include_astero_tracks", True)),
     )
 
 
 def format_report(comp: FullHistoryComparison) -> str:
     """Format a human-readable summary of a ``FullHistoryComparison``."""
     label = f"{comp.suite}/{comp.case}".strip("/") or "(files)"
+    ignored_tag = (
+        ",".join(comp.ignored_header_keys)
+        if comp.ignored_header_keys
+        else "none"
+    )
     mode_tag = (
-        f"prefix_only={comp.prefix_only} exact_row_match={comp.exact_row_match}"
+        f"prefix_only={comp.prefix_only} "
+        f"exact_row_match={comp.exact_row_match} "
+        f"include_astero_tracks={comp.include_astero_tracks} "
+        f"ignored_header_keys={ignored_tag}"
     )
     if comp.status == "no_history" and not comp.parts:
         return (
@@ -2325,6 +2669,11 @@ def format_report(comp: FullHistoryComparison) -> str:
         lines.append(
             f"  extra_run_files ({len(comp.extra_run_files)}): "
             + ", ".join(comp.extra_run_files[:12])
+        )
+    for hd in comp.header_diffs[:10]:
+        lines.append(
+            f"  header_diff: part={hd.part} key={hd.key!r} kind={hd.kind} "
+            f"ref={hd.ref_value!r} run={hd.run_value!r}"
         )
     if comp.first_diff is not None:
         d = comp.first_diff
@@ -2389,8 +2738,16 @@ def format_report(comp: FullHistoryComparison) -> str:
     return "\n".join(lines) + "\n"
 
 
+class _CliParser(argparse.ArgumentParser):
+    """ArgumentParser subclass exiting with code 1 on usage errors."""
+
+    def error(self, message: str) -> NoReturn:
+        self.print_usage(sys.stderr)
+        self.exit(1, f"{self.prog}: error: {message}\n")
+
+
 def _build_cli_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(
+    parser = _CliParser(
         prog="python -m flexmesa.testing.full_history_compare",
         description=(
             "Compare FlexMESA history logs bit-for-bit against MESA 26.4.1 "
@@ -2443,12 +2800,14 @@ def _build_cli_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--no-astero-tracks",
         action="store_true",
-        help="Skip astero per-track comparison against mesa_astero_tracks.",
+        help=(
+            "Skip astero per-track checks and emit 'subset_identical' (exit 3)."
+        ),
     )
     parser.add_argument(
         "--prefix-only",
         action="store_true",
-        help="Compare only covered models and parts (for partial traces).",
+        help="Compare only covered models and parts (emits exit 3 on match).",
     )
     parser.add_argument(
         "--exact-row-match",
@@ -2463,7 +2822,15 @@ def _build_cli_parser() -> argparse.ArgumentParser:
         action="store_false",
         help=(
             "Diagnostic mode: check reference rows only and emit "
-            "'subset_identical' instead of 'bit_identical'."
+            "'subset_identical' (exit 3) instead of 'bit_identical'."
+        ),
+    )
+    parser.add_argument(
+        "--strict-headers",
+        action="store_true",
+        help=(
+            "Also compare build/run provenance header keys (date, compiler, "
+            "build, MESA_SDK_version, math_backend)."
         ),
     )
     parser.add_argument(
@@ -2487,8 +2854,10 @@ def _parse_suite_case(suite: str, case: str) -> tuple[str, str]:
 
 
 def _exit_code_for_status(status: StatusType) -> int:
-    if status in ("bit_identical", "prefix_identical", "subset_identical"):
+    if status == "bit_identical":
         return 0
+    if status in ("prefix_identical", "subset_identical"):
+        return EXIT_PARTIAL_IDENTICAL
     if status in ("diverged", "no_history"):
         return 2
     return 1
@@ -2501,11 +2870,15 @@ def main(argv: list[str] | None = None) -> int:
         argv: Optional CLI argument list.
 
     Returns:
-        Exit code: ``0`` when ``bit_identical``, ``prefix_identical``, or
+        Exit code: ``0`` only when full ``bit_identical``; ``3``
+        (``EXIT_PARTIAL_IDENTICAL``) when ``prefix_identical`` or
         ``subset_identical``; ``2`` on divergence or ``no_history``; ``1`` on
-        error or invalid CLI invocation.
+        error or invalid CLI usage.
     """
     ns = _build_cli_parser().parse_args(argv)
+    ignored_keys: Collection[str] = (
+        () if ns.strict_headers else DEFAULT_IGNORED_HEADER_KEYS
+    )
     if ns.batch_dir is not None:
         batch_root = pathlib.Path(ns.batch_dir)
         manifest = case_manifest.load_case_manifest()
@@ -2534,6 +2907,8 @@ def main(argv: list[str] | None = None) -> int:
                         None,
                         prefix_only=bool(ns.prefix_only),
                         exact_row_match=bool(ns.exact_row_match),
+                        ignored_header_keys=ignored_keys,
+                        include_astero_tracks=not ns.no_astero_tracks,
                     )
                 )
                 continue
@@ -2547,6 +2922,7 @@ def main(argv: list[str] | None = None) -> int:
                     include_astero_tracks=not ns.no_astero_tracks,
                     prefix_only=bool(ns.prefix_only),
                     exact_row_match=bool(ns.exact_row_match),
+                    ignored_header_keys=ignored_keys,
                 )
             )
         payload: dict[str, Any] = {
@@ -2583,7 +2959,12 @@ def main(argv: list[str] | None = None) -> int:
             return 1
         if any(r.status in ("diverged", "no_history") for r in results):
             return 2
-        return 0
+        if any(
+            r.status in ("prefix_identical", "subset_identical")
+            for r in results
+        ):
+            return EXIT_PARTIAL_IDENTICAL
+        return 0 if results else 1
 
     if ns.run is None:
         print(
@@ -2608,6 +2989,7 @@ def main(argv: list[str] | None = None) -> int:
         include_astero_tracks=not ns.no_astero_tracks,
         prefix_only=bool(ns.prefix_only),
         exact_row_match=bool(ns.exact_row_match),
+        ignored_header_keys=ignored_keys,
     )
     txt = json.dumps(comparison_to_dict(comp), indent=2, allow_nan=False) + "\n"
     if ns.json_out:

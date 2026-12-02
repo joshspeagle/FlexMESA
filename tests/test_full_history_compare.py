@@ -246,8 +246,13 @@ def test_sparse_vs_dense_alignment_and_exact_row_match(
         fhc.main(
             ["--ref", str(ref_p), "--run", str(run_p), "--no-exact-row-match"]
         )
-        == 0
+        == 3
     )
+
+    # Argparse usage errors must exit 1 (never collide with exit code 2).
+    with pytest.raises(SystemExit) as exc_info:
+        fhc.main(["--unknown-invalid-flag"])
+    assert exc_info.value.code == 1
 
     # Swapped rows (1 <-> 10) must fail under both strict and subset modes.
     swap_ref = _write_mesa_log(
@@ -401,6 +406,22 @@ def test_prefix_only_window_before_sparse_ref_and_mixed_parts(
     assert comp.parts[1].status == "no_history"
     assert comp.parts[1].first_diff is not None
     assert comp.parts[1].first_diff.kind == "no_overlap"
+    assert (
+        fhc.main(
+            [
+                "--suite",
+                "binary",
+                "--case",
+                "double_bh",
+                "--ref",
+                str(ref_dir),
+                "--run",
+                str(run_dir),
+                "--prefix-only",
+            ]
+        )
+        == 3
+    )
 
     # Vacuous single-part run before ref_min_model exits 2 (never 0).
     rc = fhc.main(
@@ -633,6 +654,140 @@ def test_map_history_multipart_v4_stage_logs_and_astero_tracks(
     ]
     assert ast_comp.parts[1].reference_kind == "full"
 
+    # --no-astero-tracks must NEVER emit bit_identical; emits subset (exit 3).
+    no_trk = fhc.compare_case_runs(
+        ref_ast,
+        run_ast,
+        suite="astero",
+        case="grid",
+        include_astero_tracks=False,
+    )
+    assert no_trk.status == "subset_identical"
+    assert no_trk.bit_identical is False
+    assert no_trk.include_astero_tracks is False
+    assert (
+        fhc.main(
+            [
+                "--suite",
+                "astero",
+                "--case",
+                "grid",
+                "--ref",
+                str(ref_ast),
+                "--run",
+                str(run_ast),
+                "--no-astero-tracks",
+            ]
+        )
+        == 3
+    )
+    no_trk_json = json.dumps(fhc.comparison_to_dict(no_trk), allow_nan=False)
+    assert fhc.comparison_from_dict(json.loads(no_trk_json)) == no_trk
+    assert "include_astero_tracks=False" in fhc.format_report(no_trk)
+
+
+def test_header_scalar_bit_identity_and_ignored_metadata(
+    tmp_path: pathlib.Path,
+) -> None:
+    """Physics/version header scalars require 0-ULP; metadata ignored."""
+    base_hdr = {
+        "version_number": '"r26.4.1"',
+        "compiler": '"gfortran"',
+        "build": '"15.2.0"',
+        "MESA_SDK_version": '"x86_64-linux-26.6.1"',
+        "math_backend": '"CRMATH"',
+        "date": '"20261115"',
+        "burn_min1": "50.0",
+        "msun": "1.9884098706980504e+33",
+    }
+    prov_hdr = {
+        **base_hdr,
+        "compiler": '"rustc"',
+        "build": '"flexmesa"',
+        "MESA_SDK_version": '"flexmesa-0.1"',
+        "math_backend": '"strict"',
+        "date": '"20260401"',
+    }
+    ref_p = _write_mesa_log(
+        tmp_path / "hdr_ref" / "LOGS" / "history.data",
+        ["model_number", "star_mass"],
+        [[1.0, 1.0]],
+        header_fields=base_hdr,
+    )
+    run_prov = _write_mesa_log(
+        tmp_path / "hdr_prov" / "LOGS" / "history.data",
+        ["model_number", "star_mass"],
+        [[1.0, 1.0]],
+        header_fields=prov_hdr,
+    )
+    prov_comp = fhc.compare_case_runs(
+        ref_p.parent.parent,
+        run_prov.parent.parent,
+        suite="star",
+        case="hdr_ok",
+    )
+    assert prov_comp.status == "bit_identical"
+    assert prov_comp.bit_identical is True
+    assert not prov_comp.header_diffs
+    assert fhc.main(["--ref", str(ref_p), "--run", str(run_prov)]) == 0
+    assert (
+        fhc.main(
+            ["--ref", str(ref_p), "--run", str(run_prov), "--strict-headers"]
+        )
+        == 2
+    )
+
+    for key, bad_val in (
+        ("msun", "1.9884098706980506e+33"),
+        ("burn_min1", "51.0"),
+        ("version_number", '"r26.4.0"'),
+    ):
+        bad_dir = tmp_path / f"hdr_bad_{key}"
+        _write_mesa_log(
+            bad_dir / "LOGS" / "history.data",
+            ["model_number", "star_mass"],
+            [[1.0, 1.0]],
+            header_fields={**prov_hdr, key: bad_val},
+        )
+        res = fhc.compare_case_runs(
+            ref_p.parent.parent, bad_dir, suite="star", case=f"bad_{key}"
+        )
+        assert res.status == "diverged"
+        assert res.bit_identical is False
+        assert len(res.header_diffs) == 1
+        assert res.header_diffs[0].key == key
+        assert res.first_diff is not None
+        assert res.first_diff.kind == "header_mismatch"
+        assert (
+            fhc.main(
+                [
+                    "--ref",
+                    str(ref_p),
+                    "--run",
+                    str(bad_dir / "LOGS" / "history.data"),
+                ]
+            )
+            == 2
+        )
+        raw_j = json.dumps(fhc.comparison_to_dict(res), allow_nan=False)
+        assert fhc.comparison_from_dict(json.loads(raw_j)) == res
+        assert "header_diff:" in fhc.format_report(res)
+
+    miss_dir = tmp_path / "hdr_missing_key"
+    less_hdr = {k: v for k, v in prov_hdr.items() if k != "msun"}
+    _write_mesa_log(
+        miss_dir / "LOGS" / "history.data",
+        ["model_number", "star_mass"],
+        [[1.0, 1.0]],
+        header_fields=less_hdr,
+    )
+    miss_res = fhc.compare_case_runs(
+        ref_p.parent.parent, miss_dir, suite="star", case="hdr_miss"
+    )
+    assert miss_res.status == "diverged"
+    assert miss_res.header_diffs[0].kind == "missing_in_run"
+    assert miss_res.header_diffs[0].key == "msun"
+
 
 def test_no_history_artifact_case_and_json_roundtrip_and_cli(
     tmp_path: pathlib.Path,
@@ -805,6 +960,33 @@ def test_cli_batch_dir_summarizes_and_writes_json(
         "make_zams": "bit_identical",
     }
 
+    # Batch exit precedence: partial-identical exits 3, diverged > 3, error > 2.
+    assert (
+        fhc.main(
+            [
+                "--batch-dir",
+                str(work_root),
+                "--cases",
+                "star/make_zams",
+                "--no-exact-row-match",
+            ]
+        )
+        == 3
+    )
+    assert (
+        fhc.main(
+            [
+                "--batch-dir",
+                str(work_root),
+                "--cases",
+                "star/make_zams",
+                "star/timing",
+                "--no-exact-row-match",
+            ]
+        )
+        == 2
+    )
+
 
 @pytest.mark.parametrize(
     ("suite", "case", "expected_status"),
@@ -837,7 +1019,13 @@ def test_self_comparison_against_cached_mesa_26_4_1_runs(
     tracks_dir: pathlib.Path | None = None
     run_target = runs_dir
     if suite == "astero":
-        cand_tracks = fetch.resolve_mesa_astero_tracks_dir() / "astero" / case
+        tracks_root = fetch.resolve_mesa_astero_tracks_dir()
+        if not known_gaps_gate.require_upstream_file(
+            tracks_root / "PROVENANCE.json",
+            label="mesa-astero-tracks-v1 bundle",
+        ):
+            return
+        cand_tracks = tracks_root / "astero" / case
         if cand_tracks.is_dir():
             tracks_dir = cand_tracks
             run_copy = tmp_path / "ast_run"
@@ -859,7 +1047,7 @@ def test_self_comparison_against_cached_mesa_26_4_1_runs(
         suite=suite,
         case=case,
         astero_tracks_dir=tracks_dir,
-        include_astero_tracks=(tracks_dir is not None),
+        include_astero_tracks=True,
     )
     assert comp.status == expected_status
     if expected_status == "bit_identical":

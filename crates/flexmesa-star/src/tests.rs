@@ -697,12 +697,13 @@ fn test_teff_old_is_the_prepare_for_new_step_photosphere_teff() {
     );
 }
 
-/// `set_phot_info` populates `model.photosphere`; mutating radii later (as in
+/// `cached_photosphere_info` errors when `model.photosphere` is unset,
+/// `set_phot_info` populates `model.photosphere`, mutating radii later (as in
 /// `do_adjust_mass`) without calling `set_phot_info` leaves
 /// `cached_photosphere_info` at the cached snapshot while
 /// `eval_photosphere_info` reflects the live mesh
-/// (`star/private/star_utils.f90:1094-1125`), and `PrimaryStateBuffer`
-/// round-trips the snapshot across rollbacks.
+/// (`star/private/star_utils.f90:1094-1125`), and `PrimaryStateBuffer` restores
+/// `model.teff` without restoring `model.photosphere` (`evolve_support.f90:147-240`).
 #[test]
 fn test_cached_photosphere_info_tracks_last_set_phot_info_and_buffer() {
     let controls = StarControls {
@@ -715,28 +716,48 @@ fn test_cached_photosphere_info_tracks_last_set_phot_info_and_buffer() {
         .expect("1 Msun ZAMS");
     set_hydro_vars(&mut model, false, false).expect("init hydro");
     assert!(model.photosphere.is_none());
+    assert!(matches!(
+        crate::report_utils::cached_photosphere_info(&model),
+        Err(crate::controls::StarError::InvalidInput(_))
+    ));
 
     let teff = crate::report_utils::set_phot_info(&mut model);
-    let snap = crate::report_utils::cached_photosphere_info(&model);
+    let snap = crate::report_utils::cached_photosphere_info(&model)
+        .expect("cached photosphere after set_phot_info");
     assert_eq!(model.teff.to_bits(), teff.to_bits());
     assert_eq!(snap.black_body_t.to_bits(), teff.to_bits());
 
     let buf = PrimaryStateBuffer::from_model(&model);
     model.r[0] *= 0.99;
     model.ln_r[0] = flexmesa_math::log(model.r[0]);
-    let cached_after = crate::report_utils::cached_photosphere_info(&model);
+    let cached_after = crate::report_utils::cached_photosphere_info(&model)
+        .expect("cached photosphere stays at snapshot");
     let live_after = crate::report_utils::eval_photosphere_info(&model);
     assert_eq!(cached_after.r_rsun.to_bits(), snap.r_rsun.to_bits());
     assert_ne!(cached_after.r_rsun.to_bits(), live_after.r_rsun.to_bits());
 
-    model.photosphere = None;
+    // Simulate a subsequent `set_phot_info` before retry rollback:
+    // `PrimaryStateBuffer` restores `teff` (`evolve_support.f90:167`), while
+    // `photosphere` remains at the last `set_phot_info` snapshot.
+    let updated_teff = crate::report_utils::set_phot_info(&mut model);
+    assert_ne!(updated_teff.to_bits(), teff.to_bits());
     buf.restore_into(&mut model).expect("restore_into");
+    assert_eq!(model.teff.to_bits(), teff.to_bits());
     assert_eq!(
         crate::report_utils::cached_photosphere_info(&model)
+            .expect("photosphere survives PrimaryStateBuffer restore")
             .r_rsun
             .to_bits(),
-        snap.r_rsun.to_bits()
+        live_after.r_rsun.to_bits()
     );
+
+    model.photosphere = None;
+    buf.restore_into(&mut model)
+        .expect("restore_into when None");
+    assert!(matches!(
+        crate::report_utils::cached_photosphere_info(&model),
+        Err(crate::controls::StarError::InvalidInput(_))
+    ));
 }
 
 /// Inside a mass-losing rotating step with `premix_omega = .true.`, `other_torque`
@@ -752,8 +773,9 @@ fn test_premix_omega_other_torque_reads_cached_pre_adjust_mass_photosphere() {
     }
     impl crate::inlist_runner::StarExtras for TorqueRecorder {
         fn other_torque(&self, model: &StarModel) -> Option<Vec<f64>> {
-            let cached =
-                crate::report_utils::cached_photosphere_info(model).r_rsun;
+            let cached = crate::report_utils::cached_photosphere_info(model)
+                .expect("cached photosphere")
+                .r_rsun;
             let live = crate::report_utils::eval_photosphere_info(model).r_rsun;
             self.calls.borrow_mut().push((cached, live));
             Some(vec![0.0; model.nz])
@@ -779,7 +801,9 @@ fn test_premix_omega_other_torque_reads_cached_pre_adjust_mass_photosphere() {
     let init_r = crate::report_utils::set_phot_info(&mut model);
     assert!(init_r > 0.0);
     let expected_pre_step_r =
-        crate::report_utils::cached_photosphere_info(&model).r_rsun;
+        crate::report_utils::cached_photosphere_info(&model)
+            .expect("cached photosphere")
+            .r_rsun;
     model.save_old_values();
     model.save_start_values().expect("save_start_values");
 

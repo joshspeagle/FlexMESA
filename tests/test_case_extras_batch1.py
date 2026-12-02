@@ -947,6 +947,8 @@ def test_star_snapshot_l_center_and_apply_center_v_flag_updates(
     Checks ``star_extras_snapshot`` and ``star_apply_extras_updates``.
     """
     model = _rust.RustStarModel.from_zams(1.0, 0.02)
+    model.eval_hydro_vars()
+    model.set_phot_info()
     snap0 = _rust.star_extras_snapshot(
         model, str(tmp_path), include_history=False
     )
@@ -1787,6 +1789,8 @@ def test_alpha_mlt_and_fe_infall_snapshot_hooks(
     `other_alpha_mlt` (`#231`).
     """
     m = _rust.RustStarModel.from_zams(1.0, 0.02)
+    m.eval_hydro_vars()
+    m.set_phot_info()
     snap0 = _rust.star_extras_snapshot(m, str(tmp_path), include_history=False)
     nz = int(snap0["nz"])
     assert len(snap0["alpha_mlt"]) == nz

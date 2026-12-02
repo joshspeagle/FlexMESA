@@ -1003,7 +1003,19 @@ fn set_star_report_scalars(
     let powers =
         flexmesa_star::core_boundaries::compute_power_categories_checked(model)
             .map_err(|e| PyValueError::new_err(e.to_string()))?;
-    let phot = cached_photosphere_info(model);
+    // During `finish_load_model`'s initial `set_vars` (`doing_finish_load_model`),
+    // `do_report` -> `set_phot_info` (`read_model.f90:198`) has not run yet, so
+    // `set_vars` hooks (`other_cgrav`, `other_alpha_mlt`) omit `l_phot` and
+    // `photosphere_r` (`KeyError` if accessed); everywhere else `PyValueError`
+    // propagates unconditionally if the cache is empty.
+    let phot = if model.aux.doing_finish_load_model {
+        None
+    } else {
+        Some(
+            cached_photosphere_info(model)
+                .map_err(|e| PyValueError::new_err(e.to_string()))?,
+        )
+    };
     let mix = eval_conv_and_mx_summary(model);
     let surf_rot = eval_surf_avg_rotation_info(model);
 
@@ -1025,8 +1037,10 @@ fn set_star_report_scalars(
         "l_by_category",
         PyArray1::from_slice(py, &powers.l_by_category_lsun),
     )?;
-    d.set_item("l_phot", phot.l_lsun)?;
-    d.set_item("photosphere_r", phot.r_rsun)?;
+    if let Some(phot) = phot {
+        d.set_item("l_phot", phot.l_lsun)?;
+        d.set_item("photosphere_r", phot.r_rsun)?;
+    }
     d.set_item("mass_conv_core", mix.mass_conv_core)?;
     d.set_item("conv_mx1_top", mix.conv_mx_q[0])?;
     d.set_item("conv_mx1_bot", mix.conv_mx_q[1])?;
@@ -1063,6 +1077,15 @@ fn set_star_report_scalars(
         eval_total_angular_momentum_old(model),
     )?;
 
+    set_star_isotope_report_scalars(py, d, model)
+}
+
+fn set_star_isotope_report_scalars(
+    py: Python<'_>,
+    d: &Bound<'_, PyDict>,
+    model: &StarModel,
+) -> PyResult<()> {
+    let nz = model.nz;
     let net_iso = PyDict::new(py);
     let mut has_h1 = false;
     let mut has_he3 = false;

@@ -785,11 +785,14 @@ pub fn eval_photosphere_info(model: &StarModel) -> PhotosphereInfo {
 /// [`StarModel::photosphere`], and returns `Teff`.
 ///
 /// Upstream calls it from `set_Teff_info_for_eqns` on every evaluation of the
-/// equations (`star/private/hydro_vars.f90:418, 467`), from `do_report`
-/// (`star/private/report.f90:327`), and from `prepare_for_new_step` after
-/// `set_vars_if_needed` (`star/private/evolve.f90:1893`); `set_vars` and
-/// `do_adjust_mass` do not call it, so callers reading cached `s% photosphere_*`
-/// via [`cached_photosphere_info`] retain the last `set_phot_info` snapshot.
+/// equations (`star/private/hydro_vars.f90:418, 467`), from `remesh_for_RSP2`
+/// (`star/private/hydro_rsp2_support.f90:62, 135`), from `do_report`
+/// (`star/private/report.f90:327`, reached via `evolve.f90:721`,
+/// `evolve.f90:1774` when `.not. RSP_flag`, `read_model.f90:198`, and
+/// `init.f90:1046`), and from `prepare_for_new_step` after `set_vars_if_needed`
+/// (`star/private/evolve.f90:1893`); `set_vars` and `do_adjust_mass` do not
+/// call it, so callers reading cached `s% photosphere_*` via
+/// [`cached_photosphere_info`] retain the last `set_phot_info` snapshot.
 pub fn set_phot_info(model: &mut StarModel) -> f64 {
     let info = eval_photosphere_info(model);
     model.teff = info.black_body_t;
@@ -798,14 +801,20 @@ pub fn set_phot_info(model: &mut StarModel) -> f64 {
 }
 
 /// Returns the cached [`PhotosphereInfo`] stored by the last
-/// [`set_phot_info`] call (`s% photosphere_r`, `s% photosphere_L`, etc.),
-/// falling back to [`eval_photosphere_info`] when [`StarModel::photosphere`]
-/// has not yet been populated.
-#[must_use]
-pub fn cached_photosphere_info(model: &StarModel) -> PhotosphereInfo {
-    model
-        .photosphere
-        .unwrap_or_else(|| eval_photosphere_info(model))
+/// [`set_phot_info`] call (`s% photosphere_r`, `s% photosphere_L`, etc.).
+///
+/// # Errors
+/// Returns [`StarError::InvalidInput`] if [`StarModel::photosphere`] has not
+/// been populated by a preceding [`set_phot_info`] call.
+pub fn cached_photosphere_info(
+    model: &StarModel,
+) -> Result<PhotosphereInfo, StarError> {
+    model.photosphere.ok_or_else(|| {
+        StarError::InvalidInput(String::from(
+            "photosphere cache is empty; call set_phot_info before reading \
+             cached photosphere info",
+        ))
+    })
 }
 
 /// Surface optical-depth-averaged rotation diagnostics matching

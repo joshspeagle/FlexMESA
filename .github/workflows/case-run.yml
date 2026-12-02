@@ -59,6 +59,13 @@ on:
         required: false
         type: string
         default: "5.5"
+      respect_intervals:
+        description: >-
+          trace only: pass --respect-intervals so runs honor inlist
+          history_interval (default true; set false to record every step)
+        required: false
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -67,7 +74,7 @@ permissions:
 # the same ref (other cases, mode or window) runs alongside. Nothing cancels
 # a run in progress, so another lane's run is never lost.
 concurrency:
-  group: case-run-${{ github.ref }}-${{ inputs.mode }}-${{ inputs.window }}-${{ inputs.cases }}
+  group: case-run-${{ github.ref }}-${{ inputs.mode }}-${{ inputs.window }}-${{ inputs.respect_intervals }}-${{ inputs.cases }}
   cancel-in-progress: false
 
 env:
@@ -102,6 +109,7 @@ jobs:
           WINDOW: ${{ inputs.window }}
           TIMEOUT_SEC: ${{ inputs.timeout_sec }}
           MAX_RSS_GB: ${{ inputs.max_rss_gb }}
+          RESPECT_INTERVALS: ${{ inputs.respect_intervals }}
         run: python scripts/ci/case_run_inputs.py plan --github-output "$GITHUB_OUTPUT"
 
   build:
@@ -210,6 +218,7 @@ jobs:
           WINDOW: ${{ inputs.window }}
           TIMEOUT_SEC: ${{ matrix.timeout_sec }}
           MAX_RSS_GB: ${{ inputs.max_rss_gb }}
+          RESPECT_INTERVALS: ${{ inputs.respect_intervals }}
           SUITE: ${{ matrix.suite }}
           CASE: ${{ matrix.case }}
           CASE_ID: ${{ matrix.id }}
@@ -234,9 +243,15 @@ jobs:
                 > "$LOG" 2>&1 || STATUS=$?
               ;;
             trace)
+              INTERVAL_ARGS=""
+              if [ "${RESPECT_INTERVALS:-true}" != "false" ]; then
+                INTERVAL_ARGS="--respect-intervals"
+              fi
+              # shellcheck disable=SC2086
               flexmesa trace "$SUITE" "$CASE" \
                 --out "$OUT_DIR/trace" \
                 --numerics-mode strict \
+                $INTERVAL_ARGS \
                 --timeout-sec "$TIMEOUT_SEC" \
                 --max-rss-gb "$MAX_RSS_GB" \
                 --case-rss-ceilings \

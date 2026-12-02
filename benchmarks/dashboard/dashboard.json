@@ -5799,6 +5799,19 @@
       "closed_140": "6",
       "total_140": "18",
       "deferred_169": "74"
+    },
+    {
+      "date_utc": "2026-12-02",
+      "commit": "beb30343",
+      "event": "main merge",
+      "engine_ported_pct": "31.1",
+      "all_verified_pct": "1.1",
+      "cases_passing": "96",
+      "rust_cov_pct": "82.8",
+      "python_cov_pct": "88.3",
+      "closed_140": "36",
+      "total_140": "69",
+      "deferred_169": "140"
     }
   ]
 }

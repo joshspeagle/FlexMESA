@@ -13,6 +13,7 @@ import os
 import pathlib
 import re
 import subprocess
+import tomllib
 import urllib.request
 from collections.abc import Sequence
 from typing import Any
@@ -38,11 +39,47 @@ _PHASE_ORDER: tuple[str, ...] = (
 )
 
 
-def _gh_api_json(endpoint: str) -> Any:
-    """Fetch JSON from GitHub REST API via ``GITHUB_TOKEN`` or ``gh api``."""
+_LINK_NEXT_RE = re.compile(r'<([^>]+)>\s*;[^,]*\brel="next"')
+_API_ORIGIN = "https://api.github.com/"
+
+
+def _parse_next_link(link_header: str | None) -> str | None:
+    """Return the relative GitHub API endpoint for ``rel="next"``, if any."""
+    if not link_header:
+        return None
+    for part in re.split(r",\s*(?=<)", link_header.strip()):
+        match = _LINK_NEXT_RE.search(part)
+        if match is None:
+            continue
+        url = match.group(1).strip()
+        if url.startswith(_API_ORIGIN):
+            return url[len(_API_ORIGIN) :]
+        return url.lstrip("/")
+    return None
+
+
+def _split_gh_headers_and_body(raw: str) -> tuple[str | None, str]:
+    """Extract the final HTTP ``Link`` header and body from ``gh -i``."""
+    text = raw.replace("\r\n", "\n")
+    link_header: str | None = None
+    while "\n\n" in text:
+        head, _, rest = text.partition("\n\n")
+        if not head.lstrip().startswith("HTTP/"):
+            break
+        for line in head.splitlines():
+            if line.lower().startswith("link:"):
+                link_header = line.split(":", 1)[1].strip()
+        text = rest
+        if not rest.lstrip().startswith("HTTP/"):
+            break
+    return link_header, text
+
+
+def _gh_api_json_with_next(endpoint: str) -> tuple[Any, str | None]:
+    """Fetch JSON and ``rel="next"`` cursor via ``GITHUB_TOKEN`` or ``gh``."""
     token = os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN")
     if token:
-        url = f"https://api.github.com/{endpoint.lstrip('/')}"
+        url = f"{_API_ORIGIN}{endpoint.lstrip('/')}"
         req = urllib.request.Request(
             url,
             headers={
@@ -53,14 +90,78 @@ def _gh_api_json(endpoint: str) -> Any:
             },
         )
         with urllib.request.urlopen(req, timeout=30) as resp:
-            return json.loads(resp.read().decode("utf-8"))
+            payload = json.loads(resp.read().decode("utf-8"))
+            next_ep = _parse_next_link(resp.headers.get("Link"))
+            return payload, next_ep
     proc = subprocess.run(
-        ["gh", "api", endpoint],
+        ["gh", "api", "-i", endpoint],
         check=True,
         capture_output=True,
         text=True,
     )
-    return json.loads(proc.stdout)
+    link_header, body = _split_gh_headers_and_body(proc.stdout)
+    return json.loads(body), _parse_next_link(link_header)
+
+
+def _gh_api_json(endpoint: str) -> Any:
+    """Fetch JSON from GitHub REST API via ``GITHUB_TOKEN`` or ``gh api``."""
+    payload, _ = _gh_api_json_with_next(endpoint)
+    return payload
+
+
+_DEFAULT_GH_API_JSON = _gh_api_json
+
+
+def _gh_api_paged(
+    endpoint_prefix: str, *, per_page: int = 100
+) -> list[dict[str, Any]]:
+    """Fetch all pages of a GitHub list endpoint via ``Link`` pagination.
+
+    When tests monkeypatch ``_gh_api_json``, preserves page-number iteration
+    against the mock callable so existing offline unit fakes need no headers.
+    """
+    sep = "&" if "?" in endpoint_prefix else "?"
+    out: list[dict[str, Any]] = []
+    if _gh_api_json is not _DEFAULT_GH_API_JSON:
+        page = 1
+        while True:
+            batch = _gh_api_json(
+                f"{endpoint_prefix}{sep}per_page={per_page}&page={page}"
+            )
+            if not isinstance(batch, list) or not batch:
+                break
+            out.extend(batch)
+            if len(batch) < per_page:
+                break
+            page += 1
+        return out
+
+    next_endpoint: str | None = (
+        f"{endpoint_prefix}{sep}per_page={per_page}&page=1"
+    )
+    seen: set[str] = set()
+    while next_endpoint is not None:
+        if next_endpoint in seen:
+            raise RuntimeError(
+                f"GitHub pagination loop detected at {next_endpoint}"
+            )
+        seen.add(next_endpoint)
+        batch, following = _gh_api_json_with_next(next_endpoint)
+        if not isinstance(batch, list):
+            raise RuntimeError(
+                f"Expected list page from {next_endpoint}, "
+                f"got {type(batch).__name__}"
+            )
+        if not batch:
+            if following is not None:
+                raise RuntimeError(
+                    f"Empty page returned from {next_endpoint} "
+                    "while rel='next' link remained"
+                )
+            break
+        out.extend(batch)
+        next_endpoint = following
+    return out
 
 
 def _parse_140_phases(
@@ -176,19 +277,38 @@ def _parse_169_backlog(
 
 def _sub_issues(repo: str, parent: int) -> list[dict[str, Any]]:
     """List the sub-issues of ``parent`` (GitHub's sub-issues API, paged)."""
-    out: list[dict[str, Any]] = []
-    page = 1
-    while True:
-        batch = _gh_api_json(
-            f"repos/{repo}/issues/{parent}/sub_issues?per_page=100&page={page}"
+    return _gh_api_paged(f"repos/{repo}/issues/{parent}/sub_issues")
+
+
+def _verify_snapshot_covers_known_gaps(
+    snapshot_path: pathlib.Path, issues_by_num: dict[int, dict[str, Any]]
+) -> None:
+    """Fail loudly if any issue cited in ``known_gaps.toml`` is absent."""
+    if (
+        snapshot_path.parent.name != "dashboard"
+        or snapshot_path.parent.parent.name != "benchmarks"
+    ):
+        return
+    toml_path = (
+        snapshot_path.parent.parent / "history_harness" / "known_gaps.toml"
+    )
+    if not toml_path.is_file():
+        return
+    raw = tomllib.loads(toml_path.read_text(encoding="utf-8"))
+    referenced: set[int] = set()
+    for section in ("gaps", "test_gaps"):
+        for item in raw.get(section, []):
+            if not isinstance(item, dict):
+                continue
+            match = re.search(r"#([1-9][0-9]*)\b", str(item.get("issue", "")))
+            if match is not None:
+                referenced.add(int(match.group(1)))
+    missing = sorted(num for num in referenced if num not in issues_by_num)
+    if missing:
+        raise RuntimeError(
+            "GitHub snapshot missing issue(s) referenced by "
+            f"{toml_path.name}: {missing}"
         )
-        if not isinstance(batch, list) or not batch:
-            break
-        out.extend(batch)
-        if len(batch) < 100:
-            break
-        page += 1
-    return out
 
 
 def sync_github_snapshot(
@@ -201,19 +321,7 @@ def sync_github_snapshot(
     """
     issue_140 = _gh_api_json(f"repos/{repo}/issues/140")
     deferred_trackers = _sub_issues(repo, DEFERRED_SUPER_TRACKER)
-
-    all_items: list[dict[str, Any]] = []
-    page = 1
-    while True:
-        batch = _gh_api_json(
-            f"repos/{repo}/issues?state=all&per_page=100&page={page}"
-        )
-        if not isinstance(batch, list) or not batch:
-            break
-        all_items.extend(batch)
-        if len(batch) < 100:
-            break
-        page += 1
+    all_items = _gh_api_paged(f"repos/{repo}/issues?state=all")
 
     issues_by_num: dict[int, dict[str, Any]] = {}
     open_prs: list[dict[str, Any]] = []
@@ -230,6 +338,8 @@ def sync_github_snapshot(
                 )
         else:
             issues_by_num[num] = item
+
+    _verify_snapshot_covers_known_gaps(snapshot_path, issues_by_num)
 
     payload = {
         "repo": repo,

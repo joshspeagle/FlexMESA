@@ -579,21 +579,13 @@ def load_issue_states(
 
     if fetch_github_api:
         del extra_issue_numbers
-        page = 1
-        while True:
-            batch = _dashboard_github._gh_api_json(
-                f"repos/{repo_slug}/issues?state=all&per_page=100&page={page}"
-            )
-            if not isinstance(batch, list) or not batch:
-                break
-            for item in batch:
-                if "pull_request" not in item:
-                    states[int(item["number"])] = str(
-                        item.get("state", "unknown")
-                    ).lower()
-            if len(batch) < 100:
-                break
-            page += 1
+        for item in _dashboard_github._gh_api_paged(
+            f"repos/{repo_slug}/issues?state=all"
+        ):
+            if "pull_request" not in item:
+                states[int(item["number"])] = str(
+                    item.get("state", "unknown")
+                ).lower()
     return states
 
 

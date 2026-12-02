@@ -1043,6 +1043,9 @@ pub struct ConvAndMixSummary {
     pub mx_r: [f64; 4],
 }
 
+/// `max_num_mixing_regions` (`star_data/public/star_data_def.inc:359`).
+const MAX_NUM_MIXING_REGIONS: usize = 100;
+
 /// Evaluates [`ConvAndMixSummary`] matching `mix_info.f90:472-529` and
 /// `report.f90:456-501, 595-730, 1389-1417`.
 ///
@@ -1126,7 +1129,9 @@ pub fn eval_conv_and_mx_summary(model: &StarModel) -> ConvAndMixSummary {
         if prev_type != MixingType::NoMixing {
             let bot = if k + 1 == nz { k } else { k - 1 };
             regions.push((prev_type, cur_top, bot));
-            if regions.len() == 1000 {
+            // `if (n == max_num_mixing_regions) exit` (`report.f90:1412`):
+            // regions past the hundredth from the surface are never seen.
+            if regions.len() == MAX_NUM_MIXING_REGIONS {
                 break;
             }
         }
@@ -2447,4 +2452,39 @@ mod tests {
         let got_h1 = center_avg_x_by_name(&model, "h1").expect("h1");
         assert_eq!(got_h1.to_bits(), expected_h1.to_bits());
     }
+    #[test]
+    fn test_mixing_regions_stop_at_max_num_mixing_regions() {
+        // `get_mixing_regions` exits at `n == max_num_mixing_regions` (100,
+        // `star_data_def.inc:359`; `report.f90:1412`): a region beyond the
+        // hundredth from the surface is never ranked, however large.
+        let n_small = 100;
+        let nz = 2 * n_small + 51;
+        let mut dq = vec![1.0e-6; 2 * n_small];
+        dq.extend(vec![0.99 / 51.0; 51]);
+        let mut model = make_center_test_model(dq.clone(), 1.0e-8);
+        let mut types = Vec::with_capacity(nz);
+        for _ in 0..n_small {
+            types.push(MixingType::ConvectiveMixing);
+            types.push(MixingType::NoMixing);
+        }
+        types.extend(vec![MixingType::ConvectiveMixing; 51]);
+        model.mixing_type = types;
+        let mut q = Vec::with_capacity(nz);
+        let mut acc = 1.0;
+        for &d in &dq {
+            q.push(acc);
+            acc -= d;
+        }
+        model.q = q;
+        model.xmstar = M_SUN;
+        model.mstar = M_SUN;
+        model.m = model.q.iter().map(|x| x * M_SUN).collect();
+        let summary = eval_conv_and_mx_summary(&model);
+        let (top, bot) = summary.largest_conv_top_bot.expect("a region");
+        assert!(
+            bot < 2 * n_small,
+            "the deep region past the 100th was ranked: ({top}, {bot})"
+        );
+    }
+
 }

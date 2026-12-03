@@ -1230,22 +1230,14 @@ fn set_star_energy_and_start_arrays(
             .collect();
         d.set_item("rho_start", PyArray1::from_vec(py, rho_start))?;
     }
-    if model.ln_t.len() >= nz && model.ln_t_start.len() >= nz {
-        let dxh_lnt: Vec<f64> = model.ln_t[..nz]
-            .iter()
-            .zip(&model.ln_t_start[..nz])
-            .map(|(a, b)| a - b)
-            .collect();
-        d.set_item("dxh_lnt", PyArray1::from_vec(py, dxh_lnt))?;
-    }
-    if model.lnd.len() >= nz && model.lnd_start.len() >= nz {
-        let dxh_lnd: Vec<f64> = model.lnd[..nz]
-            .iter()
-            .zip(&model.lnd_start[..nz])
-            .map(|(a, b)| a - b)
-            .collect();
-        d.set_item("dxh_lnd", PyArray1::from_vec(py, dxh_lnd))?;
-    }
+    // Upstream reads `s% dxh_lnT(k) = s% solver_dx(i_lnT, k)` and
+    // `s% dxh_lnd(k) = s% solver_dx(i_lnd, k)`
+    // (`star/private/solver_support.f90:1142, 1328`, zeroed in `unpack_xh`
+    // at `star/private/hydro_vars.f90:301, 307`); reconstructing
+    // `ln_t - ln_t_start` / `lnd - lnd_start` drops the low bits of
+    // `solver_dx` (`crates/flexmesa-star/src/solver_support.rs:375, 506`).
+    set_star_f64_prefix(py, d, nz, "dxh_lnt", &model.aux.dxh_lnt)?;
+    set_star_f64_prefix(py, d, nz, "dxh_lnd", &model.aux.dxh_lnd)?;
     if model.eos_res.len() >= nz {
         let de_drho: Vec<f64> = model.eos_res[..nz]
             .iter()

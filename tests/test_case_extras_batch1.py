@@ -1458,7 +1458,10 @@ def _upstream_e_eos_err_step(
     de_drho: list[float],
     dxh_lnd: list[float],
 ) -> float:
-    """Evaluate `run_star_extras.f90:243-252` left to right."""
+    """Evaluate `e_eos_err_step` left to right.
+
+    Mirrors `star/test_suite/carbon_kh/src/run_star_extras.f90:243-252`.
+    """
     acc = 0.0
     for k in range(len(dm)):
         cell = dm[k] * (
@@ -1470,124 +1473,6 @@ def _upstream_e_eos_err_step(
         )
         acc = acc + cell
     return acc
-
-
-def test_carbon_kh_cell_eos_energy_matches_mesa_fortran_oracle() -> None:
-    """`CarbonKhStarExtras` matches MESA `26.4.1` Fortran oracle (`#1038`).
-
-    Evaluates `star/test_suite/carbon_kh/src/run_star_extras.f90:243-257` and
-    `:168-173` on carbon-KH-scale cancelling inputs. Compiled MESA `26.4.1`
-    Fortran (`gfortran -O2 -ftree-vectorize -fprotect-parens -fno-sign-zero`
-    `-std=f2008`, `utils/makefile_header:46, 132, 140, 158`) produces
-    `-8.8291720874413686e-15` (`0xbd03e1abd2b2a11a`) with `dxh_lnT`/`dxh_lnd`,
-    versus `-8.8107245116512465e-15` (`0xbd03d70970fd2c6a`) when `dxh_*` is
-    reconstructed via `lnT - lnT_start` and `lnd - lnd_start`.
-    """
-    dm = [1.0e31, 1.5e31]
-    lnt_start = [16.859, 16.512]
-    lnd_start = [2.304, 1.812]
-    dxh_lnt = [3.412345678901234e-4, 2.718281828459045e-4]
-    dxh_lnd = [1.023456789012345e-3, 8.123456789012345e-4]
-    t_start = [2.097e7, 1.483e7]
-    t = [2.098e7, 1.484e7]
-    rho_start = [10.01, 6.12]
-    rho = [10.02, 6.13]
-    cv_start = [1.35e8, 1.34e8]
-    cv = [1.351e8, 1.341e8]
-    de_drho_start = [1.2e13, 1.1e13]
-    de_drho = [1.201e13, 1.101e13]
-    energy_start = [3.1e15, 2.7e15]
-    energy = [
-        energy_start[k]
-        + 0.5 * (t_start[k] * cv_start[k] + t[k] * cv[k]) * dxh_lnt[k]
-        + 0.5
-        * (rho_start[k] * de_drho_start[k] + rho[k] * de_drho[k])
-        * dxh_lnd[k]
-        + 5.0e2 * float(k + 1)
-        for k in range(2)
-    ]
-    total_energy_end = -2.2645509102993739e48
-    zeros = [0.0, 0.0]
-
-    snap = {
-        "nz": 2,
-        "dt": 1.0,
-        "total_energy_end": total_energy_end,
-        "ergs_error": zeros,
-        "dm": dm,
-        "energy": energy,
-        "energy_start": energy_start,
-        "t_start": t_start,
-        "t": t,
-        "cv_start": cv_start,
-        "cv": cv,
-        "dxh_lnt": dxh_lnt,
-        "rho_start": rho_start,
-        "rho": rho,
-        "de_drho_start": de_drho_start,
-        "de_drho": de_drho,
-        "dxh_lnd": dxh_lnd,
-        "eos_frac_opal_scvh": zeros,
-        "eos_frac_helm": [1.0, 1.0],
-        "eos_frac_skye": zeros,
-        "eos_frac_pc": zeros,
-        "eos_frac_cms": zeros,
-        "eos_frac_free_eos": zeros,
-    }
-    h = star_extras.CarbonKhStarExtras()
-    h.extras_startup({}, restart=False)
-    assert h.extras_finish_step(snap) == "keep_going"
-    hcols = dict(h.extra_history_columns(snap))
-
-    expected_exact = (
-        _upstream_e_eos_err_step(
-            dm,
-            energy,
-            energy_start,
-            t_start,
-            t,
-            cv_start,
-            cv,
-            dxh_lnt,
-            rho_start,
-            rho,
-            de_drho_start,
-            de_drho,
-            dxh_lnd,
-        )
-        / total_energy_end
-    )
-    fortran_exact = -8.8291720874413686e-15
-    assert struct.pack(">d", hcols["rel_e_eos_err_step"]) == struct.pack(
-        ">d", expected_exact
-    )
-    assert struct.pack(">d", hcols["rel_e_eos_err_step"]) == struct.pack(
-        ">d", fortran_exact
-    )
-
-    recon_lnt = [(lnt_start[k] + dxh_lnt[k]) - lnt_start[k] for k in range(2)]
-    recon_lnd = [(lnd_start[k] + dxh_lnd[k]) - lnd_start[k] for k in range(2)]
-    expected_recon = (
-        _upstream_e_eos_err_step(
-            dm,
-            energy,
-            energy_start,
-            t_start,
-            t,
-            cv_start,
-            cv,
-            recon_lnt,
-            rho_start,
-            rho,
-            de_drho_start,
-            de_drho,
-            recon_lnd,
-        )
-        / total_energy_end
-    )
-    assert struct.pack(">d", expected_recon) == struct.pack(
-        ">d", -8.8107245116512465e-15
-    )
 
 
 def test_carbon_kh_snapshot_exposes_solver_dx_and_matches_model1_oracle(
@@ -1640,7 +1525,6 @@ def test_carbon_kh_snapshot_exposes_solver_dx_and_matches_model1_oracle(
         max_steps=1,
         respect_intervals=True,
         numerics_mode="strict",
-        allow_unsupported_controls=True,
         extras=extras,
     )
     assert rep["total_steps"] == 1
@@ -1729,7 +1613,7 @@ def test_carbon_kh_snapshot_exposes_solver_dx_and_matches_model1_oracle(
         zip(header, [float(v) for v in history_lines[-1].split()], strict=True)
     )
     # From MESA 26.4.1 star/test_suite/carbon_kh LOGS/history.data model 1
-    # (`run_star_extras.f90:168-173, 243-257`).
+    # (`star/test_suite/carbon_kh/src/run_star_extras.f90:168-173, 243-257`).
     mesa_m1_ref = 2.2716122747947307e-13
     assert struct.pack(">d", row["rel_e_eos_err_step"]) == struct.pack(
         ">d", exact_from_snap

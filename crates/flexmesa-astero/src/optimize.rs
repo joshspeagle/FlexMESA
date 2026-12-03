@@ -5,8 +5,8 @@
 //! (`astero/private/astero_run_support.f90:366-982`).
 
 use flexmesa_num::{
-    bobyqa, newuoa_with_workspace, nm_simplex, r8_uniform_01, NumError,
-    SimplexConfig,
+    bobyqa, newuoa_with_workspace, nm_simplex_with_op, r8_uniform_01, NumError,
+    SimplexConfig, SimplexOp,
 };
 use flexmesa_star::StarError;
 
@@ -189,12 +189,61 @@ pub(crate) fn try_simplex_minimize_with_config<F>(
 where
     F: FnMut(&[f64]) -> Result<f64, StarError>,
 {
+    try_simplex_minimize_with_config_and_op(
+        x_first,
+        x_lower,
+        x_upper,
+        max_iters,
+        max_evals,
+        x_atol,
+        x_rtol,
+        chi2_tol,
+        centroid_weight_power,
+        enforce_bounds,
+        adaptive_random_search,
+        seed,
+        alpha,
+        beta,
+        gamma,
+        delta,
+        initial_simplex,
+        |x, _| eval_fn(x),
+    )
+}
+
+/// Full Nelder-Mead minimization forwarding the upstream `SimplexOp`
+/// operation code (`num/public/num_def.f90:38-44`, `mod_simplex.f90:221-378`)
+/// and supporting warm-starts (`astero_run_support.f90:710-980`).
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn try_simplex_minimize_with_config_and_op<F>(
+    x_first: &[f64],
+    x_lower: &[f64],
+    x_upper: &[f64],
+    max_iters: usize,
+    max_evals: usize,
+    x_atol: f64,
+    x_rtol: f64,
+    chi2_tol: f64,
+    centroid_weight_power: f64,
+    enforce_bounds: bool,
+    adaptive_random_search: bool,
+    seed: i32,
+    alpha: f64,
+    beta: f64,
+    gamma: f64,
+    delta: f64,
+    initial_simplex: Option<(Vec<Vec<f64>>, Vec<f64>)>,
+    mut eval_fn: F,
+) -> Result<(Vec<f64>, f64, usize), StarError>
+where
+    F: FnMut(&[f64], SimplexOp) -> Result<f64, StarError>,
+{
     let n = x_first.len().min(x_lower.len()).min(x_upper.len());
     if n == 0 || max_evals == 0 {
         return Ok((Vec::new(), 0.0, 0));
     }
     if let Some((simplex_in, f_in)) = initial_simplex {
-        return run_simplex_from_initial(
+        return run_simplex_from_initial_with_op(
             n,
             &x_lower[..n],
             &x_upper[..n],
@@ -244,8 +293,13 @@ where
     let mut best_f = f64::INFINITY;
     let mut evals = 0usize;
     let mut cb_err: Option<StarError> = None;
-    let res =
-        nm_simplex(n, &x_lower[..n], &x_upper[..n], &x_init, &cfg, |x_try| {
+    let res = nm_simplex_with_op(
+        n,
+        &x_lower[..n],
+        &x_upper[..n],
+        &x_init,
+        &cfg,
+        |x_try, op| {
             let x_eval: Vec<f64> = if enforce_bounds {
                 (0..n)
                     .map(|i| x_try[i].clamp(x_lower[i], x_upper[i]))
@@ -253,7 +307,7 @@ where
             } else {
                 x_try[..n].to_vec()
             };
-            let f = match eval_fn(&x_eval) {
+            let f = match eval_fn(&x_eval, op) {
                 Ok(v) => v,
                 Err(e) => {
                     cb_err = Some(e);
@@ -268,7 +322,8 @@ where
                 best_x = x_eval;
             }
             Ok(f)
-        });
+        },
+    );
     if let Some(err) = cb_err {
         return Err(err);
     }
@@ -290,7 +345,7 @@ where
 }
 
 #[allow(clippy::too_many_arguments)]
-fn run_simplex_from_initial<F>(
+fn run_simplex_from_initial_with_op<F>(
     n: usize,
     x_lower: &[f64],
     x_upper: &[f64],
@@ -312,7 +367,7 @@ fn run_simplex_from_initial<F>(
     mut eval_fn: F,
 ) -> Result<(Vec<f64>, f64, usize), StarError>
 where
-    F: FnMut(&[f64]) -> Result<f64, StarError>,
+    F: FnMut(&[f64], SimplexOp) -> Result<f64, StarError>,
 {
     if simplex.len() != n + 1 || f.len() != n + 1 {
         return Err(StarError::InvalidInput(format!(
@@ -333,30 +388,32 @@ where
     let mut best_x = simplex[l_best][..n].to_vec();
     let mut best_f = f[l_best];
 
-    let mut eval_pt =
-        |pt: &[f64], evals: &mut usize| -> Result<f64, StarError> {
-            let clamped: Vec<f64>;
-            let probe = if enforce_bounds {
-                for j in 0..n {
-                    if pt[j] < x_lower[j] || pt[j] > x_upper[j] {
-                        return Ok(1.0e99);
-                    }
+    let mut eval_pt = |pt: &[f64],
+                       op: SimplexOp,
+                       evals: &mut usize|
+     -> Result<f64, StarError> {
+        let clamped: Vec<f64>;
+        let probe = if enforce_bounds {
+            for j in 0..n {
+                if pt[j] < x_lower[j] || pt[j] > x_upper[j] {
+                    return Ok(1.0e99);
                 }
-                clamped = (0..n)
-                    .map(|i| pt[i].clamp(x_lower[i], x_upper[i]))
-                    .collect();
-                clamped.as_slice()
-            } else {
-                &pt[..n]
-            };
-            *evals += 1;
-            let val = eval_fn(probe)?;
-            if val < best_f {
-                best_f = val;
-                best_x = probe.to_vec();
             }
-            Ok(val)
+            clamped = (0..n)
+                .map(|i| pt[i].clamp(x_lower[i], x_upper[i]))
+                .collect();
+            clamped.as_slice()
+        } else {
+            &pt[..n]
         };
+        *evals += 1;
+        let val = eval_fn(probe, op)?;
+        if val < best_f {
+            best_f = val;
+            best_x = probe.to_vec();
+        }
+        Ok(val)
+    };
 
     loop {
         num_iters += 1;
@@ -433,7 +490,8 @@ where
         let x_reflect: Vec<f64> = (0..n)
             .map(|i| c[i] + alpha * (c[i] - simplex[h][i]))
             .collect();
-        let f_reflect = eval_pt(&x_reflect, &mut num_evals)?;
+        let f_reflect =
+            eval_pt(&x_reflect, SimplexOp::Reflect, &mut num_evals)?;
         if f_reflect < f[s] {
             simplex[h].clone_from(&x_reflect);
             f[h] = f_reflect;
@@ -441,14 +499,16 @@ where
                 let x_expand: Vec<f64> = (0..n)
                     .map(|i| c[i] + beta * (x_reflect[i] - c[i]))
                     .collect();
-                let f_expand = eval_pt(&x_expand, &mut num_evals)?;
+                let f_expand =
+                    eval_pt(&x_expand, SimplexOp::Expand, &mut num_evals)?;
                 if f_expand < f[l] {
                     simplex[h] = x_expand;
                     f[h] = f_expand;
                 }
             }
         } else {
-            let x_contract: Vec<f64> = if f_reflect < f[h] {
+            let outside = f_reflect < f[h];
+            let x_contract: Vec<f64> = if outside {
                 (0..n)
                     .map(|i| c[i] + gamma * (x_reflect[i] - c[i]))
                     .collect()
@@ -457,7 +517,12 @@ where
                     .map(|i| c[i] + gamma * (simplex[h][i] - c[i]))
                     .collect()
             };
-            let f_contract = eval_pt(&x_contract, &mut num_evals)?;
+            let con_op = if outside {
+                SimplexOp::Outside
+            } else {
+                SimplexOp::Inside
+            };
+            let f_contract = eval_pt(&x_contract, con_op, &mut num_evals)?;
             if f_contract < f[h].min(f_reflect) {
                 simplex[h] = x_contract;
                 f[h] = f_contract;
@@ -470,8 +535,8 @@ where
                     })?;
                     x_ars[i] = x_lower[i] + u * (x_upper[i] - x_lower[i]);
                 }
-                let f_ars = eval_pt(&x_ars, &mut num_evals)?;
-                if f_ars < f[h] {
+                let f_ars = eval_pt(&x_ars, SimplexOp::Random, &mut num_evals)?;
+                if f_ars <= f[h] {
                     simplex[h] = x_ars;
                     f[h] = f_ars;
                 }
@@ -484,7 +549,11 @@ where
                         simplex[j][i] = simplex[l][i]
                             + delta * (simplex[j][i] - simplex[l][i]);
                     }
-                    f[j] = eval_pt(&simplex[j], &mut num_evals)?;
+                    f[j] = eval_pt(
+                        &simplex[j],
+                        SimplexOp::Shrink,
+                        &mut num_evals,
+                    )?;
                 }
             }
         }

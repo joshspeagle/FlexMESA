@@ -137,7 +137,61 @@ impl Default for SimplexConfig {
     }
 }
 
-/// Result returned by [`nm_simplex`].
+/// Operation code passed to Nelder-Mead simplex callbacks
+/// (`num/public/num_def.f90:38-44`, `num/public/num_simplex.dek:75-146`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[repr(u8)]
+pub enum SimplexOp {
+    /// Initial vertex evaluation (`simplex_initial = 1`, `"initial"`).
+    Initial = 1,
+    /// Reflection step (`simplex_reflect = 2`, `"reflect"`).
+    Reflect = 2,
+    /// Expansion step (`simplex_expand = 3`, `"expand"`).
+    Expand = 3,
+    /// Inside contraction step (`simplex_inside = 4`, `"inside"`).
+    Inside = 4,
+    /// Outside contraction step (`simplex_outside = 5`, `"outside"`).
+    Outside = 5,
+    /// Adaptive random search step (`simplex_random = 6`, `"random"`).
+    Random = 6,
+    /// Full simplex shrink step (`simplex_shrink = 7`, `"shrink"`).
+    Shrink = 7,
+}
+
+impl SimplexOp {
+    /// Canonical upstream MESA string label (`simplex_info_str`,
+    /// `num/public/num_simplex.dek:113-146`).
+    #[must_use]
+    pub const fn info_str(self) -> &'static str {
+        match self {
+            Self::Initial => "initial",
+            Self::Reflect => "reflect",
+            Self::Expand => "expand",
+            Self::Inside => "inside",
+            Self::Outside => "outside",
+            Self::Random => "random",
+            Self::Shrink => "shrink",
+        }
+    }
+
+    /// Parses a MESA `simplex_op_code` label case-insensitively
+    /// (`num/public/num_simplex.dek:75-110`).
+    #[must_use]
+    pub fn from_info_str(s: &str) -> Option<Self> {
+        match s.trim().to_ascii_lowercase().as_str() {
+            "initial" => Some(Self::Initial),
+            "reflect" => Some(Self::Reflect),
+            "expand" => Some(Self::Expand),
+            "inside" => Some(Self::Inside),
+            "outside" => Some(Self::Outside),
+            "random" => Some(Self::Random),
+            "shrink" => Some(Self::Shrink),
+            _ => None,
+        }
+    }
+}
+
+/// Result returned by [`nm_simplex`] and [`nm_simplex_with_op`].
 #[derive(Debug, Clone)]
 pub struct SimplexResult {
     /// Best parameter vector $x_{\min}$ of length $n$.
@@ -172,6 +226,27 @@ pub fn nm_simplex<F>(
 where
     F: FnMut(&[f64]) -> Result<f64, NumError>,
 {
+    nm_simplex_with_op(n, x_lower, x_upper, x_first, config, |x, _| fcn(x))
+}
+
+/// Same as [`nm_simplex`], passing the upstream operation code ([`SimplexOp`],
+/// `num/private/mod_simplex.f90:221,239,290,302,313,319,324,366,378`) to `fcn`.
+///
+/// # Errors
+///
+/// Returns [`NumError::InvalidParameter`] if slice lengths do not match `n`, or
+/// propagates errors from `fcn`.
+pub fn nm_simplex_with_op<F>(
+    n: usize,
+    x_lower: &[f64],
+    x_upper: &[f64],
+    x_first: &[f64],
+    config: &SimplexConfig,
+    mut fcn: F,
+) -> Result<SimplexResult, NumError>
+where
+    F: FnMut(&[f64], SimplexOp) -> Result<f64, NumError>,
+{
     if n == 0 || x_lower.len() != n || x_upper.len() != n || x_first.len() != n
     {
         return Err(NumError::InvalidParameter(
@@ -180,18 +255,21 @@ where
     }
 
     let mut num_evals = 0usize;
-    let eval_point =
-        |pt: &[f64], evals: &mut usize, f: &mut F| -> Result<f64, NumError> {
-            if config.enforce_bounds {
-                for j in 0..n {
-                    if pt[j] < x_lower[j] || pt[j] > x_upper[j] {
-                        return Ok(1e99);
-                    }
+    let eval_point = |pt: &[f64],
+                      op: SimplexOp,
+                      evals: &mut usize,
+                      f: &mut F|
+     -> Result<f64, NumError> {
+        if config.enforce_bounds {
+            for j in 0..n {
+                if pt[j] < x_lower[j] || pt[j] > x_upper[j] {
+                    return Ok(1e99);
                 }
             }
-            *evals += 1;
-            f(pt)
-        };
+        }
+        *evals += 1;
+        f(pt, op)
+    };
 
     // Initialize n + 1 simplex vertices matching mod_simplex.f90:
     // vertex n (1-based n+1) is x_first; vertices 0..n perturb axis j by
@@ -199,7 +277,8 @@ where
     let n_verts = n + 1;
     let mut simplex: Vec<Vec<f64>> = vec![x_first.to_vec(); n_verts];
     let mut f_vals = vec![0.0_f64; n_verts];
-    f_vals[n] = eval_point(&simplex[n], &mut num_evals, &mut fcn)?;
+    f_vals[n] =
+        eval_point(&simplex[n], SimplexOp::Initial, &mut num_evals, &mut fcn)?;
 
     for j in 0..n {
         let span = x_upper[j] - x_lower[j];
@@ -213,7 +292,12 @@ where
             let step = 0.05 * x_first[j].abs().max(1.0);
             simplex[j][j] += step;
         }
-        f_vals[j] = eval_point(&simplex[j], &mut num_evals, &mut fcn)?;
+        f_vals[j] = eval_point(
+            &simplex[j],
+            SimplexOp::Initial,
+            &mut num_evals,
+            &mut fcn,
+        )?;
     }
 
     let mut num_iters = 0usize;
@@ -303,7 +387,8 @@ where
             x_ref[i] =
                 centroid[i] + config.alpha * (centroid[i] - simplex[h][i]);
         }
-        let f_ref = eval_point(&x_ref, &mut num_evals, &mut fcn)?;
+        let f_ref =
+            eval_point(&x_ref, SimplexOp::Reflect, &mut num_evals, &mut fcn)?;
 
         if f_ref < f_vals[s] {
             simplex[h].copy_from_slice(&x_ref);
@@ -313,7 +398,12 @@ where
                     x_exp[i] =
                         centroid[i] + config.beta * (x_ref[i] - centroid[i]);
                 }
-                let f_exp = eval_point(&x_exp, &mut num_evals, &mut fcn)?;
+                let f_exp = eval_point(
+                    &x_exp,
+                    SimplexOp::Expand,
+                    &mut num_evals,
+                    &mut fcn,
+                )?;
                 // Accept expand whenever f_exp < f(l) (mod_simplex.f90:167)
                 if f_exp < f_vals[l] {
                     simplex[h].copy_from_slice(&x_exp);
@@ -329,7 +419,12 @@ where
                     centroid[i] + config.gamma * (simplex[h][i] - centroid[i])
                 };
             }
-            let f_con = eval_point(&x_con, &mut num_evals, &mut fcn)?;
+            let con_op = if outside {
+                SimplexOp::Outside
+            } else {
+                SimplexOp::Inside
+            };
+            let f_con = eval_point(&x_con, con_op, &mut num_evals, &mut fcn)?;
             if f_con < f_vals[h].min(f_ref) {
                 simplex[h].copy_from_slice(&x_con);
                 f_vals[h] = f_con;
@@ -342,7 +437,12 @@ where
                         let u = r8_uniform_01(&mut seed)?;
                         x_ars[i] = x_lower[i] + u * (x_upper[i] - x_lower[i]);
                     }
-                    let f_ars = eval_point(&x_ars, &mut num_evals, &mut fcn)?;
+                    let f_ars = eval_point(
+                        &x_ars,
+                        SimplexOp::Random,
+                        &mut num_evals,
+                        &mut fcn,
+                    )?;
                     if f_ars <= f_vals[h] {
                         simplex[h].copy_from_slice(&x_ars);
                         f_vals[h] = f_ars;
@@ -360,8 +460,12 @@ where
                         simplex[j][i] =
                             best[i] + config.delta * (simplex[j][i] - best[i]);
                     }
-                    f_vals[j] =
-                        eval_point(&simplex[j], &mut num_evals, &mut fcn)?;
+                    f_vals[j] = eval_point(
+                        &simplex[j],
+                        SimplexOp::Shrink,
+                        &mut num_evals,
+                        &mut fcn,
+                    )?;
                 }
             }
         }
@@ -417,5 +521,99 @@ mod tests {
             matches!(res, Err(NumError::InvalidParameter(m)) if m.contains("SEED = 0")),
             "{res:?}"
         );
+    }
+
+    #[test]
+    fn nm_simplex_with_op_emits_upstream_operation_codes() {
+        // Check `SimplexOp::info_str` / `from_info_str` parity against
+        // `num/public/num_def.f90:38-44` and `num/public/num_simplex.dek:75-146`.
+        let pairs = [
+            (SimplexOp::Initial, "initial"),
+            (SimplexOp::Reflect, "reflect"),
+            (SimplexOp::Expand, "expand"),
+            (SimplexOp::Inside, "inside"),
+            (SimplexOp::Outside, "outside"),
+            (SimplexOp::Random, "random"),
+            (SimplexOp::Shrink, "shrink"),
+        ];
+        for (op, label) in pairs {
+            assert_eq!(op.info_str(), label);
+            assert_eq!(SimplexOp::from_info_str(label), Some(op));
+        }
+
+        // Exact 1D closed-form single-iteration Nelder-Mead step oracles matching
+        // `num/private/mod_simplex.f90:221,239,290,302,313,319,324,366,378`.
+        // Initial simplex: x_first = [1.0], span = 4.0 -> v[1] = 1.0, v[0] = 2.0.
+        let run_1d = |fvals: Vec<(f64, f64)>,
+                      ars: bool|
+         -> Vec<(f64, SimplexOp)> {
+            let mut trace = Vec::new();
+            let cfg = SimplexConfig {
+                max_iters: 1,
+                max_evals: 10,
+                x_tol: 1.0e-12,
+                adaptive_random_search: ars,
+                seed: 107_461_921,
+                ..SimplexConfig::default()
+            };
+            let _ =
+                nm_simplex_with_op(1, &[0.0], &[4.0], &[1.0], &cfg, |x, op| {
+                    trace.push((x[0], op));
+                    let val = fvals
+                        .iter()
+                        .find(|(pt, _)| (pt - x[0]).abs() < 1.0e-12)
+                        .map_or(100.0, |&(_, v)| v);
+                    Ok(val)
+                })
+                .expect("1D oracle completes");
+            trace
+        };
+
+        // Branch 1: Reflect -> Expand (c=1, x_ref=0 with f_ref < f[l]=1 -> x_exp=-1).
+        let trace_exp = run_1d(vec![(1.0, 1.0), (2.0, 4.0), (0.0, 0.5)], false);
+        assert_eq!(
+            trace_exp,
+            vec![
+                (1.0, SimplexOp::Initial),
+                (2.0, SimplexOp::Initial),
+                (0.0, SimplexOp::Reflect),
+                (-1.0, SimplexOp::Expand),
+            ]
+        );
+
+        // Branch 2: Outside contraction -> Shrink (f[s]=1 <= f_ref=2.5 < f[h]=4 -> x_con=0.5, f_con=5.0 -> x_shrink=1.5).
+        let trace_out_shrink =
+            run_1d(vec![(1.0, 1.0), (2.0, 4.0), (0.0, 2.5), (0.5, 5.0)], false);
+        assert_eq!(
+            trace_out_shrink,
+            vec![
+                (1.0, SimplexOp::Initial),
+                (2.0, SimplexOp::Initial),
+                (0.0, SimplexOp::Reflect),
+                (0.5, SimplexOp::Outside),
+                (1.5, SimplexOp::Shrink),
+            ]
+        );
+
+        // Branch 3: Inside contraction (f_ref=6 >= f[h]=4 -> x_con=1.5).
+        let trace_in =
+            run_1d(vec![(1.0, 1.0), (2.0, 4.0), (0.0, 6.0), (1.5, 2.0)], false);
+        assert_eq!(
+            trace_in,
+            vec![
+                (1.0, SimplexOp::Initial),
+                (2.0, SimplexOp::Initial),
+                (0.0, SimplexOp::Reflect),
+                (1.5, SimplexOp::Inside),
+            ]
+        );
+
+        // Branch 4: Failed inside contraction with adaptive_random_search -> Random.
+        let trace_ars =
+            run_1d(vec![(1.0, 1.0), (2.0, 4.0), (0.0, 6.0), (1.5, 9.0)], true);
+        assert_eq!(trace_ars[..4], trace_in[..4]);
+        assert!(trace_ars[4..]
+            .iter()
+            .any(|&(_, op)| op == SimplexOp::Random));
     }
 }

@@ -60,6 +60,12 @@ kind = "oracle"
 provenance = "MESA 26.4.1 Package A0 ADIPLS captures (FLEXMESA_ADIPLS_CAPTURES a0tap/modes.tsv) & AMDL oracle (#171)"
 
 [[tests]]
+path = "crates/flexmesa-astero/tests/astero_860_search_columns_test.rs"
+language = "rust"
+module = "astero"
+kind = "invariant"
+
+[[tests]]
 path = "crates/flexmesa-astero/tests/astero_search_162_w2_test.rs"
 language = "rust"
 module = "astero"

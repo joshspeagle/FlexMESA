@@ -2,8 +2,9 @@
 ! statements of MESA 26.4.1's write_gyre_data (star/private/pulse_gyre.f90:
 ! 419-474), write_fgong_data (pulse_fgong.f90:633-708, both fgong_ivers)
 ! and write_osc_data (pulse_osc.f90:555-606) on synthetic data, and prints
-! edge values with each edit descriptor. Built with the MESA SDK gfortran:
-!   gfortran -O0 fmt_oracle.f90 -o fmt_oracle && ./fmt_oracle > fmt_oracle_expected.txt
+! edge values with each edit descriptor. Built with the MESA SDK gfortran
+! (`utils/makefile_header:132` `-fno-sign-zero`):
+!   gfortran -O0 -fno-sign-zero fmt_oracle.f90 -o fmt_oracle && ./fmt_oracle > fmt_oracle_expected.txt
 program fmt_oracle
   implicit none
   integer, parameter :: dp = kind(1d0)

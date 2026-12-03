@@ -7,6 +7,7 @@ use std::fmt::Write as _;
 use std::fs;
 use std::path::Path;
 
+use flexmesa_num::SimplexOp;
 use flexmesa_star::mesa_profile::{
     format_star_profile_text_checked, resolve_star_profile_columns,
 };
@@ -14,7 +15,7 @@ use flexmesa_star::pulse::default_fgong_header;
 use flexmesa_star::pulse_fgong::{get_fgong_data, PulseDataInput};
 use flexmesa_star::pulse_gyre_data::star_get_pulse_data_gyre;
 use flexmesa_star::pulse_write::{
-    fortran_1pe, write_fgong_data, write_gyre_data,
+    fortran_0pe, fortran_1pe, write_fgong_data, write_gyre_data,
 };
 use flexmesa_star::star_lib::star_write_model;
 use flexmesa_star::{StarError, StarModel};
@@ -23,13 +24,17 @@ use crate::inlist_astero::{
     AsteroParamSet, AsteroSearchControls, AsteroSearchParam, MAX_CONSTRAINTS,
 };
 use crate::optimize::{
-    try_bobyqa_minimize, try_newuoa_minimize, try_simplex_minimize_with_config,
+    try_bobyqa_minimize, try_newuoa_minimize,
+    try_simplex_minimize_with_config_and_op,
+};
+use crate::ratios_chi2::{
+    eval_frequency_ratios_with_trimming, eval_r02_obs_with_indices,
+    FrequencyRatiosR010,
 };
 use crate::sample_eval::AsteroSampleResult;
-use crate::scaling::eval_radial_delta_nu_ols;
 use crate::surface_corr::{
-    estimate_l0_n_obs_with_numax, eval_combined_corr, eval_cubic_corr,
-    eval_kjeldsen_corr, eval_power_law_corr, eval_sonoi_corr, eval_surf_coefs,
+    eval_combined_corr, eval_cubic_corr, eval_kjeldsen_corr_with_solar,
+    eval_power_law_corr, eval_sonoi_corr, eval_surf_coefs,
 };
 
 /// Grid points of `do_scan_grid` in upstream's visiting order
@@ -215,11 +220,14 @@ pub(crate) fn extract_simplex_restart(
 pub(crate) fn run_simplex_driver(
     ctrl: &AsteroSearchControls,
     initial_simplex: Option<(Vec<Vec<f64>>, Vec<f64>)>,
-    eval_fn: &mut impl FnMut(AsteroParamSet) -> Result<f64, StarError>,
+    eval_fn: &mut impl FnMut(
+        AsteroParamSet,
+        Option<SimplexOp>,
+    ) -> Result<f64, StarError>,
 ) -> Result<(), StarError> {
     let active = active_search_params(ctrl);
     if active.is_empty() {
-        let _ = eval_fn(ctrl.first_params())?;
+        let _ = eval_fn(ctrl.first_params(), None)?;
         return Ok(());
     }
     let x_first: Vec<f64> = active.iter().map(|(_, p)| p.first).collect();
@@ -227,7 +235,7 @@ pub(crate) fn run_simplex_driver(
     let x_upper: Vec<f64> = active.iter().map(|(_, p)| p.max).collect();
     let max_iters = ctrl.simplex_itermax.max(1);
     let max_evals = ctrl.simplex_fcn_calls_max.max(1);
-    let _ = try_simplex_minimize_with_config(
+    let _ = try_simplex_minimize_with_config_and_op(
         &x_first,
         &x_lower,
         &x_upper,
@@ -245,7 +253,7 @@ pub(crate) fn run_simplex_driver(
         ctrl.simplex_gamma,
         ctrl.simplex_delta,
         initial_simplex,
-        |x| eval_fn(apply_varied_slice(ctrl, &active, x)),
+        |x, op| eval_fn(apply_varied_slice(ctrl, &active, x), Some(op)),
     )?;
     Ok(())
 }
@@ -323,7 +331,21 @@ pub(crate) fn write_sample_file(
 pub(crate) fn format_show_best_report(
     ctrl: &AsteroSearchControls,
     s: &AsteroSampleResult,
-) -> String {
+) -> Result<String, StarError> {
+    format_show_best_report_with_ratios(ctrl, s, s)
+}
+
+/// Formats `show_best` (`astero/public/astero_def.f90:1338-1503`), reading
+/// frequency/scalar fields from the best sample `s` while reading
+/// `show_best_r010_ratios_info` (`:1371-1400`) and `show_best_r02_ratios_info`
+/// (`:1403-1420`) from `ratios_source`, which mirrors upstream's un-restored
+/// module `model_order` / `model_ratios_*` state (`set_current_from_best` is
+/// never called before `show_best` at `astero_run_support.f90:250-253`).
+pub(crate) fn format_show_best_report_with_ratios(
+    ctrl: &AsteroSearchControls,
+    s: &AsteroSampleResult,
+    ratios_source: &AsteroSampleResult,
+) -> Result<String, StarError> {
     let mut out = String::new();
     if ctrl.weights.chi2_seismo_fraction > 0.0 {
         for l in 0..4 {
@@ -358,7 +380,7 @@ pub(crate) fn format_show_best_report(
                         out,
                         "      {:6}{}{:20.10}{:20.10}{:20.10}{:20.10}{:20.10}",
                         ord,
-                        fortran_1pe(chi2term, 20, 10, None),
+                        fortran_0pe(chi2term, 20, 10, None),
                         f_m,
                         f_c,
                         f_obs,
@@ -380,23 +402,26 @@ pub(crate) fn format_show_best_report(
                 "r01_sigma",
                 "l0_obs"
             );
-            for k in 0..s.ratios_n.min(s.model_r01.len()) {
+            for k in 0..s.ratios_n.min(ratios_source.model_r01.len()) {
                 let sig = s.obs_r01_sigmas[k];
                 if sig <= 0.0 {
                     continue;
                 }
-                let chi2term =
-                    flexmesa_math::pow2((s.model_r01[k] - s.obs_r01[k]) / sig);
+                let mr01 = ratios_source.model_r01[k];
+                let chi2term = flexmesa_math::pow2((mr01 - s.obs_r01[k]) / sig);
                 let idx0 = s.ratios_l0_first + 1 + k;
-                let ord0 = s.model_orders[0].get(idx0).copied().unwrap_or(0);
+                let ord0 = ratios_source.model_orders[0]
+                    .get(idx0)
+                    .copied()
+                    .unwrap_or(0);
                 let f0_obs =
                     ctrl.freq_target[0].get(idx0).copied().unwrap_or(0.0);
                 let _ = writeln!(
                     out,
                     "      {:6}{}{:20.10}{:20.10}{:20.10}{:20.10}",
                     ord0,
-                    fortran_1pe(chi2term, 20, 10, None),
-                    s.model_r01[k],
+                    fortran_0pe(chi2term, 20, 10, None),
+                    mr01,
                     s.obs_r01[k],
                     sig,
                     f0_obs
@@ -413,23 +438,26 @@ pub(crate) fn format_show_best_report(
                 "r10_sigma",
                 "l1_obs"
             );
-            for k in 0..s.ratios_n.min(s.model_r10.len()) {
+            for k in 0..s.ratios_n.min(ratios_source.model_r10.len()) {
                 let sig = s.obs_r10_sigmas[k];
                 if sig <= 0.0 {
                     continue;
                 }
-                let chi2term =
-                    flexmesa_math::pow2((s.model_r10[k] - s.obs_r10[k]) / sig);
+                let mr10 = ratios_source.model_r10[k];
+                let chi2term = flexmesa_math::pow2((mr10 - s.obs_r10[k]) / sig);
                 let idx1 = s.ratios_l1_first + 1 + k;
-                let ord1 = s.model_orders[1].get(idx1).copied().unwrap_or(0);
+                let ord1 = ratios_source.model_orders[1]
+                    .get(idx1)
+                    .copied()
+                    .unwrap_or(0);
                 let f1_obs =
                     ctrl.freq_target[1].get(idx1).copied().unwrap_or(0.0);
                 let _ = writeln!(
                     out,
                     "      {:6}{}{:20.10}{:20.10}{:20.10}{:20.10}",
                     ord1,
-                    fortran_1pe(chi2term, 20, 10, None),
-                    s.model_r10[k],
+                    fortran_0pe(chi2term, 20, 10, None),
+                    mr10,
                     s.obs_r10[k],
                     sig,
                     f1_obs
@@ -450,23 +478,42 @@ pub(crate) fn format_show_best_report(
                 "r02_sigma",
                 "l0_obs"
             );
-            for k in 0..s.obs_r02_sigmas.len() {
+            // `show_best_r02_ratios_info` (`astero_def.f90:1410-1418`) loops
+            // `do i = 1, nl(0)` without adding `ratios_l0_first` and cycles
+            // only on `sigmas_r02(i) == 0d0`.
+            let nl0 = ctrl.nl[0];
+            if s.obs_r02_sigmas.len() < nl0
+                || s.obs_r02.len() < nl0
+                || ratios_source.model_r02.len() < nl0
+                || ratios_source.model_orders[0].len() < nl0
+                || ctrl.freq_target[0].len() < nl0
+            {
+                return Err(StarError::InvalidInput(format!(
+                    "show_best_r02_ratios_info array length mismatch for nl(0)={nl0}: \
+                     obs_sigmas={}, obs={}, model_r02={}, model_orders0={}, freq_target0={} \
+                     (astero/public/astero_def.f90:1410-1418)",
+                    s.obs_r02_sigmas.len(),
+                    s.obs_r02.len(),
+                    ratios_source.model_r02.len(),
+                    ratios_source.model_orders[0].len(),
+                    ctrl.freq_target[0].len()
+                )));
+            }
+            for k in 0..nl0 {
                 let sig = s.obs_r02_sigmas[k];
-                if sig <= 0.0 {
+                if sig == 0.0 {
                     continue;
                 }
-                let chi2term =
-                    flexmesa_math::pow2((s.model_r02[k] - s.obs_r02[k]) / sig);
-                let idx0 = s.ratios_l0_first + 1 + k;
-                let ord0 = s.model_orders[0].get(idx0).copied().unwrap_or(0);
-                let f0_obs =
-                    ctrl.freq_target[0].get(idx0).copied().unwrap_or(0.0);
+                let mr02 = ratios_source.model_r02[k];
+                let chi2term = flexmesa_math::pow2((mr02 - s.obs_r02[k]) / sig);
+                let ord0 = ratios_source.model_orders[0][k];
+                let f0_obs = ctrl.freq_target[0][k];
                 let _ = writeln!(
                     out,
                     "      {:6}{}{:20.10}{:20.10}{:20.10}{:20.10}",
                     ord0,
-                    fortran_1pe(chi2term, 20, 10, None),
-                    s.model_r02[k],
+                    fortran_0pe(chi2term, 20, 10, None),
+                    mr02,
                     s.obs_r02[k],
                     sig,
                     f0_obs
@@ -478,7 +525,8 @@ pub(crate) fn format_show_best_report(
         if x.abs() < 1.0e6 {
             let _ = writeln!(buf, "{label:>40}{x:20.10}");
         } else {
-            let _ = writeln!(buf, "{label:>40}{x:20.10e}");
+            let _ =
+                writeln!(buf, "{label:>40}{}", fortran_0pe(x, 20, 10, None));
         }
     };
     if ctrl.age_sigma > 0.0 && ctrl.include_age_in_chi2_spectro {
@@ -507,7 +555,7 @@ pub(crate) fn format_show_best_report(
             out,
             "{:>40}{}",
             "age chi2term",
-            fortran_1pe(chi2term, 20, 10, None)
+            fortran_0pe(chi2term, 20, 10, None)
         );
     }
     for (i, c) in ctrl.indexed_constraints.iter().enumerate() {
@@ -569,13 +617,14 @@ pub(crate) fn format_show_best_report(
         write1(&mut out, "chi^2 spectro", s.chi2_spectro);
     }
     let _ = writeln!(out, "\n{:>40}{:16}\n\n", "model number", s.model_number);
-    out
+    Ok(out)
 }
 
 pub(crate) fn write_best_sample_file(
     out_dir: &Path,
     ctrl: &AsteroSearchControls,
     s: &AsteroSampleResult,
+    ratios_source: Option<&AsteroSampleResult>,
 ) -> Result<(), StarError> {
     fs::create_dir_all(out_dir).map_err(|e| {
         StarError::IoError(format!(
@@ -591,7 +640,11 @@ pub(crate) fn write_best_sample_file(
         num_str,
         ctrl.sample_results_postfix.trim()
     ));
-    let body = format_show_best_report(ctrl, s);
+    let body = format_show_best_report_with_ratios(
+        ctrl,
+        s,
+        ratios_source.unwrap_or(s),
+    )?;
     fs::write(&fname, body).map_err(|e| {
         StarError::IoError(format!(
             "failed writing sample file '{}': {e}",
@@ -754,6 +807,27 @@ fn fmt_dbl_field(v: f64, fmt: &str) -> String {
 
 /// Writes MESA-format `show_all_sample_results` search table
 /// (`astero/public/astero_def.f90:1040-1335`).
+fn checked_sample_ratio_slice<'a>(
+    values: &'a [f64],
+    expected_len: usize,
+    field: &str,
+    sample_number: usize,
+) -> Result<Option<&'a [f64]>, StarError> {
+    // Upstream `zero_best_info` (`astero/private/astero_run_support.f90:243,
+    // 517, 1036-1038, 1121-1123`) sets `best_ratios_r01/r10/r02 = 0d0` for
+    // failed samples before `save_best_for_sample`, leaving empty slices as 0.0.
+    if values.is_empty() {
+        return Ok(None);
+    }
+    if values.len() < expected_len {
+        return Err(StarError::InvalidInput(format!(
+            "sample {sample_number} {field} length {} < expected {expected_len}",
+            values.len()
+        )));
+    }
+    Ok(Some(&values[..expected_len]))
+}
+
 pub(crate) fn write_search_results_table(
     out_path: &Path,
     ctrl: &AsteroSearchControls,
@@ -829,7 +903,57 @@ pub(crate) fn write_search_results_table(
     headers.push(String::from("ratios_l1_first"));
 
     let include_seismo_cols = ctrl.weights.chi2_seismo_fraction > 0.0;
-    let first_ratios_n = samples.first().map_or(0, |s| s.ratios_n);
+    // Upstream `show_sample_header` / `show1_sample_results` (`astero_def.f90:1106-1148,
+    // :1205-1237`) use the global observed `ratios_n`, `ratios_l0_first`,
+    // `ratios_l1_first`, `ratios_r01`, `sigmas_r01`, `ratios_r10`, `sigmas_r10`,
+    // `ratios_r02`, `sigmas_r02` set once in `init_obs_data` (`astero_support.f90:605-622`).
+    let obs_r = if ctrl.nl[0] > 0
+        && (ctrl.weights.chi2_seismo_r_010_fraction > 0.0
+            || ctrl.weights.chi2_seismo_r_02_fraction > 0.0)
+    {
+        eval_frequency_ratios_with_trimming(
+            &ctrl.freq_target[0],
+            &ctrl.freq_sigma[0],
+            &ctrl.freq_target[1],
+            &ctrl.freq_sigma[1],
+            ctrl.delta_nu,
+            true,
+            0,
+            0,
+            0,
+        )?
+    } else {
+        FrequencyRatiosR010::default()
+    };
+    let obs_ratios_n = obs_r.n;
+    let (obs_l0_first_1b, obs_l1_first_1b) = if obs_ratios_n > 0 {
+        (obs_r.l0_first + 1, obs_r.l1_first + 1)
+    } else {
+        (0, 0)
+    };
+    let mut obs_r02 = vec![f64::NAN; ctrl.nl[0]];
+    let mut obs_r02_sigmas = vec![0.0_f64; ctrl.nl[0]];
+    if ctrl.nl[0] > 0 && ctrl.weights.chi2_seismo_r_02_fraction > 0.0 {
+        let obs_r2 = eval_r02_obs_with_indices(
+            &ctrl.freq_target[0],
+            &ctrl.freq_sigma[0],
+            &ctrl.freq_target[1],
+            &ctrl.freq_sigma[1],
+            &ctrl.freq_target[2],
+            &ctrl.freq_sigma[2],
+            obs_ratios_n,
+            obs_r.l0_first,
+            obs_r.l1_first,
+        );
+        for (k, (&r, &s)) in
+            obs_r2.ratios_r02.iter().zip(&obs_r2.sigmas_r02).enumerate()
+        {
+            if k < ctrl.nl[0] {
+                obs_r02[k] = r;
+                obs_r02_sigmas[k] = s;
+            }
+        }
+    }
     if include_seismo_cols {
         for l in 0..4 {
             for j in 1..=ctrl.nl[l] {
@@ -841,7 +965,7 @@ pub(crate) fn write_search_results_table(
                 headers.push(format!("l{l}_inertia_{j}"));
             }
         }
-        for j in 1..=first_ratios_n {
+        for j in 1..=obs_ratios_n {
             headers.push(format!("r01_obs_{j}"));
             headers.push(format!("r01_obs_sigmas_{j}"));
             headers.push(format!("r01_{j}"));
@@ -898,9 +1022,9 @@ pub(crate) fn write_search_results_table(
         for &n in &ctrl.nl {
             buf.push_str(&fmt_int_field(n, ifmt));
         }
-        buf.push_str(&fmt_int_field(s.ratios_n, ifmt));
-        buf.push_str(&fmt_int_field(s.ratios_l0_first, ifmt));
-        buf.push_str(&fmt_int_field(s.ratios_l1_first, ifmt));
+        buf.push_str(&fmt_int_field(obs_ratios_n, ifmt));
+        buf.push_str(&fmt_int_field(obs_l0_first_1b, ifmt));
+        buf.push_str(&fmt_int_field(obs_l1_first_1b, ifmt));
         if include_seismo_cols {
             for l in 0..4 {
                 for j in 0..ctrl.nl[l] {
@@ -921,51 +1045,52 @@ pub(crate) fn write_search_results_table(
                     buf.push_str(&fmt_dbl_field(ine, dfmt));
                 }
             }
-            for j in 0..first_ratios_n {
+            let mod_r01 = checked_sample_ratio_slice(
+                &s.model_r01,
+                obs_ratios_n,
+                "model_r01",
+                s.sample_number,
+            )?;
+            let mod_r10 = checked_sample_ratio_slice(
+                &s.model_r10,
+                obs_ratios_n,
+                "model_r10",
+                s.sample_number,
+            )?;
+            for j in 0..obs_ratios_n {
+                buf.push_str(&fmt_dbl_field(obs_r.ratios_r01[j], dfmt));
+                buf.push_str(&fmt_dbl_field(obs_r.sigmas_r01[j], dfmt));
                 buf.push_str(&fmt_dbl_field(
-                    s.obs_r01.get(j).copied().unwrap_or(0.0),
+                    mod_r01.map_or(0.0, |v| v[j]),
                     dfmt,
                 ));
+                buf.push_str(&fmt_dbl_field(obs_r.ratios_r10[j], dfmt));
+                buf.push_str(&fmt_dbl_field(obs_r.sigmas_r10[j], dfmt));
                 buf.push_str(&fmt_dbl_field(
-                    s.obs_r01_sigmas.get(j).copied().unwrap_or(0.0),
-                    dfmt,
-                ));
-                buf.push_str(&fmt_dbl_field(
-                    s.model_r01.get(j).copied().unwrap_or(0.0),
-                    dfmt,
-                ));
-                buf.push_str(&fmt_dbl_field(
-                    s.obs_r10.get(j).copied().unwrap_or(0.0),
-                    dfmt,
-                ));
-                buf.push_str(&fmt_dbl_field(
-                    s.obs_r10_sigmas.get(j).copied().unwrap_or(0.0),
-                    dfmt,
-                ));
-                buf.push_str(&fmt_dbl_field(
-                    s.model_r10.get(j).copied().unwrap_or(0.0),
+                    mod_r10.map_or(0.0, |v| v[j]),
                     dfmt,
                 ));
             }
             if ctrl.weights.chi2_seismo_r_02_fraction > 0.0 {
+                let mod_r02 = checked_sample_ratio_slice(
+                    &s.model_r02,
+                    ctrl.nl[0],
+                    "model_r02",
+                    s.sample_number,
+                )?;
                 for j in 0..ctrl.nl[0] {
+                    buf.push_str(&fmt_dbl_field(obs_r02[j], dfmt));
+                    buf.push_str(&fmt_dbl_field(obs_r02_sigmas[j], dfmt));
                     buf.push_str(&fmt_dbl_field(
-                        s.obs_r02.get(j).copied().unwrap_or(0.0),
-                        dfmt,
-                    ));
-                    buf.push_str(&fmt_dbl_field(
-                        s.obs_r02_sigmas.get(j).copied().unwrap_or(0.0),
-                        dfmt,
-                    ));
-                    buf.push_str(&fmt_dbl_field(
-                        s.model_r02.get(j).copied().unwrap_or(0.0),
+                        mod_r02.map_or(0.0, |v| v[j]),
                         dfmt,
                     ));
                 }
             }
         }
         if is_simplex {
-            buf.push_str(&fmt_txt_field("", tfmt));
+            let label = s.op_code.map_or("", SimplexOp::info_str);
+            buf.push_str(&fmt_txt_field(label, tfmt));
         }
         buf.push('\n');
     }
@@ -1111,15 +1236,32 @@ pub(crate) fn read_samples_from_file(
             *slot = next_tok(&mut cursor)?.parse().unwrap_or(0);
         }
         let ratios_n: usize = next_tok(&mut cursor)?.parse().unwrap_or(0);
-        let ratios_l0_first: usize =
+        let ratios_l0_first_raw: usize =
             next_tok(&mut cursor)?.parse().unwrap_or(0);
-        let ratios_l1_first: usize =
+        let ratios_l1_first_raw: usize =
             next_tok(&mut cursor)?.parse().unwrap_or(0);
+        let (ratios_l0_first, ratios_l1_first) = if ratios_n > 0 {
+            (
+                ratios_l0_first_raw.saturating_sub(1),
+                ratios_l1_first_raw.saturating_sub(1),
+            )
+        } else {
+            (ratios_l0_first_raw, ratios_l1_first_raw)
+        };
 
         let mut model_freqs: [Vec<f64>; 4] = Default::default();
         let mut model_freqs_corr: [Vec<f64>; 4] = Default::default();
         let mut model_inertias: [Vec<f64>; 4] = Default::default();
         let mut model_orders: [Vec<isize>; 4] = Default::default();
+        let mut obs_r01 = Vec::new();
+        let mut obs_r01_sigmas = Vec::new();
+        let mut model_r01 = Vec::new();
+        let mut obs_r10 = Vec::new();
+        let mut obs_r10_sigmas = Vec::new();
+        let mut model_r10 = Vec::new();
+        let mut obs_r02 = Vec::new();
+        let mut obs_r02_sigmas = Vec::new();
+        let mut model_r02 = Vec::new();
         if ctrl.weights.chi2_seismo_fraction > 0.0
             && cursor + 6 * nl_row.iter().sum::<usize>() <= toks.len()
         {
@@ -1139,7 +1281,55 @@ pub(crate) fn read_samples_from_file(
                     model_inertias[l].push(ine);
                 }
             }
+            if cursor + 6 * ratios_n <= toks.len() {
+                for _ in 0..ratios_n {
+                    obs_r01.push(parse_f64_tok(
+                        next_tok(&mut cursor)?,
+                        "r01_obs",
+                    )?);
+                    obs_r01_sigmas.push(parse_f64_tok(
+                        next_tok(&mut cursor)?,
+                        "r01_obs_sigmas",
+                    )?);
+                    model_r01
+                        .push(parse_f64_tok(next_tok(&mut cursor)?, "r01")?);
+                    obs_r10.push(parse_f64_tok(
+                        next_tok(&mut cursor)?,
+                        "r10_obs",
+                    )?);
+                    obs_r10_sigmas.push(parse_f64_tok(
+                        next_tok(&mut cursor)?,
+                        "r10_obs_sigmas",
+                    )?);
+                    model_r10
+                        .push(parse_f64_tok(next_tok(&mut cursor)?, "r10")?);
+                }
+            }
+            if ctrl.weights.chi2_seismo_r_02_fraction > 0.0
+                && cursor + 3 * nl_row[0] <= toks.len()
+            {
+                for _ in 0..nl_row[0] {
+                    obs_r02.push(parse_f64_tok(
+                        next_tok(&mut cursor)?,
+                        "r02_obs",
+                    )?);
+                    obs_r02_sigmas.push(parse_f64_tok(
+                        next_tok(&mut cursor)?,
+                        "r02_obs_sigmas",
+                    )?);
+                    model_r02
+                        .push(parse_f64_tok(next_tok(&mut cursor)?, "r02")?);
+                }
+            }
         }
+        let op_code = if ctrl.search_type.trim().eq_ignore_ascii_case("simplex")
+        {
+            next_tok(&mut cursor)
+                .ok()
+                .and_then(SimplexOp::from_info_str)
+        } else {
+            None
+        };
         samples.push(AsteroSampleResult {
             sample_number,
             params,
@@ -1156,7 +1346,7 @@ pub(crate) fn read_samples_from_file(
             {
                 surf_coef1
             } else {
-                0.0
+                -1.0
             },
             correction_r: if ctrl
                 .correction_scheme
@@ -1164,7 +1354,7 @@ pub(crate) fn read_samples_from_file(
             {
                 surf_coef2
             } else {
-                1.0
+                -1.0
             },
             chi2,
             chi2_seismo,
@@ -1181,15 +1371,15 @@ pub(crate) fn read_samples_from_file(
             ratios_n,
             ratios_l0_first,
             ratios_l1_first,
-            obs_r01: Vec::new(),
-            obs_r01_sigmas: Vec::new(),
-            model_r01: Vec::new(),
-            obs_r10: Vec::new(),
-            obs_r10_sigmas: Vec::new(),
-            model_r10: Vec::new(),
-            obs_r02: Vec::new(),
-            obs_r02_sigmas: Vec::new(),
-            model_r02: Vec::new(),
+            obs_r01,
+            obs_r01_sigmas,
+            model_r01,
+            obs_r10,
+            obs_r10_sigmas,
+            model_r10,
+            obs_r02,
+            obs_r02_sigmas,
+            model_r02,
             model_freqs_alt_up: Default::default(),
             model_freqs_corr_alt_up: Default::default(),
             model_inertias_alt_up: Default::default(),
@@ -1198,6 +1388,8 @@ pub(crate) fn read_samples_from_file(
             model_freqs_corr_alt_down: Default::default(),
             model_inertias_alt_down: Default::default(),
             model_orders_alt_down: Default::default(),
+            op_code,
+            freq_corr_applied: false,
         });
     }
     if samples.len() != num_samples {
@@ -1305,59 +1497,31 @@ pub(crate) fn apply_surface_corr(
     nu_max_sun: f64,
     delta_nu_uhz: &mut f64,
 ) -> Result<SurfaceCorrOutput, StarError> {
-    if ctrl.correction_factor <= 0.0 {
-        return Ok(SurfaceCorrOutput {
-            corrected: all_mod.to_vec(),
-            a_div_r: 0.0,
-            correction_r: 1.0,
-            surf_coef1: 0.0,
-            surf_coef2: 0.0,
-        });
-    }
     let scheme = ctrl.correction_scheme.trim().to_ascii_lowercase();
     match scheme.as_str() {
         "" | "none" => Ok(SurfaceCorrOutput {
             corrected: all_mod.to_vec(),
-            a_div_r: 0.0,
-            correction_r: 1.0,
+            a_div_r: -1.0,
+            correction_r: -1.0,
             surf_coef1: 0.0,
             surf_coef2: 0.0,
         }),
         "kjeldsen" => {
-            if mod_l0.is_empty() {
-                return Ok(SurfaceCorrOutput {
-                    corrected: all_mod.to_vec(),
-                    a_div_r: 0.0,
-                    correction_r: 1.0,
-                    surf_coef1: 0.0,
-                    surf_coef2: 0.0,
-                });
-            }
-            let n_obs = if !ctrl.l0_n_obs.is_empty() && ctrl.l0_n_obs[0] > 0.0 {
-                ctrl.l0_n_obs.clone()
-            } else {
-                estimate_l0_n_obs_with_numax(
-                    &ctrl.freq_target[0],
-                    dnu_obs,
-                    numax_obs,
-                    ctrl.solar_delta_nu,
-                    ctrl.solar_nu_max,
-                )
-            };
-            let (c, adr, cr) = eval_kjeldsen_corr(
+            let (c, dnu_mod, adr, cr) = eval_kjeldsen_corr_with_solar(
                 &ctrl.freq_target[0],
                 mod_l0,
                 in_l0,
-                &n_obs,
+                &ctrl.l0_n_obs,
                 dnu_obs,
                 all_mod,
                 all_in,
                 numax_obs,
                 ctrl.correction_b,
                 ctrl.correction_factor,
-            );
-            let dnu_m = eval_radial_delta_nu_ols(&n_obs, mod_l0);
-            if dnu_m > 0.0 {
+                ctrl.solar_delta_nu,
+                ctrl.solar_nu_max,
+            )?;
+            if let Some(dnu_m) = dnu_mod {
                 *delta_nu_uhz = dnu_m;
             }
             let (sc1, sc2) =
@@ -1382,8 +1546,8 @@ pub(crate) fn apply_surface_corr(
                 eval_surf_coefs(&scheme, a3, 0.0, nu_max_model, nu_max_sun);
             Ok(SurfaceCorrOutput {
                 corrected: c,
-                a_div_r: a3,
-                correction_r: 1.0,
+                a_div_r: -1.0,
+                correction_r: -1.0,
                 surf_coef1: sc1,
                 surf_coef2: sc2,
             })
@@ -1400,8 +1564,8 @@ pub(crate) fn apply_surface_corr(
                 eval_surf_coefs(&scheme, a3, a_neg1, nu_max_model, nu_max_sun);
             Ok(SurfaceCorrOutput {
                 corrected: c,
-                a_div_r: a3,
-                correction_r: a_neg1,
+                a_div_r: -1.0,
+                correction_r: -1.0,
                 surf_coef1: sc1,
                 surf_coef2: sc2,
             })
@@ -1421,8 +1585,8 @@ pub(crate) fn apply_surface_corr(
                 eval_surf_coefs(&scheme, a, b, nu_max_model, nu_max_sun);
             Ok(SurfaceCorrOutput {
                 corrected: c,
-                a_div_r: a,
-                correction_r: b,
+                a_div_r: -1.0,
+                correction_r: -1.0,
                 surf_coef1: sc1,
                 surf_coef2: sc2,
             })
@@ -1442,8 +1606,8 @@ pub(crate) fn apply_surface_corr(
                 eval_surf_coefs(&scheme, a, b, nu_max_model, nu_max_sun);
             Ok(SurfaceCorrOutput {
                 corrected: c,
-                a_div_r: a,
-                correction_r: b,
+                a_div_r: -1.0,
+                correction_r: -1.0,
                 surf_coef1: sc1,
                 surf_coef2: sc2,
             })
@@ -1457,7 +1621,9 @@ pub(crate) fn apply_surface_corr(
 #[cfg(test)]
 mod tests {
     use super::build_scan_grid_params;
-    use crate::inlist_astero::{AsteroSearchControls, AsteroSearchParam};
+    use crate::inlist_astero::{
+        AsteroParamSet, AsteroSearchControls, AsteroSearchParam,
+    };
 
     fn param(
         vary: bool,
@@ -1508,5 +1674,394 @@ mod tests {
         ctrl.param_names[0] = String::from("initial_mass");
         ctrl.indexed_params[0] = param(true, 1.0, 1.2, 1.0, 0.1);
         assert!(build_scan_grid_params(&ctrl).is_empty());
+    }
+
+    #[test]
+    fn format_show_best_report_matches_mesa_0pe_and_r02_indexing() {
+        use super::format_show_best_report;
+        use crate::inlist_astero::MAX_CONSTRAINTS;
+        use crate::sample_eval::AsteroSampleResult;
+
+        // Inputs verbatim from MESA 26.4.1 v4
+        // `astero/test_suite/fast_simplex/outputs/simplex_results.data:7`
+        // (`sample=1`, `model_number=290`, 17-digit IEEE binary64 round-trip),
+        // paired with expected formatted lines verbatim from
+        // `astero/test_suite/fast_simplex/outputs/sample_0001.data:2-3,6-9,33-37,44,46`.
+        let mut ctrl = AsteroSearchControls::default();
+        ctrl.weights.chi2_seismo_fraction = 0.667;
+        ctrl.nl = [1, 0, 0, 0];
+        ctrl.freq_target[0] = vec![f64::from_bits(0x40A9_2E33_3333_3333)];
+        ctrl.freq_sigma[0] = vec![f64::from_bits(0x3FC9_9999_9999_999A)];
+        ctrl.constraint_names[0] = String::from("Teff");
+        ctrl.indexed_constraints[0].include = true;
+        ctrl.indexed_constraints[0].target = 5650.0;
+        ctrl.indexed_constraints[0].sigma = 65.0;
+
+        let mut s = AsteroSampleResult {
+            sample_number: 1,
+            params: ctrl.first_params(),
+            model_number: 290,
+            age_yr: f64::from_bits(0x41B6_40F0_178A_B68B),
+            teff: f64::from_bits(0x40B5_E902_D45B_FF43),
+            logg: 4.5,
+            log_l: -0.1,
+            log_r: 0.0,
+            constraint_values: [0.0; MAX_CONSTRAINTS],
+            delta_nu_uhz: f64::from_bits(0x4063_A119_7320_2016),
+            nu_max_uhz: f64::from_bits(0x40AC_2281_048F_1D58),
+            a_div_r: 0.0,
+            correction_r: 0.0,
+            chi2: f64::from_bits(0x3FB4_8FA4_C192_3934),
+            chi2_seismo: f64::from_bits(0x3FA7_1576_295D_14CC),
+            chi2_spectro: f64::from_bits(0x3FC3_5033_903D_AA3B),
+            chi2_radial: 0.0,
+            chi2_r010: 0.0,
+            chi2_r02: 0.0,
+            model_freqs: [
+                vec![f64::from_bits(0x40A9_2E3B_E9C5_1389)],
+                vec![],
+                vec![],
+                vec![],
+            ],
+            model_freqs_corr: [
+                vec![f64::from_bits(0x40A9_2E3B_E9C5_1389)],
+                vec![],
+                vec![],
+                vec![],
+            ],
+            model_inertias: [
+                vec![f64::from_bits(0x3E44_A61A_CAA6_B5CB)],
+                vec![],
+                vec![],
+                vec![],
+            ],
+            model_orders: [vec![20], vec![], vec![], vec![]],
+            surf_coef1: 0.0,
+            surf_coef2: 0.0,
+            ratios_n: 0,
+            ratios_l0_first: 0,
+            ratios_l1_first: 0,
+            obs_r01: vec![],
+            obs_r01_sigmas: vec![],
+            model_r01: vec![],
+            obs_r10: vec![],
+            obs_r10_sigmas: vec![],
+            model_r10: vec![],
+            obs_r02: vec![],
+            obs_r02_sigmas: vec![],
+            model_r02: vec![],
+            model_freqs_alt_up: Default::default(),
+            model_freqs_corr_alt_up: Default::default(),
+            model_inertias_alt_up: Default::default(),
+            model_orders_alt_up: Default::default(),
+            model_freqs_alt_down: Default::default(),
+            model_freqs_corr_alt_down: Default::default(),
+            model_inertias_alt_down: Default::default(),
+            model_orders_alt_down: Default::default(),
+            op_code: None,
+            freq_corr_applied: false,
+        };
+        s.constraint_values[0] = f64::from_bits(0x40B5_E902_D45B_FF43);
+        let report = format_show_best_report(&ctrl, &s).expect("show_best");
+        // Verbatim lines from `fast_simplex/outputs/sample_0001.data:3,9,33,34,36,44`:
+        assert!(report.contains(
+            "          20    0.7240220677E-02     3223.1170178973     3223.1170178973     3223.1000000000        0.2000000000       -8.0170340738"
+        ), "unexpected l=0 line in:\n{report}");
+        assert!(report.contains(
+            "                           Teff chi2term        0.3976553346"
+        ));
+        assert!(report.contains(
+            "                                delta_nu      157.0343566539"
+        ));
+        assert!(report.contains(
+            "                                  nu_max     3601.2519879077"
+        ));
+        assert!(report.contains(
+            "                                 a_div_r    0.0000000000E+00"
+        ));
+        assert!(report.contains(
+            "                                     age    3.7335451954E+08"
+        ));
+
+        // Verify `show_best_r02_ratios_info` indexes `i = 1..nl(0)` directly
+        // (`astero_def.f90:1411-1417`) using full-precision inputs from MESA 26.4.1
+        // `fast_from_file/outputs/from_file_results.data:7` (`l0_order_1=20`,
+        // `l0_obs_1`, `r02_obs_1`, `r02_obs_sigmas_1`, `r02_1`) and verbatim fields
+        // from `fast_from_file/outputs/sample_0001.data:28`.
+        ctrl.weights.chi2_seismo_r_02_fraction = 0.5;
+        ctrl.nl[0] = 2;
+        ctrl.freq_target[0] =
+            vec![f64::from_bits(0x40A9_2E04_B5DC_C63F), 3373.5686];
+        ctrl.freq_sigma[0] = vec![f64::from_bits(0x3FC9_9999_9999_999A), 0.2];
+        s.model_orders[0] = vec![20, 21];
+        s.model_freqs[0] = vec![3222.8971524571, 3373.4900906227];
+        s.model_freqs_corr[0] = s.model_freqs[0].clone();
+        s.model_inertias[0] = vec![1.0e-8, 1.0e-8];
+        s.ratios_n = 1;
+        s.ratios_l0_first = 1;
+        s.obs_r02 = vec![f64::from_bits(0x3FB8_21D7_325E_449F), f64::NAN];
+        s.obs_r02_sigmas = vec![f64::from_bits(0x3F5E_D435_2790_0017), 0.0];
+        s.model_r02 = vec![f64::from_bits(0x3FB7_C720_2B56_5FEA), f64::NAN];
+
+        let r02_report =
+            format_show_best_report(&ctrl, &s).expect("show_best r02");
+        let r02_section =
+            r02_report.split("r02 l=0 n").nth(1).expect("r02 section");
+        assert!(
+            r02_section.contains("          20 ")
+                && r02_section.contains("        0.0942663668        0.0018816489     3223.0092000000"),
+            "expected MESA v4 fast_from_file/outputs/sample_0001.data:28 row in:\n{r02_section}"
+        );
+
+        // Negative sigma is not treated as 0 (`astero_def.f90:1412`: `sig == 0d0`).
+        let mut neg_sig_sample = s.clone();
+        neg_sig_sample.obs_r02_sigmas[1] = -0.5;
+        neg_sig_sample.obs_r02[1] = 0.05;
+        neg_sig_sample.model_r02[1] = 0.04;
+        let neg_sig_report = format_show_best_report(&ctrl, &neg_sig_sample)
+            .expect("show_best neg sig");
+        assert!(
+            neg_sig_report.contains("          21 "),
+            "expected negative sigma row to be printed per sig == 0d0:\n{neg_sig_report}"
+        );
+
+        // Length mismatch errors instead of silent truncation (`astero_def.f90:1410`).
+        let mut short_ratios = s.clone();
+        short_ratios.model_r02.pop();
+        let err = super::format_show_best_report_with_ratios(
+            &ctrl,
+            &s,
+            &short_ratios,
+        )
+        .expect_err("r02 length mismatch must error");
+        assert!(matches!(err, super::StarError::InvalidInput(_)));
+
+        // Upstream `eval1` calls `show_best` without `set_current_from_best`
+        // (`astero_run_support.f90:250-253`, `extras_support.f90:746`), so
+        // `r02` in `sample_0001.data:28` prints the last evaluated model ratio
+        // while `from_file_results.data:7` stores `best_ratios_r02`.
+        let mut ratios_sample = s.clone();
+        ratios_sample.model_r02[0] = 0.0928424423;
+        let split_report = super::format_show_best_report_with_ratios(
+            &ctrl,
+            &s,
+            &ratios_sample,
+        )
+        .expect("split show_best");
+        let split_r02 = split_report
+            .split("r02 l=0 n")
+            .nth(1)
+            .expect("split r02 section");
+        assert!(
+            split_r02.contains("        0.0928424423        0.0942663668        0.0018816489     3223.0092000000")
+                && !split_r02.contains("0.0928821665"),
+            "expected split report to read r02 from module ratios source in:\n{split_r02}"
+        );
+    }
+
+    #[test]
+    fn write_and_read_search_results_table_preserves_step_type_and_ratios() {
+        use super::{read_samples_from_file, write_search_results_table};
+        use crate::inlist_astero::MAX_CONSTRAINTS;
+        use crate::sample_eval::AsteroSampleResult;
+        use flexmesa_num::SimplexOp;
+        use std::sync::atomic::{AtomicUsize, Ordering};
+
+        static SEQ: AtomicUsize = AtomicUsize::new(1);
+        let dir = std::env::temp_dir().join(format!(
+            "flexmesa_astero_860_tbl_{}_{}",
+            std::process::id(),
+            SEQ.fetch_add(1, Ordering::Relaxed)
+        ));
+        let _ = std::fs::create_dir_all(&dir);
+        let path = dir.join("simplex_results.data");
+
+        let mut ctrl = AsteroSearchControls {
+            search_type: String::from("simplex"),
+            delta_nu: 157.0,
+            nl: [6, 7, 6, 0],
+            ..AsteroSearchControls::default()
+        };
+        ctrl.param_names[0] = String::from("initial_mass");
+        ctrl.indexed_params[0].vary = true;
+        ctrl.weights.chi2_seismo_fraction = 0.667;
+        ctrl.weights.chi2_seismo_r_02_fraction = 0.5;
+        ctrl.freq_target[0] = vec![
+            3223.0092, 3373.5686, 3524.4001, 3675.2321, 3826.1363, 3977.6098,
+        ];
+        ctrl.freq_sigma[0] = vec![0.2; 6];
+        ctrl.freq_target[1] = vec![
+            3142.8886, 3293.3513, 3444.3341, 3595.1199, 3746.1932, 3897.3967,
+            4049.0662,
+        ];
+        ctrl.freq_sigma[1] = vec![0.2; 7];
+        ctrl.freq_target[2] =
+            vec![3210.0, 3360.0, 3510.0, 3660.0, 3810.0, 3960.0];
+        ctrl.freq_sigma[2] = vec![0.2; 6];
+
+        // Sample 1 intentionally leaves per-sample ratio metadata empty/zero
+        // (as when a track fails before ratio evaluation) to verify the results
+        // table uses global observed `ratios_n`, `ratios_l0_first`,
+        // `ratios_l1_first`, `r01_obs_*`, and `r02_obs_*` (`astero_def.f90:1192-1236`).
+        let s1 = AsteroSampleResult {
+            sample_number: 1,
+            params: AsteroParamSet {
+                initial_mass: 1.0,
+                initial_y: 0.27,
+                initial_feh: 0.0,
+                alpha: 1.8,
+                f_ov: 0.0,
+                my_param1: 0.0,
+                my_param2: 0.0,
+                my_param3: 0.0,
+            },
+            model_number: 100,
+            age_yr: 1.0e8,
+            teff: 5700.0,
+            logg: 4.4,
+            log_l: 0.0,
+            log_r: 0.0,
+            constraint_values: [0.0; MAX_CONSTRAINTS],
+            delta_nu_uhz: 150.0,
+            nu_max_uhz: 3500.0,
+            a_div_r: -1.0,
+            correction_r: -1.0,
+            chi2: 2.0,
+            chi2_seismo: 2.0,
+            chi2_spectro: 0.0,
+            chi2_radial: 2.0,
+            chi2_r010: 0.0,
+            chi2_r02: 0.0,
+            model_freqs: [
+                vec![3223.1; 6],
+                vec![3142.9; 7],
+                vec![3210.1; 6],
+                vec![],
+            ],
+            model_freqs_corr: [
+                vec![3223.1; 6],
+                vec![3142.9; 7],
+                vec![3210.1; 6],
+                vec![],
+            ],
+            model_inertias: [
+                vec![1.0e-8; 6],
+                vec![1.0e-8; 7],
+                vec![1.0e-8; 6],
+                vec![],
+            ],
+            model_orders: [vec![20; 6], vec![19; 7], vec![19; 6], vec![]],
+            surf_coef1: 0.0,
+            surf_coef2: 0.0,
+            ratios_n: 0,
+            ratios_l0_first: 0,
+            ratios_l1_first: 0,
+            obs_r01: Vec::new(),
+            obs_r01_sigmas: Vec::new(),
+            model_r01: Vec::new(),
+            obs_r10: Vec::new(),
+            obs_r10_sigmas: Vec::new(),
+            model_r10: Vec::new(),
+            obs_r02: Vec::new(),
+            obs_r02_sigmas: Vec::new(),
+            model_r02: Vec::new(),
+            model_freqs_alt_up: Default::default(),
+            model_freqs_corr_alt_up: Default::default(),
+            model_inertias_alt_up: Default::default(),
+            model_orders_alt_up: Default::default(),
+            model_freqs_alt_down: Default::default(),
+            model_freqs_corr_alt_down: Default::default(),
+            model_inertias_alt_down: Default::default(),
+            model_orders_alt_down: Default::default(),
+            op_code: Some(SimplexOp::Initial),
+            freq_corr_applied: false,
+        };
+        let mut s2 = s1.clone();
+        s2.sample_number = 2;
+        s2.chi2 = 1.0;
+        s2.ratios_n = 4;
+        s2.ratios_l0_first = 0;
+        s2.ratios_l1_first = 1;
+        s2.model_r01 = vec![f64::NAN; 4];
+        s2.model_r10 = vec![f64::NAN; 4];
+        s2.model_r02 = vec![0.092; 6];
+        s2.op_code = Some(SimplexOp::Reflect);
+
+        write_search_results_table(
+            &path,
+            &ctrl,
+            &[s1.clone(), s2.clone()],
+            None,
+        )
+        .expect("write table");
+        let txt = std::fs::read_to_string(&path).expect("read table");
+        assert!(txt.contains("reflect"));
+        assert!(txt.contains("initial"));
+        let hdr_line = txt.lines().nth(5).expect("header row");
+        let row1: Vec<&str> = txt
+            .lines()
+            .nth(6)
+            .expect("row 1 (s2)")
+            .split_whitespace()
+            .collect();
+        let row2: Vec<&str> = txt
+            .lines()
+            .nth(7)
+            .expect("row 2 (failed s1)")
+            .split_whitespace()
+            .collect();
+        let hdrs: Vec<&str> = hdr_line.split_whitespace().collect();
+        let i_rn = hdrs.iter().position(|&h| h == "ratios_n").expect("rn");
+        let i_l0 = hdrs
+            .iter()
+            .position(|&h| h == "ratios_l0_first")
+            .expect("l0");
+        let i_l1 = hdrs
+            .iter()
+            .position(|&h| h == "ratios_l1_first")
+            .expect("l1");
+        let i_r01_obs = hdrs
+            .iter()
+            .position(|&h| h == "r01_obs_1")
+            .expect("r01_obs_1");
+        let i_r01 = hdrs.iter().position(|&h| h == "r01_1").expect("r01_1");
+        for row in [&row1, &row2] {
+            assert_eq!(row[i_rn], "4");
+            assert_eq!(row[i_l0], "1");
+            assert_eq!(row[i_l1], "2");
+            assert!(row[i_r01_obs].starts_with("3.15261904"));
+        }
+        assert_eq!(row1[i_r01], "NaN");
+        // Failed sample `s1` (`model_r01` empty) prints `0.0`, matching
+        // `zero_best_info` (`astero/private/astero_run_support.f90:243,517,
+        // 1036-1038,1121-1123`) before `save_best_for_sample`.
+        assert_eq!(row2[i_r01], "0.0000000000000000E+00");
+
+        let parsed = read_samples_from_file(&path, &ctrl).expect("roundtrip");
+        assert_eq!(parsed.len(), 2);
+        assert_eq!(parsed[0].ratios_n, 4);
+        assert_eq!(parsed[0].ratios_l0_first, 0);
+        assert_eq!(parsed[0].ratios_l1_first, 1);
+        assert_eq!(parsed[1].ratios_n, 4);
+        assert_eq!(parsed[0].op_code, Some(SimplexOp::Reflect));
+        assert_eq!(parsed[1].op_code, Some(SimplexOp::Initial));
+
+        // Partial non-empty `model_r01` length < `obs_ratios_n` errors explicitly.
+        let mut bad = s2.clone();
+        bad.model_r01 = vec![0.03; 2];
+        assert!(write_search_results_table(&path, &ctrl, &[bad], None).is_err());
+
+        // `nl(1) == 0` with `chi2_seismo_r_02_fraction > 0` matches `init_obs_data`
+        // (`astero_support.f90:605-622`), emitting `ratios_n = 0` and `NaN` r02_obs.
+        let mut ctrl_nol1 = ctrl.clone();
+        ctrl_nol1.nl[1] = 0;
+        ctrl_nol1.freq_target[1].clear();
+        ctrl_nol1.freq_sigma[1].clear();
+        let nol1_path = dir.join("nol1_results.data");
+        write_search_results_table(&nol1_path, &ctrl_nol1, &[s1], None)
+            .expect("nl1 == 0 table");
+        let nol1_txt = std::fs::read_to_string(&nol1_path).expect("read nol1");
+        assert!(nol1_txt.contains("NaN"));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

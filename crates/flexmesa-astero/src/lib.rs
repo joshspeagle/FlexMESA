@@ -96,6 +96,7 @@ pub use surface_corr::{
     eval_cubic_corr, eval_kjeldsen_corr, eval_power_law_corr,
     eval_power_law_corr_radial_only, eval_sonoi_corr,
     eval_sonoi_corr_radial_only, eval_surf_coefs, interpolate_l0_inertia,
+    try_eval_kjeldsen_corr,
 };
 
 #[cfg(test)]

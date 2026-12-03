@@ -5,13 +5,14 @@
 
 use std::path::Path;
 
-use flexmesa_const::RSUN;
+use flexmesa_num::SimplexOp;
 use flexmesa_star::controls::StarError;
 use flexmesa_star::eval_photosphere_info;
 use flexmesa_star::history::extract_history_row;
 use flexmesa_star::model::StarModel;
 use flexmesa_star::pulse_modes::scan_bounds_from_targets;
 use flexmesa_star::pulse_write::fortran_1pe;
+use flexmesa_star::report_utils::eval_astero_report_scalars;
 
 use crate::adipls_support::AsteroAdipls;
 use crate::gyre_support::{AsteroGyre, OscResult};
@@ -23,13 +24,10 @@ use crate::ratios_chi2::{
     eval_r02_model_with_indices, eval_r02_obs_with_indices,
     interpolate_ratio_r010, interpolate_ratio_r02,
 };
-use crate::scaling::{
-    eval_acoustic_profile, eval_delta_nu_asymptotic,
-    eval_delta_nu_radius_scaling, eval_nu_max,
-};
 use crate::search_methods::{
     apply_surface_corr, eval_radial_chi2, SurfaceCorrOutput,
 };
+use crate::surface_corr::eval_kjeldsen_params_with_solar;
 
 /// Best-fitting stellar model summary for a single evolutionary track sample.
 #[derive(Debug, Clone)]
@@ -126,6 +124,12 @@ pub struct AsteroSampleResult {
     pub model_inertias_alt_down: [Vec<f64>; 4],
     /// Radial orders for next-best lower-frequency matches.
     pub model_orders_alt_down: [Vec<isize>; 4],
+    /// Simplex operation code that evaluated this sample (`sample_op_code`,
+    /// `astero/private/astero_run_support.f90:755,1001`).
+    pub op_code: Option<SimplexOp>,
+    /// Whether `get_freq_corr` ran during this evaluation and set `surf_coef1/2`
+    /// (`extras_support.f90:377,558`).
+    pub freq_corr_applied: bool,
 }
 
 /// Spectroscopic terms of $\chi^2$ in `constraint_name` index order, with the
@@ -172,33 +176,12 @@ fn eval_spectro_obs(
     (obs, sig, mval, names, teff, hr.log_g, hr.log_l, hr.log_r)
 }
 
-fn eval_model_delta_nu_and_nu_max(model: &StarModel, teff: f64) -> (f64, f64) {
-    let r_phot_cm = model.surface_r_rsun().max(1.0e-30) * RSUN;
+fn eval_model_delta_nu_and_nu_max(model: &StarModel) -> (f64, f64) {
+    // Match `star/private/report.f90:329-354` -> `s% delta_nu` / `s% nu_max`
+    // (`astero/private/extras_support.f90:155-156`) bit-for-bit.
     let phot = eval_photosphere_info(model);
-    let o = &model.controls.output;
-    let delta_nu_uhz = if o.get_delta_nu_from_scaled_solar
-        && phot.l_lsun > 0.0
-        && o.astero_teff_sun > 0.0
-    {
-        let star_mass = (model.mstar / flexmesa_const::MSUN).max(0.0);
-        o.delta_nu_sun
-            * star_mass.sqrt()
-            * flexmesa_math::pow3(teff / o.astero_teff_sun)
-            / flexmesa_math::pow(phot.l_lsun, 0.75)
-    } else {
-        let (_, _, tau_0) = eval_acoustic_profile(
-            &model.r,
-            &model.csound,
-            model.r_center,
-            r_phot_cm,
-        );
-        if tau_0 > 0.0 {
-            eval_delta_nu_asymptotic(tau_0)
-        } else {
-            eval_delta_nu_radius_scaling(model.mstar, r_phot_cm)
-        }
-    };
-    let nu_max_uhz = eval_nu_max(model.mstar, r_phot_cm, teff);
+    let (_, delta_nu_uhz, nu_max_uhz, _) =
+        eval_astero_report_scalars(model, &phot);
     (delta_nu_uhz, nu_max_uhz)
 }
 
@@ -209,7 +192,7 @@ pub fn eval_spectro_and_delta_nu_chi2(
     ctrl: &AsteroSearchControls,
     constraint_values: &[f64; MAX_CONSTRAINTS],
 ) -> (f64, f64, f64) {
-    let (sp_obs, sp_sig, sp_mod, _, teff, _, _, _) =
+    let (sp_obs, sp_sig, sp_mod, _, _, _, _, _) =
         eval_spectro_obs(model, ctrl, constraint_values);
     let mut sum_sp = 0.0_f64;
     let cnt_sp = sp_obs.len();
@@ -221,7 +204,7 @@ pub fn eval_spectro_and_delta_nu_chi2(
     } else {
         sum_sp
     };
-    let (delta_nu_uhz, _) = eval_model_delta_nu_and_nu_max(model, teff);
+    let (delta_nu_uhz, _) = eval_model_delta_nu_and_nu_max(model);
     // `if (delta_nu_sigma > 0) chi2_delta_nu = pow2((delta_nu -
     // delta_nu_model)/delta_nu_sigma)`, else 0
     // (`astero/private/extras_support.f90:236-241`).
@@ -233,6 +216,115 @@ pub fn eval_spectro_and_delta_nu_chi2(
         0.0
     };
     (chi2_spectro, chi2_delta_nu, delta_nu_uhz)
+}
+
+struct L0SurfaceStageOutput {
+    delta_nu_uhz: f64,
+    a_div_r: f64,
+    correction_r: f64,
+    surf_coef1: f64,
+    surf_coef2: f64,
+    freq_corr_applied: bool,
+    pre_chi2_radial: f64,
+    model_freqs_corr_0: Vec<f64>,
+    mode_match_failed: bool,
+}
+
+#[allow(clippy::too_many_arguments)]
+fn eval_l0_surface_stage(
+    ctrl: &AsteroSearchControls,
+    model_freqs_0: &[f64],
+    model_inertias_0: &[f64],
+    dnu_obs: f64,
+    numax_obs: f64,
+    nu_max_uhz: f64,
+    model_nu_max_sun: f64,
+    initial_delta_nu_uhz: f64,
+) -> Result<L0SurfaceStageOutput, StarError> {
+    let mut delta_nu_uhz = initial_delta_nu_uhz;
+    let (mut a_div_r, mut correction_r) = (-1.0_f64, -1.0_f64);
+    let (mut surf_coef1, mut surf_coef2) = (0.0_f64, 0.0_f64);
+    let mut freq_corr_applied = false;
+    let mut pre_chi2_radial = 0.0_f64;
+    let mut mode_match_failed = false;
+
+    // `get_one_el_info(0)` (`astero_support.f90:182-215`) sets
+    // `delta_nu_model`, `correction_r`, and `a_div_r` BEFORE
+    // `have_all_l0_freqs` is checked (`extras_support.f90:552-556`).
+    // When `correction_scheme /= 'kjeldsen'`, `init_obs_data` returns at
+    // `astero_support.f90:646` leaving module scalar `avg_nu_obs`
+    // (`astero_def.f90:523`) unset (`0.0` in static storage under MESA 26.4.1);
+    // gating on `kjeldsen` emulates `avg_nu_obs == 0.0` failing `avg_nu_obs > 0`
+    // at `astero_support.f90:183` (DECISIONS #105, [Parity] #1058), leaving
+    // `a_div_r = -1.0`, `correction_r = -1.0` (`extras_support.f90:78-79`) and
+    // `delta_nu_model = s% delta_nu` (`extras_support.f90:155`).
+    if ctrl
+        .correction_scheme
+        .trim()
+        .eq_ignore_ascii_case("kjeldsen")
+    {
+        let (dnu_mod_opt, adr, cr) = eval_kjeldsen_params_with_solar(
+            &ctrl.freq_target[0],
+            model_freqs_0,
+            &ctrl.l0_n_obs,
+            dnu_obs,
+            numax_obs,
+            ctrl.correction_b,
+            ctrl.correction_factor,
+            ctrl.solar_delta_nu,
+            ctrl.solar_nu_max,
+        )?;
+        if let Some(dnu_m) = dnu_mod_opt {
+            delta_nu_uhz = dnu_m;
+        }
+        (a_div_r, correction_r) = (adr, cr);
+    }
+
+    let has_all_l0 = !model_freqs_0.windows(2).enumerate().any(|(idx, w)| {
+        ctrl.freq_target[0].get(idx + 1).is_some_and(|&t| t >= 0.0)
+            && (w[1] - w[0]).abs() == 0.0
+    });
+    let model_freqs_corr_0 = if has_all_l0 {
+        let sc0 = apply_surface_corr(
+            ctrl,
+            model_freqs_0,
+            model_inertias_0,
+            &ctrl.freq_target[0],
+            &ctrl.freq_sigma[0],
+            model_freqs_0,
+            model_inertias_0,
+            dnu_obs,
+            numax_obs,
+            nu_max_uhz,
+            model_nu_max_sun,
+            &mut delta_nu_uhz,
+        )?;
+        (a_div_r, correction_r) = (sc0.a_div_r, sc0.correction_r);
+        (surf_coef1, surf_coef2) = (sc0.surf_coef1, sc0.surf_coef2);
+        freq_corr_applied = true;
+        pre_chi2_radial = eval_radial_chi2(ctrl, &sc0.corrected);
+        if pre_chi2_radial > ctrl.chi2_radial_limit
+            && ctrl.nl[1] + ctrl.nl[2] + ctrl.nl[3] > 0
+        {
+            mode_match_failed = true;
+        }
+        sc0.corrected
+    } else {
+        mode_match_failed = true;
+        model_freqs_0.to_vec()
+    };
+
+    Ok(L0SurfaceStageOutput {
+        delta_nu_uhz,
+        a_div_r,
+        correction_r,
+        surf_coef1,
+        surf_coef2,
+        freq_corr_applied,
+        pre_chi2_radial,
+        model_freqs_corr_0,
+        mode_match_failed,
+    })
 }
 
 /// Evaluates spectroscopic and asteroseismic $\chi^2$ on `model` (`extras_support.f90:155-485`).
@@ -269,8 +361,7 @@ pub(crate) fn eval_model_astero_sample_with_output_root(
 ) -> Result<AsteroSampleResult, StarError> {
     let (sp_obs, sp_sig, sp_mod, sp_names, teff, logg, log_l, log_r) =
         eval_spectro_obs(model, ctrl, constraint_values);
-    let (mut delta_nu_uhz, nu_max_uhz) =
-        eval_model_delta_nu_and_nu_max(model, teff);
+    let (mut delta_nu_uhz, nu_max_uhz) = eval_model_delta_nu_and_nu_max(model);
     let dnu_obs = if ctrl.delta_nu > 0.0 {
         ctrl.delta_nu
     } else {
@@ -299,8 +390,9 @@ pub(crate) fn eval_model_astero_sample_with_output_root(
     let mut model_freqs_corr_alt_down: [Vec<f64>; 4] = Default::default();
     let mut model_inertias_alt_down: [Vec<f64>; 4] = Default::default();
     let mut model_orders_alt_down: [Vec<isize>; 4] = Default::default();
-    let (mut a_div_r, mut correction_r) = (0.0_f64, 1.0_f64);
+    let (mut a_div_r, mut correction_r) = (-1.0_f64, -1.0_f64);
     let (mut surf_coef1, mut surf_coef2) = (0.0_f64, 0.0_f64);
+    let mut freq_corr_applied = false;
     let mut mode_match_failed = false;
 
     let need_modes = ctrl.nl.iter().sum::<usize>() > 0
@@ -321,41 +413,25 @@ pub(crate) fn eval_model_astero_sample_with_output_root(
                 model_freqs_alt_down[0] = m0.freqs_alt_down;
                 model_inertias_alt_down[0] = m0.inertias_alt_down;
                 model_orders_alt_down[0] = m0.orders_alt_down;
-                let has_all_l0 =
-                    !model_freqs[0].windows(2).enumerate().any(|(idx, w)| {
-                        ctrl.freq_target[0]
-                            .get(idx + 1)
-                            .is_some_and(|&t| t >= 0.0)
-                            && (w[1] - w[0]).abs() == 0.0
-                    });
-                if has_all_l0 {
-                    let sc0 = apply_surface_corr(
-                        ctrl,
-                        &model_freqs[0],
-                        &model_inertias[0],
-                        &ctrl.freq_target[0],
-                        &ctrl.freq_sigma[0],
-                        &model_freqs[0],
-                        &model_inertias[0],
-                        dnu_obs,
-                        numax_obs,
-                        nu_max_uhz,
-                        model_nu_max_sun,
-                        &mut delta_nu_uhz,
-                    )?;
-                    (a_div_r, correction_r) = (sc0.a_div_r, sc0.correction_r);
-                    (surf_coef1, surf_coef2) = (sc0.surf_coef1, sc0.surf_coef2);
-                    pre_chi2_radial = eval_radial_chi2(ctrl, &sc0.corrected);
-                    model_freqs_corr[0] = sc0.corrected;
-                    if pre_chi2_radial > ctrl.chi2_radial_limit
-                        && ctrl.nl[1] + ctrl.nl[2] + ctrl.nl[3] > 0
-                    {
-                        mode_match_failed = true;
-                    }
-                } else {
-                    model_freqs_corr[0].clone_from(&model_freqs[0]);
-                    mode_match_failed = true;
-                }
+                let l0_stage = eval_l0_surface_stage(
+                    ctrl,
+                    &model_freqs[0],
+                    &model_inertias[0],
+                    dnu_obs,
+                    numax_obs,
+                    nu_max_uhz,
+                    model_nu_max_sun,
+                    delta_nu_uhz,
+                )?;
+                delta_nu_uhz = l0_stage.delta_nu_uhz;
+                (a_div_r, correction_r) =
+                    (l0_stage.a_div_r, l0_stage.correction_r);
+                (surf_coef1, surf_coef2) =
+                    (l0_stage.surf_coef1, l0_stage.surf_coef2);
+                freq_corr_applied = l0_stage.freq_corr_applied;
+                pre_chi2_radial = l0_stage.pre_chi2_radial;
+                model_freqs_corr[0] = l0_stage.model_freqs_corr_0;
+                mode_match_failed = l0_stage.mode_match_failed;
             } else {
                 mode_match_failed = true;
             }
@@ -411,6 +487,7 @@ pub(crate) fn eval_model_astero_sample_with_output_root(
             )?;
             (a_div_r, correction_r) = (sc_all.a_div_r, sc_all.correction_r);
             (surf_coef1, surf_coef2) = (sc_all.surf_coef1, sc_all.surf_coef2);
+            freq_corr_applied = true;
             let mut offset = 0usize;
             for l in 0..4 {
                 let n = model_freqs[l].len();
@@ -546,6 +623,8 @@ pub(crate) fn eval_model_astero_sample_with_output_root(
             model_freqs_corr_alt_down,
             model_inertias_alt_down,
             model_orders_alt_down,
+            op_code: None,
+            freq_corr_applied,
         });
     }
 
@@ -622,6 +701,18 @@ pub(crate) fn eval_model_astero_sample_with_output_root(
         ratios_n = obs_r.n;
         ratios_l0_first = obs_r.l0_first;
         ratios_l1_first = obs_r.l1_first;
+        if obs_r.n > 0 {
+            // `astero_support.f90:334-335,610-616`: `init_obs_data` always
+            // computes observed `ratios_r01/r10` and `sigmas_r01/r10` whenever
+            // either ratio weight > 0, leaving model ratios at `NaN` when only
+            // `r_02` is scored.
+            obs_r01.extend_from_slice(&obs_r.ratios_r01);
+            obs_r01_sigmas.extend_from_slice(&obs_r.sigmas_r01);
+            obs_r10.extend_from_slice(&obs_r.ratios_r10);
+            obs_r10_sigmas.extend_from_slice(&obs_r.sigmas_r10);
+            model_r01.resize(obs_r.n, f64::NAN);
+            model_r10.resize(obs_r.n, f64::NAN);
+        }
         if obs_r.n > 0 && ctrl.weights.chi2_seismo_r_010_fraction > 0.0 {
             let mod_r = eval_frequency_ratios_with_trimming(
                 &model_freqs_corr[0],
@@ -638,10 +729,6 @@ pub(crate) fn eval_model_astero_sample_with_output_root(
                 &model_freqs[0][obs_r.l0_first + 1..=obs_r.l0_first + obs_r.n];
             let l1_mod_axis =
                 &model_freqs[1][obs_r.l1_first + 1..=obs_r.l1_first + obs_r.n];
-            obs_r01.extend_from_slice(&obs_r.ratios_r01);
-            obs_r01_sigmas.extend_from_slice(&obs_r.sigmas_r01);
-            obs_r10.extend_from_slice(&obs_r.ratios_r10);
-            obs_r10_sigmas.extend_from_slice(&obs_r.sigmas_r10);
             for k in 0..obs_r.n {
                 let f0_obs = ctrl.freq_target[0][obs_r.l0_first + 1 + k];
                 let f1_obs = ctrl.freq_target[1][obs_r.l1_first + 1 + k];
@@ -661,8 +748,8 @@ pub(crate) fn eval_model_astero_sample_with_output_root(
                         obs_r.ratios_r01[k], mr01, obs_r.ratios_r10[k], mr10
                     );
                 }
-                model_r01.push(mr01);
-                model_r10.push(mr10);
+                model_r01[k] = mr01;
+                model_r10[k] = mr10;
                 r010_obs.push(obs_r.ratios_r01[k]);
                 r010_obs.push(obs_r.ratios_r10[k]);
                 r010_sig.push(obs_r.sigmas_r01[k]);
@@ -870,6 +957,8 @@ pub(crate) fn eval_model_astero_sample_with_output_root(
         model_freqs_corr_alt_down,
         model_inertias_alt_down,
         model_orders_alt_down,
+        op_code: None,
+        freq_corr_applied,
     })
 }
 
@@ -941,8 +1030,7 @@ pub(crate) fn scan_and_save_mode_at_number(
     {
         return Ok(());
     }
-    let (delta_nu_uhz, _) =
-        eval_model_delta_nu_and_nu_max(model, model.teff.max(1.0));
+    let (delta_nu_uhz, _) = eval_model_delta_nu_and_nu_max(model);
     let dnu_obs = if ctrl.delta_nu > 0.0 {
         ctrl.delta_nu
     } else {
@@ -1538,5 +1626,73 @@ mod tests {
             &[5800.0],
         );
         assert_eq!(chi2_get_chi2.to_bits(), 0.0_f64.to_bits());
+    }
+
+    #[test]
+    fn kjeldsen_pre_have_all_l0_delta_nu_model_regression_snapshot() {
+        // Self-derived regression snapshot (`DECISIONS #17`): verifies that
+        // `get_one_el_info(0)` (`astero_support.f90:207`) updates
+        // `delta_nu_model` before `have_all_l0_freqs` (`extras_support.f90:552-556`).
+        let mut ctrl = AsteroSearchControls {
+            correction_scheme: String::from("kjeldsen"),
+            correction_factor: 1.0,
+            correction_b: 4.25,
+            delta_nu: 135.0,
+            nu_max: 2500.0,
+            nl: [3, 0, 0, 0],
+            ..AsteroSearchControls::default()
+        };
+        ctrl.freq_target[0] = vec![1900.0, 2035.0, 2170.0];
+        ctrl.freq_sigma[0] = vec![1.0; 3];
+        ctrl.l0_n_obs = vec![13.0, 14.0, 15.0];
+
+        // Duplicate matched radial frequency triggers `have_all_l0_freqs() == false`
+        // (`extras_support.f90:552-556`), yet `get_one_el_info(0)` (`astero_support.f90:207`)
+        // already computed `delta_nu_model = sum_1 / sum_2` and left `surf_coef1/2` untouched.
+        let dup_pos = [1900.0, 1900.0, 2100.0];
+        let ine = [1.0e-7; 3];
+        let out_pos = super::eval_l0_surface_stage(
+            &ctrl, &dup_pos, &ine, 135.0, 2500.0, 2600.0, 3078.0, 99.5,
+        )
+        .expect("l0 stage pos");
+        assert!(out_pos.mode_match_failed);
+        assert!(!out_pos.freq_corr_applied);
+        assert_eq!(out_pos.delta_nu_uhz, 100.0);
+        assert!(out_pos.correction_r > 0.0);
+        assert_eq!(out_pos.a_div_r, 0.0);
+        assert_eq!(out_pos.model_freqs_corr_0, dup_pos);
+
+        // When duplicate `l=0` match also yields `r <= 0`, `delta_nu_model` is
+        // still updated, `correction_r` holds the computed `<= 0` value, and
+        // `a_div_r` keeps `-1.0`.
+        let dup_mod = [1000.0, 1000.0, 2500.0];
+        let out_dup = super::eval_l0_surface_stage(
+            &ctrl, &dup_mod, &ine, 135.0, 2500.0, 2600.0, 3078.0, 99.5,
+        )
+        .expect("l0 stage neg r");
+        assert!(out_dup.mode_match_failed);
+        assert!(!out_dup.freq_corr_applied);
+        assert_eq!(out_dup.delta_nu_uhz, 750.0);
+        assert_eq!(out_dup.a_div_r, -1.0);
+        assert!(out_dup.correction_r < 0.0);
+        assert_eq!(out_dup.model_freqs_corr_0, dup_mod);
+
+        // With `correction_factor = 0.0` and distinct `l=0` modes, `get_freq_corr`
+        // runs and preserves `-1.0` sentinels on both `a_div_r`/`correction_r`
+        // and `surf_coef1`/`surf_coef2` (`astero_support.f90:182,1282-1283`),
+        // leaving `delta_nu_model` at `s% delta_nu`.
+        ctrl.correction_factor = 0.0;
+        let ok_mod = [1900.0, 2035.0, 2170.0];
+        let out_cf0 = super::eval_l0_surface_stage(
+            &ctrl, &ok_mod, &ine, 135.0, 2500.0, 2600.0, 3078.0, 142.25,
+        )
+        .expect("cf=0 l0 stage");
+        assert!(!out_cf0.mode_match_failed);
+        assert!(out_cf0.freq_corr_applied);
+        assert_eq!(out_cf0.delta_nu_uhz, 142.25);
+        assert_eq!(out_cf0.a_div_r, -1.0);
+        assert_eq!(out_cf0.correction_r, -1.0);
+        assert_eq!(out_cf0.surf_coef1, -1.0);
+        assert_eq!(out_cf0.surf_coef2, -1.0);
     }
 }

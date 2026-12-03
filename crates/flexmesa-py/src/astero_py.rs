@@ -9,11 +9,12 @@ use flexmesa_astero::{
     eval_cubic_corr, eval_delta_nu_asymptotic, eval_delta_nu_radius_scaling,
     eval_delta_nu_scaling, eval_delta_pg_bildsten2012,
     eval_delta_pg_traditional, eval_frequency_ratios_r01_r10,
-    eval_frequency_ratios_r02, eval_glitch_acoustic_depths, eval_kjeldsen_corr,
-    eval_nu_ac, eval_nu_max, eval_power_law_corr, eval_radial_delta_nu_ols,
+    eval_frequency_ratios_r02, eval_glitch_acoustic_depths, eval_nu_ac,
+    eval_nu_max, eval_power_law_corr, eval_radial_delta_nu_ols,
     eval_sonoi_corr, interpolate_l0_inertia, match_modes_by_degree,
     parse_astero_search_controls_with_options, scan_cartesian_grid,
-    try_bobyqa_minimize, try_simplex_minimize_with_options, AsteroChi2Weights,
+    try_bobyqa_minimize, try_eval_kjeldsen_corr,
+    try_simplex_minimize_with_options, AsteroChi2Weights,
 };
 use flexmesa_star::{InlistLoadOptions, StarError};
 use numpy::{PyArray1, PyReadonlyArray1};
@@ -421,7 +422,7 @@ pub fn astero_eval_surface_correction<'py>(
                     "mismatched mode array lengths for kjeldsen surface correction",
                 ));
             }
-            eval_kjeldsen_corr(
+            try_eval_kjeldsen_corr(
                 l0_of,
                 l0_mf,
                 l0_mi,
@@ -433,6 +434,7 @@ pub fn astero_eval_surface_correction<'py>(
                 b_power,
                 correction_factor,
             )
+            .map_err(|e| PyValueError::new_err(e.to_string()))?
         }
         "cubic" | "bg14_1" => {
             ensure_surface_mode_lengths(obs_f, obs_s, mod_f, mod_i)?;

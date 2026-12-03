@@ -331,7 +331,7 @@ pub(crate) fn write_sample_file(
 pub(crate) fn format_show_best_report(
     ctrl: &AsteroSearchControls,
     s: &AsteroSampleResult,
-) -> String {
+) -> Result<String, StarError> {
     format_show_best_report_with_ratios(ctrl, s, s)
 }
 
@@ -345,7 +345,7 @@ pub(crate) fn format_show_best_report_with_ratios(
     ctrl: &AsteroSearchControls,
     s: &AsteroSampleResult,
     ratios_source: &AsteroSampleResult,
-) -> String {
+) -> Result<String, StarError> {
     let mut out = String::new();
     if ctrl.weights.chi2_seismo_fraction > 0.0 {
         for l in 0..4 {
@@ -478,16 +478,30 @@ pub(crate) fn format_show_best_report_with_ratios(
                 "r02_sigma",
                 "l0_obs"
             );
-            // `show_best_r02_ratios_info` (`astero_def.f90:1411-1417`) indexes
-            // directly `do i = 1, nl(0)` without adding `ratios_l0_first`.
-            for k in 0..ctrl.nl[0]
-                .min(s.obs_r02_sigmas.len())
-                .min(ratios_source.model_r02.len())
-                .min(ratios_source.model_orders[0].len())
-                .min(ctrl.freq_target[0].len())
+            // `show_best_r02_ratios_info` (`astero_def.f90:1410-1418`) loops
+            // `do i = 1, nl(0)` without adding `ratios_l0_first` and cycles
+            // only on `sigmas_r02(i) == 0d0`.
+            let nl0 = ctrl.nl[0];
+            if s.obs_r02_sigmas.len() < nl0
+                || s.obs_r02.len() < nl0
+                || ratios_source.model_r02.len() < nl0
+                || ratios_source.model_orders[0].len() < nl0
+                || ctrl.freq_target[0].len() < nl0
             {
+                return Err(StarError::InvalidInput(format!(
+                    "show_best_r02_ratios_info array length mismatch for nl(0)={nl0}: \
+                     obs_sigmas={}, obs={}, model_r02={}, model_orders0={}, freq_target0={} \
+                     (astero/public/astero_def.f90:1410-1418)",
+                    s.obs_r02_sigmas.len(),
+                    s.obs_r02.len(),
+                    ratios_source.model_r02.len(),
+                    ratios_source.model_orders[0].len(),
+                    ctrl.freq_target[0].len()
+                )));
+            }
+            for k in 0..nl0 {
                 let sig = s.obs_r02_sigmas[k];
-                if sig <= 0.0 {
+                if sig == 0.0 {
                     continue;
                 }
                 let mr02 = ratios_source.model_r02[k];
@@ -603,7 +617,7 @@ pub(crate) fn format_show_best_report_with_ratios(
         write1(&mut out, "chi^2 spectro", s.chi2_spectro);
     }
     let _ = writeln!(out, "\n{:>40}{:16}\n\n", "model number", s.model_number);
-    out
+    Ok(out)
 }
 
 pub(crate) fn write_best_sample_file(
@@ -630,7 +644,7 @@ pub(crate) fn write_best_sample_file(
         ctrl,
         s,
         ratios_source.unwrap_or(s),
-    );
+    )?;
     fs::write(&fname, body).map_err(|e| {
         StarError::IoError(format!(
             "failed writing sample file '{}': {e}",
@@ -793,6 +807,27 @@ fn fmt_dbl_field(v: f64, fmt: &str) -> String {
 
 /// Writes MESA-format `show_all_sample_results` search table
 /// (`astero/public/astero_def.f90:1040-1335`).
+fn checked_sample_ratio_slice<'a>(
+    values: &'a [f64],
+    expected_len: usize,
+    field: &str,
+    sample_number: usize,
+) -> Result<Option<&'a [f64]>, StarError> {
+    // Upstream `zero_best_info` (`astero/private/astero_run_support.f90:243,
+    // 517, 1036-1038, 1121-1123`) sets `best_ratios_r01/r10/r02 = 0d0` for
+    // failed samples before `save_best_for_sample`, leaving empty slices as 0.0.
+    if values.is_empty() {
+        return Ok(None);
+    }
+    if values.len() < expected_len {
+        return Err(StarError::InvalidInput(format!(
+            "sample {sample_number} {field} length {} < expected {expected_len}",
+            values.len()
+        )));
+    }
+    Ok(Some(&values[..expected_len]))
+}
+
 pub(crate) fn write_search_results_table(
     out_path: &Path,
     ctrl: &AsteroSearchControls,
@@ -871,9 +906,8 @@ pub(crate) fn write_search_results_table(
     // Upstream `show_sample_header` / `show1_sample_results` (`astero_def.f90:1106-1148,
     // :1205-1237`) use the global observed `ratios_n`, `ratios_l0_first`,
     // `ratios_l1_first`, `ratios_r01`, `sigmas_r01`, `ratios_r10`, `sigmas_r10`,
-    // `ratios_r02`, `sigmas_r02` set once in `init_obs_data` (`astero_support.f90:607-622`).
+    // `ratios_r02`, `sigmas_r02` set once in `init_obs_data` (`astero_support.f90:605-622`).
     let obs_r = if ctrl.nl[0] > 0
-        && ctrl.nl[1] > 0
         && (ctrl.weights.chi2_seismo_r_010_fraction > 0.0
             || ctrl.weights.chi2_seismo_r_02_fraction > 0.0)
     {
@@ -899,12 +933,7 @@ pub(crate) fn write_search_results_table(
     };
     let mut obs_r02 = vec![f64::NAN; ctrl.nl[0]];
     let mut obs_r02_sigmas = vec![0.0_f64; ctrl.nl[0]];
-    if ctrl.weights.chi2_seismo_r_02_fraction > 0.0
-        && ctrl.nl[0] > 0
-        && ctrl.nl[1] > 0
-        && ctrl.nl[2] > 0
-        && obs_ratios_n > 0
-    {
+    if ctrl.nl[0] > 0 && ctrl.weights.chi2_seismo_r_02_fraction > 0.0 {
         let obs_r2 = eval_r02_obs_with_indices(
             &ctrl.freq_target[0],
             &ctrl.freq_sigma[0],
@@ -1016,26 +1045,44 @@ pub(crate) fn write_search_results_table(
                     buf.push_str(&fmt_dbl_field(ine, dfmt));
                 }
             }
+            let mod_r01 = checked_sample_ratio_slice(
+                &s.model_r01,
+                obs_ratios_n,
+                "model_r01",
+                s.sample_number,
+            )?;
+            let mod_r10 = checked_sample_ratio_slice(
+                &s.model_r10,
+                obs_ratios_n,
+                "model_r10",
+                s.sample_number,
+            )?;
             for j in 0..obs_ratios_n {
                 buf.push_str(&fmt_dbl_field(obs_r.ratios_r01[j], dfmt));
                 buf.push_str(&fmt_dbl_field(obs_r.sigmas_r01[j], dfmt));
                 buf.push_str(&fmt_dbl_field(
-                    s.model_r01.get(j).copied().unwrap_or(0.0),
+                    mod_r01.map_or(0.0, |v| v[j]),
                     dfmt,
                 ));
                 buf.push_str(&fmt_dbl_field(obs_r.ratios_r10[j], dfmt));
                 buf.push_str(&fmt_dbl_field(obs_r.sigmas_r10[j], dfmt));
                 buf.push_str(&fmt_dbl_field(
-                    s.model_r10.get(j).copied().unwrap_or(0.0),
+                    mod_r10.map_or(0.0, |v| v[j]),
                     dfmt,
                 ));
             }
             if ctrl.weights.chi2_seismo_r_02_fraction > 0.0 {
+                let mod_r02 = checked_sample_ratio_slice(
+                    &s.model_r02,
+                    ctrl.nl[0],
+                    "model_r02",
+                    s.sample_number,
+                )?;
                 for j in 0..ctrl.nl[0] {
                     buf.push_str(&fmt_dbl_field(obs_r02[j], dfmt));
                     buf.push_str(&fmt_dbl_field(obs_r02_sigmas[j], dfmt));
                     buf.push_str(&fmt_dbl_field(
-                        s.model_r02.get(j).copied().unwrap_or(0.0),
+                        mod_r02.map_or(0.0, |v| v[j]),
                         dfmt,
                     ));
                 }
@@ -1473,7 +1520,7 @@ pub(crate) fn apply_surface_corr(
                 ctrl.correction_factor,
                 ctrl.solar_delta_nu,
                 ctrl.solar_nu_max,
-            );
+            )?;
             if let Some(dnu_m) = dnu_mod {
                 *delta_nu_uhz = dnu_m;
             }
@@ -1715,7 +1762,7 @@ mod tests {
             freq_corr_applied: false,
         };
         s.constraint_values[0] = f64::from_bits(0x40B5_E902_D45B_FF43);
-        let report = format_show_best_report(&ctrl, &s);
+        let report = format_show_best_report(&ctrl, &s).expect("show_best");
         // Verbatim lines from `fast_simplex/outputs/sample_0001.data:3,9,33,34,36,44`:
         assert!(report.contains(
             "          20    0.7240220677E-02     3223.1170178973     3223.1170178973     3223.1000000000        0.2000000000       -8.0170340738"
@@ -1756,7 +1803,8 @@ mod tests {
         s.obs_r02_sigmas = vec![f64::from_bits(0x3F5E_D435_2790_0017), 0.0];
         s.model_r02 = vec![f64::from_bits(0x3FB7_C720_2B56_5FEA), f64::NAN];
 
-        let r02_report = format_show_best_report(&ctrl, &s);
+        let r02_report =
+            format_show_best_report(&ctrl, &s).expect("show_best r02");
         let r02_section =
             r02_report.split("r02 l=0 n").nth(1).expect("r02 section");
         assert!(
@@ -1764,6 +1812,29 @@ mod tests {
                 && r02_section.contains("        0.0942663668        0.0018816489     3223.0092000000"),
             "expected MESA v4 fast_from_file/outputs/sample_0001.data:28 row in:\n{r02_section}"
         );
+
+        // Negative sigma is not treated as 0 (`astero_def.f90:1412`: `sig == 0d0`).
+        let mut neg_sig_sample = s.clone();
+        neg_sig_sample.obs_r02_sigmas[1] = -0.5;
+        neg_sig_sample.obs_r02[1] = 0.05;
+        neg_sig_sample.model_r02[1] = 0.04;
+        let neg_sig_report = format_show_best_report(&ctrl, &neg_sig_sample)
+            .expect("show_best neg sig");
+        assert!(
+            neg_sig_report.contains("          21 "),
+            "expected negative sigma row to be printed per sig == 0d0:\n{neg_sig_report}"
+        );
+
+        // Length mismatch errors instead of silent truncation (`astero_def.f90:1410`).
+        let mut short_ratios = s.clone();
+        short_ratios.model_r02.pop();
+        let err = super::format_show_best_report_with_ratios(
+            &ctrl,
+            &s,
+            &short_ratios,
+        )
+        .expect_err("r02 length mismatch must error");
+        assert!(matches!(err, super::StarError::InvalidInput(_)));
 
         // Upstream `eval1` calls `show_best` without `set_current_from_best`
         // (`astero_run_support.f90:250-253`, `extras_support.f90:746`), so
@@ -1775,7 +1846,8 @@ mod tests {
             &ctrl,
             &s,
             &ratios_sample,
-        );
+        )
+        .expect("split show_best");
         let split_r02 = split_report
             .split("r02 l=0 n")
             .nth(1)
@@ -1915,8 +1987,13 @@ mod tests {
         s2.model_r02 = vec![0.092; 6];
         s2.op_code = Some(SimplexOp::Reflect);
 
-        write_search_results_table(&path, &ctrl, &[s1, s2], None)
-            .expect("write table");
+        write_search_results_table(
+            &path,
+            &ctrl,
+            &[s1.clone(), s2.clone()],
+            None,
+        )
+        .expect("write table");
         let txt = std::fs::read_to_string(&path).expect("read table");
         assert!(txt.contains("reflect"));
         assert!(txt.contains("initial"));
@@ -1955,6 +2032,9 @@ mod tests {
             assert!(row[i_r01_obs].starts_with("3.15261904"));
         }
         assert_eq!(row1[i_r01], "NaN");
+        // Failed sample `s1` (`model_r01` empty) prints `0.0`, matching
+        // `zero_best_info` (`astero/private/astero_run_support.f90:243,517,
+        // 1036-1038,1121-1123`) before `save_best_for_sample`.
         assert_eq!(row2[i_r01], "0.0000000000000000E+00");
 
         let parsed = read_samples_from_file(&path, &ctrl).expect("roundtrip");
@@ -1965,6 +2045,23 @@ mod tests {
         assert_eq!(parsed[1].ratios_n, 4);
         assert_eq!(parsed[0].op_code, Some(SimplexOp::Reflect));
         assert_eq!(parsed[1].op_code, Some(SimplexOp::Initial));
+
+        // Partial non-empty `model_r01` length < `obs_ratios_n` errors explicitly.
+        let mut bad = s2.clone();
+        bad.model_r01 = vec![0.03; 2];
+        assert!(write_search_results_table(&path, &ctrl, &[bad], None).is_err());
+
+        // `nl(1) == 0` with `chi2_seismo_r_02_fraction > 0` matches `init_obs_data`
+        // (`astero_support.f90:605-622`), emitting `ratios_n = 0` and `NaN` r02_obs.
+        let mut ctrl_nol1 = ctrl.clone();
+        ctrl_nol1.nl[1] = 0;
+        ctrl_nol1.freq_target[1].clear();
+        ctrl_nol1.freq_sigma[1].clear();
+        let nol1_path = dir.join("nol1_results.data");
+        write_search_results_table(&nol1_path, &ctrl_nol1, &[s1], None)
+            .expect("nl1 == 0 table");
+        let nol1_txt = std::fs::read_to_string(&nol1_path).expect("read nol1");
+        assert!(nol1_txt.contains("NaN"));
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

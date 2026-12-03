@@ -1058,10 +1058,10 @@ pub fn run_single_astero_track_with_case_hooks(
     set_param: Option<&mut dyn AsteroCaseHooks>,
 ) -> Result<(AsteroSampleResult, StageRunReport, StarModel), StarError> {
     let output_root = logs_opts.output_root.unwrap_or(case_dir);
-    // Measured emulation (DECISIONS #43/#83, [Parity] #1058): upstream
-    // `astero_def.f90:590` leaves `surf_coef1`/`surf_coef2` uninitialized
-    // until the first `get_freq_corr`; MESA's `example_astero` early history
-    // rows print `0.0`.
+    // Measured emulation (DECISIONS #43, #83, #105; [Parity] #1058): upstream
+    // `astero_def.f90:590` leaves `surf_coef1`/`surf_coef2` uninitialized in
+    // module storage until the first `get_freq_corr`; MESA `26.4.1` `v4`
+    // histories read `+0.0` (`0.0000000000000000E+000`).
     let mut surf_coefs = (0.0, 0.0);
     let mut module_ratios: Option<AsteroSampleResult> = None;
     run_track(
@@ -1178,7 +1178,7 @@ fn run_track(
                 results_dir.display()
             ))
         })?;
-        let report_text = format_show_best_report(ctrl, &last_sample);
+        let report_text = format_show_best_report(ctrl, &last_sample)?;
         let p = results_dir.join(fname);
         fs::write(&p, report_text).map_err(|e| {
             StarError::IoError(format!(
@@ -1351,9 +1351,10 @@ pub fn run_star_astero_with_case_hooks(
     let is_powell = st == "newuoa" || st == "bobyqa";
     let (mut last_termination, mut last_model) = (String::new(), None);
     let mut track_stages: Vec<StageRunReport> = Vec::new();
-    // Measured emulation (DECISIONS #43/#83, [Parity] #1058): upstream
-    // `astero_def.f90:590` leaves `surf_coef1`/`surf_coef2` uninitialized
-    // until the first `get_freq_corr`; early history rows print `0.0`.
+    // Measured emulation (DECISIONS #43, #83, #105; [Parity] #1058): upstream
+    // `astero_def.f90:590` leaves `surf_coef1`/`surf_coef2` uninitialized in
+    // module storage until the first `get_freq_corr`; MESA `26.4.1` `v4`
+    // histories read `+0.0` (`0.0000000000000000E+000`).
     let mut last_surf_coefs = (0.0, 0.0);
     let mut last_module_ratios: Option<AsteroSampleResult> = None;
     let mut eval_param_set = |p: AsteroParamSet,

@@ -53,10 +53,11 @@ fn format_fortran_exp(
             String::from("-Inf")
         }
     } else {
+        // MESA compiles with `-fno-sign-zero` (`utils/makefile_header:132`), so
+        // IEEE `-0.0` formats without a minus sign across both `0PE` and `1PE`.
+        let v = if v == 0.0 { 0.0 } else { v };
         let (mant, exp): (String, i64) = if shift_0p {
-            // MESA builds with `-fno-sign-zero` (`utils/makefile_header:132`),
-            // so IEEE `-0.0` formats without a minus sign.
-            let neg = v != 0.0 && v.is_sign_negative();
+            let neg = v.is_sign_negative();
             let prefix = if neg { "-0." } else { "0." };
             if v == 0.0 {
                 (format!("{prefix}{}", "0".repeat(d)), 0)
@@ -302,10 +303,10 @@ pub fn write_osc_data(
 
 #[cfg(test)]
 mod tests {
-    use super::fortran_0pe;
+    use super::{fortran_0pe, fortran_1pe};
 
     #[test]
-    fn fortran_0pe_matches_gfortran_oracle_across_edge_values() {
+    fn fortran_0pe_and_1pe_match_gfortran_oracle_across_edge_values() {
         let cases = [
             (0.0_f64, "    0.0000000000E+00"),
             // MESA compiles with `-fno-sign-zero` (`utils/makefile_header:132`).
@@ -321,5 +322,10 @@ mod tests {
         for (v, expected) in cases {
             assert_eq!(fortran_0pe(v, 20, 10, None), expected, "v={v:?}");
         }
+        assert_eq!(fortran_1pe(-0.0_f64, 20, 10, None), "    0.0000000000E+00");
+        assert_eq!(
+            fortran_1pe(-0.0_f64, 26, 16, None),
+            "    0.0000000000000000E+00"
+        );
     }
 }

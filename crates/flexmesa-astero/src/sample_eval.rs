@@ -251,6 +251,13 @@ fn eval_l0_surface_stage(
     // `get_one_el_info(0)` (`astero_support.f90:182-215`) sets
     // `delta_nu_model`, `correction_r`, and `a_div_r` BEFORE
     // `have_all_l0_freqs` is checked (`extras_support.f90:552-556`).
+    // When `correction_scheme /= 'kjeldsen'`, `init_obs_data` returns at
+    // `astero_support.f90:646` leaving module scalar `avg_nu_obs`
+    // (`astero_def.f90:523`) unset (`0.0` in static storage under MESA 26.4.1);
+    // gating on `kjeldsen` emulates `avg_nu_obs == 0.0` failing `avg_nu_obs > 0`
+    // at `astero_support.f90:183` (DECISIONS #105, [Parity] #1058), leaving
+    // `a_div_r = -1.0`, `correction_r = -1.0` (`extras_support.f90:78-79`) and
+    // `delta_nu_model = s% delta_nu` (`extras_support.f90:155`).
     if ctrl
         .correction_scheme
         .trim()
@@ -266,7 +273,7 @@ fn eval_l0_surface_stage(
             ctrl.correction_factor,
             ctrl.solar_delta_nu,
             ctrl.solar_nu_max,
-        );
+        )?;
         if let Some(dnu_m) = dnu_mod_opt {
             delta_nu_uhz = dnu_m;
         }
@@ -1622,8 +1629,10 @@ mod tests {
     }
 
     #[test]
-    fn kjeldsen_updates_delta_nu_model_and_sentinels_before_have_all_l0_check()
-    {
+    fn kjeldsen_pre_have_all_l0_delta_nu_model_regression_snapshot() {
+        // Self-derived regression snapshot (`DECISIONS #17`): verifies that
+        // `get_one_el_info(0)` (`astero_support.f90:207`) updates
+        // `delta_nu_model` before `have_all_l0_freqs` (`extras_support.f90:552-556`).
         let mut ctrl = AsteroSearchControls {
             correction_scheme: String::from("kjeldsen"),
             correction_factor: 1.0,

@@ -6,6 +6,9 @@
 /// in `star_data/private/star_controls.inc` and `star/defaults/controls.defaults`).
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct OutputControls {
+    /// Step interval for writing terminal summaries and setting `logged` (`terminal_interval`, `1` default, `<= 0` disables, `star/defaults/controls.defaults:101`, `star/private/do_one_utils.f90:519-524, 1522-1524`).
+    #[serde(default = "default_terminal_interval")]
+    pub terminal_interval: isize,
     /// Directory for binary `.photo` restart checkpoints (`photo_directory`, `'photos'` default, `star/defaults/controls.defaults:192`).
     pub photo_directory: String,
     /// Step interval for saving periodic restart photos when `mod(model_number, photo_interval) == 0` (`photo_interval`, `50` default, `<= 0` disables, `star/defaults/controls.defaults:203`, `star/private/evolve.f90:2342-2343`).
@@ -20,9 +23,6 @@ pub struct OutputControls {
     pub history_interval: usize,
     /// History filename inside `log_directory` (`star_history_name`, `'history.data'` default, `controls.defaults:253`).
     pub star_history_name: String,
-    /// Terminal summary cadence in steps (`terminal_interval`, `1` default, `controls.defaults:101`, `star/private/do_one_utils.f90:519-520`).
-    #[serde(default = "default_one_isize")]
-    pub terminal_interval: isize,
     /// Number of trace history columns evaluated on terminal summaries (`num_trace_history_values`, `0` default, `controls.defaults:172`, `star/private/do_one_utils.f90:448,468-469`).
     #[serde(default)]
     pub num_trace_history_values: isize,
@@ -126,6 +126,7 @@ pub struct OutputControls {
 impl Default for OutputControls {
     fn default() -> Self {
         Self {
+            terminal_interval: 1,
             photo_directory: String::from("photos"),
             photo_interval: 50,
             photo_digits: 3,
@@ -133,7 +134,6 @@ impl Default for OutputControls {
             do_history_file: true,
             history_interval: 5,
             star_history_name: String::from("history.data"),
-            terminal_interval: 1,
             num_trace_history_values: 0,
             need_to_set_history_names_etc: false,
             star_history_header_name: String::new(),
@@ -187,12 +187,12 @@ const fn default_warn_when_large_virial_thm_rel_err() -> f64 {
     1.0e-2
 }
 
-const fn default_one_isize() -> isize {
-    1
-}
-
 const fn default_max_safe_logt_for_rates() -> f64 {
     10.0
+}
+
+const fn default_terminal_interval() -> isize {
+    1
 }
 
 const fn default_true() -> bool {

@@ -79,6 +79,8 @@ fn test_terminal_output_keys_pass_strict_validation_and_are_recorded() {
         .iter()
         .map(|(_, k)| k.as_str())
         .collect();
+    let bundle_ok = term_bundle.controls.output.terminal_interval;
+    assert_eq!(bundle_ok, 10);
     for key in [
         "show_log_description_at_start",
         "pause_before_terminate",

@@ -1370,3 +1370,96 @@ fn test_1011_abnormal_rel_e_err_writes_no_history_row_on_step_and_cap_zero() {
         );
     }
 }
+
+#[test]
+fn test_1011_run_stage_redo_latches_report_flags_and_profile_cadence() {
+    struct DirGuard(std::path::PathBuf);
+    impl Drop for DirGuard {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.0);
+        }
+    }
+    let base = std::env::temp_dir().join(format!(
+        "flexmesa_star_1011_stage_latch_{}",
+        std::process::id()
+    ));
+    let _guard = DirGuard(base.clone());
+    let (case_dir, out_dir) = (base.join("case"), base.join("out"));
+    std::fs::create_dir_all(&case_dir).expect("mkdir case");
+    std::fs::create_dir_all(&out_dir).expect("mkdir out");
+    std::fs::write(case_dir.join("history_columns.list"), "model_number\nstar_age\n")
+        .expect("history_columns.list");
+    std::fs::write(case_dir.join("profile_columns.list"), "zone\nlogRho\n")
+        .expect("profile_columns.list");
+    std::fs::write(
+        case_dir.join("inlist"),
+        "&star_job\n\
+           set_initial_model_number = .true.\n\
+           initial_model_number = 0\n\
+         /\n\
+         &kap\n\
+           Zbase = 0.02d0\n\
+         /\n\
+         &controls\n\
+           initial_mass = 2.0d0\n\
+           initial_z = 0.02d0\n\
+           history_interval = 50\n\
+           profile_interval = 2\n\
+           terminal_interval = 1\n\
+           write_profiles_flag = .true.\n\
+           num_trace_history_values = 1\n\
+         /\n",
+    )
+    .expect("inlist");
+    let bundle = InlistBundle::from_file(&case_dir.join("inlist")).expect("bundle");
+    let mut extras = DefaultStarExtras;
+    let mut probe =
+        crate::star_job_init::init_or_update_model_from_bundle(&bundle, None, &mut extras)
+            .expect("probe init");
+    let mut model = probe.clone();
+    probe.dt = 1.0 * SECYER;
+    probe.dt_next = probe.dt;
+    star_evolve_step(&mut probe, false, false, true).expect("probe warmup");
+    probe.dt = 1.0e5 * SECYER;
+    probe.dt_next = probe.dt;
+    let h1_init = center_avg_x_by_name(&probe, "h1").expect("h1 init");
+    star_evolve_step(&mut probe, false, false, true).expect("probe step");
+    let drop = h1_init - center_avg_x_by_name(&probe, "h1").expect("h1 after");
+
+    model.dt = 1.0 * SECYER;
+    model.dt_next = model.dt;
+    let mut lw = StarLogsWriter::for_stage(&model, &case_dir, &out_dir, None, None)
+        .expect("logs writer");
+    let mut stepper = crate::inlist_runner::StageStepper::begin(
+        &mut model, &bundle, &mut extras, Some(10), Some(&mut lw),
+    )
+    .expect("begin");
+
+    assert!(!stepper.step(&mut model, &mut extras, Some(&mut lw)).expect("step 1"));
+    model.dt = 1.0 * SECYER;
+    model.dt_next = model.dt;
+    assert!(!stepper.step(&mut model, &mut extras, Some(&mut lw)).expect("step 2"));
+    let hist_2 =
+        read_mesa_log_file(&out_dir.join("LOGS").join("history.data")).expect("hist 2");
+    let idx_2 = read_profiles_index_file(&out_dir.join("LOGS").join("profiles.index"))
+        .expect("idx 2");
+    assert_eq!(hist_2.column("model_number"), Some(&[1.0][..]));
+    assert_eq!(idx_2.entries.len(), 2);
+
+    model.dt = 1.0e5 * SECYER;
+    model.dt_next = model.dt;
+    model.controls.output.need_to_set_history_names_etc = true;
+    model.controls.xa_central_lower_limit_species = vec![String::from("h1")];
+    model.controls.xa_central_lower_limit = vec![h1_init - 0.70 * drop];
+    model.controls.ts_stop.when_to_stop_atol = 0.05 * drop;
+    model.controls.ts_stop.when_to_stop_rtol = 0.0;
+    assert!(!stepper.step(&mut model, &mut extras, Some(&mut lw)).expect("step 3"));
+    assert!(model.num_redos >= 1 && !model.controls.output.need_to_set_history_names_etc);
+    let hist_3 =
+        read_mesa_log_file(&out_dir.join("LOGS").join("history.data")).expect("hist 3");
+    let idx_3 = read_profiles_index_file(&out_dir.join("LOGS").join("profiles.index"))
+        .expect("idx 3");
+    assert_eq!(hist_3.column("model_number"), Some(&[1.0, 3.0][..]));
+    assert_eq!(idx_3.entries.len(), 3);
+    assert_eq!(idx_3.entries[2].priority, 2);
+}

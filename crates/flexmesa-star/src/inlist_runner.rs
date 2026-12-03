@@ -1032,6 +1032,9 @@ impl<'a> StageStepper<'a> {
     ) -> Result<Self, StarError> {
         let net_dir_guard =
             crate::micro::NetSearchDirGuard::new(&bundle.case_dir);
+        model.aux.step_hist.history_interval_override = logs_writer
+            .as_deref()
+            .and_then(StarLogsWriter::history_interval_override);
         if logs_writer.is_none() && model.controls.colors.use_colors {
             let _ = crate::mesa_history::load_star_colors_context(
                 model,
@@ -1209,6 +1212,9 @@ impl<'a> StageStepper<'a> {
         // clears it so `do_check_limits` (`phase_of_evolution`) and history/
         // profile cadence (`need_to_save_history_now`) match MESA
         // (`evolve.f90:723,2318-2366`, `history.f90:65-80`).
+        model.aux.step_hist.history_interval_override = logs_writer
+            .as_deref()
+            .and_then(StarLogsWriter::history_interval_override);
         let (step_rep, check_term_opt) =
             match crate::evolve::star_evolve_step_outcome_checked(
                 model,
@@ -1499,6 +1505,7 @@ impl<'a> StageStepper<'a> {
         if termination_saves {
             self.termination_saves(model)?;
         }
+        model.aux.step_hist.history_interval_override = None;
         let StageStepper {
             bundle,
             _net_dir_guard: _guard,

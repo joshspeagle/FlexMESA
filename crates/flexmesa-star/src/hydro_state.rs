@@ -169,17 +169,30 @@ pub struct StepHistoryScalars {
     /// (`star/job/run_star_support.f90:211-233`).
     #[serde(skip)]
     pub termination_code: Option<String>,
+    /// Upstream `need_to_update_history_now` (`star/private/evolve.f90:1942, 2325-2335`,
+    /// `star/private/do_one_utils.f90:534`, `star/job/run_star_support.f90:785`),
+    /// latched across `Redo`/`Retry` tries inside `step_loop` and cleared on
+    /// write. Skipped in `FMPHOTO2` checkpoints because `photo_out.f90` omits it.
+    #[serde(skip)]
+    pub need_to_update_history_now: bool,
+    /// Upstream `need_to_save_profiles_now` (`star/private/evolve.f90:1941,2318`,
+    /// latched by `do_one_check_model` `star/private/do_one_utils.f90:1502-1539`
+    /// across `Redo`/`Retry` tries inside `step_loop`).
+    #[serde(skip)]
+    pub need_to_save_profiles_now: bool,
+    /// Upstream `save_profiles_model_priority` (`star/private/do_one_utils.f90:38-55`,
+    /// `star/private/profile.f90:966,997`), defaulting to `1` (`delta_priority`).
+    #[serde(skip)]
+    pub save_profiles_model_priority: i32,
+    /// Effective `history_interval` override supplied by the active logs writer
+    /// so `do_one_check_model` (`evolve.rs`) and `StarLogsWriter` share one source.
+    #[serde(skip)]
+    pub history_interval_override: Option<usize>,
     /// Unclipped next timestep $\Delta t_{\mathrm{next,unclipped}}$ in seconds
     /// captured before `max_age` clipping (`dt_next_unclipped`, `init.f90:558`,
     /// `evolve.f90:2055, 2077`, `write_model.f90:229`).
     #[serde(default = "default_neg_one")]
     pub dt_next_unclipped: f64,
-    /// Whether `history.data` has a row due when `finish_step` runs
-    /// (`need_to_update_history_now`, `star/private/evolve.f90:1942, 2325-2335`,
-    /// `star/private/do_one_utils.f90:534`, `star/job/run_star_support.f90:785`).
-    /// Skipped in `FMPHOTO2` checkpoints because upstream `photo_out.f90` omits it.
-    #[serde(skip)]
-    pub need_to_update_history_now: bool,
 }
 
 const fn default_neg_one() -> f64 {
@@ -257,8 +270,11 @@ impl Default for StepHistoryScalars {
             revised_max_yr_dt: 0.0,
             cumulative_extra_heating: 0.0,
             termination_code: None,
-            dt_next_unclipped: -1.0,
             need_to_update_history_now: false,
+            need_to_save_profiles_now: false,
+            save_profiles_model_priority: 1,
+            history_interval_override: None,
+            dt_next_unclipped: -1.0,
         }
     }
 }

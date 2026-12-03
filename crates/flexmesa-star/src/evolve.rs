@@ -343,6 +343,13 @@ pub fn star_evolve_step_part1(
     // `do_step_part1`, before `prepare_for_new_step` (`star/private/evolve.f90:316`);
     // `set_mdot` sets it again only when `rotation_enhancement` runs (`winds.f90:426-474`).
     model.aux.step_hist.rotational_mdot_boost_old = 0.0;
+    if first_try {
+        model.aux.step_hist.need_to_update_history_now =
+            model.doing_first_model_of_run;
+        model.aux.step_hist.need_to_save_profiles_now = false;
+        model.aux.step_hist.save_profiles_model_priority =
+            DELTA_PROFILE_PRIORITY;
+    }
     let retry_fac = model.controls.ts_stop.timestep_factor_for_retries;
     if !(retry_fac.is_finite() && retry_fac > 0.0 && retry_fac < 1.0) {
         return Err(StarError::InvalidInput(format!(
@@ -509,11 +516,10 @@ pub fn star_evolve_step_part1(
     }
 
     if first_try {
-        // `prepare_for_new_step` resets `retry_cnt` once per step (`evolve.f90:1938`)
-        // and arms `need_to_update_history_now` from `doing_first_model_of_run` (`:1942`).
+        // `prepare_for_new_step` resets `retry_cnt` once per step (`evolve.f90:1938`);
+        // report flags (`need_to_update_history_now`, `need_to_save_profiles_now`)
+        // were already initialized at the top of `first_try`.
         model.step_retry_cnt = 0;
-        model.aux.step_hist.need_to_update_history_now =
-            model.doing_first_model_of_run;
         // After `prepare_for_new_step` on the first try
         // (`star/private/evolve.f90:386-396`).
         set_step_switches_for_new_step(model);
@@ -1019,26 +1025,43 @@ pub(crate) enum StepChecks<'a> {
 /// (`do_one_utils.f90:448, 468-469`) evaluates history columns and clears
 /// `need_to_set_history_names_etc` (`history.f90:499`). When
 /// `history_interval > 0` matches or `do_write` is true, arms
-/// `need_to_update_history_now` (`do_one_utils.f90:534`).
-pub(crate) fn apply_get_history_info(model: &mut StarModel, do_write: bool) {
+/// `*need_update_history = true` (`do_one_utils.f90:534`). Returns `logged`.
+fn eval_get_history_info(
+    model: &mut StarModel,
+    do_write: bool,
+    need_update_history: &mut bool,
+) -> bool {
+    let o = &model.controls.output;
     let mnum = model.model_number;
-    let hist_int = model.controls.output.history_interval;
+    let hist_int = crate::mesa_profile::effective_history_interval(
+        o,
+        model.aux.step_hist.history_interval_override,
+    );
     let write_history =
-        hist_int > 0 && (mnum.is_multiple_of(hist_int) || do_write);
-    let write_terminal =
-        usize::try_from(model.controls.output.terminal_interval)
-            .ok()
-            .filter(|&term_int| term_int > 0)
-            .is_some_and(|term_int| mnum.is_multiple_of(term_int) || do_write);
-    if !write_history && !write_terminal {
-        return;
+        hist_int > 0 && (do_write || mnum.is_multiple_of(hist_int));
+    let write_terminal = usize::try_from(o.terminal_interval)
+        .ok()
+        .filter(|&term_int| term_int > 0)
+        .is_some_and(|term_int| do_write || mnum.is_multiple_of(term_int));
+    let logged = write_history || write_terminal;
+    if !logged {
+        return false;
     }
-    if write_terminal && model.controls.output.num_trace_history_values > 0 {
+    if write_terminal && o.num_trace_history_values > 0 {
         model.controls.output.need_to_set_history_names_etc = false;
     }
     if write_history {
-        model.aux.step_hist.need_to_update_history_now = true;
+        *need_update_history = true;
     }
+    true
+}
+
+/// Evaluates `get_history_info` directly against
+/// `model.aux.step_hist.need_to_update_history_now`.
+pub(crate) fn apply_get_history_info(model: &mut StarModel, do_write: bool) {
+    let mut need_update = model.aux.step_hist.need_to_update_history_now;
+    let _ = eval_get_history_info(model, do_write, &mut need_update);
+    model.aux.step_hist.need_to_update_history_now = need_update;
 }
 
 /// Executes one step with its retry and redo cascade, running the model
@@ -1065,6 +1088,10 @@ pub(crate) fn star_evolve_step_outcome_checked(
     // `do_step_part1`, before `prepare_for_new_step` (`star/private/evolve.f90:316`);
     // `set_mdot` sets it again only when `rotation_enhancement` runs (`winds.f90:426-474`).
     model.aux.step_hist.rotational_mdot_boost_old = 0.0;
+    model.aux.step_hist.need_to_update_history_now =
+        model.doing_first_model_of_run;
+    model.aux.step_hist.need_to_save_profiles_now = false;
+    model.aux.step_hist.save_profiles_model_priority = DELTA_PROFILE_PRIORITY;
     let retry_fac = model.controls.ts_stop.timestep_factor_for_retries;
     if !(retry_fac.is_finite() && retry_fac > 0.0 && retry_fac < 1.0) {
         return Err(StarError::InvalidInput(format!(
@@ -1237,6 +1264,9 @@ pub(crate) fn star_evolve_step_outcome_checked(
     let mut retries = 0_usize;
     let mut redo_cnt = 0_usize;
     let mut first_try = true;
+    let mut need_update_history = model.doing_first_model_of_run;
+    let mut need_save_profiles = false;
+    let mut save_profiles_priority = DELTA_PROFILE_PRIORITY;
 
     loop {
         model.dt = dt_try;
@@ -1470,21 +1500,14 @@ pub(crate) fn star_evolve_step_outcome_checked(
                     // Preserve `model.doing_first_model_of_run` for
                     // `set_phase_of_evolution` before `finalize_accepted_step`
                     // / `star_finish_step` clears it (`evolve.f90:723,2366`,
-                    // `star_utils.f90:2920`), and run `get_history_info`
-                    // (`do_one_utils.f90:1501-1522`).
+                    // `star_utils.f90:2920`), and run `do_one_check_model`
+                    // (`do_one_utils.f90:1501-1540`) after matching below.
                     StepChecks::Run | StepChecks::RunStage => do_check_limits(
                         model,
                         None,
                         model.doing_first_model_of_run,
-                    )
-                    .map(|out| {
-                        let must_do_profile =
-                            !matches!(out, LimitCheckOutcome::KeepGoing);
-                        apply_get_history_info(model, must_do_profile);
-                        out
-                    }),
+                    ),
                     StepChecks::Relax(hooks) => {
-                        apply_get_history_info(model, false);
                         hooks.check_model(model).map(|r| match r {
                             RelaxHookResult::KeepGoing => {
                                 LimitCheckOutcome::KeepGoing
@@ -1510,6 +1533,27 @@ pub(crate) fn star_evolve_step_outcome_checked(
                         return Err(e);
                     }
                 };
+                if matches!(checks, StepChecks::Run | StepChecks::RunStage) {
+                    latch_report_flags_after_limit_outcome(
+                        model,
+                        &limit_outcome,
+                        &mut need_update_history,
+                        &mut need_save_profiles,
+                        &mut save_profiles_priority,
+                    );
+                } else {
+                    let _ = eval_get_history_info(
+                        model,
+                        false,
+                        &mut need_update_history,
+                    );
+                }
+                model.aux.step_hist.need_to_update_history_now =
+                    need_update_history;
+                model.aux.step_hist.need_to_save_profiles_now =
+                    need_save_profiles;
+                model.aux.step_hist.save_profiles_model_priority =
+                    save_profiles_priority;
                 match limit_outcome {
                     LimitCheckOutcome::Redo { dt_new, .. } => {
                         let max_redos = model.controls.ts_stop.redo_limit;
@@ -2506,6 +2550,59 @@ fn finish_set_final_vars_mlt_vc(model: &mut StarModel) {
         model.aux.have_mlt_vc = true;
     }
     model.aux.okay_to_set_mlt_vc = false;
+}
+
+/// Upstream `delta_priority` and `phase_priority` for saved profiles
+/// (`star/private/do_one_utils.f90:38-39`).
+const DELTA_PROFILE_PRIORITY: i32 = 1;
+const PHASE_PROFILE_PRIORITY: i32 = 2;
+
+/// Latches `need_to_update_history_now`, `need_to_save_profiles_now`, and
+/// `save_profiles_model_priority` across step-loop `Redo`/`Retry` tries per
+/// `do_one_check_model` + `get_history_info` (`star/private/do_one_utils.f90:38-55, 507-536, 1495-1542`).
+fn latch_report_flags_after_limit_outcome(
+    model: &mut StarModel,
+    outcome: &LimitCheckOutcome,
+    need_update_history: &mut bool,
+    need_save_profiles: &mut bool,
+    save_profiles_priority: &mut i32,
+) {
+    let mnum = model.model_number;
+    let mut must_do_profile = !matches!(outcome, LimitCheckOutcome::KeepGoing);
+    let mut profile_priority = if must_do_profile {
+        PHASE_PROFILE_PRIORITY
+    } else {
+        DELTA_PROFILE_PRIORITY
+    };
+
+    // `get_history_info(s, must_do_profile)` (`do_one_utils.f90:507-536`).
+    if !eval_get_history_info(model, must_do_profile, need_update_history) {
+        return;
+    }
+
+    let o = &model.controls.output;
+    if o.write_profiles_flag {
+        let match_prof_model =
+            o.profile_model >= 0 && (mnum as isize) == o.profile_model;
+        let periodic_prof = match_prof_model
+            || (o.profile_interval > 0
+                && (model.doing_first_model_of_run
+                    || mnum.is_multiple_of(o.profile_interval)));
+        if periodic_prof {
+            must_do_profile = true;
+            let phase_match = match_prof_model
+                || model.doing_first_model_of_run
+                || (o.priority_profile_interval > 0
+                    && mnum.is_multiple_of(o.priority_profile_interval));
+            if phase_match {
+                profile_priority = PHASE_PROFILE_PRIORITY;
+            }
+        }
+        if must_do_profile {
+            *need_save_profiles = true;
+            *save_profiles_priority = profile_priority;
+        }
+    }
 }
 
 #[allow(clippy::too_many_arguments)]

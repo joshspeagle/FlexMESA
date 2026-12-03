@@ -1,0 +1,13 @@
+# MESA r26.4.1 drag energy and momentum autodiff oracle expected output
+# Compiler: GNU Fortran (GCC) 15.2.0
+# SDK: MESASDK x86_64-linux-26.6.1
+# Flags: -march=x86-64 -mtune=generic -mfpmath=sse -O2 -fopenmp -ffp-contract=off -fprotect-parens -fno-sign-zero -fno-range-check -ffree-line-length-none -std=f2008
+# Libraries: libauto_diff.a, libmath.a, libutils.a, libconst.a, libforum.a, libcrmath, libcrlibm
+# Command: make -C benchmarks/fortran_mesa/drag_oracle run clean
+energy_c1_val   4287BAABCA971031
+energy_c1_plain 4287BAABCA971030
+log_total_c1    4044C1B6D99C2F86
+energy_c35_val  4270A4C1C7965501
+mom_c1_val      C10F908E746A56B1
+mom_c1_plain    C10F908E746A56B0
+mom_c35_val     40F60D2AA1AF4463

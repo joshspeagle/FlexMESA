@@ -606,3 +606,95 @@ fn test_varying_t_tau_surface_bc_evaluates_with_log10_pgas_eos_proc() {
     assert!(model.surf_pt.ln_t.is_finite());
     assert!(model.teff.is_finite() && model.teff > 0.0);
 }
+
+#[derive(Default)]
+struct FirstModelFlagRecorder {
+    events: Vec<(String, usize, bool)>,
+}
+
+impl StarExtras for FirstModelFlagRecorder {
+    fn extras_check_model(&mut self, m: &mut StarModel) -> ExtrasDirective {
+        self.events.push((
+            String::from("check"),
+            m.model_number,
+            m.doing_first_model_of_run,
+        ));
+        ExtrasDirective::KeepGoing
+    }
+
+    fn extras_finish_step(&mut self, m: &mut StarModel) -> ExtrasDirective {
+        self.events.push((
+            String::from("finish"),
+            m.model_number,
+            m.doing_first_model_of_run,
+        ));
+        ExtrasDirective::KeepGoing
+    }
+}
+
+/// Verifies `inlist_runner` keeps `model.doing_first_model_of_run` matching
+/// `star/job/run_star_support.f90:733-744` -> `star/private/evolve.f90:2366`:
+/// still `was_first_model` inside `extras_check_model` and `extras_finish_step`,
+/// cleared to `false` once `after_step_loop` completes, and `false` throughout
+/// step 1 when a post-init relax cleared it beforehand (`#1013`).
+#[test]
+fn test_inlist_runner_preserves_doing_first_model_until_after_extras_finish_step(
+) {
+    let tmp = TempCaseGuard::new("first_model_lifecycle");
+    let inlist_path = tmp.root.join("inlist");
+    fs::write(
+        &inlist_path,
+        "&star_job\n\
+           set_initial_dt = .true.\n\
+           years_for_initial_dt = 1.0d4\n\
+         /\n\
+         &kap\n\
+           Zbase = 0.02d0\n\
+         /\n\
+         &controls\n\
+           initial_mass = 1.0d0\n\
+           max_model_number = 5\n\
+           write_profiles_flag = .false.\n\
+         /\n",
+    )
+    .expect("write inlist");
+    let bundle = InlistBundle::from_file(&inlist_path).expect("parse inlist");
+
+    let mut fresh =
+        load_zams_model(bundle.controls.clone(), StarJobControls::default())
+            .expect("1 Msun ZAMS");
+    assert!(fresh.doing_first_model_of_run);
+    let mut hook_fresh = FirstModelFlagRecorder::default();
+    let rep_fresh =
+        run_inlist_stage(&mut fresh, &bundle, &mut hook_fresh, Some(2))
+            .expect("fresh stage");
+    assert_eq!(rep_fresh.steps_taken, 2);
+    assert!(!fresh.doing_first_model_of_run);
+    assert_eq!(
+        hook_fresh.events,
+        vec![
+            (String::from("check"), 1, true),
+            (String::from("finish"), 1, true),
+            (String::from("check"), 2, false),
+            (String::from("finish"), 2, false),
+        ]
+    );
+
+    let mut post_relax =
+        load_zams_model(bundle.controls.clone(), StarJobControls::default())
+            .expect("1 Msun ZAMS");
+    post_relax.doing_first_model_of_run = false;
+    let mut hook_relax = FirstModelFlagRecorder::default();
+    let rep_relax =
+        run_inlist_stage(&mut post_relax, &bundle, &mut hook_relax, Some(1))
+            .expect("post-relax stage");
+    assert_eq!(rep_relax.steps_taken, 1);
+    assert!(!post_relax.doing_first_model_of_run);
+    assert_eq!(
+        hook_relax.events,
+        vec![
+            (String::from("check"), 1, false),
+            (String::from("finish"), 1, false),
+        ]
+    );
+}

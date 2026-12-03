@@ -435,11 +435,6 @@
       "draft": false
     },
     {
-      "number": 1028,
-      "title": "star: report CGS entropy in k_B/baryon at do_report_entropy and fix rsp_phase time (#955, #825)",
-      "draft": false
-    },
-    {
       "number": 1029,
       "title": "star: add delta_Pg_traditional and delta_Pg_mode_freq controls and match upstream delta_Pg (#881)",
       "draft": false

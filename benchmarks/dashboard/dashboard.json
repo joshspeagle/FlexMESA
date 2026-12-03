@@ -21,7 +21,7 @@
         "verified_total": 5640,
         "pct_ported": 35.6,
         "pct_verified": 4.7,
-        "rust_lines": 128270,
+        "rust_lines": 128986,
         "python_jax_lines": 4009
       },
       {
@@ -1319,7 +1319,7 @@
   },
   "test_taxonomy": {
     "total_files": 391,
-    "total_tests": 2498,
+    "total_tests": 2501,
     "by_kind": {
       "oracle": {
         "files": 146
@@ -1334,7 +1334,7 @@
     "by_language": {
       "rust": {
         "files": 267,
-        "tests": 1355
+        "tests": 1358
       },
       "python": {
         "files": 124,
@@ -1435,7 +1435,7 @@
         "invariant_files": 103,
         "regression_files": 1,
         "total_files": 147,
-        "total_tests": 888,
+        "total_tests": 891,
         "mislabeled_files": 2,
         "mapped_routines": 1197,
         "listed_oracle_routines": 20,
@@ -2165,11 +2165,6 @@
       {
         "number": 1027,
         "title": "star: cache PhotosphereInfo at set_phot_info sites for s% photosphere_r parity (#973)",
-        "draft": false
-      },
-      {
-        "number": 1028,
-        "title": "star: report CGS entropy in k_B/baryon at do_report_entropy and fix rsp_phase time (#955, #825)",
         "draft": false
       },
       {
@@ -5883,6 +5878,19 @@
     {
       "date_utc": "2026-12-03",
       "commit": "ad5c897d",
+      "event": "main merge",
+      "engine_ported_pct": "31.1",
+      "all_verified_pct": "1.1",
+      "cases_passing": "96",
+      "rust_cov_pct": "82.8",
+      "python_cov_pct": "88.3",
+      "closed_140": "36",
+      "total_140": "69",
+      "deferred_169": "140"
+    },
+    {
+      "date_utc": "2026-12-03",
+      "commit": "0a96a525",
       "event": "main merge",
       "engine_ported_pct": "31.1",
       "all_verified_pct": "1.1",

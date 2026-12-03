@@ -1837,6 +1837,10 @@ impl BinarySystem {
     /// When star 2 is the donor and its check fails, star 1 is not checked
     /// here, and `s` is taken to be star 2, its value when star 1 passes
     /// (the check-order departure, #850).
+    ///
+    /// History/profile report-flag latching across binary `Redo`/`Retry`
+    /// tries (`star_check_model` calling `do_one_check_model` at
+    /// `run_binary_support.f90:533`) is deferred separately under `#1048`.
     fn eval_star_stopping_limits(
         &mut self,
         star_was_first_model: [bool; 2],

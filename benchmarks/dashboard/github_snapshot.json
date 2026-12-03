@@ -415,19 +415,14 @@
       "draft": false
     },
     {
-      "number": 981,
-      "title": "star: preserve controls initial_mass/initial_y and set xmstar=mstar fallback on .mod load (#966)",
-      "draft": true
+      "number": 1056,
+      "title": "star, binary: append existing history logs across stages and track need_to_update_history_now (#1011)",
+      "draft": false
     },
     {
-      "number": 1035,
-      "title": "star: latch history and profile flags across Redo/Retry tries (#1007, #1008)",
-      "draft": true
-    },
-    {
-      "number": 1045,
-      "title": "star, py: append to existing history.data when not doing_first_model_of_run (#1011)",
-      "draft": true
+      "number": 1057,
+      "title": "astero, num, star: match MESA 26.4.1 astero search columns and sample outputs (#860)",
+      "draft": false
     }
   ],
   "deferred_169": [

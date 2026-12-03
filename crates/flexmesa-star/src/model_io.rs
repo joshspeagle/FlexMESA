@@ -303,7 +303,7 @@ pub fn read_mod_str_with_dir(
     let (mut model_number, mut nz, mut num_retries) =
         (1_usize, 0_usize, 0_usize);
     let (mut header_species, mut dt_yrs) = (None, None);
-    let (mut xmstar_opt, mut m_center_opt) = (None, None);
+    let mut xmstar_opt = None;
     let (mut r_center, mut l_center, mut v_center, mut cum_energy_err) =
         (0.0_f64, 0.0_f64, 0.0_f64, 0.0_f64);
     let mut total_energy = 0.0_f64;
@@ -345,9 +345,12 @@ pub fn read_mod_str_with_dir(
             continue;
         };
         match key {
+            // Upstream parses `'M/Msun'` into local `initial_mass` to set
+            // `s% mstar`, leaving `s% initial_mass` at its `&controls` value
+            // (`star/private/read_model.f90:223,281-283,368`;
+            // `star/defaults/controls.defaults:22-36`).
             "M/Msun" => {
                 m_msun = parse_fortran_f64(v)?;
-                controls.initial_mass = m_msun;
             }
             "model_number" => {
                 model_number = v.parse::<usize>().map_err(|e| {
@@ -360,8 +363,11 @@ pub fn read_mod_str_with_dir(
             "initial_z" | "initial_Z" => {
                 controls.initial_z = parse_fortran_f64(v)?;
             }
+            // Upstream parses `'initial_y'` into a local variable without
+            // assigning `s% initial_y`, whereas `s% initial_z` is overwritten
+            // (`star/private/read_model.f90:223,283-288,366`).
             "initial_y" | "initial_Y" => {
-                controls.initial_y = parse_fortran_f64(v)?;
+                let _ = parse_fortran_f64(v)?;
             }
             "n_shells" => {
                 nz = v.parse::<usize>().map_err(|e| {
@@ -406,7 +412,6 @@ pub fn read_mod_str_with_dir(
             }
             "year_for_time_step" => dt_yrs = Some(parse_fortran_f64(v)?),
             "xmstar" => xmstar_opt = Some(parse_fortran_f64(v)?),
-            "M_center" => m_center_opt = Some(parse_fortran_f64(v)?),
             "R_center" => r_center = parse_fortran_f64(v)?,
             "L_center" => l_center = parse_fortran_f64(v)?,
             "v_center" => v_center = parse_fortran_f64(v)?,
@@ -559,14 +564,19 @@ pub fn read_mod_str_with_dir(
     model.aux.have_j_rot = j_rot_idx.is_some();
     model.mstar = m_msun * M_SUN;
     (model.mstar_start, model.mstar_old) = (model.mstar, model.mstar);
-    if let Some(mc) = m_center_opt.filter(|&m| m > 0.0) {
-        model.m_center = mc;
-        model.xmstar = (model.mstar - mc).max(0.0);
-    }
-    if let Some(xm) = xmstar_opt.filter(|&x| x > 0.0) {
+    // Upstream initializes `s% xmstar = -1`, omits `M_center` in
+    // `read_properties` (`star/private/read_model.f90:815-845`), and sets
+    // `M_center = 0`, `xmstar = mstar` when `xmstar < 0`, else
+    // `M_center = mstar - xmstar` (`read_model.f90:274,369-374`). `_old`
+    // mirrors `set_start_of_step_info` (`star/private/evolve_support.f90:85-86`).
+    if let Some(xm) = xmstar_opt.filter(|&x| x >= 0.0) {
         model.xmstar = xm;
-        model.m_center = (model.mstar - xm).max(0.0);
+        model.m_center = model.mstar - xm;
+    } else {
+        model.m_center = 0.0;
+        model.xmstar = model.mstar;
     }
+    (model.m_center_old, model.xmstar_old) = (model.m_center, model.xmstar);
     (model.r_center, model.l_center, model.v_center) =
         (r_center, l_center, v_center);
     model.aux.total_energy = total_energy;

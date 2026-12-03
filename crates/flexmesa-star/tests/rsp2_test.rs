@@ -255,6 +255,8 @@ fn build_rsp2_jacobian_test_model() -> StarModel {
         model.ln_r[k] += 1.0e-4;
     }
     model.pack_xh();
+    model.unpack_xh();
+    model.set_rmid().expect("set_rmid");
     model
 }
 

@@ -981,7 +981,7 @@ pub(crate) fn set_basic_vars_with(
     let catalog = NuclideCatalog::builtin_ref();
 
     model.set_m_and_dm();
-    model.set_m_grav_and_grav();
+    model.set_m_grav_and_grav()?;
 
     for k in 0..nz {
         let lnd_k = model.lnd[k];
@@ -1020,6 +1020,12 @@ pub(crate) fn set_basic_vars_with(
         model.xh_mass[k] = xh;
         model.yhe_mass[k] = xhe;
         model.z_mass[k] = (1.0 - (xh + xhe)).clamp(0.0, 1.0);
+    }
+    // `star/private/hydro_vars.f90:758`: `set_vars_for_solver` passes
+    // `skip_basic_vars = .true.` (`solver_support.f90:824`) and sets
+    // `rmid` in `edit_lnR` (`solver_support.f90:1085`) instead.
+    if fix_xa {
+        model.set_rmid()?;
     }
     Ok(())
 }

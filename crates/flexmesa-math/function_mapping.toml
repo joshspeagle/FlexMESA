@@ -347,6 +347,12 @@ crlibm_symbol = "none: glibc 2.39 `__pow_fma` transcription (flexmesa_math::glib
 flexmesa_math = "flexmesa_math::libm_pow"
 
 [[ruling_extensions]]
+name = "libm_hypot"
+upstream_context = "Fortran `abs(complex(dp))` compiled to glibc `cabs` -> `__hypot_finite` in star/private/rsp_lina.f90:1029,1039,1071,1138-1141 (`#823`, `DECISIONS #82`, until v0.2.0)"
+crlibm_symbol = "none: glibc 2.39 `cabs`/`__hypot_finite` transcription (flexmesa_math::glibc::hypot; 625/625 edges, 8,192 explicit, 0 mismatches on 10,000,000 host glibc inputs)"
+flexmesa_math = "flexmesa_math::libm_hypot"
+
+[[ruling_extensions]]
 name = "intrinsic_exp"
 upstream_context = "Fortran `exp` in ADIPLS (`DECISIONS #60`); the `#198` site calls libm_exp"
 crlibm_symbol = "exp_rn (100.00% bit match on 10,067 vectors)"

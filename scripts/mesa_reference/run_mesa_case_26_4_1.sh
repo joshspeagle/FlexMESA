@@ -65,6 +65,11 @@ if [ -n "${DGEEV_TAP_OBJ:-}" ]; then
     LOAD_EXTRAS1_VAL="$LOAD_EXTRAS1_VAL $DGEEV_TAP_OBJ -Wl,--wrap=dgeev_"
 fi
 
+# Optional per-stage LOGS tap (P2-B full reference bundle): when
+# CAPTURE_STAGE_LOGS=1, snapshots LOGS after each `do_one` stage into
+# `stage_logs/part_NN_<inlist>/` without modifying `$MESA_DIR` or inlists.
+CAPTURE_STAGE_LOGS="${CAPTURE_STAGE_LOGS:-0}"
+
 if [ -f Makefile ] || [ -f makefile ]; then
     if [ -n "$LOAD_EXTRAS1_VAL" ]; then
         make MESA_DIR="$MESA_DIR" WITH_PGSTAR=no LOAD_EXTRAS1="$LOAD_EXTRAS1_VAL" > mk.log 2>&1
@@ -86,6 +91,27 @@ else
 fi
 
 start=$(date +%s)
-./rn > out.txt 2>&1 || echo "rn exit $?" >> out.txt
+if [ "$CAPTURE_STAGE_LOGS" = "1" ]; then
+    STAGE_HELPER="$SCRIPT_DIR/stage_logs_helper.sh"
+    python3 -c '
+import pathlib, sys
+helper = sys.argv[1]
+rn = pathlib.Path("rn").read_text(encoding="utf-8")
+out_lines = []
+hooked = False
+for line in rn.splitlines(keepends=True):
+    out_lines.append(line)
+    if "test_suite_helpers" in line and line.lstrip().startswith(("source ", ". ")):
+        out_lines.append(f"source \"{helper}\"\n")
+        hooked = True
+if not hooked:
+    raise SystemExit("CAPTURE_STAGE_LOGS=1: rn does not source test_suite_helpers")
+pathlib.Path(".rn_stage_capture").write_text("".join(out_lines), encoding="utf-8")
+' "$STAGE_HELPER"
+    chmod +x .rn_stage_capture
+    bash ./.rn_stage_capture > out.txt 2>&1 || echo "rn exit $?" >> out.txt
+else
+    ./rn > out.txt 2>&1 || echo "rn exit $?" >> out.txt
+fi
 echo "wall_s=$(( $(date +%s) - start ))" >> out.txt
 tail -n 25 out.txt

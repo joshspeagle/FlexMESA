@@ -72,6 +72,8 @@ fn verify_case_oracles(
             }
         }
 
+        model.pack_xh();
+        model.unpack_xh();
         set_basic_vars(&mut model).expect("set_basic_vars");
         do_eos(&mut model).expect("do_eos");
         do_kap(&mut model).expect("do_kap");

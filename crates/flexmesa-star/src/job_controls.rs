@@ -1215,6 +1215,23 @@ pub struct StarJobControls {
     /// Number of timescales to relax for
     /// (`num_timescales_for_relax_entropy`, default `100`).
     pub num_timescales_for_relax_entropy: f64,
+    /// Step limit of the angular-momentum relax
+    /// (`max_steps_to_relax_angular_momentum`, default `1000`;
+    /// `star/defaults/star_job.defaults:1083`).
+    pub max_steps_to_relax_angular_momentum: usize,
+    /// Relaxation timescale of the angular-momentum relax in years
+    /// (`timescale_for_relax_angular_momentum`, default `1d-10`, `:1084`).
+    pub timescale_for_relax_angular_momentum: f64,
+    /// Largest timestep of the angular-momentum relax in years
+    /// (`max_dt_for_relax_angular_momentum`, default `1d-9`, `:1085`).
+    pub max_dt_for_relax_angular_momentum: f64,
+    /// Duration of the angular-momentum relax in units of its timescale
+    /// (`num_timescales_for_relax_angular_momentum`, default `1000`, `:1086`).
+    pub num_timescales_for_relax_angular_momentum: f64,
+    /// Hold $\Omega$ constant in the cells inside the innermost target point
+    /// (`relax_angular_momentum_constant_omega_center`, default `.true.`,
+    /// `:1088`).
+    pub relax_angular_momentum_constant_omega_center: bool,
     /// Whether to change Rayleigh-Taylor instability flag (`change_initial_RTI_flag`).
     pub change_initial_rti_flag: bool,
     /// Target RTI flag (`new_RTI_flag`).
@@ -1545,6 +1562,11 @@ impl Default for StarJobControls {
             timescale_for_relax_entropy: 1.0e-9,
             max_dt_for_relax_entropy: 1.0e-9,
             num_timescales_for_relax_entropy: 100.0,
+            max_steps_to_relax_angular_momentum: 1000,
+            timescale_for_relax_angular_momentum: 1.0e-10,
+            max_dt_for_relax_angular_momentum: 1.0e-9,
+            num_timescales_for_relax_angular_momentum: 1000.0,
+            relax_angular_momentum_constant_omega_center: true,
             change_initial_rti_flag: false,
             new_rti_flag: false,
             change_w_div_wc_flag: false,

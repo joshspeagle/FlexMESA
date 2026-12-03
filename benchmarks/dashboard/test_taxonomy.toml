@@ -857,6 +857,12 @@ module = "math"
 kind = "invariant"
 
 [[tests]]
+path = "crates/flexmesa-math/tests/glibc_hypot_vectors.rs"
+language = "rust"
+module = "math"
+kind = "invariant"
+
+[[tests]]
 path = "crates/flexmesa-math/tests/glibc_log_vectors.rs"
 language = "rust"
 module = "math"
@@ -1884,6 +1890,12 @@ tolerance = "5e-8"
 routines = ["star/private/rsp_lina.f90::do_LINA"]
 
 [[tests]]
+path = "crates/flexmesa-star/tests/rsp_step_cadence_test.rs"
+language = "rust"
+module = "star"
+kind = "invariant"
+
+[[tests]]
 path = "crates/flexmesa-star/tests/set_v_flag_579_test.rs"
 language = "rust"
 module = "star"
@@ -2108,6 +2120,12 @@ provenance = "benchmarks/fortran_mesa/adjust_mass_oracle/adjust_mass_4msun_26_4_
 
 [[tests]]
 path = "tests/test_artifact_compare.py"
+language = "python"
+module = "tooling"
+kind = "invariant"
+
+[[tests]]
+path = "tests/test_assemble_mesa_bundle.py"
 language = "python"
 module = "tooling"
 kind = "invariant"
@@ -2592,6 +2610,18 @@ module = "star"
 kind = "invariant"
 
 [[tests]]
+path = "tests/test_phase_tap_compare.py"
+language = "python"
+module = "tooling"
+kind = "invariant"
+
+[[tests]]
+path = "tests/test_phase_tap_patch.py"
+language = "python"
+module = "tooling"
+kind = "invariant"
+
+[[tests]]
 path = "tests/test_photo_restart.py"
 language = "python"
 module = "tooling"
@@ -2870,6 +2900,12 @@ kind = "invariant"
 
 [[tests]]
 path = "crates/flexmesa-star/tests/before_struct_burn_mix_test.rs"
+language = "rust"
+module = "star"
+kind = "invariant"
+
+[[tests]]
+path = "crates/flexmesa-star/tests/unpack_xh_set_m_grav_837_test.rs"
 language = "rust"
 module = "star"
 kind = "invariant"

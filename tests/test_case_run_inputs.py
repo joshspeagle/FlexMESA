@@ -111,11 +111,23 @@ def test_plan_without_timeout_uses_the_per_case_budget() -> None:
         {"MAX_RSS_GB": "64"},
         {"WINDOW": "w1"},
         {"MODE": "compare", "WINDOW": "w1;rm"},
+        {"RESPECT_INTERVALS": "yes"},
+        {"RESPECT_INTERVALS": "true;rm"},
     ],
 )
 def test_plan_rejects_invalid_inputs(over: dict[str, str]) -> None:
     with pytest.raises(cri.InputError):
         cri.plan(_env(**over), REPO_ROOT)
+
+
+@pytest.mark.parametrize("mode", ["trace", "harness", "compare"])
+@pytest.mark.parametrize("ri", ["", "true", "false", "TRUE"])
+def test_plan_accepts_valid_respect_intervals_across_modes(
+    mode: str, ri: str
+) -> None:
+    out = cri.plan(_env(MODE=mode, RESPECT_INTERVALS=ri), REPO_ROOT)
+    rows = json.loads(out["matrix"])["include"]
+    assert len(rows) == 1
 
 
 def test_resolve_dump_finds_first_window_dump(tmp_path: pathlib.Path) -> None:

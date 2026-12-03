@@ -479,6 +479,7 @@ pub fn read_mod_str_with_dir(
         .position(|c| c.eq_ignore_ascii_case("alpha_rti"));
     let vc_idx = col_pos("conv_vel").or_else(|| col_pos("mlt_vc"));
 
+    let had_non_rsp_mod = et_rsp_idx.is_none();
     controls.v_flag |= v_idx.is_some() && !job.change_v_flag;
     controls.u_flag |= u_idx.is_some() && !job.change_u_flag;
     controls.rotation_flag |= omega_idx.is_some() && !job.change_rotation_flag;
@@ -728,8 +729,9 @@ pub fn read_mod_str_with_dir(
         model.set_qs();
         model.set_xqs();
         model.set_m_and_dm();
-        model.set_m_grav_and_grav();
         model.pack_xh();
+        model.set_m_grav_and_grav()?;
+        model.try_unpack_xh()?;
         crate::micro::set_basic_vars(&mut model)?;
         model.save_start_values()?;
         model.save_old_values();
@@ -743,7 +745,7 @@ pub fn read_mod_str_with_dir(
             model.set_qs();
             model.set_xqs();
             model.set_m_and_dm();
-            model.set_m_grav_and_grav();
+            model.set_m_grav_and_grav()?;
         }
     }
     if let Some(vc) = saved_vc {
@@ -774,6 +776,7 @@ pub fn read_mod_str_with_dir(
     model.l_center_old = model.l_center;
     model.v_center_old = model.v_center;
     model.aux.crystal_core_boundary_mass = crystal_core_boundary_mass;
+    model.aux.burn_zone_mass_non_rsp_computed = had_non_rsp_mod;
 
     Ok(model)
 }

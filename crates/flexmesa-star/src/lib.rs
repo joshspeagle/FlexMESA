@@ -131,6 +131,7 @@ pub mod other_micro_hooks;
 pub mod overshoot;
 pub mod paquette_coeffs;
 pub mod phase_separation;
+pub mod phase_tap;
 pub mod photo_io;
 pub mod pre_ms;
 pub mod predictive_mix;
@@ -290,7 +291,7 @@ pub use evolve_support::{
 };
 pub use history::{
     extract_history_row, format_history_header, format_history_row,
-    format_profile_string, HistoryRow,
+    format_profile_string, format_profile_string_checked, HistoryRow,
 };
 pub use hydro_energy::{
     eval_cell_pressure_for_work_ad, eval_face_area_time_centered_ad,
@@ -356,9 +357,9 @@ pub use mesa_log_reader::{
 };
 pub use mesa_profile::{
     default_star_profile_specs, format_star_profile_text,
-    parse_star_profile_columns, resolve_star_profile_columns,
-    ProfileColumnSpec, ProfilesIndex, ProfilesIndexEntry, StarLogsWriter,
-    DEFAULT_STAR_PROFILE_COLUMNS_TEXT,
+    format_star_profile_text_checked, parse_star_profile_columns,
+    resolve_star_profile_columns, ProfileColumnSpec, ProfilesIndex,
+    ProfilesIndexEntry, StarLogsWriter, DEFAULT_STAR_PROFILE_COLUMNS_TEXT,
 };
 pub use mesh_adjust::{
     classify_new_cells, compute_monotone_xa_slopes, do_adjust_mesh,
@@ -440,26 +441,24 @@ pub use pulse_modes::{
     solve_adipls_fgong_modes, solve_bvp_eigenmodes, solve_gyre_mesa_modes,
     LinearOscillationMode,
 };
-pub use relax::{
-    apply_uniform_rotation, excise_core_by_temperature,
-    set_uniform_initial_composition,
-};
+pub use relax::{apply_uniform_rotation, set_uniform_initial_composition};
 pub use remove_center::{
-    do_remove_center, do_remove_center_by_entropy, do_remove_fallback,
+    do_remove_center, do_remove_center_by_entropy,
+    do_remove_center_by_temperature, do_remove_fallback,
     do_remove_inner_fraction_q,
 };
 pub use report_utils::{
     center_avg_x_by_name, center_value, center_value_by,
     eval_conv_and_mx_summary, eval_conv_time_scale_zone, eval_conv_time_scales,
-    eval_photosphere_info, eval_surf_avg_rotation_info,
-    eval_upstream_omega_crit, format_mesa_dbl, format_mesa_dbl_width,
-    format_mesa_header_str, format_mesa_header_str_width, format_mesa_int,
-    format_mesa_int_width, format_mesa_txt, format_mesa_txt_width,
-    parse_quoted_include_arg, push_mesa_6line_header, safe_log10,
-    surface_avg_x_by_name, write_mesa_dbl_width, write_mesa_int_width,
-    write_mesa_txt_width, ConvAndMixSummary, PhotosphereInfo,
-    StepReportContext, SurfAvgRotationInfo, MESA_REF_VERSION_NUMBER,
-    STAR_LOG_COL_WIDTH,
+    eval_epsnuc_zones, eval_epsnuc_zones_checked, eval_photosphere_info,
+    eval_surf_avg_rotation_info, eval_upstream_omega_crit, format_mesa_dbl,
+    format_mesa_dbl_width, format_mesa_header_str,
+    format_mesa_header_str_width, format_mesa_int, format_mesa_int_width,
+    format_mesa_txt, format_mesa_txt_width, parse_quoted_include_arg,
+    push_mesa_6line_header, safe_log10, surface_avg_x_by_name,
+    write_mesa_dbl_width, write_mesa_int_width, write_mesa_txt_width,
+    ConvAndMixSummary, PhotosphereInfo, StepReportContext, SurfAvgRotationInfo,
+    MESA_REF_VERSION_NUMBER, STAR_LOG_COL_WIDTH,
 };
 pub use riemann::{
     eval_hllc_face, eval_hllc_surface_face, eval_riemann_momentum_residual,
@@ -544,7 +543,8 @@ pub use termination::{
     compute_core_masses_msun, do_check_limits,
     eval_core_infall_and_rebound_cms, eval_min_gamma1, eval_phase_of_evolution,
     get_ejecta_mass, get_remnant_mass, get_shock_mass_msun,
-    set_phase_of_evolution, LimitCheckOutcome, PHASE_C_BURN, PHASE_HE_BURN,
+    set_phase_of_evolution, set_phase_of_evolution_checked, LimitCheckOutcome,
+    PHASE_C_BURN, PHASE_HE_BURN,
     PHASE_IAMS, PHASE_NE_BURN, PHASE_O_BURN, PHASE_PREMS, PHASE_RELAX,
     PHASE_SI_BURN, PHASE_STARTING, PHASE_TACHEB, PHASE_TAMS, PHASE_TP_AGB,
     PHASE_WDCS, PHASE_ZACHEB, PHASE_ZAMS,

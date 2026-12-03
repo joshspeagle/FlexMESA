@@ -17,6 +17,7 @@ from typing import Any, ClassVar
 from flexmesa import constants
 from flexmesa.chem import catalog as chem_catalog
 from tests.case_extras import _helpers, star_core_collapse
+from tests.case_extras._helpers import fortran_sum
 
 _H1_LIMIT: float = 0.1
 
@@ -36,19 +37,6 @@ def _parse_nml_scalar(raw: str) -> Any:
     if any(ch in low for ch in (".", "d", "e")):
         return float(text.replace("D", "e").replace("d", "e"))
     return int(text)
-
-
-def fortran_sum(values: Any) -> float:
-    """Sum left to right from 0, as gfortran's `sum` and `dot_product` do at
-    MESA's `-O2 -ffp-contract=off` (`utils/makefile_header:50, 158`).
-
-    Python's builtin `sum` of floats is compensated (Neumaier) since 3.12,
-    so it can differ from upstream in the last bit.
-    """
-    acc = 0.0
-    for v in values:
-        acc = acc + float(v)
-    return acc
 
 
 def set_nico_mass_arrays(

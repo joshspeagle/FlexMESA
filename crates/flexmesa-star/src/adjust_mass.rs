@@ -760,15 +760,14 @@ fn update_radius(model: &mut StarModel) {
         let r_new = flexmesa_math::exp(
             flexmesa_math::log(vol00 / FOUR_THIRDS_PI) * ONE_THIRD,
         );
-        // Upstream also sets `r_start(j) = r(j)` and `rmid_start(j) = r_new`
-        // here (`adjust_mass.f90:158-160`). FlexMESA keeps no `r_start` or
-        // `rmid_start` arrays: the `set_vars_if_needed` that follows
-        // (`evolve.f90:593`, with `need_to_setvars` set at
-        // `adjust_mass.f90:234`) resets both (`star_utils.f90:1563-1583`,
-        // called from `hydro_vars.f90:80`) and sets them again from `r` and
-        // `rmid` (`hydro_vars.f90:744`, `star_utils.f90:1046, 1061`) before
-        // anything reads them, which is the `exp(lnR_start)` FlexMESA uses.
+        // `adjust_mass.f90:158-160`: `r_start(j) = r(j)`, `rmid(j) = r_new`,
+        // `rmid_start(j) = r_new`, then `store_r_in_xh` / `xh_start(i_lnR, j)`.
+        // The `pack_xh` + `xh_start` copy at lines 673-680 completes the `xh`
+        // update after `update_radius`.
         model.rmid[j] = r_new;
+        if model.aux.rmid_start.len() == nz {
+            model.aux.rmid_start[j] = r_new;
+        }
         // `store_r_in_xh` then `get_r_and_lnR_from_xh`
         // (`star/private/star_utils.f90:413-426, 456-468`).
         model.ln_r[j] = flexmesa_math::log(r_new);

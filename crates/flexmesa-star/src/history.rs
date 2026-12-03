@@ -198,9 +198,23 @@ pub fn format_history_row(row: &HistoryRow) -> String {
 
 /// Formats a complete MESA `profileN.data` radial structure snapshot from
 /// `model` using the default `star/defaults/profile_columns.list` schema
+/// (`star/private/profile.f90`), propagating unmeasured `RSP` errors.
+///
+/// # Errors
+/// Returns [`crate::StarError`] if [`crate::mesa_profile::format_star_profile_text_checked`]
+/// rejects an unmeasured `RSP` `burn_zone_mass` read (`DECISIONS #43`, `#991`).
+pub fn format_profile_string_checked(
+    model: &StarModel,
+) -> Result<String, crate::StarError> {
+    let specs = crate::mesa_profile::default_star_profile_specs();
+    crate::mesa_profile::format_star_profile_text_checked(model, &specs)
+}
+
+/// Formats a complete MESA `profileN.data` radial structure snapshot from
+/// `model` using the default `star/defaults/profile_columns.list` schema
 /// (`star/private/profile.f90`).
 #[must_use]
 pub fn format_profile_string(model: &StarModel) -> String {
-    let specs = crate::mesa_profile::default_star_profile_specs();
-    crate::mesa_profile::format_star_profile_text(model, &specs)
+    format_profile_string_checked(model)
+        .expect("format_profile_string: invalid model state")
 }

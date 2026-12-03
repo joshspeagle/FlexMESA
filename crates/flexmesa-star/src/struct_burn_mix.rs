@@ -351,9 +351,11 @@ pub fn op_split_burn_zones(
         model.aux.burn_avg_epsnuc[k] = out.avg_epsnuc;
         model.aux.burn_num_iters[k] = out.naccpt;
         if let Some(ln_t) = out.restore_ln_t {
-            // `struct_burn_mix.f90:1075-1076`.
+            // `struct_burn_mix.f90:1075-1076`: also restore `xh(i_lnT, k)`
+            // so a subsequent `set_vars` -> `unpack_xh` keeps post-burn `lnT`.
             model.ln_t[k] = ln_t;
             model.t[k] = flexmesa_math::exp(ln_t);
+            model.store_cell_lnt_in_xh(k)?;
         }
         model.aux.eps_nuc_categories[k] = out.eps_cats;
         model.eps_nuc_neu_total[k] = out.eps_neu_total;

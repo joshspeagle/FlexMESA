@@ -23,17 +23,19 @@ use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 
 use flexmesa_const::{M_SUN, SECYER};
 use flexmesa_star::evolve::{
-    star_evolve_step, star_evolve_step_part1, star_evolve_step_part2,
-    star_evolve_step_with_extras, star_finalize_terminated_step,
-    StarStepAttemptOutcome,
+    star_evolve, star_evolve_step, star_evolve_step_part1,
+    star_evolve_step_part2, star_evolve_step_with_extras,
+    star_finalize_terminated_step, StarStepAttemptOutcome,
 };
 use flexmesa_star::inlist::InlistBundle;
 use flexmesa_star::inlist_runner::{
-    run_inlist_stage, DefaultStarExtras, ExtrasDirective, StarExtras,
+    run_inlist_stage, run_inlist_stage_with_logs, DefaultStarExtras,
+    ExtrasDirective, StarExtras,
 };
 use flexmesa_star::{
-    load_zams_model, set_hydro_vars, StarControls, StarError, StarJobControls,
-    StarModel,
+    load_zams_model, read_mesa_log_file, set_hydro_vars, StarControls,
+    StarError, StarJobControls, StarLogsWriter, StarModel, PHASE_STARTING,
+    PHASE_ZAMS,
 };
 
 struct TempTestDir(PathBuf);
@@ -630,4 +632,131 @@ fn test_618_unported_evolve_controls_fail_loudly() {
         "expected InvalidInput in part2, got {err_p2:?}"
     );
     assert_eq!(split_model.model_number, split_start_mod);
+}
+
+#[test]
+fn test_967_first_model_keeps_phase_starting_in_evolve_and_logs() {
+    // Regression for #967 (`evolve.f90:723,2366`, `star_utils.f90:2920`):
+    // `do_check_limits` runs while `doing_first_model_of_run` is still true,
+    // leaving step 1 at `PHASE_STARTING` (`1`) before advancing on step 2.
+    let mut m_evolve = load_1m_zams_with(StarControls::default());
+    assert!(m_evolve.doing_first_model_of_run);
+    m_evolve.dt_next = 1.0e4 * SECYER;
+
+    let r1 = star_evolve(&mut m_evolve, 1, false, true, true)
+        .expect("step 1 star_evolve");
+    assert_eq!(r1.len(), 1);
+    assert!(!m_evolve.doing_first_model_of_run);
+    assert_eq!(m_evolve.aux.step_hist.phase_of_evolution, PHASE_STARTING);
+
+    let r2 = star_evolve(&mut m_evolve, 1, false, true, true)
+        .expect("step 2 star_evolve");
+    assert_eq!(r2.len(), 1);
+    assert_eq!(m_evolve.aux.step_hist.phase_of_evolution, PHASE_ZAMS);
+
+    // Same sequence via `run_inlist_stage_with_logs`: step 1 writes
+    // `phase_of_evolution = 1` and avoids `stop_at_phase_ZAMS`; step 2 writes
+    // `phase_of_evolution = 3` and terminates on `phase_ZAMS`.
+    let dir = TempTestDir::new("phase_first_model");
+    fs::write(
+        dir.path().join("history_columns.list"),
+        "model_number\nphase_of_evolution\n",
+    )
+    .expect("write history_columns.list");
+    let inlist_path = dir.path().join("inlist");
+    fs::write(
+        &inlist_path,
+        "&star_job\n\
+           load_saved_model = .false.\n\
+         /\n\
+         &kap\n\
+           Zbase = 0.02d0\n\
+         /\n\
+         &controls\n\
+           initial_mass = 1.0d0\n\
+           initial_z = 0.02d0\n\
+           history_interval = 1\n\
+           stop_at_phase_ZAMS = .true.\n\
+         /\n",
+    )
+    .expect("write inlist");
+    let bundle = InlistBundle::from_file(&inlist_path).expect("parse inlist");
+    let mut model = load_1m_zams_with(bundle.controls.clone());
+    model.job = bundle.job.clone();
+    assert!(model.doing_first_model_of_run);
+    let mut extras = DefaultStarExtras;
+    let mut logs =
+        StarLogsWriter::for_stage(&model, dir.path(), dir.path(), None, None)
+            .expect("logs writer");
+    let rep = run_inlist_stage_with_logs(
+        &mut model,
+        &bundle,
+        &mut extras,
+        Some(5),
+        Some(&mut logs),
+    )
+    .expect("run 2 steps to phase_ZAMS");
+    assert_eq!(rep.steps_taken, 2);
+    assert_eq!(rep.termination_code, "phase_ZAMS");
+
+    let tbl = read_mesa_log_file(&dir.path().join("LOGS/history.data"))
+        .expect("read history.data");
+    assert_eq!(
+        tbl.column("phase_of_evolution"),
+        Some(&[f64::from(PHASE_STARTING), f64::from(PHASE_ZAMS)][..])
+    );
+}
+
+#[test]
+fn test_967_post_relax_first_step_skips_off_interval_history_row() {
+    // When a pre-evolve relax already cleared `doing_first_model_of_run`, the
+    // first evolve step (`steps_taken == 1`) is not `first_model_of_run`, so
+    // `history_interval = 5` writes models `[5, 6]` (via termination on step
+    // 6) and omits model `1` (`history.f90:65-80`).
+    let dir = TempTestDir::new("post_relax_cadence");
+    fs::write(
+        dir.path().join("history_columns.list"),
+        "model_number\nstar_age\n",
+    )
+    .expect("write history_columns.list");
+    let inlist_path = dir.path().join("inlist");
+    fs::write(
+        &inlist_path,
+        "&star_job\n\
+           load_saved_model = .false.\n\
+         /\n\
+         &kap\n\
+           Zbase = 0.02d0\n\
+         /\n\
+         &controls\n\
+           initial_mass = 1.0d0\n\
+           initial_z = 0.02d0\n\
+           history_interval = 5\n\
+           max_model_number = 6\n\
+         /\n",
+    )
+    .expect("write inlist");
+    let bundle = InlistBundle::from_file(&inlist_path).expect("parse inlist");
+    let mut model = load_1m_zams_with(bundle.controls.clone());
+    model.job = bundle.job.clone();
+    model.doing_first_model_of_run = false;
+    model.dt_next = 1.0e4 * SECYER;
+    let mut extras = DefaultStarExtras;
+    let mut logs =
+        StarLogsWriter::for_stage(&model, dir.path(), dir.path(), None, None)
+            .expect("logs writer");
+    let rep = run_inlist_stage_with_logs(
+        &mut model,
+        &bundle,
+        &mut extras,
+        None,
+        Some(&mut logs),
+    )
+    .expect("run 6 steps post-relax");
+    assert_eq!(rep.steps_taken, 6);
+    assert_eq!(rep.termination_code, "max_model_number");
+
+    let tbl = read_mesa_log_file(&dir.path().join("LOGS/history.data"))
+        .expect("read history.data");
+    assert_eq!(tbl.column("model_number"), Some(&[5.0, 6.0][..]));
 }

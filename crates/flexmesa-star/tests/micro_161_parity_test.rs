@@ -139,6 +139,8 @@ fn build_and_eval_zone(
     }
 
     with_numerics_mode(NumericsMode::Strict, || {
+        model.pack_xh();
+        model.unpack_xh();
         set_basic_vars(&mut model).expect("set_basic_vars");
         model.r[0] = exp(model.ln_r[0]);
         do_eos(&mut model).expect("do_eos");
@@ -569,6 +571,8 @@ fn test_check_pulse_atm_model1_z1_aux_and_surf_bc_probe() {
     }
 
     with_numerics_mode(NumericsMode::Strict, || {
+        model.pack_xh();
+        model.unpack_xh();
         set_basic_vars(&mut model).expect("set_basic_vars");
         model.r[0] = exp(model.ln_r[0]);
         // `get_phot_info` (`star/private/star_utils.f90:1163-1206`) falls back

@@ -829,6 +829,13 @@ pub struct HydroAuxState {
     /// (`star/private/hydro_vars.f90:744`). Length `nz`.
     #[serde(default)]
     pub r_start: Vec<f64>,
+    /// Start-of-step volumetric cell mid-radius $r_{\mathrm{mid,start},k}$ in cm
+    /// (`rmid_start`), reset to `-1.0e99` in `reset_starting_vectors`
+    /// (`star/private/star_utils.f90:1570`) and latched when
+    /// `rmid_start[k] < 0.0` in `set_rmid`
+    /// (`star/private/star_utils.f90:1046, 1061`). Length `nz`.
+    #[serde(default)]
+    pub rmid_start: Vec<f64>,
     /// RTI momentum diffusion source per unit mass (`dudt_RTI`,
     /// `star/private/hydro_riemann.f90:283`), a profile diagnostic.
     #[serde(default)]
@@ -1141,6 +1148,12 @@ pub struct HydroAuxState {
     /// Per-model 2-slot microphysics cache (never duplicated on clone).
     #[serde(skip)]
     pub micro_cache: crate::micro_cache::MicrophysicsCache,
+    /// Whether non-`RSP` evolution (`get_burn_zone_info`, `report.f90:374`) or a
+    /// non-`RSP` `.mod` load has populated/carried non-`RSP` burning-zone state;
+    /// if `rsp_flag` is later active via `change_rsp_flag`, reading `burn_zone_mass`
+    /// is unmeasured (`DECISIONS #43`, `DECISIONS #104`, `#991`).
+    #[serde(skip)]
+    pub burn_zone_mass_non_rsp_computed: bool,
 }
 
 impl HydroAuxState {
@@ -1203,6 +1216,7 @@ impl HydroAuxState {
             dxh_alpha_rti: vec![0.0; nz],
             rho_start: vec![0.0; nz],
             r_start: vec![0.0; nz],
+            rmid_start: vec![-1.0e99; nz],
             dudt_rti: vec![0.0; nz],
             abs_du_plus_cs: vec![1.0e99; nz],
             abs_du_div_cs: vec![1.0e99; nz],
@@ -1309,6 +1323,7 @@ impl HydroAuxState {
             other_mesh_delta_coeff_factor: None,
             planned_mesh: crate::mesh_adjust::PlannedMeshSlot::default(),
             micro_cache: crate::micro_cache::MicrophysicsCache::default(),
+            burn_zone_mass_non_rsp_computed: false,
         }
     }
 
@@ -1400,6 +1415,7 @@ impl HydroAuxState {
             v.resize(nz, 0.0);
         }
         self.p_face_start.resize(nz, -1.0);
+        self.rmid_start.resize(nz, -1.0e99);
         self.pvsc_start.resize(nz, PVSC_START_UNSET);
         for v in [
             &mut self.fp_rot,

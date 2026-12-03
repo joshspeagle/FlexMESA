@@ -191,14 +191,28 @@ impl StarModel {
         }
     }
 
-    /// Updates face radii `r`, gravitational masses `m_grav` (applying
+    /// Recomputes zone gravitational masses (`m_grav`, accounting for
     /// baryonic `mass_correction` when `use_mass_corrections` is enabled,
-    /// `star/private/star_utils.f90:387-410`), cell volumetric mid-radii
-    /// `rmid`, and face gravitational acceleration `grav`.
-    pub fn set_m_grav_and_grav(&mut self) {
+    /// `star/private/star_utils.f90:387-410`) and face gravitational
+    /// acceleration `grav` from `xh(i_lnR, k)` via `exp(xh[k * nvar + i_lnr])`
+    /// (`get_r_and_lnR_from_xh` in `star/private/star_utils.f90:405-408,
+    /// 423-424`) without mutating `r` or `rmid`.
+    ///
+    /// # Errors
+    /// Returns [`StarError::InvalidInput`] if `nz > 0` and `xh` is shorter
+    /// than `nz * nvar_hydro`.
+    pub fn set_m_grav_and_grav(&mut self) -> Result<(), StarError> {
         let nz = self.nz;
         if nz == 0 {
-            return;
+            return Ok(());
+        }
+        let nvar = self.layout.nvar_hydro;
+        let needed_xh = nz * nvar;
+        if self.xh.len() < needed_xh {
+            return Err(StarError::InvalidInput(format!(
+                "set_m_grav_and_grav: xh len {} < nz*nvar_hydro ({needed_xh})",
+                self.xh.len()
+            )));
         }
         if self.controls.use_mass_corrections {
             let mc_nz =
@@ -212,12 +226,44 @@ impl StarModel {
         } else {
             self.m_grav[..nz].copy_from_slice(&self.m[..nz]);
         }
+        let i_lnr = self.layout.i_lnr;
         for k in 0..nz {
-            self.r[k] = flexmesa_math::exp(self.ln_r[k]);
-            self.grav[k] =
-                self.cgrav[k] * self.m_grav[k] / (self.r[k] * self.r[k]);
+            let r_k = flexmesa_math::exp(self.xh[k * nvar + i_lnr]);
+            self.grav[k] = self.cgrav[k] * self.m_grav[k] / (r_k * r_k);
         }
-        for k in 0..nz {
+        Ok(())
+    }
+
+    /// Sets cell volumetric mid-radii `rmid[nzlo..nzhi_excl]` from `r` and
+    /// `r_center`, and latches `aux.rmid_start[k] = rmid[k]` whenever
+    /// `aux.rmid_start[k] < 0.0` (`set_rmid` in
+    /// `star/private/star_utils.f90:1024-1064`).
+    ///
+    /// # Errors
+    /// Returns [`StarError::InvalidInput`] if `nzlo > nzhi_excl`,
+    /// `nzhi_excl > nz`, or `r` / `rmid` are shorter than `nz`.
+    pub fn set_rmid_range(
+        &mut self,
+        nzlo: usize,
+        nzhi_excl: usize,
+    ) -> Result<(), StarError> {
+        let nz = self.nz;
+        if nzlo > nzhi_excl || nzhi_excl > nz {
+            return Err(StarError::InvalidInput(format!(
+                "set_rmid_range invalid range [{nzlo}, {nzhi_excl}) for nz={nz}"
+            )));
+        }
+        if self.r.len() < nz || self.rmid.len() < nz {
+            return Err(StarError::InvalidInput(format!(
+                "set_rmid_range array length mismatch: nz={nz}, r={}, rmid={}",
+                self.r.len(),
+                self.rmid.len()
+            )));
+        }
+        if self.aux.rmid_start.len() < nz {
+            self.aux.rmid_start.resize(nz, -1.0e99);
+        }
+        for k in nzlo..nzhi_excl {
             let r_inner = if k + 1 < nz {
                 self.r[k + 1]
             } else {
@@ -232,7 +278,20 @@ impl StarModel {
                     1.0 / 3.0,
                 )
             };
+            if self.aux.rmid_start[k] < 0.0 {
+                self.aux.rmid_start[k] = self.rmid[k];
+            }
         }
+        Ok(())
+    }
+
+    /// Sets cell volumetric mid-radii `rmid[0..nz]` (`set_rmid` in
+    /// `star/private/star_utils.f90:1024-1064`).
+    ///
+    /// # Errors
+    /// Propagates [`Self::set_rmid_range`] bounds errors.
+    pub fn set_rmid(&mut self) -> Result<(), StarError> {
+        self.set_rmid_range(0, self.nz)
     }
 
     /// Reconstructs outer face radii `ln_r` outward from `r_center` using cell
@@ -255,14 +314,16 @@ impl StarModel {
     ///
     /// # Errors
     ///
-    /// Kept fallible for its callers; currently it does not fail.
+    /// Returns [`StarError::InvalidInput`] if any underlying mesh array is
+    /// malformed.
     pub fn sync_mesh_and_pack(&mut self) -> Result<(), StarError> {
         self.set_qs();
         self.set_xqs();
         self.set_m_and_dm();
-        self.set_m_grav_and_grav();
         self.pack_xh();
-        Ok(())
+        self.try_unpack_xh()?;
+        self.set_m_grav_and_grav()?;
+        self.set_rmid()
     }
 
     /// Synchronizes mesh geometry, evaluates initial EOS thermodynamic state,
@@ -412,7 +473,7 @@ impl StarModel {
                 self.xh[base + iw] = self.aux.rsp.et_rsp[k].max(0.0).sqrt();
             }
             if let Some(ihp) = self.layout.i_hp {
-                self.xh[base + ihp] = self.aux.rsp.hp_face[k].max(1.0);
+                self.xh[base + ihp] = self.aux.rsp.hp_face[k];
             }
             // `xh(i_alpha_RTI,k)` is the stored unclamped value
             // (`HydroAuxState::alpha_rti_xh`).
@@ -430,7 +491,8 @@ impl StarModel {
         }
     }
 
-    /// Unpacks `xh` into `(lnd, ln_t, ln_r, lum, [v | u], [w, hp], [alpha_rti])` (`unpack_xh`).
+    /// Unpacks `xh` into `(lnd, rho, ln_t, t, ln_r, r, lum, [v | u], [w, hp],
+    /// [alpha_rti])` (`unpack_xh` in `star/private/hydro_vars.f90:271-367`).
     pub fn unpack_xh(&mut self) {
         let nvar = self.layout.nvar_hydro;
         let w_fix = self.controls.rsp2.w_fix_if_neg;
@@ -447,8 +509,11 @@ impl StarModel {
         for k in 0..self.nz {
             let base = k * nvar;
             self.lnd[k] = self.xh[base + self.layout.i_lnd];
+            self.rho[k] = flexmesa_math::exp(self.lnd[k]);
             self.ln_t[k] = self.xh[base + self.layout.i_lnt];
+            self.t[k] = flexmesa_math::exp(self.ln_t[k]);
             self.ln_r[k] = self.xh[base + self.layout.i_lnr];
+            self.r[k] = flexmesa_math::exp(self.ln_r[k]);
             self.lum[k] = self.xh[base + self.layout.i_lum];
             if let Some(iv) = self.layout.i_v {
                 self.v[k] = self.xh[base + iv];
@@ -470,10 +535,7 @@ impl StarModel {
                 self.aux.etrb[k] = et;
             }
             if let Some(ihp) = self.layout.i_hp {
-                let raw_hp = self.xh[base + ihp];
-                let hp = if raw_hp < 1.0 { 1.0 } else { raw_hp };
-                self.xh[base + ihp] = hp;
-                self.aux.rsp.hp_face[k] = hp;
+                self.aux.rsp.hp_face[k] = self.xh[base + ihp];
             }
             if let Some(ia) = self.layout.i_alpha_rti {
                 let raw_a = self.xh[base + ia];
@@ -486,6 +548,116 @@ impl StarModel {
                 self.aux.dxh_alpha_rti[k] = 0.0;
             }
         }
+    }
+
+    /// Checks that `xh` covers all `nz * nvar_hydro` slots and unpacks `xh`
+    /// (`unpack_xh` in `star/private/hydro_vars.f90:271-367`).
+    ///
+    /// # Errors
+    /// Returns [`StarError::InvalidInput`] if `nz > 0` and `xh.len() < nz * nvar_hydro`.
+    pub(crate) fn try_unpack_xh(&mut self) -> Result<(), StarError> {
+        let needed = self.nz * self.layout.nvar_hydro;
+        if self.nz > 0 && self.xh.len() < needed {
+            return Err(StarError::InvalidInput(format!(
+                "unpack_xh: xh len {} < nz*nvar_hydro ({needed})",
+                self.xh.len()
+            )));
+        }
+        self.unpack_xh();
+        Ok(())
+    }
+
+    pub(crate) fn store_cell_xh_slot(
+        &mut self,
+        k: usize,
+        slot: usize,
+        val: f64,
+    ) -> Result<(), StarError> {
+        let nvar = self.layout.nvar_hydro;
+        if k >= self.nz || slot >= nvar || self.xh.len() < (k + 1) * nvar {
+            return Err(StarError::InvalidInput(format!(
+                "store_cell_xh_slot out of bounds: k={k}, slot={slot}, nz={}, nvar={nvar}, xh_len={}",
+                self.nz,
+                self.xh.len()
+            )));
+        }
+        self.xh[k * nvar + slot] = val;
+        Ok(())
+    }
+
+    /// Writes `self.lnd[k]` into `self.xh(i_lnd, k)`
+    /// (`store_lnd_in_xh` / `store_rho_in_xh` in `star_utils.f90`).
+    ///
+    /// # Errors
+    /// Returns [`StarError::InvalidInput`] if `k >= nz` or `xh` is shorter
+    /// than `(k + 1) * nvar_hydro`.
+    pub(crate) fn store_cell_lnd_in_xh(
+        &mut self,
+        k: usize,
+    ) -> Result<(), StarError> {
+        let lnd = *self.lnd.get(k).ok_or_else(|| {
+            StarError::InvalidInput(format!(
+                "store_cell_lnd_in_xh: k={k} >= lnd.len()={}",
+                self.lnd.len()
+            ))
+        })?;
+        self.store_cell_xh_slot(k, self.layout.i_lnd, lnd)
+    }
+
+    /// Writes `self.ln_t[k]` into `self.xh(i_lnT, k)`
+    /// (`store_lnT_in_xh` / `store_T_in_xh` in `star_utils.f90`).
+    ///
+    /// # Errors
+    /// Returns [`StarError::InvalidInput`] if `k >= nz` or `xh` is shorter
+    /// than `(k + 1) * nvar_hydro`.
+    pub(crate) fn store_cell_lnt_in_xh(
+        &mut self,
+        k: usize,
+    ) -> Result<(), StarError> {
+        let lnt = *self.ln_t.get(k).ok_or_else(|| {
+            StarError::InvalidInput(format!(
+                "store_cell_lnt_in_xh: k={k} >= ln_t.len()={}",
+                self.ln_t.len()
+            ))
+        })?;
+        self.store_cell_xh_slot(k, self.layout.i_lnt, lnt)
+    }
+
+    /// Writes `self.ln_r[k]` into `self.xh(i_lnR, k)`
+    /// (`store_lnR_in_xh` / `store_r_in_xh` in `star_utils.f90`).
+    ///
+    /// # Errors
+    /// Returns [`StarError::InvalidInput`] if `k >= nz` or `xh` is shorter
+    /// than `(k + 1) * nvar_hydro`.
+    pub(crate) fn store_cell_lnr_in_xh(
+        &mut self,
+        k: usize,
+    ) -> Result<(), StarError> {
+        let lnr = *self.ln_r.get(k).ok_or_else(|| {
+            StarError::InvalidInput(format!(
+                "store_cell_lnr_in_xh: k={k} >= ln_r.len()={}",
+                self.ln_r.len()
+            ))
+        })?;
+        self.store_cell_xh_slot(k, self.layout.i_lnr, lnr)
+    }
+
+    /// Writes `self.lum[k]` into `self.xh(i_lum, k)`.
+    ///
+    /// # Errors
+    /// Returns [`StarError::InvalidInput`] if `k >= nz` or `xh` is shorter
+    /// than `(k + 1) * nvar_hydro`.
+    pub(crate) fn store_cell_lum_in_xh(
+        &mut self,
+        k: usize,
+    ) -> Result<(), StarError> {
+        let lum = *self.lum.get(k).ok_or_else(|| {
+            StarError::InvalidInput(format!(
+                "store_cell_lum_in_xh: k={k} >= lum.len()={}",
+                self.lum.len()
+            ))
+        })?;
+        self.store_cell_xh_slot(k, self.layout.i_lum, lum)
     }
 
     /// Snapshots current state into `*_start` arrays at the beginning of a step.

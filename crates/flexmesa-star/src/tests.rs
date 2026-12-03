@@ -234,7 +234,7 @@ fn test_henyey_jacobian_blocks_match_central_finite_differences() {
                     if j_var < nvar_hydro {
                         m.xh[k_var * nvar_hydro + j_var] += sign * delta;
                         m.unpack_xh();
-                        m.set_m_grav_and_grav();
+                        m.set_m_grav_and_grav().expect("set_m_grav_and_grav");
                     } else {
                         let j_iso = j_var - nvar_hydro;
                         m.xa[k_var * m.species + j_iso] += sign * delta;

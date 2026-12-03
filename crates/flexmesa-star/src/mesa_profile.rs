@@ -1560,25 +1560,32 @@ fn validate_extra_profile_inputs(
 }
 
 /// Formats a complete MESA `26.4.1` `profileN.data` snapshot from `model` and
+/// `specs` (`do_profile_info` in `star/private/profile.f90:519-660`),
+/// propagating `StepReportContext::compute_checked` errors.
+///
+/// # Errors
+/// Returns [`StarError`] when `StepReportContext::compute_checked` rejects an
+/// unmeasured `RSP` `burn_zone_mass` read (`DECISIONS #43`, `#991`) or model
+/// array lengths are invalid.
+pub fn format_star_profile_text_checked(
+    model: &StarModel,
+    specs: &[ProfileColumnSpec],
+) -> Result<String, StarError> {
+    format_star_profile_text_with_extras(model, specs, &[], &[])
+}
+
+/// Formats a complete MESA `26.4.1` `profileN.data` snapshot from `model` and
 /// `specs` (`do_profile_info` in `star/private/profile.f90:519-660`).
+///
+/// Convenience test wrapper around [`format_star_profile_text_checked`];
+/// library callers should use [`format_star_profile_text_checked`].
 #[must_use]
 pub fn format_star_profile_text(
     model: &StarModel,
     specs: &[ProfileColumnSpec],
 ) -> String {
-    let ctx = StepReportContext::compute(model);
-    let (hdr, body) = format_star_profile_parts_with_extras_impl(
-        model,
-        specs,
-        &ctx,
-        &[],
-        &[],
-    )
-    .expect("format_star_profile_text: invalid model array lengths");
-    let mut out = String::with_capacity(hdr.len() + body.len());
-    out.push_str(&hdr);
-    out.push_str(&body);
-    out
+    format_star_profile_text_checked(model, specs)
+        .expect("format_star_profile_text: invalid model state")
 }
 
 /// Formats a complete MESA `26.4.1` `profileN.data` snapshot including
@@ -1591,7 +1598,7 @@ pub fn format_star_profile_text_with_extras(
     extra_cols: &[(String, Vec<f64>)],
 ) -> Result<String, StarError> {
     validate_extra_profile_inputs(model.nz, extra_header_items, extra_cols)?;
-    let ctx = StepReportContext::compute(model);
+    let ctx = StepReportContext::compute_checked(model)?;
     let (hdr, body) = format_star_profile_parts_with_extras_impl(
         model,
         specs,
@@ -1887,7 +1894,7 @@ impl ProfilesIndex {
         log_dir: &Path,
         priority: i32,
     ) -> Result<PathBuf, StarError> {
-        let ctx = StepReportContext::compute(model);
+        let ctx = StepReportContext::compute_checked(model)?;
         self.save_profile_with_ctx(model, specs, &ctx, log_dir, priority)
     }
 
@@ -2221,7 +2228,7 @@ impl StarLogsWriter {
         };
         if model.job.profile_starting_model && write_profs {
             let (extra_hdr, extra_cols) = fetch_starting_profile_extras(model)?;
-            let ctx = StepReportContext::compute(model);
+            let ctx = StepReportContext::compute_checked(model)?;
             out.profiles_index.save_profile_with_ctx_and_extras(
                 model,
                 &out.profile_specs,
@@ -2458,7 +2465,7 @@ impl StarLogsWriter {
             return Ok(());
         }
 
-        let ctx = StepReportContext::compute(model);
+        let ctx = StepReportContext::compute_checked(model)?;
 
         // Upstream `finish_step` (`evolve.f90:2318-2336`) saves profiles first,
         // then appends `history.data`.
@@ -2697,7 +2704,9 @@ pub fn format_rsp_map_header(col_names: &[String]) -> String {
 ///
 /// # Errors
 /// [`StarError::InvalidInput`] when a `kap_frac_*` column reads fractions
-/// `get_kap` left unset (`#907`, [`crate::op_mono::check_kap_frac_column`]).
+/// `get_kap` left unset (`#907`, [`crate::op_mono::check_kap_frac_column`]) or
+/// [`StepReportContext::compute_checked`] rejects an unmeasured `RSP`
+/// `burn_zone_mass` read (`#991`).
 pub fn format_rsp_map_rows(
     model: &StarModel,
     cols: &[RspMapColumn],
@@ -2726,7 +2735,7 @@ pub fn format_rsp_map_rows(
             RspMapColumn::Extra(_) => nuclide_slots.push(None),
         }
     }
-    let ctx = StepReportContext::compute(model);
+    let ctx = StepReportContext::compute_checked(model)?;
     let prefixes = ProfilePrefixCache::build(model, &ctx, &builtin_specs);
     let mut out =
         String::with_capacity((nz / stride + 1) * (cols.len() * 19 + 25));

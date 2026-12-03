@@ -1043,6 +1043,9 @@ pub struct ConvAndMixSummary {
     pub mx_r: [f64; 4],
 }
 
+/// `max_num_mixing_regions` (`star_data/public/star_data_def.inc:359`).
+const MAX_NUM_MIXING_REGIONS: usize = 100;
+
 /// Evaluates [`ConvAndMixSummary`] matching `mix_info.f90:472-529` and
 /// `report.f90:456-501, 595-730, 1389-1417`.
 ///
@@ -1126,7 +1129,9 @@ pub fn eval_conv_and_mx_summary(model: &StarModel) -> ConvAndMixSummary {
         if prev_type != MixingType::NoMixing {
             let bot = if k + 1 == nz { k } else { k - 1 };
             regions.push((prev_type, cur_top, bot));
-            if regions.len() == 1000 {
+            // `if (n == max_num_mixing_regions) exit` (`report.f90:1412`):
+            // regions past the hundredth from the surface are never seen.
+            if regions.len() == MAX_NUM_MIXING_REGIONS {
                 break;
             }
         }
@@ -1211,16 +1216,45 @@ pub fn eval_conv_and_mx_summary(model: &StarModel) -> ConvAndMixSummary {
     }
 }
 
-/// Evaluates up to 3 burning-zone enclosed-mass contours `epsnuc_out[0..12]` in grams
-/// (`get_burn_zone_info` + `find_epsnuc_zone` in `star/private/report.f90:735-851`,
-/// `-20.0` sentinel when absent).
-#[must_use]
-pub fn eval_epsnuc_zones(model: &StarModel) -> [f64; 12] {
+/// Evaluates up to 3 burning-zone enclosed-mass contours `epsnuc_out[0..12]` in
+/// grams (`get_burn_zone_info` + `find_epsnuc_zone` in
+/// `star/private/report.f90:735-851`, `-20.0` sentinel when absent), returning
+/// an explicit error on unmeasured `RSP` paths (`DECISIONS #43`,
+/// `DECISIONS #104`, `#991`).
+///
+/// Upstream skips `get_burn_zone_info` when `RSP_flag` is set
+/// (`star/private/report.f90:365`), so `history.f90:433-435` reads
+/// `s% burn_zone_mass(4, 3)` (`star_data_step_work.inc:607`) without writing it.
+/// MESA `26.4.1` tap measurements across `star/rsp_Cepheid` and
+/// `star/rsp_save_and_load_file` (`1,461 / 1,461` history reads) measured
+/// `+0.0` (`0x0000000000000000`) on all 12 elements when `RSP_flag` started
+/// active on a populated mesh (`nz > 0`) without prior non-`RSP` writes.
+/// Transitions from non-`RSP` state (`change_rsp_flag`) or empty meshes are
+/// unmeasured and error explicitly.
+///
+/// # Errors
+/// Returns [`StarError::InvalidInput`] if `model.controls.rsp_flag` is active
+/// after non-`RSP` burning-zone state, via `change_rsp_flag`, or with `nz == 0`.
+pub fn eval_epsnuc_zones_checked(
+    model: &StarModel,
+) -> Result<[f64; 12], StarError> {
     const NULL_ZONE: f64 = -20.0;
-    let mut out = [NULL_ZONE; 12];
     let nz = model.nz;
-    if nz == 0 || model.controls.rsp_flag {
-        return out;
+    if model.controls.rsp_flag {
+        if nz == 0
+            || model.aux.burn_zone_mass_non_rsp_computed
+            || (model.controls.rsp2.change_rsp_flag
+                && model.controls.rsp2.new_rsp_flag)
+        {
+            return Err(StarError::InvalidInput(String::from(
+                "RSP burn_zone_mass(4,3) is uninitialized upstream (`star_data_step_work.inc:607`, skipped by `report.f90:365`) and only measured as +0.0 for RSP runs starting active on nz > 0 without prior non-RSP history or `change_rsp_flag` (`DECISIONS #43`, `DECISIONS #104`, `#991`)",
+            )));
+        }
+        return Ok([0.0; 12]);
+    }
+    let mut out = [NULL_ZONE; 12];
+    if nz == 0 {
+        return Ok(out);
     }
     let burn_min1 = model.controls.output.burn_min1;
     let burn_min2 = model.controls.output.burn_min2;
@@ -1357,7 +1391,14 @@ pub fn eval_epsnuc_zones(model: &StarModel) -> [f64; 12] {
         out[base + 2] = b3;
         out[base + 3] = b4;
     }
-    out
+    Ok(out)
+}
+
+/// Evaluates up to 3 burning-zone contours via [`eval_epsnuc_zones_checked`].
+#[must_use]
+pub fn eval_epsnuc_zones(model: &StarModel) -> [f64; 12] {
+    eval_epsnuc_zones_checked(model)
+        .expect("eval_epsnuc_zones: unmeasured RSP burn_zone_mass read")
 }
 
 fn count_regions(q: &[f64], types: &[i32]) -> (usize, usize, usize) {
@@ -1725,9 +1766,25 @@ pub struct StepReportContext {
 }
 
 impl StepReportContext {
+    /// Computes all per-step report diagnostics from `model`, propagating
+    /// explicit `DECISIONS #43` errors from [`eval_epsnuc_zones_checked`].
+    ///
+    /// # Errors
+    /// Returns [`StarError`] when [`eval_epsnuc_zones_checked`] rejects an
+    /// unmeasured `RSP` `burn_zone_mass` path.
+    pub fn compute_checked(model: &StarModel) -> Result<Self, StarError> {
+        let epsnuc_out = eval_epsnuc_zones_checked(model)?;
+        Ok(Self::compute_with_epsnuc(model, epsnuc_out))
+    }
+
     /// Computes all per-step report diagnostics from `model`.
     #[must_use]
     pub fn compute(model: &StarModel) -> Self {
+        let epsnuc_out = eval_epsnuc_zones(model);
+        Self::compute_with_epsnuc(model, epsnuc_out)
+    }
+
+    fn compute_with_epsnuc(model: &StarModel, epsnuc_out: [f64; 12]) -> Self {
         let nz = model.nz;
         let cores = compute_core_masses(model);
         let powers = compute_power_categories(model);
@@ -1746,7 +1803,6 @@ impl StepReportContext {
         let phot = eval_photosphere_info(model);
         let surf_rot = eval_surf_avg_rotation_info(model);
         let mix = eval_conv_and_mx_summary(model);
-        let epsnuc_out = eval_epsnuc_zones(model);
         let sh = &model.aux.step_hist;
         let energies_erg = if sh.total_energy_end != 0.0
             && (sh.total_internal_energy_end != 0.0
@@ -2446,5 +2502,69 @@ mod tests {
             (0.1 * 0.2 + (0.4 * 0.3) * (0.35 - 0.2) / 0.3) / 0.35;
         let got_h1 = center_avg_x_by_name(&model, "h1").expect("h1");
         assert_eq!(got_h1.to_bits(), expected_h1.to_bits());
+    }
+    #[test]
+    fn test_mixing_regions_stop_at_max_num_mixing_regions() {
+        // `get_mixing_regions` exits at `n == max_num_mixing_regions` (100,
+        // `star_data_def.inc:359`; `report.f90:1412`): a region beyond the
+        // hundredth from the surface is never ranked, however large.
+        let n_small = 100;
+        let nz = 2 * n_small + 51;
+        let mut dq = vec![1.0e-6; 2 * n_small];
+        dq.extend(vec![0.99 / 51.0; 51]);
+        let mut model = make_center_test_model(dq.clone(), 1.0e-8);
+        let mut types = Vec::with_capacity(nz);
+        for _ in 0..n_small {
+            types.push(MixingType::ConvectiveMixing);
+            types.push(MixingType::NoMixing);
+        }
+        types.extend(vec![MixingType::ConvectiveMixing; 51]);
+        model.mixing_type = types;
+        let mut q = Vec::with_capacity(nz);
+        let mut acc = 1.0;
+        for &d in &dq {
+            q.push(acc);
+            acc -= d;
+        }
+        model.q = q;
+        model.xmstar = M_SUN;
+        model.mstar = M_SUN;
+        model.m = model.q.iter().map(|x| x * M_SUN).collect();
+        let summary = eval_conv_and_mx_summary(&model);
+        let (top, bot) = summary.largest_conv_top_bot.expect("a region");
+        assert!(
+            bot < 2 * n_small,
+            "the deep region past the 100th was ranked: ({top}, {bot})"
+        );
+    }
+
+    #[test]
+    fn test_rsp_eval_epsnuc_zones_measured_zero_and_errors_when_unmeasured() {
+        let mut model = make_conv_core_test_model();
+        model.controls.rsp_flag = true;
+        let measured = eval_epsnuc_zones_checked(&model)
+            .expect("active RSP with nz > 0 should match measured +0.0");
+        assert!(measured.iter().all(|v| v.to_bits() == 0.0_f64.to_bits()));
+
+        model.aux.burn_zone_mass_non_rsp_computed = true;
+        assert!(matches!(
+            eval_epsnuc_zones_checked(&model),
+            Err(StarError::InvalidInput(_))
+        ));
+
+        model.aux.burn_zone_mass_non_rsp_computed = false;
+        model.controls.rsp2.change_rsp_flag = true;
+        model.controls.rsp2.new_rsp_flag = true;
+        assert!(matches!(
+            eval_epsnuc_zones_checked(&model),
+            Err(StarError::InvalidInput(_))
+        ));
+
+        model.controls.rsp2.change_rsp_flag = false;
+        model.nz = 0;
+        assert!(matches!(
+            eval_epsnuc_zones_checked(&model),
+            Err(StarError::InvalidInput(_))
+        ));
     }
 }

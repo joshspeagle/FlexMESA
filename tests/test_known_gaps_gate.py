@@ -264,14 +264,18 @@ def test_fail_on_imperative_skips_and_live_github_pagination(
         2: [{"number": 161, "state": "closed"}],
     }
 
-    def fake_gh_api(endpoint: str) -> list[dict[str, object]]:
+    def fake_gh_api(
+        endpoint: str,
+    ) -> tuple[list[dict[str, object]], str | None]:
         if endpoint.endswith("&page=1"):
-            return pages[1]
+            return pages[1], f"{endpoint[:-1]}2"
         if endpoint.endswith("&page=2"):
-            return pages[2]
-        return []
+            return pages[2], None
+        return [], None
 
-    monkeypatch.setattr(_dashboard_github, "_gh_api_json", fake_gh_api)
+    monkeypatch.setattr(
+        _dashboard_github, "_gh_api_json_with_next", fake_gh_api
+    )
     states = known_gaps_gate.load_issue_states(repo, fetch_github_api=True)
     assert states[161] == "closed"
     assert 999 not in states

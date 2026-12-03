@@ -386,10 +386,6 @@ pub const STAR_JOB_TERMINAL_OUTPUT: &[&str] = &[
 ///   `star/private/star_utils.f90:3525-3546`, and
 ///   `star/private/profile.f90:673,716` (mirrors terminal header, summary, and
 ///   profile save lines; open errors do not set `ierr`).
-/// - `terminal_interval`: `star/private/do_one_utils.f90:519-520`, and the
-///   `mod(model_number, terminal_interval) == 0` guards on `write` in
-///   `star/private/evolve.f90:63`, `star/private/relax.f90`,
-///   `star/private/winds.f90:654` and `star/job/run_star_support.f90:637`.
 /// - `write_header_frequency`: `star/private/do_one_utils.f90:526-527`.
 /// - `num_trace_history_values`, `trace_history_value_name`:
 ///   `star/private/do_one_utils.f90:448-495` (saved and restored around
@@ -432,7 +428,6 @@ pub const CONTROLS_TERMINAL_OUTPUT: &[&str] = &[
     "show_diffusion_substep_info",
     "show_diffusion_timing",
     "show_mesh_changes",
-    "terminal_interval",
     "terminal_show_age_units",
     "terminal_show_log_age",
     "terminal_show_log_dt",
@@ -1760,6 +1755,7 @@ pub const CONTROLS_SUPPORTED: &[&str] = &[
     "tdc_num_outermost_cells_forced_nonturbulent",
     "teff_lower_limit",
     "teff_upper_limit",
+    "terminal_interval",
     "thermohaline_coeff",
     "thermohaline_option",
     "threshold_for_smooth_brunt_b",

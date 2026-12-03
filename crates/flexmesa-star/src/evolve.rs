@@ -343,6 +343,8 @@ pub fn star_evolve_step_part1(
         model.aux.step_hist.need_to_update_history_now =
             model.doing_first_model_of_run;
         model.aux.step_hist.need_to_save_profiles_now = false;
+        model.aux.step_hist.save_profiles_model_priority =
+            DELTA_PROFILE_PRIORITY;
     }
     let retry_fac = model.controls.ts_stop.timestep_factor_for_retries;
     if !(retry_fac.is_finite() && retry_fac > 0.0 && retry_fac < 1.0) {
@@ -1025,6 +1027,7 @@ pub(crate) fn star_evolve_step_outcome_checked(
     model.aux.step_hist.need_to_update_history_now =
         model.doing_first_model_of_run;
     model.aux.step_hist.need_to_save_profiles_now = false;
+    model.aux.step_hist.save_profiles_model_priority = DELTA_PROFILE_PRIORITY;
     let retry_fac = model.controls.ts_stop.timestep_factor_for_retries;
     if !(retry_fac.is_finite() && retry_fac > 0.0 && retry_fac < 1.0) {
         return Err(StarError::InvalidInput(format!(
@@ -1199,6 +1202,7 @@ pub(crate) fn star_evolve_step_outcome_checked(
     let mut first_try = true;
     let mut need_update_history = model.doing_first_model_of_run;
     let mut need_save_profiles = false;
+    let mut save_profiles_priority = DELTA_PROFILE_PRIORITY;
 
     loop {
         model.dt = dt_try;
@@ -1457,12 +1461,15 @@ pub(crate) fn star_evolve_step_outcome_checked(
                         &limit_outcome,
                         &mut need_update_history,
                         &mut need_save_profiles,
+                        &mut save_profiles_priority,
                     );
                 }
                 model.aux.step_hist.need_to_update_history_now =
                     need_update_history;
                 model.aux.step_hist.need_to_save_profiles_now =
                     need_save_profiles;
+                model.aux.step_hist.save_profiles_model_priority =
+                    save_profiles_priority;
                 match limit_outcome {
                     LimitCheckOutcome::Redo { dt_new, .. } => {
                         let max_redos = model.controls.ts_stop.redo_limit;
@@ -2214,8 +2221,6 @@ fn abandon_step(
     model.controls.ts_stop.max_timestep = saved.max_timestep;
     model.aux.step_hist.using_revised_max_yr_dt = saved.using_revised_max_yr_dt;
     model.aux.step_hist.revised_max_yr_dt = saved.revised_max_yr_dt;
-    model.aux.step_hist.need_to_update_history_now = false;
-    model.aux.step_hist.need_to_save_profiles_now = false;
     model.dt = dt_prev;
     model.model_number = model.model_number_old;
     Ok(restored_remesh)
@@ -2425,22 +2430,68 @@ fn finish_set_final_vars_mlt_vc(model: &mut StarModel) {
     model.aux.okay_to_set_mlt_vc = false;
 }
 
-/// Latches `need_to_update_history_now` and `need_to_save_profiles_now` across
-/// step-loop `Redo`/`Retry` tries whenever `do_check_limits` returns anything
-/// other than `keep_going` (`do_one_check_model` + `get_history_info` in
-/// `star/private/do_one_utils.f90:514-536, 1501-1540`).
+/// Upstream `delta_priority` and `phase_priority` for saved profiles
+/// (`star/private/do_one_utils.f90:38-39`).
+const DELTA_PROFILE_PRIORITY: i32 = 1;
+const PHASE_PROFILE_PRIORITY: i32 = 2;
+
+/// Latches `need_to_update_history_now`, `need_to_save_profiles_now`, and
+/// `save_profiles_model_priority` across step-loop `Redo`/`Retry` tries per
+/// `do_one_check_model` + `get_history_info` (`star/private/do_one_utils.f90:38-55, 507-536, 1495-1542`).
 fn latch_report_flags_after_limit_outcome(
     model: &StarModel,
     outcome: &LimitCheckOutcome,
     need_update_history: &mut bool,
     need_save_profiles: &mut bool,
+    save_profiles_priority: &mut i32,
 ) {
-    if !matches!(outcome, LimitCheckOutcome::KeepGoing) {
-        if model.controls.output.history_interval > 0 {
-            *need_update_history = true;
+    let o = &model.controls.output;
+    let mnum = model.model_number;
+    let mut must_do_profile = !matches!(outcome, LimitCheckOutcome::KeepGoing);
+    let mut profile_priority = if must_do_profile {
+        PHASE_PROFILE_PRIORITY
+    } else {
+        DELTA_PROFILE_PRIORITY
+    };
+
+    // `get_history_info(s, must_do_profile)` (`do_one_utils.f90:507-536`).
+    let hist_int = crate::mesa_profile::effective_history_interval(
+        o,
+        model.aux.step_hist.history_interval_override,
+    );
+    let write_history =
+        hist_int > 0 && (must_do_profile || mnum.is_multiple_of(hist_int));
+    let write_terminal = o.terminal_interval > 0
+        && (must_do_profile
+            || mnum.is_multiple_of(o.terminal_interval as usize));
+    let logged = write_history || write_terminal;
+    if !logged {
+        return;
+    }
+    if write_history {
+        *need_update_history = true;
+    }
+
+    if o.write_profiles_flag {
+        let match_prof_model =
+            o.profile_model >= 0 && (mnum as isize) == o.profile_model;
+        let periodic_prof = match_prof_model
+            || (o.profile_interval > 0
+                && (model.doing_first_model_of_run
+                    || mnum.is_multiple_of(o.profile_interval)));
+        if periodic_prof {
+            must_do_profile = true;
+            let phase_match = match_prof_model
+                || model.doing_first_model_of_run
+                || (o.priority_profile_interval > 0
+                    && mnum.is_multiple_of(o.priority_profile_interval));
+            if phase_match {
+                profile_priority = PHASE_PROFILE_PRIORITY;
+            }
         }
-        if model.controls.output.write_profiles_flag {
+        if must_do_profile {
             *need_save_profiles = true;
+            *save_profiles_priority = profile_priority;
         }
     }
 }

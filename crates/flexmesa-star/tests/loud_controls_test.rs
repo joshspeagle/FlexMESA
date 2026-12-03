@@ -79,12 +79,13 @@ fn test_terminal_output_keys_pass_strict_validation_and_are_recorded() {
         .iter()
         .map(|(_, k)| k.as_str())
         .collect();
+    let bundle_ok = term_bundle.controls.output.terminal_interval;
+    assert_eq!(bundle_ok, 10);
     for key in [
         "show_log_description_at_start",
         "pause_before_terminate",
         "first_model_for_timing",
         "warn_run_star_extras",
-        "terminal_interval",
         "write_header_frequency",
         "num_trace_history_values",
         "trace_history_value_name",

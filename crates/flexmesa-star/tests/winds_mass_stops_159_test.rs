@@ -1267,6 +1267,7 @@ fn test_redo_latches_history_and_profile_flags_until_next_step() {
     assert!(m.num_redos >= 1 && !m.model_number.is_multiple_of(50));
     assert!(m.aux.step_hist.need_to_update_history_now);
     assert!(m.aux.step_hist.need_to_save_profiles_now);
+    assert_eq!(m.aux.step_hist.save_profiles_model_priority, 2);
 
     let tmp_dir = std::env::temp_dir().join(format!(
         "flexmesa_star_1007_redo_hist_{}",
@@ -1292,19 +1293,22 @@ fn test_redo_latches_history_and_profile_flags_until_next_step() {
         .expect("read history");
     assert_eq!(hist.num_rows, 1);
 
-    // Step 3 without `Redo` resets both latched flags (`evolve.f90:1941-1942`).
+    // Step 3 without `Redo` resets latched flags and priority (`evolve.f90:1941-1942`, `profile.f90:997`).
     m.controls.xa_central_lower_limit.clear();
     m.controls.xa_central_lower_limit_species.clear();
     star_evolve_step(&mut m, false, false, true).expect("step 3");
     assert!(!m.model_number.is_multiple_of(50));
     assert!(!m.aux.step_hist.need_to_update_history_now);
     assert!(!m.aux.step_hist.need_to_save_profiles_now);
+    assert_eq!(m.aux.step_hist.save_profiles_model_priority, 1);
     assert!(!lw_hist_only.is_history_due(&m, false, false));
 
-    // When `history_interval == 0` on a non-first step, `do_check_limits`
-    // `Redo` must NOT latch `need_to_update_history_now` (`do_one_utils.f90:514-517`).
+    // When `history_interval == 0`, `write_profiles_flag = true`, and `terminal_interval > 0`:
+    // `do_check_limits` `Redo` latches `need_to_save_profiles_now` (`logged = true`), NOT
+    // `need_to_update_history_now`, and `|| prof_due` must NOT force a history row (`do_one_utils.f90:514-524`).
     let mut m_nohist = zams_model(2.0);
     m_nohist.controls.output.history_interval = 0;
+    m_nohist.controls.output.write_profiles_flag = true;
     m_nohist.dt = 1.0 * SECYER;
     m_nohist.dt_next = m_nohist.dt;
     star_evolve_step(&mut m_nohist, false, false, true)
@@ -1317,7 +1321,129 @@ fn test_redo_latches_history_and_profile_flags_until_next_step() {
     m_nohist.controls.ts_stop.when_to_stop_rtol = 0.0;
     star_evolve_step(&mut m_nohist, false, false, true).expect("nohist redo");
     assert!(!m_nohist.aux.step_hist.need_to_update_history_now);
-    assert!(!lw_hist_only.is_history_due(&m_nohist, false, false));
+    assert!(m_nohist.aux.step_hist.need_to_save_profiles_now);
+    assert_eq!(m_nohist.aux.step_hist.save_profiles_model_priority, 2);
+    let nohist_dir = tmp_dir.join("nohist_with_prof");
+    std::fs::create_dir_all(&nohist_dir).expect("mkdir nohist");
+    let mut lw_nohist_prof = StarLogsWriter::for_stage(
+        &m_nohist,
+        &nohist_dir,
+        &nohist_dir,
+        None,
+        Some(true),
+    )
+    .expect("writer nohist_with_prof");
+    assert!(lw_nohist_prof.is_profile_due(&m_nohist, false, false));
+    assert!(!lw_nohist_prof.is_history_due(&m_nohist, false, false));
+    lw_nohist_prof
+        .record_step(&m_nohist, false, false)
+        .expect("record nohist prof");
+    assert!(!nohist_dir.join("LOGS").join("history.data").exists());
+    let nohist_idx = flexmesa_star::read_profiles_index_file(
+        &nohist_dir.join("LOGS").join("profiles.index"),
+    )
+    .expect("nohist profiles.index");
+    assert_eq!(nohist_idx.entries.len(), 1);
+    assert_eq!(nohist_idx.entries[0].priority, 2);
+
+    // When both `history_interval == 0` and `terminal_interval == 0`, `logged` is
+    // false (`do_one_utils.f90:514-524, 1522-1524`), so neither `Redo` nor
+    // `profile_interval` triggers a profile latch.
+    let mut m_nolog = zams_model(2.0);
+    m_nolog.controls.output.history_interval = 0;
+    m_nolog.controls.output.terminal_interval = 0;
+    m_nolog.controls.output.write_profiles_flag = true;
+    m_nolog.controls.output.profile_interval = 2;
+    m_nolog.dt = 1.0 * SECYER;
+    m_nolog.dt_next = m_nolog.dt;
+    star_evolve_step(&mut m_nolog, false, false, true)
+        .expect("nolog step 1 warmup");
+    m_nolog.dt = 1.0e5 * SECYER;
+    m_nolog.dt_next = m_nolog.dt;
+    m_nolog.controls.xa_central_lower_limit_species = vec![String::from("h1")];
+    m_nolog.controls.xa_central_lower_limit = vec![h1_init - 0.45 * drop];
+    m_nolog.controls.ts_stop.when_to_stop_atol = 0.15 * drop;
+    m_nolog.controls.ts_stop.when_to_stop_rtol = 0.0;
+    star_evolve_step(&mut m_nolog, false, false, true).expect("nolog redo");
+    assert_eq!(m_nolog.model_number, 2);
+    assert!(!m_nolog.aux.step_hist.need_to_update_history_now);
+    assert!(!m_nolog.aux.step_hist.need_to_save_profiles_now);
+    let lw_nolog =
+        StarLogsWriter::for_stage(&m_nolog, &tmp_dir, &tmp_dir, None, None)
+            .expect("writer nolog");
+    assert!(!lw_nolog.is_profile_due(&m_nolog, false, false));
+    assert!(!lw_nolog.is_history_due(&m_nolog, false, false));
+    m_nolog.controls.xa_central_lower_limit.clear();
+    m_nolog.controls.xa_central_lower_limit_species.clear();
+    star_evolve_step(&mut m_nolog, false, false, true).expect("nolog step 3");
+    star_evolve_step(&mut m_nolog, false, false, true).expect("nolog step 4");
+    assert_eq!(m_nolog.model_number % 2, 0);
+    assert!(!lw_nolog.is_profile_due(&m_nolog, false, false));
+
+    // Try 1 `Redo` (`priority = 2`) followed by Try 2 `KeepGoing` on a periodic
+    // `profile_interval` step (not `priority_profile_interval`) overwrites
+    // `save_profiles_model_priority` to `1` (`do_one_utils.f90:53-54, 1497-1539`).
+    let mut m_prio = zams_model(2.0);
+    m_prio.controls.output.history_interval = 50;
+    m_prio.controls.output.profile_interval = 2;
+    m_prio.controls.output.priority_profile_interval = 1000;
+    m_prio.controls.output.write_profiles_flag = true;
+    m_prio.dt = 1.0 * SECYER;
+    m_prio.dt_next = m_prio.dt;
+    star_evolve_step(&mut m_prio, false, false, true)
+        .expect("prio step 1 warmup");
+    m_prio.dt = 1.0e5 * SECYER;
+    m_prio.dt_next = m_prio.dt;
+    m_prio.controls.xa_central_lower_limit_species = vec![String::from("h1")];
+    m_prio.controls.xa_central_lower_limit = vec![h1_init - 0.70 * drop];
+    m_prio.controls.ts_stop.when_to_stop_atol = 0.05 * drop;
+    m_prio.controls.ts_stop.when_to_stop_rtol = 0.0;
+    star_evolve_step(&mut m_prio, false, false, true)
+        .expect("prio redo step 2");
+    assert!(m_prio.num_redos >= 1 && m_prio.model_number == 2);
+    assert!(m_prio.aux.step_hist.termination_code.is_none());
+    assert!(m_prio.aux.step_hist.need_to_save_profiles_now);
+    assert_eq!(m_prio.aux.step_hist.save_profiles_model_priority, 1);
+    let prio_dir = tmp_dir.join("prio_overwrite");
+    std::fs::create_dir_all(&prio_dir).expect("mkdir prio");
+    let mut lw_prio =
+        StarLogsWriter::for_stage(&m_prio, &prio_dir, &prio_dir, None, None)
+            .expect("writer prio");
+    lw_prio
+        .record_step(&m_prio, false, false)
+        .expect("record prio 1");
+    let prio_idx = flexmesa_star::read_profiles_index_file(
+        &prio_dir.join("LOGS").join("profiles.index"),
+    )
+    .expect("prio profiles.index");
+    assert_eq!(prio_idx.entries.len(), 1);
+    assert_eq!(prio_idx.entries[0].priority, 1);
+
+    // Unified `history_interval_override` on `step_hist`: when `history_interval == 0`
+    // and `terminal_interval == 0` are overridden by `Some(1)`, latch and writer agree.
+    let mut m_ovr = zams_model(2.0);
+    m_ovr.controls.output.history_interval = 0;
+    m_ovr.controls.output.terminal_interval = 0;
+    m_ovr.controls.output.write_profiles_flag = true;
+    m_ovr.aux.step_hist.history_interval_override = Some(1);
+    m_ovr.dt = 1.0 * SECYER;
+    m_ovr.dt_next = m_ovr.dt;
+    star_evolve_step(&mut m_ovr, false, false, true)
+        .expect("ovr step 1 warmup");
+    m_ovr.dt = 1.0e5 * SECYER;
+    m_ovr.dt_next = m_ovr.dt;
+    m_ovr.controls.xa_central_lower_limit_species = vec![String::from("h1")];
+    m_ovr.controls.xa_central_lower_limit = vec![h1_init - 0.45 * drop];
+    m_ovr.controls.ts_stop.when_to_stop_atol = 0.15 * drop;
+    m_ovr.controls.ts_stop.when_to_stop_rtol = 0.0;
+    star_evolve_step(&mut m_ovr, false, false, true).expect("ovr redo");
+    assert!(m_ovr.aux.step_hist.need_to_update_history_now);
+    assert!(m_ovr.aux.step_hist.need_to_save_profiles_now);
+    let lw_ovr =
+        StarLogsWriter::for_stage(&m_ovr, &tmp_dir, &tmp_dir, Some(1), None)
+            .expect("writer ovr");
+    assert!(lw_ovr.is_history_due(&m_ovr, false, false));
+    assert!(lw_ovr.is_profile_due(&m_ovr, false, false));
 
     let _ = std::fs::remove_dir_all(&tmp_dir);
 }

@@ -177,6 +177,14 @@ pub struct StepHistoryScalars {
     /// across `Redo`/`Retry` tries inside `step_loop`).
     #[serde(skip)]
     pub need_to_save_profiles_now: bool,
+    /// Upstream `save_profiles_model_priority` (`star/private/do_one_utils.f90:38-55`,
+    /// `star/private/profile.f90:966,997`), defaulting to `1` (`delta_priority`).
+    #[serde(skip)]
+    pub save_profiles_model_priority: i32,
+    /// Effective `history_interval` override supplied by the active logs writer
+    /// so `do_one_check_model` (`evolve.rs`) and `StarLogsWriter` share one source.
+    #[serde(skip)]
+    pub history_interval_override: Option<usize>,
     /// Unclipped next timestep $\Delta t_{\mathrm{next,unclipped}}$ in seconds
     /// captured before `max_age` clipping (`dt_next_unclipped`, `init.f90:558`,
     /// `evolve.f90:2055, 2077`, `write_model.f90:229`).
@@ -261,6 +269,8 @@ impl Default for StepHistoryScalars {
             termination_code: None,
             need_to_update_history_now: false,
             need_to_save_profiles_now: false,
+            save_profiles_model_priority: 1,
+            history_interval_override: None,
             dt_next_unclipped: -1.0,
         }
     }

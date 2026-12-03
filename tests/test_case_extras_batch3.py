@@ -359,6 +359,7 @@ def test_dynamo_and_thermohaline_live_snapshots_and_adapter(
     he_mod = _rust.RustStarModel.from_mod_str(
         (dyn_dir / "standard_he_burn.mod").read_text(encoding="utf-8")
     )
+    he_mod.set_phot_info()
     rot_cols = _rust.star_set_rotation_mixing_info(he_mod)
     he_snap = _rust.star_extras_snapshot(
         he_mod, str(tmp_path), include_history=False
@@ -555,6 +556,8 @@ def test_xtra_coeff_os_and_simplex_solar_helpers(
     assert factors_arg == factors
 
     zams = _rust.RustStarModel.from_zams(1.0, 0.02)
+    zams.eval_hydro_vars()
+    zams.set_phot_info()
     zams_snap = _rust.star_extras_snapshot(
         zams, str(tmp_path), include_history=False
     )

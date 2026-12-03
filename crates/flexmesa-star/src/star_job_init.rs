@@ -679,6 +679,7 @@ fn init_or_update_model_impl_inner(
     let initial_y = controls.initial_y;
     let mut did_create_pre_ms = false;
     let mut did_create_initial_model = false;
+    let mut did_use_other_build_initial = false;
     let mut did_load_saved_model = false;
     let mut did_load_zams_model =
         existing_is_zams_seed && existing_model.is_some();
@@ -710,6 +711,12 @@ fn init_or_update_model_impl_inner(
             Some(&bundle.case_dir),
         )?
     } else if job.use_other_build_initial_model {
+        // Upstream `create_initial_model` shares `do_create_initial_model`
+        // and calls `finish_load_model` (`star/private/init.f90:1046`)
+        // followed by `do_relax_num_steps` (`init.f90:1110-1118`). Only
+        // `finish_load_model` runs here; the `initial_model_relax_num_steps`
+        // relax on this path is not yet ported (#1032).
+        did_use_other_build_initial = true;
         extras.other_build_initial_model(bundle)?.ok_or_else(|| {
             StarError::InvalidInput(String::from(
                 "use_other_build_initial_model = .true. requires an other_build_initial_model hook",
@@ -823,11 +830,16 @@ fn init_or_update_model_impl_inner(
     // (`star/job/run_star_support.f90:1912-1916`); its `set_vars` sets the
     // `mlt_D` that `set_new_abundances` reads in `get_test_lgT`
     // (`star/private/adjust_xyz.f90:617-626`).
-    // `model_builder` ends the `do_load_zams_model` route in the same
-    // `finish_load_model` (`star/private/init.f90:1007-1016, 1046`), so
-    // `do_star_job_controls_after` (e.g. `star_surface_omega_crit`) sees the
-    // `set_vars` state of the loaded ZAMS model.
-    if did_load_saved_model || did_load_zams_model {
+    // `model_builder` ends `do_load_zams_model` and `do_create_initial_model`
+    // in the same `finish_load_model` (`star/private/init.f90:1007-1016,
+    // 1046`), so `extras_start_step` / `do_star_job_controls_after` see `Teff`
+    // and the cached photosphere summary when no relax follows.
+    if did_load_saved_model
+        || did_load_zams_model
+        || did_use_other_build_initial
+        || (did_create_initial_model
+            && model.job.initial_model_relax_num_steps <= 0)
+    {
         finish_load_model(&mut model, extras)?;
     }
 

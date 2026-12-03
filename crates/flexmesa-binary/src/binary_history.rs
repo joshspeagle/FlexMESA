@@ -920,16 +920,18 @@ impl BinaryLogsWriter {
         self.binary_writer.path()
     }
 
-    /// Records a converged coupled binary step (`run_binary_support.f90:662-752`).
+    /// Records a converged coupled binary step (`run_binary_support.f90:662-752`),
+    /// forwarding each component star's own pre-step `doing_first_model_of_run`
+    /// flag (`star_is_first = [star_1, star_2]`).
     pub fn record_step(
         &mut self,
         sys: &BinarySystem,
-        is_first_step: bool,
+        star_is_first: [bool; 2],
         is_terminating: bool,
     ) -> Result<(), StarError> {
         self.record_step_with_extra(
             sys,
-            is_first_step,
+            star_is_first,
             is_terminating,
             &[],
             &[Vec::new(), Vec::new()],
@@ -942,7 +944,7 @@ impl BinaryLogsWriter {
     pub fn extra_history_due_flags(
         &self,
         sys: &BinarySystem,
-        is_first_step: bool,
+        star_is_first: [bool; 2],
         is_terminating: bool,
     ) -> (bool, [bool; 2]) {
         let hist_int = self
@@ -953,13 +955,13 @@ impl BinaryLogsWriter {
         let star_due = [
             match (self.star_writers[0].as_ref(), sys.star_ref(1)) {
                 (Some(sw), Some(star)) => {
-                    sw.is_history_due(star, is_first_step, is_terminating)
+                    sw.is_history_due(star, star_is_first[0], is_terminating)
                 }
                 _ => false,
             },
             match (self.star_writers[1].as_ref(), sys.star_ref(2)) {
                 (Some(sw), Some(star)) => {
-                    sw.is_history_due(star, is_first_step, is_terminating)
+                    sw.is_history_due(star, star_is_first[1], is_terminating)
                 }
                 _ => false,
             },
@@ -969,16 +971,65 @@ impl BinaryLogsWriter {
 
     /// Evaluates and writes binary and component logs for the current step with
     /// caller-supplied extra binary and component history columns (`#148`).
+    /// Record binary and component star history/profile logs for one step.
     pub fn record_step_with_extra(
         &mut self,
         sys: &BinarySystem,
-        is_first_step: bool,
+        star_is_first: [bool; 2],
         is_terminating: bool,
         extra_bin_cols: &[(String, f64)],
         extra_star_cols: &[Vec<(String, f64)>; 2],
     ) -> Result<(), StarError> {
+        let _ = self.record_step_with_extra_inner(
+            sys,
+            star_is_first,
+            is_terminating,
+            extra_bin_cols,
+            extra_star_cols,
+        )?;
+        Ok(())
+    }
+
+    /// Record binary and component star logs for one step and clear
+    /// each written star's per-write history flags
+    /// (`star/private/history.f90:499`, `run_binary_support.f90:700`).
+    pub fn record_step_with_extra_mut(
+        &mut self,
+        sys: &mut BinarySystem,
+        star_is_first: [bool; 2],
+        is_terminating: bool,
+        extra_bin_cols: &[(String, f64)],
+        extra_star_cols: &[Vec<(String, f64)>; 2],
+    ) -> Result<(), StarError> {
+        let star_due = self.record_step_with_extra_inner(
+            sys,
+            star_is_first,
+            is_terminating,
+            extra_bin_cols,
+            extra_star_cols,
+        )?;
+        for idx in 1..=2_usize {
+            if !star_due[idx - 1] || self.star_writers[idx - 1].is_none() {
+                continue;
+            }
+            if let Some(star) = sys.star_mut(idx) {
+                star.controls.output.need_to_set_history_names_etc = false;
+                star.aux.step_hist.need_to_update_history_now = false;
+            }
+        }
+        Ok(())
+    }
+
+    fn record_step_with_extra_inner(
+        &mut self,
+        sys: &BinarySystem,
+        star_is_first: [bool; 2],
+        is_terminating: bool,
+        extra_bin_cols: &[(String, f64)],
+        extra_star_cols: &[Vec<(String, f64)>; 2],
+    ) -> Result<[bool; 2], StarError> {
         let (bin_due, star_due) =
-            self.extra_history_due_flags(sys, is_first_step, is_terminating);
+            self.extra_history_due_flags(sys, star_is_first, is_terminating);
         let any_star_hist_due = star_due[0] || star_due[1];
 
         let need_extra = self.append_to_star_history && any_star_hist_due;
@@ -1029,12 +1080,12 @@ impl BinaryLogsWriter {
                 }
                 sw.record_step_with_extra(
                     star,
-                    is_first_step,
+                    star_is_first[idx - 1],
                     is_terminating,
                     &combined_star_cols,
                 )?;
             }
         }
-        Ok(())
+        Ok(star_due)
     }
 }

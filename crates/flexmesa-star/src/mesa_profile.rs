@@ -2325,10 +2325,7 @@ impl StarLogsWriter {
         let hdr_name = o.star_history_header_name.trim();
         let target_hdr =
             (!hdr_name.is_empty()).then(|| self.log_dir.join(hdr_name));
-        if o.need_to_set_history_names_etc
-            || hw.path() != target_path
-            || self.history_header_path != target_hdr
-        {
+        if hw.path() != target_path || self.history_header_path != target_hdr {
             Some((target_path, target_hdr))
         } else {
             None
@@ -2359,9 +2356,7 @@ impl StarLogsWriter {
     /// a new target (`star/private/history.f90:310-322, 495-499`).
     pub fn sync_history_target(&mut self, model: &mut StarModel) {
         let rotated = self.rotate_history_writer_inner(&model.controls.output);
-        if self.is_explicit_history_file
-            && model.controls.output.need_to_set_history_names_etc
-        {
+        if model.controls.output.need_to_set_history_names_etc {
             if let Some(hw) = self.history_writer.as_mut() {
                 hw.set_replace_existing_on_open(true);
                 model.controls.output.need_to_set_history_names_etc = false;
@@ -3065,5 +3060,65 @@ acoustic_r_div_R_phot
         ] {
             assert_eq!(eval_float(col, &model, &ctx, &prefixes, 0), 0.0);
         }
+    }
+
+    #[test]
+    fn test_star_logs_writer_immutable_record_step_retains_rows_when_need_history_names_stays_true(
+    ) {
+        struct Cleanup(std::path::PathBuf);
+        impl Drop for Cleanup {
+            fn drop(&mut self) {
+                let _ = std::fs::remove_dir_all(&self.0);
+            }
+        }
+
+        let dir = std::env::temp_dir().join(format!(
+            "flexmesa_star_hist_immutable_{}",
+            std::process::id()
+        ));
+        let _cleanup = Cleanup(dir.clone());
+        std::fs::create_dir_all(&dir).expect("create temp dir");
+
+        let mut model = crate::load_zams_model(
+            crate::StarControls {
+                initial_mass: 1.0,
+                initial_z: 0.02,
+                zbase: 0.02,
+                output: crate::OutputControls {
+                    history_interval: 10,
+                    write_profiles_flag: false,
+                    ..crate::OutputControls::default()
+                },
+                ..crate::StarControls::default()
+            },
+            crate::StarJobControls::default(),
+        )
+        .expect("1 Msun ZAMS");
+        model.controls.output.need_to_set_history_names_etc = true;
+
+        let mut slw =
+            StarLogsWriter::for_stage(&model, &dir, &dir, None, Some(false))
+                .expect("for_stage");
+        let hist_path = dir.join("LOGS/history.data");
+
+        model.model_number = 10;
+        slw.record_step(&model, false, false).expect("row 10");
+        model.model_number = 20;
+        slw.record_step(&model, false, false).expect("row 20");
+
+        let tbl =
+            crate::read_mesa_log_file(&hist_path).expect("read retained rows");
+        assert_eq!(tbl.column("model_number"), Some(&[10.0, 20.0][..]));
+
+        // Explicit `sync_history_target` reset clears the flag and replaces once.
+        model.controls.output.need_to_set_history_names_etc = true;
+        slw.sync_history_target(&mut model);
+        assert!(!model.controls.output.need_to_set_history_names_etc);
+        model.model_number = 30;
+        slw.record_step(&model, false, false).expect("row 30");
+
+        let tbl_reset =
+            crate::read_mesa_log_file(&hist_path).expect("read reset history");
+        assert_eq!(tbl_reset.column("model_number"), Some(&[30.0][..]));
     }
 }

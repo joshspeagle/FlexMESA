@@ -485,6 +485,14 @@ pub fn run_binary_test_suite_case_with_extras(
                 star_min
             };
         }
+        // Capture each star's pre-step `doing_first_model_of_run` before
+        // `try_step_with_extras` clears it (`star/private/evolve.f90:2366`,
+        // `run_binary_support.f90:691-752`), preserving star 1/2 slots even if
+        // `donor` and `companion` swap mid-step.
+        let star_is_first = [
+            bin.star_ref(1).is_some_and(|s| s.doing_first_model_of_run),
+            bin.star_ref(2).is_some_and(|s| s.doing_first_model_of_run),
+        ];
         let (suggested_dt, _) =
             bin.try_step_with_extras(dt_next, extras).map_err(|e| {
                 contextualize_binary_step_error(&case_name, step_num, e)
@@ -494,9 +502,8 @@ pub fn run_binary_test_suite_case_with_extras(
         let has_term = bin.last_termination_reason.is_some();
         let is_terminating = has_term || bin.model_number >= step_limit;
         if let Some(ref mut lw) = logs_writer {
-            let is_first = bin.model_number == 1;
             let (bin_due, star_due) =
-                lw.extra_history_due_flags(&bin, is_first, is_terminating);
+                lw.extra_history_due_flags(&bin, star_is_first, is_terminating);
             let need_extra_bin = bin_due
                 || (bin.controls.append_to_star_history
                     && (star_due[0] || star_due[1]));
@@ -517,9 +524,9 @@ pub fn run_binary_test_suite_case_with_extras(
                     Vec::new()
                 },
             ];
-            lw.record_step_with_extra(
-                &bin,
-                is_first,
+            lw.record_step_with_extra_mut(
+                &mut bin,
+                star_is_first,
                 is_terminating,
                 &extra_bin_cols,
                 &extra_star_cols,

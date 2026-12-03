@@ -413,6 +413,9 @@ pub fn rsp_setup_model(
         }
         crate::evolve_support::do_report_rotation_info(model);
         crate::evolve_support::do_report_age(model);
+        // `do_report` (`star/private/read_model.f90:198`, called from
+        // `star/private/init.f90:1046`) calls `set_phot_info`
+        // (`star/private/report.f90:327`).
         crate::report_utils::set_phot_info(model);
         Ok(())
     })();

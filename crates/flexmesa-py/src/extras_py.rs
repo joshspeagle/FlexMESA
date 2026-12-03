@@ -39,17 +39,15 @@ use flexmesa_star::other_micro_hooks::{
 use flexmesa_star::remove_surface_cut::remove_surface_at_cell_k;
 use flexmesa_star::report_utils::{eval_shock_info, surface_avg_x_slot};
 use flexmesa_star::{
-    AtmTTauOpacity, AtmTTauRelation, InertiaNormKind, InlistBundle,
-    OtherMeshDeltaCoeffFactorHandle, OtherMeshDeltaCoeffFactorHook,
-    OtherMeshFunctionColumn, OtherMeshFunctionsHandle, OtherMeshFunctionsHook,
-    MesaRanmar, OuterBoundKind, RspChemCache, StarControls, StarError,
-    StarModel, SurfPt,
-    center_avg_x_by_name, center_value, compute_core_masses,
-    do_rsp_build_model_with_rng,
-    eval_conv_and_mx_summary,
+    cached_photosphere_info, center_avg_x_by_name, center_value,
+    compute_core_masses, do_rsp_build_model_with_rng, eval_conv_and_mx_summary,
     eval_core_infall_and_rebound_cms, eval_photosphere_info,
     eval_surf_avg_rotation_info, export_gyre, get_or_load_net,
-    parse_gyre_mesa_model, safe_log10, solve_bvp_eigenmodes,
+    parse_gyre_mesa_model, safe_log10, solve_bvp_eigenmodes, AtmTTauOpacity,
+    AtmTTauRelation, InertiaNormKind, InlistBundle, MesaRanmar,
+    OtherMeshDeltaCoeffFactorHandle, OtherMeshDeltaCoeffFactorHook,
+    OtherMeshFunctionColumn, OtherMeshFunctionsHandle, OtherMeshFunctionsHook,
+    OuterBoundKind, RspChemCache, StarControls, StarError, StarModel, SurfPt,
 };
 use numpy::{PyArray1, PyArrayMethods};
 use pyo3::exceptions::{PyRuntimeError, PyValueError};
@@ -1005,7 +1003,19 @@ fn set_star_report_scalars(
     let powers =
         flexmesa_star::core_boundaries::compute_power_categories_checked(model)
             .map_err(|e| PyValueError::new_err(e.to_string()))?;
-    let phot = eval_photosphere_info(model);
+    // During `finish_load_model`'s initial `set_vars` (`doing_finish_load_model`),
+    // `do_report` -> `set_phot_info` (`read_model.f90:198`) has not run yet, so
+    // `set_vars` hooks (`other_cgrav`, `other_alpha_mlt`) omit `l_phot` and
+    // `photosphere_r` (`KeyError` if accessed); everywhere else `PyValueError`
+    // propagates unconditionally if the cache is empty.
+    let phot = if model.aux.doing_finish_load_model {
+        None
+    } else {
+        Some(
+            cached_photosphere_info(model)
+                .map_err(|e| PyValueError::new_err(e.to_string()))?,
+        )
+    };
     let mix = eval_conv_and_mx_summary(model);
     let surf_rot = eval_surf_avg_rotation_info(model);
 
@@ -1027,8 +1037,10 @@ fn set_star_report_scalars(
         "l_by_category",
         PyArray1::from_slice(py, &powers.l_by_category_lsun),
     )?;
-    d.set_item("l_phot", phot.l_lsun)?;
-    d.set_item("photosphere_r", phot.r_rsun)?;
+    if let Some(phot) = phot {
+        d.set_item("l_phot", phot.l_lsun)?;
+        d.set_item("photosphere_r", phot.r_rsun)?;
+    }
     d.set_item("mass_conv_core", mix.mass_conv_core)?;
     d.set_item("conv_mx1_top", mix.conv_mx_q[0])?;
     d.set_item("conv_mx1_bot", mix.conv_mx_q[1])?;
@@ -1065,6 +1077,15 @@ fn set_star_report_scalars(
         eval_total_angular_momentum_old(model),
     )?;
 
+    set_star_isotope_report_scalars(py, d, model)
+}
+
+fn set_star_isotope_report_scalars(
+    py: Python<'_>,
+    d: &Bound<'_, PyDict>,
+    model: &StarModel,
+) -> PyResult<()> {
+    let nz = model.nz;
     let net_iso = PyDict::new(py);
     let mut has_h1 = false;
     let mut has_he3 = false;
@@ -1230,22 +1251,14 @@ fn set_star_energy_and_start_arrays(
             .collect();
         d.set_item("rho_start", PyArray1::from_vec(py, rho_start))?;
     }
-    if model.ln_t.len() >= nz && model.ln_t_start.len() >= nz {
-        let dxh_lnt: Vec<f64> = model.ln_t[..nz]
-            .iter()
-            .zip(&model.ln_t_start[..nz])
-            .map(|(a, b)| a - b)
-            .collect();
-        d.set_item("dxh_lnt", PyArray1::from_vec(py, dxh_lnt))?;
-    }
-    if model.lnd.len() >= nz && model.lnd_start.len() >= nz {
-        let dxh_lnd: Vec<f64> = model.lnd[..nz]
-            .iter()
-            .zip(&model.lnd_start[..nz])
-            .map(|(a, b)| a - b)
-            .collect();
-        d.set_item("dxh_lnd", PyArray1::from_vec(py, dxh_lnd))?;
-    }
+    // Upstream reads `s% dxh_lnT(k) = s% solver_dx(i_lnT, k)` and
+    // `s% dxh_lnd(k) = s% solver_dx(i_lnd, k)`
+    // (`star/private/solver_support.f90:1142, 1328`, zeroed in `unpack_xh`
+    // at `star/private/hydro_vars.f90:301, 307`); reconstructing
+    // `ln_t - ln_t_start` / `lnd - lnd_start` drops the low bits of
+    // `solver_dx` (`crates/flexmesa-star/src/solver_support.rs:375, 506`).
+    set_star_f64_prefix(py, d, nz, "dxh_lnt", &model.aux.dxh_lnt)?;
+    set_star_f64_prefix(py, d, nz, "dxh_lnd", &model.aux.dxh_lnd)?;
     if model.eos_res.len() >= nz {
         let de_drho: Vec<f64> = model.eos_res[..nz]
             .iter()
@@ -1402,6 +1415,10 @@ fn set_star_radial_arrays(
     Ok(())
 }
 
+/// Evaluates `need_to_save_profiles_now` matching upstream `do_one_check_model`
+/// (`star/private/do_one_utils.f90:1524-1535`), which clears at `finish_step`
+/// (`star/private/evolve.f90:2318-2366`) after `extras_finish_step`
+/// (`star/job/run_star_support.f90:733-744`).
 fn eval_need_to_save_profiles_now(
     model: &StarModel,
     in_post_solve_checks: bool,
@@ -1412,10 +1429,7 @@ fn eval_need_to_save_profiles_now(
     let o = &model.controls.output;
     let mnum = model.model_number;
     let is_terminating = model.aux.step_hist.termination_code.is_some();
-    let is_first_step = model.doing_first_model_of_run
-        || (model.generations == 2
-            && model.model_number == model.model_number_old + 1
-            && (model.model_number_old as isize) == model.init_model_number);
+    let is_first_step = model.doing_first_model_of_run;
     let match_prof_model =
         o.profile_model >= 0 && (mnum as isize) == o.profile_model;
     is_terminating
@@ -4749,5 +4763,60 @@ mod surface_cut_tests {
         let dir =
             surface_cut_directive(ExtrasDirective::KeepGoing, 514, Ok(()));
         assert!(matches!(dir, ExtrasDirective::KeepGoing));
+    }
+}
+
+#[cfg(test)]
+mod need_to_save_profiles_tests {
+    use super::*;
+    use flexmesa_star::{load_zams_model, StarJobControls};
+
+    /// `need_to_save_profiles_now` must follow `s% doing_first_model_of_run`
+    /// (`star/private/do_one_utils.f90:1524-1535`) rather than falling back to
+    /// `generations == 2 && model_number_old == init_model_number`, which would
+    /// falsely trigger step-1 profile writes after a post-init relax cleared
+    /// `doing_first_model_of_run` (`#1013`).
+    #[test]
+    fn eval_need_to_save_profiles_now_follows_doing_first_model_of_run_not_counters(
+    ) {
+        let mut model = load_zams_model(
+            StarControls {
+                initial_mass: 1.0,
+                initial_z: 0.02,
+                zbase: 0.02,
+                ..StarControls::default()
+            },
+            StarJobControls::default(),
+        )
+        .expect("1 Msun ZAMS");
+        model.controls.output.write_profiles_flag = true;
+        model.controls.output.profile_interval = 10;
+        model.controls.output.profile_model = -1;
+        model.init_model_number = 0;
+        model.model_number_old = 0;
+        model.model_number = 1;
+        model.generations = 2;
+        model.aux.step_hist.termination_code = None;
+
+        model.doing_first_model_of_run = true;
+        assert!(eval_need_to_save_profiles_now(&model, true));
+        assert!(!eval_need_to_save_profiles_now(&model, false));
+
+        model.doing_first_model_of_run = false;
+        assert!(
+            !eval_need_to_save_profiles_now(&model, true),
+            "cleared doing_first_model_of_run must not fall back to generation/model counters"
+        );
+
+        model.model_number = 10;
+        assert!(eval_need_to_save_profiles_now(&model, true));
+
+        model.model_number = 3;
+        model.controls.output.profile_model = 3;
+        assert!(eval_need_to_save_profiles_now(&model, true));
+
+        model.controls.output.profile_model = -1;
+        model.aux.step_hist.termination_code = Some(String::from("max_age"));
+        assert!(eval_need_to_save_profiles_now(&model, true));
     }
 }

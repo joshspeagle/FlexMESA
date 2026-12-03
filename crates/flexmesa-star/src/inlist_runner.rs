@@ -1232,6 +1232,12 @@ impl<'a> StageStepper<'a> {
         }
 
         let in_step_termination = model.aux.step_hist.termination_code.clone();
+        // Upstream `after_step_loop` invokes `extras_finish_step` before
+        // `star_finish_step` clears `s% doing_first_model_of_run`
+        // (`star/job/run_star_support.f90:733-744`, `star/private/evolve.f90:2366`),
+        // and `record_logs_step_with_extras` runs before `star_finish_step` clears
+        // it below (unless an internal relax/cut inside `extras_finish_step`
+        // already cleared it).
         let finish_dir = extras.extras_finish_step(model);
         model.mstar_start = model.mstar;
         // History and profiles are written from the variables the step
@@ -2107,13 +2113,12 @@ mod stage_counters_tests {
             num_relax_steps,
             done: false,
         };
-        let mut model =
-            crate::star_job_init::init_or_update_model_from_bundle(
-                &bundle,
-                None,
-                &mut extras,
-            )
-            .expect("init");
+        let mut model = crate::star_job_init::init_or_update_model_from_bundle(
+            &bundle,
+            None,
+            &mut extras,
+        )
+        .expect("init");
         let mut lw = crate::StarLogsWriter::for_stage(
             &model,
             &case_dir,

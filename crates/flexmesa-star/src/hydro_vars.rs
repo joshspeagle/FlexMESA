@@ -1597,7 +1597,9 @@ fn fill_reset_starting_vectors(model: &mut StarModel) {
 /// `need_to_setvars == false`), `set_mlt_vars` does not overwrite
 /// `scale_height`, so `set_mixing_info` subsequently updates `conv_vel` using
 /// the `Hp = min(Peos_face/(rho_face*grav), sqrt(Peos_face/cgrav)/rho_face)`
-/// values computed here.
+/// values computed here. Resizing `model.scale_height` when shorter than `nz`
+/// allocates the vector buffer (`StarModel` lazily grows some buffers whereas
+/// upstream pre-allocates `nz`).
 pub(crate) fn set_scale_height(model: &mut StarModel) {
     let nz = model.nz;
     if nz == 0 {

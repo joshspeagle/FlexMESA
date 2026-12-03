@@ -504,15 +504,19 @@ pub fn eval_upstream_omega_crit(model: &StarModel, k: usize) -> f64 {
 #[must_use]
 pub fn eval_conv_time_scale_zone(model: &StarModel, k_in: usize) -> f64 {
     let nz = model.nz;
+    // Parity: #1053 tracks pre-existing early-return guards below
+    // (`star/private/star_utils.f90:3700-3727` has none of these checks).
     if !model.controls.calculate_brunt_b || nz < 2 || k_in >= nz {
         return 0.0;
     }
     let k = k_in.max(1);
     let brunt_b = model.brunt_b[k];
+    // Parity: #1053 (`star_utils.f90:3723` checks `abs(brunt_B) > 0` after `f`).
     if brunt_b.abs() <= 0.0 {
         return 0.0;
     }
     let denom_dq = model.dq[k - 1] + model.dq[k];
+    // Parity: #1053 (non-upstream `denom_dq <= 0` guard).
     if denom_dq <= 0.0 {
         return 0.0;
     }
@@ -522,6 +526,7 @@ pub fn eval_conv_time_scale_zone(model: &StarModel, k_in: usize) -> f64 {
     let peos_face = alfa * model.peos[k] + beta * model.peos[k - 1];
     let chit_face = alfa * model.chi_t[k] + beta * model.chi_t[k - 1];
     let chirho_face = alfa * model.chi_rho[k] + beta * model.chi_rho[k - 1];
+    // Parity: #1053 (non-upstream `peos_face <= 0 || chirho_face == 0` guard).
     if peos_face <= 0.0 || chirho_face == 0.0 {
         return 0.0;
     }

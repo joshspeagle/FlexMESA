@@ -170,6 +170,11 @@ pub struct BinarySystem {
     /// `binary/private/run_binary_support.f90:584, 995-1002`).
     #[serde(default)]
     pub generations: u8,
+    /// Whether the current binary step is the first evolutionary step of the
+    /// run (`b% doing_first_model_of_run` in `binary/private/binary_evolve.f90:63`,
+    /// cleared at the end of the first accepted step at
+    /// `binary/private/run_binary_support.f90:781`).
+    pub doing_first_model_of_run: bool,
     /// Next maximum timestep (s).
     pub max_timestep_sec: f64,
     /// Reason code (`B_TLIM_*`) of the binary timestep limit (`b% dt_why_reason`).
@@ -560,6 +565,7 @@ impl BinarySystem {
             binary_age_yr: 0.0,
             model_number: 0,
             generations: 0,
+            doing_first_model_of_run: true,
             max_timestep_sec: 1.0e99,
             dt_why_reason: 0,
             dt_why_str_binary: String::new(),
@@ -699,7 +705,7 @@ impl BinarySystem {
             };
             BinaryOtherTorqueHandle::new(BinarySpinOrbitTorqueHook {
                 do_tidal_sync: self.controls.do_tidal_sync,
-                doing_first_model_of_run: self.model_number == 0,
+                doing_first_model_of_run: self.doing_first_model_of_run,
                 is_star_1,
                 is_donor: star_idx == self.donor_i,
                 model_twins_flag: self.controls.model_twins_requested(),
@@ -1236,6 +1242,7 @@ impl BinarySystem {
             jdot: self.jdot,
             binary_age_yr: self.binary_age_yr,
             model_number: self.model_number,
+            doing_first_model_of_run: self.doing_first_model_of_run,
             max_timestep_sec: self.max_timestep_sec,
             dt_why_reason: self.dt_why_reason,
             ce_flag: self.ce_flag,
@@ -1316,6 +1323,7 @@ impl BinarySystem {
         self.jdot = snap.jdot;
         self.binary_age_yr = snap.binary_age_yr;
         self.model_number = snap.model_number;
+        self.doing_first_model_of_run = snap.doing_first_model_of_run;
         self.max_timestep_sec = snap.max_timestep_sec;
         self.dt_why_reason = snap.dt_why_reason;
         self.dt_why_str_binary = if snap.dt_why_reason == 0 {
@@ -1443,8 +1451,9 @@ impl BinarySystem {
 const BINARY_CHECKPOINT_MAGIC: &[u8; 8] = b"FMBINCP1";
 // Version 3 adds `init_rl_relative_gap_old`, the `rl_relative_gap_old` that
 // upstream's binary photo carries (`binary/private/binary_photos.f90:94-95`);
-// the positional codec cannot read a version 2 payload.
-const BINARY_CHECKPOINT_VERSION: u32 = 3;
+// Version 4 adds `doing_first_model_of_run` (`b% doing_first_model_of_run`).
+// The positional codec cannot read payloads from earlier versions.
+const BINARY_CHECKPOINT_VERSION: u32 = 4;
 
 fn decode_binary_checkpoint_frame(
     bytes: &[u8],

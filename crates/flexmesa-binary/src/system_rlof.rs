@@ -120,6 +120,8 @@ pub struct BinaryStepSnapshot {
     pub binary_age_yr: f64,
     /// Binary model number.
     pub model_number: usize,
+    /// First-step binary state flag (`b% doing_first_model_of_run`).
+    pub doing_first_model_of_run: bool,
     /// Maximum binary timestep (s).
     pub max_timestep_sec: f64,
     /// Binary timestep reason code (`dt_why_reason`).
@@ -187,6 +189,8 @@ pub struct BinaryStepScalars {
     pub binary_age_yr: f64,
     /// Binary model number.
     pub model_number: usize,
+    /// First-step binary state flag (`b% doing_first_model_of_run`).
+    pub doing_first_model_of_run: bool,
     /// Maximum binary timestep (s).
     pub max_timestep_sec: f64,
     /// Binary timestep reason code (`dt_why_reason`).
@@ -241,6 +245,7 @@ impl BinaryStepSnapshot {
             jdot: s.jdot,
             binary_age_yr: s.binary_age_yr,
             model_number: s.model_number,
+            doing_first_model_of_run: s.doing_first_model_of_run,
             max_timestep_sec: s.max_timestep_sec,
             dt_why_reason: s.dt_why_reason,
             ce_flag: s.ce_flag,
@@ -293,6 +298,7 @@ impl BinaryStepSnapshot {
         self.jdot = s.jdot;
         self.binary_age_yr = s.binary_age_yr;
         self.model_number = s.model_number;
+        self.doing_first_model_of_run = s.doing_first_model_of_run;
         self.max_timestep_sec = s.max_timestep_sec;
         self.dt_why_reason = s.dt_why_reason;
         self.ce_flag = s.ce_flag;

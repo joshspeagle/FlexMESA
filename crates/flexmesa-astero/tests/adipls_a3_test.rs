@@ -100,6 +100,7 @@ fn hydrated_solar_zams() -> StarModel {
     let mut model =
         load_zams_model(controls, StarJobControls::default()).expect("zams");
     set_hydro_vars(&mut model, false, true).expect("set_hydro_vars");
+    flexmesa_star::report_utils::set_phot_info(&mut model);
     model
 }
 
@@ -566,4 +567,54 @@ fn test_adipls_a3_captures_parity_pipeline() {
 
     verify_surface_effects_captures(&root);
     verify_astero_adipls_captures(&root);
+}
+
+#[test]
+fn test_adipls_get_one_el_info_requires_cache_and_reads_cached_r_rsun() {
+    let dir = TempCaseDir::new("one_el_phot_cache");
+    dir.write_file("adipls.c.pruned.in", ADIPLS_PRUNED_IN);
+    let mut ctrl = AsteroSearchControls::default();
+    ctrl.oscillation_code = String::from("adipls");
+    ctrl.add_atmosphere = false;
+    ctrl.add_center_point = true;
+    ctrl.keep_surface_point = false;
+
+    let mut driver = AsteroAdipls::init(&dir.path, &ctrl).expect("init");
+    let mut model = load_zams_model(
+        StarControls {
+            zbase: 0.02,
+            calculate_brunt_n2: true,
+            ..StarControls::default()
+        },
+        StarJobControls::default(),
+    )
+    .expect("zams");
+    set_hydro_vars(&mut model, false, true).expect("set_hydro_vars");
+
+    let err = driver
+        .get_one_el_info(&model, 0, 1000.0, 3500.0, 120, 135.0, true)
+        .expect_err("empty photosphere cache must fail");
+    assert!(matches!(err, StarError::InvalidInput(_)));
+
+    // `astero/private/astero_support.f90:109`: reads cached `photosphere_r`.
+    flexmesa_star::report_utils::set_phot_info(&mut model);
+    let cached = flexmesa_star::report_utils::cached_photosphere_info(&model)
+        .expect("cached");
+    let modes_before = driver
+        .get_one_el_info(&model, 0, 1000.0, 3500.0, 120, 135.0, true)
+        .expect("cached get_one_el_info");
+
+    model.controls.tau_factor = 0.5;
+    model.tau_base = 1.0e99;
+    model.l_center = 16.0 * flexmesa_const::L_SUN;
+    let live = eval_photosphere_info(&model);
+    assert_ne!(live.r_rsun.to_bits(), cached.r_rsun.to_bits());
+
+    let modes_after = driver
+        .get_one_el_info(&model, 0, 1000.0, 3500.0, 120, 135.0, false)
+        .expect("get_one_el_info reads cached r_rsun");
+    assert_eq!(modes_after.len(), modes_before.len());
+    for (a, b) in modes_after.iter().zip(modes_before.iter()) {
+        assert_eq!(a.cyclic_freq.to_bits(), b.cyclic_freq.to_bits());
+    }
 }

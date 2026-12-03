@@ -502,6 +502,7 @@ fn test_select_mdot_action_solver_failure_retries_without_force_accept_139() {
     flexmesa_star::use_xh_to_update_i_rot_and_j_rot(&mut m);
     flexmesa_star::set_rotation_info(&mut m, false);
     set_hydro_vars(&mut m, false, false).expect("hydro");
+    flexmesa_star::report_utils::set_phot_info(&mut m);
     flexmesa_star::sync_post_henyey_rotation(&mut m, 1.0)
         .expect("sync_post_henyey_rotation");
     m.save_start_values().expect("start");
@@ -581,6 +582,9 @@ fn test_redo_limit_terminates_and_delta_mdot_hard_limit_retries() {
         StarJobControls::default(),
     )
     .expect("zams");
+    // `finish_load_model` -> `do_report` -> `set_phot_info` (`init.f90:1046`,
+    // `read_model.f90:198`, `report.f90:327`).
+    flexmesa_star::report_utils::set_phot_info(&mut mdot_model);
     mdot_model.doing_first_model_of_run = false;
     mdot_model.aux.step_hist.mstar_dot_old = -1.0e-8 * M_SUN / SECYER;
     mdot_model.mstar_dot = -1.0e-6 * M_SUN / SECYER;
@@ -607,6 +611,9 @@ fn test_timestep_checks_match_177_and_253() {
         StarJobControls::default(),
     )
     .expect("zams");
+    // `finish_load_model` -> `do_report` -> `set_phot_info` (`init.f90:1046`,
+    // `read_model.f90:198`, `report.f90:327`).
+    flexmesa_star::report_utils::set_phot_info(&mut ts_model);
     ts_model.doing_first_model_of_run = false;
     ts_model.d_mix.fill(0.0);
     ts_model
@@ -962,6 +969,9 @@ fn test_check_dx_hard_limit_retries_without_positivity_guard() {
         StarJobControls::default(),
     )
     .expect("1 Msun ZAMS");
+    // `finish_load_model` -> `do_report` -> `set_phot_info` (`init.f90:1046`,
+    // `read_model.f90:198`, `report.f90:327`).
+    flexmesa_star::report_utils::set_phot_info(&mut m);
     m.doing_first_model_of_run = false;
     m.d_mix.fill(0.0);
     m.mixing_type.fill(flexmesa_const::MixingType::NoMixing);
@@ -1008,6 +1018,9 @@ fn test_gold_solver_iters_timestep_limit_overrides_relax_limit() {
         StarJobControls::default(),
     )
     .expect("1 Msun ZAMS");
+    // `finish_load_model` -> `do_report` -> `set_phot_info` (`init.f90:1046`,
+    // `read_model.f90:198`, `report.f90:327`).
+    flexmesa_star::report_utils::set_phot_info(&mut m);
     m.doing_first_model_of_run = false;
     m.save_old_values();
     m.dt = 100.0;

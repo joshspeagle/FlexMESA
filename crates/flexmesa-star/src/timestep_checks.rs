@@ -423,15 +423,20 @@ impl<'a> LimitCtx<'a> {
         }
     }
 
-    /// `X(nz) > 0.1 .and. power_nuc_burn / L_phot < Lnuc_div_L_zams_limit`
-    /// (`timestep.f90:1324-1325, 1380-1381`).
-    fn before_near_zams(&self) -> bool {
+    /// `X(nz) > 0.1 .and. L_nuc_burn_total / L_phot < Lnuc_div_L_zams_limit`
+    /// (`star/private/timestep.f90:117-118, 1324-1325, 1380-1381`), reading
+    /// cached `s% L_phot` populated by `do_report` (`star/private/report.f90:327`).
+    fn before_near_zams(&self) -> Result<bool, CheckFailure> {
         let m = self.model;
-        let l_phot_lsun = crate::report_utils::eval_photosphere_info(m).l_lsun;
-        m.xh_mass[m.nz - 1] > 0.1
-            && l_phot_lsun > 0.0
+        if m.nz == 0 || m.xh_mass[m.nz - 1] <= 0.1 {
+            return Ok(false);
+        }
+        let l_phot_lsun = crate::report_utils::cached_photosphere_info(m)
+            .map_err(CheckFailure::Fatal)?
+            .l_lsun;
+        Ok(l_phot_lsun > 0.0
             && (self.power.power_nuc_burn / l_phot_lsun)
-                < m.controls.lnuc_div_l_zams_limit
+                < m.controls.lnuc_div_l_zams_limit)
     }
 }
 
@@ -939,7 +944,7 @@ pub(crate) fn check_dlg_t_cntr_change(
         && nz > 0
         && m.ln_t_start.len() == nz
         && !(ts.delta_lgt_cntr_limit_only_after_near_zams
-            && ctx.before_near_zams())
+            && ctx.before_near_zams()?)
     {
         check_change(
             (m.ln_t[nz - 1] - m.ln_t_start[nz - 1]) / LN_10,
@@ -969,7 +974,7 @@ pub(crate) fn check_dlg_t_max_change(
         let lnt_max = max_ln_t(&m.ln_t);
         if ts.delta_lgt_max_limit_lgt_min >= 0.0
             && !(ts.delta_lgt_max_limit_only_after_near_zams
-                && ctx.before_near_zams())
+                && ctx.before_near_zams()?)
             && lnt_max >= ts.delta_lgt_max_limit_lgt_min * LN_10
         {
             check_change(
@@ -1600,9 +1605,9 @@ pub(crate) fn check_dt_div_min_dr_div_cs(
     Ok(())
 }
 
-/// `check_delta_HR` (`star/private/timestep.f90:1990-2020`), ungated by
-/// `doing_relax`, using `L_phot` for the current step; `l_surf_old` stands
-/// in for `L_phot_old`.
+/// `check_delta_HR` (`star/private/timestep.f90:117-118, 1990-2020`), ungated
+/// by `doing_relax`, using cached `L_phot` populated by `do_report`
+/// (`star/private/report.f90:327`); `l_surf_old` stands in for `L_phot_old`.
 pub(crate) fn check_delta_hr(
     ctx: &LimitCtx<'_>,
     slot: &mut f64,
@@ -1610,26 +1615,26 @@ pub(crate) fn check_delta_hr(
     let model = ctx.model;
     let ts = &model.controls.ts_stop;
     let sh = &model.aux.step_hist;
-    let l_phot = crate::report_utils::eval_photosphere_info(model).l_lsun;
-    if l_phot > 0.0
-        && sh.l_surf_old > 0.0
-        && model.teff > 0.0
-        && sh.teff_old > 0.0
-    {
-        let dlgl = flexmesa_math::log10(l_phot / sh.l_surf_old);
-        let dlgteff = flexmesa_math::log10(model.teff / sh.teff_old);
-        let dhr = (flexmesa_math::pow2(ts.delta_hr_ds_l * dlgl)
-            + flexmesa_math::pow2(ts.delta_hr_ds_teff * dlgteff))
-        .sqrt();
-        check_change(
-            dhr,
-            ts.delta_hr_limit,
-            ts.delta_hr_hard_limit,
-            ts.time_delta_coeff,
-            "delta_HR",
-            ctx.skip,
-            slot,
-        )?;
+    if sh.l_surf_old > 0.0 && model.teff > 0.0 && sh.teff_old > 0.0 {
+        let l_phot = crate::report_utils::cached_photosphere_info(model)
+            .map_err(CheckFailure::Fatal)?
+            .l_lsun;
+        if l_phot > 0.0 {
+            let dlgl = flexmesa_math::log10(l_phot / sh.l_surf_old);
+            let dlgteff = flexmesa_math::log10(model.teff / sh.teff_old);
+            let dhr = (flexmesa_math::pow2(ts.delta_hr_ds_l * dlgl)
+                + flexmesa_math::pow2(ts.delta_hr_ds_teff * dlgteff))
+            .sqrt();
+            check_change(
+                dhr,
+                ts.delta_hr_limit,
+                ts.delta_hr_hard_limit,
+                ts.time_delta_coeff,
+                "delta_HR",
+                ctx.skip,
+                slot,
+            )?;
+        }
     }
     Ok(())
 }
@@ -1907,5 +1912,73 @@ mod tests {
         let ctx_skip = LimitCtx::new(&m_hard, true);
         assert!(check_delta_mdot(&ctx_skip, &mut slot_hard).is_ok());
         assert_eq!(slot_hard, expected_delta / 0.25);
+    }
+
+    #[test]
+    fn test_before_near_zams_and_check_delta_hr_require_and_read_cached_photosphere(
+    ) {
+        let mut model = crate::zams::load_zams_model(
+            StarControls {
+                initial_mass: 1.0,
+                zbase: 0.02,
+                ..StarControls::default()
+            },
+            StarJobControls::default(),
+        )
+        .expect("1 Msun ZAMS");
+        crate::hydro_vars::set_hydro_vars(&mut model, false, false)
+            .expect("set_hydro_vars");
+        model.save_start_values().expect("save_start_values");
+        model.save_old_values();
+
+        let nz = model.nz;
+        model.controls.ts_stop.time_delta_coeff = 1.0;
+        model
+            .controls
+            .ts_stop
+            .delta_lgt_cntr_limit_only_after_near_zams = true;
+        model.controls.ts_stop.delta_lgt_cntr_hard_limit = 0.05;
+        model.controls.lnuc_div_l_zams_limit = 0.8;
+        model.ln_t[nz - 1] = model.ln_t_start[nz - 1] + 0.5 * LN_10;
+
+        let mut slot = 0.0;
+        assert!(matches!(
+            check_dlg_t_cntr_change(&LimitCtx::new(&model, false), &mut slot),
+            Err(CheckFailure::Fatal(StarError::InvalidInput(_)))
+        ));
+
+        model.controls.ts_stop.delta_hr_hard_limit = 0.05;
+        model.aux.step_hist.l_surf_old = 1.0;
+        model.aux.step_hist.teff_old = model.teff;
+        assert!(matches!(
+            check_delta_hr(&LimitCtx::new(&model, false), &mut slot),
+            Err(CheckFailure::Fatal(StarError::InvalidInput(_)))
+        ));
+
+        // Populate cached `L_phot = 10 Lsun`, then shift live `eval_photosphere_info`
+        // to `1e-3 Lsun` via `lum[0]` without updating the cache (`timestep.f90:1324,1997`).
+        model.controls.tau_factor = 1.0;
+        model.lum[0] = 10.0 * L_SUN;
+        crate::report_utils::set_phot_info(&mut model);
+        let cached = crate::report_utils::cached_photosphere_info(&model)
+            .expect("cached photosphere");
+
+        model.lum[0] = 1.0e-3 * L_SUN;
+        let live = crate::report_utils::eval_photosphere_info(&model);
+        assert_ne!(live.l_lsun.to_bits(), cached.l_lsun.to_bits());
+
+        // `before_near_zams` reads cached `L_phot = 10` -> skips hard limit.
+        assert!(check_dlg_t_cntr_change(
+            &LimitCtx::new(&model, false),
+            &mut slot
+        )
+        .is_ok());
+        // With `l_surf_old = cached.l_lsun` & `teff_old = model.teff`, `delta_HR = 0`
+        // from cached `L_phot` (whereas live `1e-3` would trigger `Retry`).
+        model.aux.step_hist.l_surf_old = cached.l_lsun;
+        model.aux.step_hist.teff_old = model.teff;
+        assert!(
+            check_delta_hr(&LimitCtx::new(&model, false), &mut slot).is_ok()
+        );
     }
 }

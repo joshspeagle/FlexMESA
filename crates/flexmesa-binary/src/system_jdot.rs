@@ -13,17 +13,16 @@ use std::sync::Arc;
 use flexmesa_const::{MixingType, MSUN, PI, RSUN};
 use flexmesa_math::{exp, pow, pow2};
 use flexmesa_star::{
-    apply_uniform_rotation, eval_photosphere_info, eval_surf_avg_rotation_info,
-    BinaryOtherTorqueHook, StarError, StarModel,
+    apply_uniform_rotation, cached_photosphere_info,
+    eval_surf_avg_rotation_info, BinaryOtherTorqueHook, StarError, StarModel,
 };
 
 use crate::inlist::BinaryInlistControls;
 use crate::jdot_tides::{
-    check_jdot_mb_conditions, eval_jdot_gr,
+    check_jdot_mb_conditions, eval_edot_tidal_hut_q, eval_jdot_gr,
     eval_jdot_ls_with_am_removed, eval_jdot_mb_with_scale_mass,
-    eval_jdot_missing_wind, eval_jdot_ml, eval_k_div_t_convective,
-    eval_edot_tidal_hut_q, eval_tsync, hut_f2, hut_f5,
-    upstream_tidal_qratio,
+    eval_jdot_missing_wind, eval_jdot_ml, eval_k_div_t_convective, eval_tsync,
+    hut_f2, hut_f5, upstream_tidal_qratio,
 };
 use crate::mdot::eval_edot_enhancement_isotropic;
 use crate::orbit::eval_rlobe;
@@ -31,9 +30,10 @@ use crate::orbit::eval_rlobe;
 /// Returns photospheric radius `b% r(i) = Rsun * s% photosphere_r` in cm
 /// (`binary/private/binary_evolve.f90:92,97,286,291`).
 #[inline]
-#[must_use]
-pub(crate) fn star_photosphere_radius_cm(star: &StarModel) -> f64 {
-    RSUN * eval_photosphere_info(star).r_rsun
+pub(crate) fn star_photosphere_radius_cm(
+    star: &StarModel,
+) -> Result<f64, StarError> {
+    Ok(RSUN * cached_photosphere_info(star)?.r_rsun)
 }
 
 /// Component-by-component breakdown of the orbital torque $\dot{J}_{\mathrm{orb}}$
@@ -122,13 +122,15 @@ pub(crate) fn eval_star_r_gyr_sq_with_mr(
 
 /// Evaluates dimensionless squared gyration radius $r_{\mathrm{gyr}}^2 = I_* / (M_* R_{\mathrm{phot}}^2)$
 /// (`binary/private/binary_tides.f90:355-359`).
-#[must_use]
-pub fn eval_star_r_gyr_sq(star: &StarModel) -> f64 {
-    eval_star_r_gyr_sq_with_mr(
+///
+/// # Errors
+/// Returns [`StarError`] if `star.photosphere` cache is empty.
+pub fn eval_star_r_gyr_sq(star: &StarModel) -> Result<f64, StarError> {
+    Ok(eval_star_r_gyr_sq_with_mr(
         star,
         star.mstar,
-        star_photosphere_radius_cm(star).max(1.0),
-    )
+        star_photosphere_radius_cm(star)?.max(1.0),
+    ))
 }
 
 /// Estimates outer convective envelope mass ($M_\odot$) and radial thickness ($R_\odot$)
@@ -166,12 +168,16 @@ pub(crate) fn eval_convective_envelope_mass_and_size_with_rphot(
 
 /// Estimates outer convective envelope mass ($M_\odot$) and radial thickness ($R_\odot$)
 /// for Hurley et al. (2002) convective-envelope tidal dissipation (`binary_tides.f90:418-427`).
-#[must_use]
-pub fn eval_convective_envelope_mass_and_size(star: &StarModel) -> (f64, f64) {
-    eval_convective_envelope_mass_and_size_with_rphot(
+///
+/// # Errors
+/// Returns [`StarError`] if `star.photosphere` cache is empty.
+pub fn eval_convective_envelope_mass_and_size(
+    star: &StarModel,
+) -> Result<(f64, f64), StarError> {
+    Ok(eval_convective_envelope_mass_and_size_with_rphot(
         star,
-        star_photosphere_radius_cm(star),
-    )
+        star_photosphere_radius_cm(star)?,
+    ))
 }
 
 /// Synchronizes a stellar model uniformly to orbital period `period_sec` (s) at
@@ -496,7 +502,9 @@ pub(crate) fn apply_tidal_spin_sync_step(
     {
         return Ok(0.0);
     }
-    let phot = eval_photosphere_info(star);
+    // `binary/private/binary_tides.f90:148,151,409,413,429` reads cached
+    // `b% r` (`Rsun * s% photosphere_r`) and `s% L_phot`.
+    let phot = cached_photosphere_info(star)?;
     let r_phot_cm = RSUN * phot.r_rsun;
     let omega_avg_surf = eval_surf_avg_rotation_info(star).omega;
     let params = SyncSpinOrbitParams {
@@ -569,7 +577,8 @@ impl BinaryOtherTorqueHook for BinarySpinOrbitTorqueHook {
             return Ok(());
         }
         let dt_next = model.dt;
-        let l_phot_lsun = eval_photosphere_info(model).l_lsun;
+        // `binary/private/binary_tides.f90:429` reads cached `s% L_phot`.
+        let l_phot_lsun = cached_photosphere_info(model)?.l_lsun;
         let params = SyncSpinOrbitParams {
             sync_type: self.sync_type.as_str(),
             sync_mode: self.sync_mode.as_str(),
@@ -751,7 +760,9 @@ fn eval_star_k_div_t(
     separation: f64,
     period: f64,
 ) -> Result<f64, StarError> {
-    let phot = eval_photosphere_info(star);
+    // `binary/private/binary_tides.f90:148,151,409,413,429` reads cached
+    // `b% r` (`Rsun * s% photosphere_r`) and `s% L_phot`.
+    let phot = cached_photosphere_info(star)?;
     let r_phot_cm = RSUN * phot.r_rsun;
     let omega_surf = eval_surf_avg_rotation_info(star).omega;
     eval_star_k_div_t_with_state(
@@ -770,6 +781,10 @@ fn eval_star_k_div_t(
 
 /// Evaluates all gated orbital $\dot{J}$ terms matching `get_jdot` in
 /// `binary/private/binary_jdot.f90:33-328`.
+///
+/// # Errors
+/// Returns [`StarError`] if a stellar component's [`StarModel::photosphere`]
+/// cache is empty when magnetic braking reads `b% r`.
 #[allow(clippy::too_many_arguments)]
 pub fn eval_gated_jdot(
     ctrl: &BinaryInlistControls,
@@ -799,7 +814,7 @@ pub fn eval_gated_jdot(
     dt: f64,
     jdot_extra: f64,
     using_jdot_mb: &mut [bool; 2],
-) -> JdotBreakdown {
+) -> Result<JdotBreakdown, StarError> {
     let old_mb = *using_jdot_mb;
     let mut cf = ctrl.max_change_factor;
     let am_rem_d = if donor.mstar_dot < 0.0 {
@@ -885,7 +900,7 @@ pub(crate) fn eval_gated_jdot_step(
     using_jdot_mb_old: [bool; 2],
     using_jdot_mb: &mut [bool; 2],
     change_factor: &mut f64,
-) -> JdotBreakdown {
+) -> Result<JdotBreakdown, StarError> {
     let d_slot = (donor_i.saturating_sub(1)).min(1);
     let a_slot = 1 - d_slot;
     let point_mass_i = if accretor_star.is_some() {
@@ -962,7 +977,7 @@ pub(crate) fn eval_gated_jdot_step(
             using_jdot_mb[d_slot] = true;
             eval_jdot_mb_with_scale_mass(
                 m_donor,
-                star_photosphere_radius_cm(donor),
+                star_photosphere_radius_cm(donor)?,
                 rl_donor,
                 period,
                 ctrl.magnetic_braking_gamma,
@@ -988,7 +1003,7 @@ pub(crate) fn eval_gated_jdot_step(
                     using_jdot_mb[a_slot] = true;
                     mb += eval_jdot_mb_with_scale_mass(
                         m_accretor,
-                        star_photosphere_radius_cm(acc),
+                        star_photosphere_radius_cm(acc)?,
                         rl_accretor,
                         period,
                         ctrl.magnetic_braking_gamma,
@@ -1012,7 +1027,7 @@ pub(crate) fn eval_gated_jdot_step(
         (jdot_mb + jdot_gr + jdot_ml + jdot_missing_wind + jdot_extra)
             * ctrl.jdot_multiplier
             + jdot_ls;
-    JdotBreakdown {
+    Ok(JdotBreakdown {
         jdot_mb,
         jdot_gr,
         jdot_ml,
@@ -1020,7 +1035,7 @@ pub(crate) fn eval_gated_jdot_step(
         jdot_extra,
         jdot_ls,
         jdot_total,
-    }
+    })
 }
 
 /// Eccentricity-rate terms applied by the orbital update ($\mathrm{s}^{-1}$).
@@ -1100,7 +1115,7 @@ pub fn eval_coupled_edot_breakdown(
         } else {
             (ctrl.circ_type_2.as_str(), ctrl.circ_type_1.as_str())
         };
-        let r_d_phot = star_photosphere_radius_cm(donor);
+        let r_d_phot = star_photosphere_radius_cm(donor)?;
         let omega_d = eval_surf_avg_rotation_info(donor).omega;
         // `edot_tidal_Hut` and `k_div_T` form `qratio` from `b% m(b% a_i) /
         // b% m(b% d_i)`, inverted for the accretor
@@ -1130,7 +1145,7 @@ pub fn eval_coupled_edot_breakdown(
             ctrl.ftid_1,
         );
         if let Some(acc) = accretor_star {
-            let r_a_phot = star_photosphere_radius_cm(acc);
+            let r_a_phot = star_photosphere_radius_cm(acc)?;
             let omega_a = eval_surf_avg_rotation_info(acc).omega;
             let q_a = upstream_tidal_qratio(m_donor, m_accretor, false);
             let kt_a = eval_star_k_div_t(
@@ -1163,7 +1178,7 @@ pub fn eval_coupled_edot_breakdown(
     };
     let edot_enhance = if ctrl.use_eccentricity_enhancement && donor.nz > 0 {
         let rl_d = eval_rlobe(m_donor, m_accretor, separation);
-        let r_d_phot = star_photosphere_radius_cm(donor);
+        let r_d_phot = star_photosphere_radius_cm(donor)?;
         let is_kolb = ctrl.mdot_scheme.eq_ignore_ascii_case("Kolb");
         // `binary/private/binary_edot.f90:216` & `binary/private/binary_mdot.f90:843-847`:
         // pass raw surface `rho(1)`, `Peos(1)`, `T(1)`, and `mu(1)` without clamps.
@@ -1209,7 +1224,9 @@ mod tests {
         hut_f5,
     };
     use flexmesa_const::SECDAY;
-    use flexmesa_star::{load_zams_model, StarControls, StarJobControls};
+    use flexmesa_star::{
+        eval_photosphere_info, load_zams_model, StarControls, StarJobControls,
+    };
 
     fn rotating_zams_star(mass_msun: f64, omega: f64) -> StarModel {
         let mut star = load_zams_model(
@@ -1225,6 +1242,7 @@ mod tests {
         apply_uniform_rotation(&mut star, omega);
         star.dt = 10.0 * SECDAY;
         star.aux.extra_jdot = vec![0.0; star.nz];
+        flexmesa_star::report_utils::set_phot_info(&mut star);
         star
     }
 
@@ -1234,7 +1252,7 @@ mod tests {
         let period = 1.2 * SECDAY;
         let omega_orb = 2.0 * PI / period;
         let mut star = rotating_zams_star(5.0, 1.25 * omega_orb);
-        let r_phot = star_photosphere_radius_cm(&star);
+        let r_phot = star_photosphere_radius_cm(&star).expect("r_phot");
         let m_comp = 4.0 * MSUN;
         let osep = 12.0 * RSUN;
         let scratch = Arc::new([AtomicU64::new(0), AtomicU64::new(0)]);
@@ -1284,7 +1302,7 @@ mod tests {
         let omega_orb = 2.0 * PI / period;
         let mut star = rotating_zams_star(1.0, 0.8 * omega_orb);
         let m_start = star.mstar;
-        let r_start = star_photosphere_radius_cm(&star);
+        let r_start = star_photosphere_radius_cm(&star).expect("r_start");
         let om_surf_start = eval_surf_avg_rotation_info(&star).omega;
         let m_comp = 0.8 * MSUN;
         let osep = 5.1 * RSUN;
@@ -1551,14 +1569,15 @@ mod tests {
         let want = crate::system::compute_rl_and_gaps(
             m_d,
             m_a,
-            star_photosphere_radius_cm(&d),
-            star_photosphere_radius_cm(&a),
+            star_photosphere_radius_cm(&d).expect("d r_phot"),
+            star_photosphere_radius_cm(&a).expect("a r_phot"),
             sep,
             0.0,
         )
         .1;
-        let bin = crate::system::BinarySystem::from_controls_two_stars(d, a, bctrl)
-            .expect("two-star binary");
+        let bin =
+            crate::system::BinarySystem::from_controls_two_stars(d, a, bctrl)
+                .expect("two-star binary");
         assert_eq!(
             [
                 bin.init_rl_relative_gap_old[0].to_bits(),
@@ -1579,7 +1598,7 @@ mod tests {
     /// checkpoint round trip to the bit.
     #[test]
     fn test_init_rl_relative_gap_old_survives_checkpoint_round_trip() {
-        let donor = load_zams_model(
+        let mut donor = load_zams_model(
             StarControls {
                 initial_mass: 1.5,
                 zbase: 0.02,
@@ -1588,6 +1607,7 @@ mod tests {
             StarJobControls::default(),
         )
         .expect("ZAMS donor");
+        flexmesa_star::report_utils::set_phot_info(&mut donor);
         let bctrl = crate::inlist::BinaryInlistControls {
             m1_msun: 1.5,
             m2_msun: 1.4,
@@ -1649,6 +1669,249 @@ mod tests {
         later.model_number = 1;
         let donor_before = later.donor_i;
         later.maybe_switch_donor_at_step_start().expect("switch");
-        assert_eq!(later.donor_i, donor_before, "later steps read the stored gaps");
+        assert_eq!(
+            later.donor_i, donor_before,
+            "later steps read the stored gaps"
+        );
+    }
+
+    fn call_jdot_for_phot_test(
+        ctrl: &crate::inlist::BinaryInlistControls,
+        star: &StarModel,
+        sep: f64,
+        period: f64,
+    ) -> Result<JdotBreakdown, StarError> {
+        let mut using_mb = [true, false];
+        eval_gated_jdot(
+            ctrl,
+            star,
+            None,
+            1,
+            star.mstar,
+            0.8 * MSUN,
+            2.0 * RSUN,
+            2.0 * RSUN,
+            sep,
+            period,
+            0.0,
+            1.0e52,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            SECDAY,
+            0.0,
+            &mut using_mb,
+        )
+    }
+
+    #[test]
+    fn test_jdot_and_edot_fail_loudly_when_photosphere_cache_is_empty() {
+        let mut star = rotating_zams_star(1.0, 1.0e-5);
+        star.photosphere = None;
+        let mut ctrl = crate::inlist::BinaryInlistControls {
+            do_jdot_mb: true,
+            keep_mb_on: true,
+            do_tidal_circ: true,
+            circ_type_1: String::from("Hut_rad"),
+            circ_type_2: String::from("Hut_rad"),
+            m1_msun: 1.0,
+            m2_msun: 0.8,
+            initial_period_in_days: 2.0,
+            terminate_if_initial_overflow: false,
+            ..crate::inlist::BinaryInlistControls::default()
+        };
+        let sep = 6.0 * RSUN;
+        let period = 2.0 * SECDAY;
+        assert!(matches!(
+            star_photosphere_radius_cm(&star),
+            Err(StarError::InvalidInput(_))
+        ));
+        assert!(matches!(
+            eval_star_r_gyr_sq(&star),
+            Err(StarError::InvalidInput(_))
+        ));
+        assert!(matches!(
+            eval_convective_envelope_mass_and_size(&star),
+            Err(StarError::InvalidInput(_))
+        ));
+        assert!(matches!(
+            apply_tidal_spin_sync_step(
+                &mut star,
+                false,
+                "Hut_rad",
+                "Uniform",
+                1.0,
+                2.0,
+                0.8 * MSUN,
+                sep,
+                period,
+                0.0,
+                SECDAY,
+            ),
+            Err(StarError::InvalidInput(_))
+        ));
+        let hook = BinarySpinOrbitTorqueHook {
+            do_tidal_sync: true,
+            doing_first_model_of_run: false,
+            is_star_1: true,
+            is_donor: true,
+            model_twins_flag: false,
+            separation: sep,
+            period,
+            eccentricity: 0.0,
+            rlr: 2.0 * RSUN,
+            m_star: star.mstar,
+            m_companion: 0.8 * MSUN,
+            r_phot: RSUN,
+            omega_avg_surf: 1.0e-5,
+            f_tid: 1.0,
+            sync_type: String::from("Hut_rad"),
+            sync_mode: String::from("Uniform"),
+            tidal_reduction: 2.0,
+            t_sync_cells: Arc::new([AtomicU64::new(0), AtomicU64::new(0)]),
+        };
+        assert!(matches!(
+            hook.apply(&mut star),
+            Err(StarError::InvalidInput(_))
+        ));
+        assert!(matches!(
+            call_jdot_for_phot_test(&ctrl, &star, sep, period),
+            Err(StarError::InvalidInput(_))
+        ));
+        assert!(matches!(
+            eval_coupled_edot_breakdown(
+                &ctrl,
+                &star,
+                None,
+                1,
+                star.mstar,
+                0.8 * MSUN,
+                sep,
+                2.0 * SECDAY,
+                0.2,
+            ),
+            Err(StarError::InvalidInput(_))
+        ));
+        ctrl.do_jdot_mb = false;
+        assert!(matches!(
+            crate::system::BinarySystem::from_controls_point_mass(star, ctrl),
+            Err(StarError::InvalidInput(_))
+        ));
+    }
+
+    #[test]
+    fn test_jdot_and_edot_read_cached_photosphere_ignoring_live_shifts() {
+        let mut star = rotating_zams_star(1.0, 1.0e-5);
+        let cached = flexmesa_star::cached_photosphere_info(&star)
+            .expect("cached photosphere");
+        let ctrl = crate::inlist::BinaryInlistControls {
+            do_jdot_mb: true,
+            keep_mb_on: true,
+            do_jdot_gr: false,
+            do_jdot_ml: false,
+            do_jdot_ls: false,
+            do_tidal_sync: false,
+            do_tidal_circ: true,
+            circ_type_1: String::from("Hut_rad"),
+            circ_type_2: String::from("Hut_rad"),
+            ..crate::inlist::BinaryInlistControls::default()
+        };
+        let sep = 6.0 * RSUN;
+        let period = 2.0 * SECDAY;
+        let r_before = star_photosphere_radius_cm(&star).expect("r_phot");
+        let rgyr_before = eval_star_r_gyr_sq(&star).expect("rgyr");
+        let conv_before =
+            eval_convective_envelope_mass_and_size(&star).expect("conv");
+        let jdot_before =
+            call_jdot_for_phot_test(&ctrl, &star, sep, period).expect("jdot");
+        let edot_before = eval_coupled_edot_breakdown(
+            &ctrl,
+            &star,
+            None,
+            1,
+            star.mstar,
+            0.8 * MSUN,
+            sep,
+            period,
+            0.2,
+        )
+        .expect("edot_before");
+        let hook = BinarySpinOrbitTorqueHook {
+            do_tidal_sync: true,
+            doing_first_model_of_run: false,
+            is_star_1: true,
+            is_donor: true,
+            model_twins_flag: false,
+            separation: sep,
+            period,
+            eccentricity: 0.0,
+            rlr: 2.0 * RSUN,
+            m_star: star.mstar,
+            m_companion: 0.8 * MSUN,
+            r_phot: r_before,
+            omega_avg_surf: 1.0e-5,
+            f_tid: 1.0,
+            sync_type: String::from("Hut_rad"),
+            sync_mode: String::from("Uniform"),
+            tidal_reduction: 2.0,
+            t_sync_cells: Arc::new([AtomicU64::new(0), AtomicU64::new(0)]),
+        };
+        let mut star_hook_before = star.clone();
+        hook.apply(&mut star_hook_before).expect("hook before");
+
+        star.r[0] *= 2.0;
+        star.lum[0] *= 16.0;
+        let live = eval_photosphere_info(&star);
+        assert_ne!(live.r_rsun.to_bits(), cached.r_rsun.to_bits());
+        assert_ne!(live.l_lsun.to_bits(), cached.l_lsun.to_bits());
+
+        assert_eq!(
+            star_photosphere_radius_cm(&star)
+                .expect("r_after")
+                .to_bits(),
+            r_before.to_bits()
+        );
+        assert_eq!(
+            eval_star_r_gyr_sq(&star).expect("rgyr_after").to_bits(),
+            rgyr_before.to_bits()
+        );
+        let conv_after =
+            eval_convective_envelope_mass_and_size(&star).expect("conv_after");
+        assert_eq!(conv_after.0.to_bits(), conv_before.0.to_bits());
+        assert_eq!(conv_after.1.to_bits(), conv_before.1.to_bits());
+        let jdot_after =
+            call_jdot_for_phot_test(&ctrl, &star, sep, period).expect("jdot");
+        assert_eq!(jdot_after.jdot_mb.to_bits(), jdot_before.jdot_mb.to_bits());
+        let edot_after = eval_coupled_edot_breakdown(
+            &ctrl,
+            &star,
+            None,
+            1,
+            star.mstar,
+            0.8 * MSUN,
+            sep,
+            period,
+            0.2,
+        )
+        .expect("edot_after");
+        assert_eq!(
+            edot_after.edot_tidal.to_bits(),
+            edot_before.edot_tidal.to_bits()
+        );
+        let mut star_hook_after = star.clone();
+        hook.apply(&mut star_hook_after).expect("hook after");
+        assert_eq!(
+            star_hook_after.aux.extra_jdot[0].to_bits(),
+            star_hook_before.aux.extra_jdot[0].to_bits()
+        );
     }
 }

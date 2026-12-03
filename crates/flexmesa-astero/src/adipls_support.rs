@@ -21,8 +21,8 @@ use flexmesa_adipls::{
     SigoutArgs, SigoutHandler, StoreAmdlOutput,
 };
 use flexmesa_const::{RSUN, STANDARD_CGRAV};
+use flexmesa_star::cached_photosphere_info;
 use flexmesa_star::controls::StarError;
-use flexmesa_star::eval_photosphere_info;
 use flexmesa_star::model::StarModel;
 use flexmesa_star::pulse::default_fgong_header;
 use flexmesa_star::pulse_fgong::{get_fgong_data, PulseDataInput};
@@ -321,7 +321,7 @@ impl AsteroAdipls {
     /// following `astero/private/astero_support.f90:108-156`, returning results
     /// sorted by ascending `cyclic_freq`.
     ///
-    /// Uses `R = RSUN * eval_photosphere_info(model).r_rsun`,
+    /// Uses `R = RSUN * cached_photosphere_info(model).r_rsun`,
     /// `G = STANDARD_CGRAV`, `M = model.m_grav[0]`, and
     /// `sig_fac_astero_support(R, G, M)`.
     ///
@@ -349,7 +349,8 @@ impl AsteroAdipls {
         let el = i32::try_from(l).map_err(|_| {
             StarError::InvalidInput(format!("degree l={l} overflows i32"))
         })?;
-        let r_cm = RSUN * eval_photosphere_info(model).r_rsun;
+        // `astero/private/astero_support.f90:109` reads cached `s% photosphere_r`.
+        let r_cm = RSUN * cached_photosphere_info(model)?.r_rsun;
         let g_cgs = STANDARD_CGRAV;
         let m_g = model.m_grav[0];
         let sig_fac = sig_fac_astero_support(r_cm, g_cgs, m_g);

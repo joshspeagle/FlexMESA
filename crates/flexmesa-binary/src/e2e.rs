@@ -586,6 +586,7 @@ mod tests {
             StarJobControls::default(),
         )
         .expect("1 Msun ZAMS");
+        flexmesa_star::report_utils::set_phot_info(&mut s1);
         s1.star_age = 10.0;
         s1.model_number = 3;
         s1.job
@@ -612,7 +613,7 @@ mod tests {
 
     #[test]
     fn test_remove_fallback_at_each_step_in_binary_fails_loudly() {
-        let s1 = load_zams_model(
+        let mut s1 = load_zams_model(
             StarControls {
                 initial_mass: 1.0,
                 zbase: 0.02,
@@ -624,6 +625,7 @@ mod tests {
             },
         )
         .expect("1 Msun ZAMS");
+        flexmesa_star::report_utils::set_phot_info(&mut s1);
         let mut bin =
             BinarySystem::new_point_mass(s1, 1.4, 2.0, 0.0, false, 0.0);
         let err = before_step_loop_for_stars(&mut bin, Path::new("."))

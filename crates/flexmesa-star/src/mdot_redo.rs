@@ -176,7 +176,11 @@ impl MdotRedoState {
         {
             let saved_mdot = model.mstar_dot;
             let saved_boost_old = model.aux.step_hist.rotational_mdot_boost_old;
-            match crate::winds::do_set_mdot_with_extras(model, extras) {
+            // End-of-step `select_mdot_action` (`star/private/evolve.f90:800-801`)
+            // calls live `get_phot_info(..., ph_L, ...)` before `set_mdot`, not
+            // cached `s% L_phot`.
+            match crate::winds::do_set_mdot_live_phot_with_extras(model, extras)
+            {
                 Ok(_) => {}
                 Err(e) if !e.is_retriable() => {
                     model.mstar_dot = saved_mdot;

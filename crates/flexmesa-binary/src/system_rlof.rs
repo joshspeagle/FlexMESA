@@ -13,10 +13,9 @@ use flexmesa_const::{MSUN, RSUN, SECYER};
 use flexmesa_star::inlist_runner::{DefaultStarExtras, StarExtras};
 use flexmesa_star::winds::do_set_mdot_with_extras;
 use flexmesa_star::{
-    eval_photosphere_info, star_evolve_step,
-    star_evolve_step_part1, star_evolve_step_part2, EvolveStepReport,
-    PrimaryStateBuffer, StarError, StarModel, StarStepAttemptOutcome,
-    StarStepPart1State,
+    cached_photosphere_info, star_evolve_step, star_evolve_step_part1,
+    star_evolve_step_part2, EvolveStepReport, PrimaryStateBuffer, StarError,
+    StarModel, StarStepAttemptOutcome, StarStepPart1State,
 };
 
 use crate::edd_wind::{
@@ -439,7 +438,7 @@ pub fn eval_star_intrinsic_wind_cgs_with_extras(
     if do_enhance && wind_cgs < 0.0 {
         wind_cgs = eval_tout_wind_enhancement_orbit_averaged(
             wind_cgs,
-            star_photosphere_radius_cm(star),
+            star_photosphere_radius_cm(star)?,
             rl_cm,
             b_wind,
             0.0,
@@ -476,7 +475,7 @@ pub fn eval_star_intrinsic_wind_cgs_eccentric(
     if do_enhance && wind_cgs < 0.0 {
         wind_cgs = eval_tout_wind_enhancement_orbit_averaged(
             wind_cgs,
-            star_photosphere_radius_cm(star),
+            star_photosphere_radius_cm(star)?,
             rl_cm,
             b_wind,
             eccentricity,
@@ -677,7 +676,7 @@ pub(crate) fn prepare_coupled_mdots_for_trial(
         .unwrap_or(0.0);
 
     let acc_i = 3 - donor_i;
-    let r_d_phot = star_photosphere_radius_cm(donor);
+    let r_d_phot = star_photosphere_radius_cm(donor)?;
     let w_d = eval_star_intrinsic_wind_cgs_eccentric(
         donor,
         donor_i,
@@ -723,7 +722,7 @@ pub(crate) fn prepare_coupled_mdots_for_trial(
         Some(acc) if do_wt_a => eval_bondi_hoyle_wind_fraction(
             m_a,
             m_d,
-            star_photosphere_radius_cm(acc),
+            star_photosphere_radius_cm(acc)?,
             separation,
             eccentricity,
             abh_a,
@@ -787,7 +786,7 @@ pub(crate) fn prepare_coupled_mdots_for_trial(
                 eval_accreted_material_j(
                     m_d,
                     m_a,
-                    star_photosphere_radius_cm(acc),
+                    star_photosphere_radius_cm(acc)?,
                     separation,
                 )
                 .0
@@ -851,7 +850,10 @@ pub fn eval_scheme_explicit_mdot_with_steps(
     if donor.nz == 0 {
         return Ok(0.0);
     }
-    let (m_d, r_d) = (donor.mstar, RSUN * eval_photosphere_info(donor).r_rsun);
+    // `binary/private/binary_mdot.f90:695,715,775,802,845,870,913` reads
+    // cached `b% r(b% d_i) = Rsun * s_donor% photosphere_r`.
+    let (m_d, r_d) =
+        (donor.mstar, RSUN * cached_photosphere_info(donor)?.r_rsun);
     // `binary/private/binary_mdot.f90:693-697, 800-804, 843-847`: upstream
     // reads raw zone-1 `rho`, `Peos`, `T`, and `mu` without synthetic floors.
     let (rho0, p0, t0, mu0) =
@@ -1365,8 +1367,9 @@ mod tests {
             zbase: 0.02,
             ..StarControls::default()
         };
-        let donor = load_zams_model(ctrl_star, StarJobControls::default())
+        let mut donor = load_zams_model(ctrl_star, StarJobControls::default())
             .expect("20 Msun");
+        flexmesa_star::report_utils::set_phot_info(&mut donor);
         let bctrl = BinaryInlistControls {
             m1_msun: 20.0,
             m2_msun: 10.0,

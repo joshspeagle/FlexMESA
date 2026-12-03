@@ -32,6 +32,7 @@ fn zams_model(mass_msun: f64) -> StarModel {
     let mut model =
         load_zams_model(controls, StarJobControls::default()).expect("zams");
     set_hydro_vars(&mut model, false, false).expect("set_hydro_vars");
+    flexmesa_star::report_utils::set_phot_info(&mut model);
     model.save_start_values().expect("save_start_values");
     model.save_old_values();
     model

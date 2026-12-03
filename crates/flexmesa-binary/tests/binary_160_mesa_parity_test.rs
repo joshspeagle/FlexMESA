@@ -27,8 +27,9 @@ fn build_jdot_gr_check_system() -> BinarySystem {
         use_gold2_tolerances: true,
         ..StarControls::default()
     };
-    let donor = load_zams_model(d_ctrl, StarJobControls::default())
+    let mut donor = load_zams_model(d_ctrl, StarJobControls::default())
         .expect("0.5 Msun ZAMS");
+    flexmesa_star::report_utils::set_phot_info(&mut donor);
     let mut bctrl = BinaryInlistControls {
         m1_msun: 0.5,
         m2_msun: 0.8,
@@ -59,8 +60,9 @@ fn build_star_plus_point_mass_system(
         alpha_semiconvection: 1.0,
         ..StarControls::default()
     };
-    let donor = load_zams_model(d_ctrl, StarJobControls::default())
+    let mut donor = load_zams_model(d_ctrl, StarJobControls::default())
         .expect("5.0 Msun ZAMS");
+    flexmesa_star::report_utils::set_phot_info(&mut donor);
     let mut bctrl = BinaryInlistControls {
         m1_msun: 5.0,
         m2_msun: 10.0,
@@ -90,7 +92,8 @@ fn advance_to_model(sys: &mut BinarySystem, target_model: usize) {
 
 fn row_map(sys: &BinarySystem) -> BTreeMap<String, f64> {
     let specs = default_binary_history_specs();
-    let row = evaluate_binary_history_row(sys, &specs);
+    let row = evaluate_binary_history_row(sys, &specs)
+        .expect("evaluate_binary_history_row");
     binary_history_row_as_f64_pairs(&row).into_iter().collect()
 }
 
@@ -377,6 +380,7 @@ fn build_wind_fed_bhhmxb_system() -> BinarySystem {
     donor.eos_config.use_free_eos = false;
     set_hydro_vars(&mut donor, false, false)
         .expect("refresh initial hydro vars with use_FreeEOS=false");
+    flexmesa_star::report_utils::set_phot_info(&mut donor);
     let bctrl = BinaryInlistControls {
         m1_msun: 20.0,
         m2_msun: 10.0,
@@ -481,6 +485,7 @@ fn implicit_star_limit_redo_preserves_solver_progress() {
     d_ctrl.ts_stop.redo_limit = 40;
     let mut donor = load_zams_model(d_ctrl, StarJobControls::default())
         .expect("1.0 Msun ZAMS");
+    flexmesa_star::report_utils::set_phot_info(&mut donor);
     donor.controls.max_age = donor.star_age + 0.5 * dt_yr;
     let r_rsun = eval_photosphere_info(&donor).r_rsun;
     let a_init_rsun = r_rsun / (eval_rlobe(1.0, 0.8, 1.0) * 1.001);
@@ -671,6 +676,7 @@ fn tidal_deformation_attaches_before_initial_orbit_sync_and_premix_runs() {
         flexmesa_star::do_adjust_mesh(&mut s, &cfg)
             .expect("first remesh before the binary");
         assert!(s.aux.remesh_omega_storage.spare().is_some());
+        flexmesa_star::report_utils::set_phot_info(&mut s);
         s
     };
     let s1 = make_star(5.0);

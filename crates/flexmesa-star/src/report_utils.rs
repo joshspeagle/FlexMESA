@@ -1824,6 +1824,10 @@ impl StepReportContext {
             }
         }
 
+        // Upstream `do_report` (`star/private/report.f90:327`) explicitly calls
+        // `call set_phot_info(s)` right before reading `photosphere_*` /
+        // `L_phot` / `Teff`, so `StepReportContext` evaluates live rather than
+        // reading a cached prior-step snapshot.
         let phot = eval_photosphere_info(model);
         let surf_rot = eval_surf_avg_rotation_info(model);
         let mix = eval_conv_and_mx_summary(model);

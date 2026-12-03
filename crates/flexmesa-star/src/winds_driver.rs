@@ -12,7 +12,8 @@ use crate::core_boundaries::compute_core_masses;
 use crate::inlist_runner::{DefaultStarExtras, StarExtras};
 use crate::model::StarModel;
 use crate::report_utils::{
-    eval_ledd_erg_s, eval_photosphere_info, eval_surf_avg_rotation_info,
+    cached_photosphere_info, eval_ledd_erg_s, eval_photosphere_info,
+    eval_surf_avg_rotation_info,
 };
 use crate::winds::{eval_scheme_rate, DutchLowTScheme, WindScheme};
 
@@ -280,14 +281,34 @@ fn eval_wind_for_scheme(
 }
 
 /// Evaluates the full control-driven mass-change rate `model.mstar_dot`
-/// (`g s^-1`) using `extras` for `use_other_wind` (`winds.f90:54-476`).
+/// (`g s^-1`) using `extras` for `use_other_wind` (`winds.f90:54-476`), reading
+/// cached `L_phot` (`evolve.f90:427`).
 ///
 /// # Errors
-/// Returns [`StarError`] if wind controls are invalid or a required
+/// Returns [`StarError`] if wind controls are invalid, `model.photosphere`
+/// is unset (call [`crate::report_utils::set_phot_info`] first), or a required
 /// `other_wind` hook fails or is missing.
 pub fn do_set_mdot_with_extras(
     model: &mut StarModel,
     extras: &dyn StarExtras,
+) -> Result<f64, StarError> {
+    do_set_mdot_with_phot(model, extras, true)
+}
+
+/// Evaluates `do_set_mdot_with_extras` using live [`eval_photosphere_info`]
+/// (`get_phot_info(..., ph_L, ...)`) for the end-of-step `select_mdot_action`
+/// `iwind` check (`star/private/evolve.f90:800-801`).
+pub(crate) fn do_set_mdot_live_phot_with_extras(
+    model: &mut StarModel,
+    extras: &dyn StarExtras,
+) -> Result<f64, StarError> {
+    do_set_mdot_with_phot(model, extras, false)
+}
+
+fn do_set_mdot_with_phot(
+    model: &mut StarModel,
+    extras: &dyn StarExtras,
+    use_cached_phot: bool,
 ) -> Result<f64, StarError> {
     let nz = model.nz;
     if nz == 0 {
@@ -303,22 +324,46 @@ pub fn do_set_mdot_with_extras(
         )));
     }
 
-    // Photosphere inputs matching `evolve.f90:427` (`L_phot*Lsun, mstar, Teff`).
-    let phot = eval_photosphere_info(model);
-    let l1 = if phot.l_lsun > 0.0 {
-        phot.l_lsun * L_SUN
+    let (l1, r_fallback) = if use_cached_phot {
+        // Photosphere inputs matching `star/private/evolve.f90:427`
+        // (`s% L_phot*Lsun, s% mstar, s% Teff`) -> `star/private/winds.f90:35-81`,
+        // populated beforehand by `set_start_of_step_info`
+        // (`evolve.f90:409,1774` -> `report.f90:327`) or
+        // `prepare_for_new_step` (`evolve.f90:1893`).
+        let phot = cached_photosphere_info(model)?;
+        (
+            if phot.l_lsun > 0.0 {
+                phot.l_lsun * L_SUN
+            } else {
+                model.lum[0].max(1.0)
+            },
+            if phot.r_cm > 0.0 {
+                phot.r_cm
+            } else {
+                model.r[0].max(1.0)
+            },
+        )
     } else {
-        model.lum[0].max(1.0)
+        // End-of-step `select_mdot_action` (`star/private/evolve.f90:800-801`)
+        // calls live `get_phot_info(..., ph_L, ...)` before `set_mdot`.
+        let phot = eval_photosphere_info(model);
+        (
+            if phot.l_erg > 0.0 {
+                phot.l_erg
+            } else {
+                model.lum[0].max(1.0)
+            },
+            if phot.r_cm > 0.0 {
+                phot.r_cm
+            } else {
+                model.r[0].max(1.0)
+            },
+        )
     };
     let m1 = if model.mstar > 0.0 {
         model.mstar
     } else {
         model.m_grav[0].max(1.0)
-    };
-    let r_fallback = if phot.r_cm > 0.0 {
-        phot.r_cm
-    } else {
-        model.r[0].max(1.0)
     };
     let t1 = surface_teff(model, l1, r_fallback);
     let r1 = (l1 / (PI * CRAD * CLIGHT * t1 * t1 * t1 * t1)).sqrt();

@@ -41,6 +41,7 @@ fn hydrated_solar_zams() -> StarModel {
     )
     .expect("zams");
     set_hydro_vars(&mut model, false, false).expect("hydro_vars");
+    flexmesa_star::report_utils::set_phot_info(&mut model);
     model
 }
 
@@ -68,6 +69,7 @@ fn remeshed_rsp2_zams(customize: impl FnOnce(&mut StarControls)) -> StarModel {
         load_zams_model(controls, StarJobControls::default()).expect("zams");
     remesh_for_rsp2(&mut model).expect("remesh_for_rsp2");
     set_hydro_vars(&mut model, false, false).expect("hydro_vars");
+    flexmesa_star::report_utils::set_phot_info(&mut model);
     model.dt = 25.0;
     model.save_start_values().expect("save_start_values");
     record_start_of_step_energy_integrals(&mut model);
@@ -194,7 +196,7 @@ fn test_pulse_saio_gr1d_decisions43_errors_and_pulse_utils_eval_face() {
     assert!(gr1d_err.to_string().contains("#169"));
     assert!(get_gr1d_data_strict(&model).is_err());
 
-    let legacy_saio = export_saio(&model, true, false);
+    let legacy_saio = export_saio(&model, true, false).expect("export_saio");
     assert_eq!(legacy_saio.lines().count(), 1 + 4 * model.nz);
     let legacy_gr1d = export_gr1d(&model);
     assert_eq!(legacy_gr1d.lines().count(), 1 + model.nz);

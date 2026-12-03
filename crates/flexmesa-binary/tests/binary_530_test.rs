@@ -76,6 +76,7 @@ fn load_subphotospheric_zams(mass_msun: f64) -> (StarModel, f64, f64) {
     set_hydro_vars(&mut donor, false, false).expect("set_hydro_vars");
     // Lower `tau_factor` puts the photosphere inside zone 1 (`r_phot < r[0]`).
     donor.controls.tau_factor = 1.0e-3;
+    flexmesa_star::report_utils::set_phot_info(&mut donor);
     let r_phot = RSUN * eval_photosphere_info(&donor).r_rsun;
     assert!(
         r_phot > 0.0 && r_phot < donor.r[0],
@@ -279,6 +280,7 @@ fn load_unclamped_surface_zams() -> StarModel {
     donor.peos[0] = 0.25;
     donor.t[0] = 4.0;
     donor.mu[0] = 0.25;
+    flexmesa_star::report_utils::set_phot_info(&mut donor);
     donor
 }
 
@@ -432,9 +434,10 @@ fn coupled_binary_steps_preserve_star_mdot_controls_and_track_mstar_dot_old() {
         use_other_wind: true,
         ..StarControls::default()
     };
-    let s1 = load_zams_model(star_ctrl.clone(), StarJobControls::default())
+    let mut s1 = load_zams_model(star_ctrl.clone(), StarJobControls::default())
         .expect("2 Msun ZAMS donor");
-    let s2 = load_zams_model(
+    flexmesa_star::report_utils::set_phot_info(&mut s1);
+    let mut s2 = load_zams_model(
         StarControls {
             initial_mass: 1.5,
             ..star_ctrl
@@ -442,6 +445,7 @@ fn coupled_binary_steps_preserve_star_mdot_controls_and_track_mstar_dot_old() {
         StarJobControls::default(),
     )
     .expect("1.5 Msun ZAMS accretor");
+    flexmesa_star::report_utils::set_phot_info(&mut s2);
 
     let mut bctrl = BinaryInlistControls {
         evolve_both_stars: true,
@@ -534,8 +538,9 @@ fn post_part2_mdot_redo_syncs_component_mdot_and_mdot_system_wind() {
     };
     s1_ctrl.mix_wind.max_mdot_redo_cnt = 5;
     s1_ctrl.mix_wind.mdot_revise_factor = 1.5;
-    let donor = load_zams_model(s1_ctrl, StarJobControls::default())
+    let mut donor = load_zams_model(s1_ctrl, StarJobControls::default())
         .expect("2 Msun ZAMS donor");
+    flexmesa_star::report_utils::set_phot_info(&mut donor);
 
     let bctrl = BinaryInlistControls {
         evolve_both_stars: false,

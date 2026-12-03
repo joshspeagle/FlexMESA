@@ -528,8 +528,12 @@ fn test_147_add_atmosphere_to_pulse_data_fgong_and_roundtrip() {
     let bundle = InlistBundle::from_file(&path).expect("strict parse");
     assert!(bundle.controls.add_atmosphere_to_pulse_data);
 
-    let model = load_zams_model(bundle.controls.clone(), bundle.job.clone())
-        .expect("zams");
+    let mut model =
+        load_zams_model(bundle.controls.clone(), bundle.job.clone())
+            .expect("zams");
+    // `finish_load_model` ends in `do_report` -> `set_phot_info`
+    // (`star/private/init.f90:1046`, `read_model.f90:198`, `report.f90:327`).
+    flexmesa_star::report_utils::set_phot_info(&mut model);
     let with_atm =
         export_pulse_by_format(&model, "FGONG", true).expect("fgong via ctrl");
     let direct_atm =
@@ -1038,6 +1042,9 @@ fn test_147_pulse_center_profile_sidecar_and_terminate_save() {
     let mut model =
         load_zams_model(bundle.controls.clone(), bundle.job.clone())
             .expect("zams");
+    // `finish_load_model` ends in `do_report` -> `set_phot_info`
+    // (`star/private/init.f90:1046`, `read_model.f90:198`, `report.f90:327`).
+    flexmesa_star::report_utils::set_phot_info(&mut model);
     // 1. `add_center_point_to_pulse_data`: exact center-point omission vs direct `export_gyre`.
     let no_center =
         export_pulse_with_controls(&model).expect("gyre without center");

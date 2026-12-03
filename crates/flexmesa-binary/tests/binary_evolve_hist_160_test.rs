@@ -110,8 +110,10 @@ fn test_binary_history_model0_tsync_zero_and_nonrotating_p_rot_div_p_orb() {
     let mut c2 = c1.clone();
     c2.initial_mass = 1.0;
 
-    let s1 = load_zams_model(c1, StarJobControls::default()).expect("s1");
-    let s2 = load_zams_model(c2, StarJobControls::default()).expect("s2");
+    let mut s1 = load_zams_model(c1, StarJobControls::default()).expect("s1");
+    let mut s2 = load_zams_model(c2, StarJobControls::default()).expect("s2");
+    flexmesa_star::report_utils::set_phot_info(&mut s1);
+    flexmesa_star::report_utils::set_phot_info(&mut s2);
 
     let mut sys_two = BinarySystem::new_two_stars(s1.clone(), s2, 3.0, 0.25);
     sys_two.controls.do_tidal_sync = true;
@@ -124,7 +126,8 @@ fn test_binary_history_model0_tsync_zero_and_nonrotating_p_rot_div_p_orb() {
         None,
     )
     .expect("parse specs");
-    let row = evaluate_binary_history_row(&sys_two, &specs);
+    let row = evaluate_binary_history_row(&sys_two, &specs)
+        .expect("evaluate_binary_history_row");
     let get = |name: &str| -> f64 {
         row.iter()
             .find_map(|(k, v)| match *v {
@@ -180,7 +183,8 @@ fn test_binary_history_model0_tsync_zero_and_nonrotating_p_rot_div_p_orb() {
     // Point-mass companion (`point_mass_i = 2`) returns exact `0.0`
     // (`binary/private/binary_history.f90:570`).
     let sys_pm = BinarySystem::new_point_mass(s1, 1.4, 3.0, 0.0, false, 0.0);
-    let row_pm = evaluate_binary_history_row(&sys_pm, &specs);
+    let row_pm = evaluate_binary_history_row(&sys_pm, &specs)
+        .expect("evaluate_binary_history_row");
     let p_rot_2_pm = row_pm
         .iter()
         .find_map(|(k, v)| match *v {
@@ -192,7 +196,7 @@ fn test_binary_history_model0_tsync_zero_and_nonrotating_p_rot_div_p_orb() {
 }
 
 fn load_test_zams_star(initial_mass: f64) -> StarModel {
-    load_zams_model(
+    let mut s = load_zams_model(
         StarControls {
             initial_mass,
             initial_z: 0.02,
@@ -201,7 +205,9 @@ fn load_test_zams_star(initial_mass: f64) -> StarModel {
         },
         StarJobControls::default(),
     )
-    .expect("ZAMS model")
+    .expect("ZAMS model");
+    flexmesa_star::report_utils::set_phot_info(&mut s);
+    s
 }
 
 #[test]
@@ -677,4 +683,81 @@ fn test_e2e_save_model_filename_collision_fails_loudly() {
     )
     .expect_err("colliding save_model_filename must fail loudly");
     assert!(matches!(err, StarError::InvalidInput(_)));
+}
+
+#[test]
+fn test_evaluate_binary_history_row_requires_and_reads_cached_photosphere() {
+    let mut s1 = load_zams_model(
+        StarControls {
+            initial_mass: 2.0,
+            initial_z: 0.02,
+            zbase: 0.02,
+            ..StarControls::default()
+        },
+        StarJobControls::default(),
+    )
+    .expect("s1");
+    let mut s2 = load_zams_model(
+        StarControls {
+            initial_mass: 1.0,
+            initial_z: 0.02,
+            zbase: 0.02,
+            ..StarControls::default()
+        },
+        StarJobControls::default(),
+    )
+    .expect("s2");
+    let specs =
+        parse_binary_history_columns("star_1_radius\nstar_2_radius\n", None)
+            .expect("specs");
+
+    // Donor and two-star companion both fail loudly when `photosphere` is unset.
+    flexmesa_star::report_utils::set_phot_info(&mut s1);
+    let mut sys_pm =
+        BinarySystem::new_point_mass(s1.clone(), 1.4, 3.0, 0.0, false, 0.0);
+    sys_pm.donor.photosphere = None;
+    assert!(matches!(
+        evaluate_binary_history_row(&sys_pm, &specs),
+        Err(StarError::InvalidInput(_))
+    ));
+
+    flexmesa_star::report_utils::set_phot_info(&mut s2);
+    let mut sys_missing_acc =
+        BinarySystem::new_two_stars(s1.clone(), s2.clone(), 3.0, 0.0);
+    if let BinaryCompanion::Star(st2) = &mut sys_missing_acc.companion {
+        st2.photosphere = None;
+    }
+    assert!(matches!(
+        evaluate_binary_history_row(&sys_missing_acc, &specs),
+        Err(StarError::InvalidInput(_))
+    ));
+    let cached1 = flexmesa_star::report_utils::cached_photosphere_info(&s1)
+        .expect("cached s1");
+    let cached2 = flexmesa_star::report_utils::cached_photosphere_info(&s2)
+        .expect("cached s2");
+    sys_pm = BinarySystem::new_two_stars(s1, s2, 3.0, 0.0);
+    let row_before =
+        evaluate_binary_history_row(&sys_pm, &specs).expect("cached row");
+
+    // Mutate live photosphere (`tau_factor < 1`) without refreshing cache.
+    sys_pm.donor.controls.tau_factor = 0.5;
+    sys_pm.donor.tau_base = 1.0e99;
+    sys_pm.donor.l_center = 16.0 * flexmesa_const::LSUN;
+    assert_ne!(
+        eval_photosphere_info(&sys_pm.donor).r_rsun.to_bits(),
+        cached1.r_rsun.to_bits()
+    );
+    if let BinaryCompanion::Star(st2) = &mut sys_pm.companion {
+        st2.controls.tau_factor = 0.5;
+        st2.tau_base = 1.0e99;
+        st2.l_center = 16.0 * flexmesa_const::LSUN;
+        assert_ne!(
+            eval_photosphere_info(st2).r_rsun.to_bits(),
+            cached2.r_rsun.to_bits()
+        );
+    }
+
+    let row_after = evaluate_binary_history_row(&sys_pm, &specs)
+        .expect("row reads cached photospheres");
+    assert_eq!(row_after, row_before);
 }

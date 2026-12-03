@@ -34,6 +34,7 @@ fn test_all_seven_pulsation_exporters_and_double_point_atmosphere_options() {
     )
     .expect("zams");
     set_hydro_vars(&mut model, false, false).expect("hydro_vars");
+    crate::report_utils::set_phot_info(&mut model);
 
     // Introduce a sharp composition gradient at face k = model.nz / 2 to test double-point splitting
     let k_split = model.nz / 2;
@@ -106,7 +107,7 @@ fn test_all_seven_pulsation_exporters_and_double_point_atmosphere_options() {
     );
 
     // 5. SAIO (4 global constants + 20 point columns = 4 lines per point)
-    let saio = export_saio(&model, true, false);
+    let saio = export_saio(&model, true, false).expect("export_saio");
     assert_eq!(saio.lines().count(), 1 + 4 * model.nz);
 
     // 6. CAFEIN (13 global constants + 35 point columns)
@@ -307,6 +308,7 @@ fn test_stella_export_and_feii_5169_sobolev_golden_fixture_parity() {
     )
     .expect("zams");
     set_hydro_vars(&mut model, false, false).expect("hydro_vars");
+    crate::report_utils::set_phot_info(&mut model);
     let (hyd_out, abn_out) =
         export_stella_pair(&model, &StellaExportOptions::default());
     let hyd_parsed = parse_stella_hyd(&hyd_out);

@@ -12,6 +12,7 @@ import jax
 import jax.numpy as jnp
 import jax.test_util
 import numpy as np
+import pytest
 
 import flexmesa
 from flexmesa import _rust, star
@@ -556,4 +557,40 @@ def test_pulse_bvp_and_stella_smoke_counts_and_sobolev_autodiff() -> None:
         (log_rho_j,),
         order=1,
         rtol=1.0e-6,
+    )
+
+
+def test_star_export_saio_requires_and_reads_cached_photosphere() -> None:
+    """`star_export_saio` fails loudly when `photosphere` is unset and reads the
+    cached snapshot rather than live surface luminosity/radius.
+    """
+    raw = _rust.RustStarModel.from_zams(1.0, 0.02)
+    raw.eval_hydro_vars()
+    with pytest.raises(ValueError, match="photosphere cache is empty"):
+        _rust.star_export_saio(raw, True)
+
+    uninit = star.StarModel.from_zams(eval_hydro=False)
+    with pytest.raises(ValueError, match="photosphere cache is empty"):
+        uninit.to_saio_str(add_center_point=True)
+
+    raw.set_phot_info()
+    saio_before = _rust.star_export_saio(raw, True)
+    # Line 1 uses Fortran `(I6, 4(1PE16.9))` (`pulse_saio.f90:303`):
+    # col 2 (`[38:54]`, 0-based) is `log10(photosphere_r)` (fixed-width because
+    # adjacent negative fields have no whitespace separator).
+    r_phot_before = saio_before.splitlines()[0][38:54]
+
+    ln_r_mut = np.array(raw.ln_r, dtype=np.float64, copy=True)
+    ln_r_mut[0] += float(np.log(2.0))
+    raw.set_primary_state(raw.lnd, raw.ln_t, ln_r_mut, raw.lum, raw.dq, raw.xa)
+    saio_after = _rust.star_export_saio(raw, True)
+    assert saio_after.splitlines()[0][38:54] == r_phot_before
+
+    raw.set_phot_info()
+    saio_refreshed = _rust.star_export_saio(raw, True)
+    r_phot_refreshed = saio_refreshed.splitlines()[0][38:54]
+    assert r_phot_refreshed != r_phot_before
+    assert float(r_phot_refreshed) == pytest.approx(
+        float(r_phot_before) + float(np.log10(2.0)),
+        abs=1.0e-8,
     )

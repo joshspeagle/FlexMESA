@@ -447,8 +447,9 @@ pub fn star_export_saio(
     py: Python<'_>,
     model: &PyStarModel,
     add_center_point: bool,
-) -> String {
+) -> PyResult<String> {
     py.detach(|| export_saio(&model.inner, add_center_point, true))
+        .map_err(|e| PyValueError::new_err(e.to_string()))
 }
 
 /// Exports `model` in `CAFEIN` ASCII format (`pulse_cafein.f90`).

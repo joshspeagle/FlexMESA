@@ -27,6 +27,7 @@ pub fn build_rlof_binary_with(
     };
     let mut donor = load_zams_model(donor_ctrl, StarJobControls::default())
         .expect("donor ZAMS");
+    flexmesa_star::report_utils::set_phot_info(&mut donor);
     donor.dt = 1.0e3 * SECYER;
     donor.dt_next = 1.0e3 * SECYER;
 

@@ -10,7 +10,7 @@ use flexmesa_const::{LSUN, MSUN, PI, SECYER};
 use flexmesa_star::inlist_runner::DefaultStarExtras;
 use flexmesa_star::star_utils::set_rho_to_dm_div_dv_for_new_step;
 use flexmesa_star::{
-    compute_core_masses_msun, do_check_limits, eval_photosphere_info,
+    cached_photosphere_info, compute_core_masses_msun, do_check_limits,
     remesh_star_before_step, star_finalize_terminated_step,
     star_pick_next_timestep_after_step, LimitCheckOutcome, StarError,
     StarModel, StarPickTimestepOutcome, StarStepAttemptOutcome,
@@ -596,7 +596,7 @@ impl BinarySystem {
                                     self.controls.max_explicit_abs_mdot,
                                 )
                             };
-                            self.adjust_irradiation();
+                            self.adjust_irradiation()?;
 
                             let mut star_redo_req: Option<(f64, usize)> = None;
                             let mut decision = if let Some(reason) =
@@ -1217,7 +1217,7 @@ impl BinarySystem {
                 };
                 self.donor_started_implicit_wind |=
                     self.donor.aux.step_hist.was_in_implicit_wind_limit;
-                self.adjust_irradiation();
+                self.adjust_irradiation()?;
 
                 if let Some(reason) = self.eval_binary_overflow_termination() {
                     decision = combine_worst_result(
@@ -1741,10 +1741,14 @@ impl BinarySystem {
     }
 
     /// Evaluates `adjust_irradiation` (`binary/private/binary_irradiation.f90:33-60`).
-    pub fn adjust_irradiation(&mut self) {
+    ///
+    /// # Errors
+    /// Returns [`StarError`] if `use_accretor_luminosity_for_irrad` is set and
+    /// the stellar accretor's `photosphere` cache is empty.
+    pub fn adjust_irradiation(&mut self) -> Result<(), StarError> {
         let col_depth = self.controls.col_depth_for_eps_extra;
         if col_depth <= 0.0 || self.separation <= 0.0 {
-            return;
+            return Ok(());
         }
         let f_irr = if self.controls.accretion_powered_irradiation {
             let lx = self.last_mdot.accretion_luminosity;
@@ -1758,9 +1762,11 @@ impl BinarySystem {
                 BinaryCompanion::Star(s2) => Some(&**s2),
                 BinaryCompanion::PointMass { .. } => None,
             }) else {
-                return;
+                return Ok(());
             };
-            let lx = eval_photosphere_info(s_acc).l_lsun * LSUN;
+            // `binary/private/binary_irradiation.f90:51` reads cached
+            // `(b% s_accretor% L_phot)*Lsun`.
+            let lx = cached_photosphere_info(s_acc)?.l_lsun * LSUN;
             // `binary/private/binary_irradiation.f90:52`:
             // `4*pi*pow2(b% separation)`.
             self.controls
@@ -1768,7 +1774,7 @@ impl BinarySystem {
                 .min(lx / (4.0 * PI * flexmesa_math::pow2(self.separation)))
         } else {
             if self.controls.irrad_flux_at_std_distance <= 0.0 {
-                return;
+                return Ok(());
             }
             let ratio =
                 self.controls.std_distance_for_irradiation / self.separation;
@@ -1777,6 +1783,7 @@ impl BinarySystem {
         self.donor.controls.irradiation_flux = f_irr;
         self.donor.controls.column_depth_for_irradiation = col_depth;
         refresh_star_irradiation_heat(&mut self.donor);
+        Ok(())
     }
 
     /// Checks `accretor_overflow_terminate`, `terminate_if_initial_overflow`,
@@ -2350,7 +2357,7 @@ impl BinarySystem {
             old_mb,
             &mut self.using_jdot_mb,
             &mut self.change_factor,
-        );
+        )?;
 
         // `#175` (`binary/private/binary_evolve.f90:320-328`): upstream uses a
         // single explicit first-order Euler orbital update (`DECISIONS #36`) and
@@ -2404,8 +2411,8 @@ impl BinarySystem {
         let (rl_new, gap_new) = compute_rl_and_gaps(
             m_d_new,
             m_a_new,
-            star_photosphere_radius_cm(&self.donor),
-            self.accretor_radius_cm(),
+            star_photosphere_radius_cm(&self.donor)?,
+            self.accretor_radius_cm()?,
             self.separation,
             self.eccentricity,
         );
@@ -2426,7 +2433,7 @@ impl BinarySystem {
         // `extras_binary_check_model` run (`restore_snapshot` rewinds on redo/retry).
         self.model_number += 1;
         self.binary_age_yr += dt_used / SECYER;
-        self.refresh_binary_star_baselines();
+        self.refresh_binary_star_baselines()?;
         self.refresh_tidal_deformation_hooks(false)?;
 
         let am_wind_d = if self.donor.mstar_dot < 0.0 {
@@ -2775,7 +2782,7 @@ mod tests {
             }
         }
 
-        let donor = load_zams_model(
+        let mut donor = load_zams_model(
             StarControls {
                 initial_mass: 1.0,
                 zbase: 0.02,
@@ -2784,6 +2791,7 @@ mod tests {
             StarJobControls::default(),
         )
         .expect("1.0 Msun ZAMS");
+        flexmesa_star::report_utils::set_phot_info(&mut donor);
         let bctrl = BinaryInlistControls {
             m1_msun: 1.0,
             m2_msun: 0.8,
@@ -2828,6 +2836,7 @@ mod tests {
             StarJobControls::default(),
         )
         .expect("1.5 Msun donor");
+        flexmesa_star::report_utils::set_phot_info(&mut donor);
         donor.dt = 1.0e3 * SECYER;
         donor.dt_next = donor.dt;
         let bctrl = BinaryInlistControls {
@@ -2893,7 +2902,7 @@ mod tests {
     }
 
     fn point_mass_test_system(max_tries: i64) -> BinarySystem {
-        let donor = load_zams_model(
+        let mut donor = load_zams_model(
             StarControls {
                 initial_mass: 1.0,
                 zbase: 0.02,
@@ -2902,6 +2911,7 @@ mod tests {
             StarJobControls::default(),
         )
         .expect("1.0 Msun ZAMS");
+        flexmesa_star::report_utils::set_phot_info(&mut donor);
         let bctrl = BinaryInlistControls {
             m1_msun: 1.0,
             m2_msun: 0.8,
@@ -3031,7 +3041,7 @@ mod tests {
     /// from the same model with `q`, `m`, `dm` and `dm_bar` refreshed first.
     #[test]
     fn test_binary_step_after_donor_xmstar_change_matches_refreshed_donor() {
-        let donor = load_zams_model(
+        let mut donor = load_zams_model(
             StarControls {
                 initial_mass: 1.0,
                 zbase: 0.02,
@@ -3040,6 +3050,7 @@ mod tests {
             StarJobControls::default(),
         )
         .expect("1.0 Msun ZAMS");
+        flexmesa_star::report_utils::set_phot_info(&mut donor);
         let bctrl = BinaryInlistControls {
             m1_msun: 1.0,
             m2_msun: 0.8,
@@ -3084,5 +3095,122 @@ mod tests {
         ] {
             assert_eq!(bits(a), bits(b));
         }
+    }
+
+    #[test]
+    fn test_explicit_mdot_requires_and_reads_cached_photosphere() {
+        let mut s1 = load_zams_model(
+            StarControls {
+                initial_mass: 1.0,
+                zbase: 0.02,
+                ..StarControls::default()
+            },
+            StarJobControls::default(),
+        )
+        .expect("1 Msun donor");
+        flexmesa_star::hydro_vars::set_hydro_vars(&mut s1, false, false)
+            .expect("hydro s1");
+        let err_mdot = eval_scheme_explicit_mdot_with_steps(
+            "Ritter",
+            &s1,
+            1.4 * MSUN,
+            2.0 * flexmesa_const::RSUN,
+            5.0 * flexmesa_const::RSUN,
+            0.0,
+            64,
+        )
+        .expect_err("explicit mdot requires cached photosphere");
+        assert!(matches!(err_mdot, StarError::InvalidInput(_)));
+
+        flexmesa_star::report_utils::set_phot_info(&mut s1);
+        let cached_s1 =
+            flexmesa_star::report_utils::cached_photosphere_info(&s1)
+                .expect("cached s1");
+        let mdot_before = eval_scheme_explicit_mdot_with_steps(
+            "Ritter",
+            &s1,
+            1.4 * MSUN,
+            0.9 * cached_s1.r_rsun * flexmesa_const::RSUN,
+            5.0 * flexmesa_const::RSUN,
+            0.0,
+            64,
+        )
+        .expect("cached explicit mdot");
+
+        s1.controls.tau_factor = 0.5;
+        s1.tau_base = 1.0e99;
+        s1.l_center = 16.0 * flexmesa_const::L_SUN;
+        let live_s1 = flexmesa_star::report_utils::eval_photosphere_info(&s1);
+        assert_ne!(live_s1.r_rsun.to_bits(), cached_s1.r_rsun.to_bits());
+        let mdot_after = eval_scheme_explicit_mdot_with_steps(
+            "Ritter",
+            &s1,
+            1.4 * MSUN,
+            0.9 * cached_s1.r_rsun * flexmesa_const::RSUN,
+            5.0 * flexmesa_const::RSUN,
+            0.0,
+            64,
+        )
+        .expect("explicit mdot ignores uncached live photosphere change");
+        assert_eq!(mdot_after.to_bits(), mdot_before.to_bits());
+    }
+
+    #[test]
+    fn test_adjust_irradiation_requires_and_reads_cached_accretor_photosphere()
+    {
+        let mut s1 = load_zams_model(
+            StarControls {
+                initial_mass: 1.0,
+                zbase: 0.02,
+                ..StarControls::default()
+            },
+            StarJobControls::default(),
+        )
+        .expect("1 Msun donor");
+        flexmesa_star::report_utils::set_phot_info(&mut s1);
+        let s2 = s1.clone();
+        let bctrl = BinaryInlistControls {
+            evolve_both_stars: true,
+            m1_msun: 1.0,
+            m2_msun: 1.0,
+            initial_period_in_days: 5.0,
+            terminate_if_initial_overflow: false,
+            use_accretor_luminosity_for_irrad: true,
+            col_depth_for_eps_extra: 1.0,
+            max_f_irr: 1.0e20,
+            ..BinaryInlistControls::default()
+        };
+        let mut sys = BinarySystem::new_two_stars(s1, s2, 5.0, 0.0);
+        sys.controls = bctrl;
+        if let BinaryCompanion::Star(ref mut st2) = sys.companion {
+            st2.photosphere = None;
+        }
+        assert!(matches!(
+            sys.adjust_irradiation(),
+            Err(StarError::InvalidInput(_))
+        ));
+
+        let s2_mut = match &mut sys.companion {
+            BinaryCompanion::Star(st) => &mut **st,
+            BinaryCompanion::PointMass { .. } => unreachable!(),
+        };
+        flexmesa_star::report_utils::set_phot_info(s2_mut);
+        let cached_s2 =
+            flexmesa_star::report_utils::cached_photosphere_info(s2_mut)
+                .expect("cached s2");
+        s2_mut.controls.tau_factor = 0.5;
+        s2_mut.tau_base = 1.0e99;
+        s2_mut.l_center = 16.0 * flexmesa_const::L_SUN;
+        let live_s2 =
+            flexmesa_star::report_utils::eval_photosphere_info(s2_mut);
+        assert_ne!(live_s2.l_lsun.to_bits(), cached_s2.l_lsun.to_bits());
+
+        sys.adjust_irradiation().expect("adjust_irradiation");
+        let expected_firr = (cached_s2.l_lsun * flexmesa_const::LSUN)
+            / (4.0 * PI * flexmesa_math::pow2(sys.separation));
+        assert_eq!(
+            sys.donor.controls.irradiation_flux.to_bits(),
+            expected_firr.to_bits()
+        );
     }
 }

@@ -420,16 +420,6 @@
       "draft": true
     },
     {
-      "number": 1030,
-      "title": "star: add set_scale_height and match upstream conv_time_scale ordering (#1002, #1003, #1004)",
-      "draft": true
-    },
-    {
-      "number": 1031,
-      "title": "star: match upstream mul-div order in center_omega_div_omega_crit (#881)",
-      "draft": true
-    },
-    {
       "number": 1035,
       "title": "star: latch history and profile flags across Redo/Retry tries (#1007, #1008)",
       "draft": true

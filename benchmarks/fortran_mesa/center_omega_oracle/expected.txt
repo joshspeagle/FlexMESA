@@ -1,0 +1,7 @@
+# MESA r26.4.1 (commit c8c2026) center_omega_div_omega_crit evaluation-order oracle expected output
+# Compiler: GNU Fortran (GCC) 15.2.0
+# SDK: MESASDK x86_64-linux-26.6.1
+# Flags: -march=x86-64 -mtune=generic -mfpmath=sse -O2 -ffp-contract=off -fprotect-parens -fno-sign-zero -fno-range-check -std=f2008
+# Libraries: libmath.a, libutils.a, libconst.a, libforum.a, libcrmath, libcrlibm
+# Command: make -C benchmarks/fortran_mesa/center_omega_oracle MESA_DIR=/path/to/mesa MESASDK_ROOT=/path/to/mesasdk run clean
+center_omega_div_omega_crit=3FEB6DB6DB6DB6DD  8.5714285714285732E-001

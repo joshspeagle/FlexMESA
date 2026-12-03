@@ -196,17 +196,13 @@ pub fn parse_quoted_include_arg(rest: &str) -> Option<&str> {
     None
 }
 
-/// Evaluates the central `dq`-weighted average of a zone closure `f(k)` over
-/// `0..n` within `center_avg_value_dq` (`center_value` in
-/// `star/private/star_utils.f90:1210-1229`).
-///
-/// # Errors
-/// Returns [`StarError::InvalidInput`] if `n != model.nz` or
-/// `model.dq.len() != model.nz`.
-pub fn center_value_by(
+/// Shared inner helper accumulating `dq`-weighted zone values over
+/// `center_avg_value_dq` (`star/private/star_utils.f90:1210-1229`,
+/// `star/private/report.f90:578-590`).
+fn center_dq_weighted_avg(
     model: &StarModel,
     n: usize,
-    mut f: impl FnMut(usize) -> f64,
+    mut dx_for_zone: impl FnMut(usize, f64) -> f64,
 ) -> Result<f64, StarError> {
     if n != model.nz {
         return Err(StarError::InvalidInput(format!(
@@ -226,7 +222,7 @@ pub fn center_value_by(
     let mut sum_dq = 0.0_f64;
     for k in (0..model.nz).rev() {
         let dq = model.dq[k];
-        let dx = f(k) * dq;
+        let dx = dx_for_zone(k, dq);
         if sum_dq + dq >= target {
             sum_x += dx * (target - sum_dq) / dq;
             sum_dq = target;
@@ -236,6 +232,41 @@ pub fn center_value_by(
         sum_dq += dq;
     }
     Ok(sum_x / sum_dq)
+}
+
+/// Evaluates the central `dq`-weighted average of a zone closure `f(k)` over
+/// `0..n` within `center_avg_value_dq` (`center_value` in
+/// `star/private/star_utils.f90:1210-1229`).
+///
+/// # Errors
+/// Returns [`StarError::InvalidInput`] if `n != model.nz` or
+/// `model.dq.len() != model.nz`.
+pub fn center_value_by(
+    model: &StarModel,
+    n: usize,
+    mut f: impl FnMut(usize) -> f64,
+) -> Result<f64, StarError> {
+    center_dq_weighted_avg(model, n, |k, dq| f(k) * dq)
+}
+
+/// Evaluates `center_omega_div_omega_crit` matching
+/// `star/private/report.f90:573-592` (`report.f90:192-199` for
+/// `rotation_flag` gating, `dx = dq * s% omega(k) / omega_crit(s, k)`
+/// left-to-right before `(sum_x / sum_dq).min(1.0)`, where IEEE-754
+/// `NaN.min(1.0) == 1.0` matches `gfortran` `min(1d0, 0/0)`).
+///
+/// # Errors
+/// Returns [`StarError::InvalidInput`] if `model.dq.len() != model.nz`.
+pub fn eval_center_omega_div_omega_crit(
+    model: &StarModel,
+) -> Result<f64, StarError> {
+    if !model.controls.rotation_flag {
+        return Ok(0.0);
+    }
+    let avg = center_dq_weighted_avg(model, model.nz, |k, dq| {
+        dq * model.omega[k] / eval_upstream_omega_crit(model, k)
+    })?;
+    Ok(avg.min(1.0))
 }
 
 /// Evaluates the central `dq`-weighted average of a zone array `p` over
@@ -382,14 +413,55 @@ pub fn surface_avg_x_by_name(model: &StarModel, iso_name: &str) -> f64 {
     surface_avg_x_slot(model, slot)
 }
 
-/// Face sound speed `s% csound_face(k)` (`star/private/micro.f90:91-101`).
+/// Adiabatic sound speed `eval_csound(s, k, ierr)`
+/// (`star/private/star_utils.f90:368-381`), computed from current
+/// `(gamma1, Peos, rho)` rather than the EOS-stored `model.csound`.
+///
+/// # Errors
+/// Returns [`StarError::InvalidInput`] if `k >= model.nz` or `cs2 < 0.0`
+/// (`ierr = -1` in upstream `eval_csound`; callers such as history output at
+/// `star/private/history.f90:330-334` abandon the row on error).
+#[inline]
+pub fn eval_csound_at(model: &StarModel, k: usize) -> Result<f64, StarError> {
+    if k >= model.nz {
+        return Err(StarError::InvalidInput(format!(
+            "eval_csound_at: zone index {k} out of bounds for nz={}",
+            model.nz
+        )));
+    }
+    let cs2 = model.gamma1[k] * model.peos[k] / model.rho[k];
+    if cs2 < 0.0 {
+        return Err(StarError::InvalidInput(format!(
+            "eval_csound_at: negative cs2={cs2} at zone k={k}"
+        )));
+    }
+    Ok(cs2.sqrt())
+}
+
+/// Face sound speed `s% csound_face(k)` (`star/private/micro.f90:91-101` for
+/// standard evolution; `star/private/rsp_def.f90:850-854` overwrites internal
+/// faces with the `0.5` midpoint average for `RSP`).
+///
+/// Upstream populates `s% csound_face` from `s% csound` before `copy_results`
+/// and leaves `s% csound` unchanged between `copy_results` and history/profile
+/// output, so recomputing from `model.csound` at read time matches
+/// `s% csound_face`.
+///
+/// # Panics
+/// Panics if `k >= model.nz` (`micro.f90:91-101` indexes valid faces
+/// `1..=nz` -> `0..nz`).
 #[must_use]
 #[inline]
 pub fn csound_face_at(model: &StarModel, k: usize) -> f64 {
-    if model.nz == 0 {
-        0.0
-    } else if k == 0 || k >= model.nz {
+    assert!(
+        k < model.nz,
+        "csound_face_at: face index {k} out of bounds for nz={}",
+        model.nz
+    );
+    if k == 0 {
         model.csound[0]
+    } else if model.controls.rsp_flag {
+        0.5 * (model.csound[k] + model.csound[k - 1])
     } else {
         model.face_value_alfa_beta(&model.csound, k)
     }
@@ -469,10 +541,14 @@ pub fn get_lrad_div_ledd(model: &StarModel, k: usize) -> f64 {
 }
 
 /// Local critical angular velocity `omega_crit(s, k)` in $\mathrm{rad\,s^{-1}}$
-/// (`star/private/star_utils.f90:2752-2774`, `0`-based `k`).
+/// based on `star/private/star_utils.f90:2752-2774` (`0`-based `k`).
+///
+/// Retains pre-existing `k >= nz`, `rmid <= 0.0`, and `.max(0.0).sqrt()`
+/// guards tracked in `#1051`.
 #[must_use]
 pub fn eval_upstream_omega_crit(model: &StarModel, k: usize) -> f64 {
     let nz = model.nz;
+    // `#1051`: pre-existing out-of-bounds guard not in `omega_crit`.
     if k >= nz {
         return 0.0;
     }
@@ -489,11 +565,13 @@ pub fn eval_upstream_omega_crit(model: &StarModel, k: usize) -> f64 {
     } else {
         model.rmid[k]
     };
+    // `#1051`: pre-existing non-upstream zero-radius guard.
     if rmid <= 0.0 {
         return 0.0;
     }
     let lrad_div_ledd = get_lrad_div_ledd(model, k);
     let gamma_factor = 1.0 - lrad_div_ledd.min(0.9999);
+    // `#1051`: pre-existing non-upstream `.max(0.0)` clamp before `sqrt`.
     (gamma_factor * model.cgrav[k] * model.m_grav[k] / (rmid * rmid * rmid))
         .max(0.0)
         .sqrt()
@@ -504,15 +582,19 @@ pub fn eval_upstream_omega_crit(model: &StarModel, k: usize) -> f64 {
 #[must_use]
 pub fn eval_conv_time_scale_zone(model: &StarModel, k_in: usize) -> f64 {
     let nz = model.nz;
+    // Parity: #1053 tracks pre-existing early-return guards below
+    // (`star/private/star_utils.f90:3700-3727` has none of these checks).
     if !model.controls.calculate_brunt_b || nz < 2 || k_in >= nz {
         return 0.0;
     }
     let k = k_in.max(1);
     let brunt_b = model.brunt_b[k];
+    // Parity: #1053 (`star_utils.f90:3723` checks `abs(brunt_B) > 0` after `f`).
     if brunt_b.abs() <= 0.0 {
         return 0.0;
     }
     let denom_dq = model.dq[k - 1] + model.dq[k];
+    // Parity: #1053 (non-upstream `denom_dq <= 0` guard).
     if denom_dq <= 0.0 {
         return 0.0;
     }
@@ -522,12 +604,14 @@ pub fn eval_conv_time_scale_zone(model: &StarModel, k_in: usize) -> f64 {
     let peos_face = alfa * model.peos[k] + beta * model.peos[k - 1];
     let chit_face = alfa * model.chi_t[k] + beta * model.chi_t[k - 1];
     let chirho_face = alfa * model.chi_rho[k] + beta * model.chi_rho[k - 1];
+    // Parity: #1053 (non-upstream `peos_face <= 0 || chirho_face == 0` guard).
     if peos_face <= 0.0 || chirho_face == 0.0 {
         return 0.0;
     }
-    let f = (model.grav[k] * model.grav[k])
-        * (rho_face / peos_face)
-        * (chit_face / chirho_face);
+    // Left-to-right `pow2(s% grav(k))*rho_face/Peos_face*chiT_face/chiRho_face`
+    // (`star/private/star_utils.f90:3717`).
+    let f = model.grav[k] * model.grav[k] * rho_face / peos_face * chit_face
+        / chirho_face;
     let dlnp = model.ln_peos[k - 1] - model.ln_peos[k];
     let dlnt = model.ln_t[k - 1] - model.ln_t[k];
     let grada_face = alfa * model.grada[k] + beta * model.grada[k - 1];
@@ -2784,6 +2868,162 @@ mod tests {
     }
 
     #[test]
+    fn test_center_omega_div_omega_crit_matches_upstream_mul_div_order() {
+        // Compiled MESA `26.4.1` Fortran oracle
+        // (`benchmarks/fortran_mesa/center_omega_oracle/gen_center_omega_oracle.f90`
+        // and `expected.txt`, matching `star/private/report.f90:573-592`):
+        // uses `dp` from `const_def` with hard-coded `wc = 3.0_dp` (it does
+        // not evaluate `omega_crit` or `get_Lrad_div_Ledd`) to verify
+        // `dx = dq(k) * omega(k) / wc` mul-div evaluation order, the
+        // `sum_dq >= target_dq` accumulation loop, and `min(1d0, sum_x/sum_dq)`,
+        // yielding `0x3feb_6db6_db6d_b6dd` (whereas `(omega(k) / wc) * dq(k)`
+        // yields `0x3feb_6db6_db6d_b6dc`, 1 ULP lower). In the Rust test model,
+        // constant `t` makes `get_lrad_div_ledd == 0.0`, `w_div_wc == 0.0`
+        // gives `rmid == 1.0`, and `cgrav * m_grav == 9.0` yields `wc == 3.0`.
+        const FORTRAN_MUL_DIV_BITS: u64 = 0x3feb_6db6_db6d_b6dd;
+
+        let mut model = make_center_test_model(vec![0.5, 0.3, 0.2], 0.35);
+        model.controls.rotation_flag = true;
+        model.r = vec![1.0; 3];
+        model.r_center = 1.0;
+        model.rmid = vec![1.0; 3];
+        model.m_grav = vec![9.0; 3];
+        model.cgrav = vec![1.0; 3];
+        model.t = vec![1.0e5; 3];
+        model.dm_bar = vec![1.0; 3];
+        model.aux.w_div_wc = vec![0.0; 3];
+        model.omega = vec![1.0, 2.0, 3.0];
+
+        let got = eval_center_omega_div_omega_crit(&model)
+            .expect("eval_center_omega_div_omega_crit");
+        assert_eq!(got.to_bits(), FORTRAN_MUL_DIV_BITS);
+
+        // Hand-derivable exact edge cases: zero omega -> +0.0, omega > wc
+        // clamps at 1.0 (`min(1d0, sum_x/sum_dq)`), disabled rotation -> +0.0,
+        // `sum_dq == 0` -> `NaN.min(1.0) == 1.0` (`min(1d0, 0/0)` in gfortran),
+        // and `nz == 0` mirrors `report.f90:192-199, 573-592` (`1.0` when
+        // `rotation_flag`, `0.0` when disabled).
+        model.omega = vec![0.0; 3];
+        assert_eq!(
+            eval_center_omega_div_omega_crit(&model)
+                .expect("zero omega")
+                .to_bits(),
+            0.0_f64.to_bits()
+        );
+
+        model.omega = vec![1.0e6; 3];
+        assert_eq!(
+            eval_center_omega_div_omega_crit(&model)
+                .expect("clamped")
+                .to_bits(),
+            1.0_f64.to_bits()
+        );
+
+        model.controls.output.center_avg_value_dq = 0.0;
+        assert_eq!(
+            eval_center_omega_div_omega_crit(&model)
+                .expect("sum_dq == 0")
+                .to_bits(),
+            1.0_f64.to_bits()
+        );
+        model.controls.output.center_avg_value_dq = 0.35;
+
+        let mut empty_model = make_center_test_model(Vec::new(), 0.35);
+        empty_model.controls.rotation_flag = true;
+        assert_eq!(
+            eval_center_omega_div_omega_crit(&empty_model)
+                .expect("nz == 0 rotating")
+                .to_bits(),
+            1.0_f64.to_bits()
+        );
+        empty_model.controls.rotation_flag = false;
+        assert_eq!(
+            eval_center_omega_div_omega_crit(&empty_model)
+                .expect("nz == 0 non-rotating")
+                .to_bits(),
+            0.0_f64.to_bits()
+        );
+
+        model.controls.rotation_flag = false;
+        assert_eq!(
+            eval_center_omega_div_omega_crit(&model)
+                .expect("rotation off")
+                .to_bits(),
+            0.0_f64.to_bits()
+        );
+
+        // `dq` length mismatch propagates `InvalidInput`.
+        model.controls.rotation_flag = true;
+        model.dq.pop();
+        assert!(matches!(
+            eval_center_omega_div_omega_crit(&model),
+            Err(StarError::InvalidInput(_))
+        ));
+    }
+
+    #[test]
+    fn test_eval_conv_time_scale_zone_matches_left_to_right_upstream_order() {
+        // 1. Hand-derivable exact binary case (`star/private/star_utils.f90:3700-3727`):
+        //    g = 2.0, rho = 0.5, Peos = 1.0, chiT = 1.0, chiRho = 0.5,
+        //    brunt_B = 0.25, grada = 0.25, dlnT = 0 -> f = 4.0, brunt_N2 = 2.0,
+        //    tau_conv = 1 / sqrt(2).
+        let mut model = make_center_test_model(vec![0.5, 0.5], 1.0e-8);
+        model.controls.calculate_brunt_b = true;
+        model.grav = vec![2.0, 2.0];
+        model.rho = vec![0.5, 0.5];
+        model.peos = vec![1.0, 1.0];
+        model.chi_t = vec![1.0, 1.0];
+        model.chi_rho = vec![0.5, 0.5];
+        model.brunt_b = vec![0.25, 0.25];
+        model.grada = vec![0.25, 0.25];
+        model.ln_peos = vec![0.0, 0.0];
+        model.ln_t = vec![0.0, 0.0];
+        assert_eq!(
+            eval_conv_time_scale_zone(&model, 1).to_bits(),
+            (1.0_f64 / 2.0_f64.sqrt()).to_bits()
+        );
+
+        // 2. Compiled MESA `26.4.1` Fortran oracle
+        //    (`benchmarks/fortran_mesa/conv_time_scale_oracle/gen_conv_time_scale_oracle.f90`,
+        //    `star/private/star_utils.f90:3717`):
+        //    `f = pow2(grav)*rho_face/Peos_face*chiT_face/chiRho_face`
+        //    evaluated left-to-right at (g=3, rho=0.3, P=1.7, chiT=2.9, chiRho=2.3,
+        //    brunt_B=0.25, grada=0.25, dlnT=0) yields
+        //    `tau = 0x3FEF_FAC4_6506_2AF5` (`9.9936122638004454E-01`), whereas
+        //    pairwise grouping `(g*g)*(rho/P)*(chiT/chiRho)` differs by 1 ULP.
+        model.grav = vec![3.0, 3.0];
+        model.rho = vec![0.3, 0.3];
+        model.peos = vec![1.7, 1.7];
+        model.chi_t = vec![2.9, 2.9];
+        model.chi_rho = vec![2.3, 2.3];
+
+        let got_tau = eval_conv_time_scale_zone(&model, 1);
+        assert_eq!(got_tau.to_bits(), 0x3FEF_FAC4_6506_2AF5_u64);
+
+        let f_grouped = (3.0_f64 * 3.0) * (0.3 / 1.7) * (2.9 / 2.3);
+        let grouped_tau = 1.0_f64 / (f_grouped * 0.5).abs().sqrt();
+        assert_ne!(got_tau.to_bits(), grouped_tau.to_bits());
+
+        // `k_in = 0` clamps to face 1 (`k = max(2, k_in)` in 1-based Fortran).
+        assert_eq!(
+            eval_conv_time_scale_zone(&model, 0).to_bits(),
+            got_tau.to_bits()
+        );
+
+        // `brunt_B = 0` yields `0.0`, and `calculate_Brunt_B = false` yields
+        // sentinel `(min = 0.0, max = 1e99)`.
+        model.brunt_b[1] = 0.0;
+        assert_eq!(
+            eval_conv_time_scale_zone(&model, 1).to_bits(),
+            0.0_f64.to_bits()
+        );
+        model.controls.calculate_brunt_b = false;
+        let (min_tc, max_tc) = eval_conv_time_scales(&model);
+        assert_eq!(min_tc.to_bits(), 0.0_f64.to_bits());
+        assert_eq!(max_tc.to_bits(), 1.0e99_f64.to_bits());
+    }
+
+    #[test]
     fn test_do_report_entropy_matches_mesa_report_and_preserves_cgs_solver_path(
     ) {
         let mut model = crate::zams::load_zams_model(
@@ -2939,5 +3179,59 @@ mod tests {
         eval_henyey_equations_into(&mut m1, false, &mut sys)
             .expect("iter 0 equ nonzero mdot");
         assert!(m1.entropy[k1] > 1.0e6);
+    }
+
+    #[test]
+    fn test_eval_csound_at_and_rsp_csound_face_match_upstream_expressions() {
+        // Transcription check of upstream `eval_csound`
+        // (`star/private/star_utils.f90:368-381`, `sqrt(gamma1*Peos/rho)`
+        // with `ierr = -1` on `cs2 < 0` and no `rho <= 0` guard) and `RSP`
+        // internal face midpoint `0.5 * (cs(k) + cs(k-1))`
+        // (`star/private/rsp_def.f90:850-854`) on synthetic inputs; hosted E2E
+        // runs verify MESA 26.4.1 trajectories.
+        let mut model = make_center_test_model(vec![0.1, 0.3, 0.6], 0.5);
+        model.controls.rsp_flag = true;
+        model.gamma1[0] = 1.45;
+        model.peos[0] = 2_150.0;
+        model.rho[0] = 3.5e-8;
+        // Distinct stale `csound[0]` proves `eval_csound_at` reads `(gamma1, Peos, rho)`.
+        model.csound = vec![1.0e5, 1.37e6, 1.21e6];
+
+        let expected_cs_eval =
+            (model.gamma1[0] * model.peos[0] / model.rho[0]).sqrt();
+        let expected_cs_face2 = 0.5 * (model.csound[2] + model.csound[1]);
+        assert_eq!(
+            eval_csound_at(&model, 0).expect("eval_csound_at").to_bits(),
+            expected_cs_eval.to_bits()
+        );
+        assert_eq!(csound_face_at(&model, 0).to_bits(), 1.0e5_f64.to_bits());
+        assert_eq!(
+            csound_face_at(&model, 2).to_bits(),
+            expected_cs_face2.to_bits()
+        );
+
+        model.controls.rsp_flag = false;
+        let expected_alfa_beta = model.face_value_alfa_beta(&model.csound, 2);
+        assert_eq!(
+            csound_face_at(&model, 2).to_bits(),
+            expected_alfa_beta.to_bits()
+        );
+        assert_ne!(expected_cs_face2.to_bits(), expected_alfa_beta.to_bits());
+
+        // `cs2 < 0` returns `Err` (`ierr = -1`); `NaN` (`0/0`) passes through `sqrt`.
+        model.peos[0] = -1.0;
+        assert!(matches!(
+            eval_csound_at(&model, 0),
+            Err(StarError::InvalidInput(_))
+        ));
+        model.peos[0] = 0.0;
+        model.rho[0] = 0.0;
+        assert!(eval_csound_at(&model, 0)
+            .expect("NaN passes through")
+            .is_nan());
+        assert!(matches!(
+            eval_csound_at(&model, 3),
+            Err(StarError::InvalidInput(_))
+        ));
     }
 }

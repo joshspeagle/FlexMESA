@@ -117,9 +117,9 @@ fn eval_mdot_edd_eta(
         } else {
             m_accretor
         };
-        let m_ratio = m_accretor.min(6.0_f64.sqrt() * eq_mass)
-            / (3.0 * eq_mass.max(1.0e-99));
-        (1.0 - (1.0 - pow2(m_ratio)).max(0.0).sqrt()).max(1.0e-12)
+        let m_ratio =
+            m_accretor.min(6.0_f64.sqrt() * eq_mass) / (3.0 * eq_mass);
+        1.0 - (1.0 - pow2(m_ratio)).sqrt()
     }
 }
 
@@ -139,9 +139,7 @@ fn eval_mdot_edd_core(
         // `binary/private/binary_mdot.f90:468-474`: match upstream
         // left-to-right denominator `clight * 0.2d0 * (1d0 + surface_h1) * eta`.
         let denom = match opacity_src {
-            EddOpacitySource::Kappa(kappa_surf) => {
-                CLIGHT * kappa_surf.max(1.0e-12) * eta
-            }
+            EddOpacitySource::Kappa(kappa_surf) => CLIGHT * kappa_surf * eta,
             EddOpacitySource::ElectronScatteringH1(surface_h1) => {
                 CLIGHT * 0.2 * (1.0 + surface_h1) * eta
             }
@@ -206,7 +204,7 @@ pub fn eval_point_mass_edd_and_retention(
     let opacity_src = if use_es_opacity_for_mdot_edd {
         EddOpacitySource::ElectronScatteringH1(donor_surf_h1)
     } else {
-        EddOpacitySource::Kappa(donor_surf_opacity.max(1.0e-6))
+        EddOpacitySource::Kappa(donor_surf_opacity)
     };
     let (mdot_edd, mdot_edd_eta) = eval_mdot_edd_core(
         m_accretor,
@@ -361,9 +359,9 @@ pub fn eval_accreted_material_j(
 mod tests {
     use super::*;
 
-    /// Verifies bitwise parity with standalone MESA 26.4.1 `gfortran -O2 -ffp-contract=off`
-    /// evaluating `eval_mdot_edd` and `adjust_mdots`
-    /// (`binary/private/binary_mdot.f90:460-474, 581-592`):
+    /// Verifies bitwise parity with `benchmarks/fortran_mesa/binary_edd_oracle/gen_binary_edd_oracle.f90`
+    /// (`gfortran -O2 -ffp-contract=off -std=f2008` linked against MESA `26.4.1`
+    /// `const_def`/`math_lib`, `binary/private/binary_mdot.f90:460-474, 581-592`):
     /// left-to-right `clight * 0.2d0 * (1d0 + surface_h1) * mdot_edd_eta`
     /// rather than `clight * (0.2 * (1 + surface_h1)) * eta` (which drifts
     /// by 1-3 ULP at `x = 0.69999960709523112`).
@@ -388,7 +386,7 @@ mod tests {
             0.0,
             0.0,
         );
-        // Standalone `gfortran -O2 -ffp-contract=off -std=f2008` bits:
+        // Bits from `benchmarks/fortran_mesa/binary_edd_oracle/gen_binary_edd_oracle.f90`:
         assert_eq!(ret.mdot_edd_eta.to_bits(), 0x3FDB_0CB1_74DF_99C6);
         assert_eq!(ret.mdot_edd.to_bits(), 0x43CB_4F3F_699E_BA4D);
         assert_eq!(ret.accretion_luminosity.to_bits(), 0x4811_92E8_20C7_8858);

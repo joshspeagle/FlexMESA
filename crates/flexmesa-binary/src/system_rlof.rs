@@ -738,7 +738,7 @@ pub(crate) fn prepare_coupled_mdots_for_trial(
             mtransfer_rate,
             w_tr_d,
             donor_net_mdot,
-        );
+        )?;
     } else if let Some(acc) = accretor_star {
         // `binary/private/binary_mdot.f90:513-514`: unclamped `1 - alpha -
         // beta - delta`.
@@ -969,22 +969,22 @@ pub(crate) fn apply_point_mass_retention(
     mtransfer_rate: f64,
     w_tr_d: f64,
     donor_net_mdot: f64,
-) {
+) -> Result<(), StarError> {
     // `binary/private/binary_mdot.f90:473` reads `b% s_donor% surface_h1`,
     // computed in `do_report` via `surface_avg_x(s, h1)` over
     // `surface_avg_abundance_dq` (`star/private/evolve.f90:409, 1774`,
-    // `star/private/report.f90:260`); fall back to `xh_mass` for netless mocks.
-    let x_surf = if donor.nz > 0 && donor.species > 0 {
-        surface_avg_x_by_name(donor, "h1")
-    } else {
-        donor
-            .xh_mass
-            .first()
-            .copied()
-            .unwrap_or(0.0)
-            .clamp(0.0, 1.0)
+    // `star/private/report.f90:260`), and `:470` reads `s_donor% opacity(1)`.
+    if donor.nz == 0 || donor.species == 0 {
+        return Err(StarError::InvalidInput(String::from(
+            "apply_point_mass_retention requires donor nz > 0 and species > 0 for surface_h1 (binary/private/binary_mdot.f90:473)",
+        )));
+    }
+    let x_surf = surface_avg_x_by_name(donor, "h1");
+    let Some(&kap_surf) = donor.opacity.first() else {
+        return Err(StarError::InvalidInput(String::from(
+            "apply_point_mass_retention requires non-empty donor opacity(1) (binary/private/binary_mdot.f90:470)",
+        )));
     };
-    let kap_surf = donor.opacity.first().copied().unwrap_or(0.34);
     let pm = eval_point_mass_edd_and_retention(
         m_pm,
         m_bh_eq,
@@ -1012,6 +1012,7 @@ pub(crate) fn apply_point_mass_retention(
         pm.mdot_system_transfer_accretor,
     ];
     out.mdot_system_cct = pm.mdot_system_cct;
+    Ok(())
 }
 
 /// Refreshes derived thermodynamic, radiative, and convective variables when
@@ -1363,7 +1364,8 @@ mod tests {
             0.0,
             w_tr_base,
             donor.mstar_dot,
-        );
+        )
+        .expect("apply_point_mass_retention sub-Eddington");
         assert!(acct.mdot_edd > 0.0);
         let sub_expected_ret = -w_tr_base * (1.0 - acct.mdot_edd_eta);
         assert!(
@@ -1382,7 +1384,8 @@ mod tests {
             0.0,
             w_tr_super,
             donor.mstar_dot,
-        );
+        )
+        .expect("apply_point_mass_retention super-Eddington");
         let edd_cap = acct.mdot_edd * (1.0 - acct.mdot_edd_eta);
         assert!(
             (acct.retained_accretion_rate - edd_cap).abs() / edd_cap < 1.0e-12
@@ -1446,7 +1449,8 @@ mod tests {
             0.0,
             -1.0e-3 * (MSUN / SECYER),
             donor.mstar_dot,
-        );
+        )
+        .expect("apply_point_mass_retention surface_avg_x");
 
         // Analytical oracle from `binary_mdot.f90:460-474, 581-592` with
         // `surface_avg_x` (`report.f90:260`, `star_utils.f90:3611-3629`).
@@ -1462,6 +1466,38 @@ mod tests {
             expected_ret.to_bits()
         );
         assert_ne!(acct.mdot_edd.to_bits(), zone0_edd.to_bits());
+
+        // Missing net or empty opacity must fail loudly rather than falling
+        // back silently (`binary/private/binary_mdot.f90:470, 473`).
+        let mut netless = donor.clone();
+        netless.species = 0;
+        let err_species = apply_point_mass_retention(
+            &mut acct,
+            &netless,
+            &bctrl,
+            m_pm,
+            m_pm,
+            0.0,
+            -1.0e-3 * (MSUN / SECYER),
+            donor.mstar_dot,
+        )
+        .expect_err("netless donor must return InvalidInput");
+        assert!(matches!(err_species, StarError::InvalidInput(_)));
+
+        let mut no_kap = donor.clone();
+        no_kap.opacity.clear();
+        let err_kap = apply_point_mass_retention(
+            &mut acct,
+            &no_kap,
+            &bctrl,
+            m_pm,
+            m_pm,
+            0.0,
+            -1.0e-3 * (MSUN / SECYER),
+            donor.mstar_dot,
+        )
+        .expect_err("empty opacity must return InvalidInput");
+        assert!(matches!(err_kap, StarError::InvalidInput(_)));
     }
 
     /// The adapter hands the star upstream's `w` unclamped: the binary hook's

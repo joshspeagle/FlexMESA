@@ -417,6 +417,10 @@ pub struct PrimaryStateBuffer {
     pub(crate) solver_first_try_of_step: bool,
     pub(crate) adjust_j_q: f64,
     pub(crate) tau_base: f64,
+    // Upstream `set_current_to_old` (`star/private/evolve_support.f90:147-240`)
+    // restores `Teff` (`:167`), `L_phot` (`:174`), and `L_surf` (`:175`) across
+    // retries, not `s% photosphere_*`; retry rollbacks leave `photosphere` at
+    // the last `set_phot_info` snapshot until `set_start_of_step_info` runs.
     pub(crate) teff: f64,
 
     pub(crate) lnd: Vec<f64>,

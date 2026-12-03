@@ -1020,6 +1020,7 @@ pub(crate) fn apply_point_mass_retention(
 /// (`set_vars_if_needed` at `star/private/evolve.f90:1891`).
 pub(crate) fn sync_vars_for_new_step_star(
     star: &mut StarModel,
+    set_phot: bool,
 ) -> Result<(), StarError> {
     if !star.aux.need_to_setvars {
         return Ok(());
@@ -1034,14 +1035,19 @@ pub(crate) fn sync_vars_for_new_step_star(
     // it makes the `set_rotation_info(s, .true.)` (`hydro_vars.f90:539-543`).
     // This one leaves the rotation information alone, since with a tidal
     // deformation hook a second refresh moves `i_rot` and `omega`.
-    let res = flexmesa_star::hydro_vars::set_hydro_vars_keep_rotation_info(star);
+    let res =
+        flexmesa_star::hydro_vars::set_hydro_vars_keep_rotation_info(star);
     star.aux.mixing.have_new_generation = prev_have_new_gen;
     res?;
-    // `call set_phot_info(s)` after that `set_vars_if_needed`
-    // (`star/private/evolve.f90:1893`): the snapshot taken next holds the
-    // `Teff` of the remeshed model, as `Teff_old` does
-    // (`star/private/evolve_support.f90:94`).
-    flexmesa_star::report_utils::set_phot_info(star);
+    if set_phot {
+        // `call set_phot_info(s)` after `set_vars_if_needed`
+        // (`star/private/evolve.f90:1893`): post-remesh `post_mesh_snap` holds
+        // the remeshed `Teff`, as `Teff_old` does (`evolve_support.f90:94`).
+        // Retries pass `set_phot = false` because `prepare_to_retry`
+        // (`evolve.f90:2176-2209`) leaves `set_phot_info` to
+        // `set_start_of_step_info` (`evolve.f90:1774`, `report.f90:327`).
+        flexmesa_star::report_utils::set_phot_info(star);
+    }
     Ok(())
 }
 
@@ -1320,20 +1326,28 @@ mod tests {
         let orig_rho0 = star.rho[0];
         star.lnd[0] = lnd0 + 0.05;
         star.aux.need_to_setvars = false;
-        sync_vars_for_new_step_star(&mut star).expect("no-op when unflagged");
+        sync_vars_for_new_step_star(&mut star, true)
+            .expect("no-op when unflagged");
         assert!(
             (star.rho[0] - orig_rho0).abs() == 0.0,
             "rho should stay untouched when need_to_setvars=false"
         );
+        assert!(star.photosphere.is_none());
 
         star.aux.need_to_setvars = true;
-        sync_vars_for_new_step_star(&mut star).expect("set_vars when flagged");
+        sync_vars_for_new_step_star(&mut star, false)
+            .expect("set_vars without photosphere on retry path");
         assert!(star.aux.need_to_setvars);
         let exp_rho = flexmesa_math::exp(lnd0 + 0.05);
         assert!(
             (star.rho[0] - exp_rho).abs() / exp_rho < 1.0e-12,
             "rho must track updated lnd after sync_vars_for_new_step_star"
         );
+        assert!(star.photosphere.is_none());
+
+        sync_vars_for_new_step_star(&mut star, true)
+            .expect("set_vars with photosphere on post-remesh path");
+        assert!(star.photosphere.is_some());
     }
 
     #[test]

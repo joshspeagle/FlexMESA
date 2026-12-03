@@ -13,3 +13,5 @@ Generates exact IEEE-754 binary64 hex values for MESA `26.4.1`:
 ```bash
 MESA_DIR=/path/to/mesa-26.04.1 MESASDK_ROOT=/path/to/mesasdk make -C benchmarks/fortran_mesa/drag_oracle run clean
 ```
+
+Expected output is recorded in `expected.txt`.

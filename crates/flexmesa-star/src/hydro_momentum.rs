@@ -996,6 +996,8 @@ mod tests {
         let dv1 = dvdt_drag_value(&model, 1);
         assert_eq!(dv1.to_bits(), 0xc10f_908e_746a_56b1);
         let non_hse = expected_non_hse_term(&model, 1);
+        // Algebraic identity check combining plain-division acceleration with `dv1`
+        // (not an independent Fortran oracle value).
         let accel_only = -(2.0 * model.v[1] / dt);
         assert_eq!(non_hse.val, accel_only + dv1);
 

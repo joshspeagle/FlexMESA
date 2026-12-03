@@ -238,11 +238,14 @@ pub(crate) fn init_rsp_model_from_bundle(
     Ok(InitRspOutcome::NotHandled)
 }
 
-fn set_rsp_xyz_from_surface(model: &mut StarModel) {
+fn set_rsp_xyz_from_surface(model: &mut StarModel) -> Result<(), StarError> {
     // `star/private/rsp.f90:259`: `call get_XYZ(s, s% xa(:,1), s% RSP_X, Y, s% RSP_Z)`
     // (`star/private/star_utils.f90:2029-2043`).
     if model.nz == 0 || model.species == 0 {
-        return;
+        return Err(StarError::InvalidInput(format!(
+            "set_rsp_xyz_from_surface: expected nz > 0 and species > 0 (got nz={}, species={})",
+            model.nz, model.species
+        )));
     }
     let catalog = flexmesa_chem::NuclideCatalog::builtin_ref();
     let xa0 = model.cell_xa(0);
@@ -260,6 +263,7 @@ fn set_rsp_xyz_from_surface(model: &mut StarModel) {
     let y = y.clamp(0.0, 1.0);
     model.controls.rsp_x = x;
     model.controls.rsp_z = (1.0 - (x + y)).clamp(0.0, 1.0);
+    Ok(())
 }
 
 /// Completes `rsp_setup_part1`, `begin_calculation`, and `rsp_setup_part2`
@@ -278,7 +282,7 @@ pub fn rsp_setup_model(
     }
 
     if !build_flag {
-        set_rsp_xyz_from_surface(model);
+        set_rsp_xyz_from_surface(model)?;
     }
     let dc = RspDerivedConsts::from_config(&model.controls.rsp, nz);
     let chem = RspChemCache::from_controls(
@@ -913,7 +917,7 @@ mod tests {
             1,
             net.chem_id.clone(),
             StarJobControls::default(),
-            ctrl,
+            ctrl.clone(),
         );
         let xa = compute_standard_metals_xa(
             &net.chem_id,
@@ -926,11 +930,9 @@ mod tests {
         .expect("xa");
         model.xa.copy_from_slice(&xa);
 
-        set_rsp_xyz_from_surface(&mut model);
-
-        // `rsp.f90:259` calls `get_XYZ` (`star/private/star_utils.f90:2029-2043`),
-        // which sums H and He isotopes and sets `Z = clamp(1 - (X + Y), 0, 1)`,
-        // shifting `rsp_z` away from nominal `0.007` when `.mod` weights round.
+        // Transcription check of `rsp.f90:259` calling `get_XYZ`
+        // (`star/private/star_utils.f90:2029-2043`), summing H and He isotopes
+        // and computing `Z = clamp(1 - (X + Y), 0, 1)`.
         let catalog = NuclideCatalog::builtin_ref();
         let idx = |name: &str| {
             net.chem_id
@@ -943,8 +945,20 @@ mod tests {
         let expected_x = xa[idx("h1")].clamp(0.0, 1.0);
         let expected_y = (xa[idx("he3")] + xa[idx("he4")]).clamp(0.0, 1.0);
         let expected_z = (1.0 - (expected_x + expected_y)).clamp(0.0, 1.0);
+        set_rsp_xyz_from_surface(&mut model).expect("set_rsp_xyz");
         assert_eq!(model.controls.rsp_x.to_bits(), expected_x.to_bits());
         assert_eq!(model.controls.rsp_z.to_bits(), expected_z.to_bits());
         assert_ne!(model.controls.rsp_z.to_bits(), 0.007_f64.to_bits());
+
+        let mut empty = StarModel::new(
+            0,
+            net.chem_id.clone(),
+            StarJobControls::default(),
+            ctrl,
+        );
+        assert!(matches!(
+            set_rsp_xyz_from_surface(&mut empty),
+            Err(crate::StarError::InvalidInput(_))
+        ));
     }
 }

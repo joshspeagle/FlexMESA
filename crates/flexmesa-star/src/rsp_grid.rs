@@ -570,8 +570,6 @@ pub fn copy_from_xh_to_rsp(model: &mut StarModel, dc: &RspDerivedConsts) {
         model.r[k] = flexmesa_math::exp(model.ln_r[k]);
         model.t[k] = flexmesa_math::exp(model.ln_t[k]);
         model.rho[k] = flexmesa_math::exp(model.lnd[k]);
-        let w = model.aux.rsp.et_rsp[k].sqrt();
-        model.aux.rsp.et_rsp[k] = w * w;
     }
     for k in 0..nzn {
         let r_in = if k + 1 == nzn {
@@ -689,13 +687,16 @@ mod tests {
         model.lnd = vec![(-18.0_f64), (-17.0_f64)];
         model.dm = vec![1.0e28, 2.0e28];
         model.aux.rsp.erad_rsp = vec![1.0e12, 2.0e12];
-        model.aux.rsp.et_rsp = vec![0.0, 1.0e8];
+        // Transcription check (`star/private/rsp_def.f90:594-619`): `et_rsp`
+        // stays bit-identical as loaded without `sqrt(et)^2` round-trip.
+        model.aux.rsp.et_rsp = vec![0.0, 2.0];
         model.rmid = vec![0.0, 0.0];
         model.prad = vec![0.0, 0.0];
 
         let dc = RspDerivedConsts::from_config(&model.controls.rsp, 2);
         copy_from_xh_to_rsp(&mut model, &dc);
 
+        assert_eq!(model.aux.rsp.et_rsp[1].to_bits(), 2.0_f64.to_bits());
         assert_eq!(
             model.rmid[0].to_bits(),
             (0.5 * (model.r[0] + model.r[1])).to_bits()

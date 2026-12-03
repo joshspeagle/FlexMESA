@@ -738,15 +738,16 @@ fn test_825_rsp_phase_uses_time_sec_without_positive_period_guard() {
 #[test]
 fn test_v_div_csound_surf_uses_eval_csound_and_max_uses_rsp_midpoint_face() {
     let mut model = zams_model();
-    // Active `RSP` runs set `v_flag = true` and `u_flag = false`
-    // (`rsp_build.rs:94`, `rsp_driver.rs:186,226`).
+    // Transcription check on synthetic inputs (MESA 26.4.1 evidence comes from
+    // hosted E2E trace comparisons): active `RSP` runs set `v_flag = true` and
+    // `u_flag = false` (`rsp_build.rs:94`, `rsp_driver.rs:186,226`).
     model.controls.rsp_flag = true;
     model.controls.v_flag = true;
     model.controls.u_flag = false;
     model.v[0] = 3.0e5;
     // Set distinct post-`calc_Prad` `peos[0]` vs EOS-stored `csound[0]` so
     // `v_div_csound_surf` (`history.f90:330, 1961, 3364`, calling `eval_csound`
-    // at `star_utils.f90:370-384`: `sqrt(gamma1 * Peos / rho)`) uses
+    // at `star_utils.f90:368-381`: `sqrt(gamma1 * Peos / rho)`) uses
     // `eval_csound` rather than stale `csound[0]`.
     model.gamma1[0] = 1.45;
     model.peos[0] = 2_150.0;
@@ -789,4 +790,13 @@ fn test_v_div_csound_surf_uses_eval_csound_and_max_uses_rsp_midpoint_face() {
         as_float(&eval_one_col(&model, "u_div_csound_surf")).to_bits(),
         (model.aux.u_face_ad[0].val / model.csound[0]).to_bits()
     );
+
+    // Negative `cs2` triggers `eval_csound` `ierr = -1` and abandons the row.
+    model.peos[0] = -1.0;
+    let err = evaluate_star_history_row(
+        &model,
+        &[HistoryColumnSpec::Scalar("v_div_csound_surf")],
+    )
+    .expect_err("cs2 < 0 abandons row");
+    assert!(err.to_string().contains("cs2"), "{err}");
 }

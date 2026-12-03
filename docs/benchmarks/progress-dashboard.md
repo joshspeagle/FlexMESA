@@ -9,7 +9,7 @@ Generated mechanically by `flexmesa dashboard render` from [`port_manifest.toml`
 | :--- | ---: | :--- |
 | `star` + `star_data` + `binary` + `astero` ported (unverified) | 45,127 / 144,952 (31.1%; `star`+`binary`+`astero`: 32.2%) | [`port_manifest.toml`](https://github.com/joshspeagle/FlexMESA/blob/main/benchmarks/dashboard/port_manifest.toml) |
 | Upstream lines verified (all 26 modules) | 5,640 / 497,703 (1.1%) | [`port_manifest.toml`](https://github.com/joshspeagle/FlexMESA/blob/main/benchmarks/dashboard/port_manifest.toml) |
-| End-to-end MESA `26.4.1` cases passing (`90`/`8`/`8`) | 96 / 106 (10 declared gaps, 0 no reference yet, 0 undeclared failures) | [`case_table.md`](https://github.com/joshspeagle/FlexMESA/blob/main/notes/audit/case_table.md) |
+| End-to-end MESA `26.4.1` cases passing (`90`/`8`/`8`) | 105 / 106 (1 declared gaps, 0 no reference yet, 0 undeclared failures) | [`case_table.md`](https://github.com/joshspeagle/FlexMESA/blob/main/notes/audit/case_table.md) |
 | Strict mode bit-identical across machines (`#165`) | gated in CI by scripts/check_strict_determinism.py (x86_64 vs aarch64, 1 vs 4 threads; 474,062 math vectors + uncapped star/1.3M_ms_high_Z + binary/jdot_gr_check run with unsupported controls ignored; a bit-identity check, not a comparison with MESA) | [#165](https://github.com/joshspeagle/FlexMESA/issues/165) |
 | Strict-mode kernels bit-identical to MESA `26.4.1` (`#165`) | math: 403,258/403,258 CRMATH 0 ULP (70,804 libm <= 1 ULP); 305,967/305,967 probed module hex 0 ULP (12 with every probed value at 0 ULP, 16 non-math probed) | [#165](https://github.com/joshspeagle/FlexMESA/issues/165) |
 | Test line coverage (Rust `llvm-cov` / Python `pytest --cov`) | 82.8% (153,146/184,904) / 88.3% (28,364/32,140) | [`coverage_summary.json`](https://github.com/joshspeagle/FlexMESA/blob/main/benchmarks/dashboard/coverage_summary.json) |
@@ -91,13 +91,13 @@ Progress is measured by **upstream MESA `26.4.1` source lines by status**, never
 
 | Suite | `26.4.1` Cases | Stored `26.4.1` Refs | No Ref Yet | Strict-Validated | Diagnostic Runs | Reach Upstream Term | Within Numeric Tol | Acceptance Pass (`pass`) | Declared Gaps | Undeclared Failures |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `star` | 90 | 90 | 0 | 85 | 5 | 83 | 81 | 80 | 10 | 0 |
+| `star` | 90 | 90 | 0 | 90 | 0 | 90 | 89 | 89 | 1 | 0 |
 | `binary` | 8 | 8 | 0 | 8 | 0 | 8 | 8 | 8 | 0 | 0 |
 | `astero` | 8 | 8 | 0 | 8 | 0 | 8 | 8 | 8 | 0 | 0 |
-| **Total** | **106** | **106** | **0** | **101** | **5** | **99** | **97** | **96** | **10** | **0** |
+| **Total** | **106** | **106** | **0** | **106** | **0** | **106** | **105** | **105** | **1** | **0** |
 
-- **Full per-case table**: [`notes/audit/case_table.md`](https://github.com/joshspeagle/FlexMESA/blob/main/notes/audit/case_table.md). `1` case(s) within numeric tolerance (`1.4M_ms_op_mono`) remain governed as declared gaps under [#286](https://github.com/joshspeagle/FlexMESA/issues/286).
-- **Declared gaps by owning package**: [#161](https://github.com/joshspeagle/FlexMESA/issues/161) (3), [#154](https://github.com/joshspeagle/FlexMESA/issues/154) (2), [#286](https://github.com/joshspeagle/FlexMESA/issues/286) (2), [#157](https://github.com/joshspeagle/FlexMESA/issues/157) (1), [#162](https://github.com/joshspeagle/FlexMESA/issues/162) (1), [#231](https://github.com/joshspeagle/FlexMESA/issues/231) (1).
+- **Full per-case table**: [`notes/audit/case_table.md`](https://github.com/joshspeagle/FlexMESA/blob/main/notes/audit/case_table.md).
+- **Declared gaps by owning package**: [#162](https://github.com/joshspeagle/FlexMESA/issues/162) (1).
 - **Trajectory comparison figures ([#173](https://github.com/joshspeagle/FlexMESA/issues/173))**: `0` committed.
 
 ### 4. Controls & Defaults Coverage (`#147`, `#149`)
@@ -441,4 +441,5 @@ Full scalar diff: [`notes/audit/defaults_diff_26_4_1.md`](https://github.com/jos
 | `2026-12-03` | `48c4ebd4` | main merge | 31.1% | 1.1% | 96/106 | 82.8% | 88.3% | 36/69 | 140 |
 | `2026-12-03` | `9cd8aad5` | main merge | 31.1% | 1.1% | 96/106 | 82.8% | 88.3% | 36/69 | 140 |
 | `2026-12-03` | `aef1bb79` | main merge | 31.1% | 1.1% | 96/106 | 82.8% | 88.3% | 36/69 | 140 |
+| `2026-12-03` | `ce8d8751` | main merge | 31.1% | 1.1% | 105/106 | 82.8% | 88.3% | 36/69 | 140 |
 <!-- END GENERATED DASHBOARD -->

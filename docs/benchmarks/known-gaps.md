@@ -9,15 +9,15 @@ Instead of capping steps or loosening checks to force passing runs, unfinished o
 
 | Suite | Target Cases | Stored `26.4.1` Refs | `no_reference_yet` | Strict-Validated | Diagnostic Runs | Reach Upstream Term | Declared Gaps | Acceptance Pass (`pass`) |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `star` | 90 | 90 | 0 | 85 | 5 | 83 | 10 | 80 |
+| `star` | 90 | 90 | 0 | 90 | 0 | 90 | 1 | 89 |
 | `binary` | 8 | 8 | 0 | 8 | 0 | 8 | 0 | 8 |
 | `astero` | 8 | 8 | 0 | 8 | 0 | 8 | 0 | 8 |
-| **Total** | **106** | **106** | **0** | **101** | **5** | **99** | **10** | **96** |
+| **Total** | **106** | **106** | **0** | **106** | **0** | **106** | **1** | **105** |
 
 `Strict-Validated` counts cases whose unmodified inlists pass strict control validation (`#147`). `Diagnostic Runs` counts cases that strict validation rejects and that were rerun with the unsupported controls ignored; their numbers show where the engine stands and can never count as a pass (`DECISIONS #26`). `Reach Upstream Term` counts runs of either kind.
 
 - **Undeclared Failures**: `0`
-- **Within Numeric Tolerance While Governed as Gaps**: `1` cases (`star/1.4M_ms_op_mono` ([#286](https://github.com/joshspeagle/FlexMESA/issues/286))) meet numeric tolerances while remaining declared gaps under active tracking issues.
+- **Within Numeric Tolerance While Governed as Gaps**: `0` cases.
 
 ## Cases Without a Stored `26.4.1` Reference (`no_reference_yet`)
 
@@ -30,27 +30,13 @@ Cases lacking a committed MESA `26.4.1` baseline report `no reference yet` and c
 
 | Tracking Issue | Declared Case Count | Primary Focus |
 | :--- | ---: | :--- |
-| [#161](https://github.com/joshspeagle/FlexMESA/issues/161) | 3 | Restore upstream EOS, opacity, network, and atm control paths |
-| [#154](https://github.com/joshspeagle/FlexMESA/issues/154) | 2 | Align `timestep.rs` and `star` mass-change `do_adjust_mass` |
-| [#286](https://github.com/joshspeagle/FlexMESA/issues/286) | 2 | Open #140 gap issue |
-| [#157](https://github.com/joshspeagle/FlexMESA/issues/157) | 1 | Restore MLT/TDC controls and remove non-upstream fallbacks |
 | [#162](https://github.com/joshspeagle/FlexMESA/issues/162) | 1 | Align `astero` search and chi-squared drivers |
-| [#231](https://github.com/joshspeagle/FlexMESA/issues/231) | 1 | Open #140 gap issue |
 
-## Known-Gaps Registry (10 Cases)
+## Known-Gaps Registry (1 Cases)
 
 | Suite | Case | Issue | Expected Term | Baseline Outcome | Mechanism |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| `star` | `1.4M_ms_op_mono` | [#286](https://github.com/joshspeagle/FlexMESA/issues/286) | `max_model_number` | `max_model_number` (10 steps; diagnostic (4 controls ignored)) | OP monochromatic opacities are not ported (#286): the inlist's op_mono controls (use_op_mono_alt_get_kap, op_mono_method, high_logt_op_mono_full_on/off) are unsupported, so the run is diagnostic and uses the default opacities instead of OP mono; it reaches max_model_number in MESA's 10 steps. Reference: MESA 26.4.1 run with the OP mono data supplied (mesa-histories-v3). |
-| `star` | `20M_z2m2_high_rotation` | [#157](https://github.com/joshspeagle/FlexMESA/issues/157) | `xa_central_lower_limit` | `step_overrun` (4206 steps; strict) | Diagnostic run (1 unsupported control ignored) ends on the 3000 s campaign budget after 1342 history rows (83 retries; runner dependent); MESA takes [2744] steps; final values out of tolerance: log_L, log_Teff, log_R, log_center_T, log_center_Rho; track columns out of tolerance: rel_num_zones, log_Teff, log_L, log_R, log_center_T, log_center_Rho (first at step 91) (Train 15 campaign; #157). |
-| `star` | `ccsn_IIp` | [#161](https://github.com/joshspeagle/FlexMESA/issues/161) | `extras_finish_step` | `step_overrun` (6308 steps; strict) | Diagnostic run (1 unsupported control ignored) ends on the 3000 s campaign budget after 1759 history rows (91 retries; runner dependent); MESA takes [34, 42, 284, 529, 8335, 8621] steps; final values out of tolerance: rel_star_age, log_L, log_Teff, log_R, log_center_T, log_center_Rho; track columns out of tolerance: log_L, log_Teff, log_R, log_center_T, log_center_Rho, rel_num_zones (Train 15 campaign; #161). |
-| `star` | `custom_rates` | [#161](https://github.com/joshspeagle/FlexMESA/issues/161) | `log_center_temp_upper_limit` | `max_model_number` (600 steps; diagnostic (4 controls ignored)) | Diagnostic run (4 unsupported controls ignored) reaches max_model_number in [600] steps (MESA [487]); final values out of tolerance: rel_star_age, log_L, log_Teff, log_R, log_center_T, log_center_Rho; track columns out of tolerance: rel_num_zones, log_Teff, log_L, log_center_T, log_center_Rho (first at step 252) (Train 14 campaign; #161). |
-| `star` | `make_pre_ccsn_13bvn` | [#231](https://github.com/joshspeagle/FlexMESA/issues/231) | `fe_core_infall_limit` | `fe_core_infall_limit` (515 steps; strict) | Reference is MESA 26.4.1's part 6 from the regenerated part-6 model (DECISIONS #93, #866). The case's extras handler is not served (its log_total_drag_energy history column and drag profile columns read dvdt_drag and FdotV_drag_energy, absent from the extras adapter), so the run is diagnostic and cannot pass. Since #854, use_other_alpha_mlt without a hook runs upstream's default (alpha_mlt = mixing_length_alpha = 1.5); in part 6 upstream's alpha_mlt_routine gives the same value, as every cell has X(h1) < H_limit = 0.5 and alpha_other = 1.5, and extras_finish_step sets mass_change = 0 (x_logical_ctrl(1) is false), the default (#231). |
-| `star` | `ppisn` | [#154](https://github.com/joshspeagle/FlexMESA/issues/154) | `Successful test: evolved 100 days past first relax` | `error` (0 steps; diagnostic (4 controls ignored)) | Case requires custom other_wind hook alongside unported massive-star relaxation, rotation, retry, and net controls (#154, #152, #158, #161, #231). |
-| `star` | `radiative_levitation` | [#286](https://github.com/joshspeagle/FlexMESA/issues/286) | `max_age` | `error` (0 steps; diagnostic (4 controls ignored)) | Radiative levitation needs OP monochromatic opacities, which are not ported (#286): the diffusion step returns an explicit error at the first model (diffusion_max_T_for_radaccel = 1e7 K exceeds the surface face temperature), and the inlist's op_mono controls are unsupported. MESA 26.4.1 takes 89 steps to max_age with the OP mono data supplied (mesa-histories-v3). |
 | `star` | `rsp_check_2nd_crossing` | [#162](https://github.com/joshspeagle/FlexMESA/issues/162) | `other_rsp_build_model` | `other_rsp_build_model` (0 steps; strict) | Zero-step instability-strip scan judged against committed MESA 26.4.1 artifact 7B_2nd_crossing.data and models_stdout.txt (DECISIONS #76); hook output and stdout blocks are wired on Train 16 (#606), awaiting campaign re-measurement and remaining RSP/LINA parity within print precision (#606; #162). |
-| `star` | `twin_studies` | [#154](https://github.com/joshspeagle/FlexMESA/issues/154) | `forced_stop` | `step_overrun` (122 steps; strict) | Diagnostic run (1 unsupported control ignored) ends on the 3000 s campaign budget after 2634 history rows (450 retries; runner dependent); MESA takes [80, 80, 80] steps; final values out of tolerance: rel_star_age, log_L, log_Teff, log_R, log_center_T, log_center_Rho; track columns out of tolerance: log_L, log_Teff, log_R, log_center_T, log_center_Rho, rel_num_zones (Train 15 campaign; #154). |
-| `star` | `wd_aic` | [#161](https://github.com/joshspeagle/FlexMESA/issues/161) | `PASS: A=20 electron captures have started a thermal runaway in the core` | `FAIL: A=24 electron captures should have occurred by now` (252 steps; diagnostic (5 controls ignored)) | Diagnostic run (5 unsupported controls ignored) reaches max_model_number in [1600] steps (MESA [524]); final values out of tolerance: rel_star_age, log_L, log_Teff, log_R, log_center_T, log_center_Rho; track columns out of tolerance: rel_num_zones, log_Teff, log_L, log_R, log_center_T, log_center_Rho (first at step 138) (Train 14 campaign; #161). |
 
 ## Declared Test-Suite Gaps (`[[test_gaps]]`, 45 Markers)
 
@@ -145,7 +131,7 @@ from flexmesa.testing import case_manifest
 manifest = case_manifest.load_case_manifest()
 gaps = case_manifest.load_known_gaps()
 assert len(manifest.cases) == 106
-assert len(gaps) == 10
+assert len(gaps) == 1
 no_ref = [
     c.case for c in manifest.cases
     if c.reference_status == "no_reference_yet"

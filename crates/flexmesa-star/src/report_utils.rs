@@ -382,14 +382,55 @@ pub fn surface_avg_x_by_name(model: &StarModel, iso_name: &str) -> f64 {
     surface_avg_x_slot(model, slot)
 }
 
-/// Face sound speed `s% csound_face(k)` (`star/private/micro.f90:91-101`).
+/// Adiabatic sound speed `eval_csound(s, k, ierr)`
+/// (`star/private/star_utils.f90:368-381`), computed from current
+/// `(gamma1, Peos, rho)` rather than the EOS-stored `model.csound`.
+///
+/// # Errors
+/// Returns [`StarError::InvalidInput`] if `k >= model.nz` or `cs2 < 0.0`
+/// (`ierr = -1` in upstream `eval_csound`; callers such as history output at
+/// `star/private/history.f90:330-334` abandon the row on error).
+#[inline]
+pub fn eval_csound_at(model: &StarModel, k: usize) -> Result<f64, StarError> {
+    if k >= model.nz {
+        return Err(StarError::InvalidInput(format!(
+            "eval_csound_at: zone index {k} out of bounds for nz={}",
+            model.nz
+        )));
+    }
+    let cs2 = model.gamma1[k] * model.peos[k] / model.rho[k];
+    if cs2 < 0.0 {
+        return Err(StarError::InvalidInput(format!(
+            "eval_csound_at: negative cs2={cs2} at zone k={k}"
+        )));
+    }
+    Ok(cs2.sqrt())
+}
+
+/// Face sound speed `s% csound_face(k)` (`star/private/micro.f90:91-101` for
+/// standard evolution; `star/private/rsp_def.f90:850-854` overwrites internal
+/// faces with the `0.5` midpoint average for `RSP`).
+///
+/// Upstream populates `s% csound_face` from `s% csound` before `copy_results`
+/// and leaves `s% csound` unchanged between `copy_results` and history/profile
+/// output, so recomputing from `model.csound` at read time matches
+/// `s% csound_face`.
+///
+/// # Panics
+/// Panics if `k >= model.nz` (`micro.f90:91-101` indexes valid faces
+/// `1..=nz` -> `0..nz`).
 #[must_use]
 #[inline]
 pub fn csound_face_at(model: &StarModel, k: usize) -> f64 {
-    if model.nz == 0 {
-        0.0
-    } else if k == 0 || k >= model.nz {
+    assert!(
+        k < model.nz,
+        "csound_face_at: face index {k} out of bounds for nz={}",
+        model.nz
+    );
+    if k == 0 {
         model.csound[0]
+    } else if model.controls.rsp_flag {
+        0.5 * (model.csound[k] + model.csound[k - 1])
     } else {
         model.face_value_alfa_beta(&model.csound, k)
     }
@@ -2935,5 +2976,59 @@ mod tests {
         eval_henyey_equations_into(&mut m1, false, &mut sys)
             .expect("iter 0 equ nonzero mdot");
         assert!(m1.entropy[k1] > 1.0e6);
+    }
+
+    #[test]
+    fn test_eval_csound_at_and_rsp_csound_face_match_upstream_expressions() {
+        // Transcription check of upstream `eval_csound`
+        // (`star/private/star_utils.f90:368-381`, `sqrt(gamma1*Peos/rho)`
+        // with `ierr = -1` on `cs2 < 0` and no `rho <= 0` guard) and `RSP`
+        // internal face midpoint `0.5 * (cs(k) + cs(k-1))`
+        // (`star/private/rsp_def.f90:850-854`) on synthetic inputs; hosted E2E
+        // runs verify MESA 26.4.1 trajectories.
+        let mut model = make_center_test_model(vec![0.1, 0.3, 0.6], 0.5);
+        model.controls.rsp_flag = true;
+        model.gamma1[0] = 1.45;
+        model.peos[0] = 2_150.0;
+        model.rho[0] = 3.5e-8;
+        // Distinct stale `csound[0]` proves `eval_csound_at` reads `(gamma1, Peos, rho)`.
+        model.csound = vec![1.0e5, 1.37e6, 1.21e6];
+
+        let expected_cs_eval =
+            (model.gamma1[0] * model.peos[0] / model.rho[0]).sqrt();
+        let expected_cs_face2 = 0.5 * (model.csound[2] + model.csound[1]);
+        assert_eq!(
+            eval_csound_at(&model, 0).expect("eval_csound_at").to_bits(),
+            expected_cs_eval.to_bits()
+        );
+        assert_eq!(csound_face_at(&model, 0).to_bits(), 1.0e5_f64.to_bits());
+        assert_eq!(
+            csound_face_at(&model, 2).to_bits(),
+            expected_cs_face2.to_bits()
+        );
+
+        model.controls.rsp_flag = false;
+        let expected_alfa_beta = model.face_value_alfa_beta(&model.csound, 2);
+        assert_eq!(
+            csound_face_at(&model, 2).to_bits(),
+            expected_alfa_beta.to_bits()
+        );
+        assert_ne!(expected_cs_face2.to_bits(), expected_alfa_beta.to_bits());
+
+        // `cs2 < 0` returns `Err` (`ierr = -1`); `NaN` (`0/0`) passes through `sqrt`.
+        model.peos[0] = -1.0;
+        assert!(matches!(
+            eval_csound_at(&model, 0),
+            Err(StarError::InvalidInput(_))
+        ));
+        model.peos[0] = 0.0;
+        model.rho[0] = 0.0;
+        assert!(eval_csound_at(&model, 0)
+            .expect("NaN passes through")
+            .is_nan());
+        assert!(matches!(
+            eval_csound_at(&model, 3),
+            Err(StarError::InvalidInput(_))
+        ));
     }
 }

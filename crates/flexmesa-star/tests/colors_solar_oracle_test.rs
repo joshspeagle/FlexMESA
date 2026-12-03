@@ -8,6 +8,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::Arc;
 
 use flexmesa_colors::Z_OVER_X_REF_GS98;
 use flexmesa_const::{L_SUN, R_SUN, STANDARD_CGRAV};
@@ -15,7 +16,7 @@ use flexmesa_math::{with_numerics_mode, NumericsMode};
 use flexmesa_star::controls::ColorsControls;
 use flexmesa_star::mesa_history::{
     evaluate_star_history_row, evaluate_star_history_row_with_ctx,
-    resolve_star_history_columns,
+    resolve_star_history_columns, HistoryColumnSpec,
 };
 use flexmesa_star::report_utils::StepReportContext;
 use flexmesa_star::{StarControls, StarError, StarJobControls, StarModel};
@@ -407,6 +408,28 @@ fn test_colors_history_crmath_log10_matches_mesa_history_o_oracle() {
     });
 }
 
+fn load_builtin_colors_context(
+    cc: &ColorsControls,
+) -> Arc<flexmesa_colors::ColorsContext> {
+    Arc::new(
+        flexmesa_colors::ColorsContext::load(
+            &flexmesa_colors::ColorsLoadConfig {
+                instrument: &cc.instrument,
+                stellar_atm: &cc.stellar_atm,
+                vega_sed: &cc.vega_sed,
+                mag_system: &cc.mag_system,
+                distance: cc.distance,
+                z_over_x_ref: cc.z_over_x_ref,
+                make_csv: false,
+                sed_per_model: false,
+                colors_results_directory: "SED",
+            },
+            None,
+        )
+        .expect("load builtin colors context"),
+    )
+}
+
 #[test]
 fn test_colors_context_m_div_h_crmath_log10_matches_mesa_oracle() {
     // Direct `ColorsContext::eval_and_maybe_write_csv` check where
@@ -427,21 +450,7 @@ fn test_colors_context_m_div_h_crmath_log10_matches_mesa_oracle() {
             use_colors: true,
             ..ColorsControls::default()
         };
-        let c_ctx = flexmesa_colors::ColorsContext::load(
-            &flexmesa_colors::ColorsLoadConfig {
-                instrument: &cc.instrument,
-                stellar_atm: &cc.stellar_atm,
-                vega_sed: &cc.vega_sed,
-                mag_system: &cc.mag_system,
-                distance: cc.distance,
-                z_over_x_ref: cc.z_over_x_ref,
-                make_csv: false,
-                sed_per_model: false,
-                colors_results_directory: "SED",
-            },
-            None,
-        )
-        .expect("load builtin colors context");
+        let c_ctx = load_builtin_colors_context(&cc);
         let out = c_ctx
             .eval_and_maybe_write_csv(
                 7175.0,
@@ -487,7 +496,7 @@ fn test_colors_context_m_div_h_crmath_log10_matches_mesa_oracle() {
 }
 
 #[test]
-fn test_colors_rejects_missing_net_bad_photosphere_cell_and_nonpositive_grav() {
+fn test_colors_rejects_missing_net_and_bad_photosphere_cell() {
     let dir = TempDirGuard::new("colors_invalid_inputs");
     fs::write(dir.path().join("history_columns.list"), "model_number\n")
         .expect("write list");
@@ -535,16 +544,80 @@ fn test_colors_rejects_missing_net_bad_photosphere_cell_and_nonpositive_grav() {
             .expect_err("out-of-range photosphere_cell_k must fail");
         assert!(matches!(err, StarError::InvalidInput(_)), "got {err}");
     }
+}
 
-    // (c) `grav(1) <= 0` errors instead of clamping `g_surf.max(1e-99)`
-    // (`star/private/history.f90:292`).
+#[test]
+fn test_colors_passes_nonpositive_grav_to_log10_and_rejects_bad_color_band() {
+    let dir = TempDirGuard::new("colors_grav_and_band");
+    fs::write(dir.path().join("history_columns.list"), "model_number\n")
+        .expect("write list");
+
+    let valid = solar_surface_model(ColorsControls {
+        use_colors: true,
+        ..ColorsControls::default()
+    });
+    let specs = resolve_star_history_columns(&valid, Some(dir.path()))
+        .expect("resolve colors columns");
+    let valid_ctx = StepReportContext::compute(&valid);
+    let c_ctx = load_builtin_colors_context(&valid.controls.colors);
+
+    // `grav(1) <= 0` is NOT intercepted: `g_surf` passes straight to
+    // `log10(g_surf)` (`star/private/history.f90:292`), yielding IEEE `-inf`/`NaN`.
+    let phot_x = valid.xa[0].clamp(0.0, 1.0);
+    let phot_y = valid.xa[1].clamp(0.0, 1.0);
+    let phot_z = (1.0 - (phot_x + phot_y)).clamp(0.0, 1.0);
     for bad_g in [0.0_f64, -1.0_f64] {
         let mut m_bad_g = valid.clone();
         m_bad_g.grav = vec![bad_g, valid.grav[1]];
         let ctx_bad_g = StepReportContext::compute(&m_bad_g);
-        let err =
-            evaluate_star_history_row_with_ctx(&m_bad_g, &specs, &ctx_bad_g)
-                .expect_err("non-positive grav(1) must fail");
-        assert!(matches!(err, StarError::InvalidInput(_)), "got {err}");
+        let row_res =
+            evaluate_star_history_row_with_ctx(&m_bad_g, &specs, &ctx_bad_g);
+        let direct_res = c_ctx.eval_and_maybe_write_csv(
+            valid.t[0],
+            flexmesa_math::log10(bad_g),
+            phot_x,
+            phot_z,
+            valid.r[0],
+            valid.model_number,
+            false,
+        );
+        match (row_res, direct_res) {
+            (Ok(row), Ok(direct)) => {
+                let mag_bol = row
+                    .iter()
+                    .find(|(k, _)| k == "Mag_bol")
+                    .expect("Mag_bol")
+                    .1
+                    .as_f64();
+                let interp_rad = row
+                    .iter()
+                    .find(|(k, _)| k == "Interp_rad")
+                    .expect("Interp_rad")
+                    .1
+                    .as_f64();
+                assert_eq!(mag_bol.to_bits(), direct.mag_bol.to_bits());
+                assert_eq!(interp_rad.to_bits(), direct.interp_rad.to_bits());
+            }
+            (Err(e_row), Err(e_dir)) => {
+                assert!(
+                    e_row.to_string().contains(&e_dir.to_string()),
+                    "unexpected mismatch: row={e_row} vs direct={e_dir}"
+                );
+            }
+            (row_res, direct_res) => panic!(
+                "row vs direct Result mismatch for grav={bad_g}: \
+                 row={row_res:?} vs direct={direct_res:?}"
+            ),
+        }
     }
+
+    // Out-of-range `HistoryColumnSpec::ColorBand` errors explicitly instead of `-1.0`.
+    let bad_band_specs = vec![HistoryColumnSpec::ColorBand(
+        c_ctx.clone(),
+        c_ctx.filters.len(),
+    )];
+    let err =
+        evaluate_star_history_row_with_ctx(&valid, &bad_band_specs, &valid_ctx)
+            .expect_err("out-of-range ColorBand index must fail explicitly");
+    assert!(matches!(err, StarError::InvalidInput(_)), "got {err}");
 }

@@ -3310,9 +3310,13 @@ pub fn evaluate_star_history_row_with_ctx(
                         c_ctx,
                         &mut colors_cache,
                     )?;
-                    MesaCellValue::Float(
-                        out.filter_mags.get(*idx).copied().unwrap_or(-1.0),
-                    )
+                    let &mag = out.filter_mags.get(*idx).ok_or_else(|| {
+                        StarError::InvalidInput(format!(
+                            "ColorBand index {idx} out of range (len={})",
+                            out.filter_mags.len()
+                        ))
+                    })?;
+                    MesaCellValue::Float(mag)
                 }
             };
             Ok((sp.column_name(), val))
@@ -3393,14 +3397,9 @@ fn eval_colors_for_model(
              (star/private/history.f90:292)",
         ))
     })?;
-    if !(g_surf.is_finite() && g_surf > 0.0) {
-        return Err(StarError::InvalidInput(format!(
-            "eval_colors_for_model requires finite positive grav(1), got \
-             {g_surf} (star/private/history.f90:292)"
-        )));
-    }
     // `star/private/history.f90:292` (compiled with `crmath` `log10`,
-    // `__crmath_MOD_log10_r_dp_` in `libstar.a(history.o)`).
+    // `__crmath_MOD_log10_r_dp_` in `libstar.a(history.o)`): passes
+    // `s% grav(1)` straight to `log10` without an extra positivity check.
     let log_g = flexmesa_math::log10(g_surf);
     c_ctx
         .eval_and_maybe_write_csv(

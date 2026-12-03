@@ -593,12 +593,12 @@
         "total": 90,
         "mesa_26_4_1_ref": 90,
         "no_reference_yet": 0,
-        "strict_validated": 85,
-        "diagnostic_runs": 5,
-        "reached_termination": 83,
-        "within_numeric_tol": 81,
-        "passing": 80,
-        "declared_gaps": 10,
+        "strict_validated": 90,
+        "diagnostic_runs": 0,
+        "reached_termination": 90,
+        "within_numeric_tol": 89,
+        "passing": 89,
+        "declared_gaps": 1,
         "undeclared_failures": 0
       },
       "binary": {
@@ -626,20 +626,9 @@
         "undeclared_failures": 0
       }
     },
-    "within_tol_non_pass": [
-      {
-        "suite": "star",
-        "case": "1.4M_ms_op_mono",
-        "issue": "#286"
-      }
-    ],
+    "within_tol_non_pass": [],
     "gaps_by_issue": {
-      "#161": 3,
-      "#154": 2,
-      "#286": 2,
-      "#157": 1,
-      "#162": 1,
-      "#231": 1
+      "#162": 1
     },
     "comparison_figures_count": 0
   },

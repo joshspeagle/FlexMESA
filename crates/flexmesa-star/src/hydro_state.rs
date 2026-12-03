@@ -46,7 +46,9 @@ pub struct StepHistoryScalars {
     pub power_photo_old: f64,
     /// Previous step total nuclear luminosity in $L_\odot$ (`power_nuc_burn_old`).
     pub power_nuc_burn_old: f64,
-    /// Previous step rotational mass-loss boost factor (`rotational_mdot_boost`).
+    /// Current-step rotational mass-loss boost factor
+    /// (`s% rotational_mdot_boost`), initialized to `0.0` and reset to `0.0`
+    /// at every `do_step_part1` try (`star/private/evolve.f90:316`).
     pub rotational_mdot_boost_old: f64,
     /// Whether the previous step invoked the critical-rotation implicit wind limit (`was_in_implicit_wind_limit`).
     pub was_in_implicit_wind_limit: bool,
@@ -194,7 +196,7 @@ impl Default for StepHistoryScalars {
             power_z_burn_old: -1.0,
             power_photo_old: -1.0,
             power_nuc_burn_old: -1.0,
-            rotational_mdot_boost_old: 1.0,
+            rotational_mdot_boost_old: 0.0,
             was_in_implicit_wind_limit: false,
             last_solver_iterations: 0,
             burn_max_num_substeps: 0,

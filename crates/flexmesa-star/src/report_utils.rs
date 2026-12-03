@@ -1692,43 +1692,93 @@ pub fn eval_astero_report_scalars(
         0.0
     };
 
-    let mut delta_pg = 0.0;
-    if model.controls.calculate_brunt_n2 && nu_max > 0.0 && nz >= 2 {
-        let omega2 = flexmesa_math::pow2(2.0 * PI * nu_max / 1.0e6);
-        let l2 = 2.0_f64;
-        let mut integral = 0.0;
-        let mut i_integral = 0.0;
-        for k in 1..nz {
-            let n2 = model.brunt_n2[k];
-            let r = model.r[k];
-            let cs_f = csound_face_at(model, k);
-            let cs2 = cs_f * cs_f;
-            let sl2 = l2 * cs2 / (r * r).max(1.0e-99);
-            let dr = model.rmid[k - 1] - model.rmid[k];
-            if omega2 >= sl2 {
+    let nu_for_delta_pg = if model.controls.output.delta_pg_mode_freq > 0.0 {
+        model.controls.output.delta_pg_mode_freq
+    } else {
+        nu_max
+    };
+    let delta_pg = if model.controls.output.delta_pg_traditional {
+        get_delta_pg_traditional(model)
+    } else {
+        get_delta_pg_bildsten2012(model, nu_for_delta_pg)
+    };
+    (acoustic_r, delta_nu, nu_max, delta_pg)
+}
+
+/// Evaluates the traditional asymptotic g-mode period spacing `delta_Pg`
+/// ($\Pi_0 = \sqrt{2}\pi^2 / \int_{N^2>0} (N / r)\,\mathrm{d}r$, seconds) from
+/// `brunt_n2` (`star/private/star_utils.f90:919-957`).
+#[must_use]
+pub fn get_delta_pg_traditional(model: &StarModel) -> f64 {
+    let nz = model.nz;
+    if !model.controls.calculate_brunt_n2 || nz < 2 {
+        return 0.0;
+    }
+    let mut integral = 0.0;
+    for k in 1..nz {
+        let n2 = model.brunt_n2[k];
+        let r = model.r[k];
+        let dr = model.rmid[k - 1] - model.rmid[k];
+        if n2 > 0.0 {
+            integral += n2.sqrt() * dr / r;
+        }
+    }
+    if integral == 0.0 {
+        return 0.0;
+    }
+    let dp = 2.0_f64.sqrt() * PI * PI / integral;
+    if dp.is_finite() {
+        dp
+    } else {
+        0.0
+    }
+}
+
+/// Evaluates Bildsten (2012) asymptotic g-mode period spacing `delta_Pg`
+/// (seconds) at dipole mode frequency `nu_max_uhz` ($\mu\mathrm{Hz}$)
+/// (`star/private/star_utils.f90:960-1021`).
+#[must_use]
+pub fn get_delta_pg_bildsten2012(model: &StarModel, nu_max_uhz: f64) -> f64 {
+    let nz = model.nz;
+    if !model.controls.calculate_brunt_n2 || nz < 2 {
+        return 0.0;
+    }
+    let omega2 = flexmesa_math::pow2(2.0 * PI * nu_max_uhz / 1.0e6);
+    let l2 = 2.0_f64;
+    let mut integral = 0.0;
+    let mut i_integral = 0.0;
+    for k in 1..nz {
+        let n2 = model.brunt_n2[k];
+        let r = model.r[k];
+        let cs_f = csound_face_at(model, k);
+        let cs2 = cs_f * cs_f;
+        let sl2 = l2 * cs2 / (r * r);
+        let dr = model.rmid[k - 1] - model.rmid[k];
+        if omega2 >= sl2 {
+            continue;
+        }
+        if n2 > omega2 {
+            integral += n2.sqrt() * dr / r;
+        } else {
+            if integral == 0.0 {
                 continue;
             }
-            if n2 > omega2 {
-                integral += n2.sqrt() * dr / r.max(1.0e-99);
-            } else if integral > 0.0 {
-                let kr2 = (1.0 - n2 / omega2) * (1.0 - sl2 / omega2) * omega2
-                    / cs2.max(1.0e-99);
-                if kr2 < 0.0 {
-                    i_integral += (-kr2).sqrt() * dr;
-                }
-                if i_integral > 0.5 {
-                    break;
-                }
-            }
-        }
-        if integral > 0.0 {
-            let dp = 2.0_f64.sqrt() * PI * PI / integral;
-            if dp.is_finite() {
-                delta_pg = dp;
+            let kr2 = (1.0 - n2 / omega2) * (1.0 - sl2 / omega2) * omega2 / cs2;
+            i_integral += (-kr2).sqrt() * dr;
+            if i_integral > 0.5 {
+                break;
             }
         }
     }
-    (acoustic_r, delta_nu, nu_max, delta_pg)
+    if integral == 0.0 {
+        return 0.0;
+    }
+    let dp = 2.0_f64.sqrt() * PI * PI / integral;
+    if dp.is_finite() {
+        dp
+    } else {
+        0.0
+    }
 }
 
 /// Cached per-step report state shared across all columns of a `history.data`
@@ -2469,6 +2519,95 @@ mod tests {
             got_full.to_bits(),
             (30.0_f64 * 0.2 + 20.0 * 0.3 + 10.0 * 0.5).to_bits()
         );
+    }
+
+    fn make_zero_nu_max_phot() -> PhotosphereInfo {
+        PhotosphereInfo {
+            r_cm: 0.0,
+            l_erg: 0.0,
+            r_rsun: 0.0,
+            m_msun: 0.0,
+            v_cm_s: 0.0,
+            l_lsun: 0.0,
+            t_phot: 5772.0,
+            black_body_t: 5772.0,
+            csound: 0.0,
+            opacity: 0.0,
+            logg: -99.0,
+            column_density: None,
+            cell_k_1based: 1,
+        }
+    }
+
+    // Analytical oracle hand-derived from MESA 26.4.1
+    // `star/private/star_utils.f90:919-957` and `star/private/report.f90:353-363`.
+    #[test]
+    fn test_eval_astero_delta_pg_defaults_to_traditional_even_with_zero_nu_max()
+    {
+        let mut model = make_center_test_model(vec![0.4, 0.3, 0.3], 1.0e-8);
+        assert!(model.controls.output.delta_pg_traditional);
+        assert_eq!(
+            model.controls.output.delta_pg_mode_freq.to_bits(),
+            0.0_f64.to_bits()
+        );
+        model.r = vec![3.5e10, 2.5e10, 1.5e10];
+        model.rmid = vec![3.0e10, 2.0e10, 1.0e10];
+        model.brunt_n2 = vec![1.0e-5, 4.0e-6, -1.0e-6];
+        model.csound = vec![1.0e6, 2.0e6, 3.0e6];
+        let phot = make_zero_nu_max_phot();
+        let (_, _, nu_max, dpg) = eval_astero_report_scalars(&model, &phot);
+        assert_eq!(nu_max.to_bits(), 0.0_f64.to_bits());
+        let expected_int = 4.0e-6_f64.sqrt() * (3.0e10 - 2.0e10) / 2.5e10;
+        let expected = 2.0_f64.sqrt() * PI * PI / expected_int;
+        assert_eq!(dpg.to_bits(), expected.to_bits());
+        assert_eq!(
+            get_delta_pg_traditional(&model).to_bits(),
+            expected.to_bits()
+        );
+
+        // Zone k=2 NaN is ignored; turning off `calculate_brunt_n2` returns 0.
+        model.brunt_n2[2] = f64::NAN;
+        assert_eq!(
+            eval_astero_report_scalars(&model, &phot).3.to_bits(),
+            expected.to_bits()
+        );
+        model.controls.calculate_brunt_n2 = false;
+        assert_eq!(
+            eval_astero_report_scalars(&model, &phot).3.to_bits(),
+            0.0_f64.to_bits()
+        );
+    }
+
+    // Analytical oracle hand-derived from MESA 26.4.1
+    // `star/private/star_utils.f90:960-1021` and `star/private/report.f90:353-363`.
+    #[test]
+    fn test_eval_astero_delta_pg_bildsten2012_uses_mode_freq_override() {
+        let mut model = make_center_test_model(vec![0.5, 0.25, 0.25], 1.0e-8);
+        model.r = vec![3.5e10, 2.5e10, 1.5e10];
+        model.rmid = vec![3.0e10, 2.0e10, 1.0e10];
+        model.csound = vec![1.0e7, 1.0e7, 1.0e7];
+        // sl2(k=1) = 2 * 1e14 / 6.25e20 = 3.2e-7 rad^2/s^2,
+        // sl2(k=2) = 2 * 1e14 / 2.25e20 = 8.8889e-7 rad^2/s^2.
+        // At nu = 0 uHz, omega2 = 0 integrates both k=1 and k=2.
+        // At mode freq 50 uHz, omega2 = (2*pi*5e-5)^2 ~ 9.87e-8 < sl2, so k=2
+        // (N2 = 5e-8 < omega2) enters the evanescent zone instead of g-cavity.
+        model.brunt_n2 = vec![1.0e-6, 1.0e-6, 5.0e-8];
+        let phot = make_zero_nu_max_phot();
+        model.controls.output.delta_pg_traditional = false;
+        let dr1 = 3.0e10_f64 - 2.0e10;
+        let dr2 = 2.0e10_f64 - 1.0e10;
+        let expected_int_0 =
+            1.0e-6_f64.sqrt() * dr1 / 2.5e10 + 5.0e-8_f64.sqrt() * dr2 / 1.5e10;
+        let expected_0 = 2.0_f64.sqrt() * PI * PI / expected_int_0;
+        let got_0 = eval_astero_report_scalars(&model, &phot).3;
+        assert_eq!(got_0.to_bits(), expected_0.to_bits());
+
+        model.controls.output.delta_pg_mode_freq = 50.0;
+        let got_50 = eval_astero_report_scalars(&model, &phot).3;
+        let expected_int_50 = 1.0e-6_f64.sqrt() * dr1 / 2.5e10;
+        let expected_50 = 2.0_f64.sqrt() * PI * PI / expected_int_50;
+        assert_eq!(got_50.to_bits(), expected_50.to_bits());
+        assert_ne!(got_50.to_bits(), got_0.to_bits());
     }
 
     #[test]

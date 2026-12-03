@@ -22,11 +22,11 @@ use crate::model::StarModel;
 use crate::report_utils::{
     center_avg_x_by_name, center_avg_x_slot, center_value, center_value_by,
     csound_face_at, equatorial_and_polar_r_cm, eval_astero_report_scalars,
-    eval_cell_entropy_kerg, eval_conv_time_scales,
-    eval_history_burning_regions, eval_history_mixing_regions, eval_ledd_erg_s,
-    eval_shock_info, eval_surface_w_div_w_kep, eval_upstream_omega_crit,
-    format_mesa_dbl, format_mesa_header_str, get_lrad_div_ledd,
-    gravity_darkening_l_coeff, gravity_darkening_teff_coeff,
+    eval_cell_entropy_kerg, eval_center_omega_div_omega_crit,
+    eval_conv_time_scales, eval_csound_at, eval_history_burning_regions,
+    eval_history_mixing_regions, eval_ledd_erg_s, eval_shock_info,
+    eval_surface_w_div_w_kep, format_mesa_dbl, format_mesa_header_str,
+    get_lrad_div_ledd, gravity_darkening_l_coeff, gravity_darkening_teff_coeff,
     iso_slot_for_chem_id, parse_quoted_include_arg, push_mesa_6line_header,
     resolve_iso_slot, safe_log10, star_avg_x_slot, surface_avg_x_by_name,
     surface_avg_x_slot, write_mesa_dbl_width, write_mesa_int_width,
@@ -1414,7 +1414,16 @@ fn eval_scalar_column(
     let r_surf_cm = model.r.first().copied().unwrap_or(0.0);
     let r_surf_rsun = r_surf_cm / R_SUN;
     let g_surf = model.grav.first().copied().unwrap_or(0.0);
-    let csound_surf = csound_face_at(model, 0);
+    let csound_face0 = if nz > 0 {
+        csound_face_at(model, 0)
+    } else {
+        0.0
+    };
+    let csound_surf = if nz > 0 {
+        eval_csound_at(model, 0)?
+    } else {
+        0.0
+    };
     let v_surf = if model.controls.u_flag {
         model.u.first().copied().unwrap_or(0.0)
     } else if model.controls.v_flag {
@@ -2099,7 +2108,7 @@ fn eval_scalar_column(
         }
         "u_div_csound_surf" => {
             MesaCellValue::Float(if model.controls.u_flag && nz > 0 {
-                model.aux.u_face_ad[0].val / csound_surf.max(1.0e-99)
+                model.aux.u_face_ad[0].val / csound_face0
             } else {
                 0.0
             })
@@ -2133,17 +2142,17 @@ fn eval_scalar_column(
         }),
         "v_div_csound_max" => MesaCellValue::Float(if has_vel && nz > 0 {
             (0..nz)
-                .map(|k| {
-                    vel_slice[k].abs() / csound_face_at(model, k).max(1.0e-99)
-                })
+                .map(|k| vel_slice[k].abs() / csound_face_at(model, k))
                 .fold(0.0, f64::max)
         } else {
             0.0
         }),
-        "v_div_csound_surf" => MesaCellValue::Float(if csound_surf > 0.0 {
-            v_surf / csound_surf
+        "v_div_csound_surf" => MesaCellValue::Float(if nz == 0 {
+            return Err(StarError::InvalidInput(String::from(
+                "v_div_csound_surf: model.nz == 0",
+            )));
         } else {
-            0.0
+            v_surf / csound_surf
         }),
         "v_div_cs" => {
             MesaCellValue::Float(if nz > 0 && model.csound[0] > 0.0 {
@@ -2350,19 +2359,7 @@ fn eval_scalar_column(
             })
         }
         "center_omega_div_omega_crit" => {
-            MesaCellValue::Float(if model.controls.rotation_flag && nz > 0 {
-                center_value_by(model, nz, |k| {
-                    let wc = eval_upstream_omega_crit(model, k);
-                    if wc > 0.0 {
-                        model.omega[k] / wc
-                    } else {
-                        0.0
-                    }
-                })?
-                .min(1.0)
-            } else {
-                0.0
-            })
+            MesaCellValue::Float(eval_center_omega_div_omega_crit(model)?)
         }
 
         "compactness" | "compactness_parameter" => {
@@ -2757,8 +2754,7 @@ fn eval_scalar_column(
                     continue;
                 }
                 if model.conv_vel[k] / model.csound[k] > v {
-                    v = model.conv_vel[k]
-                        / csound_face_at(model, k).max(1.0e-99);
+                    v = model.conv_vel[k] / csound_face_at(model, k);
                 }
             }
             MesaCellValue::Float(v)

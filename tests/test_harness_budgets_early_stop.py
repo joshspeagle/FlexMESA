@@ -932,13 +932,15 @@ def test_enforced_step_counts_relabel_a_pass_with_another_stage_count() -> None:
     )
 
 
-def test_unenforced_step_count_difference_keeps_the_pass_verdict() -> None:
+def test_strict_pass_enforces_step_count_difference_even_when_flag_is_off() -> (
+    None
+):
     key = ("star", "high_mass")
     mesa = stage_steps.load_mesa_stage_steps()[key]
     off = _verdict(key, (mesa[-1] + 2,), enforce=False)
-    assert off.verdict == "pass"
+    assert off.verdict == "fail (step count)"
     assert off.step_count_differs
-    assert not off.is_undeclared_failure
+    assert off.is_undeclared_failure
 
 
 def test_enforced_step_counts_check_every_stage_of_a_multi_stage_case() -> None:
@@ -1029,7 +1031,8 @@ def test_enforced_case_without_mesa_stage_counts_cannot_pass(
     assert rec.verdict == "fail (step count)"
     assert "no MESA stage step count" in rec.error_message
     unenforced = _verdict(key, mesa, enforce=False)
-    assert unenforced.verdict == "pass"
+    assert unenforced.verdict == "fail (step count)"
+    assert "no MESA stage step count" in unenforced.error_message
 
 
 def test_enforced_step_difference_is_empty_only_for_equal_stage_lists() -> None:

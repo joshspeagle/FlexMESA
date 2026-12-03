@@ -198,8 +198,14 @@ def test_compare_histories_detects_first_diverging_step_and_late_spikes(
 
 def test_governance_verdict_semantics_and_negative_gate_paths(
     tmp_path: pathlib.Path,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Positive and negative verdicts, missing refs, and --gate obey #145."""
+    monkeypatch.setattr(
+        _case_verdict,
+        "_mesa_stage_table",
+        lambda: {("star", "demo"): (2,)},
+    )
     ref_file = tmp_path / "ref.tsv"
     run_file = tmp_path / "run.tsv"
     bad_file = tmp_path / "bad.tsv"
@@ -345,6 +351,11 @@ def test_diagnostic_run_never_passes_and_is_labelled(
     tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """A run that ignored unsupported controls can never be a pass (#147)."""
+    monkeypatch.setattr(
+        _case_verdict,
+        "_mesa_stage_table",
+        lambda: {("star", "demo"): (2,)},
+    )
     ref_file = tmp_path / "ref.tsv"
     text = (
         "# test\n"
@@ -1044,8 +1055,15 @@ def test_baseline_regressions_flag_cases_that_get_worse() -> None:
     assert sum(1 for m, b in zip(merged, base, strict=True) if m is not b) == 1
 
 
-def test_unported_extras_never_count_as_pass() -> None:
+def test_unported_extras_never_count_as_pass(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """A case whose upstream extras logic is not executed cannot pass."""
+    monkeypatch.setattr(
+        _case_verdict,
+        "_mesa_stage_table",
+        lambda: {("star", "demo"): (10,)},
+    )
     comp = history_compare.HistoryComparison(
         independent_var="star_age",
         ref_rows=10,
@@ -1283,8 +1301,14 @@ def test_binary_references_fall_back_to_the_bundle_for_another_root(
 
 def test_binary_harness_compares_component_logs1_and_logs2_tracks(
     tmp_path: pathlib.Path,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Binary harness enforces LOGS1/LOGS2 stellar tolerances with binary."""
+    monkeypatch.setattr(
+        _case_verdict,
+        "_mesa_stage_table",
+        lambda: {("binary", "demo_bin"): (2,)},
+    )
     # Verify real cached MESA 26.4.1 component logs resolve for all 8 cases.
     manifest = case_manifest.load_case_manifest()
     bin_cases = [c for c in manifest.cases if c.suite == "binary"]
@@ -2118,8 +2142,18 @@ def _write_mesa_hist(
 
 def test_decisions_103_full_history_verdict_separates_pass_tol_fail(
     tmp_path: pathlib.Path,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """DECISIONS #103 separates bit-identical pass, tolerance pass, and fail."""
+    monkeypatch.setattr(
+        _case_verdict,
+        "_mesa_stage_table",
+        lambda: {
+            ("star", "demo_pass"): (3,),
+            ("star", "demo_tol"): (3,),
+            ("star", "demo_fail"): (3,),
+        },
+    )
     ref_rows = [
         (1, 0.0, 0.1, 3.8, 1.0),
         (2, 1.0e6, 0.2, 3.81, 2.0),
@@ -2348,8 +2382,14 @@ def test_decisions_103_full_history_verdict_separates_pass_tol_fail(
 
 def test_v4_stage_logs_judged_across_all_parts(
     tmp_path: pathlib.Path,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Multi-part ``stage_logs/`` diffs fail even when final LOGS matches."""
+    monkeypatch.setattr(
+        _case_verdict,
+        "_mesa_stage_table",
+        lambda: {("star", "demo_multi"): (4,)},
+    )
     p1_rows = [(1, 0.0, 0.05, 3.7, 1.0), (2, 1.0e5, 0.08, 3.72, 1.5)]
     p2_rows = [(3, 2.0e5, 0.12, 3.75, 2.0), (4, 3.0e5, 0.16, 3.78, 2.5)]
     ref_case = tmp_path / "runs" / "star" / "demo_multi"
@@ -3012,10 +3052,16 @@ def test_runs_reference_with_non_runs_layout_returns_full_compare_error(
 
 def test_end_to_end_verdict_fails_on_one_ulp_missing_col_and_missing_part(
     tmp_path: pathlib.Path,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """End-to-end verdict fails on 1-ULP diff, missing col, and missing part."""
     import math
 
+    monkeypatch.setattr(
+        _case_verdict,
+        "_mesa_stage_table",
+        lambda: {("star", "demo_e2e"): (2, 2)},
+    )
     ref_rel = "runs/star/demo_e2e/LOGS/history.data"
     stage1_rows = [(1, 0.0, 0.1, 3.8, 1.0), (2, 1.0e5, 0.15, 3.805, 1.5)]
     stage2_rows = [(1, 1.0e5, 0.2, 3.81, 2.0), (2, 2.0e5, 0.3, 3.82, 3.0)]
@@ -3277,7 +3323,7 @@ def test_numerics_mode_fast_routes_to_diagnostic_and_roundtrips(
     rec = _case_verdict.evaluate_case_record(
         spec, {}, outcome, enforce_step_counts=False, root_dir=tmp_path
     )
-    assert rec.bit_identical is False
+    assert rec.bit_identical is None
     assert rec.is_diagnostic is True
     assert rec.run_mode == "fast"
     assert rec.verdict == "diagnostic (numerics_mode=fast)"
@@ -3311,7 +3357,7 @@ def test_numerics_mode_fast_routes_to_diagnostic_and_roundtrips(
     )
     assert rec_smoke.verdict.startswith("smoke: 2 steps (numerics_mode=fast)")
     assert rec_smoke.is_diagnostic is True
-    assert rec_smoke.bit_identical is False
+    assert rec_smoke.bit_identical is None
 
 
 def test_strict_pass_enforces_stage_step_counts_even_with_enforce_false(
@@ -3320,10 +3366,20 @@ def test_strict_pass_enforces_stage_step_counts_even_with_enforce_false(
 ) -> None:
     """Bit-identical history cannot pass when stage step counts differ."""
     rows = [(1, 0.0, 0.1, 3.8, 1.0), (2, 1.0e5, 0.2, 3.81, 2.0)]
+    ref_root = tmp_path / "runs" / "star" / "demo_strict_steps"
+    run_root = tmp_path / "run_strict_steps"
     ref_rel = "runs/star/demo_strict_steps/LOGS/history.data"
-    _write_mesa_hist(tmp_path / ref_rel, rows)
-    run_hist = tmp_path / "run_strict_steps" / "LOGS" / "history.data"
-    _write_mesa_hist(run_hist, rows)
+    run_hist = run_root / "LOGS" / "history.data"
+    for root_dir in (ref_root, run_root):
+        _write_mesa_hist(root_dir / "LOGS" / "history.data", rows)
+        for idx in (1, 2, 3):
+            _write_mesa_hist(
+                root_dir
+                / "stage_logs"
+                / f"part_{idx:02d}_inlist_{idx}"
+                / "history.data",
+                rows,
+            )
     spec = case_manifest.CaseManifestEntry(
         suite="star",
         case="demo_strict_steps",

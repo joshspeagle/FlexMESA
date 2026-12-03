@@ -456,7 +456,7 @@
     },
     "infrastructure_lines": {
       "rust_bridge_testing_bench": 24846,
-      "python_testing_bench": 36794
+      "python_testing_bench": 38625
     }
   },
   "numerics": {
@@ -597,7 +597,10 @@
         "diagnostic_runs": 5,
         "reached_termination": 83,
         "within_numeric_tol": 81,
-        "passing": 80,
+        "passing": 0,
+        "tolerance_pass": 0,
+        "unmeasured_pre_strict": 80,
+        "bit_identical": 0,
         "declared_gaps": 10,
         "undeclared_failures": 0
       },
@@ -609,7 +612,10 @@
         "diagnostic_runs": 0,
         "reached_termination": 8,
         "within_numeric_tol": 8,
-        "passing": 8,
+        "passing": 0,
+        "tolerance_pass": 0,
+        "unmeasured_pre_strict": 8,
+        "bit_identical": 0,
         "declared_gaps": 0,
         "undeclared_failures": 0
       },
@@ -621,7 +627,10 @@
         "diagnostic_runs": 0,
         "reached_termination": 8,
         "within_numeric_tol": 8,
-        "passing": 8,
+        "passing": 0,
+        "tolerance_pass": 0,
+        "unmeasured_pre_strict": 8,
+        "bit_identical": 0,
         "declared_gaps": 0,
         "undeclared_failures": 0
       }
@@ -633,6 +642,7 @@
         "issue": "#286"
       }
     ],
+    "full_history_diffs": [],
     "gaps_by_issue": {
       "#161": 3,
       "#154": 2,
@@ -1319,7 +1329,7 @@
   },
   "test_taxonomy": {
     "total_files": 392,
-    "total_tests": 2522,
+    "total_tests": 2549,
     "by_kind": {
       "oracle": {
         "files": 146
@@ -1338,7 +1348,7 @@
       },
       "python": {
         "files": 125,
-        "tests": 1150
+        "tests": 1177
       }
     },
     "mislabeled_count": 2,
@@ -1459,7 +1469,7 @@
         "invariant_files": 10,
         "regression_files": 0,
         "total_files": 11,
-        "total_tests": 62,
+        "total_tests": 63,
         "mislabeled_files": 0,
         "mapped_routines": 93,
         "listed_oracle_routines": 0,
@@ -1723,7 +1733,7 @@
         "invariant_files": 60,
         "regression_files": 1,
         "total_files": 63,
-        "total_tests": 688,
+        "total_tests": 714,
         "mislabeled_files": 0,
         "mapped_routines": 0,
         "listed_oracle_routines": 0,

@@ -918,8 +918,8 @@ def test_load_full_run_history_and_compare_detects_map_history_header_diff(
         tmp_path / "ref" / "LOGS" / "map_history.data",
         ["version_number", "initial_mass"],
         ['"r26.4.1"', "1.0000000000000000E+00"],
-        ["model_number", "map_col"],
-        [[1.0, 3.0], [2.0, 4.0]],
+        ["model_number", "star_age"],
+        [[3.0, 2.0e5], [4.0, 3.0e5]],
     )
     run_hist = _write_mesa_log_with_header(
         tmp_path / "run" / "LOGS" / "history.data",
@@ -932,8 +932,8 @@ def test_load_full_run_history_and_compare_detects_map_history_header_diff(
         tmp_path / "run" / "LOGS" / "map_history.data",
         ["version_number", "initial_mass"],
         ['"r26.4.1"', "1.5000000000000000E+00"],
-        ["model_number", "map_col"],
-        [[1.0, 3.0], [2.0, 4.0]],
+        ["model_number", "star_age"],
+        [[3.0, 2.0e5], [4.0, 3.0e5]],
     )
 
     loaded_ref = fhc.load_full_run_history(ref_hist)

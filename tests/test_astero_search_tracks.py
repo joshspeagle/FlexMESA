@@ -163,8 +163,14 @@ def _evaluate(
 
 def test_finished_run_with_matching_tracks_passes(
     tmp_path: pathlib.Path,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Every FlexMESA track equal to the same-numbered MESA track passes."""
+    monkeypatch.setattr(
+        _case_verdict,
+        "_mesa_stage_table",
+        lambda: {("astero", "synthetic_search"): (N_ROWS * 3,)},
+    )
     _mesa_refs(tmp_path)
     rec = _evaluate(tmp_path, _outcome(tmp_path, _run_tracks(tmp_path, 3)))
     assert sorted(rec.component_comparisons) == [
@@ -270,8 +276,14 @@ def test_divergence_is_reported_on_the_track_where_it_happens(
 
 def test_stored_track_rows_rebuild_the_same_verdict(
     tmp_path: pathlib.Path,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Records rebuilt from stored JSON rows keep the per-track verdict."""
+    monkeypatch.setattr(
+        _case_verdict,
+        "_mesa_stage_table",
+        lambda: {("astero", "synthetic_search"): (N_ROWS * 3,)},
+    )
     _mesa_refs(tmp_path)
     spec = _spec()
     manifest = case_manifest.HarnessManifest(
@@ -429,8 +441,14 @@ def test_manifest_track_references_resolve_from_the_bundle() -> None:
 
 def test_v4_runs_astero_tracks_compare_full_53_col_layout(
     tmp_path: pathlib.Path,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Full ``runs/astero/<case>/tracks`` references compare with full kind."""
+    monkeypatch.setattr(
+        _case_verdict,
+        "_mesa_stage_table",
+        lambda: {("astero", "demo_search"): (N_ROWS * 2,)},
+    )
     n_tracks = 2
     ref_case_dir = tmp_path / "runs" / "astero" / "demo_search"
     for track in range(1, n_tracks + 1):

@@ -21,7 +21,7 @@
         "verified_total": 5640,
         "pct_ported": 35.6,
         "pct_verified": 4.7,
-        "rust_lines": 131416,
+        "rust_lines": 131591,
         "python_jax_lines": 4009
       },
       {
@@ -55,7 +55,7 @@
         "verified_total": 0,
         "pct_ported": 18.7,
         "pct_verified": 0.0,
-        "rust_lines": 16113,
+        "rust_lines": 16117,
         "python_jax_lines": 1244
       },
       {
@@ -647,12 +647,12 @@
     {
       "namelist": "star &controls",
       "upstream_scalars": 1444,
-      "matched_in_flexmesa": 1206,
-      "defaults_agree": 1206,
+      "matched_in_flexmesa": 1207,
+      "defaults_agree": 1207,
       "value_mismatch": 0,
       "disabled_limit_none": 0,
       "skipped_unparseable_rust": 17,
-      "unimplemented": 221
+      "unimplemented": 220
     },
     {
       "namelist": "star &star_job",
@@ -1319,7 +1319,7 @@
   },
   "test_taxonomy": {
     "total_files": 392,
-    "total_tests": 2519,
+    "total_tests": 2522,
     "by_kind": {
       "oracle": {
         "files": 146
@@ -1334,7 +1334,7 @@
     "by_language": {
       "rust": {
         "files": 267,
-        "tests": 1369
+        "tests": 1372
       },
       "python": {
         "files": 125,
@@ -1435,7 +1435,7 @@
         "invariant_files": 103,
         "regression_files": 1,
         "total_files": 147,
-        "total_tests": 901,
+        "total_tests": 904,
         "mislabeled_files": 2,
         "mapped_routines": 1197,
         "listed_oracle_routines": 20,
@@ -2148,19 +2148,14 @@
         "draft": false
       },
       {
-        "number": 981,
-        "title": "star: preserve controls initial_mass/initial_y and set xmstar=mstar fallback on .mod load (#966)",
-        "draft": true
+        "number": 1056,
+        "title": "star, binary: append existing history logs across stages and track need_to_update_history_now (#1011)",
+        "draft": false
       },
       {
-        "number": 1035,
-        "title": "star: latch history and profile flags across Redo/Retry tries (#1007, #1008)",
-        "draft": true
-      },
-      {
-        "number": 1045,
-        "title": "star, py: append to existing history.data when not doing_first_model_of_run (#1011)",
-        "draft": true
+        "number": 1057,
+        "title": "astero, num, star: match MESA 26.4.1 astero search columns and sample outputs (#860)",
+        "draft": false
       }
     ],
     "deferred_169": [
@@ -5903,6 +5898,19 @@
     {
       "date_utc": "2026-12-03",
       "commit": "9cd8aad5",
+      "event": "main merge",
+      "engine_ported_pct": "31.1",
+      "all_verified_pct": "1.1",
+      "cases_passing": "96",
+      "rust_cov_pct": "82.8",
+      "python_cov_pct": "88.3",
+      "closed_140": "36",
+      "total_140": "69",
+      "deferred_169": "140"
+    },
+    {
+      "date_utc": "2026-12-03",
+      "commit": "aef1bb79",
       "event": "main merge",
       "engine_ported_pct": "31.1",
       "all_verified_pct": "1.1",

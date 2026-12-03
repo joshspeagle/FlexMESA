@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+import math
 import os
 import pathlib
 import re
@@ -74,6 +75,37 @@ def _fmt_e(val: float, width: int, digits: int) -> str:
     exp_i = int(exp_str) + 1
     body = f"{sign}{shifted}E{exp_i:+03d}"
     return f"{body:>{width}}"
+
+
+def _fmt_list_real(val: float) -> str:
+    """Format a float64 as GNU Fortran list-directed `write(*,*)` `real(dp)`.
+
+    Reproduces GNU Fortran (`GCC 15.2.0`, SDK `x86_64-linux-26.6.1`) `real(dp)`
+    list-directed output for the upstream crossing call
+    (`star/test_suite/rsp_check_2nd_crossing/src/run_star_extras.f90:193-194`):
+    a leading separator blank plus a 25-char `G25.17E3`-style field (26 chars
+    total). Values whose 17-digit rounded magnitude falls in `[0.1, 1e17)`
+    (plus zero) preserve all 17 significant digits including trailing zeros,
+    right-aligned in columns 1..21 followed by 5 trailing blanks; other finite
+    values use `d.ddddddddddddddddE+ddd` right-aligned in 26 columns.
+    """
+    if math.isnan(val):
+        return f"{'NaN':>26}"
+    if math.isinf(val):
+        return f"{'-Infinity' if val < 0.0 else 'Infinity':>26}"
+    sign = "-" if math.copysign(1.0, val) < 0.0 else ""
+    if val == 0.0:
+        return f"{sign}0.{'0' * 16}".rjust(21) + "     "
+    mant_str, exp_str = f"{abs(val):.16E}".split("E")
+    digits = mant_str.replace(".", "")
+    exp_i = int(exp_str)
+    if exp_i == -1:
+        return f"{sign}0.{digits}".rjust(21) + "     "
+    if 0 <= exp_i <= 16:
+        int_len = exp_i + 1
+        head, tail = digits[:int_len], digits[int_len:]
+        return f"{sign}{head}.{tail}".rjust(21) + "     "
+    return f"{sign}{digits[0]}.{digits[1:]}E{exp_i:+04d}".rjust(26)
 
 
 def _emit_both(out_lines: list[str], line: str) -> None:
@@ -459,7 +491,7 @@ class RspCheck2ndCrossingExtras(RspPeriodLimitExtras):
                 continue
             print(
                 f" call star_do1_rsp_build model Teff L{modnum:12d}"
-                f"   {teff:<25.17g}{lum:.17g}",
+                f"{_fmt_list_real(teff)}{_fmt_list_real(lum)}",
                 flush=True,
             )
             try:

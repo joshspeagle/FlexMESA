@@ -19,6 +19,7 @@ from tests.case_extras.binary_extras import JdotGrCheckBinaryExtras
 from tests.case_extras.rsp_extras import (
     RspCheck2ndCrossingExtras,
     RspPeriodLimitExtras,
+    _fmt_list_real,
 )
 from tests.case_extras.star_extras import CheckRedoStarExtras
 
@@ -317,9 +318,78 @@ def test_rsp_check_2nd_crossing_terminates_cleanly_in_build_model(
     )
     assert comp.stdout_checked is True
     assert comp.n_fields == 218
-    assert comp.status in ("ok", "differs")
+    assert comp.ok and comp.n_out == 0
+    assert (
+        out_artifact.read_bytes()
+        == (repo_root / entry.artifact.reference).read_bytes()
+    )
+    cap_lines = captured.splitlines()
+    blocks: list[str] = []
+    for idx, line in enumerate(cap_lines):
+        if "call star_do1_rsp_build model Teff L" in line:
+            blocks.extend(cap_lines[idx : idx + 3])
+    ref_stdout_text = (repo_root / entry.artifact.stdout_reference).read_text(
+        encoding="utf-8"
+    )
+    assert "\n".join(blocks) + "\n" == ref_stdout_text
     assert comp.largest is not None and math.isfinite(comp.largest.excess)
-    assert comp.largest.excess < 2.0e7
+    assert comp.largest.excess == 0.0
+
+
+def test_rsp_extras_list_directed_real_matches_gfortran_oracle() -> None:
+    """`_fmt_list_real` reproduces GNU Fortran list-directed `real(dp)`.
+
+    Expected 26-char strings were produced by compiling `write(*,*)` with
+    GNU Fortran (`GCC 15.2.0`, SDK `x86_64-linux-26.6.1`, matching
+    `star/test_suite/rsp_check_2nd_crossing/src/run_star_extras.f90:193-194`).
+    """
+    cases = [
+        (0.0, "   0.0000000000000000     "),
+        (-0.0, "  -0.0000000000000000     "),
+        (5.0e-324, "   4.9406564584124654E-324"),
+        (1.0e-100, "   1.0000000000000000E-100"),
+        (-1.0e-100, "  -1.0000000000000000E-100"),
+        (1.0e-4, "   1.0000000000000000E-004"),
+        (0.09999999999999999, "   9.9999999999999992E-002"),
+        (0.1, "  0.10000000000000001     "),
+        (-0.1, " -0.10000000000000001     "),
+        (0.99999999999999989, "  0.99999999999999989     "),
+        (1.0, "   1.0000000000000000     "),
+        (5329.114836734605, "   5329.1148367346050     "),
+        (-5329.114836734605, "  -5329.1148367346050     "),
+        (1.0e16, "   10000000000000000.     "),
+        (9.999999999999998e16, "   99999999999999984.     "),
+        (1.0e17, "   1.0000000000000000E+017"),
+        (-1.0e17, "  -1.0000000000000000E+017"),
+        (float("inf"), "                  Infinity"),
+        (float("-inf"), "                 -Infinity"),
+        (float("nan"), "                       NaN"),
+    ]
+    for val, expected in cases:
+        got = _fmt_list_real(val)
+        assert got == expected, f"{val!r}: got {got!r}, want {expected!r}"
+        assert len(got) == 26
+
+    repo_root = case_manifest.repo_root()
+    for rel in (
+        "tests/fixtures/golden/rsp/list",
+        "benchmarks/history_harness/reference_artifacts/star/"
+        "rsp_check_2nd_crossing/models_stdout.txt",
+    ):
+        lines = (repo_root / rel).read_text(encoding="utf-8").splitlines()
+        call_lines = [
+            ln for ln in lines if "call star_do1_rsp_build model Teff L" in ln
+        ]
+        assert call_lines
+        for ln in call_lines:
+            toks = ln.split()
+            modnum = int(toks[-3])
+            teff, lum = float(toks[-2]), float(toks[-1])
+            got = (
+                f" call star_do1_rsp_build model Teff L{modnum:12d}"
+                f"{_fmt_list_real(teff)}{_fmt_list_real(lum)}"
+            )
+            assert got == ln
 
 
 def test_rsp_check_2nd_crossing_falls_back_to_case_dir_when_no_work_dir(

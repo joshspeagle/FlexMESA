@@ -4,6 +4,7 @@
 
 use flexmesa_const::{LN10, M_SUN, SECYER};
 
+use crate::controls::StarError;
 use crate::core_boundaries::{compute_core_masses, compute_power_categories};
 use crate::model::StarModel;
 use crate::report_utils::{
@@ -69,24 +70,23 @@ pub struct HistoryRow {
 /// Extracts a [`HistoryRow`] from the current [`StarModel`] state using
 /// upstream MESA `26.4.1` column definitions (`star/private/history.f90`,
 /// `star/private/report.f90`, and `star/private/star_utils.f90`).
-#[must_use]
-pub fn extract_history_row(model: &StarModel) -> HistoryRow {
+///
+/// # Errors
+/// Propagates short-array [`StarError`] failures from
+/// [`compute_power_categories`] and central-average evaluations.
+pub fn extract_history_row(model: &StarModel) -> Result<HistoryRow, StarError> {
     let nz = model.nz;
-    let powers = compute_power_categories(model);
+    let powers = compute_power_categories(model)?;
     let cores = compute_core_masses(model);
     let mix = eval_conv_and_mx_summary(model);
 
     let log_center_t = if nz > 0 {
-        center_value(model, &model.ln_t)
-            .expect("extract_history_row: ln_t/dq length mismatch")
-            / LN10
+        center_value(model, &model.ln_t)? / LN10
     } else {
         0.0
     };
     let log_center_rho = if nz > 0 {
-        center_value(model, &model.lnd)
-            .expect("extract_history_row: lnd/dq length mismatch")
-            / LN10
+        center_value(model, &model.lnd)? / LN10
     } else {
         -99.0
     };
@@ -97,7 +97,7 @@ pub fn extract_history_row(model: &StarModel) -> HistoryRow {
         sh.error_in_energy_conservation / sh.total_energy_end.abs()
     };
 
-    HistoryRow {
+    Ok(HistoryRow {
         model_number: model.model_number,
         star_age: model.star_age,
         star_mass: model.mstar / M_SUN,
@@ -113,20 +113,17 @@ pub fn extract_history_row(model: &StarModel) -> HistoryRow {
         log_center_t,
         log_center_rho,
         center_h1: if nz > 0 {
-            center_avg_x_by_name(model, "h1")
-                .expect("extract_history_row: center_h1")
+            center_avg_x_by_name(model, "h1")?
         } else {
             0.0
         },
         center_he4: if nz > 0 {
-            center_avg_x_by_name(model, "he4")
-                .expect("extract_history_row: center_he4")
+            center_avg_x_by_name(model, "he4")?
         } else {
             0.0
         },
         center_c12: if nz > 0 {
-            center_avg_x_by_name(model, "c12")
-                .expect("extract_history_row: center_c12")
+            center_avg_x_by_name(model, "c12")?
         } else {
             0.0
         },
@@ -138,7 +135,7 @@ pub fn extract_history_row(model: &StarModel) -> HistoryRow {
         num_retries: model.num_retries,
         num_iters: sh.last_solver_iterations,
         total_num_solver_iterations: model.total_num_solver_iterations,
-    }
+    })
 }
 
 /// Formats the 17-column compact summary header paired with [`format_history_row`].
@@ -217,4 +214,29 @@ pub fn format_profile_string_checked(
 pub fn format_profile_string(model: &StarModel) -> String {
     format_profile_string_checked(model)
         .expect("format_profile_string: invalid model state")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::extract_history_row;
+    use crate::controls::{StarControls, StarError, StarJobControls};
+    use crate::model::StarModel;
+
+    #[test]
+    fn test_extract_history_row_propagates_short_array_errors() {
+        let mut model = StarModel::new(
+            2,
+            vec![2, 7],
+            StarJobControls::default(),
+            StarControls::default(),
+        );
+        model.dq = vec![0.5, 0.5];
+        assert!(extract_history_row(&model).is_ok());
+
+        model.aux.eps_nuc_categories.truncate(1);
+        let err = extract_history_row(&model).expect_err(
+            "short eps_nuc_categories must fail extract_history_row",
+        );
+        assert!(matches!(err, StarError::InvalidInput(_)));
+    }
 }

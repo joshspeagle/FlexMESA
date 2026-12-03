@@ -452,20 +452,43 @@ pub fn compute_core_masses(model: &StarModel) -> CoreMasses {
 }
 
 /// Computes integrated nuclear burning category luminosities and neutrino
-/// losses in $L_\odot$ (`star/private/report.f90:76-113`).
+/// losses in $L_\odot$ (`set_power_info`, `star/private/report.f90:54-113`).
 ///
-/// Upstream's zone arrays always hold `nz` cells. This function relies on
-/// the same: a cell missing from `eps_nuc_categories` is skipped, and missing
-/// `eps_nuc_neu_total`, `non_nuc_neu` or `lnT_start` entries read as 0 or
-/// the current `lnT`. Callers that cannot guarantee full-size arrays use
-/// [`compute_power_categories_checked`].
-#[must_use]
-pub fn compute_power_categories(model: &StarModel) -> PowerCategories {
+/// Matches upstream's invariant (`alloc.f90:846, 877, 914, 1201, 1283`) that
+/// every zone array it reads holds at least `nz` cells:
+/// `dm`, `eps_nuc`, `aux.eps_nuc_categories`, `eps_nuc_neu_total`, and
+/// `non_nuc_neu`, plus `ln_t_start` and `aux.burn_avg_epsnuc` when
+/// `controls.op_split_burn` is enabled (`report.f90:90`). Returns
+/// [`PowerCategories::default`] when `nz == 0`.
+///
+/// # Errors
+/// Returns [`StarError::InvalidInput`] naming the first short zone array.
+pub fn compute_power_categories(
+    model: &StarModel,
+) -> Result<PowerCategories, StarError> {
     let nz = model.nz;
     if nz == 0 {
-        return PowerCategories::default();
+        return Ok(PowerCategories::default());
     }
+    let require_len = |name: &str, len: usize| -> Result<(), StarError> {
+        if len < nz {
+            return Err(StarError::InvalidInput(format!(
+                "set_power_info: {name} holds {len} cells for nz = {nz}"
+            )));
+        }
+        Ok(())
+    };
+    require_len("dm", model.dm.len())?;
+    require_len("eps_nuc", model.eps_nuc.len())?;
+    require_len("eps_nuc_categories", model.aux.eps_nuc_categories.len())?;
+    require_len("eps_nuc_neu_total", model.eps_nuc_neu_total.len())?;
+    require_len("non_nuc_neu", model.non_nuc_neu.len())?;
+
     let op_split = model.controls.op_split_burn;
+    if op_split {
+        require_len("lnT_start", model.ln_t_start.len())?;
+        require_len("burn_avg_epsnuc", model.aux.burn_avg_epsnuc.len())?;
+    }
     let op_min_t = model.controls.op_split_burn_min_t;
 
     let mut l_nuc_erg = 0.0_f64;
@@ -475,27 +498,22 @@ pub fn compute_power_categories(model: &StarModel) -> PowerCategories {
 
     for k in 0..nz {
         let dm_k = model.dm[k];
-        let t_start = flexmesa_math::exp(
-            model.ln_t_start.get(k).copied().unwrap_or(model.ln_t[k]),
-        );
-        let eps_k = if op_split
-            && t_start >= op_min_t
-            && k < model.aux.burn_avg_epsnuc.len()
-        {
-            model.aux.burn_avg_epsnuc[k]
+        let eps_k = if op_split {
+            let t_start = flexmesa_math::exp(model.ln_t_start[k]);
+            if t_start >= op_min_t {
+                model.aux.burn_avg_epsnuc[k]
+            } else {
+                model.eps_nuc[k]
+            }
         } else {
             model.eps_nuc[k]
         };
         l_nuc_erg += dm_k * eps_k;
-        l_nuc_neu_erg +=
-            dm_k * model.eps_nuc_neu_total.get(k).copied().unwrap_or(0.0);
-        l_non_nuc_neu_erg +=
-            dm_k * model.non_nuc_neu.get(k).copied().unwrap_or(0.0);
+        l_nuc_neu_erg += dm_k * model.eps_nuc_neu_total[k];
+        l_non_nuc_neu_erg += dm_k * model.non_nuc_neu[k];
 
-        if let Some(cats) = model.aux.eps_nuc_categories.get(k) {
-            for (c, &val) in cats.iter().enumerate() {
-                cat_erg[c] += dm_k * val;
-            }
+        for (c, &val) in model.aux.eps_nuc_categories[k].iter().enumerate() {
+            cat_erg[c] += dm_k * val;
         }
     }
 
@@ -528,7 +546,7 @@ pub fn compute_power_categories(model: &StarModel) -> PowerCategories {
     } else {
         l_non_nuc_neu_erg / L_SUN
     };
-    PowerCategories {
+    Ok(PowerCategories {
         power_nuc_burn,
         power_h_burn,
         power_he_burn,
@@ -538,59 +556,25 @@ pub fn compute_power_categories(model: &StarModel) -> PowerCategories {
         power_non_nuc_neu,
         power_neutrinos: power_nuc_neutrinos + power_non_nuc_neu,
         l_by_category_lsun,
-    }
-}
-
-/// [`compute_power_categories`] after checking that every zone array it
-/// reads holds `nz` cells, as upstream's always do.
-///
-/// # Errors
-/// Returns [`StarError::InvalidInput`] naming the first short array.
-pub fn compute_power_categories_checked(
-    model: &StarModel,
-) -> Result<PowerCategories, StarError> {
-    let nz = model.nz;
-    let short = |name: &str, len: usize| -> Result<(), StarError> {
-        if len < nz {
-            return Err(StarError::InvalidInput(format!(
-                "set_power_info: {name} holds {len} cells for nz = {nz}"
-            )));
-        }
-        Ok(())
-    };
-    short("dm", model.dm.len())?;
-    short("eps_nuc", model.eps_nuc.len())?;
-    short("eps_nuc_categories", model.aux.eps_nuc_categories.len())?;
-    short("eps_nuc_neu_total", model.eps_nuc_neu_total.len())?;
-    short("non_nuc_neu", model.non_nuc_neu.len())?;
-    if model.controls.op_split_burn {
-        short("lnT_start", model.ln_t_start.len())?;
-        short("burn_avg_epsnuc", model.aux.burn_avg_epsnuc.len())?;
-    }
-    Ok(compute_power_categories(model))
-}
-
-/// [`set_power_info`] through [`compute_power_categories_checked`].
-///
-/// # Errors
-/// As [`compute_power_categories_checked`].
-pub fn set_power_info_checked(model: &mut StarModel) -> Result<(), StarError> {
-    compute_power_categories_checked(model)?;
-    set_power_info(model);
-    Ok(())
+    })
 }
 
 /// Updates persisted end-of-step `power_*` scalars on
 /// [`crate::hydro_state::StepHistoryScalars`] from the current zone profiles
 /// (`set_power_info`, `star/private/report.f90:54-113`).
-pub fn set_power_info(model: &mut StarModel) {
-    let p = compute_power_categories(model);
+///
+/// # Errors
+/// Propagates short-array [`StarError::InvalidInput`] from
+/// [`compute_power_categories`].
+pub fn set_power_info(model: &mut StarModel) -> Result<(), StarError> {
+    let p = compute_power_categories(model)?;
     let sh = &mut model.aux.step_hist;
     sh.power_h_burn = p.power_h_burn;
     sh.power_he_burn = p.power_he_burn;
     sh.power_z_burn = p.power_z_burn;
     sh.power_photo = p.power_photo;
     sh.power_nuc_burn = p.power_nuc_burn;
+    Ok(())
 }
 
 /// Snapshots end-of-step scalar luminosities, $T_{\mathrm{eff}}$, $\dot{M}$,
@@ -632,10 +616,32 @@ pub fn snapshot_step_history_old(model: &mut StarModel) {
 mod tests {
     use flexmesa_chem::{category_id, NUM_CATEGORIES};
 
-    use super::{compute_power_categories, CAT_PHOTO};
-    use crate::controls::{StarControls, StarJobControls};
+    use super::{compute_power_categories, set_power_info, CAT_PHOTO};
+    use crate::controls::{StarControls, StarError, StarJobControls};
     use crate::model::StarModel;
     use flexmesa_const::L_SUN;
+
+    fn full_power_test_model(nz: usize, op_split_burn: bool) -> StarModel {
+        let ctrl = StarControls {
+            op_split_burn,
+            op_split_burn_min_t: 3.0e8,
+            ..StarControls::default()
+        };
+        let mut model =
+            StarModel::new(nz, vec![2, 7], StarJobControls::default(), ctrl);
+        model.dm = vec![0.5; nz];
+        model.eps_nuc = vec![100.0 * L_SUN; nz];
+        model.eps_nuc_neu_total = vec![4.0 * L_SUN; nz];
+        model.non_nuc_neu = vec![1.5 * L_SUN; nz];
+        model.aux.eps_nuc_categories = vec![[0.0; NUM_CATEGORIES]; nz];
+        for row in &mut model.aux.eps_nuc_categories {
+            row[0] = 15.0 * L_SUN; // pp
+            row[1] = 25.0 * L_SUN; // cno
+            row[2] = 35.0 * L_SUN; // tri_alpha
+            row[20] = -5.0 * L_SUN; // photo
+        }
+        model
+    }
 
     /// Verify `CAT_PHOTO` tracks `iphoto = 21` (0-based 20) from
     /// `chem/public/chem_def.f90:437-439`, distinct from `ipnhe4 = 20` (0-based 19).
@@ -658,9 +664,107 @@ mod tests {
             model.aux.eps_nuc_categories[k][20] = -25.0 * L_SUN; // iphoto
             model.eps_nuc[k] = 75.0 * L_SUN;
         }
-        let powers = compute_power_categories(&model);
+        let powers =
+            compute_power_categories(&model).expect("compute_power_categories");
         assert!((powers.power_photo - (-25.0)).abs() < 1.0e-12);
         assert!((powers.l_by_category_lsun[19] - 100.0).abs() < 1.0e-12);
         assert!((powers.l_by_category_lsun[20] - (-25.0)).abs() < 1.0e-12);
+    }
+
+    #[test]
+    fn test_compute_power_categories_zero_zones_and_non_op_split_ignore_start_arrays(
+    ) {
+        // `report.f90:62-112`: `nz == 0` performs zero zone iterations and returns zeroed powers.
+        let mut empty = full_power_test_model(0, true);
+        empty.dm.clear();
+        empty.eps_nuc.clear();
+        empty.aux.eps_nuc_categories.clear();
+        empty.eps_nuc_neu_total.clear();
+        empty.non_nuc_neu.clear();
+        empty.ln_t_start.clear();
+        empty.aux.burn_avg_epsnuc.clear();
+        let p_empty = compute_power_categories(&empty).expect("nz == 0");
+        assert_eq!(p_empty, super::PowerCategories::default());
+
+        // With `op_split_burn = false`, `report.f90:90` short-circuits and never
+        // reads `T_start`/`ln_t_start`/`burn_avg_epsnuc` (or `ln_t`).
+        let mut non_split = full_power_test_model(2, false);
+        non_split.ln_t_start.clear();
+        non_split.ln_t.clear();
+        non_split.aux.burn_avg_epsnuc.clear();
+        let p = compute_power_categories(&non_split).expect("non-op_split");
+        assert!((p.power_h_burn - 40.0).abs() < 1.0e-12);
+        assert!((p.power_he_burn - 35.0).abs() < 1.0e-12);
+        assert!((p.power_nuc_burn - 100.0).abs() < 1.0e-12);
+        assert!((p.power_z_burn - 25.0).abs() < 1.0e-12);
+        assert!((p.power_photo - (-5.0)).abs() < 1.0e-12);
+        assert!((p.power_nuc_neutrinos - 4.0).abs() < 1.0e-12);
+        assert!((p.power_non_nuc_neu - 1.5).abs() < 1.0e-12);
+        assert!((p.power_neutrinos - 5.5).abs() < 1.0e-12);
+
+        set_power_info(&mut non_split).expect("set_power_info");
+        assert_eq!(non_split.aux.step_hist.power_nuc_burn, p.power_nuc_burn);
+    }
+
+    #[test]
+    fn test_compute_power_categories_op_split_and_short_array_errors() {
+        type Mutator = fn(&mut StarModel);
+        let required_cases: [(&str, bool, Mutator); 7] = [
+            ("dm", false, |m| m.dm.truncate(1)),
+            ("eps_nuc", false, |m| m.eps_nuc.truncate(1)),
+            ("eps_nuc_categories", false, |m| {
+                m.aux.eps_nuc_categories.truncate(1);
+            }),
+            ("eps_nuc_neu_total", false, |m| {
+                m.eps_nuc_neu_total.truncate(1);
+            }),
+            ("non_nuc_neu", false, |m| m.non_nuc_neu.truncate(1)),
+            ("lnT_start", true, |m| m.ln_t_start.truncate(1)),
+            ("burn_avg_epsnuc", true, |m| {
+                m.aux.burn_avg_epsnuc.truncate(1);
+            }),
+        ];
+        for (name, op_split, mutate) in required_cases {
+            let mut m = full_power_test_model(2, op_split);
+            mutate(&mut m);
+            let err = compute_power_categories(&m)
+                .expect_err("short array must fail compute_power_categories");
+            assert!(
+                matches!(err, StarError::InvalidInput(ref msg) if msg.contains(name)),
+                "{name}: expected InvalidInput mentioning {name}, got {err:?}"
+            );
+            let err_set = set_power_info(&mut m)
+                .expect_err("short array must fail set_power_info");
+            assert!(
+                matches!(err_set, StarError::InvalidInput(ref msg) if msg.contains(name)),
+                "{name}: expected set_power_info error mentioning {name}, got {err_set:?}"
+            );
+        }
+
+        // `report.f90:90-94`: under `op_split_burn`, zones with
+        // `T_start >= op_split_burn_min_T` read `burn_avg_epsnuc(k)`.
+        let mut split = full_power_test_model(2, true);
+        split.dm = vec![0.5, 0.5];
+        split.eps_nuc = vec![10.0 * L_SUN, 10.0 * L_SUN];
+        split.aux.burn_avg_epsnuc = vec![50.0 * L_SUN, 90.0 * L_SUN];
+        split.ln_t_start =
+            vec![flexmesa_math::log(1.0e8), flexmesa_math::log(5.0e8)];
+        let p_split = compute_power_categories(&split).expect("op_split");
+        assert!((p_split.power_nuc_burn - 50.0).abs() < 1.0e-12);
+
+        // Freshly loaded ZAMS models succeed with both `op_split_burn` settings.
+        for op_split in [false, true] {
+            let mut zams = crate::load_zams_model(
+                StarControls {
+                    zbase: 0.02,
+                    op_split_burn: op_split,
+                    ..StarControls::default()
+                },
+                StarJobControls::default(),
+            )
+            .expect("load 1 Msun ZAMS");
+            assert!(compute_power_categories(&zams).is_ok());
+            assert!(set_power_info(&mut zams).is_ok());
+        }
     }
 }

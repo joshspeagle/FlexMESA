@@ -139,7 +139,7 @@ To model large-amplitude radial pulsators (RR Lyrae, Cepheids, BLAPs, and $\delt
             load_zams_model(controls, StarJobControls::default()).unwrap();
         let reports =
             star_evolve(&mut model, 20, false, false, true).unwrap();
-        let row = extract_history_row(&model);
+        let row = extract_history_row(&model).unwrap();
         println!("Steps = {}, log10(Tc) = {:.4}", reports.len(), row.log_center_t);
     }
     ```

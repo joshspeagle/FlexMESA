@@ -384,7 +384,8 @@ mod tests {
             &model,
             AsteroSearchControls::default().first_params(),
             1,
-        );
+        )
+        .expect("failed_sample_result");
         assert_eq!(failed.chi2, 1.0e99);
         assert_eq!(failed.chi2_seismo, 1.0e99);
         assert_eq!(failed.chi2_spectro, 1.0e99);

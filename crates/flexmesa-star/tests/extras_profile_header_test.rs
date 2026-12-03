@@ -189,7 +189,8 @@ fn test_extra_profile_and_header_validation_fails_loudly() {
         tmp.path().join("history.data"),
         default_star_history_specs(),
     );
-    let ctx = flexmesa_star::StepReportContext::compute(&model);
+    let ctx = flexmesa_star::StepReportContext::compute(&model)
+        .expect("StepReportContext::compute");
     let bad_hist_hdr = hw
         .write_step_with_ctx_and_extras(
             &model,

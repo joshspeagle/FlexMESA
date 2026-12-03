@@ -136,17 +136,20 @@ fn eval_spectro_obs(
     model: &StarModel,
     ctrl: &AsteroSearchControls,
     constraint_values: &[f64; MAX_CONSTRAINTS],
-) -> (
-    Vec<f64>,
-    Vec<f64>,
-    Vec<f64>,
-    Vec<String>,
-    f64,
-    f64,
-    f64,
-    f64,
-) {
-    let hr = extract_history_row(model);
+) -> Result<
+    (
+        Vec<f64>,
+        Vec<f64>,
+        Vec<f64>,
+        Vec<String>,
+        f64,
+        f64,
+        f64,
+        f64,
+    ),
+    StarError,
+> {
+    let hr = extract_history_row(model)?;
     let teff = model.teff.max(1.0);
     let (mut obs, mut sig, mut mval, mut names) =
         (Vec::new(), Vec::new(), Vec::new(), Vec::new());
@@ -169,7 +172,7 @@ fn eval_spectro_obs(
             });
         }
     }
-    (obs, sig, mval, names, teff, hr.log_g, hr.log_l, hr.log_r)
+    Ok((obs, sig, mval, names, teff, hr.log_g, hr.log_l, hr.log_r))
 }
 
 fn eval_model_delta_nu_and_nu_max(model: &StarModel, teff: f64) -> (f64, f64) {
@@ -203,14 +206,17 @@ fn eval_model_delta_nu_and_nu_max(model: &StarModel, teff: f64) -> (f64, f64) {
 }
 
 /// Fast pre-screen returning `(chi2_spectro, chi2_delta_nu, delta_nu_uhz)` without mode solving.
-#[must_use]
+///
+/// # Errors
+/// Propagates short-array [`StarError`] failures from
+/// [`extract_history_row`].
 pub fn eval_spectro_and_delta_nu_chi2(
     model: &StarModel,
     ctrl: &AsteroSearchControls,
     constraint_values: &[f64; MAX_CONSTRAINTS],
-) -> (f64, f64, f64) {
+) -> Result<(f64, f64, f64), StarError> {
     let (sp_obs, sp_sig, sp_mod, _, teff, _, _, _) =
-        eval_spectro_obs(model, ctrl, constraint_values);
+        eval_spectro_obs(model, ctrl, constraint_values)?;
     let mut sum_sp = 0.0_f64;
     let cnt_sp = sp_obs.len();
     for i in 0..cnt_sp {
@@ -232,7 +238,7 @@ pub fn eval_spectro_and_delta_nu_chi2(
     } else {
         0.0
     };
-    (chi2_spectro, chi2_delta_nu, delta_nu_uhz)
+    Ok((chi2_spectro, chi2_delta_nu, delta_nu_uhz))
 }
 
 /// Evaluates spectroscopic and asteroseismic $\chi^2$ on `model` (`extras_support.f90:155-485`).
@@ -268,7 +274,7 @@ pub(crate) fn eval_model_astero_sample_with_output_root(
     output_root: &Path,
 ) -> Result<AsteroSampleResult, StarError> {
     let (sp_obs, sp_sig, sp_mod, sp_names, teff, logg, log_l, log_r) =
-        eval_spectro_obs(model, ctrl, constraint_values);
+        eval_spectro_obs(model, ctrl, constraint_values)?;
     let (mut delta_nu_uhz, nu_max_uhz) =
         eval_model_delta_nu_and_nu_max(model, teff);
     let dnu_obs = if ctrl.delta_nu > 0.0 {
@@ -1458,12 +1464,14 @@ mod tests {
         };
         ctrl.weights.normalize_chi2_spectro = true;
         let (chi2_empty_norm, _, _) =
-            eval_spectro_and_delta_nu_chi2(&model, &ctrl, &values);
+            eval_spectro_and_delta_nu_chi2(&model, &ctrl, &values)
+                .expect("eval_spectro_and_delta_nu_chi2");
         assert!(chi2_empty_norm.is_nan());
 
         ctrl.weights.normalize_chi2_spectro = false;
         let (chi2_empty_raw, _, _) =
-            eval_spectro_and_delta_nu_chi2(&model, &ctrl, &values);
+            eval_spectro_and_delta_nu_chi2(&model, &ctrl, &values)
+                .expect("eval_spectro_and_delta_nu_chi2");
         assert_eq!(chi2_empty_raw.to_bits(), 0.0_f64.to_bits());
 
         // 2. Constraint with `sigma == 0`: `+Inf` if `value != target`, `NaN` if equal.
@@ -1474,13 +1482,15 @@ mod tests {
         let mut vals_diff = values;
         vals_diff[0] = 5800.0;
         let (chi2_inf, _, _) =
-            eval_spectro_and_delta_nu_chi2(&model, &ctrl, &vals_diff);
+            eval_spectro_and_delta_nu_chi2(&model, &ctrl, &vals_diff)
+                .expect("eval_spectro_and_delta_nu_chi2");
         assert!(chi2_inf.is_infinite() && chi2_inf.is_sign_positive());
 
         let mut vals_eq = values;
         vals_eq[0] = 5777.0;
         let (chi2_zero_div_zero, _, _) =
-            eval_spectro_and_delta_nu_chi2(&model, &ctrl, &vals_eq);
+            eval_spectro_and_delta_nu_chi2(&model, &ctrl, &vals_eq)
+                .expect("eval_spectro_and_delta_nu_chi2");
         assert!(chi2_zero_div_zero.is_nan());
 
         // 3. `include_age_in_chi2_spectro = true` with `age_sigma == 0` -> Inf.
@@ -1489,7 +1499,8 @@ mod tests {
         ctrl.age_target = model.star_age + 1.0e8;
         ctrl.age_sigma = 0.0;
         let (chi2_age_inf, _, _) =
-            eval_spectro_and_delta_nu_chi2(&model, &ctrl, &values);
+            eval_spectro_and_delta_nu_chi2(&model, &ctrl, &values)
+                .expect("eval_spectro_and_delta_nu_chi2");
         assert!(chi2_age_inf.is_infinite() && chi2_age_inf.is_sign_positive());
 
         // 4. Negative sigma is squared and included in `cnt`, matching `get_chi2_spectro`.
@@ -1498,7 +1509,8 @@ mod tests {
         ctrl.indexed_constraints[0].target = 5777.0;
         ctrl.indexed_constraints[0].sigma = -10.0;
         let (chi2_neg_sig, _, _) =
-            eval_spectro_and_delta_nu_chi2(&model, &ctrl, &vals_diff);
+            eval_spectro_and_delta_nu_chi2(&model, &ctrl, &vals_diff)
+                .expect("eval_spectro_and_delta_nu_chi2");
         let expected_term0 = flexmesa_math::pow2((5800.0_f64 - 5777.0) / -10.0);
         assert_eq!(chi2_neg_sig.to_bits(), 0x4015_28F5_C28F_5C28);
         assert_eq!(chi2_neg_sig.to_bits(), expected_term0.to_bits());
@@ -1509,7 +1521,8 @@ mod tests {
         ctrl.indexed_constraints[1].sigma = 2.0;
         vals_diff[1] = 3.0;
         let (chi2_two_terms, _, _) =
-            eval_spectro_and_delta_nu_chi2(&model, &ctrl, &vals_diff);
+            eval_spectro_and_delta_nu_chi2(&model, &ctrl, &vals_diff)
+                .expect("eval_spectro_and_delta_nu_chi2");
         assert_eq!(
             chi2_two_terms.to_bits(),
             ((expected_term0 + 1.0) / 2.0).to_bits()

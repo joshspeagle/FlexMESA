@@ -323,7 +323,8 @@ fn test_colors_custom_synthetic_atm_csv_export_and_extra_col_order() {
 
     let hist_out = dir.path().join("LOGS").join("history.data");
     let mut hw = IncrementalHistoryWriter::new(hist_out.clone(), specs);
-    let ctx = StepReportContext::compute(&model);
+    let ctx =
+        StepReportContext::compute(&model).expect("StepReportContext::compute");
     let extra = vec![(String::from("rsp_extra_col"), 42.5)];
     hw.write_step_with_ctx_and_extras(&model, &ctx, &[], &extra)
         .expect("write history row + CSVs");

@@ -801,7 +801,7 @@ pub fn star_evolve_step_part2(
             apply_max_timestep_hi_t_limit(model);
             // `star/private/evolve.f90:715`: update persisted end-of-step
             // burning powers after convergence (`set_power_info`).
-            crate::core_boundaries::set_power_info(model);
+            crate::core_boundaries::set_power_info(model)?;
             // `star/private/evolve.f90:717`.
             model.aux.step_hist.total_angular_momentum =
                 Some(crate::hydro_rotation::total_angular_momentum(model));
@@ -1396,7 +1396,10 @@ pub(crate) fn star_evolve_step_outcome_checked(
             }
             // `star/private/evolve.f90:715`: update persisted end-of-step
             // burning powers after convergence (`set_power_info`).
-            crate::core_boundaries::set_power_info(model);
+            if let Err(e) = crate::core_boundaries::set_power_info(model) {
+                abandon_step(model, pre_remesh_model.take(), saved, dt_prev)?;
+                return Err(e);
+            }
             // `star/private/evolve.f90:717`.
             model.aux.step_hist.total_angular_momentum =
                 Some(crate::hydro_rotation::total_angular_momentum(model));
@@ -2137,7 +2140,7 @@ fn do_evolve_one_step_rsp(
     }
     update_rsp_step_energy_conservation(model, model.dt, etot, total_radiation);
     apply_max_timestep_hi_t_limit(model);
-    crate::core_boundaries::set_power_info(model);
+    crate::core_boundaries::set_power_info(model)?;
     // `star/private/evolve.f90:717-723, 2366`.
     model.aux.step_hist.total_angular_momentum =
         Some(crate::hydro_rotation::total_angular_momentum(model));

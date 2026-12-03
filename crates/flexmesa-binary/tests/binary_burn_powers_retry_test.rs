@@ -41,7 +41,7 @@ fn old_powers(star: &StarModel) -> [f64; 5] {
 }
 
 fn computed_powers(star: &StarModel) -> [f64; 5] {
-    let c = compute_power_categories(star);
+    let c = compute_power_categories(star).expect("compute_power_categories");
     [
         c.power_h_burn,
         c.power_he_burn,

@@ -499,7 +499,8 @@ fn test_convective_zone_and_wind_velocity_columns() {
     let top_core = nz - 15;
     model.mixing_type[top_core..nz].fill(MixingType::ConvectiveMixing);
     model.mstar_dot = -2.5e-8 * M_SUN / SECYER;
-    let ctx_core = StepReportContext::compute(&model);
+    let ctx_core =
+        StepReportContext::compute(&model).expect("StepReportContext::compute");
     let row_core =
         evaluate_star_history_row(&model, &specs).expect("history row");
     let bot_core = nz - 1;

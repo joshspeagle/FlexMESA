@@ -389,7 +389,8 @@ fn test_termination_xa_invalid_species_empty_code_and_delta_pg_at_zero_l() {
     let mut m_ast = base;
     m_ast.controls.calculate_brunt_n2 = true;
     m_ast.brunt_n2.fill(1.0);
-    let mut ctx = StepReportContext::compute(&m_ast);
+    let mut ctx =
+        StepReportContext::compute(&m_ast).expect("StepReportContext::compute");
     ctx.phot.l_lsun = 0.0;
     let (_, _, _, dpg_ref) = eval_astero_report_scalars(&m_ast, &ctx.phot);
     assert!(dpg_ref > 0.0 && dpg_ref.is_finite());

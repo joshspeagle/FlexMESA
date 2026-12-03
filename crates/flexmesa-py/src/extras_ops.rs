@@ -449,7 +449,7 @@ pub(crate) fn run_star_ops(
                 }
             }
             StarOp::SetPowerInfo => {
-                flexmesa_star::core_boundaries::set_power_info_checked(model)
+                flexmesa_star::core_boundaries::set_power_info(model)
                     .map_err(ctx)?;
             }
             StarOp::RelaxUniformOmega {

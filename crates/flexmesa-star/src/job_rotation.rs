@@ -28,7 +28,7 @@ pub(crate) fn after_step_rotation_and_tau(
     // `s% L_nuc_burn_total = s% power_nuc_burn` (`report.f90:112`) and
     // `s% L_phot = s% L(1)/Lsun` (`hydro_vars.f90:711`).
     let l_nuc_burn_total =
-        crate::core_boundaries::compute_power_categories(model).power_nuc_burn;
+        crate::core_boundaries::compute_power_categories(model)?.power_nuc_burn;
     let l_phot = model.lum[0] / L_SUN;
     if l_nuc_burn_total / l_phot >= model.controls.lnuc_div_l_zams_limit
         && !model.controls.rotation_flag
@@ -372,5 +372,15 @@ mod tests {
             ok,
             "do_rotation sets the uniform new_omega within the limit"
         );
+    }
+
+    #[test]
+    fn test_after_step_rotation_and_tau_propagates_short_power_array_error() {
+        let mut m = zams();
+        m.aux.eps_nuc_categories.truncate(m.nz - 1);
+        let mut ex = crate::inlist_runner::DefaultStarExtras;
+        let err = after_step_rotation_and_tau(&mut m, &mut ex)
+            .expect_err("short eps_nuc_categories must error");
+        assert!(matches!(err, StarError::InvalidInput(_)));
     }
 }

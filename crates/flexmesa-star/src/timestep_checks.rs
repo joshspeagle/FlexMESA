@@ -404,7 +404,10 @@ pub(crate) struct LimitCtx<'a> {
 }
 
 impl<'a> LimitCtx<'a> {
-    pub(crate) fn new(model: &'a StarModel, skip: bool) -> Self {
+    pub(crate) fn new(
+        model: &'a StarModel,
+        skip: bool,
+    ) -> Result<Self, StarError> {
         let log_max_t = model
             .ln_t
             .iter()
@@ -412,15 +415,16 @@ impl<'a> LimitCtx<'a> {
             .copied()
             .fold(f64::NEG_INFINITY, f64::max)
             / LN_10;
-        Self {
+        let power = compute_power_categories(model)?;
+        Ok(Self {
             model,
             skip,
             log_max_t,
             num_mix_boundaries: model.aux.mixing.mix_bdy_q.len(),
             mix_bdy_loc: &model.aux.mixing.mix_bdy_loc,
             mix_bdy_q: &model.aux.mixing.mix_bdy_q,
-            power: compute_power_categories(model),
-        }
+            power,
+        })
     }
 
     /// `X(nz) > 0.1 .and. power_nuc_burn / L_phot < Lnuc_div_L_zams_limit`
@@ -1738,7 +1742,7 @@ mod tests {
         model.mixing_type[1] = MixingType::OvershootMixing;
         model.d_mix[1] = 1.0e8;
 
-        let ctx = LimitCtx::new(&model, false);
+        let ctx = LimitCtx::new(&model, false).expect("LimitCtx::new");
         assert_eq!(ctx.num_mix_boundaries, 2);
         assert_eq!(ctx.mix_bdy_q, [0.3, 0.42]);
         assert_eq!(ctx.mix_bdy_loc, [6, 4]);
@@ -1820,7 +1824,7 @@ mod tests {
     #[test]
     fn test_check_delta_mdot_zero_over_zero_leaves_nan_in_slot() {
         let model = delta_mdot_model(0.0, 0.0, 0.0, 0.0, 0.1, 0.2);
-        let ctx = LimitCtx::new(&model, false);
+        let ctx = LimitCtx::new(&model, false).expect("LimitCtx::new");
         let mut slot = 0.0;
         assert!(check_delta_mdot(&ctx, &mut slot).is_ok());
         assert!(slot.is_nan());
@@ -1830,7 +1834,7 @@ mod tests {
     fn test_check_delta_mdot_nonzero_over_zero_retries_or_writes_infinity() {
         let mdot = -1.0e-5 * M_SUN / SECYER;
         let m_retry = delta_mdot_model(mdot, 0.0, 0.0, 0.0, 0.1, 0.2);
-        let ctx_retry = LimitCtx::new(&m_retry, false);
+        let ctx_retry = LimitCtx::new(&m_retry, false).expect("LimitCtx::new");
         let mut slot = 0.0;
         let err = check_delta_mdot(&ctx_retry, &mut slot).unwrap_err();
         assert!(matches!(
@@ -1838,13 +1842,14 @@ mod tests {
             CheckFailure::Retry(ref msg) if msg == "delta_mdot_hard_limit"
         ));
 
-        let ctx_skip = LimitCtx::new(&m_retry, true);
+        let ctx_skip = LimitCtx::new(&m_retry, true).expect("LimitCtx::new");
         let mut slot_skip = 0.0;
         assert!(check_delta_mdot(&ctx_skip, &mut slot_skip).is_ok());
         assert_eq!(slot_skip, f64::INFINITY);
 
         let m_nohard = delta_mdot_model(mdot, 0.0, 0.0, 0.0, 0.1, -1.0);
-        let ctx_nohard = LimitCtx::new(&m_nohard, false);
+        let ctx_nohard =
+            LimitCtx::new(&m_nohard, false).expect("LimitCtx::new");
         let mut slot_nohard = 0.0;
         assert!(check_delta_mdot(&ctx_nohard, &mut slot_nohard).is_ok());
         assert_eq!(slot_nohard, f64::INFINITY);
@@ -1854,7 +1859,7 @@ mod tests {
     fn test_check_delta_mdot_negative_denom_clamps_ratio_to_zero() {
         let mdot = -2.0e-3 * M_SUN / SECYER;
         let model = delta_mdot_model(mdot, 0.0, -1.0e-3, 0.0, 0.5, 0.2);
-        let ctx = LimitCtx::new(&model, false);
+        let ctx = LimitCtx::new(&model, false).expect("LimitCtx::new");
         let mut slot = 7.0;
         assert!(check_delta_mdot(&ctx, &mut slot).is_ok());
         assert_eq!(slot, 0.0);
@@ -1864,7 +1869,7 @@ mod tests {
     fn test_check_delta_mdot_equal_mdot_positive_denom_preserves_slot() {
         let mdot = -1.0e-5 * M_SUN / SECYER;
         let model = delta_mdot_model(mdot, mdot, 1.0e-3, 0.5, 0.1, 0.2);
-        let ctx = LimitCtx::new(&model, false);
+        let ctx = LimitCtx::new(&model, false).expect("LimitCtx::new");
         let mut slot = 7.0;
         assert!(check_delta_mdot(&ctx, &mut slot).is_ok());
         assert_eq!(slot, 7.0);
@@ -1882,21 +1887,21 @@ mod tests {
 
         // Soft ratio <= 1.0 clamps to 0.0.
         let m_low = delta_mdot_model(mdot, mdot_old, atol, rtol, 1.0, -1.0);
-        let ctx_low = LimitCtx::new(&m_low, false);
+        let ctx_low = LimitCtx::new(&m_low, false).expect("LimitCtx::new");
         let mut slot_low = 7.0;
         assert!(check_delta_mdot(&ctx_low, &mut slot_low).is_ok());
         assert_eq!(slot_low, 0.0);
 
         // Soft ratio > 1.0 reports `delta_mdot / lim`.
         let m_soft = delta_mdot_model(mdot, mdot_old, atol, rtol, 0.25, -1.0);
-        let ctx_soft = LimitCtx::new(&m_soft, false);
+        let ctx_soft = LimitCtx::new(&m_soft, false).expect("LimitCtx::new");
         let mut slot_soft = 0.0;
         assert!(check_delta_mdot(&ctx_soft, &mut slot_soft).is_ok());
         assert_eq!(slot_soft, expected_delta / 0.25);
 
         // Hard limit exceeded triggers retry unless skipped.
         let m_hard = delta_mdot_model(mdot, mdot_old, atol, rtol, 0.25, 0.4);
-        let ctx_hard = LimitCtx::new(&m_hard, false);
+        let ctx_hard = LimitCtx::new(&m_hard, false).expect("LimitCtx::new");
         let mut slot_hard = 0.0;
         let err = check_delta_mdot(&ctx_hard, &mut slot_hard).unwrap_err();
         assert!(matches!(
@@ -1904,8 +1909,39 @@ mod tests {
             CheckFailure::Retry(ref msg) if msg == "delta_mdot_hard_limit"
         ));
 
-        let ctx_skip = LimitCtx::new(&m_hard, true);
+        let ctx_skip = LimitCtx::new(&m_hard, true).expect("LimitCtx::new");
         assert!(check_delta_mdot(&ctx_skip, &mut slot_hard).is_ok());
         assert_eq!(slot_hard, expected_delta / 0.25);
+    }
+
+    #[test]
+    fn test_limit_ctx_and_timestep_controller_reject_short_power_arrays() {
+        let mut model = crate::load_zams_model(
+            StarControls {
+                zbase: 0.02,
+                ..StarControls::default()
+            },
+            StarJobControls::default(),
+        )
+        .expect("load 1 Msun ZAMS");
+        model.doing_first_model_of_run = false;
+        model.save_old_values();
+        assert!(LimitCtx::new(&model, false).is_ok());
+
+        model.aux.eps_nuc_categories.truncate(model.nz - 1);
+        let ctx_err = LimitCtx::new(&model, false)
+            .err()
+            .expect("short eps_nuc_categories must fail LimitCtx::new");
+        assert!(ctx_err.to_string().contains("eps_nuc_categories"));
+        let mut extras = crate::inlist_runner::DefaultStarExtras;
+        let dt_err = crate::timestep_limits::timestep_controller_with_extras(
+            &mut model,
+            &mut extras,
+        )
+        .expect_err("short eps_nuc_categories must fail timestep_controller");
+        assert!(matches!(
+            dt_err,
+            StarError::InvalidInput(ref msg) if msg.contains("eps_nuc_categories")
+        ));
     }
 }

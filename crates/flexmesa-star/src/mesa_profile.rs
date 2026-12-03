@@ -2854,7 +2854,8 @@ acoustic_r_div_R_phot
         model.aux.ergs_error = vec![1.25e32, -2.5e31];
         model.brunt_n2 = vec![4.0e-6, -9.0e-6];
 
-        let ctx = StepReportContext::compute(&model);
+        let ctx = StepReportContext::compute(&model)
+            .expect("StepReportContext::compute");
         let prefixes = ProfilePrefixCache::build(&model, &ctx, &specs);
         let omega_dyn2 = 3.0 * model.cgrav[0] * model.m_grav[0]
             / flexmesa_math::pow3(model.r[0]);

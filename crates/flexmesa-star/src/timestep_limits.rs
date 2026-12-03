@@ -179,7 +179,7 @@ pub(crate) fn timestep_controller_with_extras(
             }
         }
 
-        let ctx = LimitCtx::new(model, skip_hard_limit);
+        let ctx = LimitCtx::new(model, skip_hard_limit)?;
         let c = &model.controls;
         let ts = &c.ts_stop;
         let sh = &model.aux.step_hist;

@@ -473,7 +473,7 @@ fn measure_step_kernels_on_probe(
     let dt_econs = probe.dt.max(1.0);
     update_step_energy_conservation(&mut probe, dt_econs);
     let _ = black_box(timestep_controller(&mut probe));
-    let _ = black_box(extract_history_row(&probe));
+    let _ = black_box(extract_history_row(&probe)?);
     let step_bookkeeping_sec = t0.elapsed().as_secs_f64();
 
     Ok(StepKernelSample {
@@ -818,7 +818,8 @@ pub fn profile_star_case(
     let total_wall_sec = t_total0.elapsed().as_secs_f64();
     let final_model = current_model
         .ok_or_else(|| String::from("no model produced across case stages"))?;
-    let final_history = extract_history_row(&final_model);
+    let final_history =
+        extract_history_row(&final_model).map_err(|e| e.to_string())?;
     let photo_bytes = write_photo_bytes(&final_model);
     let photo_checksum = compute_photo_checksum(&photo_bytes);
     let star_model_heap_bytes = final_model.heap_bytes();

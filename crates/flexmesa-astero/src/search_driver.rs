@@ -519,7 +519,15 @@ impl AsteroTrackExtras<'_, '_> {
         }
 
         // `:172-175`: `L_nuc_burn_total < L_phot*Lnuc_div_L_limit`.
-        let powers = compute_power_categories(model);
+        let powers = match compute_power_categories(model) {
+            Ok(p) => p,
+            Err(e) => {
+                self.eval_error = Some(e);
+                return ExtrasDirective::Terminate(String::from(
+                    "AsteroPowerCategoriesError",
+                ));
+            }
+        };
         let phot = eval_photosphere_info(model);
         if powers.power_nuc_burn < phot.l_lsun * self.ctrl.lnuc_div_l_limit
             || model.star_age < self.ctrl.min_age_limit
@@ -558,7 +566,15 @@ impl AsteroTrackExtras<'_, '_> {
             }
         };
         let (chi2_sp, chi2_dnu, dnu_uhz) =
-            eval_spectro_and_delta_nu_chi2(model, self.ctrl, &values);
+            match eval_spectro_and_delta_nu_chi2(model, self.ctrl, &values) {
+                Ok(v) => v,
+                Err(e) => {
+                    self.eval_error = Some(e);
+                    return ExtrasDirective::Terminate(String::from(
+                        "AsteroSpectroHistoryError",
+                    ));
+                }
+            };
         if let Some(reason) = self.check_limits(dnu_uhz, &values) {
             return ExtrasDirective::Terminate(reason);
         }
@@ -898,9 +914,9 @@ pub(crate) fn failed_sample_result(
     model: &StarModel,
     params: AsteroParamSet,
     sample_number: usize,
-) -> AsteroSampleResult {
-    let hr = extract_history_row(model);
-    AsteroSampleResult {
+) -> Result<AsteroSampleResult, StarError> {
+    let hr = extract_history_row(model)?;
+    Ok(AsteroSampleResult {
         sample_number,
         params,
         model_number: model.model_number,
@@ -946,7 +962,7 @@ pub(crate) fn failed_sample_result(
         model_freqs_corr_alt_down: Default::default(),
         model_inertias_alt_down: Default::default(),
         model_orders_alt_down: Default::default(),
-    }
+    })
 }
 
 /// Evolves one stellar track for `params`, optionally streaming `LOGS/history.data` (`#143`).
@@ -1099,9 +1115,10 @@ fn run_track(
             ))
         })?;
     }
-    let best = extras
-        .best_sample
-        .unwrap_or_else(|| failed_sample_result(&model, params, sample_number));
+    let best = extras.best_sample.map_or_else(
+        || failed_sample_result(&model, params, sample_number),
+        Ok,
+    )?;
     Ok((best, stage, model))
 }
 
@@ -2058,6 +2075,51 @@ mod tests {
         }
         assert_eq!(hooks.calls, vec![(out.clone(), 6, false)]);
         assert!(!out.join("sample_0006.mod").exists());
+
+        fs::remove_dir_all(&root).expect("remove scratch root");
+    }
+
+    #[test]
+    fn test_astero_extras_check_model_propagates_short_power_array_error() {
+        let root = std::env::temp_dir().join("flexmesa_astero_956_err");
+        fs::create_dir_all(&root).expect("create scratch root");
+        let ctrl = AsteroSearchControls {
+            min_age_limit: 0.0,
+            ..AsteroSearchControls::default()
+        };
+        let mut model = zams_model();
+        model.star_age = 1.0e8;
+        model.aux.eps_nuc_categories.truncate(model.nz - 1);
+
+        let mut extras = AsteroTrackExtras {
+            ctrl: &ctrl,
+            hooks: None,
+            after_evolve_termination: None,
+            params: ctrl.first_params(),
+            sample_number: 1,
+            case_dir: &root,
+            output_root: &root,
+            best_sample: None,
+            best_model: None,
+            averages: SampleAverages::NONE,
+            bad_count: 0,
+            astero_using_revised_max_yr_dt: false,
+            astero_revised_max_yr_dt: 1.0e8,
+            astero_max_dt_next: 1.0e99,
+            constraint_values: [0.0; MAX_CONSTRAINTS],
+            checked_model_number: None,
+            eval_error: None,
+        };
+        let dir = StarExtras::extras_check_model(&mut extras, &mut model);
+        assert!(matches!(dir, ExtrasDirective::Terminate(_)));
+        assert!(matches!(
+            extras.eval_error,
+            Some(StarError::InvalidInput(_))
+        ));
+        assert!(matches!(
+            super::failed_sample_result(&model, ctrl.first_params(), 1),
+            Err(StarError::InvalidInput(_))
+        ));
 
         fs::remove_dir_all(&root).expect("remove scratch root");
     }

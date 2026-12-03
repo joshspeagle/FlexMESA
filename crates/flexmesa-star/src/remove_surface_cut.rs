@@ -78,13 +78,14 @@ pub fn remove_surface_at_cell_k(
 ///
 /// Upstream reads `s% entropy` as `do_report` last left it,
 /// `exp(lnS)/(avo*kerg)` in $k_B$ per baryon (`star/private/report.f90:278`;
-/// `do_report` ends every step, `evolve.f90:721`, and `finish_load_model`,
-/// `read_model.f90:198`), whereas `model.entropy` holds the `exp(lnS)` that
-/// `set_vars` stores (`star/private/micro.f90:470`). Both roundings are kept.
+/// `do_report` runs in `finish_load_model`, `read_model.f90:198`,
+/// `set_start_of_step_info`, `evolve.f90:1774`, and at step end,
+/// `evolve.f90:721`). Both roundings (`/ (AVO * KERG)` then `* AVO * KERG`)
+/// are preserved.
 fn saved_entropy_profile(model: &StarModel, kr: usize) -> Vec<f64> {
-    model.ln_s[kr..model.nz]
+    model.entropy[kr..model.nz]
         .iter()
-        .map(|&ln_s| flexmesa_math::exp(ln_s) / (AVO * KERG) * AVO * KERG)
+        .map(|&s| s * AVO * KERG)
         .collect()
 }
 
@@ -137,6 +138,8 @@ pub fn do_relax_to_star_cut(
     }
     // `rotation_flag = do_jrot .and. s% rotation_flag` (`remove_shells.f90:1210-1214`).
     let rotation_flag = do_jrot && model.controls.rotation_flag;
+    let tap = crate::phase_tap::RelaxScope::enter("star_cut", model);
+    crate::phase_tap::relax_sub_kind("star_cut", "cut_pre", model);
     let kr = k_remove - 1;
     let species = model.species;
     let num_pts = nz - kr;
@@ -281,6 +284,7 @@ pub fn do_relax_to_star_cut(
     // `load_zams_model` ends in `finish_load_model`.
     prepare_new_model_for_relax(model, extras)?;
     model.aux.have_mlt_vc = have_mlt_vc;
+    crate::phase_tap::relax_sub_kind("star_cut", "cut_zams_net", model);
 
     if turn_off_energy_sources_and_sinks {
         model.controls.non_nuc_neu_factor = 0.0;
@@ -293,6 +297,7 @@ pub fn do_relax_to_star_cut(
         &profile,
         extras,
     )?;
+    crate::phase_tap::relax_sub_kind("star_cut", "cut_post_comp", model);
     // Rotation back on, then relax `j_rot` to the saved profile
     // (`remove_shells.f90:1327-1342`).
     if let Some(j_rot) = j_rot {
@@ -314,10 +319,12 @@ pub fn do_relax_to_star_cut(
         crate::relax_mass_comp::do_relax_angular_momentum(
             model, max_steps, &j_rot, &xq, config, extras,
         )?;
+        crate::phase_tap::relax_sub_kind("star_cut", "cut_post_jrot", model);
     }
     if let Some(target) = entropy_target {
         let max_steps = model.job.max_steps_to_relax_entropy;
         do_relax_entropy(model, max_steps, target, extras)?;
+        crate::phase_tap::relax_sub_kind("star_cut", "cut_post_entropy", model);
     }
 
     // `s% generations = 1`, then the velocity flags come back with zero
@@ -355,6 +362,8 @@ pub fn do_relax_to_star_cut(
     ) = initial;
     model.controls.output.photo_interval = photo_interval;
     model.aux.need_to_setvars = true;
+    crate::phase_tap::relax_sub_kind("star_cut", "cut_post_restore", model);
+    tap.exit(model);
     Ok(())
 }
 
@@ -551,10 +560,16 @@ mod tests {
             let ln_s = model.ln_s[kr + j];
             let report = flexmesa_math::exp(ln_s) / (AVO * KERG);
             assert_eq!(s.to_bits(), (report * AVO * KERG).to_bits(), "{j}");
+            // `prepare_new_model_for_relax` ends in `do_report_entropy`, so
+            // `model.entropy` holds `exp(lnS)/(AVO*KERG)` (`report.f90:278`).
+            assert_eq!(
+                report.to_bits(),
+                model.entropy[kr + j].to_bits(),
+                "{j}"
+            );
             // Within rounding of the cgs `exp(lnS)` that `set_vars` stores.
             let cgs = flexmesa_math::exp(ln_s);
             assert!((s - cgs).abs() <= 4.0 * f64::EPSILON * cgs, "{j}");
-            assert_eq!(cgs.to_bits(), model.entropy[kr + j].to_bits(), "{j}");
         }
     }
 

@@ -201,9 +201,11 @@ pub(crate) fn finish_load_model(
         crate::hydro_brunt_surf::do_brunt_n2(model)?;
     }
     // `call do_report(s, ierr)` (`read_model.f90:198`), which sets `s% Teff`
-    // in `set_phot_info` (`star/private/report.f90:327`).
+    // in `set_phot_info` (`star/private/report.f90:327`) and converts
+    // `s% entropy` to `k_B/baryon` (`star/private/report.f90:278`).
     crate::evolve_support::do_report_age(model);
     crate::report_utils::set_phot_info(model);
+    crate::report_utils::do_report_entropy(model)?;
     Ok(())
 }
 
@@ -229,9 +231,11 @@ pub(crate) fn prepare_new_model_for_relax(
     model.aux.doing_finish_load_model = false;
     set_vars_result?;
     // `finish_load_model` ends in `do_report` (`read_model.f90:198`), which
-    // sets `s% Teff` in `set_phot_info` (`star/private/report.f90:327`).
+    // sets `s% Teff` in `set_phot_info` (`star/private/report.f90:327`) and
+    // converts `s% entropy` to `k_B/baryon` (`star/private/report.f90:278`).
     crate::evolve_support::do_report_age(model);
     crate::report_utils::set_phot_info(model);
+    crate::report_utils::do_report_entropy(model)?;
     model.save_start_values()?;
     model.save_old_values();
     model.m_center_old = model.m_center;
@@ -1343,6 +1347,11 @@ fn init_or_update_model_impl_inner(
     crate::inlist_runner::install_star_aux_hooks(&*extras, &mut model);
 
     set_hydro_vars(&mut model, false, false)?;
+    // Re-applying `report.f90:278` here offsets the non-upstream
+    // `set_hydro_vars` reset above so `extras_startup` (`run_star_support.f90:
+    // 479`) still sees `k_B/baryon` as `finish_load_model` (`read_model.f90:
+    // 198`) left it.
+    crate::report_utils::do_report_entropy(&mut model)?;
     if model.controls.rsp2_flag {
         let (e0, _) = crate::rsp_driver::rsp_total_energy_integrals(&mut model);
         model.aux.total_energy = e0;

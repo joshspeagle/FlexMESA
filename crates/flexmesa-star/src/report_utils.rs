@@ -2061,10 +2061,60 @@ pub fn eval_shock_info(model: &StarModel) -> ShockInfo {
         // after `do_report` has set `s% entropy(k) =
         // exp(s% lnS(k))/(avo*kerg)` (`star/private/report.f90:278`, before
         // `get_shock_info` at `:907`): entropy per baryon in units of `kerg`.
-        entropy: flexmesa_math::exp(model.ln_s[k_shock]) / (AVO * KERG),
+        entropy: eval_cell_entropy_kerg(model, k_shock),
         tau: model.tau[k_shock],
         k_1based: k_shock + 1,
     }
+}
+
+/// Specific entropy at cell `k` in units of $k_{\mathrm{B}}$ per baryon
+/// (`s% entropy(k) = exp(s% lnS(k))/(avo*kerg)` in
+/// `star/private/report.f90:278`).
+///
+/// Bit-identical (`to_bits()`) to `model.entropy[k]` after `do_report_entropy`,
+/// keeping history, profile, and core-removal readers invariant across pre- and
+/// post-report calls while matching upstream `s% entropy(k)` after `do_report`.
+#[must_use]
+#[inline]
+pub fn eval_cell_entropy_kerg(model: &StarModel, k: usize) -> f64 {
+    flexmesa_math::exp(model.ln_s[k]) / (AVO * KERG)
+}
+
+/// Report-unit entropy update of `do_report` (`report.f90:278-284`:
+/// `s% entropy(k) = exp(s% lnS(k))/(avo*kerg)`).
+///
+/// Updates `model.entropy[..nz]` in place without modifying `need_to_setvars`,
+/// matching upstream `evolve.f90:1774` / `report.f90:278`. Subsequent pre-solve
+/// `set_vars` calls run when `need_to_setvars` is set (`adjust_mass` with
+/// nonzero `dm`, `conv_premix`, `phase_separation`, `element_diffusion`,
+/// `op_split_burn`), rewriting CGS `exp(lnS)` (`micro.f90:470`); when
+/// `need_to_setvars` remains `false`, `eval_equations` skips `set_solver_vars`
+/// at `solver_iter == 0` (`solver_support.f90:108-118`, mirrored in
+/// `eval_henyey_equations_into`), and `solver_iter >= 1` restores CGS via
+/// `set_hydro_vars` (`eval_henyey_equations_into` after `set_vars_for_solver`).
+///
+/// # Errors
+/// Returns [`StarError::InvalidInput`] if `entropy` or `ln_s` is shorter than
+/// `model.nz`, or [`StarError::MicrophysicsError`] if any updated cell entropy
+/// is non-finite (`is_bad(s% entropy(k))` in `report.f90:279-284`).
+pub fn do_report_entropy(model: &mut StarModel) -> Result<(), StarError> {
+    if model.entropy.len() < model.nz || model.ln_s.len() < model.nz {
+        return Err(StarError::InvalidInput(String::from(
+            "do_report_entropy: model arrays shorter than nz \
+             (star/private/report.f90:276-284)",
+        )));
+    }
+    for k in 0..model.nz {
+        let s_kerg = eval_cell_entropy_kerg(model, k);
+        if !s_kerg.is_finite() {
+            return Err(StarError::MicrophysicsError(format!(
+                "do_report_entropy: non-finite entropy at zone {k} \
+                 (star/private/report.f90:278-284)"
+            )));
+        }
+        model.entropy[k] = s_kerg;
+    }
+    Ok(())
 }
 
 /// Tabulated `omega / omega_Kep` grid (`star/private/gravity_darkening.f90:43-149`,
@@ -2604,12 +2654,12 @@ mod tests {
 
     #[test]
     fn test_center_omega_div_omega_crit_matches_upstream_mul_div_order() {
-        // Independent Fortran reference (`star/private/report.f90:579-592`):
-        // constant `t` makes `get_lrad_div_ledd == 0.0`, `w_div_wc == 0.0`
-        // gives `rmid == 1.0`, and `cgrav * m_grav == 9.0` gives exact
-        // `omega_crit == 3.0`. Evaluating `dx = dq(k) * omega(k) / wc` with
-        // MESA's SDK compiler flags (`gfortran -O2 -ffp-contract=off
-        // -fprotect-parens -fno-sign-zero -ftree-vectorize`) yields
+        // Compiled MESA `26.4.1` Fortran oracle
+        // (`benchmarks/fortran_mesa/center_omega_oracle/gen_center_omega_oracle.f90`,
+        // `star/private/report.f90:579-592`): constant `t` makes
+        // `get_lrad_div_ledd == 0.0`, `w_div_wc == 0.0` gives `rmid == 1.0`,
+        // and `cgrav * m_grav == 9.0` gives exact `omega_crit == 3.0`.
+        // Evaluating `dx = dq(k) * omega(k) / wc` yields
         // `0x3feb_6db6_db6d_b6dd` (whereas `(omega(k) / wc) * dq(k)` yields
         // `0x3feb_6db6_db6d_b6dc`, 1 ULP lower).
         const FORTRAN_MUL_DIV_BITS: u64 = 0x3feb_6db6_db6d_b6dd;
@@ -2663,5 +2713,163 @@ mod tests {
             eval_center_omega_div_omega_crit(&model),
             Err(StarError::InvalidInput(_))
         ));
+    }
+
+    #[test]
+    fn test_do_report_entropy_matches_mesa_report_and_preserves_cgs_solver_path(
+    ) {
+        let mut model = crate::zams::load_zams_model(
+            StarControls {
+                zbase: 0.02,
+                ..StarControls::default()
+            },
+            StarJobControls::default(),
+        )
+        .expect("zams");
+        crate::star_job_init::finish_load_model(
+            &mut model,
+            &mut crate::inlist_runner::DefaultStarExtras,
+        )
+        .expect("finish_load_model");
+        for k in 0..model.nz {
+            let expected = flexmesa_math::exp(model.ln_s[k]) / (AVO * KERG);
+            assert_eq!(model.entropy[k].to_bits(), expected.to_bits(), "{k}");
+        }
+
+        // Subsequent `set_hydro_vars` repopulates CGS `exp(lnS)` for solver
+        // `eval_eps_grav_lns_cell`; `do_report_entropy` restores k_B/baryon.
+        crate::hydro_vars::set_hydro_vars(&mut model, false, false)
+            .expect("set_hydro_vars");
+        assert!(model.entropy[0] > 1.0e6);
+        do_report_entropy(&mut model).expect("do_report_entropy");
+        assert!(model.entropy[0] < 1.0e4);
+    }
+
+    #[test]
+    fn test_do_report_entropy_errors_on_non_finite_and_short_arrays() {
+        let mut model = crate::zams::load_zams_model(
+            StarControls {
+                zbase: 0.02,
+                ..StarControls::default()
+            },
+            StarJobControls::default(),
+        )
+        .expect("zams");
+        model.ln_s[0] = f64::NAN;
+        assert!(matches!(
+            do_report_entropy(&mut model),
+            Err(StarError::MicrophysicsError(_))
+        ));
+
+        // In `strict` (`exp_rd`), finite overflow rounds down to `f64::MAX`,
+        // while `f64::INFINITY` preserves `+inf` across both math backends.
+        model.ln_s[0] = f64::INFINITY;
+        assert!(matches!(
+            do_report_entropy(&mut model),
+            Err(StarError::MicrophysicsError(_))
+        ));
+
+        model.ln_s[0] = 20.0;
+        model.entropy.pop();
+        assert!(matches!(
+            do_report_entropy(&mut model),
+            Err(StarError::InvalidInput(_))
+        ));
+    }
+
+    #[test]
+    fn test_lns_eps_grav_need_to_setvars_matches_mesa_solver_iter_0_and_1() {
+        use crate::adjust_mass::do_adjust_mass_step;
+        use crate::eps_grav::eval_eps_grav_lns_cell;
+        use crate::evolve_support::{
+            record_start_of_step_energy_integrals, set_start_of_step_info,
+            StartOfStepCall,
+        };
+        use crate::hydro_eqns::{eval_henyey_equations_into, HenyeySystem};
+        use crate::solver_support::set_vars_for_solver;
+
+        let setup = |mdot: f64| -> (StarModel, usize) {
+            let mut m = crate::zams::load_zams_model(
+                StarControls {
+                    zbase: 0.02,
+                    energy_eqn_option:
+                        crate::controls::EnergyEqnOption::EpsGrav,
+                    eps_grav_factor: 1.0,
+                    gamma_ln_s_eps_grav_full_on: 150.0,
+                    gamma_ln_s_eps_grav_full_off: 120.0,
+                    ..StarControls::default()
+                },
+                StarJobControls::default(),
+            )
+            .expect("zams");
+            m.dt = 1.0e8;
+            m.mstar_dot = mdot;
+            m.aux.need_to_setvars = true;
+            m.save_start_values().expect("save_start_values");
+            let k = m.nz / 2;
+            (m, k)
+        };
+
+        // Path A (mdot == 0): `set_start_of_step_info` runs `set_vars`
+        // (`need_to_setvars = false`) then `do_report_entropy` (`k_B/baryon`),
+        // `do_adjust_mass_step` keeps `need_to_setvars == false`, so
+        // `solver_iter == 0` skips `set_vars` (`solver_support.f90:108-118`,
+        // `eps_grav.f90:226`) and `solver_iter == 1` restores CGS (`micro`).
+        let (mut m0, k) = setup(0.0);
+        set_start_of_step_info(&mut m0, StartOfStepCall::AfterPrepareForNewTry)
+            .expect("start_of_step");
+        assert!(!m0.aux.need_to_setvars);
+        let s_kerg_expected = eval_cell_entropy_kerg(&m0, k);
+        assert_eq!(m0.entropy[k].to_bits(), s_kerg_expected.to_bits());
+        let dt = m0.dt;
+        do_adjust_mass_step(&mut m0, dt).expect("zero mdot");
+        assert!(!m0.aux.need_to_setvars);
+        record_start_of_step_energy_integrals(&mut m0);
+
+        m0.aux.eos_frac_pc[k] = 1.0;
+        m0.gam_start[k] = 200.0;
+        m0.aux.solver_iter = 0;
+        m0.aux.doing_struct_burn_mix = true;
+        let mut sys = HenyeySystem::new(0, 0, Vec::new());
+        eval_henyey_equations_into(&mut m0, false, &mut sys)
+            .expect("iter 0 equ");
+        assert!(m0.aux.need_to_setvars);
+        assert_eq!(m0.entropy[k].to_bits(), s_kerg_expected.to_bits());
+        let eg_iter0 = eval_eps_grav_lns_cell(&m0, k).val;
+        assert_eq!(m0.eps_grav_ad[k].val.to_bits(), eg_iter0.to_bits());
+
+        let xh_start = m0.xh.clone();
+        let mut solver_dx = vec![0.0_f64; m0.nz * m0.layout.nvar_hydro];
+        m0.aux.solver_iter = 1;
+        set_vars_for_solver(&mut m0, false, &xh_start, &mut solver_dx)
+            .expect("set_vars_for_solver");
+        eval_henyey_equations_into(&mut m0, false, &mut sys)
+            .expect("iter 1 equ");
+        let s_cgs_expected = flexmesa_math::exp(m0.ln_s[k]);
+        assert!(
+            (m0.entropy[k] - s_cgs_expected).abs() <= 1.0e-12 * s_cgs_expected
+        );
+        assert!(m0.entropy[k] > 1.0e6);
+        let eg_iter1 = eval_eps_grav_lns_cell(&m0, k).val;
+        assert_eq!(m0.eps_grav_ad[k].val.to_bits(), eg_iter1.to_bits());
+        assert!((eg_iter1 - eg_iter0).abs() > 0.0);
+
+        // Path B (mdot != 0): `do_adjust_mass_step` sets `need_to_setvars` so
+        // `solver_iter == 0` runs `set_hydro_vars` and restores CGS directly.
+        let (mut m1, k1) = setup(-1.0e-9 * M_SUN / SECYER);
+        set_start_of_step_info(&mut m1, StartOfStepCall::AfterPrepareForNewTry)
+            .expect("start_of_step");
+        assert!(m1.entropy[k1] < 1.0e4);
+        let dt1 = m1.dt;
+        do_adjust_mass_step(&mut m1, dt1).expect("nonzero mdot");
+        assert!(m1.aux.need_to_setvars);
+        record_start_of_step_energy_integrals(&mut m1);
+        m1.aux.eos_frac_pc[k1] = 1.0;
+        m1.gam_start[k1] = 200.0;
+        m1.aux.solver_iter = 0;
+        m1.aux.doing_struct_burn_mix = true;
+        eval_henyey_equations_into(&mut m1, false, &mut sys)
+            .expect("iter 0 equ nonzero mdot");
+        assert!(m1.entropy[k1] > 1.0e6);
     }
 }

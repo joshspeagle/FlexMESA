@@ -196,17 +196,13 @@ pub fn parse_quoted_include_arg(rest: &str) -> Option<&str> {
     None
 }
 
-/// Evaluates the central `dq`-weighted average of a zone closure `f(k)` over
-/// `0..n` within `center_avg_value_dq` (`center_value` in
-/// `star/private/star_utils.f90:1210-1229`).
-///
-/// # Errors
-/// Returns [`StarError::InvalidInput`] if `n != model.nz` or
-/// `model.dq.len() != model.nz`.
-pub fn center_value_by(
+/// Shared inner helper accumulating `dq`-weighted zone values over
+/// `center_avg_value_dq` (`star/private/star_utils.f90:1210-1229`,
+/// `star/private/report.f90:578-590`).
+fn center_dq_weighted_avg(
     model: &StarModel,
     n: usize,
-    mut f: impl FnMut(usize) -> f64,
+    mut dx_for_zone: impl FnMut(usize, f64) -> f64,
 ) -> Result<f64, StarError> {
     if n != model.nz {
         return Err(StarError::InvalidInput(format!(
@@ -226,7 +222,7 @@ pub fn center_value_by(
     let mut sum_dq = 0.0_f64;
     for k in (0..model.nz).rev() {
         let dq = model.dq[k];
-        let dx = f(k) * dq;
+        let dx = dx_for_zone(k, dq);
         if sum_dq + dq >= target {
             sum_x += dx * (target - sum_dq) / dq;
             sum_dq = target;
@@ -236,6 +232,41 @@ pub fn center_value_by(
         sum_dq += dq;
     }
     Ok(sum_x / sum_dq)
+}
+
+/// Evaluates the central `dq`-weighted average of a zone closure `f(k)` over
+/// `0..n` within `center_avg_value_dq` (`center_value` in
+/// `star/private/star_utils.f90:1210-1229`).
+///
+/// # Errors
+/// Returns [`StarError::InvalidInput`] if `n != model.nz` or
+/// `model.dq.len() != model.nz`.
+pub fn center_value_by(
+    model: &StarModel,
+    n: usize,
+    mut f: impl FnMut(usize) -> f64,
+) -> Result<f64, StarError> {
+    center_dq_weighted_avg(model, n, |k, dq| f(k) * dq)
+}
+
+/// Evaluates `center_omega_div_omega_crit` matching
+/// `star/private/report.f90:573-592` (`report.f90:192-199` for
+/// `rotation_flag` gating, `dx = dq * s% omega(k) / omega_crit(s, k)`
+/// left-to-right before `(sum_x / sum_dq).min(1.0)`, where IEEE-754
+/// `NaN.min(1.0) == 1.0` matches `gfortran` `min(1d0, 0/0)`).
+///
+/// # Errors
+/// Returns [`StarError::InvalidInput`] if `model.dq.len() != model.nz`.
+pub fn eval_center_omega_div_omega_crit(
+    model: &StarModel,
+) -> Result<f64, StarError> {
+    if !model.controls.rotation_flag {
+        return Ok(0.0);
+    }
+    let avg = center_dq_weighted_avg(model, model.nz, |k, dq| {
+        dq * model.omega[k] / eval_upstream_omega_crit(model, k)
+    })?;
+    Ok(avg.min(1.0))
 }
 
 /// Evaluates the central `dq`-weighted average of a zone array `p` over
@@ -510,10 +541,14 @@ pub fn get_lrad_div_ledd(model: &StarModel, k: usize) -> f64 {
 }
 
 /// Local critical angular velocity `omega_crit(s, k)` in $\mathrm{rad\,s^{-1}}$
-/// (`star/private/star_utils.f90:2752-2774`, `0`-based `k`).
+/// based on `star/private/star_utils.f90:2752-2774` (`0`-based `k`).
+///
+/// Retains pre-existing `k >= nz`, `rmid <= 0.0`, and `.max(0.0).sqrt()`
+/// guards tracked in `#1051`.
 #[must_use]
 pub fn eval_upstream_omega_crit(model: &StarModel, k: usize) -> f64 {
     let nz = model.nz;
+    // `#1051`: pre-existing out-of-bounds guard not in `omega_crit`.
     if k >= nz {
         return 0.0;
     }
@@ -530,11 +565,13 @@ pub fn eval_upstream_omega_crit(model: &StarModel, k: usize) -> f64 {
     } else {
         model.rmid[k]
     };
+    // `#1051`: pre-existing non-upstream zero-radius guard.
     if rmid <= 0.0 {
         return 0.0;
     }
     let lrad_div_ledd = get_lrad_div_ledd(model, k);
     let gamma_factor = 1.0 - lrad_div_ledd.min(0.9999);
+    // `#1051`: pre-existing non-upstream `.max(0.0)` clamp before `sqrt`.
     (gamma_factor * model.cgrav[k] * model.m_grav[k] / (rmid * rmid * rmid))
         .max(0.0)
         .sqrt()
@@ -2816,6 +2853,100 @@ mod tests {
         model.nz = 0;
         assert!(matches!(
             eval_epsnuc_zones_checked(&model),
+            Err(StarError::InvalidInput(_))
+        ));
+    }
+
+    #[test]
+    fn test_center_omega_div_omega_crit_matches_upstream_mul_div_order() {
+        // Compiled MESA `26.4.1` Fortran oracle
+        // (`benchmarks/fortran_mesa/center_omega_oracle/gen_center_omega_oracle.f90`
+        // and `expected.txt`, matching `star/private/report.f90:573-592`):
+        // uses `dp` from `const_def` with hard-coded `wc = 3.0_dp` (it does
+        // not evaluate `omega_crit` or `get_Lrad_div_Ledd`) to verify
+        // `dx = dq(k) * omega(k) / wc` mul-div evaluation order, the
+        // `sum_dq >= target_dq` accumulation loop, and `min(1d0, sum_x/sum_dq)`,
+        // yielding `0x3feb_6db6_db6d_b6dd` (whereas `(omega(k) / wc) * dq(k)`
+        // yields `0x3feb_6db6_db6d_b6dc`, 1 ULP lower). In the Rust test model,
+        // constant `t` makes `get_lrad_div_ledd == 0.0`, `w_div_wc == 0.0`
+        // gives `rmid == 1.0`, and `cgrav * m_grav == 9.0` yields `wc == 3.0`.
+        const FORTRAN_MUL_DIV_BITS: u64 = 0x3feb_6db6_db6d_b6dd;
+
+        let mut model = make_center_test_model(vec![0.5, 0.3, 0.2], 0.35);
+        model.controls.rotation_flag = true;
+        model.r = vec![1.0; 3];
+        model.r_center = 1.0;
+        model.rmid = vec![1.0; 3];
+        model.m_grav = vec![9.0; 3];
+        model.cgrav = vec![1.0; 3];
+        model.t = vec![1.0e5; 3];
+        model.dm_bar = vec![1.0; 3];
+        model.aux.w_div_wc = vec![0.0; 3];
+        model.omega = vec![1.0, 2.0, 3.0];
+
+        let got = eval_center_omega_div_omega_crit(&model)
+            .expect("eval_center_omega_div_omega_crit");
+        assert_eq!(got.to_bits(), FORTRAN_MUL_DIV_BITS);
+
+        // Hand-derivable exact edge cases: zero omega -> +0.0, omega > wc
+        // clamps at 1.0 (`min(1d0, sum_x/sum_dq)`), disabled rotation -> +0.0,
+        // `sum_dq == 0` -> `NaN.min(1.0) == 1.0` (`min(1d0, 0/0)` in gfortran),
+        // and `nz == 0` mirrors `report.f90:192-199, 573-592` (`1.0` when
+        // `rotation_flag`, `0.0` when disabled).
+        model.omega = vec![0.0; 3];
+        assert_eq!(
+            eval_center_omega_div_omega_crit(&model)
+                .expect("zero omega")
+                .to_bits(),
+            0.0_f64.to_bits()
+        );
+
+        model.omega = vec![1.0e6; 3];
+        assert_eq!(
+            eval_center_omega_div_omega_crit(&model)
+                .expect("clamped")
+                .to_bits(),
+            1.0_f64.to_bits()
+        );
+
+        model.controls.output.center_avg_value_dq = 0.0;
+        assert_eq!(
+            eval_center_omega_div_omega_crit(&model)
+                .expect("sum_dq == 0")
+                .to_bits(),
+            1.0_f64.to_bits()
+        );
+        model.controls.output.center_avg_value_dq = 0.35;
+
+        let mut empty_model = make_center_test_model(Vec::new(), 0.35);
+        empty_model.controls.rotation_flag = true;
+        assert_eq!(
+            eval_center_omega_div_omega_crit(&empty_model)
+                .expect("nz == 0 rotating")
+                .to_bits(),
+            1.0_f64.to_bits()
+        );
+        empty_model.controls.rotation_flag = false;
+        assert_eq!(
+            eval_center_omega_div_omega_crit(&empty_model)
+                .expect("nz == 0 non-rotating")
+                .to_bits(),
+            0.0_f64.to_bits()
+        );
+
+        model.controls.rotation_flag = false;
+        assert_eq!(
+            eval_center_omega_div_omega_crit(&model)
+                .expect("rotation off")
+                .to_bits(),
+            0.0_f64.to_bits()
+        );
+
+        // `dq` length mismatch propagates `InvalidInput`.
+        model.controls.rotation_flag = true;
+        model.dq.pop();
+        assert!(matches!(
+            eval_center_omega_div_omega_crit(&model),
             Err(StarError::InvalidInput(_))
         ));
     }

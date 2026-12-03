@@ -54,7 +54,9 @@ fn format_fortran_exp(
         }
     } else {
         let (mant, exp): (String, i64) = if shift_0p {
-            let neg = v.is_sign_negative();
+            // MESA builds with `-fno-sign-zero` (`utils/makefile_header:132`),
+            // so IEEE `-0.0` formats without a minus sign.
+            let neg = v != 0.0 && v.is_sign_negative();
             let prefix = if neg { "-0." } else { "0." };
             if v == 0.0 {
                 (format!("{prefix}{}", "0".repeat(d)), 0)
@@ -306,7 +308,8 @@ mod tests {
     fn fortran_0pe_matches_gfortran_oracle_across_edge_values() {
         let cases = [
             (0.0_f64, "    0.0000000000E+00"),
-            (-0.0_f64, "   -0.0000000000E+00"),
+            // MESA compiles with `-fno-sign-zero` (`utils/makefile_header:132`).
+            (-0.0_f64, "    0.0000000000E+00"),
             (5.539_728_335_2, "    0.5539728335E+01"),
             (0.313_866_296_7, "    0.3138662967E+00"),
             (9.999_999_999_99, "    0.1000000000E+02"),

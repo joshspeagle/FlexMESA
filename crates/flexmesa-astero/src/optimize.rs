@@ -536,7 +536,7 @@ where
                     x_ars[i] = x_lower[i] + u * (x_upper[i] - x_lower[i]);
                 }
                 let f_ars = eval_pt(&x_ars, SimplexOp::Random, &mut num_evals)?;
-                if f_ars < f[h] {
+                if f_ars <= f[h] {
                     simplex[h] = x_ars;
                     f[h] = f_ars;
                 }

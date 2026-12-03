@@ -979,8 +979,8 @@ pub(crate) fn failed_sample_result(
         constraint_values: [0.0; MAX_CONSTRAINTS],
         delta_nu_uhz: 0.0,
         nu_max_uhz: 0.0,
-        a_div_r: 0.0,
-        correction_r: 0.0,
+        a_div_r: -1.0,
+        correction_r: -1.0,
         chi2: FAILED_TRACK_CHI2,
         chi2_seismo: FAILED_TRACK_CHI2,
         chi2_spectro: FAILED_TRACK_CHI2,
@@ -1058,6 +1058,10 @@ pub fn run_single_astero_track_with_case_hooks(
     set_param: Option<&mut dyn AsteroCaseHooks>,
 ) -> Result<(AsteroSampleResult, StageRunReport, StarModel), StarError> {
     let output_root = logs_opts.output_root.unwrap_or(case_dir);
+    // Measured emulation (DECISIONS #43/#83, [Parity] #1058): upstream
+    // `astero_def.f90:590` leaves `surf_coef1`/`surf_coef2` uninitialized
+    // until the first `get_freq_corr`; MESA's `example_astero` early history
+    // rows print `0.0`.
     let mut surf_coefs = (0.0, 0.0);
     let mut module_ratios: Option<AsteroSampleResult> = None;
     run_track(
@@ -1347,6 +1351,9 @@ pub fn run_star_astero_with_case_hooks(
     let is_powell = st == "newuoa" || st == "bobyqa";
     let (mut last_termination, mut last_model) = (String::new(), None);
     let mut track_stages: Vec<StageRunReport> = Vec::new();
+    // Measured emulation (DECISIONS #43/#83, [Parity] #1058): upstream
+    // `astero_def.f90:590` leaves `surf_coef1`/`surf_coef2` uninitialized
+    // until the first `get_freq_corr`; early history rows print `0.0`.
     let mut last_surf_coefs = (0.0, 0.0);
     let mut last_module_ratios: Option<AsteroSampleResult> = None;
     let mut eval_param_set = |p: AsteroParamSet,

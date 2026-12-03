@@ -31,6 +31,7 @@ use crate::core_boundaries::{
     compute_core_masses, compute_power_categories, CoreMasses, PowerCategories,
 };
 use crate::evolve_support::eval_total_energy_integrals;
+use crate::mixing_state::MAX_NUM_MIXING_REGIONS;
 use crate::model::StarModel;
 use crate::rotation_mix::eval_d_mix_non_rotation_vec;
 
@@ -1042,9 +1043,6 @@ pub struct ConvAndMixSummary {
     /// `[mx1_top_r, mx1_bot_r, mx2_top_r, mx2_bot_r]` in $R_\odot$.
     pub mx_r: [f64; 4],
 }
-
-/// `max_num_mixing_regions` (`star_data/public/star_data_def.inc:359`).
-const MAX_NUM_MIXING_REGIONS: usize = 100;
 
 /// Evaluates [`ConvAndMixSummary`] matching `mix_info.f90:472-529` and
 /// `report.f90:456-501, 595-730, 1389-1417`.

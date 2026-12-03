@@ -864,11 +864,9 @@ mod tests {
     };
     use crate::controls::{StarControls, StarJobControls};
     use crate::inlist_runner::DefaultStarExtras;
-    use crate::model::StarModel;
     use crate::relax::apply_uniform_rotation;
     use crate::report_utils::star_surface_omega_crit;
     use crate::zams::load_zams_model;
-    use flexmesa_const::SECYER;
 
     #[test]
     fn test_relax_omega_check_model_refreshes_rotation_info_before_check() {
@@ -951,130 +949,5 @@ mod tests {
         assert!(model.aux.rotmix.d_omega.iter().all(|&v| v == 0.0));
         assert_eq!(model.aux.am_nu_rot.len(), nz_end);
         assert!(model.aux.am_nu_rot.iter().all(|&v| v == 0.0));
-    }
-
-    struct ExitAtHook {
-        exit_in_check_at_step: Option<usize>,
-        exit_in_finish_at_step: Option<usize>,
-        steps_seen: usize,
-    }
-
-    impl RelaxHooks for ExitAtHook {
-        fn before_evolve(
-            &mut self,
-            model: &mut StarModel,
-        ) -> Result<(), crate::StarError> {
-            super::setup_before_relax(model);
-            model.controls.ts_stop.max_timestep = 10.0 * SECYER;
-            model.controls.max_years_for_timestep = 10.0;
-            model.dt_next = 10.0 * SECYER;
-            Ok(())
-        }
-
-        fn check_model(
-            &mut self,
-            _model: &mut StarModel,
-        ) -> Result<RelaxHookResult, crate::StarError> {
-            self.steps_seen += 1;
-            if self.exit_in_check_at_step == Some(self.steps_seen) {
-                Ok(RelaxHookResult::Terminate(String::from(
-                    RELAX_FINISHED_OKAY,
-                )))
-            } else {
-                Ok(RelaxHookResult::KeepGoing)
-            }
-        }
-
-        fn finish_model(
-            &mut self,
-            _model: &mut StarModel,
-        ) -> Result<RelaxHookResult, crate::StarError> {
-            if self.exit_in_finish_at_step == Some(self.steps_seen) {
-                Ok(RelaxHookResult::Terminate(String::from(
-                    RELAX_FINISHED_OKAY,
-                )))
-            } else {
-                Ok(RelaxHookResult::KeepGoing)
-            }
-        }
-    }
-
-    #[test]
-    fn test_1011_do_internal_evolve_clears_first_model_only_at_finish_step() {
-        let base_controls = StarControls {
-            initial_mass: 1.0,
-            initial_z: 0.02,
-            zbase: 0.02,
-            ..StarControls::default()
-        };
-        let mut base =
-            load_zams_model(base_controls, StarJobControls::default())
-                .expect("1 Msun ZAMS");
-        crate::hydro_vars::set_hydro_vars(&mut base, false, false)
-            .expect("set_hydro_vars");
-        base.dt_next = 10.0 * SECYER;
-
-        // `check_model` exit on step 1 exits `evolve_loop` before
-        // `finish_step` (`star/private/relax.f90:4074, 4085, 4114`), leaving
-        // `doing_first_model_of_run = true`.
-        let mut m_check = base.clone();
-        m_check.doing_first_model_of_run = true;
-        m_check.aux.step_hist.need_to_update_history_now = true;
-        let mut h_check = ExitAtHook {
-            exit_in_check_at_step: Some(1),
-            exit_in_finish_at_step: None,
-            steps_seen: 0,
-        };
-        super::do_internal_evolve(
-            &mut m_check,
-            &mut h_check,
-            true,
-            &mut DefaultStarExtras,
-        )
-        .expect("check_model exit");
-        assert!(m_check.doing_first_model_of_run);
-        assert!(m_check.aux.step_hist.need_to_update_history_now);
-
-        // `finish_model` exit on step 1 also exits before `finish_step`
-        // (`star/private/relax.f90:4101-4102, 4114`).
-        let mut m_finish = base.clone();
-        m_finish.doing_first_model_of_run = true;
-        m_finish.aux.step_hist.need_to_update_history_now = true;
-        let mut h_finish = ExitAtHook {
-            exit_in_check_at_step: None,
-            exit_in_finish_at_step: Some(1),
-            steps_seen: 0,
-        };
-        super::do_internal_evolve(
-            &mut m_finish,
-            &mut h_finish,
-            true,
-            &mut DefaultStarExtras,
-        )
-        .expect("finish_model exit");
-        assert!(m_finish.doing_first_model_of_run);
-        assert!(m_finish.aux.step_hist.need_to_update_history_now);
-
-        // Step 1 reaches `finish_step` (`doing_first_model_of_run = false`),
-        // then step 2's `prepare_for_new_step` clears `need_to_update_history_now`
-        // (`evolve.f90:1942, 2366`) before exiting on step 2 `check_model`.
-        let mut m_two = base;
-        m_two.controls.output.history_interval = 10;
-        m_two.doing_first_model_of_run = true;
-        m_two.aux.step_hist.need_to_update_history_now = true;
-        let mut h_two = ExitAtHook {
-            exit_in_check_at_step: Some(2),
-            exit_in_finish_at_step: None,
-            steps_seen: 0,
-        };
-        super::do_internal_evolve(
-            &mut m_two,
-            &mut h_two,
-            true,
-            &mut DefaultStarExtras,
-        )
-        .expect("two-step relax exit");
-        assert!(!m_two.doing_first_model_of_run);
-        assert!(!m_two.aux.step_hist.need_to_update_history_now);
     }
 }

@@ -271,7 +271,7 @@ fn test_binary_logs_writer_coupled_stepping_intervals() {
             .expect("coupled binary step");
         dt_step = next_dt;
         coord
-            .record_step(&sys_pm, star_is_first, false)
+            .record_step(&mut sys_pm, star_is_first, false)
             .expect("record coupled step");
     }
 
@@ -554,7 +554,7 @@ fn test_post_relax_component_logs_skip_model_1_while_companion_and_binary_keep_c
         let (next_dt, _) = sys.try_step(dt_step).expect("coupled step");
         dt_step = next_dt;
         coord
-            .record_step(&sys, star_is_first, false)
+            .record_step(&mut sys, star_is_first, false)
             .expect("record step");
     }
 
@@ -784,7 +784,7 @@ fn make_post_relax_binary_test_system() -> BinarySystem {
 
 /// Regression test for `#1011`: when `StarModel` starts post-relax with
 /// `need_to_set_history_names_etc = true` (not `doing_first_model_of_run`),
-/// `BinaryLogsWriter::record_step_with_extra_mut` must clear the flag on the
+/// `BinaryLogsWriter::record_step_with_extra` must clear the flag on the
 /// first written star step and retain all subsequent `LOGS1/history.data` rows.
 #[test]
 fn test_binary_logs_writer_mut_retains_post_relax_star_history_rows() {
@@ -811,7 +811,7 @@ fn test_binary_logs_writer_mut_retains_post_relax_star_history_rows() {
     // flag remains armed until the first star history write.
     sys.model_number = 1;
     sys.star_mut(1).expect("star 1 mut").model_number = 1;
-    lw.record_step_with_extra_mut(
+    lw.record_step_with_extra(
         &mut sys,
         [false, false],
         false,
@@ -836,7 +836,7 @@ fn test_binary_logs_writer_mut_retains_post_relax_star_history_rows() {
     ] {
         sys.model_number = step;
         sys.star_mut(1).expect("star 1 mut").model_number = step;
-        lw.record_step_with_extra_mut(
+        lw.record_step_with_extra(
             &mut sys,
             [false, false],
             term,
@@ -870,12 +870,12 @@ fn test_binary_logs_writer_mut_retains_post_relax_star_history_rows() {
     );
 }
 
-/// Regression test for `#1011`: immutable `BinaryLogsWriter::record_step_with_extra`
-/// retains all `LOGS1/history.data` rows when `need_to_set_history_names_etc`
-/// stays `true` across steps.
+/// Regression test for `#1011`: re-arming `need_to_set_history_names_etc` on a
+/// binary component star replaces `LOGS1/history.data` once and clears the
+/// control flag after the write (`history.f90:312-313, 499`).
 #[test]
-fn test_binary_logs_writer_immutable_retains_post_relax_star_history_rows() {
-    let tmp = TempTestDir::new("immut_retain");
+fn test_binary_logs_writer_rearm_history_names_replaces_once_and_clears() {
+    let tmp = TempTestDir::new("rearm_retain");
     let mut sys = make_post_relax_binary_test_system();
     let mut lw = BinaryLogsWriter::for_run(
         &sys,
@@ -885,23 +885,52 @@ fn test_binary_logs_writer_immutable_retains_post_relax_star_history_rows() {
         None,
         true,
     )
-    .expect("BinaryLogsWriter immut");
-    for &(step, term) in &[(10_usize, false), (20, false), (25, true)] {
+    .expect("BinaryLogsWriter rearm");
+    for &(step, term) in &[(10_usize, false), (20, false)] {
         sys.model_number = step;
         sys.star_mut(1).expect("star 1 mut").model_number = step;
         lw.record_step_with_extra(
-            &sys,
+            &mut sys,
             [false, false],
             term,
             &[],
             &[Vec::new(), Vec::new()],
         )
-        .expect("record step immut");
+        .expect("record initial rows");
     }
-    let immut_tbl = read_mesa_log_file(&tmp.path().join("LOGS1/history.data"))
-        .expect("read LOGS1/history.data immut");
-    assert_eq!(
-        immut_tbl.column("model_number"),
-        Some(&[10.0, 20.0, 25.0][..])
-    );
+    let initial_tbl =
+        read_mesa_log_file(&tmp.path().join("LOGS1/history.data"))
+            .expect("read LOGS1/history.data initial");
+    assert_eq!(initial_tbl.column("model_number"), Some(&[10.0, 20.0][..]));
+
+    // Re-arm `need_to_set_history_names_etc = true`: next write replaces once
+    // and clears the flag so the following write appends cleanly.
+    sys.star_mut(1)
+        .expect("star 1 mut")
+        .controls
+        .output
+        .need_to_set_history_names_etc = true;
+    for &(step, term) in &[(25_usize, true), (30, false)] {
+        sys.model_number = step;
+        sys.star_mut(1).expect("star 1 mut").model_number = step;
+        lw.record_step_with_extra(
+            &mut sys,
+            [false, false],
+            term,
+            &[],
+            &[Vec::new(), Vec::new()],
+        )
+        .expect("record replaced rows");
+        assert!(
+            !sys.star_ref(1)
+                .expect("star 1")
+                .controls
+                .output
+                .need_to_set_history_names_etc
+        );
+    }
+    let replaced_tbl =
+        read_mesa_log_file(&tmp.path().join("LOGS1/history.data"))
+            .expect("read LOGS1/history.data replaced");
+    assert_eq!(replaced_tbl.column("model_number"), Some(&[25.0, 30.0][..]));
 }

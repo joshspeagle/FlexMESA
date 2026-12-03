@@ -3572,10 +3572,7 @@ pub struct IncrementalHistoryWriter {
     specs: Vec<HistoryColumnSpec>,
     colors_specs: Vec<HistoryColumnSpec>,
     writer: Option<BufWriter<File>>,
-    replace_existing_on_open: bool,
-    handled_history_names_flag: bool,
     rows_written: usize,
-    last_model_number: Option<usize>,
 }
 
 impl IncrementalHistoryWriter {
@@ -3603,10 +3600,7 @@ impl IncrementalHistoryWriter {
             specs: regular_specs,
             colors_specs,
             writer: None,
-            replace_existing_on_open: false,
-            handled_history_names_flag: false,
             rows_written: 0,
-            last_model_number: None,
         }
     }
 
@@ -3652,14 +3646,6 @@ impl IncrementalHistoryWriter {
         self.writer.is_some()
     }
 
-    pub(crate) fn set_replace_existing_on_open(&mut self, replace: bool) {
-        self.replace_existing_on_open = replace;
-        if replace {
-            self.handled_history_names_flag = false;
-            self.last_model_number = None;
-        }
-    }
-
     fn files_exist_for_append(&self) -> bool {
         // `star/private/history.f90:310-313`: upstream checks only
         // `inquire(file = trim(fname), exist = history_file_exists)` on
@@ -3676,9 +3662,7 @@ impl IncrementalHistoryWriter {
         model: &StarModel,
         is_first_step: bool,
     ) -> bool {
-        let force_replace = self.replace_existing_on_open
-            || (!self.handled_history_names_flag
-                && model.controls.output.need_to_set_history_names_etc);
+        let force_replace = model.controls.output.need_to_set_history_names_etc;
         if self.writer.is_some() && !force_replace && self.path.exists() {
             return false;
         }
@@ -3686,17 +3670,22 @@ impl IncrementalHistoryWriter {
     }
 
     /// Evaluates `model`, writes the header on the first row, appends the row,
-    /// and flushes immediately (`write_history_info` in `star/private/history.f90:48-53`).
-    pub fn write_step(&mut self, model: &StarModel) -> Result<(), StarError> {
+    /// clears `need_to_set_history_names_etc`, and flushes immediately
+    /// (`write_history_info` in `star/private/history.f90:48-53, 499`).
+    pub fn write_step(
+        &mut self,
+        model: &mut StarModel,
+    ) -> Result<(), StarError> {
         self.write_step_with_extra(model, &[])
     }
 
     /// Evaluates `model` plus optional extra/binary columns (`append_to_star_history`
     /// in `star/private/history.f90:475-477, 548-557`), writes the header on the
-    /// first row, appends the row, and flushes immediately.
+    /// first row, appends the row, clears `need_to_set_history_names_etc`, and
+    /// flushes immediately.
     pub fn write_step_with_extra(
         &mut self,
-        model: &StarModel,
+        model: &mut StarModel,
         extra_cols: &[(String, f64)],
     ) -> Result<(), StarError> {
         let ctx = StepReportContext::compute_checked(model)?;
@@ -3704,10 +3693,10 @@ impl IncrementalHistoryWriter {
     }
 
     /// Evaluates `model` reusing `ctx`, writes the header on the first row, appends
-    /// the row, and flushes immediately.
+    /// the row, clears `need_to_set_history_names_etc`, and flushes immediately.
     pub fn write_step_with_ctx_and_extra(
         &mut self,
-        model: &StarModel,
+        model: &mut StarModel,
         ctx: &StepReportContext,
         extra_cols: &[(String, f64)],
     ) -> Result<(), StarError> {
@@ -3716,47 +3705,40 @@ impl IncrementalHistoryWriter {
 
     /// Evaluates `model` reusing `ctx` with both `extra_history_header_items`
     /// (`star/private/history.f90:353-398`) and appended `extra_cols`, writing
-    /// the header when replacing or creating the file and flushing immediately.
+    /// the header when replacing or creating the file, clearing
+    /// `need_to_set_history_names_etc`, and flushing immediately.
     pub fn write_step_with_ctx_and_extras(
         &mut self,
-        model: &StarModel,
+        model: &mut StarModel,
         ctx: &StepReportContext,
         extra_header_items: &[(String, f64)],
         extra_cols: &[(String, f64)],
     ) -> Result<(), StarError> {
+        let is_first_step = model.doing_first_model_of_run;
         self.write_step_with_ctx_and_extras_for_step(
             model,
             ctx,
             extra_header_items,
             extra_cols,
-            model.doing_first_model_of_run,
+            is_first_step,
         )
     }
 
     /// Evaluates `model` reusing `ctx` with explicit `is_first_step`
     /// (`doing_first_model_of_run`), replacing an existing file only when
     /// `self.path` does not exist (`history.f90:310-313`), `is_first_step` is
-    /// true, or `need_to_set_history_names_etc` is set, and otherwise opening
-    /// for append (`i0 = 3` in `star/private/history.f90:311-322`).
+    /// true, or `need_to_set_history_names_etc` is set, otherwise opening
+    /// for append (`i0 = 3` in `star/private/history.f90:311-322`), and
+    /// clearing `need_to_set_history_names_etc` after writing (`history.f90:499`).
     pub fn write_step_with_ctx_and_extras_for_step(
         &mut self,
-        model: &StarModel,
+        model: &mut StarModel,
         ctx: &StepReportContext,
         extra_header_items: &[(String, f64)],
         extra_cols: &[(String, f64)],
         is_first_step: bool,
     ) -> Result<(), StarError> {
-        if !model.controls.output.need_to_set_history_names_etc {
-            self.handled_history_names_flag = false;
-        }
-        let trigger_history_names = !self.handled_history_names_flag
-            && model.controls.output.need_to_set_history_names_etc;
-        let force_replace =
-            self.replace_existing_on_open || trigger_history_names;
-        if !force_replace && self.last_model_number == Some(model.model_number)
-        {
-            return Ok(());
-        }
+        let force_replace = model.controls.output.need_to_set_history_names_etc;
         // Upstream checks for the file before every row and, when it is
         // gone, writes a new one with its header as on the first row
         // (`star/private/history.f90:312-314`).
@@ -3833,7 +3815,6 @@ impl IncrementalHistoryWriter {
                     })?;
                 }
                 self.writer = Some(bw);
-                self.replace_existing_on_open = false;
                 true
             } else {
                 // `star/private/history.f90:319-322`: `i0 = 3`, append row to
@@ -3911,11 +3892,8 @@ impl IncrementalHistoryWriter {
             )?;
             self.writer = Some(BufWriter::new(f));
         }
-        if model.controls.output.need_to_set_history_names_etc {
-            self.handled_history_names_flag = true;
-        }
+        model.controls.output.need_to_set_history_names_etc = false;
         self.rows_written += 1;
-        self.last_model_number = Some(model.model_number);
         Ok(())
     }
 }

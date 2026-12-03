@@ -177,7 +177,8 @@ pub struct StepHistoryScalars {
     /// Whether `history.data` has a row due when `finish_step` runs
     /// (`need_to_update_history_now`, `star/private/evolve.f90:1942, 2325-2335`,
     /// `star/private/do_one_utils.f90:534`, `star/job/run_star_support.f90:785`).
-    #[serde(default)]
+    /// Skipped in `FMPHOTO2` checkpoints because upstream `photo_out.f90` omits it.
+    #[serde(skip)]
     pub need_to_update_history_now: bool,
 }
 

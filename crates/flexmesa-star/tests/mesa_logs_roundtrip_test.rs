@@ -280,10 +280,10 @@ fn test_incremental_flush_survives_mid_run_drop_and_profiles_evict_by_priority()
             default_star_history_specs(),
         );
         model.model_number = 1;
-        writer.write_step(&model).expect("step 1");
+        writer.write_step(&mut model).expect("step 1");
         model.model_number = 2;
         model.star_age += 100.0;
-        writer.write_step(&model).expect("step 2");
+        writer.write_step(&mut model).expect("step 2");
         // Drop `writer` without calling any explicit close method.
     }
     let recovered =
@@ -303,7 +303,7 @@ fn test_incremental_flush_survives_mid_run_drop_and_profiles_evict_by_priority()
     for step in 1..=5_usize {
         model.model_number = step;
         model.star_age = (step as f64) * 1.0e3;
-        logs.record_step(&model, step == 1, step == 5)
+        logs.record_step(&mut model, step == 1, step == 5)
             .expect("record step");
     }
 
@@ -360,12 +360,12 @@ fn incremental_history_recreates_deleted_file_with_header_on_next_row() {
     );
     for n in 1..=2_usize {
         model.model_number = n;
-        writer.write_step(&model).expect("row before deletion");
+        writer.write_step(&mut model).expect("row before deletion");
     }
     fs::remove_file(&path).expect("delete history.data");
     for n in 3..=4_usize {
         model.model_number = n;
-        writer.write_step(&model).expect("row after deletion");
+        writer.write_step(&mut model).expect("row after deletion");
     }
     let tbl = read_mesa_log_file(&path).expect("recreated history.data");
     assert_eq!(tbl.column("model_number"), Some(&[3.0, 4.0][..]));
@@ -424,7 +424,7 @@ fn test_two_step_evolve_writes_mesa_logs_and_split_headers() {
         model.sync_mesh_and_pack().expect("sync");
         set_hydro_vars(&mut model, false, false).expect("hydro");
         model.save_start_values().expect("save_start_values");
-        logs.record_step(&model, step == 1, step == 2)
+        logs.record_step(&mut model, step == 1, step == 2)
             .expect("record");
     }
 
@@ -453,7 +453,7 @@ fn test_two_step_evolve_writes_mesa_logs_and_split_headers() {
     )
     .expect("split logs");
     split_logs
-        .record_step(&split_model, true, true)
+        .record_step(&mut split_model, true, true)
         .expect("record split");
     let log_dir = split_tmp.path().join("LOGS");
     let h_hdr =
@@ -510,7 +510,7 @@ fn init_split_header_model_step1(tmp_name: &str) -> (StarModel, TempTestDir) {
     )
     .expect("initial logs");
     initial_logs
-        .record_step(&split_model, true, false)
+        .record_step(&mut split_model, true, false)
         .expect("record step 1");
     (split_model, split_tmp)
 }
@@ -542,7 +542,7 @@ fn test_1011_split_headers_preserve_and_append_across_stages() {
     let _ = star_evolve_step(&mut split_model, false, true, true)
         .expect("step 2 split");
     cont_logs
-        .record_step(&split_model, false, false)
+        .record_step(&mut split_model, false, false)
         .expect("append step 2 split");
     let h_hdr_after =
         fs::read_to_string(log_dir.join("history.hdr")).expect("history.hdr");
@@ -582,7 +582,7 @@ fn test_1011_split_headers_empty_data_append_and_first_step_replace() {
     .expect("empty append logs");
     assert!(!empty_append_logs.needs_history_header_for(&split_model, false));
     empty_append_logs
-        .record_step(&split_model, false, false)
+        .record_step(&mut split_model, false, false)
         .expect("append to 0-byte history.data without recreating hdr");
     assert!(!log_dir.join("history.hdr").exists());
     assert_eq!(
@@ -604,7 +604,7 @@ fn test_1011_split_headers_empty_data_append_and_first_step_replace() {
     let _ = star_evolve_step(&mut split_model, false, true, true)
         .expect("step 3 split");
     replace_logs
-        .record_step(&split_model, true, false)
+        .record_step(&mut split_model, true, false)
         .expect("replace step 3 split");
     let h_dat_rep =
         fs::read_to_string(log_dir.join("history.data")).expect("history.data");
@@ -1240,7 +1240,7 @@ fn test_1011_incremental_history_append_and_need_names_replace() {
     let mut hw1 =
         IncrementalHistoryWriter::new(hist_file.clone(), specs.clone());
     let ctx1 = StepReportContext::compute_checked(&model).expect("ctx1");
-    hw1.write_step_with_ctx_and_extras(&model, &ctx1, &[], &[])
+    hw1.write_step_with_ctx_and_extras(&mut model, &ctx1, &[], &[])
         .expect("write row 1");
     drop(hw1);
 
@@ -1250,14 +1250,14 @@ fn test_1011_incremental_history_append_and_need_names_replace() {
         IncrementalHistoryWriter::new(hist_file.clone(), specs.clone());
     assert!(!hw2.will_write_header(&model, false));
     let ctx2 = StepReportContext::compute_checked(&model).expect("ctx2");
-    hw2.write_step_with_ctx_and_extras(&model, &ctx2, &[], &[])
+    hw2.write_step_with_ctx_and_extras(&mut model, &ctx2, &[], &[])
         .expect("append row 2");
     drop(hw2);
     let after_append = read_mesa_log_file(&hist_file).expect("read appended");
     assert_eq!(after_append.column("model_number"), Some(&[1.0, 2.0][..]));
 
-    // `need_to_set_history_names_etc = true` rotated via `sync_history_target`
-    // clears the control flag while replacing the existing file on next write.
+    // `need_to_set_history_names_etc = true` replaces on the next history write
+    // (`history.f90:312-313`) and clears the flag ONLY after writing (`:499`).
     let mut slw = StarLogsWriter::for_stage(
         &model,
         tmp.path(),
@@ -1267,17 +1267,18 @@ fn test_1011_incremental_history_append_and_need_names_replace() {
     )
     .expect("slw");
     model.controls.output.need_to_set_history_names_etc = true;
-    slw.sync_history_target(&mut model);
-    assert!(!model.controls.output.need_to_set_history_names_etc);
+    slw.sync_history_target(&model);
+    assert!(model.controls.output.need_to_set_history_names_etc);
     assert!(slw.needs_history_header_for(&model, false));
     model.model_number = 3;
-    slw.record_step(&model, false, false)
+    slw.record_step(&mut model, false, false)
         .expect("replace via need_to_set_history_names_etc");
+    assert!(!model.controls.output.need_to_set_history_names_etc);
     let after_rot = read_mesa_log_file(&hist_file).expect("read rotated");
     assert_eq!(after_rot.column("model_number"), Some(&[3.0][..]));
 
-    // Explicit-history-file `StarLogsWriter` also clears `need_to_set_history_names_etc`
-    // and replaces once when `sync_history_target` runs (`history.f90:313, 499`).
+    // Explicit-history-file `StarLogsWriter` also leaves the flag armed across
+    // `sync_history_target`, replaces once on write, and clears after (`history.f90:313, 499`).
     let exp_file = tmp.path().join("explicit_rot.data");
     let mut exp_slw = StarLogsWriter::for_explicit_history_file(
         &model,
@@ -1288,19 +1289,20 @@ fn test_1011_incremental_history_append_and_need_names_replace() {
     .expect("exp_slw");
     model.model_number = 1;
     exp_slw
-        .record_step(&model, true, false)
+        .record_step(&mut model, true, false)
         .expect("explicit initial write");
     model.controls.output.need_to_set_history_names_etc = true;
-    exp_slw.sync_history_target(&mut model);
-    assert!(!model.controls.output.need_to_set_history_names_etc);
+    exp_slw.sync_history_target(&model);
+    assert!(model.controls.output.need_to_set_history_names_etc);
     assert!(exp_slw.needs_history_header_for(&model, false));
     model.model_number = 2;
     exp_slw
-        .record_step(&model, false, false)
+        .record_step(&mut model, false, false)
         .expect("explicit replace write");
+    assert!(!model.controls.output.need_to_set_history_names_etc);
     model.model_number = 3;
     exp_slw
-        .record_step(&model, false, false)
+        .record_step(&mut model, false, false)
         .expect("explicit append after replace");
     let exp_tbl = read_mesa_log_file(&exp_file).expect("read explicit rot");
     assert_eq!(exp_tbl.column("model_number"), Some(&[2.0, 3.0][..]));
@@ -1319,8 +1321,10 @@ fn test_1011_photo_restart_preserves_need_to_set_history_names_etc() {
     )
     .expect("zams");
     // Mid-run `.photo` after history initialization cleared `need_to_set_history_names_etc`
-    // (`star/private/photo_out.f90:151`, `star/private/photo_in.f90:248-250`).
+    // (`star/private/photo_out.f90:151`, `star/private/photo_in.f90:248-250`),
+    // while `need_to_update_history_now` is NOT serialized in `.photo` (`photo_out.f90`).
     model.controls.output.need_to_set_history_names_etc = false;
+    model.aux.step_hist.need_to_update_history_now = true;
     let photo_false = write_photo_bytes(&model);
     let mut ctrl_true = model.controls.clone();
     ctrl_true.output.need_to_set_history_names_etc = true;
@@ -1333,6 +1337,10 @@ fn test_1011_photo_restart_preserves_need_to_set_history_names_etc() {
             .output
             .need_to_set_history_names_etc
     );
+    assert!(
+        !restarted_false.aux.step_hist.need_to_update_history_now,
+        "need_to_update_history_now must not serialize into .photo"
+    );
 
     // Pre-history-write `.photo` (`need_to_set_history_names_etc = true`) restores `true`
     // even when caller supplies `OutputControls::default()` (`false`).
@@ -1343,4 +1351,5 @@ fn test_1011_photo_restart_preserves_need_to_set_history_names_etc() {
     let restarted_true = read_photo_bytes(&photo_true, ctrl_false, model.job)
         .expect("restart true");
     assert!(restarted_true.controls.output.need_to_set_history_names_etc);
+    assert!(!restarted_true.aux.step_hist.need_to_update_history_now);
 }

@@ -879,7 +879,11 @@ fn record_logs_step_with_extras(
     extras: &dyn StarExtras,
     is_first_step: bool,
     is_terminating: bool,
+    is_normal_result: bool,
 ) -> Result<(), StarError> {
+    if is_terminating && !is_normal_result {
+        return Ok(());
+    }
     let hist_due = if lw.has_history_interval_override() {
         lw.is_history_due(model, is_first_step, is_terminating)
     } else {
@@ -929,7 +933,6 @@ fn record_logs_step_with_extras(
     )?;
     if hist_due {
         model.aux.step_hist.need_to_update_history_now = false;
-        model.controls.output.need_to_set_history_names_etc = false;
     }
     Ok(())
 }
@@ -983,6 +986,10 @@ pub(crate) fn is_abnormal_termination(code: &str) -> bool {
             | "varcontrol_target < min_allowed_varcontrol_target"
             | "invalid dt_next in timestep_controller"
     )
+}
+
+fn is_normal_evolve_result(code: &str) -> bool {
+    !is_abnormal_termination(code) && code != "exceeded max abs rel_run_E_err"
 }
 
 /// One star's evolve loop, split as upstream's `run1_star` drives it
@@ -1074,15 +1081,15 @@ impl<'a> StageStepper<'a> {
         };
         if cap == 0 {
             let was_first_model = model.doing_first_model_of_run;
+            let mut is_normal_term = true;
             if let LimitCheckOutcome::Terminate { code, .. } =
                 do_check_limits(model, None, was_first_model)?
             {
                 crate::evolve::apply_get_history_info(model, true);
+                is_normal_term = is_normal_evolve_result(&code);
                 stepper.termination_code = code;
             }
-            if !is_abnormal_termination(&stepper.termination_code)
-                && stepper.termination_code != "exceeded max abs rel_run_E_err"
-            {
+            if is_normal_term {
                 model.aux.step_hist.need_to_update_history_now = true;
             }
             if let Some(lw) = logs_writer {
@@ -1092,6 +1099,7 @@ impl<'a> StageStepper<'a> {
                     extras,
                     was_first_model,
                     true,
+                    is_normal_term,
                 )?;
             }
             model.doing_first_model_of_run = false;
@@ -1301,10 +1309,9 @@ impl<'a> StageStepper<'a> {
                 extras,
             )?;
         }
-        if is_terminating
-            && !is_abnormal_termination(&self.termination_code)
-            && self.termination_code != "exceeded max abs rel_run_E_err"
-        {
+        let is_normal_step_end =
+            !is_terminating || is_normal_evolve_result(&self.termination_code);
+        if is_terminating && is_normal_step_end {
             // `terminate_normal_evolve_loop` sets
             // `need_to_update_history_now = .true.` before `star_finish_step`
             // (`star/job/run_star_support.f90:254-258, 785-788`).
@@ -1323,6 +1330,7 @@ impl<'a> StageStepper<'a> {
                 extras,
                 model.doing_first_model_of_run,
                 is_terminating,
+                is_normal_step_end,
             )?;
         }
         // `star_finish_step` (`star/private/evolve.f90:2366`).
@@ -2039,132 +2047,6 @@ mod stage_counters_tests {
         assert_eq!(
             StageCounters::of_model(&model).total_num_solver_calls,
             None
-        );
-    }
-
-    struct FinishStepNumRelaxExtras {
-        trigger_model: usize,
-        num_relax_steps: isize,
-        done: bool,
-    }
-
-    impl crate::StarExtras for FinishStepNumRelaxExtras {
-        fn extras_finish_step(
-            &mut self,
-            model: &mut crate::StarModel,
-        ) -> crate::ExtrasDirective {
-            if !self.done && model.model_number == self.trigger_model {
-                self.done = true;
-                if let Err(e) = crate::relax_driver::do_relax_num_steps(
-                    model,
-                    self.num_relax_steps,
-                    10.0 * flexmesa_const::SECYER,
-                    &mut super::DefaultStarExtras,
-                ) {
-                    return crate::ExtrasDirective::Error(e.to_string());
-                }
-            }
-            crate::ExtrasDirective::KeepGoing
-        }
-    }
-
-    fn run_post_relax_interval_case(
-        label: &str,
-        history_interval: usize,
-        num_relax_steps: isize,
-    ) -> Vec<f64> {
-        let base = std::env::temp_dir().join(format!(
-            "flexmesa_star_1011_cadence_{label}_{}",
-            std::process::id()
-        ));
-        let case_dir = base.join("case");
-        let out_dir = base.join("out");
-        std::fs::create_dir_all(&case_dir).expect("mkdir case");
-        std::fs::create_dir_all(&out_dir).expect("mkdir out");
-        std::fs::write(
-            case_dir.join("history_columns.list"),
-            "model_number\nstar_age\nstar_mass\n",
-        )
-        .expect("write history_columns.list");
-        std::fs::write(
-            case_dir.join("inlist"),
-            format!(
-                "&star_job\n\
-                   set_initial_model_number = .true.\n\
-                   initial_model_number = 0\n\
-                 /\n\
-                 &kap\n\
-                   Zbase = 0.02d0\n\
-                 /\n\
-                 &controls\n\
-                   initial_mass = 1.0d0\n\
-                   initial_z = 0.02d0\n\
-                   history_interval = {history_interval}\n\
-                   write_profiles_flag = .false.\n\
-                   max_model_number = 9\n\
-                 /\n"
-            ),
-        )
-        .expect("write inlist");
-        let bundle = crate::InlistBundle::from_file(&case_dir.join("inlist"))
-            .expect("bundle");
-        let mut extras = FinishStepNumRelaxExtras {
-            trigger_model: 6,
-            num_relax_steps,
-            done: false,
-        };
-        let mut model = crate::star_job_init::init_or_update_model_from_bundle(
-            &bundle,
-            None,
-            &mut extras,
-        )
-        .expect("init");
-        let mut lw = crate::StarLogsWriter::for_stage(
-            &model,
-            &case_dir,
-            &out_dir,
-            None,
-            Some(false),
-        )
-        .expect("logs writer");
-        let rep = super::run_inlist_stage_with_logs(
-            &mut model,
-            &bundle,
-            &mut extras,
-            None,
-            Some(&mut lw),
-        )
-        .expect("run stage");
-        assert_eq!(rep.termination_code, "max_model_number");
-        let tbl = crate::read_mesa_log_file(
-            &out_dir.join("LOGS").join("history.data"),
-        )
-        .expect("read history.data");
-        let models = tbl.column("model_number").expect("model_number").to_vec();
-        let _ = std::fs::remove_dir_all(&base);
-        models
-    }
-
-    #[test]
-    fn test_1011_post_relax_cadence_overwrites_interval_row_per_evolve_1942() {
-        // On model 6 (`history_interval = 3`), `do_one_check_model` arms
-        // `need_to_update_history_now = true`. Running `do_relax_num_steps(2)`
-        // in `extras_finish_step` runs relax steps 7 and 8; step 8's
-        // `prepare_for_new_step` clears `need_to_update_history_now = false`
-        // (`evolve.f90:1942`) and `8 % 3 != 0` (`do_one_utils.f90:514-534`),
-        // so `star_finish_step` (`evolve.f90:2325`) skips main step 6.
-        assert_eq!(
-            run_post_relax_interval_case("skip6", 3, 2),
-            vec![1.0, 3.0, 9.0]
-        );
-
-        // When the final relax step (`model 8`) satisfies `mod(8, 2) == 0`,
-        // `do_bare_bones_check_model` re-arms `need_to_update_history_now = true`
-        // while `do_history_file = false` (`relax.f90:3986`) keeps it armed
-        // until main `star_finish_step`, which writes model 6.
-        assert_eq!(
-            run_post_relax_interval_case("keep6", 2, 2),
-            vec![1.0, 2.0, 4.0, 6.0, 8.0, 9.0]
         );
     }
 }

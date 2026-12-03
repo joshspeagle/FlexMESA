@@ -285,7 +285,7 @@ fn test_colors_custom_synthetic_atm_csv_export_and_extra_col_order() {
         sed_per_model: true,
         z_over_x_ref: Z_OVER_X_REF_GS98,
     };
-    let model = solar_surface_model(colors);
+    let mut model = solar_surface_model(colors);
 
     // `#435` regression: legacy add_* history directives remain 0-col no-ops.
     let base_parsed =
@@ -325,7 +325,7 @@ fn test_colors_custom_synthetic_atm_csv_export_and_extra_col_order() {
     let mut hw = IncrementalHistoryWriter::new(hist_out.clone(), specs);
     let ctx = StepReportContext::compute(&model);
     let extra = vec![(String::from("rsp_extra_col"), 42.5)];
-    hw.write_step_with_ctx_and_extras(&model, &ctx, &[], &extra)
+    hw.write_step_with_ctx_and_extras(&mut model, &ctx, &[], &extra)
         .expect("write history row + CSVs");
     drop(hw);
 

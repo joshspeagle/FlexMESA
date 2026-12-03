@@ -156,7 +156,8 @@ fn test_extra_profile_and_header_validation_fails_loudly() {
         zbase: 0.02,
         ..StarControls::default()
     };
-    let model = load_minimal_zams_model(controls, StarJobControls::default());
+    let mut model =
+        load_minimal_zams_model(controls, StarJobControls::default());
     let bad_len = format_star_profile_text_with_extras(
         &model,
         &default_star_profile_specs(),
@@ -192,7 +193,7 @@ fn test_extra_profile_and_header_validation_fails_loudly() {
     let ctx = flexmesa_star::StepReportContext::compute(&model);
     let bad_hist_hdr = hw
         .write_step_with_ctx_and_extras(
-            &model,
+            &mut model,
             &ctx,
             &[(String::from("  "), 1.0)],
             &[],

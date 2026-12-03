@@ -387,10 +387,9 @@ pub const STAR_JOB_TERMINAL_OUTPUT: &[&str] = &[
 ///   `star/private/profile.f90:673,716` (mirrors terminal header, summary, and
 ///   profile save lines; open errors do not set `ierr`).
 /// - `write_header_frequency`: `star/private/do_one_utils.f90:526-527`.
-/// - `num_trace_history_values`, `trace_history_value_name`:
-///   `star/private/do_one_utils.f90:448-495` (saved and restored around
-///   relaxation in `star/private/init.f90:915-916,1121` and
-///   `star/private/remove_shells.f90:1195-1388`).
+/// - `trace_history_value_name`: `star/private/do_one_utils.f90:471-486`
+///   (`terminal_interval` and `num_trace_history_values` gate `do_history_info`
+///   and `need_to_set_history_names_etc` in `CONTROLS_SUPPORTED`).
 /// - `report_solver_progress`: `star/defaults/controls.defaults:11456-11463`,
 ///   `star/private/star_solver.f90:194,260-277,304-329,516,568-579,786-787,827-829,1724-1788`,
 ///   and `star/private/rsp_step.f90:216,308,354-363`.
@@ -419,7 +418,6 @@ pub const STAR_JOB_TERMINAL_OUTPUT: &[&str] = &[
 ///   `write(*,*)` output).
 pub const CONTROLS_TERMINAL_OUTPUT: &[&str] = &[
     "extra_terminal_output_file",
-    "num_trace_history_values",
     "report_solver_progress",
     "rsp_report_limit_dt",
     "rsp_report_undercorrections",
@@ -1373,6 +1371,7 @@ pub const CONTROLS_SUPPORTED: &[&str] = &[
     "num_cells_for_smooth_brunt_b",
     "num_cells_for_smooth_gradl_composition_term",
     "num_steps_to_hold_mesh_after_retry",
+    "num_trace_history_values",
     "okay_to_reduce_gradt_excess",
     "okay_to_remesh",
     "okay_to_remove_mixing_singleton",

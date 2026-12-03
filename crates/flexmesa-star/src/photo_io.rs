@@ -132,12 +132,14 @@ pub fn read_photo_bytes(
     let photo_rsp2_flag = model.controls.rsp2_flag;
     let photo_rsp_flag = model.controls.rsp_flag;
     let photo_rti_flag = model.controls.rti_flag;
+    let photo_need_to_set_history_names_etc =
+        model.controls.output.need_to_set_history_names_etc;
     let photo_net_name = model.job.net_name.clone();
 
     model.controls = controls;
     model.job = job;
 
-    // Restore photo-authoritative state (`photo_in.f90:71-75, 116-124`).
+    // Restore photo-authoritative state (`photo_in.f90:71-75, 116-124, 248-250`).
     model.controls.initial_z = photo_initial_z;
     model.controls.v_flag = photo_v_flag;
     model.controls.u_flag = photo_u_flag;
@@ -145,6 +147,8 @@ pub fn read_photo_bytes(
     model.controls.rsp2_flag = photo_rsp2_flag;
     model.controls.rsp_flag = photo_rsp_flag;
     model.controls.rti_flag = photo_rti_flag;
+    model.controls.output.need_to_set_history_names_etc =
+        photo_need_to_set_history_names_etc;
     model.job.net_name = photo_net_name;
     if model.aux.step_hist.using_revised_max_yr_dt {
         model.controls.max_years_for_timestep =

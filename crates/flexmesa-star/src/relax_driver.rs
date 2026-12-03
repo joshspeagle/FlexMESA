@@ -468,9 +468,11 @@ pub(crate) fn do_internal_evolve(
             }
         }
         // `finish_step` (`star/private/evolve.f90:2287-2387`) with history
-        // and profiles off and no photo while relaxing: its remaining effect,
-        // `doing_first_model_of_run = .false.`, is applied when the step is
-        // accepted. `s% finish_relax_step` is not a `StarExtras` hook.
+        // and profiles off and no photo while relaxing: `need_to_update_history_now`
+        // stays untouched (`do_history_file = .false.`) and
+        // `doing_first_model_of_run = .false.` runs only when `finish_step`
+        // is reached (`star/private/relax.f90:4101-4121`, `evolve.f90:2325-2366`).
+        model.doing_first_model_of_run = false;
     }
 
     model.aux.doing_relax = false;

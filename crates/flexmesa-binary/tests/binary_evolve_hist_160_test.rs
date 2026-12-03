@@ -305,7 +305,7 @@ fn test_binary_history_star_column_order_and_append() {
     let extra_star = [vec![(String::from("star1_extra"), 7.25)], Vec::new()];
     writer
         .record_step_with_extra(
-            &sys,
+            &mut sys,
             [true, false],
             false,
             &extra_bin,

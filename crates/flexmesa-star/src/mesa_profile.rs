@@ -2209,7 +2209,12 @@ impl StarLogsWriter {
                 hdr_path.clone(),
                 hist_specs.clone(),
             );
-            hw.clear_stale_file()?;
+            // Upstream MESA (`star/private/history.f90:311-322`) only replaces
+            // an existing `history.data` when writing a row with
+            // `doing_first_model_of_run` or `need_to_set_history_names_etc`;
+            // leaving an existing file untouched here preserves multi-stage
+            // shared-`LOGS` continuation when `doing_first_model_of_run` is
+            // cleared before the first history write.
             (Some(hw), hdr_path)
         } else {
             (None, None)
@@ -2286,7 +2291,6 @@ impl StarLogsWriter {
             hdr_path.clone(),
             hist_specs.clone(),
         );
-        hw.clear_stale_file()?;
         Ok(Self {
             output_root: log_dir.clone(),
             log_dir,
@@ -2314,6 +2318,16 @@ impl StarLogsWriter {
         self.is_explicit_history_file
     }
 
+    #[must_use]
+    pub(crate) const fn has_history_interval_override(&self) -> bool {
+        self.history_interval_override.is_some()
+    }
+
+    #[must_use]
+    pub(crate) const fn has_history_writer(&self) -> bool {
+        self.history_writer.is_some()
+    }
+
     fn history_rotation_target(
         &self,
         o: &crate::OutputControls,
@@ -2330,10 +2344,7 @@ impl StarLogsWriter {
         let hdr_name = o.star_history_header_name.trim();
         let target_hdr =
             (!hdr_name.is_empty()).then(|| self.log_dir.join(hdr_name));
-        if o.need_to_set_history_names_etc
-            || hw.path() != target_path
-            || self.history_header_path != target_hdr
-        {
+        if hw.path() != target_path || self.history_header_path != target_hdr {
             Some((target_path, target_hdr))
         } else {
             None
@@ -2349,21 +2360,21 @@ impl StarLogsWriter {
             return false;
         };
         self.history_header_path.clone_from(&target_hdr);
-        self.history_writer = Some(IncrementalHistoryWriter::with_header_path(
+        let hw = IncrementalHistoryWriter::with_header_path(
             target_path,
             target_hdr,
             self.hist_specs.clone(),
-        ));
+        );
+        self.history_writer = Some(hw);
         true
     }
 
-    /// Rotates the active incremental history file when `star_history_name`,
-    /// `star_history_header_name`, or `need_to_set_history_names_etc` signals
-    /// a new target (`star/private/history.f90:310-322, 495-499`).
-    pub fn sync_history_target(&mut self, model: &mut StarModel) {
-        if self.rotate_history_writer_inner(&model.controls.output) {
-            model.controls.output.need_to_set_history_names_etc = false;
-        }
+    /// Rotates the active incremental history file when `star_history_name` or
+    /// `star_history_header_name` targets a different file
+    /// (`star/private/history.f90:310-322`); `need_to_set_history_names_etc` is
+    /// cleared only after the history write (`star/private/history.f90:499`).
+    pub fn sync_history_target(&mut self, model: &StarModel) {
+        let _ = self.rotate_history_writer_inner(&model.controls.output);
     }
 
     fn due_flags(
@@ -2371,6 +2382,16 @@ impl StarLogsWriter {
         model: &StarModel,
         is_first_step: bool,
         is_terminating: bool,
+    ) -> (bool, bool, bool) {
+        self.due_flags_inner(model, is_first_step, is_terminating, None)
+    }
+
+    fn due_flags_inner(
+        &self,
+        model: &StarModel,
+        is_first_step: bool,
+        is_terminating: bool,
+        hist_due_override: Option<bool>,
     ) -> (bool, bool, bool) {
         let o = &model.controls.output;
         let hist_int = effective_history_interval(
@@ -2398,11 +2419,13 @@ impl StarLogsWriter {
         let prof_due =
             write_profs && (is_terminating || latched_prof || periodic_prof);
         let hist_due = self.history_writer.is_some()
-            && (is_first_step
-                || is_terminating
-                || latched_hist
-                || (hist_int > 0
-                    && (prof_due || mnum.is_multiple_of(hist_int))));
+            && hist_due_override.unwrap_or(
+                is_first_step
+                    || is_terminating
+                    || latched_hist
+                    || (hist_int > 0
+                        && (prof_due || mnum.is_multiple_of(hist_int))),
+            );
         (prof_due, hist_due, match_prof_model)
     }
 
@@ -2442,11 +2465,27 @@ impl StarLogsWriter {
             .is_some_and(|hw| !hw.header_written())
     }
 
+    /// Returns whether the next write for `model` and `is_first_step` will
+    /// emit a fresh 6-line header rather than appending to an existing file
+    /// (`star/private/history.f90:311-322`).
+    #[must_use]
+    pub fn needs_history_header_for(
+        &self,
+        model: &StarModel,
+        is_first_step: bool,
+    ) -> bool {
+        self.history_writer
+            .as_ref()
+            .is_some_and(|hw| hw.will_write_header(model, is_first_step))
+    }
+
     /// Records a converged step (`is_first_step` corresponds to
-    /// `doing_first_model_of_run`, `is_terminating` corresponds to stage termination).
+    /// `doing_first_model_of_run`, `is_terminating` corresponds to stage termination)
+    /// and clears `need_to_set_history_names_etc` after any history write
+    /// (`star/private/history.f90:499`).
     pub fn record_step(
         &mut self,
-        model: &StarModel,
+        model: &mut StarModel,
         is_first_step: bool,
         is_terminating: bool,
     ) -> Result<(), StarError> {
@@ -2454,10 +2493,11 @@ impl StarLogsWriter {
     }
 
     /// Records a converged step with optional appended history columns
-    /// (`append_to_star_history` in `star/private/history.f90:475-477`).
+    /// (`append_to_star_history` in `star/private/history.f90:475-477`) and
+    /// clears `need_to_set_history_names_etc` after any history write (`:499`).
     pub fn record_step_with_extra(
         &mut self,
-        model: &StarModel,
+        model: &mut StarModel,
         is_first_step: bool,
         is_terminating: bool,
         extra_history_cols: &[(String, f64)],
@@ -2474,19 +2514,41 @@ impl StarLogsWriter {
     }
 
     /// Records a converged step with caller-supplied history and profile extra
-    /// headers and columns (`history.f90:353-398, 475-477` and
+    /// headers and columns (`history.f90:353-398, 475-477, 499` and
     /// `profile.f90:590-592, 653-656`).
     pub fn record_step_with_extras(
         &mut self,
-        model: &StarModel,
+        model: &mut StarModel,
         is_first_step: bool,
         is_terminating: bool,
         extras: StarStepLogExtras<'_>,
     ) -> Result<(), StarError> {
-        let o = &model.controls.output;
+        self.record_step_with_extras_inner(
+            model,
+            is_first_step,
+            is_terminating,
+            None,
+            extras,
+        )
+    }
+
+    pub(crate) fn record_step_with_extras_inner(
+        &mut self,
+        model: &mut StarModel,
+        is_first_step: bool,
+        is_terminating: bool,
+        hist_due_override: Option<bool>,
+        extras: StarStepLogExtras<'_>,
+    ) -> Result<(), StarError> {
         let mnum = model.model_number;
-        let (prof_due, hist_due, match_prof_model) =
-            self.due_flags(model, is_first_step, is_terminating);
+        let priority_profile_interval =
+            model.controls.output.priority_profile_interval;
+        let (prof_due, hist_due, match_prof_model) = self.due_flags_inner(
+            model,
+            is_first_step,
+            is_terminating,
+            hist_due_override,
+        );
         let term_prof_due = is_terminating
             && self.write_profiles_override != Some(false)
             && model.job.write_profile_when_terminate;
@@ -2506,8 +2568,8 @@ impl StarLogsWriter {
                 model.aux.step_hist.save_profiles_model_priority
             } else if match_prof_model
                 || is_first_step
-                || (o.priority_profile_interval > 0
-                    && mnum.is_multiple_of(o.priority_profile_interval))
+                || (priority_profile_interval > 0
+                    && mnum.is_multiple_of(priority_profile_interval))
             {
                 2
             } else {
@@ -2525,13 +2587,14 @@ impl StarLogsWriter {
         }
 
         if hist_due {
-            let _ = self.rotate_history_writer_inner(o);
+            let _ = self.rotate_history_writer_inner(&model.controls.output);
             if let Some(ref mut hw) = self.history_writer {
-                hw.write_step_with_ctx_and_extras(
+                hw.write_step_with_ctx_and_extras_for_step(
                     model,
                     &ctx,
                     extras.history_header_items,
                     extras.history_columns,
+                    is_first_step,
                 )?;
             }
         }
@@ -3025,5 +3088,72 @@ acoustic_r_div_R_phot
         ] {
             assert_eq!(eval_float(col, &model, &ctx, &prefixes, 0), 0.0);
         }
+    }
+
+    #[test]
+    fn test_star_logs_writer_record_step_clears_history_names_after_write_and_retains_rows(
+    ) {
+        struct Cleanup(std::path::PathBuf);
+        impl Drop for Cleanup {
+            fn drop(&mut self) {
+                let _ = std::fs::remove_dir_all(&self.0);
+            }
+        }
+
+        let dir = std::env::temp_dir().join(format!(
+            "flexmesa_star_hist_mut_{}",
+            std::process::id()
+        ));
+        let _cleanup = Cleanup(dir.clone());
+        std::fs::create_dir_all(&dir).expect("create temp dir");
+
+        let mut model = crate::load_zams_model(
+            crate::StarControls {
+                initial_mass: 1.0,
+                initial_z: 0.02,
+                zbase: 0.02,
+                output: crate::OutputControls {
+                    history_interval: 10,
+                    write_profiles_flag: false,
+                    ..crate::OutputControls::default()
+                },
+                ..crate::StarControls::default()
+            },
+            crate::StarJobControls::default(),
+        )
+        .expect("1 Msun ZAMS");
+        model.controls.output.need_to_set_history_names_etc = true;
+
+        let mut slw =
+            StarLogsWriter::for_stage(&model, &dir, &dir, None, Some(false))
+                .expect("for_stage");
+        let hist_path = dir.join("LOGS/history.data");
+
+        model.model_number = 10;
+        slw.record_step(&mut model, false, false).expect("row 10");
+        assert!(
+            !model.controls.output.need_to_set_history_names_etc,
+            "need_to_set_history_names_etc must clear after the history write"
+        );
+        model.model_number = 20;
+        slw.record_step(&mut model, false, false).expect("row 20");
+
+        let tbl =
+            crate::read_mesa_log_file(&hist_path).expect("read retained rows");
+        assert_eq!(tbl.column("model_number"), Some(&[10.0, 20.0][..]));
+
+        // `sync_history_target` does not clear `need_to_set_history_names_etc`
+        // before the write (`history.f90:499`); `record_step` replaces and clears.
+        model.controls.output.need_to_set_history_names_etc = true;
+        slw.sync_history_target(&model);
+        assert!(model.controls.output.need_to_set_history_names_etc);
+        assert!(slw.needs_history_header_for(&model, false));
+        model.model_number = 30;
+        slw.record_step(&mut model, false, false).expect("row 30");
+        assert!(!model.controls.output.need_to_set_history_names_etc);
+
+        let tbl_reset =
+            crate::read_mesa_log_file(&hist_path).expect("read reset history");
+        assert_eq!(tbl_reset.column("model_number"), Some(&[30.0][..]));
     }
 }

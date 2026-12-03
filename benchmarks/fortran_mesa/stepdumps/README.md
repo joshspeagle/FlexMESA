@@ -1,11 +1,11 @@
 # MESA 26.4.1 step dumps
 
-Per-iteration records of MESA's star solver, written by `write` statements that
-a patch adds to a private copy of `star/private/star_solver.f90`. FlexMESA's
-own trace writes the same records, and
-`flexmesa trace <suite> <case> --compare <dump>` reports the first record at
+Per-iteration records of MESA's star and RSP solvers, written by `write`
+statements that a patch adds to private copies of `star/private/star_solver.f90`
+and `star/private/rsp_step.f90`. FlexMESA's own trace writes the same records,
+and `flexmesa trace <suite> <case> --compare <dump>` reports the first record at
 which the two differ (record type, model, zone, variable, ULP distance). The
-patch adds output only: no expression, branch or order of arithmetic of the
+patch adds output only: no expression, branch or order of arithmetic of either
 solver changes.
 
 | File | Role |
@@ -35,9 +35,13 @@ python run_stepdumps.py --mesa-dir "$MESA_DIR" --mesasdk-root "$MESASDK_ROOT" \
 
 The first call builds the overlay under `--scratch`; later calls pass
 `--reuse-overlay`. Linking may need `LIBRARY_PATH` to point at a `libz` the SDK
-can use. Output is `<out>/<suite>/<case>.stepdump`: `#` header lines (MESA
-version, compiler, SDK, thread count, the window, the inlist hashes), then the
-records.
+can use. `run_stepdumps.py` pins `OMP_NUM_THREADS=4` to match the 4-thread
+MESA `26.4.1` reference runs (including all RSP cases) and errors if
+`OMP_NUM_THREADS` is pre-set to another value; this covers the 4-thread runs
+only (excluding the three 2-thread reference runs recorded in `PROVENANCE.json`,
+such as `make_pre_ccsn_13bvn` and `1.4M_ms_op_mono`). Output is
+`<out>/<suite>/<case>.stepdump`: `#` header lines (MESA version, compiler, SDK,
+thread count, the window, the inlist hashes), then the records.
 
 ## Choosing the window
 
@@ -130,6 +134,37 @@ the comparison tolerates record types it does not know (diagnostic records
 from a locally patched solver, for example): it skips them, counts them per
 type, and prints the counts in its report. Only the first `RUN` section that
 holds records is compared.
+
+### Nonlinear RSP solver records
+
+Cases with `RSP_flag = .true.` run `HYD` (`star/private/rsp_step.f90`,
+`rsp_hyd.rs`) instead of `star_solver` (`#963`). On the first RSP model of a
+star they write `NAMES` (`6 6 0 nz T RSP_w erad Fr r v`) and `EQNAMES`
+(`5 equ_T equ_w equ_erad equ_Fr equ_r`). Each retry attempt emits `CALL` at
+`iter = 1` (after `eval_vars` and `eval_eqns`, with RMS and signed max over the
+`5 * nz` cell residuals), followed by `RSP_TRY` (`num_tries dt R_center P_surf`),
+and on the first attempt of each model writes per-zone `STATE`, `DM`, `RSPAUX`
+(`Vol Pgas Prad egas csound Cp QQ opacity Hp_face Y_face PII Pvsc Ptrb Chi Eq
+COUPL Lc Lt Uq`), and `EQU`. Each iteration then writes `RSP_SOLVE` (linear-system
+step `DX` norm, max, and 1-based `(zone, eq)` argmax before `apply_corrections`)
+and `RSP_CORR` (`EZH`, `DXXT`, `DXXC`, `DXXE`, `DXXL`, and the 4 argmax zones),
+and iterations `iter >= 2` emit `RSP_RESID` (`num_tries iter conv residual_norm
+max_residual k j`, including `conv = 1` right before returning).
+
+These `HYD` records cannot see:
+
+- row `1` of the `N = NV * NZN + 1` linear system (the `R_center` boundary row),
+  which is excluded from `stepdump_rsp_stats` norms and maxes over the
+  `5 * NZN` cell rows;
+- the `rand(s)` draw that reseeds `RSP_w(k)` inside `apply_corrections` when
+  `RSP_w(k) + EZH * dx(iw) <= 0` (the post-reseed state enters `RSP_CORR`, not
+  the draw itself);
+- `iter == 1` residuals in `RSP_RESID` (only `CALL` records them at `iter = 1`);
+- retry rollback (`doing_retry` / `restore_start_vars` between failed tries) or
+  post-`HYD` updates (`rsp_set_Teff`, energy accounting, step acceptance);
+- zone luminosity `Lr` (`s% L` / `model.lum`), which is not dumped (`STATE`
+  holds `T`, `RSP_w`, `erad`, `Fr`, `r`, `v`, and `RSPAUX` holds `Lc`, `Lt`,
+  `Fr`, `Uq`, not `L`).
 
 ## Opt-in diagnostics (`XTRA` records)
 

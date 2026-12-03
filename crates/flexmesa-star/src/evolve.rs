@@ -2074,6 +2074,9 @@ fn do_evolve_one_step_rsp(
         model.aux.okay_to_set_mlt_vc = true;
         return Err(e);
     }
+    // `call set_phot_info(s)  ! this sets Teff and other stuff`
+    // (`star/private/evolve.f90:1893`), before `new_generation` copies
+    // `Teff` to `Teff_old` (`evolve_support.f90:94`).
     crate::report_utils::set_phot_info(model);
     snapshot_step_old_extras(model);
     model.aux.mixing.gradt_excess_alpha_old =
@@ -2138,7 +2141,8 @@ fn do_evolve_one_step_rsp(
     update_rsp_step_energy_conservation(model, model.dt, etot, total_radiation);
     apply_max_timestep_hi_t_limit(model);
     crate::core_boundaries::set_power_info(model);
-    // `star/private/evolve.f90:717-723, 2366`.
+    // `star/private/evolve.f90:717-723, 2366`, ending in `do_report`
+    // (`evolve.f90:721`) -> `set_phot_info` (`star/private/report.f90:327`).
     model.aux.step_hist.total_angular_momentum =
         Some(crate::hydro_rotation::total_angular_momentum(model));
     crate::evolve_support::do_report_rotation_info(model);
@@ -2149,7 +2153,6 @@ fn do_evolve_one_step_rsp(
         model,
         model.doing_first_model_of_run,
     )?;
-    model.doing_first_model_of_run = false;
 
     let check_term = match extras.extras_check_model(model) {
         ExtrasDirective::Terminate(reason) => Some(reason),
@@ -2158,6 +2161,7 @@ fn do_evolve_one_step_rsp(
         }
         _ => None,
     };
+    model.doing_first_model_of_run = false;
 
     Ok((
         EvolveStepReport {

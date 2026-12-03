@@ -6,6 +6,7 @@ from __future__ import annotations
 import math
 import pathlib
 import shutil
+import struct
 from typing import Any, ClassVar
 
 import pytest
@@ -1440,6 +1441,306 @@ def test_carbon_kh_runs_live_through_py_star_extras_adapter(
         assert pcol in prof_header
     assert any(abs(r["eps_eos"]) > 0.0 for r in prof_rows)
     assert any(abs(r["rse_eps_grav"]) > 0.0 for r in prof_rows)
+
+
+def _upstream_e_eos_err_step(
+    dm: list[float],
+    energy: list[float],
+    energy_start: list[float],
+    t_start: list[float],
+    t: list[float],
+    cv_start: list[float],
+    cv: list[float],
+    dxh_lnt: list[float],
+    rho_start: list[float],
+    rho: list[float],
+    de_drho_start: list[float],
+    de_drho: list[float],
+    dxh_lnd: list[float],
+) -> float:
+    """Evaluate `run_star_extras.f90:243-252` left to right."""
+    acc = 0.0
+    for k in range(len(dm)):
+        cell = dm[k] * (
+            (energy[k] - energy_start[k])
+            - 0.5 * (t_start[k] * cv_start[k] + t[k] * cv[k]) * dxh_lnt[k]
+            - 0.5
+            * (rho_start[k] * de_drho_start[k] + rho[k] * de_drho[k])
+            * dxh_lnd[k]
+        )
+        acc = acc + cell
+    return acc
+
+
+def test_carbon_kh_cell_eos_energy_matches_mesa_fortran_oracle() -> None:
+    """`CarbonKhStarExtras` matches MESA `26.4.1` Fortran oracle (`#1038`).
+
+    Evaluates `star/test_suite/carbon_kh/src/run_star_extras.f90:243-257` and
+    `:168-173` on carbon-KH-scale cancelling inputs. Compiled MESA `26.4.1`
+    Fortran (`gfortran -O2 -ftree-vectorize -fprotect-parens -fno-sign-zero`
+    `-std=f2008`, `utils/makefile_header:46, 132, 140, 158`) produces
+    `-8.8291720874413686e-15` (`0xbd03e1abd2b2a11a`) with `dxh_lnT`/`dxh_lnd`,
+    versus `-8.8107245116512465e-15` (`0xbd03d70970fd2c6a`) when `dxh_*` is
+    reconstructed via `lnT - lnT_start` and `lnd - lnd_start`.
+    """
+    dm = [1.0e31, 1.5e31]
+    lnt_start = [16.859, 16.512]
+    lnd_start = [2.304, 1.812]
+    dxh_lnt = [3.412345678901234e-4, 2.718281828459045e-4]
+    dxh_lnd = [1.023456789012345e-3, 8.123456789012345e-4]
+    t_start = [2.097e7, 1.483e7]
+    t = [2.098e7, 1.484e7]
+    rho_start = [10.01, 6.12]
+    rho = [10.02, 6.13]
+    cv_start = [1.35e8, 1.34e8]
+    cv = [1.351e8, 1.341e8]
+    de_drho_start = [1.2e13, 1.1e13]
+    de_drho = [1.201e13, 1.101e13]
+    energy_start = [3.1e15, 2.7e15]
+    energy = [
+        energy_start[k]
+        + 0.5 * (t_start[k] * cv_start[k] + t[k] * cv[k]) * dxh_lnt[k]
+        + 0.5
+        * (rho_start[k] * de_drho_start[k] + rho[k] * de_drho[k])
+        * dxh_lnd[k]
+        + 5.0e2 * float(k + 1)
+        for k in range(2)
+    ]
+    total_energy_end = -2.2645509102993739e48
+    zeros = [0.0, 0.0]
+
+    snap = {
+        "nz": 2,
+        "dt": 1.0,
+        "total_energy_end": total_energy_end,
+        "ergs_error": zeros,
+        "dm": dm,
+        "energy": energy,
+        "energy_start": energy_start,
+        "t_start": t_start,
+        "t": t,
+        "cv_start": cv_start,
+        "cv": cv,
+        "dxh_lnt": dxh_lnt,
+        "rho_start": rho_start,
+        "rho": rho,
+        "de_drho_start": de_drho_start,
+        "de_drho": de_drho,
+        "dxh_lnd": dxh_lnd,
+        "eos_frac_opal_scvh": zeros,
+        "eos_frac_helm": [1.0, 1.0],
+        "eos_frac_skye": zeros,
+        "eos_frac_pc": zeros,
+        "eos_frac_cms": zeros,
+        "eos_frac_free_eos": zeros,
+    }
+    h = star_extras.CarbonKhStarExtras()
+    h.extras_startup({}, restart=False)
+    assert h.extras_finish_step(snap) == "keep_going"
+    hcols = dict(h.extra_history_columns(snap))
+
+    expected_exact = (
+        _upstream_e_eos_err_step(
+            dm,
+            energy,
+            energy_start,
+            t_start,
+            t,
+            cv_start,
+            cv,
+            dxh_lnt,
+            rho_start,
+            rho,
+            de_drho_start,
+            de_drho,
+            dxh_lnd,
+        )
+        / total_energy_end
+    )
+    fortran_exact = -8.8291720874413686e-15
+    assert struct.pack(">d", hcols["rel_e_eos_err_step"]) == struct.pack(
+        ">d", expected_exact
+    )
+    assert struct.pack(">d", hcols["rel_e_eos_err_step"]) == struct.pack(
+        ">d", fortran_exact
+    )
+
+    recon_lnt = [(lnt_start[k] + dxh_lnt[k]) - lnt_start[k] for k in range(2)]
+    recon_lnd = [(lnd_start[k] + dxh_lnd[k]) - lnd_start[k] for k in range(2)]
+    expected_recon = (
+        _upstream_e_eos_err_step(
+            dm,
+            energy,
+            energy_start,
+            t_start,
+            t,
+            cv_start,
+            cv,
+            recon_lnt,
+            rho_start,
+            rho,
+            de_drho_start,
+            de_drho,
+            recon_lnd,
+        )
+        / total_energy_end
+    )
+    assert struct.pack(">d", expected_recon) == struct.pack(
+        ">d", -8.8107245116512465e-15
+    )
+
+
+def test_carbon_kh_snapshot_exposes_solver_dx_and_matches_model1_oracle(
+    tmp_path: pathlib.Path,
+) -> None:
+    """`extras_py.rs` exposes `aux.dxh_lnt`/`aux.dxh_lnd` on live step 1.
+
+    Regression test for `#1038`: `star/private/solver_support.f90:1142, 1328`
+    sets `dxh_lnT` / `dxh_lnd` directly from `solver_dx`. Subtracting
+    `ln_t - ln_t_start` / `lnd - lnd_start` drops low mantissa bits, shifting
+    model-1 `rel_e_eos_err_step` from MESA `26.4.1`'s
+    `2.2716122747947307e-13` to `2.2711604545630027e-13`.
+    """
+
+    class _CapturingCarbonKhExtras(star_extras.CarbonKhStarExtras):
+        def __init__(self) -> None:
+            super().__init__()
+            self.captured: dict[str, list[float] | float] = {}
+
+        def extras_finish_step(self, state: dict[str, Any]) -> str:
+            keys = (
+                "dm",
+                "energy",
+                "energy_start",
+                "t_start",
+                "t",
+                "cv_start",
+                "cv",
+                "dxh_lnt",
+                "lnt",
+                "lnt_start",
+                "rho_start",
+                "rho",
+                "de_drho_start",
+                "de_drho",
+                "dxh_lnd",
+                "lnd",
+            )
+            self.captured = {k: [float(v) for v in state[k]] for k in keys}
+            self.captured["total_energy_end"] = float(state["total_energy_end"])
+            return super().extras_finish_step(state)
+
+    extras = _CapturingCarbonKhExtras()
+    case_dir = harness_runner.resolve_case_dir("star", "carbon_kh")
+    out_dir = tmp_path / "out_carbon_kh_m1"
+    rep = harness_runner.run_trace_inprocess(
+        "star",
+        case_dir,
+        out_dir,
+        max_steps=1,
+        respect_intervals=True,
+        numerics_mode="strict",
+        allow_unsupported_controls=True,
+        extras=extras,
+    )
+    assert rep["total_steps"] == 1
+    cap = extras.captured
+    assert cap, "expected captured finish-step snapshot"
+
+    dxh_lnt = cap["dxh_lnt"]
+    dxh_lnd = cap["dxh_lnd"]
+    lnt = cap["lnt"]
+    lnt_start = cap["lnt_start"]
+    assert isinstance(dxh_lnt, list) and isinstance(dxh_lnd, list)
+    assert isinstance(lnt, list) and isinstance(lnt_start, list)
+
+    recon_lnt = [lnt[k] - lnt_start[k] for k in range(len(lnt))]
+    assert any(
+        struct.pack(">d", a) != struct.pack(">d", b)
+        for a, b in zip(dxh_lnt, recon_lnt, strict=True)
+    )
+    assert any(v != 0.0 for v in dxh_lnd)
+
+    dm = cap["dm"]
+    energy = cap["energy"]
+    energy_start = cap["energy_start"]
+    t_start = cap["t_start"]
+    t = cap["t"]
+    cv_start = cap["cv_start"]
+    cv = cap["cv"]
+    rho_start = cap["rho_start"]
+    rho = cap["rho"]
+    de_drho_start = cap["de_drho_start"]
+    de_drho = cap["de_drho"]
+    e_end = cap["total_energy_end"]
+    assert isinstance(dm, list) and isinstance(energy, list)
+    assert isinstance(energy_start, list) and isinstance(t_start, list)
+    assert isinstance(t, list) and isinstance(cv_start, list)
+    assert isinstance(cv, list) and isinstance(rho_start, list)
+    assert isinstance(rho, list) and isinstance(de_drho_start, list)
+    assert isinstance(de_drho, list) and isinstance(e_end, float)
+
+    exact_from_snap = (
+        _upstream_e_eos_err_step(
+            dm,
+            energy,
+            energy_start,
+            t_start,
+            t,
+            cv_start,
+            cv,
+            dxh_lnt,
+            rho_start,
+            rho,
+            de_drho_start,
+            de_drho,
+            dxh_lnd,
+        )
+        / e_end
+    )
+    recon_from_snap = (
+        _upstream_e_eos_err_step(
+            dm,
+            energy,
+            energy_start,
+            t_start,
+            t,
+            cv_start,
+            cv,
+            recon_lnt,
+            rho_start,
+            rho,
+            de_drho_start,
+            de_drho,
+            dxh_lnd,
+        )
+        / e_end
+    )
+
+    history_lines = (
+        (out_dir / "LOGS" / "history.data")
+        .read_text(encoding="utf-8")
+        .splitlines()
+    )
+    header = next(
+        line.split() for line in history_lines if "model_number" in line.split()
+    )
+    row = dict(
+        zip(header, [float(v) for v in history_lines[-1].split()], strict=True)
+    )
+    # From MESA 26.4.1 star/test_suite/carbon_kh LOGS/history.data model 1
+    # (`run_star_extras.f90:168-173, 243-257`).
+    mesa_m1_ref = 2.2716122747947307e-13
+    assert struct.pack(">d", row["rel_e_eos_err_step"]) == struct.pack(
+        ">d", exact_from_snap
+    )
+    assert struct.pack(">d", row["rel_e_eos_err_step"]) == struct.pack(
+        ">d", mesa_m1_ref
+    )
+    assert struct.pack(">d", row["rel_e_eos_err_run"]) == struct.pack(
+        ">d", mesa_m1_ref
+    )
+    assert abs(row["rel_e_eos_err_step"] - recon_from_snap) / mesa_m1_ref > 1e-4
 
 
 def test_other_physics_hooks_dbl_exp_timestep_and_xtrans_mesh() -> None:

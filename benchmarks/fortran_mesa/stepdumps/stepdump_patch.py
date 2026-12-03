@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Inserts step-dump ``write`` statements into MESA 26.4.1 ``star_solver.f90``.
+"""Inserts step-dump ``write`` statements into MESA 26.4.1 solver sources.
 
+Patches ``star/private/star_solver.f90`` (``#372``) and
+``star/private/rsp_step.f90`` (``#963``).
 The patch adds output only: it never changes an expression, a branch taken,
 or the order of any arithmetic. A record is written only when the
 environment variable ``FLEXMESA_STEPDUMP`` names an output file, and only for
@@ -31,16 +33,20 @@ as its IEEE-754 binary64 bit pattern in hexadecimal (``Z16.16``).
 Records, one per line, each starting with the record type and the star id:
 
 * ``NAMES id nvar nvar_hydro species nz name...``: once per star; the names
-  of the ``nvar`` solver variables (``s% nameofvar``).
-* ``EQNAMES id nvar name...``: once per star; ``s% nameofequ``.
+  of the ``nvar`` solver variables (``s% nameofvar`` for ``star_solver``,
+  or ``T RSP_w erad Fr r v`` for ``rsp_step``).
+* ``EQNAMES id nvar name...``: once per star; ``s% nameofequ`` for
+  ``star_solver``, or ``equ_T equ_w equ_erad equ_Fr equ_r`` for ``rsp_step``.
 * ``CALL id model dt residual_norm max_residual max_resid_k max_resid_j``:
   each solver call, after the initial residual evaluation
-  (``star_solver.f90:274``).
-* ``STATE id model k xh(1:nvar_hydro) xa(1:species)``: per zone, at the first
-  solver call of each model.
+  (``star_solver.f90:274`` or ``rsp_step.f90`` ``iter == 1``).
+* ``STATE id model k ...``: per zone, at the first solver call of each model.
 * ``DM id model k dm``: per zone, the cell mass (g) at that call.
 * ``AUX id model k Peos opacity gradT gradr grada eps_nuc mlt_vc chiRho chiT
-  Cp``: per zone, quantities the equations read, at that call.
+  Cp``: per zone, quantities the ``star_solver`` equations read, at that call.
+* ``RSPAUX id model k Vol Pgas Prad egas csound Cp QQ opacity Hp_face Y_face
+  PII Pvsc Ptrb Chi Eq COUPL Lc Lt Uq``: per zone, freshly evaluated ``RSP``
+  quantities at the first solver call of each model.
 * ``EQU id model k equ(1:nvar)``: per zone, the residuals at that call.
 * ``CORR id model iter correction_norm max_correction k j``: each Newton
   iteration, after ``sizeB`` (``star_solver.f90:359``).
@@ -52,10 +58,21 @@ Records, one per line, each starting with the record type and the star id:
 * ``RESID id model iter coeff residual_norm max_residual k j``: after the
   residual evaluation of each accepted correction
   (``star_solver.f90:461``).
+* ``RSP_TRY id model try dt R_center P_surf``: entry to each ``RSP`` retry
+  attempt after initial ``eval_eqns``.
+* ``RSP_RESID id model try iter conv residual_norm max_residual k j``: ``RSP``
+  residual summary at ``iter >= 2`` before checking ``converged`` (``conv`` is
+  ``1`` if converged, else ``0``).
+* ``RSP_SOLVE id model try iter dx_norm max_dx k j``: ``RSP`` banded linear
+  solve output ``DX`` before ``apply_corrections``.
+* ``RSP_CORR id model try iter ezh dxxt dxxc dxxe dxxl kT kW kE kL``: ``RSP``
+  undercorrection factor and max relative corrections after
+  ``apply_corrections``.
 
 Usage::
 
     python stepdump_patch.py <overlay>/star/private/star_solver.f90
+    python stepdump_patch.py <overlay>/star/private/rsp_step.f90
 """
 
 from __future__ import annotations
@@ -86,6 +103,41 @@ def _h(name: str) -> str:
 
 
 AUX_ITEMS = ", ".join(_h(f"s% {v}(sd_k)") for v in AUX_NAMES)
+RSPAUX_NAMES = (
+    "Vol",
+    "Pgas",
+    "Prad",
+    "egas",
+    "csound",
+    "Cp",
+    "QQ",
+    "opacity",
+    "Hp_face",
+    "Y_face",
+    "PII",
+    "Pvsc",
+    "Ptrb",
+    "Chi",
+    "Eq",
+    "COUPL",
+    "Lc",
+    "Lt",
+    "Uq",
+)
+
+
+def _rspaux_items(indent: int = 30) -> str:
+    """Formats the 19 ``RSPAUX`` ``transfer(...)`` items within 80 columns."""
+    pad = " " * indent
+    items = [_h(f"s% {v}(sd_k)") for v in RSPAUX_NAMES]
+    lines: list[str] = []
+    for i in range(0, len(items), 2):
+        chunk = ", ".join(items[i : i + 2])
+        if i + 2 < len(items):
+            lines.append(f"{pad}{chunk}, &\n")
+        else:
+            lines.append(f"{pad}{chunk}\n")
+    return "".join(lines)
 
 
 def _w(fmt_tail: str, tag: str, args: str, indent: int) -> str:
@@ -205,13 +257,14 @@ EDITS: list[tuple[str, str, str]] = [
 # output file on first use and decides, per star and model number, whether a
 # record is written; it touches no solver state.
 HELPER = f"""
-      integer function stepdump_unit(s, new_model) result(u)
+      integer function stepdump_unit(s, new_model, write_names) result(u)
          ! Output unit for step-dump records, or 0 when none is written
          ! (newunit= returns negative units, never 0).
          ! new_model is true on the first call for a model of this star.
          ! Added by the {MARKER} overlay: no arithmetic of the solver.
          type (star_info), pointer :: s
          logical, intent(out) :: new_model
+         logical, intent(in), optional :: write_names
          integer, parameter :: max_ids = 16
          integer, save :: unit = 0, nmax = 3, first_model = -huge(1)
          integer, save :: occurrence = 1, stage = 0, my_stage = 1
@@ -221,6 +274,7 @@ HELPER = f"""
          integer, save :: prev_model(max_ids) = -huge(1)
          integer, save :: crossings(max_ids) = 0
          logical, save :: named(max_ids) = .false.
+         logical :: do_names
          character(len=1024) :: path
          character(len=8) :: line
          integer :: st, i, cu
@@ -300,7 +354,9 @@ HELPER = f"""
             last_model(s% id) = s% model_number
             new_model = .true.
          end if
-         if (.not. named(s% id)) then
+         do_names = .true.
+         if (present(write_names)) do_names = write_names
+         if (do_names .and. .not. named(s% id)) then
             named(s% id) = .true.
             write(unit, '(A,1X,I0,4(1X,I0),999(1X,A))') 'NAMES', s% id, &
                s% nvar_total, s% nvar_hydro, s% species, s% nz, &
@@ -314,6 +370,172 @@ HELPER = f"""
 """
 
 END_ANCHOR = "      end module star_solver\n"
+RSP_END_ANCHOR = "      end module rsp_step\n"
+
+RSP_EDITS: list[tuple[str, str, str]] = [
+    (
+        "      use utils_lib, only: is_bad\n",
+        "      use star_solver, only: stepdump_unit\n",
+        "after",
+    ),
+    (
+        "         logical :: converged, dbg_msg, trace\n"
+        "         include 'formats'\n",
+        "         logical :: sd_new\n"
+        "         integer :: sd_u, sd_k, sd_j, sd_conv, sd_max_k, sd_max_j\n"
+        "         logical, save :: sd_rsp_named(16) = .false.\n"
+        "         real(dp) :: sd_norm, sd_max\n",
+        "before",
+    ),
+    (
+        "               if (iter == iter_for_dfridr) call check_partial()\n"
+        "               if (converged) then\n",
+        "               if (iter == 1) then\n"
+        "                  sd_u = stepdump_unit(s, sd_new, .false.)\n"
+        "                  if (sd_u /= 0) then\n"
+        "                     if (.not. sd_rsp_named(s% id)) then\n"
+        "                        sd_rsp_named(s% id) = .true.\n"
+        "                        write(sd_u, '(A,1X,I0,1X,A,1X,I0,1X,A)') &\n"
+        "                           'NAMES', s% id, '6 6 0', nz, &\n"
+        "                           'T RSP_w erad Fr r v'\n"
+        "                        write(sd_u, '(A,1X,I0,1X,A)') &\n"
+        "                           'EQNAMES', s% id, &\n"
+        "                           '5 equ_T equ_w equ_erad equ_Fr equ_r'\n"
+        "                     end if\n"
+        "                     call stepdump_rsp_stats(nz, HR, .true., &\n"
+        "                        sd_norm, sd_max, sd_max_k, sd_max_j)\n"
+        f"                     write(sd_u, '(A,1X,I0,1X,I0,3(1X,{HEX}),"
+        "2(1X,I0))') &\n"
+        "                        'CALL', s% id, s% model_number, &\n"
+        "                        transfer(s% dt, 0_8), &\n"
+        "                        transfer(sd_norm, 0_8), &\n"
+        "                        transfer(sd_max, 0_8), &\n"
+        "                        sd_max_k, sd_max_j\n"
+        "                     if (sd_new) then\n"
+        "                        do sd_k = 1, nz\n"
+        "                           write(sd_u, '(A,1X,I0,1X,I0,1X,I0,"
+        f"6(1X,{HEX}))') &\n"
+        "                              'STATE', s% id, s% model_number, &\n"
+        "                              sd_k, transfer(s% T(sd_k), 0_8), &\n"
+        "                              transfer(s% RSP_w(sd_k), 0_8), &\n"
+        "                              transfer(s% erad(sd_k), 0_8), &\n"
+        "                              transfer(s% Fr(sd_k), 0_8), &\n"
+        "                              transfer(s% r(sd_k), 0_8), &\n"
+        "                              transfer(s% v(sd_k), 0_8)\n"
+        "                           write(sd_u, '(A,1X,I0,1X,I0,1X,I0,"
+        f"1X,{HEX})') &\n"
+        "                              'DM', s% id, s% model_number, sd_k, &\n"
+        "                              transfer(s% dm(sd_k), 0_8)\n"
+        "                           write(sd_u, '(A,1X,I0,1X,I0,1X,I0,"
+        f"19(1X,{HEX}))') &\n"
+        "                              'RSPAUX', s% id, s% model_number, &\n"
+        "                              sd_k, &\n"
+        + _rspaux_items(30)
+        + "                           sd_j = 1 + 5*(nz - sd_k)\n"
+        "                           write(sd_u, '(A,1X,I0,1X,I0,1X,I0,"
+        f"5(1X,{HEX}))') &\n"
+        "                              'EQU', s% id, s% model_number, &\n"
+        "                              sd_k, &\n"
+        "                              transfer(-HR(sd_j + 1), 0_8), &\n"
+        "                              transfer(-HR(sd_j + 2), 0_8), &\n"
+        "                              transfer(-HR(sd_j + 3), 0_8), &\n"
+        "                              transfer(-HR(sd_j + 4), 0_8), &\n"
+        "                              transfer(-HR(sd_j + 5), 0_8)\n"
+        "                        end do\n"
+        "                     end if\n"
+        "                     write(sd_u, '(A,1X,I0,1X,I0,1X,I0,"
+        f"3(1X,{HEX}))') &\n"
+        "                        'RSP_TRY', s% id, s% model_number, &\n"
+        "                        num_tries, transfer(s% dt, 0_8), &\n"
+        "                        transfer(s% R_center, 0_8), &\n"
+        "                        transfer(P_surf, 0_8)\n"
+        "                  end if\n"
+        "               else\n"
+        "                  sd_u = stepdump_unit(s, sd_new, .false.)\n"
+        "                  if (sd_u /= 0) then\n"
+        "                     call stepdump_rsp_stats(nz, HR, .true., &\n"
+        "                        sd_norm, sd_max, sd_max_k, sd_max_j)\n"
+        "                     sd_conv = 0\n"
+        "                     if (converged) sd_conv = 1\n"
+        "                     write(sd_u, '(A,1X,I0,1X,I0,3(1X,I0),"
+        f"2(1X,{HEX}),2(1X,I0))') &\n"
+        "                        'RSP_RESID', s% id, s% model_number, &\n"
+        "                        num_tries, iter, sd_conv, &\n"
+        "                        transfer(sd_norm, 0_8), &\n"
+        "                        transfer(sd_max, 0_8), sd_max_k, sd_max_j\n"
+        "                  end if\n"
+        "               end if\n",
+        "before",
+    ),
+    (
+        "               call solve_for_corrections(s,iter)\n",
+        "               sd_u = stepdump_unit(s, sd_new, .false.)\n"
+        "               if (sd_u /= 0) then\n"
+        "                  call stepdump_rsp_stats(nz, DX, .false., &\n"
+        "                     sd_norm, sd_max, sd_max_k, sd_max_j)\n"
+        f"                  write(sd_u, '(A,1X,I0,1X,I0,2(1X,I0),2(1X,{HEX}),"
+        "2(1X,I0))') &\n"
+        "                     'RSP_SOLVE', s% id, s% model_number, &\n"
+        "                     num_tries, iter, transfer(sd_norm, 0_8), &\n"
+        "                     transfer(sd_max, 0_8), sd_max_k, sd_max_j\n"
+        "               end if\n",
+        "after",
+    ),
+    (
+        "               call apply_corrections(s, &\n"
+        "                  DXH,DXXT,DXXC,DXXE,DXXL,"
+        "EZH,kT_max,kW_max,kE_max,kL_max)\n",
+        "               sd_u = stepdump_unit(s, sd_new, .false.)\n"
+        "               if (sd_u /= 0) then\n"
+        "                  write(sd_u, '(A,1X,I0,1X,I0,2(1X,I0),"
+        f"5(1X,{HEX}),4(1X,I0))') &\n"
+        "                     'RSP_CORR', s% id, s% model_number, &\n"
+        "                     num_tries, iter, transfer(EZH, 0_8), &\n"
+        "                     transfer(DXXT, 0_8), transfer(DXXC, 0_8), &\n"
+        "                     transfer(DXXE, 0_8), transfer(DXXL, 0_8), &\n"
+        "                     kT_max, kW_max, kE_max, kL_max\n"
+        "               end if\n",
+        "after",
+    ),
+]
+
+RSP_HELPER = f"""
+      subroutine stepdump_rsp_stats(nz, vec, negate, &
+            norm_val, max_val, max_k, max_j)
+         ! Read-only norm and argmax over RSP 5-equation vectors.
+         ! Added by the {MARKER} overlay: no arithmetic of the solver.
+         integer, intent(in) :: nz
+         real(dp), intent(in) :: vec(:)
+         logical, intent(in) :: negate
+         real(dp), intent(out) :: norm_val, max_val
+         integer, intent(out) :: max_k, max_j
+         integer :: sd_k, sd_i, sd_j
+         real(dp) :: sd_v, sum_sq
+         sum_sq = 0d0
+         max_val = 0d0
+         max_k = -1
+         max_j = -1
+         do sd_k = 1, nz
+            sd_i = nz + 1 - sd_k
+            do sd_j = 1, NV
+               sd_v = vec(1 + NV*(sd_i - 1) + sd_j)
+               if (negate) sd_v = -sd_v
+               sum_sq = sum_sq + sd_v*sd_v
+               if (abs(sd_v) > abs(max_val)) then
+                  max_val = sd_v
+                  max_k = sd_k
+                  max_j = sd_j
+               end if
+            end do
+         end do
+         if (nz > 0) then
+            norm_val = sqrt(sum_sq / dble(NV * nz))
+         else
+            norm_val = 0d0
+         end if
+      end subroutine stepdump_rsp_stats
+
+"""
 
 
 def patch_text(text: str) -> str:
@@ -337,11 +559,42 @@ def patch_text(text: str) -> str:
             raise ValueError(f"anchor found {count} times:\n{anchor}")
         new = anchor + insert if where == "after" else insert + anchor
         text = text.replace(anchor, new)
+    public_anchor = "      public :: solver\n"
+    if public_anchor in text:
+        text = text.replace(
+            public_anchor, "      public :: solver, stepdump_unit\n", 1
+        )
     # Every routine that writes a record declares the flag it passes.
     text = _declare_flags(text)
     if text.count(END_ANCHOR) != 1:
         raise ValueError("end module anchor not unique")
     return text.replace(END_ANCHOR, HELPER + END_ANCHOR)
+
+
+def patch_rsp_text(text: str) -> str:
+    """Returns ``text`` with the ``RSP`` step-dump records inserted.
+
+    Args:
+        text: Contents of upstream ``star/private/rsp_step.f90``.
+
+    Returns:
+        The patched source.
+
+    Raises:
+        ValueError: If an anchor does not occur exactly once, or the file is
+            already patched.
+    """
+    if MARKER in text:
+        raise ValueError("rsp_step.f90 is already patched")
+    for anchor, insert, where in RSP_EDITS:
+        count = text.count(anchor)
+        if count != 1:
+            raise ValueError(f"anchor found {count} times:\n{anchor}")
+        new = anchor + insert if where == "after" else insert + anchor
+        text = text.replace(anchor, new)
+    if text.count(RSP_END_ANCHOR) != 1:
+        raise ValueError("rsp_step end module anchor not unique")
+    return text.replace(RSP_END_ANCHOR, RSP_HELPER + RSP_END_ANCHOR)
 
 
 def _declare_flags(text: str) -> str:
@@ -362,9 +615,11 @@ def _declare_flags(text: str) -> str:
 def main() -> None:
     """CLI entry point."""
     path = pathlib.Path(sys.argv[1])
-    path.write_text(
-        patch_text(path.read_text(encoding="utf-8")), encoding="utf-8"
+    raw = path.read_text(encoding="utf-8")
+    patched = (
+        patch_rsp_text(raw) if path.name == "rsp_step.f90" else patch_text(raw)
     )
+    path.write_text(patched, encoding="utf-8")
     print(f"patched {path}")
 
 

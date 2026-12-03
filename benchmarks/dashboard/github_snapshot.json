@@ -405,11 +405,6 @@
   ],
   "open_pull_requests": [
     {
-      "number": 976,
-      "title": "testing: add RSP HYD step-dump emission and comparator (#963)",
-      "draft": false
-    },
-    {
       "number": 978,
       "title": "testing, ci: add cluster known-gaps gate and v4 parity regression checks (#962, #969)",
       "draft": false
@@ -420,29 +415,9 @@
       "draft": false
     },
     {
-      "number": 980,
-      "title": "star: reset mixing_type and adjust_mlt_gradT_fraction in update_vars (#971)",
-      "draft": true
-    },
-    {
       "number": 981,
       "title": "star: preserve controls initial_mass/initial_y and set xmstar=mstar fallback on .mod load (#966)",
       "draft": true
-    },
-    {
-      "number": 1027,
-      "title": "star: cache PhotosphereInfo at set_phot_info sites for s% photosphere_r parity (#973)",
-      "draft": false
-    },
-    {
-      "number": 1028,
-      "title": "star: report CGS entropy in k_B/baryon at do_report_entropy and fix rsp_phase time (#955, #825)",
-      "draft": false
-    },
-    {
-      "number": 1029,
-      "title": "star: add delta_Pg_traditional and delta_Pg_mode_freq controls and match upstream delta_Pg (#881)",
-      "draft": false
     },
     {
       "number": 1030,
@@ -452,16 +427,6 @@
     {
       "number": 1031,
       "title": "star: match upstream mul-div order in center_omega_div_omega_crit (#881)",
-      "draft": true
-    },
-    {
-      "number": 1033,
-      "title": "star: share StarAdOrder1 drag energy/accel helpers with diagnostic getters (#1001)",
-      "draft": true
-    },
-    {
-      "number": 1034,
-      "title": "star: cap set_cz_bdy_mass at max_num_mixing_regions = 100 (#975)",
       "draft": false
     },
     {
@@ -470,9 +435,14 @@
       "draft": true
     },
     {
-      "number": 1039,
-      "title": "binary, star, py: propagate per-star doing_first_model_of_run and drop counter heuristics (#974, #1013)",
+      "number": 1045,
+      "title": "star, py: append to existing history.data when not doing_first_model_of_run (#1011)",
       "draft": true
+    },
+    {
+      "number": 1052,
+      "title": "star: match MESA v_div_csound_surf, RSP eos/grid, and model-1 XYZ load (#1022)",
+      "draft": false
     }
   ],
   "deferred_169": [

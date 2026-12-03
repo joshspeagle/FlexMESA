@@ -85,12 +85,15 @@ pub fn eval_star_spin_j(star: &StarModel) -> f64 {
 pub(crate) fn total_angular_momentum_old(
     star: &StarModel,
 ) -> Result<f64, StarError> {
-    star.aux.step_hist.total_angular_momentum_old.ok_or_else(|| {
-        StarError::InvalidInput(String::from(
+    star.aux
+        .step_hist
+        .total_angular_momentum_old
+        .ok_or_else(|| {
+            StarError::InvalidInput(String::from(
             "total_angular_momentum_old read before new_generation stored it \
              (star/private/evolve_support.f90:93)",
         ))
-    })
+        })
 }
 
 /// Evaluates dimensionless squared gyration radius $r_{\mathrm{gyr}}^2 = I_* / (M_* R_{\mathrm{phot}}^2)$
@@ -720,10 +723,7 @@ fn eval_star_k_div_t_with_state(
 ) -> Result<f64, StarError> {
     if prescription.eq_ignore_ascii_case("Hut_rad") {
         Ok(crate::jdot_tides::eval_k_div_t_radiative_q(
-            m_star,
-            qratio,
-            r_phot_cm,
-            separation,
+            m_star, qratio, r_phot_cm, separation,
         ))
     } else if prescription.eq_ignore_ascii_case("Hut_conv") {
         let (m_env_msun, r_env_rsun) =
@@ -1519,10 +1519,12 @@ mod tests {
             let m_a = MSUN * (17.0 + 0.071 * f64::from(i));
             let q = m_a / m_d;
             assert_eq!(
-                crate::jdot_tides::upstream_tidal_qratio(m_d, m_a, true).to_bits(),
+                crate::jdot_tides::upstream_tidal_qratio(m_d, m_a, true)
+                    .to_bits(),
                 q.to_bits()
             );
-            let q_acc = crate::jdot_tides::upstream_tidal_qratio(m_d, m_a, false);
+            let q_acc =
+                crate::jdot_tides::upstream_tidal_qratio(m_d, m_a, false);
             assert_eq!(q_acc.to_bits(), (1.0 / q).to_bits());
             found |= q_acc.to_bits() != (m_d / m_a).to_bits();
         }
@@ -1532,7 +1534,11 @@ mod tests {
         let (kt, q, r, a, e, om, p, ft) =
             (1.3e-7, 0.81, 2.0e11, 3.0e12, 0.2, 1.0e-6, 4.0e5, 1.0);
         let one_m_e2 = 1.0 - pow2(e);
-        let want = (-27.0 * q * (1.0 + q) * flexmesa_math::pow8(r / a) * e
+        let want = (-27.0
+            * q
+            * (1.0 + q)
+            * flexmesa_math::pow8(r / a)
+            * e
             * pow(one_m_e2, -6.5)
             * ft)
             * kt
@@ -1540,7 +1546,8 @@ mod tests {
                 - 11.0 / 18.0 * om / (2.0 * PI / p)
                     * crate::jdot_tides::hut_f4(e)
                     * pow(one_m_e2, 1.5));
-        let got = crate::jdot_tides::eval_edot_tidal_hut_q(kt, q, r, a, e, om, p, ft);
+        let got =
+            crate::jdot_tides::eval_edot_tidal_hut_q(kt, q, r, a, e, om, p, ft);
         assert_eq!(got.to_bits(), want.to_bits());
     }
 
@@ -1647,9 +1654,10 @@ mod tests {
                 mdot_scheme: String::from("roche_lobe"),
                 ..crate::inlist::BinaryInlistControls::default()
             };
-            let mut bin =
-                crate::system::BinarySystem::from_controls_two_stars(d, a, bctrl)
-                    .expect("two-star binary");
+            let mut bin = crate::system::BinarySystem::from_controls_two_stars(
+                d, a, bctrl,
+            )
+            .expect("two-star binary");
             bin.ignore_rlof_flag = false;
             bin.controls.keep_donor_fixed = false;
             bin.mtransfer_rate = 0.0;
@@ -1662,11 +1670,31 @@ mod tests {
         let mut first = make();
         let donor_before = first.donor_i;
         first.maybe_switch_donor_at_step_start().expect("switch");
-        assert_ne!(first.donor_i, donor_before, "first step reads the pre-sync gaps");
-        assert_eq!(first.init_rl_relative_gap_old, [-0.2, -0.5], "swapped with the stars");
+        assert_ne!(
+            first.donor_i, donor_before,
+            "first step reads the pre-sync gaps"
+        );
+        assert_eq!(
+            first.init_rl_relative_gap_old,
+            [-0.2, -0.5],
+            "swapped with the stars"
+        );
+
+        let mut resumed_first = make();
+        resumed_first.model_number = 5;
+        resumed_first.doing_first_model_of_run = true;
+        let donor_before = resumed_first.donor_i;
+        resumed_first
+            .maybe_switch_donor_at_step_start()
+            .expect("switch");
+        assert_ne!(
+            resumed_first.donor_i, donor_before,
+            "resumed run first step still reads init_rl_relative_gap_old"
+        );
 
         let mut later = make();
         later.model_number = 1;
+        later.doing_first_model_of_run = false;
         let donor_before = later.donor_i;
         later.maybe_switch_donor_at_step_start().expect("switch");
         assert_eq!(

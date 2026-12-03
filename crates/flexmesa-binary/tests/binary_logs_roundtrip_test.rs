@@ -16,6 +16,7 @@ use flexmesa_binary::{
     IncrementalBinaryHistoryWriter, BINARY_LOG_COL_WIDTH,
 };
 use flexmesa_const::{MSUN, SECYER};
+use flexmesa_star::relax::apply_uniform_rotation;
 use flexmesa_star::{
     load_zams_model, read_mesa_log_file, read_mesa_log_str, safe_log10,
     set_hydro_vars, InlistLoadOptions, MesaCellValue, MesaHeaderValue,
@@ -261,13 +262,21 @@ fn test_binary_logs_writer_coupled_stepping_intervals() {
     .expect("BinaryLogsWriter");
     let mut extras = DefaultBinaryExtras;
     let mut dt_step = 1.0e2 * SECYER;
-    for step in 1..=5_usize {
+    for _step in 1..=5_usize {
+        let star_is_first = [
+            sys_pm
+                .star_ref(1)
+                .is_some_and(|s| s.doing_first_model_of_run),
+            sys_pm
+                .star_ref(2)
+                .is_some_and(|s| s.doing_first_model_of_run),
+        ];
         let (next_dt, _) = sys_pm
             .try_step_with_extras(dt_step, &mut extras)
             .expect("coupled binary step");
         dt_step = next_dt;
         coord
-            .record_step(&sys_pm, step == 1, false)
+            .record_step(&sys_pm, star_is_first, false)
             .expect("record coupled step");
     }
 
@@ -467,4 +476,287 @@ fn test_binary_point_mass_model_twins_flag_fails_explicitly() {
         },
     )
     .is_ok());
+}
+
+/// Verifies `#974`: after `do_initial_orbit_sync_1` runs `star_relax_uniform_omega`
+/// (`binary/private/run_binary_support.f90:319-339`, `star/private/evolve.f90:2366`),
+/// star 1's `doing_first_model_of_run` is cleared while star 2 (no initial sync)
+/// and `BinarySystem` retain `true`. With `history_interval = 10`, `LOGS1` skips
+/// `model_number = 1` (writing only `[10]`), while `LOGS2` writes `[1, 10]` and
+/// `binary_history.data` (`history_interval = 1`) writes every step.
+#[test]
+fn test_post_relax_component_logs_skip_model_1_while_companion_and_binary_keep_cadence(
+) {
+    let tmp = TempTestDir::new("974_post_relax_logs");
+    let mut c1 = StarControls {
+        initial_mass: 1.5,
+        initial_z: 0.02,
+        zbase: 0.02,
+        rotation_flag: true,
+        ..StarControls::default()
+    };
+    c1.output = OutputControls {
+        log_directory: String::from("LOGS1"),
+        history_interval: 10,
+        write_profiles_flag: false,
+        ..OutputControls::default()
+    };
+    let mut c2 = StarControls {
+        initial_mass: 1.2,
+        initial_z: 0.02,
+        zbase: 0.02,
+        ..StarControls::default()
+    };
+    c2.output = OutputControls {
+        log_directory: String::from("LOGS2"),
+        history_interval: 10,
+        write_profiles_flag: false,
+        ..OutputControls::default()
+    };
+    let mut s1 =
+        load_zams_model(c1, StarJobControls::default()).expect("1.5 Msun ZAMS");
+    let mut s2 =
+        load_zams_model(c2, StarJobControls::default()).expect("1.2 Msun ZAMS");
+    s1.dt_next = 1.0e2 * SECYER;
+    s2.dt_next = 1.0e2 * SECYER;
+    set_hydro_vars(&mut s1, false, false).expect("set_hydro_vars s1");
+    set_hydro_vars(&mut s2, false, false).expect("set_hydro_vars s2");
+
+    let bctrl = BinaryInlistControls {
+        evolve_both_stars: true,
+        m1_msun: 1.5,
+        m2_msun: 1.2,
+        initial_period_in_days: 5.0,
+        history_interval: 1,
+        append_to_star_history: false,
+        do_initial_orbit_sync_1: true,
+        do_initial_orbit_sync_2: false,
+        terminate_if_initial_overflow: false,
+        ..BinaryInlistControls::default()
+    };
+    let mut sys = BinarySystem::from_controls_two_stars(s1, s2, bctrl)
+        .expect("two-star binary");
+    assert!(sys.doing_first_model_of_run);
+    assert!(
+        !sys.star_ref(1).expect("star 1").doing_first_model_of_run,
+        "do_initial_orbit_sync_1 clears star 1 doing_first_model_of_run"
+    );
+    assert!(
+        sys.star_ref(2).expect("star 2").doing_first_model_of_run,
+        "unsynced star 2 preserves doing_first_model_of_run = true"
+    );
+
+    let mut coord = BinaryLogsWriter::for_run(
+        &sys,
+        tmp.path(),
+        tmp.path(),
+        None,
+        None,
+        true,
+    )
+    .expect("BinaryLogsWriter");
+    let mut dt_step = 1.0e2 * SECYER;
+    for _step in 1..=10_usize {
+        let star_is_first = [
+            sys.star_ref(1).is_some_and(|s| s.doing_first_model_of_run),
+            sys.star_ref(2).is_some_and(|s| s.doing_first_model_of_run),
+        ];
+        let (next_dt, _) = sys.try_step(dt_step).expect("coupled step");
+        dt_step = next_dt;
+        coord
+            .record_step(&sys, star_is_first, false)
+            .expect("record step");
+    }
+
+    let bin_tbl = read_mesa_log_file(&tmp.path().join("binary_history.data"))
+        .expect("read binary_history.data");
+    assert_eq!(bin_tbl.num_rows, 10);
+
+    let logs1 =
+        read_mesa_log_file(&tmp.path().join("LOGS1").join("history.data"))
+            .expect("read LOGS1/history.data");
+    assert_eq!(
+        logs1.column("model_number"),
+        Some(&[10.0][..]),
+        "LOGS1 must skip model_number = 1 when star 1 already completed initial orbit sync"
+    );
+
+    let logs2 =
+        read_mesa_log_file(&tmp.path().join("LOGS2").join("history.data"))
+            .expect("read LOGS2/history.data");
+    assert_eq!(
+        logs2.column("model_number"),
+        Some(&[1.0, 10.0][..]),
+        "LOGS2 must still emit model_number = 1 for unsynced star 2"
+    );
+}
+
+/// Verifies `#974`: `eval_star_stopping_limits` forwards each star's own
+/// `doing_first_model_of_run` to `do_check_limits` (`star/private/star_utils.f90:2920`,
+/// `binary/private/run_binary_support.f90:523-535`). After `do_initial_orbit_sync_1`,
+/// `star_1` (`doing_first_model_of_run == false`) evaluates `PHASE_ZAMS` on step 1
+/// and stops on `stop_at_phase_zams`, whereas unsynced `star_2`
+/// (`doing_first_model_of_run == true`) evaluates `PHASE_STARTING` on step 1 and
+/// stops on `stop_at_phase_zams` only at step 2.
+#[test]
+fn test_eval_star_stopping_limits_uses_per_star_doing_first_model_of_run() {
+    let make_pair = |stop_star1: bool, stop_star2: bool| {
+        let mut c1 = StarControls {
+            initial_mass: 1.0,
+            initial_z: 0.02,
+            zbase: 0.02,
+            rotation_flag: true,
+            ..StarControls::default()
+        };
+        c1.ts_stop.stop_at_phase_zams = stop_star1;
+        c1.ts_stop.when_to_stop_rtol = 1.0e99;
+        c1.ts_stop.when_to_stop_atol = 1.0e99;
+        let mut c2 = StarControls {
+            initial_mass: 1.0,
+            initial_z: 0.02,
+            zbase: 0.02,
+            ..StarControls::default()
+        };
+        c2.ts_stop.stop_at_phase_zams = stop_star2;
+        c2.ts_stop.when_to_stop_rtol = 1.0e99;
+        c2.ts_stop.when_to_stop_atol = 1.0e99;
+        let mut s1 =
+            load_zams_model(c1, StarJobControls::default()).expect("1 Msun s1");
+        let mut s2 =
+            load_zams_model(c2, StarJobControls::default()).expect("1 Msun s2");
+        s1.dt_next = 1.0e2 * SECYER;
+        s2.dt_next = 1.0e2 * SECYER;
+        set_hydro_vars(&mut s1, false, false).expect("set_hydro_vars s1");
+        set_hydro_vars(&mut s2, false, false).expect("set_hydro_vars s2");
+        let bctrl = BinaryInlistControls {
+            evolve_both_stars: true,
+            m1_msun: 1.0,
+            m2_msun: 1.0,
+            initial_period_in_days: 5.0,
+            do_initial_orbit_sync_1: true,
+            do_initial_orbit_sync_2: false,
+            terminate_if_initial_overflow: false,
+            ..BinaryInlistControls::default()
+        };
+        BinarySystem::from_controls_two_stars(s1, s2, bctrl)
+            .expect("two-star binary")
+    };
+
+    let mut sys1 = make_pair(true, false);
+    assert!(!sys1.star_ref(1).expect("s1").doing_first_model_of_run);
+    let _ = sys1.try_step(1.0e2 * SECYER).expect("step 1 (stop s1)");
+    assert_eq!(sys1.model_number, 1);
+    assert_eq!(sys1.last_termination_reason.as_deref(), Some("phase_ZAMS"));
+
+    let mut sys2 = make_pair(false, true);
+    assert!(sys2.star_ref(2).expect("s2").doing_first_model_of_run);
+    let (dt2, _) = sys2.try_step(1.0e2 * SECYER).expect("step 1 (s2)");
+    assert_eq!(sys2.model_number, 1);
+    assert_eq!(
+        sys2.last_termination_reason, None,
+        "unsynced star 2 must stay in PHASE_STARTING during step 1"
+    );
+    let _ = sys2.try_step(dt2).expect("step 2 (stop s2)");
+    assert_eq!(sys2.model_number, 2);
+    assert_eq!(sys2.last_termination_reason.as_deref(), Some("phase_ZAMS"));
+}
+
+/// Verifies `#1013`: `BinarySystem::doing_first_model_of_run` governs `jdot_ls == 0`
+/// (`binary/private/binary_jdot.f90:149`), zero `edot` (`binary_evolve.f90:331`),
+/// `terminate_if_initial_overflow` (`binary_evolve.f90:464`), and `run_binary_support.f90:781`
+/// clearing, independently of `model_number`, and round-trips cleanly through checkpoints.
+#[test]
+fn test_binary_doing_first_model_of_run_governs_step1_and_checkpoints_independently_of_model_number(
+) {
+    let make_rotating_detached = |period_days: f64| {
+        let mut donor = load_zams_model(
+            StarControls {
+                initial_mass: 1.5,
+                initial_z: 0.02,
+                zbase: 0.02,
+                rotation_flag: true,
+                ..StarControls::default()
+            },
+            StarJobControls::default(),
+        )
+        .expect("1.5 Msun rotating ZAMS");
+        apply_uniform_rotation(&mut donor, 2.0e-5);
+        donor.dt_next = 1.0e2 * SECYER;
+        set_hydro_vars(&mut donor, false, false).expect("set_hydro_vars");
+        let bctrl = BinaryInlistControls {
+            m1_msun: 1.5,
+            m2_msun: 1.4,
+            initial_period_in_days: period_days,
+            initial_eccentricity: 0.2,
+            do_jdot_ls: true,
+            do_jdot_ml: false,
+            do_jdot_gr: false,
+            do_jdot_mb: false,
+            do_tidal_circ: true,
+            circ_type_1: String::from("Hut_rad"),
+            do_initial_orbit_sync_1: false,
+            terminate_if_initial_overflow: false,
+            ..BinaryInlistControls::default()
+        };
+        BinarySystem::from_controls_point_mass(donor, bctrl).expect("binary")
+    };
+
+    // 1. Non-zero starting `model_number = 7` with `doing_first_model_of_run = true`
+    //    must still enforce first-step suppression (`jdot_ls == 0`, `edot == 0`),
+    //    preserve `doing_first_model_of_run` in binary checkpoints, and clear it on step end.
+    let mut sys_first = make_rotating_detached(5.0);
+    sys_first.model_number = 7;
+    assert!(sys_first.doing_first_model_of_run);
+    let chk = sys_first.to_checkpoint_bytes().expect("checkpoint v4");
+    let rest = BinarySystem::from_checkpoint_bytes(&chk)
+        .expect("restore checkpoint v4");
+    assert!(rest.doing_first_model_of_run);
+    assert_eq!(rest.model_number, 7);
+    assert!(BinarySystem::from_checkpoint_bytes(&chk[..chk.len() - 1]).is_err());
+
+    let _ = sys_first.try_step(1.0e2 * SECYER).expect("step");
+    assert_eq!(sys_first.model_number, 8);
+    assert_eq!(sys_first.last_jdot.jdot_ls, 0.0);
+    assert_eq!(sys_first.last_edot.edot_total, 0.0);
+    assert!(!sys_first.doing_first_model_of_run);
+
+    // 2. `model_number = 0` with `doing_first_model_of_run = false` must NOT
+    //    suppress `jdot_ls` on the very next step (`binary_jdot.f90:149`).
+    let mut sys_later = make_rotating_detached(5.0);
+    sys_later.model_number = 0;
+    sys_later.doing_first_model_of_run = false;
+    let chk_later = sys_later.to_checkpoint_bytes().expect("checkpoint later");
+    let rest_later = BinarySystem::from_checkpoint_bytes(&chk_later)
+        .expect("restore checkpoint later");
+    assert!(!rest_later.doing_first_model_of_run);
+    let _ = sys_later.try_step(1.0e2 * SECYER).expect("later step");
+    assert_ne!(sys_later.last_jdot.jdot_ls, 0.0);
+
+    // 3. `terminate_if_initial_overflow` keys on `doing_first_model_of_run`, not
+    //    `model_number == 1` (`binary_evolve.f90:464`).
+    let make_overflow = |model_num: usize, is_first: bool| {
+        let mut sys = make_rotating_detached(0.3);
+        sys.controls.terminate_if_initial_overflow = true;
+        sys.controls.max_tries_to_achieve = 0;
+        sys.model_number = model_num;
+        sys.doing_first_model_of_run = is_first;
+        sys
+    };
+    let mut ov_first = make_overflow(7, true);
+    assert!(ov_first.rl_relative_gap[0] >= 0.0);
+    let _ = ov_first.try_step(1.0e2 * SECYER).expect("ov_first step");
+    assert_eq!(
+        ov_first.last_termination_reason.as_deref(),
+        Some("terminate_if_initial_overflow")
+    );
+
+    let mut ov_not_first = make_overflow(0, false);
+    assert!(ov_not_first.rl_relative_gap[0] >= 0.0);
+    let _ = ov_not_first
+        .try_step(1.0e2 * SECYER)
+        .expect("ov_not_first step");
+    assert_ne!(
+        ov_not_first.last_termination_reason.as_deref(),
+        Some("terminate_if_initial_overflow")
+    );
 }

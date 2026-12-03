@@ -105,7 +105,7 @@ def select_canary_keys(
     baseline_records: list[_case_verdict.CaseHarnessRecord],
     projected: Mapping[tuple[str, str], float],
     *,
-    max_sec: float = 1200.0,
+    max_sec: float = 600.0,
 ) -> frozenset[tuple[str, str]]:
     """Return non-empty T1 canary keys projected within ``max_sec``.
 

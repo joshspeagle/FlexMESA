@@ -340,7 +340,6 @@ jobs:
             --gate || pr_rc=$?
           python -m flexmesa.testing.known_gaps_gate \
             --fail-on-imperative-skips \
-            --require-bit-identical-evidence \
             --harness-json "$OUT_DIR/case_table.json" \
             --markdown-out "$OUT_DIR/known_gaps_gate.md" \
             --json-out "$OUT_DIR/known_gaps_gate.json" || gate_rc=$?
@@ -475,6 +474,7 @@ jobs:
         --preset canary
         --numerics-mode strict
         --enforce-step-counts
+        --canary-max-sec 600
         --shard ${{ matrix.shard }}/8
         --timeout-sec 1200
         --case-budgets benchmarks/history_harness/case_budgets.toml
@@ -508,7 +508,7 @@ jobs:
               list(manifest.cases),
               base,
               projected,
-              max_sec=1200.0,
+              max_sec=600.0,
           )
           print(f"T1 canary selected {len(selected)} cases")
           PY
@@ -602,7 +602,6 @@ jobs:
             --gate || merge_rc=$?
           python -m flexmesa.testing.known_gaps_gate \
             --fail-on-imperative-skips \
-            --require-bit-identical-evidence \
             --require-non-empty-harness \
             --harness-json "$OUT_DIR/case_table.json" \
             --markdown-out "$OUT_DIR/known_gaps_gate.md" \

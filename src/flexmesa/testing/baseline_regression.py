@@ -79,14 +79,16 @@ def _is_bit_identical(rec: _case_verdict.CaseHarnessRecord) -> bool | None:
     raw_prop = getattr(rec, "bit_identical", None)
     if isinstance(raw_prop, bool):
         return raw_prop
-    raw = getattr(rec, "is_bit_identical", None)
-    if isinstance(raw, bool):
-        return raw
     full_cmp = getattr(rec, "full_comparison", None)
     if full_cmp is not None and isinstance(
         getattr(full_cmp, "bit_identical", None), bool
     ):
         return bool(full_cmp.bit_identical)
+    art_cmp = rec.artifact_comparison
+    if art_cmp is not None:
+        art_byte = getattr(art_cmp, "byte_identical", None)
+        if isinstance(art_byte, bool):
+            return bool(art_cmp.ok and art_byte)
     if (
         rec.verdict.startswith("tolerance pass")
         or rec.verdict == "fail (not bit-identical)"

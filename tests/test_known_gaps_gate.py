@@ -8,7 +8,12 @@ import pathlib
 
 import pytest
 
-from flexmesa.testing import _dashboard_github, case_manifest, known_gaps_gate
+from flexmesa.testing import (
+    _dashboard_github,
+    case_manifest,
+    case_report,
+    known_gaps_gate,
+)
 
 
 def _write_fake_repo(
@@ -694,4 +699,56 @@ def test_harness_json_gate_separates_tolerance_pass_from_pass(
             ]
         )
         == 3
+    )
+
+
+def test_gate_accepts_real_case_report_payload_with_ci_flags(
+    tmp_path: pathlib.Path,
+) -> None:
+    """Verify CI gate flags against a real case_report payload.
+
+    On pre-#979 baselines without bit_identical evidence fields, the CI flags
+    used by ci.yml pass, while --require-bit-identical-evidence rejects those
+    rows as [unverified_pass] until #979 emits evidence.
+    """
+    manifest, gaps, records = case_report.build_manifest_inventory_records()
+    payload = case_report.build_report_payload(manifest, records, gaps)
+    report_path = tmp_path / "case_table.json"
+    report_path.write_text(json.dumps(payload), encoding="utf-8")
+
+    root = case_manifest.repo_root()
+    assert (
+        known_gaps_gate.main(
+            [
+                "--repo-root",
+                str(root),
+                "--fail-on-imperative-skips",
+                "--harness-json",
+                str(report_path),
+            ]
+        )
+        == 0
+    )
+
+    gate_json = tmp_path / "gate_strict.json"
+    assert (
+        known_gaps_gate.main(
+            [
+                "--repo-root",
+                str(root),
+                "--fail-on-imperative-skips",
+                "--require-bit-identical-evidence",
+                "--harness-json",
+                str(report_path),
+                "--json-out",
+                str(gate_json),
+            ]
+        )
+        == 1
+    )
+    gate_data = json.loads(gate_json.read_text(encoding="utf-8"))
+    assert gate_data["undeclared_non_identical_cases"]
+    assert all(
+        "unverified_pass" in item
+        for item in gate_data["undeclared_non_identical_cases"]
     )

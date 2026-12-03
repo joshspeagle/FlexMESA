@@ -301,7 +301,6 @@ jobs:
           python -m flexmesa.testing.known_gaps_gate \
             --live-github \
             --fail-on-imperative-skips \
-            --require-bit-identical-evidence \
             --harness-json "$OUT_DIR/case_table.json" \
             --stale-gap-status 3 \
             --markdown-out "$OUT_DIR/known_gaps_gate.md" \

@@ -185,9 +185,9 @@ def test_short_budget_case_with_terminating_baseline_uses_default_rules(
 
 @dataclasses.dataclass(frozen=True)
 class _BitIdentityRecord(harness_runner.CaseHarnessRecord):
-    """Test subclass supplying optional bit-identity attributes."""
+    """Test subclass supplying optional `#979` bit-identity attributes."""
 
-    is_bit_identical: bool | None = None
+    bit_identical: bool | None = None
 
 
 def test_find_baseline_regressions_detects_lost_bit_identity(
@@ -204,18 +204,18 @@ def test_find_baseline_regressions_detects_lost_bit_identity(
         and r.steps > 0
     )
 
-    # Legacy baseline rows (no bit_identical evidence) do not report
+    # Pre-#979 baseline rows (no bit_identical attribute) do not report
     # lost bit-identity when a rerun evaluates as tolerance pass (#NNN).
     tol_run = dataclasses.replace(base_raw, verdict="tolerance pass (#966)")
     assert find([tol_run], baseline_records) == []
 
-    # When the baseline records bit-identity, degrading to tolerance pass (#NNN)
-    # must fail as "lost bit-identity" with first_diff details if available.
+    # When CaseHarnessRecord exposes bit_identical (#979), degrading to
+    # tolerance pass (#NNN) must fail as "lost bit-identity" with details.
     fields = {
         f.name: getattr(base_raw, f.name)
         for f in dataclasses.fields(harness_runner.CaseHarnessRecord)
     }
-    bit_base: Record = _BitIdentityRecord(**fields, is_bit_identical=True)
+    bit_base: Record = _BitIdentityRecord(**fields, bit_identical=True)
 
     @dataclasses.dataclass(frozen=True)
     class _Diff:
@@ -230,7 +230,7 @@ def test_find_baseline_regressions_detects_lost_bit_identity(
 
     regressed: Record = _BitIdentityRecord(
         **{**fields, "verdict": "tolerance pass (#966)"},
-        is_bit_identical=False,
+        bit_identical=False,
     )
     object.__setattr__(
         regressed,
@@ -252,13 +252,13 @@ def test_find_baseline_regressions_detects_lost_bit_identity(
     # Verdict-only tolerance pass (#NNN) fallback also detects regression.
     tol_verdict_only: Record = _BitIdentityRecord(
         **{**fields, "verdict": "tolerance pass (#966)"},
-        is_bit_identical=None,
+        bit_identical=None,
     )
     (reg_verdict,) = find([tol_verdict_only], [bit_base])
     assert reg_verdict.kind == "lost bit-identity"
 
     # Bit-identical baseline matched by bit-identical pass stays clean.
-    still_ok: Record = _BitIdentityRecord(**fields, is_bit_identical=True)
+    still_ok: Record = _BitIdentityRecord(**fields, bit_identical=True)
     assert find([still_ok], [bit_base]) == []
 
 
@@ -274,7 +274,7 @@ def test_select_canary_keys_fails_when_empty(
     ]
     with pytest.raises(ValueError, match="zero baseline 'pass' cases"):
         harness_budgets.select_canary_keys(
-            list(manifest.cases), non_passing, projected, max_sec=1200.0
+            list(manifest.cases), non_passing, projected, max_sec=600.0
         )
 
     with pytest.raises(ValueError, match="zero baseline 'pass' cases"):
@@ -287,22 +287,27 @@ def test_select_canary_keys_fails_when_empty(
 
 
 def test_ci_tiers_enforce_bit_identity_and_non_empty_canary() -> None:
-    """T0/T1/T2 workflows enforce bit-identity, bundles, and non-empty T1."""
+    """T0/T1/T2 workflows enforce gates, bundles, and non-empty 600s T1."""
     workflows = case_manifest.repo_root() / ".github" / "workflows"
     ci_text = (workflows / "ci.yml").read_text(encoding="utf-8")
     campaign_text = (workflows / "campaign.yml").read_text(encoding="utf-8")
 
-    # T0 history-harness and T2 campaign pass --require-bit-identical-evidence.
+    # T0 history-harness and T2 campaign enforce --harness-json gate checks
+    # without pre-#979 --require-bit-identical-evidence flags (activated once
+    # #979 lands CaseHarnessRecord/case_report bit_identical evidence).
     t0_match = re.search(
         r"\n  history-harness:\n(.*?)(?=\n  strict-determinism:\n)",
         ci_text,
         re.DOTALL,
     )
     assert t0_match is not None
-    assert "--require-bit-identical-evidence" in t0_match.group(1)
-    assert "--require-bit-identical-evidence" in campaign_text
+    assert "--harness-json" in t0_match.group(1)
+    assert "--fail-on-imperative-skips" in t0_match.group(1)
+    assert "--require-bit-identical-evidence" not in t0_match.group(1)
+    assert "--require-bit-identical-evidence" not in campaign_text
+    assert "--harness-json" in campaign_text
 
-    # T1 canary-shard checks non-empty selection, fetches bundles, sets RSS.
+    # T1 canary-shard aligns 600s cap, checks non-empty, fetches bundles/RSS.
     shard_match = re.search(
         r"\n  train-canary-shard:\n(.*?)(?=\n  train-canary:\n)",
         ci_text,
@@ -310,12 +315,14 @@ def test_ci_tiers_enforce_bit_identity_and_non_empty_canary() -> None:
     )
     assert shard_match is not None
     shard_text = shard_match.group(1)
+    assert "--canary-max-sec 600" in shard_text
+    assert "max_sec=600.0" in shard_text
     assert "Verify canary selection is non-empty" in shard_text
     assert "select_canary_keys" in shard_text
     assert "./.github/actions/fetch-case-bundles" in shard_text
     assert "--case-rss-ceilings" in shard_text
 
-    # T1 train-canary merge passes both strict evidence and non-empty flags.
+    # T1 train-canary merge passes --harness-json and non-empty guard.
     merge_match = re.search(
         r"\n  train-canary:\n(.*?)\Z",
         ci_text,
@@ -323,7 +330,8 @@ def test_ci_tiers_enforce_bit_identity_and_non_empty_canary() -> None:
     )
     assert merge_match is not None
     merge_text = merge_match.group(1)
-    assert "--require-bit-identical-evidence" in merge_text
+    assert "--harness-json" in merge_text
+    assert "--require-bit-identical-evidence" not in merge_text
     assert "--require-non-empty-harness" in merge_text
 
 

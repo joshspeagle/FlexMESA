@@ -2610,6 +2610,18 @@ module = "star"
 kind = "invariant"
 
 [[tests]]
+path = "tests/test_phase_tap_compare.py"
+language = "python"
+module = "tooling"
+kind = "invariant"
+
+[[tests]]
+path = "tests/test_phase_tap_patch.py"
+language = "python"
+module = "tooling"
+kind = "invariant"
+
+[[tests]]
 path = "tests/test_photo_restart.py"
 language = "python"
 module = "tooling"
@@ -2745,6 +2757,12 @@ kind = "invariant"
 
 [[tests]]
 path = "tests/test_stepdump_compare.py"
+language = "python"
+module = "tooling"
+kind = "invariant"
+
+[[tests]]
+path = "tests/test_stepdump_rsp.py"
 language = "python"
 module = "tooling"
 kind = "invariant"

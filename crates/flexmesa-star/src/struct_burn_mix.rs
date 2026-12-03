@@ -794,6 +794,12 @@ pub fn do_struct_burn_mix(
             // step drivers make that call after the omega mix, before
             // `finish_set_final_vars_mlt_vc`, and none is made here.
             keep_rotation_info: true,
+            // Upstream `set_final_vars` calls `set_hydro_vars` directly, not
+            // `update_vars` (`star/private/hydro_vars.f90:91-164`), so it skips
+            // `update_vars`'s reset of `mixing_type` and
+            // `adjust_mlt_gradT_fraction` even when
+            // `recalc_mix_info_after_evolve` is true.
+            skip_update_vars_mixing_reset: true,
             ..crate::hydro_vars::SetHydroVarsSkips::default()
         },
     );

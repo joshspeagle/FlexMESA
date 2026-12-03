@@ -238,6 +238,34 @@ pub(crate) fn init_rsp_model_from_bundle(
     Ok(InitRspOutcome::NotHandled)
 }
 
+fn set_rsp_xyz_from_surface(model: &mut StarModel) -> Result<(), StarError> {
+    // `star/private/rsp.f90:259`: `call get_XYZ(s, s% xa(:,1), s% RSP_X, Y, s% RSP_Z)`
+    // (`star/private/star_utils.f90:2029-2043`).
+    if model.nz == 0 || model.species == 0 {
+        return Err(StarError::InvalidInput(format!(
+            "set_rsp_xyz_from_surface: expected nz > 0 and species > 0 (got nz={}, species={})",
+            model.nz, model.species
+        )));
+    }
+    let catalog = flexmesa_chem::NuclideCatalog::builtin_ref();
+    let xa0 = model.cell_xa(0);
+    let (mut x, mut y) = (0.0_f64, 0.0_f64);
+    for (&cid, &x_val) in model.chem_id.iter().zip(xa0.iter()) {
+        if let Some(iso) = catalog.get_by_id(cid) {
+            match iso.name.as_str() {
+                "h1" | "h2" => x += x_val,
+                "he3" | "he4" => y += x_val,
+                _ => {}
+            }
+        }
+    }
+    let x = x.clamp(0.0, 1.0);
+    let y = y.clamp(0.0, 1.0);
+    model.controls.rsp_x = x;
+    model.controls.rsp_z = (1.0 - (x + y)).clamp(0.0, 1.0);
+    Ok(())
+}
+
 /// Completes `rsp_setup_part1`, `begin_calculation`, and `rsp_setup_part2`
 /// for a freshly built, loaded `.mod`, or restarted `.photo` `RSP` model
 /// (`rsp.f90:220-334, 817-857`).
@@ -247,18 +275,21 @@ pub fn rsp_setup_model(
     restart_flag: bool,
 ) -> Result<(), StarError> {
     let nz = model.nz;
+    if restart_flag {
+        model.controls.tau_factor = model.aux.rsp.rsp_tau_factor;
+        model.aux.rsp.writing_map = false;
+        return Ok(());
+    }
+
+    if !build_flag {
+        set_rsp_xyz_from_surface(model)?;
+    }
     let dc = RspDerivedConsts::from_config(&model.controls.rsp, nz);
     let chem = RspChemCache::from_controls(
         &model.chem_id,
         &model.job,
         &model.controls,
     )?;
-
-    if restart_flag {
-        model.controls.tau_factor = model.aux.rsp.rsp_tau_factor;
-        model.aux.rsp.writing_map = false;
-        return Ok(());
-    }
 
     if build_flag {
         model.aux.rsp.rsp_tau_factor = model.controls.tau_factor;
@@ -407,6 +438,9 @@ pub fn rsp_setup_model(
         }
         crate::evolve_support::do_report_rotation_info(model);
         crate::evolve_support::do_report_age(model);
+        // `do_report` (`star/private/read_model.f90:198`, called from
+        // `star/private/init.f90:1046`) calls `set_phot_info`
+        // (`star/private/report.f90:327`).
         crate::report_utils::set_phot_info(model);
         Ok(())
     })();
@@ -857,4 +891,74 @@ pub fn rsp_after_step_map(
         model.aux.rsp.done_writing_map = true;
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::set_rsp_xyz_from_surface;
+    use crate::controls::{StarControls, StarJobControls};
+    use crate::micro::get_or_load_net;
+    use crate::model::StarModel;
+    use crate::rsp_eos_kap::compute_standard_metals_xa;
+
+    #[test]
+    fn test_set_rsp_xyz_from_surface_matches_upstream_get_xyz() {
+        use flexmesa_chem::NuclideCatalog;
+
+        let net =
+            get_or_load_net("o18_and_ne22.net", None).expect("o18_and_ne22");
+        let ctrl = StarControls {
+            rsp_flag: true,
+            rsp_x: 0.73,
+            rsp_z: 0.007,
+            ..StarControls::default()
+        };
+        let mut model = StarModel::new(
+            1,
+            net.chem_id.clone(),
+            StarJobControls::default(),
+            ctrl.clone(),
+        );
+        let xa = compute_standard_metals_xa(
+            &net.chem_id,
+            0.73,
+            0.007,
+            -1.0,
+            6,
+            true,
+        )
+        .expect("xa");
+        model.xa.copy_from_slice(&xa);
+
+        // Transcription check of `rsp.f90:259` calling `get_XYZ`
+        // (`star/private/star_utils.f90:2029-2043`), summing H and He isotopes
+        // and computing `Z = clamp(1 - (X + Y), 0, 1)`.
+        let catalog = NuclideCatalog::builtin_ref();
+        let idx = |name: &str| {
+            net.chem_id
+                .iter()
+                .position(|&cid| {
+                    catalog.get_by_id(cid).is_some_and(|i| i.name == name)
+                })
+                .expect(name)
+        };
+        let expected_x = xa[idx("h1")].clamp(0.0, 1.0);
+        let expected_y = (xa[idx("he3")] + xa[idx("he4")]).clamp(0.0, 1.0);
+        let expected_z = (1.0 - (expected_x + expected_y)).clamp(0.0, 1.0);
+        set_rsp_xyz_from_surface(&mut model).expect("set_rsp_xyz");
+        assert_eq!(model.controls.rsp_x.to_bits(), expected_x.to_bits());
+        assert_eq!(model.controls.rsp_z.to_bits(), expected_z.to_bits());
+        assert_ne!(model.controls.rsp_z.to_bits(), 0.007_f64.to_bits());
+
+        let mut empty = StarModel::new(
+            0,
+            net.chem_id.clone(),
+            StarJobControls::default(),
+            ctrl,
+        );
+        assert!(matches!(
+            set_rsp_xyz_from_surface(&mut empty),
+            Err(crate::StarError::InvalidInput(_))
+        ));
+    }
 }

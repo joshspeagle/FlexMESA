@@ -405,24 +405,14 @@
   ],
   "open_pull_requests": [
     {
-      "number": 976,
-      "title": "testing: add RSP HYD step-dump emission and comparator (#963)",
-      "draft": false
-    },
-    {
       "number": 978,
       "title": "testing, ci: add cluster known-gaps gate and v4 parity regression checks (#962, #969)",
-      "draft": true
+      "draft": false
     },
     {
       "number": 979,
       "title": "testing, docs, governance: enforce strict bit-identity verdict, v4 manifest, and DECISIONS #103 (#865, #969, #143)",
-      "draft": true
-    },
-    {
-      "number": 980,
-      "title": "star: reset mixing_type and adjust_mlt_gradT_fraction in update_vars (#971)",
-      "draft": true
+      "draft": false
     },
     {
       "number": 981,
@@ -430,24 +420,14 @@
       "draft": true
     },
     {
-      "number": 984,
-      "title": "testing, star: add phase-boundary instrumentation taps for relax, remesh, and AMR (#961)",
-      "draft": false
+      "number": 1035,
+      "title": "star: latch history and profile flags across Redo/Retry tries (#1007, #1008)",
+      "draft": true
     },
     {
-      "number": 986,
-      "title": "star: preserve doing_first_model_of_run for step limits and history cadence (#967)",
-      "draft": false
-    },
-    {
-      "number": 987,
-      "title": "star: port do_remove_center_by_temperature replacing excise_core_by_temperature (#972)",
-      "draft": false
-    },
-    {
-      "number": 1019,
-      "title": "star: preserve xh[i_lnr] unpack order, set_rmid bounds/latches, and MicrophysicsCache sync (#837)",
-      "draft": false
+      "number": 1045,
+      "title": "star, py: append to existing history.data when not doing_first_model_of_run (#1011)",
+      "draft": true
     }
   ],
   "deferred_169": [

@@ -21,7 +21,7 @@
         "verified_total": 5640,
         "pct_ported": 35.6,
         "pct_verified": 4.7,
-        "rust_lines": 126843,
+        "rust_lines": 131416,
         "python_jax_lines": 4009
       },
       {
@@ -55,7 +55,7 @@
         "verified_total": 0,
         "pct_ported": 18.7,
         "pct_verified": 0.0,
-        "rust_lines": 15762,
+        "rust_lines": 16113,
         "python_jax_lines": 1244
       },
       {
@@ -455,8 +455,8 @@
       "upstream_panel_modules": 46
     },
     "infrastructure_lines": {
-      "rust_bridge_testing_bench": 24777,
-      "python_testing_bench": 37014
+      "rust_bridge_testing_bench": 24846,
+      "python_testing_bench": 36794
     }
   },
   "numerics": {
@@ -597,10 +597,7 @@
         "diagnostic_runs": 5,
         "reached_termination": 83,
         "within_numeric_tol": 81,
-        "passing": 0,
-        "tolerance_pass": 0,
-        "unmeasured_pre_strict": 80,
-        "bit_identical": 0,
+        "passing": 80,
         "declared_gaps": 10,
         "undeclared_failures": 0
       },
@@ -612,10 +609,7 @@
         "diagnostic_runs": 0,
         "reached_termination": 8,
         "within_numeric_tol": 8,
-        "passing": 0,
-        "tolerance_pass": 0,
-        "unmeasured_pre_strict": 8,
-        "bit_identical": 0,
+        "passing": 8,
         "declared_gaps": 0,
         "undeclared_failures": 0
       },
@@ -627,10 +621,7 @@
         "diagnostic_runs": 0,
         "reached_termination": 8,
         "within_numeric_tol": 8,
-        "passing": 0,
-        "tolerance_pass": 0,
-        "unmeasured_pre_strict": 8,
-        "bit_identical": 0,
+        "passing": 8,
         "declared_gaps": 0,
         "undeclared_failures": 0
       }
@@ -642,7 +633,6 @@
         "issue": "#286"
       }
     ],
-    "full_history_diffs": [],
     "gaps_by_issue": {
       "#161": 3,
       "#154": 2,
@@ -657,12 +647,12 @@
     {
       "namelist": "star &controls",
       "upstream_scalars": 1444,
-      "matched_in_flexmesa": 1204,
-      "defaults_agree": 1204,
+      "matched_in_flexmesa": 1206,
+      "defaults_agree": 1206,
       "value_mismatch": 0,
       "disabled_limit_none": 0,
       "skipped_unparseable_rust": 17,
-      "unimplemented": 223
+      "unimplemented": 221
     },
     {
       "namelist": "star &star_job",
@@ -677,12 +667,12 @@
     {
       "namelist": "binary &binary_controls + &binary_job",
       "upstream_scalars": 209,
-      "matched_in_flexmesa": 152,
-      "defaults_agree": 152,
+      "matched_in_flexmesa": 155,
+      "defaults_agree": 155,
       "value_mismatch": 0,
       "disabled_limit_none": 0,
       "skipped_unparseable_rust": 1,
-      "unimplemented": 56
+      "unimplemented": 53
     },
     {
       "namelist": "astero &astero_search_controls",
@@ -1094,7 +1084,7 @@
     }
   },
   "skips": {
-    "rust_ignore_count": 23,
+    "rust_ignore_count": 21,
     "rust_ignores": [
       {
         "location": "crates/flexmesa-astero/tests/astero_suite.rs:606",
@@ -1120,16 +1110,6 @@
         "location": "crates/flexmesa-astero/tests/astero_suite.rs:630",
         "reason": "unverified uncapped astero campaign; tracked in #143 and #162",
         "issues": "#143, #162"
-      },
-      {
-        "location": "crates/flexmesa-binary/tests/binary_160_mesa_parity_test.rs:194",
-        "reason": "leaves the MESA 26.4.1 pin after #518's upstream Brunt face arithmetic; tracked in #160 (#530)",
-        "issues": "#160, #518, #530"
-      },
-      {
-        "location": "crates/flexmesa-binary/tests/binary_160_mesa_parity_test.rs:278",
-        "reason": "leaves the MESA 26.4.1 pin after #518's upstream Brunt face arithmetic; tracked in #160 (#530)",
-        "issues": "#160, #518, #530"
       },
       {
         "location": "crates/flexmesa-binary/tests/tier5_coupled_suite.rs:1061",
@@ -1338,14 +1318,14 @@
     "unlinked_locations": []
   },
   "test_taxonomy": {
-    "total_files": 389,
-    "total_tests": 2493,
+    "total_files": 392,
+    "total_tests": 2519,
     "by_kind": {
       "oracle": {
         "files": 146
       },
       "invariant": {
-        "files": 241
+        "files": 244
       },
       "regression": {
         "files": 2
@@ -1354,11 +1334,11 @@
     "by_language": {
       "rust": {
         "files": 267,
-        "tests": 1351
+        "tests": 1369
       },
       "python": {
-        "files": 122,
-        "tests": 1142
+        "files": 125,
+        "tests": 1150
       }
     },
     "mislabeled_count": 2,
@@ -1455,7 +1435,7 @@
         "invariant_files": 103,
         "regression_files": 1,
         "total_files": 147,
-        "total_tests": 886,
+        "total_tests": 901,
         "mislabeled_files": 2,
         "mapped_routines": 1197,
         "listed_oracle_routines": 20,
@@ -1467,7 +1447,7 @@
         "invariant_files": 17,
         "regression_files": 0,
         "total_files": 22,
-        "total_tests": 108,
+        "total_tests": 113,
         "mislabeled_files": 0,
         "mapped_routines": 116,
         "listed_oracle_routines": 0,
@@ -1479,7 +1459,7 @@
         "invariant_files": 10,
         "regression_files": 0,
         "total_files": 11,
-        "total_tests": 63,
+        "total_tests": 62,
         "mislabeled_files": 0,
         "mapped_routines": 93,
         "listed_oracle_routines": 0,
@@ -1740,10 +1720,10 @@
       {
         "module": "tooling",
         "oracle_files": 2,
-        "invariant_files": 57,
+        "invariant_files": 60,
         "regression_files": 1,
-        "total_files": 60,
-        "total_tests": 681,
+        "total_files": 63,
+        "total_tests": 688,
         "mislabeled_files": 0,
         "mapped_routines": 0,
         "listed_oracle_routines": 0,
@@ -2158,24 +2138,14 @@
     ],
     "open_pull_requests": [
       {
-        "number": 976,
-        "title": "testing: add RSP HYD step-dump emission and comparator (#963)",
-        "draft": false
-      },
-      {
         "number": 978,
         "title": "testing, ci: add cluster known-gaps gate and v4 parity regression checks (#962, #969)",
-        "draft": true
+        "draft": false
       },
       {
         "number": 979,
         "title": "testing, docs, governance: enforce strict bit-identity verdict, v4 manifest, and DECISIONS #103 (#865, #969, #143)",
-        "draft": true
-      },
-      {
-        "number": 980,
-        "title": "star: reset mixing_type and adjust_mlt_gradT_fraction in update_vars (#971)",
-        "draft": true
+        "draft": false
       },
       {
         "number": 981,
@@ -2183,24 +2153,14 @@
         "draft": true
       },
       {
-        "number": 984,
-        "title": "testing, star: add phase-boundary instrumentation taps for relax, remesh, and AMR (#961)",
-        "draft": false
+        "number": 1035,
+        "title": "star: latch history and profile flags across Redo/Retry tries (#1007, #1008)",
+        "draft": true
       },
       {
-        "number": 986,
-        "title": "star: preserve doing_first_model_of_run for step limits and history cadence (#967)",
-        "draft": false
-      },
-      {
-        "number": 987,
-        "title": "star: port do_remove_center_by_temperature replacing excise_core_by_temperature (#972)",
-        "draft": false
-      },
-      {
-        "number": 1019,
-        "title": "star: preserve xh[i_lnr] unpack order, set_rmid bounds/latches, and MicrophysicsCache sync (#837)",
-        "draft": false
+        "number": 1045,
+        "title": "star, py: append to existing history.data when not doing_first_model_of_run (#1011)",
+        "draft": true
       }
     ],
     "deferred_169": [
@@ -5826,6 +5786,123 @@
     {
       "date_utc": "2026-12-02",
       "commit": "2df4bfc7",
+      "event": "main merge",
+      "engine_ported_pct": "31.1",
+      "all_verified_pct": "1.1",
+      "cases_passing": "96",
+      "rust_cov_pct": "82.8",
+      "python_cov_pct": "88.3",
+      "closed_140": "36",
+      "total_140": "69",
+      "deferred_169": "140"
+    },
+    {
+      "date_utc": "2026-12-02",
+      "commit": "4eb0abcb",
+      "event": "main merge",
+      "engine_ported_pct": "31.1",
+      "all_verified_pct": "1.1",
+      "cases_passing": "96",
+      "rust_cov_pct": "82.8",
+      "python_cov_pct": "88.3",
+      "closed_140": "36",
+      "total_140": "69",
+      "deferred_169": "140"
+    },
+    {
+      "date_utc": "2026-12-02",
+      "commit": "ef0fbaf5",
+      "event": "main merge",
+      "engine_ported_pct": "31.1",
+      "all_verified_pct": "1.1",
+      "cases_passing": "96",
+      "rust_cov_pct": "82.8",
+      "python_cov_pct": "88.3",
+      "closed_140": "36",
+      "total_140": "69",
+      "deferred_169": "140"
+    },
+    {
+      "date_utc": "2026-12-02",
+      "commit": "6eef6a66",
+      "event": "main merge",
+      "engine_ported_pct": "31.1",
+      "all_verified_pct": "1.1",
+      "cases_passing": "96",
+      "rust_cov_pct": "82.8",
+      "python_cov_pct": "88.3",
+      "closed_140": "36",
+      "total_140": "69",
+      "deferred_169": "140"
+    },
+    {
+      "date_utc": "2026-12-03",
+      "commit": "ad5c897d",
+      "event": "main merge",
+      "engine_ported_pct": "31.1",
+      "all_verified_pct": "1.1",
+      "cases_passing": "96",
+      "rust_cov_pct": "82.8",
+      "python_cov_pct": "88.3",
+      "closed_140": "36",
+      "total_140": "69",
+      "deferred_169": "140"
+    },
+    {
+      "date_utc": "2026-12-03",
+      "commit": "0a96a525",
+      "event": "main merge",
+      "engine_ported_pct": "31.1",
+      "all_verified_pct": "1.1",
+      "cases_passing": "96",
+      "rust_cov_pct": "82.8",
+      "python_cov_pct": "88.3",
+      "closed_140": "36",
+      "total_140": "69",
+      "deferred_169": "140"
+    },
+    {
+      "date_utc": "2026-12-03",
+      "commit": "b9c51eb8",
+      "event": "main merge",
+      "engine_ported_pct": "31.1",
+      "all_verified_pct": "1.1",
+      "cases_passing": "96",
+      "rust_cov_pct": "82.8",
+      "python_cov_pct": "88.3",
+      "closed_140": "36",
+      "total_140": "69",
+      "deferred_169": "140"
+    },
+    {
+      "date_utc": "2026-12-03",
+      "commit": "14ec84b5",
+      "event": "main merge",
+      "engine_ported_pct": "31.1",
+      "all_verified_pct": "1.1",
+      "cases_passing": "96",
+      "rust_cov_pct": "82.8",
+      "python_cov_pct": "88.3",
+      "closed_140": "36",
+      "total_140": "69",
+      "deferred_169": "140"
+    },
+    {
+      "date_utc": "2026-12-03",
+      "commit": "48c4ebd4",
+      "event": "main merge",
+      "engine_ported_pct": "31.1",
+      "all_verified_pct": "1.1",
+      "cases_passing": "96",
+      "rust_cov_pct": "82.8",
+      "python_cov_pct": "88.3",
+      "closed_140": "36",
+      "total_140": "69",
+      "deferred_169": "140"
+    },
+    {
+      "date_utc": "2026-12-03",
+      "commit": "9cd8aad5",
       "event": "main merge",
       "engine_ported_pct": "31.1",
       "all_verified_pct": "1.1",

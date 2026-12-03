@@ -89,6 +89,23 @@ pub fn hyd(
         for iter in 1..=max_iters {
             eval_vars(model, chem, dc, wk, iter, 1, nz)?;
             eval_eqns(model, dc, wk, band, p_surf);
+            if crate::stepdump::active() {
+                if iter == 1 {
+                    stepdump_rsp_call(model, wk, band, num_tries, p_surf);
+                } else {
+                    let (rnorm, rmax, rk, rj) =
+                        stepdump_rsp_stats(nz, &band.hr, true);
+                    let conv = i64::from(converged);
+                    stepdump_rsp_line(
+                        model.model_number,
+                        wk.nzn,
+                        "RSP_RESID",
+                        &[num_tries as i64, iter as i64, conv],
+                        &[rnorm, rmax],
+                        &[rk, rj],
+                    );
+                }
+            }
             if converged {
                 return Ok((iter - 1, retries));
             }
@@ -98,7 +115,36 @@ pub fn hyd(
                 }
                 break;
             }
-            let (dxxt, dxxc) = apply_corrections(model, dc, wk, band, dxh);
+            if crate::stepdump::active() {
+                let (dxnorm, dxmax, dxk, dxj) =
+                    stepdump_rsp_stats(nz, &band.hr, false);
+                stepdump_rsp_line(
+                    model.model_number,
+                    wk.nzn,
+                    "RSP_SOLVE",
+                    &[num_tries as i64, iter as i64],
+                    &[dxnorm, dxmax],
+                    &[dxk, dxj],
+                );
+            }
+            let (dxxt, dxxc, dump_corr) = apply_corrections(
+                model,
+                dc,
+                wk,
+                band,
+                dxh,
+                crate::stepdump::active(),
+            );
+            if let Some(c) = dump_corr {
+                stepdump_rsp_line(
+                    model.model_number,
+                    wk.nzn,
+                    "RSP_CORR",
+                    &[num_tries as i64, iter as i64],
+                    &[c.ezh, c.xxt, c.xxc, c.xxe, c.xxl],
+                    &[c.kt_max, c.kw_max, c.ke_max, c.kl_max],
+                );
+            }
             if iter == 1 {
                 continue;
             }
@@ -351,13 +397,210 @@ fn restore_start_vars(model: &mut StarModel, wk: &mut RspHydWork) {
     }
 }
 
+struct RspCorrStats {
+    ezh: f64,
+    xxt: f64,
+    xxc: f64,
+    xxe: f64,
+    xxl: f64,
+    kt_max: i64,
+    kw_max: i64,
+    ke_max: i64,
+    kl_max: i64,
+}
+
+fn stepdump_rsp_names(
+    nz: usize,
+) -> (Vec<String>, Vec<String>, usize, usize, usize) {
+    let vars = ["T", "RSP_w", "erad", "Fr", "r", "v"]
+        .into_iter()
+        .map(String::from)
+        .collect();
+    let equs = ["equ_T", "equ_w", "equ_erad", "equ_Fr", "equ_r"]
+        .into_iter()
+        .map(String::from)
+        .collect();
+    (vars, equs, 6, 0, nz)
+}
+
+fn stepdump_rsp_stats(
+    nz: usize,
+    vec: &[f64],
+    negate: bool,
+) -> (f64, f64, i64, i64) {
+    let mut sum_sq = 0.0_f64;
+    let mut max_val = 0.0_f64;
+    let mut max_k: i64 = -1;
+    let mut max_j: i64 = -1;
+    for k in 1..=nz {
+        let i = nz + 1 - k;
+        let base = 1 + NV * (i - 1);
+        for j in 1..=NV {
+            let mut v = vec[base + j];
+            if negate {
+                v = -v;
+            }
+            sum_sq += v * v;
+            if v.abs() > max_val.abs() {
+                max_val = v;
+                max_k = k as i64;
+                max_j = j as i64;
+            }
+        }
+    }
+    let norm_val = if nz > 0 {
+        (sum_sq / ((NV * nz) as f64)).sqrt()
+    } else {
+        0.0
+    };
+    (norm_val, max_val, max_k, max_j)
+}
+
+fn stepdump_rsp_call(
+    model: &StarModel,
+    wk: &RspHydWork,
+    band: &RspHydBand,
+    num_tries: usize,
+    p_surf: f64,
+) {
+    let dump_model = model.model_number;
+    let (rnorm, rmax, max_k, max_j) =
+        stepdump_rsp_stats(wk.nzn, &band.hr, true);
+    crate::stepdump::record_kind(
+        2,
+        dump_model,
+        || stepdump_rsp_names(wk.nzn),
+        |buf, id, new_model| {
+            crate::stepdump::push_line(
+                buf,
+                "CALL",
+                id,
+                dump_model,
+                &[],
+                &[model.dt, rnorm, rmax],
+                &[max_k, max_j],
+            );
+            if new_model {
+                let rsp = &model.aux.rsp;
+                for k in 1..=wk.nzn {
+                    let k0 = k - 1;
+                    let i = wk.nzn + 1 - k;
+                    let base = 1 + NV * (i - 1);
+                    let state = [
+                        model.t[k0],
+                        wk.w[k0],
+                        rsp.erad_rsp[k0],
+                        rsp.fr_rsp[k0],
+                        model.r[k0],
+                        model.v[k0],
+                    ];
+                    crate::stepdump::push_line(
+                        buf,
+                        "STATE",
+                        id,
+                        dump_model,
+                        &[k as i64],
+                        &state,
+                        &[],
+                    );
+                    crate::stepdump::push_line(
+                        buf,
+                        "DM",
+                        id,
+                        dump_model,
+                        &[k as i64],
+                        &[model.dm[k0]],
+                        &[],
+                    );
+                    let rspaux = [
+                        rsp.vol_rsp[k0],
+                        model.pgas[k0],
+                        model.prad[k0],
+                        rsp.egas_rsp[k0],
+                        model.csound[k0],
+                        model.cp[k0],
+                        rsp.qq_rsp[k0],
+                        model.opacity[k0],
+                        rsp.hp_face[k0],
+                        rsp.y_face_rsp[k0],
+                        rsp.pii_rsp[k0],
+                        rsp.pvsc_rsp[k0],
+                        rsp.ptrb_rsp[k0],
+                        rsp.chi_rsp[k0],
+                        rsp.eq_rsp[k0],
+                        rsp.coupl_rsp[k0],
+                        rsp.lc_rsp[k0],
+                        rsp.lt_rsp[k0],
+                        rsp.uq_rsp[k0],
+                    ];
+                    crate::stepdump::push_line(
+                        buf,
+                        "RSPAUX",
+                        id,
+                        dump_model,
+                        &[k as i64],
+                        &rspaux,
+                        &[],
+                    );
+                    let equ = [
+                        -band.hr[base + 1],
+                        -band.hr[base + 2],
+                        -band.hr[base + 3],
+                        -band.hr[base + 4],
+                        -band.hr[base + 5],
+                    ];
+                    crate::stepdump::push_line(
+                        buf,
+                        "EQU",
+                        id,
+                        dump_model,
+                        &[k as i64],
+                        &equ,
+                        &[],
+                    );
+                }
+            }
+            crate::stepdump::push_line(
+                buf,
+                "RSP_TRY",
+                id,
+                dump_model,
+                &[num_tries as i64],
+                &[model.dt, model.r_center, p_surf],
+                &[],
+            );
+        },
+    );
+}
+
+fn stepdump_rsp_line(
+    dump_model: usize,
+    nz: usize,
+    tag: &str,
+    ints: &[i64],
+    vals: &[f64],
+    tail: &[i64],
+) {
+    crate::stepdump::record_kind(
+        2,
+        dump_model,
+        || stepdump_rsp_names(nz),
+        |buf, id, _| {
+            crate::stepdump::push_line(
+                buf, tag, id, dump_model, ints, vals, tail,
+            );
+        },
+    );
+}
+
 fn apply_corrections(
     model: &mut StarModel,
     dc: &RspDerivedConsts,
     wk: &mut RspHydWork,
     band: &RspHydBand,
     dxh: f64,
-) -> (f64, f64) {
+    track_dump: bool,
+) -> (f64, f64, Option<RspCorrStats>) {
     let dx = &band.hr;
     let mut ezh = 1.0_f64;
     for i in 1..=wk.nzn {
@@ -380,6 +623,12 @@ fn apply_corrections(
 
     let mut dxxt = 0.0_f64;
     let mut dxxc = 0.0_f64;
+    let mut dxxe = 0.0_f64;
+    let mut dxxl = 0.0_f64;
+    let (mut xxt, mut xxc, mut xxe, mut xxl) =
+        (0.0_f64, 0.0_f64, 0.0_f64, 0.0_f64);
+    let (mut kt_max, mut kw_max, mut ke_max, mut kl_max) =
+        (0_i64, 0_i64, 0_i64, 0_i64);
     for i in 1..=wk.nzn {
         let k0 = wk.nzn - i;
         let (it, iw, ie, il, ir) = RspHydBand::row_indices(i);
@@ -402,10 +651,180 @@ fn apply_corrections(
         model.r[k0] += ezh * dx[ir];
         model.aux.rsp.fr_rsp[k0] += ezh * dx[il];
 
-        dxxt = dxxt.max((dx[it] / model.t[k0]).abs());
-        if wk.w[k0] > 1.0e-2 * dc.efl0 {
-            dxxc = dxxc.max((dx[iw] / wk.w[k0]).abs());
+        if track_dump {
+            let dxkt = dxxt;
+            let dxkc = dxxc;
+            let dxke = dxxe;
+            let dxkl = dxxl;
+            dxxt = dxxt.max((dx[it] / model.t[k0]).abs());
+            dxxe = dxxe.max((dx[ie] / model.aux.rsp.erad_rsp[k0]).abs());
+            dxxl = dxxl.max((dx[il] / model.aux.rsp.fr_rsp[k0]).abs());
+            if wk.w[k0] > 1.0e-2 * dc.efl0 {
+                dxxc = dxxc.max((dx[iw] / wk.w[k0]).abs());
+            }
+            let k1 = (k0 + 1) as i64;
+            if dxxc > dxkc {
+                kw_max = k1;
+                xxc = dx[iw] / wk.w[k0].max(1.0e-99);
+            }
+            if dxxt > dxkt {
+                kt_max = k1;
+                xxt = dx[it] / model.t[k0];
+            }
+            if dxxe > dxke {
+                ke_max = k1;
+                xxe = dx[ie] / model.aux.rsp.erad_rsp[k0];
+            }
+            if dxxl > dxkl {
+                kl_max = k1;
+                xxl = dx[il] / model.aux.rsp.fr_rsp[k0];
+            }
+        } else {
+            dxxt = dxxt.max((dx[it] / model.t[k0]).abs());
+            if wk.w[k0] > 1.0e-2 * dc.efl0 {
+                dxxc = dxxc.max((dx[iw] / wk.w[k0]).abs());
+            }
         }
     }
-    (dxxt, dxxc)
+    let stats = track_dump.then_some(RspCorrStats {
+        ezh,
+        xxt,
+        xxc,
+        xxe,
+        xxl,
+        kt_max,
+        kw_max,
+        ke_max,
+        kl_max,
+    });
+    (dxxt, dxxc, stats)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_stepdump_rsp_stats_matches_surface_to_center_negated_scan() {
+        // Two shells: k=1 -> i=2 (indices 7..=11), k=2 -> i=1 (indices 2..=6).
+        let nz = 2_usize;
+        let mut hr = vec![0.0_f64; 1 + NV * nz + 1];
+        hr[2] = 3.0; // k=2, j=1 (equ_T)
+        hr[6] = -4.0; // k=2, j=5 (equ_r)
+        hr[9] = -12.0; // k=1, j=3 (equ_erad) -> largest abs after negation (+12.0)
+
+        let (norm_neg, max_neg, max_k, max_j) =
+            stepdump_rsp_stats(nz, &hr, true);
+        let expected_norm = ((9.0_f64 + 16.0 + 144.0) / 10.0).sqrt();
+        assert_eq!(norm_neg.to_bits(), expected_norm.to_bits());
+        assert_eq!(max_neg.to_bits(), 12.0_f64.to_bits());
+        assert_eq!((max_k, max_j), (1, 3));
+
+        let (norm_pos, max_pos, max_k2, max_j2) =
+            stepdump_rsp_stats(nz, &hr, false);
+        assert_eq!(norm_pos.to_bits(), expected_norm.to_bits());
+        assert_eq!(max_pos.to_bits(), (-12.0_f64).to_bits());
+        assert_eq!((max_k2, max_j2), (1, 3));
+    }
+
+    #[test]
+    fn test_stepdump_rsp_stats_handles_zero_vector_with_sentinel_argmax() {
+        let hr = vec![0.0_f64; 1 + NV * 2 + 1];
+        let (norm, max_v, max_k, max_j) = stepdump_rsp_stats(2, &hr, true);
+        assert_eq!(norm.to_bits(), 0.0_f64.to_bits());
+        assert_eq!(max_v.to_bits(), 0.0_f64.to_bits());
+        assert_eq!((max_k, max_j), (-1, -1));
+    }
+
+    #[test]
+    fn test_apply_corrections_track_dump_preserves_returns_and_state_bit_for_bit(
+    ) {
+        use crate::controls::{StarControls, StarJobControls};
+        use crate::rsp_config::RspConfig;
+
+        let nz = 4_usize;
+        let cfg = RspConfig {
+            alfa: 1.5,
+            efl0: 1.0e2,
+            nz_div_ibotom: 0.0,
+            ..RspConfig::default()
+        };
+        let dc = RspDerivedConsts::from_config(&cfg, nz);
+
+        let mut model = StarModel::new(
+            nz,
+            vec![1],
+            StarJobControls::default(),
+            StarControls::default(),
+        );
+        model.dt = 100.0;
+        model.r_center = 1.0e10;
+        model.t = vec![4.0e4, 3.0e4, 2.0e4, 1.0e4];
+        model.ln_t = model.t.iter().map(|&t| flexmesa_math::log(t)).collect();
+        model.r = vec![4.0e11, 3.0e11, 2.0e11, 1.5e11];
+        model.v = vec![1.0e5, -2.0e5, 0.5e5, -0.25e5];
+        model.aux.rsp.r_start_rsp = vec![3.99e11, 2.99e11, 1.99e11, 1.49e11];
+        model.aux.rsp.v_start_rsp = vec![0.9e5, -1.8e5, 0.4e5, -0.2e5];
+        model.aux.rsp.erad_rsp = vec![4.0e3, 3.0e3, 2.0e3, 1.0e3];
+        model.aux.rsp.fr_rsp = vec![4.0e10, 3.0e10, 2.0e10, 1.0e10];
+        // Zone k0=3 stays <= 1e-2 * efl0; k0=0..=2 start above threshold.
+        model.aux.rsp.et_rsp = vec![4.0e8, 2.25e8, 1.0e8, 0.25];
+        let wk_init = RspHydWork::from_model(&model);
+
+        let mut band = RspHydBand::new(nz);
+        for i in 1..=nz {
+            let k0 = nz - i;
+            let (it, iw, ie, il, ir) = RspHydBand::row_indices(i);
+            band.hr[it] = 1.0e2 * (i as f64);
+            band.hr[ie] = -5.0 * (i as f64);
+            band.hr[il] = 2.5e8 * (i as f64);
+            band.hr[ir] = 1.0e8 * ((k0 + 1) as f64);
+            // Force i=2 (k0=2) negative w update to trigger rng reseed branch.
+            band.hr[iw] = if i == 2 { -5.0e4 } else { 5.0e2 };
+        }
+
+        let mut model_off = model.clone();
+        let mut wk_off = wk_init.clone();
+        let (dxxt_off, dxxc_off, stats_off) = apply_corrections(
+            &mut model_off,
+            &dc,
+            &mut wk_off,
+            &band,
+            0.3,
+            false,
+        );
+        assert!(stats_off.is_none());
+
+        let mut model_on = model;
+        let mut wk_on = wk_init;
+        let (dxxt_on, dxxc_on, stats_on) =
+            apply_corrections(&mut model_on, &dc, &mut wk_on, &band, 0.3, true);
+        assert!(stats_on.is_some());
+
+        assert_eq!(dxxt_on.to_bits(), dxxt_off.to_bits());
+        assert_eq!(dxxc_on.to_bits(), dxxc_off.to_bits());
+        for k in 0..nz {
+            assert_eq!(model_on.t[k].to_bits(), model_off.t[k].to_bits());
+            assert_eq!(model_on.ln_t[k].to_bits(), model_off.ln_t[k].to_bits());
+            assert_eq!(model_on.r[k].to_bits(), model_off.r[k].to_bits());
+            assert_eq!(model_on.v[k].to_bits(), model_off.v[k].to_bits());
+            assert_eq!(
+                model_on.aux.rsp.erad_rsp[k].to_bits(),
+                model_off.aux.rsp.erad_rsp[k].to_bits()
+            );
+            assert_eq!(
+                model_on.aux.rsp.et_rsp[k].to_bits(),
+                model_off.aux.rsp.et_rsp[k].to_bits()
+            );
+            assert_eq!(
+                model_on.aux.rsp.fr_rsp[k].to_bits(),
+                model_off.aux.rsp.fr_rsp[k].to_bits()
+            );
+            assert_eq!(wk_on.w[k].to_bits(), wk_off.w[k].to_bits());
+        }
+        assert_eq!(
+            model_on.aux.rsp.rng.next_f64().to_bits(),
+            model_off.aux.rsp.rng.next_f64().to_bits()
+        );
+    }
 }

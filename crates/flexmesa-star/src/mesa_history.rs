@@ -25,7 +25,7 @@ use crate::report_utils::{
     eval_cell_entropy_kerg, eval_center_omega_div_omega_crit,
     eval_conv_time_scales, eval_csound_at, eval_history_burning_regions,
     eval_history_mixing_regions, eval_ledd_erg_s, eval_shock_info,
-    eval_surface_w_div_w_kep, eval_upstream_omega_crit, format_mesa_dbl,
+    eval_surface_w_div_w_kep, format_mesa_dbl,
     format_mesa_header_str, get_lrad_div_ledd, gravity_darkening_l_coeff,
     gravity_darkening_teff_coeff,
     iso_slot_for_chem_id, parse_quoted_include_arg, push_mesa_6line_header,

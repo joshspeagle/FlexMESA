@@ -6,6 +6,9 @@
 /// in `star_data/private/star_controls.inc` and `star/defaults/controls.defaults`).
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct OutputControls {
+    /// Step interval for writing terminal summaries and setting `logged` (`terminal_interval`, `1` default, `<= 0` disables, `star/defaults/controls.defaults:101`, `star/private/do_one_utils.f90:519-524, 1522-1524`).
+    #[serde(default = "default_terminal_interval")]
+    pub terminal_interval: isize,
     /// Directory for binary `.photo` restart checkpoints (`photo_directory`, `'photos'` default, `star/defaults/controls.defaults:192`).
     pub photo_directory: String,
     /// Step interval for saving periodic restart photos when `mod(model_number, photo_interval) == 0` (`photo_interval`, `50` default, `<= 0` disables, `star/defaults/controls.defaults:203`, `star/private/evolve.f90:2342-2343`).
@@ -69,6 +72,12 @@ pub struct OutputControls {
     pub astero_teff_sun: f64,
     /// Use scaled-solar relation for `delta_nu` instead of acoustic-radius integral (`get_delta_nu_from_scaled_solar`, `false` default, `controls.defaults:7844`).
     pub get_delta_nu_from_scaled_solar: bool,
+    /// Compute asymptotic g-mode period spacing using the traditional Brunt integral rather than Bildsten (2012) (`delta_Pg_traditional`, `true` default, `controls.defaults:7898`).
+    #[serde(default = "default_true")]
+    pub delta_pg_traditional: bool,
+    /// Override mode frequency ($\mu\mathrm{Hz}$) used for Bildsten (2012) `delta_Pg` when positive (`delta_Pg_mode_freq`, `0.0` default, `controls.defaults:7899`).
+    #[serde(default)]
+    pub delta_pg_mode_freq: f64,
     /// Maximum mass coordinate $q$ included when reporting `max_conv_vel_div_csound` (`max_conv_vel_div_csound_maxq`, `-1.0` default = skip all zones, `controls.defaults:3489`).
     pub max_conv_vel_div_csound_maxq: f64,
     /// Report peak `-v` inside `fe_core_mass` rather than global `-velocity(k_min)` (`report_max_infall_inside_fe_core`, `true` default, `controls.defaults:1794`).
@@ -114,6 +123,7 @@ pub struct OutputControls {
 impl Default for OutputControls {
     fn default() -> Self {
         Self {
+            terminal_interval: 1,
             photo_directory: String::from("photos"),
             photo_interval: 50,
             photo_digits: 3,
@@ -145,6 +155,8 @@ impl Default for OutputControls {
             delta_nu_sun: 134.91,
             astero_teff_sun: 5772.0,
             get_delta_nu_from_scaled_solar: false,
+            delta_pg_traditional: true,
+            delta_pg_mode_freq: 0.0,
             max_conv_vel_div_csound_maxq: -1.0,
             report_max_infall_inside_fe_core: true,
             gamma1_limit_max_q: 0.95,
@@ -173,6 +185,10 @@ const fn default_warn_when_large_virial_thm_rel_err() -> f64 {
 
 const fn default_max_safe_logt_for_rates() -> f64 {
     10.0
+}
+
+const fn default_terminal_interval() -> isize {
+    1
 }
 
 const fn default_true() -> bool {

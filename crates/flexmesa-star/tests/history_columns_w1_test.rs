@@ -735,3 +735,69 @@ fn test_825_rsp_phase_uses_time_sec_without_positive_period_guard() {
     let expected = (model.time_sec - model.aux.rsp.tt1) / model.aux.rsp.period;
     assert_eq!(as_float(&row[0].1).to_bits(), expected.to_bits());
 }
+
+#[test]
+fn test_v_div_csound_surf_uses_eval_csound_and_max_uses_rsp_midpoint_face() {
+    let mut model = zams_model();
+    // Transcription check on synthetic inputs (MESA 26.4.1 evidence comes from
+    // hosted E2E trace comparisons): active `RSP` runs set `v_flag = true` and
+    // `u_flag = false` (`rsp_build.rs:94`, `rsp_driver.rs:186,226`).
+    model.controls.rsp_flag = true;
+    model.controls.v_flag = true;
+    model.controls.u_flag = false;
+    model.v[0] = 3.0e5;
+    // Set distinct post-`calc_Prad` `peos[0]` vs EOS-stored `csound[0]` so
+    // `v_div_csound_surf` (`history.f90:330, 1961, 3364`, calling `eval_csound`
+    // at `star_utils.f90:368-381`: `sqrt(gamma1 * Peos / rho)`) uses
+    // `eval_csound` rather than stale `csound[0]`.
+    model.gamma1[0] = 1.45;
+    model.peos[0] = 2_150.0;
+    model.rho[0] = 3.5e-8;
+    model.csound[0] = 1.0e5;
+    let expected_cs_eval =
+        (model.gamma1[0] * model.peos[0] / model.rho[0]).sqrt();
+    assert_eq!(
+        as_float(&eval_one_col(&model, "v_div_csound_surf")).to_bits(),
+        (model.v[0] / expected_cs_eval).to_bits()
+    );
+
+    // Put peak `v / csound_face` at internal zone `k = 2` with unequal `dq` so
+    // `v_div_csound_max` proves `RSP` midpoint face averaging
+    // (`star/private/rsp_def.f90:850-854`: `0.5 * (csound(i) + csound(i-1))`).
+    model.dq[1] = 1.0e-5;
+    model.dq[2] = 0.2;
+    model.csound[1] = 1.37e6;
+    model.csound[2] = 1.21e6;
+    model.v.fill(0.0);
+    model.v[2] = 1.0e7;
+    let expected_cs_face2 = 0.5 * (model.csound[2] + model.csound[1]);
+    assert_eq!(
+        as_float(&eval_one_col(&model, "v_div_csound_max")).to_bits(),
+        (model.v[2] / expected_cs_face2).to_bits()
+    );
+
+    // Per `history.f90:336-342`, `u_flag = true` overrides `v_flag` for
+    // `v_surf = u(1)` (`v_div_csound_surf`), whereas `u_div_csound_surf`
+    // (`history.f90:1944`) uses `u_face_ad(1)%val / csound_face(1)`.
+    model.controls.u_flag = true;
+    model.u[0] = 2.5e5;
+    model.v[0] = 3.0e5;
+    model.aux.u_face_ad[0].val = 3.0e5;
+    assert_eq!(
+        as_float(&eval_one_col(&model, "v_div_csound_surf")).to_bits(),
+        (model.u[0] / expected_cs_eval).to_bits()
+    );
+    assert_eq!(
+        as_float(&eval_one_col(&model, "u_div_csound_surf")).to_bits(),
+        (model.aux.u_face_ad[0].val / model.csound[0]).to_bits()
+    );
+
+    // Negative `cs2` triggers `eval_csound` `ierr = -1` and abandons the row.
+    model.peos[0] = -1.0;
+    let err = evaluate_star_history_row(
+        &model,
+        &[HistoryColumnSpec::Scalar("v_div_csound_surf")],
+    )
+    .expect_err("cs2 < 0 abandons row");
+    assert!(err.to_string().contains("cs2"), "{err}");
+}

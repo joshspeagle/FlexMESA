@@ -955,6 +955,7 @@ impl InlistBundle {
                 write_profiles_flag,
                 profile_header_include_sys_details,
                 get_delta_nu_from_scaled_solar,
+                delta_pg_traditional,
                 report_max_infall_inside_fe_core,
             ]
         );
@@ -973,6 +974,7 @@ impl InlistBundle {
                 nu_max_sun,
                 delta_nu_sun,
                 astero_teff_sun,
+                delta_pg_mode_freq,
                 max_conv_vel_div_csound_maxq,
                 gamma1_limit_max_q,
                 gamma1_limit_max_v_div_vesc,
@@ -1000,6 +1002,11 @@ impl InlistBundle {
             &mut o.min_k_for_dt_div_min_dr_div_cs_limit,
             "min_k_for_dt_div_min_dr_div_cs_limit",
             1,
+        )?;
+        ctrl.try_isize_into(
+            "controls",
+            &mut o.terminal_interval,
+            "terminal_interval",
         )?;
         ctrl.try_isize_into(
             "controls",

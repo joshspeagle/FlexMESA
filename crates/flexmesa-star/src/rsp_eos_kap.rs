@@ -10,8 +10,8 @@ use flexmesa_chem::{
 use flexmesa_const::CRAD;
 use flexmesa_eos::{
     eos_dt_get_from_weights_with_tables, CmsTableSet, EosDtTableSet,
-    EosEvalOutput, I_CHI_RHO, I_CHI_T, I_CP, I_ETA, I_GAMMA1, I_GRAD_AD,
-    I_LN_E, I_LN_FREE_E, I_LN_PGAS,
+    EosEvalOutput, I_CHI_RHO, I_CHI_T, I_CP, I_ETA, I_GAMMA1, I_LN_E,
+    I_LN_FREE_E, I_LN_PGAS,
 };
 use flexmesa_kap::get_kap_results;
 
@@ -375,30 +375,12 @@ fn store_eos_cell(
     model.abar[k] = chem.abar;
     model.zbar[k] = chem.zbar;
     model.z53bar[k] = chem.z53bar;
-    let ln_pgas = eos.res[I_LN_PGAS];
-    let pgas = flexmesa_math::exp(ln_pgas);
-    let prad = CRAD * flexmesa_math::pow4(t_stored) / 3.0;
-    let peos = pgas + prad;
-    model.ln_pgas[k] = ln_pgas;
-    model.pgas[k] = pgas;
-    model.prad[k] = prad;
-    model.peos[k] = peos;
-    model.ln_peos[k] = flexmesa_math::log(peos);
-    model.ln_e[k] = eos.res[I_LN_E];
-    model.energy[k] = flexmesa_math::exp(eos.res[I_LN_E]);
-    model.cp[k] = eos.res[I_CP];
-    model.chi_rho[k] = eos.res[I_CHI_RHO];
-    model.chi_t[k] = eos.res[I_CHI_T];
-    model.gamma1[k] = eos.res[I_GAMMA1];
-    model.grada[k] = eos.res[I_GRAD_AD];
-    model.lnfree_e[k] = eos.res[I_LN_FREE_E];
-    model.eta[k] = eos.res[I_ETA];
-    let csound = (eos.res[I_GAMMA1] * peos / rho_stored).max(0.0).sqrt();
-    model.csound[k] = csound;
-    model.eos_res[k] = eos.res;
-    model.eos_d_dlnd[k] = eos.d_dlnd;
-    model.eos_d_dlnt[k] = eos.d_dln_t;
-    Ok(csound)
+    // Upstream `eval1_mesa_eos_and_kap` (`rsp_eval_eos_and_kap.f90:235`)
+    // delegates directly to `store_eos_for_cell` (`micro.f90:464-510`),
+    // populating `mu`, `lnS`/`entropy`, `gamma3`/`cv`/`gam`, and
+    // `Prad = (((crad*T)*T)*T)*T / 3`.
+    crate::micro::store_eos_for_cell(model, k, eos)?;
+    Ok(model.csound[k])
 }
 
 fn eval1_kap_with_eos(
@@ -555,5 +537,73 @@ mod tests {
         let err = compute_standard_metals_xa(&[0], x, z, y, 6, false)
             .expect_err("initial_he3 == initial_y");
         assert!(err.to_string().contains(">= initial_y"), "{err}");
+    }
+
+    #[test]
+    fn store_eos_cell_updates_mu_entropy_and_left_to_right_prad() {
+        use super::{eval_mesa_eos_and_kap, RspChemCache, CRAD};
+        use crate::controls::{StarControls, StarJobControls};
+        use crate::micro::get_or_load_net;
+        use crate::model::StarModel;
+        use flexmesa_eos::{I_CV, I_GAMMA3, I_LN_S, I_MU};
+
+        let net =
+            get_or_load_net("o18_and_ne22.net", None).expect("o18_and_ne22");
+        let job = StarJobControls {
+            initial_zfracs: 6,
+            ..StarJobControls::default()
+        };
+        let ctrl = StarControls {
+            rsp_flag: true,
+            rsp_x: 0.73,
+            rsp_z: 0.007,
+            zbase: 0.007,
+            ..StarControls::default()
+        };
+        let mut model = StarModel::new(1, net.chem_id.clone(), job, ctrl);
+        model.kap_config.zbase = 0.007;
+        let chem = RspChemCache::from_controls(
+            &net.chem_id,
+            &model.job,
+            &model.controls,
+        )
+        .expect("chem");
+        model.xa.copy_from_slice(&chem.xa);
+
+        // `rsp_eval_eos_and_kap.f90:218-219` round-trips `T` via `store_T_in_xh`
+        // (`star_utils.f90:541`, `log(T)`) and `get_T_and_lnT_from_xh` (`:498`,
+        // `exp(lnT)`), then `store_eos_for_cell` (`micro.f90:453,464`) computes
+        // `crad * T*T*T*T / 3d0` left-to-right from `s% T(k)`.
+        let t_in = 10_031.5_f64;
+        let vol = 1.0 / 3.5e-8_f64;
+        let k = 0_usize;
+        model.mu[k] = -1.0;
+        model.ln_s[k] = -1.0;
+        model.entropy[k] = -1.0;
+
+        eval_mesa_eos_and_kap(&mut model, &chem, Some(k), t_in, vol)
+            .expect("eval_mesa_eos_and_kap");
+
+        let t_st = flexmesa_math::exp(flexmesa_math::log(t_in));
+        let expected_prad = ((((CRAD * t_st) * t_st) * t_st) * t_st) / 3.0;
+        let pow4_prad = CRAD * flexmesa_math::powi_f90(t_st, 4) / 3.0;
+        assert_eq!(model.t[k].to_bits(), t_st.to_bits());
+        assert_eq!(model.prad[k].to_bits(), expected_prad.to_bits());
+        assert_ne!(model.prad[k].to_bits(), pow4_prad.to_bits());
+        assert_eq!(
+            model.peos[k].to_bits(),
+            (model.prad[k] + model.pgas[k]).to_bits()
+        );
+        assert_eq!(model.mu[k].to_bits(), model.eos_res[k][I_MU].to_bits());
+        assert_eq!(model.ln_s[k].to_bits(), model.eos_res[k][I_LN_S].to_bits());
+        assert_eq!(
+            model.entropy[k].to_bits(),
+            flexmesa_math::exp(model.ln_s[k]).to_bits()
+        );
+        assert_eq!(model.cv[k].to_bits(), model.eos_res[k][I_CV].to_bits());
+        assert_eq!(
+            model.gamma3[k].to_bits(),
+            model.eos_res[k][I_GAMMA3].to_bits()
+        );
     }
 }

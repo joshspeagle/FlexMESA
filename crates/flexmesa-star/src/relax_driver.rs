@@ -752,7 +752,7 @@ impl RelaxHooks for RelaxOmega {
                 self.target_value * surf.omega_crit
             }
             RelaxOmegaKind::NewSurfaceRotationV => {
-                let phot = crate::report_utils::eval_photosphere_info(model);
+                let phot = crate::report_utils::cached_photosphere_info(model)?;
                 self.target_value * 1.0e5 / (phot.r_rsun * RSUN)
             }
         };

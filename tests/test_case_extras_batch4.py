@@ -65,7 +65,10 @@ _BATCH4_GRADUATED_STAR_CASES: tuple[str, ...] = (
 @pytest.fixture(scope="module")
 def zams_star_model() -> _rust.RustStarModel:
     """Build one shared solar ZAMS `RustStarModel` for snapshot unit tests."""
-    return _rust.RustStarModel.from_zams(1.0, 0.02)
+    model = _rust.RustStarModel.from_zams(1.0, 0.02)
+    model.eval_hydro_vars()
+    model.set_phot_info()
+    return model
 
 
 def test_star_extras_snapshot_supplies_general_fields_and_omits_absent_isos(
@@ -189,6 +192,12 @@ def test_star_apply_extras_updates_controls_and_invalid_keys() -> None:
     `ValueError` on unrecognized keys or invalid `atm_t_tau_relation` values.
     """
     model = _rust.RustStarModel.from_zams(1.0, 0.02)
+    with pytest.raises(ValueError, match="photosphere cache is empty"):
+        _rust.star_extras_snapshot(model, include_history=True)
+    with pytest.raises(ValueError, match="photosphere cache is empty"):
+        _rust.star_extras_snapshot(model, include_history=False)
+    model.eval_hydro_vars()
+    model.set_phot_info()
     for rel in (
         "Eddington",
         "solar_Hopf",
@@ -336,6 +345,7 @@ def test_all_graduated_star_handlers_execute_on_real_star_model_snapshots(
     cb_mod = _rust.RustStarModel.from_mod_str(
         (cb_dir / "standard_end_core_he_burn.mod").read_text(encoding="utf-8")
     )
+    cb_mod.set_phot_info()
     cb_snap = _rust.star_extras_snapshot(cb_mod, str(tmp_path), True)
     cb = star_extras.CburnInwardStarExtras()
     cb.extras_startup(cb_snap, False)
@@ -347,6 +357,7 @@ def test_all_graduated_star_handlers_execute_on_real_star_model_snapshots(
     c13_mod = _rust.RustStarModel.from_mod_str(
         (c13_dir / "standard_2M_3DUP.mod").read_text(encoding="utf-8")
     )
+    c13_mod.set_phot_info()
     c13_snap = _rust.star_extras_snapshot(c13_mod, str(tmp_path), True)
     c13 = star_extras.C13PocketStarExtras()
     for part in (1, 2, 4):
@@ -365,6 +376,7 @@ def test_all_graduated_star_handlers_execute_on_real_star_model_snapshots(
     # The case's own `wd_aic.net` (which has `o20`) is resolved from the case
     # directory, as upstream `read_model` does.
     aic_mod = _rust.RustStarModel.from_mod_str(aic_txt, str(aic_dir))
+    aic_mod.set_phot_info()
     aic_snap = _rust.star_extras_snapshot(aic_mod, str(tmp_path), True)
     aic = star_extras.WdAicStarExtras()
     assert aic.extras_check_model({**aic_snap, "x_integer_ctrl": [1]}) == (

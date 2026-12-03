@@ -1012,6 +1012,9 @@ impl<'a> StageStepper<'a> {
     ) -> Result<Self, StarError> {
         let net_dir_guard =
             crate::micro::NetSearchDirGuard::new(&bundle.case_dir);
+        model.aux.step_hist.history_interval_override = logs_writer
+            .as_deref()
+            .and_then(StarLogsWriter::history_interval_override);
         if logs_writer.is_none() && model.controls.colors.use_colors {
             let _ = crate::mesa_history::load_star_colors_context(
                 model,
@@ -1182,6 +1185,9 @@ impl<'a> StageStepper<'a> {
         // profile cadence (`need_to_save_history_now`) match MESA
         // (`evolve.f90:723,2318-2366`, `history.f90:65-80`).
         let was_first_model = model.doing_first_model_of_run;
+        model.aux.step_hist.history_interval_override = logs_writer
+            .as_deref()
+            .and_then(StarLogsWriter::history_interval_override);
         let (step_rep, check_term_opt) =
             match star_evolve_step_outcome_with_extras(
                 model,
@@ -1212,7 +1218,12 @@ impl<'a> StageStepper<'a> {
         }
 
         let in_step_termination = model.aux.step_hist.termination_code.clone();
+        // Upstream `after_step_loop` invokes `extras_finish_step` before
+        // `star_finish_step` clears `s% doing_first_model_of_run`
+        // (`star/job/run_star_support.f90:733-744`, `star/private/evolve.f90:2366`).
+        model.doing_first_model_of_run = was_first_model;
         let finish_dir = extras.extras_finish_step(model);
+        model.doing_first_model_of_run = false;
         model.mstar_start = model.mstar;
         // History and profiles are written from the variables the step
         // left (`set_final_vars`, `star/private/hydro_vars.f90:91-164`):
@@ -1447,6 +1458,7 @@ impl<'a> StageStepper<'a> {
         if termination_saves {
             self.termination_saves(model)?;
         }
+        model.aux.step_hist.history_interval_override = None;
         let StageStepper {
             bundle,
             _net_dir_guard: _guard,

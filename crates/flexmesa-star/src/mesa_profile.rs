@@ -2094,7 +2094,26 @@ pub struct StarLogsWriter {
     write_profiles_override: Option<bool>,
 }
 
+/// Resolves the effective `history_interval` using `override_interval` when
+/// supplied, otherwise falling back to `&controls::history_interval`.
+#[must_use]
+pub(crate) const fn effective_history_interval(
+    o: &crate::OutputControls,
+    override_interval: Option<usize>,
+) -> usize {
+    match override_interval {
+        Some(v) => v,
+        None => o.history_interval,
+    }
+}
+
 impl StarLogsWriter {
+    /// Returns the optional `history_interval` override attached to this writer.
+    #[must_use]
+    pub(crate) const fn history_interval_override(&self) -> Option<usize> {
+        self.history_interval_override
+    }
+
     /// Initializes a [`StarLogsWriter`] for `model` rooted at `output_root`
     /// (writing to `<output_root>/<log_directory>/`), resolving column list
     /// files from `case_dir`.
@@ -2354,25 +2373,36 @@ impl StarLogsWriter {
         is_terminating: bool,
     ) -> (bool, bool, bool) {
         let o = &model.controls.output;
-        let hist_int =
-            self.history_interval_override.unwrap_or(o.history_interval);
+        let hist_int = effective_history_interval(
+            o,
+            self.history_interval_override
+                .or(model.aux.step_hist.history_interval_override),
+        );
         let write_profs = self
             .write_profiles_override
             .unwrap_or(o.write_profiles_flag);
         let mnum = model.model_number;
         let match_prof_model =
             o.profile_model >= 0 && (mnum as isize) == o.profile_model;
-        let prof_due = write_profs
-            && (is_terminating
-                || match_prof_model
+        let latched_prof = model.aux.step_hist.need_to_save_profiles_now;
+        let latched_hist =
+            model.aux.step_hist.need_to_update_history_now && hist_int > 0;
+        let periodic_logged = (hist_int > 0 && mnum.is_multiple_of(hist_int))
+            || (o.terminal_interval > 0
+                && mnum.is_multiple_of(o.terminal_interval as usize));
+        let periodic_prof = periodic_logged
+            && (match_prof_model
                 || (o.profile_interval > 0
                     && (is_first_step
                         || mnum.is_multiple_of(o.profile_interval))));
+        let prof_due =
+            write_profs && (is_terminating || latched_prof || periodic_prof);
         let hist_due = self.history_writer.is_some()
             && (is_first_step
                 || is_terminating
-                || prof_due
-                || (hist_int > 0 && mnum.is_multiple_of(hist_int)));
+                || latched_hist
+                || (hist_int > 0
+                    && (prof_due || mnum.is_multiple_of(hist_int))));
         (prof_due, hist_due, match_prof_model)
     }
 
@@ -2472,6 +2502,8 @@ impl StarLogsWriter {
         if prof_due {
             let priority = if is_terminating {
                 3
+            } else if model.aux.step_hist.need_to_save_profiles_now {
+                model.aux.step_hist.save_profiles_model_priority
             } else if match_prof_model
                 || is_first_step
                 || (o.priority_profile_interval > 0

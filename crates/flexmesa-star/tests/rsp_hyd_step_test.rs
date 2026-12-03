@@ -18,7 +18,8 @@ use flexmesa_star::{
     do_brunt_b, do_brunt_n2, do_rsp_build_model, export_gyre, read_mod_str,
     rsp_setup_model, solve_gyre_mesa_modes, star_evolve_step,
     star_evolve_step_with_extras, verify_photo_restart_parity,
-    write_mod_string, StarControls, StarError, StarJobControls, StarModel,
+    write_mod_string, ExtrasDirective, StarControls, StarError,
+    StarJobControls, StarModel,
 };
 
 fn golden_rsp_dir() -> PathBuf {
@@ -484,4 +485,68 @@ fn test_rsp_gyre_bvp_linear_kick_and_nonlinear_hyd_steps() {
 fn gyre_text(model: &StarModel) -> Result<String, StarError> {
     export_gyre(model, false, false, false)
         .map_err(|e| StarError::InvalidInput(e.to_string()))
+}
+
+struct RecordingRspFirstModelExtras {
+    check_model_saw_first: Vec<bool>,
+}
+
+impl StarExtras for RecordingRspFirstModelExtras {
+    fn extras_check_model(&mut self, m: &mut StarModel) -> ExtrasDirective {
+        self.check_model_saw_first.push(m.doing_first_model_of_run);
+        ExtrasDirective::KeepGoing
+    }
+}
+
+#[test]
+fn test_rsp_step1_keeps_doing_first_model_of_run_for_extras_check_model() {
+    // Upstream `evolve.f90:2366` clears `doing_first_model_of_run` in
+    // `finish_step` after `extras_check_model`, so step 1 `check_model` sees
+    // `doing_first_model_of_run = true` (`#974`, `#1013`, `do_one_utils.f90:1527`).
+    let ctrl = StarControls {
+        rsp_mass: 4.165,
+        rsp_teff: 6050.0,
+        rsp_l: 1438.8,
+        rsp_x: 0.73,
+        rsp_z: 0.007,
+        zbase: 0.007,
+        ..StarControls::default()
+    };
+    let kap = a09_kap_config(ctrl.rsp_z);
+    let (mut model, _) = do_rsp_build_model(
+        ctrl,
+        base_rsp_job(),
+        EosConfig::default(),
+        kap,
+        None,
+    )
+    .expect("build rsp model");
+    model.doing_first_model_of_run = true;
+
+    let mut extras = RecordingRspFirstModelExtras {
+        check_model_saw_first: Vec::new(),
+    };
+    let rep1 = star_evolve_step_with_extras(
+        &mut model,
+        false,
+        true,
+        true,
+        &mut extras,
+    )
+    .expect("rsp step 1");
+    assert!(rep1.converged);
+    assert_eq!(extras.check_model_saw_first, vec![true]);
+    assert!(!model.doing_first_model_of_run);
+
+    let rep2 = star_evolve_step_with_extras(
+        &mut model,
+        false,
+        true,
+        true,
+        &mut extras,
+    )
+    .expect("rsp step 2");
+    assert!(rep2.converged);
+    assert_eq!(extras.check_model_saw_first, vec![true, false]);
+    assert!(!model.doing_first_model_of_run);
 }

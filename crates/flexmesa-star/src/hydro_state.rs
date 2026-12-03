@@ -46,7 +46,9 @@ pub struct StepHistoryScalars {
     pub power_photo_old: f64,
     /// Previous step total nuclear luminosity in $L_\odot$ (`power_nuc_burn_old`).
     pub power_nuc_burn_old: f64,
-    /// Previous step rotational mass-loss boost factor (`rotational_mdot_boost`).
+    /// Current-step rotational mass-loss boost factor
+    /// (`s% rotational_mdot_boost`), initialized to `0.0` and reset to `0.0`
+    /// at every `do_step_part1` try (`star/private/evolve.f90:316`).
     pub rotational_mdot_boost_old: f64,
     /// Whether the previous step invoked the critical-rotation implicit wind limit (`was_in_implicit_wind_limit`).
     pub was_in_implicit_wind_limit: bool,
@@ -167,6 +169,24 @@ pub struct StepHistoryScalars {
     /// (`star/job/run_star_support.f90:211-233`).
     #[serde(skip)]
     pub termination_code: Option<String>,
+    /// Upstream `need_to_update_history_now` (`star/private/evolve.f90:1942,2325`,
+    /// latched by `get_history_info` `star/private/do_one_utils.f90:534` across
+    /// `Redo`/`Retry` tries inside `step_loop`).
+    #[serde(skip)]
+    pub need_to_update_history_now: bool,
+    /// Upstream `need_to_save_profiles_now` (`star/private/evolve.f90:1941,2318`,
+    /// latched by `do_one_check_model` `star/private/do_one_utils.f90:1502-1539`
+    /// across `Redo`/`Retry` tries inside `step_loop`).
+    #[serde(skip)]
+    pub need_to_save_profiles_now: bool,
+    /// Upstream `save_profiles_model_priority` (`star/private/do_one_utils.f90:38-55`,
+    /// `star/private/profile.f90:966,997`), defaulting to `1` (`delta_priority`).
+    #[serde(skip)]
+    pub save_profiles_model_priority: i32,
+    /// Effective `history_interval` override supplied by the active logs writer
+    /// so `do_one_check_model` (`evolve.rs`) and `StarLogsWriter` share one source.
+    #[serde(skip)]
+    pub history_interval_override: Option<usize>,
     /// Unclipped next timestep $\Delta t_{\mathrm{next,unclipped}}$ in seconds
     /// captured before `max_age` clipping (`dt_next_unclipped`, `init.f90:558`,
     /// `evolve.f90:2055, 2077`, `write_model.f90:229`).
@@ -194,7 +214,7 @@ impl Default for StepHistoryScalars {
             power_z_burn_old: -1.0,
             power_photo_old: -1.0,
             power_nuc_burn_old: -1.0,
-            rotational_mdot_boost_old: 1.0,
+            rotational_mdot_boost_old: 0.0,
             was_in_implicit_wind_limit: false,
             last_solver_iterations: 0,
             burn_max_num_substeps: 0,
@@ -249,6 +269,10 @@ impl Default for StepHistoryScalars {
             revised_max_yr_dt: 0.0,
             cumulative_extra_heating: 0.0,
             termination_code: None,
+            need_to_update_history_now: false,
+            need_to_save_profiles_now: false,
+            save_profiles_model_priority: 1,
+            history_interval_override: None,
             dt_next_unclipped: -1.0,
         }
     }

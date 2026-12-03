@@ -336,7 +336,13 @@ impl BinarySystem {
         let max_tries =
             usize::try_from(self.controls.max_tries_to_achieve).unwrap_or(0);
         let target_model = pre_step_snap.model_number + 1;
-        let doing_first_model_of_run = pre_step_snap.model_number == 0;
+        // Capture per-star pre-step `doing_first_model_of_run` in `[star_1, star_2]`
+        // order before `finish_single_star_attempt` clears each star's flag
+        // (`star/private/evolve.f90:2366`, `run_binary_support.f90:523-535`).
+        let star_was_first_model = [
+            self.star_ref(1).is_some_and(|s| s.doing_first_model_of_run),
+            self.star_ref(2).is_some_and(|s| s.doing_first_model_of_run),
+        ];
         let tracing = flexmesa_star::step_trace::enabled(target_model);
         let mut outer_retry = 0_usize;
         let mut first_try = true;
@@ -407,10 +413,10 @@ impl BinarySystem {
                         }
                     }
                     self.donor.aux.need_to_setvars = true;
-                    sync_vars_for_new_step_star(&mut self.donor)?;
+                    sync_vars_for_new_step_star(&mut self.donor, false)?;
                     if let BinaryCompanion::Star(ref mut s2) = self.companion {
                         s2.aux.need_to_setvars = true;
-                        sync_vars_for_new_step_star(s2)?;
+                        sync_vars_for_new_step_star(s2, false)?;
                     }
                 }
                 self.apply_retry_holds(&retry_holds);
@@ -519,9 +525,9 @@ impl BinarySystem {
                 // post-remesh before capturing `post_mesh_snap`, so
                 // `prepare_coupled_mdots`, `try_idx >= 2`, and retries match
                 // upstream's post-`set_vars` state (`#140`, `#160`).
-                sync_vars_for_new_step_star(&mut self.donor)?;
+                sync_vars_for_new_step_star(&mut self.donor, true)?;
                 if let BinaryCompanion::Star(ref mut s2) = self.companion {
-                    sync_vars_for_new_step_star(s2)?;
+                    sync_vars_for_new_step_star(s2, true)?;
                 }
                 post_mesh_snap = Some(self.capture_snapshot());
             }
@@ -606,7 +612,7 @@ impl BinarySystem {
                             } else {
                                 let (star_dec, star_dt, star_lim) = match self
                                     .eval_star_stopping_limits(
-                                        doing_first_model_of_run,
+                                        star_was_first_model,
                                         &mut stale_s_star,
                                     ) {
                                     Ok(v) => v,
@@ -1229,7 +1235,7 @@ impl BinarySystem {
                 if decision == TrialDecision::KeepGoing {
                     let (star_dec, star_dt, star_lim) = match self
                         .eval_star_stopping_limits(
-                            doing_first_model_of_run,
+                            star_was_first_model,
                             &mut stale_s_star,
                         ) {
                         Ok(v) => v,
@@ -1789,7 +1795,7 @@ impl BinarySystem {
         {
             return Some(String::from("accretor_overflow_terminate"));
         }
-        if self.model_number == 1
+        if self.doing_first_model_of_run
             && self.controls.terminate_if_initial_overflow
             && !self.ignore_rlof_flag
             && (self.rl_relative_gap[0] >= 0.0
@@ -1824,14 +1830,19 @@ impl BinarySystem {
     /// When star 2 is the donor and its check fails, star 1 is not checked
     /// here, and `s` is taken to be star 2, its value when star 1 passes
     /// (the check-order departure, #850).
+    ///
+    /// History/profile report-flag latching across binary `Redo`/`Retry`
+    /// tries (`star_check_model` calling `do_one_check_model` at
+    /// `run_binary_support.f90:533`) is deferred separately under `#1048`.
     fn eval_star_stopping_limits(
         &mut self,
-        doing_first_model_of_run: bool,
+        star_was_first_model: [bool; 2],
         stale_s_star: &mut usize,
     ) -> Result<(TrialDecision, Option<f64>, Option<usize>), StarError> {
-        *stale_s_star = self.donor_i;
-        match do_check_limits(&mut self.donor, None, doing_first_model_of_run)?
-        {
+        let donor_i = self.donor_i;
+        let donor_first = star_was_first_model[donor_i - 1];
+        *stale_s_star = donor_i;
+        match do_check_limits(&mut self.donor, None, donor_first)? {
             LimitCheckOutcome::KeepGoing => {}
             LimitCheckOutcome::Terminate { code, .. } => {
                 self.donor.aux.step_hist.termination_code = Some(code.clone());
@@ -1846,8 +1857,10 @@ impl BinarySystem {
             }
         }
         if let BinaryCompanion::Star(ref mut s2) = self.companion {
-            *stale_s_star = 3 - self.donor_i;
-            match do_check_limits(s2, None, doing_first_model_of_run)? {
+            let acc_i = 3 - donor_i;
+            let acc_first = star_was_first_model[acc_i - 1];
+            *stale_s_star = acc_i;
+            match do_check_limits(s2, None, acc_first)? {
                 LimitCheckOutcome::KeepGoing => {}
                 LimitCheckOutcome::Terminate { code, .. } => {
                     s2.aux.step_hist.termination_code = Some(code.clone());
@@ -1892,7 +1905,7 @@ impl BinarySystem {
         extras: &mut dyn BinaryExtras,
         skip_acc: Option<&SavedAccretorTrial>,
     ) -> Result<SingleTrialOutcome, StarError> {
-        let doing_first_model_of_run = self.model_number == 0;
+        let doing_first_model_of_run = self.doing_first_model_of_run;
         let skip_accretor = skip_acc.is_some();
         self.t_sync = [0.0; 2];
         self.tide_sync_scratch.reset();
@@ -2530,18 +2543,21 @@ impl BinarySystem {
         }
 
         if self.last_termination_reason.is_none() {
-            // `binary_finish_step` (`binary/private/binary_evolve.f90:530-531`)
+            // `binary_finish_step` (`binary/private/binary_evolve.f90:506, 530-531`)
             // runs only when the step result is keep_going
             // (`run_binary_support.f90:657`).
             self.env_old_by_star = self.env_by_star;
             self.change_factor = update_change_factor_after_step(
-                self.model_number == 1,
+                self.doing_first_model_of_run,
                 self.change_factor,
                 mtransfer_rate_old,
                 self.mtransfer_rate,
                 &self.controls,
             );
         }
+        // `binary/private/run_binary_support.f90:781`: cleared at the end of
+        // the first accepted binary evolutionary step.
+        self.doing_first_model_of_run = false;
 
         // Next suggested timestep matches the next step's `set_star_timesteps`
         // (`binary_timestep.f90:54-62`) after `extras.finish_step` may have
@@ -2843,7 +2859,7 @@ mod tests {
         // 1. KeepGoing; with star 2 a point mass, upstream `s` is star 1.
         let mut s_star = 0_usize;
         let (dec, dt_opt, _) = sys
-            .eval_star_stopping_limits(false, &mut s_star)
+            .eval_star_stopping_limits([false, false], &mut s_star)
             .expect("default keep_going");
         assert_eq!(dec, TrialDecision::KeepGoing);
         assert!(dt_opt.is_none());
@@ -2855,7 +2871,7 @@ mod tests {
         sys.donor.controls.ts_stop.when_to_stop_atol = 1.0;
         sys.donor.controls.ts_stop.when_to_stop_rtol = 0.0;
         let (dec_redo, dt_redo, _) = sys
-            .eval_star_stopping_limits(false, &mut s_star)
+            .eval_star_stopping_limits([false, false], &mut s_star)
             .expect("target redo");
         assert_eq!(dec_redo, TrialDecision::Redo);
         assert_eq!(dt_redo, Some(0.5 * sys.donor.dt));
@@ -2863,7 +2879,7 @@ mod tests {
         // 3. Terminate (within tolerance)
         sys.donor.controls.ts_stop.when_to_stop_atol = 100.0;
         let (dec_term, dt_term, _) = sys
-            .eval_star_stopping_limits(false, &mut s_star)
+            .eval_star_stopping_limits([false, false], &mut s_star)
             .expect("target terminate");
         assert_eq!(dec_term, TrialDecision::Terminate(String::from("max_age")));
         assert!(dt_term.is_none());
@@ -2874,7 +2890,7 @@ mod tests {
         sys.donor.controls.ts_stop.retry_for_v_above_clight = true;
         sys.donor.v[0] = 1.1 * flexmesa_const::CLIGHT;
         let (dec_retry, _, _) = sys
-            .eval_star_stopping_limits(false, &mut s_star)
+            .eval_star_stopping_limits([false, false], &mut s_star)
             .expect("v > c retry");
         assert_eq!(dec_retry, TrialDecision::Retry);
         sys.donor.v[0] = 0.0;
@@ -2887,7 +2903,7 @@ mod tests {
         sys.donor.conv_vel[k_pk] = 0.8 * sys.donor.csound[k_pk];
         sys.donor.controls.ts_stop.peak_burn_vconv_div_cs_limit = 1.0;
         let err = sys
-            .eval_star_stopping_limits(false, &mut s_star)
+            .eval_star_stopping_limits([false, false], &mut s_star)
             .expect_err("#264 fatal error must propagate");
         assert!(matches!(err, StarError::InvalidInput(_)));
     }

@@ -865,6 +865,8 @@ pub const CONTROLS_SUPPORTED: &[&str] = &[
     "delta_nu_sun",
     "delta_nu_upper_limit",
     "delta_pg_lower_limit",
+    "delta_pg_mode_freq",
+    "delta_pg_traditional",
     "delta_pg_upper_limit",
     "delta_xc_cntr_hard_limit",
     "delta_xc_cntr_limit",

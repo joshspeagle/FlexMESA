@@ -1487,7 +1487,7 @@ mod tests {
     #[test]
     fn test_rl_relative_gap_old_at_step_start_keys_on_doing_first_model_of_run()
     {
-        let s1 = load_zams_model(
+        let mut s1 = load_zams_model(
             StarControls {
                 initial_mass: 1.0,
                 zbase: 0.02,
@@ -1496,6 +1496,7 @@ mod tests {
             StarJobControls::default(),
         )
         .expect("1 Msun ZAMS");
+        flexmesa_star::report_utils::set_phot_info(&mut s1);
         let mut sys =
             BinarySystem::new_point_mass(s1, 1.4, 2.0, 0.0, false, 0.0);
         sys.init_rl_relative_gap_old = [-0.25, -0.50];

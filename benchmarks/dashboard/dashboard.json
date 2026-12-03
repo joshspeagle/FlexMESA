@@ -456,7 +456,7 @@
     },
     "infrastructure_lines": {
       "rust_bridge_testing_bench": 24846,
-      "python_testing_bench": 38625
+      "python_testing_bench": 38640
     }
   },
   "numerics": {
@@ -1329,7 +1329,7 @@
   },
   "test_taxonomy": {
     "total_files": 392,
-    "total_tests": 2549,
+    "total_tests": 2550,
     "by_kind": {
       "oracle": {
         "files": 146
@@ -1348,7 +1348,7 @@
       },
       "python": {
         "files": 125,
-        "tests": 1177
+        "tests": 1178
       }
     },
     "mislabeled_count": 2,
@@ -1733,7 +1733,7 @@
         "invariant_files": 60,
         "regression_files": 1,
         "total_files": 63,
-        "total_tests": 714,
+        "total_tests": 715,
         "mislabeled_files": 0,
         "mapped_routines": 0,
         "listed_oracle_routines": 0,

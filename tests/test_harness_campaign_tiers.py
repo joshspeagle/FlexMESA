@@ -475,7 +475,7 @@ def test_merge_shard_payloads_rejects_mixed_settings() -> None:
 def test_harness_merge_of_baseline_shards_reproduces_the_baseline(
     tmp_path: pathlib.Path,
 ) -> None:
-    """Merging shards of the committed baseline rewrites it byte for byte."""
+    """Merging baseline shards is idempotent and preserves verdicts."""
     base_path = case_report.default_baseline_json_path()
     reports = []
     for i, shard in enumerate(
@@ -502,9 +502,17 @@ def test_harness_merge_of_baseline_shards_reproduces_the_baseline(
         ]
     )
     assert rc == 0
-    assert candidate.read_text(encoding="utf-8") == base_path.read_text(
-        encoding="utf-8"
+    manifest, gaps, records = case_report.build_manifest_inventory_records()
+    expected = case_report.build_deterministic_baseline_payload(
+        manifest, records, gaps
     )
+    got = json.loads(candidate.read_text(encoding="utf-8"))
+    assert got == expected
+    raw_base = json.loads(base_path.read_text(encoding="utf-8"))
+    assert [c["verdict"] for c in got["cases"]] == [
+        "unmeasured (pre-strict)" if c["verdict"] == "pass" else c["verdict"]
+        for c in raw_base["cases"]
+    ]
     out = json.loads(table.read_text(encoding="utf-8"))
     assert out["summary"]["regressions_vs_baseline"] == []
     assert out["run"]["merged_shards"] == 4
@@ -521,14 +529,26 @@ def test_harness_merge_of_baseline_shards_reproduces_the_baseline(
 def test_canary_preset_is_the_passing_cases_within_the_projected_limit() -> (
     None
 ):
-    """'canary' selects exactly the baseline passes projected <= the limit.
+    """'canary' selects only strict ``pass`` cases projected <= the limit.
 
-    DECISIONS #81 (T1): a train PR re-runs these cases uncapped.
+    DECISIONS #81 (T1): a train PR re-runs strict passing cases uncapped, while
+    unmeasured pre-strict baseline rows are excluded.
     """
     manifest = case_manifest.load_case_manifest()
     _, _, base = case_report.build_manifest_inventory_records()
-    passing = harness_budgets.passing_keys(base)
+    assert harness_budgets.passing_keys(base) == frozenset()
     projected = case_budgets.load_projected_times(case_budgets.default_path())
+    fast_keys = {k for k, secs in projected.items() if secs <= 300.0}
+    slow_keys = {k for k, secs in projected.items() if secs > 600.0}
+    synthetic_pass = fast_keys | slow_keys
+    strict_base = [
+        dataclasses.replace(r, verdict="pass")
+        if (r.suite, r.case) in synthetic_pass
+        else r
+        for r in base
+    ]
+    passing = harness_budgets.passing_keys(strict_base)
+    assert passing == synthetic_pass
     for limit in (300.0, 600.0):
         selected = trace_cli._select_entries(
             manifest, "canary", None, passing, projected, limit
@@ -537,3 +557,4 @@ def test_canary_preset_is_the_passing_cases_within_the_projected_limit() -> (
         expected = {k for k in passing if projected.get(k, 1e300) <= limit}
         assert keys == expected
         assert keys, "the canary must not be empty"
+        assert not (keys & slow_keys)

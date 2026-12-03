@@ -1231,8 +1231,13 @@ def test_committed_baseline_labels_unported_extras_and_keeps_passes() -> None:
         if row["verdict"] == "pass"
     }
     rebuilt_passes = {k for k, r in by_key.items() if r.verdict == "pass"}
-    assert rebuilt_passes == committed_passes
+    rebuilt_unmeasured = {
+        k for k, r in by_key.items() if r.verdict == "unmeasured (pre-strict)"
+    }
+    assert rebuilt_passes == set()
+    assert rebuilt_unmeasured == committed_passes
     assert not committed_passes & _UNPORTED_EXTRAS_CASES
+    assert all(by_key[k].verdict != "unmeasured (pre-strict)" for k in unported)
     assert all(by_key[k].run_mode == "strict" for k in committed_passes)
 
 

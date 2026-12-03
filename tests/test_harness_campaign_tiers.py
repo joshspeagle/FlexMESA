@@ -491,6 +491,7 @@ def test_budget_cut_run_without_a_declared_gap_is_inconclusive(
             peak_rss_gb=0.2,
             history_path=run,
             error_message=status,
+            numerics_mode="strict",
         )
 
     for status in ("timeout", "oom_killed"):

@@ -143,6 +143,7 @@ def _outcome(
         peak_rss_gb=0.1,
         history_path=root / "run" / "LOGS" / "history.data",
         track_history_paths=tracks,
+        numerics_mode="strict",
     )
 
 

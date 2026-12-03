@@ -597,6 +597,7 @@ def test_case_report_optional_figure_links() -> None:
         wall_time_sec=0.1,
         peak_rss_gb=0.1,
         history_path=_full_ref("star", "1.3M_ms_high_Z"),
+        numerics_mode="strict",
     )
     rec = harness_runner.evaluate_case_record(
         entry, gaps, outcome, root_dir=REPO_ROOT
@@ -669,6 +670,7 @@ def test_harness_run_figures_dir_renders_and_survives_zero_row_history(
             peak_rss_gb=0.05,
             history_path=hist,
             error_message="zero steps completed",
+            numerics_mode="strict",
         )
 
     monkeypatch.setattr(

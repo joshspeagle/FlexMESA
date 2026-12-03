@@ -337,6 +337,7 @@ def test_early_stopped_case_without_gap_is_an_undeclared_fail(
         peak_rss_gb=0.1,
         history_path=None,
         error_message="early stop: log_L left tolerance 0.005 at star_age = 1",
+        numerics_mode="strict",
     )
     rec = _case_verdict.evaluate_case_record(spec, {}, outcome)
     assert rec.verdict == "fail (early stop)"
@@ -754,6 +755,7 @@ def test_row_keeps_mesa_stage_steps_when_the_run_has_none(
         history_path=None,
         error_message=message,
         strict_rejection=rejection,
+        numerics_mode="strict",
     )
     rec = _case_verdict.evaluate_case_record(spec, {}, outcome)
     assert rec.stage_steps == ()
@@ -895,6 +897,7 @@ def _stored_pass_rows(
     return {
         key: {
             **row,
+            "numerics_mode": "strict",
             "stage_steps": list(stages),
             "bit_identical": True,
             "full_history_comparison": strict_fc,

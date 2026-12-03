@@ -236,6 +236,7 @@ def test_governance_verdict_semantics_and_negative_gate_paths(
         wall_time_sec=0.1,
         peak_rss_gb=0.2,
         history_path=run_file,
+        numerics_mode="strict",
     )
     err_out = harness_runner.TraceRunOutcome(
         suite="star",
@@ -248,6 +249,7 @@ def test_governance_verdict_semantics_and_negative_gate_paths(
         peak_rss_gb=0.2,
         history_path=run_file,
         error_message="solver failed",
+        numerics_mode="strict",
     )
     bad_tol_out = harness_runner.TraceRunOutcome(
         suite="star",
@@ -259,6 +261,7 @@ def test_governance_verdict_semantics_and_negative_gate_paths(
         wall_time_sec=0.1,
         peak_rss_gb=0.2,
         history_path=bad_file,
+        numerics_mode="strict",
     )
 
     base_kw: dict[str, Any] = {
@@ -409,6 +412,7 @@ def test_diagnostic_run_never_passes_and_is_labelled(
         wall_time_sec=0.1,
         peak_rss_gb=0.2,
         history_path=run_file,
+        numerics_mode="strict",
     )
     # The same history from a strict run passes.
     assert (
@@ -430,6 +434,7 @@ def test_diagnostic_run_never_passes_and_is_labelled(
         controls_ignored=True,
         n_controls_ignored=3,
         strict_rejection=rejection,
+        numerics_mode="strict",
     )
     rec_undeclared = harness_runner.evaluate_case_record(
         spec, {}, diag, root_dir=tmp_path
@@ -488,6 +493,7 @@ def test_diagnostic_run_never_passes_and_is_labelled(
             peak_rss_gb=0.0,
             history_path=None,
             error_message=rejection,
+            numerics_mode="strict",
         )
 
     monkeypatch.setattr(harness_runner, "run_traced_case", fake_run)
@@ -524,6 +530,7 @@ def test_diagnostic_run_never_passes_and_is_labelled(
             peak_rss_gb=0.0,
             history_path=None,
             error_message="solver failed to converge",
+            numerics_mode="strict",
         )
 
     monkeypatch.setattr(harness_runner, "run_traced_case", fake_other_error)
@@ -834,6 +841,7 @@ def test_precomputed_comparison_re_evaluates_updated_manifest_tolerances() -> (
         wall_time_sec=0.1,
         peak_rss_gb=0.1,
         history_path=None,
+        numerics_mode="strict",
     )
     rec = harness_runner.evaluate_case_record(
         tight_spec, {}, outcome, precomputed_comparison=comp
@@ -887,6 +895,7 @@ def test_library_extras_flag_prevents_pass_verdict_until_148_lands(
         wall_time_sec=1.0,
         peak_rss_gb=0.2,
         history_path=None,
+        numerics_mode="strict",
     )
     rec_undecl = harness_runner.evaluate_case_record(
         spec, {}, outcome, precomputed_comparison=comp
@@ -1093,6 +1102,7 @@ def test_unported_extras_never_count_as_pass(
         wall_time_sec=1.0,
         peak_rss_gb=0.2,
         history_path=None,
+        numerics_mode="strict",
     )
 
     full_comp = full_history_compare.FullHistoryComparison(
@@ -1179,6 +1189,7 @@ def test_unported_extras_run_is_labelled_diagnostic_and_not_strict() -> None:
         wall_time_sec=1.0,
         peak_rss_gb=0.2,
         history_path=None,
+        numerics_mode="strict",
     )
 
     def _record(
@@ -1385,6 +1396,7 @@ def test_binary_harness_compares_component_logs1_and_logs2_tracks(
             wall_time_sec=0.1,
             peak_rss_gb=0.1,
             history_path=out_ok / "binary_history.data",
+            numerics_mode="strict",
         ),
         root_dir=tmp_path,
     )
@@ -1419,6 +1431,7 @@ def test_binary_harness_compares_component_logs1_and_logs2_tracks(
             wall_time_sec=0.1,
             peak_rss_gb=0.1,
             history_path=out_bad_comp / "binary_history.data",
+            numerics_mode="strict",
         ),
         root_dir=tmp_path,
     )
@@ -1486,6 +1499,7 @@ def test_binary_harness_compares_component_logs1_and_logs2_tracks(
             wall_time_sec=0.1,
             peak_rss_gb=0.1,
             history_path=out_missing / "binary_history.data",
+            numerics_mode="strict",
         ),
         root_dir=tmp_path,
     )
@@ -1645,6 +1659,7 @@ def test_extract_history_run_stats_and_rel_num_zones_and_mass_loss_tables(
             wall_time_sec=0.1,
             peak_rss_gb=0.1,
             history_path=run_good,
+            numerics_mode="strict",
         ),
         root_dir=tmp_path,
     )
@@ -1661,6 +1676,7 @@ def test_extract_history_run_stats_and_rel_num_zones_and_mass_loss_tables(
             wall_time_sec=0.1,
             peak_rss_gb=0.1,
             history_path=run_good,
+            numerics_mode="strict",
         ),
         root_dir=tmp_path,
     )
@@ -1715,6 +1731,7 @@ def test_extract_history_run_stats_and_rel_num_zones_and_mass_loss_tables(
             wall_time_sec=0.1,
             peak_rss_gb=0.1,
             history_path=run_good,
+            numerics_mode="strict",
         ),
         root_dir=tmp_path,
     )
@@ -1806,6 +1823,7 @@ def _make_energy_harness_fixture(
         wall_time_sec=0.1,
         peak_rss_gb=0.1,
         history_path=run_file,
+        numerics_mode="strict",
     )
     return spec, ref_file, run_file, outcome
 
@@ -2218,6 +2236,7 @@ def test_decisions_103_full_history_verdict_separates_pass_tol_fail(
             wall_time_sec=0.5,
             peak_rss_gb=0.1,
             history_path=hist_path,
+            numerics_mode="strict",
         )
 
     rec_pass = harness_runner.evaluate_case_record(
@@ -2429,6 +2448,7 @@ def test_v4_stage_logs_judged_across_all_parts(
             wall_time_sec=0.2,
             peak_rss_gb=0.1,
             history_path=hist_path,
+            numerics_mode="strict",
         )
 
     run_ok = tmp_path / "run_ok"
@@ -2782,6 +2802,7 @@ def test_extract_reference_total_counts_uses_all_stage_totals(
         wall_time_sec=1.5,
         peak_rss_gb=0.4,
         history_path=run_hist,
+        numerics_mode="strict",
     )
     rec = _case_verdict.evaluate_case_record(
         spec, {}, outcome, root_dir=tmp_path
@@ -2887,6 +2908,7 @@ def test_trace_summary_line_and_cli_show_multistage_totals(
                 wall_time_sec=1.25,
                 peak_rss_gb=0.5,
                 history_path=run_hist,
+                numerics_mode="strict",
             )
         ),
     )
@@ -3043,6 +3065,7 @@ def test_runs_reference_with_non_runs_layout_returns_full_compare_error(
         wall_time_sec=0.2,
         peak_rss_gb=0.1,
         history_path=bad_run_file,
+        numerics_mode="strict",
     )
     rec = _case_verdict.evaluate_case_record(
         spec, {}, outcome, root_dir=tmp_path
@@ -3102,6 +3125,7 @@ def test_end_to_end_verdict_fails_on_one_ulp_missing_col_and_missing_part(
             wall_time_sec=0.3,
             peak_rss_gb=0.1,
             history_path=run_dir / "LOGS" / "history.data",
+            numerics_mode="strict",
         )
 
     # Baseline clean match passes strictly.
@@ -3254,6 +3278,7 @@ def test_strict_pass_enforces_per_stage_step_counts(
             wall_time_sec=0.3,
             peak_rss_gb=0.1,
             history_path=run_root / "LOGS" / "history.data",
+            numerics_mode="strict",
         )
 
     rec_ok = _case_verdict.evaluate_case_record(
@@ -3418,6 +3443,7 @@ def test_strict_pass_enforces_stage_step_counts_even_with_enforce_false(
             stages_total=3,
             stage_reached=3,
             history_path=run_hist,
+            numerics_mode="strict",
         ),
         enforce_step_counts=False,
         root_dir=tmp_path,
@@ -3538,6 +3564,7 @@ def test_multistage_case_report_reports_matching_scope_step_pairs(
         wall_time_sec=0.4,
         peak_rss_gb=0.1,
         history_path=run_root / "LOGS" / "history.data",
+        numerics_mode="strict",
     )
     rec = _case_verdict.evaluate_case_record(
         spec, {}, outcome, enforce_step_counts=True, root_dir=tmp_path
@@ -3593,3 +3620,79 @@ def test_multistage_case_report_reports_matching_scope_step_pairs(
         {"stage": 1, "flexmesa": None, "mesa": 119, "delta": None},
         {"stage": 2, "flexmesa": None, "mesa": 377, "delta": None},
     ]
+
+
+def test_missing_numerics_mode_defaults_to_unknown_and_cannot_pass(
+    tmp_path: pathlib.Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Absent numerics_mode defaults to 'unknown' and never passes."""
+    rows = [(1, 0.0, 0.1, 3.8, 1.0), (2, 1.0e5, 0.2, 3.81, 2.0)]
+    ref_rel = "runs/star/demo_unknown_mode/LOGS/history.data"
+    _write_mesa_hist(tmp_path / ref_rel, rows)
+    run_hist = tmp_path / "run_unknown" / "LOGS" / "history.data"
+    _write_mesa_hist(run_hist, rows)
+    spec = case_manifest.CaseManifestEntry(
+        suite="star",
+        case="demo_unknown_mode",
+        reference_status="mesa_26_4_1",
+        reference_path=ref_rel,
+        required_termination="max_age",
+        independent_var="star_age",
+        final_tolerances={"log_L": 0.01},
+        track_tolerances={"log_L": 0.01},
+    )
+    monkeypatch.setattr(
+        _case_verdict,
+        "_mesa_stage_table",
+        lambda: {("star", "demo_unknown_mode"): (2,)},
+    )
+    omitted = harness_runner.TraceRunOutcome(
+        suite="star",
+        case="demo_unknown_mode",
+        status="ok",
+        termination_code="max_age",
+        steps=2,
+        retries=0,
+        wall_time_sec=0.1,
+        peak_rss_gb=0.1,
+        stage_steps=(2,),
+        stages_total=1,
+        stage_reached=1,
+        history_path=run_hist,
+    )
+    assert omitted.numerics_mode == "unknown"
+    rec = _case_verdict.evaluate_case_record(
+        spec, {}, omitted, root_dir=tmp_path
+    )
+    assert rec.verdict == "diagnostic (numerics_mode=unknown)"
+    assert rec.is_diagnostic is True
+    assert rec.bit_identical is None
+    assert rec.is_undeclared_failure is True
+
+    not_run = _case_verdict.evaluate_case_record(
+        spec, {}, None, root_dir=tmp_path
+    )
+    assert not_run.executed is False
+    assert not_run.numerics_mode == "unknown"
+    assert not_run.is_diagnostic is False
+
+    strict_rec = _case_verdict.evaluate_case_record(
+        spec,
+        {},
+        dataclasses.replace(omitted, numerics_mode="strict"),
+        root_dir=tmp_path,
+    )
+    assert strict_rec.verdict == "pass"
+    row_no_mode = case_report.record_to_dict(strict_rec)
+    row_no_mode.pop("numerics_mode", None)
+    manifest = case_manifest.HarnessManifest(
+        mesa_release="26.4.1", zenodo_record="19722306", cases=(spec,)
+    )
+    (rebuilt,) = case_report.records_from_stored_rows(
+        manifest, {}, {spec.key: row_no_mode}, base_dir=tmp_path
+    )
+    assert rebuilt.numerics_mode == "unknown"
+    assert rebuilt.verdict == "diagnostic (numerics_mode=unknown)"
+    assert rebuilt.bit_identical is None
+    assert rebuilt.is_undeclared_failure is True

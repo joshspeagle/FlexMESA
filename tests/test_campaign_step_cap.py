@@ -158,6 +158,7 @@ def _outcome(label: str, status: str) -> harness_runner.TraceRunOutcome:
         peak_rss_gb=0.1,
         history_path=None,
         error_message="step overrun: model 900 passed the step cap 698",
+        numerics_mode="strict",
     )
 
 

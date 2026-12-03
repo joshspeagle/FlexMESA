@@ -181,6 +181,7 @@ def _outcome(
         wall_time_sec=1.0,
         peak_rss_gb=0.1,
         history_path=None,
+        numerics_mode="strict",
     )
 
 
@@ -386,6 +387,7 @@ def test_harness_artifact_comparison_uses_the_runs_captured_stdout(
             peak_rss_gb=0.0,
             history_path=None,
             stdout_text=text,
+            numerics_mode="strict",
         )
 
     none = trace_cli._compare_run_artifact(
@@ -513,6 +515,7 @@ def test_artifact_byte_equality_separates_pass_from_tolerance_pass(
         wall_time_sec=0.1,
         peak_rss_gb=0.1,
         history_path=None,
+        numerics_mode="strict",
     )
     tol_rec = harness_runner.evaluate_case_record(
         entry, gaps, outcome, artifact_comparison=non_byte

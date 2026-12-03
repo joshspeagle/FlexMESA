@@ -635,6 +635,7 @@ def test_dashboard_separates_pass_and_tolerance_pass_and_surfaces_first_diff(
                 peak_rss_gb=0.1,
                 history_path=None,
                 stage_steps=(2,),
+                numerics_mode="strict",
             ),
             precomputed_comparison=comp_ok,
             precomputed_full_comparison=(

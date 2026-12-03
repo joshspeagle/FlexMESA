@@ -116,7 +116,7 @@ class TraceRunOutcome:
     star1_retries: int | None = None
     stage_counters: tuple[testhub_counters.StageCounters, ...] = ()
     stdout_text: str | None = None
-    numerics_mode: str = "strict"
+    numerics_mode: str = "unknown"
 
     @property
     def final_stage_reached(self) -> bool:
@@ -232,7 +232,7 @@ class CaseHarnessRecord:
     # unknown (a record rebuilt from a report or a normalized baseline).
     max_rss_gb: float | None = None
     full_comparison: full_history_compare.FullHistoryComparison | None = None
-    numerics_mode: str = "strict"
+    numerics_mode: str = "unknown"
 
     @property
     def bit_identical(self) -> bool | None:
@@ -328,7 +328,7 @@ class CaseHarnessRecord:
         return (
             self.controls_ignored
             or bool(self.extras_unported_issue)
-            or self.numerics_mode != "strict"
+            or (self.executed and self.numerics_mode != "strict")
         )
 
     @property

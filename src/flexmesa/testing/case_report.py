@@ -1578,8 +1578,14 @@ def build_manifest_inventory_records(
             resolved_baseline = cand
 
     stored_by_key: dict[tuple[str, str], dict[str, Any]] = {}
+    summary_mode = "unknown"
     if resolved_baseline is not None and resolved_baseline.is_file():
         raw_payload = json.loads(resolved_baseline.read_text(encoding="utf-8"))
+        raw_summary = raw_payload.get("summary")
+        if isinstance(raw_summary, dict):
+            raw_sm = raw_summary.get("numerics_mode")
+            if isinstance(raw_sm, str) and raw_sm.strip():
+                summary_mode = raw_sm.strip()
         for item in raw_payload.get("cases", ()):
             if item.get("executed"):
                 stored_by_key[(str(item["suite"]), str(item["case"]))] = item
@@ -1595,6 +1601,7 @@ def build_manifest_inventory_records(
         stored_by_key,
         base_dir,
         enforce_step_counts=True,
+        default_numerics_mode=summary_mode,
     )
     return manifest, gaps, records
 
@@ -1607,6 +1614,7 @@ def records_from_stored_rows(
     *,
     max_steps: int | None = None,
     enforce_step_counts: bool = False,
+    default_numerics_mode: str = "unknown",
 ) -> list[harness_runner.CaseHarnessRecord]:
     """Rebuild ``CaseHarnessRecord`` entries from stored JSON case rows.
 
@@ -1639,6 +1647,12 @@ def records_from_stored_rows(
             continue
         raw_iters = stored.get("iters")
         raw_mean_iters = stored.get("mean_iters")
+        raw_mode = stored.get("numerics_mode")
+        row_mode = (
+            raw_mode.strip()
+            if isinstance(raw_mode, str) and raw_mode.strip()
+            else default_numerics_mode
+        )
         outcome = harness_runner.TraceRunOutcome(
             suite=entry.suite,
             case=entry.case,
@@ -1653,7 +1667,7 @@ def records_from_stored_rows(
             controls_ignored=bool(stored.get("controls_ignored", False)),
             n_controls_ignored=int(stored.get("n_controls_ignored", 0)),
             strict_rejection=str(stored.get("strict_rejection", "")),
-            numerics_mode=str(stored.get("numerics_mode", "strict")),
+            numerics_mode=row_mode,
             stage_steps=tuple(int(n) for n in stored.get("stage_steps", ())),
             stage_counters=testhub_counters.counters_from_dicts(
                 stored.get("stage_counters", ())

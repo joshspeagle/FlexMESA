@@ -204,6 +204,7 @@ def _executed(case: str) -> harness_runner.CaseHarnessRecord:
         wall_time_sec=0.0,
         peak_rss_gb=0.0,
         history_path=None,
+        numerics_mode="strict",
     )
     return harness_runner.evaluate_case_record(
         entry, cm.load_known_gaps(), outcome

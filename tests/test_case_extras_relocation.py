@@ -6,6 +6,7 @@ from __future__ import annotations
 import math
 import pathlib
 import shutil
+import struct
 import types
 from typing import Any
 
@@ -339,13 +340,17 @@ def test_rsp_check_2nd_crossing_terminates_cleanly_in_build_model(
 def test_rsp_extras_list_directed_real_matches_gfortran_oracle() -> None:
     """`_fmt_list_real` reproduces GNU Fortran list-directed `real(dp)`.
 
-    Expected 26-char strings were produced by compiling `write(*,*)` with
-    GNU Fortran (`GCC 15.2.0`, SDK `x86_64-linux-26.6.1`, matching
-    `star/test_suite/rsp_check_2nd_crossing/src/run_star_extras.f90:193-194`).
+    Reference outputs in
+    `benchmarks/fortran_mesa/list_directed_real/expected.txt` come from
+    compiling
+    `benchmarks/fortran_mesa/list_directed_real/gen_list_directed_real.f90`
+    with GNU Fortran (`GCC 15.2.0`, SDK `x86_64-linux-26.6.1`, including MESA's
+    `-fno-sign-zero` flag), matching the upstream call
+    (`star/test_suite/rsp_check_2nd_crossing/src/run_star_extras.f90:193-194`).
     """
     cases = [
         (0.0, "   0.0000000000000000     "),
-        (-0.0, "  -0.0000000000000000     "),
+        (-0.0, "   0.0000000000000000     "),
         (5.0e-324, "   4.9406564584124654E-324"),
         (1.0e-100, "   1.0000000000000000E-100"),
         (-1.0e-100, "  -1.0000000000000000E-100"),
@@ -371,6 +376,42 @@ def test_rsp_extras_list_directed_real_matches_gfortran_oracle() -> None:
         assert len(got) == 26
 
     repo_root = case_manifest.repo_root()
+    oracle_lines = (
+        (repo_root / "benchmarks/fortran_mesa/list_directed_real/expected.txt")
+        .read_text(encoding="utf-8")
+        .splitlines()
+    )
+    oracle_scalars: list[tuple[bytes, str]] = []
+    oracle_calls = 0
+    for idx, tag in enumerate(oracle_lines):
+        if tag.startswith("# ieee64 0x"):
+            raw_bytes = bytes.fromhex(tag.removeprefix("# ieee64 0x"))
+            val = float(struct.unpack(">d", raw_bytes)[0])
+            raw_out = oracle_lines[idx + 1]
+            assert _fmt_list_real(val) == raw_out
+            oracle_scalars.append((raw_bytes, raw_out))
+        elif tag.startswith("# call_line "):
+            parts = dict(item.split("=", 1) for item in tag.split()[2:])
+            modnum = int(parts["modnum"])
+            teff = float(
+                struct.unpack(
+                    ">d", bytes.fromhex(parts["Teff"].removeprefix("0x"))
+                )[0]
+            )
+            lum = float(
+                struct.unpack(
+                    ">d", bytes.fromhex(parts["L"].removeprefix("0x"))
+                )[0]
+            )
+            got_call = (
+                f" call star_do1_rsp_build model Teff L{modnum:12d}"
+                f"{_fmt_list_real(teff)}{_fmt_list_real(lum)}"
+            )
+            assert got_call == oracle_lines[idx + 1]
+            oracle_calls += 1
+    assert oracle_scalars == [(struct.pack(">d", v), s) for v, s in cases]
+    assert oracle_calls == 1
+
     for rel in (
         "tests/fixtures/golden/rsp/list",
         "benchmarks/history_harness/reference_artifacts/star/"

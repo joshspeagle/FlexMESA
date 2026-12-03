@@ -80,22 +80,24 @@ def _fmt_e(val: float, width: int, digits: int) -> str:
 def _fmt_list_real(val: float) -> str:
     """Format a float64 as GNU Fortran list-directed `write(*,*)` `real(dp)`.
 
-    Reproduces GNU Fortran (`GCC 15.2.0`, SDK `x86_64-linux-26.6.1`) `real(dp)`
-    list-directed output for the upstream crossing call
+    Reproduces GNU Fortran (`GCC 15.2.0`, SDK `x86_64-linux-26.6.1`, compiled
+    with MESA `-fno-sign-zero`) `real(dp)` list-directed output for the
+    upstream crossing call
     (`star/test_suite/rsp_check_2nd_crossing/src/run_star_extras.f90:193-194`):
     a leading separator blank plus a 25-char `G25.17E3`-style field (26 chars
     total). Values whose 17-digit rounded magnitude falls in `[0.1, 1e17)`
-    (plus zero) preserve all 17 significant digits including trailing zeros,
-    right-aligned in columns 1..21 followed by 5 trailing blanks; other finite
-    values use `d.ddddddddddddddddE+ddd` right-aligned in 26 columns.
+    (plus zero, unsigned under `-fno-sign-zero`) preserve all 17 significant
+    digits including trailing zeros, right-aligned in columns 1..21 followed
+    by 5 trailing blanks; other finite values use `d.ddddddddddddddddE+ddd`
+    right-aligned in 26 columns.
     """
     if math.isnan(val):
         return f"{'NaN':>26}"
     if math.isinf(val):
         return f"{'-Infinity' if val < 0.0 else 'Infinity':>26}"
-    sign = "-" if math.copysign(1.0, val) < 0.0 else ""
     if val == 0.0:
-        return f"{sign}0.{'0' * 16}".rjust(21) + "     "
+        return f"0.{'0' * 16}".rjust(21) + "     "
+    sign = "-" if val < 0.0 else ""
     mant_str, exp_str = f"{abs(val):.16E}".split("E")
     digits = mant_str.replace(".", "")
     exp_i = int(exp_str)

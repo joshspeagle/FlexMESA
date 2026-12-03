@@ -186,18 +186,25 @@ def test_step_overrun_is_a_definitive_undeclared_failure(
 def test_step_overrun_of_a_declared_gap_stays_a_declared_gap(
     manifest: case_manifest.HarnessManifest,
 ) -> None:
-    gaps = case_manifest.load_known_gaps()
-    key = next(
-        k
-        for k in gaps
-        if k in manifest.by_key()
-        and manifest.by_key()[k].reference_status == "mesa_26_4_1"
+    existing = case_manifest.load_known_gaps()
+    entry = next(
+        e
+        for e in manifest.cases
+        if e.reference_status == "mesa_26_4_1" and e.key not in existing
     )
-    label = f"{key[0]}/{key[1]}"
+    label = f"{entry.suite}/{entry.case}"
+    gaps = {
+        entry.key: case_manifest.KnownGapSpec(
+            suite=entry.suite,
+            case=entry.case,
+            issue="#161",
+            reason="synthetic declared gap",
+        )
+    }
     rec = harness_runner.evaluate_case_record(
-        _entry(manifest, label), gaps, _outcome(label, "step_overrun")
+        entry, gaps, _outcome(label, "step_overrun")
     )
-    assert rec.verdict.startswith("declared gap")
+    assert rec.verdict == "declared gap (#161)"
     assert not rec.is_undeclared_failure
 
 
@@ -214,25 +221,45 @@ def _overrun(
     )
 
 
+def _diverged_copy(
+    base_row: harness_runner.CaseHarnessRecord, *, first: int
+) -> harness_runner.CaseHarnessRecord:
+    """Return an explicit out-of-tolerance copy of ``base_row``."""
+    assert base_row.comparison is not None
+    bad_comp = dataclasses.replace(
+        base_row.comparison,
+        within_final_tolerances=False,
+        within_track_tolerances=False,
+        first_diverging_step=first,
+    )
+    return dataclasses.replace(base_row, comparison=bad_comp)
+
+
 def test_step_overrun_of_a_terminated_out_of_tolerance_row_is_a_prefix() -> (
     None
 ):
     """The make_pre_ccsn_13bvn shape: no regression at the cap.
 
-    Its baseline row reached upstream's termination after 515 steps but is
-    outside the manifest tolerances; a run stopped at the cap (620) with
-    the same first divergence reproduces a prefix of it (DECISIONS #90).
+    Nightly campaign 47058970351 runs make_pre_ccsn_13bvn to upstream's 413
+    steps within manifest tolerances; construct an explicit out-of-tolerance
+    baseline copy so the cap-overrun prefix rule (DECISIONS #90) stays
+    isolated after baseline tolerances pass.
     """
     _, _, base = case_report.build_manifest_inventory_records()
     row = next(b for b in base if b.case == "make_pre_ccsn_13bvn")
-    assert row.termination_matches and row.steps == 515
-    assert not row.is_within_tolerances
+    assert row.termination_matches and row.steps == 413
+    assert row.is_within_tolerances
+    diverged_base = _diverged_copy(row, first=100)
+    assert not diverged_base.is_within_tolerances
     cap = stage_steps.step_cap(
         stage_steps.load_mesa_case_steps()[(row.suite, row.case)], 1.5
     )
     assert cap == 620
-    rec = _overrun(row, cap)
-    assert baseline_regression.find_baseline_regressions([rec], base) == []
+    rec = _overrun(diverged_base, cap)
+    assert (
+        baseline_regression.find_baseline_regressions([rec], [diverged_base])
+        == []
+    )
 
 
 def test_step_overrun_of_a_row_within_tolerance_is_a_regression() -> None:
@@ -245,13 +272,14 @@ def test_step_overrun_of_a_row_within_tolerance_is_a_regression() -> None:
 
 def test_step_overrun_that_takes_no_steps_is_a_regression() -> None:
     _, _, base = case_report.build_manifest_inventory_records()
-    row = next(
+    passing = next(
         b
         for b in base
-        if b.executed and b.steps > 0 and not b.is_within_tolerances
+        if b.executed and b.steps > 0 and b.comparison is not None
     )
+    row = _diverged_copy(passing, first=10)
     rec = _overrun(row, 0)
-    found = baseline_regression.find_baseline_regressions([rec], base)
+    found = baseline_regression.find_baseline_regressions([rec], [row])
     assert [r.kind for r in found] == ["stopped taking steps"]
 
 

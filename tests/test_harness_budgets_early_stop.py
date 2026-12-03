@@ -375,19 +375,30 @@ def _stop_message(model: int) -> str:
     return f"early stop: log_L left tolerance 0.005 at x (model {model})"
 
 
+def _diverged_baseline_record(
+    baseline_records: list[Record], *, min_steps: int = 1
+) -> tuple[Record, int]:
+    """Build an explicit out-of-tolerance baseline row for early-stop checks."""
+    seed = next(
+        r
+        for r in baseline_records
+        if r.executed and r.comparison is not None and r.steps > min_steps
+    )
+    assert seed.comparison is not None
+    first = min(10, max(1, seed.steps // 2))
+    bad_comp = dataclasses.replace(
+        seed.comparison,
+        within_final_tolerances=False,
+        within_track_tolerances=False,
+        first_diverging_step=first,
+    )
+    return dataclasses.replace(seed, comparison=bad_comp), first
+
+
 def test_early_stop_of_a_gap_case_that_already_diverged_is_not_a_regression(
     baseline_records: list[Record],
 ) -> None:
-    base = next(
-        r
-        for r in baseline_records
-        if r.executed
-        and r.comparison is not None
-        and r.comparison.first_diverging_step is not None
-        and not r.is_within_tolerances
-    )
-    first = base.comparison.first_diverging_step  # type: ignore[union-attr]
-    assert first is not None
+    base, first = _diverged_baseline_record(baseline_records, min_steps=15)
     stopped = dataclasses.replace(
         base,
         run_status="diverged",
@@ -395,10 +406,7 @@ def test_early_stop_of_a_gap_case_that_already_diverged_is_not_a_regression(
         error_message=_stop_message(first + 5),
     )
     assert (
-        baseline_regression.find_baseline_regressions(
-            [stopped], baseline_records
-        )
-        == []
+        baseline_regression.find_baseline_regressions([stopped], [base]) == []
     )
     earlier = dataclasses.replace(
         stopped,
@@ -407,7 +415,7 @@ def test_early_stop_of_a_gap_case_that_already_diverged_is_not_a_regression(
     kinds = [
         r.kind
         for r in baseline_regression.find_baseline_regressions(
-            [earlier], baseline_records
+            [earlier], [base]
         )
     ]
     assert kinds == ["diverges from MESA earlier"]
@@ -630,17 +638,7 @@ def test_early_stop_is_not_reported_as_ending_before_the_baseline(
     baseline_records: list[Record],
 ) -> None:
     """A deliberate stop short of the baseline's steps is not a regression."""
-    base = next(
-        r
-        for r in baseline_records
-        if r.executed
-        and r.comparison is not None
-        and r.comparison.first_diverging_step is not None
-        and not r.is_within_tolerances
-        and r.steps > 20
-    )
-    first = base.comparison.first_diverging_step  # type: ignore[union-attr]
-    assert first is not None
+    base, first = _diverged_baseline_record(baseline_records, min_steps=20)
     stopped = dataclasses.replace(
         base,
         run_status="diverged",
@@ -649,10 +647,7 @@ def test_early_stop_is_not_reported_as_ending_before_the_baseline(
         error_message=_stop_message(first + 1),
     )
     assert (
-        baseline_regression.find_baseline_regressions(
-            [stopped], baseline_records
-        )
-        == []
+        baseline_regression.find_baseline_regressions([stopped], [base]) == []
     )
 
 

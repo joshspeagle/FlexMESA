@@ -94,7 +94,9 @@ def test_port_manifest_rejects_ported_without_routine_counterpart() -> None:
     assert any("eval_eps_grav_and_partials" in err for err in errs)
 
 
-def test_port_manifest_rejects_verified_without_artifact_or_test() -> None:
+def test_port_manifest_rejects_verified_without_artifact_or_test(
+    tmp_path: pathlib.Path,
+) -> None:
     """Verified status tiers must fail when artifacts or tests are missing."""
     manifest = port_manifest.load_port_manifest(
         REPO_ROOT / "benchmarks" / "dashboard" / "port_manifest.toml"
@@ -166,15 +168,26 @@ def test_port_manifest_rejects_verified_without_artifact_or_test() -> None:
             for e in manifest.entries
         ),
     )
+    fake_baseline = tmp_path / "baseline.json"
+    fake_baseline.write_text(
+        json.dumps(
+            {
+                "cases": [
+                    {
+                        "suite": "star",
+                        "case": "custom_rates",
+                        "reference_status": "mesa_26_4_1",
+                        "verdict": "declared gap (#161)",
+                    }
+                ]
+            }
+        ),
+        encoding="utf-8",
+    )
     errs_2 = port_manifest.verify_port_manifest(
         mutated_2,
         repo_root=REPO_ROOT,
-        baseline_harness_json=(
-            REPO_ROOT
-            / "benchmarks"
-            / "history_harness"
-            / "baseline_run_26_4_1.json"
-        ),
+        baseline_harness_json=fake_baseline,
     )
     assert any("is not passing against mesa_26_4_1" in e for e in errs_2)
 

@@ -41,6 +41,7 @@ Timeline symbols, oldest rebaseline first: `P` `pass`, `G` declared gap, `S` pul
 | 30 | [`5398abf6`](https://github.com/joshspeagle/FlexMESA/commit/5398abf6db2f) | 2026-11-30 | [#875](https://github.com/joshspeagle/FlexMESA/issues/875) | 87 | 5 |
 | 31 | [`fa713871`](https://github.com/joshspeagle/FlexMESA/commit/fa713871c38e) | 2026-11-30 | - | 89 | 2 |
 | 32 | [`bb90aa69`](https://github.com/joshspeagle/FlexMESA/commit/bb90aa69fa26) | 2026-11-30 | [#926](https://github.com/joshspeagle/FlexMESA/issues/926) | 96 | 7 |
+| 33 | [`ce8d8751`](https://github.com/joshspeagle/FlexMESA/commit/ce8d8751ac59) | 2026-12-03 | [#1060](https://github.com/joshspeagle/FlexMESA/issues/1060) | 105 | 9 |
 
 ## Cases
 
@@ -48,109 +49,109 @@ Timeline symbols, oldest rebaseline first: `P` `pass`, `G` declared gap, `S` pul
 
 | Suite | Case | Current verdict | Timeline | Changes | MESA wall (s) | FlexMESA wall (s) |
 | :-- | :-- | :-- | :-- | --: | --: | --: |
-| `astero` | `astero_adipls` | pass | `GGGGGGGGGGGGGGGSSSSSSPPPPPPPPPPP` | 2 | 310 | 233 |
-| `astero` | `astero_gyre` | pass | `GGGGGGGGGGGGGSPPPPPPPPPPPPPPPPPP` | 2 | 314 | 297 |
-| `astero` | `example_astero` | pass | `GGGGGGGGGGGGGGGGGGGGGGGGSSSPPPPP` | 2 | 564 | >= 761 |
-| `astero` | `fast_from_file` | pass | `GGGGGGGGGGGGGGGGGGGGGSSSSSSSPSPP` | 4 | 226 | 378 |
-| `astero` | `fast_newuoa` | pass | `GGGGGGGGGGGGGGGGGGGGGGGGPPPPPPPP` | 1 | 679 | 895 |
-| `astero` | `fast_scan_grid` | pass | `GGGGGGGGGGGGGGGGGGGGGSSSSSSSPSPP` | 4 | 298 | 460 |
-| `astero` | `fast_simplex` | pass | `GGGGGGGGGGGGGGGGGGGGGSSSSSSPPPPP` | 2 | 522 | 650 |
-| `astero` | `surface_effects` | pass | `GGGGGGGGGGGGGGGGSSSSSPPPPPPPPPPP` | 2 | 8 | 25 |
-| `binary` | `double_bh` | pass | `GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGP` | 1 | 680 | 609 |
-| `binary` | `evolve_both_stars` | pass | `GGGGGGGGPPPPPPPPPPPPPPPPPPPPPPPP` | 1 | 609 | 463 |
-| `binary` | `jdot_gr_check` | pass | `GGGGGGGGGGGGGGGPPPPPPPPPPPPPPPPP` | 1 | 50 | 87 |
-| `binary` | `jdot_ls_check` | pass | `GGGGGGGGPPPPPPPPPPPPPPPPPPPPPPPP` | 1 | 102 | 129 |
-| `binary` | `jdot_ml_check` | pass | `GGGGGGGGGGGPPPPPPPPPPPPPPPPPPPPP` | 1 | 638 | 709 |
-| `binary` | `star_plus_point_mass` | pass | `GGGGGGGGGGGGGGGGGGGGGGGGPPPPPPPP` | 1 | 418 | 408 |
-| `binary` | `star_plus_point_mass_explicit_mdot` | pass | `GGGGGGGGGGGGGGGGGGGGGGGGPPPPPPPP` | 1 | 190 | 188 |
-| `binary` | `wind_fed_bhhmxb` | pass | `GGGGGGGGGGGGGGGGGGGGGGGGPPPPPPPP` | 2 | 1,235 | 1,514 |
-| `star` | `1.3M_ms_high_Z` | pass | `GGGGGGGGGGGGGGGGGGPPPPPPPPPPPPPP` | 4 | 108 | 190 |
-| `star` | `1.4M_ms_op_mono` | declared gap (#286) | `NNNNNNNNNNNNNNNNNNNNNNNNNNNNNGGG` | 1 | 111 | 20 |
-| `star` | `1.5M_with_diffusion` | pass | `GGGGGGGGGGGGGGGGGPPPPPPPPPPPPPPP` | 5 | 358 | 894 |
-| `star` | `12M_pre_ms_to_core_collapse` | pass | `GGGGGGGGGGGGGGGGGGGGGGGGGGPPPPPP` | 3 | 3,279 | >= 3,000 |
-| `star` | `15M_dynamo` | pass | `GGGGGGGGGGGGGGGGGGGGGGGGGGPPPPPP` | 2 | 1,887 | 2,651 |
-| `star` | `16M_conv_premix` | pass | `GGGGGGGGGGGGGPPPPPPPPPPPPPPPPPPP` | 5 | 438 | 622 |
-| `star` | `16M_predictive_mix` | pass | `GGGGGGGGGGGGGPPPPPPPPPPPPPPPPPPP` | 5 | 188 | 195 |
-| `star` | `1M_pre_ms_to_wd` | pass | `GGGGGGGGGGGGGGGGGGGGGGGGPPPPPPPP` | 2 | 2,725 | 2,717 |
-| `star` | `1M_thermohaline` | pass | `GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGP` | 2 | 1,192 | 501 |
-| `star` | `20M_pre_ms_to_core_collapse` | pass | `GGGGGGGGGGGGGGGGGGGGGGGGGGPPPPPP` | 3 | 2,571 | 2,606 |
-| `star` | `20M_z2m2_high_rotation` | declared gap (#157) | `GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG` | 0 | 5,123 | >= 3,000 |
-| `star` | `5M_cepheid_blue_loop` | pass | `GGGGGGGGGGGGGGGGGGPPPPPPPPPPPPPP` | 5 | 490 | 545 |
-| `star` | `7M_prems_to_AGB` | pass | `GGGGGGGGGGGGGGGGGGGGGPPPPPPPPPPP` | 2 | 398 | 478 |
-| `star` | `accreted_material_j` | pass | `GGGGGGGGGGGGGGGGGGGPPPPPPPPPPPPP` | 1 | 168 | 213 |
-| `star` | `adjust_net` | pass | `GGGGGGGGGGGGGGGGPPPPPPPPPPPPPPPP` | 1 | 58 | 149 |
-| `star` | `c13_pocket` | pass | `GGGGGGGGGGGGGGGGGGGGGGGGGGPPPPPP` | 2 | 3,037 | >= 3,000 |
-| `star` | `carbon_kh` | pass | `GGGGGGGGGGGGGGGPPPPPPPPPPPPPPPPP` | 2 | 140 | 99 |
-| `star` | `cburn_inward` | pass | `GGGGGGGGGGGGGGGGGGGGGGGGPPPPPPPP` | 1 | 2,055 | >= 3,000 |
-| `star` | `ccsn_IIp` | declared gap (#161) | `GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG` | 0 | 1,741 | >= 3,000 |
-| `star` | `check_pulse_atm` | pass | `GGGGGGGGGGGGGGGGGGGGPPPPPPPPPPPP` | 1 | 36 | 60 |
-| `star` | `check_redo` | pass | `GGGGGGGGGGGGGPPPPPPPPPPPPPPPPPPP` | 5 | 154 | 209 |
-| `star` | `conductive_flame` | pass | `GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGP` | 2 | 232 | >= 0 |
-| `star` | `conserve_angular_momentum` | pass | `GGGGGGGGGGGGGGGGGGGGGGGGGGPPPPPP` | 2 | 266 | 302 |
-| `star` | `conv_core_cpm` | pass | `GGGGGGGGGGGGGPPPPPPPPPPPPPPPPPPP` | 4 | 44 | 68 |
-| `star` | `custom_colors` | pass | `GGGGGGGGGGGGGGGGGGPPPPPPPPPPPPPP` | 3 | 522 | 566 |
-| `star` | `custom_rates` | declared gap (#161) | `GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG` | 0 | 370 | >= 970 |
-| `star` | `diffusion_smoothness` | pass | `GGGGGGGGGGGGGPPPPPPPPPPPPPPPPPPP` | 5 | 22 | 34 |
-| `star` | `extended_convective_penetration` | pass | `GGGGGGGGGGGGGPPPPPPPPPPPPPPPPPPP` | 2 | 30 | 65 |
-| `star` | `gyre_in_mesa_bcep` | pass | `GGGGGGGGGGGGGSSSSSSSSPPPPPPPPPPP` | 2 | 78 | 169 |
-| `star` | `gyre_in_mesa_envelope` | pass | `GGGGGGGGGGGGGGGGGGGGSSPPPPPPPPPP` | 2 | 68 | 91 |
-| `star` | `gyre_in_mesa_ms` | pass | `GGGGGGGGGGGGGSSSSSSSSPPPPPPPPPPP` | 2 | 52 | 68 |
-| `star` | `gyre_in_mesa_rsg` | pass | `GGGGGGGGGGGGGSSSSSSSSPPPPPPPPPPP` | 2 | 28 | 86 |
-| `star` | `gyre_in_mesa_spb` | pass | `GGGGGGGGGGGGGSSSSSSSSPPPPPPPPPPP` | 2 | 104 | 349 |
-| `star` | `gyre_in_mesa_wd` | pass | `GGGGGGGGGGGGGSSSSSSSSSSSSPPPPPPP` | 2 | 58 | 154 |
-| `star` | `hb_2M` | pass | `GGGGGGGGGGGGGPPPPPPPPPPPPPPPPPPP` | 5 | 674 | 1,079 |
-| `star` | `high_mass` | pass | `GGGGGGGGGGGGGPPPPPPPPPPPPPPPPPPP` | 2 | 66 | 102 |
-| `star` | `high_rot_darkening` | pass | `GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGP` | 1 | 198 | 215 |
-| `star` | `high_z` | pass | `GGGGGGGGGGGGGGGGGGGGGPPPPPPPPPPP` | 3 | 324 | 322 |
-| `star` | `hot_cool_wind` | pass | `GGGGGGGGGGGGGGGGGGGGGPPPPPPPPPPP` | 4 | 496 | 634 |
-| `star` | `hse_riemann` | pass | `GGGGGGGGGGGGGPPPPPPPPPPPPPPPPPPP` | 2 | 396 | 561 |
-| `star` | `irradiated_planet` | pass | `GGGGGGGGGGGGGGGPPPPPPPPPPPPPPPPP` | 1 | 46 | 44 |
-| `star` | `low_z` | pass | `GGGGGGGGGGGGGPPPPPPPPPPPPPPPPPPP` | 3 | 88 | 73 |
-| `star` | `magnetic_braking` | pass | `GGGGGGGGGGGGGGGGPGGPPPPPPPPPPPPP` | 4 | 226 | 269 |
-| `star` | `make_brown_dwarf` | pass | `GGGGGGGGGGGGGGGGGPPPPPPPPPPPPPPP` | 1 | 206 | 117 |
-| `star` | `make_co_wd` | pass | `GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGP` | 1 | 5,158 | >= 3,000 |
-| `star` | `make_env` | pass | `GGGGGGGGGGGGGGGPPPPPPPPPPPPPPPPP` | 1 | 30 | 40 |
-| `star` | `make_he_wd` | pass | `GGGGGGGGGGGGGGGGGPPPPPPPPPPPPPPP` | 1 | 182 | 225 |
-| `star` | `make_metals` | pass | `GGGGGGGGGGGGGGPPPPPPPPPPPPPPPPPP` | 1 | 206 | 206 |
-| `star` | `make_o_ne_wd` | pass | `GGGGGGGGGGGGGGGGGGGGGPPPPPPPPPPP` | 1 | 786 | 1,270 |
-| `star` | `make_planets` | pass | `GGGGGGGGGGGGGGGGPPPGGGGGPPPPPPPP` | 3 | 156 | 107 |
-| `star` | `make_pre_ccsn_13bvn` | declared gap (#231) | `NNNNNNNNNNNNNNNNNNNNNNNNNNNNNGGG` | 1 | 3,030 | 2,177 |
-| `star` | `make_sdb` | pass | `GGGGGGGGGGGGGGGGGPPPPPPPPPPPPPPP` | 1 | 76 | 120 |
-| `star` | `make_zams` | pass | `GGGGGGGGGGGGGPPPPPPPPPPPPPPPPPPP` | 1 | 54 | 64 |
-| `star` | `make_zams_low_mass` | pass | `GGGGGGGGGGGGGPPPPPPPPPPPPPPPPPPP` | 1 | 64 | 86 |
-| `star` | `make_zams_ultra_high_mass` | pass | `GGGGGGGGGGGGPPPPPPPPPPPPPPPPPPPP` | 1 | 40 | 41 |
-| `star` | `ns_c` | pass | `GGGGGGGGGGGGGGGGGGGGGGGGPPPPPPPP` | 1 | 934 | 848 |
-| `star` | `ns_h` | pass | `GGGGGGGGGGGGGGGGGGGGGGGGPPPPPPPP` | 2 | 320 | 632 |
-| `star` | `ns_he` | pass | `GGGGGGGGGGGGGGGGGGGGGGPPPPPPPPPP` | 1 | 500 | 784 |
-| `star` | `other_physics_hooks` | pass | `GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGP` | 3 | 44 | >= 6 |
-| `star` | `pisn` | pass | `GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGP` | 1 | 1,318 | >= 3,000 |
-| `star` | `ppisn` | declared gap (#154) | `GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG` | 3 | 4,204 | >= 4 |
-| `star` | `R_CrB_star` | pass | `GGGGGGGGPPPPPPPPPPPPPPPPPPPPPPPP` | 2 | 180 | 184 |
-| `star` | `radiative_levitation` | declared gap (#286) | `NNNNNNNNNNNNNNNNNNNNNNNNNNNNNGGG` | 1 | 500 | >= 16 |
-| `star` | `relax_composition_j_entropy` | pass | `GGGGGGGGGGGGGGGGGGGGGGGPPPPPPPPP` | 1 | 234 | 313 |
-| `star` | `rsp_BEP` | pass | `GGGGGGGGGGGGGPPPPPPPPPPPPPPPPPPP` | 3 | 82 | 93 |
-| `star` | `rsp_BLAP` | pass | `PGGGGGGGGGGGGPPPPPPPPPPPPPPPPPPP` | 3 | 84 | 84 |
-| `star` | `rsp_Cepheid` | pass | `PGGGGGGGGGGGGPPPPPPPPPPPPPPPPPPP` | 3 | 86 | 176 |
-| `star` | `rsp_check_2nd_crossing` | declared gap (#162) | `NNNNNNNNNNNNNNNNNNNNNNNGGGGGGGGG` | 1 | 124 | 91 |
-| `star` | `rsp_Delta_Scuti` | pass | `GGGGGGGGGGGGGGGGGGGGGGGGGGPPPPPP` | 1 | 98 | 134 |
-| `star` | `rsp_gyre` | pass | `GGGGGGGGGGGGGGGGSSSSSSPPPPPPPPPP` | 2 | 72 | 99 |
-| `star` | `rsp_RR_Lyrae` | pass | `PGGGGGGGGGGGGPPPPPPPPPPPPPPPPPPP` | 3 | 86 | 139 |
-| `star` | `rsp_save_and_load_file` | pass | `PGGGGGGGGGGGGGGPPPPPPPPPPPPPPPPP` | 3 | 70 | 73 |
-| `star` | `rsp_Type_II_Cepheid` | pass | `GGGGGGGGGGGGGGGGGGGGGGGGGGPPPPPP` | 1 | 218 | 354 |
-| `star` | `semiconvection` | pass | `GGGGGGGGGGGGGPPPPPPPPPPPPPPPPPPP` | 4 | 234 | 778 |
-| `star` | `simplex_solar_calibration` | pass | `GGGGGGGGGGGGGGGGGGGGGPPPPPPPPPPP` | 1 | 806 | 1,577 |
-| `star` | `split_burn_big_net` | pass | `GGGGGGGGGGGGGGGGGGGGGGGGGGPPPPPP` | 2 | 340 | 331 |
-| `star` | `starspots` | pass | `GGGGGGGGGGGGGGGGGGGPPPPPPPPPPPPP` | 1 | 582 | 790 |
-| `star` | `T_tau_gradr` | pass | `GGGGGGGGGGGGGPPPPPPPPPPPPPPPPPPP` | 1 | 22 | 42 |
-| `star` | `timing` | pass | `GGGGGGGGGGGGGPPPPPPPPPPPPPPPPPPP` | 5 | 16 | 26 |
-| `star` | `twin_studies` | declared gap (#154) | `GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG` | 1 | 102 | >= 3,000 |
-| `star` | `tzo` | pass | `GGGGGGGGGGGGGGGGGGGGGGGGGGPPPPPP` | 1 | 714 | >= 3,000 |
-| `star` | `wd_acc_small_dm` | pass | `GGGGGGGGGGGGGPPPPPPPPPPPPPPPPPPP` | 3 | 52 | 84 |
-| `star` | `wd_aic` | declared gap (#161) | `GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG` | 1 | 654 | >= 2,125 |
-| `star` | `wd_c_core_ignition` | pass | `GGGGGGGGGGGGGGGGGGGGGGPPPPPPPPPP` | 4 | 524 | 601 |
-| `star` | `wd_cool_0.6M` | pass | `GGGGGGGGGGGGGGGGGGGGPPPPPPPPPPPP` | 6 | 258 | 1,010 |
-| `star` | `wd_diffusion` | pass | `GGGGGGGGGGGGGGGGGPPPPPPPPPPPPPPP` | 4 | 136 | 274 |
-| `star` | `wd_he_shell_ignition` | pass | `GGGGGGGGGGGGGGGGGGPGGGPPPPPPPPPP` | 6 | 710 | 1,395 |
-| `star` | `wd_nova_burst` | pass | `GGGGGGGGGGGGGGGGGGGGGGGGPPPPPPPP` | 4 | 664 | 1,355 |
-| `star` | `wd_stable_h_burn` | pass | `GGGGGGGGGGGGGGGGGGGGGGGGPPPPPPPP` | 4 | 978 | 2,133 |
-| `star` | `zams_to_cc_80` | pass | `GGGGGGGGGGGGGGGGGGGGGGGGGGPPPPPP` | 3 | 1,497 | 1,805 |
+| `astero` | `astero_adipls` | pass | `GGGGGGGGGGGGGGGSSSSSSPPPPPPPPPPPP` | 2 | 310 | 615 |
+| `astero` | `astero_gyre` | pass | `GGGGGGGGGGGGGSPPPPPPPPPPPPPPPPPPP` | 2 | 314 | 468 |
+| `astero` | `example_astero` | pass | `GGGGGGGGGGGGGGGGGGGGGGGGSSSPPPPPP` | 2 | 564 | 900 |
+| `astero` | `fast_from_file` | pass | `GGGGGGGGGGGGGGGGGGGGGSSSSSSSPSPPP` | 4 | 226 | 607 |
+| `astero` | `fast_newuoa` | pass | `GGGGGGGGGGGGGGGGGGGGGGGGPPPPPPPPP` | 1 | 679 | 710 |
+| `astero` | `fast_scan_grid` | pass | `GGGGGGGGGGGGGGGGGGGGGSSSSSSSPSPPP` | 4 | 298 | 441 |
+| `astero` | `fast_simplex` | pass | `GGGGGGGGGGGGGGGGGGGGGSSSSSSPPPPPP` | 2 | 522 | 498 |
+| `astero` | `surface_effects` | pass | `GGGGGGGGGGGGGGGGSSSSSPPPPPPPPPPPP` | 2 | 8 | 12 |
+| `binary` | `double_bh` | pass | `GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGPP` | 1 | 680 | 1,373 |
+| `binary` | `evolve_both_stars` | pass | `GGGGGGGGPPPPPPPPPPPPPPPPPPPPPPPPP` | 1 | 609 | 1,247 |
+| `binary` | `jdot_gr_check` | pass | `GGGGGGGGGGGGGGGPPPPPPPPPPPPPPPPPP` | 1 | 50 | 131 |
+| `binary` | `jdot_ls_check` | pass | `GGGGGGGGPPPPPPPPPPPPPPPPPPPPPPPPP` | 1 | 102 | 174 |
+| `binary` | `jdot_ml_check` | pass | `GGGGGGGGGGGPPPPPPPPPPPPPPPPPPPPPP` | 1 | 638 | 810 |
+| `binary` | `star_plus_point_mass` | pass | `GGGGGGGGGGGGGGGGGGGGGGGGPPPPPPPPP` | 1 | 418 | 814 |
+| `binary` | `star_plus_point_mass_explicit_mdot` | pass | `GGGGGGGGGGGGGGGGGGGGGGGGPPPPPPPPP` | 1 | 190 | 322 |
+| `binary` | `wind_fed_bhhmxb` | pass | `GGGGGGGGGGGGGGGGGGGGGGGGPPPPPPPPP` | 2 | 1,235 | 2,191 |
+| `star` | `1.3M_ms_high_Z` | pass | `GGGGGGGGGGGGGGGGGGPPPPPPPPPPPPPPP` | 4 | 108 | 184 |
+| `star` | `1.4M_ms_op_mono` | pass | `NNNNNNNNNNNNNNNNNNNNNNNNNNNNNGGGP` | 2 | 111 | 114 |
+| `star` | `1.5M_with_diffusion` | pass | `GGGGGGGGGGGGGGGGGPPPPPPPPPPPPPPPP` | 5 | 358 | 972 |
+| `star` | `12M_pre_ms_to_core_collapse` | pass | `GGGGGGGGGGGGGGGGGGGGGGGGGGPPPPPPP` | 3 | 3,279 | 3,315 |
+| `star` | `15M_dynamo` | pass | `GGGGGGGGGGGGGGGGGGGGGGGGGGPPPPPPP` | 2 | 1,887 | 2,689 |
+| `star` | `16M_conv_premix` | pass | `GGGGGGGGGGGGGPPPPPPPPPPPPPPPPPPPP` | 5 | 438 | 739 |
+| `star` | `16M_predictive_mix` | pass | `GGGGGGGGGGGGGPPPPPPPPPPPPPPPPPPPP` | 5 | 188 | 274 |
+| `star` | `1M_pre_ms_to_wd` | pass | `GGGGGGGGGGGGGGGGGGGGGGGGPPPPPPPPP` | 2 | 2,725 | 3,885 |
+| `star` | `1M_thermohaline` | pass | `GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGPP` | 2 | 1,192 | 1,559 |
+| `star` | `20M_pre_ms_to_core_collapse` | pass | `GGGGGGGGGGGGGGGGGGGGGGGGGGPPPPPPP` | 3 | 2,571 | 4,058 |
+| `star` | `20M_z2m2_high_rotation` | pass | `GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGP` | 1 | 5,123 | 7,944 |
+| `star` | `5M_cepheid_blue_loop` | pass | `GGGGGGGGGGGGGGGGGGPPPPPPPPPPPPPPP` | 5 | 490 | 986 |
+| `star` | `7M_prems_to_AGB` | pass | `GGGGGGGGGGGGGGGGGGGGGPPPPPPPPPPPP` | 2 | 398 | 712 |
+| `star` | `accreted_material_j` | pass | `GGGGGGGGGGGGGGGGGGGPPPPPPPPPPPPPP` | 1 | 168 | 409 |
+| `star` | `adjust_net` | pass | `GGGGGGGGGGGGGGGGPPPPPPPPPPPPPPPPP` | 1 | 58 | 228 |
+| `star` | `c13_pocket` | pass | `GGGGGGGGGGGGGGGGGGGGGGGGGGPPPPPPP` | 2 | 3,037 | 2,809 |
+| `star` | `carbon_kh` | pass | `GGGGGGGGGGGGGGGPPPPPPPPPPPPPPPPPP` | 2 | 140 | 314 |
+| `star` | `cburn_inward` | pass | `GGGGGGGGGGGGGGGGGGGGGGGGPPPPPPPPP` | 1 | 2,055 | 2,716 |
+| `star` | `ccsn_IIp` | pass | `GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGP` | 1 | 1,741 | 3,848 |
+| `star` | `check_pulse_atm` | pass | `GGGGGGGGGGGGGGGGGGGGPPPPPPPPPPPPP` | 1 | 36 | 57 |
+| `star` | `check_redo` | pass | `GGGGGGGGGGGGGPPPPPPPPPPPPPPPPPPPP` | 5 | 154 | 131 |
+| `star` | `conductive_flame` | pass | `GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGPP` | 2 | 232 | 340 |
+| `star` | `conserve_angular_momentum` | pass | `GGGGGGGGGGGGGGGGGGGGGGGGGGPPPPPPP` | 2 | 266 | 339 |
+| `star` | `conv_core_cpm` | pass | `GGGGGGGGGGGGGPPPPPPPPPPPPPPPPPPPP` | 4 | 44 | 134 |
+| `star` | `custom_colors` | pass | `GGGGGGGGGGGGGGGGGGPPPPPPPPPPPPPPP` | 3 | 522 | 1,452 |
+| `star` | `custom_rates` | pass | `GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGP` | 1 | 370 | 413 |
+| `star` | `diffusion_smoothness` | pass | `GGGGGGGGGGGGGPPPPPPPPPPPPPPPPPPPP` | 5 | 22 | 29 |
+| `star` | `extended_convective_penetration` | pass | `GGGGGGGGGGGGGPPPPPPPPPPPPPPPPPPPP` | 2 | 30 | 48 |
+| `star` | `gyre_in_mesa_bcep` | pass | `GGGGGGGGGGGGGSSSSSSSSPPPPPPPPPPPP` | 2 | 78 | 150 |
+| `star` | `gyre_in_mesa_envelope` | pass | `GGGGGGGGGGGGGGGGGGGGSSPPPPPPPPPPP` | 2 | 68 | 187 |
+| `star` | `gyre_in_mesa_ms` | pass | `GGGGGGGGGGGGGSSSSSSSSPPPPPPPPPPPP` | 2 | 52 | 86 |
+| `star` | `gyre_in_mesa_rsg` | pass | `GGGGGGGGGGGGGSSSSSSSSPPPPPPPPPPPP` | 2 | 28 | 86 |
+| `star` | `gyre_in_mesa_spb` | pass | `GGGGGGGGGGGGGSSSSSSSSPPPPPPPPPPPP` | 2 | 104 | 295 |
+| `star` | `gyre_in_mesa_wd` | pass | `GGGGGGGGGGGGGSSSSSSSSSSSSPPPPPPPP` | 2 | 58 | 91 |
+| `star` | `hb_2M` | pass | `GGGGGGGGGGGGGPPPPPPPPPPPPPPPPPPPP` | 5 | 674 | 942 |
+| `star` | `high_mass` | pass | `GGGGGGGGGGGGGPPPPPPPPPPPPPPPPPPPP` | 2 | 66 | 108 |
+| `star` | `high_rot_darkening` | pass | `GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGPP` | 1 | 198 | 409 |
+| `star` | `high_z` | pass | `GGGGGGGGGGGGGGGGGGGGGPPPPPPPPPPPP` | 3 | 324 | 555 |
+| `star` | `hot_cool_wind` | pass | `GGGGGGGGGGGGGGGGGGGGGPPPPPPPPPPPP` | 4 | 496 | 995 |
+| `star` | `hse_riemann` | pass | `GGGGGGGGGGGGGPPPPPPPPPPPPPPPPPPPP` | 2 | 396 | 626 |
+| `star` | `irradiated_planet` | pass | `GGGGGGGGGGGGGGGPPPPPPPPPPPPPPPPPP` | 1 | 46 | 50 |
+| `star` | `low_z` | pass | `GGGGGGGGGGGGGPPPPPPPPPPPPPPPPPPPP` | 3 | 88 | 74 |
+| `star` | `magnetic_braking` | pass | `GGGGGGGGGGGGGGGGPGGPPPPPPPPPPPPPP` | 4 | 226 | 416 |
+| `star` | `make_brown_dwarf` | pass | `GGGGGGGGGGGGGGGGGPPPPPPPPPPPPPPPP` | 1 | 206 | 214 |
+| `star` | `make_co_wd` | pass | `GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGPP` | 1 | 5,158 | 4,484 |
+| `star` | `make_env` | pass | `GGGGGGGGGGGGGGGPPPPPPPPPPPPPPPPPP` | 1 | 30 | 61 |
+| `star` | `make_he_wd` | pass | `GGGGGGGGGGGGGGGGGPPPPPPPPPPPPPPPP` | 1 | 182 | 349 |
+| `star` | `make_metals` | pass | `GGGGGGGGGGGGGGPPPPPPPPPPPPPPPPPPP` | 1 | 206 | 255 |
+| `star` | `make_o_ne_wd` | pass | `GGGGGGGGGGGGGGGGGGGGGPPPPPPPPPPPP` | 1 | 786 | 1,470 |
+| `star` | `make_planets` | pass | `GGGGGGGGGGGGGGGGPPPGGGGGPPPPPPPPP` | 3 | 156 | 107 |
+| `star` | `make_pre_ccsn_13bvn` | pass | `NNNNNNNNNNNNNNNNNNNNNNNNNNNNNGGGP` | 2 | 3,030 | 1,983 |
+| `star` | `make_sdb` | pass | `GGGGGGGGGGGGGGGGGPPPPPPPPPPPPPPPP` | 1 | 76 | 152 |
+| `star` | `make_zams` | pass | `GGGGGGGGGGGGGPPPPPPPPPPPPPPPPPPPP` | 1 | 54 | 51 |
+| `star` | `make_zams_low_mass` | pass | `GGGGGGGGGGGGGPPPPPPPPPPPPPPPPPPPP` | 1 | 64 | 133 |
+| `star` | `make_zams_ultra_high_mass` | pass | `GGGGGGGGGGGGPPPPPPPPPPPPPPPPPPPPP` | 1 | 40 | 60 |
+| `star` | `ns_c` | pass | `GGGGGGGGGGGGGGGGGGGGGGGGPPPPPPPPP` | 1 | 934 | 962 |
+| `star` | `ns_h` | pass | `GGGGGGGGGGGGGGGGGGGGGGGGPPPPPPPPP` | 2 | 320 | 432 |
+| `star` | `ns_he` | pass | `GGGGGGGGGGGGGGGGGGGGGGPPPPPPPPPPP` | 1 | 500 | 657 |
+| `star` | `other_physics_hooks` | pass | `GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGPP` | 3 | 44 | 118 |
+| `star` | `pisn` | pass | `GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGPP` | 1 | 1,318 | 1,198 |
+| `star` | `ppisn` | pass | `GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGP` | 4 | 4,204 | 5,098 |
+| `star` | `R_CrB_star` | pass | `GGGGGGGGPPPPPPPPPPPPPPPPPPPPPPPPP` | 2 | 180 | 209 |
+| `star` | `radiative_levitation` | pass | `NNNNNNNNNNNNNNNNNNNNNNNNNNNNNGGGP` | 2 | 500 | 837 |
+| `star` | `relax_composition_j_entropy` | pass | `GGGGGGGGGGGGGGGGGGGGGGGPPPPPPPPPP` | 1 | 234 | 573 |
+| `star` | `rsp_BEP` | pass | `GGGGGGGGGGGGGPPPPPPPPPPPPPPPPPPPP` | 3 | 82 | 174 |
+| `star` | `rsp_BLAP` | pass | `PGGGGGGGGGGGGPPPPPPPPPPPPPPPPPPPP` | 3 | 84 | 240 |
+| `star` | `rsp_Cepheid` | pass | `PGGGGGGGGGGGGPPPPPPPPPPPPPPPPPPPP` | 3 | 86 | 271 |
+| `star` | `rsp_check_2nd_crossing` | declared gap (#162) | `NNNNNNNNNNNNNNNNNNNNNNNGGGGGGGGGG` | 1 | 124 | 126 |
+| `star` | `rsp_Delta_Scuti` | pass | `GGGGGGGGGGGGGGGGGGGGGGGGGGPPPPPPP` | 1 | 98 | 272 |
+| `star` | `rsp_gyre` | pass | `GGGGGGGGGGGGGGGGSSSSSSPPPPPPPPPPP` | 2 | 72 | 294 |
+| `star` | `rsp_RR_Lyrae` | pass | `PGGGGGGGGGGGGPPPPPPPPPPPPPPPPPPPP` | 3 | 86 | 121 |
+| `star` | `rsp_save_and_load_file` | pass | `PGGGGGGGGGGGGGGPPPPPPPPPPPPPPPPPP` | 3 | 70 | 122 |
+| `star` | `rsp_Type_II_Cepheid` | pass | `GGGGGGGGGGGGGGGGGGGGGGGGGGPPPPPPP` | 1 | 218 | 563 |
+| `star` | `semiconvection` | pass | `GGGGGGGGGGGGGPPPPPPPPPPPPPPPPPPPP` | 4 | 234 | 514 |
+| `star` | `simplex_solar_calibration` | pass | `GGGGGGGGGGGGGGGGGGGGGPPPPPPPPPPPP` | 1 | 806 | 1,248 |
+| `star` | `split_burn_big_net` | pass | `GGGGGGGGGGGGGGGGGGGGGGGGGGPPPPPPP` | 2 | 340 | 787 |
+| `star` | `starspots` | pass | `GGGGGGGGGGGGGGGGGGGPPPPPPPPPPPPPP` | 1 | 582 | 1,095 |
+| `star` | `T_tau_gradr` | pass | `GGGGGGGGGGGGGPPPPPPPPPPPPPPPPPPPP` | 1 | 22 | 34 |
+| `star` | `timing` | pass | `GGGGGGGGGGGGGPPPPPPPPPPPPPPPPPPPP` | 5 | 16 | 22 |
+| `star` | `twin_studies` | pass | `GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGP` | 2 | 102 | 449 |
+| `star` | `tzo` | pass | `GGGGGGGGGGGGGGGGGGGGGGGGGGPPPPPPP` | 1 | 714 | 1,097 |
+| `star` | `wd_acc_small_dm` | pass | `GGGGGGGGGGGGGPPPPPPPPPPPPPPPPPPPP` | 3 | 52 | 147 |
+| `star` | `wd_aic` | pass | `GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGP` | 2 | 654 | 1,288 |
+| `star` | `wd_c_core_ignition` | pass | `GGGGGGGGGGGGGGGGGGGGGGPPPPPPPPPPP` | 4 | 524 | 787 |
+| `star` | `wd_cool_0.6M` | pass | `GGGGGGGGGGGGGGGGGGGGPPPPPPPPPPPPP` | 6 | 258 | 777 |
+| `star` | `wd_diffusion` | pass | `GGGGGGGGGGGGGGGGGPPPPPPPPPPPPPPPP` | 4 | 136 | 262 |
+| `star` | `wd_he_shell_ignition` | pass | `GGGGGGGGGGGGGGGGGGPGGGPPPPPPPPPPP` | 6 | 710 | 2,218 |
+| `star` | `wd_nova_burst` | pass | `GGGGGGGGGGGGGGGGGGGGGGGGPPPPPPPPP` | 4 | 664 | 970 |
+| `star` | `wd_stable_h_burn` | pass | `GGGGGGGGGGGGGGGGGGGGGGGGPPPPPPPPP` | 4 | 978 | 1,686 |
+| `star` | `zams_to_cc_80` | pass | `GGGGGGGGGGGGGGGGGGGGGGGGGGPPPPPPP` | 3 | 1,497 | 2,323 |

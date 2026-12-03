@@ -3348,7 +3348,13 @@ fn eval_photosphere_xz(
             y += cell.get(j).copied().unwrap_or(0.0);
         }
     }
-    let z = (1.0 - x - y).max(0.0);
+    // Reproduces `get_XYZ` (`star/private/star_utils.f90:2029-2043`), which
+    // populates `s% X(k)` and `s% Z(k)` read at `star/private/history.f90:285`:
+    // `X` and `Y` clamp to `[0, 1]` before `Z = min(1, max(0, 1 - (X + Y)))`
+    // (`#1036`).
+    let x = x.clamp(0.0, 1.0);
+    let y = y.clamp(0.0, 1.0);
+    let z = (1.0 - (x + y)).clamp(0.0, 1.0);
     (x, z)
 }
 
@@ -3376,6 +3382,8 @@ fn eval_colors_for_model(
             1.0
         }
     };
+    // `star/private/history.f90:292` (compiled with `crmath` `log10`,
+    // `__crmath_MOD_log10_r_dp_` in `libstar.a(history.o)`).
     let log_g = flexmesa_math::log10(g_surf.max(1.0e-99));
     let (phot_x, phot_z) = eval_photosphere_xz(model, ctx);
     c_ctx

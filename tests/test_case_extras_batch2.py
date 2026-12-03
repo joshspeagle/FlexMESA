@@ -782,6 +782,7 @@ def test_post_evolve_wind_cpm_and_wd_diffusion(
     co_mod = _rust.RustStarModel.from_mod_str(
         (wd_dir / "co_wd_settled.mod").read_text(encoding="utf-8")
     )
+    co_mod.set_phot_info()
     co_snap = _rust.star_extras_snapshot(
         co_mod, str(tmp_path), include_history=False
     )

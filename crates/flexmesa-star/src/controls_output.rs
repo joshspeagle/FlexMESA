@@ -69,6 +69,12 @@ pub struct OutputControls {
     pub astero_teff_sun: f64,
     /// Use scaled-solar relation for `delta_nu` instead of acoustic-radius integral (`get_delta_nu_from_scaled_solar`, `false` default, `controls.defaults:7844`).
     pub get_delta_nu_from_scaled_solar: bool,
+    /// Compute asymptotic g-mode period spacing using the traditional Brunt integral rather than Bildsten (2012) (`delta_Pg_traditional`, `true` default, `controls.defaults:7898`).
+    #[serde(default = "default_true")]
+    pub delta_pg_traditional: bool,
+    /// Override mode frequency ($\mu\mathrm{Hz}$) used for Bildsten (2012) `delta_Pg` when positive (`delta_Pg_mode_freq`, `0.0` default, `controls.defaults:7899`).
+    #[serde(default)]
+    pub delta_pg_mode_freq: f64,
     /// Maximum mass coordinate $q$ included when reporting `max_conv_vel_div_csound` (`max_conv_vel_div_csound_maxq`, `-1.0` default = skip all zones, `controls.defaults:3489`).
     pub max_conv_vel_div_csound_maxq: f64,
     /// Report peak `-v` inside `fe_core_mass` rather than global `-velocity(k_min)` (`report_max_infall_inside_fe_core`, `true` default, `controls.defaults:1794`).
@@ -145,6 +151,8 @@ impl Default for OutputControls {
             delta_nu_sun: 134.91,
             astero_teff_sun: 5772.0,
             get_delta_nu_from_scaled_solar: false,
+            delta_pg_traditional: true,
+            delta_pg_mode_freq: 0.0,
             max_conv_vel_div_csound_maxq: -1.0,
             report_max_infall_inside_fe_core: true,
             gamma1_limit_max_q: 0.95,

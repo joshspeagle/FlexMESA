@@ -21,7 +21,7 @@
         "verified_total": 5640,
         "pct_ported": 35.6,
         "pct_verified": 4.7,
-        "rust_lines": 128986,
+        "rust_lines": 130002,
         "python_jax_lines": 4009
       },
       {
@@ -55,7 +55,7 @@
         "verified_total": 0,
         "pct_ported": 18.7,
         "pct_verified": 0.0,
-        "rust_lines": 15820,
+        "rust_lines": 16009,
         "python_jax_lines": 1244
       },
       {
@@ -455,8 +455,8 @@
       "upstream_panel_modules": 46
     },
     "infrastructure_lines": {
-      "rust_bridge_testing_bench": 24777,
-      "python_testing_bench": 36746
+      "rust_bridge_testing_bench": 24790,
+      "python_testing_bench": 36794
     }
   },
   "numerics": {
@@ -647,12 +647,12 @@
     {
       "namelist": "star &controls",
       "upstream_scalars": 1444,
-      "matched_in_flexmesa": 1204,
-      "defaults_agree": 1204,
+      "matched_in_flexmesa": 1206,
+      "defaults_agree": 1206,
       "value_mismatch": 0,
       "disabled_limit_none": 0,
       "skipped_unparseable_rust": 17,
-      "unimplemented": 223
+      "unimplemented": 221
     },
     {
       "namelist": "star &star_job",
@@ -1318,14 +1318,14 @@
     "unlinked_locations": []
   },
   "test_taxonomy": {
-    "total_files": 391,
-    "total_tests": 2501,
+    "total_files": 392,
+    "total_tests": 2507,
     "by_kind": {
       "oracle": {
         "files": 146
       },
       "invariant": {
-        "files": 243
+        "files": 244
       },
       "regression": {
         "files": 2
@@ -1337,8 +1337,8 @@
         "tests": 1358
       },
       "python": {
-        "files": 124,
-        "tests": 1143
+        "files": 125,
+        "tests": 1149
       }
     },
     "mislabeled_count": 2,
@@ -1435,7 +1435,7 @@
         "invariant_files": 103,
         "regression_files": 1,
         "total_files": 147,
-        "total_tests": 891,
+        "total_tests": 892,
         "mislabeled_files": 2,
         "mapped_routines": 1197,
         "listed_oracle_routines": 20,
@@ -1720,10 +1720,10 @@
       {
         "module": "tooling",
         "oracle_files": 2,
-        "invariant_files": 59,
+        "invariant_files": 60,
         "regression_files": 1,
-        "total_files": 62,
-        "total_tests": 683,
+        "total_files": 63,
+        "total_tests": 688,
         "mislabeled_files": 0,
         "mapped_routines": 0,
         "listed_oracle_routines": 0,
@@ -2138,11 +2138,6 @@
     ],
     "open_pull_requests": [
       {
-        "number": 976,
-        "title": "testing: add RSP HYD step-dump emission and comparator (#963)",
-        "draft": false
-      },
-      {
         "number": 978,
         "title": "testing, ci: add cluster known-gaps gate and v4 parity regression checks (#962, #969)",
         "draft": false
@@ -2155,22 +2150,12 @@
       {
         "number": 980,
         "title": "star: reset mixing_type and adjust_mlt_gradT_fraction in update_vars (#971)",
-        "draft": true
+        "draft": false
       },
       {
         "number": 981,
         "title": "star: preserve controls initial_mass/initial_y and set xmstar=mstar fallback on .mod load (#966)",
         "draft": true
-      },
-      {
-        "number": 1027,
-        "title": "star: cache PhotosphereInfo at set_phot_info sites for s% photosphere_r parity (#973)",
-        "draft": false
-      },
-      {
-        "number": 1029,
-        "title": "star: add delta_Pg_traditional and delta_Pg_mode_freq controls and match upstream delta_Pg (#881)",
-        "draft": false
       },
       {
         "number": 1030,
@@ -2188,11 +2173,6 @@
         "draft": true
       },
       {
-        "number": 1034,
-        "title": "star: cap set_cz_bdy_mass at max_num_mixing_regions = 100 (#975)",
-        "draft": false
-      },
-      {
         "number": 1035,
         "title": "star: latch history and profile flags across Redo/Retry tries (#1007, #1008)",
         "draft": true
@@ -2200,7 +2180,17 @@
       {
         "number": 1039,
         "title": "binary, star, py: propagate per-star doing_first_model_of_run and drop counter heuristics (#974, #1013)",
+        "draft": false
+      },
+      {
+        "number": 1045,
+        "title": "star, py: append to existing history.data when not doing_first_model_of_run (#1011)",
         "draft": true
+      },
+      {
+        "number": 1046,
+        "title": "colors, star: match upstream Interp_rad and history bolometric color eval ordering (#1036)",
+        "draft": false
       }
     ],
     "deferred_169": [
@@ -5891,6 +5881,19 @@
     {
       "date_utc": "2026-12-03",
       "commit": "0a96a525",
+      "event": "main merge",
+      "engine_ported_pct": "31.1",
+      "all_verified_pct": "1.1",
+      "cases_passing": "96",
+      "rust_cov_pct": "82.8",
+      "python_cov_pct": "88.3",
+      "closed_140": "36",
+      "total_140": "69",
+      "deferred_169": "140"
+    },
+    {
+      "date_utc": "2026-12-03",
+      "commit": "b9c51eb8",
       "event": "main merge",
       "engine_ported_pct": "31.1",
       "all_verified_pct": "1.1",

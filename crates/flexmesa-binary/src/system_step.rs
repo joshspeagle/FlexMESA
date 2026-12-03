@@ -407,10 +407,10 @@ impl BinarySystem {
                         }
                     }
                     self.donor.aux.need_to_setvars = true;
-                    sync_vars_for_new_step_star(&mut self.donor)?;
+                    sync_vars_for_new_step_star(&mut self.donor, false)?;
                     if let BinaryCompanion::Star(ref mut s2) = self.companion {
                         s2.aux.need_to_setvars = true;
-                        sync_vars_for_new_step_star(s2)?;
+                        sync_vars_for_new_step_star(s2, false)?;
                     }
                 }
                 self.apply_retry_holds(&retry_holds);
@@ -519,9 +519,9 @@ impl BinarySystem {
                 // post-remesh before capturing `post_mesh_snap`, so
                 // `prepare_coupled_mdots`, `try_idx >= 2`, and retries match
                 // upstream's post-`set_vars` state (`#140`, `#160`).
-                sync_vars_for_new_step_star(&mut self.donor)?;
+                sync_vars_for_new_step_star(&mut self.donor, true)?;
                 if let BinaryCompanion::Star(ref mut s2) = self.companion {
-                    sync_vars_for_new_step_star(s2)?;
+                    sync_vars_for_new_step_star(s2, true)?;
                 }
                 post_mesh_snap = Some(self.capture_snapshot());
             }

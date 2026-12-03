@@ -955,6 +955,7 @@ impl InlistBundle {
                 write_profiles_flag,
                 profile_header_include_sys_details,
                 get_delta_nu_from_scaled_solar,
+                delta_pg_traditional,
                 report_max_infall_inside_fe_core,
             ]
         );
@@ -973,6 +974,7 @@ impl InlistBundle {
                 nu_max_sun,
                 delta_nu_sun,
                 astero_teff_sun,
+                delta_pg_mode_freq,
                 max_conv_vel_div_csound_maxq,
                 gamma1_limit_max_q,
                 gamma1_limit_max_v_div_vesc,

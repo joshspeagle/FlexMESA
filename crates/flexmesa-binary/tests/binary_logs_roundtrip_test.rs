@@ -521,6 +521,8 @@ fn test_post_relax_component_logs_skip_model_1_while_companion_and_binary_keep_c
     s2.dt_next = 1.0e2 * SECYER;
     set_hydro_vars(&mut s1, false, false).expect("set_hydro_vars s1");
     set_hydro_vars(&mut s2, false, false).expect("set_hydro_vars s2");
+    flexmesa_star::report_utils::set_phot_info(&mut s1);
+    flexmesa_star::report_utils::set_phot_info(&mut s2);
 
     let bctrl = BinaryInlistControls {
         evolve_both_stars: true,
@@ -628,6 +630,8 @@ fn test_eval_star_stopping_limits_uses_per_star_doing_first_model_of_run() {
         s2.dt_next = 1.0e2 * SECYER;
         set_hydro_vars(&mut s1, false, false).expect("set_hydro_vars s1");
         set_hydro_vars(&mut s2, false, false).expect("set_hydro_vars s2");
+        flexmesa_star::report_utils::set_phot_info(&mut s1);
+        flexmesa_star::report_utils::set_phot_info(&mut s2);
         let bctrl = BinaryInlistControls {
             evolve_both_stars: true,
             m1_msun: 1.0,
@@ -683,6 +687,7 @@ fn test_binary_doing_first_model_of_run_governs_step1_and_checkpoints_independen
         apply_uniform_rotation(&mut donor, 2.0e-5);
         donor.dt_next = 1.0e2 * SECYER;
         set_hydro_vars(&mut donor, false, false).expect("set_hydro_vars");
+        flexmesa_star::report_utils::set_phot_info(&mut donor);
         let bctrl = BinaryInlistControls {
             m1_msun: 1.5,
             m2_msun: 1.4,

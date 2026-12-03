@@ -172,6 +172,16 @@ pub struct StepHistoryScalars {
     /// `evolve.f90:2055, 2077`, `write_model.f90:229`).
     #[serde(default = "default_neg_one")]
     pub dt_next_unclipped: f64,
+    /// Whether an in-step relax or `do_relax_to_star_cut` (such as from
+    /// `extras_finish_step`) cleared `doing_first_model_of_run` before
+    /// `star_finish_step` (`star/private/remove_shells.f90:1384`, `evolve.f90:2366`).
+    #[serde(skip)]
+    pub finish_step_relax_cleared_first_model: bool,
+    /// Whether a multi-step internal relax (`star/private/relax.f90:4068`,
+    /// at least two steps) overwrote `need_to_update_history_now` with
+    /// `doing_first_model_of_run = .false.` (`evolve.f90:1941-1942`).
+    #[serde(skip)]
+    pub finish_step_relax_cleared_initial_cadence: bool,
 }
 
 const fn default_neg_one() -> f64 {
@@ -250,6 +260,8 @@ impl Default for StepHistoryScalars {
             cumulative_extra_heating: 0.0,
             termination_code: None,
             dt_next_unclipped: -1.0,
+            finish_step_relax_cleared_first_model: false,
+            finish_step_relax_cleared_initial_cadence: false,
         }
     }
 }

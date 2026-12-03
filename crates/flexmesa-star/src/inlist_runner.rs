@@ -879,8 +879,14 @@ fn record_logs_step_with_extras(
     extras: &dyn StarExtras,
     is_first_step: bool,
     is_terminating: bool,
+    force_history: bool,
 ) -> Result<(), StarError> {
-    let hist_due = lw.is_history_due(model, is_first_step, is_terminating);
+    let hist_due = lw.is_history_due_with_force(
+        model,
+        is_first_step,
+        is_terminating,
+        force_history,
+    );
     let prof_due = lw.is_profile_due(model, is_first_step, is_terminating);
     if !hist_due && !prof_due {
         return Ok(());
@@ -888,11 +894,12 @@ fn record_logs_step_with_extras(
     if hist_due {
         lw.sync_history_target(model);
     }
-    let hist_hdr = if hist_due && lw.needs_history_header() {
-        extras.extra_history_header_items(model)?
-    } else {
-        Vec::new()
-    };
+    let hist_hdr =
+        if hist_due && lw.needs_history_header_for(model, is_first_step) {
+            extras.extra_history_header_items(model)?
+        } else {
+            Vec::new()
+        };
     let hist_cols = if hist_due {
         extras.extra_history_columns(model)
     } else {
@@ -908,10 +915,11 @@ fn record_logs_step_with_extras(
     } else {
         Vec::new()
     };
-    lw.record_step_with_extras(
+    lw.record_step_with_extras_inner(
         model,
         is_first_step,
         is_terminating,
+        force_history,
         StarStepLogExtras {
             history_header_items: &hist_hdr,
             history_columns: &hist_cols,
@@ -1073,6 +1081,7 @@ impl<'a> StageStepper<'a> {
                     extras,
                     was_first_model,
                     true,
+                    was_first_model,
                 )?;
             }
             stepper.done = true;
@@ -1212,6 +1221,11 @@ impl<'a> StageStepper<'a> {
         }
 
         let in_step_termination = model.aux.step_hist.termination_code.clone();
+        model.aux.step_hist.finish_step_relax_cleared_first_model = false;
+        model
+            .aux
+            .step_hist
+            .finish_step_relax_cleared_initial_cadence = false;
         let finish_dir = extras.extras_finish_step(model);
         model.mstar_start = model.mstar;
         // History and profiles are written from the variables the step
@@ -1275,12 +1289,26 @@ impl<'a> StageStepper<'a> {
             )?;
         }
         if let Some(lw) = logs_writer {
+            // `extras_finish_step` runs before `star_finish_step` in upstream
+            // MESA (`star/job/run_star_support.f90:733-744`). When an in-hook
+            // relax or `do_relax_to_star_cut` runs there, it clears
+            // `doing_first_model_of_run` (`remove_shells.f90:1384`) and, after
+            // 2+ relax steps, clears `need_to_update_history_now`
+            // (`evolve.f90:1941-1942`) before `write_history_info`.
+            let logs_is_first_step = was_first_model
+                && !model.aux.step_hist.finish_step_relax_cleared_first_model;
+            let force_history_row = was_first_model
+                && !model
+                    .aux
+                    .step_hist
+                    .finish_step_relax_cleared_initial_cadence;
             record_logs_step_with_extras(
                 lw,
                 model,
                 extras,
-                was_first_model,
+                logs_is_first_step,
                 is_terminating,
+                force_history_row,
             )?;
         }
         if !model.controls.rsp_flag {

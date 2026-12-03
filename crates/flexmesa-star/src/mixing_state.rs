@@ -11,6 +11,11 @@ use flexmesa_turb::DrivingSpecies;
 use crate::model::StarModel;
 use crate::star_ad::{StarAdExt, StarAdOrder1};
 
+/// Maximum number of mixing/convective regions tracked in `cz_bot_mass` /
+/// `cz_top_mass` and `get_mixing_regions`
+/// (`max_num_mixing_regions = 100` in `star_data/public/star_data_def.inc:359`).
+pub(crate) const MAX_NUM_MIXING_REGIONS: usize = 100;
+
 const fn default_have_new_generation() -> bool {
     true
 }

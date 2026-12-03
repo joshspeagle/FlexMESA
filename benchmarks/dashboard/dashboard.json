@@ -21,7 +21,7 @@
         "verified_total": 5640,
         "pct_ported": 35.6,
         "pct_verified": 4.7,
-        "rust_lines": 130002,
+        "rust_lines": 131416,
         "python_jax_lines": 4009
       },
       {
@@ -55,7 +55,7 @@
         "verified_total": 0,
         "pct_ported": 18.7,
         "pct_verified": 0.0,
-        "rust_lines": 16009,
+        "rust_lines": 16113,
         "python_jax_lines": 1244
       },
       {
@@ -455,7 +455,7 @@
       "upstream_panel_modules": 46
     },
     "infrastructure_lines": {
-      "rust_bridge_testing_bench": 24790,
+      "rust_bridge_testing_bench": 24846,
       "python_testing_bench": 36794
     }
   },
@@ -1319,7 +1319,7 @@
   },
   "test_taxonomy": {
     "total_files": 392,
-    "total_tests": 2507,
+    "total_tests": 2519,
     "by_kind": {
       "oracle": {
         "files": 146
@@ -1334,11 +1334,11 @@
     "by_language": {
       "rust": {
         "files": 267,
-        "tests": 1358
+        "tests": 1369
       },
       "python": {
         "files": 125,
-        "tests": 1149
+        "tests": 1150
       }
     },
     "mislabeled_count": 2,
@@ -1435,7 +1435,7 @@
         "invariant_files": 103,
         "regression_files": 1,
         "total_files": 147,
-        "total_tests": 892,
+        "total_tests": 901,
         "mislabeled_files": 2,
         "mapped_routines": 1197,
         "listed_oracle_routines": 20,
@@ -1447,7 +1447,7 @@
         "invariant_files": 17,
         "regression_files": 0,
         "total_files": 22,
-        "total_tests": 110,
+        "total_tests": 113,
         "mislabeled_files": 0,
         "mapped_routines": 116,
         "listed_oracle_routines": 0,
@@ -2148,28 +2148,8 @@
         "draft": false
       },
       {
-        "number": 980,
-        "title": "star: reset mixing_type and adjust_mlt_gradT_fraction in update_vars (#971)",
-        "draft": false
-      },
-      {
         "number": 981,
         "title": "star: preserve controls initial_mass/initial_y and set xmstar=mstar fallback on .mod load (#966)",
-        "draft": true
-      },
-      {
-        "number": 1030,
-        "title": "star: add set_scale_height and match upstream conv_time_scale ordering (#1002, #1003, #1004)",
-        "draft": true
-      },
-      {
-        "number": 1031,
-        "title": "star: match upstream mul-div order in center_omega_div_omega_crit (#881)",
-        "draft": true
-      },
-      {
-        "number": 1033,
-        "title": "star: share StarAdOrder1 drag energy/accel helpers with diagnostic getters (#1001)",
         "draft": true
       },
       {
@@ -2178,19 +2158,9 @@
         "draft": true
       },
       {
-        "number": 1039,
-        "title": "binary, star, py: propagate per-star doing_first_model_of_run and drop counter heuristics (#974, #1013)",
-        "draft": false
-      },
-      {
         "number": 1045,
         "title": "star, py: append to existing history.data when not doing_first_model_of_run (#1011)",
         "draft": true
-      },
-      {
-        "number": 1046,
-        "title": "colors, star: match upstream Interp_rad and history bolometric color eval ordering (#1036)",
-        "draft": false
       }
     ],
     "deferred_169": [
@@ -5894,6 +5864,45 @@
     {
       "date_utc": "2026-12-03",
       "commit": "b9c51eb8",
+      "event": "main merge",
+      "engine_ported_pct": "31.1",
+      "all_verified_pct": "1.1",
+      "cases_passing": "96",
+      "rust_cov_pct": "82.8",
+      "python_cov_pct": "88.3",
+      "closed_140": "36",
+      "total_140": "69",
+      "deferred_169": "140"
+    },
+    {
+      "date_utc": "2026-12-03",
+      "commit": "14ec84b5",
+      "event": "main merge",
+      "engine_ported_pct": "31.1",
+      "all_verified_pct": "1.1",
+      "cases_passing": "96",
+      "rust_cov_pct": "82.8",
+      "python_cov_pct": "88.3",
+      "closed_140": "36",
+      "total_140": "69",
+      "deferred_169": "140"
+    },
+    {
+      "date_utc": "2026-12-03",
+      "commit": "48c4ebd4",
+      "event": "main merge",
+      "engine_ported_pct": "31.1",
+      "all_verified_pct": "1.1",
+      "cases_passing": "96",
+      "rust_cov_pct": "82.8",
+      "python_cov_pct": "88.3",
+      "closed_140": "36",
+      "total_140": "69",
+      "deferred_169": "140"
+    },
+    {
+      "date_utc": "2026-12-03",
+      "commit": "9cd8aad5",
       "event": "main merge",
       "engine_ported_pct": "31.1",
       "all_verified_pct": "1.1",

@@ -19,7 +19,7 @@ Generated mechanically against **MESA 26.4.1** (git tag `26.4.1`, commit `c8c202
 | `&star_job` | 455 | 242 | 4 | 3 | 8 | 198 |
 | `&eos` | 102 | 91 | 0 | 0 | 9 | 2 |
 | `&kap` | 51 | 39 | 0 | 0 | 10 | 2 |
-| `&controls` | 1448 | 1275 | 14 | 0 | 19 | 140 |
+| `&controls` | 1448 | 1276 | 14 | 0 | 18 | 140 |
 | `&binary_job` | 37 | 22 | 0 | 1 | 1 | 13 |
 | `&binary_controls` | 176 | 124 | 0 | 0 | 2 | 50 |
 | `&astero_search_controls` | 153 | 153 | 0 | 0 | 0 | 0 |
@@ -35,7 +35,6 @@ These keys only gate or format text that MESA writes to the terminal. Strict val
 
 | Control | Cases |
 | :--- | ---: |
-| `&controls::terminal_interval` | 104 |
 | `&star_job::show_log_description_at_start` | 100 |
 | `&controls::trace_history_value_name` | 87 |
 | `&controls::num_trace_history_values` | 80 |

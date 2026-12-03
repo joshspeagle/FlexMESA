@@ -10,15 +10,21 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use flexmesa_const::SECYER;
+use flexmesa_const::{M_SUN, SECYER};
 use flexmesa_math::log;
+use flexmesa_star::mesa_profile::{
+    default_star_profile_specs, format_star_profile_text_with_extras,
+};
 use flexmesa_star::rotation_mix_info::StStartInfo;
 use flexmesa_star::{
-    build_pre_ms_model, compute_photo_checksum, interp_q, load_photo_bytes,
+    build_pre_ms_model, compute_photo_checksum, evaluate_star_history_row,
+    init_or_update_model_from_bundle, interp_q, load_photo_bytes,
     load_zams_model, load_zams_model_from_catalog, parse_rn_stages,
-    read_mod_str, read_photo_bytes, write_mod_string, write_photo_bytes,
-    yrs_for_init_timestep, PrimaryStateBuffer, RnStage, StarControls,
-    StarError, StarJobControls, ZamsCatalog, ZamsEntry,
+    parse_star_history_columns, read_mesa_log_str, read_mod_str,
+    read_photo_bytes, set_hydro_vars, write_mod_string, write_photo_bytes,
+    yrs_for_init_timestep, DefaultStarExtras, InlistBundle, MesaCellValue,
+    MesaHeaderValue, PrimaryStateBuffer, RnStage, StarControls, StarError,
+    StarJobControls, ZamsCatalog, ZamsEntry,
 };
 
 static TEMP_SEQ: AtomicUsize = AtomicUsize::new(0);
@@ -394,6 +400,192 @@ fn mod_io_roundtrips_dt_and_validates_lnpgas_and_previous_model() {
         StarJobControls::default()
     )
     .is_err());
+}
+
+#[test]
+fn mod_load_preserves_inlist_initial_mass_and_initial_y() {
+    // Regression for #966 / `read_model.f90:223,281-288,366-368`:
+    // loading a `.mod` sets `mstar = M/Msun * Msun` and `controls.initial_z`,
+    // while keeping `&controls` `initial_mass` (`1.0` default) and `initial_y`
+    // intact for `envelope_fraction_left`, `delta_mass`, profile headers,
+    // and `yrs_for_init_timestep` fallbacks.
+    let mod_text = minimal_two_zone_mod(
+        0,
+        "      year_for_time_step      0.0000000000000000E+00\n\
+               initial_y      3.5000000000000000E-01\n",
+        "",
+    )
+    .replace(
+        "M/Msun      1.0000000000000000E+00",
+        "M/Msun      1.4000000000000000E+00",
+    );
+    let in_ctrl = StarControls {
+        initial_mass: 1.0,
+        initial_y: 0.28,
+        initial_z: 0.01,
+        ..StarControls::default()
+    };
+    let loaded =
+        read_mod_str(&mod_text, in_ctrl.clone(), StarJobControls::default())
+            .expect("read 1.4 Msun .mod");
+    assert_eq!(loaded.controls.initial_mass.to_bits(), 1.0_f64.to_bits());
+    assert_eq!(loaded.controls.initial_y.to_bits(), 0.28_f64.to_bits());
+    assert_eq!(loaded.controls.initial_z.to_bits(), 0.02_f64.to_bits());
+    assert!((loaded.mstar - 1.4 * M_SUN).abs() <= 1.0e-14 * M_SUN);
+    assert_eq!(loaded.m_center.to_bits(), 0.0_f64.to_bits());
+    assert_eq!(loaded.m_center_old.to_bits(), 0.0_f64.to_bits());
+    assert_eq!(loaded.xmstar.to_bits(), loaded.mstar.to_bits());
+    assert_eq!(loaded.xmstar_old.to_bits(), loaded.mstar.to_bits());
+    assert!((loaded.m[0] - loaded.mstar).abs() <= 1.0e-14 * M_SUN);
+
+    // Upstream `read_properties` (`read_model.f90:815-845`) ignores `M_center`
+    // and derives `M_center = mstar - xmstar` solely when `xmstar >= 0`
+    // (`:369-374`), without clamping.
+    let mod_with_m_center_only = minimal_two_zone_mod(
+        0,
+        "               M_center      5.0000000000000000E+32\n",
+        "",
+    )
+    .replace(
+        "M/Msun      1.0000000000000000E+00",
+        "M/Msun      1.4000000000000000E+00",
+    );
+    let ignored_m_center = read_mod_str(
+        &mod_with_m_center_only,
+        in_ctrl.clone(),
+        StarJobControls::default(),
+    )
+    .expect("read .mod with M_center only");
+    assert_eq!(ignored_m_center.m_center.to_bits(), 0.0_f64.to_bits());
+    assert_eq!(
+        ignored_m_center.xmstar.to_bits(),
+        ignored_m_center.mstar.to_bits()
+    );
+
+    let xm_given = 1.5e33_f64;
+    let mod_with_xmstar = minimal_two_zone_mod(
+        0,
+        &format!("                 xmstar      {xm_given:24.16E}\n"),
+        "",
+    )
+    .replace(
+        "M/Msun      1.0000000000000000E+00",
+        "M/Msun      1.4000000000000000E+00",
+    );
+    let from_xm =
+        read_mod_str(&mod_with_xmstar, in_ctrl, StarJobControls::default())
+            .expect("read .mod with xmstar");
+    let expected_m_center = from_xm.mstar - xm_given;
+    assert_eq!(from_xm.xmstar.to_bits(), xm_given.to_bits());
+    assert_eq!(from_xm.m_center.to_bits(), expected_m_center.to_bits());
+    assert_eq!(from_xm.xmstar_old.to_bits(), xm_given.to_bits());
+    assert_eq!(from_xm.m_center_old.to_bits(), expected_m_center.to_bits());
+}
+
+#[test]
+fn mod_bundle_init_keeps_inlist_initial_mass_for_dt_history_and_profile() {
+    // End-to-end `init_or_update_model_from_bundle` with a real ZAMS 1.4 Msun
+    // `.mod` (`dt = 0`, `dt_next = 0` so `yrs_for_init_timestep` runs) and an
+    // inlist omitting `initial_mass`.
+    let mut zams_14 = load_zams_model(
+        StarControls {
+            initial_mass: 1.4,
+            initial_z: 0.02,
+            zbase: 0.02,
+            ..StarControls::default()
+        },
+        StarJobControls::default(),
+    )
+    .expect("load 1.4 Msun ZAMS");
+    zams_14.dt = 0.0;
+    zams_14.dt_next = 0.0;
+    zams_14.aux.step_hist.dt_next_unclipped = -1.0;
+    let mod_14 = write_mod_string(&zams_14).expect("write 1.4 Msun .mod");
+
+    let dir = TempDirGuard::new("mod_initial_mass");
+    fs::write(dir.path().join("env_14.mod"), mod_14).expect("write mod");
+    let inlist_path = dir.path().join("inlist");
+    fs::write(
+        &inlist_path,
+        "&star_job\n\
+           load_saved_model = .true.\n\
+           load_model_filename = 'env_14.mod'\n\
+         /\n\
+         &kap\n\
+           Zbase = 0.02d0\n\
+         /\n\
+         &controls\n\
+           initial_z = 0.02d0\n\
+         /\n",
+    )
+    .expect("write inlist");
+    let bundle = InlistBundle::from_file(&inlist_path).expect("parse inlist");
+    let mut extras = DefaultStarExtras;
+    let mut model =
+        init_or_update_model_from_bundle(&bundle, None, &mut extras)
+            .expect("init from 1.4 Msun .mod");
+    set_hydro_vars(&mut model, false, false).expect("set_hydro_vars");
+
+    let star_mass_msun = model.mstar / M_SUN;
+    assert_eq!(model.controls.initial_mass.to_bits(), 1.0_f64.to_bits());
+    assert!((star_mass_msun - 1.4).abs() <= 1.0e-12);
+    assert!((model.xmstar - model.mstar).abs() <= 1.0e-12 * M_SUN);
+    let expected_dt_next = yrs_for_init_timestep(1.0) * SECYER;
+    assert!(
+        (model.dt_next - expected_dt_next).abs() <= 1.0e-15 * expected_dt_next,
+        "dt_next fallback must use inlist initial_mass=1.0, got {}",
+        model.dt_next
+    );
+
+    let specs = parse_star_history_columns(
+        "envelope_fraction_left\ndelta_mass\nhe_core_mass\n",
+        None,
+        &model,
+    )
+    .expect("parse history columns");
+    let row =
+        evaluate_star_history_row(&model, &specs).expect("eval history row");
+    let env_frac = match row[0].1 {
+        MesaCellValue::Float(v) => v,
+        MesaCellValue::Int(i) => panic!("unexpected int {i}"),
+    };
+    let delta_mass = match row[1].1 {
+        MesaCellValue::Float(v) => v,
+        MesaCellValue::Int(i) => panic!("unexpected int {i}"),
+    };
+    let he_core_mass = match row[2].1 {
+        MesaCellValue::Float(v) => v,
+        MesaCellValue::Int(i) => panic!("unexpected int {i}"),
+    };
+    let expected_env_frac =
+        (star_mass_msun - he_core_mass) / (1.0 - he_core_mass);
+    assert!(
+        (env_frac - expected_env_frac).abs() <= 1.0e-14,
+        "expected envelope_fraction_left={expected_env_frac}, got {env_frac}"
+    );
+    assert!(
+        (delta_mass - (star_mass_msun - 1.0)).abs() <= 1.0e-14,
+        "expected delta_mass={}, got {delta_mass}",
+        star_mass_msun - 1.0
+    );
+
+    let prof_text = format_star_profile_text_with_extras(
+        &model,
+        &default_star_profile_specs(),
+        &[],
+        &[],
+    )
+    .expect("format profile");
+    let prof_tbl = read_mesa_log_str(&prof_text).expect("parse profile");
+    let hdr_initial_mass = prof_tbl
+        .header
+        .iter()
+        .find_map(|(k, v)| match (k.as_str(), v) {
+            ("initial_mass", MesaHeaderValue::Float(val)) => Some(*val),
+            _ => None,
+        })
+        .expect("profile initial_mass header");
+    assert_eq!(hdr_initial_mass.to_bits(), 1.0_f64.to_bits());
 }
 
 #[test]

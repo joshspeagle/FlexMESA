@@ -1005,6 +1005,11 @@ impl InlistBundle {
         )?;
         ctrl.try_isize_into(
             "controls",
+            &mut o.terminal_interval,
+            "terminal_interval",
+        )?;
+        ctrl.try_isize_into(
+            "controls",
             &mut o.photo_interval,
             "photo_interval",
         )?;

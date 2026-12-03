@@ -251,6 +251,7 @@ pub(crate) fn do_relax_entropy(
     target: RelaxEntropyTarget,
     extras: &mut dyn StarExtras,
 ) -> Result<(), StarError> {
+    let tap = crate::phase_tap::RelaxScope::enter("entropy", model);
     let max_model_number = model.controls.max_model_number;
     let new_max_model_number = max_steps_to_use + model.model_number + 1;
     model.controls.max_model_number = Some(new_max_model_number);
@@ -297,6 +298,9 @@ pub(crate) fn do_relax_entropy(
     // put back the `star_age` it saved on entry (`restore_stuff`,
     // `relax.f90:4245`).
     model.time_sec = time;
+    if res.is_ok() {
+        tap.exit(model);
+    }
     res
 }
 

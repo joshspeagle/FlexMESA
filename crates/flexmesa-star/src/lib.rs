@@ -131,6 +131,7 @@ pub mod other_micro_hooks;
 pub mod overshoot;
 pub mod paquette_coeffs;
 pub mod phase_separation;
+pub mod phase_tap;
 pub mod photo_io;
 pub mod pre_ms;
 pub mod predictive_mix;

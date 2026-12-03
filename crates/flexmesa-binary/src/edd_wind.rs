@@ -8,7 +8,7 @@
 //!
 //! Corresponds to `binary/private/binary_mdot.f90:428-622` and `binary_wind.f90`.
 
-use flexmesa_const::{CLIGHT, MSUN, ONE_THIRD, PI, SECYER, STANDARD_CGRAV};
+use flexmesa_const::{CLIGHT, MSUN, ONE_THIRD, PI4, SECYER, STANDARD_CGRAV};
 use flexmesa_math::{cos, pow, pow2, pow6};
 
 use crate::orbit::build_anomaly_grid;
@@ -98,6 +98,59 @@ pub fn eval_mdot_edd(
     )
 }
 
+#[derive(Clone, Copy)]
+enum EddOpacitySource {
+    Kappa(f64),
+    ElectronScatteringH1(f64),
+}
+
+fn eval_mdot_edd_eta(
+    m_accretor: f64,
+    m_bh_zero_eq: f64,
+    use_this_for_mdot_edd_eta: f64,
+) -> f64 {
+    if use_this_for_mdot_edd_eta > 0.0 {
+        use_this_for_mdot_edd_eta
+    } else {
+        let eq_mass = if m_bh_zero_eq > 0.0 {
+            m_bh_zero_eq
+        } else {
+            m_accretor
+        };
+        let m_ratio = m_accretor.min(6.0_f64.sqrt() * eq_mass)
+            / (3.0 * eq_mass.max(1.0e-99));
+        (1.0 - (1.0 - pow2(m_ratio)).max(0.0).sqrt()).max(1.0e-12)
+    }
+}
+
+fn eval_mdot_edd_core(
+    m_accretor: f64,
+    m_bh_zero_eq: f64,
+    opacity_src: EddOpacitySource,
+    use_this_for_mdot_edd_eta: f64,
+    use_this_for_mdot_edd_msun_yr: f64,
+) -> (f64, f64) {
+    let eta =
+        eval_mdot_edd_eta(m_accretor, m_bh_zero_eq, use_this_for_mdot_edd_eta);
+
+    let mdot_edd = if use_this_for_mdot_edd_msun_yr > 0.0 {
+        use_this_for_mdot_edd_msun_yr * (MSUN / SECYER)
+    } else {
+        // `binary/private/binary_mdot.f90:468-474`: match upstream
+        // left-to-right denominator `clight * 0.2d0 * (1d0 + surface_h1) * eta`.
+        let denom = match opacity_src {
+            EddOpacitySource::Kappa(kappa_surf) => {
+                CLIGHT * kappa_surf.max(1.0e-12) * eta
+            }
+            EddOpacitySource::ElectronScatteringH1(surface_h1) => {
+                CLIGHT * 0.2 * (1.0 + surface_h1) * eta
+            }
+        };
+        PI4 * STANDARD_CGRAV * m_accretor / denom
+    };
+    (mdot_edd, eta)
+}
+
 /// Evaluates `eval_mdot_edd` (`binary_mdot.f90:428-493`) honoring optional
 /// namelist overrides `use_this_for_mdot_edd_eta > 0` and
 /// `use_this_for_mdot_edd > 0` (in $M_\odot\,\mathrm{yr}^{-1}$).
@@ -109,26 +162,13 @@ pub fn eval_mdot_edd_with_overrides(
     use_this_for_mdot_edd_eta: f64,
     use_this_for_mdot_edd_msun_yr: f64,
 ) -> (f64, f64) {
-    let eq_mass = if m_bh_zero_eq > 0.0 {
-        m_bh_zero_eq
-    } else {
-        m_accretor
-    };
-    let eta = if use_this_for_mdot_edd_eta > 0.0 {
-        use_this_for_mdot_edd_eta
-    } else {
-        let m_ratio = m_accretor.min(6.0_f64.sqrt() * eq_mass)
-            / (3.0 * eq_mass.max(1.0e-99));
-        (1.0 - (1.0 - m_ratio * m_ratio).max(0.0).sqrt()).max(1.0e-12)
-    };
-
-    let mdot_edd = if use_this_for_mdot_edd_msun_yr > 0.0 {
-        use_this_for_mdot_edd_msun_yr * (MSUN / SECYER)
-    } else {
-        4.0 * PI * STANDARD_CGRAV * m_accretor
-            / (CLIGHT * kappa_surf.max(1.0e-12) * eta)
-    };
-    (mdot_edd, eta)
+    eval_mdot_edd_core(
+        m_accretor,
+        m_bh_zero_eq,
+        EddOpacitySource::Kappa(kappa_surf),
+        use_this_for_mdot_edd_eta,
+        use_this_for_mdot_edd_msun_yr,
+    )
 }
 
 /// Evaluates decoupled Eddington retention (`limit_retention_by_mdot_edd`) and
@@ -163,15 +203,15 @@ pub fn eval_point_mass_edd_and_retention(
     beta: f64,
     delta: f64,
 ) -> PointMassEddRetention {
-    let kappa = if use_es_opacity_for_mdot_edd {
-        0.2 * (1.0 + donor_surf_h1.clamp(0.0, 1.0))
+    let opacity_src = if use_es_opacity_for_mdot_edd {
+        EddOpacitySource::ElectronScatteringH1(donor_surf_h1)
     } else {
-        donor_surf_opacity.max(1.0e-6)
+        EddOpacitySource::Kappa(donor_surf_opacity.max(1.0e-6))
     };
-    let (mdot_edd, mdot_edd_eta) = eval_mdot_edd_with_overrides(
+    let (mdot_edd, mdot_edd_eta) = eval_mdot_edd_core(
         m_accretor,
         m_bh_zero_eq,
-        kappa,
+        opacity_src,
         use_this_for_mdot_edd_eta,
         use_this_for_mdot_edd_msun_yr,
     );
@@ -314,5 +354,47 @@ pub fn eval_accreted_material_j(
             (STANDARD_CGRAV * m_accretor * 1.7 * r_min.max(0.0)).sqrt(),
             1,
         )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Verifies bitwise parity with standalone MESA 26.4.1 `gfortran -O2 -ffp-contract=off`
+    /// evaluating `eval_mdot_edd` and `adjust_mdots`
+    /// (`binary/private/binary_mdot.f90:460-474, 581-592`):
+    /// left-to-right `clight * 0.2d0 * (1d0 + surface_h1) * mdot_edd_eta`
+    /// rather than `clight * (0.2 * (1 + surface_h1)) * eta` (which drifts
+    /// by 1-3 ULP at `x = 0.69999960709523112`).
+    #[test]
+    fn test_eval_point_mass_edd_matches_upstream_left_to_right_associativity() {
+        let m_eq = bh_initial_equatorial_mass(10.0 * MSUN, 1.0);
+        let m_pm = 10.166_772_267_148_604 * MSUN;
+        let surf_h1 = 0.699_999_607_095_231_12;
+        let ret = eval_point_mass_edd_and_retention(
+            m_pm,
+            m_eq,
+            surf_h1,
+            0.34,
+            true,
+            -1.0,
+            -1.0,
+            true,
+            true,
+            0.0,
+            -1.0e-5 * (MSUN / SECYER),
+            0.0,
+            0.0,
+            0.0,
+        );
+        // Standalone `gfortran -O2 -ffp-contract=off -std=f2008` bits:
+        assert_eq!(ret.mdot_edd_eta.to_bits(), 0x3FDB_0CB1_74DF_99C6);
+        assert_eq!(ret.mdot_edd.to_bits(), 0x43CB_4F3F_699E_BA4D);
+        assert_eq!(ret.accretion_luminosity.to_bits(), 0x4811_92E8_20C7_8858);
+        assert_eq!(
+            ret.component_mdot_accretor.to_bits(),
+            0x43BF_88CC_2843_1251
+        );
     }
 }

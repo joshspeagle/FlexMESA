@@ -13,8 +13,8 @@ use flexmesa_const::{MSUN, RSUN, SECYER};
 use flexmesa_star::inlist_runner::{DefaultStarExtras, StarExtras};
 use flexmesa_star::winds::do_set_mdot_with_extras;
 use flexmesa_star::{
-    eval_photosphere_info, star_evolve_step,
-    star_evolve_step_part1, star_evolve_step_part2, EvolveStepReport,
+    eval_photosphere_info, star_evolve_step, star_evolve_step_part1,
+    star_evolve_step_part2, surface_avg_x_by_name, EvolveStepReport,
     PrimaryStateBuffer, StarError, StarModel, StarStepAttemptOutcome,
     StarStepPart1State,
 };
@@ -320,29 +320,6 @@ impl BinaryStepSnapshot {
         }
         Ok(())
     }
-}
-
-pub(crate) fn surface_h1_and_he4(star: &StarModel) -> (f64, f64) {
-    let mut x = star.xh_mass.first().copied().unwrap_or(0.7);
-    let mut y = star.yhe_mass.first().copied().unwrap_or(0.28);
-    if star.nz > 0 && star.species > 0 {
-        let xa0 = star.cell_xa(0);
-        if let Some(j) = star
-            .iso_names
-            .iter()
-            .position(|n| n.eq_ignore_ascii_case("h1"))
-        {
-            x = xa0[j];
-        }
-        if let Some(j) = star
-            .iso_names
-            .iter()
-            .position(|n| n.eq_ignore_ascii_case("he4"))
-        {
-            y = xa0[j];
-        }
-    }
-    (x.clamp(0.0, 1.0), y.clamp(0.0, 1.0))
 }
 
 struct StarWindExtrasAdapter<'a> {
@@ -993,7 +970,20 @@ pub(crate) fn apply_point_mass_retention(
     w_tr_d: f64,
     donor_net_mdot: f64,
 ) {
-    let (x_surf, _) = surface_h1_and_he4(donor);
+    // `binary/private/binary_mdot.f90:473` reads `b% s_donor% surface_h1`,
+    // computed in `do_report` via `surface_avg_x(s, h1)` over
+    // `surface_avg_abundance_dq` (`star/private/evolve.f90:409, 1774`,
+    // `star/private/report.f90:260`); fall back to `xh_mass` for netless mocks.
+    let x_surf = if donor.nz > 0 && donor.species > 0 {
+        surface_avg_x_by_name(donor, "h1")
+    } else {
+        donor
+            .xh_mass
+            .first()
+            .copied()
+            .unwrap_or(0.0)
+            .clamp(0.0, 1.0)
+    };
     let kap_surf = donor.opacity.first().copied().unwrap_or(0.34);
     let pm = eval_point_mass_edd_and_retention(
         m_pm,
@@ -1312,7 +1302,8 @@ pub fn evolve_single_star_without_term_rewind(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use flexmesa_const::CLIGHT;
+    use flexmesa_const::{CLIGHT, PI4, STANDARD_CGRAV};
+    use flexmesa_math::pow2;
     use flexmesa_star::{load_zams_model, StarControls, StarJobControls};
 
     #[test]
@@ -1403,6 +1394,74 @@ mod tests {
                 / expected_sys.abs()
                 < 1.0e-12
         );
+    }
+
+    #[test]
+    fn apply_point_mass_retention_uses_surface_avg_x_for_edd() {
+        let ctrl_star = StarControls {
+            initial_mass: 20.0,
+            zbase: 0.02,
+            ..StarControls::default()
+        };
+        let mut donor = load_zams_model(ctrl_star, StarJobControls::default())
+            .expect("20 Msun");
+        let h1_slot = donor
+            .iso_names
+            .iter()
+            .position(|n| n.eq_ignore_ascii_case("h1"))
+            .expect("h1 slot in net");
+        donor.cell_xa_mut(0)[h1_slot] = 0.55;
+
+        let target_dq = donor.controls.output.surface_avg_abundance_dq;
+        let (mut sum_x, mut sum_dq) = (0.0_f64, 0.0_f64);
+        for k in 0..donor.nz {
+            let dq = donor.dq[k];
+            sum_x += donor.cell_xa(k)[h1_slot] * dq;
+            sum_dq += dq;
+            if sum_dq >= target_dq {
+                break;
+            }
+        }
+        let surface_h1 = sum_x / sum_dq;
+        assert!(
+            (surface_h1 - 0.55).abs() > 0.1,
+            "zone-0 perturbation must differ from surface_avg_x ({surface_h1})"
+        );
+
+        let bctrl = BinaryInlistControls {
+            m1_msun: 20.0,
+            m2_msun: 10.0,
+            limit_retention_by_mdot_edd: true,
+            use_radiation_corrected_transfer_rate: true,
+            ..BinaryInlistControls::default()
+        };
+        let mut acct = CoupledMdotAccounting::default();
+        let m_pm = 10.0 * MSUN;
+        apply_point_mass_retention(
+            &mut acct,
+            &donor,
+            &bctrl,
+            m_pm,
+            m_pm,
+            0.0,
+            -1.0e-3 * (MSUN / SECYER),
+            donor.mstar_dot,
+        );
+
+        // Analytical oracle from `binary_mdot.f90:460-474, 581-592` with
+        // `surface_avg_x` (`report.f90:260`, `star_utils.f90:3611-3629`).
+        let eta = 1.0 - (1.0 - pow2(1.0 / 3.0)).sqrt();
+        let expected_edd = PI4 * STANDARD_CGRAV * m_pm
+            / (CLIGHT * 0.2 * (1.0 + surface_h1) * eta);
+        let expected_ret = (1.0 - eta) * expected_edd;
+        let zone0_edd =
+            PI4 * STANDARD_CGRAV * m_pm / (CLIGHT * 0.2 * (1.0 + 0.55) * eta);
+        assert_eq!(acct.mdot_edd.to_bits(), expected_edd.to_bits());
+        assert_eq!(
+            acct.retained_accretion_rate.to_bits(),
+            expected_ret.to_bits()
+        );
+        assert_ne!(acct.mdot_edd.to_bits(), zone0_edd.to_bits());
     }
 
     /// The adapter hands the star upstream's `w` unclamped: the binary hook's

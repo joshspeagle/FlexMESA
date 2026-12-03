@@ -386,15 +386,10 @@ pub const STAR_JOB_TERMINAL_OUTPUT: &[&str] = &[
 ///   `star/private/star_utils.f90:3525-3546`, and
 ///   `star/private/profile.f90:673,716` (mirrors terminal header, summary, and
 ///   profile save lines; open errors do not set `ierr`).
-/// - `terminal_interval`: `star/private/do_one_utils.f90:519-520`, and the
-///   `mod(model_number, terminal_interval) == 0` guards on `write` in
-///   `star/private/evolve.f90:63`, `star/private/relax.f90`,
-///   `star/private/winds.f90:654` and `star/job/run_star_support.f90:637`.
 /// - `write_header_frequency`: `star/private/do_one_utils.f90:526-527`.
-/// - `num_trace_history_values`, `trace_history_value_name`:
-///   `star/private/do_one_utils.f90:448-495` (saved and restored around
-///   relaxation in `star/private/init.f90:915-916,1121` and
-///   `star/private/remove_shells.f90:1195-1388`).
+/// - `trace_history_value_name`: `star/private/do_one_utils.f90:471-486`
+///   (`terminal_interval` and `num_trace_history_values` gate `do_history_info`
+///   and `need_to_set_history_names_etc` in `CONTROLS_SUPPORTED`).
 /// - `report_solver_progress`: `star/defaults/controls.defaults:11456-11463`,
 ///   `star/private/star_solver.f90:194,260-277,304-329,516,568-579,786-787,827-829,1724-1788`,
 ///   and `star/private/rsp_step.f90:216,308,354-363`.
@@ -423,7 +418,6 @@ pub const STAR_JOB_TERMINAL_OUTPUT: &[&str] = &[
 ///   `write(*,*)` output).
 pub const CONTROLS_TERMINAL_OUTPUT: &[&str] = &[
     "extra_terminal_output_file",
-    "num_trace_history_values",
     "report_solver_progress",
     "rsp_report_limit_dt",
     "rsp_report_undercorrections",
@@ -432,7 +426,6 @@ pub const CONTROLS_TERMINAL_OUTPUT: &[&str] = &[
     "show_diffusion_substep_info",
     "show_diffusion_timing",
     "show_mesh_changes",
-    "terminal_interval",
     "terminal_show_age_units",
     "terminal_show_log_age",
     "terminal_show_log_dt",
@@ -1376,6 +1369,7 @@ pub const CONTROLS_SUPPORTED: &[&str] = &[
     "num_cells_for_smooth_brunt_b",
     "num_cells_for_smooth_gradl_composition_term",
     "num_steps_to_hold_mesh_after_retry",
+    "num_trace_history_values",
     "okay_to_reduce_gradt_excess",
     "okay_to_remesh",
     "okay_to_remove_mixing_singleton",
@@ -1760,6 +1754,7 @@ pub const CONTROLS_SUPPORTED: &[&str] = &[
     "tdc_num_outermost_cells_forced_nonturbulent",
     "teff_lower_limit",
     "teff_upper_limit",
+    "terminal_interval",
     "thermohaline_coeff",
     "thermohaline_option",
     "threshold_for_smooth_brunt_b",

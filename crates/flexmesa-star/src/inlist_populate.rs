@@ -1025,6 +1025,16 @@ impl InlistBundle {
         let _ = ctrl.try_get_bool("controls", "report_solver_progress")?;
         let _ =
             ctrl.try_get_f64("controls", "warning_limit_for_max_residual")?;
+        ctrl.try_isize_into(
+            "controls",
+            &mut o.terminal_interval,
+            "terminal_interval",
+        )?;
+        ctrl.try_isize_into(
+            "controls",
+            &mut o.num_trace_history_values,
+            "num_trace_history_values",
+        )?;
         ctrl.try_usize_into(
             "controls",
             &mut o.history_interval,

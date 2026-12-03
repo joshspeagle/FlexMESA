@@ -833,17 +833,25 @@ fn init_or_update_model_impl_inner(
 
     // `model_builder` relaxes a newly built model before the `&star_job`
     // controls applied after loading (`star/private/init.f90:1077-1118`,
-    // `star/job/run_star_support.f90:1653-1699`).
+    // `star/job/run_star_support.f90:1653-1699`), temporarily zeroing
+    // `num_trace_history_values` so those initial relaxes do not trigger
+    // `do_get_data_for_history_columns` (`init.f90:915-916, 1121`).
     if did_create_pre_ms {
+        let saved_trace_vals = model.controls.output.num_trace_history_values;
+        model.controls.output.num_trace_history_values = 0;
         prepare_new_model_for_relax(&mut model, extras)?;
         relax_after_create_pre_ms_model(&mut model, extras)?;
+        model.controls.output.num_trace_history_values = saved_trace_vals;
     } else if did_create_initial_model
         && model.job.initial_model_relax_num_steps > 0
     {
+        let saved_trace_vals = model.controls.output.num_trace_history_values;
+        model.controls.output.num_trace_history_values = 0;
         prepare_new_model_for_relax(&mut model, extras)?;
         let (num_steps, dt_next) =
             (model.job.initial_model_relax_num_steps, model.dt_next);
         do_relax_num_steps(&mut model, num_steps, dt_next, extras)?;
+        model.controls.output.num_trace_history_values = saved_trace_vals;
     }
 
     // 1. Reaction network switching (`change_net` / `change_initial_net`)
@@ -864,11 +872,16 @@ fn init_or_update_model_impl_inner(
     }
 
     // `model_builder` ends with `doing_first_model_of_run = .true.`
-    // (`star/private/init.f90:1120`), before `do_star_job_controls_after`;
-    // a relax there clears it again in `finish_step`
-    // (`star/private/evolve.f90:2366`).
+    // (`star/private/init.f90:1120`), and every fresh (non-restart) run
+    // starts with `need_to_set_history_names_etc = .true.` (`init.f90:583`)
+    // before `do_star_job_controls_after`; a relax there clears
+    // `doing_first_model_of_run` in `finish_step` (`evolve.f90:2366`) and only
+    // a subsequent `do_history_info` call clears `need_to_set_history_names_etc`
+    // (`history.f90:499`).
     if !restart {
         model.doing_first_model_of_run = true;
+        model.controls.output.need_to_set_history_names_etc = true;
+        model.aux.step_hist.need_to_update_history_now = false;
     }
 
     // 2. Age, model number and initial timestep, which upstream sets before

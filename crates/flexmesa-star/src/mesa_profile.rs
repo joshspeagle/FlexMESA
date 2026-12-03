@@ -2299,6 +2299,16 @@ impl StarLogsWriter {
         self.is_explicit_history_file
     }
 
+    #[must_use]
+    pub(crate) const fn has_history_interval_override(&self) -> bool {
+        self.history_interval_override.is_some()
+    }
+
+    #[must_use]
+    pub(crate) const fn has_history_writer(&self) -> bool {
+        self.history_writer.is_some()
+    }
+
     fn history_rotation_target(
         &self,
         o: &crate::OutputControls,
@@ -2348,7 +2358,15 @@ impl StarLogsWriter {
     /// `star_history_header_name`, or `need_to_set_history_names_etc` signals
     /// a new target (`star/private/history.f90:310-322, 495-499`).
     pub fn sync_history_target(&mut self, model: &mut StarModel) {
-        if self.rotate_history_writer_inner(&model.controls.output) {
+        let rotated = self.rotate_history_writer_inner(&model.controls.output);
+        if self.is_explicit_history_file
+            && model.controls.output.need_to_set_history_names_etc
+        {
+            if let Some(hw) = self.history_writer.as_mut() {
+                hw.set_replace_existing_on_open(true);
+                model.controls.output.need_to_set_history_names_etc = false;
+            }
+        } else if rotated {
             model.controls.output.need_to_set_history_names_etc = false;
         }
     }
@@ -2359,12 +2377,7 @@ impl StarLogsWriter {
         is_first_step: bool,
         is_terminating: bool,
     ) -> (bool, bool, bool) {
-        self.due_flags_inner(
-            model,
-            is_first_step,
-            is_terminating,
-            is_first_step,
-        )
+        self.due_flags_inner(model, is_first_step, is_terminating, None)
     }
 
     fn due_flags_inner(
@@ -2372,7 +2385,7 @@ impl StarLogsWriter {
         model: &StarModel,
         is_first_step: bool,
         is_terminating: bool,
-        force_history: bool,
+        hist_due_override: Option<bool>,
     ) -> (bool, bool, bool) {
         let o = &model.controls.output;
         let hist_int =
@@ -2390,10 +2403,12 @@ impl StarLogsWriter {
                     && (is_first_step
                         || mnum.is_multiple_of(o.profile_interval))));
         let hist_due = self.history_writer.is_some()
-            && (force_history
-                || is_terminating
-                || prof_due
-                || (hist_int > 0 && mnum.is_multiple_of(hist_int)));
+            && hist_due_override.unwrap_or(
+                is_first_step
+                    || is_terminating
+                    || prof_due
+                    || (hist_int > 0 && mnum.is_multiple_of(hist_int)),
+            );
         (prof_due, hist_due, match_prof_model)
     }
 
@@ -2406,23 +2421,6 @@ impl StarLogsWriter {
         is_terminating: bool,
     ) -> bool {
         self.due_flags(model, is_first_step, is_terminating).1
-    }
-
-    #[must_use]
-    pub(crate) fn is_history_due_with_force(
-        &self,
-        model: &StarModel,
-        is_first_step: bool,
-        is_terminating: bool,
-        force_history: bool,
-    ) -> bool {
-        self.due_flags_inner(
-            model,
-            is_first_step,
-            is_terminating,
-            force_history,
-        )
-        .1
     }
 
     /// Returns whether `record_step*` will emit a `profileN.data` or termination
@@ -2509,7 +2507,7 @@ impl StarLogsWriter {
             model,
             is_first_step,
             is_terminating,
-            is_first_step,
+            None,
             extras,
         )
     }
@@ -2519,7 +2517,7 @@ impl StarLogsWriter {
         model: &StarModel,
         is_first_step: bool,
         is_terminating: bool,
-        force_history: bool,
+        hist_due_override: Option<bool>,
         extras: StarStepLogExtras<'_>,
     ) -> Result<(), StarError> {
         let o = &model.controls.output;
@@ -2528,7 +2526,7 @@ impl StarLogsWriter {
             model,
             is_first_step,
             is_terminating,
-            force_history,
+            hist_due_override,
         );
         let term_prof_due = is_terminating
             && self.write_profiles_override != Some(false)

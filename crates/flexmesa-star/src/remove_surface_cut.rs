@@ -95,11 +95,13 @@ fn saved_entropy_profile(model: &StarModel, kr: usize) -> Vec<f64> {
 /// entropy of the cells that remain.
 ///
 /// `turn_off_energy_sources_and_sinks` zeroes `non_nuc_neu_factor` and
-/// `eps_nuc_factor` during the relaxes. The history trace count
-/// (`num_trace_history_values`) is not modeled, and the ZAMS model is built
-/// fresh rather than reloaded into the old arrays, so state that upstream
-/// leaves in place (`dt_next`, the solver counters, the energy error and
-/// heating sums) is carried over by hand. `star_age` is not carried over:
+/// `eps_nuc_factor` and zeros `num_trace_history_values` during the relaxes
+/// (`remove_shells.f90:1321`, restored at `:1388`), while preserving
+/// `need_to_set_history_names_etc` and `need_to_update_history_now` across the
+/// ZAMS reload. The ZAMS model is built fresh rather than reloaded into the
+/// old arrays, so state that upstream leaves in place (`dt_next`, the solver
+/// counters, the energy error and heating sums) is carried over by hand.
+/// `star_age` is not carried over:
 /// the load's `finish_load_model` derives it from `time = 0` and
 /// `model_number = 0` (`do_report`, `star/private/report.f90:215-223`), each
 /// relax restores the value it found (`restore_stuff`,
@@ -148,6 +150,12 @@ pub fn do_relax_to_star_cut(
     let eps_nuc_factor = model.controls.eps_nuc_factor;
     let non_nuc_neu_factor = model.controls.non_nuc_neu_factor;
     let net_name = model.job.net_name.clone();
+    let num_trace_history_values =
+        model.controls.output.num_trace_history_values;
+    let need_to_set_history_names_etc =
+        model.controls.output.need_to_set_history_names_etc;
+    let need_to_update_history_now =
+        model.aux.step_hist.need_to_update_history_now;
     let time = model.time_sec;
     let model_number = model.model_number;
     let cumulative_energy_error = model.aux.cumulative_energy_error;
@@ -274,7 +282,12 @@ pub fn do_relax_to_star_cut(
             .min(flexmesa_const::SECYER * new.controls.max_years_for_timestep);
     }
     // `s% model_number = 0` and `s% time = 0` for the relaxes
-    // (`remove_shells.f90:1203-1205`).
+    // (`remove_shells.f90:1203-1205`); `load_zams_model` leaves the
+    // existing `need_to_set_history_names_etc` / `need_to_update_history_now`
+    // flags in place (`remove_shells.f90:1306`).
+    new.controls.output.need_to_set_history_names_etc =
+        need_to_set_history_names_etc;
+    new.aux.step_hist.need_to_update_history_now = need_to_update_history_now;
     new.model_number = 0;
     new.time_sec = 0.0;
     *model = new;
@@ -291,6 +304,7 @@ pub fn do_relax_to_star_cut(
         model.controls.eps_nuc_factor = 0.0;
     }
 
+    model.controls.output.num_trace_history_values = 0;
     do_relax_composition(
         model,
         model.job.num_steps_to_relax_composition,
@@ -349,9 +363,9 @@ pub fn do_relax_to_star_cut(
 
     // `remove_shells.f90:1384-1402`.
     model.doing_first_model_of_run = false;
-    model.aux.step_hist.finish_step_relax_cleared_first_model = true;
     model.time_sec = time;
     model.model_number = model_number;
+    model.controls.output.num_trace_history_values = num_trace_history_values;
     model.aux.cumulative_energy_error = cumulative_energy_error;
     model.aux.step_hist.cumulative_extra_heating = cumulative_extra_heating;
     model.controls.non_nuc_neu_factor = non_nuc_neu_factor;
@@ -422,10 +436,11 @@ mod tests {
         model.time_sec = 11.0;
         model.dt_next = 1.0e3;
         model.num_retries = 9;
-        model.controls_namelist = Some(crate::read_controls::ControlsNamelist {
-            section: crate::inlist::SectionControls::default(),
-            allow_unsupported_controls: false,
-        });
+        model.controls_namelist =
+            Some(crate::read_controls::ControlsNamelist {
+                section: crate::inlist::SectionControls::default(),
+                allow_unsupported_controls: false,
+            });
         let before = (
             model.model_number,
             model.time_sec,

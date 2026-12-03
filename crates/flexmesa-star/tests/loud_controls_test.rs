@@ -84,15 +84,23 @@ fn test_terminal_output_keys_pass_strict_validation_and_are_recorded() {
         "pause_before_terminate",
         "first_model_for_timing",
         "warn_run_star_extras",
-        "terminal_interval",
         "write_header_frequency",
-        "num_trace_history_values",
         "trace_history_value_name",
         "extra_terminal_output_file",
         "report_solver_progress",
         "warning_limit_for_max_residual",
     ] {
         assert!(recorded.contains(&key), "{key} not recorded: {recorded:?}");
+    }
+    for key in ["terminal_interval", "num_trace_history_values"] {
+        assert!(
+            CONTROLS_SUPPORTED.contains(&key),
+            "{key} must be supported: {recorded:?}"
+        );
+        assert!(
+            !recorded.contains(&key),
+            "{key} moved out of terminal_output_keys: {recorded:?}"
+        );
     }
 }
 

@@ -3642,9 +3642,10 @@ impl IncrementalHistoryWriter {
     }
 
     fn files_exist_for_append(&self) -> bool {
-        let non_empty = |p: &Path| fs::metadata(p).is_ok_and(|m| m.len() > 0);
-        non_empty(&self.path)
-            && self.header_path.as_deref().is_none_or(non_empty)
+        // `star/private/history.f90:310-313`: upstream checks only
+        // `inquire(file = trim(fname), exist = history_file_exists)` on
+        // `star_history_name` (regardless of file size or `star_history_header_name`).
+        self.path.exists()
     }
 
     /// Returns whether the next write for `model` and `is_first_step` will
@@ -3713,10 +3714,10 @@ impl IncrementalHistoryWriter {
     }
 
     /// Evaluates `model` reusing `ctx` with explicit `is_first_step`
-    /// (`doing_first_model_of_run`), replacing an existing file only when the
-    /// file is absent/empty, `is_first_step` is true, or
-    /// `need_to_set_history_names_etc` is set, and otherwise opening for
-    /// append (`i0 = 3` in `star/private/history.f90:311-322`).
+    /// (`doing_first_model_of_run`), replacing an existing file only when
+    /// `self.path` does not exist (`history.f90:310-313`), `is_first_step` is
+    /// true, or `need_to_set_history_names_etc` is set, and otherwise opening
+    /// for append (`i0 = 3` in `star/private/history.f90:311-322`).
     pub fn write_step_with_ctx_and_extras_for_step(
         &mut self,
         model: &StarModel,

@@ -9,7 +9,7 @@ use std::time::Instant;
 
 use crate::case_staging::TempCaseStaging;
 use crate::controls::StarError;
-use crate::evolve::{star_evolve_step, star_evolve_step_outcome_with_extras};
+use crate::evolve::star_evolve_step;
 use crate::evolve_support::snapshot_step_start_extras;
 use crate::history::{extract_history_row, HistoryRow};
 use crate::inlist::{InlistBundle, InlistLoadOptions};
@@ -879,14 +879,14 @@ fn record_logs_step_with_extras(
     extras: &dyn StarExtras,
     is_first_step: bool,
     is_terminating: bool,
-    force_history: bool,
 ) -> Result<(), StarError> {
-    let hist_due = lw.is_history_due_with_force(
-        model,
-        is_first_step,
-        is_terminating,
-        force_history,
-    );
+    let hist_due = if lw.has_history_interval_override() {
+        lw.is_history_due(model, is_first_step, is_terminating)
+    } else {
+        lw.has_history_writer()
+            && model.controls.output.do_history_file
+            && model.aux.step_hist.need_to_update_history_now
+    };
     let prof_due = lw.is_profile_due(model, is_first_step, is_terminating);
     if !hist_due && !prof_due {
         return Ok(());
@@ -919,14 +919,19 @@ fn record_logs_step_with_extras(
         model,
         is_first_step,
         is_terminating,
-        force_history,
+        Some(hist_due),
         StarStepLogExtras {
             history_header_items: &hist_hdr,
             history_columns: &hist_cols,
             profile_header_items: &prof_hdr,
             profile_columns: &prof_cols,
         },
-    )
+    )?;
+    if hist_due {
+        model.aux.step_hist.need_to_update_history_now = false;
+        model.controls.output.need_to_set_history_names_etc = false;
+    }
+    Ok(())
 }
 
 /// Executes a single `inlist` stage on `model`, stepping until either a
@@ -1072,7 +1077,13 @@ impl<'a> StageStepper<'a> {
             if let LimitCheckOutcome::Terminate { code, .. } =
                 do_check_limits(model, None, was_first_model)?
             {
+                crate::evolve::apply_get_history_info(model, true);
                 stepper.termination_code = code;
+            }
+            if !is_abnormal_termination(&stepper.termination_code)
+                && stepper.termination_code != "exceeded max abs rel_run_E_err"
+            {
+                model.aux.step_hist.need_to_update_history_now = true;
             }
             if let Some(lw) = logs_writer {
                 record_logs_step_with_extras(
@@ -1081,9 +1092,9 @@ impl<'a> StageStepper<'a> {
                     extras,
                     was_first_model,
                     true,
-                    was_first_model,
                 )?;
             }
+            model.doing_first_model_of_run = false;
             stepper.done = true;
         }
         Ok(stepper)
@@ -1190,14 +1201,14 @@ impl<'a> StageStepper<'a> {
         // clears it so `do_check_limits` (`phase_of_evolution`) and history/
         // profile cadence (`need_to_save_history_now`) match MESA
         // (`evolve.f90:723,2318-2366`, `history.f90:65-80`).
-        let was_first_model = model.doing_first_model_of_run;
         let (step_rep, check_term_opt) =
-            match star_evolve_step_outcome_with_extras(
+            match crate::evolve::star_evolve_step_outcome_checked(
                 model,
                 do_remesh,
                 op_split_burn,
                 true,
                 extras,
+                crate::evolve::StepChecks::RunStage,
             ) {
                 Ok(pair) => pair,
                 Err(StarError::Terminated { reason, .. }) => {
@@ -1221,11 +1232,6 @@ impl<'a> StageStepper<'a> {
         }
 
         let in_step_termination = model.aux.step_hist.termination_code.clone();
-        model.aux.step_hist.finish_step_relax_cleared_first_model = false;
-        model
-            .aux
-            .step_hist
-            .finish_step_relax_cleared_initial_cadence = false;
         let finish_dir = extras.extras_finish_step(model);
         model.mstar_start = model.mstar;
         // History and profiles are written from the variables the step
@@ -1268,8 +1274,9 @@ impl<'a> StageStepper<'a> {
         }
         if !will_terminate {
             if let LimitCheckOutcome::Terminate { code, .. } =
-                do_check_limits(model, None, was_first_model)?
+                do_check_limits(model, None, model.doing_first_model_of_run)?
             {
+                crate::evolve::apply_get_history_info(model, true);
                 self.termination_code = code;
                 will_terminate = true;
             }
@@ -1288,29 +1295,32 @@ impl<'a> StageStepper<'a> {
                 extras,
             )?;
         }
+        if is_terminating
+            && !is_abnormal_termination(&self.termination_code)
+            && self.termination_code != "exceeded max abs rel_run_E_err"
+        {
+            // `terminate_normal_evolve_loop` sets
+            // `need_to_update_history_now = .true.` before `star_finish_step`
+            // (`star/job/run_star_support.f90:254-258, 785-788`).
+            model.aux.step_hist.need_to_update_history_now = true;
+        }
         if let Some(lw) = logs_writer {
             // `extras_finish_step` runs before `star_finish_step` in upstream
-            // MESA (`star/job/run_star_support.f90:733-744`). When an in-hook
-            // relax or `do_relax_to_star_cut` runs there, it clears
-            // `doing_first_model_of_run` (`remove_shells.f90:1384`) and, after
-            // 2+ relax steps, clears `need_to_update_history_now`
-            // (`evolve.f90:1941-1942`) before `write_history_info`.
-            let logs_is_first_step = was_first_model
-                && !model.aux.step_hist.finish_step_relax_cleared_first_model;
-            let force_history_row = was_first_model
-                && !model
-                    .aux
-                    .step_hist
-                    .finish_step_relax_cleared_initial_cadence;
+            // MESA (`star/job/run_star_support.f90:733-744`): `doing_first_model_of_run`,
+            // `need_to_update_history_now`, and `need_to_set_history_names_etc`
+            // already reflect any in-hook relax, `do_relax_to_star_cut`, or
+            // trace-history evaluation (`evolve.f90:1942, 2325-2366`,
+            // `history.f90:312-313, 499`, `remove_shells.f90:1384`).
             record_logs_step_with_extras(
                 lw,
                 model,
                 extras,
-                logs_is_first_step,
+                model.doing_first_model_of_run,
                 is_terminating,
-                force_history_row,
             )?;
         }
+        // `star_finish_step` (`star/private/evolve.f90:2366`).
+        model.doing_first_model_of_run = false;
         if !model.controls.rsp_flag {
             model.save_start_values()?;
             snapshot_step_start_extras(model);
@@ -1714,7 +1724,8 @@ pub fn run_test_suite_case_with_extras(
     let case_dir = staging.staged_dir.as_path();
     let _net_dir_guard = crate::micro::NetSearchDirGuard::new(case_dir);
     extras.set_staged_case_dir(case_dir);
-    extras.set_profile_output(logs_opts.write_profiles_override.unwrap_or(true));
+    extras
+        .set_profile_output(logs_opts.write_profiles_override.unwrap_or(true));
     let output_dir = logs_opts.output_root.or_else(|| {
         logs_opts
             .explicit_history_file
@@ -2022,6 +2033,133 @@ mod stage_counters_tests {
         assert_eq!(
             StageCounters::of_model(&model).total_num_solver_calls,
             None
+        );
+    }
+
+    struct FinishStepNumRelaxExtras {
+        trigger_model: usize,
+        num_relax_steps: isize,
+        done: bool,
+    }
+
+    impl crate::StarExtras for FinishStepNumRelaxExtras {
+        fn extras_finish_step(
+            &mut self,
+            model: &mut crate::StarModel,
+        ) -> crate::ExtrasDirective {
+            if !self.done && model.model_number == self.trigger_model {
+                self.done = true;
+                if let Err(e) = crate::relax_driver::do_relax_num_steps(
+                    model,
+                    self.num_relax_steps,
+                    10.0 * flexmesa_const::SECYER,
+                    &mut super::DefaultStarExtras,
+                ) {
+                    return crate::ExtrasDirective::Error(e.to_string());
+                }
+            }
+            crate::ExtrasDirective::KeepGoing
+        }
+    }
+
+    fn run_post_relax_interval_case(
+        label: &str,
+        history_interval: usize,
+        num_relax_steps: isize,
+    ) -> Vec<f64> {
+        let base = std::env::temp_dir().join(format!(
+            "flexmesa_star_1011_cadence_{label}_{}",
+            std::process::id()
+        ));
+        let case_dir = base.join("case");
+        let out_dir = base.join("out");
+        std::fs::create_dir_all(&case_dir).expect("mkdir case");
+        std::fs::create_dir_all(&out_dir).expect("mkdir out");
+        std::fs::write(
+            case_dir.join("history_columns.list"),
+            "model_number\nstar_age\nstar_mass\n",
+        )
+        .expect("write history_columns.list");
+        std::fs::write(
+            case_dir.join("inlist"),
+            format!(
+                "&star_job\n\
+                   set_initial_model_number = .true.\n\
+                   initial_model_number = 0\n\
+                 /\n\
+                 &kap\n\
+                   Zbase = 0.02d0\n\
+                 /\n\
+                 &controls\n\
+                   initial_mass = 1.0d0\n\
+                   initial_z = 0.02d0\n\
+                   history_interval = {history_interval}\n\
+                   write_profiles_flag = .false.\n\
+                   max_model_number = 9\n\
+                 /\n"
+            ),
+        )
+        .expect("write inlist");
+        let bundle = crate::InlistBundle::from_file(&case_dir.join("inlist"))
+            .expect("bundle");
+        let mut extras = FinishStepNumRelaxExtras {
+            trigger_model: 6,
+            num_relax_steps,
+            done: false,
+        };
+        let mut model =
+            crate::star_job_init::init_or_update_model_from_bundle(
+                &bundle,
+                None,
+                &mut extras,
+            )
+            .expect("init");
+        let mut lw = crate::StarLogsWriter::for_stage(
+            &model,
+            &case_dir,
+            &out_dir,
+            None,
+            Some(false),
+        )
+        .expect("logs writer");
+        let rep = super::run_inlist_stage_with_logs(
+            &mut model,
+            &bundle,
+            &mut extras,
+            None,
+            Some(&mut lw),
+        )
+        .expect("run stage");
+        assert_eq!(rep.termination_code, "max_model_number");
+        let tbl = crate::read_mesa_log_file(
+            &out_dir.join("LOGS").join("history.data"),
+        )
+        .expect("read history.data");
+        let models = tbl.column("model_number").expect("model_number").to_vec();
+        let _ = std::fs::remove_dir_all(&base);
+        models
+    }
+
+    #[test]
+    fn test_1011_post_relax_cadence_overwrites_interval_row_per_evolve_1942() {
+        // On model 6 (`history_interval = 3`), `do_one_check_model` arms
+        // `need_to_update_history_now = true`. Running `do_relax_num_steps(2)`
+        // in `extras_finish_step` runs relax steps 7 and 8; step 8's
+        // `prepare_for_new_step` clears `need_to_update_history_now = false`
+        // (`evolve.f90:1942`) and `8 % 3 != 0` (`do_one_utils.f90:514-534`),
+        // so `star_finish_step` (`evolve.f90:2325`) skips main step 6.
+        assert_eq!(
+            run_post_relax_interval_case("skip6", 3, 2),
+            vec![1.0, 3.0, 9.0]
+        );
+
+        // When the final relax step (`model 8`) satisfies `mod(8, 2) == 0`,
+        // `do_bare_bones_check_model` re-arms `need_to_update_history_now = true`
+        // while `do_history_file = false` (`relax.f90:3986`) keeps it armed
+        // until main `star_finish_step`, which writes model 6.
+        assert_eq!(
+            run_post_relax_interval_case("keep6", 2, 2),
+            vec![1.0, 2.0, 4.0, 6.0, 8.0, 9.0]
         );
     }
 }

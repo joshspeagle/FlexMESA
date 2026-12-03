@@ -1319,7 +1319,7 @@
   },
   "test_taxonomy": {
     "total_files": 392,
-    "total_tests": 2517,
+    "total_tests": 2518,
     "by_kind": {
       "oracle": {
         "files": 146
@@ -1338,7 +1338,7 @@
       },
       "python": {
         "files": 125,
-        "tests": 1149
+        "tests": 1150
       }
     },
     "mislabeled_count": 2,
@@ -1435,7 +1435,7 @@
         "invariant_files": 103,
         "regression_files": 1,
         "total_files": 147,
-        "total_tests": 899,
+        "total_tests": 900,
         "mislabeled_files": 2,
         "mapped_routines": 1197,
         "listed_oracle_routines": 20,
@@ -2160,7 +2160,7 @@
       {
         "number": 1031,
         "title": "star: match upstream mul-div order in center_omega_div_omega_crit (#881)",
-        "draft": true
+        "draft": false
       },
       {
         "number": 1035,
@@ -2171,6 +2171,11 @@
         "number": 1045,
         "title": "star, py: append to existing history.data when not doing_first_model_of_run (#1011)",
         "draft": true
+      },
+      {
+        "number": 1052,
+        "title": "star: match MESA v_div_csound_surf, RSP eos/grid, and model-1 XYZ load (#1022)",
+        "draft": false
       }
     ],
     "deferred_169": [
@@ -5887,6 +5892,19 @@
     {
       "date_utc": "2026-12-03",
       "commit": "14ec84b5",
+      "event": "main merge",
+      "engine_ported_pct": "31.1",
+      "all_verified_pct": "1.1",
+      "cases_passing": "96",
+      "rust_cov_pct": "82.8",
+      "python_cov_pct": "88.3",
+      "closed_140": "36",
+      "total_140": "69",
+      "deferred_169": "140"
+    },
+    {
+      "date_utc": "2026-12-03",
+      "commit": "48c4ebd4",
       "event": "main merge",
       "engine_ported_pct": "31.1",
       "all_verified_pct": "1.1",

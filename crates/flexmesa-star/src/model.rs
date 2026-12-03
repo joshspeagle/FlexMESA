@@ -336,7 +336,10 @@ pub struct StarModel {
     pub energy: Vec<f64>,
     /// Cell $\ln e_k$ (`lnE`).
     pub ln_e: Vec<f64>,
-    /// Cell specific entropy $s_k$ in $\mathrm{erg\,g^{-1}\,K^{-1}}$ (`entropy`).
+    /// Cell specific entropy $s_k$ (`entropy`): $\mathrm{erg\,g^{-1}\,K^{-1}}$
+    /// (`exp(lnS)`) written in EOS/micro (`star/private/micro.f90:470`), and
+    /// $k_{\mathrm{B}}$ per baryon (`exp(lnS)/(avo*kerg)`) overwritten in
+    /// `do_report` (`star/private/report.f90:278`).
     pub entropy: Vec<f64>,
     /// Cell $\ln s_k$ (`lnS`).
     pub ln_s: Vec<f64>,

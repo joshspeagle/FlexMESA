@@ -257,6 +257,12 @@ pub fn active() -> bool {
     dump().is_some()
 }
 
+/// Returns the current thread's active MESA `s% id` (`1` by default).
+#[must_use]
+pub(crate) fn current_star_id() -> usize {
+    CURRENT_ID.with(Cell::get)
+}
+
 /// Runs `f` with the dump's star id set to `id` (MESA `s% id`).
 pub fn with_star_id<R>(id: usize, f: impl FnOnce() -> R) -> R {
     let prev = CURRENT_ID.with(|c| c.replace(id));

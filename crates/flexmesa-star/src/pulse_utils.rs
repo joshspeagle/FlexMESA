@@ -402,7 +402,9 @@ pub(crate) fn make_pulse_point_on_segment(
         f_seg(&model.cv, Some(1.0e-30)),
         f_seg(&model.cp, Some(1.0e-30)),
         flexmesa_math::exp(f_seg(&model.lnfree_e, None)),
-        f_seg(&model.entropy, Some(0.0)),
+        // `star/private/pulse_cafein.f90:454` computes CGS
+        // `exp(eval_face(lnS))` directly, ignoring `do_report` units.
+        flexmesa_math::exp(f_seg(&model.ln_s, None)),
     );
     let (kap, kap_t, kap_rho) = (
         f_seg(&model.opacity, Some(1.0e-30)),

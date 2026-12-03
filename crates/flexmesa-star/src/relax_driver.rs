@@ -368,6 +368,9 @@ fn refresh_after_accepted_step(model: &mut StarModel) -> Result<(), StarError> {
     crate::struct_burn_mix::refresh_mixing_state(model, model.dt, &[])?;
     model.save_start_values()?;
     crate::evolve_support::snapshot_step_start_extras(model);
+    // No direct `do_report` counterpart in `star/private/relax.f90` (upstream
+    // relax steps go through `do_step_part2` `evolve.f90:721`, ref `#761`).
+    crate::report_utils::do_report_entropy(model)?;
     Ok(())
 }
 
@@ -405,6 +408,7 @@ pub(crate) fn do_internal_evolve(
     // Upstream returns `ierr` here without `restore_stuff`
     // (`star/private/relax.f90:4052-4056`).
     hooks.before_evolve(model)?;
+    crate::phase_tap::relax_sub_current("before_evolve", model);
 
     model.aux.step_hist.termination_code = None;
     model.aux.doing_relax = true;
@@ -450,8 +454,11 @@ pub(crate) fn do_internal_evolve(
         }
 
         match hooks.finish_model(model) {
-            Ok(RelaxHookResult::KeepGoing) => {}
+            Ok(RelaxHookResult::KeepGoing) => {
+                crate::phase_tap::relax_sub_current("step_done", model);
+            }
             Ok(RelaxHookResult::Terminate(code)) => {
+                crate::phase_tap::relax_sub_current("step_done", model);
                 termination = Some(code);
                 break;
             }
@@ -476,6 +483,7 @@ pub(crate) fn do_internal_evolve(
     );
     model.aux.step_hist.termination_code = None;
 
+    crate::phase_tap::relax_sub_current("end_pre_restore", model);
     if restore_at_end {
         saved.restore(model);
     }
@@ -492,6 +500,7 @@ pub(crate) fn do_internal_evolve(
     // port stores as `0` and `None`.
     model.aux.step_hist.timestep_hold = 0;
     model.aux.step_hist.model_number_for_last_retry = None;
+    crate::phase_tap::relax_sub_current("end_post_restore", model);
 
     if let Some(e) = step_error {
         return Err(e);
@@ -561,6 +570,7 @@ pub(crate) fn do_relax_num_steps(
     if num_steps == 0 {
         return Ok(());
     }
+    let tap = crate::phase_tap::RelaxScope::enter("num_steps", model);
     let max_timestep = if max_timestep <= 0.0 {
         SECYER
     } else {
@@ -589,6 +599,9 @@ pub(crate) fn do_relax_num_steps(
     model
         .controls
         .use_gradt_actual_vs_gradt_mlt_for_t_gradient_eqn = save_use_grad_t;
+    if res.is_ok() {
+        tap.exit(model);
+    }
     res
 }
 
@@ -654,7 +667,9 @@ pub(crate) fn do_relax_to_radiative_core(
     model: &mut StarModel,
     extras: &mut dyn StarExtras,
 ) -> Result<(), StarError> {
+    let tap = crate::phase_tap::RelaxScope::enter("rad_core", model);
     if model.mstar / M_SUN < model.job.pre_ms_check_radiative_core_min_mass {
+        tap.exit(model);
         return Ok(());
     }
     // `max_timestep = 1d3*secyer` fills `rpar(1)`, which the hooks never
@@ -672,6 +687,9 @@ pub(crate) fn do_relax_to_radiative_core(
     model.model_number = model_number;
     model.controls.ts_stop.max_timestep = save_max_timestep;
     model.controls.max_years_for_timestep = save_max_years_for_timestep;
+    if res.is_ok() {
+        tap.exit(model);
+    }
     res
 }
 
@@ -792,6 +810,7 @@ pub(crate) fn do_relax_uniform_omega(
             )));
         }
     };
+    let tap = crate::phase_tap::RelaxScope::enter("uniform_omega", model);
 
     let c = &mut model.controls;
     let dxdt_nuc_factor = c.dxdt_nuc_factor;
@@ -829,6 +848,9 @@ pub(crate) fn do_relax_uniform_omega(
     model.aux.rotmix.d_omega.fill(0.0);
     model.aux.am_nu_rot.resize(nz, 0.0);
     model.aux.am_nu_rot.fill(0.0);
+    if res.is_ok() {
+        tap.exit(model);
+    }
     res
 }
 

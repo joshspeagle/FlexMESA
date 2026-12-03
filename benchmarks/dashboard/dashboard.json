@@ -21,7 +21,7 @@
         "verified_total": 5640,
         "pct_ported": 35.6,
         "pct_verified": 4.7,
-        "rust_lines": 126863,
+        "rust_lines": 128986,
         "python_jax_lines": 4009
       },
       {
@@ -456,7 +456,7 @@
     },
     "infrastructure_lines": {
       "rust_bridge_testing_bench": 24777,
-      "python_testing_bench": 35855
+      "python_testing_bench": 36746
     }
   },
   "numerics": {
@@ -1318,14 +1318,14 @@
     "unlinked_locations": []
   },
   "test_taxonomy": {
-    "total_files": 389,
-    "total_tests": 2484,
+    "total_files": 391,
+    "total_tests": 2501,
     "by_kind": {
       "oracle": {
         "files": 146
       },
       "invariant": {
-        "files": 241
+        "files": 243
       },
       "regression": {
         "files": 2
@@ -1334,11 +1334,11 @@
     "by_language": {
       "rust": {
         "files": 267,
-        "tests": 1355
+        "tests": 1358
       },
       "python": {
-        "files": 122,
-        "tests": 1129
+        "files": 124,
+        "tests": 1143
       }
     },
     "mislabeled_count": 2,
@@ -1435,7 +1435,7 @@
         "invariant_files": 103,
         "regression_files": 1,
         "total_files": 147,
-        "total_tests": 888,
+        "total_tests": 891,
         "mislabeled_files": 2,
         "mapped_routines": 1197,
         "listed_oracle_routines": 20,
@@ -1720,10 +1720,10 @@
       {
         "module": "tooling",
         "oracle_files": 2,
-        "invariant_files": 57,
+        "invariant_files": 59,
         "regression_files": 1,
-        "total_files": 60,
-        "total_tests": 669,
+        "total_files": 62,
+        "total_tests": 683,
         "mislabeled_files": 0,
         "mapped_routines": 0,
         "listed_oracle_routines": 0,
@@ -2163,9 +2163,44 @@
         "draft": true
       },
       {
-        "number": 984,
-        "title": "testing, star: add phase-boundary instrumentation taps for relax, remesh, and AMR (#961)",
+        "number": 1027,
+        "title": "star: cache PhotosphereInfo at set_phot_info sites for s% photosphere_r parity (#973)",
         "draft": false
+      },
+      {
+        "number": 1029,
+        "title": "star: add delta_Pg_traditional and delta_Pg_mode_freq controls and match upstream delta_Pg (#881)",
+        "draft": false
+      },
+      {
+        "number": 1030,
+        "title": "star: add set_scale_height and match upstream conv_time_scale ordering (#1002, #1003, #1004)",
+        "draft": true
+      },
+      {
+        "number": 1031,
+        "title": "star: match upstream mul-div order in center_omega_div_omega_crit (#881)",
+        "draft": true
+      },
+      {
+        "number": 1033,
+        "title": "star: share StarAdOrder1 drag energy/accel helpers with diagnostic getters (#1001)",
+        "draft": true
+      },
+      {
+        "number": 1034,
+        "title": "star: cap set_cz_bdy_mass at max_num_mixing_regions = 100 (#975)",
+        "draft": false
+      },
+      {
+        "number": 1035,
+        "title": "star: latch history and profile flags across Redo/Retry tries (#1007, #1008)",
+        "draft": true
+      },
+      {
+        "number": 1039,
+        "title": "binary, star, py: propagate per-star doing_first_model_of_run and drop counter heuristics (#974, #1013)",
+        "draft": true
       }
     ],
     "deferred_169": [
@@ -5830,6 +5865,32 @@
     {
       "date_utc": "2026-12-02",
       "commit": "6eef6a66",
+      "event": "main merge",
+      "engine_ported_pct": "31.1",
+      "all_verified_pct": "1.1",
+      "cases_passing": "96",
+      "rust_cov_pct": "82.8",
+      "python_cov_pct": "88.3",
+      "closed_140": "36",
+      "total_140": "69",
+      "deferred_169": "140"
+    },
+    {
+      "date_utc": "2026-12-03",
+      "commit": "ad5c897d",
+      "event": "main merge",
+      "engine_ported_pct": "31.1",
+      "all_verified_pct": "1.1",
+      "cases_passing": "96",
+      "rust_cov_pct": "82.8",
+      "python_cov_pct": "88.3",
+      "closed_140": "36",
+      "total_140": "69",
+      "deferred_169": "140"
+    },
+    {
+      "date_utc": "2026-12-03",
+      "commit": "0a96a525",
       "event": "main merge",
       "engine_ported_pct": "31.1",
       "all_verified_pct": "1.1",

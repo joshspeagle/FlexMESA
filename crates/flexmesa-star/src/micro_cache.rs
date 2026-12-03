@@ -711,6 +711,7 @@ fn eval_raw_microphysics(
     skip_net: bool,
     skip_net_jacobian: bool,
     fix_xa: bool,
+    skip_neu: bool,
 ) -> Result<(), StarError> {
     // `set_micro_vars` order (`star/private/micro.f90:84-88, 146-193`):
     // `do_eos`, the `csound_start < 0` latch, neutrinos then opacity (per cell
@@ -723,7 +724,9 @@ fn eval_raw_microphysics(
     // `star/private/micro.f90:104-149`: OP mono setup before the per-cell
     // neutrinos and opacities.
     crate::op_mono::prepare_op_mono(model)?;
-    do_neu(model)?;
+    if !skip_neu {
+        do_neu(model)?;
+    }
     eval_kap_all_cells(model)?;
     if !skip_net {
         let net_info = resolve_model_net(model)?;
@@ -792,7 +795,13 @@ impl MicrophysicsCache {
         }
 
         model.micro_cache_misses += 1;
-        eval_raw_microphysics(model, skip_net, skip_net_jacobian, fix_xa)?;
+        eval_raw_microphysics(
+            model,
+            skip_net,
+            skip_net_jacobian,
+            fix_xa,
+            false,
+        )?;
 
         let target_slot = if self.slots[0].is_none() {
             0
@@ -816,20 +825,25 @@ impl MicrophysicsCache {
         Ok(())
     }
 
-    /// Evaluates or restores `set_basic_vars`, `do_eos`, `do_kap`, `do_neu`, and
-    /// optional `do_net` while updating `micro_cache_hits` / `micro_cache_misses`.
+    /// Evaluates or restores `set_basic_vars`, `do_eos`, `do_kap`, optional
+    /// `do_neu`, and optional `do_net` while updating `micro_cache_hits` /
+    /// `micro_cache_misses`.
     pub(crate) fn eval_or_restore(
         model: &mut StarModel,
         skip_net: bool,
         skip_net_jacobian: bool,
         fix_xa: bool,
+        skip_neu: bool,
     ) -> Result<(), StarError> {
         // A user hook is called every time upstream evaluates; restoring a
         // cached result would skip those calls.
         // OP mono evaluations change process-global state (the Mombarg
         // kappa grid and per-cell cache, `kap/public/kap_lib.f90:31-41`), so
         // each upstream evaluation is repeated rather than restored.
-        if model.controls.use_other_kap
+        // Calls skipping `do_neu` bypass cache restore/store so cached entries
+        // never overwrite or omit `non_nuc_neu`.
+        if skip_neu
+            || model.controls.use_other_kap
             || model.controls.use_other_neu
             || model.controls.use_other_screening
             || crate::op_mono::op_mono_may_be_active(&model.controls.op_mono)
@@ -840,6 +854,7 @@ impl MicrophysicsCache {
                 skip_net,
                 skip_net_jacobian,
                 fix_xa,
+                skip_neu,
             );
         }
 

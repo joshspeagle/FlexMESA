@@ -114,7 +114,7 @@ The full-history bit-identity comparator compares parsed IEEE-754 `float64` valu
 
 ::: flexmesa.testing.trace_cli
 
-`flexmesa.testing.stepdump_compare` compares a FlexMESA step dump with a MESA `26.4.1` step dump record by record and reports the first difference: the step, solver record, zone and variable, with its ULP distance (`flexmesa trace <suite> <case> --compare <dump>`, `#372`).
+`flexmesa.testing.stepdump_compare` compares a FlexMESA step dump with a MESA `26.4.1` step dump record by record for both the Henyey solver (`star_solver`, `#372`) and the nonlinear radial pulsation solver (`RSP` `HYD`, covering `RSPAUX`, `RSP_TRY`, `RSP_RESID`, `RSP_SOLVE`, and `RSP_CORR`, `#963`), and reports the first difference: the step, solver record, zone and variable, with its ULP distance (`flexmesa trace <suite> <case> --compare <dump>`).
 
 ::: flexmesa.testing.stepdump_compare
 

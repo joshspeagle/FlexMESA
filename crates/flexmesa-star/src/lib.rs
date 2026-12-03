@@ -448,10 +448,11 @@ pub use remove_center::{
     do_remove_inner_fraction_q,
 };
 pub use report_utils::{
-    center_avg_x_by_name, center_value, center_value_by, do_report_entropy,
-    eval_cell_entropy_kerg, eval_center_omega_div_omega_crit,
-    eval_conv_and_mx_summary, eval_conv_time_scale_zone, eval_conv_time_scales,
-    eval_epsnuc_zones, eval_epsnuc_zones_checked, eval_photosphere_info,
+    cached_photosphere_info, center_avg_x_by_name, center_value,
+    center_value_by, do_report_entropy, eval_cell_entropy_kerg,
+    eval_center_omega_div_omega_crit, eval_conv_and_mx_summary,
+    eval_conv_time_scale_zone, eval_conv_time_scales, eval_epsnuc_zones,
+    eval_epsnuc_zones_checked, eval_photosphere_info,
     eval_surf_avg_rotation_info, eval_upstream_omega_crit, format_mesa_dbl,
     format_mesa_dbl_width, format_mesa_header_str,
     format_mesa_header_str_width, format_mesa_int, format_mesa_int_width,
@@ -545,10 +546,9 @@ pub use termination::{
     eval_core_infall_and_rebound_cms, eval_min_gamma1, eval_phase_of_evolution,
     get_ejecta_mass, get_remnant_mass, get_shock_mass_msun,
     set_phase_of_evolution, set_phase_of_evolution_checked, LimitCheckOutcome,
-    PHASE_C_BURN, PHASE_HE_BURN,
-    PHASE_IAMS, PHASE_NE_BURN, PHASE_O_BURN, PHASE_PREMS, PHASE_RELAX,
-    PHASE_SI_BURN, PHASE_STARTING, PHASE_TACHEB, PHASE_TAMS, PHASE_TP_AGB,
-    PHASE_WDCS, PHASE_ZACHEB, PHASE_ZAMS,
+    PHASE_C_BURN, PHASE_HE_BURN, PHASE_IAMS, PHASE_NE_BURN, PHASE_O_BURN,
+    PHASE_PREMS, PHASE_RELAX, PHASE_SI_BURN, PHASE_STARTING, PHASE_TACHEB,
+    PHASE_TAMS, PHASE_TP_AGB, PHASE_WDCS, PHASE_ZACHEB, PHASE_ZAMS,
 };
 pub use timestep::{
     eval_h211_factor, eval_varcontrol, filter_limit, pick_next_timestep,

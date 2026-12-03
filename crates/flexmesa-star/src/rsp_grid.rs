@@ -570,8 +570,15 @@ pub fn copy_from_xh_to_rsp(model: &mut StarModel, dc: &RspDerivedConsts) {
         model.r[k] = flexmesa_math::exp(model.ln_r[k]);
         model.t[k] = flexmesa_math::exp(model.ln_t[k]);
         model.rho[k] = flexmesa_math::exp(model.lnd[k]);
+        let w = model.aux.rsp.et_rsp[k].max(0.0).sqrt();
+        model.aux.rsp.et_rsp[k] = w * w;
     }
     for k in 0..nzn {
+        let r_in = if k + 1 == nzn {
+            model.r_center
+        } else {
+            model.r[k + 1]
+        };
         model.aux.rsp.vol_rsp[k] = if k + 1 == nzn {
             dc.p43 / model.dm[k]
                 * (flexmesa_math::pow3(model.r[k])
@@ -579,6 +586,9 @@ pub fn copy_from_xh_to_rsp(model: &mut StarModel, dc: &RspDerivedConsts) {
         } else {
             vol_shell_qp(dc.p43 / model.dm[k], model.r[k], model.r[k + 1])
         };
+        model.rmid[k] = 0.5 * (model.r[k] + r_in);
+        model.prad[k] = F_EDD_ISOTROPIC * model.aux.rsp.erad_rsp[k]
+            / model.aux.rsp.vol_rsp[k];
     }
 }
 
@@ -651,4 +661,60 @@ pub fn finish_after_build_model(model: &mut StarModel) {
         }
     }
     model.pack_xh();
+}
+
+#[cfg(test)]
+mod tests {
+    use super::copy_from_xh_to_rsp;
+    use crate::controls::{StarControls, StarJobControls};
+    use crate::model::StarModel;
+    use crate::rsp_def::{RspDerivedConsts, F_EDD_ISOTROPIC};
+
+    #[test]
+    fn test_copy_from_xh_to_rsp_updates_rmid_vol_and_prad() {
+        let mut ctrl = StarControls {
+            rsp_flag: true,
+            ..StarControls::default()
+        };
+        ctrl.rsp.nz = 2;
+        let mut model =
+            StarModel::new(2, vec![1], StarJobControls::default(), ctrl);
+        model.r_center = 1.0e11;
+        model.ln_r = vec![
+            flexmesa_math::log(1.2e11_f64),
+            flexmesa_math::log(1.1e11_f64),
+        ];
+        model.ln_t =
+            vec![flexmesa_math::log(6.0e3_f64), flexmesa_math::log(8.0e3_f64)];
+        model.lnd = vec![(-18.0_f64), (-17.0_f64)];
+        model.dm = vec![1.0e28, 2.0e28];
+        model.aux.rsp.erad_rsp = vec![1.0e12, 2.0e12];
+        model.aux.rsp.et_rsp = vec![0.0, 1.0e8];
+        model.rmid = vec![0.0, 0.0];
+        model.prad = vec![0.0, 0.0];
+
+        let dc = RspDerivedConsts::from_config(&model.controls.rsp, 2);
+        copy_from_xh_to_rsp(&mut model, &dc);
+
+        assert_eq!(
+            model.rmid[0].to_bits(),
+            (0.5 * (model.r[0] + model.r[1])).to_bits()
+        );
+        assert_eq!(
+            model.rmid[1].to_bits(),
+            (0.5 * (model.r[1] + model.r_center)).to_bits()
+        );
+        assert_eq!(
+            model.prad[0].to_bits(),
+            (F_EDD_ISOTROPIC * model.aux.rsp.erad_rsp[0]
+                / model.aux.rsp.vol_rsp[0])
+                .to_bits()
+        );
+        assert_eq!(
+            model.prad[1].to_bits(),
+            (F_EDD_ISOTROPIC * model.aux.rsp.erad_rsp[1]
+                / model.aux.rsp.vol_rsp[1])
+                .to_bits()
+        );
+    }
 }

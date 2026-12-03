@@ -21,12 +21,12 @@ use crate::core_boundaries::CoreBoundaryInfo;
 use crate::model::StarModel;
 use crate::report_utils::{
     center_avg_x_by_name, center_avg_x_slot, center_value, center_value_by,
-    csound_face_at, equatorial_and_polar_r_cm, eval_astero_report_scalars,
-    eval_cell_entropy_kerg, eval_conv_time_scales,
-    eval_history_burning_regions, eval_history_mixing_regions, eval_ledd_erg_s,
-    eval_shock_info, eval_surface_w_div_w_kep, eval_upstream_omega_crit,
-    format_mesa_dbl, format_mesa_header_str, get_lrad_div_ledd,
-    gravity_darkening_l_coeff, gravity_darkening_teff_coeff,
+    csound_face_at, do_report_entropy, equatorial_and_polar_r_cm,
+    eval_astero_report_scalars, eval_cell_entropy_kerg, eval_conv_time_scales,
+    eval_csound_at, eval_history_burning_regions, eval_history_mixing_regions,
+    eval_ledd_erg_s, eval_shock_info, eval_surface_w_div_w_kep,
+    eval_upstream_omega_crit, format_mesa_dbl, format_mesa_header_str,
+    get_lrad_div_ledd, gravity_darkening_l_coeff, gravity_darkening_teff_coeff,
     iso_slot_for_chem_id, parse_quoted_include_arg, push_mesa_6line_header,
     resolve_iso_slot, safe_log10, star_avg_x_slot, surface_avg_x_by_name,
     surface_avg_x_slot, write_mesa_dbl_width, write_mesa_int_width,
@@ -1414,7 +1414,8 @@ fn eval_scalar_column(
     let r_surf_cm = model.r.first().copied().unwrap_or(0.0);
     let r_surf_rsun = r_surf_cm / R_SUN;
     let g_surf = model.grav.first().copied().unwrap_or(0.0);
-    let csound_surf = csound_face_at(model, 0);
+    let csound_face0 = csound_face_at(model, 0);
+    let csound_surf = eval_csound_at(model, 0);
     let v_surf = if model.controls.u_flag {
         model.u.first().copied().unwrap_or(0.0)
     } else if model.controls.v_flag {
@@ -2099,7 +2100,7 @@ fn eval_scalar_column(
         }
         "u_div_csound_surf" => {
             MesaCellValue::Float(if model.controls.u_flag && nz > 0 {
-                model.aux.u_face_ad[0].val / csound_surf.max(1.0e-99)
+                model.aux.u_face_ad[0].val / csound_face0.max(1.0e-99)
             } else {
                 0.0
             })

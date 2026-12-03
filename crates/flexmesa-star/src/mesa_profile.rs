@@ -31,11 +31,11 @@ use crate::model::StarModel;
 use crate::report_utils::{
     center_avg_x_by_name, center_value, csound_face_at,
     equatorial_and_polar_r_cm, eval_astero_report_scalars,
-    eval_upstream_omega_crit, format_mesa_dbl, format_mesa_header_str,
-    format_mesa_int, get_ledd, get_lrad_div_ledd, iso_slot_for_chem_id,
-    parse_quoted_include_arg, push_mesa_6line_header, resolve_iso_slot,
-    safe_log10, write_mesa_dbl_width, write_mesa_int_width, StepReportContext,
-    MESA_REF_VERSION_NUMBER, STAR_LOG_COL_WIDTH,
+    eval_cell_entropy_kerg, eval_upstream_omega_crit, format_mesa_dbl,
+    format_mesa_header_str, format_mesa_int, get_ledd, get_lrad_div_ledd,
+    iso_slot_for_chem_id, parse_quoted_include_arg, push_mesa_6line_header,
+    resolve_iso_slot, safe_log10, write_mesa_dbl_width, write_mesa_int_width,
+    StepReportContext, MESA_REF_VERSION_NUMBER, STAR_LOG_COL_WIDTH,
 };
 
 /// Active column declarations from upstream MESA `26.4.1`
@@ -763,7 +763,7 @@ fn eval_profile_scalar(
 
         "energy" => MesaCellValue::Float(model.energy[k]),
         "logE" => MesaCellValue::Float(model.ln_e[k] / LN10),
-        "entropy" => MesaCellValue::Float(model.entropy[k]),
+        "entropy" => MesaCellValue::Float(eval_cell_entropy_kerg(model, k)),
         "logS" => MesaCellValue::Float(model.ln_s[k] / LN10),
         "grada" => MesaCellValue::Float(model.grada[k]),
         "dE_dRho" => MesaCellValue::Float(model.eos_res[k][I_DE_DRHO]),

@@ -1,11 +1,11 @@
 # MESA 26.4.1 step dumps
 
-Per-iteration records of MESA's star solver, written by `write` statements that
-a patch adds to a private copy of `star/private/star_solver.f90`. FlexMESA's
-own trace writes the same records, and
-`flexmesa trace <suite> <case> --compare <dump>` reports the first record at
+Per-iteration records of MESA's star and RSP solvers, written by `write`
+statements that a patch adds to private copies of `star/private/star_solver.f90`
+and `star/private/rsp_step.f90`. FlexMESA's own trace writes the same records,
+and `flexmesa trace <suite> <case> --compare <dump>` reports the first record at
 which the two differ (record type, model, zone, variable, ULP distance). The
-patch adds output only: no expression, branch or order of arithmetic of the
+patch adds output only: no expression, branch or order of arithmetic of either
 solver changes.
 
 | File | Role |
@@ -17,7 +17,9 @@ solver changes.
 | `first_divergence_table.py` | First-divergence table over a directory of dumps. |
 | `xtra_patch.py` | Opt-in `XTRA` diagnostics (`--xtra star`, `--xtra binary-rlo`), see below. |
 | `snapshot_patch.py` | Opt-in `#684` W1 window `.mod` snapshots and per-step wall-clock logging on `star/job/run_star_support.f90`. |
+| `phase_tap_patch.py` | Opt-in multi-stage phase taps (`RELAX_*`, `REMESH_*`, `AMR_*`) gated by `FLEXMESA_PHASE_TAP`. |
 | `flexmesa.testing.stepdump_compare` | The comparison (reads any dump described here). |
+| `flexmesa.testing.phase_tap_compare` | Bitwise sequence comparator for `FLEXMESA_PHASE_TAP` outputs. |
 | `flexmesa.testing.trace_bisect` | `flexmesa trace bisect`: the first model whose dump differs, below the harness's first diverging row (see below). |
 
 The bundle builder is `scripts/data/build_mesa_stepdump_windows.py`.
@@ -33,9 +35,13 @@ python run_stepdumps.py --mesa-dir "$MESA_DIR" --mesasdk-root "$MESASDK_ROOT" \
 
 The first call builds the overlay under `--scratch`; later calls pass
 `--reuse-overlay`. Linking may need `LIBRARY_PATH` to point at a `libz` the SDK
-can use. Output is `<out>/<suite>/<case>.stepdump`: `#` header lines (MESA
-version, compiler, SDK, thread count, the window, the inlist hashes), then the
-records.
+can use. `run_stepdumps.py` pins `OMP_NUM_THREADS=4` to match the 4-thread
+MESA `26.4.1` reference runs (including all RSP cases) and errors if
+`OMP_NUM_THREADS` is pre-set to another value; this covers the 4-thread runs
+only (excluding the three 2-thread reference runs recorded in `PROVENANCE.json`,
+such as `make_pre_ccsn_13bvn` and `1.4M_ms_op_mono`). Output is
+`<out>/<suite>/<case>.stepdump`: `#` header lines (MESA version, compiler, SDK,
+thread count, the window, the inlist hashes), then the records.
 
 ## Choosing the window
 
@@ -128,6 +134,37 @@ the comparison tolerates record types it does not know (diagnostic records
 from a locally patched solver, for example): it skips them, counts them per
 type, and prints the counts in its report. Only the first `RUN` section that
 holds records is compared.
+
+### Nonlinear RSP solver records
+
+Cases with `RSP_flag = .true.` run `HYD` (`star/private/rsp_step.f90`,
+`rsp_hyd.rs`) instead of `star_solver` (`#963`). On the first RSP model of a
+star they write `NAMES` (`6 6 0 nz T RSP_w erad Fr r v`) and `EQNAMES`
+(`5 equ_T equ_w equ_erad equ_Fr equ_r`). Each retry attempt emits `CALL` at
+`iter = 1` (after `eval_vars` and `eval_eqns`, with RMS and signed max over the
+`5 * nz` cell residuals), followed by `RSP_TRY` (`num_tries dt R_center P_surf`),
+and on the first attempt of each model writes per-zone `STATE`, `DM`, `RSPAUX`
+(`Vol Pgas Prad egas csound Cp QQ opacity Hp_face Y_face PII Pvsc Ptrb Chi Eq
+COUPL Lc Lt Uq`), and `EQU`. Each iteration then writes `RSP_SOLVE` (linear-system
+step `DX` norm, max, and 1-based `(zone, eq)` argmax before `apply_corrections`)
+and `RSP_CORR` (`EZH`, `DXXT`, `DXXC`, `DXXE`, `DXXL`, and the 4 argmax zones),
+and iterations `iter >= 2` emit `RSP_RESID` (`num_tries iter conv residual_norm
+max_residual k j`, including `conv = 1` right before returning).
+
+These `HYD` records cannot see:
+
+- row `1` of the `N = NV * NZN + 1` linear system (the `R_center` boundary row),
+  which is excluded from `stepdump_rsp_stats` norms and maxes over the
+  `5 * NZN` cell rows;
+- the `rand(s)` draw that reseeds `RSP_w(k)` inside `apply_corrections` when
+  `RSP_w(k) + EZH * dx(iw) <= 0` (the post-reseed state enters `RSP_CORR`, not
+  the draw itself);
+- `iter == 1` residuals in `RSP_RESID` (only `CALL` records them at `iter = 1`);
+- retry rollback (`doing_retry` / `restore_start_vars` between failed tries) or
+  post-`HYD` updates (`rsp_set_Teff`, energy accounting, step acceptance);
+- zone luminosity `Lr` (`s% L` / `model.lum`), which is not dumped (`STATE`
+  holds `T`, `RSP_w`, `erad`, `Fr`, `r`, `v`, and `RSPAUX` holds `Lc`, `Lt`,
+  `Fr`, `Uq`, not `L`).
 
 ## Opt-in diagnostics (`XTRA` records)
 
@@ -395,3 +432,82 @@ To test a suspected cause inside MESA itself without editing or rebuilding
    one-off causal diagnostic (for example to reproduce an exact ULP shift) and
    is **never** a MESA reference run, baseline, or golden artifact. Delete the
    scratch directory after recording the observation.
+
+## Multi-stage phase taps (`phase_tap_patch.py`)
+
+`phase_tap_patch.py` adds opt-in structured boundary and digest records inside
+multi-stage operations where solver-only step dumps stop short:
+
+* **Relaxations (`relax`)**: `RELAX_ENTER`, `RELAX_SUB` (`before_evolve`,
+  `step_done`, `end_pre_restore`, `end_post_restore`, and `star_cut` sub-stages
+  `cut_pre`, `cut_zams_net`, `cut_post_comp`, `cut_post_jrot`,
+  `cut_post_entropy`, `cut_post_restore`), `RELAX_EXIT`, and boundary/selected
+  `RELAX_ZONE` records.
+* **Standard remeshing (`remesh`)**: `REMESH_ENTER`, `REMESH_PLAN`, `REMESH_SUB`
+  (`post_lnr_lnd`, `post_vel`, `post_comp_rot`, `post_lnt`), `REMESH_EXIT`, and
+  `REMESH_ZONE`.
+* **Split/merge AMR (`amr`)**: `AMR_ENTER`, per-operation `AMR_SPLIT` and
+  `AMR_MERGE` (`iter` and `emerg`), `AMR_EXIT`, and `AMR_ZONE`.
+
+Every floating-point field is emitted as 16-digit uppercase IEEE-754 hex, and
+profile vectors (`dq`, `lnd`, `lnT`, `lnR`, `L`, `xa`, `omega`, `j_rot`, `v`,
+`u`, `energy`, `mlt_vc`, `D_mix`, `D_omega`) use a position-sensitive
+rotate-left-1 XOR digest across active zones `1..nz`.
+
+```bash
+# Capture phase taps from a MESA 26.4.1 overlay without solver early-stops:
+python run_stepdumps.py --mesa-dir "$MESA_DIR" --mesasdk-root "$MESASDK_ROOT" \
+    --scratch /path/to/scratch --out /path/to/out --phase-taps-only \
+    --cases star/wd_stable_h_burn
+
+# Capture the matching FlexMESA stream:
+FLEXMESA_PHASE_TAP=/path/to/flexmesa.phasetap \
+    python -m flexmesa.cli trace star wd_stable_h_burn --respect-intervals --no-compare
+
+# Compare event by event (exit 0 full bit-identical, 3 prefix_identical with
+# --prefix-only, 2 diverged, 1 parse/usage error):
+python -m flexmesa.testing.phase_tap_compare \
+    /path/to/out/star/wd_stable_h_burn.phasetap \
+    /path/to/flexmesa.phasetap
+```
+
+Timing and blind spots to keep in mind when interpreting `.phasetap` streams:
+
+* **`REMESH_ENTER` timing**: the Fortran overlay emits `REMESH_ENTER` before
+  planning (right after incrementing `mesh_call_number`), so planner error
+  paths still emit `REMESH_ENTER` in Fortran. Rust emits `REMESH_ENTER` after
+  mesh planning succeeds, immediately before `REMESH_PLAN`, so planner
+  failures return without a `REMESH_ENTER` record.
+* **What phase taps cannot see**:
+  * **Digest compression**: rotate-left-1 XOR digests collapse an entire active
+    profile vector into one 64-bit word. A digest mismatch detects a difference
+    without localizing which zone changed (use `FLEXMESA_PHASE_TAP_ZONES=all`
+    or step dumps to localize zones), and distinct arrays can collide with
+    probability $2^{-64}$.
+  * **Error paths and no-op early returns**: failing solver or relax setup
+    paths pop the relax stack without emitting `*_EXIT`, and `do_relax_mass`,
+    `do_relax_Z`, `do_relax_Y`, and `do_relax_irradiation` skip tap emission on
+    their initial no-op early returns to preserve exact upstream control flow.
+  * **State between taps**: intermediate values strictly between checkpoints
+    (inside solver iterations, within sub-routines before the next sub-stage
+    record, or between `AMR_SPLIT`/`AMR_MERGE` events before finalization at
+    `AMR_EXIT`) are not visible; uncomputed remesh targets emit zero digests at
+    earlier `REMESH_SUB` stages.
+  * **Unhashed fields**: EOS/opacity caches, solver Jacobians and corrections,
+    inactive `v`/`u`/`omega`/`j_rot` when flagged off, and `mlt_vc`/`D_mix`/
+    `D_omega` outside the remesh records are omitted (use solver step dumps for
+    Newton internals).
+* **Reusing overlays**: passing `--reuse-overlay` together with
+  `--phase-taps` or `--phase-taps-only` requires an overlay whose compiled
+  `lib/libstar.a` carries the `FLEXMESA_PHASE_TAP` marker.
+
+Environment filters (zero overhead when `FLEXMESA_PHASE_TAP` is unset or empty):
+
+| Variable | Meaning |
+| :--- | :--- |
+| `FLEXMESA_PHASE_TAP` | Output path for `.phasetap` records. |
+| `FLEXMESA_PHASE_TAP_PHASES` | Comma-separated subset of `relax`, `remesh`, `amr`. |
+| `FLEXMESA_PHASE_TAP_STAGE` | 1-based `RUN` stage selector. |
+| `FLEXMESA_PHASE_TAP_FIRST` | Inclusive minimum `model_number`. |
+| `FLEXMESA_PHASE_TAP_LAST` | Inclusive maximum `model_number`. |
+| `FLEXMESA_PHASE_TAP_ZONES` | `none`, `default` (`1,nz`), `all`, or 1-based indices (`1,mid,nz`). |

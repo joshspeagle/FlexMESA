@@ -1218,7 +1218,12 @@ impl<'a> StageStepper<'a> {
         }
 
         let in_step_termination = model.aux.step_hist.termination_code.clone();
+        // Upstream `after_step_loop` invokes `extras_finish_step` before
+        // `star_finish_step` clears `s% doing_first_model_of_run`
+        // (`star/job/run_star_support.f90:733-744`, `star/private/evolve.f90:2366`).
+        model.doing_first_model_of_run = was_first_model;
         let finish_dir = extras.extras_finish_step(model);
+        model.doing_first_model_of_run = false;
         model.mstar_start = model.mstar;
         // History and profiles are written from the variables the step
         // left (`set_final_vars`, `star/private/hydro_vars.f90:91-164`):
@@ -1806,6 +1811,7 @@ pub fn run_test_suite_case_with_extras(
                 logs_dir,
             } => {
                 crate::stepdump::begin_stage();
+                crate::phase_tap::begin_stage();
                 let bundle = InlistBundle::from_file_in_case_dir_with_options(
                     case_dir, inlist, load_opts,
                 )?;

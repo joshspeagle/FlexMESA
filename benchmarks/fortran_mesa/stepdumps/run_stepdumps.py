@@ -3,8 +3,9 @@
 """MESA 26.4.1 step dumps for upstream test-suite cases (#372).
 
 Builds a private overlay of a compiled MESA 26.4.1 tree in which only
-``star/private/star_solver.f90`` gains the ``write`` statements of
-``stepdump_patch.py``, then runs each requested case through
+``star/private/star_solver.f90`` and ``star/private/rsp_step.f90`` gain the
+``write`` statements of ``stepdump_patch.py``, then runs each requested case
+through
 ``scripts/mesa_reference/run_mesa_case_26_4_1.sh`` (unmodified inlists,
 ``MESA_SKIP_OPTIONAL=t``, as for the stored reference histories) with the dump
 switched on. Each run stops after ``--steps`` models per star. By default
@@ -78,6 +79,7 @@ from concurrent import futures
 
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
+import phase_tap_patch  # noqa: E402
 import snapshot_patch  # noqa: E402
 import stepdump_patch  # noqa: E402
 import xtra_patch  # noqa: E402
@@ -86,6 +88,9 @@ REPO = HERE.parents[2]
 POLL_SEC = 5.0  # how often a watched run is checked for a finished stage
 RUN_CASE = REPO / "scripts" / "mesa_reference" / "run_mesa_case_26_4_1.sh"
 SUITES = ("star", "binary", "astero")
+# Matches the 4-thread MESA 26.4.1 reference runs (including all RSP cases).
+# Covers 4-thread reference runs only; excludes the three 2-thread runs
+# recorded in PROVENANCE.json (e.g., make_pre_ccsn_13bvn, 1.4M_ms_op_mono).
 OMP_THREADS = 4
 
 
@@ -99,8 +104,18 @@ def sdk_env(
         mesa_dir: Value for ``MESA_DIR`` (the overlay).
 
     Returns:
-        The environment, with ``MESA_DIR`` and ``OMP_NUM_THREADS`` set.
+        The environment, with ``MESA_DIR`` and ``OMP_NUM_THREADS`` pinned to
+        ``OMP_THREADS`` (``4``), covering 4-thread reference runs only.
+
+    Raises:
+        SystemExit: If ``OMP_NUM_THREADS`` is already set to another value.
     """
+    env_omp = os.environ.get("OMP_NUM_THREADS")
+    if env_omp is not None and env_omp != str(OMP_THREADS):
+        raise SystemExit(
+            f"OMP_NUM_THREADS={env_omp!r} differs from MESA reference "
+            f"{OMP_THREADS}; unset it or set OMP_NUM_THREADS={OMP_THREADS}"
+        )
     out = subprocess.run(
         [
             "bash",
@@ -126,6 +141,7 @@ def build_overlay(
     xtra: tuple[str, ...] = (),
     zones: tuple[list[int], list[int] | None] = ([], None),
     snapshots: bool = False,
+    phase_taps: bool = False,
 ) -> None:
     """Creates and compiles the instrumented overlay of ``mesa_dir``.
 
@@ -137,6 +153,8 @@ def build_overlay(
         zones: ``(zones, corr_zones)`` for the ``star`` diagnostics.
         snapshots: Also patch ``star/job/run_star_support.f90`` with opt-in
             window snapshot and per-step wall-clock instrumentation.
+        phase_taps: Also patch relax, remesh, and split/merge phase taps
+            into the overlay ``star/`` sources.
 
     Raises:
         SystemExit: If the pristine ``libstar.a`` carries the marker.
@@ -156,12 +174,29 @@ def build_overlay(
     if "star" in xtra:
         text = xtra_patch.patch_star(text, zones[0], zones[1])
     solver.write_text(stepdump_patch.patch_text(text), encoding="utf-8")
+    rsp_step = overlay / "star" / "private" / "rsp_step.f90"
+    rsp_step.write_text(
+        stepdump_patch.patch_rsp_text(rsp_step.read_text(encoding="utf-8")),
+        encoding="utf-8",
+    )
+    depend = overlay / "star" / "make" / ".depend"
+    if depend.exists():
+        dep_text = depend.read_text(encoding="utf-8")
+        dep_lines = [
+            f"{ln.rstrip()} star_solver.mod"
+            if ln.startswith("rsp_step.o") and "star_solver.mod" not in ln
+            else ln
+            for ln in dep_text.splitlines()
+        ]
+        depend.write_text("\n".join(dep_lines) + "\n", encoding="utf-8")
     if snapshots:
         rss = overlay / "star" / "job" / "run_star_support.f90"
         rss.write_text(
             snapshot_patch.patch_text(rss.read_text(encoding="utf-8")),
             encoding="utf-8",
         )
+    if phase_taps:
+        phase_tap_patch.patch_tree(overlay)
     modules = ["star"]
     if "binary-rlo" in xtra:
         mdot = overlay / xtra_patch.BINARY_FILE
@@ -178,6 +213,25 @@ def build_overlay(
         raise SystemExit("pristine libstar.a carries the step-dump marker")
     if snapshots and snapshot_patch.MARKER.encode() in pristine:
         raise SystemExit("pristine libstar.a carries the snapshot marker")
+    if phase_taps and phase_tap_patch.MARKER.encode() in pristine:
+        raise SystemExit("pristine libstar.a carries the phase-tap marker")
+
+
+def verify_reused_overlay(
+    overlay: pathlib.Path, *, phase_taps: bool = False
+) -> None:
+    """Checks that a reused overlay carries required compiled markers."""
+    if not phase_taps:
+        return
+    libstar = overlay / "lib" / "libstar.a"
+    if not libstar.is_file():
+        raise SystemExit(f"--reuse-overlay: missing overlay library {libstar}")
+    if phase_tap_patch.MARKER.encode() not in libstar.read_bytes():
+        raise SystemExit(
+            "--reuse-overlay: overlay libstar.a lacks FLEXMESA_PHASE_TAP; "
+            "rebuild without --reuse-overlay and with --phase-taps or "
+            "--phase-taps-only"
+        )
 
 
 def list_cases(mesa_dir: pathlib.Path) -> list[str]:
@@ -221,6 +275,7 @@ def build_meta(mesa_dir: pathlib.Path, env: dict[str, str]) -> dict[str, str]:
         .strip(),
         "compiler": "gfortran " + run(["gfortran", "-dumpfullversion"]),
         "mesa_sdk_version": run(["mesasdk_version"]),
+        "omp_num_threads": env.get("OMP_NUM_THREADS", str(OMP_THREADS)),
     }
 
 
@@ -238,7 +293,7 @@ def _header(
         f"# mesa_version: {meta['mesa_version']}",
         f"# compiler: {meta['compiler']}",
         f"# mesa_sdk_version: {meta['mesa_sdk_version']}",
-        f"# omp_num_threads: {OMP_THREADS}",
+        f"# omp_num_threads: {meta.get('omp_num_threads', str(OMP_THREADS))}",
         f"# steps_per_star: {steps}",
         f"# first_model: {meta.get('first_model', 'first of the run')}",
         f"# occurrence: {meta.get('occurrence', '1')}",
@@ -454,6 +509,48 @@ def _copy_loaded_models(
     return out
 
 
+def _configure_phase_tap_env(
+    run_env: dict[str, str],
+    phase_raw: pathlib.Path,
+    meta: dict[str, str],
+) -> None:
+    run_env[phase_tap_patch.MARKER] = str(phase_raw)
+    if meta.get("phase_tap_phases"):
+        run_env[f"{phase_tap_patch.MARKER}_PHASES"] = meta["phase_tap_phases"]
+    if meta.get("stage"):
+        run_env[f"{phase_tap_patch.MARKER}_STAGE"] = meta["stage"]
+    if meta.get("first_model"):
+        run_env[f"{phase_tap_patch.MARKER}_FIRST"] = meta["first_model"]
+    if meta.get("phase_tap_last"):
+        run_env[f"{phase_tap_patch.MARKER}_LAST"] = meta["phase_tap_last"]
+    if meta.get("phase_tap_zones"):
+        run_env[f"{phase_tap_patch.MARKER}_ZONES"] = meta["phase_tap_zones"]
+
+
+def _write_phasetap_output(
+    case_dir: pathlib.Path,
+    ident: str,
+    steps: int,
+    meta: dict[str, str],
+    phase_raw: pathlib.Path,
+    phase_dest: pathlib.Path,
+) -> str:
+    if not phase_raw.exists():
+        return "no phase tap output"
+    phase_dest.parent.mkdir(parents=True, exist_ok=True)
+    header = _header(case_dir, ident, steps, meta)
+    body = [
+        line
+        for line in phase_raw.read_text(encoding="utf-8").splitlines()
+        if line != "# phase_tap_format: 1"
+    ]
+    phase_dest.write_text(
+        "\n".join([*header, "# phase_tap_format: 1", *body]) + "\n",
+        encoding="utf-8",
+    )
+    return f"{phase_dest.name} written ({len(body)} records)"
+
+
 def run_case(
     ident: str,
     env: dict[str, str],
@@ -480,6 +577,22 @@ def run_case(
     if meta.get("snapshots_mode"):
         return _run_snapshot_case(ident, env, work, out, timeout_sec, meta)
     suite, case = ident.split("/", 1)
+    if meta.get("phase_taps_only"):
+        tag = f"phasetap_st{meta.get('stage', 'all')}"
+        case_root = _case_root(env, suite, case, work / tag)
+        phase_raw = work / f"{suite}__{case}__{tag}.phasetap.raw"
+        phase_dest = out / suite / f"{case}.phasetap"
+        run_env = {**env, "OUT": str(case_root)}
+        _configure_phase_tap_env(run_env, phase_raw, meta)
+        if (case_root / case).exists():
+            status = "reused earlier run"
+        else:
+            phase_raw.unlink(missing_ok=True)
+            status = _run(ident, run_env, timeout_sec)
+        tap_msg = _write_phasetap_output(
+            case_root / case, ident, steps, meta, phase_raw, phase_dest
+        )
+        return f"{ident}: {status}; {tap_msg}"
     dest = out / suite / f"{case}.stepdump"
     window = [
         f"# first_model: {meta.get('first_model', 'first of the run')}",
@@ -524,6 +637,10 @@ def run_case(
         run_env["FLEXMESA_XTRA_FIRSTMODEL"] = first
         run_env["FLEXMESA_XTRA_STOPMODEL"] = last
         xtra_raw.unlink(missing_ok=True)
+    phase_raw = raw.with_suffix(".phasetap.raw")
+    if meta.get("phase_taps"):
+        _configure_phase_tap_env(run_env, phase_raw, meta)
+        phase_raw.unlink(missing_ok=True)
     if (case_root / case).exists():
         status = "reused earlier run"
     else:
@@ -549,6 +666,16 @@ def run_case(
             encoding="utf-8",
         )
         result += f"; {xtra_dest.name} written"
+    if meta.get("phase_taps") and phase_raw.exists():
+        tap_msg = _write_phasetap_output(
+            case_root / case,
+            ident,
+            steps,
+            meta,
+            phase_raw,
+            dest.with_suffix(".phasetap"),
+        )
+        result += f"; {tap_msg}"
     return result
 
 
@@ -802,6 +929,36 @@ def main() -> None:
         action="store_true",
         help="Remove scratch case directory after extracting clock/snapshots.",
     )
+    parser.add_argument(
+        "--phase-taps",
+        action="store_true",
+        help="Also instrument relax/remesh/split-merge phase taps "
+        "(phase_tap_patch.py) and write <case>.phasetap.",
+    )
+    parser.add_argument(
+        "--phase-taps-only",
+        action="store_true",
+        help="Run with phase taps only (no solver step-dump stops) and "
+        "write <out>/<suite>/<case>.phasetap.",
+    )
+    parser.add_argument(
+        "--phase-tap-phases",
+        default=None,
+        help="Comma-separated phase filter for FLEXMESA_PHASE_TAP_PHASES "
+        "(relax, remesh, amr).",
+    )
+    parser.add_argument(
+        "--phase-tap-last",
+        type=int,
+        default=None,
+        help="Inclusive last model number for FLEXMESA_PHASE_TAP_LAST.",
+    )
+    parser.add_argument(
+        "--phase-tap-zones",
+        default=None,
+        help="Zone selector for FLEXMESA_PHASE_TAP_ZONES "
+        "(none, default, all, or 1,mid,nz).",
+    )
     parser.add_argument("--jobs", type=int, default=2)
     parser.add_argument("--timeout-sec", type=int, default=1800)
     parser.add_argument("--cases", nargs="*", default=None)
@@ -827,6 +984,7 @@ def main() -> None:
     )
     if (args.snapshot_spec or args.snapshot_spec_dir) and not args.snapshot_dir:
         raise SystemExit("--snapshot-spec* requires --snapshot-dir")
+    phase_taps = bool(args.phase_taps or args.phase_taps_only)
     env = sdk_env(args.mesasdk_root.resolve(), overlay)
     if not args.reuse_overlay:
         if scratch.exists() and any(scratch.iterdir()):
@@ -838,8 +996,21 @@ def main() -> None:
             tuple(args.xtra),
             (zones, corr_zones),
             snapshots=args.snapshots,
+            phase_taps=phase_taps,
         )
+    else:
+        verify_reused_overlay(overlay, phase_taps=phase_taps)
     meta = build_meta(mesa_dir, env)
+    if phase_taps:
+        meta["phase_taps"] = "1"
+    if args.phase_taps_only:
+        meta["phase_taps_only"] = "1"
+    if args.phase_tap_phases:
+        meta["phase_tap_phases"] = args.phase_tap_phases
+    if args.phase_tap_last is not None:
+        meta["phase_tap_last"] = str(args.phase_tap_last)
+    if args.phase_tap_zones:
+        meta["phase_tap_zones"] = args.phase_tap_zones
     if snap_mode:
         meta["snapshots_mode"] = "1"
         if args.snapshot_dir is not None:

@@ -114,9 +114,13 @@ The full-history bit-identity comparator compares parsed IEEE-754 `float64` valu
 
 ::: flexmesa.testing.trace_cli
 
-`flexmesa.testing.stepdump_compare` compares a FlexMESA step dump with a MESA `26.4.1` step dump record by record and reports the first difference: the step, solver record, zone and variable, with its ULP distance (`flexmesa trace <suite> <case> --compare <dump>`, `#372`).
+`flexmesa.testing.stepdump_compare` compares a FlexMESA step dump with a MESA `26.4.1` step dump record by record for both the Henyey solver (`star_solver`, `#372`) and the nonlinear radial pulsation solver (`RSP` `HYD`, covering `RSPAUX`, `RSP_TRY`, `RSP_RESID`, `RSP_SOLVE`, and `RSP_CORR`, `#963`), and reports the first difference: the step, solver record, zone and variable, with its ULP distance (`flexmesa trace <suite> <case> --compare <dump>`).
 
 ::: flexmesa.testing.stepdump_compare
+
+`flexmesa.testing.phase_tap_compare` parses and compares structured `FLEXMESA_PHASE_TAP` captures from stellar relaxations, standard remeshing, and split-merge AMR against a matching MESA `26.4.1` overlay (`phase_tap_patch.py`), aligning stage sequences and checking scalar and array digest bit patterns. Exit codes distinguish full `bit-identical` streams (`0`), `--prefix-only` matches (`3`, `prefix_identical`), value or digest mismatches (`2`), and I/O or CLI errors (`1`). Fortran emits `REMESH_ENTER` before planning (including planner error paths), whereas Rust emits `REMESH_ENTER` after planning succeeds; XOR digests summarize active arrays without localizing individual zones and can collide, and solver iterations, error paths without `*_EXIT`, intermediate state between taps, and unhashed solver/microphysics caches are outside tap visibility.
+
+::: flexmesa.testing.phase_tap_compare
 
 `flexmesa.testing.trace_bisect` finds the first model whose step dump differs from MESA's below the harness's first diverging history row, comparing windows of step dumps and making at most the MESA windows the dumps on disk do not cover (`flexmesa trace bisect <suite>/<case> --work-dir <dir>`).
 

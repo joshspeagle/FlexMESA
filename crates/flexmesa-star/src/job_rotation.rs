@@ -36,7 +36,7 @@ pub(crate) fn after_step_rotation_and_tau(
         do_rotation_near_zams(model, extras)?;
     }
     if model.controls.rotation_flag {
-        do_rotation(model);
+        do_rotation(model)?;
     }
     Ok(())
 }
@@ -274,10 +274,15 @@ fn do_rotation_near_zams(
 /// `do_rotation` (`star/job/run_star_support.f90:960-992`): while
 /// `model_number` is within a step limit set by `do_rotation_near_zams`, set
 /// a uniform $\Omega$ (`star_set_uniform_omega`).
-fn do_rotation(model: &mut StarModel) {
+///
+/// # Errors
+/// Returns [`StarError::InvalidInput`] if `set_surf_rotation_v_step_limit`
+/// reads [`crate::report_utils::cached_photosphere_info`] before
+/// `set_phot_info` has run.
+fn do_rotation(model: &mut StarModel) -> Result<(), StarError> {
     let mn = isize::try_from(model.model_number).unwrap_or(isize::MAX);
     if mn <= model.job.set_surf_rotation_v_step_limit {
-        let phot = crate::report_utils::eval_photosphere_info(model);
+        let phot = crate::report_utils::cached_photosphere_info(model)?;
         model.job.new_omega =
             model.job.new_surface_rotation_v * 1.0e5 / (phot.r_rsun * R_SUN);
         let w = model.job.new_omega;
@@ -293,6 +298,7 @@ fn do_rotation(model: &mut StarModel) {
         let w = model.job.new_omega;
         crate::relax::apply_uniform_rotation(model, w);
     }
+    Ok(())
 }
 
 #[cfg(test)]
@@ -366,11 +372,23 @@ mod tests {
         assert!(m.job.new_rotation_flag);
         assert_eq!(m.job.set_omega_step_limit, 9);
         assert!(m.omega.iter().all(|&w| w == 0.0));
-        do_rotation(&mut m);
+        do_rotation(&mut m).expect("do_rotation within limit");
         let ok = m.omega.iter().all(|&w| (w - 1.0e-5).abs() <= 1.0e-19);
         assert!(
             ok,
             "do_rotation sets the uniform new_omega within the limit"
         );
+    }
+
+    #[test]
+    fn test_do_rotation_surface_v_requires_cached_photosphere() {
+        let mut m = zams();
+        m.photosphere = None;
+        m.model_number = 1;
+        m.job.set_surf_rotation_v_step_limit = 5;
+        m.job.new_surface_rotation_v = 50.0;
+        let err = do_rotation(&mut m)
+            .expect_err("do_rotation without photosphere cache must fail");
+        assert!(matches!(err, StarError::InvalidInput(_)));
     }
 }

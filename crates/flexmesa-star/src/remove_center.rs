@@ -4,13 +4,12 @@
 //! `do_remove_fallback`), porting `star/private/remove_shells.f90:75-93`,
 //! `:268-367`, `:452-470`, and `:609-698`.
 
-use flexmesa_const::{AVO, KERG};
-use flexmesa_math::exp;
 use flexmesa_utils::is_bad;
 
 use crate::controls::StarError;
 use crate::inlist_runner::StarExtras;
 use crate::model::StarModel;
+use crate::report_utils::eval_cell_entropy_kerg;
 use crate::star_job_init::finish_load_model;
 
 /// Removes inner cells `k_cut..model.nz` (keeping outer cells `0..k_cut`),
@@ -209,9 +208,12 @@ pub fn do_remove_center_by_entropy(
             "do_remove_center_by_entropy: model arrays shorter than nz",
         )));
     }
-    let avo_kerg = AVO * KERG;
     for k in 0..model.nz {
-        let s_kb = exp(model.ln_s[k]) / avo_kerg;
+        // Upstream `remove_shells.f90:464` reads `s% entropy(k)` after
+        // `do_report` (`report.f90:278`); `eval_cell_entropy_kerg` stays
+        // `to_bits()`-identical to `model.entropy[k]` after `do_report_entropy`
+        // and keeps un-reported unit fixtures safe.
+        let s_kb = eval_cell_entropy_kerg(model, k);
         if !s_kb.is_finite() {
             return Err(StarError::InvalidInput(format!(
                 "do_remove_center_by_entropy: non-finite entropy at zone {k}"

@@ -995,6 +995,7 @@ pub fn set_start_of_step_info(
         // `call set_phot_info(s)` (`report.f90:327`) sets `s% Teff`, which
         // `set_mdot` reads next (`evolve.f90:427`).
         crate::report_utils::set_phot_info(model);
+        crate::report_utils::do_report_entropy(model)?;
     }
     // `evolve.f90:1784, 1787`.
     if model.nz > 0 {

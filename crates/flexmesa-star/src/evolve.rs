@@ -812,10 +812,12 @@ pub fn star_evolve_step_part2(
             // `star/private/evolve.f90:717`.
             model.aux.step_hist.total_angular_momentum =
                 Some(crate::hydro_rotation::total_angular_momentum(model));
-            // `do_report` (`star/private/evolve.f90:720`), with
-            // `set_phot_info` (`star/private/report.f90:327`).
+            // `do_report` (`star/private/evolve.f90:720-721`), with
+            // `set_phot_info` (`star/private/report.f90:327`) and
+            // `entropy` conversion (`star/private/report.f90:278`).
             crate::evolve_support::do_report_rotation_info(model);
             crate::report_utils::set_phot_info(model);
+            crate::report_utils::do_report_entropy(model)?;
             return Ok(StarStepAttemptOutcome::Converged(StarStepConverged {
                 solver_report: rep,
                 dt: dt_try,
@@ -1299,7 +1301,7 @@ pub(crate) fn star_evolve_step_outcome_checked(
                 Ok(())
             };
 
-        let attempt = loop {
+        let mut attempt = loop {
             model.time_sec = model.time_old_sec + dt_try;
             model.star_age = model.time_sec / SECYER;
             if model.v_center != 0.0 {
@@ -1376,46 +1378,66 @@ pub(crate) fn star_evolve_step_outcome_checked(
             }
         };
 
-        let mut ts_retry_reason: Option<String> = None;
-        let mut requested_redo = false;
-
-        if let Ok(ref rep) = attempt {
-            if rep.converged && !force_outer_retry {
-                set_final_vars_rotation_info(model);
-                finish_set_final_vars_mlt_vc(model);
-                // `star/private/evolve.f90:567-568`.
-                model.time_old_sec = pre_step_time_sec;
-                model.time_sec = pre_step_time_sec + dt_try;
-                model.star_age = model.time_sec / SECYER;
-                model.dt = dt_try;
-                // Global energy accounting (`evolve.f90:1079-1590`) runs at
-                // the in-step `model_number`; velocity time-centering is
-                // keyed on `model_number_old` there and in `setup_dL_dm`.
-                update_step_energy_conservation(model, dt_try);
-                if let Some(reason) = non_finite_energy_error_reason(model) {
+        if matches!(&attempt, Ok(rep) if rep.converged && !force_outer_retry) {
+            set_final_vars_rotation_info(model);
+            finish_set_final_vars_mlt_vc(model);
+            // `star/private/evolve.f90:567-568`.
+            model.time_old_sec = pre_step_time_sec;
+            model.time_sec = pre_step_time_sec + dt_try;
+            model.star_age = model.time_sec / SECYER;
+            model.dt = dt_try;
+            // Global energy accounting (`evolve.f90:1079-1590`) runs at
+            // the in-step `model_number`; velocity time-centering is
+            // keyed on `model_number_old` there and in `setup_dL_dm`.
+            update_step_energy_conservation(model, dt_try);
+            if let Some(reason) = non_finite_energy_error_reason(model) {
+                abandon_step(model, pre_remesh_model.take(), saved, dt_prev)?;
+                return Err(StarError::Terminated {
+                    model_number: target_mod,
+                    reason: String::from(reason),
+                });
+            }
+            if model.controls.ts_stop.max_timestep_hi_t_limit > 0.0
+                && model.controls.max_years_for_timestep
+                    != model.controls.ts_stop.hi_t_max_years_for_timestep
+                && model.t.iter().copied().fold(0.0_f64, f64::max)
+                    >= model.controls.ts_stop.max_timestep_hi_t_limit
+            {
+                model.controls.max_years_for_timestep =
+                    model.controls.ts_stop.hi_t_max_years_for_timestep;
+                model.controls.ts_stop.max_timestep =
+                    SECYER * model.controls.max_years_for_timestep;
+            }
+            // `star/private/evolve.f90:715`: update persisted end-of-step
+            // burning powers after convergence (`set_power_info`).
+            crate::core_boundaries::set_power_info(model);
+            // `star/private/evolve.f90:717`.
+            model.aux.step_hist.total_angular_momentum =
+                Some(crate::hydro_rotation::total_angular_momentum(model));
+            // `do_report` (`star/private/evolve.f90:720-721`), with
+            // `set_phot_info` (`star/private/report.f90:327`) and
+            // `entropy` conversion (`star/private/report.f90:278`).
+            crate::evolve_support::do_report_rotation_info(model);
+            crate::report_utils::set_phot_info(model);
+            if let Err(e) = crate::report_utils::do_report_entropy(model) {
+                if !e.is_retriable() {
                     abandon_step(
                         model,
                         pre_remesh_model.take(),
                         saved,
                         dt_prev,
                     )?;
-                    return Err(StarError::Terminated {
-                        model_number: target_mod,
-                        reason: String::from(reason),
-                    });
+                    return Err(e);
                 }
-                apply_max_timestep_hi_t_limit(model);
-                // `star/private/evolve.f90:715`: update persisted end-of-step
-                // burning powers after convergence (`set_power_info`).
-                crate::core_boundaries::set_power_info(model);
-                // `star/private/evolve.f90:717`.
-                model.aux.step_hist.total_angular_momentum =
-                    Some(crate::hydro_rotation::total_angular_momentum(model));
-                // `do_report` (`star/private/evolve.f90:720`), with
-                // `set_phot_info` (`star/private/report.f90:327`).
-                crate::evolve_support::do_report_rotation_info(model);
-                crate::report_utils::set_phot_info(model);
+                attempt = Err(e);
+            }
+        }
 
+        let mut ts_retry_reason: Option<String> = None;
+        let mut requested_redo = false;
+
+        if let Ok(ref rep) = attempt {
+            if rep.converged && !force_outer_retry {
                 // Upstream runs `do_check_limits` before `extras_check_model`
                 // and `pick_next_timestep` (`run_star_support.f90:211-213`);
                 // a relax runs its own `check_model` instead
@@ -2081,6 +2103,9 @@ fn do_evolve_one_step_rsp(
         model.aux.okay_to_set_mlt_vc = true;
         return Err(e);
     }
+    // `call set_phot_info(s)  ! this sets Teff and other stuff`
+    // (`star/private/evolve.f90:1893`), before `new_generation` copies
+    // `Teff` to `Teff_old` (`evolve_support.f90:94`).
     crate::report_utils::set_phot_info(model);
     snapshot_step_old_extras(model);
     model.aux.mixing.gradt_excess_alpha_old =
@@ -2145,17 +2170,18 @@ fn do_evolve_one_step_rsp(
     update_rsp_step_energy_conservation(model, model.dt, etot, total_radiation);
     apply_max_timestep_hi_t_limit(model);
     crate::core_boundaries::set_power_info(model);
-    // `star/private/evolve.f90:717-723, 2366`.
+    // `star/private/evolve.f90:717-723, 2366`, ending in `do_report`
+    // (`evolve.f90:721`) -> `set_phot_info` (`star/private/report.f90:327`).
     model.aux.step_hist.total_angular_momentum =
         Some(crate::hydro_rotation::total_angular_momentum(model));
     crate::evolve_support::do_report_rotation_info(model);
     crate::evolve_support::do_report_age(model);
     crate::report_utils::set_phot_info(model);
+    crate::report_utils::do_report_entropy(model)?;
     crate::termination::set_phase_of_evolution_checked(
         model,
         model.doing_first_model_of_run,
     )?;
-    model.doing_first_model_of_run = false;
 
     let check_term = match extras.extras_check_model(model) {
         ExtrasDirective::Terminate(reason) => Some(reason),
@@ -2164,6 +2190,7 @@ fn do_evolve_one_step_rsp(
         }
         _ => None,
     };
+    model.doing_first_model_of_run = false;
 
     Ok((
         EvolveStepReport {

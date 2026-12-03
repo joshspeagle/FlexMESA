@@ -336,7 +336,10 @@ pub struct StarModel {
     pub energy: Vec<f64>,
     /// Cell $\ln e_k$ (`lnE`).
     pub ln_e: Vec<f64>,
-    /// Cell specific entropy $s_k$ in $\mathrm{erg\,g^{-1}\,K^{-1}}$ (`entropy`).
+    /// Cell specific entropy $s_k$ (`entropy`): $\mathrm{erg\,g^{-1}\,K^{-1}}$
+    /// (`exp(lnS)`) written in EOS/micro (`star/private/micro.f90:470`), and
+    /// $k_{\mathrm{B}}$ per baryon (`exp(lnS)/(avo*kerg)`) overwritten in
+    /// `do_report` (`star/private/report.f90:278`).
     pub entropy: Vec<f64>,
     /// Cell $\ln s_k$ (`lnS`).
     pub ln_s: Vec<f64>,
@@ -467,6 +470,11 @@ pub struct StarModel {
     /// Effective temperature $T_{\mathrm{eff}}$ in K (`Teff`), as the last
     /// `set_phot_info` stored it ([`crate::report_utils::set_phot_info`]).
     pub teff: f64,
+    /// Cached photosphere summary (`photosphere_r`, `photosphere_L`, etc.)
+    /// stored by the last `set_phot_info` call
+    /// (`star/private/star_utils.f90:1094-1125`).
+    #[serde(default)]
+    pub photosphere: Option<crate::report_utils::PhotosphereInfo>,
     /// Atmosphere surface $\ln P_{\mathrm{surf}}$ and $\ln T_{\mathrm{surf}}$
     /// with their partials in $(L, \ln R, \ln M, \ln \kappa)$, as
     /// `get_surf_PT` returns them (`star/private/hydro_vars.f90:779-1030`).
@@ -718,6 +726,7 @@ impl StarModel {
             mlt_d_ad: vec![StarAdOrder1::ZERO; nz],
             mlt_cdc_ad: vec![StarAdOrder1::ZERO; nz],
             teff: 5777.0,
+            photosphere: None,
             surf_pt: SurfPt::default(),
             ln_peos_surf_ad: StarAdOrder1::ZERO,
             ln_t_surf_ad: StarAdOrder1::ZERO,

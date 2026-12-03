@@ -13,8 +13,8 @@ use flexmesa_const::{MSUN, RSUN, SECYER};
 use flexmesa_star::inlist_runner::{DefaultStarExtras, StarExtras};
 use flexmesa_star::winds::do_set_mdot_with_extras;
 use flexmesa_star::{
-    eval_photosphere_info, star_evolve_step,
-    star_evolve_step_part1, star_evolve_step_part2, EvolveStepReport,
+    eval_photosphere_info, star_evolve_step, star_evolve_step_part1,
+    star_evolve_step_part2, surface_avg_x_by_name, EvolveStepReport,
     PrimaryStateBuffer, StarError, StarModel, StarStepAttemptOutcome,
     StarStepPart1State,
 };
@@ -120,6 +120,8 @@ pub struct BinaryStepSnapshot {
     pub binary_age_yr: f64,
     /// Binary model number.
     pub model_number: usize,
+    /// First-step binary state flag (`b% doing_first_model_of_run`).
+    pub doing_first_model_of_run: bool,
     /// Maximum binary timestep (s).
     pub max_timestep_sec: f64,
     /// Binary timestep reason code (`dt_why_reason`).
@@ -187,6 +189,8 @@ pub struct BinaryStepScalars {
     pub binary_age_yr: f64,
     /// Binary model number.
     pub model_number: usize,
+    /// First-step binary state flag (`b% doing_first_model_of_run`).
+    pub doing_first_model_of_run: bool,
     /// Maximum binary timestep (s).
     pub max_timestep_sec: f64,
     /// Binary timestep reason code (`dt_why_reason`).
@@ -241,6 +245,7 @@ impl BinaryStepSnapshot {
             jdot: s.jdot,
             binary_age_yr: s.binary_age_yr,
             model_number: s.model_number,
+            doing_first_model_of_run: s.doing_first_model_of_run,
             max_timestep_sec: s.max_timestep_sec,
             dt_why_reason: s.dt_why_reason,
             ce_flag: s.ce_flag,
@@ -293,6 +298,7 @@ impl BinaryStepSnapshot {
         self.jdot = s.jdot;
         self.binary_age_yr = s.binary_age_yr;
         self.model_number = s.model_number;
+        self.doing_first_model_of_run = s.doing_first_model_of_run;
         self.max_timestep_sec = s.max_timestep_sec;
         self.dt_why_reason = s.dt_why_reason;
         self.ce_flag = s.ce_flag;
@@ -320,29 +326,6 @@ impl BinaryStepSnapshot {
         }
         Ok(())
     }
-}
-
-pub(crate) fn surface_h1_and_he4(star: &StarModel) -> (f64, f64) {
-    let mut x = star.xh_mass.first().copied().unwrap_or(0.7);
-    let mut y = star.yhe_mass.first().copied().unwrap_or(0.28);
-    if star.nz > 0 && star.species > 0 {
-        let xa0 = star.cell_xa(0);
-        if let Some(j) = star
-            .iso_names
-            .iter()
-            .position(|n| n.eq_ignore_ascii_case("h1"))
-        {
-            x = xa0[j];
-        }
-        if let Some(j) = star
-            .iso_names
-            .iter()
-            .position(|n| n.eq_ignore_ascii_case("he4"))
-        {
-            y = xa0[j];
-        }
-    }
-    (x.clamp(0.0, 1.0), y.clamp(0.0, 1.0))
 }
 
 struct StarWindExtrasAdapter<'a> {
@@ -761,7 +744,7 @@ pub(crate) fn prepare_coupled_mdots_for_trial(
             mtransfer_rate,
             w_tr_d,
             donor_net_mdot,
-        );
+        )?;
     } else if let Some(acc) = accretor_star {
         // `binary/private/binary_mdot.f90:513-514`: unclamped `1 - alpha -
         // beta - delta`.
@@ -992,9 +975,22 @@ pub(crate) fn apply_point_mass_retention(
     mtransfer_rate: f64,
     w_tr_d: f64,
     donor_net_mdot: f64,
-) {
-    let (x_surf, _) = surface_h1_and_he4(donor);
-    let kap_surf = donor.opacity.first().copied().unwrap_or(0.34);
+) -> Result<(), StarError> {
+    // `binary/private/binary_mdot.f90:473` reads `b% s_donor% surface_h1`,
+    // computed in `do_report` via `surface_avg_x(s, h1)` over
+    // `surface_avg_abundance_dq` (`star/private/evolve.f90:409, 1774`,
+    // `star/private/report.f90:260`), and `:470` reads `s_donor% opacity(1)`.
+    if donor.nz == 0 || donor.species == 0 {
+        return Err(StarError::InvalidInput(String::from(
+            "apply_point_mass_retention requires donor nz > 0 and species > 0 for surface_h1 (binary/private/binary_mdot.f90:473)",
+        )));
+    }
+    let x_surf = surface_avg_x_by_name(donor, "h1");
+    let Some(&kap_surf) = donor.opacity.first() else {
+        return Err(StarError::InvalidInput(String::from(
+            "apply_point_mass_retention requires non-empty donor opacity(1) (binary/private/binary_mdot.f90:470)",
+        )));
+    };
     let pm = eval_point_mass_edd_and_retention(
         m_pm,
         m_bh_eq,
@@ -1022,6 +1018,7 @@ pub(crate) fn apply_point_mass_retention(
         pm.mdot_system_transfer_accretor,
     ];
     out.mdot_system_cct = pm.mdot_system_cct;
+    Ok(())
 }
 
 /// Refreshes derived thermodynamic, radiative, and convective variables when
@@ -1029,6 +1026,7 @@ pub(crate) fn apply_point_mass_retention(
 /// (`set_vars_if_needed` at `star/private/evolve.f90:1891`).
 pub(crate) fn sync_vars_for_new_step_star(
     star: &mut StarModel,
+    set_phot: bool,
 ) -> Result<(), StarError> {
     if !star.aux.need_to_setvars {
         return Ok(());
@@ -1043,14 +1041,19 @@ pub(crate) fn sync_vars_for_new_step_star(
     // it makes the `set_rotation_info(s, .true.)` (`hydro_vars.f90:539-543`).
     // This one leaves the rotation information alone, since with a tidal
     // deformation hook a second refresh moves `i_rot` and `omega`.
-    let res = flexmesa_star::hydro_vars::set_hydro_vars_keep_rotation_info(star);
+    let res =
+        flexmesa_star::hydro_vars::set_hydro_vars_keep_rotation_info(star);
     star.aux.mixing.have_new_generation = prev_have_new_gen;
     res?;
-    // `call set_phot_info(s)` after that `set_vars_if_needed`
-    // (`star/private/evolve.f90:1893`): the snapshot taken next holds the
-    // `Teff` of the remeshed model, as `Teff_old` does
-    // (`star/private/evolve_support.f90:94`).
-    flexmesa_star::report_utils::set_phot_info(star);
+    if set_phot {
+        // `call set_phot_info(s)` after `set_vars_if_needed`
+        // (`star/private/evolve.f90:1893`): post-remesh `post_mesh_snap` holds
+        // the remeshed `Teff`, as `Teff_old` does (`evolve_support.f90:94`).
+        // Retries pass `set_phot = false` because `prepare_to_retry`
+        // (`evolve.f90:2176-2209`) leaves `set_phot_info` to
+        // `set_start_of_step_info` (`evolve.f90:1774`, `report.f90:327`).
+        flexmesa_star::report_utils::set_phot_info(star);
+    }
     Ok(())
 }
 
@@ -1312,7 +1315,8 @@ pub fn evolve_single_star_without_term_rewind(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use flexmesa_const::CLIGHT;
+    use flexmesa_const::{CLIGHT, PI4, STANDARD_CGRAV};
+    use flexmesa_math::pow2;
     use flexmesa_star::{load_zams_model, StarControls, StarJobControls};
 
     #[test]
@@ -1328,20 +1332,28 @@ mod tests {
         let orig_rho0 = star.rho[0];
         star.lnd[0] = lnd0 + 0.05;
         star.aux.need_to_setvars = false;
-        sync_vars_for_new_step_star(&mut star).expect("no-op when unflagged");
+        sync_vars_for_new_step_star(&mut star, true)
+            .expect("no-op when unflagged");
         assert!(
             (star.rho[0] - orig_rho0).abs() == 0.0,
             "rho should stay untouched when need_to_setvars=false"
         );
+        assert!(star.photosphere.is_none());
 
         star.aux.need_to_setvars = true;
-        sync_vars_for_new_step_star(&mut star).expect("set_vars when flagged");
+        sync_vars_for_new_step_star(&mut star, false)
+            .expect("set_vars without photosphere on retry path");
         assert!(star.aux.need_to_setvars);
         let exp_rho = flexmesa_math::exp(lnd0 + 0.05);
         assert!(
             (star.rho[0] - exp_rho).abs() / exp_rho < 1.0e-12,
             "rho must track updated lnd after sync_vars_for_new_step_star"
         );
+        assert!(star.photosphere.is_none());
+
+        sync_vars_for_new_step_star(&mut star, true)
+            .expect("set_vars with photosphere on post-remesh path");
+        assert!(star.photosphere.is_some());
     }
 
     #[test]
@@ -1372,7 +1384,8 @@ mod tests {
             0.0,
             w_tr_base,
             donor.mstar_dot,
-        );
+        )
+        .expect("apply_point_mass_retention sub-Eddington");
         assert!(acct.mdot_edd > 0.0);
         let sub_expected_ret = -w_tr_base * (1.0 - acct.mdot_edd_eta);
         assert!(
@@ -1391,7 +1404,8 @@ mod tests {
             0.0,
             w_tr_super,
             donor.mstar_dot,
-        );
+        )
+        .expect("apply_point_mass_retention super-Eddington");
         let edd_cap = acct.mdot_edd * (1.0 - acct.mdot_edd_eta);
         assert!(
             (acct.retained_accretion_rate - edd_cap).abs() / edd_cap < 1.0e-12
@@ -1403,6 +1417,107 @@ mod tests {
                 / expected_sys.abs()
                 < 1.0e-12
         );
+    }
+
+    #[test]
+    fn apply_point_mass_retention_uses_surface_avg_x_for_edd() {
+        let ctrl_star = StarControls {
+            initial_mass: 20.0,
+            zbase: 0.02,
+            ..StarControls::default()
+        };
+        let mut donor = load_zams_model(ctrl_star, StarJobControls::default())
+            .expect("20 Msun");
+        let h1_slot = donor
+            .iso_names
+            .iter()
+            .position(|n| n.eq_ignore_ascii_case("h1"))
+            .expect("h1 slot in net");
+        donor.cell_xa_mut(0)[h1_slot] = 0.55;
+
+        let target_dq = donor.controls.output.surface_avg_abundance_dq;
+        let (mut sum_x, mut sum_dq) = (0.0_f64, 0.0_f64);
+        for k in 0..donor.nz {
+            let dq = donor.dq[k];
+            sum_x += donor.cell_xa(k)[h1_slot] * dq;
+            sum_dq += dq;
+            if sum_dq >= target_dq {
+                break;
+            }
+        }
+        let surface_h1 = sum_x / sum_dq;
+        assert!(
+            (surface_h1 - 0.55).abs() > 0.1,
+            "zone-0 perturbation must differ from surface_avg_x ({surface_h1})"
+        );
+
+        let bctrl = BinaryInlistControls {
+            m1_msun: 20.0,
+            m2_msun: 10.0,
+            limit_retention_by_mdot_edd: true,
+            use_radiation_corrected_transfer_rate: true,
+            ..BinaryInlistControls::default()
+        };
+        let mut acct = CoupledMdotAccounting::default();
+        let m_pm = 10.0 * MSUN;
+        apply_point_mass_retention(
+            &mut acct,
+            &donor,
+            &bctrl,
+            m_pm,
+            m_pm,
+            0.0,
+            -1.0e-3 * (MSUN / SECYER),
+            donor.mstar_dot,
+        )
+        .expect("apply_point_mass_retention surface_avg_x");
+
+        // Analytical oracle from `binary_mdot.f90:460-474, 581-592` with
+        // `surface_avg_x` (`report.f90:260`, `star_utils.f90:3611-3629`).
+        let eta = 1.0 - (1.0 - pow2(1.0 / 3.0)).sqrt();
+        let expected_edd = PI4 * STANDARD_CGRAV * m_pm
+            / (CLIGHT * 0.2 * (1.0 + surface_h1) * eta);
+        let expected_ret = (1.0 - eta) * expected_edd;
+        let zone0_edd =
+            PI4 * STANDARD_CGRAV * m_pm / (CLIGHT * 0.2 * (1.0 + 0.55) * eta);
+        assert_eq!(acct.mdot_edd.to_bits(), expected_edd.to_bits());
+        assert_eq!(
+            acct.retained_accretion_rate.to_bits(),
+            expected_ret.to_bits()
+        );
+        assert_ne!(acct.mdot_edd.to_bits(), zone0_edd.to_bits());
+
+        // Missing net or empty opacity must fail loudly rather than falling
+        // back silently (`binary/private/binary_mdot.f90:470, 473`).
+        let mut netless = donor.clone();
+        netless.species = 0;
+        let err_species = apply_point_mass_retention(
+            &mut acct,
+            &netless,
+            &bctrl,
+            m_pm,
+            m_pm,
+            0.0,
+            -1.0e-3 * (MSUN / SECYER),
+            donor.mstar_dot,
+        )
+        .expect_err("netless donor must return InvalidInput");
+        assert!(matches!(err_species, StarError::InvalidInput(_)));
+
+        let mut no_kap = donor.clone();
+        no_kap.opacity.clear();
+        let err_kap = apply_point_mass_retention(
+            &mut acct,
+            &no_kap,
+            &bctrl,
+            m_pm,
+            m_pm,
+            0.0,
+            -1.0e-3 * (MSUN / SECYER),
+            donor.mstar_dot,
+        )
+        .expect_err("empty opacity must return InvalidInput");
+        assert!(matches!(err_kap, StarError::InvalidInput(_)));
     }
 
     /// The adapter hands the star upstream's `w` unclamped: the binary hook's

@@ -31,6 +31,7 @@ use crate::core_boundaries::{
     compute_core_masses, compute_power_categories, CoreMasses, PowerCategories,
 };
 use crate::evolve_support::eval_total_energy_integrals;
+use crate::mixing_state::MAX_NUM_MIXING_REGIONS;
 use crate::model::StarModel;
 use crate::rotation_mix::eval_d_mix_non_rotation_vec;
 
@@ -619,7 +620,9 @@ pub fn eval_ledd_erg_s(model: &StarModel) -> f64 {
 
 /// Photosphere summary matching `get_phot_info` + `set_phot_info`
 /// (`star/private/star_utils.f90:1094-1207`).
-#[derive(Debug, Clone, Copy)]
+#[derive(
+    Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize,
+)]
 pub struct PhotosphereInfo {
     /// Photospheric radius in cm (`r` of `get_phot_info`, before the
     /// division by `Rsun` in `set_phot_info`).
@@ -777,20 +780,42 @@ pub fn eval_photosphere_info(model: &StarModel) -> PhotosphereInfo {
     }
 }
 
-/// `set_phot_info` (`star/private/star_utils.f90:1094-1125`): stores
-/// `s% Teff = photosphere_black_body_T` in [`StarModel::teff`] and returns
-/// it. The other photosphere values are evaluated on demand by
-/// [`eval_photosphere_info`].
+/// `set_phot_info` (`star/private/star_utils.f90:1094-1125`): computes the
+/// photosphere scalars from the current mesh, stores `Teff` in
+/// [`StarModel::teff`] and the full [`PhotosphereInfo`] snapshot in
+/// [`StarModel::photosphere`], and returns `Teff`.
 ///
 /// Upstream calls it from `set_Teff_info_for_eqns` on every evaluation of the
-/// equations (`star/private/hydro_vars.f90:418, 467`), from `do_report`
-/// (`star/private/report.f90:327`), and from `prepare_for_new_step` after
-/// `set_vars_if_needed` (`star/private/evolve.f90:1893`); `set_vars` does not
-/// call it.
+/// equations (`star/private/hydro_vars.f90:418, 467`), from `remesh_for_RSP2`
+/// (`star/private/hydro_rsp2_support.f90:62, 135`), from `do_report`
+/// (`star/private/report.f90:327`, reached via `evolve.f90:721`,
+/// `evolve.f90:1774` when `.not. RSP_flag`, `read_model.f90:198`, and
+/// `init.f90:1046`), and from `prepare_for_new_step` after `set_vars_if_needed`
+/// (`star/private/evolve.f90:1893`); `set_vars` and `do_adjust_mass` do not
+/// call it, so callers reading cached `s% photosphere_*` via
+/// [`cached_photosphere_info`] retain the last `set_phot_info` snapshot.
 pub fn set_phot_info(model: &mut StarModel) -> f64 {
-    let teff = eval_photosphere_info(model).black_body_t;
-    model.teff = teff;
-    teff
+    let info = eval_photosphere_info(model);
+    model.teff = info.black_body_t;
+    model.photosphere = Some(info);
+    info.black_body_t
+}
+
+/// Returns the cached [`PhotosphereInfo`] stored by the last
+/// [`set_phot_info`] call (`s% photosphere_r`, `s% photosphere_L`, etc.).
+///
+/// # Errors
+/// Returns [`StarError::InvalidInput`] if [`StarModel::photosphere`] has not
+/// been populated by a preceding [`set_phot_info`] call.
+pub fn cached_photosphere_info(
+    model: &StarModel,
+) -> Result<PhotosphereInfo, StarError> {
+    model.photosphere.ok_or_else(|| {
+        StarError::InvalidInput(String::from(
+            "photosphere cache is empty; call set_phot_info before reading \
+             cached photosphere info",
+        ))
+    })
 }
 
 /// Surface optical-depth-averaged rotation diagnostics matching
@@ -1042,9 +1067,6 @@ pub struct ConvAndMixSummary {
     /// `[mx1_top_r, mx1_bot_r, mx2_top_r, mx2_bot_r]` in $R_\odot$.
     pub mx_r: [f64; 4],
 }
-
-/// `max_num_mixing_regions` (`star_data/public/star_data_def.inc:359`).
-const MAX_NUM_MIXING_REGIONS: usize = 100;
 
 /// Evaluates [`ConvAndMixSummary`] matching `mix_info.f90:472-529` and
 /// `report.f90:456-501, 595-730, 1389-1417`.
@@ -1692,43 +1714,93 @@ pub fn eval_astero_report_scalars(
         0.0
     };
 
-    let mut delta_pg = 0.0;
-    if model.controls.calculate_brunt_n2 && nu_max > 0.0 && nz >= 2 {
-        let omega2 = flexmesa_math::pow2(2.0 * PI * nu_max / 1.0e6);
-        let l2 = 2.0_f64;
-        let mut integral = 0.0;
-        let mut i_integral = 0.0;
-        for k in 1..nz {
-            let n2 = model.brunt_n2[k];
-            let r = model.r[k];
-            let cs_f = csound_face_at(model, k);
-            let cs2 = cs_f * cs_f;
-            let sl2 = l2 * cs2 / (r * r).max(1.0e-99);
-            let dr = model.rmid[k - 1] - model.rmid[k];
-            if omega2 >= sl2 {
+    let nu_for_delta_pg = if model.controls.output.delta_pg_mode_freq > 0.0 {
+        model.controls.output.delta_pg_mode_freq
+    } else {
+        nu_max
+    };
+    let delta_pg = if model.controls.output.delta_pg_traditional {
+        get_delta_pg_traditional(model)
+    } else {
+        get_delta_pg_bildsten2012(model, nu_for_delta_pg)
+    };
+    (acoustic_r, delta_nu, nu_max, delta_pg)
+}
+
+/// Evaluates the traditional asymptotic g-mode period spacing `delta_Pg`
+/// ($\Pi_0 = \sqrt{2}\pi^2 / \int_{N^2>0} (N / r)\,\mathrm{d}r$, seconds) from
+/// `brunt_n2` (`star/private/star_utils.f90:919-957`).
+#[must_use]
+pub fn get_delta_pg_traditional(model: &StarModel) -> f64 {
+    let nz = model.nz;
+    if !model.controls.calculate_brunt_n2 || nz < 2 {
+        return 0.0;
+    }
+    let mut integral = 0.0;
+    for k in 1..nz {
+        let n2 = model.brunt_n2[k];
+        let r = model.r[k];
+        let dr = model.rmid[k - 1] - model.rmid[k];
+        if n2 > 0.0 {
+            integral += n2.sqrt() * dr / r;
+        }
+    }
+    if integral == 0.0 {
+        return 0.0;
+    }
+    let dp = 2.0_f64.sqrt() * PI * PI / integral;
+    if dp.is_finite() {
+        dp
+    } else {
+        0.0
+    }
+}
+
+/// Evaluates Bildsten (2012) asymptotic g-mode period spacing `delta_Pg`
+/// (seconds) at dipole mode frequency `nu_max_uhz` ($\mu\mathrm{Hz}$)
+/// (`star/private/star_utils.f90:960-1021`).
+#[must_use]
+pub fn get_delta_pg_bildsten2012(model: &StarModel, nu_max_uhz: f64) -> f64 {
+    let nz = model.nz;
+    if !model.controls.calculate_brunt_n2 || nz < 2 {
+        return 0.0;
+    }
+    let omega2 = flexmesa_math::pow2(2.0 * PI * nu_max_uhz / 1.0e6);
+    let l2 = 2.0_f64;
+    let mut integral = 0.0;
+    let mut i_integral = 0.0;
+    for k in 1..nz {
+        let n2 = model.brunt_n2[k];
+        let r = model.r[k];
+        let cs_f = csound_face_at(model, k);
+        let cs2 = cs_f * cs_f;
+        let sl2 = l2 * cs2 / (r * r);
+        let dr = model.rmid[k - 1] - model.rmid[k];
+        if omega2 >= sl2 {
+            continue;
+        }
+        if n2 > omega2 {
+            integral += n2.sqrt() * dr / r;
+        } else {
+            if integral == 0.0 {
                 continue;
             }
-            if n2 > omega2 {
-                integral += n2.sqrt() * dr / r.max(1.0e-99);
-            } else if integral > 0.0 {
-                let kr2 = (1.0 - n2 / omega2) * (1.0 - sl2 / omega2) * omega2
-                    / cs2.max(1.0e-99);
-                if kr2 < 0.0 {
-                    i_integral += (-kr2).sqrt() * dr;
-                }
-                if i_integral > 0.5 {
-                    break;
-                }
-            }
-        }
-        if integral > 0.0 {
-            let dp = 2.0_f64.sqrt() * PI * PI / integral;
-            if dp.is_finite() {
-                delta_pg = dp;
+            let kr2 = (1.0 - n2 / omega2) * (1.0 - sl2 / omega2) * omega2 / cs2;
+            i_integral += (-kr2).sqrt() * dr;
+            if i_integral > 0.5 {
+                break;
             }
         }
     }
-    (acoustic_r, delta_nu, nu_max, delta_pg)
+    if integral == 0.0 {
+        return 0.0;
+    }
+    let dp = 2.0_f64.sqrt() * PI * PI / integral;
+    if dp.is_finite() {
+        dp
+    } else {
+        0.0
+    }
 }
 
 /// Cached per-step report state shared across all columns of a `history.data`
@@ -2027,10 +2099,60 @@ pub fn eval_shock_info(model: &StarModel) -> ShockInfo {
         // after `do_report` has set `s% entropy(k) =
         // exp(s% lnS(k))/(avo*kerg)` (`star/private/report.f90:278`, before
         // `get_shock_info` at `:907`): entropy per baryon in units of `kerg`.
-        entropy: flexmesa_math::exp(model.ln_s[k_shock]) / (AVO * KERG),
+        entropy: eval_cell_entropy_kerg(model, k_shock),
         tau: model.tau[k_shock],
         k_1based: k_shock + 1,
     }
+}
+
+/// Specific entropy at cell `k` in units of $k_{\mathrm{B}}$ per baryon
+/// (`s% entropy(k) = exp(s% lnS(k))/(avo*kerg)` in
+/// `star/private/report.f90:278`).
+///
+/// Bit-identical (`to_bits()`) to `model.entropy[k]` after `do_report_entropy`,
+/// keeping history, profile, and core-removal readers invariant across pre- and
+/// post-report calls while matching upstream `s% entropy(k)` after `do_report`.
+#[must_use]
+#[inline]
+pub fn eval_cell_entropy_kerg(model: &StarModel, k: usize) -> f64 {
+    flexmesa_math::exp(model.ln_s[k]) / (AVO * KERG)
+}
+
+/// Report-unit entropy update of `do_report` (`report.f90:278-284`:
+/// `s% entropy(k) = exp(s% lnS(k))/(avo*kerg)`).
+///
+/// Updates `model.entropy[..nz]` in place without modifying `need_to_setvars`,
+/// matching upstream `evolve.f90:1774` / `report.f90:278`. Subsequent pre-solve
+/// `set_vars` calls run when `need_to_setvars` is set (`adjust_mass` with
+/// nonzero `dm`, `conv_premix`, `phase_separation`, `element_diffusion`,
+/// `op_split_burn`), rewriting CGS `exp(lnS)` (`micro.f90:470`); when
+/// `need_to_setvars` remains `false`, `eval_equations` skips `set_solver_vars`
+/// at `solver_iter == 0` (`solver_support.f90:108-118`, mirrored in
+/// `eval_henyey_equations_into`), and `solver_iter >= 1` restores CGS via
+/// `set_hydro_vars` (`eval_henyey_equations_into` after `set_vars_for_solver`).
+///
+/// # Errors
+/// Returns [`StarError::InvalidInput`] if `entropy` or `ln_s` is shorter than
+/// `model.nz`, or [`StarError::MicrophysicsError`] if any updated cell entropy
+/// is non-finite (`is_bad(s% entropy(k))` in `report.f90:279-284`).
+pub fn do_report_entropy(model: &mut StarModel) -> Result<(), StarError> {
+    if model.entropy.len() < model.nz || model.ln_s.len() < model.nz {
+        return Err(StarError::InvalidInput(String::from(
+            "do_report_entropy: model arrays shorter than nz \
+             (star/private/report.f90:276-284)",
+        )));
+    }
+    for k in 0..model.nz {
+        let s_kerg = eval_cell_entropy_kerg(model, k);
+        if !s_kerg.is_finite() {
+            return Err(StarError::MicrophysicsError(format!(
+                "do_report_entropy: non-finite entropy at zone {k} \
+                 (star/private/report.f90:278-284)"
+            )));
+        }
+        model.entropy[k] = s_kerg;
+    }
+    Ok(())
 }
 
 /// Tabulated `omega / omega_Kep` grid (`star/private/gravity_darkening.f90:43-149`,
@@ -2421,6 +2543,95 @@ mod tests {
         );
     }
 
+    fn make_zero_nu_max_phot() -> PhotosphereInfo {
+        PhotosphereInfo {
+            r_cm: 0.0,
+            l_erg: 0.0,
+            r_rsun: 0.0,
+            m_msun: 0.0,
+            v_cm_s: 0.0,
+            l_lsun: 0.0,
+            t_phot: 5772.0,
+            black_body_t: 5772.0,
+            csound: 0.0,
+            opacity: 0.0,
+            logg: -99.0,
+            column_density: None,
+            cell_k_1based: 1,
+        }
+    }
+
+    // Analytical oracle hand-derived from MESA 26.4.1
+    // `star/private/star_utils.f90:919-957` and `star/private/report.f90:353-363`.
+    #[test]
+    fn test_eval_astero_delta_pg_defaults_to_traditional_even_with_zero_nu_max()
+    {
+        let mut model = make_center_test_model(vec![0.4, 0.3, 0.3], 1.0e-8);
+        assert!(model.controls.output.delta_pg_traditional);
+        assert_eq!(
+            model.controls.output.delta_pg_mode_freq.to_bits(),
+            0.0_f64.to_bits()
+        );
+        model.r = vec![3.5e10, 2.5e10, 1.5e10];
+        model.rmid = vec![3.0e10, 2.0e10, 1.0e10];
+        model.brunt_n2 = vec![1.0e-5, 4.0e-6, -1.0e-6];
+        model.csound = vec![1.0e6, 2.0e6, 3.0e6];
+        let phot = make_zero_nu_max_phot();
+        let (_, _, nu_max, dpg) = eval_astero_report_scalars(&model, &phot);
+        assert_eq!(nu_max.to_bits(), 0.0_f64.to_bits());
+        let expected_int = 4.0e-6_f64.sqrt() * (3.0e10 - 2.0e10) / 2.5e10;
+        let expected = 2.0_f64.sqrt() * PI * PI / expected_int;
+        assert_eq!(dpg.to_bits(), expected.to_bits());
+        assert_eq!(
+            get_delta_pg_traditional(&model).to_bits(),
+            expected.to_bits()
+        );
+
+        // Zone k=2 NaN is ignored; turning off `calculate_brunt_n2` returns 0.
+        model.brunt_n2[2] = f64::NAN;
+        assert_eq!(
+            eval_astero_report_scalars(&model, &phot).3.to_bits(),
+            expected.to_bits()
+        );
+        model.controls.calculate_brunt_n2 = false;
+        assert_eq!(
+            eval_astero_report_scalars(&model, &phot).3.to_bits(),
+            0.0_f64.to_bits()
+        );
+    }
+
+    // Analytical oracle hand-derived from MESA 26.4.1
+    // `star/private/star_utils.f90:960-1021` and `star/private/report.f90:353-363`.
+    #[test]
+    fn test_eval_astero_delta_pg_bildsten2012_uses_mode_freq_override() {
+        let mut model = make_center_test_model(vec![0.5, 0.25, 0.25], 1.0e-8);
+        model.r = vec![3.5e10, 2.5e10, 1.5e10];
+        model.rmid = vec![3.0e10, 2.0e10, 1.0e10];
+        model.csound = vec![1.0e7, 1.0e7, 1.0e7];
+        // sl2(k=1) = 2 * 1e14 / 6.25e20 = 3.2e-7 rad^2/s^2,
+        // sl2(k=2) = 2 * 1e14 / 2.25e20 = 8.8889e-7 rad^2/s^2.
+        // At nu = 0 uHz, omega2 = 0 integrates both k=1 and k=2.
+        // At mode freq 50 uHz, omega2 = (2*pi*5e-5)^2 ~ 9.87e-8 < sl2, so k=2
+        // (N2 = 5e-8 < omega2) enters the evanescent zone instead of g-cavity.
+        model.brunt_n2 = vec![1.0e-6, 1.0e-6, 5.0e-8];
+        let phot = make_zero_nu_max_phot();
+        model.controls.output.delta_pg_traditional = false;
+        let dr1 = 3.0e10_f64 - 2.0e10;
+        let dr2 = 2.0e10_f64 - 1.0e10;
+        let expected_int_0 =
+            1.0e-6_f64.sqrt() * dr1 / 2.5e10 + 5.0e-8_f64.sqrt() * dr2 / 1.5e10;
+        let expected_0 = 2.0_f64.sqrt() * PI * PI / expected_int_0;
+        let got_0 = eval_astero_report_scalars(&model, &phot).3;
+        assert_eq!(got_0.to_bits(), expected_0.to_bits());
+
+        model.controls.output.delta_pg_mode_freq = 50.0;
+        let got_50 = eval_astero_report_scalars(&model, &phot).3;
+        let expected_int_50 = 1.0e-6_f64.sqrt() * dr1 / 2.5e10;
+        let expected_50 = 2.0_f64.sqrt() * PI * PI / expected_int_50;
+        assert_eq!(got_50.to_bits(), expected_50.to_bits());
+        assert_ne!(got_50.to_bits(), got_0.to_bits());
+    }
+
     #[test]
     fn test_center_value_by_matches_upstream_degenerate_ieee754_cases() {
         let p = [10.0_f64, 20.0];
@@ -2566,5 +2777,163 @@ mod tests {
             eval_epsnuc_zones_checked(&model),
             Err(StarError::InvalidInput(_))
         ));
+    }
+
+    #[test]
+    fn test_do_report_entropy_matches_mesa_report_and_preserves_cgs_solver_path(
+    ) {
+        let mut model = crate::zams::load_zams_model(
+            StarControls {
+                zbase: 0.02,
+                ..StarControls::default()
+            },
+            StarJobControls::default(),
+        )
+        .expect("zams");
+        crate::star_job_init::finish_load_model(
+            &mut model,
+            &mut crate::inlist_runner::DefaultStarExtras,
+        )
+        .expect("finish_load_model");
+        for k in 0..model.nz {
+            let expected = flexmesa_math::exp(model.ln_s[k]) / (AVO * KERG);
+            assert_eq!(model.entropy[k].to_bits(), expected.to_bits(), "{k}");
+        }
+
+        // Subsequent `set_hydro_vars` repopulates CGS `exp(lnS)` for solver
+        // `eval_eps_grav_lns_cell`; `do_report_entropy` restores k_B/baryon.
+        crate::hydro_vars::set_hydro_vars(&mut model, false, false)
+            .expect("set_hydro_vars");
+        assert!(model.entropy[0] > 1.0e6);
+        do_report_entropy(&mut model).expect("do_report_entropy");
+        assert!(model.entropy[0] < 1.0e4);
+    }
+
+    #[test]
+    fn test_do_report_entropy_errors_on_non_finite_and_short_arrays() {
+        let mut model = crate::zams::load_zams_model(
+            StarControls {
+                zbase: 0.02,
+                ..StarControls::default()
+            },
+            StarJobControls::default(),
+        )
+        .expect("zams");
+        model.ln_s[0] = f64::NAN;
+        assert!(matches!(
+            do_report_entropy(&mut model),
+            Err(StarError::MicrophysicsError(_))
+        ));
+
+        // In `strict` (`exp_rd`), finite overflow rounds down to `f64::MAX`,
+        // while `f64::INFINITY` preserves `+inf` across both math backends.
+        model.ln_s[0] = f64::INFINITY;
+        assert!(matches!(
+            do_report_entropy(&mut model),
+            Err(StarError::MicrophysicsError(_))
+        ));
+
+        model.ln_s[0] = 20.0;
+        model.entropy.pop();
+        assert!(matches!(
+            do_report_entropy(&mut model),
+            Err(StarError::InvalidInput(_))
+        ));
+    }
+
+    #[test]
+    fn test_lns_eps_grav_need_to_setvars_matches_mesa_solver_iter_0_and_1() {
+        use crate::adjust_mass::do_adjust_mass_step;
+        use crate::eps_grav::eval_eps_grav_lns_cell;
+        use crate::evolve_support::{
+            record_start_of_step_energy_integrals, set_start_of_step_info,
+            StartOfStepCall,
+        };
+        use crate::hydro_eqns::{eval_henyey_equations_into, HenyeySystem};
+        use crate::solver_support::set_vars_for_solver;
+
+        let setup = |mdot: f64| -> (StarModel, usize) {
+            let mut m = crate::zams::load_zams_model(
+                StarControls {
+                    zbase: 0.02,
+                    energy_eqn_option:
+                        crate::controls::EnergyEqnOption::EpsGrav,
+                    eps_grav_factor: 1.0,
+                    gamma_ln_s_eps_grav_full_on: 150.0,
+                    gamma_ln_s_eps_grav_full_off: 120.0,
+                    ..StarControls::default()
+                },
+                StarJobControls::default(),
+            )
+            .expect("zams");
+            m.dt = 1.0e8;
+            m.mstar_dot = mdot;
+            m.aux.need_to_setvars = true;
+            m.save_start_values().expect("save_start_values");
+            let k = m.nz / 2;
+            (m, k)
+        };
+
+        // Path A (mdot == 0): `set_start_of_step_info` runs `set_vars`
+        // (`need_to_setvars = false`) then `do_report_entropy` (`k_B/baryon`),
+        // `do_adjust_mass_step` keeps `need_to_setvars == false`, so
+        // `solver_iter == 0` skips `set_vars` (`solver_support.f90:108-118`,
+        // `eps_grav.f90:226`) and `solver_iter == 1` restores CGS (`micro`).
+        let (mut m0, k) = setup(0.0);
+        set_start_of_step_info(&mut m0, StartOfStepCall::AfterPrepareForNewTry)
+            .expect("start_of_step");
+        assert!(!m0.aux.need_to_setvars);
+        let s_kerg_expected = eval_cell_entropy_kerg(&m0, k);
+        assert_eq!(m0.entropy[k].to_bits(), s_kerg_expected.to_bits());
+        let dt = m0.dt;
+        do_adjust_mass_step(&mut m0, dt).expect("zero mdot");
+        assert!(!m0.aux.need_to_setvars);
+        record_start_of_step_energy_integrals(&mut m0);
+
+        m0.aux.eos_frac_pc[k] = 1.0;
+        m0.gam_start[k] = 200.0;
+        m0.aux.solver_iter = 0;
+        m0.aux.doing_struct_burn_mix = true;
+        let mut sys = HenyeySystem::new(0, 0, Vec::new());
+        eval_henyey_equations_into(&mut m0, false, &mut sys)
+            .expect("iter 0 equ");
+        assert!(m0.aux.need_to_setvars);
+        assert_eq!(m0.entropy[k].to_bits(), s_kerg_expected.to_bits());
+        let eg_iter0 = eval_eps_grav_lns_cell(&m0, k).val;
+        assert_eq!(m0.eps_grav_ad[k].val.to_bits(), eg_iter0.to_bits());
+
+        let xh_start = m0.xh.clone();
+        let mut solver_dx = vec![0.0_f64; m0.nz * m0.layout.nvar_hydro];
+        m0.aux.solver_iter = 1;
+        set_vars_for_solver(&mut m0, false, &xh_start, &mut solver_dx)
+            .expect("set_vars_for_solver");
+        eval_henyey_equations_into(&mut m0, false, &mut sys)
+            .expect("iter 1 equ");
+        let s_cgs_expected = flexmesa_math::exp(m0.ln_s[k]);
+        assert!(
+            (m0.entropy[k] - s_cgs_expected).abs() <= 1.0e-12 * s_cgs_expected
+        );
+        assert!(m0.entropy[k] > 1.0e6);
+        let eg_iter1 = eval_eps_grav_lns_cell(&m0, k).val;
+        assert_eq!(m0.eps_grav_ad[k].val.to_bits(), eg_iter1.to_bits());
+        assert!((eg_iter1 - eg_iter0).abs() > 0.0);
+
+        // Path B (mdot != 0): `do_adjust_mass_step` sets `need_to_setvars` so
+        // `solver_iter == 0` runs `set_hydro_vars` and restores CGS directly.
+        let (mut m1, k1) = setup(-1.0e-9 * M_SUN / SECYER);
+        set_start_of_step_info(&mut m1, StartOfStepCall::AfterPrepareForNewTry)
+            .expect("start_of_step");
+        assert!(m1.entropy[k1] < 1.0e4);
+        let dt1 = m1.dt;
+        do_adjust_mass_step(&mut m1, dt1).expect("nonzero mdot");
+        assert!(m1.aux.need_to_setvars);
+        record_start_of_step_energy_integrals(&mut m1);
+        m1.aux.eos_frac_pc[k1] = 1.0;
+        m1.gam_start[k1] = 200.0;
+        m1.aux.solver_iter = 0;
+        m1.aux.doing_struct_burn_mix = true;
+        eval_henyey_equations_into(&mut m1, false, &mut sys)
+            .expect("iter 0 equ nonzero mdot");
+        assert!(m1.entropy[k1] > 1.0e6);
     }
 }

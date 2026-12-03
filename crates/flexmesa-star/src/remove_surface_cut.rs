@@ -349,6 +349,7 @@ pub fn do_relax_to_star_cut(
 
     // `remove_shells.f90:1384-1402`.
     model.doing_first_model_of_run = false;
+    model.aux.step_hist.finish_step_relax_cleared_first_model = true;
     model.time_sec = time;
     model.model_number = model_number;
     model.aux.cumulative_energy_error = cumulative_energy_error;

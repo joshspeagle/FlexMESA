@@ -420,6 +420,7 @@ pub(crate) fn do_internal_evolve(
     let op_split_burn = model.controls.op_split_burn;
     let mut termination: Option<String> = None;
     let mut step_error: Option<StarError> = None;
+    let mut relax_steps = 0_usize;
     // `other_cgrav` and `other_alpha_mlt` run inside `set_hydro_vars`
     // (`star/private/hydro_vars.f90:525,572-579,763-776`), not once per step.
     crate::inlist_runner::install_star_aux_hooks(&*extras, model);
@@ -433,10 +434,13 @@ pub(crate) fn do_internal_evolve(
             StepChecks::Relax(&mut *hooks),
         ) {
             Ok((_, Some(code))) => {
+                relax_steps += 1;
                 termination = Some(code);
                 break;
             }
-            Ok((_, None)) => {}
+            Ok((_, None)) => {
+                relax_steps += 1;
+            }
             // `prepare_to_retry`/`prepare_to_redo` returned `terminate`
             // (`star/private/evolve.f90:2148-2277`).
             Err(StarError::Terminated { reason, .. }) => {
@@ -471,6 +475,20 @@ pub(crate) fn do_internal_evolve(
         // and profiles off and no photo while relaxing: its remaining effect,
         // `doing_first_model_of_run = .false.`, is applied when the step is
         // accepted. `s% finish_relax_step` is not a `StarExtras` hook.
+    }
+
+    if relax_steps >= 1 {
+        model.aux.step_hist.finish_step_relax_cleared_first_model = true;
+    }
+    // On step 2+ of an internal relax, `prepare_for_new_step` sets
+    // `s% need_to_update_history_now = s% doing_first_model_of_run` (false),
+    // suppressing step-1 forced logging if invoked inside `extras_finish_step`
+    // (`star/private/evolve.f90:1941-1942, 2366`).
+    if relax_steps >= 2 {
+        model
+            .aux
+            .step_hist
+            .finish_step_relax_cleared_initial_cadence = true;
     }
 
     model.aux.doing_relax = false;

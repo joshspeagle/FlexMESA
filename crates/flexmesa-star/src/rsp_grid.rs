@@ -570,7 +570,7 @@ pub fn copy_from_xh_to_rsp(model: &mut StarModel, dc: &RspDerivedConsts) {
         model.r[k] = flexmesa_math::exp(model.ln_r[k]);
         model.t[k] = flexmesa_math::exp(model.ln_t[k]);
         model.rho[k] = flexmesa_math::exp(model.lnd[k]);
-        let w = model.aux.rsp.et_rsp[k].max(0.0).sqrt();
+        let w = model.aux.rsp.et_rsp[k].sqrt();
         model.aux.rsp.et_rsp[k] = w * w;
     }
     for k in 0..nzn {

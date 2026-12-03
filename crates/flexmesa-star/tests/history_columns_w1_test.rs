@@ -17,13 +17,16 @@ use std::fs;
 use flexmesa_const::{
     MixingType, AVO, FOUR_PI, KERG, LN10, L_SUN, M_SUN, PI, R_SUN, SECYER,
 };
+use flexmesa_star::pulse_utils::build_pulse_points;
 use flexmesa_star::report_utils::{
-    eval_shock_info, eval_surface_w_div_w_kep, gravity_darkening_l_coeff,
+    do_report_entropy, eval_cell_entropy_kerg, eval_shock_info,
+    eval_surface_w_div_w_kep, gravity_darkening_l_coeff,
     gravity_darkening_table, gravity_darkening_teff_coeff,
 };
 use flexmesa_star::{
-    do_adjust_mass_step, evaluate_star_history_row, get_shock_mass_msun,
-    load_zams_model, parse_star_history_columns, safe_log10,
+    do_adjust_mass_step, evaluate_star_history_row, format_star_profile_text,
+    get_shock_mass_msun, load_zams_model, parse_star_history_columns,
+    parse_star_profile_columns, read_mesa_log_str, safe_log10,
     set_gradt_excess_alpha, set_hydro_vars, HistoryColumnSpec, MesaCellValue,
     PrimaryStateBuffer, StarControls, StarJobControls, StarModel,
     StepReportContext,
@@ -607,4 +610,193 @@ fn test_mass_adjust_boundary_columns_and_state_restore() {
         neg99
     );
     assert_eq!(as_float(&eval_one_col(&model, "logxq_const_mass")), neg99);
+}
+
+#[test]
+fn test_955_entropy_history_and_profile_columns_use_kerg_per_baryon() {
+    let mut model = zams_model();
+    let nz = model.nz;
+    assert!(nz >= 6);
+    // Keep outer half above 4 k_B/baryon (`m4`/`mu4` trigger) and inner core
+    // below 4, while leaving `model.entropy` in CGS from `set_hydro_vars`.
+    let k_cut = nz / 2;
+    let s_hi_cgs = 12.0 * (AVO * KERG);
+    let s_lo_cgs = 2.0 * (AVO * KERG);
+    for k in 0..nz {
+        let s_cgs = if k <= k_cut { s_hi_cgs } else { s_lo_cgs };
+        model.ln_s[k] = flexmesa_math::log(s_cgs);
+        model.entropy[k] = s_cgs;
+    }
+
+    let hcols = "total_entropy\nsurface_cell_entropy\nm4\nmu4\n";
+    let hspecs =
+        parse_star_history_columns(hcols, None, &model).expect("parse");
+    let row_pre_report =
+        evaluate_star_history_row(&model, &hspecs).expect("history pre-report");
+    let expected_total: f64 = (0..nz)
+        .map(|k| {
+            model.dm[k] * (flexmesa_math::exp(model.ln_s[k]) / (AVO * KERG))
+        })
+        .sum();
+    let expected_surf = flexmesa_math::exp(model.ln_s[0]) / (AVO * KERG);
+    let expected_m4 = model.m[k_cut] / M_SUN;
+    let mut k2 = 0_usize;
+    for k in (0..(nz - 1)).rev() {
+        k2 = k;
+        if model.m[k] > model.m[k_cut] + 0.3 * M_SUN {
+            break;
+        }
+    }
+    let expected_mu4 = 0.3 / ((model.r[k2] - model.r[k_cut]) / 1.0e8);
+
+    assert_eq!(
+        as_float(&row_pre_report[0].1).to_bits(),
+        expected_total.to_bits()
+    );
+    assert_eq!(
+        as_float(&row_pre_report[1].1).to_bits(),
+        expected_surf.to_bits()
+    );
+    assert_eq!(
+        as_float(&row_pre_report[2].1).to_bits(),
+        expected_m4.to_bits()
+    );
+    assert_eq!(
+        as_float(&row_pre_report[3].1).to_bits(),
+        expected_mu4.to_bits()
+    );
+
+    let pspecs = parse_star_profile_columns("zone\nentropy\n", None)
+        .expect("profile parse");
+    let prof_txt = format_star_profile_text(&model, &pspecs);
+    let prof_tab = read_mesa_log_str(&prof_txt).expect("parse profile");
+    let p_ent = prof_tab.column("entropy").expect("entropy col");
+    assert_eq!(p_ent.len(), nz);
+    assert!((p_ent[0] - 12.0).abs() <= 1.0e-12);
+    assert!((p_ent[nz - 1] - 2.0).abs() <= 1.0e-12);
+    assert_eq!(
+        p_ent[0].to_bits(),
+        eval_cell_entropy_kerg(&model, 0).to_bits()
+    );
+
+    // `do_report_entropy` aligns `model.entropy` itself with report units,
+    // while `build_pulse_points` keeps CAFEIN CGS `exp(eval_face(lnS))`.
+    do_report_entropy(&mut model).expect("do_report_entropy");
+    assert_eq!(model.entropy[0].to_bits(), expected_surf.to_bits());
+    let pts = build_pulse_points(&model, false, false, 1.0e99);
+    assert!(pts[0].entropy > 1.0e6);
+    let row_post_report = evaluate_star_history_row(&model, &hspecs)
+        .expect("history post-report");
+    for idx in 0..4 {
+        assert_eq!(
+            as_float(&row_post_report[idx].1).to_bits(),
+            as_float(&row_pre_report[idx].1).to_bits()
+        );
+    }
+
+    // Surface entropy <= 4 yields 0 for m4 and mu4 (`history.f90:2107,2118`).
+    model.ln_s[0] = flexmesa_math::log(3.5 * (AVO * KERG));
+    let row_below =
+        evaluate_star_history_row(&model, &hspecs).expect("history below 4");
+    assert_eq!(as_float(&row_below[2].1), 0.0);
+    assert_eq!(as_float(&row_below[3].1), 0.0);
+}
+
+#[test]
+fn test_955_surface_cell_entropy_errors_at_zero_zones() {
+    let model = StarModel::new(
+        0,
+        Vec::new(),
+        StarJobControls::default(),
+        StarControls::default(),
+    );
+    let specs =
+        parse_star_history_columns("surface_cell_entropy\n", None, &model)
+            .expect("parse");
+    let err = evaluate_star_history_row(&model, &specs)
+        .expect_err("nz == 0 must error for surface_cell_entropy");
+    assert!(err.to_string().contains("nz > 0"));
+}
+
+#[test]
+fn test_825_rsp_phase_uses_time_sec_without_positive_period_guard() {
+    let mut model = zams_model();
+    model.controls.rsp_flag = true;
+    // Choose `time_sec` where `(time_sec / SECYER) * SECYER != time_sec`
+    // and negative `period` to verify both `s% time` and no `period > 0`.
+    model.time_sec = 1.234_567_890_123_456_7e5;
+    model.star_age = model.time_sec / SECYER;
+    model.aux.rsp.tt1 = 1.2e5;
+    model.aux.rsp.period = -2.5e4;
+    let specs =
+        parse_star_history_columns("rsp_phase\n", None, &model).expect("parse");
+    let row = evaluate_star_history_row(&model, &specs).expect("rsp_phase");
+    let expected = (model.time_sec - model.aux.rsp.tt1) / model.aux.rsp.period;
+    assert_eq!(as_float(&row[0].1).to_bits(), expected.to_bits());
+}
+
+#[test]
+fn test_v_div_csound_surf_uses_eval_csound_and_max_uses_rsp_midpoint_face() {
+    let mut model = zams_model();
+    // Transcription check on synthetic inputs (MESA 26.4.1 evidence comes from
+    // hosted E2E trace comparisons): active `RSP` runs set `v_flag = true` and
+    // `u_flag = false` (`rsp_build.rs:94`, `rsp_driver.rs:186,226`).
+    model.controls.rsp_flag = true;
+    model.controls.v_flag = true;
+    model.controls.u_flag = false;
+    model.v[0] = 3.0e5;
+    // Set distinct post-`calc_Prad` `peos[0]` vs EOS-stored `csound[0]` so
+    // `v_div_csound_surf` (`history.f90:330, 1961, 3364`, calling `eval_csound`
+    // at `star_utils.f90:368-381`: `sqrt(gamma1 * Peos / rho)`) uses
+    // `eval_csound` rather than stale `csound[0]`.
+    model.gamma1[0] = 1.45;
+    model.peos[0] = 2_150.0;
+    model.rho[0] = 3.5e-8;
+    model.csound[0] = 1.0e5;
+    let expected_cs_eval =
+        (model.gamma1[0] * model.peos[0] / model.rho[0]).sqrt();
+    assert_eq!(
+        as_float(&eval_one_col(&model, "v_div_csound_surf")).to_bits(),
+        (model.v[0] / expected_cs_eval).to_bits()
+    );
+
+    // Put peak `v / csound_face` at internal zone `k = 2` with unequal `dq` so
+    // `v_div_csound_max` proves `RSP` midpoint face averaging
+    // (`star/private/rsp_def.f90:850-854`: `0.5 * (csound(i) + csound(i-1))`).
+    model.dq[1] = 1.0e-5;
+    model.dq[2] = 0.2;
+    model.csound[1] = 1.37e6;
+    model.csound[2] = 1.21e6;
+    model.v.fill(0.0);
+    model.v[2] = 1.0e7;
+    let expected_cs_face2 = 0.5 * (model.csound[2] + model.csound[1]);
+    assert_eq!(
+        as_float(&eval_one_col(&model, "v_div_csound_max")).to_bits(),
+        (model.v[2] / expected_cs_face2).to_bits()
+    );
+
+    // Per `history.f90:336-342`, `u_flag = true` overrides `v_flag` for
+    // `v_surf = u(1)` (`v_div_csound_surf`), whereas `u_div_csound_surf`
+    // (`history.f90:1944`) uses `u_face_ad(1)%val / csound_face(1)`.
+    model.controls.u_flag = true;
+    model.u[0] = 2.5e5;
+    model.v[0] = 3.0e5;
+    model.aux.u_face_ad[0].val = 3.0e5;
+    assert_eq!(
+        as_float(&eval_one_col(&model, "v_div_csound_surf")).to_bits(),
+        (model.u[0] / expected_cs_eval).to_bits()
+    );
+    assert_eq!(
+        as_float(&eval_one_col(&model, "u_div_csound_surf")).to_bits(),
+        (model.aux.u_face_ad[0].val / model.csound[0]).to_bits()
+    );
+
+    // Negative `cs2` triggers `eval_csound` `ierr = -1` and abandons the row.
+    model.peos[0] = -1.0;
+    let err = evaluate_star_history_row(
+        &model,
+        &[HistoryColumnSpec::Scalar("v_div_csound_surf")],
+    )
+    .expect_err("cs2 < 0 abandons row");
+    assert!(err.to_string().contains("cs2"), "{err}");
 }

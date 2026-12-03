@@ -330,50 +330,10 @@ pub fn setup_sources_and_others(
 
     let rti_diff_ad = setup_rti_diffusion(model, k);
 
-    // `drag_energy` (`star/private/hydro_energy.f90:281-302`): outer and inner
-    // half-cell terms `0.5*v*(drag_coefficient*v/dt)`, both only for
-    // `k /= nz`, each gated by its own face's `q`. `wrap_v_00`/`wrap_v_p1`
-    // read `s% v`, which is zero without `v_flag` (`hydro_vars.f90:354`).
-    let c = &model.controls;
-    let mut drag_energy = StarAdOrder1::ZERO;
-    if k + 1 < model.nz {
-        let v_of = |j: usize| {
-            if model.layout.i_v.is_some() {
-                model.v[j]
-            } else {
-                0.0
-            }
-        };
-        // `wrap_v_00` and `wrap_v_p1` return the Riemann face velocity
-        // `u_face_ad` when `u_flag` is set (`auto_diff_support.f90:1060-1073,
-        // 1089-1111`), and `s% v` otherwise.
-        let v_00_ad = if c.u_flag {
-            model.aux.u_face_ad[k]
-        } else {
-            StarAdOrder1::variable(v_of(k), I_V_00)
-        };
-        let v_p1_ad = if c.u_flag {
-            model.aux.u_face_ad[k + 1].shift_p1()
-        } else {
-            StarAdOrder1::variable(v_of(k + 1), I_V_P1)
-        };
-        if model.q[k] > c.min_q_for_drag
-            && c.drag_coefficient > 0.0
-            && c.use_drag_energy
-        {
-            let v_00 = v_00_ad;
-            let drag_force = v_00 * c.drag_coefficient / model.dt;
-            drag_energy = v_00 * 0.5 * drag_force;
-        }
-        if model.q[k + 1] > c.min_q_for_drag
-            && c.drag_coefficient > 0.0
-            && c.use_drag_energy
-        {
-            let v_p1 = v_p1_ad;
-            let drag_force = v_p1 * c.drag_coefficient / model.dt;
-            drag_energy = drag_energy + v_p1 * 0.5 * drag_force;
-        }
-    }
+    // `drag_energy` (`star/private/hydro_energy.f90:281-302`): shared with
+    // `fdotv_drag_energy_value` so the equation residual and `FdotV_drag_energy`
+    // evaluate identical `StarAdOrder1` (`div_self_real`) arithmetic.
+    let drag_energy = eval_drag_energy_ad(model, k);
 
     // `star/private/hydro_energy.f90:304-308`.
     let mut sources = eps_nuc_ad - non_nuc_neu_ad
@@ -586,47 +546,54 @@ fn setup_de_dt(model: &StarModel, k: usize, dt: f64) -> StarAdOrder1 {
     de_dt
 }
 
-/// `s% FdotV_drag_energy(k)` as the energy equation of cell `k` records it
-/// (`star/private/hydro_energy.f90:281-299`): `0`, then for `k /= nz` the
-/// outer half-cell term `0.5*v_00*(drag_coefficient*v_00/dt)` when face `k`
-/// passes the drag gate, replaced by the running sum with the inner term
-/// `0.5*v_p1*(drag_coefficient*v_p1/dt)` when face `k+1` passes it. The
-/// velocities are `wrap_v_00`/`wrap_v_p1`: `u_face` with `u_flag`, else
-/// `s% v`, which is `0` without `v_flag` (`hydro_vars.f90:354`).
+/// Evaluates the half-cell drag energy deposition rate `drag_energy` and
+/// `s% FdotV_drag_energy(k)` (`star/private/hydro_energy.f90:281-302`).
+///
+/// Upstream evaluates `drag_force = s% drag_coefficient * v / s% dt` on
+/// `type(auto_diff_real_star_order1)`, whose `div_self_real` operator
+/// multiplies by `powm1(dt) = 1.0_dp / dt` instead of hardware division
+/// (`auto_diff_real_star_order1_module.f90:1077-1085`, `math_pown.f90:69`).
 #[must_use]
-pub(crate) fn fdotv_drag_energy_value(model: &StarModel, k: usize) -> f64 {
+fn eval_drag_energy_ad(model: &StarModel, k: usize) -> StarAdOrder1 {
     let c = &model.controls;
-    let mut val = 0.0;
-    if k + 1 < model.nz {
-        let v_at = |j: usize| {
-            if c.u_flag {
-                model.aux.u_face_ad[j].val
-            } else if model.layout.i_v.is_some() {
+    let mut drag_energy = StarAdOrder1::ZERO;
+    if k + 1 >= model.nz || c.drag_coefficient <= 0.0 || !c.use_drag_energy {
+        return drag_energy;
+    }
+    for (j, is_p1) in [(k, false), (k + 1, true)] {
+        if model.q[j] <= c.min_q_for_drag {
+            continue;
+        }
+        // `wrap_v_00`/`wrap_v_p1` read `u_face_ad` under `u_flag` and `s% v`
+        // (zero without `v_flag`, `hydro_vars.f90:354`) otherwise
+        // (`auto_diff_support.f90:1060-1073, 1089-1111`).
+        let v_ad = if c.u_flag {
+            if is_p1 {
+                model.aux.u_face_ad[j].shift_p1()
+            } else {
+                model.aux.u_face_ad[j]
+            }
+        } else {
+            let v_val = if model.layout.i_v.is_some() {
                 model.v[j]
             } else {
                 0.0
-            }
+            };
+            let var_idx = if is_p1 { I_V_P1 } else { I_V_00 };
+            StarAdOrder1::variable(v_val, var_idx)
         };
-        let gate = |j: usize| {
-            model.q[j] > c.min_q_for_drag
-                && c.drag_coefficient > 0.0
-                && c.use_drag_energy
-        };
-        let mut drag_energy = 0.0;
-        if gate(k) {
-            let v_00 = v_at(k);
-            let drag_force = c.drag_coefficient * v_00 / model.dt;
-            drag_energy = 0.5 * v_00 * drag_force;
-            val = drag_energy;
-        }
-        if gate(k + 1) {
-            let v_p1 = v_at(k + 1);
-            let drag_force = c.drag_coefficient * v_p1 / model.dt;
-            drag_energy += 0.5 * v_p1 * drag_force;
-            val = drag_energy;
-        }
+        let drag_force = v_ad * c.drag_coefficient / model.dt;
+        let term = v_ad * 0.5 * drag_force;
+        drag_energy = if is_p1 { drag_energy + term } else { term };
     }
-    val
+    drag_energy
+}
+
+/// `s% FdotV_drag_energy(k)` as the energy equation of cell `k` records it
+/// (`star/private/hydro_energy.f90:281-302`).
+#[must_use]
+pub(crate) fn fdotv_drag_energy_value(model: &StarModel, k: usize) -> f64 {
+    eval_drag_energy_ad(model, k).val
 }
 
 pub(crate) fn do1_energy_eqn_with_ergs_error(
@@ -851,4 +818,97 @@ pub(crate) fn do1_energy_eqn_with_ergs_error(
         }
     }
     Ok(ergs_error_k)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{fdotv_drag_energy_value, setup_sources_and_others};
+    use crate::controls::{StarControls, StarJobControls};
+    use crate::model::StarModel;
+    use crate::star_ad::{StarAdExt, StarAdOrder1, I_V_00, I_V_P1};
+    use flexmesa_math::{log10, with_numerics_mode, NumericsMode};
+
+    #[test]
+    fn test_fdotv_drag_energy_matches_mesa_autodiff_div_self_real_oracle() {
+        // Oracle source: MESA 26.4.1 `star/private/hydro_energy.f90:281-302`,
+        // `auto_diff/private/auto_diff_real_star_order1_module.f90:1041-1047,
+        // 1077-1085`, `math/private/math_pown.f90:69`, and `crmath::log10_rz`;
+        // IEEE-754 bits generated by compiled MESA 26.4.1 Fortran oracle
+        // `benchmarks/fortran_mesa/drag_oracle/gen_drag_oracle.f90` (linked
+        // against `libauto_diff.a`, `libmath.a`, and `libcrmath`). Plain
+        // `c * v / dt` drifts by 1 ULP from `(c * v) * (1.0 / dt)`.
+        let dt = f64::from_bits(0x4048_5d31_b7d3_fb43);
+        let ctrl = StarControls {
+            v_flag: true,
+            use_drag_energy: true,
+            drag_coefficient: 1.0,
+            min_q_for_drag: 0.8,
+            eps_nuc_factor: 0.0,
+            ..StarControls::default()
+        };
+        let mut model =
+            StarModel::new(4, vec![1], StarJobControls::default(), ctrl);
+        model.dt = dt;
+        model.q = vec![0.95, 0.90, 0.80, 0.50];
+        model.ln_t = vec![15.0; 4];
+        model.ln_t_start = vec![15.0; 4];
+        model.v = vec![1.26e7, 1.26125e7, 5.0e6, 2.0e6];
+
+        // Both half-cells k=0 and k+1=1 pass `q > min_q_for_drag`.
+        let fdotv0 = fdotv_drag_energy_value(&model, 0);
+        assert_eq!(fdotv0.to_bits(), 0x4287_baab_ca97_1031);
+        let (sources0, _, _) =
+            setup_sources_and_others(&model, 0).expect("sources k=0");
+        assert_eq!(sources0.val.to_bits(), fdotv0.to_bits());
+        assert!(sources0.d1[I_V_00] > 0.0 && sources0.d1[I_V_P1] > 0.0);
+
+        // With `dm = 1.0e29`, the 1-ULP shift flips `log_total_drag_energy`.
+        with_numerics_mode(NumericsMode::Strict, || {
+            let log_total = log10((fdotv0 * 1.0e29).abs().max(1.0e-40));
+            assert_eq!(log_total.to_bits(), 0x4044_c1b6_d99c_2f86);
+        });
+
+        // Non-unity `drag_coefficient = 0.35` with opposite-sign velocities.
+        model.controls.drag_coefficient = 0.35;
+        model.v[0] = -1.2575e7;
+        model.v[1] = 1.26625e7;
+        let fdotv_c35 = fdotv_drag_energy_value(&model, 0);
+        assert_eq!(fdotv_c35.to_bits(), 0x4270_a4c1_c796_5501);
+        let (sources_c35, _, _) =
+            setup_sources_and_others(&model, 0).expect("sources c=0.35");
+        assert_eq!(sources_c35.val.to_bits(), fdotv_c35.to_bits());
+
+        // `q[2] == min_q_for_drag` does not pass strict `>`: only outer face
+        // `k=1` contributes for cell `1`, and neither face for cell `2`.
+        let expected_cell1 = setup_sources_and_others(&model, 1)
+            .expect("sources k=1")
+            .0
+            .val;
+        assert_eq!(
+            fdotv_drag_energy_value(&model, 1).to_bits(),
+            expected_cell1.to_bits()
+        );
+        assert_eq!(fdotv_drag_energy_value(&model, 2), 0.0);
+        // `k == nz - 1` always records zero.
+        model.q[3] = 0.99;
+        assert_eq!(fdotv_drag_energy_value(&model, 3), 0.0);
+
+        // `use_drag_energy = false` and `v_flag = false` both yield zero.
+        model.controls.use_drag_energy = false;
+        assert_eq!(fdotv_drag_energy_value(&model, 0), 0.0);
+        model.controls.use_drag_energy = true;
+        model.controls.v_flag = false;
+        model.layout.i_v = None;
+        assert_eq!(fdotv_drag_energy_value(&model, 0), 0.0);
+
+        // `u_flag = true` reads `u_face_ad`.
+        model.controls.u_flag = true;
+        model.aux.u_face_ad[0] = StarAdOrder1::variable(1.26e7, I_V_00);
+        model.aux.u_face_ad[1] = StarAdOrder1::variable(1.26125e7, I_V_00);
+        model.controls.drag_coefficient = 1.0;
+        assert_eq!(
+            fdotv_drag_energy_value(&model, 0).to_bits(),
+            0x4287_baab_ca97_1031
+        );
+    }
 }

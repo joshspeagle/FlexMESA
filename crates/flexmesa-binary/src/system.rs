@@ -170,6 +170,11 @@ pub struct BinarySystem {
     /// `binary/private/run_binary_support.f90:584, 995-1002`).
     #[serde(default)]
     pub generations: u8,
+    /// Whether the current binary step is the first evolutionary step of the
+    /// run (`b% doing_first_model_of_run` in `binary/private/binary_evolve.f90:63`,
+    /// cleared at the end of the first accepted step at
+    /// `binary/private/run_binary_support.f90:781`).
+    pub doing_first_model_of_run: bool,
     /// Next maximum timestep (s).
     pub max_timestep_sec: f64,
     /// Reason code (`B_TLIM_*`) of the binary timestep limit (`b% dt_why_reason`).
@@ -513,11 +518,35 @@ impl BinarySystem {
             }
             BinaryCompanion::Star(_) => 0.0,
         };
-        let init_masses_msun = if donor_i == 1 {
-            [donor.mstar / MSUN, m_a / MSUN]
+        // `binary/private/binary_evolve.f90:74-87`: evolved stars record
+        // `s% mstar / Msun`, whereas a point mass reads `b% m1` / `b% m2`
+        // directly in solar masses without multiplying and dividing by `Msun`
+        // (which shifts values like `1.4` by 1 ULP to `1.3999999999999997`).
+        // When `point_mass_i == 2` and `model_twins_flag` is requested,
+        // `initial_mass(2) = initial_mass(1)` (`binary_evolve.f90:81-86`); fail
+        // explicitly because `model_twins_flag` is not yet ported.
+        let init_mass_1 = if point_mass_i == 1 {
+            controls.m1_msun
+        } else if donor_i == 1 {
+            donor.mstar / MSUN
         } else {
-            [m_a / MSUN, donor.mstar / MSUN]
+            m_a / MSUN
         };
+        let init_mass_2 = if point_mass_i == 2 {
+            if controls.model_twins_requested() {
+                return Err(StarError::InvalidInput(String::from(
+                    "model_twins_flag = true with point_mass_i == 2 \
+                     (binary_evolve.f90:81-86) is not ported in \
+                     flexmesa-binary",
+                )));
+            }
+            controls.m2_msun
+        } else if donor_i == 2 {
+            donor.mstar / MSUN
+        } else {
+            m_a / MSUN
+        };
+        let init_masses_msun = [init_mass_1, init_mass_2];
         let mut sys = Self {
             donor,
             companion,
@@ -536,6 +565,7 @@ impl BinarySystem {
             binary_age_yr: 0.0,
             model_number: 0,
             generations: 0,
+            doing_first_model_of_run: true,
             max_timestep_sec: 1.0e99,
             dt_why_reason: 0,
             dt_why_str_binary: String::new(),
@@ -675,10 +705,10 @@ impl BinarySystem {
             };
             BinaryOtherTorqueHandle::new(BinarySpinOrbitTorqueHook {
                 do_tidal_sync: self.controls.do_tidal_sync,
-                doing_first_model_of_run: self.model_number == 0,
+                doing_first_model_of_run: self.doing_first_model_of_run,
                 is_star_1,
                 is_donor: star_idx == self.donor_i,
-                model_twins_flag: false,
+                model_twins_flag: self.controls.model_twins_requested(),
                 separation: self.separation,
                 period: self.period,
                 eccentricity: self.eccentricity,
@@ -1087,7 +1117,7 @@ impl BinarySystem {
     /// Upstream's `rl_relative_gap_old` at the start of a step, in
     /// `[donor, accretor]` order (see [`BinarySystem::init_rl_relative_gap_old`]).
     pub(crate) fn rl_relative_gap_old_at_step_start(&self) -> [f64; 2] {
-        if self.model_number == 0 {
+        if self.doing_first_model_of_run {
             self.init_rl_relative_gap_old
         } else {
             self.rl_relative_gap
@@ -1212,6 +1242,7 @@ impl BinarySystem {
             jdot: self.jdot,
             binary_age_yr: self.binary_age_yr,
             model_number: self.model_number,
+            doing_first_model_of_run: self.doing_first_model_of_run,
             max_timestep_sec: self.max_timestep_sec,
             dt_why_reason: self.dt_why_reason,
             ce_flag: self.ce_flag,
@@ -1292,6 +1323,7 @@ impl BinarySystem {
         self.jdot = snap.jdot;
         self.binary_age_yr = snap.binary_age_yr;
         self.model_number = snap.model_number;
+        self.doing_first_model_of_run = snap.doing_first_model_of_run;
         self.max_timestep_sec = snap.max_timestep_sec;
         self.dt_why_reason = snap.dt_why_reason;
         self.dt_why_str_binary = if snap.dt_why_reason == 0 {
@@ -1419,8 +1451,9 @@ impl BinarySystem {
 const BINARY_CHECKPOINT_MAGIC: &[u8; 8] = b"FMBINCP1";
 // Version 3 adds `init_rl_relative_gap_old`, the `rl_relative_gap_old` that
 // upstream's binary photo carries (`binary/private/binary_photos.f90:94-95`);
-// the positional codec cannot read a version 2 payload.
-const BINARY_CHECKPOINT_VERSION: u32 = 3;
+// Version 4 adds `doing_first_model_of_run` (`b% doing_first_model_of_run`).
+// The positional codec cannot read payloads from earlier versions.
+const BINARY_CHECKPOINT_VERSION: u32 = 4;
 
 fn decode_binary_checkpoint_frame(
     bytes: &[u8],
@@ -1439,4 +1472,41 @@ fn decode_binary_checkpoint_frame(
             ))
         })?;
     Ok((mode, payload))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use flexmesa_star::{load_zams_model, StarControls, StarJobControls};
+
+    #[test]
+    fn test_rl_relative_gap_old_at_step_start_keys_on_doing_first_model_of_run()
+    {
+        let s1 = load_zams_model(
+            StarControls {
+                initial_mass: 1.0,
+                zbase: 0.02,
+                ..StarControls::default()
+            },
+            StarJobControls::default(),
+        )
+        .expect("1 Msun ZAMS");
+        let mut sys =
+            BinarySystem::new_point_mass(s1, 1.4, 2.0, 0.0, false, 0.0);
+        sys.init_rl_relative_gap_old = [-0.25, -0.50];
+        sys.rl_relative_gap = [0.125, -0.75];
+
+        // Later model number with `doing_first_model_of_run = true` still
+        // selects `init_rl_relative_gap_old` (`binary_evolve.f90:533-534`).
+        sys.model_number = 7;
+        sys.doing_first_model_of_run = true;
+        assert_eq!(sys.rl_relative_gap_old_at_step_start(), [-0.25, -0.50]);
+
+        // Model 0 with `doing_first_model_of_run = false` selects
+        // `rl_relative_gap` instead of confusing `model_number == 0` with
+        // first-step state.
+        sys.model_number = 0;
+        sys.doing_first_model_of_run = false;
+        assert_eq!(sys.rl_relative_gap_old_at_step_start(), [0.125, -0.75]);
+    }
 }

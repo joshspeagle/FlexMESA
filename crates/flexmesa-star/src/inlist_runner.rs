@@ -1060,13 +1060,20 @@ impl<'a> StageStepper<'a> {
             termination_saves_done: false,
         };
         if cap == 0 {
+            let was_first_model = model.doing_first_model_of_run;
             if let LimitCheckOutcome::Terminate { code, .. } =
-                do_check_limits(model, None, true)?
+                do_check_limits(model, None, was_first_model)?
             {
                 stepper.termination_code = code;
             }
             if let Some(lw) = logs_writer {
-                record_logs_step_with_extras(lw, model, extras, true, true)?;
+                record_logs_step_with_extras(
+                    lw,
+                    model,
+                    extras,
+                    was_first_model,
+                    true,
+                )?;
             }
             stepper.done = true;
         }
@@ -1170,6 +1177,11 @@ impl<'a> StageStepper<'a> {
         let do_remesh = model.controls.okay_to_remesh
             && model.controls.mesh_delta_coeff > 0.0;
         let op_split_burn = model.controls.op_split_burn;
+        // Capture `doing_first_model_of_run` before `finalize_accepted_step`
+        // clears it so `do_check_limits` (`phase_of_evolution`) and history/
+        // profile cadence (`need_to_save_history_now`) match MESA
+        // (`evolve.f90:723,2318-2366`, `history.f90:65-80`).
+        let was_first_model = model.doing_first_model_of_run;
         let (step_rep, check_term_opt) =
             match star_evolve_step_outcome_with_extras(
                 model,
@@ -1200,7 +1212,12 @@ impl<'a> StageStepper<'a> {
         }
 
         let in_step_termination = model.aux.step_hist.termination_code.clone();
+        // Upstream `after_step_loop` invokes `extras_finish_step` before
+        // `star_finish_step` clears `s% doing_first_model_of_run`
+        // (`star/job/run_star_support.f90:733-744`, `star/private/evolve.f90:2366`).
+        model.doing_first_model_of_run = was_first_model;
         let finish_dir = extras.extras_finish_step(model);
+        model.doing_first_model_of_run = false;
         model.mstar_start = model.mstar;
         // History and profiles are written from the variables the step
         // left (`set_final_vars`, `star/private/hydro_vars.f90:91-164`):
@@ -1242,7 +1259,7 @@ impl<'a> StageStepper<'a> {
         }
         if !will_terminate {
             if let LimitCheckOutcome::Terminate { code, .. } =
-                do_check_limits(model, None, false)?
+                do_check_limits(model, None, was_first_model)?
             {
                 self.termination_code = code;
                 will_terminate = true;
@@ -1267,7 +1284,7 @@ impl<'a> StageStepper<'a> {
                 lw,
                 model,
                 extras,
-                self.steps_taken == 1,
+                was_first_model,
                 is_terminating,
             )?;
         }
@@ -1787,6 +1804,7 @@ pub fn run_test_suite_case_with_extras(
                 logs_dir,
             } => {
                 crate::stepdump::begin_stage();
+                crate::phase_tap::begin_stage();
                 let bundle = InlistBundle::from_file_in_case_dir_with_options(
                     case_dir, inlist, load_opts,
                 )?;

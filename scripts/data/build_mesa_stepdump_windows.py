@@ -52,8 +52,8 @@ CANONICAL_MTIME = 0
 FORBIDDEN = (b"/home/", b"/tmp/", b"/mnt/", b"/Users/")
 # Record types stepdump_patch.py writes, plus the file-structure lines.
 KNOWN_TAGS = frozenset(
-    "RUN DONE NAMES EQNAMES CALL STATE DM AUX EQU CORR NEWTON FOLD TRY "
-    "RESID".split()
+    "RUN DONE NAMES EQNAMES CALL STATE DM AUX RSPAUX EQU CORR NEWTON FOLD "
+    "TRY RESID RSP_TRY RSP_RESID RSP_SOLVE RSP_CORR".split()
 )
 
 

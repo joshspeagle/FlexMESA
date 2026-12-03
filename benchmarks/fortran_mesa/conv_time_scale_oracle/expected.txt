@@ -1,0 +1,7 @@
+# MESA r26.4.1 conv_time_scale operand-order oracle expected output
+# Compiler: GNU Fortran (GCC) 15.2.0
+# SDK: MESASDK x86_64-linux-26.6.1
+# Flags: -march=x86-64 -mtune=generic -mfpmath=sse -O2 -ffp-contract=off -fprotect-parens -fno-sign-zero -fno-range-check -std=f2008
+# Libraries: libconst.a, libmath.a, libcrmath, libcrlibm
+# Command: make -C benchmarks/fortran_mesa/conv_time_scale_oracle run clean
+tau_conv=3FEFFAC465062AF5  9.9936122638004454E-001

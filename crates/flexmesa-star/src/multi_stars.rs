@@ -76,6 +76,7 @@ pub(crate) fn run_multi_stars(
     // One `./star` process, so one step-dump stage (#748 tracks the dump's
     // star ids).
     crate::stepdump::begin_stage();
+    crate::phase_tap::begin_stage();
     let bundles = job
         .inlist_names
         .iter()

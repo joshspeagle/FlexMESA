@@ -4,10 +4,12 @@
 Both sides write the record layout of
 ``benchmarks/fortran_mesa/stepdumps/stepdump_patch.py``: per star, the
 solver records of the first few models (``CALL``, ``CORR``, ``NEWTON``,
-``FOLD``, ``TRY``, ``RESID``) and, at the first solver call of each model,
-the per-zone state (``STATE``), cell mass (``DM``) and residuals (``EQU``).
-Values are IEEE-754 binary64 bit patterns in hexadecimal, so equality here
-is bitwise.
+``FOLD``, ``TRY``, ``RESID`` for ``star_solver``, and ``CALL``, ``RSP_TRY``,
+``RSP_RESID``, ``RSP_SOLVE``, ``RSP_CORR`` for ``RSP`` ``#963``) and, at the
+first solver call of each model, the per-zone state (``STATE``), cell mass
+(``DM``), auxiliary fields (``AUX`` or ``RSPAUX``), and residuals (``EQU``).
+Values are IEEE-754 binary64 bit patterns in hexadecimal, so equality here is
+bitwise.
 
 Models are aligned per star by order of appearance, not by model number, so
 that an offset in model numbering (#359) does not hide every later
@@ -23,8 +25,19 @@ import dataclasses
 import pathlib
 import struct
 
-SOLVER_TAGS = ("CALL", "CORR", "NEWTON", "FOLD", "TRY", "RESID")
-ZONE_TAGS = ("STATE", "DM", "AUX", "EQU")
+SOLVER_TAGS = (
+    "CALL",
+    "CORR",
+    "NEWTON",
+    "FOLD",
+    "TRY",
+    "RESID",
+    "RSP_TRY",
+    "RSP_RESID",
+    "RSP_SOLVE",
+    "RSP_CORR",
+)
+ZONE_TAGS = ("STATE", "DM", "AUX", "RSPAUX", "EQU")
 # Number of leading integer fields after ``tag id model`` per record type,
 # and number of trailing integer fields after the hex values.
 _LAYOUT: dict[str, tuple[int, int]] = {
@@ -34,9 +47,14 @@ _LAYOUT: dict[str, tuple[int, int]] = {
     "FOLD": (1, 0),
     "TRY": (2, 0),
     "RESID": (1, 2),
+    "RSP_TRY": (1, 0),
+    "RSP_RESID": (3, 2),
+    "RSP_SOLVE": (2, 2),
+    "RSP_CORR": (2, 4),
     "STATE": (1, 0),
     "DM": (1, 0),
     "AUX": (1, 0),
+    "RSPAUX": (1, 0),
     "EQU": (1, 0),
 }
 # Every record type the parser reads; any other type is skipped and counted.
@@ -53,6 +71,27 @@ AUX_COLUMNS = (
     "chiT",
     "Cp",
 )
+RSPAUX_COLUMNS = (
+    "Vol",
+    "Pgas",
+    "Prad",
+    "egas",
+    "csound",
+    "Cp",
+    "QQ",
+    "opacity",
+    "Hp_face",
+    "Y_face",
+    "PII",
+    "Pvsc",
+    "Ptrb",
+    "Chi",
+    "Eq",
+    "COUPL",
+    "Lc",
+    "Lt",
+    "Uq",
+)
 _FIELDS: dict[str, tuple[str, ...]] = {
     "CALL": ("dt", "residual_norm", "max_residual"),
     "CORR": ("correction_norm", "max_correction"),
@@ -60,6 +99,13 @@ _FIELDS: dict[str, tuple[str, ...]] = {
     "FOLD": ("fold",),
     "TRY": ("alam", "coeff", "f", "f_target"),
     "RESID": ("coeff", "residual_norm", "max_residual"),
+    "RSP_TRY": ("dt", "R_center", "P_surf"),
+    "RSP_RESID": ("residual_norm", "max_residual"),
+    "RSP_SOLVE": ("dx_norm", "max_dx"),
+    "RSP_CORR": ("ezh", "dxxt", "dxxc", "dxxe", "dxxl"),
+}
+_TAIL_LABELS: dict[str, str] = {
+    "RSP_CORR": "argmax zones (T, w, erad, Fr)",
 }
 
 
@@ -289,6 +335,8 @@ def _column_names(dump: StepDump, star: int, tag: str, n: int) -> list[str]:
         return ["dm"]
     if tag == "AUX":
         return list(AUX_COLUMNS)
+    if tag == "RSPAUX":
+        return list(RSPAUX_COLUMNS)
     names = dump.names if tag == "STATE" else dump.eqnames
     # STATE holds xh(1:nvar_hydro) then xa(1:species), the order of NAMES.
     cols = names.get(star, [])
@@ -575,7 +623,7 @@ def _first_solver_divergence(
                 ra.tag,
                 pos,
                 None,
-                "argmax (zone, index)",
+                _TAIL_LABELS.get(ra.tag, "argmax (zone, index)"),
                 str(ra.tail),
                 str(rb.tail),
                 None,

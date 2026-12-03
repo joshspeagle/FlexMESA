@@ -231,6 +231,7 @@ def test_governance_verdict_semantics_and_negative_gate_paths(
         status="ok",
         termination_code="xa_central_lower_limit(h1)",
         steps=2,
+        stage_steps=(2,),
         retries=0,
         wall_time_sec=0.1,
         peak_rss_gb=0.2,
@@ -403,6 +404,7 @@ def test_diagnostic_run_never_passes_and_is_labelled(
         status="ok",
         termination_code="xa_central_lower_limit(h1)",
         steps=2,
+        stage_steps=(2,),
         retries=0,
         wall_time_sec=0.1,
         peak_rss_gb=0.2,
@@ -1086,6 +1088,7 @@ def test_unported_extras_never_count_as_pass(
         status="ok",
         termination_code="max_age",
         steps=10,
+        stage_steps=(10,),
         retries=0,
         wall_time_sec=1.0,
         peak_rss_gb=0.2,
@@ -1171,6 +1174,7 @@ def test_unported_extras_run_is_labelled_diagnostic_and_not_strict() -> None:
         status="ok",
         termination_code="max_age",
         steps=10,
+        stage_steps=(10,),
         retries=0,
         wall_time_sec=1.0,
         peak_rss_gb=0.2,
@@ -2209,6 +2213,7 @@ def test_decisions_103_full_history_verdict_separates_pass_tol_fail(
             status="ok",
             termination_code="max_age",
             steps=3,
+            stage_steps=(3,),
             retries=0,
             wall_time_sec=0.5,
             peak_rss_gb=0.1,
@@ -2388,7 +2393,7 @@ def test_v4_stage_logs_judged_across_all_parts(
     monkeypatch.setattr(
         _case_verdict,
         "_mesa_stage_table",
-        lambda: {("star", "demo_multi"): (4,)},
+        lambda: {("star", "demo_multi"): (2, 2)},
     )
     p1_rows = [(1, 0.0, 0.05, 3.7, 1.0), (2, 1.0e5, 0.08, 3.72, 1.5)]
     p2_rows = [(3, 2.0e5, 0.12, 3.75, 2.0), (4, 3.0e5, 0.16, 3.78, 2.5)]
@@ -2419,6 +2424,7 @@ def test_v4_stage_logs_judged_across_all_parts(
             status="ok",
             termination_code="max_age",
             steps=4,
+            stage_steps=(2, 2),
             retries=0,
             wall_time_sec=0.2,
             peak_rss_gb=0.1,
@@ -3325,7 +3331,8 @@ def test_numerics_mode_fast_routes_to_diagnostic_and_roundtrips(
     )
     assert rec.bit_identical is None
     assert rec.is_diagnostic is True
-    assert rec.run_mode == "fast"
+    assert rec.numerics_mode == "fast"
+    assert rec.run_mode == "diagnostic (numerics_mode=fast)"
     assert rec.verdict == "diagnostic (numerics_mode=fast)"
     assert rec.is_undeclared_failure is True
 
@@ -3341,7 +3348,7 @@ def test_numerics_mode_fast_routes_to_diagnostic_and_roundtrips(
     )
     assert len(roundtrip) == 1
     assert roundtrip[0].numerics_mode == "fast"
-    assert roundtrip[0].run_mode == "fast"
+    assert roundtrip[0].run_mode == "diagnostic (numerics_mode=fast)"
     assert roundtrip[0].verdict == "diagnostic (numerics_mode=fast)"
 
     capped_outcome = dataclasses.replace(

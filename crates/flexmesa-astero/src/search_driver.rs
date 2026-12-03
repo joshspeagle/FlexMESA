@@ -7,6 +7,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use flexmesa_const::SECYER;
+use flexmesa_num::SimplexOp;
 use flexmesa_star::controls::StarError;
 use flexmesa_star::core_boundaries::compute_power_categories;
 use flexmesa_star::history::extract_history_row;
@@ -16,7 +17,9 @@ use flexmesa_star::inlist_runner::{
     StarLogsOptions,
 };
 use flexmesa_star::model::StarModel;
-use flexmesa_star::report_utils::eval_photosphere_info;
+use flexmesa_star::report_utils::{
+    eval_astero_report_scalars, eval_photosphere_info,
+};
 use flexmesa_star::star_job_init::init_or_update_model_from_bundle;
 
 use crate::inlist_astero::{
@@ -88,6 +91,15 @@ struct AsteroTrackExtras<'a, 'h> {
     /// final model when termination preempted `extras_check_model`.
     checked_model_number: Option<usize>,
     eval_error: Option<StarError>,
+    just_call_my_extras: bool,
+    current_chi2: f64,
+    current_delta_nu_model: f64,
+    current_surf_coef1: f64,
+    current_surf_coef2: f64,
+    /// Last evaluated module `model_order` and `model_ratios_*` state for
+    /// `show_best` (`astero_def.f90:1371-1420`, never reset by
+    /// `set_current_from_best` before `show_best` at `astero_run_support.f90:250-253`).
+    module_ratios: Option<AsteroSampleResult>,
 }
 
 /// Averages of age and model number over the best-$\chi^2$ samples of the
@@ -482,6 +494,10 @@ impl AsteroTrackExtras<'_, '_> {
     ) -> ExtrasDirective {
         // `do_astero_extras_check_model`
         // (`astero/private/extras_support.f90:56-669`), in upstream's order.
+        // `:73-76`: reset chi2 and delta_nu_model each step; `surf_coef1/2`
+        // stay untouched until `get_freq_corr` overwrites them.
+        self.current_chi2 = -1.0;
+        self.current_delta_nu_model = -1.0;
         self.astero_max_dt_next = 1.0e99;
         let checking_age = self.ctrl.eval_chi2_at_target_age_only
             || self.ctrl.include_age_in_chi2_spectro;
@@ -518,9 +534,14 @@ impl AsteroTrackExtras<'_, '_> {
             return ExtrasDirective::KeepGoing;
         }
 
+        // `:155-156`: `delta_nu_model = s% delta_nu` before `Lnuc_div_L_limit`.
+        let phot = eval_photosphere_info(model);
+        let (_, report_delta_nu, _, _) =
+            eval_astero_report_scalars(model, &phot);
+        self.current_delta_nu_model = report_delta_nu;
+
         // `:172-175`: `L_nuc_burn_total < L_phot*Lnuc_div_L_limit`.
         let powers = compute_power_categories(model);
-        let phot = eval_photosphere_info(model);
         if powers.power_nuc_burn < phot.l_lsun * self.ctrl.lnuc_div_l_limit
             || model.star_age < self.ctrl.min_age_limit
         {
@@ -577,6 +598,10 @@ impl AsteroTrackExtras<'_, '_> {
                 Ok(s) => s,
                 Err(dir) => return dir,
             };
+            self.current_delta_nu_model = sample.delta_nu_uhz;
+            if sample.chi2 < FAILED_TRACK_CHI2 {
+                self.current_chi2 = sample.chi2;
+            }
             if let Err(e) = scan_and_save_mode_at_number(
                 model,
                 self.ctrl,
@@ -621,14 +646,34 @@ impl AsteroTrackExtras<'_, '_> {
         // `:324-444`: frequencies, ratios and chi^2. A model whose
         // required modes cannot all be found (or whose radial chi^2 exceeds
         // `chi2_radial_limit` while non-radial modes are required,
-        // `get_radial`, `:590-594`) counts as a bad model.
+        // `get_radial`, `:590-594`) counts as a bad model. Note that
+        // `get_one_el_info(0)` + `get_freq_corr` (`:357,377,558`) still
+        // update `delta_nu_model` and `surf_coef1/2` even if `chi2_radial`
+        // exceeds the radial limit or `l=1..3` matching fails.
         let sample = match self.eval_sample(model, &values) {
             Ok(s) => s,
             Err(dir) => return dir,
         };
+        self.current_delta_nu_model = sample.delta_nu_uhz;
+        if sample.freq_corr_applied {
+            self.current_surf_coef1 = sample.surf_coef1;
+            self.current_surf_coef2 = sample.surf_coef2;
+        }
+        if !sample.model_r01.is_empty() || !sample.model_r02.is_empty() {
+            self.module_ratios = Some(sample.clone());
+        } else if let Some(prev) = self.module_ratios.as_mut() {
+            for (dst, src) in
+                prev.model_orders.iter_mut().zip(&sample.model_orders)
+            {
+                if !src.is_empty() {
+                    dst.clone_from(src);
+                }
+            }
+        }
         if sample.chi2 >= FAILED_TRACK_CHI2 {
             return self.check_too_many_bad();
         }
+        self.current_chi2 = sample.chi2;
 
         // `:445-479`: smaller timesteps as chi^2 falls.
         if !checking_age {
@@ -674,6 +719,28 @@ impl StarExtras for AsteroTrackExtras<'_, '_> {
     fn extras_finish_step(&mut self, model: &mut StarModel) -> ExtrasDirective {
         model.dt_next = model.dt_next.min(self.astero_max_dt_next);
         ExtrasDirective::KeepGoing
+    }
+
+    fn extra_history_columns(&self, _model: &StarModel) -> Vec<(String, f64)> {
+        // `astero_data_for_extra_history_columns`
+        // (`astero/private/extras_support.f90:1012-1077`): five columns
+        // appended in exact upstream order when `!astero_just_call_my_extras_check_model`.
+        if self.just_call_my_extras {
+            return Vec::new();
+        }
+        vec![
+            (String::from("chi2"), self.current_chi2),
+            (String::from("delta_nu"), self.ctrl.delta_nu),
+            (String::from("delta_nu_model"), self.current_delta_nu_model),
+            (
+                self.ctrl.surf_coef1_name.trim().to_string(),
+                self.current_surf_coef1,
+            ),
+            (
+                self.ctrl.surf_coef2_name.trim().to_string(),
+                self.current_surf_coef2,
+            ),
+        ]
     }
 
     fn extras_after_evolve(
@@ -946,6 +1013,8 @@ pub(crate) fn failed_sample_result(
         model_freqs_corr_alt_down: Default::default(),
         model_inertias_alt_down: Default::default(),
         model_orders_alt_down: Default::default(),
+        op_code: None,
+        freq_corr_applied: false,
     }
 }
 
@@ -989,6 +1058,8 @@ pub fn run_single_astero_track_with_case_hooks(
     set_param: Option<&mut dyn AsteroCaseHooks>,
 ) -> Result<(AsteroSampleResult, StageRunReport, StarModel), StarError> {
     let output_root = logs_opts.output_root.unwrap_or(case_dir);
+    let mut surf_coefs = (0.0, 0.0);
+    let mut module_ratios: Option<AsteroSampleResult> = None;
     run_track(
         base_bundle,
         ctrl,
@@ -1000,6 +1071,8 @@ pub fn run_single_astero_track_with_case_hooks(
         logs_opts,
         set_param,
         SampleAverages::NONE,
+        &mut surf_coefs,
+        &mut module_ratios,
     )
 }
 
@@ -1017,6 +1090,8 @@ fn run_track(
     logs_opts: StarLogsOptions<'_>,
     mut set_param: Option<&mut dyn AsteroCaseHooks>,
     averages: SampleAverages,
+    surf_coefs: &mut (f64, f64),
+    module_ratios: &mut Option<AsteroSampleResult>,
 ) -> Result<(AsteroSampleResult, StageRunReport, StarModel), StarError> {
     let mut bundle = base_bundle.clone();
     apply_params_to_bundle(
@@ -1031,6 +1106,7 @@ fn run_track(
         bundle.controls.max_model_number =
             Some(bundle.controls.max_model_number.map_or(cap, |m| m.min(cap)));
     }
+    let just_call_my_extras = bundle.job.astero_just_call_my_extras_check_model;
     let mut extras = AsteroTrackExtras {
         ctrl,
         hooks: set_param,
@@ -1049,6 +1125,12 @@ fn run_track(
         constraint_values: [0.0; MAX_CONSTRAINTS],
         checked_model_number: None,
         eval_error: None,
+        just_call_my_extras,
+        current_chi2: 0.0,
+        current_delta_nu_model: 0.0,
+        current_surf_coef1: surf_coefs.0,
+        current_surf_coef2: surf_coefs.1,
+        module_ratios: module_ratios.clone(),
     };
     let mut model =
         init_or_update_model_from_bundle(&bundle, None, &mut extras)?;
@@ -1060,6 +1142,8 @@ fn run_track(
         max_steps_cap,
         logs_writer.as_mut(),
     )?;
+    *surf_coefs = (extras.current_surf_coef1, extras.current_surf_coef2);
+    module_ratios.clone_from(&extras.module_ratios);
     if let Some(err) = extras.eval_error.take() {
         return Err(err);
     }
@@ -1263,7 +1347,11 @@ pub fn run_star_astero_with_case_hooks(
     let is_powell = st == "newuoa" || st == "bobyqa";
     let (mut last_termination, mut last_model) = (String::new(), None);
     let mut track_stages: Vec<StageRunReport> = Vec::new();
-    let mut eval_param_set = |p: AsteroParamSet| -> Result<f64, StarError> {
+    let mut last_surf_coefs = (0.0, 0.0);
+    let mut last_module_ratios: Option<AsteroSampleResult> = None;
+    let mut eval_param_set = |p: AsteroParamSet,
+                              op_code: Option<SimplexOp>|
+     -> Result<f64, StarError> {
         if tracks_evaluated >= track_cap {
             return Ok(FAILED_TRACK_CHI2);
         }
@@ -1295,7 +1383,10 @@ pub fn run_star_astero_with_case_hooks(
                 .as_mut()
                 .map(|h| &mut **h as &mut dyn AsteroCaseHooks),
             SampleAverages::from_samples(&samples, active_ctrl),
+            &mut last_surf_coefs,
+            &mut last_module_ratios,
         )?;
+        sample.op_code = op_code;
         total_steps += stage.steps_taken;
         let stage_term = stage.termination_code.clone();
         track_stages.push(stage);
@@ -1350,7 +1441,12 @@ pub fn run_star_astero_with_case_hooks(
             }
             sample.sample_number = next_sample_num;
             if active_ctrl.write_best_model_data_for_each_sample {
-                write_best_sample_file(&out_dir, active_ctrl, &sample)?;
+                write_best_sample_file(
+                    &out_dir,
+                    active_ctrl,
+                    &sample,
+                    last_module_ratios.as_ref(),
+                )?;
             }
             samples.push(sample);
             Ok(c2)
@@ -1382,7 +1478,7 @@ pub fn run_star_astero_with_case_hooks(
                 .into_iter()
                 .take(track_cap)
             {
-                let _ = eval_param_set(p)?;
+                let _ = eval_param_set(p, None)?;
             }
             &active_ctrl.from_file_output_filename
         }
@@ -1392,7 +1488,7 @@ pub fn run_star_astero_with_case_hooks(
                 .skip(scan_grid_skip)
                 .take(track_cap)
             {
-                let _ = eval_param_set(p)?;
+                let _ = eval_param_set(p, None)?;
             }
             &active_ctrl.scan_grid_output_filename
         }
@@ -1405,11 +1501,9 @@ pub fn run_star_astero_with_case_hooks(
             &active_ctrl.simplex_output_filename
         }
         "newuoa" | "bobyqa" => {
-            run_powell_driver(
-                active_ctrl,
-                st == "bobyqa",
-                &mut eval_param_set,
-            )?;
+            run_powell_driver(active_ctrl, st == "bobyqa", &mut |p| {
+                eval_param_set(p, None)
+            })?;
             if st == "bobyqa" {
                 &active_ctrl.bobyqa_output_filename
             } else {
@@ -1417,7 +1511,7 @@ pub fn run_star_astero_with_case_hooks(
             }
         }
         "use_first_values" => {
-            let _ = eval_param_set(active_ctrl.first_params())?;
+            let _ = eval_param_set(active_ctrl.first_params(), None)?;
             &active_ctrl.scan_grid_output_filename
         }
         other => {
@@ -1547,6 +1641,12 @@ mod tests {
             constraint_values: [0.0; MAX_CONSTRAINTS],
             checked_model_number: None,
             eval_error: None,
+            just_call_my_extras: false,
+            current_chi2: 0.0,
+            current_delta_nu_model: 0.0,
+            current_surf_coef1: 0.0,
+            current_surf_coef2: 0.0,
+            module_ratios: None,
         }
     }
 
@@ -1601,6 +1701,8 @@ mod tests {
             model_freqs_corr_alt_down: Default::default(),
             model_inertias_alt_down: Default::default(),
             model_orders_alt_down: Default::default(),
+            op_code: None,
+            freq_corr_applied: false,
         }
     }
 
@@ -1857,6 +1959,12 @@ mod tests {
             constraint_values: [0.0; MAX_CONSTRAINTS],
             checked_model_number: None,
             eval_error: None,
+            just_call_my_extras: false,
+            current_chi2: 0.0,
+            current_delta_nu_model: 0.0,
+            current_surf_coef1: 0.0,
+            current_surf_coef2: 0.0,
+            module_ratios: None,
         }
     }
 
@@ -2021,6 +2129,12 @@ mod tests {
                 constraint_values: [0.0; MAX_CONSTRAINTS],
                 checked_model_number: None,
                 eval_error: None,
+                just_call_my_extras: false,
+                current_chi2: 0.0,
+                current_delta_nu_model: 0.0,
+                current_surf_coef1: 0.0,
+                current_surf_coef2: 0.0,
+                module_ratios: None,
             };
             StarExtras::extras_after_evolve(&mut extras, &mut model)
                 .expect("extras_after_evolve with a best model");
@@ -2052,6 +2166,12 @@ mod tests {
                 constraint_values: [0.0; MAX_CONSTRAINTS],
                 checked_model_number: None,
                 eval_error: None,
+                just_call_my_extras: false,
+                current_chi2: 0.0,
+                current_delta_nu_model: 0.0,
+                current_surf_coef1: 0.0,
+                current_surf_coef2: 0.0,
+                module_ratios: None,
             };
             StarExtras::extras_after_evolve(&mut extras, &mut model)
                 .expect("extras_after_evolve without a best model");
@@ -2060,5 +2180,86 @@ mod tests {
         assert!(!out.join("sample_0006.mod").exists());
 
         fs::remove_dir_all(&root).expect("remove scratch root");
+    }
+
+    #[test]
+    fn astero_extra_history_columns_names_and_just_call_my_extras_gate() {
+        let ctrl = AsteroSearchControls {
+            delta_nu: 56.28,
+            surf_coef1_name: String::from("  a_div_r  "),
+            surf_coef2_name: String::from("correction_r"),
+            ..AsteroSearchControls::default()
+        };
+        let mut hooks = AfterEvolveCaptureHooks {
+            seen_best_chi2: Vec::new(),
+            response: Ok(None),
+        };
+        let root = Path::new(".");
+        let mut extras =
+            make_after_evolve_test_extras(&ctrl, &mut hooks, root, None);
+        extras.current_chi2 = 5.38;
+        extras.current_delta_nu_model = 56.76;
+        extras.current_surf_coef1 = -1.80;
+        extras.current_surf_coef2 = 1.00;
+        let model = zams_model();
+
+        let cols = StarExtras::extra_history_columns(&extras, &model);
+        assert_eq!(
+            cols,
+            vec![
+                (String::from("chi2"), 5.38),
+                (String::from("delta_nu"), 56.28),
+                (String::from("delta_nu_model"), 56.76),
+                (String::from("a_div_r"), -1.80),
+                (String::from("correction_r"), 1.00),
+            ]
+        );
+
+        extras.just_call_my_extras = true;
+        assert_eq!(StarExtras::extra_history_columns(&extras, &model), []);
+    }
+
+    #[test]
+    fn astero_check_model_lifecycle_updates_chi2_and_delta_nu_model() {
+        let ctrl = AsteroSearchControls {
+            delta_nu: 56.28,
+            min_age_for_chi2: Some(1.0e8),
+            lnuc_div_l_limit: 1.0e99,
+            ..AsteroSearchControls::default()
+        };
+        let mut hooks = AfterEvolveCaptureHooks {
+            seen_best_chi2: Vec::new(),
+            response: Ok(None),
+        };
+        let root = Path::new(".");
+        let mut extras =
+            make_after_evolve_test_extras(&ctrl, &mut hooks, root, None);
+        let mut model = zams_model();
+        model.star_age = 1.0e4;
+
+        // Before `min_age_for_chi2` (`extras_support.f90:73-76,148`): both stay -1.
+        assert_eq!(
+            StarExtras::extras_check_model(&mut extras, &mut model),
+            ExtrasDirective::KeepGoing
+        );
+        let cols_early = StarExtras::extra_history_columns(&extras, &model);
+        assert_eq!(cols_early[0].1, -1.0);
+        assert_eq!(cols_early[1].1, 56.28);
+        assert_eq!(cols_early[2].1, -1.0);
+
+        // Past `min_age_for_chi2` but failing `Lnuc_div_L_limit`
+        // (`extras_support.f90:155,172`): `delta_nu_model = s% delta_nu`, `chi2 = -1`.
+        model.star_age = 2.0e8;
+        let expected_dnu = {
+            let phot = super::eval_photosphere_info(&model);
+            super::eval_astero_report_scalars(&model, &phot).1
+        };
+        assert_eq!(
+            StarExtras::extras_check_model(&mut extras, &mut model),
+            ExtrasDirective::KeepGoing
+        );
+        let cols_nuc = StarExtras::extra_history_columns(&extras, &model);
+        assert_eq!(cols_nuc[0].1, -1.0);
+        assert_eq!(cols_nuc[2].1.to_bits(), expected_dnu.to_bits());
     }
 }

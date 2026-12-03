@@ -559,6 +559,8 @@ mod tests {
                 Vec::new(),
                 Vec::new(),
             ],
+            op_code: None,
+            freq_corr_applied: false,
         }
     }
 

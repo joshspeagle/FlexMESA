@@ -203,7 +203,7 @@ pub fn eval_kjeldsen_corr(
         return (all_model_freqs.to_vec(), 0.0, 1.0);
     }
     let dnu_mod = sum_1 / sum_2;
-    let denom_r = b_power * (avg_mod / avg_obs) - dnu_mod / delta_nu_obs;
+    let denom_r = b_power * avg_mod / avg_obs - dnu_mod / delta_nu_obs;
     let r_scale = (b_power - 1.0) / denom_r;
     if r_scale <= 0.0 || !r_scale.is_finite() {
         return (all_model_freqs.to_vec(), 0.0, 1.0);
@@ -660,5 +660,48 @@ mod tests {
         );
         assert!(!z_a3.is_finite() || !z_a1.is_finite());
         assert!(z_corr.iter().any(|v| !v.is_finite()));
+    }
+
+    #[test]
+    fn eval_kjeldsen_corr_matches_mesa_oracle_and_left_assoc_order() {
+        // Observed l=0 targets from `example_astero/inlist_astero_search_controls:72-86`
+        // and `correction_b = 4.25` (`:326`), with uniform -1.75 uHz shift so both
+        // `correction_r` and negative `a_div_r` are exercised and `(b * avg_mod) / avg_obs`
+        // differs from `b * (avg_mod / avg_obs)` by 1 ULP (`astero/private/astero_support.f90:209`).
+        // Expected hex bits are pinned from `benchmarks/fortran_mesa/astero_surface_ratios_oracle/expected.txt`.
+        const ORACLE_DNU_MOD: u64 = 0x404C_23BB_BBBB_BBBA;
+        const ORACLE_KJELDSEN_R: u64 = 0x3FF0_0929_C5B7_6712;
+        const ORACLE_KJELDSEN_A_DIV_R: u64 = 0xBFDC_5824_E586_E9D8;
+        let l0_obs = [
+            799.70, 855.30, 909.92, 965.16, 1021.81, 1078.97, 1135.32, 1192.12,
+            1250.12,
+        ];
+        let l0_mod: Vec<f64> = l0_obs.iter().map(|&f| f - 1.75).collect();
+        let l0_in = [1.0e-7; 9];
+        let b = 4.25;
+        let delta_nu = 56.28;
+        let nu_max = 1010.0;
+        let (_, a_div_r, r_scale) = eval_kjeldsen_corr(
+            &l0_obs,
+            &l0_mod,
+            &l0_in,
+            &[],
+            delta_nu,
+            &l0_mod,
+            &l0_in,
+            nu_max,
+            b,
+            1.0,
+        );
+        assert_eq!(r_scale.to_bits(), ORACLE_KJELDSEN_R);
+        assert_eq!(a_div_r.to_bits(), ORACLE_KJELDSEN_A_DIV_R);
+
+        // Verify alternative parenthesization `b * (avg_mod / avg_obs)` differs from upstream.
+        let avg_obs = l0_obs.iter().fold(0.0, |acc, &x| acc + x) / 9.0;
+        let avg_mod = l0_mod.iter().fold(0.0, |acc, &x| acc + x) / 9.0;
+        let dnu_mod = f64::from_bits(ORACLE_DNU_MOD);
+        let alt_r_grouped =
+            (b - 1.0) / (b * (avg_mod / avg_obs) - dnu_mod / delta_nu);
+        assert_ne!(r_scale.to_bits(), alt_r_grouped.to_bits());
     }
 }

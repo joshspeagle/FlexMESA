@@ -1836,7 +1836,7 @@ impl BinarySystem {
         stale_s_star: &mut usize,
     ) -> Result<(TrialDecision, Option<f64>, Option<usize>), StarError> {
         let donor_i = self.donor_i;
-        let donor_first = star_was_first_model[(donor_i - 1).min(1)];
+        let donor_first = star_was_first_model[donor_i - 1];
         *stale_s_star = donor_i;
         match do_check_limits(&mut self.donor, None, donor_first)? {
             LimitCheckOutcome::KeepGoing => {}
@@ -1854,7 +1854,7 @@ impl BinarySystem {
         }
         if let BinaryCompanion::Star(ref mut s2) = self.companion {
             let acc_i = 3 - donor_i;
-            let acc_first = star_was_first_model[(acc_i - 1).min(1)];
+            let acc_first = star_was_first_model[acc_i - 1];
             *stale_s_star = acc_i;
             match do_check_limits(s2, None, acc_first)? {
                 LimitCheckOutcome::KeepGoing => {}

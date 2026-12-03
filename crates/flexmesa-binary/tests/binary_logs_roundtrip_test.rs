@@ -636,10 +636,7 @@ fn test_eval_star_stopping_limits_uses_per_star_doing_first_model_of_run() {
     assert!(!sys1.star_ref(1).expect("s1").doing_first_model_of_run);
     let _ = sys1.try_step(1.0e2 * SECYER).expect("step 1 (stop s1)");
     assert_eq!(sys1.model_number, 1);
-    assert_eq!(
-        sys1.last_termination_reason.as_deref(),
-        Some("phase_ZAMS")
-    );
+    assert_eq!(sys1.last_termination_reason.as_deref(), Some("phase_ZAMS"));
 
     let mut sys2 = make_pair(false, true);
     assert!(sys2.star_ref(2).expect("s2").doing_first_model_of_run);
@@ -651,10 +648,7 @@ fn test_eval_star_stopping_limits_uses_per_star_doing_first_model_of_run() {
     );
     let _ = sys2.try_step(dt2).expect("step 2 (stop s2)");
     assert_eq!(sys2.model_number, 2);
-    assert_eq!(
-        sys2.last_termination_reason.as_deref(),
-        Some("phase_ZAMS")
-    );
+    assert_eq!(sys2.last_termination_reason.as_deref(), Some("phase_ZAMS"));
 }
 
 /// Verifies `#1013`: `BinarySystem::doing_first_model_of_run` governs `jdot_ls == 0`
@@ -710,7 +704,7 @@ fn test_binary_doing_first_model_of_run_governs_step1_and_checkpoints_independen
     assert_eq!(rest.model_number, 7);
     assert!(BinarySystem::from_checkpoint_bytes(&chk[..chk.len() - 1]).is_err());
 
-    let (dt2, _) = sys_first.try_step(1.0e2 * SECYER).expect("step");
+    let _ = sys_first.try_step(1.0e2 * SECYER).expect("step");
     assert_eq!(sys_first.model_number, 8);
     assert_eq!(sys_first.last_jdot.jdot_ls, 0.0);
     assert_eq!(sys_first.last_edot.edot_total, 0.0);
@@ -725,7 +719,6 @@ fn test_binary_doing_first_model_of_run_governs_step1_and_checkpoints_independen
     let rest_later = BinarySystem::from_checkpoint_bytes(&chk_later)
         .expect("restore checkpoint later");
     assert!(!rest_later.doing_first_model_of_run);
-    let _ = dt2;
     let _ = sys_later.try_step(1.0e2 * SECYER).expect("later step");
     assert_ne!(sys_later.last_jdot.jdot_ls, 0.0);
 

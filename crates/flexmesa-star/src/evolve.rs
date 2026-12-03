@@ -2126,7 +2126,6 @@ fn do_evolve_one_step_rsp(
         model,
         model.doing_first_model_of_run,
     )?;
-    model.doing_first_model_of_run = false;
 
     let check_term = match extras.extras_check_model(model) {
         ExtrasDirective::Terminate(reason) => Some(reason),
@@ -2135,6 +2134,7 @@ fn do_evolve_one_step_rsp(
         }
         _ => None,
     };
+    model.doing_first_model_of_run = false;
 
     Ok((
         EvolveStepReport {

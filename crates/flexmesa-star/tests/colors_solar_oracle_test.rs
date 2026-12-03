@@ -14,9 +14,11 @@ use flexmesa_const::{L_SUN, R_SUN, STANDARD_CGRAV};
 use flexmesa_math::{with_numerics_mode, NumericsMode};
 use flexmesa_star::controls::ColorsControls;
 use flexmesa_star::mesa_history::{
-    evaluate_star_history_row, resolve_star_history_columns,
+    evaluate_star_history_row, evaluate_star_history_row_with_ctx,
+    resolve_star_history_columns,
 };
-use flexmesa_star::{StarControls, StarJobControls, StarModel};
+use flexmesa_star::report_utils::StepReportContext;
+use flexmesa_star::{StarControls, StarError, StarJobControls, StarModel};
 
 static TMP_COUNTER: AtomicUsize = AtomicUsize::new(0);
 
@@ -482,4 +484,67 @@ fn test_colors_context_m_div_h_crmath_log10_matches_mesa_oracle() {
             );
         }
     });
+}
+
+#[test]
+fn test_colors_rejects_missing_net_bad_photosphere_cell_and_nonpositive_grav() {
+    let dir = TempDirGuard::new("colors_invalid_inputs");
+    fs::write(dir.path().join("history_columns.list"), "model_number\n")
+        .expect("write list");
+
+    let valid = solar_surface_model(ColorsControls {
+        use_colors: true,
+        ..ColorsControls::default()
+    });
+    let specs = resolve_star_history_columns(&valid, Some(dir.path()))
+        .expect("resolve colors columns");
+    let valid_ctx = StepReportContext::compute(&valid);
+
+    // (a) Netless model (`species == 0`, `xa` empty) errors explicitly
+    // (`star/private/history.f90:285`).
+    let mut netless = StarModel::new(
+        2,
+        vec![],
+        StarJobControls::default(),
+        StarControls {
+            colors: ColorsControls {
+                use_colors: true,
+                ..ColorsControls::default()
+            },
+            ..StarControls::default()
+        },
+    );
+    netless.t = valid.t.clone();
+    netless.r = valid.r.clone();
+    netless.m = valid.m.clone();
+    netless.grav = valid.grav.clone();
+    netless.dq = valid.dq.clone();
+    netless.opacity = valid.opacity.clone();
+    netless.rho = valid.rho.clone();
+    netless.lum = valid.lum.clone();
+    let err = evaluate_star_history_row_with_ctx(&netless, &specs, &valid_ctx)
+        .expect_err("netless model must fail explicitly");
+    assert!(matches!(err, StarError::InvalidInput(_)), "got {err}");
+
+    // (b) Out-of-range `photosphere_cell_k` (`0` and `nz + 1`) errors rather
+    // than clamping (`star/private/history.f90:285`).
+    for bad_k in [0_usize, valid.nz + 1] {
+        let mut bad_ctx = valid_ctx.clone();
+        bad_ctx.phot.cell_k_1based = bad_k;
+        let err = evaluate_star_history_row_with_ctx(&valid, &specs, &bad_ctx)
+            .expect_err("out-of-range photosphere_cell_k must fail");
+        assert!(matches!(err, StarError::InvalidInput(_)), "got {err}");
+    }
+
+    // (c) `grav(1) <= 0` errors instead of clamping `g_surf.max(1e-99)`
+    // (`star/private/history.f90:292`).
+    for bad_g in [0.0_f64, -1.0_f64] {
+        let mut m_bad_g = valid.clone();
+        m_bad_g.grav = vec![bad_g, valid.grav[1]];
+        let ctx_bad_g = StepReportContext::compute(&m_bad_g);
+        let err =
+            evaluate_star_history_row_with_ctx(&m_bad_g, &specs, &ctx_bad_g)
+                .expect_err("non-positive grav(1) must fail");
+        assert!(matches!(err, StarError::InvalidInput(_)), "got {err}");
+    }
 }

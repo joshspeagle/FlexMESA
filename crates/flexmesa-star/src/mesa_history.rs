@@ -3282,7 +3282,7 @@ pub fn evaluate_star_history_row_with_ctx(
                         ctx,
                         c_ctx,
                         &mut colors_cache,
-                    );
+                    )?;
                     MesaCellValue::Float(out.mag_bol)
                 }
                 HistoryColumnSpec::ColorBolFlux(c_ctx) => {
@@ -3291,7 +3291,7 @@ pub fn evaluate_star_history_row_with_ctx(
                         ctx,
                         c_ctx,
                         &mut colors_cache,
-                    );
+                    )?;
                     MesaCellValue::Float(out.flux_bol)
                 }
                 HistoryColumnSpec::ColorInterpRad(c_ctx) => {
@@ -3300,7 +3300,7 @@ pub fn evaluate_star_history_row_with_ctx(
                         ctx,
                         c_ctx,
                         &mut colors_cache,
-                    );
+                    )?;
                     MesaCellValue::Float(out.interp_rad)
                 }
                 HistoryColumnSpec::ColorBand(c_ctx, idx) => {
@@ -3309,7 +3309,7 @@ pub fn evaluate_star_history_row_with_ctx(
                         ctx,
                         c_ctx,
                         &mut colors_cache,
-                    );
+                    )?;
                     MesaCellValue::Float(
                         out.filter_mags.get(*idx).copied().unwrap_or(-1.0),
                     )
@@ -3323,18 +3323,28 @@ pub fn evaluate_star_history_row_with_ctx(
 fn eval_photosphere_xz(
     model: &StarModel,
     ctx: &StepReportContext,
-) -> (f64, f64) {
-    if model.nz == 0 || model.species == 0 || model.xa.is_empty() {
-        let z = model.controls.initial_z.max(0.0);
-        let y = if model.controls.initial_y >= 0.0 {
-            model.controls.initial_y
-        } else {
-            0.24 + 2.0 * z
-        };
-        let x = (1.0 - y - z).max(0.0);
-        return (x, z);
+) -> Result<(f64, f64), StarError> {
+    if model.nz == 0
+        || model.species == 0
+        || model.xa.len() < model.nz * model.species
+    {
+        return Err(StarError::InvalidInput(format!(
+            "eval_photosphere_xz requires nz > 0, species > 0, and populated \
+             xa (got nz={}, species={}, xa.len()={}; \
+             star/private/history.f90:285)",
+            model.nz,
+            model.species,
+            model.xa.len()
+        )));
     }
-    let k = ctx.phot.cell_k_1based.saturating_sub(1).min(model.nz - 1);
+    if ctx.phot.cell_k_1based == 0 || ctx.phot.cell_k_1based > model.nz {
+        return Err(StarError::InvalidInput(format!(
+            "eval_photosphere_xz: photosphere_cell_k={} out of range 1..={} \
+             (star/private/history.f90:285)",
+            ctx.phot.cell_k_1based, model.nz
+        )));
+    }
+    let k = ctx.phot.cell_k_1based - 1;
     let cell = model.cell_xa(k);
     let mut x = 0.0;
     for iso in ["h1", "h2"] {
@@ -3355,7 +3365,7 @@ fn eval_photosphere_xz(
     let x = x.clamp(0.0, 1.0);
     let y = y.clamp(0.0, 1.0);
     let z = (1.0 - (x + y)).clamp(0.0, 1.0);
-    (x, z)
+    Ok((x, z))
 }
 
 fn eval_colors_for_model(
@@ -3364,28 +3374,34 @@ fn eval_colors_for_model(
     c_ctx: &ColorsContext,
     write_csv: bool,
 ) -> Result<ColorsEvalOutput, StarError> {
-    let t_eff = if model.nz > 0 { model.t[0] } else { model.teff };
-    let r_cm = model.r.first().copied().unwrap_or(0.0);
-    let g_surf = {
-        let g0 = model.grav.first().copied().unwrap_or(0.0);
-        if g0 > 0.0 {
-            g0
-        } else if r_cm > 0.0 {
-            let m0 = model.m.first().copied().unwrap_or(model.mstar);
-            let cgrav0 = model
-                .cgrav
-                .first()
-                .copied()
-                .unwrap_or(flexmesa_const::STANDARD_CGRAV);
-            cgrav0 * m0 / (r_cm * r_cm)
-        } else {
-            1.0
-        }
-    };
+    let (phot_x, phot_z) = eval_photosphere_xz(model, ctx)?;
+    let &t_eff = model.t.first().ok_or_else(|| {
+        StarError::InvalidInput(String::from(
+            "eval_colors_for_model requires populated surface T(1) \
+             (star/private/history.f90:292)",
+        ))
+    })?;
+    let &r_cm = model.r.first().ok_or_else(|| {
+        StarError::InvalidInput(String::from(
+            "eval_colors_for_model requires populated surface R(1) \
+             (star/private/history.f90:292)",
+        ))
+    })?;
+    let &g_surf = model.grav.first().ok_or_else(|| {
+        StarError::InvalidInput(String::from(
+            "eval_colors_for_model requires populated surface grav(1) \
+             (star/private/history.f90:292)",
+        ))
+    })?;
+    if !(g_surf.is_finite() && g_surf > 0.0) {
+        return Err(StarError::InvalidInput(format!(
+            "eval_colors_for_model requires finite positive grav(1), got \
+             {g_surf} (star/private/history.f90:292)"
+        )));
+    }
     // `star/private/history.f90:292` (compiled with `crmath` `log10`,
     // `__crmath_MOD_log10_r_dp_` in `libstar.a(history.o)`).
-    let log_g = flexmesa_math::log10(g_surf.max(1.0e-99));
-    let (phot_x, phot_z) = eval_photosphere_xz(model, ctx);
+    let log_g = flexmesa_math::log10(g_surf);
     c_ctx
         .eval_and_maybe_write_csv(
             t_eff,
@@ -3407,17 +3423,11 @@ fn get_or_eval_colors<'a>(
     ctx: &StepReportContext,
     c_ctx: &ColorsContext,
     cache: &'a mut Option<ColorsEvalOutput>,
-) -> &'a ColorsEvalOutput {
-    cache.get_or_insert_with(|| {
-        eval_colors_for_model(model, ctx, c_ctx, false).unwrap_or_else(|_| {
-            ColorsEvalOutput {
-                mag_bol: 99.0,
-                flux_bol: 0.0,
-                interp_rad: 0.0,
-                filter_mags: vec![-1.0; c_ctx.filters.len()],
-            }
-        })
-    })
+) -> Result<&'a ColorsEvalOutput, StarError> {
+    if cache.is_none() {
+        *cache = Some(eval_colors_for_model(model, ctx, c_ctx, false)?);
+    }
+    Ok(cache.as_ref().expect("populated above"))
 }
 
 pub(crate) fn validate_extra_header_items(

@@ -1,7 +1,9 @@
 ! SPDX-License-Identifier: GPL-3.0-or-later
 ! Standalone MESA 26.4.1 reference oracle for center_omega_div_omega_crit
-! left-to-right dq * omega / omega_crit evaluation order
-! (star/private/report.f90:573-592, #881, #1031).
+! left-to-right dq * omega / wc evaluation order, accumulation loop, and
+! min(1d0, sum_x/sum_dq) with hard-coded wc = 3.0_dp and dp from const_def
+! (star/private/report.f90:573-592, #881, #1031; does not evaluate
+! omega_crit or get_Lrad_div_Ledd).
 program gen_center_omega_oracle
    use const_def, only: dp
    implicit none

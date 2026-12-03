@@ -3696,3 +3696,91 @@ def test_missing_numerics_mode_defaults_to_unknown_and_cannot_pass(
     assert rebuilt.verdict == "diagnostic (numerics_mode=unknown)"
     assert rebuilt.bit_identical is None
     assert rebuilt.is_undeclared_failure is True
+
+
+def test_stage_logs_runner_preserves_history_across_stages_for_append(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: pathlib.Path,
+) -> None:
+    """Shared-LOGS runner clears stale logs once and keeps append state."""
+    from flexmesa import _stage_logs_runner
+
+    case_dir = tmp_path / "suite" / "multi_append"
+    case_dir.mkdir(parents=True)
+    (case_dir / "rn").write_text(
+        "do_one inlist_p1 p1.mod\n"
+        "do_one inlist_p2 p2.mod\n"
+        "do_one inlist_p3 final.mod\n",
+        encoding="utf-8",
+    )
+    for iname in ("inlist_p1", "inlist_p2", "inlist_p3"):
+        (case_dir / iname).write_text("! stage\n", encoding="utf-8")
+
+    out_dir = tmp_path / "out_append"
+    _write_mesa_hist(
+        out_dir / "LOGS" / "history.data",
+        [(999, 9.0e9, 0.9, 3.9, 9.0)],
+    )
+
+    def _stage_report(inlist_name: str, mnum: int) -> dict[str, Any]:
+        return {
+            "status": "ok",
+            "termination_code": "max_age",
+            "total_steps": 1,
+            "total_retries": 0,
+            "stages": [
+                {
+                    "inlist_name": inlist_name,
+                    "model_number": mnum,
+                    "num_retries": 0,
+                    "total_num_solver_iterations": 1,
+                    "total_num_solver_calls": 1,
+                }
+            ],
+        }
+
+    def fake_trace_star(
+        staged_dir: str,
+        out_target: str,
+        **_kwargs: object,
+    ) -> dict[str, Any]:
+        rn_text = (pathlib.Path(staged_dir) / "rn").read_text(encoding="utf-8")
+        hist_path = pathlib.Path(out_target) / "LOGS" / "history.data"
+        if "inlist_p1" in rn_text:
+            assert not hist_path.exists()
+            _write_mesa_hist(hist_path, [(1, 0.0, 0.0, 3.7, 1.0)])
+            (pathlib.Path(staged_dir) / "p1.mod").write_text(
+                "p1\n", encoding="utf-8"
+            )
+            return _stage_report("inlist_p1", 1)
+        if "inlist_p2" in rn_text:
+            assert hist_path.is_file()
+            tmp_row = tmp_path / "append_row.data"
+            _write_mesa_hist(tmp_row, [(2, 1.0e5, 0.1, 3.75, 2.0)])
+            appended_lines = tmp_row.read_text(encoding="utf-8").splitlines()
+            with hist_path.open("a", encoding="utf-8") as fh:
+                fh.write(appended_lines[6] + "\n")
+            (pathlib.Path(staged_dir) / "p2.mod").write_text(
+                "p2\n", encoding="utf-8"
+            )
+            return _stage_report("inlist_p2", 2)
+        assert "inlist_p3" in rn_text
+        _write_mesa_hist(hist_path, [(3, 2.0e5, 0.2, 3.8, 3.0)])
+        (pathlib.Path(staged_dir) / "final.mod").write_text(
+            "p3\n", encoding="utf-8"
+        )
+        return _stage_report("inlist_p3", 3)
+
+    monkeypatch.setattr(_rust, "trace_star_case", fake_trace_star)
+    rep = _stage_logs_runner.run_star_case_with_stage_logs(case_dir, out_dir)
+    assert rep["status"] == "ok"
+
+    def _models(path: pathlib.Path) -> list[int]:
+        tbl = history_compare.load_history_file(path)
+        return [int(v) for v in tbl.columns["model_number"]]
+
+    slogs = out_dir / "stage_logs"
+    assert _models(slogs / "part_01_inlist_p1" / "history.data") == [1]
+    assert _models(slogs / "part_02_inlist_p2" / "history.data") == [1, 2]
+    assert _models(slogs / "part_03_inlist_p3" / "history.data") == [3]
+    assert _models(out_dir / "LOGS" / "history.data") == [3]

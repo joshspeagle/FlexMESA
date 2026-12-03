@@ -511,6 +511,14 @@ def run_star_case_with_stage_logs(
     if stage_logs_root.is_dir():
         shutil.rmtree(stage_logs_root)
 
+    # Clear stale logs once before stage 1, then preserve `history.data`
+    # across stages to match upstream `do_one` / `stage_logs_helper.sh` so
+    # stages that clear `doing_first_model_of_run` append (`history.f90:311`).
+    for eff_dir in sorted(distinct_dirs):
+        log_root = out_target / eff_dir
+        for fname in ("history.data", "map_history.data"):
+            (log_root / fname).unlink(missing_ok=True)
+
     stage_reps: list[dict[str, Any]] = []
     with tempfile.TemporaryDirectory(prefix="flexmesa_stage_") as tmp_dir:
         staged_dir = _stage_case_tree(case_dir, pathlib.Path(tmp_dir))
@@ -522,8 +530,7 @@ def run_star_case_with_stage_logs(
             eff_dir,
         ) in enumerate(do_groups, start=1):
             log_root = out_target / eff_dir
-            for fname in ("history.data", "map_history.data"):
-                (log_root / fname).unlink(missing_ok=True)
+            (log_root / "map_history.data").unlink(missing_ok=True)
 
             (staged_dir / "rn").write_text(
                 _single_stage_rn_text(cps, inlist_name, out_mod, rn_logs),

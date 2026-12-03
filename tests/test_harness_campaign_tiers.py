@@ -7,6 +7,7 @@ import copy
 import dataclasses
 import json
 import pathlib
+import re
 from typing import Any
 
 import pytest
@@ -16,6 +17,7 @@ from flexmesa.testing import (
     case_budgets,
     case_manifest,
     case_report,
+    full_history_compare,
     harness_budgets,
     harness_runner,
     harness_shards,
@@ -180,6 +182,227 @@ def test_short_budget_case_with_terminating_baseline_uses_default_rules(
         [lost], baseline_records, short_budget=short
     )
     assert reg.kind == "lost upstream termination"
+
+
+def _sample_full_comparison(
+    suite: str,
+    case: str,
+    *,
+    bit_identical: bool,
+    column: str = "envelope_fraction_left",
+) -> full_history_compare.FullHistoryComparison:
+    """Build a valid ``FullHistoryComparison`` for regression tests."""
+    first_diff = (
+        None
+        if bit_identical
+        else full_history_compare.FirstDiff(
+            part="LOGS/history.data",
+            kind="value",
+            model_number=1,
+            row_index=0,
+            run_row_index=0,
+            column=column,
+            ref_value=1.0,
+            run_value=1.0001,
+            abs_diff=1.0e-4,
+            rel_diff=1.0e-4,
+            ulp_diff=1000,
+        )
+    )
+    part = full_history_compare.PartComparison(
+        part="LOGS/history.data",
+        ref_path=None,
+        run_path=None,
+        reference_kind="full",
+        status="bit_identical" if bit_identical else "diverged",
+        bit_identical=bit_identical,
+        byte_identical=bit_identical,
+        ref_rows=10,
+        run_rows=10,
+        compared_rows=10,
+        identical_rows=10 if bit_identical else 0,
+        ref_columns=("model_number", column),
+        run_columns=("model_number", column),
+        columns_only_in_ref=(),
+        columns_only_in_run=(),
+        shared_cols=2,
+        identical_cols=2 if bit_identical else 1,
+        first_diff=first_diff,
+        max_abs_diff_per_col={column: 0.0 if bit_identical else 1.0e-4},
+        max_rel_diff_per_col={column: 0.0 if bit_identical else 1.0e-4},
+        max_ulp_diff_per_col={column: 0 if bit_identical else 1000},
+        differing_columns=() if bit_identical else (column,),
+    )
+    return full_history_compare.FullHistoryComparison(
+        suite=suite,
+        case=case,
+        status=part.status,
+        bit_identical=bit_identical,
+        byte_identical=bit_identical,
+        judged_part="LOGS/history.data",
+        identical_rows=part.identical_rows,
+        total_ref_rows=10,
+        total_run_rows=10,
+        compared_rows=10,
+        identical_cols=part.identical_cols,
+        total_ref_cols=2,
+        total_run_cols=2,
+        columns_only_in_ref=(),
+        columns_only_in_run=(),
+        first_diff=first_diff,
+        max_abs_diff_per_col=part.max_abs_diff_per_col,
+        max_rel_diff_per_col=part.max_rel_diff_per_col,
+        max_ulp_diff_per_col=part.max_ulp_diff_per_col,
+        differing_columns=part.differing_columns,
+        parts=(part,),
+    )
+
+
+def test_find_baseline_regressions_detects_lost_bit_identity(
+    baseline_records: list[Record],
+) -> None:
+    """Fail bit-identical baselines when a rerun degrades to tolerance pass."""
+    find = baseline_regression.find_baseline_regressions
+    base_raw = next(
+        r
+        for r in baseline_records
+        if r.executed and r.is_within_tolerances and r.steps > 0
+    )
+
+    # Pre-#979 unmeasured baseline rows (bit_identical is None) do not report
+    # lost bit-identity when a rerun evaluates as tolerance pass (#NNN).
+    unmeasured_base = dataclasses.replace(
+        base_raw,
+        verdict="unmeasured (pre-strict)",
+        full_comparison=None,
+        artifact_comparison=None,
+    )
+    tol_run = dataclasses.replace(
+        base_raw,
+        verdict="tolerance pass (#966)",
+        full_comparison=None,
+        artifact_comparison=None,
+    )
+    assert find([tol_run], [unmeasured_base]) == []
+
+    # When CaseHarnessRecord exposes bit_identical (#979), degrading to
+    # tolerance pass (#NNN) must fail as "lost bit-identity" with details.
+    fc_pass = _sample_full_comparison(
+        base_raw.suite, base_raw.case, bit_identical=True
+    )
+    fc_diff = _sample_full_comparison(
+        base_raw.suite, base_raw.case, bit_identical=False
+    )
+    bit_base = dataclasses.replace(
+        base_raw,
+        verdict="pass",
+        full_comparison=fc_pass,
+        artifact_comparison=None,
+    )
+    assert bit_base.bit_identical is True
+
+    regressed = dataclasses.replace(
+        base_raw,
+        verdict="tolerance pass (#966)",
+        full_comparison=fc_diff,
+        artifact_comparison=None,
+    )
+    (reg,) = find([regressed], [bit_base])
+    assert reg.kind == "lost bit-identity"
+    assert "model 1" in reg.detail
+    assert "envelope_fraction_left" in reg.detail
+
+    # Verdict-only tolerance pass (#NNN) fallback also detects regression.
+    tol_verdict_only = dataclasses.replace(
+        base_raw,
+        verdict="tolerance pass (#966)",
+        full_comparison=None,
+        artifact_comparison=None,
+    )
+    (reg_verdict,) = find([tol_verdict_only], [bit_base])
+    assert reg_verdict.kind == "lost bit-identity"
+
+    # Bit-identical baseline matched by bit-identical pass stays clean.
+    still_ok = dataclasses.replace(
+        base_raw,
+        verdict="pass",
+        full_comparison=fc_pass,
+        artifact_comparison=None,
+    )
+    assert find([still_ok], [bit_base]) == []
+
+
+def test_select_canary_keys_fails_when_empty(
+    baseline_records: list[Record],
+) -> None:
+    """T1 canary selection must fail loudly if zero baseline passes qualify."""
+    manifest = case_manifest.load_case_manifest()
+    projected = case_budgets.load_projected_times(case_budgets.default_path())
+    non_passing = [
+        dataclasses.replace(r, verdict="unmeasured (pre-strict)")
+        for r in baseline_records
+    ]
+    with pytest.raises(ValueError, match="zero baseline 'pass' cases"):
+        harness_budgets.select_canary_keys(
+            list(manifest.cases), non_passing, projected, max_sec=600.0
+        )
+
+    with pytest.raises(ValueError, match="zero baseline 'pass' cases"):
+        harness_budgets.select_canary_keys(
+            list(manifest.cases),
+            baseline_records,
+            projected,
+            max_sec=0.0,
+        )
+
+
+def test_ci_tiers_enforce_bit_identity_and_non_empty_canary() -> None:
+    """T0/T1/T2 workflows enforce gates, bundles, and non-empty 600s T1."""
+    workflows = case_manifest.repo_root() / ".github" / "workflows"
+    ci_text = (workflows / "ci.yml").read_text(encoding="utf-8")
+    campaign_text = (workflows / "campaign.yml").read_text(encoding="utf-8")
+
+    # T0 history-harness and T2 campaign enforce --harness-json and
+    # --require-bit-identical-evidence gate checks (DECISIONS #103).
+    t0_match = re.search(
+        r"\n  history-harness:\n(.*?)(?=\n  strict-determinism:\n)",
+        ci_text,
+        re.DOTALL,
+    )
+    assert t0_match is not None
+    assert "--harness-json" in t0_match.group(1)
+    assert "--fail-on-imperative-skips" in t0_match.group(1)
+    assert "--require-bit-identical-evidence" in t0_match.group(1)
+    assert "--require-bit-identical-evidence" in campaign_text
+    assert "--harness-json" in campaign_text
+
+    # T1 canary-shard aligns 600s cap, checks non-empty, fetches bundles/RSS.
+    shard_match = re.search(
+        r"\n  train-canary-shard:\n(.*?)(?=\n  train-canary:\n)",
+        ci_text,
+        re.DOTALL,
+    )
+    assert shard_match is not None
+    shard_text = shard_match.group(1)
+    assert "--canary-max-sec 600" in shard_text
+    assert "max_sec=600.0" in shard_text
+    assert "Verify canary selection is non-empty" in shard_text
+    assert "select_canary_keys" in shard_text
+    assert "./.github/actions/fetch-case-bundles" in shard_text
+    assert "--case-rss-ceilings" in shard_text
+
+    # T1 train-canary merge passes --harness-json, strict evidence, and
+    # the non-empty selection guard.
+    merge_match = re.search(
+        r"\n  train-canary:\n(.*?)\Z",
+        ci_text,
+        re.DOTALL,
+    )
+    assert merge_match is not None
+    merge_text = merge_match.group(1)
+    assert "--harness-json" in merge_text
+    assert "--require-bit-identical-evidence" in merge_text
+    assert "--require-non-empty-harness" in merge_text
 
 
 def _completed_base(

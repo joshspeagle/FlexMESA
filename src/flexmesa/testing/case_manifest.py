@@ -94,21 +94,32 @@ class DepartureSpec:
     rationale: str
 
 
+_VALID_GAP_KINDS: frozenset[str] = frozenset({"", "tolerance_pass", "diverged"})
+
+
 @dataclasses.dataclass(frozen=True)
 class KnownGapSpec:
-    """Declared known gap for a failing or incomplete upstream case.
+    """Declared known gap for a failing or non-bit-identical upstream case.
 
     Attributes:
         suite: Upstream test suite (``"star"``, ``"binary"``, or ``"astero"``).
         case: Upstream test-case directory name.
         issue: Linked open GitHub issue formatted as ``#<number>``.
         reason: Concise statement of missing physics or divergence mechanism.
+        cluster: Optional root-cause cluster slug from Stream S/T triage.
+        cluster_issue: Optional parent cluster issue tag formatted as
+            ``#<number>``.
+        gap_kind: Optional classification (``"tolerance_pass"``,
+            ``"diverged"``, or empty string).
     """
 
     suite: SuiteName
     case: str
     issue: str
     reason: str
+    cluster: str = ""
+    cluster_issue: str = ""
+    gap_kind: str = ""
 
 
 @dataclasses.dataclass(frozen=True)
@@ -629,11 +640,27 @@ def load_known_gaps(
         reason = str(raw.get("reason", "")).strip()
         if not reason:
             raise ValueError(f"{ctx}: reason cannot be empty")
+        cluster = str(raw.get("cluster", "")).strip()
+        raw_cluster_issue = str(raw.get("cluster_issue", "")).strip()
+        cluster_issue = (
+            _validate_issue_ref(raw_cluster_issue, f"{ctx}.cluster_issue")
+            if raw_cluster_issue
+            else ""
+        )
+        gap_kind = str(raw.get("gap_kind", "")).strip()
+        if gap_kind not in _VALID_GAP_KINDS:
+            raise ValueError(
+                f"{ctx}: invalid gap_kind {gap_kind!r}; expected one of "
+                "('tolerance_pass', 'diverged')"
+            )
         out[(suite, case)] = KnownGapSpec(
             suite=suite,  # type: ignore[arg-type]
             case=case,
             issue=issue,
             reason=reason,
+            cluster=cluster,
+            cluster_issue=cluster_issue,
+            gap_kind=gap_kind,
         )
     return out
 

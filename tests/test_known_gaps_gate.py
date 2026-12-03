@@ -3,12 +3,19 @@
 
 from __future__ import annotations
 
+import dataclasses
 import json
 import pathlib
 
 import pytest
 
-from flexmesa.testing import _dashboard_github, case_manifest, known_gaps_gate
+from flexmesa.testing import (
+    _dashboard_github,
+    case_manifest,
+    case_report,
+    full_history_compare,
+    known_gaps_gate,
+)
 
 
 def _write_fake_repo(
@@ -320,3 +327,527 @@ def test_stale_gap_status_only_when_unexpected_passes_are_the_sole_finding(
         "3",
     ]
     assert known_gaps_gate.main(args_bad) == 1
+
+
+def _write_harness_report(
+    path: pathlib.Path, cases: list[dict[str, object]]
+) -> pathlib.Path:
+    """Write a minimal harness JSON payload containing ``cases``."""
+    payload = {
+        "run": {"numerics_mode": "strict"},
+        "cases": cases,
+    }
+    path.write_text(json.dumps(payload), encoding="utf-8")
+    return path
+
+
+def test_known_gaps_toml_supports_parity_726_snapshot_and_cluster_metadata(
+    tmp_path: pathlib.Path,
+) -> None:
+    """Check parity_726 snapshot entries and optional cluster gap metadata."""
+    _write_fake_repo(tmp_path)
+    snap_path = tmp_path / "benchmarks" / "dashboard" / "github_snapshot.json"
+    snap = json.loads(snap_path.read_text(encoding="utf-8"))
+    snap["parity_726"] = [
+        {"number": 722, "title": "[Parity] MESA tracker", "state": "open"},
+        {"number": 781, "title": "[Parity] Rotation boost", "state": "open"},
+        {"number": 799, "title": "[Parity] Closed bug", "state": "closed"},
+    ]
+    snap_path.write_text(json.dumps(snap), encoding="utf-8")
+
+    gaps_path = tmp_path / "benchmarks" / "history_harness" / "known_gaps.toml"
+    base_toml = gaps_path.read_text(encoding="utf-8")
+    gaps_path.write_text(
+        base_toml
+        + "\n[[gaps]]\n"
+        + 'suite = "star"\n'
+        + 'case = "rot_case"\n'
+        + 'issue = "#781"\n'
+        + 'cluster = "rotation"\n'
+        + 'cluster_issue = "#722"\n'
+        + 'gap_kind = "tolerance_pass"\n'
+        + 'reason = "Differs in rotational_mdot_boost."\n',
+        encoding="utf-8",
+    )
+
+    loaded = case_manifest.load_known_gaps(gaps_path)
+    rot = loaded[("star", "rot_case")]
+    assert rot.cluster == "rotation"
+    assert rot.cluster_issue == "#722"
+    assert rot.gap_kind == "tolerance_pass"
+
+    res_ok = known_gaps_gate.verify_known_gaps_gate(
+        tmp_path, fail_on_imperative_skips=True
+    )
+    assert res_ok.ok, known_gaps_gate.render_markdown_summary(res_ok)
+
+    # A closed parent cluster_issue fails the gate with a [cluster] violation.
+    bad_toml = tmp_path / "bad_gaps.toml"
+    bad_toml.write_text(
+        gaps_path.read_text(encoding="utf-8").replace(
+            'cluster_issue = "#722"', 'cluster_issue = "#799"'
+        ),
+        encoding="utf-8",
+    )
+    res_bad = known_gaps_gate.verify_known_gaps_gate(
+        tmp_path, history_gaps_path=bad_toml, fail_on_imperative_skips=True
+    )
+    assert not res_bad.ok
+    assert any(
+        "[cluster]" in item for item in res_bad.history_gap_issue_violations
+    )
+
+    # An invalid gap_kind fails schema parsing immediately.
+    invalid_kind = tmp_path / "invalid_kind.toml"
+    invalid_kind.write_text(
+        base_toml
+        + "\n[[gaps]]\n"
+        + 'suite = "star"\n'
+        + 'case = "rot_case"\n'
+        + 'issue = "#781"\n'
+        + 'gap_kind = "unsupported"\n'
+        + 'reason = "Bad gap kind."\n',
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError, match="gap_kind"):
+        case_manifest.load_known_gaps(invalid_kind)
+
+
+def test_harness_json_gate_separates_tolerance_pass_from_pass(
+    tmp_path: pathlib.Path,
+) -> None:
+    """Enforce zero undeclared non-identical cases and strict pass split."""
+    _write_fake_repo(tmp_path)
+
+    # 1. Clean report: declared gap gets tolerance pass; clean case gets pass.
+    clean_report = _write_harness_report(
+        tmp_path / "clean.json",
+        [
+            {
+                "suite": "star",
+                "case": "bit_ok",
+                "executed": True,
+                "verdict": "pass",
+                "bit_identical": True,
+                "is_undeclared_failure": False,
+            },
+            {
+                "suite": "star",
+                "case": "synthetic_case",
+                "executed": True,
+                "verdict": "tolerance pass",
+                "bit_identical": False,
+                "is_undeclared_failure": False,
+            },
+        ],
+    )
+    res_clean = known_gaps_gate.verify_known_gaps_gate(
+        tmp_path,
+        harness_report_paths=[clean_report],
+        fail_on_imperative_skips=True,
+        require_bit_identical_evidence=True,
+    )
+    assert res_clean.ok, known_gaps_gate.render_markdown_summary(res_clean)
+    assert res_clean.history_passes == ("star/bit_ok",)
+    assert res_clean.history_tolerance_passes == ("star/synthetic_case (#161)",)
+    summary_md = known_gaps_gate.render_markdown_summary(res_clean)
+    assert "**Bit-identical passes (`pass`)**: `1`" in summary_md
+    assert "**Tolerance passes (declared non-identical)**: `1`" in summary_md
+
+    # 2. Undeclared tolerance pass must fail the gate.
+    undecl_report = _write_harness_report(
+        tmp_path / "undeclared_tol.json",
+        [
+            {
+                "suite": "star",
+                "case": "new_drift",
+                "executed": True,
+                "verdict": "tolerance pass",
+                "bit_identical": False,
+                "is_undeclared_failure": True,
+            },
+        ],
+    )
+    res_undecl = known_gaps_gate.verify_known_gaps_gate(
+        tmp_path, harness_report_paths=[undecl_report]
+    )
+    assert not res_undecl.ok
+    assert any(
+        "star/new_drift" in item and "undeclared_non_identical" in item
+        for item in res_undecl.undeclared_non_identical_cases
+    )
+
+    # 3. Consistency guard: verdict=pass with bit_identical=false fails.
+    bogus_pass = _write_harness_report(
+        tmp_path / "bogus_pass.json",
+        [
+            {
+                "suite": "star",
+                "case": "bad_row",
+                "executed": True,
+                "verdict": "pass",
+                "bit_identical": False,
+            },
+        ],
+    )
+    res_bogus = known_gaps_gate.verify_known_gaps_gate(
+        tmp_path, harness_report_paths=[bogus_pass]
+    )
+    assert not res_bogus.ok
+    assert any(
+        "invalid_non_identical_pass" in item
+        for item in res_bogus.undeclared_non_identical_cases
+    )
+
+    # 4. Legacy row without bit_identical passes unless strict evidence asked.
+    legacy_pass = _write_harness_report(
+        tmp_path / "legacy_pass.json",
+        [
+            {
+                "suite": "star",
+                "case": "legacy_ok",
+                "executed": True,
+                "verdict": "pass",
+                "full_history_comparison": {"status": "no_history"},
+            },
+        ],
+    )
+    assert known_gaps_gate.verify_known_gaps_gate(
+        tmp_path, harness_report_paths=[legacy_pass]
+    ).ok
+    res_strict = known_gaps_gate.verify_known_gaps_gate(
+        tmp_path,
+        harness_report_paths=[legacy_pass],
+        require_bit_identical_evidence=True,
+    )
+    assert not res_strict.ok
+    assert any(
+        "unverified_pass" in item
+        for item in res_strict.undeclared_non_identical_cases
+    )
+
+    # 4b. 'tolerance pass (#NNN)' checks known_gaps.toml issue & mismatches.
+    tol_issue_ok = _write_harness_report(
+        tmp_path / "tol_issue_ok.json",
+        [
+            {
+                "suite": "star",
+                "case": "synthetic_case",
+                "executed": True,
+                "verdict": "tolerance pass (#161)",
+                "bit_identical": False,
+                "is_undeclared_failure": False,
+            },
+        ],
+    )
+    res_tol_issue = known_gaps_gate.verify_known_gaps_gate(
+        tmp_path,
+        harness_report_paths=[tol_issue_ok],
+        require_bit_identical_evidence=True,
+    )
+    assert res_tol_issue.ok
+    assert res_tol_issue.history_tolerance_passes == (
+        "star/synthetic_case (#161)",
+    )
+
+    tol_issue_bad = _write_harness_report(
+        tmp_path / "tol_issue_bad.json",
+        [
+            {
+                "suite": "star",
+                "case": "synthetic_case",
+                "executed": True,
+                "verdict": "tolerance pass (#999)",
+                "bit_identical": False,
+            },
+        ],
+    )
+    res_tol_bad = known_gaps_gate.verify_known_gaps_gate(
+        tmp_path, harness_report_paths=[tol_issue_bad]
+    )
+    assert not res_tol_bad.ok
+    assert any(
+        "issue_mismatch" in item
+        for item in res_tol_bad.undeclared_non_identical_cases
+    )
+
+    # 4c. Stored pre-strict baseline rows ('unmeasured (pre-strict)') fail.
+    pre_strict = _write_harness_report(
+        tmp_path / "pre_strict.json",
+        [
+            {
+                "suite": "star",
+                "case": "synthetic_case",
+                "executed": True,
+                "verdict": "unmeasured (pre-strict)",
+                "bit_identical": None,
+            },
+        ],
+    )
+    res_pre = known_gaps_gate.verify_known_gaps_gate(
+        tmp_path, harness_report_paths=[pre_strict]
+    )
+    assert not res_pre.ok
+    assert res_pre.stale_history_gaps == ()
+    assert any(
+        "unmeasured_pre_strict" in item
+        for item in res_pre.undeclared_non_identical_cases
+    )
+
+    # 4d. Untested rows need no gap; undeclared inconclusive fails; declared
+    # inconclusive passes cleanly.
+    inc_undecl = _write_harness_report(
+        tmp_path / "inc_undecl.json",
+        [
+            {
+                "suite": "star",
+                "case": "slow_case",
+                "executed": True,
+                "verdict": "inconclusive (timeout)",
+                "bit_identical": False,
+            },
+        ],
+    )
+    res_inc = known_gaps_gate.verify_known_gaps_gate(
+        tmp_path, harness_report_paths=[inc_undecl]
+    )
+    assert not res_inc.ok
+    assert res_inc.inconclusive_harness_cases == (
+        "star/slow_case (inconclusive (timeout) [inconclusive_unverified])",
+    )
+
+    inc_decl_and_untested = _write_harness_report(
+        tmp_path / "inc_decl_untested.json",
+        [
+            {
+                "suite": "star",
+                "case": "synthetic_case",
+                "executed": True,
+                "verdict": "inconclusive (timeout)",
+                "bit_identical": False,
+            },
+            {
+                "suite": "star",
+                "case": "untested_case",
+                "executed": False,
+                "verdict": "untested",
+            },
+        ],
+    )
+    res_decl_inc = known_gaps_gate.verify_known_gaps_gate(
+        tmp_path, harness_report_paths=[inc_decl_and_untested]
+    )
+    assert res_decl_inc.ok
+    assert res_decl_inc.history_declared_gaps == (
+        "star/synthetic_case (inconclusive (timeout))",
+    )
+
+    # 4e. Canary empty harness guard fails when zero executed cases exist.
+    empty_canary = _write_harness_report(
+        tmp_path / "empty_canary.json",
+        [
+            {
+                "suite": "star",
+                "case": "untested_case",
+                "executed": False,
+                "verdict": "untested",
+            }
+        ],
+    )
+    assert (
+        known_gaps_gate.main(
+            [
+                "--repo-root",
+                str(tmp_path),
+                "--require-bit-identical-evidence",
+                "--require-non-empty-harness",
+                "--harness-json",
+                str(empty_canary),
+            ]
+        )
+        == 1
+    )
+
+    # 5. A declared gap that achieves bit-identical pass triggers stale gap.
+    stale_report = _write_harness_report(
+        tmp_path / "stale.json",
+        [
+            {
+                "suite": "star",
+                "case": "synthetic_case",
+                "executed": True,
+                "verdict": "pass",
+                "bit_identical": True,
+            },
+        ],
+    )
+    res_stale = known_gaps_gate.verify_known_gaps_gate(
+        tmp_path, harness_report_paths=[stale_report]
+    )
+    assert not res_stale.ok
+    assert res_stale.only_unexpected_passes
+    assert res_stale.stale_history_gaps == (
+        "star/synthetic_case (#161) passes bit-identically [stale_known_gap]",
+    )
+    assert (
+        known_gaps_gate.main(
+            [
+                "--repo-root",
+                str(tmp_path),
+                "--harness-json",
+                str(stale_report),
+                "--stale-gap-status",
+                "3",
+            ]
+        )
+        == 3
+    )
+
+
+def test_gate_accepts_real_case_report_payload_with_ci_flags(
+    tmp_path: pathlib.Path,
+) -> None:
+    """Verify CI gate flags against real pre-strict and strict payloads.
+
+    Under DECISIONS #103, committed pre-strict baseline inventory rows emit
+    ``unmeasured (pre-strict)`` and fail the gate with
+    ``[unmeasured_pre_strict]`` even without
+    ``--require-bit-identical-evidence``, whereas real ``case_report`` rows
+    carrying strict ``full_history_comparison`` evidence pass with the flag.
+    """
+    manifest, gaps, records = case_report.build_manifest_inventory_records()
+    payload = case_report.build_report_payload(manifest, records, gaps)
+    report_path = tmp_path / "case_table.json"
+    report_path.write_text(json.dumps(payload), encoding="utf-8")
+
+    root = case_manifest.repo_root()
+    pre_strict_json = tmp_path / "gate_pre_strict.json"
+    assert (
+        known_gaps_gate.main(
+            [
+                "--repo-root",
+                str(root),
+                "--fail-on-imperative-skips",
+                "--harness-json",
+                str(report_path),
+                "--json-out",
+                str(pre_strict_json),
+            ]
+        )
+        == 1
+    )
+    pre_strict_data = json.loads(pre_strict_json.read_text(encoding="utf-8"))
+    assert pre_strict_data["undeclared_non_identical_cases"]
+    assert all(
+        "unmeasured_pre_strict" in item
+        for item in pre_strict_data["undeclared_non_identical_cases"]
+    )
+
+    fc_pass_base = full_history_compare.FullHistoryComparison(
+        suite="star",
+        case="demo",
+        status="bit_identical",
+        bit_identical=True,
+        byte_identical=True,
+        judged_part="LOGS/history.data",
+        identical_rows=2,
+        total_ref_rows=2,
+        total_run_rows=2,
+        compared_rows=2,
+        identical_cols=2,
+        total_ref_cols=2,
+        total_run_cols=2,
+        columns_only_in_ref=(),
+        columns_only_in_run=(),
+        first_diff=None,
+        max_abs_diff_per_col={"extra_col": 0.0},
+        max_rel_diff_per_col={"extra_col": 0.0},
+        max_ulp_diff_per_col={"extra_col": 0},
+        differing_columns=(),
+        parts=(),
+    )
+    fc_diff_base = dataclasses.replace(
+        fc_pass_base,
+        status="diverged",
+        bit_identical=False,
+        byte_identical=False,
+        identical_rows=1,
+        identical_cols=1,
+        first_diff=full_history_compare.FirstDiff(
+            part="LOGS/history.data",
+            kind="value",
+            model_number=2,
+            row_index=1,
+            run_row_index=1,
+            column="extra_col",
+            ref_value=1.0,
+            run_value=1.0001,
+            abs_diff=1.0e-4,
+            rel_diff=1.0e-4,
+            ulp_diff=1000,
+        ),
+        max_abs_diff_per_col={"extra_col": 1.0e-4},
+        max_rel_diff_per_col={"extra_col": 1.0e-4},
+        max_ulp_diff_per_col={"extra_col": 1000},
+        differing_columns=("extra_col",),
+    )
+
+    strict_records = []
+    for rec in records:
+        if not rec.executed:
+            strict_records.append(rec)
+            continue
+        gap = gaps.get((rec.suite, rec.case))
+        if gap is not None:
+            new_verdict = (
+                rec.verdict
+                if rec.verdict.startswith(
+                    ("tolerance pass (", "declared gap (", "inconclusive")
+                )
+                else f"tolerance pass ({gap.issue})"
+            )
+            strict_records.append(
+                dataclasses.replace(
+                    rec,
+                    verdict=new_verdict,
+                    full_comparison=dataclasses.replace(
+                        fc_diff_base, suite=rec.suite, case=rec.case
+                    ),
+                    artifact_comparison=None,
+                )
+            )
+        else:
+            new_verdict = (
+                "pass"
+                if rec.verdict in ("unmeasured (pre-strict)", "pass")
+                else rec.verdict
+            )
+            strict_records.append(
+                dataclasses.replace(
+                    rec,
+                    verdict=new_verdict,
+                    full_comparison=dataclasses.replace(
+                        fc_pass_base, suite=rec.suite, case=rec.case
+                    ),
+                    artifact_comparison=None,
+                )
+            )
+
+    strict_payload = case_report.build_report_payload(
+        manifest, strict_records, gaps
+    )
+    strict_path = tmp_path / "case_table_strict.json"
+    strict_path.write_text(json.dumps(strict_payload), encoding="utf-8")
+    assert (
+        known_gaps_gate.main(
+            [
+                "--repo-root",
+                str(root),
+                "--fail-on-imperative-skips",
+                "--require-bit-identical-evidence",
+                "--harness-json",
+                str(strict_path),
+            ]
+        )
+        == 0
+    )

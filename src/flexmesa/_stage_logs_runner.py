@@ -370,16 +370,7 @@ def _find_stage_written_history(
     expected = out_target / eff_logs_dir / "history.data"
     if expected.is_file():
         return expected
-    cands = [
-        p
-        for p in out_target.rglob("history.data")
-        if p.is_file()
-        and p.stat().st_size > 0
-        and "stage_logs" not in p.relative_to(out_target).parts
-    ]
-    if not cands:
-        return None
-    return max(cands, key=lambda p: p.stat().st_mtime_ns)
+    return None
 
 
 def _stage_failed(
@@ -559,6 +550,10 @@ def run_star_case_with_stage_logs(
             )
             stage_reps.append(rep)
 
+            out_mod_ok = (not out_mod) or (staged_dir / out_mod).is_file()
+            failed = _stage_failed(
+                rep, max_steps=max_steps, out_mod_ok=out_mod_ok
+            )
             written_hist = _find_stage_written_history(out_target, eff_dir)
             if written_hist is not None and written_hist.is_file():
                 label = sanitize_stage_label(inlist_name)
@@ -568,8 +563,14 @@ def run_star_case_with_stage_logs(
                 map_hist = written_hist.parent / "map_history.data"
                 if map_hist.is_file():
                     shutil.copy2(map_hist, snap_dir / "map_history.data")
-            out_mod_ok = (not out_mod) or (staged_dir / out_mod).is_file()
-            if _stage_failed(rep, max_steps=max_steps, out_mod_ok=out_mod_ok):
+            elif not failed:
+                rep["status"] = "error"
+                rep["error"] = (
+                    "expected stage history file missing: "
+                    f"{eff_dir}/history.data"
+                )
+                break
+            if failed:
                 break
 
     return _merge_stage_reports(stage_reps)

@@ -19,6 +19,7 @@ from __future__ import annotations
 import dataclasses
 import json
 import pathlib
+from collections.abc import Mapping
 
 from flexmesa.testing import _case_verdict, baseline_regression, case_manifest
 
@@ -27,6 +28,7 @@ __all__ = [
     "derive_budgets",
     "load_wall_times",
     "passing_keys",
+    "select_canary_keys",
 ]
 
 
@@ -96,6 +98,42 @@ def passing_keys(
         for b in baseline_records
         if b.executed and b.verdict == "pass"
     )
+
+
+def select_canary_keys(
+    entries: list[case_manifest.CaseManifestEntry],
+    baseline_records: list[_case_verdict.CaseHarnessRecord],
+    projected: Mapping[tuple[str, str], float],
+    *,
+    max_sec: float = 600.0,
+) -> frozenset[tuple[str, str]]:
+    """Return non-empty T1 canary keys projected within ``max_sec``.
+
+    Args:
+        entries: Manifest cases eligible for selection.
+        baseline_records: Baseline records defining strict passing cases.
+        projected: Mapping of ``(suite, case)`` to projected seconds.
+        max_sec: Maximum projected runtime allowed in the canary tier.
+
+    Returns:
+        Non-empty set of selected ``(suite, case)`` keys.
+
+    Raises:
+        ValueError: If zero baseline ``pass`` cases satisfy ``max_sec``.
+    """
+    passing = passing_keys(baseline_records)
+    selected = frozenset(
+        e.key
+        for e in entries
+        if e.key in passing and projected.get(e.key, float("inf")) <= max_sec
+    )
+    if not selected:
+        msg = (
+            "T1 canary selected zero baseline 'pass' cases projected <= "
+            f"{max_sec:g} s (passing_keys={len(passing)})"
+        )
+        raise ValueError(msg)
+    return selected
 
 
 def derive_budgets(

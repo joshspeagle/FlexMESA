@@ -195,6 +195,7 @@ def record_to_dict(rec: harness_runner.CaseHarnessRecord) -> dict[str, Any]:
         "reference_path": rec.reference_path,
         "required_termination": rec.required_termination,
         "verdict": rec.verdict,
+        "numerics_mode": rec.numerics_mode,
         "executed": rec.executed,
         "run_status": rec.run_status,
         "observed_termination": rec.observed_termination,
@@ -1652,6 +1653,7 @@ def records_from_stored_rows(
             controls_ignored=bool(stored.get("controls_ignored", False)),
             n_controls_ignored=int(stored.get("n_controls_ignored", 0)),
             strict_rejection=str(stored.get("strict_rejection", "")),
+            numerics_mode=str(stored.get("numerics_mode", "strict")),
             stage_steps=tuple(int(n) for n in stored.get("stage_steps", ())),
             stage_counters=testhub_counters.counters_from_dicts(
                 stored.get("stage_counters", ())

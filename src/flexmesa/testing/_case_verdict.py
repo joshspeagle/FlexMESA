@@ -89,6 +89,8 @@ class TraceRunOutcome:
         stdout_text: The worker's standard output, compared with a declared
             artifact ``stdout_reference`` (``#925``); ``None`` when the run
             did not capture it.
+        numerics_mode: Arithmetic mode used for the run (``"strict"`` or
+            ``"fast"``). Only ``"strict"`` runs can qualify as ``pass``.
     """
 
     suite: str
@@ -114,6 +116,7 @@ class TraceRunOutcome:
     star1_retries: int | None = None
     stage_counters: tuple[testhub_counters.StageCounters, ...] = ()
     stdout_text: str | None = None
+    numerics_mode: str = "strict"
 
     @property
     def final_stage_reached(self) -> bool:
@@ -229,12 +232,14 @@ class CaseHarnessRecord:
     # unknown (a record rebuilt from a report or a normalized baseline).
     max_rss_gb: float | None = None
     full_comparison: full_history_compare.FullHistoryComparison | None = None
+    numerics_mode: str = "strict"
 
     @property
     def bit_identical(self) -> bool | None:
         """Return bit-identity verdict when measured, else ``None``."""
         if (
             not self.executed
+            or self.numerics_mode != "strict"
             or self.reference_status == "no_reference_yet"
             or self.verdict == "unmeasured (pre-strict)"
         ):
@@ -315,11 +320,16 @@ class CaseHarnessRecord:
         """Return whether the run did not do what upstream's case does.
 
         A run is diagnostic when it continued past unsupported controls
-        (``DECISIONS #26``) or ran without its upstream extras logic
-        (``extras_status = "unported"``, ``DECISIONS #32``). A diagnostic
-        run is never counted as strict and never passes.
+        (``DECISIONS #26``), ran without its upstream extras logic
+        (``extras_status = "unported"``, ``DECISIONS #32``), or ran outside
+        ``strict`` numerics mode (``DECISIONS #103``). A diagnostic run is
+        never counted as strict and never passes.
         """
-        return self.controls_ignored or bool(self.extras_unported_issue)
+        return (
+            self.controls_ignored
+            or bool(self.extras_unported_issue)
+            or self.numerics_mode != "strict"
+        )
 
     @property
     def run_mode(self) -> str:
@@ -336,6 +346,8 @@ class CaseHarnessRecord:
         if not self.executed:
             return "-"
         reasons: list[str] = []
+        if self.numerics_mode != "strict":
+            reasons.append(f"numerics_mode={self.numerics_mode}")
         if self.controls_ignored:
             reasons.append(
                 f"{self.n_controls_ignored} controls ignored"
@@ -1672,16 +1684,25 @@ def evaluate_case_record(
     )
 
     if max_steps is not None:
+        mode_note = (
+            f" (numerics_mode={outcome.numerics_mode})"
+            if outcome.numerics_mode != "strict"
+            else ""
+        )
         if outcome.status == "ok":
-            verdict = f"smoke: {outcome.steps} steps{smoke_note}"
+            verdict = f"smoke: {outcome.steps} steps{mode_note}{smoke_note}"
         else:
             verdict = (
-                f"smoke: {outcome.status} ({outcome.steps} steps){smoke_note}"
+                f"smoke: {outcome.status} ({outcome.steps} steps)"
+                f"{mode_note}{smoke_note}"
             )
     elif spec.reference_status == "no_reference_yet":
         verdict = "no reference yet"
     elif spec.reference_status == "interim_0b2e6bb":
-        if outcome.status in ("timeout", "oom_killed"):
+        if outcome.numerics_mode != "strict":
+            verdict = f"diagnostic (numerics_mode={outcome.numerics_mode})"
+            is_undeclared = True
+        elif outcome.status in ("timeout", "oom_killed"):
             verdict = f"interim reference ({outcome.status})"
         elif outcome.status != "ok" or comp is None:
             verdict = "interim reference (run failed)"
@@ -1691,10 +1712,17 @@ def evaluate_case_record(
             verdict = "interim reference (within tol)"
         else:
             verdict = "interim reference (outside tol)"
-        if verdict == "interim reference (within tol)":
+        if outcome.numerics_mode != "strict":
+            pass
+        elif verdict == "interim reference (within tol)":
             is_stale_gap = gap is not None
         else:
             is_undeclared = gap is None
+    elif outcome.numerics_mode != "strict":
+        # DECISIONS #103: non-strict runs can never pass and are recorded as
+        # diagnostic.
+        verdict = f"diagnostic (numerics_mode={outcome.numerics_mode})"
+        is_undeclared = True
     else:
         has_missing_stage_logs = full_comp is not None and (
             (
@@ -1766,7 +1794,27 @@ def evaluate_case_record(
                         or has_missing_stage_logs
                     )
 
-                if strict_identical and not has_missing_stage_logs:
+                strict_step_diff = (
+                    enforced_step_difference(run_stages, mesa_stages)
+                    if (
+                        strict_identical
+                        and not has_missing_stage_logs
+                        and max_steps is None
+                        and spec.reference_status == "mesa_26_4_1"
+                    )
+                    else ""
+                )
+                if strict_step_diff:
+                    if strict_step_diff not in comp_err:
+                        comp_err = "; ".join(
+                            filter(None, [comp_err, strict_step_diff])
+                        )
+                    if gap is not None:
+                        verdict = f"declared gap ({gap.issue})"
+                    else:
+                        verdict = "fail (step count)"
+                        is_undeclared = True
+                elif strict_identical and not has_missing_stage_logs:
                     verdict = "pass"
                     is_stale_gap = gap is not None
                 elif full_io_error:
@@ -1920,4 +1968,5 @@ def evaluate_case_record(
             mesa_stats.iters_rows if mesa_stats is not None else 0
         ),
         full_comparison=full_comp,
+        numerics_mode=outcome.numerics_mode,
     )

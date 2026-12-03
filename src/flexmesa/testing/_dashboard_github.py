@@ -279,9 +279,10 @@ def _verify_snapshot_covers_known_gaps(
         for item in raw.get(section, []):
             if not isinstance(item, dict):
                 continue
-            match = re.search(r"#([1-9][0-9]*)\b", str(item.get("issue", "")))
-            if match is not None:
-                referenced.add(int(match.group(1)))
+            for field in ("issue", "cluster_issue"):
+                match = re.search(r"#([1-9][0-9]*)\b", str(item.get(field, "")))
+                if match is not None:
+                    referenced.add(int(match.group(1)))
     missing = sorted(num for num in referenced if num not in issues_by_num)
     if missing:
         raise RuntimeError(
@@ -290,10 +291,33 @@ def _verify_snapshot_covers_known_gaps(
         )
 
 
+def _parse_parity_issues(
+    issues_by_num: dict[int, dict[str, Any]],
+) -> list[dict[str, Any]]:
+    """Extract ``#726`` parity trackers and ``[Parity]`` issue states."""
+    items: list[dict[str, Any]] = []
+    for num, item in sorted(issues_by_num.items()):
+        title = str(item.get("title", ""))
+        labels = {str(lb["name"]) for lb in item.get("labels", [])}
+        if (
+            num in (546, 722, 726)
+            or title.startswith("[Parity]")
+            or "parity" in labels
+        ):
+            items.append(
+                {
+                    "number": num,
+                    "title": title,
+                    "state": str(item.get("state", "open")).lower(),
+                }
+            )
+    return items
+
+
 def sync_github_snapshot(
     snapshot_path: pathlib.Path, repo: str = "joshspeagle/FlexMESA"
 ) -> dict[str, Any]:
-    """Query GitHub API for `#140`, the deferred registers and open PRs.
+    """Query GitHub API for `#140`, `#726` parity states, `#727`, and open PRs.
 
     The deferred register is the union of the tables in the bodies of every
     child tracker of `#727` (`#169`, `#728`, and later continuations).
@@ -332,6 +356,7 @@ def sync_github_snapshot(
             [str(t.get("body") or "") for t in deferred_trackers],
             issues_by_num,
         ),
+        "parity_726": _parse_parity_issues(issues_by_num),
     }
     snapshot_path.parent.mkdir(parents=True, exist_ok=True)
     snapshot_path.write_text(

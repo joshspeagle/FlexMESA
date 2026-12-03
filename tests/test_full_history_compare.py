@@ -883,6 +883,77 @@ def test_no_history_artifact_case_and_json_roundtrip_and_cli(
     assert rc_err == 1
 
 
+def _write_mesa_log_with_header(
+    path: pathlib.Path,
+    hdr_keys: list[str],
+    hdr_vals: list[str],
+    col_names: list[str],
+    rows: list[list[float]],
+) -> pathlib.Path:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    h_idxs = " ".join(f"{i:24d}" for i in range(1, len(hdr_keys) + 1))
+    h_names = " ".join(f"{k:>24s}" for k in hdr_keys)
+    h_vals = " ".join(f"{v:>24s}" for v in hdr_vals)
+    c_idxs = " ".join(f"{i:24d}" for i in range(1, len(col_names) + 1))
+    c_names = " ".join(f"{c:>24s}" for c in col_names)
+    lines = [h_idxs, h_names, h_vals, "", c_idxs, c_names]
+    for row in rows:
+        lines.append(" ".join(f"{val:24.16e}" for val in row))
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return path
+
+
+def test_load_full_run_history_and_compare_detects_map_history_header_diff(
+    tmp_path: pathlib.Path,
+) -> None:
+    """Joined map_history.data header scalars are compared strictly."""
+    ref_hist = _write_mesa_log_with_header(
+        tmp_path / "ref" / "LOGS" / "history.data",
+        ["version_number", "initial_mass"],
+        ['"r26.4.1"', "1.0000000000000000E+00"],
+        ["model_number", "star_age"],
+        [[1.0, 0.0], [2.0, 1.0e5]],
+    )
+    _write_mesa_log_with_header(
+        tmp_path / "ref" / "LOGS" / "map_history.data",
+        ["version_number", "initial_mass"],
+        ['"r26.4.1"', "1.0000000000000000E+00"],
+        ["model_number", "map_col"],
+        [[1.0, 3.0], [2.0, 4.0]],
+    )
+    run_hist = _write_mesa_log_with_header(
+        tmp_path / "run" / "LOGS" / "history.data",
+        ["version_number", "initial_mass"],
+        ['"r26.4.1"', "1.0000000000000000E+00"],
+        ["model_number", "star_age"],
+        [[1.0, 0.0], [2.0, 1.0e5]],
+    )
+    _write_mesa_log_with_header(
+        tmp_path / "run" / "LOGS" / "map_history.data",
+        ["version_number", "initial_mass"],
+        ['"r26.4.1"', "1.5000000000000000E+00"],
+        ["model_number", "map_col"],
+        [[1.0, 3.0], [2.0, 4.0]],
+    )
+
+    loaded_ref = fhc.load_full_run_history(ref_hist)
+    assert (
+        dict(loaded_ref.extra_headers)["map_history.data"]["initial_mass"]
+        == 1.0
+    )
+    cmp_res = fhc.compare_history_files(ref_hist, run_hist)
+    assert cmp_res.status == "diverged"
+    assert cmp_res.bit_identical is False
+    assert cmp_res.first_diff is not None
+    assert cmp_res.first_diff.kind == "header_mismatch"
+    assert cmp_res.first_diff.column == "map_history.data:initial_mass"
+    assert cmp_res.first_diff.ref_value == 1.0
+    assert cmp_res.first_diff.run_value == 1.5
+    assert any(
+        d.key == "map_history.data:initial_mass" for d in cmp_res.header_diffs
+    )
+
+
 def test_cli_batch_dir_summarizes_and_writes_json(
     tmp_path: pathlib.Path,
     monkeypatch: pytest.MonkeyPatch,

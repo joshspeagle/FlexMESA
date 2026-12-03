@@ -149,6 +149,9 @@ class FullHistoryTable:
             ``column_names``.
         num_rows: Number of data rows ``n_models``.
         mesa_version_number: ``version_number`` token from the header.
+        extra_headers: Ordered ``(label, header)`` pairs from continuation
+            files (such as ``map_history.data``) joined after the primary
+            table.
     """
 
     header: dict[str, str | int | float]
@@ -156,6 +159,7 @@ class FullHistoryTable:
     column_values: tuple[np.ndarray, ...]
     num_rows: int
     mesa_version_number: str = ""
+    extra_headers: tuple[tuple[str, dict[str, str | int | float]], ...] = ()
 
     def column_index(self) -> dict[str, int]:
         """Return a mapping from canonical column label to positional index."""
@@ -592,6 +596,8 @@ def load_full_history_file(path: pathlib.Path | str) -> FullHistoryTable:
 
 def join_full_history_tables(
     tables: Sequence[FullHistoryTable],
+    *,
+    extra_labels: Sequence[str] = (),
 ) -> FullHistoryTable:
     """Concatenate ordered ``FullHistoryTable`` chunks from one run.
 
@@ -599,9 +605,12 @@ def join_full_history_tables(
         tables: Non-empty sequence of ``FullHistoryTable`` objects with
             identical positional column labels and shape ``(n_models,)``
             columns.
+        extra_labels: Optional labels for ``tables[1:]`` headers preserved
+            in ``extra_headers`` (defaulting to ``part_<idx>``).
 
     Returns:
-        Single combined ``FullHistoryTable`` preserving all columns and rows.
+        Single combined ``FullHistoryTable`` preserving all columns, rows,
+        and continuation file headers.
 
     Raises:
         ValueError: If ``tables`` is empty, columns differ across files, or
@@ -636,12 +645,24 @@ def join_full_history_tables(
         )
         for idx in range(len(first.column_names))
     )
+    extras: list[tuple[str, dict[str, str | int | float]]] = list(
+        first.extra_headers
+    )
+    for idx, tbl in enumerate(tables[1:], start=1):
+        lbl = (
+            extra_labels[idx - 1]
+            if idx - 1 < len(extra_labels)
+            else f"part_{idx}"
+        )
+        extras.append((lbl, tbl.header))
+        extras.extend(tbl.extra_headers)
     return FullHistoryTable(
         header=first.header,
         column_names=first.column_names,
         column_values=joined_vecs,
         num_rows=sum(t.num_rows for t in tables),
         mesa_version_number=first.mesa_version_number,
+        extra_headers=tuple(extras),
     )
 
 
@@ -669,7 +690,10 @@ def load_full_run_history(
         or not extra.is_file()
     ):
         return primary
-    return join_full_history_tables([primary, load_full_history_file(extra)])
+    return join_full_history_tables(
+        [primary, load_full_history_file(extra)],
+        extra_labels=(MAP_HISTORY_NAME,),
+    )
 
 
 def _files_byte_identical(
@@ -1128,27 +1152,27 @@ def _compare_aligned_columns(
     )
 
 
-def _compare_headers(
-    ref: FullHistoryTable,
-    run: FullHistoryTable,
+def _compare_header_dicts(
+    ref_hdr: dict[str, str | int | float],
+    run_hdr: dict[str, str | int | float],
     part: str,
-    ignored_header_keys: Collection[str],
-) -> tuple[tuple[HeaderDiff, ...], tuple[str, ...]]:
-    """Compare non-ignored MESA header scalars bit-for-bit."""
-    ignored_keys = set(ignored_header_keys)
-    ignored_sorted = tuple(sorted(ignored_keys))
-    diffs: list[HeaderDiff] = []
-
-    for key in sorted((set(ref.header) | set(run.header)) - ignored_keys):
-        in_ref = key in ref.header
-        in_run = key in run.header
+    ignored_keys: set[str],
+    diffs: list[HeaderDiff],
+    *,
+    key_prefix: str = "",
+) -> None:
+    """Compare non-ignored header scalar dicts bit-for-bit."""
+    for key in sorted((set(ref_hdr) | set(run_hdr)) - ignored_keys):
+        out_key = f"{key_prefix}{key}"
+        in_ref = key in ref_hdr
+        in_run = key in run_hdr
         if not in_run:
             diffs.append(
                 HeaderDiff(
                     part=part,
-                    key=key,
+                    key=out_key,
                     kind="missing_in_run",
-                    ref_value=ref.header[key],
+                    ref_value=ref_hdr[key],
                     run_value=None,
                 )
             )
@@ -1157,16 +1181,16 @@ def _compare_headers(
             diffs.append(
                 HeaderDiff(
                     part=part,
-                    key=key,
+                    key=out_key,
                     kind="missing_in_ref",
                     ref_value=None,
-                    run_value=run.header[key],
+                    run_value=run_hdr[key],
                 )
             )
             continue
 
-        rv = ref.header[key]
-        fv = run.header[key]
+        rv = ref_hdr[key]
+        fv = run_hdr[key]
         if isinstance(rv, float) and isinstance(fv, float):
             if (math.isnan(rv) and math.isnan(fv)) or (
                 _float_bits(rv) == _float_bits(fv)
@@ -1183,7 +1207,7 @@ def _compare_headers(
             diffs.append(
                 HeaderDiff(
                     part=part,
-                    key=key,
+                    key=out_key,
                     kind="value" if both_fin else "non_finite",
                     ref_value=rv,
                     run_value=fv,
@@ -1204,7 +1228,7 @@ def _compare_headers(
                 diffs.append(
                     HeaderDiff(
                         part=part,
-                        key=key,
+                        key=out_key,
                         kind="value",
                         ref_value=rv,
                         run_value=fv,
@@ -1217,7 +1241,7 @@ def _compare_headers(
                 diffs.append(
                     HeaderDiff(
                         part=part,
-                        key=key,
+                        key=out_key,
                         kind="value",
                         ref_value=rv,
                         run_value=fv,
@@ -1227,11 +1251,77 @@ def _compare_headers(
             diffs.append(
                 HeaderDiff(
                     part=part,
-                    key=key,
+                    key=out_key,
                     kind="type_mismatch",
                     ref_value=rv,
                     run_value=fv,
                 )
+            )
+
+
+def _compare_headers(
+    ref: FullHistoryTable,
+    run: FullHistoryTable,
+    part: str,
+    ignored_header_keys: Collection[str],
+) -> tuple[tuple[HeaderDiff, ...], tuple[str, ...]]:
+    """Compare non-ignored MESA header scalars (and joined extra headers)."""
+    ignored_keys = set(ignored_header_keys)
+    ignored_sorted = tuple(sorted(ignored_keys))
+    diffs: list[HeaderDiff] = []
+
+    _compare_header_dicts(
+        ref.header, run.header, part, ignored_keys, diffs, key_prefix=""
+    )
+    ref_extra = dict(ref.extra_headers)
+    run_extra = dict(run.extra_headers)
+    for label in sorted(set(ref_extra) | set(run_extra)):
+        if label not in run_extra:
+            _compare_header_dicts(
+                ref_extra[label],
+                {},
+                part,
+                ignored_keys,
+                diffs,
+                key_prefix=f"{label}:",
+            )
+            if not any(d.key.startswith(f"{label}:") for d in diffs):
+                diffs.append(
+                    HeaderDiff(
+                        part=part,
+                        key=label,
+                        kind="missing_in_run",
+                        ref_value="present",
+                        run_value=None,
+                    )
+                )
+        elif label not in ref_extra:
+            _compare_header_dicts(
+                {},
+                run_extra[label],
+                part,
+                ignored_keys,
+                diffs,
+                key_prefix=f"{label}:",
+            )
+            if not any(d.key.startswith(f"{label}:") for d in diffs):
+                diffs.append(
+                    HeaderDiff(
+                        part=part,
+                        key=label,
+                        kind="missing_in_ref",
+                        ref_value=None,
+                        run_value="present",
+                    )
+                )
+        else:
+            _compare_header_dicts(
+                ref_extra[label],
+                run_extra[label],
+                part,
+                ignored_keys,
+                diffs,
+                key_prefix=f"{label}:",
             )
     return tuple(diffs), ignored_sorted
 

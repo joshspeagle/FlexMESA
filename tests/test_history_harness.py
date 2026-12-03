@@ -3240,6 +3240,180 @@ def test_strict_pass_enforces_per_stage_step_counts(
         assert expected_note in rec_bad.error_message
 
 
+def test_numerics_mode_fast_routes_to_diagnostic_and_roundtrips(
+    tmp_path: pathlib.Path,
+) -> None:
+    """Non-strict numerics_mode cannot pass silently and round-trips cleanly."""
+    rows = [(1, 0.0, 0.1, 3.8, 1.0), (2, 1.0e5, 0.2, 3.81, 2.0)]
+    ref_rel = "runs/star/demo_diag/LOGS/history.data"
+    _write_mesa_hist(tmp_path / ref_rel, rows)
+    run_hist = tmp_path / "run_diag" / "LOGS" / "history.data"
+    _write_mesa_hist(run_hist, rows)
+    spec = case_manifest.CaseManifestEntry(
+        suite="star",
+        case="demo_diag",
+        reference_status="mesa_26_4_1",
+        reference_path=ref_rel,
+        required_termination="max_age",
+        independent_var="star_age",
+        final_tolerances={"log_L": 0.01},
+        track_tolerances={"log_L": 0.01},
+    )
+    outcome = harness_runner.TraceRunOutcome(
+        suite="star",
+        case="demo_diag",
+        status="ok",
+        termination_code="max_age",
+        steps=2,
+        retries=0,
+        wall_time_sec=0.1,
+        peak_rss_gb=0.1,
+        stage_steps=(2,),
+        stages_total=1,
+        stage_reached=1,
+        history_path=run_hist,
+        numerics_mode="fast",
+    )
+    rec = _case_verdict.evaluate_case_record(
+        spec, {}, outcome, enforce_step_counts=False, root_dir=tmp_path
+    )
+    assert rec.bit_identical is False
+    assert rec.is_diagnostic is True
+    assert rec.run_mode == "fast"
+    assert rec.verdict == "diagnostic (numerics_mode=fast)"
+    assert rec.is_undeclared_failure is True
+
+    manifest = case_manifest.HarnessManifest(
+        mesa_release="26.4.1",
+        zenodo_record="19722306",
+        cases=(spec,),
+    )
+    roundtrip = case_report.records_from_stored_rows(
+        manifest,
+        {},
+        {(spec.suite, spec.case): case_report.record_to_dict(rec)},
+    )
+    assert len(roundtrip) == 1
+    assert roundtrip[0].numerics_mode == "fast"
+    assert roundtrip[0].run_mode == "fast"
+    assert roundtrip[0].verdict == "diagnostic (numerics_mode=fast)"
+
+    capped_outcome = dataclasses.replace(
+        outcome, termination_code="max_steps_cap"
+    )
+    rec_smoke = _case_verdict.evaluate_case_record(
+        spec,
+        {},
+        capped_outcome,
+        max_steps=5,
+        enforce_step_counts=False,
+        root_dir=tmp_path,
+    )
+    assert rec_smoke.verdict.startswith("smoke: 2 steps (numerics_mode=fast)")
+    assert rec_smoke.is_diagnostic is True
+    assert rec_smoke.bit_identical is False
+
+
+def test_strict_pass_enforces_stage_step_counts_even_with_enforce_false(
+    tmp_path: pathlib.Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Bit-identical history cannot pass when stage step counts differ."""
+    rows = [(1, 0.0, 0.1, 3.8, 1.0), (2, 1.0e5, 0.2, 3.81, 2.0)]
+    ref_rel = "runs/star/demo_strict_steps/LOGS/history.data"
+    _write_mesa_hist(tmp_path / ref_rel, rows)
+    run_hist = tmp_path / "run_strict_steps" / "LOGS" / "history.data"
+    _write_mesa_hist(run_hist, rows)
+    spec = case_manifest.CaseManifestEntry(
+        suite="star",
+        case="demo_strict_steps",
+        reference_status="mesa_26_4_1",
+        reference_path=ref_rel,
+        required_termination="max_age",
+        independent_var="star_age",
+        final_tolerances={"log_L": 0.01},
+        track_tolerances={"log_L": 0.01},
+    )
+    monkeypatch.setattr(
+        _case_verdict,
+        "_mesa_stage_table",
+        lambda: {("star", "demo_strict_steps"): (10, 20, 35)},
+    )
+    rec_bad = _case_verdict.evaluate_case_record(
+        spec,
+        {},
+        harness_runner.TraceRunOutcome(
+            suite="star",
+            case="demo_strict_steps",
+            status="ok",
+            termination_code="max_age",
+            steps=66,
+            retries=0,
+            wall_time_sec=0.1,
+            peak_rss_gb=0.1,
+            stage_steps=(10, 20, 36),
+            stages_total=3,
+            stage_reached=3,
+            history_path=run_hist,
+        ),
+        enforce_step_counts=False,
+        root_dir=tmp_path,
+    )
+    assert rec_bad.verdict == "fail (step count)"
+    assert rec_bad.is_undeclared_failure is True
+    assert "stage 3 (36 vs 35)" in rec_bad.error_message
+
+
+def test_stage_logs_runner_errors_without_rglob_fallback(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: pathlib.Path,
+) -> None:
+    """Shared-LOGS runner errors if expected history.data is absent."""
+    from flexmesa import _stage_logs_runner
+
+    case_dir = tmp_path / "suite" / "multi_missing"
+    case_dir.mkdir(parents=True)
+    (case_dir / "rn").write_text(
+        "do_one inlist_p1 p1.mod\ndo_one inlist_p2 final.mod\n",
+        encoding="utf-8",
+    )
+    (case_dir / "inlist_p1").write_text("! p1\n", encoding="utf-8")
+    (case_dir / "inlist_p2").write_text("! p2\n", encoding="utf-8")
+    (case_dir / "p1.mod").write_text("seed\n", encoding="utf-8")
+
+    def fake_trace_star(
+        _case_dir: str,
+        out_target: str,
+        **_kwargs: object,
+    ) -> dict[str, object]:
+        rogue = pathlib.Path(out_target) / "rogue_logs" / "history.data"
+        _write_mesa_hist(rogue, [(1, 0.0, 0.0, 3.7, 1.0)])
+        return {
+            "status": "ok",
+            "termination_code": "max_age",
+            "total_steps": 1,
+            "total_retries": 0,
+            "stages": [
+                {
+                    "inlist_name": "inlist_p1",
+                    "model_number": 1,
+                    "num_retries": 0,
+                    "total_num_solver_iterations": 1,
+                    "total_num_solver_calls": 1,
+                }
+            ],
+        }
+
+    monkeypatch.setattr(_rust, "trace_star_case", fake_trace_star)
+    out_dir = tmp_path / "out_missing"
+    rep = _stage_logs_runner.run_star_case_with_stage_logs(case_dir, out_dir)
+    assert rep["status"] == "error"
+    assert rep["passed"] is False
+    assert "expected stage history file missing: LOGS/history.data" in str(
+        rep.get("error", "")
+    )
+
+
 def test_multistage_case_report_reports_matching_scope_step_pairs(
     tmp_path: pathlib.Path,
     monkeypatch: pytest.MonkeyPatch,

@@ -29,7 +29,7 @@ import pathlib
 import re
 import tarfile
 from collections.abc import Sequence
-from typing import BinaryIO
+from typing import BinaryIO, cast
 
 CANONICAL_MTIME = 1776902400  # 2026-04-23T00:00:00Z
 
@@ -126,13 +126,13 @@ def _open_zstd_writer(path: pathlib.Path, level: int = 10) -> BinaryIO:
     try:
         from compression import zstd as std_zstd
 
-        return std_zstd.open(path, "wb", level=level)  # type: ignore[return-value]
+        return cast(BinaryIO, std_zstd.open(path, "wb", level=level))
     except ImportError:
         import zstandard
 
         fh = path.open("wb")
         cctx = zstandard.ZstdCompressor(level=level, threads=4)
-        return cctx.stream_writer(fh, closefd=True)  # type: ignore[return-value]
+        return cast(BinaryIO, cctx.stream_writer(fh, closefd=True))
 
 
 def sanitize_text_bytes(raw: bytes) -> bytes:
@@ -286,6 +286,23 @@ def _sha256_file(path: pathlib.Path) -> str:
 
 
 def build_histories_and_repo_refs(
+    gt_dir: pathlib.Path,
+    staging_dir: pathlib.Path,
+    repo_root: pathlib.Path,
+    repo_max_kb: int = 150,
+    archive_name: str = HISTORIES_ARCHIVE,
+) -> None:
+    """Retired legacy archive builder; see ``assemble_mesa_bundle.py``."""
+    del gt_dir, staging_dir, repo_root, repo_max_kb, archive_name
+    raise RuntimeError(
+        "build_histories_and_repo_refs and thinned repository .data "
+        "references are retired under DECISIONS #103; build "
+        "mesa-histories-v4.tar.zst via "
+        "scripts/mesa_reference/assemble_mesa_bundle.py instead."
+    )
+
+
+def _legacy_build_histories_and_repo_refs(
     gt_dir: pathlib.Path,
     staging_dir: pathlib.Path,
     repo_root: pathlib.Path,

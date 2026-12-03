@@ -1058,6 +1058,7 @@ def _run_traced_worker(
                 stages_total=n_stages,
                 stage_reached=reached,
                 stdout_text=stdout_text,
+                numerics_mode=numerics_mode,
             )
 
         if payload_ok:
@@ -1098,6 +1099,7 @@ def _run_traced_worker(
                 stage_counters=testhub_counters.counters_from_report(
                     {"stages": payload.get("stage_counters", ())}
                 ),
+                numerics_mode=numerics_mode,
             )
 
         return TraceRunOutcome(
@@ -1125,6 +1127,7 @@ def _run_traced_worker(
             ),
             iters=hist_iters,
             mean_iters=hist_mean_iters,
+            numerics_mode=numerics_mode,
         )
 
 
@@ -1331,6 +1334,7 @@ def _run_traced_case_once(
             ),
             iters=hist_iters,
             mean_iters=hist_mean_iters,
+            numerics_mode=eff_mode,
         )
     except BaseException as err:
         if isinstance(err, (KeyboardInterrupt, SystemExit, GeneratorExit)):
@@ -1363,6 +1367,7 @@ def _run_traced_case_once(
             ),
             iters=hist_iters,
             mean_iters=hist_mean_iters,
+            numerics_mode=eff_mode,
         )
 
 

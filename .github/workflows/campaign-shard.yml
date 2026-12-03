@@ -144,6 +144,28 @@ jobs:
             --work-dir "$OUT_DIR/logs" \
             --json-out "$OUT_DIR/shard_${{ matrix.shard }}.json"
 
+      - name: Index preserved shard LOGS artifacts
+        if: always()
+        run: |
+          OUT_DIR="${{ runner.temp }}/campaign-harness-shard"
+          mkdir -p "$OUT_DIR"
+          python3 - "$OUT_DIR" <<'PY'
+          import pathlib, sys
+          out_dir = pathlib.Path(sys.argv[1])
+          logs_dir = out_dir / "logs"
+          lines = []
+          if logs_dir.is_dir():
+              for p in sorted(logs_dir.rglob("*")):
+                  if p.is_file() and (
+                      p.name.endswith(".data") or p.name.endswith(".stepdump")
+                  ):
+                      rel = p.relative_to(logs_dir)
+                      lines.append(f"{p.stat().st_size}\t{rel.as_posix()}")
+          (out_dir / "logs_manifest.txt").write_text(
+              "\n".join(lines) + ("\n" if lines else ""), encoding="utf-8"
+          )
+          PY
+
       - name: Upload shard harness artifacts
         if: always()
         uses: actions/upload-artifact@v7

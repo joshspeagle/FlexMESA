@@ -279,6 +279,7 @@ jobs:
       - name: Merge shards into one case table and baseline candidate, then gate
         id: merge
         env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RETRIED: ${{ needs.full-history-harness-retry-plan.outputs.shards || '[]' }}
         run: |
           OUT_DIR="${{ runner.temp }}/campaign-harness"
@@ -297,24 +298,50 @@ jobs:
             --save-baseline "$OUT_DIR/baseline_candidate.json" \
             --stale-gap-status 3 \
             --gate || rc=$?
-          python3 - "$OUT_DIR/case_table.json" <<'PY' >> "$GITHUB_STEP_SUMMARY" || true
+          python -m flexmesa.testing.known_gaps_gate \
+            --live-github \
+            --fail-on-imperative-skips \
+            --require-bit-identical-evidence \
+            --harness-json "$OUT_DIR/case_table.json" \
+            --stale-gap-status 3 \
+            --markdown-out "$OUT_DIR/known_gaps_gate.md" \
+            --json-out "$OUT_DIR/known_gaps_gate.json" || kg_rc=$?
+          python3 - "$OUT_DIR/case_table.json" "$OUT_DIR/known_gaps_gate.json" <<'PY' >> "$GITHUB_STEP_SUMMARY" || true
           import json, os, sys
-          run = json.load(open(sys.argv[1]))["run"]
-          print("### Full harness coverage")
+          table = json.load(open(sys.argv[1]))
+          gate = json.load(open(sys.argv[2]))
+          run = table["run"]
+          summary = table.get("summary", {})
+          print("### Full harness coverage & bit-identity gate")
           print("")
           print(f"- Setup retries (attempt 2): `{os.environ['RETRIED']}`")
           print(f"- Shards without a report: `{run.get('missing_shards', [])}`")
           untested = run.get("untested_cases", [])
           print(f"- Untested cases ({len(untested)}): " + (", ".join(f"`{c}`" for c in untested) or "none"))
+          print(f"- Harness summary verdicts: `{summary}`")
+          print(f"- Bit-identical passes (`pass`): `{len(gate.get('history_passes', []))}`")
+          print(f"- Declared tolerance passes (`tolerance pass`): `{len(gate.get('history_tolerance_passes', []))}`")
+          print(f"- Undeclared non-identical cases: `{len(gate.get('undeclared_non_identical_cases', []))}`")
+          print(f"- Stale gaps (now bit-identical): `{len(gate.get('stale_history_gaps', []))}`")
+          print("- Per-case shard LOGS/ directories are preserved in `campaign-history-harness-shard-*-attempt-*` (30-day retention).")
           PY
+          if [ -f "$OUT_DIR/known_gaps_gate.md" ]; then
+            cat "$OUT_DIR/known_gaps_gate.md" >> "$GITHUB_STEP_SUMMARY" || true
+          fi
+          rc="${rc:-0}"
+          kg_rc="${kg_rc:-0}"
+          if { [ "$rc" -ne 0 ] && [ "$rc" -ne 3 ]; } || { [ "$kg_rc" -ne 0 ] && [ "$kg_rc" -ne 3 ]; }; then
+            exit 1
+          fi
           # DECISIONS #81: status 3 means the only finding is declared gaps
-          # that now pass. That is an improvement, so the job stays green and
-          # the report asks for a rebaseline instead of a regression alert.
-          if [ "${rc:-0}" -eq 3 ]; then
+          # that now pass bit-identically. That is an improvement, so the job
+          # stays green and the report asks for a rebaseline instead of a
+          # regression alert.
+          if [ "$rc" -eq 3 ] || [ "$kg_rc" -eq 3 ]; then
             echo "improvement=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          exit "${rc:-0}"
+          exit 0
 
       - name: Upload full campaign harness artifacts
         if: always()
@@ -548,10 +575,10 @@ jobs:
           RUN_URL="${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
           TITLE_PREFIX="[Campaign] Rebaseline needed"
           BODY=$(cat <<EOF
-          The nightly campaign on \`${{ github.ref_name }}\` (${{ github.sha }}) found declared known gaps or ignored tests that now pass, and nothing that got worse.
+          The nightly campaign on \`${{ github.ref_name }}\` (${{ github.sha }}) found declared known gaps or ignored tests that now pass bit-identically, and nothing that got worse.
 
           - Run: ${RUN_URL}
-          - Rebaseline from the run's \`campaign-history-harness-artifacts\` (baseline candidate and case table), and remove the stale gaps from \`known_gaps.toml\`.
+          - Rebaseline from the run's \`campaign-history-harness-artifacts\` (baseline candidate and case table), and remove the cleared gaps from \`known_gaps.toml\`.
 
           ---
           _Automated report from Scheduled Verification Campaign._

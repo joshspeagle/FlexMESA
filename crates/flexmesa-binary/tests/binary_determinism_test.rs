@@ -34,7 +34,7 @@ fn run_two_star_coupled_in_pool(n_threads: usize) -> Vec<u8> {
         .expect("build rayon thread pool");
     pool.install(|| {
         with_numerics_mode(NumericsMode::Strict, || {
-            let donor = load_zams_model(
+            let mut donor = load_zams_model(
                 StarControls {
                     initial_mass: 1.4,
                     zbase: 0.02,
@@ -43,7 +43,8 @@ fn run_two_star_coupled_in_pool(n_threads: usize) -> Vec<u8> {
                 StarJobControls::default(),
             )
             .expect("1.4 Msun donor ZAMS");
-            let accretor = load_zams_model(
+            flexmesa_star::report_utils::set_phot_info(&mut donor);
+            let mut accretor = load_zams_model(
                 StarControls {
                     initial_mass: 1.1,
                     zbase: 0.02,
@@ -52,6 +53,7 @@ fn run_two_star_coupled_in_pool(n_threads: usize) -> Vec<u8> {
                 StarJobControls::default(),
             )
             .expect("1.1 Msun accretor ZAMS");
+            flexmesa_star::report_utils::set_phot_info(&mut accretor);
 
             let mut bctrl = BinaryInlistControls {
                 evolve_both_stars: true,

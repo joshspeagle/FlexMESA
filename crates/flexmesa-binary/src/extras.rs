@@ -59,6 +59,27 @@ pub trait BinaryExtras {
         Ok(None)
     }
 
+    /// Surface-aware variant of [`BinaryExtras::other_wind_msun_yr`] receiving
+    /// the photospheric surface quantities `(l1, m1, r1, t1)` passed by
+    /// `set_mdot` (`star/private/winds.f90:81-84, 345`). By default this
+    /// delegates to [`BinaryExtras::other_wind_msun_yr`].
+    ///
+    /// # Errors
+    /// Returns [`StarError`] if custom wind evaluation fails.
+    #[allow(clippy::too_many_arguments)]
+    fn other_wind_msun_yr_with_surface(
+        &mut self,
+        star: &StarModel,
+        star_idx: usize,
+        ignore_rlof_flag: bool,
+        _l1_erg_s: f64,
+        _m1_g: f64,
+        _r1_cm: f64,
+        _t1_k: f64,
+    ) -> Result<Option<f64>, StarError> {
+        self.other_wind_msun_yr(star, star_idx, ignore_rlof_flag)
+    }
+
     /// Invoked on every coupled binary trial step (`extras_binary_check_model`
     /// in `run_binary_support.f90:537`).
     fn check_model(&mut self, _bin: &mut BinarySystem) -> BinaryExtrasAction {

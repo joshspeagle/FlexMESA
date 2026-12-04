@@ -41,8 +41,8 @@ use flexmesa_star::report_utils::{eval_shock_info, surface_avg_x_slot};
 use flexmesa_star::{
     cached_photosphere_info, center_avg_x_by_name, center_value,
     compute_core_masses, do_rsp_build_model_with_rng, eval_conv_and_mx_summary,
-    eval_core_infall_and_rebound_cms, eval_photosphere_info,
-    eval_surf_avg_rotation_info, export_gyre, get_or_load_net,
+    eval_core_infall_and_rebound_cms, eval_surf_avg_rotation_info,
+    export_gyre, get_or_load_net,
     parse_gyre_mesa_model, safe_log10, solve_bvp_eigenmodes, AtmTTauOpacity,
     AtmTTauRelation, InertiaNormKind, InlistBundle, MesaRanmar,
     OtherMeshDeltaCoeffFactorHandle, OtherMeshDeltaCoeffFactorHook,
@@ -4455,19 +4455,36 @@ impl BinaryExtras for PyBinaryExtrasAdapter {
         star_idx: usize,
         ignore_rlof_flag: bool,
     ) -> Result<Option<f64>, StarError> {
+        let l1 = cached_photosphere_info(star)?.l_lsun * LSUN;
+        let m1 = star.mstar;
+        let t1 = star.teff;
+        let r1 = (l1 / (PI * CRAD * CLIGHT * t1 * t1 * t1 * t1)).sqrt();
+        self.other_wind_msun_yr_with_surface(
+            star,
+            star_idx,
+            ignore_rlof_flag,
+            l1,
+            m1,
+            r1,
+            t1,
+        )
+    }
+
+    fn other_wind_msun_yr_with_surface(
+        &mut self,
+        star: &StarModel,
+        star_idx: usize,
+        ignore_rlof_flag: bool,
+        l1: f64,
+        m1: f64,
+        r1: f64,
+        t1: f64,
+    ) -> Result<Option<f64>, StarError> {
         self.state.take_pending_star_err()?;
         if !self.has_other_wind_msun_yr {
             return Ok(None);
         }
         let case_dir = self.state.staged_dir_string();
-        // The four surface arguments of upstream's `other_wind`
-        // (`star/private/winds.f90:81-84,345`), from the values `set_mdot`
-        // is called with (`star/private/evolve.f90:427`:
-        // `s% L_phot*Lsun, s% mstar, s% Teff`). No floors or fallbacks.
-        let l1 = eval_photosphere_info(star).l_lsun * LSUN;
-        let m1 = star.mstar;
-        let t1 = star.teff;
-        let r1 = (l1 / (PI * CRAD * CLIGHT * t1 * t1 * t1 * t1)).sqrt();
         Python::attach(|py| {
             let snap = build_star_snapshot(py, star, &case_dir, false)
                 .map_err(|e| StarError::InvalidInput(format_py_err(py, &e)))?;

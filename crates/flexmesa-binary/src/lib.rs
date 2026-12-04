@@ -302,7 +302,7 @@ mod tests {
 
         // `#175` & `#186`: `do_jdot_gr` contributes zero `edot`, and `edot_tidal`
         // uses `Ftid_1` on both stars (`binary_edot.f90:93, 171-172`).
-        let s1 = flexmesa_star::load_zams_model(
+        let mut s1 = flexmesa_star::load_zams_model(
             flexmesa_star::StarControls {
                 initial_mass: 1.4,
                 zbase: 0.02,
@@ -311,7 +311,8 @@ mod tests {
             flexmesa_star::StarJobControls::default(),
         )
         .expect("s1");
-        let s2 = flexmesa_star::load_zams_model(
+        flexmesa_star::report_utils::set_phot_info(&mut s1);
+        let mut s2 = flexmesa_star::load_zams_model(
             flexmesa_star::StarControls {
                 initial_mass: 1.1,
                 zbase: 0.02,
@@ -320,6 +321,7 @@ mod tests {
             flexmesa_star::StarJobControls::default(),
         )
         .expect("s2");
+        flexmesa_star::report_utils::set_phot_info(&mut s2);
         let mut ctrl = BinaryInlistControls {
             do_jdot_gr: true,
             do_tidal_circ: false,

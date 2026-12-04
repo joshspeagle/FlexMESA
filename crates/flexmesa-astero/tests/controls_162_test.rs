@@ -132,6 +132,7 @@ fn hydrated_solar_zams() -> StarModel {
     let mut model =
         load_zams_model(controls, StarJobControls::default()).expect("zams");
     set_hydro_vars(&mut model, false, true).expect("set_hydro_vars");
+    flexmesa_star::report_utils::set_phot_info(&mut model);
     model
 }
 
@@ -524,7 +525,8 @@ fn test_eval_sample_unnamed_constraint_and_adipls_alt_and_mode_save() {
         &model,
         &c_unnamed,
         &[0.0; MAX_CONSTRAINTS],
-    );
+    )
+    .expect("eval_spectro_and_delta_nu_chi2");
     assert!(
         (chi2_sp_unnamed - 1.0e6).abs() <= 1.0e-6,
         "unnamed constraint(1) with target=1, sigma=1e-3, val=0 must contribute 1e6, got {chi2_sp_unnamed}"

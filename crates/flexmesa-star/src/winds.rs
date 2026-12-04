@@ -10,6 +10,7 @@ pub use crate::adjust_mass::{
     build_accreted_xa, compute_delta_m, do_adjust_mass, do_adjust_mass_step,
     do_adjust_mass_with_dt, get_xa_for_accretion,
 };
+pub(crate) use crate::winds_driver::do_set_mdot_live_phot_with_extras;
 pub use crate::winds_driver::{
     do_set_mdot, do_set_mdot_with_extras, eval_rlo_wind,
     eval_super_eddington_wind, set_mdot,

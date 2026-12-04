@@ -20,7 +20,7 @@ use crate::pulse_gyre_data::{
     get_gyre_data, set_segment_indices, GyreDataError, GyreDataInput,
 };
 use crate::pulse_write::{fortran_1pe, PulseWriteError};
-use crate::report_utils::eval_photosphere_info;
+use crate::report_utils::cached_photosphere_info;
 
 #[inline]
 fn at1(slice: &[f64], k: usize) -> f64 {
@@ -319,7 +319,9 @@ pub fn get_saio_data_strict(
              (star/private/pulse_saio.f90:246, 275-284; DECISIONS #43; #169)",
         )));
     }
-    let phot = eval_photosphere_info(model);
+    // `star/private/pulse_saio.f90:105` reads cached `s% photosphere_r`.
+    let phot = cached_photosphere_info(model)
+        .map_err(|e| PulseWriteError::Upstream(e.to_string()))?;
     let r_outer = R_SUN * phot.r_rsun;
     let m_outer = model.m_grav.first().copied().unwrap_or(model.mstar);
     let l1 = model.lum.first().copied().unwrap_or(0.0);
@@ -375,21 +377,26 @@ pub fn export_saio_strict(
 
 /// Legacy compatibility `SAIO` exporter (`star/private/pulse_saio.f90`).
 ///
-/// Retains fallback `kap` evaluation and `-> String` signature for
-/// out-of-allowlist Python and integration test callers while
-/// [`get_saio_data_strict`] enforces the `DECISIONS #43` error on upstream's
-/// uninitialized `kap` read (`pulse_saio.f90:246, 275-284`).
-#[must_use]
+/// Retains fallback `kap` evaluation for out-of-allowlist Python and
+/// integration test callers while [`get_saio_data_strict`] enforces the
+/// `DECISIONS #43` error on upstream's uninitialized `kap` read
+/// (`pulse_saio.f90:246, 275-284`), and reads cached `s% photosphere_r`
+/// (`star/private/pulse_saio.f90:105`).
+///
+/// # Errors
+/// Returns [`StarError`] if [`StarModel::photosphere`] has not been populated
+/// by [`crate::report_utils::set_phot_info`].
 pub fn export_saio(
     model: &StarModel,
     keep_surface_point: bool,
     add_atmosphere: bool,
-) -> String {
+) -> Result<String, StarError> {
     let nz = model.nz;
     if nz == 0 {
-        return write_saio_data(&[0.0; 4], &[]);
+        return Ok(write_saio_data(&[0.0; 4], &[]));
     }
-    let phot = eval_photosphere_info(model);
+    // `star/private/pulse_saio.f90:105` reads cached `s% photosphere_r`.
+    let phot = cached_photosphere_info(model)?;
     let r_outer = R_SUN * phot.r_rsun;
     let m_outer = model.m_grav[0];
     let g_data = vec![
@@ -400,13 +407,13 @@ pub fn export_saio(
     ];
 
     let Ok(gyre_in) = GyreDataInput::from_model(model) else {
-        return write_saio_data(&g_data, &[]);
+        return Ok(write_saio_data(&g_data, &[]));
     };
     let Ok((k_a, k_b)) = set_segment_indices(&gyre_in, false) else {
-        return write_saio_data(&g_data, &[]);
+        return Ok(write_saio_data(&g_data, &[]));
     };
     let Ok((x_vec, y_vec)) = eval_cell_xy(model) else {
-        return write_saio_data(&g_data, &[]);
+        return Ok(write_saio_data(&g_data, &[]));
     };
     let eps_grav: Vec<f64> = model.eps_grav_ad.iter().map(|a| a.val).collect();
     let c_rad_factor = 16.0 * PI * CLIGHT * CRAD;
@@ -519,7 +526,7 @@ pub fn export_saio(
         }
     }
     rows.reverse();
-    write_saio_data(&g_data, &rows)
+    Ok(write_saio_data(&g_data, &rows))
 }
 
 const CAFEIN_GLOBAL_HEADERS: [&str; 13] = [
@@ -1102,7 +1109,7 @@ pub fn export_pulse_by_format(
             }
             Ok(export_gsm(model, add_center_point))
         }
-        "saio" => Ok(export_saio(model, true, add_atm)),
+        "saio" => export_saio(model, true, add_atm),
         "cafein" => {
             let (g, p) =
                 get_cafein_data(model, add_center_point, true, add_atm)?;

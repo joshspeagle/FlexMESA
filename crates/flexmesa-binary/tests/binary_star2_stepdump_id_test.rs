@@ -29,6 +29,7 @@ fn rotating_zams(mass_msun: f64) -> flexmesa_star::StarModel {
     s.controls.rotation_flag = true;
     s.dt = 2.0 * SECYER;
     s.dt_next = 2.0 * SECYER;
+    flexmesa_star::report_utils::set_phot_info(&mut s);
     s
 }
 

@@ -197,6 +197,10 @@ fn make_wind_model(
     m.xa = vec![surf_h1, surf_he4, cen_h1, cen_he4];
     m.aux.step_hist.prev_ledd = Some(1.0e40);
     m.aux.step_hist.starting_t_center = Some(1.0e7);
+    // Populate cached photosphere via `set_phot_info` (`report.f90:327`), then
+    // preserve the bit-exact MESA `T_phot` oracle (`atm_black_body_t` can differ by 1-2 ULPs).
+    flexmesa_star::report_utils::set_phot_info(&mut m);
+    m.teff = t_phot;
     m
 }
 
@@ -746,6 +750,8 @@ fn test_mesa_26_4_1_dutch_cool_sedd_and_rlo_zero_ulp() {
         mr.controls.mix_wind.rlo_wind_roche_lobe_radius = 100.0;
         mr.controls.mix_wind.rlo_wind_base_mdot = 1.0e-8;
         mr.r[0] = 105.0 * R_SUN;
+        flexmesa_star::report_utils::set_phot_info(&mut mr);
+        mr.teff = t4k;
         let mdot_rlo = do_set_mdot(&mut mr).expect("rlo_overflow");
         assert_mesa("rlo_overflow", mdot_rlo);
 
@@ -766,6 +772,8 @@ fn test_mesa_26_4_1_dutch_cool_sedd_and_rlo_zero_ulp() {
         mx.controls.mix_wind.roche_lobe_xfer_full_off = 1.00;
         mx.controls.mass_change = 1.0e-6;
         mx.r[0] = 95.0 * R_SUN;
+        flexmesa_star::report_utils::set_phot_info(&mut mx);
+        mx.teff = t4k;
         let mut xfer = 1.0;
         let rlo_sub = eval_rlo_wind(
             &mx,
@@ -917,6 +925,8 @@ fn test_mesa_26_4_1_dutch_cool_sedd_and_rlo_zero_ulp() {
         menv.xa = vec![0.70, 0.28, 0.0, 0.98, 0.0, 0.98];
         menv.aux.step_hist.prev_ledd = Some(1.0e40);
         menv.aux.step_hist.starting_t_center = Some(1.0e7);
+        flexmesa_star::report_utils::set_phot_info(&mut menv);
+        menv.teff = t_env;
         let mdot_env = do_set_mdot(&mut menv).expect("h_env_limit_zero");
         assert_eq!(mdot_env, 0.0);
         assert_eq!(mesa_out("h_env_limit_zero", "mstar_dot"), 0.0);

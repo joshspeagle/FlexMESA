@@ -38,6 +38,7 @@ fn build_hydrated_solar_zams() -> StarModel {
     let mut model =
         load_zams_model(controls, StarJobControls::default()).expect("zams");
     set_hydro_vars(&mut model, false, true).expect("set_hydro_vars");
+    flexmesa_star::report_utils::set_phot_info(&mut model);
     model
 }
 

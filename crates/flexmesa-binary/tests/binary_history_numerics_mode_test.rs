@@ -21,8 +21,10 @@ fn test_binary_history_header_records_numerics_mode() {
     };
     let mut c2 = c1.clone();
     c2.initial_mass = 1.2;
-    let s1 = load_zams_model(c1, StarJobControls::default()).expect("s1");
-    let s2 = load_zams_model(c2, StarJobControls::default()).expect("s2");
+    let mut s1 = load_zams_model(c1, StarJobControls::default()).expect("s1");
+    let mut s2 = load_zams_model(c2, StarJobControls::default()).expect("s2");
+    flexmesa_star::report_utils::set_phot_info(&mut s1);
+    flexmesa_star::report_utils::set_phot_info(&mut s2);
     let sys = BinarySystem::new_two_stars(s1, s2, 2.5, 0.3);
     let specs =
         parse_binary_history_columns("edot\nedot_tidal\nedot_enhance\n", None)

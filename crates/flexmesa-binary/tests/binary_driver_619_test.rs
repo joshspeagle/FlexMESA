@@ -50,7 +50,7 @@ fn detached_pm_binary(
     period_days: f64,
     donor_mass_msun: f64,
 ) -> BinarySystem {
-    let donor = load_zams_model(
+    let mut donor = load_zams_model(
         StarControls {
             initial_mass: donor_mass_msun,
             zbase: 0.02,
@@ -59,6 +59,7 @@ fn detached_pm_binary(
         StarJobControls::default(),
     )
     .expect("ZAMS donor");
+    flexmesa_star::report_utils::set_phot_info(&mut donor);
     let scheme = if max_tries > 0 {
         "roche_lobe"
     } else {
@@ -103,6 +104,8 @@ fn two_star_binary(
     .expect("star 2 ZAMS");
     s1.controls.use_other_wind = true;
     s2.controls.use_other_wind = true;
+    flexmesa_star::report_utils::set_phot_info(&mut s1);
+    flexmesa_star::report_utils::set_phot_info(&mut s2);
     let scheme = if max_tries > 0 {
         "roche_lobe"
     } else {

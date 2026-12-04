@@ -19,9 +19,13 @@ The `w5_diff_rot` workload was removed with the non-upstream rotation stubs
 
 from __future__ import annotations
 
+import types
+
 import numpy as np
+import pytest
 
 from spyres import bench
+from spyres.bench import kernels_wave5
 
 
 def test_wave5_bench_kernels_match_snapshots() -> None:
@@ -68,3 +72,17 @@ def test_wave5_bench_kernels_match_snapshots() -> None:
         assert rel < 1.0e-8, (
             f"{name} N=128 regression snapshot {actual} != {snap}"
         )
+
+
+def test_wave5_bench_raises_clear_error_without_bench_feature(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Fail loudly when Wave 5 Rust benches run without `--features bench`."""
+    monkeypatch.setattr(kernels_wave5, "_rust", types.SimpleNamespace())
+    for fn in (
+        bench.bench_w5_riemann_rsp2,
+        bench.bench_w5_binary_rlof,
+        bench.bench_w5_astero_seism,
+    ):
+        with pytest.raises(RuntimeError, match="bench"):
+            fn(8)

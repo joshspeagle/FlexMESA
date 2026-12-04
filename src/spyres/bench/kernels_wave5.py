@@ -323,10 +323,21 @@ def _run_w5_four_stages(
     )
 
 
+def _require_bench_feature(symbol: str) -> None:
+    """Raise RuntimeError if `_rust` lacks a `--features bench` symbol."""
+    if not hasattr(_rust, symbol):
+        raise RuntimeError(
+            f"spyres._rust.{symbol} requires building spyres-py with "
+            "Cargo feature 'bench' (e.g. "
+            "`maturin develop --features bench`)."
+        )
+
+
 def bench_w5_riemann_rsp2(
     nz: int, n_warmup: int = 3, n_repeats: int = 9
 ) -> _h.BenchRecord:
     """Benchmark Wave 5.2 HLLC Riemann and RSP2 (`w5_riemann_rsp2`)."""
+    _require_bench_feature("w5_eval_riemann_rsp2_batch")
     s_j, idx_j, s_b = _make_s_and_idx(nz)
     return _run_w5_four_stages(
         "w5_riemann_rsp2",
@@ -343,6 +354,7 @@ def bench_w5_binary_rlof(
     nz: int, n_warmup: int = 3, n_repeats: int = 9
 ) -> _h.BenchRecord:
     """Benchmark Wave 5.3 interacting binary physics (`w5_binary_rlof`)."""
+    _require_bench_feature("w5_eval_binary_rlof_batch")
     s_j, _, s_b = _make_s_and_idx(nz)
     return _run_w5_four_stages(
         "w5_binary_rlof",
@@ -359,6 +371,7 @@ def bench_w5_astero_seism(
     nz: int, n_warmup: int = 3, n_repeats: int = 9
 ) -> _h.BenchRecord:
     """Benchmark Wave 5.4 asteroseismic diagnostics (`w5_astero_seism`)."""
+    _require_bench_feature("w5_eval_astero_seism")
     s_j, idx_j, s_b = _make_s_and_idx(nz)
     s0, c0 = _h.measure_and_capture(
         n_warmup, n_repeats, lambda: _rust.w5_eval_astero_seism(nz)

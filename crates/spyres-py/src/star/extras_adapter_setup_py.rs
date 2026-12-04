@@ -1,0 +1,496 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! Shared adapter state (`PyAdapterState`), [`PyStarExtrasAdapter`] setup and
+//! snapshot dispatch helpers, and `run_with_star_extras` (`#148`).
+
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+
+use pyo3::exceptions::PyRuntimeError;
+use pyo3::prelude::*;
+use pyo3::types::PyDict;
+use spyres_star::inlist::runner::{
+    DefaultStarExtras, ExtrasDirective, StarExtras,
+};
+use spyres_star::{StarError, StarModel};
+
+use super::extras_directives_py::{
+    extract_surface_cut_request, parse_star_directive,
+};
+use super::extras_ops_py::OpsRequest;
+use super::extras_snapshot_arrays_py::build_star_snapshot;
+use super::extras_snapshot_scalars_py::eval_need_to_save_profiles_now;
+use crate::star::star_helpers_py::to_py_err;
+
+pub(crate) fn format_py_err(py: Python<'_>, err: &PyErr) -> String {
+    err.value(py)
+        .str()
+        .map_or_else(|_| err.to_string(), |s| s.to_string_lossy().into_owned())
+}
+
+pub(crate) fn lock_unpoisoned<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
+    m.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+#[derive(Default)]
+pub(crate) struct PyAdapterState {
+    staged_case_dir: Mutex<Option<(PathBuf, String)>>,
+    output_dir: Mutex<Option<PathBuf>>,
+    pending_err: Mutex<Option<String>>,
+    /// The run writes no radial profiles, so `write_profile` ops are
+    /// skipped ([`StarExtras::set_profile_output`]).
+    pub(super) skip_profile_writes: std::sync::atomic::AtomicBool,
+    /// The stage's logs directory ([`StarExtras::set_logs_dir`]).
+    pub(super) logs_dir: Mutex<Option<PathBuf>>,
+}
+
+impl PyAdapterState {
+    pub(crate) fn set_staged_case_dir(&self, case_dir: &Path) {
+        let s = case_dir.to_string_lossy().into_owned();
+        *lock_unpoisoned(&self.staged_case_dir) =
+            Some((case_dir.to_path_buf(), s));
+    }
+
+    pub(super) fn set_output_dir(&self, output_dir: Option<&Path>) {
+        *lock_unpoisoned(&self.output_dir) = output_dir.map(Path::to_path_buf);
+    }
+
+    pub(super) fn logs_dir_path(&self) -> Option<PathBuf> {
+        lock_unpoisoned(&self.logs_dir).clone()
+    }
+
+    pub(super) fn ops_run<'a>(
+        &self,
+        case_dir: &'a Path,
+        logs_dir: Option<&'a Path>,
+    ) -> crate::star::extras_ops_py::OpsRun<'a> {
+        crate::star::extras_ops_py::OpsRun {
+            case_dir,
+            logs_dir,
+            write_profiles: !self
+                .skip_profile_writes
+                .load(std::sync::atomic::Ordering::Relaxed),
+        }
+    }
+
+    pub(super) fn output_dir_path(&self) -> Option<PathBuf> {
+        lock_unpoisoned(&self.output_dir).clone()
+    }
+
+    pub(crate) fn staged_dir_path(&self) -> Option<PathBuf> {
+        lock_unpoisoned(&self.staged_case_dir)
+            .as_ref()
+            .map(|(p, _)| p.clone())
+    }
+
+    pub(crate) fn staged_dir_string(&self) -> String {
+        lock_unpoisoned(&self.staged_case_dir)
+            .as_ref()
+            .map_or_else(String::new, |(_, s)| s.clone())
+    }
+
+    pub(crate) fn record_py_err(&self, context: &str, err: String) {
+        let mut slot = lock_unpoisoned(&self.pending_err);
+        if slot.is_none() {
+            *slot = Some(format!("{context}: {err}"));
+        }
+    }
+
+    pub(crate) fn take_pending_msg(&self) -> Option<String> {
+        lock_unpoisoned(&self.pending_err).take()
+    }
+
+    pub(crate) fn take_pending_py_err(&self) -> PyResult<()> {
+        if let Some(msg) = self.take_pending_msg() {
+            return Err(PyRuntimeError::new_err(msg));
+        }
+        Ok(())
+    }
+
+    pub(crate) fn take_pending_star_err(&self) -> Result<(), StarError> {
+        if let Some(msg) = self.take_pending_msg() {
+            return Err(StarError::InvalidInput(msg));
+        }
+        Ok(())
+    }
+}
+/// Thread-safe adapter forwarding [`StarExtras`] trait callbacks into a Python
+/// test-side extras object while avoiding per-step whole-model clones (`#148`).
+#[allow(clippy::struct_excessive_bools)]
+pub struct PyStarExtrasAdapter {
+    pub(super) py_obj: Arc<Py<PyAny>>,
+    pub(super) has_controls: bool,
+    pub(super) has_startup: bool,
+    pub(super) has_start_step: bool,
+    pub(super) has_check_model: bool,
+    pub(super) has_other_timestep_limit: bool,
+    pub(super) has_finish_step: bool,
+    pub(super) has_after_evolve: bool,
+    pub(super) has_other_cgrav: bool,
+    pub(super) has_other_alpha_mlt: bool,
+    pub(super) has_other_before_struct_burn_mix: bool,
+    pub(super) has_other_screening: bool,
+    pub(super) has_other_kap_get: bool,
+    pub(super) has_set_op_mono_factors: bool,
+    pub(super) has_other_surface_pt: bool,
+    pub(super) has_other_wind: bool,
+    pub(super) has_other_adjust_mdot: bool,
+    pub(super) has_other_torque: bool,
+    pub(super) has_other_energy: bool,
+    pub(super) has_other_overshooting_scheme: bool,
+    pub(super) has_other_adjust_mlt_gradt_fraction: bool,
+    pub(super) has_other_mesh_delta_coeff_factor: bool,
+    pub(super) has_other_mesh_functions: bool,
+    pub(super) has_other_build_initial_model: bool,
+    pub(super) has_other_rsp_build_model: bool,
+    pub(super) has_other_rsp_linear_analysis: bool,
+    pub(super) has_extra_history_columns: bool,
+    pub(super) has_extra_profile_columns: bool,
+    pub(super) has_extra_history_header_items: bool,
+    pub(super) has_extra_profile_header_items: bool,
+    /// The extras object sets `wants_star_model = True`: every snapshot
+    /// then carries a `star_model` handle (a copy of the model).
+    pub(super) wants_star_model: bool,
+    pub(super) state: Arc<PyAdapterState>,
+}
+
+impl PyStarExtrasAdapter {
+    /// Wraps a Python star extras object, caching available hook flags under the GIL.
+    ///
+    /// # Errors
+    /// Returns [`PyErr`] if attribute inspection fails.
+    pub fn new(py: Python<'_>, obj: Py<PyAny>) -> PyResult<Self> {
+        let b = obj.bind(py);
+        Ok(Self {
+            has_controls: b.hasattr("extras_controls")?,
+            has_startup: b.hasattr("extras_startup")?,
+            has_start_step: b.hasattr("extras_start_step")?,
+            has_check_model: b.hasattr("extras_check_model")?,
+            has_other_timestep_limit: b.hasattr("other_timestep_limit")?,
+            has_finish_step: b.hasattr("extras_finish_step")?,
+            has_after_evolve: b.hasattr("extras_after_evolve")?,
+            has_other_cgrav: b.hasattr("other_cgrav")?,
+            has_other_alpha_mlt: b.hasattr("other_alpha_mlt")?,
+            has_other_before_struct_burn_mix: b
+                .hasattr("other_before_struct_burn_mix")?,
+            has_other_screening: b.hasattr("other_screening")?,
+            has_other_kap_get: b.hasattr("other_kap_get")?,
+            has_set_op_mono_factors: b.hasattr("set_op_mono_factors")?,
+            has_other_surface_pt: b.hasattr("other_surface_pt")?,
+            has_other_wind: b.hasattr("other_wind")?,
+            has_other_adjust_mdot: b.hasattr("other_adjust_mdot")?,
+            has_other_torque: b.hasattr("other_torque")?,
+            has_other_energy: b.hasattr("other_energy")?,
+            has_other_overshooting_scheme: b
+                .hasattr("other_overshooting_scheme")?,
+            has_other_adjust_mlt_gradt_fraction: b
+                .hasattr("other_adjust_mlt_gradt_fraction")?,
+            has_other_mesh_delta_coeff_factor: b
+                .hasattr("other_mesh_delta_coeff_factor")?,
+            has_other_mesh_functions: b.hasattr("other_mesh_functions")?,
+            has_other_build_initial_model: b
+                .hasattr("other_build_initial_model")?,
+            has_other_rsp_build_model: b.hasattr("other_rsp_build_model")?,
+            has_other_rsp_linear_analysis: b
+                .hasattr("other_rsp_linear_analysis")?,
+            has_extra_history_columns: b.hasattr("extra_history_columns")?,
+            has_extra_profile_columns: b.hasattr("extra_profile_columns")?,
+            has_extra_history_header_items: b
+                .hasattr("extra_history_header_items")?,
+            has_extra_profile_header_items: b
+                .hasattr("extra_profile_header_items")?,
+            wants_star_model: b.hasattr("wants_star_model")?
+                && b.getattr("wants_star_model")?.is_truthy()?,
+            py_obj: Arc::new(obj),
+            state: Arc::new(PyAdapterState::default()),
+        })
+    }
+
+    /// Consumes any deferred error raised in non-`Result` [`StarExtras`] hooks.
+    ///
+    /// # Errors
+    /// Returns [`PyRuntimeError`] if any callback previously raised a Python exception.
+    pub fn take_pending_py_err(&self) -> PyResult<()> {
+        self.state.take_pending_py_err()
+    }
+
+    pub(super) fn add_model_handle<'py>(
+        &self,
+        py: Python<'py>,
+        snap: Bound<'py, PyDict>,
+        model: &StarModel,
+    ) -> PyResult<Bound<'py, PyDict>> {
+        if self.wants_star_model {
+            snap.set_item(
+                "star_model",
+                Py::new(
+                    py,
+                    crate::binary_astero::astero_gyre_py::PyStarModelHandle::new(model),
+                )?,
+            )?;
+        }
+        Ok(snap)
+    }
+
+    pub(super) fn call_directive_hook(
+        &mut self,
+        enabled: bool,
+        method: &str,
+        default_terminate: &str,
+        model: &mut StarModel,
+    ) -> ExtrasDirective {
+        self.call_directive_hook_with_ops(
+            enabled,
+            method,
+            default_terminate,
+            model,
+        )
+        .0
+    }
+
+    /// Calls a directive hook, runs the `star_lib` calls its result lists
+    /// in `ops` and, while it names a `continue_with` method, calls that
+    /// method with a fresh snapshot and runs its ops in turn (see
+    /// [`crate::star::extras_ops_py`]). Returns the last call's directive and any
+    /// surface-cut request, which may not be combined with ops.
+    pub(super) fn call_directive_hook_with_ops(
+        &mut self,
+        enabled: bool,
+        method: &str,
+        default_terminate: &str,
+        model: &mut StarModel,
+    ) -> (ExtrasDirective, Option<usize>) {
+        let mut name = method.to_string();
+        let mut enabled = enabled;
+        loop {
+            let (dir, cut, req) = self.call_directive_hook_with_requests(
+                enabled,
+                &name,
+                method,
+                default_terminate,
+                model,
+            );
+            let Some(req) = req else {
+                return (dir, cut);
+            };
+            if matches!(dir, ExtrasDirective::Error(_)) {
+                return (dir, None);
+            }
+            if cut.is_some() {
+                return (
+                    ExtrasDirective::Error(format!(
+                        "{name}: a result with ops may not also request a \
+                         surface cut; use a relax_to_star_cut op"
+                    )),
+                    None,
+                );
+            }
+            let Some(case_dir) = self.state.staged_dir_path() else {
+                return (
+                    ExtrasDirective::Error(format!(
+                        "{name}: no staged case directory to resolve op file \
+                         names against"
+                    )),
+                    None,
+                );
+            };
+            let logs_dir = self.state.logs_dir_path();
+            let state = Arc::clone(&self.state);
+            let run = state.ops_run(&case_dir, logs_dir.as_deref());
+            if let Err(e) = crate::star::extras_ops_py::run_star_ops(
+                req.ops,
+                model,
+                &run,
+                &name,
+                Some(self),
+            ) {
+                return (ExtrasDirective::Error(e.to_string()), None);
+            }
+            match req.continue_with {
+                Some(next) => {
+                    name = next;
+                    enabled = true;
+                }
+                None => return (dir, None),
+            }
+        }
+    }
+
+    /// Calls a directive hook and also returns the 1-based cell of a
+    /// `star_remove_surface_at_cell_k` request in its result (see
+    /// [`extract_surface_cut_request`]). The removal itself is left to the
+    /// caller, which owns the `&mut self` that the relaxes need as extras.
+    pub(super) fn call_directive_hook_with_requests(
+        &self,
+        enabled: bool,
+        method: &str,
+        hook: &str,
+        default_terminate: &str,
+        model: &mut StarModel,
+    ) -> (ExtrasDirective, Option<usize>, Option<OpsRequest>) {
+        if let Some(msg) = self.state.take_pending_msg() {
+            return (ExtrasDirective::Error(msg), None, None);
+        }
+        if !enabled {
+            return (ExtrasDirective::KeepGoing, None, None);
+        }
+        let case_dir = self.state.staged_dir_string();
+        let in_post_solve_checks =
+            matches!(hook, "extras_check_model" | "extras_finish_step");
+        Python::attach(|py| {
+            let snap = match build_star_snapshot(py, model, &case_dir, false)
+                .and_then(|s| {
+                    if in_post_solve_checks {
+                        s.set_item(
+                            "need_to_save_profiles_now",
+                            eval_need_to_save_profiles_now(model, true),
+                        )?;
+                    }
+                    self.add_model_handle(py, s, model)
+                }) {
+                Ok(s) => s,
+                Err(e) => {
+                    return (
+                        ExtrasDirective::Error(format!(
+                            "{method}: {}",
+                            format_py_err(py, &e)
+                        )),
+                        None,
+                        None,
+                    );
+                }
+            };
+            let as_error = |e: &PyErr| {
+                (
+                    ExtrasDirective::Error(format!(
+                        "{method}: {}",
+                        format_py_err(py, e)
+                    )),
+                    None,
+                    None,
+                )
+            };
+            match self.py_obj.bind(py).call_method1(method, (snap,)) {
+                Ok(res) => {
+                    let req =
+                        match crate::star::extras_ops_py::extract_ops_request(
+                            &res,
+                            method,
+                            self.py_obj.bind(py),
+                        ) {
+                            Ok(req) => req,
+                            Err(e) => return as_error(&e),
+                        };
+                    let cut = match extract_surface_cut_request(&res, hook) {
+                        Ok(cut) => cut,
+                        Err(e) => return as_error(&e),
+                    };
+                    match parse_star_directive(
+                        &res,
+                        default_terminate,
+                        true,
+                        model,
+                    ) {
+                        Ok(dir) => (dir, cut, req),
+                        Err(e) => as_error(&e),
+                    }
+                }
+                Err(e) => as_error(&e),
+            }
+        })
+    }
+
+    pub(super) fn call_vec_hook(
+        &self,
+        enabled: bool,
+        method: &str,
+        model: &StarModel,
+    ) -> Option<Vec<f64>> {
+        if !enabled {
+            return None;
+        }
+        let case_dir = self.state.staged_dir_string();
+        Python::attach(|py| {
+            let snap = match build_star_snapshot(py, model, &case_dir, false) {
+                Ok(s) => s,
+                Err(e) => {
+                    self.state.record_py_err(method, format_py_err(py, &e));
+                    return None;
+                }
+            };
+            match self.py_obj.bind(py).call_method1(method, (snap,)) {
+                Ok(res) if res.is_none() => None,
+                Ok(res) => match res.extract::<Vec<f64>>() {
+                    Ok(v) => Some(v),
+                    Err(e) => {
+                        self.state.record_py_err(method, format_py_err(py, &e));
+                        None
+                    }
+                },
+                Err(e) => {
+                    self.state.record_py_err(method, format_py_err(py, &e));
+                    None
+                }
+            }
+        })
+    }
+
+    pub(super) fn call_star_snapshot_extract<T, F>(
+        &self,
+        enabled: bool,
+        method: &str,
+        model: &StarModel,
+        extract: F,
+    ) -> Result<Vec<T>, StarError>
+    where
+        F: FnOnce(&Bound<'_, PyAny>) -> PyResult<Vec<T>>,
+    {
+        if !enabled {
+            return Ok(Vec::new());
+        }
+        let case_dir = self.state.staged_dir_string();
+        Python::attach(|py| {
+            let snap = build_star_snapshot(py, model, &case_dir, false)
+                .map_err(|e| StarError::InvalidInput(format_py_err(py, &e)))?;
+            let res =
+                self.py_obj.bind(py).call_method1(method, (snap,)).map_err(
+                    |e| StarError::InvalidInput(format_py_err(py, &e)),
+                )?;
+            if res.is_none() {
+                return Ok(Vec::new());
+            }
+            extract(&res)
+                .map_err(|e| StarError::InvalidInput(format_py_err(py, &e)))
+        })
+    }
+}
+/// Runs `run` with the extras object adapted as [`StarExtras`].
+///
+/// The run proceeds with the GIL released: every adapter hook attaches to
+/// Python itself, and the per-cell hooks (`other_screening`,
+/// `other_kap_get`) are called from the parallel microphysics loops, whose
+/// worker threads could not attach while this thread held the GIL.
+pub(crate) fn run_with_star_extras<T, F>(
+    py: Python<'_>,
+    extras: Option<Py<PyAny>>,
+    run: F,
+) -> PyResult<T>
+where
+    F: FnOnce(&mut dyn StarExtras) -> Result<T, StarError> + Send,
+    T: Send,
+{
+    let Some(obj) = extras else {
+        let mut default = DefaultStarExtras;
+        return run(&mut default).map_err(to_py_err);
+    };
+    let mut adapter = PyStarExtrasAdapter::new(py, obj)?;
+    match py.detach(|| run(&mut adapter)) {
+        Ok(val) => {
+            adapter.take_pending_py_err()?;
+            Ok(val)
+        }
+        Err(err) => {
+            adapter.take_pending_py_err()?;
+            Err(to_py_err(err))
+        }
+    }
+}

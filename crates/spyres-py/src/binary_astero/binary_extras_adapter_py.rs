@@ -1,0 +1,383 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! Thread-safe [`BinaryExtras`] callback adapter and `run_with_binary_extras`
+//! for Python test-side binary extras (`#148`).
+
+use std::path::Path;
+
+use pyo3::prelude::*;
+use spyres_binary::{
+    BinaryExtras, BinaryExtrasAction, BinarySystem, DefaultBinaryExtras,
+};
+use spyres_const::{CLIGHT, CRAD, LSUN, PI};
+use spyres_star::{cached_photosphere_info, StarError, StarModel};
+
+use super::binary_extras_snapshot_py::{
+    build_binary_snapshot, parse_binary_action,
+};
+use crate::star::extras_adapter_setup_py::{format_py_err, PyAdapterState};
+use crate::star::extras_snapshot_arrays_py::build_star_snapshot;
+use crate::star::star_helpers_py::to_py_err;
+
+/// Thread-safe adapter forwarding [`BinaryExtras`] callbacks into a Python
+/// test-side extras object while keeping per-step calls clone-free (`#148`).
+#[allow(clippy::struct_excessive_bools)]
+pub struct PyBinaryExtrasAdapter {
+    py_obj: Py<PyAny>,
+    startup_method: Option<&'static str>,
+    after_evolve_method: Option<&'static str>,
+    has_other_wind_msun_yr: bool,
+    has_check_model: bool,
+    has_finish_step: bool,
+    has_extra_binary_history_columns: bool,
+    has_extra_star_history_columns: bool,
+    state: PyAdapterState,
+}
+
+impl PyBinaryExtrasAdapter {
+    /// Wraps a Python binary extras object, caching available hook flags under the GIL.
+    ///
+    /// # Errors
+    /// Returns [`PyErr`] if attribute inspection fails.
+    pub fn new(py: Python<'_>, obj: Py<PyAny>) -> PyResult<Self> {
+        let b = obj.bind(py);
+        let startup_method = if b.hasattr("extras_binary_startup")? {
+            Some("extras_binary_startup")
+        } else if b.hasattr("startup")? {
+            Some("startup")
+        } else {
+            None
+        };
+        let after_evolve_method = if b.hasattr("extras_binary_after_evolve")? {
+            Some("extras_binary_after_evolve")
+        } else if b.hasattr("after_evolve")? {
+            Some("after_evolve")
+        } else {
+            None
+        };
+        Ok(Self {
+            startup_method,
+            after_evolve_method,
+            has_other_wind_msun_yr: b.hasattr("other_wind_msun_yr")?,
+            has_check_model: b.hasattr("check_model")?,
+            has_finish_step: b.hasattr("finish_step")?,
+            has_extra_binary_history_columns: b
+                .hasattr("extra_binary_history_columns")?,
+            has_extra_star_history_columns: b
+                .hasattr("extra_star_history_columns")?,
+            py_obj: obj,
+            state: PyAdapterState::default(),
+        })
+    }
+
+    /// Consumes any deferred error raised in non-`Result` [`BinaryExtras`] hooks.
+    ///
+    /// # Errors
+    /// Returns [`PyRuntimeError`] if any callback previously raised a Python exception.
+    pub fn take_pending_py_err(&self) -> PyResult<()> {
+        self.state.take_pending_py_err()
+    }
+
+    fn call_action_hook(
+        &mut self,
+        enabled: bool,
+        method: &str,
+        default_terminate: &str,
+        bin: &mut BinarySystem,
+    ) -> BinaryExtrasAction {
+        if let Some(msg) = self.state.take_pending_msg() {
+            return BinaryExtrasAction::Error(msg);
+        }
+        if !enabled {
+            return BinaryExtrasAction::KeepGoing;
+        }
+        let case_dir = self.state.staged_dir_string();
+        Python::attach(|py| {
+            let snap = match build_binary_snapshot(py, bin, &case_dir) {
+                Ok(s) => s,
+                Err(e) => {
+                    return BinaryExtrasAction::Error(format!(
+                        "{method}: {}",
+                        format_py_err(py, &e)
+                    ));
+                }
+            };
+            match self.py_obj.bind(py).call_method1(method, (snap,)) {
+                Ok(res) => parse_binary_action(&res, default_terminate, bin)
+                    .unwrap_or_else(|e| {
+                        BinaryExtrasAction::Error(format!(
+                            "{method}: {}",
+                            format_py_err(py, &e)
+                        ))
+                    }),
+                Err(e) => BinaryExtrasAction::Error(format!(
+                    "{method}: {}",
+                    format_py_err(py, &e)
+                )),
+            }
+        })
+    }
+}
+
+impl BinaryExtras for PyBinaryExtrasAdapter {
+    fn set_staged_case_dir(&mut self, case_dir: &Path) {
+        self.state.set_staged_case_dir(case_dir);
+    }
+
+    fn startup(
+        &mut self,
+        bin: &mut BinarySystem,
+        restart: bool,
+    ) -> BinaryExtrasAction {
+        if let Some(msg) = self.state.take_pending_msg() {
+            return BinaryExtrasAction::Error(msg);
+        }
+        let Some(method) = self.startup_method else {
+            return BinaryExtrasAction::KeepGoing;
+        };
+        let case_dir = self.state.staged_dir_string();
+        Python::attach(|py| {
+            let snap = match build_binary_snapshot(py, bin, &case_dir) {
+                Ok(s) => s,
+                Err(e) => {
+                    return BinaryExtrasAction::Error(format!(
+                        "{method}: {}",
+                        format_py_err(py, &e)
+                    ));
+                }
+            };
+            match self.py_obj.bind(py).call_method1(method, (snap, restart)) {
+                Ok(res) => {
+                    parse_binary_action(&res, "extras_binary_startup", bin)
+                        .unwrap_or_else(|e| {
+                            BinaryExtrasAction::Error(format!(
+                                "{method}: {}",
+                                format_py_err(py, &e)
+                            ))
+                        })
+                }
+                Err(e) => BinaryExtrasAction::Error(format!(
+                    "{method}: {}",
+                    format_py_err(py, &e)
+                )),
+            }
+        })
+    }
+
+    fn after_evolve(
+        &mut self,
+        bin: &mut BinarySystem,
+    ) -> Result<(), StarError> {
+        self.state.take_pending_star_err()?;
+        let Some(method) = self.after_evolve_method else {
+            return Ok(());
+        };
+        let case_dir = self.state.staged_dir_string();
+        Python::attach(|py| {
+            let snap = build_binary_snapshot(py, bin, &case_dir)
+                .map_err(|e| StarError::InvalidInput(format_py_err(py, &e)))?;
+            self.py_obj
+                .bind(py)
+                .call_method1(method, (snap,))
+                .map(|_| ())
+                .map_err(|e| {
+                    StarError::InvalidInput(format!(
+                        "{method}: {}",
+                        format_py_err(py, &e)
+                    ))
+                })
+        })
+    }
+
+    fn other_wind_msun_yr(
+        &mut self,
+        star: &StarModel,
+        star_idx: usize,
+        ignore_rlof_flag: bool,
+    ) -> Result<Option<f64>, StarError> {
+        let l1 = cached_photosphere_info(star)?.l_lsun * LSUN;
+        let m1 = star.mstar;
+        let t1 = star.teff;
+        let r1 = (l1 / (PI * CRAD * CLIGHT * t1 * t1 * t1 * t1)).sqrt();
+        self.other_wind_msun_yr_with_surface(
+            star,
+            star_idx,
+            ignore_rlof_flag,
+            l1,
+            m1,
+            r1,
+            t1,
+        )
+    }
+
+    fn other_wind_msun_yr_with_surface(
+        &mut self,
+        star: &StarModel,
+        star_idx: usize,
+        ignore_rlof_flag: bool,
+        l1: f64,
+        m1: f64,
+        r1: f64,
+        t1: f64,
+    ) -> Result<Option<f64>, StarError> {
+        self.state.take_pending_star_err()?;
+        if !self.has_other_wind_msun_yr {
+            return Ok(None);
+        }
+        let case_dir = self.state.staged_dir_string();
+        Python::attach(|py| {
+            let snap = build_star_snapshot(py, star, &case_dir, false)
+                .map_err(|e| StarError::InvalidInput(format_py_err(py, &e)))?;
+            let res = self
+                .py_obj
+                .bind(py)
+                .call_method1(
+                    "other_wind_msun_yr",
+                    (snap, star_idx, ignore_rlof_flag, l1, m1, r1, t1),
+                )
+                .map_err(|e| {
+                    StarError::InvalidInput(format!(
+                        "other_wind_msun_yr: {}",
+                        format_py_err(py, &e)
+                    ))
+                })?;
+            if res.is_none() {
+                Ok(None)
+            } else {
+                res.extract::<f64>()
+                    .map(Some)
+                    .map_err(|e| StarError::InvalidInput(format_py_err(py, &e)))
+            }
+        })
+    }
+
+    fn check_model(&mut self, bin: &mut BinarySystem) -> BinaryExtrasAction {
+        self.call_action_hook(
+            self.has_check_model,
+            "check_model",
+            "extras_binary_check_model",
+            bin,
+        )
+    }
+
+    fn finish_step(&mut self, bin: &mut BinarySystem) -> BinaryExtrasAction {
+        self.call_action_hook(
+            self.has_finish_step,
+            "finish_step",
+            "extras_binary_finish_step",
+            bin,
+        )
+    }
+
+    fn extra_binary_history_columns(
+        &self,
+        bin: &BinarySystem,
+    ) -> Vec<(String, f64)> {
+        if !self.has_extra_binary_history_columns {
+            return Vec::new();
+        }
+        let case_dir = self.state.staged_dir_string();
+        Python::attach(|py| {
+            let snap = match build_binary_snapshot(py, bin, &case_dir) {
+                Ok(s) => s,
+                Err(e) => {
+                    self.state.record_py_err(
+                        "extra_binary_history_columns",
+                        format_py_err(py, &e),
+                    );
+                    return Vec::new();
+                }
+            };
+            match self
+                .py_obj
+                .bind(py)
+                .call_method1("extra_binary_history_columns", (snap,))
+            {
+                Ok(res) => {
+                    res.extract::<Vec<(String, f64)>>().unwrap_or_else(|e| {
+                        self.state.record_py_err(
+                            "extra_binary_history_columns",
+                            format_py_err(py, &e),
+                        );
+                        Vec::new()
+                    })
+                }
+                Err(e) => {
+                    self.state.record_py_err(
+                        "extra_binary_history_columns",
+                        format_py_err(py, &e),
+                    );
+                    Vec::new()
+                }
+            }
+        })
+    }
+
+    fn extra_star_history_columns(
+        &self,
+        bin: &BinarySystem,
+        star_idx: usize,
+    ) -> Vec<(String, f64)> {
+        if !self.has_extra_star_history_columns {
+            return Vec::new();
+        }
+        let case_dir = self.state.staged_dir_string();
+        Python::attach(|py| {
+            let snap = match build_binary_snapshot(py, bin, &case_dir) {
+                Ok(s) => s,
+                Err(e) => {
+                    self.state.record_py_err(
+                        "extra_star_history_columns",
+                        format_py_err(py, &e),
+                    );
+                    return Vec::new();
+                }
+            };
+            match self
+                .py_obj
+                .bind(py)
+                .call_method1("extra_star_history_columns", (snap, star_idx))
+            {
+                Ok(res) => {
+                    res.extract::<Vec<(String, f64)>>().unwrap_or_else(|e| {
+                        self.state.record_py_err(
+                            "extra_star_history_columns",
+                            format_py_err(py, &e),
+                        );
+                        Vec::new()
+                    })
+                }
+                Err(e) => {
+                    self.state.record_py_err(
+                        "extra_star_history_columns",
+                        format_py_err(py, &e),
+                    );
+                    Vec::new()
+                }
+            }
+        })
+    }
+}
+pub(crate) fn run_with_binary_extras<T, F>(
+    py: Python<'_>,
+    extras: Option<Py<PyAny>>,
+    run: F,
+) -> PyResult<T>
+where
+    F: FnOnce(&mut dyn BinaryExtras) -> Result<T, StarError>,
+{
+    let Some(obj) = extras else {
+        let mut default = DefaultBinaryExtras;
+        return run(&mut default).map_err(to_py_err);
+    };
+    let mut adapter = PyBinaryExtrasAdapter::new(py, obj)?;
+    match run(&mut adapter) {
+        Ok(val) => {
+            adapter.take_pending_py_err()?;
+            Ok(val)
+        }
+        Err(err) => {
+            adapter.take_pending_py_err()?;
+            Err(to_py_err(err))
+        }
+    }
+}

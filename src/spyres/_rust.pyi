@@ -1,11 +1,13 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Type annotations for the compiled ``spyres._rust`` PyO3 extension.
 
-Declares the public Python-to-Rust boundary across Tier A (`utils`, `testing`,
-`schema`, `data`, `auto_diff`, `chem`), Tier B (`math`, `interp_1d/2d`, `neu`,
-`turb`, `ionization`, `colors`, `eos`, `kap`, `rates`, `atm`), and Tier C
-(`mtx`, `num`, `net`, `star`, `binary`, `astero`). All `_ArrF64` arguments
-expect 1D C-contiguous ``float64`` buffers borrowed zero-copy.
+Declares the public Python-to-Rust boundary across infrastructure parsers and
+hashing (`utils`, `testing`, `schema`, `data`), domain physics (`math`,
+`auto_diff`, `interp_1d/2d`, `neu`, `turb`, `chem`, `ionization`, `colors`,
+`eos`, `kap`, `rates`, `atm`, `mtx`, `num`, `net`), stellar evolution (`star`),
+binaries and asteroseismology (`binary`, `astero`, `adipls`, `gyre`), and
+feature-gated benchmark kernels (`bench`). All `_ArrF64` arguments expect 1D
+C-contiguous ``float64`` buffers borrowed zero-copy.
 """
 
 from __future__ import annotations
@@ -23,7 +25,7 @@ type _ScalarVal = bool | int | float | str
 type _TensorDict = dict[str, _ArrF64 | _ArrI64]
 
 # fmt: off
-# Tier A: Infrastructure (`utils`, `testing`, `schema`, `data`, `auto_diff`)
+# Infrastructure (`utils`, `testing`, `schema`, `data`, `auto_diff`)
 def is_bad(x: float) -> bool: ...
 def is_bad_array(xs: _ArrF64) -> bool: ...
 def replace_bad_nums(xs: _ArrF64, replacement: float) -> _ArrF64: ...
@@ -50,7 +52,7 @@ def eval_autodiff_order2_zone(x: float, y: float) -> list[float]: ...
 def eval_autodiff_order2_batch(x: _ArrF64, y: _ArrF64, parallel: bool = False) -> _ArrF64: ...  # noqa: E501
 def auto_diff_test_suite_values() -> list[float]: ...
 
-# Tier B: Microphysics & Numerics (`math`, `interp_1d/2d`, `neu`, `turb`)
+# Numerics, Interpolation, Neutrinos & Turbulence (`math`, `interp`, `neu`)
 def get_numerics_mode() -> str: ...
 def set_numerics_mode(mode: str) -> None: ...
 def math_test_suite_eval(x: float) -> list[tuple[str, float]]: ...
@@ -122,13 +124,13 @@ def turb_set_tdc_f64(
     inputs: Sequence[float],
 ) -> tuple[float, float, float, float, float, int]: ...
 
-# Tier C: Coupled Linear Solvers (`mtx`)
+# Coupled Linear Solvers (`mtx`)
 def mtx_solve_dense(n: int, a_flat: _ArrF64, b: _ArrF64) -> _ArrF64: ...
 def solve_block_tridiagonal(nvar: int, nz: int, lblk: _ArrF64, dblk: _ArrF64, ublk: _ArrF64, rhs: _ArrF64) -> _ArrF64: ...  # noqa: E501
 def solve_block_tridiag_bcyclic(nvar: int, nz: int, lblk: _ArrF64, dblk: _ArrF64, ublk: _ArrF64, rhs: _ArrF64, parallel: bool = False) -> _ArrF64: ...  # noqa: E501
 def block_multiply_xa(nvar: int, nz: int, lblk: _ArrF64, dblk: _ArrF64, ublk: _ArrF64, vec_x: _ArrF64) -> _ArrF64: ...  # noqa: E501
 
-# Wave 2a: Chemical Elements, Nuclides, Solar Scales & Composition (`chem`)
+# Chemical Elements, Nuclides, Solar Scales & Composition (`chem`)
 def py_chem_get_element_id(name: str) -> int | None: ...
 def py_chem_element_name(z: int) -> str | None: ...
 def py_chem_element_long_name(z: int) -> str | None: ...
@@ -155,7 +157,7 @@ def py_chem_reaction_qtotal(num_in: int, num_out: int, reactants: Sequence[int])
 def py_chem_get_composition_info(chem_ids: Sequence[int], x: Sequence[float], skip_partials: bool) -> tuple[tuple[float, ...], list[float], list[float], list[float]]: ...  # noqa: E501
 def py_chem_get_composition_info_zones(chem_ids: Sequence[int], x_zones: _ArrF64, parallel: bool = False) -> _ArrF64: ...  # noqa: E501
 
-# Wave 2b: Ionization Tables & Diffusion Typical Charge (`ionization`)
+# Ionization Tables & Diffusion Typical Charge (`ionization`)
 def py_ion_result_names() -> list[str]: ...
 def py_ion_fe56_he4_grid() -> tuple[_ArrF64, _ArrF64, _ArrF64]: ...
 def py_ion_builtin_cell_grid() -> tuple[float, float, int, float, float, int, _ArrF64]: ...  # noqa: E501
@@ -173,7 +175,7 @@ def py_ion_chi_info(a1: float, z1: float, t: float, log10_t: float, rho: float, 
 def py_ion_chi_effective(chi: float, c0: float, c1: float, c2: float, z1: float, z2: float) -> float: ...  # noqa: E501
 def py_ion_eval_typical_charge(cid: int, abar: float, free_e: float, t: float, log10_t: float, rho: float, log10_rho: float) -> float: ...  # noqa: E501
 
-# Wave 2c: Bolometric & Synthetic Stellar Photometry (`colors`)
+# Bolometric & Synthetic Stellar Photometry (`colors`)
 def py_colors_column_names() -> list[str]: ...
 def py_colors_filter_names() -> list[str]: ...
 def py_colors_filter_curve(idx: int) -> tuple[_ArrF64, _ArrF64, float, float, float]: ...  # noqa: E501
@@ -192,7 +194,7 @@ def py_colors_compute_vega_zero_point(vega_wave: _ArrF64, vega_flux: _ArrF64, fi
 def py_colors_compute_ab_zero_point(filt_wave: _ArrF64, filt_trans: _ArrF64) -> float: ...  # noqa: E501
 def py_colors_compute_st_zero_point(filt_wave: _ArrF64, filt_trans: _ArrF64) -> float: ...  # noqa: E501
 
-# Wave 3a.1: EOS Core, Blending & Fermi-Dirac Integrals (`eos`)
+# EOS Core, Blending & Fermi-Dirac Integrals (`eos`)
 def eos_basic_result_names() -> list[str]: ...
 def eos_is_contained(coords: _ArrF64, x: float, y: float) -> bool: ...
 def eos_min_distance_to_polygon(

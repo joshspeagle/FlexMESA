@@ -8,9 +8,10 @@
 #![forbid(unsafe_code)]
 
 use spyres_bench::{
-    run_all_wave1_benchmarks, run_all_wave2_benchmarks,
-    run_all_wave3a_benchmarks, run_all_wave3b_benchmarks,
-    run_all_wave4_benchmarks, run_all_wave5_benchmarks, BenchRecord,
+    run_all_chem_colors_benchmarks, run_all_eos_benchmarks,
+    run_all_kap_net_atm_benchmarks, run_all_micro_solver_benchmarks,
+    run_all_pulse_binary_astero_benchmarks, run_all_star_benchmarks,
+    BenchRecord,
 };
 
 fn print_bench_table(wave_label: &str, records: &[BenchRecord]) {
@@ -45,37 +46,46 @@ fn print_bench_table(wave_label: &str, records: &[BenchRecord]) {
 fn main() {
     let quick = std::env::args().any(|arg| arg == "--quick");
     if quick {
-        print_bench_table("Wave 1", &run_all_wave1_benchmarks(&[8], 1, 2));
-        print_bench_table("Wave 2", &run_all_wave2_benchmarks(&[8], 1, 2));
-        print_bench_table("Wave 3a", &run_all_wave3a_benchmarks(&[8], 1, 2));
-        print_bench_table("Wave 3b", &run_all_wave3b_benchmarks(&[8], 1, 2));
-        print_bench_table("Wave 4", &run_all_wave4_benchmarks(&[8], 1, 2));
-        print_bench_table("Wave 5", &run_all_wave5_benchmarks(&[8], 1, 2));
+        print_bench_table(
+            "Micro & Solver",
+            &run_all_micro_solver_benchmarks(&[8], 1, 2),
+        );
+        print_bench_table(
+            "Chem, Ionization & Colors",
+            &run_all_chem_colors_benchmarks(&[8], 1, 2),
+        );
+        print_bench_table("EOS", &run_all_eos_benchmarks(&[8], 1, 2));
+        print_bench_table(
+            "Kap, Rates, Net & Atm",
+            &run_all_kap_net_atm_benchmarks(&[8], 1, 2),
+        );
+        print_bench_table("1D Star", &run_all_star_benchmarks(&[8], 1, 2));
+        print_bench_table(
+            "Pulse, Binary & Astero",
+            &run_all_pulse_binary_astero_benchmarks(&[8], 1, 2),
+        );
         return;
     }
 
     print_bench_table(
-        "Wave 1",
-        &run_all_wave1_benchmarks(&[128, 1024, 4096], 3, 9),
+        "Micro & Solver",
+        &run_all_micro_solver_benchmarks(&[128, 1024, 4096], 3, 9),
     );
     print_bench_table(
-        "Wave 2",
-        &run_all_wave2_benchmarks(&[128, 1024, 4096], 3, 9),
+        "Chem, Ionization & Colors",
+        &run_all_chem_colors_benchmarks(&[128, 1024, 4096], 3, 9),
+    );
+    print_bench_table("EOS", &run_all_eos_benchmarks(&[128, 1024, 4096], 3, 9));
+    print_bench_table(
+        "Kap, Rates, Net & Atm",
+        &run_all_kap_net_atm_benchmarks(&[128, 1024, 4096], 3, 9),
     );
     print_bench_table(
-        "Wave 3a",
-        &run_all_wave3a_benchmarks(&[128, 1024, 4096], 3, 9),
+        "1D Star",
+        &run_all_star_benchmarks(&[128, 512, 1024], 2, 7),
     );
     print_bench_table(
-        "Wave 3b",
-        &run_all_wave3b_benchmarks(&[128, 1024, 4096], 3, 9),
-    );
-    print_bench_table(
-        "Wave 4",
-        &run_all_wave4_benchmarks(&[128, 512, 1024], 2, 7),
-    );
-    print_bench_table(
-        "Wave 5",
-        &run_all_wave5_benchmarks(&[128, 512, 1024], 3, 11),
+        "Pulse, Binary & Astero",
+        &run_all_pulse_binary_astero_benchmarks(&[128, 512, 1024], 3, 11),
     );
 }

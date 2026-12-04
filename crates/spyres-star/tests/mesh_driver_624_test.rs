@@ -14,7 +14,7 @@
 
 use spyres_chem::NUM_CATEGORIES;
 use spyres_const::{FOUR_THIRDS_PI, LN10, STANDARD_CGRAV};
-use spyres_star::adjust_mesh_support::set_delta_gval_max_with_controls;
+use spyres_star::mesh::support::set_delta_gval_max_with_controls;
 use spyres_star::{
     do_adjust_mesh, do_prune_mesh_surface, load_zams_model, remap_onto_dq,
     remesh_split_merge, set_hydro_vars, try_plan_standard_mesh,

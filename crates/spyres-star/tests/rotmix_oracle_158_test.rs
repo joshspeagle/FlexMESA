@@ -18,8 +18,8 @@
 use std::path::PathBuf;
 
 use spyres_const::MixingType;
-use spyres_star::inlist::{InlistBundle, InlistLoadOptions};
-use spyres_star::model::StarModel;
+use spyres_star::inlist::parser::{InlistBundle, InlistLoadOptions};
+use spyres_star::state::model::StarModel;
 
 fn star_suite_dir() -> PathBuf {
     let base = std::env::var("MESA_DIR").map_or_else(

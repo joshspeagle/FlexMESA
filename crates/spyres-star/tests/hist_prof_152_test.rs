@@ -12,11 +12,11 @@
 )]
 
 use spyres_const::{MixingType, L_SUN, M_SUN, R_SUN};
-use spyres_star::hydro_rotation::use_xh_to_update_i_rot_and_j_rot;
-use spyres_star::mesa_history::{
+use spyres_star::hydro::rotation::use_xh_to_update_i_rot_and_j_rot;
+use spyres_star::io::mesa_history::{
     format_star_history_data_line_with_extra, format_star_history_file_header,
 };
-use spyres_star::report_utils::{equatorial_and_polar_r_cm, eval_ledd_erg_s};
+use spyres_star::io::report_utils::{equatorial_and_polar_r_cm, eval_ledd_erg_s};
 use spyres_star::{
     change_model_network, compute_core_masses, eval_photosphere_info,
     eval_surf_avg_rotation_info, eval_upstream_omega_crit,
@@ -424,7 +424,7 @@ fn test_profile_ledd_frad_j_inside_and_am_nu_columns_follow_profile_getval() {
         .expect("parse profile text");
     // `p_log_Ledd` (`profile_getval.f90:487-488`).
     let want_ledd = spyres_math::log10(
-        spyres_star::report_utils::get_ledd(&model, k) / L_SUN,
+        spyres_star::io::report_utils::get_ledd(&model, k) / L_SUN,
     );
     let got_ledd = tbl.column("log_Ledd").expect("log_Ledd")[k];
     assert!(rel_err(got_ledd, want_ledd) <= 1.0e-13, "{got_ledd} {want_ledd}");

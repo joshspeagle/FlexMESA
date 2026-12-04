@@ -44,7 +44,7 @@ use spyres_star::{
     format_mesa_dbl, format_mesa_int, load_zams_model,
     parse_star_history_columns, parse_star_profile_columns, read_mesa_log_file,
     read_mesa_log_str, read_photo_bytes, read_profiles_index_file,
-    read_profiles_index_str, remove_surface_cut::remove_surface_at_cell_k,
+    read_profiles_index_str, mesh::remove_surface_cut::remove_surface_at_cell_k,
     run_test_suite_case_with_extras, safe_log10, set_hydro_vars,
     star_evolve_step, write_photo_bytes, ExtrasDirective,
     IncrementalHistoryWriter, InlistLoadOptions, MesaCellValue,

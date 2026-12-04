@@ -13,17 +13,17 @@ use spyres_astero::{
     parse_astero_search_controls, run_single_astero_track_with_case_hooks,
     AsteroCaseHooks, AsteroSearchControls,
 };
-use spyres_star::controls::{
+use spyres_star::controls::controls::{
     AtmOption, AtmTTauOpacity, AtmTTauRelation, StarControls, StarError,
     StarJobControls,
 };
-use spyres_star::inlist::InlistBundle;
-use spyres_star::inlist_runner::StarLogsOptions;
-use spyres_star::model::StarModel;
-use spyres_star::report_utils::{
+use spyres_star::inlist::parser::InlistBundle;
+use spyres_star::inlist::runner::StarLogsOptions;
+use spyres_star::state::model::StarModel;
+use spyres_star::io::report_utils::{
     eval_astero_report_scalars, eval_photosphere_info,
 };
-use spyres_star::star_lib::star_write_model;
+use spyres_star::state::star_lib::star_write_model;
 use spyres_star::{load_zams_model, set_hydro_vars, star_get_history_output};
 
 static TEST_DIR_SEQ: AtomicUsize = AtomicUsize::new(1);

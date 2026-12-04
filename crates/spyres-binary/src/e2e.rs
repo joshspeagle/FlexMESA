@@ -310,7 +310,7 @@ fn before_step_loop_for_stars(
             )));
         }
         if s.job.auto_extend_net {
-            changed |= spyres_star::extend_net::extend_net(s, case_dir)?;
+            changed |= spyres_star::micro::extend_net::extend_net(s, case_dir)?;
         }
         if s.job.remove_fallback_at_each_step {
             return Err(StarError::InvalidInput(String::from(
@@ -381,7 +381,7 @@ pub fn run_binary_test_suite_case_with_extras(
         // `s% id` is 2 during its `relax_Z` / `relax_Y` startup phases
         // (`binary/private/run_binary_support.f90:222-250`); step dumps of
         // those phases carry that id.
-        let accretor = spyres_star::stepdump::with_star_id(2, || {
+        let accretor = spyres_star::io::stepdump::with_star_id(2, || {
             init_binary_star_component(
                 case_dir,
                 &bctrl.inlist_names[1],
@@ -593,7 +593,7 @@ mod tests {
             StarJobControls::default(),
         )
         .expect("1 Msun ZAMS");
-        spyres_star::report_utils::set_phot_info(&mut s1);
+        spyres_star::io::report_utils::set_phot_info(&mut s1);
         s1.star_age = 10.0;
         s1.model_number = 3;
         s1.job
@@ -632,7 +632,7 @@ mod tests {
             },
         )
         .expect("1 Msun ZAMS");
-        spyres_star::report_utils::set_phot_info(&mut s1);
+        spyres_star::io::report_utils::set_phot_info(&mut s1);
         let mut bin =
             BinarySystem::new_point_mass(s1, 1.4, 2.0, 0.0, false, 0.0);
         let err = before_step_loop_for_stars(&mut bin, Path::new("."))

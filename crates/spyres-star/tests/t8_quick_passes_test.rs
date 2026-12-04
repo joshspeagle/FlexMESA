@@ -16,16 +16,16 @@
 use std::fs;
 use std::path::PathBuf;
 
-use spyres_star::controls::{AtmOption, AtmTTauOpacity};
-use spyres_star::inlist::InlistBundle;
-use spyres_star::inlist_inventory::STAR_JOB_SUPPORTED;
-use spyres_star::inlist_runner::{
+use spyres_star::controls::controls::{AtmOption, AtmTTauOpacity};
+use spyres_star::inlist::parser::InlistBundle;
+use spyres_star::inlist::inventory::STAR_JOB_SUPPORTED;
+use spyres_star::inlist::runner::{
     run_inlist_stage, run_inlist_stage_with_logs,
     run_test_suite_case_with_extras, DefaultStarExtras, ExtrasDirective,
     StarExtras, StarLogsOptions,
 };
-use spyres_star::mesa_log_reader::read_mesa_log_file;
-use spyres_star::model_io::write_mod_string;
+use spyres_star::io::log_reader::read_mesa_log_file;
+use spyres_star::io::model_io::write_mod_string;
 use spyres_star::{
     eval_surf_bc, init_or_update_model_from_bundle, load_zams_model,
     set_hydro_vars, InlistLoadOptions, StarControls, StarError,

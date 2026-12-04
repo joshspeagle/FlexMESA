@@ -10,8 +10,8 @@ use std::path::PathBuf;
 use spyres_eos::SkyeSolidMixingRule;
 use spyres_kap::{KapCoOption, KapLowTOption, KapOption};
 use spyres_schema::{is_include_key, upstream_section_keys};
-use spyres_star::inlist::InlistBundle;
-use spyres_star::inlist_inventory::supported_star_control_inventory;
+use spyres_star::inlist::parser::InlistBundle;
+use spyres_star::inlist::inventory::supported_star_control_inventory;
 use spyres_star::StarError;
 
 struct TempCaseGuard {
@@ -352,7 +352,7 @@ fn test_kap_namelist_rejects_unbundled_tables_hooks_and_invalid_type2_bounds() {
     let err = InlistBundle::from_file_in_case_dir_with_options(
         &tmp.root,
         "inlist_aesopus_allow_unsupported",
-        spyres_star::inlist::InlistLoadOptions {
+        spyres_star::inlist::parser::InlistLoadOptions {
             allow_unsupported_controls: true,
         },
     )
@@ -422,7 +422,7 @@ fn test_star_job_filename_of_special_rate_and_custom_aesopus_inlist() {
         let rcrb_bundle = InlistBundle::from_file_in_case_dir_with_options(
             &rcrb_dir,
             "inlist_R_CrB_star_header",
-            spyres_star::inlist::InlistLoadOptions {
+            spyres_star::inlist::parser::InlistLoadOptions {
                 allow_unsupported_controls: true,
             },
         )
@@ -448,7 +448,7 @@ fn test_star_job_filename_of_special_rate_and_custom_aesopus_inlist() {
 #[test]
 fn test_filename_of_special_rate_wires_resolve_model_net_and_invalidates_micro_cache(
 ) {
-    let mut model = spyres_star::zams::load_zams_model(
+    let mut model = spyres_star::init::zams::load_zams_model(
         spyres_star::StarControls::default(),
         spyres_star::StarJobControls::default(),
     )
@@ -470,9 +470,9 @@ fn test_filename_of_special_rate_wires_resolve_model_net_and_invalidates_micro_c
         model.xa[k * sp + ic12] = 0.5;
     }
 
-    let net_base = spyres_star::micro::resolve_model_net(&model)
+    let net_base = spyres_star::micro::micro::resolve_model_net(&model)
         .expect("resolve base net");
-    spyres_star::hydro_vars::set_hydro_vars(&mut model, false, false)
+    spyres_star::hydro::vars::set_hydro_vars(&mut model, false, false)
         .expect("set_hydro_vars base");
     let eps_base = model.eps_nuc[nz - 1];
 
@@ -487,12 +487,12 @@ fn test_filename_of_special_rate_wires_resolve_model_net_and_invalidates_micro_c
         String::from("r_he4_he4_he4_to_c12_cf88.txt"),
     ];
 
-    let net_override = spyres_star::micro::resolve_model_net(&model)
+    let net_override = spyres_star::micro::micro::resolve_model_net(&model)
         .expect("resolve overridden net");
     assert_ne!(net_base.identity_id, net_override.identity_id);
 
     // Must invalidate MicrophysicsCache and recompute eps_nuc with overridden tables
-    spyres_star::hydro_vars::set_hydro_vars(&mut model, false, false)
+    spyres_star::hydro::vars::set_hydro_vars(&mut model, false, false)
         .expect("set_hydro_vars override");
     let eps_override = model.eps_nuc[nz - 1];
     assert!(

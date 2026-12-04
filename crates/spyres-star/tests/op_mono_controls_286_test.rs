@@ -8,9 +8,9 @@
 use std::fs;
 use std::path::PathBuf;
 
-use spyres_star::controls_op_mono::{OpMonoControls, OpMonoMethod};
-use spyres_star::inlist::InlistBundle;
-use spyres_star::inlist_inventory::supported_star_control_inventory;
+use spyres_star::controls::op_mono::{OpMonoControls, OpMonoMethod};
+use spyres_star::inlist::parser::InlistBundle;
+use spyres_star::inlist::inventory::supported_star_control_inventory;
 use spyres_star::StarError;
 
 struct TempCaseGuard {

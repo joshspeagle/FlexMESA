@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Integration tests for [`spyres_star::pulse_fgong`] atmospheric attachment
+//! Integration tests for [`spyres_star::pulse::fgong`] atmospheric attachment
 //! (`add_atmosphere = true` via `build_atm` and `store_point_data_atm`), loud
 //! unsupported/invalid error checks, `#746` `eos_proc` `log10(pgas) * LN10`
 //! consistency, and optional `SPYRES_ADIPLS_CAPTURES` parity on
@@ -16,11 +16,11 @@ use spyres_atm::radiation_pressure;
 use spyres_const::{LN10, RSUN, STANDARD_CGRAV};
 use spyres_eos::{eos_dt_get, HelmTable, I_LN_PGAS};
 use spyres_math::log10;
-use spyres_star::job_controls::{AtmOption, AtmTTauOpacity, AtmTTauRelation};
-use spyres_star::model_io::read_mod_str_with_dir;
-use spyres_star::pulse_fgong::{get_fgong_data, PulseDataInput};
-use spyres_star::pulse_gyre_data::GyreDataError;
-use spyres_star::pulse_write::{FGONG_ICONST, FGONG_IVAR};
+use spyres_star::controls::job_controls::{AtmOption, AtmTTauOpacity, AtmTTauRelation};
+use spyres_star::io::model_io::read_mod_str_with_dir;
+use spyres_star::pulse::fgong::{get_fgong_data, PulseDataInput};
+use spyres_star::pulse::gyre_data::GyreDataError;
+use spyres_star::pulse::write::{FGONG_ICONST, FGONG_IVAR};
 use spyres_star::{
     eval_photosphere_info, load_zams_model, set_hydro_vars, InlistBundle,
     InlistLoadOptions, StarControls, StarJobControls, StarModel,
@@ -38,7 +38,7 @@ fn build_hydrated_solar_zams() -> StarModel {
     let mut model =
         load_zams_model(controls, StarJobControls::default()).expect("zams");
     set_hydro_vars(&mut model, false, true).expect("set_hydro_vars");
-    spyres_star::report_utils::set_phot_info(&mut model);
+    spyres_star::io::report_utils::set_phot_info(&mut model);
     model
 }
 

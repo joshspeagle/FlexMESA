@@ -21,16 +21,16 @@ use spyres_chem::{
 };
 use spyres_const::{FOUR_THIRDS_PI, M_SUN, SECYER};
 use spyres_math::Quad;
-use spyres_star::accretion_xa::build_accreted_xa;
-use spyres_star::hydro_rotation::{
+use spyres_star::mesh::accretion_xa::build_accreted_xa;
+use spyres_star::hydro::rotation::{
     set_rotation_info, use_xh_to_update_i_rot_and_j_rot,
 };
-use spyres_star::mass_utils::{
+use spyres_star::mesh::mass_utils::{
     accurate_mass_difference, compute_pass_fraction, find_i_ranges,
     find_j_ranges, integrate_conserved, make_compressed_intersect, one_based,
     prepare_pass_fraction, reconstruct_m, reconstruct_xm, zero_slot,
 };
-use spyres_star::report_utils::{
+use spyres_star::io::report_utils::{
     equatorial_and_polar_r_cm, eval_upstream_omega_crit, get_lrad_div_ledd,
 };
 use spyres_star::{

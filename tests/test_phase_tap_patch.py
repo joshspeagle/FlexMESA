@@ -186,7 +186,7 @@ def test_split_merge_and_relax_edits_preserve_upstream_state() -> None:
 
     # Verify Rust `relax_mass_comp.rs` keeps matching ENTER placement.
     rust_relax = (
-        REPO / "crates" / "spyres-star" / "src" / "relax_mass_comp.rs"
+        REPO / "crates" / "spyres-star" / "src" / "init" / "relax_mass_comp.rs"
     ).read_text(encoding="utf-8")
     for fn_name, kind, noop_ret in (
         ("fn do_relax_mass_scale", "mass_scale", "return Ok(());"),
@@ -198,7 +198,7 @@ def test_split_merge_and_relax_edits_preserve_upstream_state() -> None:
         body = rust_relax[start : start + 800]
         noop_pos = body.index(noop_ret)
         enter_pos = body.index(
-            f'crate::phase_tap::RelaxScope::enter("{kind}", model)'
+            f'crate::io::phase_tap::RelaxScope::enter("{kind}", model)'
         )
         assert noop_pos < enter_pos, (
             f"Rust {fn_name} enters '{kind}' before early return"
@@ -207,7 +207,7 @@ def test_split_merge_and_relax_edits_preserve_upstream_state() -> None:
     z_body = rust_relax[z_start : z_start + 900]
     assert (
         z_body.index("return Ok(());")
-        < z_body.index('crate::phase_tap::RelaxScope::enter("z", model)')
+        < z_body.index('crate::io::phase_tap::RelaxScope::enter("z", model)')
         < z_body.index("set_z(model, new_z")
     )
 

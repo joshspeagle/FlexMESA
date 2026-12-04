@@ -16,7 +16,7 @@ use spyres_net::{
     NetWorkOutputs, NetWorkState, NUM_RVS,
 };
 use spyres_rates::ScreeningMode;
-use spyres_star::micro::{do_eos, do_net, resolve_model_net, set_basic_vars};
+use spyres_star::micro::micro::{do_eos, do_net, resolve_model_net, set_basic_vars};
 use spyres_star::{StarControls, StarJobControls, StarModel};
 
 fn build_single_zone_model(

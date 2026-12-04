@@ -16,7 +16,7 @@ use std::sync::Arc;
 
 use spyres_chem::NuclideCatalog;
 use spyres_const::{MixingType, LN10, M_SUN, SECYER};
-use spyres_star::star_utils::set_rho_to_dm_div_dv_for_new_step;
+use spyres_star::state::star_utils::set_rho_to_dm_div_dv_for_new_step;
 use spyres_star::{
     do_adjust_mesh, do_prune_mesh_surface, eval_effective_mesh_delta_coeff,
     get_gval_info, init_or_update_model_from_bundle, load_zams_model,
@@ -1053,7 +1053,7 @@ fn test_cell_specific_pe_and_ke_double_double_matches_quad_oracle() {
     let mut max_rel_pe_diff = 0.0_f64;
     let mut pe_diff_zones = 0_usize;
     for k in 0..m.nz {
-        let pe_dd = spyres_star::mesh_remap::cell_specific_pe(&m, k);
+        let pe_dd = spyres_star::mesh::remap::cell_specific_pe(&m, k);
         let (rp1, mp1, gp1) = if k + 1 == m.nz {
             (m.r_center, m.m_center, m.cgrav[m.nz - 1])
         } else {
@@ -1090,7 +1090,7 @@ fn test_cell_specific_pe_and_ke_double_double_matches_quad_oracle() {
     m.m_grav[1] = msun * (0.97 + 7.0e-12);
     m.r[1] = rsun * (0.98 + 5.0e-12);
 
-    let pe_dd = spyres_star::mesh_remap::cell_specific_pe(&m, 0);
+    let pe_dd = spyres_star::mesh::remap::cell_specific_pe(&m, 0);
     let pe_qp_oracle = -1.923_649_218_405_293_3e15_f64;
     let pe_f64_naive = 0.5
         * mb
@@ -1110,7 +1110,7 @@ fn test_cell_specific_pe_and_ke_double_double_matches_quad_oracle() {
     m.controls.v_flag = true;
     m.v[0] = 1.234_567_890_123_456e7 * (1.0 + 2.0e-11);
     m.v[1] = 9.876_543_210_987_654e6 * (1.0 + 6.0e-11);
-    let ke_dd = spyres_star::mesh_remap::cell_specific_ke(&m, 0);
+    let ke_dd = spyres_star::mesh::remap::cell_specific_ke(&m, 0);
     let ke_qp_oracle = 6.333_904_689_735_326_6e13_f64;
     let ke_f64_naive = 0.5 * mb * (0.5 * (m.v[0] * m.v[0] + m.v[1] * m.v[1]));
     assert_ne!(

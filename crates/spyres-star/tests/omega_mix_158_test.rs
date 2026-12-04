@@ -10,11 +10,11 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 
 use spyres_const::{M_SUN, R_SUN, SECYER, STANDARD_CGRAV, TWO_THIRDS};
-use spyres_star::hydro_rotation::{
+use spyres_star::hydro::rotation::{
     eval_fp_ft_single, eval_fp_ft_single_dual, eval_i_rot_dual, roche_a,
     roche_c, set1_i_rot, w_div_w_roche_omega, LOG_TERM_POWER,
 };
-use spyres_star::report_utils::equatorial_and_polar_r_cm;
+use spyres_star::io::report_utils::equatorial_and_polar_r_cm;
 use spyres_star::{
     do_adjust_mesh, do_solve_omega_mix, do_solve_omega_mix_with_extras,
     eval_i_rot, eval_photosphere_info, get_rotation_sigmas,

@@ -8,15 +8,15 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use spyres_star::inlist::{InlistBundle, InlistLoadOptions};
-use spyres_star::inlist_inventory::copy_cleaned_star_case;
-use spyres_star::inlist_runner::{
+use spyres_star::inlist::parser::{InlistBundle, InlistLoadOptions};
+use spyres_star::inlist::inventory::copy_cleaned_star_case;
+use spyres_star::inlist::runner::{
     photo_restart_filename, rel_run_e_err_exceeds_warn_limit, run_inlist_stage,
     run_test_suite_case_with_extras, termination_code_string_okay,
     DefaultStarExtras, ExtrasDirective, StarExtras, StarLogsOptions,
 };
-use spyres_star::model_io::{load_photo_bytes, write_photo_bytes};
-use spyres_star::rn_parser::{parse_rn_stages, RnStage};
+use spyres_star::io::model_io::{load_photo_bytes, write_photo_bytes};
+use spyres_star::init::rn_parser::{parse_rn_stages, RnStage};
 use spyres_star::{init_or_update_model_from_bundle, StarError, StarModel};
 
 struct TempCaseGuard {
@@ -785,7 +785,7 @@ fn test_zero_ignored_controls_on_affected_mesa_sample_cases() {
 
 #[test]
 fn test_warn_when_large_rel_run_e_err_parsing_roundtrip_and_trigger() {
-    use spyres_star::controls::StarControls;
+    use spyres_star::controls::controls::StarControls;
 
     let tmp = TempCaseGuard::new("warn_rel_e");
     assert!(

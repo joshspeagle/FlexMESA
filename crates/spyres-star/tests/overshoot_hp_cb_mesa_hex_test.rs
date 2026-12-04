@@ -14,7 +14,7 @@
 #![forbid(unsafe_code)]
 #![allow(clippy::unreadable_literal)]
 
-use spyres_star::overshoot::{eval_conv_bdy_hp, eval_conv_bdy_r};
+use spyres_star::mix::overshoot::{eval_conv_bdy_hp, eval_conv_bdy_r};
 use spyres_star::{StarControls, StarJobControls, StarModel};
 
 /// MESA `26.4.1` oracle rows for the recorded stencils.

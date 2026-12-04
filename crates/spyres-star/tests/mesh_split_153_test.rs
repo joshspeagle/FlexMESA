@@ -17,12 +17,12 @@ use std::sync::Arc;
 
 use spyres_chem::{NuclideCatalog, NUM_CATEGORIES};
 use spyres_const::{MixingType, LN10, M_SUN, R_SUN, SECYER};
-use spyres_star::adjust_mesh_support::{
+use spyres_star::mesh::support::{
     blend_coef, check_validity, decreasing_outward,
     get_gval_info_with_controls, increasing_inward, increasing_outward,
     set_delta_gval_max_with_controls, single_peak, smooth_gvals,
 };
-use spyres_star::mesh_functions::{
+use spyres_star::mesh::functions::{
     num_mesh_functions_with_controls, set_mesh_function_data_with_controls,
     MAX_ALLOWED_GVALS,
 };

@@ -33,29 +33,29 @@ use spyres_math::{
     NumericsMode,
 };
 use spyres_schema::ControlValidationReport;
-use spyres_star::controls::{StarControls, StarError, StarJobControls};
-use spyres_star::inlist::InlistBundle;
-use spyres_star::inlist_runner::{DefaultStarExtras, StarExtras};
-use spyres_star::model::StarModel;
-use spyres_star::rsp_build::do_rsp_build_model;
-use spyres_star::rsp_config::RspConfig;
-use spyres_star::rsp_def::{RspDerivedConsts, F_EDD_ISOTROPIC};
-use spyres_star::rsp_driver::{
+use spyres_star::controls::controls::{StarControls, StarError, StarJobControls};
+use spyres_star::inlist::parser::InlistBundle;
+use spyres_star::inlist::runner::{DefaultStarExtras, StarExtras};
+use spyres_star::state::model::StarModel;
+use spyres_star::rsp::build::do_rsp_build_model;
+use spyres_star::rsp::config::RspConfig;
+use spyres_star::rsp::def::{RspDerivedConsts, F_EDD_ISOTROPIC};
+use spyres_star::rsp::driver::{
     rsp_one_step_with_extras, rsp_setup_model, rsp_total_energy_integrals,
 };
-use spyres_star::rsp_eos_kap::RspChemCache;
-use spyres_star::rsp_eqns::{
+use spyres_star::rsp::eos_kap::RspChemCache;
+use spyres_star::rsp::eqns::{
     eval_eqns, solve_for_corrections, RspHydBand, HD_DIAG, LD_HD,
 };
-use spyres_star::rsp_grid::RspEnvGrid;
-use spyres_star::rsp_hyd_turb::{calc_chi, calc_eq, calc_source_sink};
-use spyres_star::rsp_hyd_vars::{do1_specific_volume, zero_boundaries};
-use spyres_star::rsp_hyd_work::RspHydWork;
-use spyres_star::rsp_turb_partials::RspTurbPartials;
-use spyres_star::rsp_zone_micro::{
+use spyres_star::rsp::grid::RspEnvGrid;
+use spyres_star::rsp::hyd_turb::{calc_chi, calc_eq, calc_source_sink};
+use spyres_star::rsp::hyd_vars::{do1_specific_volume, zero_boundaries};
+use spyres_star::rsp::hyd_work::RspHydWork;
+use spyres_star::rsp::turb_partials::RspTurbPartials;
+use spyres_star::rsp::zone_micro::{
     eval_hp_face_partials, HpFacePartials, LcFilterMode, RspZoneMicro,
 };
-use spyres_star::star_job_init::init_or_update_model_from_bundle;
+use spyres_star::init::job_init::init_or_update_model_from_bundle;
 
 fn build_synthetic_rsp_model(nz: usize, hydro_only: bool) -> StarModel {
     let cat = NuclideCatalog::builtin_ref();

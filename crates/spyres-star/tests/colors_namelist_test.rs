@@ -13,14 +13,14 @@ use spyres_colors::{
 };
 use spyres_const::{L_SUN, R_SUN, STANDARD_CGRAV};
 use spyres_schema::is_known_upstream_only_section;
-use spyres_star::controls::ColorsControls;
-use spyres_star::inlist::{InlistBundle, InlistLoadOptions};
-use spyres_star::inlist_inventory::supported_star_control_inventory;
-use spyres_star::mesa_history::{
+use spyres_star::controls::controls::ColorsControls;
+use spyres_star::inlist::parser::{InlistBundle, InlistLoadOptions};
+use spyres_star::inlist::inventory::supported_star_control_inventory;
+use spyres_star::io::mesa_history::{
     parse_star_history_columns, resolve_star_history_columns,
     HistoryColumnSpec, IncrementalHistoryWriter,
 };
-use spyres_star::report_utils::StepReportContext;
+use spyres_star::io::report_utils::StepReportContext;
 use spyres_star::{StarControls, StarError, StarJobControls, StarModel};
 use spyres_utils::require_mesa_test_input_path;
 

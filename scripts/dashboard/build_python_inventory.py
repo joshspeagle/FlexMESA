@@ -339,68 +339,68 @@ EXPLICIT_PY_TO_RUST: dict[tuple[str, str], tuple[str, str]] = {
         "split_assignment",
     ),
     ("src/spyres/star/jax_evolve.py", "eval_h211_timestep_jax"): (
-        "crates/spyres-star/src/timestep.rs",
+        "crates/spyres-star/src/evolve/timestep.rs",
         "eval_h211_factor",
     ),
     (
         "src/spyres/star/jax_hydro_pulse.py",
         "eval_dziembowski_variables_jax",
     ): (
-        "crates/spyres-star/src/pulse_utils.rs",
+        "crates/spyres-star/src/pulse/utils.rs",
         "make_pulse_point_on_segment",
     ),
     (
         "src/spyres/star/jax_hydro_pulse.py",
         "eval_sobolev_feii_5169_tau_jax",
     ): (
-        "crates/spyres-star/src/stella.rs",
+        "crates/spyres-star/src/pulse/stella.rs",
         "eval_sobolev_feii_5169_snapshot",
     ),
     ("src/spyres/star/jax_kernels.py", "compute_staggered_grid_jax"): (
-        "crates/spyres-star/src/mesh.rs",
+        "crates/spyres-star/src/mesh/mesh.rs",
         "StarModel::sync_mesh_and_pack",
     ),
     ("src/spyres/star/jax_kernels.py", "face_weights_jax"): (
-        "crates/spyres-star/src/mesh.rs",
+        "crates/spyres-star/src/mesh/mesh.rs",
         "StarModel::get_face_weights",
     ),
     ("src/spyres/star/jax_kernels.py", "interp_cell_to_face_jax"): (
-        "crates/spyres-star/src/mesh.rs",
+        "crates/spyres-star/src/mesh/mesh.rs",
         "StarModel::get_face_value",
     ),
     ("src/spyres/star/jax_kernels.py", "eval_optical_depth_jax"): (
-        "crates/spyres-star/src/micro.rs",
+        "crates/spyres-star/src/micro/micro.rs",
         "get_tau",
     ),
     ("src/spyres/star/jax_kernels.py", "eval_face_mlt_and_brunt_jax"): (
-        "crates/spyres-star/src/hydro_vars.rs",
+        "crates/spyres-star/src/hydro/vars.rs",
         "set_mlt_vars",
     ),
     ("src/spyres/star/jax_kernels.py", "eval_hydro_residuals_jax"): (
-        "crates/spyres-star/src/hydro_eqns.rs",
+        "crates/spyres-star/src/hydro/eqns.rs",
         "eval_henyey_equations",
     ),
     ("src/spyres/star/jax_kernels.py", "solve_henyey_linear_jax"): (
-        "crates/spyres-star/src/solver.rs",
+        "crates/spyres-star/src/solver/henyey.rs",
         "solve_henyey_step",
     ),
     (
         "src/spyres/star/jax_rsp.py",
         "eval_rsp2_turbulent_eqn_residual_jax",
     ): (
-        "crates/spyres-star/src/rsp_eqns_cell.rs",
+        "crates/spyres-star/src/rsp/eqns_cell.rs",
         "turbulent_energy_eqn",
     ),
     ("src/spyres/star/jax_rsp.py", "eval_rsp_hyd_fluxes_jax"): (
-        "crates/spyres-star/src/rsp_hyd_flux.rs",
+        "crates/spyres-star/src/rsp/hyd_flux.rs",
         "calc_lt",
     ),
     ("src/spyres/star/jax_winds_mix.py", "eval_convection_sigmas_jax"): (
-        "crates/spyres-star/src/mix_info.rs",
+        "crates/spyres-star/src/mix/mix_info.rs",
         "compute_convection_sigmas",
     ),
     ("src/spyres/star/jax_winds_mix.py", "eval_winds_jax"): (
-        "crates/spyres-star/src/winds_driver.rs",
+        "crates/spyres-star/src/winds/driver.rs",
         "do_set_mdot",
     ),
     ("src/spyres/turb/types.py", "val_of"): (
@@ -1055,6 +1055,7 @@ def collect_rust_items(repo_root: pathlib.Path) -> list[RustItem]:
             rel = rs_path.relative_to(repo_root).as_posix()
             if (
                 "/bin/" in rel
+                or "/unit_tests/" in rel
                 or rs_path.name.startswith("tests")
                 or "test" in rs_path.stem.split("_")
             ):

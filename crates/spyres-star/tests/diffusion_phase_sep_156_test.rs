@@ -19,29 +19,29 @@ use spyres_const::{MixingType, AMU, L_SUN, ME, M_SUN, PI4, STANDARD_CGRAV};
 use spyres_eos::{SkyeSolidMixingRule, I_PHASE};
 use spyres_kap::KapConfig;
 use spyres_math::{with_numerics_mode, NumericsMode};
-use spyres_star::diffusion::{
+use spyres_star::diffusion::diffusion::{
     do_solve_diffusion, eval_caplan_ocp_dstar, SolveDiffusionInput,
     SolveDiffusionOutput,
 };
-use spyres_star::diffusion_procs::setup_struct_info;
-use spyres_star::diffusion_support::{
+use spyres_star::diffusion::procs::setup_struct_info;
+use spyres_star::diffusion::support::{
     get_matrix_coeffs, MatrixCoeffsInput, MatrixCoeffsOutput,
 };
-use spyres_star::element_diffusion::{
+use spyres_star::diffusion::element::{
     do_element_diffusion_step, finish_element_diffusion,
 };
-use spyres_star::hydro_energy::setup_sources_and_others;
-use spyres_star::hydro_vars::{set_hydro_vars, set_mlt_vars};
-use spyres_star::inlist::InlistBundle;
-use spyres_star::model_io::{
+use spyres_star::hydro::energy::setup_sources_and_others;
+use spyres_star::hydro::vars::{set_hydro_vars, set_mlt_vars};
+use spyres_star::inlist::parser::InlistBundle;
+use spyres_star::io::model_io::{
     load_photo_bytes, read_mod_str, write_mod_string, write_photo_bytes,
     PHOTO_FORMAT_VERSION,
 };
-use spyres_star::paquette_coeffs::paquette_coefficients;
-use spyres_star::phase_separation::{
+use spyres_star::diffusion::paquette_coeffs::paquette_coefficients;
+use spyres_star::diffusion::phase_separation::{
     blouin_delta_xne, blouin_delta_xo, do_phase_separation_step,
 };
-use spyres_star::primary_state::PrimaryStateBuffer;
+use spyres_star::state::primary_state::PrimaryStateBuffer;
 use spyres_star::{
     load_zams_model, StarControls, StarError, StarJobControls, StarModel,
 };
@@ -821,7 +821,7 @@ fn test_do_solve_diffusion_be_and_isolve_match_mesa_26_4_1_oracles() {
             nsmooth_typical_charge: 0,
             min_t_for_radaccel: 1.0e99,
             max_t_for_radaccel: -1.0,
-            op_mono: &spyres_star::controls_op_mono::OpMonoControls::default(),
+            op_mono: &spyres_star::controls::op_mono::OpMonoControls::default(),
             v_advection_max: 1.0e99,
             diffusion_vlimit: 0.0,
             diffusion_vlimit_dm_full_on: -1.0,
@@ -1846,7 +1846,7 @@ fn test_diffusion_dump_call_number_and_deferred_286_287_288_guards() {
         let res = setup_struct_info(
             nzlo, nzhi, nc, m, &zeros, &zeros, &zeros, &ones, &ones, &ones,
             &temps, &lnts, &rhos, &lnds, &ones, &ones, &class_z, calc_ion, 1,
-            -1.0, &spyres_star::controls_op_mono::OpMonoControls::default(),
+            -1.0, &spyres_star::controls::op_mono::OpMonoControls::default(),
             None, &mut rho_f, &mut t_f, &mut fpr, &mut dlnp, &mut dlnt,
             &mut dlnr, &mut z, &mut typ_q, &mut xm_f, &mut rad_f, &mut g_rad,
             &mut lg_rad,

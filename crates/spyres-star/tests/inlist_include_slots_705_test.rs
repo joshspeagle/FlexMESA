@@ -14,7 +14,7 @@
 use std::fs;
 use std::path::PathBuf;
 
-use spyres_star::inlist::InlistBundle;
+use spyres_star::inlist::parser::InlistBundle;
 
 struct TempCase {
     root: PathBuf,

@@ -37,7 +37,7 @@ fn base_model() -> StarModel {
     set_hydro_vars(&mut m, false, false).expect("set_hydro_vars");
     // `finish_load_model` -> `do_report` -> `set_phot_info` (`init.f90:1046`,
     // `read_model.f90:198`, `report.f90:327`).
-    spyres_star::report_utils::set_phot_info(&mut m);
+    spyres_star::io::report_utils::set_phot_info(&mut m);
     m.save_start_values().expect("save_start_values");
     m.save_old_values();
     m.doing_first_model_of_run = false;

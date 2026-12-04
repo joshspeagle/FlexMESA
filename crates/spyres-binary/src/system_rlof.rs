@@ -10,8 +10,8 @@
 use std::cell::RefCell;
 
 use spyres_const::{MSUN, RSUN, SECYER};
-use spyres_star::inlist_runner::{DefaultStarExtras, StarExtras};
-use spyres_star::winds::do_set_mdot_with_extras;
+use spyres_star::inlist::runner::{DefaultStarExtras, StarExtras};
+use spyres_star::winds::winds::do_set_mdot_with_extras;
 use spyres_star::{
     cached_photosphere_info, star_evolve_step, star_evolve_step_part1,
     star_evolve_step_part2, surface_avg_x_by_name, EvolveStepReport,
@@ -385,7 +385,7 @@ pub fn eval_star_intrinsic_wind_cgs(
 /// Evaluates intrinsic stellar wind $\dot{M}_{\mathrm{wind}} \le 0$ ($\mathrm{g\,s^{-1}}$)
 /// without RLOF `mass_change`, routing `use_other_wind` and rotational
 /// $\Omega/\Omega_{\mathrm{crit}}$ wind enhancement through the canonical
-/// [`spyres_star::winds::do_set_mdot_with_extras`] (`F3-13`,
+/// [`spyres_star::winds::winds::do_set_mdot_with_extras`] (`F3-13`,
 /// `star/private/winds.f90:54-476`) before applying Tout & Eggleton (1988)
 /// tidal wind enhancement (`binary_wind.f90:131-170`).
 pub fn eval_star_intrinsic_wind_cgs_with_extras(
@@ -1092,7 +1092,7 @@ pub(crate) fn sync_vars_for_new_step_star(
     // This one leaves the rotation information alone, since with a tidal
     // deformation hook a second refresh moves `i_rot` and `omega`.
     let res =
-        spyres_star::hydro_vars::set_hydro_vars_keep_rotation_info(star);
+        spyres_star::hydro::vars::set_hydro_vars_keep_rotation_info(star);
     star.aux.mixing.have_new_generation = prev_have_new_gen;
     res?;
     if set_phot {
@@ -1102,7 +1102,7 @@ pub(crate) fn sync_vars_for_new_step_star(
         // Retries pass `set_phot = false` because `prepare_to_retry`
         // (`evolve.f90:2176-2209`) leaves `set_phot_info` to
         // `set_start_of_step_info` (`evolve.f90:1774`, `report.f90:327`).
-        spyres_star::report_utils::set_phot_info(star);
+        spyres_star::io::report_utils::set_phot_info(star);
     }
     Ok(())
 }
@@ -1415,7 +1415,7 @@ mod tests {
         };
         let mut donor = load_zams_model(ctrl_star, StarJobControls::default())
             .expect("20 Msun");
-        spyres_star::report_utils::set_phot_info(&mut donor);
+        spyres_star::io::report_utils::set_phot_info(&mut donor);
         let bctrl = BinaryInlistControls {
             m1_msun: 20.0,
             m2_msun: 10.0,
@@ -1661,8 +1661,8 @@ mod tests {
         .expect("s2");
         spyres_star::set_hydro_vars(&mut s1, false, false).expect("h1");
         spyres_star::set_hydro_vars(&mut s2, false, false).expect("h2");
-        spyres_star::report_utils::set_phot_info(&mut s1);
-        spyres_star::report_utils::set_phot_info(&mut s2);
+        spyres_star::io::report_utils::set_phot_info(&mut s1);
+        spyres_star::io::report_utils::set_phot_info(&mut s2);
         s1.controls.reimers_scaling_factor = 0.5;
         s2.controls.reimers_scaling_factor = 0.5;
 
@@ -1704,7 +1704,7 @@ mod tests {
         // Advance `s% photosphere_r` in star caches as `star_evolve_step_part1`
         // does while keeping `L_phot`, `Teff`, and stored `b% r` (`b_r`) fixed.
         let old_phot1 =
-            spyres_star::report_utils::cached_photosphere_info(&s1)
+            spyres_star::io::report_utils::cached_photosphere_info(&s1)
                 .expect("old p1");
         s1.photosphere = Some(spyres_star::PhotosphereInfo {
             r_rsun: 2.0 * old_phot1.r_rsun,
@@ -1716,7 +1716,7 @@ mod tests {
             b_r[0].to_bits()
         );
         let old_phot2 =
-            spyres_star::report_utils::cached_photosphere_info(&s2)
+            spyres_star::io::report_utils::cached_photosphere_info(&s2)
                 .expect("old p2");
         s2.photosphere = Some(spyres_star::PhotosphereInfo {
             r_rsun: 2.0 * old_phot2.r_rsun,

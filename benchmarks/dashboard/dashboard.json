@@ -21,7 +21,7 @@
         "verified_total": 5640,
         "pct_ported": 35.6,
         "pct_verified": 4.7,
-        "rust_lines": 133075,
+        "rust_lines": 133136,
         "python_jax_lines": 4009
       },
       {
@@ -1169,7 +1169,7 @@
         "issues": "#286"
       },
       {
-        "location": "crates/spyres-star/src/tests.rs:289",
+        "location": "crates/spyres-star/src/unit_tests/core.rs:289",
         "reason": "10-yr step on a coarse (d_log10_P = 0.15) pre-MS model ends singular with the upstream pre-MS builder; setup not run in MESA; tracked in #154",
         "issues": "#154"
       },

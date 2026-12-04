@@ -30,11 +30,11 @@ const ASTERO_CASES: [&str; 8] = [
 ];
 use spyres_const::{MixingType, RSUN};
 use spyres_math::pow;
-use spyres_star::inlist::InlistBundle;
-use spyres_star::inlist_runner::DefaultStarExtras;
-use spyres_star::model::StarModel;
-use spyres_star::report_utils::surface_avg_x_slot;
-use spyres_star::star_job_init::init_or_update_model_from_bundle;
+use spyres_star::inlist::parser::InlistBundle;
+use spyres_star::inlist::runner::DefaultStarExtras;
+use spyres_star::state::model::StarModel;
+use spyres_star::io::report_utils::surface_avg_x_slot;
+use spyres_star::init::job_init::init_or_update_model_from_bundle;
 use spyres_star::{
     star_get_history_output, InlistLoadOptions, StarError, StarLogsOptions,
 };

@@ -15,18 +15,18 @@ use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::sync::Arc;
 
 use spyres_const::{MixingType, SECYER};
-use spyres_star::hydro_state::{
+use spyres_star::state::hydro_state::{
     OtherAdjustMltGradtFractionHandle, OtherAdjustMltGradtFractionHook,
     OtherOvershootingSchemeHandle, OtherOvershootingSchemeHook,
 };
-use spyres_star::inlist::InlistLoadOptions;
-use spyres_star::inlist_runner::{
+use spyres_star::inlist::parser::InlistLoadOptions;
+use spyres_star::inlist::runner::{
     run_test_suite_case_with_extras, StarExtras, StarLogsOptions,
 };
-use spyres_star::overshoot::{
+use spyres_star::mix::overshoot::{
     add_overshooting, eval_conv_bdy_k, eval_over_bdy_params, OverBdyAnchorCache,
 };
-use spyres_star::primary_state::PrimaryStateBuffer;
+use spyres_star::state::primary_state::PrimaryStateBuffer;
 use spyres_star::{
     load_zams_model, set_hydro_vars, StarControls, StarError, StarJobControls,
     StarModel,

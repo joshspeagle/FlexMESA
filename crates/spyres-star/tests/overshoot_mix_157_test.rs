@@ -25,30 +25,30 @@ use std::sync::Arc;
 use spyres_const::{MixingType, M_SUN, SECYER, STANDARD_CGRAV, TWO_THIRDS};
 use spyres_math::{cospi, exp, pow, pow3};
 use spyres_num::{find0, two_piece_linear_coeffs};
-use spyres_star::conv_premix;
-use spyres_star::hydro_rotation::{
+use spyres_star::mix::conv_premix;
+use spyres_star::hydro::rotation::{
     set_rotation_info, use_xh_to_update_i_rot_and_j_rot,
 };
-use spyres_star::hydro_state::{
+use spyres_star::state::hydro_state::{
     BinaryOtherTorqueHandle, BinaryOtherTorqueHook,
 };
-use spyres_star::inlist_runner::{DefaultStarExtras, StarExtras};
-use spyres_star::mix_info::{locate_convection_boundaries, set_mixing_info};
-use spyres_star::mixing_state::{
+use spyres_star::inlist::runner::{DefaultStarExtras, StarExtras};
+use spyres_star::mix::mix_info::{locate_convection_boundaries, set_mixing_info};
+use spyres_star::mix::mixing_state::{
     driving_species_for_cid, set_grads, threshold_smoothing, weighted_smoothing,
 };
-use spyres_star::omega_mix::{
+use spyres_star::rotation::omega_mix::{
     do_solve_omega_mix, do_solve_omega_mix_with_extras, solve_omega_mix,
     OmegaMixOutcome,
 };
-use spyres_star::overshoot::{
+use spyres_star::mix::overshoot::{
     add_overshooting, apply_overshoot_configs, eval_conv_bdy_hp,
     eval_conv_bdy_k, eval_conv_bdy_r, eval_over_bdy_params, OverBdyAnchorCache,
     OvershootConfig, OvershootScheme,
 };
-use spyres_star::premix;
-use spyres_star::relax::apply_uniform_rotation;
-use spyres_star::rotation_mix_info::{
+use spyres_star::mix::premix;
+use spyres_star::init::relax::apply_uniform_rotation;
+use spyres_star::rotation::mix_info::{
     set_rotation_mixing_info, store_prev_mesh_st_info, store_st_start_info,
 };
 use spyres_star::{

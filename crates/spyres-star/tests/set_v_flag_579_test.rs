@@ -10,8 +10,8 @@
     clippy::too_many_lines
 )]
 
-use spyres_star::evolve::star_evolve_step_with_extras;
-use spyres_star::inlist_runner::{ExtrasDirective, StarExtras};
+use spyres_star::evolve::evolve::star_evolve_step_with_extras;
+use spyres_star::inlist::runner::{ExtrasDirective, StarExtras};
 use spyres_star::{
     load_zams_model, PrimaryStateBuffer, StarControls, StarError,
     StarJobControls, StarModel, VarLayout,

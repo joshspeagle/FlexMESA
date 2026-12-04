@@ -10,12 +10,12 @@ use std::path::PathBuf;
 
 use spyres_chem::NUM_CATEGORIES;
 use spyres_const::{LN10, SECYER};
-use spyres_star::extend_net::extend_net;
-use spyres_star::micro::{
+use spyres_star::micro::extend_net::extend_net;
+use spyres_star::micro::micro::{
     change_model_network, do_eos, do_net, do_neu, get_or_load_net,
     resolve_model_net, set_basic_vars,
 };
-use spyres_star::micro_net::high_temp_rate_warning_zone;
+use spyres_star::micro::net::high_temp_rate_warning_zone;
 use spyres_star::{
     do_struct_burn_mix, load_zams_model, op_split_burn_zones,
     record_start_of_step_energy_integrals, set_hydro_vars, StarControls,
@@ -40,7 +40,7 @@ impl Drop for TempDirGuard {
     }
 }
 
-fn default_zams_approx21() -> spyres_star::model::StarModel {
+fn default_zams_approx21() -> spyres_star::state::model::StarModel {
     let mut model = load_zams_model(
         StarControls {
             zbase: 0.02,

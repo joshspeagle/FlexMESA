@@ -8,28 +8,30 @@ from spyres.testing import port_manifest
 ROUTINE_COUNTERPART_HINTS: dict[str, dict[str, str]] = {
     "star/private/eps_grav.f90": {
         "eval_eps_grav_and_partials": (
-            "crates/spyres-star/src/eps_grav.rs::eval_eps_grav"
+            "crates/spyres-star/src/hydro/eps_grav.rs::eval_eps_grav"
         ),
         "zero_eps_grav_and_partials": (
-            "crates/spyres-star/src/eps_grav.rs::eval_eps_grav"
+            "crates/spyres-star/src/hydro/eps_grav.rs::eval_eps_grav"
         ),
     },
     "star/private/hydro_chem_eqns.f90": {
         "do_chem_eqns": (
-            "crates/spyres-star/src/hydro_eqns.rs::assemble_henyey_system"
+            "crates/spyres-star/src/hydro/eqns.rs::assemble_henyey_system"
         ),
         "do1_chem_eqns": (
-            "crates/spyres-star/src/hydro_eqns.rs::do1_chem_eqns"
+            "crates/spyres-star/src/hydro/eqns.rs::do1_chem_eqns"
         ),
     },
     "star/private/hydro_momentum.f90": {
         "do_surf_momentum_eqn": (
-            "crates/spyres-star/src/hydro_momentum.rs::"
+            "crates/spyres-star/src/hydro/momentum.rs::"
             "eval_surf_momentum_bc_pressure_ad"
         ),
     },
     "star/private/init_model.f90": {
-        "get_zams_model": ("crates/spyres-star/src/zams.rs::load_zams_model"),
+        "get_zams_model": (
+            "crates/spyres-star/src/init/zams.rs::load_zams_model"
+        ),
     },
     "star/private/ionization_potentials.f90": {
         "set_ionization_potentials": (
@@ -38,116 +40,118 @@ ROUTINE_COUNTERPART_HINTS: dict[str, dict[str, str]] = {
         ),
     },
     "star/private/neu.f90": {
-        "do_neu_for_cell": "crates/spyres-star/src/micro.rs::do_neu",
-        "do_clear_neu_for_cell": "crates/spyres-star/src/micro.rs::do_neu",
+        "do_neu_for_cell": "crates/spyres-star/src/micro/micro.rs::do_neu",
+        "do_clear_neu_for_cell": (
+            "crates/spyres-star/src/micro/micro.rs::do_neu"
+        ),
     },
     "star/private/pulse_utils.f90": {
         "eval_face_X": (
-            "crates/spyres-star/src/pulse_utils.rs::zone_iso_fractions"
+            "crates/spyres-star/src/pulse/utils.rs::zone_iso_fractions"
         ),
-        "eval_face_rho": ("crates/spyres-star/src/pulse_utils.rs::eval_face"),
+        "eval_face_rho": ("crates/spyres-star/src/pulse/utils.rs::eval_face"),
         "eval_center": (
-            "crates/spyres-star/src/pulse_utils.rs::eval_center_parabolic"
+            "crates/spyres-star/src/pulse/utils.rs::eval_center_parabolic"
         ),
         "eval_center_X": (
-            "crates/spyres-star/src/pulse_utils.rs::zone_iso_fractions"
+            "crates/spyres-star/src/pulse/utils.rs::zone_iso_fractions"
         ),
     },
     "star/private/rsp.f90": {
         "rsp_setup_part1": (
-            "crates/spyres-star/src/rsp_driver.rs::rsp_setup_model"
+            "crates/spyres-star/src/rsp/driver.rs::rsp_setup_model"
         ),
         "rsp_setup_part2": (
-            "crates/spyres-star/src/rsp_driver.rs::rsp_setup_model"
+            "crates/spyres-star/src/rsp/driver.rs::rsp_setup_model"
         ),
         "build_rsp_model": (
-            "crates/spyres-star/src/rsp_build.rs::do_rsp_build_model"
+            "crates/spyres-star/src/rsp/build.rs::do_rsp_build_model"
         ),
         "do1_rsp_build": (
-            "crates/spyres-star/src/rsp_build.rs::build_rsp_envelope_model"
+            "crates/spyres-star/src/rsp/build.rs::build_rsp_envelope_model"
         ),
     },
     "star/private/rsp_build.f90": {
         "do_rsp_build": (
-            "crates/spyres-star/src/rsp_build.rs::do_rsp_build_model"
+            "crates/spyres-star/src/rsp/build.rs::do_rsp_build_model"
         ),
     },
     "star/private/rsp_def.f90": {
-        "init_def": "crates/spyres-star/src/rsp_def.rs::RspDerivedConsts",
-        "init_allocate": "crates/spyres-star/src/rsp_def.rs::RspState",
-        "init_free": "crates/spyres-star/src/rsp_def.rs::RspState",
-        "rsp_phase_time0": "crates/spyres-star/src/rsp_def.rs::RspState",
+        "init_def": "crates/spyres-star/src/rsp/def.rs::RspDerivedConsts",
+        "init_allocate": "crates/spyres-star/src/rsp/def.rs::RspState",
+        "init_free": "crates/spyres-star/src/rsp/def.rs::RspState",
+        "rsp_phase_time0": "crates/spyres-star/src/rsp/def.rs::RspState",
         "rsp_WORK": (
-            "crates/spyres-star/src/rsp_stats.rs::calculate_work_integrals"
+            "crates/spyres-star/src/rsp/stats.rs::calculate_work_integrals"
         ),
         "rsp_WORKQ": (
-            "crates/spyres-star/src/rsp_stats.rs::calculate_work_integrals"
+            "crates/spyres-star/src/rsp/stats.rs::calculate_work_integrals"
         ),
         "rsp_WORKT": (
-            "crates/spyres-star/src/rsp_stats.rs::calculate_work_integrals"
+            "crates/spyres-star/src/rsp/stats.rs::calculate_work_integrals"
         ),
         "rsp_WORKC": (
-            "crates/spyres-star/src/rsp_stats.rs::calculate_work_integrals"
+            "crates/spyres-star/src/rsp/stats.rs::calculate_work_integrals"
         ),
         "rsp_photo_out": (
-            "crates/spyres-star/src/rsp_state_io.rs::pack_scalars"
+            "crates/spyres-star/src/rsp/state_io.rs::pack_scalars"
         ),
         "rsp_photo_in": (
-            "crates/spyres-star/src/rsp_state_io.rs::unpack_scalars"
+            "crates/spyres-star/src/rsp/state_io.rs::unpack_scalars"
         ),
         "finish_rsp_photo_in": (
-            "crates/spyres-star/src/rsp_state_io.rs::unpack_scalars"
+            "crates/spyres-star/src/rsp/state_io.rs::unpack_scalars"
         ),
         "set_build_vars": (
-            "crates/spyres-star/src/rsp_grid.rs::finish_build_rsp_model"
+            "crates/spyres-star/src/rsp/grid.rs::finish_build_rsp_model"
         ),
         "set_star_vars": (
-            "crates/spyres-star/src/rsp_grid.rs::set_star_vars_rsp"
+            "crates/spyres-star/src/rsp/grid.rs::set_star_vars_rsp"
         ),
         "check_for_T_or_P_inversions": (
-            "crates/spyres-star/src/rsp_grid.rs::finish_after_build_model"
+            "crates/spyres-star/src/rsp/grid.rs::finish_after_build_model"
         ),
         "check_R": (
-            "crates/spyres-star/src/rsp_grid.rs::finish_after_build_model"
+            "crates/spyres-star/src/rsp/grid.rs::finish_after_build_model"
         ),
-        "rsp_dump_for_debug": ("crates/spyres-star/src/rsp_def.rs::RspState"),
+        "rsp_dump_for_debug": ("crates/spyres-star/src/rsp/def.rs::RspState"),
     },
     "star/private/rsp_eval_eos_and_kap.f90": {
         "restart_rsp_eos_and_kap": (
-            "crates/spyres-star/src/rsp_eos_kap.rs::RspChemCache"
+            "crates/spyres-star/src/rsp/eos_kap.rs::RspChemCache"
         ),
         "init_for_rsp_eos_and_kap": (
-            "crates/spyres-star/src/rsp_eos_kap.rs::RspChemCache"
+            "crates/spyres-star/src/rsp/eos_kap.rs::RspChemCache"
         ),
         "eval1_mesa_eosDEgas_and_kap": (
-            "crates/spyres-star/src/rsp_eos_inv.rs::"
+            "crates/spyres-star/src/rsp/eos_inv.rs::"
             "eval1_mesa_eos_degas_and_kap"
         ),
         "eval1_mesa_eosDE_and_kap": (
-            "crates/spyres-star/src/rsp_eos_inv.rs::eval1_mesa_eos_de_and_kap"
+            "crates/spyres-star/src/rsp/eos_inv.rs::eval1_mesa_eos_de_and_kap"
         ),
         "eval1_kap": (
-            "crates/spyres-star/src/rsp_eos_kap.rs::eval1_kap_with_eos"
+            "crates/spyres-star/src/rsp/eos_kap.rs::eval1_kap_with_eos"
         ),
         "eval1_gamma_PT_getRho": (
-            "crates/spyres-star/src/rsp_eos_inv.rs::eval1_gamma_pt_get_rho"
+            "crates/spyres-star/src/rsp/eos_inv.rs::eval1_gamma_pt_get_rho"
         ),
         "update_eos_and_kap": (
-            "crates/spyres-star/src/rsp_eos_kap.rs::eval_mesa_eos_and_kap"
+            "crates/spyres-star/src/rsp/eos_kap.rs::eval_mesa_eos_and_kap"
         ),
     },
     "star/private/rsp_lina.f90": {
-        "mesa_eos_kap": ("crates/spyres-star/src/rsp_grid.rs::mesa_eos_kap"),
-        "SORT": "crates/spyres-star/src/rsp_lina.rs::do_lina",
+        "mesa_eos_kap": ("crates/spyres-star/src/rsp/grid.rs::mesa_eos_kap"),
+        "SORT": "crates/spyres-star/src/rsp/lina.rs::do_lina",
     },
     "star/private/rsp_relax_env.f90": {
-        "EOP": "crates/spyres-star/src/rsp_grid.rs::eop",
+        "EOP": "crates/spyres-star/src/rsp/grid.rs::eop",
     },
     "star/private/rsp_step.f90": {
-        "calc_equations": "crates/spyres-star/src/rsp_eqns.rs::eval_eqns",
-        "calc_Fr": "crates/spyres-star/src/rsp_eqns.rs::fr_eqn",
+        "calc_equations": "crates/spyres-star/src/rsp/eqns.rs::eval_eqns",
+        "calc_Fr": "crates/spyres-star/src/rsp/eqns.rs::fr_eqn",
         "calc_cell_equations": (
-            "crates/spyres-star/src/rsp_eqns_cell.rs::"
+            "crates/spyres-star/src/rsp/eqns_cell.rs::"
             "total_energy_eqn+turbulent_energy_eqn+t_form_of_erad_eqn"
         ),
     },
@@ -164,12 +168,12 @@ ROUTINE_COUNTERPART_HINTS: dict[str, dict[str, str]] = {
     },
     "star/private/write_model.f90": {
         "do_write_model": (
-            "crates/spyres-star/src/model_io.rs::write_mod_string"
+            "crates/spyres-star/src/io/model_io.rs::write_mod_string"
         ),
     },
     "star/job/run_star.f90": {
         "do_run_star": (
-            "crates/spyres-star/src/inlist_runner.rs::run_test_suite_case"
+            "crates/spyres-star/src/inlist/runner.rs::run_test_suite_case"
         ),
     },
     "binary/job/run_binary.f90": {
@@ -193,8 +197,7 @@ ROUTINE_COUNTERPART_HINTS: dict[str, dict[str, str]] = {
             "crates/spyres-binary/src/jdot_tides.rs::hut_f2+hut_f3"
         ),
         "edot_enhancement_Isotropic": (
-            "crates/spyres-binary/src/mdot.rs::"
-            "eval_edot_enhancement_isotropic"
+            "crates/spyres-binary/src/mdot.rs::eval_edot_enhancement_isotropic"
         ),
     },
     "binary/private/binary_jdot.f90": {
@@ -280,9 +283,7 @@ ROUTINE_COUNTERPART_HINTS: dict[str, dict[str, str]] = {
         ),
     },
     "turb/private/tdc.f90": {
-        "get_TDC_solution": (
-            "crates/spyres-turb/src/tdc.rs::get_tdc_solution"
-        ),
+        "get_TDC_solution": ("crates/spyres-turb/src/tdc.rs::get_tdc_solution"),
     },
     "turb/private/thermohaline.f90": {
         "get_D_thermohaline": (
@@ -318,28 +319,28 @@ ROUTINE_COUNTERPART_HINTS: dict[str, dict[str, str]] = {
 
 POST_AUDIT_PARTIALS: dict[str, tuple[list[str], str]] = {
     "star/private/history.f90": (
-        ["crates/spyres-star/src/mesa_history.rs"],
+        ["crates/spyres-star/src/io/mesa_history.rs"],
         (
             "updated for #163: selectable history_columns.list writer "
             "(partial; microphysics columns under #161)"
         ),
     ),
     "star/private/history_specs.f90": (
-        ["crates/spyres-star/src/mesa_history.rs"],
+        ["crates/spyres-star/src/io/mesa_history.rs"],
         (
             "updated for #163: recursive history_columns.list parser "
             "(partial; #161)"
         ),
     ),
     "star/private/profile.f90": (
-        ["crates/spyres-star/src/mesa_profile.rs"],
+        ["crates/spyres-star/src/io/mesa_profile.rs"],
         (
             "updated for #163: profileN.data and profiles.index priority "
             "writer (partial; #161)"
         ),
     ),
     "star/private/profile_getval.f90": (
-        ["crates/spyres-star/src/mesa_profile.rs"],
+        ["crates/spyres-star/src/io/mesa_profile.rs"],
         "updated for #163: profile column evaluator (partial; #161)",
     ),
     "binary/private/binary_history.f90": (
@@ -366,9 +367,7 @@ _EXACT_PORTED_MICRO: dict[str, list[str]] = {
         "crates/spyres-turb/src/semiconvection.rs"
     ],
     "turb/private/tdc.f90": ["crates/spyres-turb/src/tdc.rs"],
-    "turb/private/thermohaline.f90": [
-        "crates/spyres-turb/src/thermohaline.rs"
-    ],
+    "turb/private/thermohaline.f90": ["crates/spyres-turb/src/thermohaline.rs"],
     "turb/public/turb.f90": [
         "crates/spyres-turb/src/lib.rs",
         "crates/spyres-turb/src/mlt.rs",
@@ -479,21 +478,21 @@ def classify_non_coverage_map_file(
         return (
             p.PARTIAL,
             [
-                "crates/spyres-star/src/model.rs",
-                "crates/spyres-star/src/hydro_state.rs",
+                "crates/spyres-star/src/state/model.rs",
+                "crates/spyres-star/src/state/hydro_state.rs",
             ],
             "seeded from coverage-map.md aggregate: StarModel subset",
         )
     if relpath.startswith("star_data/private/star_controls"):
         return (
             p.PARTIAL,
-            ["crates/spyres-star/src/controls.rs"],
+            ["crates/spyres-star/src/controls/controls.rs"],
             "seeded from coverage-map.md aggregate: &controls subset",
         )
     if relpath.startswith("star_data/private/star_job_controls"):
         return (
             p.PARTIAL,
-            ["crates/spyres-star/src/job_controls.rs"],
+            ["crates/spyres-star/src/controls/job_controls.rs"],
             "seeded from coverage-map.md aggregate: &star_job subset",
         )
     if relpath in {

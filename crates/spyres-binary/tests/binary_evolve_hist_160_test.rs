@@ -112,8 +112,8 @@ fn test_binary_history_model0_tsync_zero_and_nonrotating_p_rot_div_p_orb() {
 
     let mut s1 = load_zams_model(c1, StarJobControls::default()).expect("s1");
     let mut s2 = load_zams_model(c2, StarJobControls::default()).expect("s2");
-    spyres_star::report_utils::set_phot_info(&mut s1);
-    spyres_star::report_utils::set_phot_info(&mut s2);
+    spyres_star::io::report_utils::set_phot_info(&mut s1);
+    spyres_star::io::report_utils::set_phot_info(&mut s2);
 
     let mut sys_two = BinarySystem::new_two_stars(s1.clone(), s2, 3.0, 0.25);
     sys_two.controls.do_tidal_sync = true;
@@ -206,7 +206,7 @@ fn load_test_zams_star(initial_mass: f64) -> StarModel {
         StarJobControls::default(),
     )
     .expect("ZAMS model");
-    spyres_star::report_utils::set_phot_info(&mut s);
+    spyres_star::io::report_utils::set_phot_info(&mut s);
     s
 }
 
@@ -725,7 +725,7 @@ fn test_evaluate_binary_history_row_requires_and_reads_cached_photosphere() {
     );
     assert!(matches!(err_pm, Err(StarError::InvalidInput(_))));
 
-    spyres_star::report_utils::set_phot_info(&mut s1);
+    spyres_star::io::report_utils::set_phot_info(&mut s1);
     let err_two = BinarySystem::from_controls_two_stars(
         s1.clone(),
         s2.clone(),
@@ -736,10 +736,10 @@ fn test_evaluate_binary_history_row_requires_and_reads_cached_photosphere() {
     );
     assert!(matches!(err_two, Err(StarError::InvalidInput(_))));
 
-    spyres_star::report_utils::set_phot_info(&mut s2);
-    let cached1 = spyres_star::report_utils::cached_photosphere_info(&s1)
+    spyres_star::io::report_utils::set_phot_info(&mut s2);
+    let cached1 = spyres_star::io::report_utils::cached_photosphere_info(&s1)
         .expect("cached s1");
-    let cached2 = spyres_star::report_utils::cached_photosphere_info(&s2)
+    let cached2 = spyres_star::io::report_utils::cached_photosphere_info(&s2)
         .expect("cached s2");
     let mut sys = BinarySystem::new_two_stars(s1, s2, 3.0, 0.0);
     let row_before =
@@ -756,7 +756,7 @@ fn test_evaluate_binary_history_row_requires_and_reads_cached_photosphere() {
         eval_photosphere_info(&sys.donor).r_rsun.to_bits(),
         cached1.r_rsun.to_bits()
     );
-    spyres_star::report_utils::set_phot_info(&mut sys.donor);
+    spyres_star::io::report_utils::set_phot_info(&mut sys.donor);
     if let BinaryCompanion::Star(st2) = &mut sys.companion {
         st2.controls.tau_factor = 0.5;
         st2.tau_base = 1.0e99;
@@ -766,7 +766,7 @@ fn test_evaluate_binary_history_row_requires_and_reads_cached_photosphere() {
             eval_photosphere_info(st2).r_rsun.to_bits(),
             cached2.r_rsun.to_bits()
         );
-        spyres_star::report_utils::set_phot_info(st2);
+        spyres_star::io::report_utils::set_phot_info(st2);
     }
 
     let row_after = evaluate_binary_history_row(&sys, &specs)

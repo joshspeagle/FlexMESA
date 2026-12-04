@@ -15,7 +15,7 @@
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
-use spyres_star::pulse_gyre_data::{get_gyre_data, GyreDataInput};
+use spyres_star::pulse::gyre_data::{get_gyre_data, GyreDataInput};
 
 fn repo_root() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..")

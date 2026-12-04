@@ -286,7 +286,7 @@ def load_inventories() -> InventorySets:
         / "mesa_26_4_1_namelist_keys.txt"
     )
     star_inv = _extract_rust_const_arrays(
-        REPO_ROOT / "crates" / "spyres-star" / "src" / "inlist_inventory.rs"
+        REPO_ROOT / "crates" / "spyres-star" / "src" / "inlist" / "inventory.rs"
     )
     bin_inv = _extract_rust_const_arrays(
         REPO_ROOT / "crates" / "spyres-binary" / "src" / "inlist_inventory.rs"
@@ -429,7 +429,7 @@ def _parse_rn_do_one_inlists(
             if entry == "inlist" and not (case_dir / "inlist").is_file():
                 # Bare `do_one` defaults to `inlist`; multi-star cases expand
                 # `inlist_multi_stars_job` into one stage per `inlist_names(i)`
-                # entry (`crates/spyres-star/src/rn_parser.rs`).
+                # entry (`crates/spyres-star/src/init/rn_parser.rs`).
                 multi = _multi_stars_inlist_names(case_dir)
                 if multi:
                     for name in multi:

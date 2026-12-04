@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Python access to the `star_lib` subset in [`spyres_star::star_lib`], for
+//! Python access to the `star_lib` subset in [`spyres_star::state::star_lib`], for
 //! test-side extras that build a starting model cell by cell (`make_env`'s
 //! `create_env`, `star/test_suite/make_env/src/run_star_extras.f90:158-568`).
 //!
@@ -9,12 +9,12 @@
 
 use std::path::Path;
 
-use spyres_star::controls::{
+use spyres_star::controls::controls::{
     AtmOption, AtmTTauOpacity, AtmTTauRelation, StarError,
 };
-use spyres_star::model::StarModel;
-use spyres_star::star_ad::I_LNT_00;
-use spyres_star::star_lib;
+use spyres_star::state::model::StarModel;
+use spyres_star::state::star_ad::I_LNT_00;
+use spyres_star::state::star_lib;
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 

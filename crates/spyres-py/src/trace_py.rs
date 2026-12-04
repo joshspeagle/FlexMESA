@@ -12,10 +12,10 @@ use spyres_astero::{
 use spyres_binary::{
     run_binary_test_suite_case_with_extras, BinaryLogsOptions,
 };
-use spyres_star::inlist_runner::{
+use spyres_star::inlist::runner::{
     run_test_suite_case_with_extras, StarLogsOptions,
 };
-use spyres_star::mesa_log_reader::{read_mesa_log_file, MesaHeaderValue};
+use spyres_star::io::log_reader::{read_mesa_log_file, MesaHeaderValue};
 use spyres_star::InlistLoadOptions;
 use numpy::PyArray1;
 use pyo3::exceptions::PyValueError;

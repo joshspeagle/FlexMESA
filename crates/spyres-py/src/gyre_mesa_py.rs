@@ -120,7 +120,7 @@ impl PyGyreMesa {
         add_atmosphere: bool,
     ) -> PyResult<()> {
         let (global_data, point_data) =
-            spyres_star::pulse_gyre_data::star_get_pulse_data_gyre(
+            spyres_star::pulse::gyre_data::star_get_pulse_data_gyre(
                 &model.model,
                 add_center_point,
                 keep_surface_point,

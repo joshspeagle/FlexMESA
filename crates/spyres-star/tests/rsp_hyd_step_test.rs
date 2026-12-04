@@ -12,8 +12,8 @@ use std::path::{Path, PathBuf};
 
 use spyres_eos::EosConfig;
 use spyres_kap::{KapCoOption, KapConfig, KapLowTOption, KapOption};
-use spyres_star::inlist_runner::StarExtras;
-use spyres_star::rsp_eos_kap::RspChemCache;
+use spyres_star::inlist::runner::StarExtras;
+use spyres_star::rsp::eos_kap::RspChemCache;
 use spyres_star::{
     do_brunt_b, do_brunt_n2, do_rsp_build_model, export_gyre, read_mod_str,
     rsp_setup_model, solve_gyre_mesa_modes, star_evolve_step,

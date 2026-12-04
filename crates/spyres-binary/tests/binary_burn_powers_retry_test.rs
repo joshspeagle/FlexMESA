@@ -193,7 +193,7 @@ fn binary_loaded_mod_burn_powers_survive_init_and_step1_retry() {
     let mut donor =
         read_mod_str(&patched, donor_base.controls, StarJobControls::default())
             .expect("read patched donor .mod");
-    spyres_star::report_utils::set_phot_info(&mut donor);
+    spyres_star::io::report_utils::set_phot_info(&mut donor);
     donor.dt = 1.0e3 * SECYER;
     donor.dt_next = 1.0e3 * SECYER;
 

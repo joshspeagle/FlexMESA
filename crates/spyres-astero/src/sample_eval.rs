@@ -7,12 +7,12 @@ use std::path::Path;
 
 use spyres_num::SimplexOp;
 use spyres_star::cached_photosphere_info;
-use spyres_star::controls::StarError;
-use spyres_star::history::extract_history_row;
-use spyres_star::model::StarModel;
-use spyres_star::pulse_modes::scan_bounds_from_targets;
-use spyres_star::pulse_write::fortran_1pe;
-use spyres_star::report_utils::eval_astero_report_scalars;
+use spyres_star::controls::controls::StarError;
+use spyres_star::io::history_cols_legacy::extract_history_row;
+use spyres_star::state::model::StarModel;
+use spyres_star::pulse::modes::scan_bounds_from_targets;
+use spyres_star::pulse::write::fortran_1pe;
+use spyres_star::io::report_utils::eval_astero_report_scalars;
 
 use crate::adipls_support::AsteroAdipls;
 use crate::gyre_support::{AsteroGyre, OscResult};
@@ -1250,11 +1250,11 @@ mod tests {
     use std::path::PathBuf;
     use std::sync::atomic::{AtomicUsize, Ordering};
 
-    use spyres_star::controls::{
+    use spyres_star::controls::controls::{
         AtmOption, AtmTTauOpacity, AtmTTauRelation, StarControls, StarError,
         StarJobControls,
     };
-    use spyres_star::model::StarModel;
+    use spyres_star::state::model::StarModel;
     use spyres_star::{load_zams_model, set_hydro_vars};
 
     use super::{
@@ -1331,7 +1331,7 @@ mod tests {
         let mut model = load_zams_model(controls, StarJobControls::default())
             .expect("zams");
         set_hydro_vars(&mut model, false, true).expect("set_hydro_vars");
-        spyres_star::report_utils::set_phot_info(&mut model);
+        spyres_star::io::report_utils::set_phot_info(&mut model);
         model
     }
 
@@ -1742,9 +1742,9 @@ mod tests {
             Err(spyres_star::StarError::InvalidInput(_))
         ));
 
-        spyres_star::report_utils::set_phot_info(&mut model);
+        spyres_star::io::report_utils::set_phot_info(&mut model);
         let cached =
-            spyres_star::report_utils::cached_photosphere_info(&model)
+            spyres_star::io::report_utils::cached_photosphere_info(&model)
                 .expect("cached");
         let expected_dnu =
             super::eval_model_delta_nu_and_nu_max(&model).expect("cached dnu");
@@ -1756,7 +1756,7 @@ mod tests {
         model.controls.tau_factor = 0.5;
         model.tau_base = 1.0e99;
         model.l_center = 16.0 * spyres_const::L_SUN;
-        let live = spyres_star::report_utils::eval_photosphere_info(&model);
+        let live = spyres_star::io::report_utils::eval_photosphere_info(&model);
         assert_ne!(live.r_rsun.to_bits(), cached.r_rsun.to_bits());
 
         let got_dnu = super::eval_model_delta_nu_and_nu_max(&model)

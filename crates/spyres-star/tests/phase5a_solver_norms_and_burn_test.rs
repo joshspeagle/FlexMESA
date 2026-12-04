@@ -4,8 +4,8 @@
 //! (`Issue #112`).
 
 use spyres_const::SECYER;
-use spyres_star::photo_io::{read_photo_bytes, write_photo_bytes};
-use spyres_star::solver_norms::compute_residual_norms;
+use spyres_star::io::photo_io::{read_photo_bytes, write_photo_bytes};
+use spyres_star::solver::norms::compute_residual_norms;
 use spyres_star::{
     active_solver_tolerances, change_model_network,
     compute_model_correction_norms, do_struct_burn_mix, load_zams_model,

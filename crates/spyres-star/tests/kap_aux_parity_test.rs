@@ -12,7 +12,7 @@ use spyres_kap::{
     KapOption,
 };
 use spyres_math::{exp10, safe_log10, with_numerics_mode, NumericsMode};
-use spyres_star::micro::{do_eos, do_kap, global_basic_net, set_basic_vars};
+use spyres_star::micro::micro::{do_eos, do_kap, global_basic_net, set_basic_vars};
 use spyres_star::{StarControls, StarJobControls, StarModel};
 
 struct AuxKapZoneOracle {
@@ -432,7 +432,7 @@ fn test_kap_high_t_normalization_bep_zones_36_and_48_matches_mesa_hex() {
         ]
         .map(f64::from_bits);
         let bep_net =
-            spyres_star::micro::get_or_load_net("o18_and_ne22.net", None)
+            spyres_star::micro::micro::get_or_load_net("o18_and_ne22.net", None)
                 .expect("load o18_and_ne22.net");
 
         let eos36 = [

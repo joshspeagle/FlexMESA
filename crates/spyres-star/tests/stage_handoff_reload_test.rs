@@ -12,13 +12,13 @@
 use std::fs;
 use std::path::PathBuf;
 
-use spyres_star::inlist::{InlistBundle, InlistLoadOptions};
-use spyres_star::inlist_runner::{
+use spyres_star::inlist::parser::{InlistBundle, InlistLoadOptions};
+use spyres_star::inlist::runner::{
     run_inlist_stage, run_test_suite_case_with_extras, DefaultStarExtras,
     StarExtras, StarLogsOptions,
 };
-use spyres_star::model_io::read_mod_str;
-use spyres_star::star_job_init::init_or_update_model_from_bundle;
+use spyres_star::io::model_io::read_mod_str;
+use spyres_star::init::job_init::init_or_update_model_from_bundle;
 use spyres_star::{StarError, StarModel};
 
 struct TempCaseGuard {
@@ -78,7 +78,7 @@ fn stage_inlist(load: Option<&str>, save: &str, max_model: u32) -> String {
 fn run_case(
     root: &std::path::Path,
     extras: &mut dyn StarExtras,
-) -> Result<spyres_star::inlist_runner::CaseRunReport, StarError> {
+) -> Result<spyres_star::inlist::runner::CaseRunReport, StarError> {
     run_test_suite_case_with_extras(
         root,
         true,
@@ -272,7 +272,7 @@ fn write_capped_smoke_case(tmp: &TempCaseGuard, save_s1: bool) {
 
 fn run_capped_smoke(
     tmp: &TempCaseGuard,
-) -> spyres_star::inlist_runner::CaseRunReport {
+) -> spyres_star::inlist::runner::CaseRunReport {
     run_test_suite_case_with_extras(
         &tmp.root,
         true,

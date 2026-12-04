@@ -18,13 +18,15 @@
 use spyres_chem::{get_composition_info, NuclideCatalog};
 use spyres_const::{L_SUN, M_SUN, R_SUN, SECYER, STANDARD_CGRAV, TWO_THIRDS};
 use spyres_math::{exp, log, Quad};
+use spyres_star::mesh::mass_utils;
+use spyres_star::mix::{conv_premix, mixing_state, premix};
 use spyres_star::{
     build_accreted_xa, cell_specific_ke, cell_specific_pe,
-    cell_specific_rotational_energy, cell_specific_total_energy, conv_premix,
+    cell_specific_rotational_energy, cell_specific_total_energy,
     do_solve_omega_mix, get_dke_dt_dpe_dt, get_xa_for_accretion,
-    load_zams_model, mass_utils, mixing_state, premix, set_hydro_vars,
-    solve_omega_mix, total_angular_momentum, DkeDpeDt, OmegaMixOutcome,
-    StarControls, StarError, StarJobControls, StarModel,
+    load_zams_model, set_hydro_vars, solve_omega_mix, total_angular_momentum,
+    DkeDpeDt, OmegaMixOutcome, StarControls, StarError, StarJobControls,
+    StarModel,
 };
 use spyres_turb::DrivingSpecies;
 

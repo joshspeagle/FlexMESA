@@ -14,14 +14,14 @@ use spyres_astero::{
     AsteroCaseHooks, AsteroSearchControls,
 };
 use spyres_const::SECYER;
-use spyres_star::controls::{
+use spyres_star::controls::controls::{
     AtmOption, AtmTTauOpacity, AtmTTauRelation, StarControls, StarError,
     StarJobControls,
 };
-use spyres_star::inlist::InlistBundle;
-use spyres_star::inlist_runner::StarLogsOptions;
-use spyres_star::model::StarModel;
-use spyres_star::star_lib::star_write_model;
+use spyres_star::inlist::parser::InlistBundle;
+use spyres_star::inlist::runner::StarLogsOptions;
+use spyres_star::state::model::StarModel;
+use spyres_star::state::star_lib::star_write_model;
 use spyres_star::{load_zams_model, set_hydro_vars, star_get_history_output};
 
 static TEST_DIR_SEQ: AtomicUsize = AtomicUsize::new(1);
@@ -69,7 +69,7 @@ fn hydrated_solar_zams() -> StarModel {
     let mut model =
         load_zams_model(controls, StarJobControls::default()).expect("zams");
     set_hydro_vars(&mut model, false, true).expect("set_hydro_vars");
-    spyres_star::report_utils::set_phot_info(&mut model);
+    spyres_star::io::report_utils::set_phot_info(&mut model);
     model
 }
 
@@ -232,7 +232,7 @@ fn run_constraint_subcase(
 ) -> Result<
     (
         spyres_astero::AsteroSampleResult,
-        spyres_star::inlist_runner::StageRunReport,
+        spyres_star::inlist::runner::StageRunReport,
         StarModel,
     ),
     StarError,

@@ -10,36 +10,36 @@ use std::time::Instant;
 
 use spyres_math::{exp10, math_init, numerics_mode};
 use spyres_mtx::{solve_block_tridiag_bcyclic, solve_block_tridiagonal};
-use spyres_star::controls::{StarControls, StarError, StarJobControls};
-use spyres_star::eps_grav::eval_eps_grav;
-use spyres_star::history::{extract_history_row, HistoryRow};
-use spyres_star::hydro_eqns::{assemble_henyey_system, HenyeySystem};
-use spyres_star::hydro_vars::{
+use spyres_star::controls::controls::{StarControls, StarError, StarJobControls};
+use spyres_star::hydro::eps_grav::eval_eps_grav;
+use spyres_star::io::history_cols_legacy::{extract_history_row, HistoryRow};
+use spyres_star::hydro::eqns::{assemble_henyey_system, HenyeySystem};
+use spyres_star::hydro::vars::{
     do_brunt_b, do_brunt_n2, eval_surf_bc, set_hydro_vars, set_mlt_vars,
 };
-use spyres_star::inlist::{InlistBundle, InlistLoadOptions};
-use spyres_star::inlist_runner::{
+use spyres_star::inlist::parser::{InlistBundle, InlistLoadOptions};
+use spyres_star::inlist::runner::{
     run_inlist_stage_with_logs, ExtrasDirective, StarExtras, StarLogsOptions,
 };
-use spyres_star::mesh_adjust::{
+use spyres_star::mesh::adjust::{
     plan_mesh, remap_onto_dq, MeshFunctionConfig,
 };
-use spyres_star::micro::{
+use spyres_star::micro::micro::{
     do_eos, do_kap, do_net, do_neu, resolve_model_net, set_basic_vars,
 };
-use spyres_star::model::StarModel;
-use spyres_star::model_io::{
+use spyres_star::state::model::StarModel;
+use spyres_star::io::model_io::{
     compute_photo_checksum, write_mod_string, write_photo_bytes,
 };
-use spyres_star::primary_state::PrimaryStateBuffer;
-use spyres_star::rn_parser::{parse_rn_stages, RnStage};
-use spyres_star::solver::{
+use spyres_star::state::primary_state::PrimaryStateBuffer;
+use spyres_star::init::rn_parser::{parse_rn_stages, RnStage};
+use spyres_star::solver::henyey::{
     compute_corr_coeff, compute_model_correction_norms, compute_residual_norms,
 };
-use spyres_star::star_job_init::init_or_update_model_from_bundle;
-use spyres_star::struct_burn_mix::op_split_burn_zones;
-use spyres_star::timestep_limits::timestep_controller;
-use spyres_star::zams::load_zams_model;
+use spyres_star::init::job_init::init_or_update_model_from_bundle;
+use spyres_star::evolve::struct_burn_mix::op_split_burn_zones;
+use spyres_star::evolve::timestep_limits::timestep_controller;
+use spyres_star::init::zams::load_zams_model;
 use spyres_star::{
     eval_total_energy_integrals, update_step_energy_conservation,
 };

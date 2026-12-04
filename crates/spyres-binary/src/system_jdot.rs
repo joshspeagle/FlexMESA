@@ -288,7 +288,7 @@ pub(crate) fn validate_circ_type(s: &str) -> Result<(), StarError> {
 
 /// Evaluates exact stellar spin angular momentum removed during mass loss
 /// (`s% angular_momentum_removed` in `star/private/adjust_mass.f90:527-552, 1508-1569`),
-/// matching [`spyres_star::adjust_mass::do_adjust_mass_step`].
+/// matching [`spyres_star::mesh::adjust_mass::do_adjust_mass_step`].
 #[must_use]
 pub(crate) fn eval_star_am_removed_post_step(star: &StarModel) -> f64 {
     if !star.controls.rotation_flag || star.mstar_dot >= 0.0 || star.nz == 0 {
@@ -1245,7 +1245,7 @@ mod tests {
         apply_uniform_rotation(&mut star, omega);
         star.dt = 10.0 * SECDAY;
         star.aux.extra_jdot = vec![0.0; star.nz];
-        spyres_star::report_utils::set_phot_info(&mut star);
+        spyres_star::io::report_utils::set_phot_info(&mut star);
         star
     }
 
@@ -1499,7 +1499,7 @@ mod tests {
         star.aux.step_hist.total_angular_momentum_old = None;
         assert!(total_angular_momentum_old(&star).is_err());
         star.omega.fill(1.0e-5);
-        spyres_star::hydro_rotation::use_xh_to_update_i_rot_and_j_rot(
+        spyres_star::hydro::rotation::use_xh_to_update_i_rot_and_j_rot(
             &mut star,
         );
         let stored = 0.5 * eval_star_spin_j(&star);
@@ -1617,7 +1617,7 @@ mod tests {
             StarJobControls::default(),
         )
         .expect("ZAMS donor");
-        spyres_star::report_utils::set_phot_info(&mut donor);
+        spyres_star::io::report_utils::set_phot_info(&mut donor);
         let bctrl = crate::inlist::BinaryInlistControls {
             m1_msun: 1.5,
             m2_msun: 1.4,

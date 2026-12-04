@@ -17,9 +17,9 @@
 use std::fs;
 use std::path::PathBuf;
 
-use spyres_star::inlist::InlistBundle;
-use spyres_star::inlist_inventory::{STAR_JOB_SUPPORTED, STAR_JOB_UNUSED};
-use spyres_star::inlist_runner::DefaultStarExtras;
+use spyres_star::inlist::parser::InlistBundle;
+use spyres_star::inlist::inventory::{STAR_JOB_SUPPORTED, STAR_JOB_UNUSED};
+use spyres_star::inlist::runner::DefaultStarExtras;
 use spyres_star::{
     do_remove_fallback, load_zams_model, StarControls, StarError,
     StarJobControls, StarModel,

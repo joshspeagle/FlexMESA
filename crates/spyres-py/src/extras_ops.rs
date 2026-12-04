@@ -30,7 +30,7 @@
 
 use std::path::Path;
 
-use spyres_star::inlist_runner::StarExtras;
+use spyres_star::inlist::runner::StarExtras;
 use spyres_star::{StarError, StarModel};
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
@@ -405,7 +405,7 @@ pub(crate) fn run_star_ops(
         };
         match op {
             StarOp::ReadControls(f) => {
-                spyres_star::read_controls::star_read_controls(
+                spyres_star::controls::read_controls::star_read_controls(
                     model, case_dir, &f,
                 )
                 .map_err(ctx)?;
@@ -423,7 +423,7 @@ pub(crate) fn run_star_ops(
                         "relax_to_star_cut is not available from this hook",
                     ))));
                 };
-                spyres_star::remove_surface_cut::do_relax_to_star_cut(
+                spyres_star::mesh::remove_surface_cut::do_relax_to_star_cut(
                     model,
                     k_remove,
                     do_jrot,
@@ -449,7 +449,7 @@ pub(crate) fn run_star_ops(
                 }
             }
             StarOp::SetPowerInfo => {
-                spyres_star::core_boundaries::set_power_info(model)
+                spyres_star::state::core_boundaries::set_power_info(model)
                     .map_err(ctx)?;
             }
             StarOp::RelaxUniformOmega {
@@ -463,7 +463,7 @@ pub(crate) fn run_star_ops(
                         "relax_uniform_omega is not available from this hook",
                     ))));
                 };
-                spyres_star::star_lib::star_relax_uniform_omega(
+                spyres_star::state::star_lib::star_relax_uniform_omega(
                     model,
                     kind_of_relax,
                     target_value,
@@ -474,7 +474,7 @@ pub(crate) fn run_star_ops(
                 .map_err(ctx)?;
             }
             StarOp::WriteModel(f) => {
-                spyres_star::star_lib::star_write_model(
+                spyres_star::state::star_lib::star_write_model(
                     model,
                     &run.resolve(model, &f),
                 )
@@ -500,14 +500,14 @@ fn write_profile(
     path: &Path,
     ex: &mut dyn StarExtras,
 ) -> Result<(), StarError> {
-    let specs = spyres_star::mesa_profile::resolve_star_profile_columns(
+    let specs = spyres_star::io::mesa_profile::resolve_star_profile_columns(
         model,
         Some(case_dir),
     )?;
     let hdr = ex.extra_profile_header_items(model)?;
     let cols = ex.extra_profile_columns(model)?;
     let text =
-        spyres_star::mesa_profile::format_star_profile_text_with_extras(
+        spyres_star::io::mesa_profile::format_star_profile_text_with_extras(
             model, &specs, &hdr, &cols,
         )?;
     std::fs::write(path, text).map_err(|e| {

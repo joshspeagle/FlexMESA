@@ -328,7 +328,7 @@ fn loaded_1msun_zams_model() -> StarModel {
     )
     .expect("load 1.0 Msun ZAMS");
     set_hydro_vars(&mut model, false, false).expect("set_hydro_vars");
-    spyres_star::report_utils::set_phot_info(&mut model);
+    spyres_star::io::report_utils::set_phot_info(&mut model);
     model
 }
 

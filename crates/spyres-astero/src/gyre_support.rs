@@ -14,12 +14,12 @@ use spyres_const::{CLIGHT, CRAD, LSUN, MSUN, RSUN, STANDARD_CGRAV};
 use spyres_gyre::mesa::GyreMesa;
 use spyres_gyre::mode::Mode;
 use spyres_gyre::GyreError;
-use spyres_star::controls::StarError;
-use spyres_star::model::StarModel;
-use spyres_star::pulse::default_fgong_header;
-use spyres_star::pulse_fgong::{get_fgong_data, PulseDataInput};
-use spyres_star::pulse_gyre_data::star_get_pulse_data_gyre;
-use spyres_star::pulse_write::{
+use spyres_star::controls::controls::StarError;
+use spyres_star::state::model::StarModel;
+use spyres_star::pulse::pulse::default_fgong_header;
+use spyres_star::pulse::fgong::{get_fgong_data, PulseDataInput};
+use spyres_star::pulse::gyre_data::star_get_pulse_data_gyre;
+use spyres_star::pulse::write::{
     fortran_1pe, write_fgong_data, write_gyre_data,
 };
 

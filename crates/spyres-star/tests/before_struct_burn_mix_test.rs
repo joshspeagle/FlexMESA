@@ -9,10 +9,10 @@
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
 
-use spyres_star::hydro_state::{
+use spyres_star::state::hydro_state::{
     OtherBeforeStructBurnMix, OtherBeforeStructBurnMixHandle,
 };
-use spyres_star::inlist_runner::ExtrasDirective;
+use spyres_star::inlist::runner::ExtrasDirective;
 use spyres_star::{
     do_struct_burn_mix, load_zams_model, record_start_of_step_energy_integrals,
     set_hydro_vars, StarControls, StarError, StarJobControls, StarModel,

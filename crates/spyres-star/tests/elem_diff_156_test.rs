@@ -20,19 +20,19 @@ use spyres_const::{MixingType, L_SUN, M_SUN, PI, PI4, STANDARD_CGRAV};
 use spyres_eos::EosConfig;
 use spyres_kap::KapConfig;
 use spyres_math::{atan, exp, log, pow, with_numerics_mode, NumericsMode};
-use spyres_star::diffusion::{
+use spyres_star::diffusion::diffusion::{
     adjust_timestep, do_solve_diffusion, positivity, set_diffusion_classes,
     IsolveSolver, SolveDiffusionInput, SolveDiffusionOutput,
     SolveDiffusionStats,
 };
-use spyres_star::diffusion_procs::{
+use spyres_star::diffusion::procs::{
     fix_negative_masses, fix_single_point_extremes, fix_species_conservation,
     fixup, get1_dx_dm, get_limit_coeffs, redistribute_mass,
 };
-use spyres_star::diffusion_support::{
+use spyres_star::diffusion::support::{
     get1_diffusion_velocities, get1_flow_coeffs,
 };
-use spyres_star::element_diffusion::{
+use spyres_star::diffusion::element::{
     do_element_diffusion_step, finish_element_diffusion,
 };
 use spyres_star::{
@@ -233,7 +233,7 @@ fn run_isolve_case(
         nsmooth_typical_charge: 0,
         min_t_for_radaccel: 1.0e99,
         max_t_for_radaccel: -1.0,
-        op_mono: &spyres_star::controls_op_mono::OpMonoControls::default(),
+        op_mono: &spyres_star::controls::op_mono::OpMonoControls::default(),
         v_advection_max: 1.0e99,
         diffusion_vlimit: 0.0,
         diffusion_vlimit_dm_full_on: -1.0,

@@ -20,7 +20,7 @@
 
 use spyres_chem::NuclideCatalog;
 use spyres_math::{with_numerics_mode, NumericsMode};
-use spyres_star::relax_comp::{
+use spyres_star::init::relax_comp::{
     eval_current_abundance, eval_current_y, eval_current_y_and_z,
     eval_current_z, parse_composition_profile_str, set_abundance_ratio, set_y,
     set_z, RelaxCompositionInterpolants,

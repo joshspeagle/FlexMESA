@@ -18,7 +18,7 @@ use spyres_eos::{
 };
 use spyres_kap::KapConfig;
 use spyres_math::{exp, pow, with_numerics_mode, NumericsMode};
-use spyres_star::micro::{do_eos, set_basic_vars};
+use spyres_star::micro::micro::{do_eos, set_basic_vars};
 use spyres_star::{
     apply_step_pre_physics, do_element_diffusion_step,
     do_phase_separation_step, finish_element_diffusion, load_zams_model,

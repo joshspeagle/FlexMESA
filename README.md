@@ -1,4 +1,4 @@
-# SPYRES: Stellar Physics in pYthon and Rust for Evolving Stars
+# SPYRES: Stellar Physics in pYthon and Rust for Evolution Simulations
 
 [![CI](https://github.com/joshspeagle/SPYRES/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/joshspeagle/SPYRES/actions/workflows/ci.yml)
 [![Docs](https://github.com/joshspeagle/SPYRES/actions/workflows/docs.yml/badge.svg?branch=main)](https://joshspeagle.github.io/SPYRES/)
@@ -7,7 +7,7 @@
 [![Rust 1.100](https://img.shields.io/badge/Rust-1.100-dea584.svg)](rust-toolchain.toml)
 [![Python 3.12+](https://img.shields.io/badge/Python-3.12%2B-3776ab.svg)](pyproject.toml)
 
-**SPYRES** (*Stellar Physics in pYthon and Rust for Evolving Stars*) ports [MESA (Modules for Experiments in Stellar Astrophysics)](https://github.com/MESAHub/mesa) into a canonical **Safe Rust** engine (`crates/`, enforcing `#![forbid(unsafe_code)]` across all crates except the sole vendored `crlibm` FFI wrapper `spyres-crlibm-sys`, exposed to Python via `PyO3` as `spyres._rust`) with a Python front end and a derived `float64` **JAX (`@jax.jit` + `jax.vmap`)** layer (`src/spyres/`). The long-term goal for `v0.1.0` (tracked against the live baseline counters in the dashboard below) is a faithful, evidence-verified port of **MESA release `26.4.1`** (git tag `26.4.1`, Zenodo record `19722306`), including the bundled codes required by its test suites (`notes/SCOPE.md`).
+**SPYRES** (*Stellar Physics in pYthon and Rust for Evolution Simulations*) ports [MESA (Modules for Experiments in Stellar Astrophysics)](https://github.com/MESAHub/mesa) into a canonical **Safe Rust** engine (`crates/`, enforcing `#![forbid(unsafe_code)]` across all crates except the sole vendored `crlibm` FFI wrapper `spyres-crlibm-sys`, exposed to Python via `PyO3` as `spyres._rust`) with a Python front end and a derived `float64` **JAX (`@jax.jit` + `jax.vmap`)** layer (`src/spyres/`). The long-term goal for `v0.1.0` (tracked against the live baseline counters in the dashboard below) is a faithful, evidence-verified port of **MESA release `26.4.1`** (git tag `26.4.1`, Zenodo record `19722306`), including the bundled codes required by its test suites (`notes/SCOPE.md`).
 
 ## Architecture & Scope Principles
 

@@ -5,7 +5,7 @@ edition.workspace = true
 license.workspace = true
 authors.workspace = true
 repository.workspace = true
-description = "PyO3 Python extension bridge (spyres._rust) for SPYRES (Stellar Physics in pYthon and Rust for Evolving Stars)."
+description = "PyO3 Python extension bridge (spyres._rust) for SPYRES (Stellar Physics in pYthon and Rust for Evolution Simulations)."
 
 [lib]
 name = "_rust"

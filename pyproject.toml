@@ -5,7 +5,7 @@ build-backend = "maturin"
 [project]
 name = "spyres"
 version = "0.1.0"
-description = "SPYRES (Stellar Physics in pYthon and Rust for Evolving Stars): modular, differentiable, and memory-safe re-engineering of MESA in Rust and Python/JAX."
+description = "SPYRES (Stellar Physics in pYthon and Rust for Evolution Simulations): modular, differentiable, and memory-safe re-engineering of MESA in Rust and Python/JAX."
 readme = "README.md"
 license = "GPL-3.0-or-later"
 requires-python = ">=3.12"

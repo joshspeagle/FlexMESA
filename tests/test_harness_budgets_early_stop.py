@@ -229,24 +229,26 @@ def test_budget_from_baseline_sets_case_timeouts(
 def test_passes_preset_selects_the_baseline_pass_cases(
     manifest: case_manifest.HarnessManifest, baseline_records: list[Record]
 ) -> None:
-    assert harness_budgets.passing_keys(baseline_records) == frozenset()
     strict_keys = {
-        (r.suite, r.case)
-        for r in baseline_records
-        if r.verdict == "unmeasured (pre-strict)"
+        (r.suite, r.case) for r in baseline_records if r.verdict == "pass"
     }
-    strict_base = [
-        dataclasses.replace(r, verdict="pass")
+    assert strict_keys
+    assert harness_budgets.passing_keys(baseline_records) == strict_keys
+    pre_strict = [
+        dataclasses.replace(r, verdict="unmeasured (pre-strict)")
         if (r.suite, r.case) in strict_keys
         else r
         for r in baseline_records
     ]
-    passing = harness_budgets.passing_keys(strict_base)
+    assert harness_budgets.passing_keys(pre_strict) == frozenset()
+    passing = harness_budgets.passing_keys(baseline_records)
     assert passing == strict_keys
     chosen = trace_cli._select_entries(manifest, "passes", None, passing)
     assert {e.key for e in chosen} == passing
     assert all(
-        r.verdict == "pass" for r in strict_base if (r.suite, r.case) in passing
+        r.verdict == "pass"
+        for r in baseline_records
+        if (r.suite, r.case) in passing
     )
     # Explicit --cases still wins over the preset.
     one = trace_cli._select_entries(

@@ -67,7 +67,7 @@ def test_case_manifest_covers_all_106_mesa_26_4_1_cases_and_known_gaps() -> (
         by_key[("star", "1.3M_ms_high_Z")].required_termination
         == "log_L_upper_limit"
     )
-    assert gaps[("star", "rsp_check_2nd_crossing")].issue == "#162"
+    assert gaps == {}
 
     root = case_manifest.repo_root()
     for entry in manifest.cases:
@@ -1267,8 +1267,8 @@ def test_committed_baseline_labels_unported_extras_and_keeps_passes() -> None:
     rebuilt_unmeasured = {
         k for k, r in by_key.items() if r.verdict == "unmeasured (pre-strict)"
     }
-    assert rebuilt_passes == set()
-    assert rebuilt_unmeasured == committed_passes
+    assert rebuilt_passes == committed_passes
+    assert rebuilt_unmeasured == set()
     assert not committed_passes & _UNPORTED_EXTRAS_CASES
     assert all(by_key[k].verdict != "unmeasured (pre-strict)" for k in unported)
     assert all(by_key[k].run_mode == "strict" for k in committed_passes)

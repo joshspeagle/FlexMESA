@@ -44,6 +44,7 @@ SPLIT_BY_TEST = frozenset(
     {
         ("spyres-astero", "astero_suite"),
         ("spyres-binary", "tier5_coupled_suite"),
+        ("spyres-star", "rsp"),
     }
 )
 
@@ -51,8 +52,9 @@ SPLIT_BY_TEST = frozenset(
 def discover_targets(package: str, repo_root: pathlib.Path) -> list[str]:
     """Return ``lib``, ``doc`` and every integration-test binary name."""
     tests_dir = repo_root / "crates" / package / "tests"
-    names = sorted(p.stem for p in tests_dir.glob("*.rs"))
-    return [LIB, DOC, *names]
+    names = {p.stem for p in tests_dir.glob("*.rs")}
+    names.update(p.parent.name for p in tests_dir.glob("*/main.rs"))
+    return [LIB, DOC, *sorted(names)]
 
 
 def assign(weights: dict[str, float], total: int) -> list[list[str]]:

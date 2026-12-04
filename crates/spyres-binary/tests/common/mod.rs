@@ -2,11 +2,9 @@
 //! Shared test fixtures for `spyres-binary` counter, determinism, and
 //! child-process checkpoint integration tests.
 
-use spyres_binary::{
-    BinaryInlistControls, BinarySystem, DefaultBinaryExtras,
-};
+use spyres_binary::{BinaryInlistControls, BinarySystem, DefaultBinaryExtras};
 use spyres_const::SECYER;
-use spyres_star::{StarControls, StarJobControls, load_zams_model};
+use spyres_star::{load_zams_model, StarControls, StarJobControls};
 
 /// MESA `26.4.1` results for the two fixtures below, from
 /// `benchmarks/fortran_mesa/binary_rlof_fixture/results.json` (reference

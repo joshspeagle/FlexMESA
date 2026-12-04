@@ -48,7 +48,7 @@ RESTRICTED_ORACLE_TOKENS: tuple[str, ...] = (
 
 PARSER_UNIT_ALLOWLIST: frozenset[str] = frozenset(
     {
-        "crates/spyres-testing/tests/golden_tests.rs",
+        "crates/spyres-testing/tests/golden_tests/main.rs",
         "tests/test_golden.py",
     }
 )
@@ -64,7 +64,9 @@ _RUST_TEST_KIND_RE = re.compile(
 )
 _HEX64_RE = re.compile(r"0[xX][0-9a-fA-F][0-9a-fA-F_]{11,}")
 _FN_TEST_DEF_RE = re.compile(r"\b(fn|def)\s+test_[A-Za-z0-9_]+\b")
-_RUST_MOD_COMMON_RE = re.compile(r"\bmod\s+common\s*;")
+_RUST_MOD_COMMON_RE = re.compile(
+    r"(?:\bmod\s+common\s*;|\buse\s+crate::common\b)"
+)
 _MESA_PKGS = (
     "adipls|astero|atm|auto_diff|binary|chem|colors|const|eos|gyre|"
     "interp_1d|interp_2d|ionization|kap|math|mtx|net|neu|num|rates|"
@@ -343,6 +345,12 @@ def discover_test_files(repo_root: pathlib.Path) -> list[str]:
                 parts = rel.parts
                 if "common" in parts or rs_file.name == "mod.rs":
                     continue
+                if (
+                    len(parts) >= 2
+                    and rs_file.name == "main.rs"
+                    and count_tests_in_file(rs_file) == 0
+                ):
+                    continue
                 discovered.append(
                     f"crates/{crate_dir.name}/tests/{rel.as_posix()}"
                 )
@@ -494,6 +502,7 @@ def _read_non_comment_code(
             for cand in (
                 path.parent / "common" / "mod.rs",
                 path.parent / "common.rs",
+                path.parent.parent / "common" / "mod.rs",
             ):
                 if cand.is_file():
                     code += "\n" + _scan_rust_code(

@@ -1,0 +1,9 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! Integration test suite `replay` for `spyres-replay`.
+
+#![forbid(unsafe_code)]
+
+mod argdiff;
+mod mesa_regimes_sample;
+mod mesa_sample;
+mod replay_roundtrip;

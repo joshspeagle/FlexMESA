@@ -1,0 +1,8 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! Integration test suite `autodiff` for `spyres-autodiff`.
+
+#![forbid(unsafe_code)]
+
+mod autodiff;
+mod golden_suite;
+mod order3;

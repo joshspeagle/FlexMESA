@@ -141,7 +141,7 @@ def test_port_manifest_rejects_verified_without_artifact_or_test(
         target,
         status=port_manifest.PortStatus.KERNEL_REFERENCE_VECTORS,
         evidence_artifacts=("benchmarks/../README.md",),
-        evidence_tests=("crates/spyres-const/tests/const_tests.rs",),
+        evidence_tests=("crates/spyres-const/tests/const_tests/main.rs",),
     )
     mutated_1c = dataclasses.replace(
         manifest,
@@ -267,7 +267,7 @@ def test_port_manifest_promotion_and_base_metadata_immutability() -> None:
         ported_entry,
         status=port_manifest.PortStatus.KERNEL_REFERENCE_VECTORS,
         evidence_artifacts=("tests/fixtures/golden/module_hex/summary.json",),
-        evidence_tests=("crates/spyres-const/tests/const_tests.rs",),
+        evidence_tests=("crates/spyres-const/tests/const_tests/main.rs",),
     )
     promoted_manifest = dataclasses.replace(
         base,

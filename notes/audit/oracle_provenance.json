@@ -65,7 +65,7 @@
     ],
     "precision": "exact",
     "reference": "benchmarks/fortran_mesa/neu_oracles/mesa_26_4_1_neu_oracles.tsv",
-    "test": "crates/spyres-neu/tests/mesa_26_4_1_oracles_test.rs"
+    "test": "crates/spyres-neu/tests/neu/mesa_26_4_1_oracles.rs"
    }
   ],
   "neu/private/mod_neu.f90::zfermim12": [
@@ -78,7 +78,7 @@
     ],
     "precision": "exact",
     "reference": "benchmarks/fortran_mesa/neu_oracles/mesa_26_4_1_neu_oracles.tsv",
-    "test": "crates/spyres-neu/tests/mesa_26_4_1_oracles_test.rs"
+    "test": "crates/spyres-neu/tests/neu/mesa_26_4_1_oracles.rs"
    }
   ],
   "star/private/hydro_chem_eqns.f90::do1_chem_eqns": [
@@ -91,7 +91,7 @@
     ],
     "precision": "exact",
     "reference": "mesa_stepdumps:mesa_stepdumps/star/1.3M_ms_high_Z.stepdump",
-    "test": "crates/spyres-star/tests/equ_he3_parity_test.rs"
+    "test": "crates/spyres-star/tests/micro/equ_he3_parity.rs"
    }
   ],
   "star/private/rsp_lina.f90::do_LINA": [
@@ -104,7 +104,7 @@
     ],
     "precision": "print",
     "reference": "tests/fixtures/golden/rsp/lina_26_4_1.tsv",
-    "test": "crates/spyres-star/tests/rsp_parity_test.rs"
+    "test": "crates/spyres-star/tests/rsp/rsp_parity.rs"
    }
   ]
  },

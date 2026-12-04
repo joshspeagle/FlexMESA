@@ -1,0 +1,13 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! Integration test suite `astero_core` for `spyres-astero`.
+
+#![forbid(unsafe_code)]
+
+mod adipls_a3;
+mod chi2_delta_nu_511;
+mod controls_162;
+mod interpolate_ratio_r02;
+mod loud_controls;
+mod pown_grouping_581c;
+mod search_162;
+mod search_columns_860;

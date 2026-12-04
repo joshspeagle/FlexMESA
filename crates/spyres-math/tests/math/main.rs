@@ -1,0 +1,12 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! Integration test suite `math` for `spyres-math`.
+
+#![forbid(unsafe_code)]
+
+mod glibc_exp_pow_vectors;
+mod glibc_hypot_vectors;
+mod glibc_log_vectors;
+mod math_core;
+mod mesa_26_4_1_vectors;
+mod quad;
+mod routing_governance;

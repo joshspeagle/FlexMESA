@@ -120,11 +120,11 @@ def test_ci_job_selection_runs_everything_unless_change_is_narrow() -> None:
         "engine_runs": False,
     }
     assert sel.select(
-        ["crates/spyres-star/tests/rsp2_test.rs", "README.md"],
+        ["crates/spyres-star/tests/rsp/rsp2.rs", "README.md"],
         "pull_request",
     ) == {"rust": True, "python": False, "engine_runs": False}
     assert sel.select(
-        ["crates/spyres-star/tests/rsp2_test.rs", "tests/unit/test_x.py"],
+        ["crates/spyres-star/tests/rsp/rsp2.rs", "tests/unit/test_x.py"],
         "pull_request",
     ) == {"rust": True, "python": True, "engine_runs": False}
 
@@ -161,9 +161,9 @@ def test_ci_cargo_shards_partition_every_test_target() -> None:
     shard = _load_cargo_shard_module()
     for package in ("spyres-star", "spyres-binary", "spyres-astero"):
         targets = shard.discover_targets(package, REPO_ROOT)
-        on_disk = {
-            p.stem
-            for p in (REPO_ROOT / "crates" / package / "tests").glob("*.rs")
+        tests_dir = REPO_ROOT / "crates" / package / "tests"
+        on_disk = {p.stem for p in tests_dir.glob("*.rs")} | {
+            p.parent.name for p in tests_dir.glob("*/main.rs")
         }
         assert set(targets) == on_disk | {shard.LIB, shard.DOC}
         split = {
@@ -182,8 +182,9 @@ def test_ci_cargo_shards_partition_every_test_target() -> None:
             assert set(flat) == expected
     # Every split binary named in the script exists.
     for package, target in shard.SPLIT_BY_TEST:
-        assert (
-            REPO_ROOT / "crates" / package / "tests" / f"{target}.rs"
+        tests_dir = REPO_ROOT / "crates" / package / "tests"
+        assert (tests_dir / f"{target}.rs").is_file() or (
+            tests_dir / target / "main.rs"
         ).is_file()
     # The assignment does not depend on dictionary order.
     weights = {"a": 3.0, "b": 3.0, "c": 1.0, "d": 1.0}

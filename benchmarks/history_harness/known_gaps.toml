@@ -23,7 +23,7 @@ reason = "With the upstream pre-MS builder (build_pre_ms_model, star/private/pre
 [[test_gaps]]
 kind = "rust_ignore"
 crate = "spyres-binary"
-file = "crates/spyres-binary/tests/tier5_coupled_suite.rs"
+file = "crates/spyres-binary/tests/tier5_coupled_suite/main.rs"
 test_name = "test_uncapped_jdot_gr_check_campaign"
 issue = "#160"
 role = "campaign"
@@ -33,7 +33,7 @@ reason = "Long-running uncapped binary campaign; full MESA 26.4.1 trajectory com
 [[test_gaps]]
 kind = "rust_ignore"
 crate = "spyres-binary"
-file = "crates/spyres-binary/tests/tier5_coupled_suite.rs"
+file = "crates/spyres-binary/tests/tier5_coupled_suite/main.rs"
 test_name = "test_uncapped_star_plus_point_mass_explicit_mdot_campaign"
 issue = "#160"
 role = "campaign"
@@ -43,7 +43,7 @@ reason = "Long-running uncapped explicit-RLOF binary campaign tracked under #160
 [[test_gaps]]
 kind = "rust_ignore"
 crate = "spyres-binary"
-file = "crates/spyres-binary/tests/tier5_coupled_suite.rs"
+file = "crates/spyres-binary/tests/tier5_coupled_suite/main.rs"
 test_name = "test_uncapped_star_plus_point_mass_campaign"
 issue = "#160"
 role = "campaign"
@@ -53,7 +53,7 @@ reason = "Long-running uncapped implicit-RLOF binary campaign tracked under #160
 [[test_gaps]]
 kind = "rust_ignore"
 crate = "spyres-binary"
-file = "crates/spyres-binary/tests/tier5_coupled_suite.rs"
+file = "crates/spyres-binary/tests/tier5_coupled_suite/main.rs"
 test_name = "test_uncapped_jdot_ml_check_campaign"
 issue = "#160"
 role = "campaign"
@@ -63,7 +63,7 @@ reason = "Long-running uncapped mass-loss binary campaign tracked under #160 and
 [[test_gaps]]
 kind = "rust_ignore"
 crate = "spyres-binary"
-file = "crates/spyres-binary/tests/tier5_coupled_suite.rs"
+file = "crates/spyres-binary/tests/tier5_coupled_suite/main.rs"
 test_name = "test_uncapped_evolve_both_stars_campaign"
 issue = "#160"
 role = "campaign"
@@ -73,7 +73,7 @@ reason = "Long-running uncapped two-star coupled binary campaign tracked under #
 [[test_gaps]]
 kind = "rust_ignore"
 crate = "spyres-binary"
-file = "crates/spyres-binary/tests/tier5_coupled_suite.rs"
+file = "crates/spyres-binary/tests/tier5_coupled_suite/main.rs"
 test_name = "test_uncapped_wind_fed_bhhmxb_campaign"
 issue = "#160"
 role = "campaign"
@@ -83,7 +83,7 @@ reason = "Long-running uncapped wind-fed BH-HMXB binary campaign tracked under #
 [[test_gaps]]
 kind = "rust_ignore"
 crate = "spyres-binary"
-file = "crates/spyres-binary/tests/tier5_coupled_suite.rs"
+file = "crates/spyres-binary/tests/tier5_coupled_suite/main.rs"
 test_name = "test_uncapped_double_bh_campaign"
 issue = "#160"
 role = "campaign"
@@ -93,7 +93,7 @@ reason = "Long-running uncapped double-BH campaign tracked under #160. The test 
 [[test_gaps]]
 kind = "rust_ignore"
 crate = "spyres-astero"
-file = "crates/spyres-astero/tests/astero_suite.rs"
+file = "crates/spyres-astero/tests/astero_suite/main.rs"
 test_name = "test_example_astero_uncapped"
 issue = "#162"
 role = "campaign"
@@ -103,7 +103,7 @@ reason = "Long-running uncapped astero campaign (#162, #171); kept under --ignor
 [[test_gaps]]
 kind = "rust_ignore"
 crate = "spyres-astero"
-file = "crates/spyres-astero/tests/astero_suite.rs"
+file = "crates/spyres-astero/tests/astero_suite/main.rs"
 test_name = "test_fast_from_file_uncapped"
 issue = "#162"
 role = "campaign"
@@ -113,7 +113,7 @@ reason = "Long-running uncapped astero from_file campaign tracked under #162 and
 [[test_gaps]]
 kind = "rust_ignore"
 crate = "spyres-astero"
-file = "crates/spyres-astero/tests/astero_suite.rs"
+file = "crates/spyres-astero/tests/astero_suite/main.rs"
 test_name = "test_fast_scan_grid_uncapped"
 issue = "#162"
 role = "campaign"
@@ -123,7 +123,7 @@ reason = "Long-running uncapped astero scan_grid campaign tracked under #162 and
 [[test_gaps]]
 kind = "rust_ignore"
 crate = "spyres-astero"
-file = "crates/spyres-astero/tests/astero_suite.rs"
+file = "crates/spyres-astero/tests/astero_suite/main.rs"
 test_name = "test_fast_simplex_uncapped"
 issue = "#162"
 role = "campaign"
@@ -133,7 +133,7 @@ reason = "Long-running uncapped astero simplex campaign tracked under #162 and #
 [[test_gaps]]
 kind = "rust_ignore"
 crate = "spyres-astero"
-file = "crates/spyres-astero/tests/astero_suite.rs"
+file = "crates/spyres-astero/tests/astero_suite/main.rs"
 test_name = "test_fast_newuoa_uncapped"
 issue = "#162"
 role = "campaign"
@@ -358,7 +358,7 @@ reason = "Rust interp_evbicub_db in strict mode now reproduces MESA 26.4.1 fvbic
 [[test_gaps]]
 kind = "rust_ignore"
 crate = "spyres-kap"
-file = "crates/spyres-kap/tests/op_mono_master_grid_286_test.rs"
+file = "crates/spyres-kap/tests/kap/op_mono_master_grid_286.rs"
 test_name = "master_grid_matches_mesa_load_op_master_bit_for_bit"
 issue = "#286"
 role = "campaign"
@@ -368,7 +368,7 @@ reason = "Needs the on-demand op_mono_master_grid bundle (7.6 GB text, about 4.5
 [[test_gaps]]
 kind = "rust_ignore"
 crate = "spyres-kap"
-file = "crates/spyres-kap/tests/op_mono_op4stars_286_test.rs"
+file = "crates/spyres-kap/tests/kap/op_mono_op4stars_286.rs"
 test_name = "op4stars_load_matches_mesa_op_dload_bit_for_bit"
 issue = "#286"
 role = "campaign"
@@ -378,7 +378,7 @@ reason = "Needs the on-demand op_mono_op4stars bundle (the OP4STARS_1.3 mono dir
 [[test_gaps]]
 kind = "rust_ignore"
 crate = "spyres-kap"
-file = "crates/spyres-kap/tests/op_mono_mombarg_kap_286_test.rs"
+file = "crates/spyres-kap/tests/kap/op_mono_mombarg_kap_286.rs"
 test_name = "mombarg_opacity_matches_mesa_26_4_1_bit_for_bit"
 issue = "#286"
 role = "campaign"
@@ -388,7 +388,7 @@ reason = "Needs the on-demand op_mono_master_grid bundle (about 4.5 GB resident 
 [[test_gaps]]
 kind = "rust_ignore"
 crate = "spyres-star"
-file = "crates/spyres-star/tests/op_mono_get_kap_286_test.rs"
+file = "crates/spyres-star/tests/micro/op_mono_get_kap_286.rs"
 test_name = "get_kap_mombarg_matches_mesa_26_4_1_bit_for_bit"
 issue = "#286"
 role = "campaign"
@@ -398,7 +398,7 @@ reason = "Needs the on-demand op_mono_master_grid bundle (about 4.5 GB resident 
 [[test_gaps]]
 kind = "rust_ignore"
 crate = "spyres-kap"
-file = "crates/spyres-kap/tests/op_mono_hu_kap_286_test.rs"
+file = "crates/spyres-kap/tests/kap/op_mono_hu_kap_286.rs"
 test_name = "hu_kap_matches_mesa_26_4_1_bit_for_bit"
 issue = "#286"
 role = "campaign"
@@ -408,7 +408,7 @@ reason = "Needs the on-demand op_mono_op4stars bundle (about 1.3 GB resident whi
 [[test_gaps]]
 kind = "rust_ignore"
 crate = "spyres-star"
-file = "crates/spyres-star/tests/op_mono_hu_get_kap_286_test.rs"
+file = "crates/spyres-star/tests/micro/op_mono_hu_get_kap_286.rs"
 test_name = "get_kap_hu_matches_mesa_26_4_1_bit_for_bit"
 issue = "#286"
 role = "campaign"
@@ -418,7 +418,7 @@ reason = "Needs the on-demand op_mono_op4stars bundle (about 1.3 GB resident whi
 [[test_gaps]]
 kind = "rust_ignore"
 crate = "spyres-kap"
-file = "crates/spyres-kap/tests/op_mono_hu_radacc_286_test.rs"
+file = "crates/spyres-kap/tests/kap/op_mono_hu_radacc_286.rs"
 test_name = "hu_radacc_matches_mesa_26_4_1_bit_for_bit"
 issue = "#286"
 role = "campaign"
@@ -428,7 +428,7 @@ reason = "Needs the on-demand op_mono_op4stars bundle (about 1.3 GB resident whi
 [[test_gaps]]
 kind = "rust_ignore"
 crate = "spyres-star"
-file = "crates/spyres-star/tests/op_mono_hu_radacc_286_test.rs"
+file = "crates/spyres-star/tests/micro/op_mono_hu_radacc_286.rs"
 test_name = "calc_g_rad_hu_matches_mesa_26_4_1_bit_for_bit"
 issue = "#286"
 role = "campaign"

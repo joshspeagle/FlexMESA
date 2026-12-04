@@ -1,0 +1,12 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! Integration test suite `hydro_solver` for `spyres-star`.
+
+#![forbid(unsafe_code)]
+
+mod hydro_riem_152;
+mod hydro_solver;
+mod rti_shock_mod_load;
+mod set_u_flag;
+mod set_v_flag_579;
+mod solver_norms_and_burn;
+mod solver_rti_152;

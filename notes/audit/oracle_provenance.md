@@ -18,10 +18,10 @@ Each `[[tests.oracles]]` entry of `benchmarks/dashboard/test_taxonomy.toml` is c
 
 | Routine | Test | Reference | Failing checks |
 | :--- | :--- | :--- | :--- |
-| `neu/private/mod_neu.f90::ifermi12` | `crates/spyres-neu/tests/mesa_26_4_1_oracles_test.rs` | `benchmarks/fortran_mesa/neu_oracles/mesa_26_4_1_neu_oracles.tsv` | `scope`: no #[test] function reaches both a call to ['ifermi12'] and the reference data |
-| `neu/private/mod_neu.f90::zfermim12` | `crates/spyres-neu/tests/mesa_26_4_1_oracles_test.rs` | `benchmarks/fortran_mesa/neu_oracles/mesa_26_4_1_neu_oracles.tsv` | `scope`: no #[test] function reaches both a call to ['zfermim12'] and the reference data |
-| `star/private/hydro_chem_eqns.f90::do1_chem_eqns` | `crates/spyres-star/tests/equ_he3_parity_test.rs` | `mesa_stepdumps:mesa_stepdumps/star/1.3M_ms_high_Z.stepdump` | `consts`: embedded values need a committed repository reference, not a bundle member |
-| `star/private/rsp_lina.f90::do_LINA` | `crates/spyres-star/tests/rsp_parity_test.rs` | `tests/fixtures/golden/rsp/lina_26_4_1.tsv` | `scope`: no #[test] function reaches both a call to ['do_lina'] and the reference data |
+| `neu/private/mod_neu.f90::ifermi12` | `crates/spyres-neu/tests/neu/mesa_26_4_1_oracles.rs` | `benchmarks/fortran_mesa/neu_oracles/mesa_26_4_1_neu_oracles.tsv` | `scope`: no #[test] function reaches both a call to ['ifermi12'] and the reference data |
+| `neu/private/mod_neu.f90::zfermim12` | `crates/spyres-neu/tests/neu/mesa_26_4_1_oracles.rs` | `benchmarks/fortran_mesa/neu_oracles/mesa_26_4_1_neu_oracles.tsv` | `scope`: no #[test] function reaches both a call to ['zfermim12'] and the reference data |
+| `star/private/hydro_chem_eqns.f90::do1_chem_eqns` | `crates/spyres-star/tests/micro/equ_he3_parity.rs` | `mesa_stepdumps:mesa_stepdumps/star/1.3M_ms_high_Z.stepdump` | `consts`: embedded values need a committed repository reference, not a bundle member |
+| `star/private/rsp_lina.f90::do_LINA` | `crates/spyres-star/tests/rsp/rsp_parity.rs` | `tests/fixtures/golden/rsp/lina_26_4_1.tsv` | `scope`: no #[test] function reaches both a call to ['do_lina'] and the reference data |
 
 ## Verified routines
 

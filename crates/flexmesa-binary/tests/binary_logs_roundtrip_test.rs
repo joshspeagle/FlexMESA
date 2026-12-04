@@ -786,6 +786,7 @@ fn make_post_relax_binary_test_system() -> BinarySystem {
     donor.controls.output.need_to_set_history_names_etc = true;
     donor.doing_first_model_of_run = false;
     set_hydro_vars(&mut donor, false, false).expect("set_hydro_vars");
+    flexmesa_star::report_utils::set_phot_info(&mut donor);
     let bctrl = BinaryInlistControls {
         m1_msun: 1.5,
         m2_msun: 1.4,

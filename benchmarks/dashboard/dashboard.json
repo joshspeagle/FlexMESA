@@ -1316,7 +1316,7 @@
   },
   "test_taxonomy": {
     "total_files": 393,
-    "total_tests": 2570,
+    "total_tests": 2571,
     "by_kind": {
       "oracle": {
         "files": 146
@@ -1335,7 +1335,7 @@
       },
       "python": {
         "files": 125,
-        "tests": 1183
+        "tests": 1184
       }
     },
     "mislabeled_count": 2,
@@ -1720,7 +1720,7 @@
         "invariant_files": 60,
         "regression_files": 1,
         "total_files": 63,
-        "total_tests": 717,
+        "total_tests": 718,
         "mislabeled_files": 0,
         "mapped_routines": 0,
         "listed_oracle_routines": 0,
@@ -2133,13 +2133,7 @@
         ]
       }
     ],
-    "open_pull_requests": [
-      {
-        "number": 1069,
-        "title": "ci(campaign): fetch OP mono bundles and run kap/star ignored tests serially (#286)",
-        "draft": false
-      }
-    ],
+    "open_pull_requests": [],
     "deferred_169": [
       {
         "number": 175,
@@ -7309,6 +7303,19 @@
     {
       "date_utc": "2026-12-04",
       "commit": "cf177f7e",
+      "event": "main merge",
+      "engine_ported_pct": "31.1",
+      "all_verified_pct": "1.1",
+      "cases_passing": "106",
+      "rust_cov_pct": "82.8",
+      "python_cov_pct": "88.3",
+      "closed_140": "36",
+      "total_140": "69",
+      "deferred_169": "140"
+    },
+    {
+      "date_utc": "2026-12-04",
+      "commit": "037497c9",
       "event": "main merge",
       "engine_ported_pct": "31.1",
       "all_verified_pct": "1.1",

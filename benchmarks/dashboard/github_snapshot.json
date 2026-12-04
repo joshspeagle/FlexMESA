@@ -403,13 +403,7 @@
       ]
     }
   ],
-  "open_pull_requests": [
-    {
-      "number": 1069,
-      "title": "ci(campaign): fetch OP mono bundles and run kap/star ignored tests serially (#286)",
-      "draft": false
-    }
-  ],
+  "open_pull_requests": [],
   "deferred_169": [
     {
       "number": 175,

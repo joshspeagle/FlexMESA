@@ -54,9 +54,12 @@ def _write_synthetic_repo(root: pathlib.Path, *, documented: bool) -> None:
     )
 
     py_src = root / "crates" / "spyres-py" / "src"
-    py_src.mkdir(parents=True, exist_ok=True)
-    (py_src / "lib.rs").write_text("pub mod eos_py;\n", encoding="utf-8")
-    (py_src / "eos_py.rs").write_text(
+    (py_src / "physics").mkdir(parents=True, exist_ok=True)
+    (py_src / "lib.rs").write_text("pub mod physics;\n", encoding="utf-8")
+    (py_src / "physics" / "mod.rs").write_text(
+        "pub mod eos_py;\n", encoding="utf-8"
+    )
+    (py_src / "physics" / "eos_py.rs").write_text(
         "fn register(m: &Bound<'_, PyModule>) -> PyResult<()> {\n"
         "    m.add_function(wrap_pyfunction!(eos_rust_fn, m)?)?;\n"
         "    Ok(())\n"

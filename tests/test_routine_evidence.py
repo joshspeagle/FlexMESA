@@ -8,7 +8,7 @@ from typing import Any
 
 import pytest
 
-from spyres.testing import (
+from spyres.testing.inventory import (
     port_manifest,
     routine_backlog,
     routine_gate,

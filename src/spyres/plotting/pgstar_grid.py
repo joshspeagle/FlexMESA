@@ -33,7 +33,7 @@ from spyres.plotting import (
     _plot_support,
     style,
 )
-from spyres.testing import history_compare
+from spyres.testing.compare import history_compare
 
 
 @dataclasses.dataclass(frozen=True)

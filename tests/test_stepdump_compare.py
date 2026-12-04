@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import struct
 
-from spyres.testing import stepdump_compare as sc
+from spyres.testing.compare import stepdump_compare as sc
 
 
 def _h(x: float) -> str:

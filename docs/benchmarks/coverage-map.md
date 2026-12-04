@@ -74,7 +74,8 @@ Compared against MESA `26.4.1` `.defaults` schemas, **219 / 1,444** `&controls` 
 
 ```python
 import collections
-from spyres.testing import case_manifest, port_manifest
+from spyres.testing.harness import case_manifest
+from spyres.testing.inventory import port_manifest
 
 m = port_manifest.load_port_manifest(
     case_manifest.repo_root() / "benchmarks" / "dashboard" / "port_manifest.toml"

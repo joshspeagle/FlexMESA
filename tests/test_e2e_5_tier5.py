@@ -12,7 +12,11 @@ import shutil
 import pytest
 
 from spyres import _rust, binary, constants, star
-from spyres.testing import case_manifest, harness_runner, known_gaps_gate
+from spyres.testing.harness import (
+    case_manifest,
+    harness_runner,
+    known_gaps_gate,
+)
 from tests.case_extras import resolve_case_extras
 from tests.case_extras.binary_extras import (
     DoubleBhBinaryExtras,

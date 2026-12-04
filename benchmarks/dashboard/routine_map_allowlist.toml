@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# GENERATED VIA python -m spyres.testing.routine_gate --write-allowlist (#611).
+# GENERATED VIA python -m spyres.testing.inventory.routine_gate --write-allowlist (#611).
 # routine_map entries that failed a gate check when the gate was
 # introduced. The gate allows these and nothing else, and fails
 # when an entry here stops violating, so this file only shrinks.

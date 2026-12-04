@@ -11,7 +11,7 @@ remains the fallback for any synthetic/unported case sharing those empty hooks.
 
 from __future__ import annotations
 
-from spyres.testing import harness_runner
+from spyres.testing.harness import harness_runner
 from tests.case_extras import (
     classify_case_extras,
     match_case_extras,

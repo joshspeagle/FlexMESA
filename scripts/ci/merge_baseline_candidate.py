@@ -95,7 +95,7 @@ def main(argv: list[str]) -> int:
     )
     # Rebuild the payload with the harness's own writer so that the summary
     # counts and verdicts are derived from the merged rows.
-    from spyres.testing import case_report
+    from spyres.testing.harness import case_report
 
     harness_dir = base_path.resolve().parent
     manifest, gaps, records = case_report.build_manifest_inventory_records(

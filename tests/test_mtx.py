@@ -22,7 +22,7 @@ from hypothesis import strategies
 
 from spyres import mtx
 from spyres.data import fetch
-from spyres.testing import known_gaps_gate
+from spyres.testing.harness import known_gaps_gate
 
 
 def _blk_loss(

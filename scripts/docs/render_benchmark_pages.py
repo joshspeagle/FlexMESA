@@ -15,7 +15,7 @@ import sys
 from collections.abc import Callable
 from typing import cast
 
-from spyres.testing import case_report
+from spyres.testing.harness import case_report
 
 try:
     import _common

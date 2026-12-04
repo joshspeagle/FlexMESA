@@ -14,7 +14,7 @@ import pathlib
 
 import pytest
 
-from spyres.testing import _oracle_provenance as op
+from spyres.testing.inventory import _oracle_provenance as op
 
 pytestmark = pytest.mark.invariant
 

@@ -31,7 +31,7 @@ from spyres.plotting import (
     pgstar_panels,
     style,
 )
-from spyres.testing import history_compare
+from spyres.testing.compare import history_compare
 
 _RTI_INDEX_RE = re.compile(r"^rti_type_(\d+)$")
 _MIX_INDEX_RE = re.compile(r"^mix_type_(\d+)$")

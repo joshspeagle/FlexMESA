@@ -8,10 +8,9 @@ import pathlib
 import pytest
 
 from spyres.data import fetch
-from spyres.testing import (
-    _dashboard_render,
+from spyres.testing.dashboard import _dashboard_render, dashboard
+from spyres.testing.inventory import (
     _oracle_provenance,
-    dashboard,
     port_manifest,
     test_taxonomy,
 )

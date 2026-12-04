@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Unit tests for ``spyres.testing.full_history_compare``."""
+"""Unit tests for ``spyres.testing.compare.full_history_compare``."""
 
 from __future__ import annotations
 
@@ -11,9 +11,9 @@ import struct
 import numpy as np
 import pytest
 
-import spyres.testing.full_history_compare as fhc
+import spyres.testing.compare.full_history_compare as fhc
 from spyres.data import fetch
-from spyres.testing import known_gaps_gate
+from spyres.testing.harness import known_gaps_gate
 
 
 def _write_mesa_log(

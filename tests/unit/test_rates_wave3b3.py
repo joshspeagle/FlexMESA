@@ -13,7 +13,7 @@ import numpy.testing as npt
 
 import spyres
 from spyres import _rust, chem, eos, rates
-from spyres.testing import golden
+from spyres.testing.compare import golden
 
 _GOLDEN_PATH = (
     pathlib.Path(__file__).resolve().parents[1]

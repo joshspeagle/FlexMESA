@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # W4 test-suite classification & per-routine MESA 26.4.1 oracle map.
-# Schema enforced by `spyres.testing.test_taxonomy` (#563); oracle
+# Schema enforced by `spyres.testing.inventory.test_taxonomy` (#563); oracle
 # claims are [[tests.oracles]] entries checked per routine by
-# `spyres.testing._oracle_provenance` (DECISIONS #80).
+# `spyres.testing.inventory._oracle_provenance` (DECISIONS #80).
 
 [metadata]
 schema_version = 1

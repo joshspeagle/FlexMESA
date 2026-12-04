@@ -8,8 +8,12 @@ import json
 import pathlib
 from typing import Any
 
-from spyres.testing import case_manifest as cm
-from spyres.testing import case_report, harness_runner, testhub_counters
+from spyres.testing.harness import case_manifest as cm
+from spyres.testing.harness import (
+    case_report,
+    harness_runner,
+    testhub_counters,
+)
 
 REPO = pathlib.Path(__file__).resolve().parents[1]
 

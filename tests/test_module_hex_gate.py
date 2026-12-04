@@ -9,10 +9,8 @@ import pathlib
 import pytest
 
 from spyres import _rust, constants
-from spyres.testing import (
-    case_manifest,
-    module_hex_gate,
-)
+from spyres.testing.harness import case_manifest
+from spyres.testing.probes import module_hex_gate
 
 
 def test_live_module_hex_gate_and_summary_match() -> None:

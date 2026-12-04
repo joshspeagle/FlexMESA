@@ -86,7 +86,7 @@ _STAR_TEST_HISTORY = (
 
 def _load_star_test_history_26_4_1() -> dict[int, dict[str, float]]:
     """Parse committed MESA `26.4.1` `star/test/LOGS/history.data` rows."""
-    from spyres.testing import history_compare
+    from spyres.testing.compare import history_compare
 
     tbl = history_compare.load_history_file(_STAR_TEST_HISTORY)
     assert tbl.mesa_version_number == "r26.4.1"

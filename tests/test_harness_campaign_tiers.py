@@ -12,16 +12,15 @@ from typing import Any
 
 import pytest
 
-from spyres.testing import (
+from spyres.testing.compare import full_history_compare, history_compare
+from spyres.testing.harness import (
     baseline_regression,
     case_budgets,
     case_manifest,
     case_report,
-    full_history_compare,
     harness_budgets,
     harness_runner,
     harness_shards,
-    history_compare,
     trace_cli,
 )
 

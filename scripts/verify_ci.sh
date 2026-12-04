@@ -104,9 +104,9 @@ test -f "$REPO_ROOT/rust-toolchain.toml"
   "$REPO_ROOT/scripts/mesa_reference/measure_mesa_spread.py" \
   "$REPO_ROOT/scripts/audit/case_timings.py" \
   "$REPO_ROOT/scripts/mesa_reference/extract_testhub.py"
-PYTHONPATH="$REPO_ROOT/src" "$PYTHON_BIN" -m spyres.testing.known_gaps_gate \
+PYTHONPATH="$REPO_ROOT/src" "$PYTHON_BIN" -m spyres.testing.harness.known_gaps_gate \
   --repo-root "$REPO_ROOT" --fail-on-imperative-skips
-PYTHONPATH="$REPO_ROOT/src" "$PYTHON_BIN" -m spyres.testing.module_hex_gate \
+PYTHONPATH="$REPO_ROOT/src" "$PYTHON_BIN" -m spyres.testing.probes.module_hex_gate \
   --repo-root "$REPO_ROOT" --check-summary
 "$PYTHON_BIN" "$REPO_ROOT/scripts/audit/diff_mesa_defaults.py" --check --enforce
 "$PYTHON_BIN" "$REPO_ROOT/scripts/docs/render_known_gaps_page.py" --repo-root "$REPO_ROOT" --check

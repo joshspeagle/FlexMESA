@@ -47,7 +47,7 @@ REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "src"))
 
 from spyres.data import fetch  # noqa: E402
-from spyres.testing import case_manifest  # noqa: E402
+from spyres.testing.harness import case_manifest  # noqa: E402
 
 LEDGER_REL = "benchmarks/history_harness/mesa_terminations.toml"
 EXCEPTIONS_REL = "benchmarks/history_harness/mesa_termination_exceptions.toml"

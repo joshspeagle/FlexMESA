@@ -184,7 +184,7 @@ In Python, call the corresponding builders directly to inspect or customize `(fi
 ```python
 import matplotlib.pyplot as plt
 from spyres import plotting
-from spyres.testing import harness_runner
+from spyres.testing.harness import harness_runner
 
 ref_star = harness_runner.resolve_full_reference_history_path(
     "star", "1.3M_ms_high_Z"
@@ -240,7 +240,7 @@ import pathlib
 import shutil
 import tempfile
 from spyres import plotting
-from spyres.testing import harness_runner
+from spyres.testing.harness import harness_runner
 
 ref_star = harness_runner.resolve_full_reference_history_path(
     "star", "1.3M_ms_high_Z"

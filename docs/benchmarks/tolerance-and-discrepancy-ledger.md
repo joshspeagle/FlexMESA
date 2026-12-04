@@ -142,7 +142,7 @@ Earlier hand-typed `E2E-1` through `E2E-5` tables on this page claimed `107 / 10
 
 ```python
 import numpy as np
-from spyres.testing import golden
+from spyres.testing.compare import golden
 
 # Compare two 64-bit thermodynamic arrays against a relative tolerance bound
 ref = np.array([1.43822426e02, 5.68883671e03], dtype=np.float64)

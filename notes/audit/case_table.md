@@ -241,7 +241,7 @@ Generated mechanically from `baseline_run_26_4_1.json` / harness comparisons aga
 
 ## Per-stage counters beside MESA's `testhub.yml`
 
-One row per stage SPYRES ran, paired with MESA `26.4.1`'s `testhub.yml` block of the same inlist (`mesa_testhub_26_4_1.json`, `DECISIONS #91`). `model_number`, `num_retries`, `solver_calls_made`, `solver_iterations` are SPYRES / MESA with the same definition (`RSP` stages report no SPYRES `solver_calls_made`). `steps`, `retries`, `redos`, `solver_calls_failed` are MESA's alone: SPYRES keeps no counter with their definition (`spyres.testing.testhub_counters`).
+One row per stage SPYRES ran, paired with MESA `26.4.1`'s `testhub.yml` block of the same inlist (`mesa_testhub_26_4_1.json`, `DECISIONS #91`). `model_number`, `num_retries`, `solver_calls_made`, `solver_iterations` are SPYRES / MESA with the same definition (`RSP` stages report no SPYRES `solver_calls_made`). `steps`, `retries`, `redos`, `solver_calls_failed` are MESA's alone: SPYRES keeps no counter with their definition (`spyres.testing.harness.testhub_counters`).
 
 | Suite | Case | Inlist | `model_number` | `num_retries` | `solver_calls_made` | `solver_iterations` | MESA `steps` | MESA `retries` | MESA `redos` | MESA `solver_calls_failed` |
 | :-- | :-- | :-- | --: | --: | --: | --: | --: | --: | --: | --: |

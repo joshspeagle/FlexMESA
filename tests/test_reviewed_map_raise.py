@@ -15,7 +15,7 @@ import dataclasses
 import json
 import pathlib
 
-from spyres.testing import _port_manifest_verify, port_manifest
+from spyres.testing.inventory import _port_manifest_verify, port_manifest
 
 UPSTREAM = "star/private/demo.f90"
 RUST = "crates/spyres-demo/src/lib.rs"

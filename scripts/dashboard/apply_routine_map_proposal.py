@@ -25,7 +25,7 @@ import re
 import sys
 import tomllib
 
-from spyres.testing import port_manifest
+from spyres.testing.inventory import port_manifest
 
 MANIFEST = pathlib.Path("benchmarks/dashboard/port_manifest.toml")
 _BLOCK_SEP = "\n[[files]]\n"

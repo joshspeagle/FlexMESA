@@ -15,7 +15,7 @@ from typing import Any
 
 import pytest
 
-from spyres.testing import _dashboard_github as gh
+from spyres.testing.dashboard import _dashboard_github as gh
 
 
 def _issue(

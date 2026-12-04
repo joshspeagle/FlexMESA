@@ -29,7 +29,7 @@ sys.path.insert(0, str(REPO_ROOT / "src"))
 from tests import case_extras  # noqa: E402
 from tests.case_extras import routine_diff  # noqa: E402
 
-from spyres.testing import case_manifest, harness_runner  # noqa: E402
+from spyres.testing.harness import case_manifest, harness_runner  # noqa: E402
 
 LEDGER_REL = "benchmarks/history_harness/extras_routines.toml"
 

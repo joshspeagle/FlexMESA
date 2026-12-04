@@ -124,7 +124,7 @@ jobs:
         run: |
           OUT_DIR="${{ runner.temp }}/campaign-gates"
           mkdir -p "$OUT_DIR"
-          python -m spyres.testing.known_gaps_gate \
+          python -m spyres.testing.harness.known_gaps_gate \
             --live-github \
             --fail-on-imperative-skips \
             --markdown-out "$OUT_DIR/known_gaps_gate.md" \
@@ -135,7 +135,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           OUT_DIR="${{ runner.temp }}/campaign-gates"
-          python -m spyres.testing.module_hex_gate \
+          python -m spyres.testing.probes.module_hex_gate \
             --live-github \
             --check-summary \
             --markdown-out "$OUT_DIR/module_hex_gate.md"
@@ -311,7 +311,7 @@ jobs:
             --save-baseline "$OUT_DIR/baseline_candidate.json" \
             --stale-gap-status 3 \
             --gate || rc=$?
-          python -m spyres.testing.known_gaps_gate \
+          python -m spyres.testing.harness.known_gaps_gate \
             --live-github \
             --fail-on-imperative-skips \
             --require-bit-identical-evidence \
@@ -470,7 +470,7 @@ jobs:
             -- --ignored --test-threads=1 \
             2>&1 | tee "$LOG_DIR/star_ignored.log"
           set -e
-          python -m spyres.testing.known_gaps_gate \
+          python -m spyres.testing.harness.known_gaps_gate \
             --live-github \
             --require-all-rust-ignores-executed \
             --cargo-ignored-log "$LOG_DIR/eos_ignored.log" \

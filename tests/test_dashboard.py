@@ -11,19 +11,20 @@ import re
 import pytest
 
 from spyres.data import fetch
-from spyres.testing import (
-    _case_verdict,
+from spyres.testing.compare import history_compare
+from spyres.testing.dashboard import (
     _dashboard_collect,
     _dashboard_coverage,
     _dashboard_render,
-    _port_parsers,
+    dashboard,
+)
+from spyres.testing.harness import (
+    _case_verdict,
     case_manifest,
     case_report,
-    dashboard,
     harness_runner,
-    history_compare,
-    port_manifest,
 )
+from spyres.testing.inventory import _port_parsers, port_manifest
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
 
@@ -518,7 +519,8 @@ def test_dashboard_separates_pass_and_tolerance_pass_and_surfaces_first_diff(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Dashboard summary and renderers split pass vs tolerance pass."""
-    from spyres.testing import _dashboard_readme, full_history_compare
+    from spyres.testing.compare import full_history_compare
+    from spyres.testing.dashboard import _dashboard_readme
 
     monkeypatch.setattr(_case_verdict, "_mesa_stage_steps", lambda _key: (2,))
 

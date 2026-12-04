@@ -126,7 +126,7 @@ Every Rust `#[ignore]` and Python `xfail`/`skip` marker in the repository is tra
 ## Inspecting Known Gaps Programmatically
 
 ```python
-from spyres.testing import case_manifest
+from spyres.testing.harness import case_manifest
 
 manifest = case_manifest.load_case_manifest()
 gaps = case_manifest.load_known_gaps()

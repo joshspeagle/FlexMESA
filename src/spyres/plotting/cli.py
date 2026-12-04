@@ -23,7 +23,7 @@ from spyres.plotting import (
     pgstar_summary,
     pgstar_text,
 )
-from spyres.testing import case_manifest, harness_runner
+from spyres.testing.harness import case_manifest, harness_runner
 
 _PROFILE_MODES: tuple[str, ...] = (
     "summary4",

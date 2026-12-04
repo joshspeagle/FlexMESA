@@ -15,9 +15,9 @@ from collections.abc import Sequence
 
 import pytest
 
-from spyres.testing import _bisect_windows as bw
-from spyres.testing import trace_bisect as tb
-from spyres.testing import trace_cli
+from spyres.testing.harness import _bisect_windows as bw
+from spyres.testing.harness import trace_bisect as tb
+from spyres.testing.harness import trace_cli
 
 CASE = "toy"
 SHIFT = 1 << 40
@@ -440,7 +440,7 @@ def test_binary_difference_is_the_earliest_model_over_both_stars(
 
 
 def test_first_divergence_by_model_prefers_lower_star_on_a_tie() -> None:
-    from spyres.testing import stepdump_compare as sc
+    from spyres.testing.compare import stepdump_compare as sc
 
     mesa = sc.parse_dump(_dump_text(range(1, 4), 1, stars={1: None, 2: None}))
     flex = sc.parse_dump(_dump_text(range(1, 4), 1, stars={1: 2, 2: 2}))

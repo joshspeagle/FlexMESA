@@ -25,7 +25,7 @@ from spyres import _rust
 from spyres.data import fetch
 from spyres.plotting import _compare_panels, style
 from spyres.schema import namelist
-from spyres.testing import golden, history_compare
+from spyres.testing.compare import golden, history_compare
 
 if TYPE_CHECKING:
     from spyres.plotting import compare as _compare_mod

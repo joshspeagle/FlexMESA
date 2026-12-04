@@ -13,7 +13,7 @@ import pytest
 
 from spyres import cli, plotting
 from spyres.plotting import _plot_support, _roche_orbit, pgstar_grid
-from spyres.testing import harness_runner
+from spyres.testing.harness import harness_runner
 
 matplotlib.use("Agg")
 

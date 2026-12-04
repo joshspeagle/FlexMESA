@@ -17,17 +17,16 @@ import pathlib
 import numpy as np
 import pytest
 
-from spyres.testing import (
+from spyres.testing.compare import full_history_compare, history_compare
+from spyres.testing.harness import (
     _case_verdict,
     baseline_regression,
     case_manifest,
     case_report,
     early_stop,
-    full_history_compare,
     harness_budgets,
     harness_runner,
     harness_shards,
-    history_compare,
     stage_steps,
     trace_cli,
 )

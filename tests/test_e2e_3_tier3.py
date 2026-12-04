@@ -11,7 +11,7 @@ import shutil
 import pytest
 
 from spyres import star
-from spyres.testing import known_gaps_gate
+from spyres.testing.harness import known_gaps_gate
 
 # Each raw copy is strictly valid. `20M_z2m2_high_rotation`
 # (`use_other_alpha_mlt`) and `tzo` (`use_other_cgrav`) set a hook flag; run

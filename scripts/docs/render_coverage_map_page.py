@@ -15,11 +15,8 @@ import re
 import sys
 from typing import Any
 
-from spyres.testing import (
-    _dashboard_collect,
-    _dashboard_render,
-    port_manifest,
-)
+from spyres.testing.dashboard import _dashboard_collect, _dashboard_render
+from spyres.testing.inventory import port_manifest
 
 try:
     import _common
@@ -346,7 +343,8 @@ def render_coverage_map_markdown(repo_root: pathlib.Path) -> str:
             "",
             "```python",
             "import collections",
-            "from spyres.testing import case_manifest, port_manifest",
+            "from spyres.testing.harness import case_manifest",
+            "from spyres.testing.inventory import port_manifest",
             "",
             "m = port_manifest.load_port_manifest(",
             '    case_manifest.repo_root() / "benchmarks" / "dashboard" '

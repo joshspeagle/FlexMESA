@@ -54,12 +54,14 @@ REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 
 
 def _load_case_budgets() -> Any:
-    """Load ``spyres.testing.case_budgets`` without importing the package.
+    """Load ``spyres.testing.harness.case_budgets`` without package init.
 
     The module has no package dependencies, so the generator and its CI check
     need no compiled extension.
     """
-    path = REPO_ROOT / "src" / "spyres" / "testing" / "case_budgets.py"
+    path = (
+        REPO_ROOT / "src" / "spyres" / "testing" / "harness" / "case_budgets.py"
+    )
     spec = importlib.util.spec_from_file_location("_case_budgets", path)
     assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)

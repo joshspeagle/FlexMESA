@@ -22,7 +22,7 @@ import pytest
 from spyres import cli
 from spyres.data import fetch
 from spyres.kap import tables_jax
-from spyres.testing import known_gaps_gate
+from spyres.testing.harness import known_gaps_gate
 
 _REPO_ROOT = pathlib.Path(__file__).resolve().parents[1]
 

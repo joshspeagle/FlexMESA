@@ -19,7 +19,7 @@ class _DiffArgParser(argparse.ArgumentParser):
 def _diff_main(argv: list[str]) -> int:
     """Dispatch ``spyres diff`` bitwise comparison subcommands."""
     if argv and argv[0] == "mod":
-        from spyres.testing import mod_compare
+        from spyres.testing.compare import mod_compare
 
         return mod_compare.main(argv[1:], prog="spyres diff mod")
 
@@ -52,17 +52,17 @@ def main(argv: list[str] | None = None) -> int:
 
         return fetch.main(args_list[1:])
     if args_list and args_list[0] == "trace":
-        from spyres.testing import trace_cli
+        from spyres.testing.harness import trace_cli
 
         return trace_cli.trace_main(args_list[1:])
     if args_list and args_list[0] == "harness":
-        from spyres.testing import trace_cli
+        from spyres.testing.harness import trace_cli
 
         return trace_cli.harness_main(args_list[1:])
     if args_list and args_list[0] == "diff":
         return _diff_main(args_list[1:])
     if args_list and args_list[0] == "dashboard":
-        from spyres.testing import dashboard
+        from spyres.testing.dashboard import dashboard
 
         return dashboard.dashboard_main(args_list[1:])
     if args_list and args_list[0] == "plot":

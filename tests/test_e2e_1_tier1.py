@@ -15,7 +15,7 @@ import pytest
 
 from spyres import star
 from spyres.star import e2e
-from spyres.testing import known_gaps_gate
+from spyres.testing.harness import known_gaps_gate
 from tests.case_extras import resolve_case_extras
 
 from . import cleaned_case_gaps

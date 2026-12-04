@@ -15,8 +15,8 @@ import sys
 
 import pytest
 
-from spyres.testing import (
-    artifact_compare,
+from spyres.testing.compare import artifact_compare
+from spyres.testing.harness import (
     case_manifest,
     case_report,
     harness_runner,

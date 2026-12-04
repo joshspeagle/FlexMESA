@@ -3,7 +3,7 @@
 
 from __future__ import annotations
 
-from spyres.testing import port_manifest
+from spyres.testing.inventory import port_manifest
 
 ROUTINE_COUNTERPART_HINTS: dict[str, dict[str, str]] = {
     "star/private/eps_grav.f90": {

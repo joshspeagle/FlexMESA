@@ -17,13 +17,12 @@ import numpy as np
 import pytest
 
 from spyres.data import fetch
-from spyres.testing import (
+from spyres.testing.compare import full_history_compare, history_compare
+from spyres.testing.harness import (
     _case_verdict,
     case_manifest,
     case_report,
-    full_history_compare,
     harness_runner,
-    history_compare,
     known_gaps_gate,
 )
 

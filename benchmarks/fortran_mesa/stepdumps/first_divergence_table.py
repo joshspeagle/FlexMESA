@@ -46,7 +46,7 @@ import re
 import subprocess
 import sys
 
-from spyres.testing import stepdump_compare
+from spyres.testing.compare import stepdump_compare
 
 
 def parse_header(text: str) -> dict[str, str]:

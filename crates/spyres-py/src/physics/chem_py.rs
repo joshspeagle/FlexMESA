@@ -22,6 +22,9 @@
 
 use std::sync::OnceLock;
 
+use numpy::{PyArray2, PyReadonlyArray2, PyUntypedArrayMethods};
+use pyo3::exceptions::PyValueError;
+use pyo3::prelude::*;
 use spyres_chem::{
     ag89_yesol, ag89_zsol, category_id, category_name, chem_get_element_id,
     chem_get_solar, chem_m_div_h, chem_xsol, element_long_name,
@@ -32,9 +35,6 @@ use spyres_chem::{
     NuclideCatalog, SolarScale, SpeciesProps, AG89_TABLE,
     PARALLEL_ZONE_THRESHOLD,
 };
-use numpy::{PyArray2, PyReadonlyArray2, PyUntypedArrayMethods};
-use pyo3::exceptions::PyValueError;
-use pyo3::prelude::*;
 
 use crate::eval_batch_2d;
 

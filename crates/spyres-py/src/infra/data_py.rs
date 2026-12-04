@@ -11,6 +11,10 @@
 
 use std::path::Path;
 
+use numpy::{PyArray1, PyArrayDyn, PyArrayMethods};
+use pyo3::exceptions::{PyFileNotFoundError, PyValueError};
+use pyo3::prelude::*;
+use pyo3::types::PyDict;
 use spyres_data::converters::{
     parse_helm_table_text as rust_parse_helm,
     parse_isotopes_text as rust_parse_isotopes,
@@ -22,10 +26,6 @@ use spyres_data::sha256::{
     compute_sha256_file as rust_sha256_file,
     is_valid_sha256_hex as rust_valid_sha256,
 };
-use numpy::{PyArray1, PyArrayDyn, PyArrayMethods};
-use pyo3::exceptions::{PyFileNotFoundError, PyValueError};
-use pyo3::prelude::*;
-use pyo3::types::PyDict;
 
 /// Converts a [`SafeTensorBundle`] into `(tensors_dict, metadata_dict)`.
 ///

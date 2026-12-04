@@ -14,14 +14,14 @@
 //! - Convective speeds $v_{\mathrm{conv}}$ are in $\mathrm{cm\,s^{-1}}$ and
 //!   diffusion coefficients $D$ are in $\mathrm{cm^2\,s^{-1}}$.
 
+use numpy::{PyArray2, PyReadonlyArray1};
+use pyo3::exceptions::PyValueError;
+use pyo3::prelude::*;
 use spyres_autodiff::DualOrder1;
 use spyres_const::{KERG, LSUN, MP, MSUN, RSUN, STANDARD_CGRAV};
 use spyres_turb::{
     set_mlt, set_tdc, MltInputs, MltOption, MltParams, TdcInputs, TdcParams,
 };
-use numpy::{PyArray2, PyReadonlyArray1};
-use pyo3::exceptions::PyValueError;
-use pyo3::prelude::*;
 
 use crate::eval_batch_2d;
 

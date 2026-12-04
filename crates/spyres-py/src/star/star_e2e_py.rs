@@ -5,28 +5,30 @@
 
 use std::path::Path;
 
+use pyo3::prelude::*;
+use pyo3::types::{PyDict, PyList};
 use spyres_astero::{
     run_astero_test_suite_case_with_case_hooks,
     run_astero_test_suite_case_with_hooks, AsteroCaseHooks,
 };
 use spyres_binary::{
-    BinaryCaseRunReport, BinaryLogsOptions,
-    run_binary_test_suite_case_with_extras,
+    run_binary_test_suite_case_with_extras, BinaryCaseRunReport,
+    BinaryLogsOptions,
 };
 use spyres_star::inlist::runner::{
-    StarLogsOptions, run_test_suite_case_with_extras,
+    run_test_suite_case_with_extras, StarLogsOptions,
 };
 use spyres_star::{
-    CaseRunReport, InlistBundle, InlistLoadOptions, LinearOscillationMode,
-    RnStage, StarControls, StarJobControls, build_rsp_envelope_model,
-    eval_astero_scaling_dnu_numax_uhz, eval_linear_oscillation_modes,
-    eval_rsp_lina_modes, eval_target_mode_frequency_and_growth,
-    parse_rn_stages, verify_photo_restart_parity,
+    build_rsp_envelope_model, eval_astero_scaling_dnu_numax_uhz,
+    eval_linear_oscillation_modes, eval_rsp_lina_modes,
+    eval_target_mode_frequency_and_growth, parse_rn_stages,
+    verify_photo_restart_parity, CaseRunReport, InlistBundle,
+    InlistLoadOptions, LinearOscillationMode, RnStage, StarControls,
+    StarJobControls,
 };
-use pyo3::prelude::*;
-use pyo3::types::{PyDict, PyList};
 
-use crate::star::extras_py::{run_with_binary_extras, run_with_star_extras};
+use crate::binary_astero::binary_extras_adapter_py::run_with_binary_extras;
+use crate::star::extras_adapter_setup_py::run_with_star_extras;
 use crate::star::star_helpers_py::to_py_err;
 use crate::star::star_py::PyStarModel;
 

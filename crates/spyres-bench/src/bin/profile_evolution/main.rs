@@ -16,6 +16,7 @@
 
 mod batch_bench;
 mod json_fmt;
+mod phase_breakdown;
 mod step_profiler;
 
 use std::env;

@@ -3,15 +3,15 @@
 //! element diffusion, rotational mixing info, convective premixing,
 //! predictive mixing, and white-dwarf crystallization phase separation.
 
+use numpy::{PyArray1, PyArray2, PyArrayMethods, PyReadonlyArray1};
+use pyo3::exceptions::PyValueError;
+use pyo3::prelude::*;
 use spyres_star::{
     add_predictive_mixing, do_conv_premix, do_element_diffusion,
     do_phase_separation, eval_burgers_velocities, eval_caplan_ocp_dstar,
     eval_phase_separation_shift, eval_radiative_levitation_accel,
     eval_wd_sedimentation_heating, set_rotation_mixing_info, DiffusionScheme,
 };
-use numpy::{PyArray1, PyArray2, PyArrayMethods, PyReadonlyArray1};
-use pyo3::exceptions::PyValueError;
-use pyo3::prelude::*;
 
 use crate::star::star_py::PyStarModel;
 

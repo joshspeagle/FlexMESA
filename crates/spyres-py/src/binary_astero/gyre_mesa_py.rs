@@ -4,11 +4,11 @@
 //! call `init`, `set_constant`, `set_model` and `get_modes` themselves, as
 //! the `gyre_in_mesa_*` cases' `run_star_extras.f90` does.
 
+use pyo3::exceptions::PyRuntimeError;
+use pyo3::prelude::*;
 use spyres_gyre::mesa::GyreMesa;
 use spyres_gyre::mode::Mode;
 use spyres_gyre::GyreError;
-use pyo3::exceptions::PyRuntimeError;
-use pyo3::prelude::*;
 
 use crate::binary_astero::astero_gyre_py::PyStarModelHandle;
 

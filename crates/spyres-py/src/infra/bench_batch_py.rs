@@ -4,11 +4,11 @@
 
 use std::sync::Arc;
 
+use numpy::{PyArray1, PyArrayMethods};
+use pyo3::prelude::*;
 use spyres_bench::{
     eval_astero_seism_workload, eval_binary_rlof_zone, RiemannRsp2Grid,
 };
-use numpy::{PyArray1, PyArrayMethods};
-use pyo3::prelude::*;
 
 /// Evaluates the `w5_riemann_rsp2` benchmark profile across `nz` zones
 /// (`(nz,)`).

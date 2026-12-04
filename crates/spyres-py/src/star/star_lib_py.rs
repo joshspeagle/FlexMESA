@@ -9,14 +9,14 @@
 
 use std::path::Path;
 
+use pyo3::exceptions::PyValueError;
+use pyo3::prelude::*;
 use spyres_star::controls::controls::{
     AtmOption, AtmTTauOpacity, AtmTTauRelation, StarError,
 };
 use spyres_star::state::model::StarModel;
 use spyres_star::state::star_ad::I_LNT_00;
 use spyres_star::state::star_lib;
-use pyo3::exceptions::PyValueError;
-use pyo3::prelude::*;
 
 use crate::binary_astero::astero_gyre_py::PyStarModelHandle;
 use crate::star::star_helpers_py::to_py_err;

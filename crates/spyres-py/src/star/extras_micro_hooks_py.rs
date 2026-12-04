@@ -11,6 +11,8 @@
 
 use std::sync::Arc;
 
+use pyo3::exceptions::PyValueError;
+use pyo3::prelude::*;
 use spyres_kap::KapConfig;
 use spyres_rates::{OtherScreening, RatesError, ScreenEval, ScreenInfo};
 use spyres_star::micro::other_hooks::{
@@ -18,8 +20,6 @@ use spyres_star::micro::other_hooks::{
     SetOpMonoFactorsHook,
 };
 use spyres_star::StarError;
-use pyo3::exceptions::PyValueError;
-use pyo3::prelude::*;
 
 fn py_err_string(py: Python<'_>, err: &PyErr) -> String {
     err.value(py)

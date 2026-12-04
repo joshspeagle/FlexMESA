@@ -13,10 +13,10 @@
 //!   `solve_block_tridiag_bcyclic` (Hirshman et al. 2010 odd-even block cyclic
 //!   reduction), and `block_multiply_xa`.
 
-use spyres_autodiff::AutoDiffReal2VarOrder2;
 use numpy::{PyArray1, PyArray2, PyArrayMethods, PyReadonlyArray1};
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
+use spyres_autodiff::AutoDiffReal2VarOrder2;
 
 use crate::{bcyclic_pool, eval_batch_2d};
 
@@ -307,9 +307,7 @@ fn solve_block_tridiag_bcyclic<'py>(
             )
         })
     } else {
-        spyres_mtx::solve_block_tridiag_bcyclic(
-            nvar, nz, ls, ds, us, rs, false,
-        )
+        spyres_mtx::solve_block_tridiag_bcyclic(nvar, nz, ls, ds, us, rs, false)
     }
     .map_err(|e| PyValueError::new_err(e.to_string()))?;
     PyArray1::from_vec(py, sol).reshape([nz, nvar])

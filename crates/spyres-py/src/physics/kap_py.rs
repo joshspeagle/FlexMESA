@@ -2,18 +2,18 @@
 //! Tier B `PyO3` bindings for `spyres-kap` (`kap` radiative, conductive, and
 //! Compton opacities).
 
-use spyres_kap::{
-    aesopus_get, compton_opacity, do_electron_conduction, get1_kap_co_results,
-    get1_kap_fixed_metal_results, get_kap_results, kap_get, kapcn_get,
-    loader_ascii::build_full_kap_tables_file, KapCoOption, KapConfig,
-    KapLowTOption, KapOption, NUM_KAP_FRACS,
-};
 use numpy::{
     PyArray2, PyArrayMethods, PyReadonlyArray1, PyReadonlyArray2,
     PyUntypedArrayMethods,
 };
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
+use spyres_kap::{
+    aesopus_get, compton_opacity, do_electron_conduction, get1_kap_co_results,
+    get1_kap_fixed_metal_results, get_kap_results, kap_get, kapcn_get,
+    loader_ascii::build_full_kap_tables_file, KapCoOption, KapConfig,
+    KapLowTOption, KapOption, NUM_KAP_FRACS,
+};
 use std::path::Path;
 
 fn parse_kap_option(opt: &str) -> PyResult<KapOption> {

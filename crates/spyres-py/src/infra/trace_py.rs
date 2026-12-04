@@ -5,6 +5,10 @@
 use std::collections::HashSet;
 use std::path::Path;
 
+use numpy::PyArray1;
+use pyo3::exceptions::PyValueError;
+use pyo3::prelude::*;
+use pyo3::types::{PyDict, PyList};
 use spyres_astero::{
     run_astero_test_suite_case_with_case_hooks,
     run_astero_test_suite_case_with_hooks, AsteroCaseHooks,
@@ -17,13 +21,12 @@ use spyres_star::inlist::runner::{
 };
 use spyres_star::io::log_reader::{read_mesa_log_file, MesaHeaderValue};
 use spyres_star::InlistLoadOptions;
-use numpy::PyArray1;
-use pyo3::exceptions::PyValueError;
-use pyo3::prelude::*;
-use pyo3::types::{PyDict, PyList};
 
-use crate::star::extras_py::{run_with_binary_extras, run_with_star_extras};
-use crate::star::star_e2e_py::{binary_report_to_pydict, case_report_to_pydict};
+use crate::binary_astero::binary_extras_adapter_py::run_with_binary_extras;
+use crate::star::extras_adapter_setup_py::run_with_star_extras;
+use crate::star::star_e2e_py::{
+    binary_report_to_pydict, case_report_to_pydict,
+};
 use crate::star::star_helpers_py::to_py_err;
 
 fn parse_opt_mode(

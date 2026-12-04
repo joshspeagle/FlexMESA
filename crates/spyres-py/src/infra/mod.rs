@@ -15,16 +15,22 @@ pub mod math_hex_probe_py;
 /// Reference-vector `Strict` digest, `Fast`-vs-`Strict` audit, and dispatch
 /// timing.
 pub mod math_vec_audit_py;
-/// Parsing bindings for `utils`, `testing`, and `schema`.
-pub mod tier_a_parse;
+/// Tier A (`spyres-schema`) bindings for `.defaults`, columns, and namelists.
+pub mod schema_parse_py;
+/// Tier A (`spyres-testing`) bindings for Fortran float and golden parsers.
+pub mod testing_parse_py;
 /// PyO3 bindings for `spyres trace` (`star`, `binary`, `astero`) and MESA log
 /// reading.
 pub mod trace_py;
+/// Tier A (`spyres-utils`) bindings for IEEE-754 finiteness, strings, and lexer.
+pub mod utils_parse_py;
 
 /// Registers infrastructure, probe, tracing, and optional benchmark bindings
 /// on `spyres._rust`.
 pub fn register(m: &Bound<'_, PyModule>) -> PyResult<()> {
-    tier_a_parse::register(m)?;
+    utils_parse_py::register(m)?;
+    testing_parse_py::register(m)?;
+    schema_parse_py::register(m)?;
     data_py::register(m)?;
     math_hex_probe_py::register(m)?;
     math_vec_audit_py::register(m)?;

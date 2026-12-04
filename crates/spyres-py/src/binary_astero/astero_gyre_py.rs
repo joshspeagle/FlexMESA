@@ -6,11 +6,11 @@
 
 use std::path::Path;
 
+use pyo3::exceptions::PyRuntimeError;
+use pyo3::prelude::*;
 use spyres_astero::gyre_support::AsteroGyre;
 use spyres_astero::parse_astero_search_controls;
 use spyres_star::state::model::StarModel;
-use pyo3::exceptions::PyRuntimeError;
-use pyo3::prelude::*;
 
 /// A copy of the star model at the hook call, handed to extras whose object
 /// sets `wants_star_model = True`.

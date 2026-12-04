@@ -16,10 +16,10 @@
 //! (`z[ix * ny + iy] = f(x[ix], y[iy])`). Boundary condition codes `ibc*`
 //! follow upstream PSPLINE / MESA (`-1..=7`, with `0` = not-a-knot default).
 
-use spyres_interp2d::BicubicBc;
 use numpy::{PyArray1, PyArray2, PyArray3, PyArrayMethods, PyReadonlyArray1};
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
+use spyres_interp2d::BicubicBc;
 
 use crate::eval_batch_2d;
 use crate::physics::interp_1d_py::slice_to_coeffs4;
@@ -222,10 +222,8 @@ fn interp_evbicub_batch<'py>(
         ));
     }
     for (&qx, &qy) in xq.iter().zip(yq) {
-        spyres_interp2d::herm2xy_prevalidated_db(
-            qx, qy, xs, ys, ilinx, iliny,
-        )
-        .map_err(|e| PyValueError::new_err(e.to_string()))?;
+        spyres_interp2d::herm2xy_prevalidated_db(qx, qy, xs, ys, ilinx, iliny)
+            .map_err(|e| PyValueError::new_err(e.to_string()))?;
     }
     let (xqv, yqv, xsv, ysv, cfv) = (
         xq.to_vec(),

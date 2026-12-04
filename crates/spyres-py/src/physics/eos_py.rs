@@ -2,6 +2,11 @@
 //! `PyO3` bindings for `spyres-eos` (Wave 3a analytical and single-table EOS
 //! core).
 
+use numpy::{
+    PyArray1, PyArray2, PyArrayMethods, PyReadonlyArray1, PyReadonlyArray2,
+};
+use pyo3::exceptions::PyValueError;
+use pyo3::prelude::*;
 use spyres_autodiff::AutoDiffReal2VarOrder1;
 use spyres_eos::{
     blend_eos_results, compute_ion_offset, compute_ion_offset_from_za, dfermi,
@@ -9,11 +14,6 @@ use spyres_eos::{
     min_distance_to_polygon, quintic_blend, EosEvalOutput,
     EOS_BASIC_RESULT_NAMES, IDEAL_MASS_FRACTION_LIMIT, NUM_EOS_BASIC_RESULTS,
 };
-use numpy::{
-    PyArray1, PyArray2, PyArrayMethods, PyReadonlyArray1, PyReadonlyArray2,
-};
-use pyo3::exceptions::PyValueError;
-use pyo3::prelude::*;
 
 use crate::eval_batch_2d;
 

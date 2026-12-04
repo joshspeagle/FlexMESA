@@ -23,12 +23,12 @@
 
 use spyres_mtx::{solve_block_tridiag_bcyclic, solve_block_tridiagonal};
 use spyres_star::{
-    HenyeySystem, MeshFunctionConfig, StarControls, StarJobControls, StarModel,
     do_adjust_mesh, do_struct_burn_mix, eval_henyey_equations, eval_mesh_gval,
     interp_q, load_zams_model, plan_mesh, set_hydro_vars, star_evolve_step,
+    HenyeySystem, MeshFunctionConfig, StarControls, StarJobControls, StarModel,
 };
 
-use crate::{BenchRecord, max_err3, max_rel_diff, measure_us, stage3_pool};
+use crate::{max_err3, max_rel_diff, measure_us, stage3_pool, BenchRecord};
 
 /// Constructs a resampled $4.0\,M_\odot, Z = 0.02$ ZAMS [`StarModel`] with
 /// `nz` Lagrangian zones by interpolating along the cumulative ZAMS mass grid.
@@ -161,9 +161,7 @@ pub fn bench_star_micro_vars(
 
     let pack = |m: &StarModel| -> Vec<f64> {
         (0..m.nz)
-            .map(|k| {
-                m.ln_peos[k] + m.gradt[k] + spyres_math::log(m.opacity[k])
-            })
+            .map(|k| m.ln_peos[k] + m.gradt[k] + spyres_math::log(m.opacity[k]))
             .collect()
     };
     let v0 = pack(&m0);

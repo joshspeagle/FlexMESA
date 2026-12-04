@@ -30,11 +30,11 @@
 
 use std::path::Path;
 
-use spyres_star::inlist::runner::StarExtras;
-use spyres_star::{StarError, StarModel};
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 use pyo3::types::{PyBool, PyDict, PyList};
+use spyres_star::inlist::runner::StarExtras;
+use spyres_star::{StarError, StarModel};
 
 /// Key of the ordered `star_lib` calls in a hook's result dict.
 pub(crate) const OPS_KEY: &str = "ops";
@@ -482,8 +482,11 @@ pub(crate) fn run_star_ops(
             }
             StarOp::Updates(u) => {
                 Python::attach(|py| {
-                    crate::star::extras_py::apply_star_updates(model, u.bind(py))
-                        .map_err(|e| StarError::InvalidInput(e.to_string()))
+                    crate::star::extras_updates_py::apply_star_updates(
+                        model,
+                        u.bind(py),
+                    )
+                    .map_err(|e| StarError::InvalidInput(e.to_string()))
                 })
                 .map_err(ctx)?;
             }

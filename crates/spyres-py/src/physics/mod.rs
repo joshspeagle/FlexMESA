@@ -4,22 +4,29 @@
 
 use pyo3::prelude::*;
 
-/// Tier B bindings for `atm` (surface boundary conditions, $T(\tau)$, tables).
-pub mod atm_py;
+/// Tier B bindings for `atm` analytic $T(\tau)$ and irradiated surface
+/// boundary conditions.
+pub mod atm_t_tau_py;
+/// Tier B bindings for `atm` tabulated photosphere boundary conditions.
+pub mod atm_table_py;
 /// Tier A and Tier B bindings for `chem` (elements, nuclides, solar scales,
 /// composition).
 pub mod chem_py;
 /// Tier B bindings for `colors` (Kurucz2003 SEDs, bolometric and synthetic
 /// photometry).
 pub mod colors_py;
+/// Tier B bindings for `eos` (`eosDT_get` cascade, `eosPT_get`, and
+/// `DT`/`PT`/`DE` inverse solvers).
+pub mod eos_dt_pt_py;
 /// Tier B bindings for `eos` (`HELM` equation of state).
 pub mod eos_helm_py;
 /// Tier B bindings for `eos` (`PC` and `Skye` equations of state).
 pub mod eos_pc_skye_py;
 /// Tier B bindings for `eos` (`ideal`, `gauss_fermi`, `ion_offset`).
 pub mod eos_py;
-/// Tier B bindings for `eos` (`eosDT_get` blend, 4D tables, inverse solvers).
-pub mod eos_solver_py;
+/// Tier B bindings for `eos` 4D tabulated evaluators (`OPAL/SCVH`, `FreeEOS`,
+/// `CMS`) and spline slice exporters.
+pub mod eos_tables_4d_py;
 /// Tier B bindings for 1D piecewise-monotonic and MP cubic interpolation.
 pub mod interp_1d_py;
 /// Tier B bindings for 2D bicubic and piecewise-monotonic interpolation.
@@ -53,10 +60,12 @@ pub fn register(m: &Bound<'_, PyModule>) -> PyResult<()> {
     eos_py::register(m)?;
     eos_helm_py::register(m)?;
     eos_pc_skye_py::register(m)?;
-    eos_solver_py::register(m)?;
+    eos_dt_pt_py::register(m)?;
+    eos_tables_4d_py::register(m)?;
     kap_py::register(m)?;
     rates_py::register(m)?;
-    atm_py::register(m)?;
+    atm_t_tau_py::register(m)?;
+    atm_table_py::register(m)?;
     net_py::register(m)?;
     Ok(())
 }

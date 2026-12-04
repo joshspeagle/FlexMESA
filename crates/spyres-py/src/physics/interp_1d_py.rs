@@ -17,10 +17,10 @@
 //!   c_{2,i} + \Delta x\,c_{3,i}))$$
 //! for $\Delta x = x - x_i$.
 
-use spyres_interp1d::{CubicCoeffs, Interp1dError};
 use numpy::{PyArray1, PyArray2, PyArrayMethods, PyReadonlyArray1};
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
+use spyres_interp1d::{CubicCoeffs, Interp1dError};
 
 /// Borrows a flat `&[f64]` slice of length `n * 4` zero-copy as `&[[f64; 4]]`.
 ///

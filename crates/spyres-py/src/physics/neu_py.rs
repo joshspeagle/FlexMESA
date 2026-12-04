@@ -6,10 +6,10 @@
 //! batch (`neu_get_batch`) evaluators with persistent 4-thread `rayon`
 //! data parallelism across stellar zones.
 
-use spyres_neu::{neu_get as rust_neu_get, NeuFlags};
 use numpy::{PyArray2, PyReadonlyArray1};
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
+use spyres_neu::{neu_get as rust_neu_get, NeuFlags};
 
 use crate::eval_batch_2d;
 

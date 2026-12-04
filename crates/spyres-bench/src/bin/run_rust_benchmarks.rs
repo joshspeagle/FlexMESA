@@ -75,10 +75,7 @@ fn main() {
         "Chem, Ionization & Colors",
         &run_all_chem_colors_benchmarks(&[128, 1024, 4096], 3, 9),
     );
-    print_bench_table(
-        "EOS",
-        &run_all_eos_benchmarks(&[128, 1024, 4096], 3, 9),
-    );
+    print_bench_table("EOS", &run_all_eos_benchmarks(&[128, 1024, 4096], 3, 9));
     print_bench_table(
         "Kap, Rates, Net & Atm",
         &run_all_kap_net_atm_benchmarks(&[128, 1024, 4096], 3, 9),

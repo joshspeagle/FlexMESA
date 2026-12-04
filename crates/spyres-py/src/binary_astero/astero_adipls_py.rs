@@ -6,11 +6,11 @@
 
 use std::path::Path;
 
+use pyo3::exceptions::{PyRuntimeError, PyValueError};
+use pyo3::prelude::*;
 use spyres_astero::adipls_support::AsteroAdipls;
 use spyres_astero::gyre_support::OscResult;
 use spyres_astero::parse_astero_search_controls;
-use pyo3::exceptions::{PyRuntimeError, PyValueError};
-use pyo3::prelude::*;
 
 use crate::binary_astero::astero_gyre_py::PyStarModelHandle;
 
@@ -19,9 +19,7 @@ fn osc_results_to_tuples(
 ) -> Vec<(i32, i32, i32, f64, f64, f64)> {
     results
         .into_iter()
-        .map(|r| {
-            (r.el, r.order, r.em, r.inertia, r.cyclic_freq, r.growth_rate)
-        })
+        .map(|r| (r.el, r.order, r.em, r.inertia, r.cyclic_freq, r.growth_rate))
         .collect()
 }
 

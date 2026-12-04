@@ -19,17 +19,17 @@
 //!   NumPy arrays, release the Python GIL during parallel zone evaluation,
 //!   and return 2D row-major `(n_zones, K)` arrays.
 
+use numpy::{
+    PyArray1, PyArray2, PyArrayMethods, PyReadonlyArray1, PyUntypedArrayMethods,
+};
+use pyo3::exceptions::PyValueError;
+use pyo3::prelude::*;
 use spyres_autodiff::DualOrder1;
 use spyres_ionization::{
     chi_effective, chi_info, eval_ionization, eval_typical_charge,
     Fe56He4Table, IonTableGrid, IONIZATION_POTENTIALS, ION_RESULT_NAMES,
     NUM_ION_VALS, NUM_ION_XS, NUM_ION_ZS, PARALLEL_ZONE_THRESHOLD,
 };
-use numpy::{
-    PyArray1, PyArray2, PyArrayMethods, PyReadonlyArray1, PyUntypedArrayMethods,
-};
-use pyo3::exceptions::PyValueError;
-use pyo3::prelude::*;
 
 use crate::eval_batch_2d;
 use crate::physics::chem_py::builtin_catalog;

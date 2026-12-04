@@ -2,15 +2,15 @@
 //! `PyO3` bindings for `spyres-eos` Wave 3a.3 (`PC` and `Skye` equations of
 //! state and domain blend weights).
 
+use numpy::{PyArray2, PyReadonlyArray1};
+use pyo3::exceptions::PyValueError;
+use pyo3::prelude::*;
 use spyres_eos::{
     eval_pc_eos, eval_pc_eos_from_weights, eval_skye_eos,
     eval_skye_eos_from_weights, get_pc_alfa, get_skye_alfa,
     get_skye_alfa_simple, HelmTable, PcConfig, SkyeConfig, SkyeSolidMixingRule,
     NUM_EOS_BASIC_RESULTS,
 };
-use numpy::{PyArray2, PyReadonlyArray1};
-use pyo3::exceptions::PyValueError;
-use pyo3::prelude::*;
 
 use crate::eval_batch_2d;
 use crate::physics::eos_py::{into_py_eos_tuple, PyEosTuple};

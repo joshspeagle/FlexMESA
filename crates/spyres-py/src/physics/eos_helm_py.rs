@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! `PyO3` bindings for `spyres-eos` Wave 3a.2 (`HELM` equation of state).
 
+use numpy::{PyArray1, PyArray2, PyArrayMethods, PyReadonlyArray1};
+use pyo3::exceptions::PyValueError;
+use pyo3::prelude::*;
 use spyres_eos::{
     eval_helm_eos, locate_log_q, locate_log_t, EosDtTableKind, EosDtTableSet,
     HelmTable, NUM_EOS_BASIC_RESULTS,
 };
-use numpy::{PyArray1, PyArray2, PyArrayMethods, PyReadonlyArray1};
-use pyo3::exceptions::PyValueError;
-use pyo3::prelude::*;
 
 use crate::eval_batch_2d;
 

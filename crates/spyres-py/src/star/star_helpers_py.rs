@@ -7,6 +7,12 @@
 //! history extraction from the `#[pymethods]` dispatch table in
 //! [`crate::star::star_py`].
 
+use numpy::{
+    PyArray1, PyArray2, PyArray3, PyArrayMethods, PyReadonlyArray1,
+    PyReadonlyArray2,
+};
+use pyo3::exceptions::PyValueError;
+use pyo3::prelude::*;
 use spyres_star::{
     apply_overshoot_configs, build_pre_ms_model, clean_mixing_glitches,
     compute_convection_sigmas, do_adjust_mass, do_struct_burn_mix,
@@ -16,12 +22,6 @@ use spyres_star::{
     OvershootConfig, OvershootScheme, StarControls, StarError, StarJobControls,
     WindScheme,
 };
-use numpy::{
-    PyArray1, PyArray2, PyArray3, PyArrayMethods, PyReadonlyArray1,
-    PyReadonlyArray2,
-};
-use pyo3::exceptions::PyValueError;
-use pyo3::prelude::*;
 
 use crate::star::star_py::PyStarModel;
 

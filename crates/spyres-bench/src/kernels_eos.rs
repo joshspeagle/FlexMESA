@@ -33,10 +33,10 @@ use spyres_eos::{
 };
 use spyres_math::exp10;
 
-use crate::kernels_micro::bench_zone_fn;
 use crate::kernels_chem_colors::{
     make_chem_bench_composition_profile, CHEM_BENCH_ISO_NAMES,
 };
+use crate::kernels_micro::bench_zone_fn;
 use crate::BenchRecord;
 
 /// Packs a 26-channel [`EosEvalOutput`] into a `[f64; 26]` array while forcing

@@ -5,6 +5,9 @@
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, OnceLock};
 
+use numpy::{PyArray1, PyArray2, PyArrayMethods, PyReadonlyArray1};
+use pyo3::exceptions::{PyRuntimeError, PyValueError};
+use pyo3::prelude::*;
 use spyres_chem::NuclideCatalog;
 use spyres_eos::{EosConfig, HelmTable};
 use spyres_net::{
@@ -15,9 +18,6 @@ use spyres_net::{
 };
 use spyres_num::RosenbrockVariant;
 use spyres_rates::ScreeningMode;
-use numpy::{PyArray1, PyArray2, PyArrayMethods, PyReadonlyArray1};
-use pyo3::exceptions::{PyRuntimeError, PyValueError};
-use pyo3::prelude::*;
 
 fn to_py_err(e: NetError) -> PyErr {
     PyValueError::new_err(e.to_string())

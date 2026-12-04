@@ -46,9 +46,9 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Mutex, OnceLock};
 use std::time::Instant;
 
+use rayon::ThreadPool;
 use spyres_interp2d::{interp_mkbicub_db, BicubicBc};
 use spyres_math::{cospi, exp10, sinpi};
-use rayon::ThreadPool;
 
 pub use kernels_chem_colors::{
     bench_chem_comp, bench_colors_sed, bench_ion_4d, bench_ion_fe56,

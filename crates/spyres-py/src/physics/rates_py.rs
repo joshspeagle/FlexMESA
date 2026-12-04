@@ -2,6 +2,9 @@
 //! Tier B `PyO3` bindings for `spyres-rates` (`rates` nuclear reaction rates,
 //! plasma screening, tabulated weak rates, and Fermi-Dirac electron captures).
 
+use numpy::{PyArray1, PyArray2, PyArrayMethods, PyReadonlyArray1};
+use pyo3::exceptions::PyValueError;
+use pyo3::prelude::*;
 use spyres_chem::NuclideCatalog;
 use spyres_const::KEV;
 use spyres_rates::{
@@ -11,9 +14,6 @@ use spyres_rates::{
     set_raw_rates, CoulombMuiOption, CoulombVsOption, RatesCatalog,
     ScreeningMode, TFactors, WeakRateEval, DEFAULT_REACLIB_MIN_T9,
 };
-use numpy::{PyArray1, PyArray2, PyArrayMethods, PyReadonlyArray1};
-use pyo3::exceptions::PyValueError;
-use pyo3::prelude::*;
 
 fn pack_weak(w: &WeakRateEval) -> [f64; 9] {
     [

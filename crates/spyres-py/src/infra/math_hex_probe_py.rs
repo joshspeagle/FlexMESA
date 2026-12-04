@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Level-2 exact-hex test-suite probes for `math` and `auto_diff` (`#220`).
 
+use pyo3::prelude::*;
 use spyres_autodiff::{
     AutoDiffReal1VarOrder1, AutoDiffReal2VarOrder1, AutoDiffRealStarOrder1,
     DualOrder1, STAR_ORDER1_VARS,
 };
 use spyres_const::PI;
-use pyo3::prelude::*;
 
 #[pyfunction]
 fn math_test_suite_eval(x: f64) -> Vec<(&'static str, f64)> {

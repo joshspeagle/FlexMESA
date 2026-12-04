@@ -5,14 +5,14 @@
 use std::collections::BTreeMap;
 use std::fs;
 
+use pyo3::exceptions::PyValueError;
+use pyo3::prelude::*;
 use spyres_math::vector_eval::{
     canonical_strict_bits, eval_binary_f64_section, eval_binary_i32_section,
     eval_unary_section,
 };
 use spyres_math::{math_init, with_numerics_mode, NumericsMode};
 use spyres_utils::sha256::compute_sha256_bytes;
-use pyo3::exceptions::PyValueError;
-use pyo3::prelude::*;
 
 type FastVsStrictRow = (String, usize, usize, usize, u64, f64, f64);
 

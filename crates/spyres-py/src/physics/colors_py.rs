@@ -23,6 +23,11 @@
 //!   (`py_colors_interpolate_array`), bolometric photometry, synthetic filter
 //!   magnitudes, and Vega/AB/ST zero-point integrals.
 
+use numpy::{
+    PyArray1, PyArray2, PyArrayMethods, PyReadonlyArray1, PyUntypedArrayMethods,
+};
+use pyo3::exceptions::PyValueError;
+use pyo3::prelude::*;
 use spyres_colors::{
     builtin_sed_cube, calculate_bolometric_phot, calculate_synthetic,
     compute_ab_zero_point, compute_st_zero_point, compute_vega_zero_point,
@@ -31,11 +36,6 @@ use spyres_colors::{
     D_10PC_CM, JOHNSON_FILTERS, JOHNSON_FILTER_NAMES, NUM_COLORS_OUT,
     NUM_JOHNSON_FILTERS, PARALLEL_ZONE_THRESHOLD,
 };
-use numpy::{
-    PyArray1, PyArray2, PyArrayMethods, PyReadonlyArray1, PyUntypedArrayMethods,
-};
-use pyo3::exceptions::PyValueError;
-use pyo3::prelude::*;
 
 use crate::eval_batch_2d;
 

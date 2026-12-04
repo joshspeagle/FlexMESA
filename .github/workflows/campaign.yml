@@ -39,6 +39,13 @@ on:
         type: boolean
         required: false
         default: false
+      rust_ignored_only:
+        description: >-
+          Run only the Rust --ignored suite and anti-stale-gap gate (for
+          validating OP mono tests without running the 16-shard harness)
+        type: boolean
+        required: false
+        default: false
 
 permissions:
   actions: read
@@ -75,6 +82,10 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           if [ "${{ github.event_name }}" != "schedule" ]; then
+            if [ "${{ inputs.harness_only }}" = "true" ] && [ "${{ inputs.rust_ignored_only }}" = "true" ]; then
+              echo "::error::harness_only and rust_ignored_only are mutually exclusive" >&2
+              exit 1
+            fi
             echo "run=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
@@ -91,7 +102,9 @@ jobs:
   known-gaps-and-hex-gates:
     name: Bijective Known-Gaps & Level-2 Module Hex Gates
     needs: decide
-    if: ${{ needs.decide.outputs.run == 'true' && !inputs.harness_only }}
+    if: >-
+      needs.decide.outputs.run == 'true' && !inputs.harness_only &&
+      !inputs.rust_ignored_only
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -160,7 +173,7 @@ jobs:
   full-history-harness-plan:
     name: Plan Full-Harness Shards
     needs: decide
-    if: ${{ needs.decide.outputs.run == 'true' }}
+    if: ${{ needs.decide.outputs.run == 'true' && !inputs.rust_ignored_only }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
@@ -357,7 +370,8 @@ jobs:
     needs: decide
     if: ${{ needs.decide.outputs.run == 'true' && !inputs.harness_only }}
     runs-on: ubuntu-latest
-    timeout-minutes: 180
+    # ~130 min baseline + ~10 min #286 OP mono fetch and serial kap/star runs.
+    timeout-minutes: 210
     outputs:
       improvement: ${{ steps.ignored.outputs.improvement }}
     steps:
@@ -374,6 +388,59 @@ jobs:
       - name: Build Rust test binaries cleanly before running --ignored
         run: cargo test --workspace --exclude spyres-py --release --no-run
 
+      - name: Fetch on-demand OP monochromatic data bundles (#286)
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SPYRES_DATA_URL: ${{ github.repository_owner == 'joshspeagle' && format('https://github.com/{0}/releases/download/data-v1', github.repository) || '' }}
+        run: |
+          set -euo pipefail
+          BUNDLES=(op_mono_op4stars op_mono_master_grid)
+          DEST="${{ runner.temp }}/spyres-op-mono"
+          mkdir -p "$DEST"
+          df -h "$DEST"
+          # Keep the 7.6 GB master grid outside ~/.cache/spyres (10 GB cache
+          # cap); peak need is sum(unpacked) + max(archive) + 2 GiB headroom.
+          NEED=$(python3 - "${BUNDLES[@]}" <<'PY'
+          import sys
+          from spyres.data import fetch
+          by_name = {b.name: b for b in fetch.load_bundles_manifest()[2]}
+          sel = [by_name[n] for n in sys.argv[1:]]
+          print(sum(b.unpacked_size_bytes for b in sel) + max(b.archive_size_bytes for b in sel) + 2 * 1024**3)
+          PY
+          )
+          avail() { df --output=avail -B1 "$DEST" | tail -n 1 | tr -d ' '; }
+          echo "OP-mono disk needed: $((NEED / 1024**2)) MiB; available: $(( $(avail) / 1024**2 )) MiB"
+          if [ "$(avail)" -lt "$NEED" ]; then
+            sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc \
+              /usr/local/.ghcup /opt/hostedtoolcache/CodeQL
+            sudo docker image prune --all --force >/dev/null 2>&1 || true
+            echo "Available after freeing preinstalled toolchains: $(( $(avail) / 1024**2 )) MiB"
+            if [ "$(avail)" -lt "$NEED" ]; then
+              echo "::error::not enough disk for OP-mono bundles ($NEED bytes needed)"
+              exit 1
+            fi
+          fi
+          ARGS=()
+          for b in "${BUNDLES[@]}"; do ARGS+=(--bundle "$b"); done
+          spyres data fetch "${ARGS[@]}" --dest "$DEST"
+          rmdir "$DEST/.downloads" 2>/dev/null || true
+          df -h "$DEST"
+          ENV_LINES=$(python3 - "$DEST" <<'PY'
+          import sys
+          from spyres.data import fetch
+          envs = fetch.bundle_environment(sys.argv[1])
+          missing = [
+              k
+              for k in ("MESA_OP_MONO_DATA_PATH", "MESA_OP_MONO_MASTER_GRID")
+              if k not in envs
+          ]
+          if missing:
+              raise SystemExit(f"missing OP-mono environment variables: {missing}")
+          print("\n".join(f"{k}={v}" for k, v in sorted(envs.items())))
+          PY
+          )
+          echo "$ENV_LINES" | tee -a "$GITHUB_ENV"
+
       - name: Run Rust --ignored tests and gate outcomes
         id: ignored
         env:
@@ -384,21 +451,32 @@ jobs:
           set -o pipefail
           set +e
           cargo test -p spyres-eos --release --no-fail-fast \
-            -- --ignored --nocapture \
+            -- --ignored \
             2>&1 | tee "$LOG_DIR/eos_ignored.log"
           cargo run -p spyres-bench --release --bin run_rust_benchmarks \
             2>&1 | tee "$LOG_DIR/rust_benchmarks.md"
           # --no-fail-fast: without it cargo stops at the first test binary
           # with a failure and the remaining campaigns are never run.
-          cargo test -p spyres-star -p spyres-binary -p spyres-astero \
-            --release --no-fail-fast -- --ignored --test-threads=2 --nocapture \
+          cargo test -p spyres-binary -p spyres-astero \
+            --release --no-fail-fast -- --ignored --test-threads=2 \
             2>&1 | tee "$LOG_DIR/campaign_ignored.log"
+          # Run spyres-kap and spyres-star serially (--test-threads=1):
+          # the #286 master-grid OP-mono tests hold ~4.5 GB resident each and
+          # share a 16 GB GitHub runner.
+          cargo test -p spyres-kap --release --no-fail-fast \
+            -- --ignored --test-threads=1 \
+            2>&1 | tee "$LOG_DIR/kap_ignored.log"
+          cargo test -p spyres-star --release --no-fail-fast \
+            -- --ignored --test-threads=1 \
+            2>&1 | tee "$LOG_DIR/star_ignored.log"
           set -e
           python -m spyres.testing.known_gaps_gate \
             --live-github \
             --require-all-rust-ignores-executed \
             --cargo-ignored-log "$LOG_DIR/eos_ignored.log" \
             --cargo-ignored-log "$LOG_DIR/campaign_ignored.log" \
+            --cargo-ignored-log "$LOG_DIR/kap_ignored.log" \
+            --cargo-ignored-log "$LOG_DIR/star_ignored.log" \
             --markdown-out "$LOG_DIR/ignored_gate.md" \
             --json-out "$LOG_DIR/ignored_gate.json" \
             --stale-gap-status 3 || rc=$?
@@ -422,7 +500,9 @@ jobs:
   strict-determinism-uncapped:
     name: Uncapped Strict Determinism (${{ matrix.os }})
     needs: decide
-    if: ${{ needs.decide.outputs.run == 'true' && !inputs.harness_only }}
+    if: >-
+      needs.decide.outputs.run == 'true' && !inputs.harness_only &&
+      !inputs.rust_ignored_only
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     strategy:
@@ -487,7 +567,9 @@ jobs:
   fortran-harness-check:
     name: Tap Build & Fortran Make-Plan Check (no MESA build)
     needs: decide
-    if: ${{ needs.decide.outputs.run == 'true' && !inputs.harness_only }}
+    if: >-
+      needs.decide.outputs.run == 'true' && !inputs.harness_only &&
+      !inputs.rust_ignored_only
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:

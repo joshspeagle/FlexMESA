@@ -409,3 +409,52 @@ def test_campaign_shard_lists_bundles_with_the_run_selection() -> None:
         words = set(step.split())
         assert not words & set(PACKING_FLAGS), step
     assert "--case-rss-ceilings" in run_steps[0].split()
+
+
+def test_campaign_rust_ignored_fetches_op_mono_and_runs_kap_serially() -> None:
+    """``rust-ignored-campaign`` fetches OP-mono bundles and serializes kap."""
+    path = REPO / ".github" / "workflows" / "campaign.yml"
+    text = path.read_text(encoding="utf-8")
+
+    match = re.search(
+        r"\n  rust-ignored-campaign:\n(.*?)\n  strict-determinism-uncapped:\n",
+        text,
+        re.DOTALL,
+    )
+    assert match is not None
+    job_text = match.group(1)
+
+    assert OP4STARS in job_text
+    assert MASTER_GRID in job_text
+    assert "${{ runner.temp }}/spyres-op-mono" in job_text
+    assert "SPYRES_DATA_URL" in job_text
+    assert "from spyres.data import fetch" in job_text
+    assert "spyres data fetch" in job_text
+    assert "fetch.bundle_environment" in job_text
+    assert "MESA_OP_MONO_DATA_PATH" in job_text
+    assert "MESA_OP_MONO_MASTER_GRID" in job_text
+    assert "GITHUB_ENV" in job_text
+    assert re.search(
+        r"cargo test -p spyres-kap\b[^\n]*\\\s*\n\s*"
+        r"-- --ignored --test-threads=1\b",
+        job_text,
+    )
+    assert re.search(
+        r"cargo test -p spyres-star\b[^\n]*\n\s*"
+        r"-- --ignored --test-threads=1\b",
+        job_text,
+    )
+    # Capture stdout/stderr inside libtest so `test <name> ... ok|FAILED` stays
+    # on one contiguous line for known_gaps_gate.parse_cargo_test_outcomes.
+    assert "--nocapture" not in job_text
+    for log_name in (
+        "eos_ignored.log",
+        "campaign_ignored.log",
+        "kap_ignored.log",
+        "star_ignored.log",
+    ):
+        assert f'--cargo-ignored-log "$LOG_DIR/{log_name}"' in job_text
+
+    assert "rust_ignored_only:" in text
+    assert "!inputs.rust_ignored_only" in text
+    assert "!inputs.rust_ignored_only" not in job_text

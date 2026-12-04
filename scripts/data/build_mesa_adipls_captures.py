@@ -7,7 +7,7 @@ and the G1 measurement replay (``<case>/a0tap/{calls.tsv,modes.tsv,
 call_*.amdl.bin}``) into ``--stage``, writes ``PROVENANCE.json`` there, packs
 the staged tree into a deterministic tar archive (sorted members, fixed
 mtime, root ownership) compressed with zstd, and writes the per-file
-manifest ``src/flexmesa/data/bundle_hashes/mesa_adipls_captures.sha256.tsv``.
+manifest ``src/spyres/data/bundle_hashes/mesa_adipls_captures.sha256.tsv``.
 
 The capture runs follow ``benchmarks/fortran_mesa/adipls_oracles/``
 (``build_mesa_overlay.sh`` then ``run_mesa_captures.sh <case>``). The
@@ -41,7 +41,7 @@ REPO = pathlib.Path(__file__).resolve().parents[2]
 ROOT = "mesa_adipls_captures"
 CANONICAL_MTIME = 0
 FORBIDDEN = (b"/home/", b"/tmp/", b"/mnt/", b"/Users/")
-MANIFEST = REPO / "src/flexmesa/data/bundle_hashes/mesa_adipls_captures.sha256.tsv"
+MANIFEST = REPO / "src/spyres/data/bundle_hashes/mesa_adipls_captures.sha256.tsv"
 CASES = (
     "astero_adipls",
     "example_astero",

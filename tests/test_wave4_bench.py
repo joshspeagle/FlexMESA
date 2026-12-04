@@ -5,7 +5,7 @@ Checks that:
 1. All 5 Wave 4 benchmark kernels (`bench_star_micro_vars`,
    `bench_star_hydro_eqns`, `bench_star_newton_step`, `bench_star_remesh`, and
    `bench_star_evolve_step`) and `run_all_wave4_benchmarks` execute across
-   `rust` and `jax` pathways and match self-generated FlexMESA regression
+   `rust` and `jax` pathways and match self-generated SPYRES regression
    snapshots (internal regression checks, not upstream MESA outputs; tracked in
    #146).
 2. `StarModel.from_zams(m, 0.02)` initializes across all built-in ZAMS catalog
@@ -23,9 +23,9 @@ import pathlib
 import numpy as np
 import pytest
 
-from flexmesa import bench, star
+from spyres import bench, star
 
-# Self-generated FlexMESA regression snapshots at N=8 (not upstream MESA
+# Self-generated SPYRES regression snapshots at N=8 (not upstream MESA
 # outputs; `star_hydro_eqns`, `star_newton_step`, and `star_evolve_step`
 # shifted under #141 when `neu` #193 and `num` #194 were aligned to MESA
 # 26.4.1, all five shifted under #149 when `&controls`, microphysics, and
@@ -86,7 +86,7 @@ _STAR_TEST_HISTORY = (
 
 def _load_star_test_history_26_4_1() -> dict[int, dict[str, float]]:
     """Parse committed MESA `26.4.1` `star/test/LOGS/history.data` rows."""
-    from flexmesa.testing import history_compare
+    from spyres.testing import history_compare
 
     tbl = history_compare.load_history_file(_STAR_TEST_HISTORY)
     assert tbl.mesa_version_number == "r26.4.1"
@@ -123,7 +123,7 @@ def evolved_four_msun_zams_by_step() -> dict[int, star.HistoryRow]:
 
 
 def test_wave4_bench_kernels_return_positive_throughput() -> None:
-    """All 5 Wave 4 benchmark kernels match FlexMESA regression snapshots."""
+    """All 5 Wave 4 benchmark kernels match SPYRES regression snapshots."""
     records = bench.run_all_wave4_benchmarks(
         zone_counts=(8,), n_warmup=1, n_repeats=3
     )
@@ -198,7 +198,7 @@ def test_four_msun_zams_evolve_matches_upstream_fortran_mesa_star_test(
 
     Note (`G1-4`): Over `1.0e5 yr` on the ZAMS, `center_h1` decreases by
     `2.54e-4` (tested to `5.0e-6` at every logged step), whereas `log_L`
-    evolves by `3.89e-4` dex and `FlexMESA` (`do_remesh=False`) differs from
+    evolves by `3.89e-4` dex and `SPYRES` (`do_remesh=False`) differs from
     MESA `26.4.1` by `9.19e-4` dex at step 11 (`#152`, `#153`).
     """
     ref_rows = _load_star_test_history_26_4_1()

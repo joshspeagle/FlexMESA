@@ -1,0 +1,1509 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! Auxiliary start-of-step thermodynamic arrays, heating channels, turbulent
+//! work/viscosity variables, rotational distortion factors, Rayleigh-Taylor
+//! instability (RTI) profiles, and EOS composition partial derivatives on
+//! [`crate::StarModel`] (`star_data_step_work.inc` and `star/private/alloc.f90`).
+
+use crate::star_ad::{StarAdExt, StarAdOrder1};
+
+/// Unset marker for [`HydroAuxState::pvsc_start`]: `s% Pvsc_start(k) = -1d99`
+/// (`star/private/struct_burn_mix.f90:313`).
+pub const PVSC_START_UNSET: f64 = -1.0e99;
+
+/// Per-step scalar history, solver/substep counters, and retry-hold state
+/// consumed by [`crate::timestep_limits::timestep_controller`] and
+/// [`crate::evolve`] (`star_data_step_work.inc`).
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+pub struct StepHistoryScalars {
+    /// Previous step effective temperature $T_{\mathrm{eff,old}}$ in K (`Teff_old`).
+    pub teff_old: f64,
+    /// Previous step surface luminosity $L_{\mathrm{surf,old}} / L_\odot$ (`L_surf_old`).
+    pub l_surf_old: f64,
+    /// Previous step mass-change rate $\dot{M}_{\mathrm{old}}$ in $\mathrm{g\,s^{-1}}$ (`mstar_dot_old`).
+    pub mstar_dot_old: f64,
+    /// Current step H-burning luminosity in $L_\odot$ (`power_h_burn`).
+    #[serde(default = "default_neg_one")]
+    pub power_h_burn: f64,
+    /// Current step He-burning luminosity in $L_\odot$ (`power_he_burn`).
+    #[serde(default = "default_neg_one")]
+    pub power_he_burn: f64,
+    /// Current step Z-burning luminosity in $L_\odot$ (`power_z_burn`).
+    #[serde(default = "default_neg_one")]
+    pub power_z_burn: f64,
+    /// Current step photodisintegration luminosity in $L_\odot$ (`power_photo`).
+    #[serde(default = "default_neg_one")]
+    pub power_photo: f64,
+    /// Current step total nuclear luminosity in $L_\odot$ (`power_nuc_burn`).
+    #[serde(default = "default_neg_one")]
+    pub power_nuc_burn: f64,
+    /// Previous step H-burning luminosity in $L_\odot$ (`power_h_burn_old`).
+    pub power_h_burn_old: f64,
+    /// Previous step He-burning luminosity in $L_\odot$ (`power_he_burn_old`).
+    pub power_he_burn_old: f64,
+    /// Previous step Z-burning luminosity in $L_\odot$ (`power_z_burn_old`).
+    pub power_z_burn_old: f64,
+    /// Previous step photodisintegration luminosity in $L_\odot$ (`power_photo_old`).
+    pub power_photo_old: f64,
+    /// Previous step total nuclear luminosity in $L_\odot$ (`power_nuc_burn_old`).
+    pub power_nuc_burn_old: f64,
+    /// Current-step rotational mass-loss boost factor
+    /// (`s% rotational_mdot_boost`), initialized to `0.0` and reset to `0.0`
+    /// at every `do_step_part1` try (`star/private/evolve.f90:316`).
+    pub rotational_mdot_boost_old: f64,
+    /// Whether the previous step invoked the critical-rotation implicit wind limit (`was_in_implicit_wind_limit`).
+    pub was_in_implicit_wind_limit: bool,
+    /// Newton iterations used on the just-completed step (`num_solver_iterations`).
+    pub last_solver_iterations: usize,
+    /// Peak 1-zone burn substeps across zones on the current step (`burn_num_iters`).
+    pub burn_max_num_substeps: usize,
+    /// Element diffusion substeps taken on the current step (`num_diffusion_solver_steps`).
+    pub num_diffusion_solver_steps: usize,
+    /// Element diffusion solver iterations taken on the current step (`num_diffusion_solver_iters`).
+    pub num_diffusion_solver_iters: usize,
+    /// Maximum substeps taken by `do_solve_omega_mix` on the current step (`num_rotation_solver_steps`).
+    pub num_rotation_solver_steps: usize,
+    /// Model-number ceiling below which $\Delta t$ is held non-increasing (`timestep_hold`).
+    pub timestep_hold: usize,
+    /// Model number at which the most recent step retry occurred (`model_number_for_last_retry`).
+    pub model_number_for_last_retry: Option<usize>,
+    /// Per-step global energy conservation residual in $\mathrm{erg}$ (`error_in_energy_conservation`).
+    pub error_in_energy_conservation: f64,
+    /// End-of-step total energy in $\mathrm{erg}$ (`total_energy_end`).
+    pub total_energy_end: f64,
+    /// End-of-step total internal energy in $\mathrm{erg}$ (`total_internal_energy_end`).
+    pub total_internal_energy_end: f64,
+    /// End-of-step total gravitational energy in $\mathrm{erg}$ (`total_gravitational_energy_end`).
+    pub total_gravitational_energy_end: f64,
+    /// End-of-step total radial kinetic energy in $\mathrm{erg}$ (`total_radial_kinetic_energy_end`).
+    pub total_radial_kinetic_energy_end: f64,
+    /// End-of-step total rotational kinetic energy in $\mathrm{erg}$ (`total_rotational_kinetic_energy_end`).
+    pub total_rotational_kinetic_energy_end: f64,
+    /// End-of-step total turbulent energy in $\mathrm{erg}$ (`total_turbulent_energy_end`).
+    pub total_turbulent_energy_end: f64,
+    /// Start-of-step (beginning of Phase 1, post-remesh) total energy in $\mathrm{erg}$ (`total_energy_old`).
+    pub total_energy_old: f64,
+    /// Start-of-step surface cell specific total energy in $\mathrm{erg\,g^{-1}}$ (`surface_cell_specific_total_energy_old`).
+    pub surface_cell_specific_total_energy_old: f64,
+    /// Whether initial-model total energy integrals have been captured (`have_initial_energy_integrals`, `photo_out.f90:70`).
+    pub have_initial_energy_integrals: bool,
+    /// Initial-model total energy in $\mathrm{erg}$ (`total_energy_initial`, `photo_out.f90:70`).
+    pub total_energy_initial: f64,
+    /// Total energy before `do_adjust_mass` in $\mathrm{erg}$ (`total_energy_before_adjust_mass`, `adjust_mass.f90:89`).
+    pub total_energy_before_adjust_mass: f64,
+    /// Total internal energy after `do_adjust_mass` in $\mathrm{erg}$ (`total_internal_energy_after_adjust_mass`, `eps_mdot.f90:672`).
+    pub total_internal_energy_after_adjust_mass: f64,
+    /// Total gravitational energy after `do_adjust_mass` in $\mathrm{erg}$ (`total_gravitational_energy_after_adjust_mass`).
+    pub total_gravitational_energy_after_adjust_mass: f64,
+    /// Total radial kinetic energy after `do_adjust_mass` in $\mathrm{erg}$ (`total_radial_kinetic_energy_after_adjust_mass`).
+    pub total_radial_kinetic_energy_after_adjust_mass: f64,
+    /// Total rotational kinetic energy after `do_adjust_mass` in $\mathrm{erg}$ (`total_rotational_kinetic_energy_after_adjust_mass`).
+    pub total_rotational_kinetic_energy_after_adjust_mass: f64,
+    /// Total turbulent energy after `do_adjust_mass` in $\mathrm{erg}$ (`total_turbulent_energy_after_adjust_mass`).
+    pub total_turbulent_energy_after_adjust_mass: f64,
+    /// Total energy after `do_adjust_mass` in $\mathrm{erg}$ (`total_energy_after_adjust_mass`, `eps_mdot.f90:677`).
+    pub total_energy_after_adjust_mass: f64,
+    /// Net total-energy change across `do_adjust_mass` + `calculate_eps_mdot` in $\mathrm{erg}$ (`evolve.f90:600-603`).
+    pub energy_change_from_do_adjust_mass_and_calculate_eps_mdot: f64,
+    /// Surface acoustic work rate from mass change in $\mathrm{erg\,s^{-1}}$ (`mdot_acoustic_surface`, `eps_mdot.f90:614`).
+    pub mdot_acoustic_surface: f64,
+    /// Surface adiabatic leakage term from mass change (`mdot_adiabatic_surface`, `eps_mdot.f90:662`).
+    pub mdot_adiabatic_surface: f64,
+    /// Mechanical work power outward across the surface face in $\mathrm{erg\,s^{-1}}$ (`work_outward_at_surface`, `hydro_energy.f90:769, 872`).
+    pub work_outward_at_surface: f64,
+    /// Mechanical work power inward across the inner boundary in $\mathrm{erg\,s^{-1}}$ (`work_inward_at_center`, `hydro_energy.f90:177, 644`).
+    pub work_inward_at_center: f64,
+    /// Virial pressure integral `3 * sum(dm * Peos / rho)` in $\mathrm{erg}$ (`virial_thm_P_avg`, `evolve.f90:1173-1174`).
+    pub virial_thm_p_avg: f64,
+    /// Integrated gravothermal heating `dt * dot_product(dm, eps_grav)` in $\mathrm{erg}$ (`total_eps_grav`, `evolve.f90:1176`).
+    pub total_eps_grav: f64,
+    /// Integrated nuclear heating in $\mathrm{erg}$ (`total_nuclear_heating`, `evolve.f90:1220-1235`).
+    pub total_nuclear_heating: f64,
+    /// Integrated thermal neutrino cooling in $\mathrm{erg}$ (`total_non_nuc_neu_cooling`, `evolve.f90:1241-1242`).
+    pub total_non_nuc_neu_cooling: f64,
+    /// Integrated irradiation heating in $\mathrm{erg}$ (`total_irradiation_heating`, `evolve.f90:1243-1244`).
+    pub total_irradiation_heating: f64,
+    /// Integrated white-dwarf sedimentation heating in $\mathrm{erg}$ (`total_WD_sedimentation_heating`, `evolve.f90:1248-1251`).
+    pub total_wd_sedimentation_heating: f64,
+    /// Integrated extra heating in $\mathrm{erg}$ (`total_extra_heating`, `evolve.f90:1274`).
+    pub total_extra_heating: f64,
+    /// Total combined Phase 1 + Phase 2 energy sources and sinks in $\mathrm{erg}$ (`total_energy_sources_and_sinks`, `evolve.f90:1335-1336`).
+    pub total_energy_sources_and_sinks: f64,
+    /// Sum of unscaled per-cell energy equation residuals `sum(ergs_error(1:nz))` in $\mathrm{erg}$ (`tot_E_equ_err`, `hydro_energy.f90:114`, `history.f90:1908-1909`).
+    pub tot_e_equ_err: f64,
+    /// Whether operator-split burning was active on the most recent solve (`struct_burn_mix`).
+    pub used_op_split_burn: bool,
+    /// Previous accepted step cumulative energy error in $\mathrm{erg}$ for rollback on retry.
+    pub cumulative_energy_error_old: f64,
+    /// Start-of-step optical-depth-averaged Eddington luminosity in $\mathrm{erg\,s^{-1}}$ (`prev_Ledd`, `evolve.f90:1787`).
+    pub prev_ledd: Option<f64>,
+    /// Start-of-step central temperature in K (`starting_T_center`, `evolve.f90:1784`).
+    pub starting_t_center: Option<f64>,
+    /// Total angular momentum in $\mathrm{g\,cm^2\,s^{-1}}$ as last stored
+    /// (`total_angular_momentum`, `star/private/star_utils.f90:1838-1846`):
+    /// by `set_start_of_step_info` (`star/private/evolve.f90:1773`), at the
+    /// end of a step (`evolve.f90:717`) and by `set_current_to_old`
+    /// (`evolve_support.f90:166, 219`). `None` until first stored.
+    #[serde(default)]
+    pub total_angular_momentum: Option<f64>,
+    /// `total_angular_momentum` stored by `new_generation`
+    /// (`total_angular_momentum_old`, `star/private/evolve_support.f90:93`),
+    /// in $\mathrm{g\,cm^2\,s^{-1}}$. `None` before the first `new_generation`.
+    #[serde(default)]
+    pub total_angular_momentum_old: Option<f64>,
+    /// Super-Eddington wind rate $\dot{M}_{\mathrm{sEdd}} \ge 0$ in $\mathrm{g\,s^{-1}}$ (`super_eddington_wind_mdot`, `winds.f90:653`).
+    pub super_eddington_wind_mdot: f64,
+    /// Whether single-star RLO wind is active on the current step (`doing_rlo_wind`, `winds.f90:110`).
+    pub doing_rlo_wind: bool,
+    /// Explicit mass-change rate $\dot{M}_{\mathrm{explicit}}$ in $\mathrm{g\,s^{-1}}$ (`explicit_mstar_dot`, `winds.f90:304`).
+    pub explicit_mstar_dot: f64,
+    /// Evolutionary phase integer code (`phase_of_evolution`, `star_utils.f90:2910-2969`).
+    pub phase_of_evolution: i32,
+    /// Whether graded `max_age` timestep reduction is currently active (`using_revised_max_yr_dt`).
+    pub using_revised_max_yr_dt: bool,
+    /// Revised maximum timestep in years for graded `max_age` approach (`revised_max_yr_dt`).
+    pub revised_max_yr_dt: f64,
+    /// Cumulative integrated extra heating in $\mathrm{erg}$ (`cumulative_extra_heating`).
+    pub cumulative_extra_heating: f64,
+    /// Canonical MESA `termination_code_str` set when `do_check_limits`
+    /// terminates an accepted step inside `star_evolve_step_with_extras`
+    /// (`star/job/run_star_support.f90:211-233`).
+    #[serde(skip)]
+    pub termination_code: Option<String>,
+    /// Upstream `need_to_update_history_now` (`star/private/evolve.f90:1942, 2325-2335`,
+    /// `star/private/do_one_utils.f90:534`, `star/job/run_star_support.f90:785`),
+    /// latched across `Redo`/`Retry` tries inside `step_loop` and cleared on
+    /// write. Skipped in `FMPHOTO2` checkpoints because `photo_out.f90` omits it.
+    #[serde(skip)]
+    pub need_to_update_history_now: bool,
+    /// Upstream `need_to_save_profiles_now` (`star/private/evolve.f90:1941,2318`,
+    /// latched by `do_one_check_model` `star/private/do_one_utils.f90:1502-1539`
+    /// across `Redo`/`Retry` tries inside `step_loop`).
+    #[serde(skip)]
+    pub need_to_save_profiles_now: bool,
+    /// Upstream `save_profiles_model_priority` (`star/private/do_one_utils.f90:38-55`,
+    /// `star/private/profile.f90:966,997`), defaulting to `1` (`delta_priority`).
+    #[serde(skip)]
+    pub save_profiles_model_priority: i32,
+    /// Effective `history_interval` override supplied by the active logs writer
+    /// so `do_one_check_model` (`evolve.rs`) and `StarLogsWriter` share one source.
+    #[serde(skip)]
+    pub history_interval_override: Option<usize>,
+    /// Unclipped next timestep $\Delta t_{\mathrm{next,unclipped}}$ in seconds
+    /// captured before `max_age` clipping (`dt_next_unclipped`, `init.f90:558`,
+    /// `evolve.f90:2055, 2077`, `write_model.f90:229`).
+    #[serde(default = "default_neg_one")]
+    pub dt_next_unclipped: f64,
+}
+
+const fn default_neg_one() -> f64 {
+    -1.0
+}
+
+impl Default for StepHistoryScalars {
+    fn default() -> Self {
+        Self {
+            teff_old: 0.0,
+            l_surf_old: -1.0,
+            mstar_dot_old: 0.0,
+            power_h_burn: -1.0,
+            power_he_burn: -1.0,
+            power_z_burn: -1.0,
+            power_photo: -1.0,
+            power_nuc_burn: -1.0,
+            power_h_burn_old: -1.0,
+            power_he_burn_old: -1.0,
+            power_z_burn_old: -1.0,
+            power_photo_old: -1.0,
+            power_nuc_burn_old: -1.0,
+            rotational_mdot_boost_old: 0.0,
+            was_in_implicit_wind_limit: false,
+            last_solver_iterations: 0,
+            burn_max_num_substeps: 0,
+            num_diffusion_solver_steps: 0,
+            num_diffusion_solver_iters: 0,
+            num_rotation_solver_steps: 0,
+            timestep_hold: 0,
+            model_number_for_last_retry: None,
+            error_in_energy_conservation: 0.0,
+            total_energy_end: 0.0,
+            total_internal_energy_end: 0.0,
+            total_gravitational_energy_end: 0.0,
+            total_radial_kinetic_energy_end: 0.0,
+            total_rotational_kinetic_energy_end: 0.0,
+            total_turbulent_energy_end: 0.0,
+            total_energy_old: 0.0,
+            surface_cell_specific_total_energy_old: 0.0,
+            have_initial_energy_integrals: false,
+            total_energy_initial: 0.0,
+            total_energy_before_adjust_mass: 0.0,
+            total_internal_energy_after_adjust_mass: 0.0,
+            total_gravitational_energy_after_adjust_mass: 0.0,
+            total_radial_kinetic_energy_after_adjust_mass: 0.0,
+            total_rotational_kinetic_energy_after_adjust_mass: 0.0,
+            total_turbulent_energy_after_adjust_mass: 0.0,
+            total_energy_after_adjust_mass: 0.0,
+            energy_change_from_do_adjust_mass_and_calculate_eps_mdot: 0.0,
+            mdot_acoustic_surface: 0.0,
+            mdot_adiabatic_surface: 0.0,
+            work_outward_at_surface: 0.0,
+            work_inward_at_center: 0.0,
+            virial_thm_p_avg: 0.0,
+            total_eps_grav: 0.0,
+            total_nuclear_heating: 0.0,
+            total_non_nuc_neu_cooling: 0.0,
+            total_irradiation_heating: 0.0,
+            total_wd_sedimentation_heating: 0.0,
+            total_extra_heating: 0.0,
+            total_energy_sources_and_sinks: 0.0,
+            tot_e_equ_err: 0.0,
+            used_op_split_burn: false,
+            cumulative_energy_error_old: 0.0,
+            prev_ledd: None,
+            starting_t_center: None,
+            total_angular_momentum: None,
+            total_angular_momentum_old: None,
+            super_eddington_wind_mdot: 0.0,
+            doing_rlo_wind: false,
+            explicit_mstar_dot: 0.0,
+            phase_of_evolution: 1,
+            using_revised_max_yr_dt: false,
+            revised_max_yr_dt: 0.0,
+            cumulative_extra_heating: 0.0,
+            termination_code: None,
+            need_to_update_history_now: false,
+            need_to_save_profiles_now: false,
+            save_profiles_model_priority: 1,
+            history_interval_override: None,
+            dt_next_unclipped: -1.0,
+        }
+    }
+}
+
+impl StepHistoryScalars {
+    /// Zeros per-step `adjust_mass` and `calculate_eps_mdot` energy scalars.
+    pub(crate) fn clear_adjust_mass_energy_fields(&mut self) {
+        self.total_energy_before_adjust_mass = 0.0;
+        self.total_internal_energy_after_adjust_mass = 0.0;
+        self.total_gravitational_energy_after_adjust_mass = 0.0;
+        self.total_radial_kinetic_energy_after_adjust_mass = 0.0;
+        self.total_rotational_kinetic_energy_after_adjust_mass = 0.0;
+        self.total_turbulent_energy_after_adjust_mass = 0.0;
+        self.total_energy_after_adjust_mass = 0.0;
+        self.energy_change_from_do_adjust_mass_and_calculate_eps_mdot = 0.0;
+        self.mdot_acoustic_surface = 0.0;
+        self.mdot_adiabatic_surface = 0.0;
+    }
+}
+
+/// Shell-level binary Roche tidal distortion output supplied by an external
+/// binary driver (`binary/private/binary_roche_deformation.f90`).
+#[derive(Debug, Clone, Copy, Default)]
+pub struct TidalShellDeformation {
+    /// Tidal pressure distortion factor $f_P$.
+    pub fp: f64,
+    /// Logarithmic radius derivative $\partial f_P / \partial \ln r$.
+    pub d_fp_dlnr: f64,
+    /// Tidal temperature distortion factor $f_T$.
+    pub ft: f64,
+    /// Logarithmic radius derivative $\partial f_T / \partial \ln r$.
+    pub d_ft_dlnr: f64,
+    /// Tidal specific moment of inertia $i_{\mathrm{rot}}$ in $\mathrm{cm^2}$.
+    pub i_rot: f64,
+    /// Logarithmic radius derivative $\partial i_{\mathrm{rot}} / \partial \ln r$ in $\mathrm{cm^2}$.
+    pub d_irot_dlnr: f64,
+    /// Synchronicity blending weight $f_{\mathrm{switch}} \in [0, 1]$ (`1` = synchronous Roche, `0` = single-star).
+    pub f_switch: f64,
+}
+
+/// Acyclic callback trait allowing `spyres-binary` to supply full Roche-lobe
+/// tidal distortion factors $(f_P, f_T, i_{\mathrm{rot}})$ to `spyres-star`
+/// (`use_tidal_deformation`).
+pub trait TidalDeformationHook: Send + Sync {
+    /// Evaluates the Roche tidal distortion and synchronicity blending factor
+    /// at shell index `k` with volume-equivalent radius `r_cm` ($\mathrm{cm}$)
+    /// and angular velocity `omega` ($\mathrm{rad\,s^{-1}}$).
+    fn eval_shell(
+        &self,
+        k: usize,
+        r_cm: f64,
+        omega: f64,
+    ) -> TidalShellDeformation;
+}
+
+/// Cloneable reference-counted handle wrapping a [`TidalDeformationHook`].
+#[derive(Clone)]
+pub struct TidalDeformationHandle(pub std::sync::Arc<dyn TidalDeformationHook>);
+
+impl std::fmt::Debug for TidalDeformationHandle {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("TidalDeformationHandle(..)")
+    }
+}
+
+/// Acyclic callback trait allowing `spyres-binary` (or custom Rust callers)
+/// to populate `extra_jdot`, `extra_omegadot`, and implicit torque derivatives
+/// inside `do_solve_omega_mix` (`binary_other_torque` /
+/// `binary_other_torque_implicit` in `star/private/solve_omega_mix.f90:90-97,
+/// 210-217`).
+pub trait BinaryOtherTorqueHook: Send + Sync {
+    /// Populates torque arrays on `model.aux` for the active step or Newton
+    /// iteration.
+    ///
+    /// # Errors
+    /// Returns [`crate::controls::StarError`] if torque evaluation fails.
+    fn apply(
+        &self,
+        model: &mut crate::model::StarModel,
+    ) -> Result<(), crate::controls::StarError>;
+}
+
+/// Cloneable reference-counted handle wrapping a [`BinaryOtherTorqueHook`].
+#[derive(Clone)]
+pub struct BinaryOtherTorqueHandle(
+    pub std::sync::Arc<dyn BinaryOtherTorqueHook>,
+);
+
+impl BinaryOtherTorqueHandle {
+    /// Wraps a [`BinaryOtherTorqueHook`] implementation in a handle.
+    #[must_use]
+    pub fn new(hook: impl BinaryOtherTorqueHook + 'static) -> Self {
+        Self(std::sync::Arc::new(hook))
+    }
+
+    /// Invokes the underlying torque hook.
+    ///
+    /// # Errors
+    /// Propagates any [`crate::controls::StarError`] returned by the hook.
+    pub fn apply(
+        &self,
+        model: &mut crate::model::StarModel,
+    ) -> Result<(), crate::controls::StarError> {
+        self.0.apply(model)
+    }
+}
+
+impl std::fmt::Debug for BinaryOtherTorqueHandle {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("BinaryOtherTorqueHandle(..)")
+    }
+}
+
+/// Callback trait for custom convective overshooting profiles
+/// (`other_overshooting_scheme` in `star/other/other_overshooting_scheme.f90`
+/// and `star/private/overshoot.f90:177-178`).
+///
+/// Invoked when an active overshoot parameter set selects
+/// `overshoot_scheme(j) = 'other'`.
+pub trait OtherOvershootingSchemeHook: Send + Sync {
+    /// Evaluates custom overshooting diffusivity `d_out`
+    /// ($\mathrm{cm^2\,s^{-1}}$) and convective velocity `vc_out`
+    /// ($\mathrm{cm\,s^{-1}}$) across zone faces for convective boundary `i`
+    /// (`0`-based) and overshoot parameter set `j` (`0`-based).
+    ///
+    /// Returns `Ok(Some((k_a, k_b)))` with `0`-based inclusive loop bounds
+    /// `(k_a, k_b)` when implemented, or `Ok(None)` to reproduce MESA's
+    /// default `null_other_overshooting_scheme` (`ierr = -1`) failure.
+    ///
+    /// # Errors
+    /// Returns [`crate::controls::StarError`] if custom overshooting evaluation
+    /// fails.
+    fn eval_overshooting(
+        &self,
+        model: &crate::model::StarModel,
+        i: usize,
+        j: usize,
+        d_out: &mut [f64],
+        vc_out: &mut [f64],
+    ) -> Result<Option<(usize, usize)>, crate::controls::StarError>;
+}
+
+/// Cloneable reference-counted handle wrapping an [`OtherOvershootingSchemeHook`].
+#[derive(Clone)]
+pub struct OtherOvershootingSchemeHandle(
+    pub std::sync::Arc<dyn OtherOvershootingSchemeHook>,
+);
+
+impl OtherOvershootingSchemeHandle {
+    /// Wraps an [`OtherOvershootingSchemeHook`] implementation in a handle.
+    #[must_use]
+    pub fn new(hook: impl OtherOvershootingSchemeHook + 'static) -> Self {
+        Self(std::sync::Arc::new(hook))
+    }
+
+    /// Invokes the underlying custom overshooting hook.
+    ///
+    /// # Errors
+    /// Propagates any [`crate::controls::StarError`] returned by the hook.
+    pub fn eval_overshooting(
+        &self,
+        model: &crate::model::StarModel,
+        i: usize,
+        j: usize,
+        d_out: &mut [f64],
+        vc_out: &mut [f64],
+    ) -> Result<Option<(usize, usize)>, crate::controls::StarError> {
+        self.0.eval_overshooting(model, i, j, d_out, vc_out)
+    }
+}
+
+impl std::fmt::Debug for OtherOvershootingSchemeHandle {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("OtherOvershootingSchemeHandle(..)")
+    }
+}
+
+/// Callback trait for custom per-face `adjust_mlt_gradT_fraction` updates
+/// (`other_adjust_mlt_gradT_fraction` in
+/// `star/other/other_adjust_mlt_gradt_fraction.f90` and
+/// `star/private/hydro_vars.f90:555-560`).
+///
+/// Invoked inside `set_hydro_vars` prior to MLT evaluation when
+/// `okay_to_set_mixing_info`, `!doing_struct_burn_mix`, and `!rsp2_flag` hold.
+pub trait OtherAdjustMltGradtFractionHook: Send + Sync {
+    /// Updates `model.aux.mixing.adjust_mlt_gradt_fraction[..nz]` for the
+    /// active step (`other_adjust_mlt_gradT_fraction`).
+    ///
+    /// # Errors
+    /// Returns [`crate::controls::StarError`] if the hook fails.
+    fn apply(
+        &self,
+        model: &mut crate::model::StarModel,
+    ) -> Result<(), crate::controls::StarError>;
+}
+
+/// Cloneable reference-counted handle wrapping an
+/// [`OtherAdjustMltGradtFractionHook`].
+#[derive(Clone)]
+pub struct OtherAdjustMltGradtFractionHandle(
+    pub std::sync::Arc<dyn OtherAdjustMltGradtFractionHook>,
+);
+
+impl OtherAdjustMltGradtFractionHandle {
+    /// Wraps an [`OtherAdjustMltGradtFractionHook`] implementation in a handle.
+    #[must_use]
+    pub fn new(hook: impl OtherAdjustMltGradtFractionHook + 'static) -> Self {
+        Self(std::sync::Arc::new(hook))
+    }
+
+    /// Invokes the underlying `adjust_mlt_gradT_fraction` hook.
+    ///
+    /// # Errors
+    /// Propagates any [`crate::controls::StarError`] returned by the hook.
+    pub fn apply(
+        &self,
+        model: &mut crate::model::StarModel,
+    ) -> Result<(), crate::controls::StarError> {
+        self.0.apply(model)
+    }
+}
+
+impl std::fmt::Debug for OtherAdjustMltGradtFractionHandle {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("OtherAdjustMltGradtFractionHandle(..)")
+    }
+}
+
+/// Callback trait for `other_surface_PT`
+/// (`star/other/other_surface_pt.f90`, interface in
+/// `star_data/public/star_data_def.inc:964-975`), which
+/// `set_Teff_info_for_eqns` calls in place of `get_surf_PT` when
+/// `use_other_surface_PT` is set (`star/private/hydro_vars.f90:435-440`).
+pub trait OtherSurfacePtHook: Send + Sync {
+    /// Returns `lnT_surf`, `lnP_surf` and their partials with respect to `L`,
+    /// `lnR`, `lnM` and `lnkap` (`call s% other_surface_PT(s% id,
+    /// skip_partials, ...)`).
+    ///
+    /// # Errors
+    /// Returns [`crate::controls::StarError`] if the hook fails (`ierr /= 0`).
+    fn eval(
+        &self,
+        model: &crate::model::StarModel,
+        skip_partials: bool,
+    ) -> Result<crate::model::SurfPt, crate::controls::StarError>;
+}
+
+/// Cloneable reference-counted handle wrapping an [`OtherSurfacePtHook`].
+#[derive(Clone)]
+pub struct OtherSurfacePtHandle(pub std::sync::Arc<dyn OtherSurfacePtHook>);
+
+impl OtherSurfacePtHandle {
+    /// Wraps an [`OtherSurfacePtHook`] implementation in a handle.
+    #[must_use]
+    pub fn new(hook: impl OtherSurfacePtHook + 'static) -> Self {
+        Self(std::sync::Arc::new(hook))
+    }
+
+    /// Invokes the underlying hook.
+    ///
+    /// # Errors
+    /// Propagates any [`crate::controls::StarError`] returned by the hook.
+    pub fn eval(
+        &self,
+        model: &crate::model::StarModel,
+        skip_partials: bool,
+    ) -> Result<crate::model::SurfPt, crate::controls::StarError> {
+        self.0.eval(model, skip_partials)
+    }
+}
+
+impl std::fmt::Debug for OtherSurfacePtHandle {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("OtherSurfacePtHandle(..)")
+    }
+}
+
+/// Callback trait for the `other_*` hooks that `set_hydro_vars` calls with
+/// only the star as argument: `other_cgrav` (`set_cgrav`,
+/// `star/private/hydro_vars.f90:763-776`) and `other_alpha_mlt`
+/// (`star/private/hydro_vars.f90:572-579`).
+pub trait StarModelHook: Send + Sync {
+    /// Updates the model in place (`call s% other_<name>(s% id, ierr)`).
+    ///
+    /// # Errors
+    /// Returns [`crate::controls::StarError`] if the hook fails (`ierr /= 0`).
+    fn apply(
+        &self,
+        model: &mut crate::model::StarModel,
+    ) -> Result<(), crate::controls::StarError>;
+}
+
+/// Cloneable reference-counted handle wrapping a [`StarModelHook`].
+#[derive(Clone)]
+pub struct StarModelHookHandle(pub std::sync::Arc<dyn StarModelHook>);
+
+impl StarModelHookHandle {
+    /// Wraps a [`StarModelHook`] implementation in a handle.
+    #[must_use]
+    pub fn new(hook: impl StarModelHook + 'static) -> Self {
+        Self(std::sync::Arc::new(hook))
+    }
+
+    /// Invokes the underlying hook.
+    ///
+    /// # Errors
+    /// Propagates any [`crate::controls::StarError`] returned by the hook.
+    pub fn apply(
+        &self,
+        model: &mut crate::model::StarModel,
+    ) -> Result<(), crate::controls::StarError> {
+        self.0.apply(model)
+    }
+}
+
+impl std::fmt::Debug for StarModelHookHandle {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("StarModelHookHandle(..)")
+    }
+}
+
+/// Callback trait for `other_before_struct_burn_mix(id, dt, res)`, which
+/// `do_struct_burn_mix` calls before the structure, burn and mix solve when
+/// `use_other_before_struct_burn_mix` is set
+/// (`star/private/struct_burn_mix.f90:64-67`,
+/// `star/other/other_before_struct_burn_mix.f90`).
+pub trait OtherBeforeStructBurnMix: Send + Sync {
+    /// Runs the hook for a step of `dt` seconds and returns its `res`
+    /// (`keep_going`, `redo`, `retry` or `terminate`).
+    ///
+    /// # Errors
+    /// Returns [`crate::controls::StarError`] if the hook fails.
+    fn call(
+        &self,
+        model: &mut crate::model::StarModel,
+        dt: f64,
+    ) -> Result<crate::inlist_runner::ExtrasDirective, crate::controls::StarError>;
+}
+
+/// Cloneable reference-counted handle wrapping an
+/// [`OtherBeforeStructBurnMix`].
+#[derive(Clone)]
+pub struct OtherBeforeStructBurnMixHandle(
+    pub std::sync::Arc<dyn OtherBeforeStructBurnMix>,
+);
+
+impl OtherBeforeStructBurnMixHandle {
+    /// Wraps an [`OtherBeforeStructBurnMix`] implementation in a handle.
+    #[must_use]
+    pub fn new(hook: impl OtherBeforeStructBurnMix + 'static) -> Self {
+        Self(std::sync::Arc::new(hook))
+    }
+
+    /// Invokes the underlying hook.
+    ///
+    /// # Errors
+    /// Propagates any [`crate::controls::StarError`] returned by the hook.
+    pub fn call(
+        &self,
+        model: &mut crate::model::StarModel,
+        dt: f64,
+    ) -> Result<crate::inlist_runner::ExtrasDirective, crate::controls::StarError>
+    {
+        self.0.call(model, dt)
+    }
+}
+
+impl std::fmt::Debug for OtherBeforeStructBurnMixHandle {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("OtherBeforeStructBurnMixHandle(..)")
+    }
+}
+
+const fn default_k_below_const_q() -> usize {
+    1
+}
+
+const fn need_to_setvars_default() -> bool {
+    true
+}
+
+/// Auxiliary hydrodynamic, thermodynamic, and heating state vectors for
+/// `spyres-star` (`star_data_step_work.inc`).
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+pub struct HydroAuxState {
+    /// Whether the model is currently in an initialization relaxation phase
+    /// (`doing_relax` in `star_data_def.f90`).
+    pub doing_relax: bool,
+    /// Target of a running `do_relax_entropy`, whose
+    /// `entropy_relax_other_energy` is installed as `other_energy`
+    /// (`star/private/relax.f90:761`). `None` outside that relax.
+    #[serde(skip)]
+    pub relax_entropy: Option<crate::relax_entropy::RelaxEntropyTarget>,
+    /// `doing_finish_load_model`: true while `finish_load_model` runs
+    /// `set_vars` and the Brunt-Vaisala update
+    /// (`star/private/read_model.f90:161-199`).
+    #[serde(default)]
+    pub doing_finish_load_model: bool,
+    /// `need_to_setvars` (`star_data_step_work.inc`), as far as it is ported:
+    /// `false` only after `relax_composition_adjust_model` has changed `xa`
+    /// without asking for new variables, so the `set_vars_if_needed` calls
+    /// before the solve and the solver's evaluation before its first
+    /// iteration keep the microphysics from before the change
+    /// (`star/private/evolve.f90:580-666`,
+    /// `star/private/solver_support.f90:108-118`). Everywhere else the
+    /// variables are recomputed whenever they are set, so it stays `true`.
+    #[serde(default = "need_to_setvars_default")]
+    pub need_to_setvars: bool,
+    /// Rotational mixing coefficients and their inputs from the last
+    /// `set_rotation_mixing_info` / `set_grads` (recomputed by every
+    /// `set_mixing_info`, so not stored in photos).
+    #[serde(skip)]
+    pub rotmix: crate::rotation_mix_info::RotMixArrays,
+    /// Spruit-Tayler start-of-step state for its time smoothing
+    /// (`D_ST_start`, `prev_mesh_D_ST_start`, ...).
+    #[serde(default)]
+    pub st_start: crate::rotation_mix_info::StStartInfo,
+    /// Whether the model is currently inside `do_struct_burn_mix`
+    /// (`doing_struct_burn_mix` in `star_data_step_work.inc`).
+    pub doing_struct_burn_mix: bool,
+    /// Current Newton iteration of the hydro solve (`solver_iter` in
+    /// `star_data_step_work.inc`): `0` before the first iteration and outside
+    /// the solver, set by `star_solver.f90:191,284,610` and reset to `0` by
+    /// `struct_burn_mix.f90:207` and `evolve.f90:2009,2019`.
+    #[serde(default)]
+    pub solver_iter: usize,
+    /// Total integrated model energy $E_{\mathrm{tot}}$ in $\mathrm{erg}$
+    /// (`total_energy` in `star_data_step_work.inc`).
+    pub total_energy: f64,
+    /// Total internal energy in $\mathrm{erg}$ on the new mesh at the start of
+    /// the step (`total_internal_energy_old`, set by
+    /// `eval_total_energy_integrals` at `evolve.f90:420-431` and read by
+    /// `set_energy_eqn_scal`, `star_utils.f90:3693`). `None` until the step
+    /// driver records it; upstream leaves it undefined until then (NaN only
+    /// with `fill_arrays_with_NaNs`, `evolve.f90:62-65, 245`).
+    #[serde(default)]
+    pub total_internal_energy_start: Option<f64>,
+    /// Cumulative global energy conservation error in $\mathrm{erg}$
+    /// (`cumulative_energy_error` in `star_data_step_work.inc`).
+    pub cumulative_energy_error: f64,
+    /// Internal energy change from operator-split composition change at fixed
+    /// $(\rho, T)$ (`non_epsnuc_energy_change_from_split_burn`).
+    pub non_epsnuc_energy_change_from_split_burn: f64,
+    /// Start-of-step specific heat at constant pressure $C_{P,\mathrm{start},k}$ (`Cp_start`).
+    pub cp_start: Vec<f64>,
+    /// Start-of-step adiabatic temperature gradient $\nabla_{\mathrm{ad,start},k}$ (`grada_start`).
+    pub grada_start: Vec<f64>,
+    /// Start-of-step temperature exponent $\chi_{T,\mathrm{start},k}$ (`chiT_start`).
+    pub chi_t_start: Vec<f64>,
+    /// Start-of-step density exponent $\chi_{\rho,\mathrm{start},k}$ (`chiRho_start`).
+    pub chi_rho_start: Vec<f64>,
+    /// Start-of-step specific heat at constant volume
+    /// $C_{V,\mathrm{start},k}$ in $\mathrm{erg\,g^{-1}\,K^{-1}}$ (`Cv_start`).
+    #[serde(default)]
+    pub cv_start: Vec<f64>,
+    /// Start-of-step internal energy density derivative
+    /// $(\partial e/\partial\rho)_{T,\mathrm{start},k}$ in
+    /// $\mathrm{erg\,cm^{3}\,g^{-2}}$ (`dE_dRho_start`).
+    #[serde(default)]
+    pub de_drho_start: Vec<f64>,
+    /// Per-cell unscaled energy-equation residual `-dm(k) * dt * resid_ad`
+    /// in $\mathrm{erg}$ (`ergs_error`, `star/private/hydro_energy.f90:114`).
+    #[serde(default)]
+    pub ergs_error: Vec<f64>,
+    /// Per-face drag acceleration `dvdt_drag(k)` in $\mathrm{cm\,s^{-2}}$ as
+    /// recorded by the last momentum-equation evaluation
+    /// (`star/private/hydro_momentum.f90:400,424-427`,
+    /// `star/private/hydro_eqns.f90:750-755`); output only.
+    #[serde(default)]
+    pub dvdt_drag: Vec<f64>,
+    /// Per-cell drag heating `FdotV_drag_energy(k)` in
+    /// $\mathrm{erg\,g^{-1}\,s^{-1}}$ as recorded by the last
+    /// energy-equation evaluation (`star/private/hydro_energy.f90:281-299`);
+    /// output only.
+    #[serde(default)]
+    pub fdotv_drag_energy: Vec<f64>,
+    /// Fraction of Potekhin-Chabrier (`PC`) EOS in cell `k` (`eos_frac_PC`).
+    pub eos_frac_pc: Vec<f64>,
+    /// Opacity regime blend fractions `[lowT, highT, Type2, Compton]` per cell (`kap_frac_*`).
+    #[serde(default)]
+    pub kap_frac: Vec<[f64; 4]>,
+    /// Unscaled thermal neutrino channel losses `[plas, brem, phot, pair, reco]` per cell (`nonnucneu_*`).
+    #[serde(default)]
+    pub nonnucneu_channels: Vec<[f64; 5]>,
+    /// Phase-transition latent heat density derivative (`latent_ddlnRho`).
+    pub latent_ddlnrho: Vec<f64>,
+    /// Phase-transition latent heat temperature derivative (`latent_ddlnT`).
+    pub latent_ddlnt: Vec<f64>,
+    /// Start-of-step `latent_ddlnRho` (`latent_ddlnRho_start`,
+    /// `star/private/struct_burn_mix.f90:326`).
+    #[serde(default)]
+    pub latent_ddlnrho_start: Vec<f64>,
+    /// Start-of-step `latent_ddlnT` (`latent_ddlnT_start`,
+    /// `star/private/struct_burn_mix.f90:325`).
+    #[serde(default)]
+    pub latent_ddlnt_start: Vec<f64>,
+    /// Composition partial derivatives $\partial\epsilon_{\mathrm{grav},k}/\partial X_{j,k}$
+    /// (`d_eps_grav_dx`, `len = nz * species`).
+    pub d_eps_grav_dx: Vec<f64>,
+    /// Operator-split time-averaged nuclear energy rate $\bar{\epsilon}_{\mathrm{nuc},k}$
+    /// (`burn_avg_epsnuc`).
+    pub burn_avg_epsnuc: Vec<f64>,
+    /// Operator-split 1-zone nuclear burn substep count per zone (`burn_num_iters`,
+    /// `star/private/struct_burn_mix.f90:909` and `star/private/alloc.f90:1285`).
+    #[serde(default)]
+    pub burn_num_iters: Vec<usize>,
+    /// Category-resolved nuclear energy generation rates (`eps_nuc_categories`,
+    /// `len = nz`).
+    pub eps_nuc_categories: Vec<[f64; spyres_chem::NUM_CATEGORIES]>,
+    /// Extra specific heating rate $\epsilon_{\mathrm{extra},k}$ in $\mathrm{erg\,g^{-1}\,s^{-1}}$ (`extra_heat`).
+    pub extra_heat: Vec<f64>,
+    /// Partial derivative $\partial\epsilon_{\mathrm{extra},k}/\partial\ln\rho_k$ (`d_extra_heat_dlnd`).
+    pub d_extra_heat_dlnd: Vec<f64>,
+    /// Partial derivative $\partial\epsilon_{\mathrm{extra},k}/\partial\ln T_k$ (`d_extra_heat_dlnT`).
+    pub d_extra_heat_dlnt: Vec<f64>,
+    /// White-dwarf gravitational sedimentation heating $\epsilon_{\mathrm{WD,sed},k}$ (`eps_WD_sedimentation`).
+    pub eps_wd_sedimentation: Vec<f64>,
+    /// Element diffusion heating rate $\epsilon_{\mathrm{diff},k}$ (`eps_diffusion`).
+    pub eps_diffusion: Vec<f64>,
+    /// Convective premixing heating rate $\epsilon_{\mathrm{premix},k}$ (`eps_pre_mix`).
+    pub eps_pre_mix: Vec<f64>,
+    /// Crystallization phase-separation heating rate $\epsilon_{\mathrm{phase},k}$ (`eps_phase_separation`).
+    pub eps_phase_separation: Vec<f64>,
+    /// External irradiation specific heating rate $\epsilon_{\mathrm{irrad},k}$ (`irradiation_heat`).
+    pub irradiation_heat: Vec<f64>,
+    /// Turbulent energy work cell heating $E_{q,k}$ (`Eq_ad`).
+    pub eq_ad: Vec<StarAdOrder1>,
+    /// Turbulent specific kinetic energy $e_{\mathrm{trb},k}$ in $\mathrm{erg\,g^{-1}}$ (`etrb`).
+    pub etrb: Vec<f64>,
+    /// Start-of-step turbulent specific kinetic energy $e_{\mathrm{trb,start},k}$ (`etrb_start`).
+    pub etrb_start: Vec<f64>,
+    /// Previous-step `RSP2` turbulent energy $e_{t,\mathrm{old},k}$ for step retry (`et_rsp_old`).
+    pub et_rsp_old: Vec<f64>,
+    /// Previous-step `RSP2` pressure scale height $H_{P,\mathrm{old},k}$ for step retry (`hp_face_old`).
+    pub hp_face_old: Vec<f64>,
+    /// Start-of-step adiabatic sound speed $c_{s,\mathrm{start},k}$ (`csound_start`).
+    pub csound_start: Vec<f64>,
+    /// Newton change of `lnR` this step, `solver_dx(i_lnR, k)` as
+    /// `set_vars_for_solver` stores it before `edit_lnR` rewrites `lnR`
+    /// (`dxh_lnR`, `star/private/solver_support.f90:1311`); zero after
+    /// `unpack_xh` (`star/private/hydro_vars.f90:313`). Length `nz`.
+    pub dxh_lnr: Vec<f64>,
+    /// Newton change of `lnd` this step, `solver_dx(i_lnd, k)` as
+    /// `set_vars_for_solver` stores it (`dxh_lnd`,
+    /// `star/private/solver_support.f90:1328`); zero after `unpack_xh`
+    /// (`star/private/hydro_vars.f90:301`). Length `nz`.
+    pub dxh_lnd: Vec<f64>,
+    /// Newton change of `lnT` this step, `solver_dx(i_lnT, k)` as
+    /// `set_vars_for_solver` stores it (`dxh_lnT`,
+    /// `star/private/solver_support.f90:1142`); zero after `unpack_xh`
+    /// (`star/private/hydro_vars.f90:307`). Length `nz`.
+    pub dxh_lnt: Vec<f64>,
+    /// Newton change of face velocity `v` this step, `solver_dx(i_v, k)` as
+    /// `set_vars_for_solver` stores it (`dxh_v`,
+    /// `star/private/solver_support.f90:1232`); zero after `unpack_xh`
+    /// (`star/private/hydro_vars.f90:334`). Length `nz`.
+    #[serde(default)]
+    pub dxh_v: Vec<f64>,
+    /// Accumulated solver correction to `u` in this step (`s% dxh_u(k) =
+    /// s% solver_dx(i_u,k)`, `star/private/solver_support.f90:1246`); zero
+    /// after `unpack_xh` (`star/private/hydro_vars.f90:339`). Length `nz`.
+    #[serde(default)]
+    pub dxh_u: Vec<f64>,
+    /// Accumulated solver correction to `alpha_RTI` in this step
+    /// (`s% dxh_alpha_RTI(k) = s% solver_dx(i_alpha_RTI,k)`,
+    /// `star/private/solver_support.f90:1260`); zero after `unpack_xh`
+    /// (`star/private/hydro_vars.f90:344`). Length `nz`.
+    #[serde(default)]
+    pub dxh_alpha_rti: Vec<f64>,
+    /// Start-of-step density $\rho_{\mathrm{start},k}$ in $\mathrm{g\,cm^{-3}}$
+    /// (`rho_start`), latched from `rho` together with `lnd_start`
+    /// (`star/private/hydro_vars.f90:720-723`). Length `nz`.
+    #[serde(default)]
+    pub rho_start: Vec<f64>,
+    /// Start-of-step face radius $r_{\mathrm{start},k}$ in cm (`r_start`),
+    /// latched from `r` together with `lnR_start`
+    /// (`star/private/hydro_vars.f90:744`). Length `nz`.
+    #[serde(default)]
+    pub r_start: Vec<f64>,
+    /// Start-of-step volumetric cell mid-radius $r_{\mathrm{mid,start},k}$ in cm
+    /// (`rmid_start`), reset to `-1.0e99` in `reset_starting_vectors`
+    /// (`star/private/star_utils.f90:1570`) and latched when
+    /// `rmid_start[k] < 0.0` in `set_rmid`
+    /// (`star/private/star_utils.f90:1046, 1061`). Length `nz`.
+    #[serde(default)]
+    pub rmid_start: Vec<f64>,
+    /// RTI momentum diffusion source per unit mass (`dudt_RTI`,
+    /// `star/private/hydro_riemann.f90:283`), a profile diagnostic.
+    #[serde(default)]
+    pub dudt_rti: Vec<f64>,
+    /// $|\Delta u| + c_s$ per cell (`abs_du_plus_cs`), set by
+    /// `set_abs_du_div_cs` when `set_hydro_vars` sets the mixing information
+    /// (`star/private/star_utils.f90:1268-1325`, `hydro_vars.f90:555-563`)
+    /// and read by `min_dr_div_cs` (`star_utils.f90:1488-1541`).
+    #[serde(default)]
+    pub abs_du_plus_cs: Vec<f64>,
+    /// Smoothed $|\Delta u| / c_s$ per cell (`abs_du_div_cs`), set with
+    /// `abs_du_plus_cs`.
+    #[serde(default)]
+    pub abs_du_div_cs: Vec<f64>,
+    /// RTI energy diffusion term (`dedt_RTI`,
+    /// `star/private/hydro_energy.f90:351`), a profile diagnostic.
+    #[serde(default)]
+    pub dedt_rti: Vec<f64>,
+    /// Boost of `RTI_C` in `eta_RTI`, `C/RTI_C` (`boost_for_eta_RTI`,
+    /// `star/private/mix_info.f90:2053`), a profile diagnostic.
+    #[serde(default)]
+    pub boost_for_eta_rti: Vec<f64>,
+    /// RTI density kick added to `u_face` (`RTI_du_diffusion_kick`,
+    /// `star/private/hydro_riemann.f90:341, 431`), a profile diagnostic.
+    #[serde(default)]
+    pub rti_du_diffusion_kick: Vec<f64>,
+    /// Smoothed `dP/dr` of `set_dPdr_dRhodr_info` (`dPdr_info`,
+    /// `star/private/mix_info.f90:2220`), a profile diagnostic.
+    #[serde(default)]
+    pub dpdr_info: Vec<f64>,
+    /// Smoothed `drho/dr` of `set_dPdr_dRhodr_info` (`dRhodr_info`,
+    /// `star/private/mix_info.f90:2221`), a profile diagnostic.
+    #[serde(default)]
+    pub drhodr_info: Vec<f64>,
+    /// Start-of-step face convective velocity $v_{c,\mathrm{old},k}$ in $\mathrm{cm\,s^{-1}}$ (`mlt_vc_old`).
+    pub mlt_vc_old: Vec<f64>,
+    /// Whether `mlt_vc` holds valid convective velocities from the prior step (`have_mlt_vc`).
+    pub have_mlt_vc: bool,
+    /// Whether the loaded model file carried `j_rot` (`have_j_rot`,
+    /// `star/private/read_model.f90:347`).
+    pub have_j_rot: bool,
+    /// Whether MLT/TDC evaluations may overwrite `mlt_vc` (`okay_to_set_mlt_vc` in `evolve.f90:321`).
+    pub okay_to_set_mlt_vc: bool,
+    /// 1-based inner boundary zone index below constant-$q$ shell (`k_below_const_q`
+    /// in `star/private/init.f90:383` and `star/private/adjust_mass.f90:828`).
+    #[serde(default = "default_k_below_const_q")]
+    pub k_below_const_q: usize,
+    /// Constant-mass inner boundary zone index during mass adjustment (`k_const_mass`).
+    pub k_const_mass: usize,
+    /// Rayleigh-Taylor instability face kinematic diffusivity $\eta_{\mathrm{RTI},k}$ (`eta_RTI`).
+    pub eta_rti: Vec<f64>,
+    /// Rayleigh-Taylor instability cell kinematic diffusivity $\eta_{\mathrm{mid,RTI},k}$ (`etamid_RTI`).
+    pub etamid_rti: Vec<f64>,
+    /// Rayleigh-Taylor instability Lagrangian diffusion coefficient $\sigma_{\mathrm{RTI},k}$ (`sig_RTI`).
+    pub sig_rti: Vec<f64>,
+    /// Rayleigh-Taylor instability cell-mid Lagrangian diffusion coefficient (`sigmid_RTI`).
+    pub sigmid_rti: Vec<f64>,
+    /// Rayleigh-Taylor baroclinic instability product $(\partial P/\partial r)(\partial\rho/\partial r)$ (`dPdr_dRhodr_info`).
+    pub dpdr_drhodr_info: Vec<f64>,
+    /// Rayleigh-Taylor instability growth source term (`source_plus_alpha_RTI`).
+    pub source_plus_alpha_rti: Vec<f64>,
+    /// Rayleigh-Taylor instability damping sink term (`source_minus_alpha_RTI`).
+    pub source_minus_alpha_rti: Vec<f64>,
+    /// Rayleigh-Taylor instability amplitude $\alpha_{\mathrm{RTI},k}$ (`alpha_RTI`).
+    pub alpha_rti: Vec<f64>,
+    /// Start-of-step Rayleigh-Taylor amplitude $\alpha_{\mathrm{RTI,start},k}$ (`alpha_RTI_start`).
+    pub alpha_rti_start: Vec<f64>,
+    /// The `alpha_RTI` slot of the solver variables, `s% xh(i_alpha_RTI,k)`.
+    /// Upstream keeps it unclamped and derives
+    /// `alpha_RTI(k) = max(0d0, xh(i_alpha_RTI,k))` from it (`unpack_xh`,
+    /// `star/private/hydro_vars.f90:343`; `set_vars_for_solver`,
+    /// `solver_support.f90:1259`), so it may be negative (or `NaN`, which
+    /// `max` maps to 0) where `alpha_rti` is 0. Written where upstream
+    /// writes `xh(i_alpha_RTI,:)` and moved with the cells; `pack_xh`
+    /// copies it into `xh`. Length `nz`.
+    #[serde(default)]
+    pub alpha_rti_xh: Vec<f64>,
+    /// `alpha_rti_xh` at the end of the previous step, the `alpha_RTI` row of
+    /// `xh_old` (`xh_old = xh`, `star/private/evolve_support.f90:69-71`),
+    /// restored on a retry or redo (`xh = xh_old`, `:186-188`). Length `nz`.
+    #[serde(default)]
+    pub alpha_rti_xh_old: Vec<f64>,
+    /// Previous-step Rayleigh-Taylor amplitude $\alpha_{\mathrm{RTI,old},k}$ for step retry.
+    pub alpha_rti_old: Vec<f64>,
+    /// HLLC Riemann contact velocity $u_{\mathrm{face},k}$ with 3-cell AD partials (`u_face_ad`).
+    pub u_face_ad: Vec<StarAdOrder1>,
+    /// HLLC Riemann contact pressure $P_{\mathrm{face},k}$ with 3-cell AD partials (`P_face_ad`).
+    pub p_face_ad: Vec<StarAdOrder1>,
+    /// Start-of-step HLLC contact velocity $u_{\mathrm{face,start},k}$ (`u_face_start`).
+    pub u_face_start: Vec<f64>,
+    /// Start-of-step HLLC contact pressure $P_{\mathrm{face,start},k}$ (`P_face_start`, `-1` sentinel).
+    pub p_face_start: Vec<f64>,
+    /// Start-of-step artificial viscosity pressure $P_{\mathrm{vsc,start},k}$
+    /// in $\mathrm{dyn\,cm^{-2}}$ (`Pvsc_start`). `save_start_values` sets
+    /// the `-1d99` sentinel (`star/private/struct_burn_mix.f90:313`) and the
+    /// first `get_Pvsc_ad` of the step replaces it with `Pvsc`
+    /// (`star/private/star_utils.f90:3452-3468`).
+    #[serde(default)]
+    pub pvsc_start: Vec<f64>,
+    /// Rotational velocity to critical velocity ratio $\omega_k / \omega_{\mathrm{crit},k}$ (`w_div_wc`).
+    pub w_div_wc: Vec<f64>,
+    /// Rotational pressure distortion correction factor $f_{P,\mathrm{rot},k}$ (`fp_rot`).
+    pub fp_rot: Vec<f64>,
+    /// Logarithmic radius derivative $\partial f_{P,\mathrm{rot},k} / \partial \ln r_k$ (`d_fp_rot_dlnR`).
+    pub d_fp_rot_dlnr: Vec<f64>,
+    /// Rotational temperature distortion correction factor $f_{T,\mathrm{rot},k}$ (`ft_rot`).
+    pub ft_rot: Vec<f64>,
+    /// Logarithmic radius derivative $\partial f_{T,\mathrm{rot},k} / \partial \ln r_k$ (`d_ft_rot_dlnR`).
+    pub d_ft_rot_dlnr: Vec<f64>,
+    /// $\partial f_{P,\mathrm{rot},k} / \partial |\omega/\omega_{\mathrm{crit}}|_k$,
+    /// the `fp_rot(k)% d1Array(i_w_div_wc_00)` partial that `eval_fp_ft`
+    /// sets only with `w_div_wc_flag` (`star/private/hydro_rotation.f90:799-804`);
+    /// zero otherwise.
+    #[serde(default)]
+    pub d_fp_rot_dw_div_wc: Vec<f64>,
+    /// $\partial f_{T,\mathrm{rot},k} / \partial |\omega/\omega_{\mathrm{crit}}|_k$
+    /// (`ft_rot(k)% d1Array(i_w_div_wc_00)`, `hydro_rotation.f90:799-804`);
+    /// zero without `w_div_wc_flag`.
+    #[serde(default)]
+    pub d_ft_rot_dw_div_wc: Vec<f64>,
+    /// Face specific moment of inertia $i_{\mathrm{rot},k}$ in $\mathrm{cm^2}$ (`i_rot`).
+    pub i_rot: Vec<f64>,
+    /// Logarithmic radius derivative $\partial i_{\mathrm{rot},k} / \partial \ln r_k$ (`d_i_rot_dlnR`).
+    pub d_i_rot_dlnr: Vec<f64>,
+    /// Optional binary Roche tidal distortion hook (`use_tidal_deformation`).
+    #[serde(skip)]
+    pub tidal_deformation: Option<TidalDeformationHandle>,
+    /// Non-rotational angular momentum viscosity $\nu_{\mathrm{AM,non-rot},k}$ in $\mathrm{cm^2\,s^{-1}}$ (`am_nu_non_rot`).
+    pub am_nu_non_rot: Vec<f64>,
+    /// Rotational angular momentum viscosity $\nu_{\mathrm{AM,rot},k}$ in $\mathrm{cm^2\,s^{-1}}$ (`am_nu_rot`).
+    pub am_nu_rot: Vec<f64>,
+    /// $\Omega$-gradient angular momentum viscosity $\nu_{\mathrm{AM},\Omega,k}$ in $\mathrm{cm^2\,s^{-1}}$ (`am_nu_omega`).
+    pub am_nu_omega: Vec<f64>,
+    /// $j$-gradient angular momentum viscosity $\nu_{\mathrm{AM},j,k}$ in $\mathrm{cm^2\,s^{-1}}$ (`am_nu_j`).
+    pub am_nu_j: Vec<f64>,
+    /// Cell-centered $\Omega$-gradient Lagrangian diffusion coefficient $\sigma_{\mathrm{AM},\Omega,k}$ (`am_sig_omega`).
+    pub am_sig_omega: Vec<f64>,
+    /// Cell-centered $j$-gradient Lagrangian diffusion coefficient $\sigma_{\mathrm{AM},j,k}$ (`am_sig_j`).
+    pub am_sig_j: Vec<f64>,
+    /// Extra specific angular momentum torque $\dot{j}_{\mathrm{extra},k}$ in $\mathrm{cm^2\,s^{-2}}$ (`extra_jdot`).
+    pub extra_jdot: Vec<f64>,
+    /// Extra angular acceleration $\dot{\Omega}_{\mathrm{extra},k}$ in $\mathrm{rad\,s^{-2}}$ (`extra_omegadot`).
+    pub extra_omegadot: Vec<f64>,
+    /// Implicit torque Jacobian partial $\partial\dot{j}_{\mathrm{extra},k}/\partial\Omega_{k-1}$ (`d_extra_jdot_domega_m1`).
+    pub d_extra_jdot_domega_m1: Vec<f64>,
+    /// Implicit torque Jacobian partial $\partial\dot{j}_{\mathrm{extra},k}/\partial\Omega_k$ (`d_extra_jdot_domega_00`).
+    pub d_extra_jdot_domega_00: Vec<f64>,
+    /// Implicit torque Jacobian partial $\partial\dot{j}_{\mathrm{extra},k}/\partial\Omega_{k+1}$ (`d_extra_jdot_domega_p1`).
+    pub d_extra_jdot_domega_p1: Vec<f64>,
+    /// Implicit torque Jacobian partial $\partial\dot{\Omega}_{\mathrm{extra},k}/\partial\Omega_{k-1}$ (`d_extra_omegadot_domega_m1`).
+    pub d_extra_omegadot_domega_m1: Vec<f64>,
+    /// Implicit torque Jacobian partial $\partial\dot{\Omega}_{\mathrm{extra},k}/\partial\Omega_k$ (`d_extra_omegadot_domega_00`).
+    pub d_extra_omegadot_domega_00: Vec<f64>,
+    /// Implicit torque Jacobian partial $\partial\dot{\Omega}_{\mathrm{extra},k}/\partial\Omega_{k+1}$ (`d_extra_omegadot_domega_p1`).
+    pub d_extra_omegadot_domega_p1: Vec<f64>,
+    /// Optional binary explicit torque hook (`binary_other_torque`).
+    #[serde(skip)]
+    pub binary_other_torque: Option<BinaryOtherTorqueHandle>,
+    /// Optional binary implicit torque hook (`binary_other_torque_implicit`).
+    #[serde(skip)]
+    pub binary_other_torque_implicit: Option<BinaryOtherTorqueHandle>,
+    /// Optional custom convective overshooting scheme (`other_overshooting_scheme`).
+    #[serde(skip)]
+    pub other_overshooting_scheme: Option<OtherOvershootingSchemeHandle>,
+    /// Optional custom MLT `gradT` blend fraction hook (`other_adjust_mlt_gradT_fraction`).
+    #[serde(skip)]
+    pub other_adjust_mlt_gradt_fraction:
+        Option<OtherAdjustMltGradtFractionHandle>,
+    /// Optional custom effective gravitational constant hook (`other_cgrav`),
+    /// called from `set_cgrav` (`star/private/hydro_vars.f90:763-776`).
+    #[serde(skip)]
+    pub other_cgrav: Option<StarModelHookHandle>,
+    /// Optional custom mixing-length `alpha_mlt` hook (`other_alpha_mlt`,
+    /// `star/private/hydro_vars.f90:572-579`).
+    #[serde(skip)]
+    pub other_alpha_mlt: Option<StarModelHookHandle>,
+    /// Optional custom screening hook (`other_screening`,
+    /// `star/private/net.f90:79-82`).
+    #[serde(skip)]
+    pub other_screening: Option<crate::other_micro_hooks::OtherScreeningHandle>,
+    /// Optional custom opacity hook (`other_kap_get`,
+    /// `star/private/kap_support.f90:481-487`).
+    #[serde(skip)]
+    pub other_kap_get: Option<crate::other_micro_hooks::OtherKapGetHandle>,
+    /// Optional `set_op_mono_factors` routine (`s% set_op_mono_factors`,
+    /// `star/private/net.f90:676-683`); `None` is
+    /// `default_set_op_mono_factors` (`:779-787`).
+    #[serde(skip)]
+    pub set_op_mono_factors:
+        Option<crate::other_micro_hooks::SetOpMonoFactorsHandle>,
+    /// `s% op_mono_factors` for the net they were set for
+    /// ([`crate::other_micro_hooks::op_mono_factors`]).
+    #[serde(skip)]
+    pub op_mono_factors: Option<crate::other_micro_hooks::OpMonoFactors>,
+    /// Optional custom outer-boundary `lnT_surf`/`lnP_surf` hook
+    /// (`other_surface_PT`, `star/private/hydro_vars.f90:435-440`).
+    #[serde(skip)]
+    pub other_surface_pt: Option<OtherSurfacePtHandle>,
+    /// Optional hook run at the start of `do_struct_burn_mix`
+    /// (`other_before_struct_burn_mix`,
+    /// `star/private/struct_burn_mix.f90:64-67`).
+    #[serde(skip)]
+    pub other_before_struct_burn_mix: Option<OtherBeforeStructBurnMixHandle>,
+    /// Brunt-Väisälä composition buoyancy term $N_{\mu,k}^2$ in $\mathrm{s^{-2}}$ (`brunt_N2_composition_term`).
+    pub brunt_n2_composition_term: Vec<f64>,
+    /// Binomial-smoothed Ledoux composition buoyancy term $B_{\mathrm{smooth},k}$ (`smoothed_brunt_B`).
+    pub smoothed_brunt_b: Vec<f64>,
+    /// Baryonic mass correction factor per cell (`mass_correction`).
+    pub mass_correction: Vec<f64>,
+    /// Extra face gravitational acceleration $g_{\mathrm{extra},k}$ (`extra_grav`).
+    pub extra_grav: Vec<StarAdOrder1>,
+    /// Turbulent viscosity face acceleration $U_{q,k}$ (`Uq_ad`).
+    pub uq_ad: Vec<StarAdOrder1>,
+    /// EOS specific internal energy composition partials $\partial\ln e_k/\partial X_{j,k}$
+    /// (`dlnE_dxa_for_partials`, `len = nz * species`).
+    pub dln_e_dxa_for_partials: Vec<f64>,
+    /// EOS total pressure composition partials $\partial\ln P_{\mathrm{eos},k}/\partial X_{j,k}$
+    /// (`dlnPeos_dxa_for_partials`, `len = nz * species`).
+    pub dln_peos_dxa_for_partials: Vec<f64>,
+    /// Radial Stellar Pulsation (`RSP` / `RSP2`) zone arrays and cycle state.
+    pub rsp: crate::rsp_def::RspState,
+    /// Previous-step rotational angular velocity $\Omega_{\mathrm{old},k}$ (`omega_old`).
+    pub omega_old: Vec<f64>,
+    /// The two `omega` storages that upstream's remesh alternates between
+    /// (the star's own and `other_star_info`'s), at their allocated capacity
+    /// ([`crate::recycled_omega`], `star/private/adjust_mesh.f90:302-319`,
+    /// `star/private/alloc.f90:1444-1460`). `adjust1_omega` reads
+    /// `s% omega(k)` in the tidal blend before it sets it
+    /// (`star/private/mesh_adjust.f90:2101-2103`). A retry neither remeshes
+    /// nor swaps (`star/private/evolve.f90:2176-2277`), so this is kept out
+    /// of [`crate::PrimaryStateBuffer`] and of `restore_from_old`; photos do
+    /// not carry `other_star_info` either. See `DECISIONS #83`.
+    #[serde(skip)]
+    pub remesh_omega_storage: crate::recycled_omega::RecycledOmegaStorage,
+    /// Previous-step specific angular momentum $j_{\mathrm{rot,old},k}$ (`j_rot_old`).
+    pub j_rot_old: Vec<f64>,
+    /// Previous-step mass-change heating rate $\epsilon_{\dot{M},\mathrm{old},k}$ for step retry.
+    pub eps_mdot_old: Vec<f64>,
+    /// Start-of-step outermost-zone Rosseland opacity $\kappa_{\mathrm{start},1}$
+    /// (`s% opacity_start(1)` in `star/private/atm_support.f90:303`) used as the
+    /// initial guess for `'iterated'` $T(\tau)$ atmospheres during solver iterations.
+    #[serde(default)]
+    pub opacity_start_surf: f64,
+    /// Per-face sticky radiative latch (`fixed_gradr_for_rest_of_solver_iters` in `turb_info.f90:56-61`).
+    pub fixed_gradr_sticky: Vec<bool>,
+    /// Mass-weighted composition of mass removed on the active `delta_m < 0`
+    /// step (`xa_removed`, `star/private/adjust_mass.f90:292-314`).
+    #[serde(default)]
+    pub xa_removed: Vec<f64>,
+    /// Auxiliary mixing, MLT, convective-boundary, and Brunt-smoothing state.
+    pub mixing: crate::mixing_state::MixingAuxState,
+    /// Per-step scalar history, solver/substep counters, and retry-hold state.
+    pub step_hist: StepHistoryScalars,
+    /// White-dwarf solid-core boundary mass in grams (`crystal_core_boundary_mass`
+    /// in `star/private/phase_separation.f90:70, 121` and `mesh_plan.f90:965`).
+    pub crystal_core_boundary_mass: f64,
+    /// Outer mass coordinate mixed by phase separation in grams
+    /// (`phase_sep_mixing_mass` in `phase_separation.f90:66, 226` and
+    /// `turb_info.f90:154`).
+    pub phase_sep_mixing_mass: f64,
+    /// Cumulative element diffusion invocations (`diffusion_call_number`).
+    pub diffusion_call_number: usize,
+    /// Element diffusion velocities per species and face (`edv`, cm/s,
+    /// `len = nz * species`).
+    pub edv: Vec<f64>,
+    /// Face ambipolar electric field from element diffusion (`E_field`,
+    /// statV/cm, `len = nz`).
+    pub e_field: Vec<f64>,
+    /// Face gravitational field from element diffusion
+    /// (`g_field_element_diffusion`, cm/s^2, `len = nz`).
+    pub g_field_element_diffusion: Vec<f64>,
+    /// Species self-diffusion coefficients (`diffusion_D_self`, cm^2/s,
+    /// `len = nz * species`).
+    pub diffusion_d_self: Vec<f64>,
+    /// Species typical ionic charges (`typical_charge`, `len = nz * species`).
+    pub typical_charge: Vec<f64>,
+    /// Species radiative-levitation velocities (`v_rad`, cm/s,
+    /// `len = nz * species`).
+    pub v_rad: Vec<f64>,
+    /// Species radiative accelerations (`g_rad`, cm/s^2, `len = nz * species`).
+    pub g_rad: Vec<f64>,
+    /// Per-step species abundance changes from element diffusion
+    /// (`diffusion_dX`, `len = nz * species`).
+    pub diffusion_dx: Vec<f64>,
+    /// Cumulative mesh adjustment invocations (`mesh_call_number`).
+    pub mesh_call_number: usize,
+    /// Cumulative `remesh_split_merge` split count (`num_hydro_splits`).
+    pub num_hydro_splits: usize,
+    /// Cumulative `remesh_split_merge` merge count (`num_hydro_merges`).
+    pub num_hydro_merges: usize,
+    /// Last `do_mesh_adjust` relative internal-energy conservation residual (`mesh_adjust_IE_conservation`).
+    pub mesh_adjust_ie_conservation: f64,
+    /// Last `do_mesh_adjust` relative potential-energy conservation residual (`mesh_adjust_PE_conservation`).
+    pub mesh_adjust_pe_conservation: f64,
+    /// Last `do_mesh_adjust` relative kinetic-energy conservation residual (`mesh_adjust_KE_conservation`).
+    pub mesh_adjust_ke_conservation: f64,
+    /// Last `do_mesh_adjust` relative turbulent-energy conservation residual (`mesh_adjust_Eturb_conservation`).
+    pub mesh_adjust_eturb_conservation: f64,
+    /// Optional custom mesh spacing functions callback (`use_other_mesh_functions`).
+    #[serde(skip)]
+    pub other_mesh_functions:
+        Option<crate::mesh_functions::OtherMeshFunctionsHandle>,
+    /// Optional custom local mesh multiplier callback (`use_other_mesh_delta_coeff_factor`).
+    #[serde(skip)]
+    pub other_mesh_delta_coeff_factor:
+        Option<crate::adjust_mesh_support::OtherMeshDeltaCoeffFactorHandle>,
+    /// Ephemeral planned mesh cache bridging `plan_mesh` and `remap_onto_dq`.
+    #[serde(skip)]
+    pub(crate) planned_mesh: crate::mesh_adjust::PlannedMeshSlot,
+    /// Per-model 2-slot microphysics cache (never duplicated on clone).
+    #[serde(skip)]
+    pub micro_cache: crate::micro_cache::MicrophysicsCache,
+    /// Whether non-`RSP` evolution (`get_burn_zone_info`, `report.f90:374`) or a
+    /// non-`RSP` `.mod` load has populated/carried non-`RSP` burning-zone state;
+    /// if `rsp_flag` is later active via `change_rsp_flag`, reading `burn_zone_mass`
+    /// is unmeasured (`DECISIONS #43`, `DECISIONS #104`, `#991`).
+    #[serde(skip)]
+    pub burn_zone_mass_non_rsp_computed: bool,
+}
+
+impl HydroAuxState {
+    /// Allocates a default-initialized [`HydroAuxState`] for `nz` zones and
+    /// `species` nuclear isotopes.
+    #[must_use]
+    pub fn new(nz: usize, species: usize) -> Self {
+        Self {
+            doing_relax: false,
+            relax_entropy: None,
+            doing_finish_load_model: false,
+            need_to_setvars: true,
+            rotmix: crate::rotation_mix_info::RotMixArrays::default(),
+            st_start: crate::rotation_mix_info::StStartInfo::default(),
+            doing_struct_burn_mix: false,
+            solver_iter: 0,
+            total_energy: 0.0,
+            total_internal_energy_start: None,
+            cumulative_energy_error: 0.0,
+            non_epsnuc_energy_change_from_split_burn: 0.0,
+            cp_start: vec![0.0; nz],
+            grada_start: vec![0.0; nz],
+            chi_t_start: vec![0.0; nz],
+            chi_rho_start: vec![0.0; nz],
+            cv_start: vec![0.0; nz],
+            de_drho_start: vec![0.0; nz],
+            ergs_error: vec![0.0; nz],
+            dvdt_drag: vec![0.0; nz],
+            fdotv_drag_energy: vec![0.0; nz],
+            eos_frac_pc: vec![0.0; nz],
+            kap_frac: vec![[0.0; 4]; nz],
+            nonnucneu_channels: vec![[0.0; 5]; nz],
+            latent_ddlnrho: vec![0.0; nz],
+            latent_ddlnt: vec![0.0; nz],
+            latent_ddlnrho_start: vec![0.0; nz],
+            latent_ddlnt_start: vec![0.0; nz],
+            d_eps_grav_dx: vec![0.0; nz * species],
+            burn_avg_epsnuc: vec![0.0; nz],
+            burn_num_iters: vec![0; nz],
+            eps_nuc_categories: vec![[0.0; spyres_chem::NUM_CATEGORIES]; nz],
+            extra_heat: vec![0.0; nz],
+            d_extra_heat_dlnd: vec![0.0; nz],
+            d_extra_heat_dlnt: vec![0.0; nz],
+            eps_wd_sedimentation: vec![0.0; nz],
+            eps_diffusion: vec![0.0; nz],
+            eps_pre_mix: vec![0.0; nz],
+            eps_phase_separation: vec![0.0; nz],
+            irradiation_heat: vec![0.0; nz],
+            eq_ad: vec![StarAdOrder1::ZERO; nz],
+            etrb: vec![0.0; nz],
+            etrb_start: vec![0.0; nz],
+            et_rsp_old: vec![0.0; nz],
+            hp_face_old: vec![0.0; nz],
+            csound_start: vec![0.0; nz],
+            dxh_lnr: vec![0.0; nz],
+            dxh_lnd: vec![0.0; nz],
+            dxh_lnt: vec![0.0; nz],
+            dxh_v: vec![0.0; nz],
+            dxh_u: vec![0.0; nz],
+            dxh_alpha_rti: vec![0.0; nz],
+            rho_start: vec![0.0; nz],
+            r_start: vec![0.0; nz],
+            rmid_start: vec![-1.0e99; nz],
+            dudt_rti: vec![0.0; nz],
+            abs_du_plus_cs: vec![1.0e99; nz],
+            abs_du_div_cs: vec![1.0e99; nz],
+            dedt_rti: vec![0.0; nz],
+            boost_for_eta_rti: vec![0.0; nz],
+            rti_du_diffusion_kick: vec![0.0; nz],
+            dpdr_info: vec![0.0; nz],
+            drhodr_info: vec![0.0; nz],
+            mlt_vc_old: vec![0.0; nz],
+            have_mlt_vc: false,
+            have_j_rot: false,
+            okay_to_set_mlt_vc: true,
+            k_below_const_q: 1,
+            k_const_mass: 0,
+            eta_rti: vec![0.0; nz],
+            etamid_rti: vec![0.0; nz],
+            sig_rti: vec![0.0; nz],
+            sigmid_rti: vec![0.0; nz],
+            dpdr_drhodr_info: vec![0.0; nz],
+            source_plus_alpha_rti: vec![0.0; nz],
+            source_minus_alpha_rti: vec![0.0; nz],
+            alpha_rti: vec![0.0; nz],
+            alpha_rti_start: vec![0.0; nz],
+            alpha_rti_old: vec![0.0; nz],
+            alpha_rti_xh: vec![0.0; nz],
+            alpha_rti_xh_old: vec![0.0; nz],
+            u_face_ad: vec![StarAdOrder1::ZERO; nz],
+            p_face_ad: vec![StarAdOrder1::ZERO; nz],
+            u_face_start: vec![0.0; nz],
+            p_face_start: vec![-1.0; nz],
+            pvsc_start: vec![PVSC_START_UNSET; nz],
+            w_div_wc: vec![0.0; nz],
+            fp_rot: vec![1.0; nz],
+            d_fp_rot_dlnr: vec![0.0; nz],
+            ft_rot: vec![1.0; nz],
+            d_ft_rot_dlnr: vec![0.0; nz],
+            d_fp_rot_dw_div_wc: vec![0.0; nz],
+            d_ft_rot_dw_div_wc: vec![0.0; nz],
+            i_rot: vec![0.0; nz],
+            d_i_rot_dlnr: vec![0.0; nz],
+            tidal_deformation: None,
+            am_nu_non_rot: vec![0.0; nz],
+            am_nu_rot: vec![0.0; nz],
+            am_nu_omega: vec![0.0; nz],
+            am_nu_j: vec![0.0; nz],
+            am_sig_omega: vec![0.0; nz],
+            am_sig_j: vec![0.0; nz],
+            extra_jdot: vec![0.0; nz],
+            extra_omegadot: vec![0.0; nz],
+            d_extra_jdot_domega_m1: vec![0.0; nz],
+            d_extra_jdot_domega_00: vec![0.0; nz],
+            d_extra_jdot_domega_p1: vec![0.0; nz],
+            d_extra_omegadot_domega_m1: vec![0.0; nz],
+            d_extra_omegadot_domega_00: vec![0.0; nz],
+            d_extra_omegadot_domega_p1: vec![0.0; nz],
+            binary_other_torque: None,
+            binary_other_torque_implicit: None,
+            other_overshooting_scheme: None,
+            other_adjust_mlt_gradt_fraction: None,
+            other_cgrav: None,
+            other_alpha_mlt: None,
+            other_screening: None,
+            other_kap_get: None,
+            set_op_mono_factors: None,
+            op_mono_factors: None,
+            other_surface_pt: None,
+            other_before_struct_burn_mix: None,
+            brunt_n2_composition_term: vec![0.0; nz],
+            smoothed_brunt_b: vec![0.0; nz],
+            mass_correction: vec![1.0; nz],
+            extra_grav: vec![StarAdOrder1::ZERO; nz],
+            uq_ad: vec![StarAdOrder1::ZERO; nz],
+            dln_e_dxa_for_partials: vec![0.0; nz * species],
+            dln_peos_dxa_for_partials: vec![0.0; nz * species],
+            rsp: crate::rsp_def::RspState::new(nz),
+            omega_old: vec![0.0; nz],
+            remesh_omega_storage: crate::recycled_omega::RecycledOmegaStorage::default(),
+            j_rot_old: vec![0.0; nz],
+            eps_mdot_old: vec![0.0; nz],
+            opacity_start_surf: 0.0,
+            fixed_gradr_sticky: vec![false; nz],
+            xa_removed: vec![0.0; species],
+            mixing: crate::mixing_state::MixingAuxState::new(nz),
+            step_hist: StepHistoryScalars::default(),
+            crystal_core_boundary_mass: -1.0,
+            phase_sep_mixing_mass: -1.0,
+            diffusion_call_number: 0,
+            edv: vec![0.0; nz * species],
+            e_field: vec![0.0; nz],
+            g_field_element_diffusion: vec![0.0; nz],
+            diffusion_d_self: vec![0.0; nz * species],
+            typical_charge: vec![0.0; nz * species],
+            v_rad: vec![0.0; nz * species],
+            g_rad: vec![0.0; nz * species],
+            diffusion_dx: vec![0.0; nz * species],
+            mesh_call_number: 0,
+            num_hydro_splits: 0,
+            num_hydro_merges: 0,
+            mesh_adjust_ie_conservation: 0.0,
+            mesh_adjust_pe_conservation: 0.0,
+            mesh_adjust_ke_conservation: 0.0,
+            mesh_adjust_eturb_conservation: 0.0,
+            other_mesh_functions: None,
+            other_mesh_delta_coeff_factor: None,
+            planned_mesh: crate::mesh_adjust::PlannedMeshSlot::default(),
+            micro_cache: crate::micro_cache::MicrophysicsCache::default(),
+            burn_zone_mass_non_rsp_computed: false,
+        }
+    }
+
+    /// Resizes all zone- and species-indexed arrays to `(nz, species)`.
+    pub fn resize(&mut self, nz: usize, species: usize) {
+        for v in [
+            &mut self.cp_start,
+            &mut self.grada_start,
+            &mut self.chi_t_start,
+            &mut self.chi_rho_start,
+            &mut self.cv_start,
+            &mut self.de_drho_start,
+            &mut self.ergs_error,
+            &mut self.eos_frac_pc,
+            &mut self.latent_ddlnrho,
+            &mut self.latent_ddlnt,
+            &mut self.latent_ddlnrho_start,
+            &mut self.latent_ddlnt_start,
+            &mut self.burn_avg_epsnuc,
+            &mut self.extra_heat,
+            &mut self.d_extra_heat_dlnd,
+            &mut self.d_extra_heat_dlnt,
+            &mut self.eps_wd_sedimentation,
+            &mut self.eps_diffusion,
+            &mut self.eps_pre_mix,
+            &mut self.eps_phase_separation,
+            &mut self.irradiation_heat,
+            &mut self.etrb,
+            &mut self.etrb_start,
+            &mut self.et_rsp_old,
+            &mut self.hp_face_old,
+            &mut self.csound_start,
+            &mut self.dxh_v,
+            &mut self.dxh_u,
+            &mut self.dxh_alpha_rti,
+            &mut self.rho_start,
+            &mut self.r_start,
+            &mut self.dudt_rti,
+            &mut self.abs_du_plus_cs,
+            &mut self.abs_du_div_cs,
+            &mut self.dedt_rti,
+            &mut self.boost_for_eta_rti,
+            &mut self.rti_du_diffusion_kick,
+            &mut self.dpdr_info,
+            &mut self.drhodr_info,
+            &mut self.mlt_vc_old,
+            &mut self.eta_rti,
+            &mut self.etamid_rti,
+            &mut self.sig_rti,
+            &mut self.sigmid_rti,
+            &mut self.dpdr_drhodr_info,
+            &mut self.source_plus_alpha_rti,
+            &mut self.source_minus_alpha_rti,
+            &mut self.alpha_rti,
+            &mut self.alpha_rti_start,
+            &mut self.alpha_rti_old,
+            &mut self.alpha_rti_xh,
+            &mut self.alpha_rti_xh_old,
+            &mut self.u_face_start,
+            &mut self.w_div_wc,
+            &mut self.d_fp_rot_dlnr,
+            &mut self.d_ft_rot_dlnr,
+            &mut self.d_fp_rot_dw_div_wc,
+            &mut self.d_ft_rot_dw_div_wc,
+            &mut self.i_rot,
+            &mut self.d_i_rot_dlnr,
+            &mut self.am_nu_non_rot,
+            &mut self.am_nu_rot,
+            &mut self.am_nu_omega,
+            &mut self.am_nu_j,
+            &mut self.am_sig_omega,
+            &mut self.am_sig_j,
+            &mut self.extra_jdot,
+            &mut self.extra_omegadot,
+            &mut self.d_extra_jdot_domega_m1,
+            &mut self.d_extra_jdot_domega_00,
+            &mut self.d_extra_jdot_domega_p1,
+            &mut self.d_extra_omegadot_domega_m1,
+            &mut self.d_extra_omegadot_domega_00,
+            &mut self.d_extra_omegadot_domega_p1,
+            &mut self.brunt_n2_composition_term,
+            &mut self.smoothed_brunt_b,
+            &mut self.omega_old,
+            &mut self.j_rot_old,
+            &mut self.eps_mdot_old,
+            &mut self.e_field,
+            &mut self.g_field_element_diffusion,
+        ] {
+            v.resize(nz, 0.0);
+        }
+        self.p_face_start.resize(nz, -1.0);
+        self.rmid_start.resize(nz, -1.0e99);
+        self.pvsc_start.resize(nz, PVSC_START_UNSET);
+        for v in [
+            &mut self.fp_rot,
+            &mut self.ft_rot,
+            &mut self.mass_correction,
+        ] {
+            v.resize(nz, 1.0);
+        }
+        for ad in [
+            &mut self.eq_ad,
+            &mut self.extra_grav,
+            &mut self.uq_ad,
+            &mut self.u_face_ad,
+            &mut self.p_face_ad,
+        ] {
+            ad.resize(nz, StarAdOrder1::ZERO);
+        }
+        let n_sp = nz * species;
+        self.kap_frac.resize(nz, [0.0; 4]);
+        self.nonnucneu_channels.resize(nz, [0.0; 5]);
+        self.eps_nuc_categories
+            .resize(nz, [0.0; spyres_chem::NUM_CATEGORIES]);
+        self.d_eps_grav_dx.resize(n_sp, 0.0);
+        self.dln_e_dxa_for_partials.resize(n_sp, 0.0);
+        self.dln_peos_dxa_for_partials.resize(n_sp, 0.0);
+        self.edv.resize(n_sp, 0.0);
+        self.diffusion_d_self.resize(n_sp, 0.0);
+        self.typical_charge.resize(n_sp, 0.0);
+        self.v_rad.resize(n_sp, 0.0);
+        self.g_rad.resize(n_sp, 0.0);
+        self.diffusion_dx.resize(n_sp, 0.0);
+        self.burn_num_iters.resize(nz, 0);
+        self.fixed_gradr_sticky.resize(nz, false);
+        self.xa_removed.resize(species, 0.0);
+        self.mixing.resize(nz);
+        self.rsp.resize(nz);
+    }
+
+    /// Snapshots start-of-step thermodynamic and turbulent velocity arrays.
+    pub fn save_start(
+        &mut self,
+        cp: &[f64],
+        cv: &[f64],
+        de_drho: &[f64],
+        grada: &[f64],
+        chi_t: &[f64],
+        chi_rho: &[f64],
+        csound: &[f64],
+        _mlt_vc: &[f64],
+    ) {
+        self.cp_start.clone_from_slice(cp);
+        self.cv_start.clone_from_slice(cv);
+        self.de_drho_start.clone_from_slice(de_drho);
+        self.grada_start.clone_from_slice(grada);
+        self.chi_t_start.clone_from_slice(chi_t);
+        self.chi_rho_start.clone_from_slice(chi_rho);
+        self.csound_start.clone_from_slice(csound);
+        // `s% latent_ddlnT_start(k) = s% latent_ddlnT(k)` and
+        // `s% latent_ddlnRho_start(k) = s% latent_ddlnRho(k)`
+        // (`star/private/struct_burn_mix.f90:325-326`).
+        self.latent_ddlnt_start.clone_from(&self.latent_ddlnt);
+        self.latent_ddlnrho_start.clone_from(&self.latent_ddlnrho);
+        self.etrb_start.clone_from(&self.etrb);
+        self.alpha_rti_start.clone_from(&self.alpha_rti);
+    }
+}

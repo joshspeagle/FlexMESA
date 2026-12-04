@@ -19,10 +19,10 @@ import sys
 from typing import Any
 
 SCRIPT_DIR = pathlib.Path(__file__).resolve().parent
-FLEXMESA_DIR = pathlib.Path(
-    os.environ.get("FLEXMESA_DIR", str(SCRIPT_DIR.parents[1]))
+SPYRES_DIR = pathlib.Path(
+    os.environ.get("SPYRES_DIR", str(SCRIPT_DIR.parents[1]))
 )
-THIN_SCRIPT = FLEXMESA_DIR / "notes/audit/tools/thin_mesa_history.py"
+THIN_SCRIPT = SPYRES_DIR / "notes/audit/tools/thin_mesa_history.py"
 ROOT_DIR = pathlib.Path(
     os.environ.get(
         "MESA_GROUND_TRUTH_ROOT",

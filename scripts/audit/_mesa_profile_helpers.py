@@ -389,13 +389,13 @@ def compare_trajectories_by_age(
 _BENCH_150_EXAMPLE_RS = """// SPDX-License-Identifier: GPL-3.0-or-later
 use std::path::Path;
 use std::time::Instant;
-use flexmesa_star::controls::{StarControls, StarJobControls};
-use flexmesa_star::hydro_vars::set_hydro_vars;
-use flexmesa_star::inlist::InlistLoadOptions;
-use flexmesa_star::inlist_runner::{
+use spyres_star::controls::{StarControls, StarJobControls};
+use spyres_star::hydro_vars::set_hydro_vars;
+use spyres_star::inlist::InlistLoadOptions;
+use spyres_star::inlist_runner::{
     run_test_suite_case_with_options, StarLogsOptions,
 };
-use flexmesa_star::zams::load_zams_model;
+use spyres_star::zams::load_zams_model;
 
 fn main() {
     let args: Vec<String> = std::env::args().collect();
@@ -466,7 +466,7 @@ def measure_commit_case_wall(
             capture_output=True,
             text=True,
         )
-        ex_dir = wt_dir / "crates" / "flexmesa-star" / "examples"
+        ex_dir = wt_dir / "crates" / "spyres-star" / "examples"
         ex_dir_existed = ex_dir.exists()
         ex_file = ex_dir / "bench_150_ab.rs"
         try:
@@ -479,14 +479,14 @@ def measure_commit_case_wall(
             env["OMP_NUM_THREADS"] = str(rayon_threads)
             env["OPENBLAS_NUM_THREADS"] = str(rayon_threads)
             env["MKL_NUM_THREADS"] = str(rayon_threads)
-            env["FLEXMESA_NUMERICS_MODE"] = "strict"
+            env["SPYRES_NUMERICS_MODE"] = "strict"
             subprocess.run(
                 [
                     "cargo",
                     "build",
                     "--release",
                     "-p",
-                    "flexmesa-star",
+                    "spyres-star",
                     "--example",
                     "bench_150_ab",
                 ],

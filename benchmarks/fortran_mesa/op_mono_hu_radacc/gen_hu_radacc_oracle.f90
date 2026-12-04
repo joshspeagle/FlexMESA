@@ -109,7 +109,7 @@ program gen_hu_radacc_oracle
    mstar = mmsun*msun
 
    open (newunit=uout, file=trim(out_path), status='replace', action='write')
-   write (uout, '(A)') '# FlexMESA reference values of MESA 26.4.1''s ''hu'' OP mono radiative accelerations (#286, P4)'
+   write (uout, '(A)') '# SPYRES reference values of MESA 26.4.1''s ''hu'' OP mono radiative accelerations (#286, P4)'
    write (uout, '(A)') '# mesa_version: r26.4.1'
    write (uout, '(A)') '# mesa_git_commit: c8c202662922a22b3efefa824473ad615c623afd'
    write (uout, '(A)') '# routines: kap_lib::op_mono_get_radacc (kap/public/kap_lib.f90:482-514),'

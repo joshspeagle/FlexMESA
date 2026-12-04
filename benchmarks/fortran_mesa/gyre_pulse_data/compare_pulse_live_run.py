@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run a pulsation case with FlexMESA and compare every oscillation call with
+"""Run a pulsation case with SPYRES and compare every oscillation call with
 MESA 26.4.1's `pulse_tap/modes.tsv` (#612, work item 1; #170, #171).
 
 The case runs through the in-process trace entry point with a recording
@@ -26,9 +26,9 @@ records them).
 The astero search cases (`SearchAsteroExtras` subclasses, such as
 `example_astero`, `fast_from_file`, `fast_scan_grid` and `fast_simplex`) make
 their ADIPLS or GYRE calls inside the Rust search driver, which the extras do
-not see. For them the script sets `FLEXMESA_PULSE_TAP`, so the engine writes
+not see. For them the script sets `SPYRES_PULSE_TAP`, so the engine writes
 every mode the oscillation code returns to `<work>/pulse_tap/modes.tsv` in the
-column layout of MESA's tap (`crates/flexmesa-astero/src/adipls_support.rs`,
+column layout of MESA's tap (`crates/spyres-astero/src/adipls_support.rs`,
 `pulse_tap_write`), one call per model stored for the code, and compares that
 file with MESA's.
 """
@@ -97,7 +97,7 @@ class CallResult:
     n_modes_mesa: int
     n_common: int
     order_same: bool
-    only_flexmesa: list[int]
+    only_spyres: list[int]
     only_mesa: list[int]
     stats: dict[str, QuantityStat]
 
@@ -107,9 +107,9 @@ class Comparison:
     """Whole-run comparison."""
 
     calls: list[CallResult]
-    calls_only_flexmesa: list[tuple[int, int]]
+    calls_only_spyres: list[tuple[int, int]]
     calls_only_mesa: list[tuple[int, int]]
-    modes_only_flexmesa: int
+    modes_only_spyres: int
     modes_only_mesa: int
     totals: dict[str, QuantityStat]
 
@@ -158,10 +158,10 @@ def _index_modes(
 
 
 def compare_calls(mine: Sequence[Call], ref: Sequence[Call]) -> Comparison:
-    """Compare FlexMESA's oscillation calls with MESA's.
+    """Compare SPYRES's oscillation calls with MESA's.
 
     Args:
-        mine: FlexMESA's calls, `(model_number, modes)` in call order.
+        mine: SPYRES's calls, `(model_number, modes)` in call order.
         ref: MESA's calls in the same form.
 
     Returns:
@@ -255,7 +255,7 @@ def load_tap_bits(modes_tsv: pathlib.Path) -> list[Call]:
     """Read a `modes.tsv` by its `*_bits` columns into calls by `eval_id`.
 
     Args:
-        modes_tsv: A FlexMESA `FLEXMESA_PULSE_TAP` file (or MESA's tap,
+        modes_tsv: A SPYRES `SPYRES_PULSE_TAP` file (or MESA's tap,
             which has the same columns).
 
     Returns:
@@ -334,7 +334,7 @@ def format_rows(cmp: Comparison) -> tuple[list[str], list[str]]:
         "\tfreq_n\tfreq_bitexact\tfreq_max_rel"
         "\tinertia_n\tinertia_bitexact\tinertia_max_rel"
         "\tgrowth_n\tgrowth_bitexact\tgrowth_max_rel"
-        "\tn_pg_only_flexmesa\tn_pg_only_mesa"
+        "\tn_pg_only_spyres\tn_pg_only_mesa"
     )
     rows = []
     for c in cmp.calls:
@@ -356,7 +356,7 @@ def format_rows(cmp: Comparison) -> tuple[list[str], list[str]]:
                 ]
             else:
                 cells += ["n/a", "n/a", "n/a"]
-        cells.append(",".join(map(str, c.only_flexmesa)) or "-")
+        cells.append(",".join(map(str, c.only_spyres)) or "-")
         cells.append(",".join(map(str, c.only_mesa)) or "-")
         rows.append("\t".join(cells))
     return [head], rows
@@ -365,9 +365,9 @@ def format_rows(cmp: Comparison) -> tuple[list[str], list[str]]:
 def format_summary(cmp: Comparison) -> list[str]:
     """Return `# summary` lines for the result header."""
     out = [
-        f"# summary: calls compared {len(cmp.calls)}, calls only in FlexMESA "
-        f"{cmp.calls_only_flexmesa}, calls only in MESA {cmp.calls_only_mesa}",
-        f"# summary: modes only in FlexMESA {cmp.modes_only_flexmesa}, modes "
+        f"# summary: calls compared {len(cmp.calls)}, calls only in SPYRES "
+        f"{cmp.calls_only_spyres}, calls only in MESA {cmp.calls_only_mesa}",
+        f"# summary: modes only in SPYRES {cmp.modes_only_spyres}, modes "
         f"only in MESA {cmp.modes_only_mesa}, calls with different mode "
         f"order {sum(not c.order_same for c in cmp.calls)}",
     ]
@@ -427,7 +427,7 @@ def make_recorder(handler: Any, tap_dir: pathlib.Path) -> tuple[Any, str, Any]:
 
     Args:
         handler: Handler returned by the case's extras factory.
-        tap_dir: Directory of the engine's `FLEXMESA_PULSE_TAP` file, read
+        tap_dir: Directory of the engine's `SPYRES_PULSE_TAP` file, read
             for the astero search cases.
 
     Returns:
@@ -533,7 +533,7 @@ def make_recorder(handler: Any, tap_dir: pathlib.Path) -> tuple[Any, str, Any]:
 
 
 def _manifest_factory(suite: str, case: str) -> str | None:
-    from flexmesa.testing import case_manifest
+    from spyres.testing import case_manifest
 
     entry = case_manifest.load_case_manifest().by_key().get((suite, case))
     if entry is None:
@@ -580,7 +580,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = ap.parse_args(argv)
 
     sys.path.insert(0, str(REPO_ROOT))
-    from flexmesa.testing import harness_runner
+    from spyres.testing import harness_runner
 
     _watchdog(args.timeout_sec, args.max_rss_gb)
     case_dir = harness_runner.resolve_case_dir(args.suite, args.case)
@@ -594,7 +594,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     if kind == "astero_search":
         tap_dir.mkdir(parents=True, exist_ok=True)
         (tap_dir / "modes.tsv").unlink(missing_ok=True)
-        os.environ["FLEXMESA_PULSE_TAP"] = str(tap_dir)
+        os.environ["SPYRES_PULSE_TAP"] = str(tap_dir)
     hz = kind in ("star_gyre", "rsp_gyre")
     freq_col = "freq_Hz_hex" if hz else "freq_uHz_hex"
     growth_col = "growth_rate_Hz_hex" if hz else "growth_rate_rad_s_hex"
@@ -634,7 +634,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         else "frequency microHz, growth rad/s"
     )
     hdr = [
-        f"# FlexMESA {args.suite}/{args.case} run vs MESA 26.4.1 reference "
+        f"# SPYRES {args.suite}/{args.case} run vs MESA 26.4.1 reference "
         "run, per oscillation call (#612)",
         "# reference: mesa_histories bundle "
         f"runs/{args.suite}/{args.case}/pulse_tap/modes.tsv "
@@ -644,8 +644,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         "compare_pulse_live_run.py",
         f"# command: {args.command}",
         f"# extras: {type(handler).__name__} ({kind}); units: {units}",
-        f"# flexmesa engine commit (last change under crates/): {commit}",
-        f"# flexmesa run: {rep.get('total_steps')} steps, termination "
+        f"# spyres engine commit (last change under crates/): {commit}",
+        f"# spyres run: {rep.get('total_steps')} steps, termination "
         f"{rep.get('termination_code')}, wall {wall:.0f} s, numerics strict",
         "# columns *_n: values compared; *_bitexact: values with equal "
         "binary64 bits; *_max_rel: max |a-b|/|b| over compared values "

@@ -13,7 +13,7 @@ GYRE_BUILD ?= $(MESA_DIR)/gyre/gyre/build
 OUT_DIR ?= .
 GYRE_FFLAGS = -std=f2018 -finit-real=snan -fmax-errors=25 -fPIC \
    -ffpe-trap=invalid,overflow,zero -O2 -fno-backtrace -fopenmp -ffp-contract=off
-VECTORS = ../../../crates/flexmesa-gyre/tests/data/mesa_26_4_1_gyre_g1_vectors.tsv
+VECTORS = ../../../crates/spyres-gyre/tests/data/mesa_26_4_1_gyre_g1_vectors.tsv
 
 $(OUT_DIR)/gen_gyre_g1_vectors : gen_gyre_g1_vectors.f90
 	gfortran $(GYRE_FFLAGS) -I$(GYRE_BUILD) -I$(MESA_DIR)/include -J$(OUT_DIR) \

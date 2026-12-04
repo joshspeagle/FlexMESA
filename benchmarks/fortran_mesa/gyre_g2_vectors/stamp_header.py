@@ -10,7 +10,7 @@ import subprocess
 import tempfile
 
 HEADER = [
-    "# FlexMESA GYRE G2 real LAPACK/BLAS reference vectors (#170, package G2)",
+    "# SPYRES GYRE G2 real LAPACK/BLAS reference vectors (#170, package G2)",
     "# mesa_version: r26.4.1",
     "# mesa_git_commit: c8c202662922a22b3efefa824473ad615c623afd",
     "# mesa_zenodo_record: 19722306",

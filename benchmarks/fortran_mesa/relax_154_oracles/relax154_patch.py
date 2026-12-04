@@ -2,7 +2,7 @@
 """Inserts initial-model dump ``write`` statements into MESA ``init.f90``.
 
 The patch adds output only. When the environment variable
-``FLEXMESA_RELAX154_DUMP`` names a file, ``model_builder`` appends one block
+``SPYRES_RELAX154_DUMP`` names a file, ``model_builder`` appends one block
 per dump point to it:
 
 * ``BUILD``: immediately after ``build_initial_model`` or
@@ -19,7 +19,7 @@ per dump point to it:
   (1033 at ``BUILD`` and ``LOADED``, 680 at ``FINAL``); for the two
   ``create_initial_model`` setups all three stages agree.
 
-With ``FLEXMESA_RELAX154_STOP`` set, the process executes ``stop 0`` right
+With ``SPYRES_RELAX154_STOP`` set, the process executes ``stop 0`` right
 after the ``FINAL`` block, so no evolve step runs. This is the only change to
 control flow and it is taken only when that variable is set.
 
@@ -44,7 +44,7 @@ from __future__ import annotations
 import pathlib
 import sys
 
-MARKER = "FLEXMESA_RELAX154_DUMP"
+MARKER = "SPYRES_RELAX154_DUMP"
 
 HELPER = """\
          subroutine relax154_dump(tag, full)
@@ -55,7 +55,7 @@ HELPER = """\
             integer :: u, k, j, stat, nzz
             character(len=*), parameter :: rf = &
                '(A,1X,A,1X,I0,*(1X,ES25.16E3,1X,Z16.16))'
-            call get_environment_variable('FLEXMESA_RELAX154_DUMP', fname, &
+            call get_environment_variable('SPYRES_RELAX154_DUMP', fname, &
                status=stat)
             if (stat /= 0) return
             open(newunit=u, file=trim(fname), status='unknown', &
@@ -137,7 +137,7 @@ EDITS: list[tuple[str, str, str]] = [
         "            character(len=8) :: stop_flag\n"
         "            integer :: stop_stat\n"
         "            call get_environment_variable("
-        "'FLEXMESA_RELAX154_STOP', &\n"
+        "'SPYRES_RELAX154_STOP', &\n"
         "               stop_flag, status=stop_stat)\n"
         "            if (stop_stat == 0) stop 0\n"
         "         end block\n",

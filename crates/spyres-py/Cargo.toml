@@ -1,0 +1,48 @@
+[package]
+name = "spyres-py"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "PyO3 Python extension bridge (spyres._rust) for SPYRES (Stellar Physics in pYthon and Rust for Evolving Stars)."
+
+[lib]
+name = "_rust"
+crate-type = ["cdylib"]
+test = false
+doctest = false
+
+[dependencies]
+spyres-astero = { path = "../spyres-astero" }
+spyres-atm = { path = "../spyres-atm" }
+spyres-autodiff = { path = "../spyres-autodiff" }
+spyres-bench = { path = "../spyres-bench" }
+spyres-binary = { path = "../spyres-binary" }
+spyres-chem = { path = "../spyres-chem" }
+spyres-colors = { path = "../spyres-colors" }
+spyres-const = { path = "../spyres-const" }
+spyres-data = { path = "../spyres-data" }
+spyres-eos = { path = "../spyres-eos" }
+spyres-gyre = { path = "../spyres-gyre" }
+spyres-interp1d = { path = "../spyres-interp1d" }
+spyres-interp2d = { path = "../spyres-interp2d" }
+spyres-ionization = { path = "../spyres-ionization" }
+spyres-kap = { path = "../spyres-kap" }
+spyres-math = { path = "../spyres-math" }
+spyres-mtx = { path = "../spyres-mtx" }
+spyres-net = { path = "../spyres-net" }
+spyres-neu = { path = "../spyres-neu" }
+spyres-num = { path = "../spyres-num" }
+spyres-rates = { path = "../spyres-rates" }
+spyres-schema = { path = "../spyres-schema" }
+spyres-star = { path = "../spyres-star" }
+spyres-testing = { path = "../spyres-testing" }
+spyres-turb = { path = "../spyres-turb" }
+spyres-utils = { path = "../spyres-utils" }
+numpy.workspace = true
+pyo3.workspace = true
+rayon.workspace = true
+
+[lints]
+workspace = true

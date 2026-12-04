@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Wave 4.2 verification tests for `flexmesa.star` Henyey equations and solver.
+"""Wave 4.2 verification tests for `spyres.star` Henyey equations and solver.
 
 Tests Safe Rust (`strict` mode) vs JAX residual consistency (`eval_equations` vs
 `eval_hydro_residuals_jax`), analytical 3-cell stencil block-tridiagonal
@@ -14,8 +14,8 @@ import jax.numpy as jnp
 import numpy as np
 import pytest
 
-import flexmesa
-from flexmesa import constants, star
+import spyres
+from spyres import constants, star
 
 
 def _make_pre_ms_model() -> star.StarModel:
@@ -45,7 +45,7 @@ def _make_pre_ms_model() -> star.StarModel:
 )
 def test_eval_equations_rust_jax_residual_consistency() -> None:
     """Verify Rust (`strict`) and JAX hydrostatic Henyey residuals match."""
-    with flexmesa.numerics_mode_context("strict"):
+    with spyres.numerics_mode_context("strict"):
         model = star.StarModel.from_zams(initial_mass=4.0, initial_z=0.02)
         model.dt = 100.0 * float(constants.SECYER)
         model.eval_hydro_vars()

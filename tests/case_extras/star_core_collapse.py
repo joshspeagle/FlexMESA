@@ -14,7 +14,7 @@ from __future__ import annotations
 
 from typing import Any, ClassVar
 
-from flexmesa import _rust
+from spyres import _rust
 from tests.case_extras import _helpers
 
 

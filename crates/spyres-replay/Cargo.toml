@@ -1,0 +1,16 @@
+[package]
+name = "spyres-replay"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "Replays routine calls captured from an instrumented MESA 26.4.1 through the SPYRES ports"
+
+[dependencies]
+spyres-autodiff = { path = "../spyres-autodiff" }
+spyres-eos = { path = "../spyres-eos" }
+spyres-turb = { path = "../spyres-turb" }
+
+[lints]
+workspace = true

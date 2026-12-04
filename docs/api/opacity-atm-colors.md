@@ -1,6 +1,6 @@
 # Opacity, Atmospheres & Photometry (`kap`, `atm`, `colors`)
 
-This reference page covers the radiative and conductive opacity subpackage (`flexmesa.kap`), the surface boundary condition and model atmosphere subpackage (`flexmesa.atm`), and the synthetic spectral energy distribution and filter photometry subpackage (`flexmesa.colors`).
+This reference page covers the radiative and conductive opacity subpackage (`spyres.kap`), the surface boundary condition and model atmosphere subpackage (`spyres.atm`), and the synthetic spectral energy distribution and filter photometry subpackage (`spyres.colors`).
 
 For physical derivations and diagnostic plots, see [Opacity, Atmospheres & Photometry](../concepts/opacity-and-atmospheres.md).
 
@@ -10,10 +10,10 @@ For physical derivations and diagnostic plots, see [Opacity, Atmospheres & Photo
 
 ```python
 import numpy as np
-import flexmesa.atm as atm
-import flexmesa.colors as colors
-import flexmesa.kap as kap
-from flexmesa import constants
+import spyres.atm as atm
+import spyres.colors as colors
+import spyres.kap as kap
+from spyres import constants
 
 # 1. Total Rosseland mean opacity (radiative + electron conduction)
 k_res = kap.kap_get_results(
@@ -50,53 +50,53 @@ print(
 
 ---
 
-## Radiative, Conductive & Compton Opacities (`flexmesa.kap`)
+## Radiative, Conductive & Compton Opacities (`spyres.kap`)
 
-`flexmesa.kap` combines low-temperature molecular (`Ferguson`/`AESOPUS`/`kapCN`) and high-temperature atomic (`OPAL` Type 1/Type 2 and `Opacity Project`) Rosseland mean radiative opacities $\kappa_{\mathrm{rad}}(\log_{10} R, \log_{10} T, X, Z)$ with Poutanen (2017) relativistic Compton scattering and Cassisi et al. (2007) / Blouin et al. (2020) degenerate electron thermal conduction $\kappa_{\mathrm{cond}}$ via harmonic blending $\kappa^{-1} = \kappa_{\mathrm{rad}}^{-1} + \kappa_{\mathrm{cond}}^{-1}$. Matching MESA `26.4.1` `kap.defaults` and `kap_eval.f90` (`#149`, `#161`), `kap_get_results` and `kap_get_results_jax` default to `use_type2_opacities=True`, `use_zbase_for_type1=True`, `use_blouin_conductive_opacities=True`, `kap_co_option="gs98_co"`, and `kap_type2_full_off_x=1.0e-3` / `kap_type2_full_on_x=1.0e-6`, derive Compton and low-$T$/high-$T$ blend boundaries dynamically from the loaded table headers (`7.99` on `OP_a09` vs. `8.69` on `gs98`/`a09`/`OP_gs98`), and require an explicit `zbase >= 0.0` whenever Type 2, `kapCN`, or `AESOPUS` opacities are active.
+`spyres.kap` combines low-temperature molecular (`Ferguson`/`AESOPUS`/`kapCN`) and high-temperature atomic (`OPAL` Type 1/Type 2 and `Opacity Project`) Rosseland mean radiative opacities $\kappa_{\mathrm{rad}}(\log_{10} R, \log_{10} T, X, Z)$ with Poutanen (2017) relativistic Compton scattering and Cassisi et al. (2007) / Blouin et al. (2020) degenerate electron thermal conduction $\kappa_{\mathrm{cond}}$ via harmonic blending $\kappa^{-1} = \kappa_{\mathrm{rad}}^{-1} + \kappa_{\mathrm{cond}}^{-1}$. Matching MESA `26.4.1` `kap.defaults` and `kap_eval.f90` (`#149`, `#161`), `kap_get_results` and `kap_get_results_jax` default to `use_type2_opacities=True`, `use_zbase_for_type1=True`, `use_blouin_conductive_opacities=True`, `kap_co_option="gs98_co"`, and `kap_type2_full_off_x=1.0e-3` / `kap_type2_full_on_x=1.0e-6`, derive Compton and low-$T$/high-$T$ blend boundaries dynamically from the loaded table headers (`7.99` on `OP_a09` vs. `8.69` on `gs98`/`a09`/`OP_gs98`), and require an explicit `zbase >= 0.0` whenever Type 2, `kapCN`, or `AESOPUS` opacities are active.
 
-::: flexmesa.kap.core
+::: spyres.kap.core
 
-::: flexmesa.kap.submodels
+::: spyres.kap.submodels
 
-::: flexmesa.kap.jax_kernels
+::: spyres.kap.jax_kernels
 
-::: flexmesa.kap.jax_interp
+::: spyres.kap.jax_interp
 
-::: flexmesa.kap.jax_co_lowt
+::: spyres.kap.jax_co_lowt
 
-::: flexmesa.kap.tables_jax
+::: spyres.kap.tables_jax
 
-::: flexmesa.kap.tables_co_lowt_jax
-
----
-
-## Model Atmospheres & Outer Boundary Conditions (`flexmesa.atm`)
-
-`flexmesa.atm` evaluates outer photospheric boundary conditions $(\ln P_{\mathrm{surf}}, \ln T_{\mathrm{surf}})$ and their exact $(L, \ln R, \ln M, \ln \kappa)$ partial derivatives using grey $T(\tau)$ relations (`Eddington`, `solar_Hopf`, `Krishna_Swamy`, `Trampedach_solar` via `get_t_tau_id` and `eval_t_tau_atm` across `'fixed'`, `'iterated'`, and `'varying'` opacity modes with `pextra_factor`), Guillot (2010) irradiated planetary atmospheres (`eval_irradiated`), adaptive Dormand-Prince 5(4) (`dopri5`) optical-depth integration (`eval_t_tau_varying`), and pre-validated 2D bicubic spline atmosphere tables (`photosphere`, `tau_100`, `tau_10`, `tau_1`, `tau_1m1`, `WD_tau_25`, `DB_WD_tau_25` via `get_table_id`, `eval_table`, and off-table `'T_tau'` boundary blending in `eval_table_atm` using `get_table_alfa_beta`).
-
-::: flexmesa.atm._core
-
-::: flexmesa.atm._jax
+::: spyres.kap.tables_co_lowt_jax
 
 ---
 
-## Synthetic SEDs & Filter Photometry (`flexmesa.colors`)
+## Model Atmospheres & Outer Boundary Conditions (`spyres.atm`)
 
-`flexmesa.colors` synthesizes stellar spectral energy distributions (SEDs) across the 1199-wavelength Kurucz/Castelli `(Teff, log_g, [M/H])` grid using a 32-gather 3D cubic Hermite interpolator and integrates bolometric corrections and synthetic absolute magnitudes across Johnson-Cousins $UBVRIJHK$ filter transmission curves via non-uniform quadratic Simpson quadrature.
+`spyres.atm` evaluates outer photospheric boundary conditions $(\ln P_{\mathrm{surf}}, \ln T_{\mathrm{surf}})$ and their exact $(L, \ln R, \ln M, \ln \kappa)$ partial derivatives using grey $T(\tau)$ relations (`Eddington`, `solar_Hopf`, `Krishna_Swamy`, `Trampedach_solar` via `get_t_tau_id` and `eval_t_tau_atm` across `'fixed'`, `'iterated'`, and `'varying'` opacity modes with `pextra_factor`), Guillot (2010) irradiated planetary atmospheres (`eval_irradiated`), adaptive Dormand-Prince 5(4) (`dopri5`) optical-depth integration (`eval_t_tau_varying`), and pre-validated 2D bicubic spline atmosphere tables (`photosphere`, `tau_100`, `tau_10`, `tau_1`, `tau_1m1`, `WD_tau_25`, `DB_WD_tau_25` via `get_table_id`, `eval_table`, and off-table `'T_tau'` boundary blending in `eval_table_atm` using `get_table_alfa_beta`).
 
-::: flexmesa.colors.photometry
+::: spyres.atm._core
 
-::: flexmesa.colors.sed
-
-::: flexmesa.colors.synthetic
-
-::: flexmesa.colors.utils
+::: spyres.atm._jax
 
 ---
 
-## Compiled Rust Extension Bridge (`flexmesa._rust`)
+## Synthetic SEDs & Filter Photometry (`spyres.colors`)
 
-Low-level Safe Rust PyO3 bindings exposed via `flexmesa._rust` for opacities, atmospheres, and synthetic photometry (`_ArrF64` and `_ArrI64` denote `float64` and `int64` NumPy arrays).
+`spyres.colors` synthesizes stellar spectral energy distributions (SEDs) across the 1199-wavelength Kurucz/Castelli `(Teff, log_g, [M/H])` grid using a 32-gather 3D cubic Hermite interpolator and integrates bolometric corrections and synthetic absolute magnitudes across Johnson-Cousins $UBVRIJHK$ filter transmission curves via non-uniform quadratic Simpson quadrature.
+
+::: spyres.colors.photometry
+
+::: spyres.colors.sed
+
+::: spyres.colors.synthetic
+
+::: spyres.colors.utils
+
+---
+
+## Compiled Rust Extension Bridge (`spyres._rust`)
+
+Low-level Safe Rust PyO3 bindings exposed via `spyres._rust` for opacities, atmospheres, and synthetic photometry (`_ArrF64` and `_ArrI64` denote `float64` and `int64` NumPy arrays).
 
 ### `kap_py`
 

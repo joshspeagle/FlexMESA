@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Run one upstream MESA 26.4.1 test_suite case with a real MESA build.
 #
-# Adapted directly from FlexMESA notes/audit/tools/run_mesa_case.sh for MESA
+# Adapted directly from SPYRES notes/audit/tools/run_mesa_case.sh for MESA
 # release 26.4.1 (which uses make/makefile via `make -C make` rather than a
 # top-level Makefile). Zero inlists or upstream files are modified. For cases
 # that invoke GYRE or ADIPLS, links the external `pulse_tap` object via

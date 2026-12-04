@@ -85,9 +85,9 @@ def _resolve_mesa_root(explicit: str | None) -> pathlib.Path:
         candidates.append(pathlib.Path(env_dir))
     xdg = os.environ.get("XDG_CACHE_HOME")
     if xdg:
-        candidates.append(pathlib.Path(xdg) / "flexmesa" / "mesa_test_inputs")
+        candidates.append(pathlib.Path(xdg) / "spyres" / "mesa_test_inputs")
     candidates.append(
-        pathlib.Path.home() / ".cache" / "flexmesa" / "mesa_test_inputs"
+        pathlib.Path.home() / ".cache" / "spyres" / "mesa_test_inputs"
     )
     for cand in candidates:
         if (cand / "star" / "test_suite").is_dir():
@@ -281,18 +281,18 @@ def load_inventories() -> InventorySets:
     schema_txt = (
         REPO_ROOT
         / "crates"
-        / "flexmesa-schema"
+        / "spyres-schema"
         / "data"
         / "mesa_26_4_1_namelist_keys.txt"
     )
     star_inv = _extract_rust_const_arrays(
-        REPO_ROOT / "crates" / "flexmesa-star" / "src" / "inlist_inventory.rs"
+        REPO_ROOT / "crates" / "spyres-star" / "src" / "inlist_inventory.rs"
     )
     bin_inv = _extract_rust_const_arrays(
-        REPO_ROOT / "crates" / "flexmesa-binary" / "src" / "inlist_inventory.rs"
+        REPO_ROOT / "crates" / "spyres-binary" / "src" / "inlist_inventory.rs"
     )
     ast_inv = _extract_rust_const_arrays(
-        REPO_ROOT / "crates" / "flexmesa-astero" / "src" / "inlist_parser.rs"
+        REPO_ROOT / "crates" / "spyres-astero" / "src" / "inlist_parser.rs"
     )
 
     supported = {
@@ -429,7 +429,7 @@ def _parse_rn_do_one_inlists(
             if entry == "inlist" and not (case_dir / "inlist").is_file():
                 # Bare `do_one` defaults to `inlist`; multi-star cases expand
                 # `inlist_multi_stars_job` into one stage per `inlist_names(i)`
-                # entry (`crates/flexmesa-star/src/rn_parser.rs`).
+                # entry (`crates/spyres-star/src/rn_parser.rs`).
                 multi = _multi_stars_inlist_names(case_dir)
                 if multi:
                     for name in multi:
@@ -579,7 +579,7 @@ def _load_manifest_cases() -> list[tuple[str, str]]:
 
 
 def _load_upstream_ref() -> dict[str, str]:
-    bundles_path = REPO_ROOT / "src" / "flexmesa" / "data" / "bundles.toml"
+    bundles_path = REPO_ROOT / "src" / "spyres" / "data" / "bundles.toml"
     data = tomllib.loads(bundles_path.read_text(encoding="utf-8"))
     ref = data["upstream_reference"]
     return {
@@ -883,7 +883,7 @@ def render_markdown(payload: dict[str, Any]) -> str:
             (
                 "These keys only gate or format text that MESA writes to the "
                 "terminal. Strict validation accepts and records them. "
-                "`FlexMESA` does not print MESA's terminal log, so they have "
+                "`SPYRES` does not print MESA's terminal log, so they have "
                 "no effect on a run."
             ),
             "",

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Golden-baseline parity tests for `flexmesa.turb` (`turb/test/test_output`).
+"""Golden-baseline parity tests for `spyres.turb` (`turb/test/test_output`).
 
 Verifies:
 1. `check_efficient_MLT_scaling`: Convective speeds $v_{\\mathrm{conv}}$ at
@@ -15,8 +15,8 @@ from __future__ import annotations
 
 import math
 
-from flexmesa import constants as _const
-from flexmesa import turb as _turb
+from spyres import constants as _const
+from spyres import turb as _turb
 
 _GOLDEN_TDC_ROWS: tuple[tuple[float, float, float], ...] = (
     (5.0000000000000000e02, 2.5204370043250246e-01, 6.0597238914198903e06),

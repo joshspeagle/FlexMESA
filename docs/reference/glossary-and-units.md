@@ -1,10 +1,10 @@
 # Glossary, Physical Units & Indexing Contract
 
-`FlexMESA` adopts standard centimeter-gram-second (`CGS`) physical units with temperatures in kelvin ($\mathrm{K}$) and nuclear energies in mega-electronvolts ($\mathrm{MeV}$) or ergs ($\mathrm{erg}$) across all internal microphysics kernels, matching upstream Fortran MESA (`const/public/const_def.f90`), while exposing convenient solar-unit and calendar-unit attributes (`star_age`, `binary_age_yr`, `HistoryRow.star_mass`, `initial_period_days`) on high-level stellar and binary driver classes.
+`SPYRES` adopts standard centimeter-gram-second (`CGS`) physical units with temperatures in kelvin ($\mathrm{K}$) and nuclear energies in mega-electronvolts ($\mathrm{MeV}$) or ergs ($\mathrm{erg}$) across all internal microphysics kernels, matching upstream Fortran MESA (`const/public/const_def.f90`), while exposing convenient solar-unit and calendar-unit attributes (`star_age`, `binary_age_yr`, `HistoryRow.star_mass`, `initial_period_days`) on high-level stellar and binary driver classes.
 
 ---
 
-## 1. Fundamental Physical & Astronomical Constants (`flexmesa.constants`)
+## 1. Fundamental Physical & Astronomical Constants (`spyres.constants`)
 
 | Constant Name | Symbol | Numerical Value | Units | Physical Description |
 | :--- | :---: | ---: | :--- | :--- |
@@ -23,7 +23,7 @@
 | `constants.EV2ERG` | $\mathrm{eV}$ | $1.602176634 \times 10^{-12}$ | $\mathrm{erg}$ | Electronvolt to erg conversion |
 
 ```python
-from flexmesa import constants
+from spyres import constants
 
 print(
     f"1 Msun = {constants.MSUN:.8e} g, "
@@ -76,7 +76,7 @@ print(
 
 ## 3. Index and Memory-Order Contract
 
-Every module in `FlexMESA` adheres to a single, explicit indexing and memory-layout contract bridging Fortran MESA (`1`-based, column-major) and Safe Rust / NumPy / JAX (`0`-based, C-contiguous row-major):
+Every module in `SPYRES` adheres to a single, explicit indexing and memory-layout contract bridging Fortran MESA (`1`-based, column-major) and Safe Rust / NumPy / JAX (`0`-based, C-contiguous row-major):
 
 1. **Radial Direction (`k = 0` Photosphere to `k = nz - 1` Center)**:
    - Index `k = 0` is the **outermost surface (photospheric) zone** (`q[0] = 1.0`, matching Fortran MESA's `k = 1`).
@@ -92,7 +92,7 @@ Every module in `FlexMESA` adheres to a single, explicit indexing and memory-lay
 
 ## 4. Three-Level Numerics Contract (`strict` vs. `fast`)
 
-All Rust physics crates route elementary functions and `fma` through `flexmesa-math` (`#165`) with two run-level modes (`NumericsMode`):
+All Rust physics crates route elementary functions and `fma` through `spyres-math` (`#165`) with two run-level modes (`NumericsMode`):
 
 - **`"strict"` (default)**: Vendored `crlibm 1.0beta4` (`CRMATH 1.2`) with no fused multiply-add contraction and upstream operation order. `"strict"` is the sole mode compared against MESA `26.4.1` across **Level 1** (bit-identical across `x86_64`/`aarch64` machines and `1`/`4` threads), **Level 2** (bit-identical kernel outputs against exact hexadecimal MESA `26.4.1` vectors where operation order matches), and **Level 3** (uncapped evolutions bit-identical across every column, row, part, and non-provenance header scalar of MESA `26.4.1`'s full histories with byte-equal declared artifacts per `DECISIONS #103`; `#143` and `#969` track the separate `"tolerance pass"` milestone using `DECISIONS #20` bounds).
 - **`"fast"`**: Platform `std` `f64` intrinsics and `mul_add` from the same Rust physics source, validated exclusively against `"strict"`.

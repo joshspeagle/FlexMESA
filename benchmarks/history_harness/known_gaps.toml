@@ -18,8 +18,8 @@ reason = "Zero-step instability-strip scan judged against committed MESA 26.4.1 
 
 [[test_gaps]]
 kind = "rust_ignore"
-crate = "flexmesa-star"
-file = "crates/flexmesa-star/src/tests.rs"
+crate = "spyres-star"
+file = "crates/spyres-star/src/tests.rs"
 test_name = "test_solve_henyey_step_converges_on_perturbed_model"
 issue = "#154"
 role = "physics_gap"
@@ -28,8 +28,8 @@ reason = "With the upstream pre-MS builder (build_pre_ms_model, star/private/pre
 
 [[test_gaps]]
 kind = "rust_ignore"
-crate = "flexmesa-binary"
-file = "crates/flexmesa-binary/tests/tier5_coupled_suite.rs"
+crate = "spyres-binary"
+file = "crates/spyres-binary/tests/tier5_coupled_suite.rs"
 test_name = "test_uncapped_jdot_gr_check_campaign"
 issue = "#160"
 role = "campaign"
@@ -38,8 +38,8 @@ reason = "Long-running uncapped binary campaign; full MESA 26.4.1 trajectory com
 
 [[test_gaps]]
 kind = "rust_ignore"
-crate = "flexmesa-binary"
-file = "crates/flexmesa-binary/tests/tier5_coupled_suite.rs"
+crate = "spyres-binary"
+file = "crates/spyres-binary/tests/tier5_coupled_suite.rs"
 test_name = "test_uncapped_star_plus_point_mass_explicit_mdot_campaign"
 issue = "#160"
 role = "campaign"
@@ -48,8 +48,8 @@ reason = "Long-running uncapped explicit-RLOF binary campaign tracked under #160
 
 [[test_gaps]]
 kind = "rust_ignore"
-crate = "flexmesa-binary"
-file = "crates/flexmesa-binary/tests/tier5_coupled_suite.rs"
+crate = "spyres-binary"
+file = "crates/spyres-binary/tests/tier5_coupled_suite.rs"
 test_name = "test_uncapped_star_plus_point_mass_campaign"
 issue = "#160"
 role = "campaign"
@@ -58,8 +58,8 @@ reason = "Long-running uncapped implicit-RLOF binary campaign tracked under #160
 
 [[test_gaps]]
 kind = "rust_ignore"
-crate = "flexmesa-binary"
-file = "crates/flexmesa-binary/tests/tier5_coupled_suite.rs"
+crate = "spyres-binary"
+file = "crates/spyres-binary/tests/tier5_coupled_suite.rs"
 test_name = "test_uncapped_jdot_ml_check_campaign"
 issue = "#160"
 role = "campaign"
@@ -68,8 +68,8 @@ reason = "Long-running uncapped mass-loss binary campaign tracked under #160 and
 
 [[test_gaps]]
 kind = "rust_ignore"
-crate = "flexmesa-binary"
-file = "crates/flexmesa-binary/tests/tier5_coupled_suite.rs"
+crate = "spyres-binary"
+file = "crates/spyres-binary/tests/tier5_coupled_suite.rs"
 test_name = "test_uncapped_evolve_both_stars_campaign"
 issue = "#160"
 role = "campaign"
@@ -78,8 +78,8 @@ reason = "Long-running uncapped two-star coupled binary campaign tracked under #
 
 [[test_gaps]]
 kind = "rust_ignore"
-crate = "flexmesa-binary"
-file = "crates/flexmesa-binary/tests/tier5_coupled_suite.rs"
+crate = "spyres-binary"
+file = "crates/spyres-binary/tests/tier5_coupled_suite.rs"
 test_name = "test_uncapped_wind_fed_bhhmxb_campaign"
 issue = "#160"
 role = "campaign"
@@ -88,8 +88,8 @@ reason = "Long-running uncapped wind-fed BH-HMXB binary campaign tracked under #
 
 [[test_gaps]]
 kind = "rust_ignore"
-crate = "flexmesa-binary"
-file = "crates/flexmesa-binary/tests/tier5_coupled_suite.rs"
+crate = "spyres-binary"
+file = "crates/spyres-binary/tests/tier5_coupled_suite.rs"
 test_name = "test_uncapped_double_bh_campaign"
 issue = "#160"
 role = "campaign"
@@ -98,8 +98,8 @@ reason = "Long-running uncapped double-BH campaign tracked under #160. The test 
 
 [[test_gaps]]
 kind = "rust_ignore"
-crate = "flexmesa-astero"
-file = "crates/flexmesa-astero/tests/astero_suite.rs"
+crate = "spyres-astero"
+file = "crates/spyres-astero/tests/astero_suite.rs"
 test_name = "test_example_astero_uncapped"
 issue = "#162"
 role = "campaign"
@@ -108,8 +108,8 @@ reason = "Long-running uncapped astero campaign (#162, #171); kept under --ignor
 
 [[test_gaps]]
 kind = "rust_ignore"
-crate = "flexmesa-astero"
-file = "crates/flexmesa-astero/tests/astero_suite.rs"
+crate = "spyres-astero"
+file = "crates/spyres-astero/tests/astero_suite.rs"
 test_name = "test_fast_from_file_uncapped"
 issue = "#162"
 role = "campaign"
@@ -118,8 +118,8 @@ reason = "Long-running uncapped astero from_file campaign tracked under #162 and
 
 [[test_gaps]]
 kind = "rust_ignore"
-crate = "flexmesa-astero"
-file = "crates/flexmesa-astero/tests/astero_suite.rs"
+crate = "spyres-astero"
+file = "crates/spyres-astero/tests/astero_suite.rs"
 test_name = "test_fast_scan_grid_uncapped"
 issue = "#162"
 role = "campaign"
@@ -128,8 +128,8 @@ reason = "Long-running uncapped astero scan_grid campaign tracked under #162 and
 
 [[test_gaps]]
 kind = "rust_ignore"
-crate = "flexmesa-astero"
-file = "crates/flexmesa-astero/tests/astero_suite.rs"
+crate = "spyres-astero"
+file = "crates/spyres-astero/tests/astero_suite.rs"
 test_name = "test_fast_simplex_uncapped"
 issue = "#162"
 role = "campaign"
@@ -138,8 +138,8 @@ reason = "Long-running uncapped astero simplex campaign tracked under #162 and #
 
 [[test_gaps]]
 kind = "rust_ignore"
-crate = "flexmesa-astero"
-file = "crates/flexmesa-astero/tests/astero_suite.rs"
+crate = "spyres-astero"
+file = "crates/spyres-astero/tests/astero_suite.rs"
 test_name = "test_fast_newuoa_uncapped"
 issue = "#162"
 role = "campaign"
@@ -296,7 +296,7 @@ test_name = "test_step_struct_burn_mix_coupled_and_op_split"
 issue = "#154"
 role = "physics_gap"
 expect_fail_when_run = true
-reason = "FlexMESA's pre-MS model differs from upstream build_pre_ms_model (measured on the 7 Msun custom_colors model: initial residual norm 2.95e-5 against MESA 26.4.1's 1.89e-5 at the upstream first-step dt, star/private/init.f90:1007). This test forces a 10-yr coupled step on a 4 Msun pre-MS model, which with upstream's do_block_multiply_xa (#358) ends in a singular block-tridiagonal matrix at the second Newton iteration; it converged only with the previous, non-upstream product. This 4 Msun setup has not been run in MESA."
+reason = "SPYRES's pre-MS model differs from upstream build_pre_ms_model (measured on the 7 Msun custom_colors model: initial residual norm 2.95e-5 against MESA 26.4.1's 1.89e-5 at the upstream first-step dt, star/private/init.f90:1007). This test forces a 10-yr coupled step on a 4 Msun pre-MS model, which with upstream's do_block_multiply_xa (#358) ends in a singular block-tridiagonal matrix at the second Newton iteration; it converged only with the previous, non-upstream product. This 4 Msun setup has not been run in MESA."
 
 [[test_gaps]]
 kind = "python_xfail"
@@ -305,7 +305,7 @@ test_name = "test_varcontrol_and_h211_timestep_filter_rust_vs_jax"
 issue = "#154"
 role = "physics_gap"
 expect_fail_when_run = true
-reason = "FlexMESA's pre-MS model differs from upstream build_pre_ms_model (measured on the 7 Msun custom_colors model: initial residual norm 2.95e-5 against MESA 26.4.1's 1.89e-5 at the upstream first-step dt, star/private/init.f90:1007). This test forces a 10-yr coupled step on a 4 Msun pre-MS model, which with upstream's do_block_multiply_xa (#358) ends in a singular block-tridiagonal matrix at the second Newton iteration; it converged only with the previous, non-upstream product. This 4 Msun setup has not been run in MESA."
+reason = "SPYRES's pre-MS model differs from upstream build_pre_ms_model (measured on the 7 Msun custom_colors model: initial residual norm 2.95e-5 against MESA 26.4.1's 1.89e-5 at the upstream first-step dt, star/private/init.f90:1007). This test forces a 10-yr coupled step on a 4 Msun pre-MS model, which with upstream's do_block_multiply_xa (#358) ends in a singular block-tridiagonal matrix at the second Newton iteration; it converged only with the previous, non-upstream product. This 4 Msun setup has not been run in MESA."
 
 [[test_gaps]]
 kind = "python_xfail"
@@ -363,8 +363,8 @@ reason = "Rust interp_evbicub_db in strict mode now reproduces MESA 26.4.1 fvbic
 
 [[test_gaps]]
 kind = "rust_ignore"
-crate = "flexmesa-kap"
-file = "crates/flexmesa-kap/tests/op_mono_master_grid_286_test.rs"
+crate = "spyres-kap"
+file = "crates/spyres-kap/tests/op_mono_master_grid_286_test.rs"
 test_name = "master_grid_matches_mesa_load_op_master_bit_for_bit"
 issue = "#286"
 role = "campaign"
@@ -373,8 +373,8 @@ reason = "Needs the on-demand op_mono_master_grid bundle (7.6 GB text, about 4.5
 
 [[test_gaps]]
 kind = "rust_ignore"
-crate = "flexmesa-kap"
-file = "crates/flexmesa-kap/tests/op_mono_op4stars_286_test.rs"
+crate = "spyres-kap"
+file = "crates/spyres-kap/tests/op_mono_op4stars_286_test.rs"
 test_name = "op4stars_load_matches_mesa_op_dload_bit_for_bit"
 issue = "#286"
 role = "campaign"
@@ -383,8 +383,8 @@ reason = "Needs the on-demand op_mono_op4stars bundle (the OP4STARS_1.3 mono dir
 
 [[test_gaps]]
 kind = "rust_ignore"
-crate = "flexmesa-kap"
-file = "crates/flexmesa-kap/tests/op_mono_mombarg_kap_286_test.rs"
+crate = "spyres-kap"
+file = "crates/spyres-kap/tests/op_mono_mombarg_kap_286_test.rs"
 test_name = "mombarg_opacity_matches_mesa_26_4_1_bit_for_bit"
 issue = "#286"
 role = "campaign"
@@ -393,8 +393,8 @@ reason = "Needs the on-demand op_mono_master_grid bundle (about 4.5 GB resident 
 
 [[test_gaps]]
 kind = "rust_ignore"
-crate = "flexmesa-star"
-file = "crates/flexmesa-star/tests/op_mono_get_kap_286_test.rs"
+crate = "spyres-star"
+file = "crates/spyres-star/tests/op_mono_get_kap_286_test.rs"
 test_name = "get_kap_mombarg_matches_mesa_26_4_1_bit_for_bit"
 issue = "#286"
 role = "campaign"
@@ -403,8 +403,8 @@ reason = "Needs the on-demand op_mono_master_grid bundle (about 4.5 GB resident 
 
 [[test_gaps]]
 kind = "rust_ignore"
-crate = "flexmesa-kap"
-file = "crates/flexmesa-kap/tests/op_mono_hu_kap_286_test.rs"
+crate = "spyres-kap"
+file = "crates/spyres-kap/tests/op_mono_hu_kap_286_test.rs"
 test_name = "hu_kap_matches_mesa_26_4_1_bit_for_bit"
 issue = "#286"
 role = "campaign"
@@ -413,8 +413,8 @@ reason = "Needs the on-demand op_mono_op4stars bundle (about 1.3 GB resident whi
 
 [[test_gaps]]
 kind = "rust_ignore"
-crate = "flexmesa-star"
-file = "crates/flexmesa-star/tests/op_mono_hu_get_kap_286_test.rs"
+crate = "spyres-star"
+file = "crates/spyres-star/tests/op_mono_hu_get_kap_286_test.rs"
 test_name = "get_kap_hu_matches_mesa_26_4_1_bit_for_bit"
 issue = "#286"
 role = "campaign"
@@ -423,8 +423,8 @@ reason = "Needs the on-demand op_mono_op4stars bundle (about 1.3 GB resident whi
 
 [[test_gaps]]
 kind = "rust_ignore"
-crate = "flexmesa-kap"
-file = "crates/flexmesa-kap/tests/op_mono_hu_radacc_286_test.rs"
+crate = "spyres-kap"
+file = "crates/spyres-kap/tests/op_mono_hu_radacc_286_test.rs"
 test_name = "hu_radacc_matches_mesa_26_4_1_bit_for_bit"
 issue = "#286"
 role = "campaign"
@@ -433,8 +433,8 @@ reason = "Needs the on-demand op_mono_op4stars bundle (about 1.3 GB resident whi
 
 [[test_gaps]]
 kind = "rust_ignore"
-crate = "flexmesa-star"
-file = "crates/flexmesa-star/tests/op_mono_hu_radacc_286_test.rs"
+crate = "spyres-star"
+file = "crates/spyres-star/tests/op_mono_hu_radacc_286_test.rs"
 test_name = "calc_g_rad_hu_matches_mesa_26_4_1_bit_for_bit"
 issue = "#286"
 role = "campaign"

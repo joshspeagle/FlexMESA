@@ -1,6 +1,6 @@
 # Nuclear Networks, Rates & Neutrinos (`chem`, `ionization`, `neu`, `rates`, `net`)
 
-This reference page documents the five nuclear and microphysical reaction subpackages: nuclide catalogs and solar abundance scales (`flexmesa.chem`), partial ionization and effective ionic charges (`flexmesa.ionization`), thermal neutrino cooling (`flexmesa.neu`), thermonuclear REACLIB rates and plasma screening (`flexmesa.rates`), and nuclear reaction networks and stiff 1-zone burners (`flexmesa.net`).
+This reference page documents the five nuclear and microphysical reaction subpackages: nuclide catalogs and solar abundance scales (`spyres.chem`), partial ionization and effective ionic charges (`spyres.ionization`), thermal neutrino cooling (`spyres.neu`), thermonuclear REACLIB rates and plasma screening (`spyres.rates`), and nuclear reaction networks and stiff 1-zone burners (`spyres.net`).
 
 For governing equations and diagnostic plots, see [Nuclear Networks, Rates & Neutrinos](../concepts/nuclear-and-neutrinos.md).
 
@@ -10,9 +10,9 @@ For governing equations and diagnostic plots, see [Nuclear Networks, Rates & Neu
 
 ```python
 import numpy as np
-import flexmesa.chem as chem
-import flexmesa.net as net
-import flexmesa.neu as neu
+import spyres.chem as chem
+import spyres.net as net
+import spyres.neu as neu
 
 # 1. Solar mixture composition moments on basic.net (8 isotopes)
 net_info = net.get_net_info("basic.net")
@@ -49,75 +49,75 @@ print(
 
 ---
 
-## Nuclide Catalog & Solar Abundance Scales (`flexmesa.chem`)
+## Nuclide Catalog & Solar Abundance Scales (`spyres.chem`)
 
-`flexmesa.chem` provides 347 built-in reference nuclides (plus full `isotopes.data` parsing), 286 solar isotopic abundances, 10 standard solar abundance compilations (`AG89`, `GS98`, `L03`, `AGS05`, `AGSS09`, `L09`, `A09_Prz`, `MB22_phot`, `AAG21_phot`, `AAG21`), and composition moment reductions ($\bar{A}, \bar{Z}, \overline{Z^2}, Y_e, \mu$).
+`spyres.chem` provides 347 built-in reference nuclides (plus full `isotopes.data` parsing), 286 solar isotopic abundances, 10 standard solar abundance compilations (`AG89`, `GS98`, `L03`, `AGS05`, `AGSS09`, `L09`, `A09_Prz`, `MB22_phot`, `AAG21_phot`, `AAG21`), and composition moment reductions ($\bar{A}, \bar{Z}, \overline{Z^2}, Y_e, \mu$).
 
-::: flexmesa.chem.catalog
+::: spyres.chem.catalog
 
-::: flexmesa.chem.composition
-
----
-
-## Partial Ionization & Effective Ionic Charge (`flexmesa.ionization`)
-
-`flexmesa.ionization` evaluates effective ionic charge states $Z_{\mathrm{eff}}(T, \rho)$ for trace heavy elements (including $\mathrm{Fe}^{56}$ in $\mathrm{He}^4$ via pre-validated 2D bicubic splines and general $Z \in [1, 30]$ depression-of-continuum ionization) used in atomic diffusion and gravitational settling.
-
-::: flexmesa.ionization.typical_charge
-
-::: flexmesa.ionization.fe56_he4
-
-::: flexmesa.ionization.tables
+::: spyres.chem.composition
 
 ---
 
-## Thermal Neutrino Cooling (`flexmesa.neu`)
+## Partial Ionization & Effective Ionic Charge (`spyres.ionization`)
 
-`flexmesa.neu` ports the Itoh et al. (1996) fitting formulae across all five thermal neutrino emission channels (`pair`, `plasmon`, `photoneutrino`, `bremsstrahlung`, and `recombination`) with exact $(\rho, T, \bar{A}, \bar{Z})$ partial derivatives.
+`spyres.ionization` evaluates effective ionic charge states $Z_{\mathrm{eff}}(T, \rho)$ for trace heavy elements (including $\mathrm{Fe}^{56}$ in $\mathrm{He}^4$ via pre-validated 2D bicubic splines and general $Z \in [1, 30]$ depression-of-continuum ionization) used in atomic diffusion and gravitational settling.
 
-::: flexmesa.neu.driver
+::: spyres.ionization.typical_charge
 
-::: flexmesa.neu.inputs
+::: spyres.ionization.fe56_he4
 
-::: flexmesa.neu.pair_plas
-
-::: flexmesa.neu.phot
-
-::: flexmesa.neu.brem
-
-::: flexmesa.neu.reco
+::: spyres.ionization.tables
 
 ---
 
-## Thermonuclear Rates, Weak Reactions & Screening (`flexmesa.rates`)
+## Thermal Neutrino Cooling (`spyres.neu`)
 
-`flexmesa.rates` evaluates 316 built-in JINA REACLIB 7-parameter thermonuclear rates, weak electron-capture and $\beta$-decay tables, and Salpeter (1954), Dewitt, Graboske & Cooper (1973), Alastuey & Jancovici (1978), Itoh (1979) (`extended`), and Chugunov et al. (2007) plasma screening factors.
+`spyres.neu` ports the Itoh et al. (1996) fitting formulae across all five thermal neutrino emission channels (`pair`, `plasmon`, `photoneutrino`, `bremsstrahlung`, and `recombination`) with exact $(\rho, T, \bar{A}, \bar{Z})$ partial derivatives.
 
-::: flexmesa.rates.core
+::: spyres.neu.driver
 
-::: flexmesa.rates.screening
+::: spyres.neu.inputs
 
-::: flexmesa.rates.weak
+::: spyres.neu.pair_plas
 
-::: flexmesa.rates.jax_kernels
+::: spyres.neu.phot
 
-::: flexmesa.rates.jax_screening
+::: spyres.neu.brem
 
----
-
-## Nuclear Reaction Networks & Stiff Burners (`flexmesa.net`)
-
-`flexmesa.net` constructs arbitrary reaction topologies (`basic.net`, `pp_and_cno_extras.net`, `co_burn.net`, `approx21.net`, `mesa_80.net`), evaluates specific nuclear energy generation $\epsilon_{\mathrm{nuc}}$, reaction neutrino losses $\epsilon_{\nu,\mathrm{nuc}}$, molar abundance derivatives $dY_i/dt$, and exact analytical sparse/dense Jacobians $\partial(dY_i/dt)/\partial Y_j$ backed by deterministic `NetGeneralInfo::identity_id`-keyed thread-local `NetWorkState` buffers, and integrates stiff 1-zone prescribed-trajectory (`burn_1_zone`), constant-density variable-temperature (`burn_1_zone_const_density`), and constant-pressure (`burn_1_zone_const_p`) networks via semi-implicit Bader-Deuflhard and Rosenbrock time stepping.
-
-::: flexmesa.net._core
-
-::: flexmesa.net._jax
+::: spyres.neu.reco
 
 ---
 
-## Compiled Rust Extension Bridge (`flexmesa._rust`)
+## Thermonuclear Rates, Weak Reactions & Screening (`spyres.rates`)
 
-Low-level Safe Rust PyO3 bindings exposed via `flexmesa._rust` for nuclide catalogs, ionization, thermal neutrinos, nuclear reaction rates, screening, and reaction networks (`_ArrF64` denotes a `float64` NumPy `ndarray`).
+`spyres.rates` evaluates 316 built-in JINA REACLIB 7-parameter thermonuclear rates, weak electron-capture and $\beta$-decay tables, and Salpeter (1954), Dewitt, Graboske & Cooper (1973), Alastuey & Jancovici (1978), Itoh (1979) (`extended`), and Chugunov et al. (2007) plasma screening factors.
+
+::: spyres.rates.core
+
+::: spyres.rates.screening
+
+::: spyres.rates.weak
+
+::: spyres.rates.jax_kernels
+
+::: spyres.rates.jax_screening
+
+---
+
+## Nuclear Reaction Networks & Stiff Burners (`spyres.net`)
+
+`spyres.net` constructs arbitrary reaction topologies (`basic.net`, `pp_and_cno_extras.net`, `co_burn.net`, `approx21.net`, `mesa_80.net`), evaluates specific nuclear energy generation $\epsilon_{\mathrm{nuc}}$, reaction neutrino losses $\epsilon_{\nu,\mathrm{nuc}}$, molar abundance derivatives $dY_i/dt$, and exact analytical sparse/dense Jacobians $\partial(dY_i/dt)/\partial Y_j$ backed by deterministic `NetGeneralInfo::identity_id`-keyed thread-local `NetWorkState` buffers, and integrates stiff 1-zone prescribed-trajectory (`burn_1_zone`), constant-density variable-temperature (`burn_1_zone_const_density`), and constant-pressure (`burn_1_zone_const_p`) networks via semi-implicit Bader-Deuflhard and Rosenbrock time stepping.
+
+::: spyres.net._core
+
+::: spyres.net._jax
+
+---
+
+## Compiled Rust Extension Bridge (`spyres._rust`)
+
+Low-level Safe Rust PyO3 bindings exposed via `spyres._rust` for nuclide catalogs, ionization, thermal neutrinos, nuclear reaction rates, screening, and reaction networks (`_ArrF64` denotes a `float64` NumPy `ndarray`).
 
 ### `chem_py`
 
@@ -144,7 +144,7 @@ Low-level Safe Rust PyO3 bindings exposed via `flexmesa._rust` for nuclide catal
 - **`py_chem_reaction_qtotal`** (`(num_in: int, num_out: int, reactants: Sequence[int]) -> float`): Computes the total reaction $Q$-value ($\mathrm{MeV}$) for `num_in` incoming and `num_out` outgoing species.
 - **`py_chem_solar_cno_fraction`** (`(scale: str) -> float`): Returns the CNO mass fraction of $Z$ for `scale`.
 - **`py_chem_solar_element_zfrac`** (`(scale: str) -> list[float]`): Returns the 112-element solar metal mass-fraction list for `scale`, raising `ValueError` if unsupported.
-- **`py_chem_species_props`** (`(chem_ids: Sequence[int]) -> tuple[list[int], list[float], list[float], list[float], list[float]]`): Returns `(z_int, z, a, w, z53)` vectors for 1-based `chem_ids` used by `flexmesa.chem.composition`.
+- **`py_chem_species_props`** (`(chem_ids: Sequence[int]) -> tuple[list[int], list[float], list[float], list[float], list[float]]`): Returns `(z_int, z, a, w, z53)` vectors for 1-based `chem_ids` used by `spyres.chem.composition`.
 - **`py_chem_xsol`** (`(name: str) -> float`): Returns the Anders & Grevesse (1989) solar mass fraction for `name`.
 
 ### `ionization_py`

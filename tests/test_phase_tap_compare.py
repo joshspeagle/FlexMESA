@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Unit tests for parsing and comparing FLEXMESA_PHASE_TAP outputs."""
+"""Unit tests for parsing and comparing SPYRES_PHASE_TAP outputs."""
 
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ import sys
 
 import pytest
 
-from flexmesa.testing import phase_tap_compare as ptc
+from spyres.testing import phase_tap_compare as ptc
 
 
 def _hex(n: int) -> str:
@@ -173,7 +173,7 @@ def test_module_entrypoint_has_no_runpy_warning(
             "-W",
             "error",
             "-m",
-            "flexmesa.testing.phase_tap_compare",
+            "spyres.testing.phase_tap_compare",
             "--help",
         ],
         capture_output=True,

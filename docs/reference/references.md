@@ -1,6 +1,6 @@
 # Bibliography & Primary Literature
 
-`FlexMESA` translates the physical equations, tabulated microphysics, and numerical algorithms of **Modules for Experiments in Stellar Astrophysics (`MESA`, release `26.4.1`, git tag `26.4.1`, Zenodo record `19722306`)** into Safe Rust and Python/JAX. When publishing scientific results obtained with `FlexMESA`, please cite `FlexMESA` alongside the **MESA Instrument Papers** and the primary physics references for the active equations of state, opacities, nuclear reaction rates, and mixing prescriptions listed below.
+`SPYRES` translates the physical equations, tabulated microphysics, and numerical algorithms of **Modules for Experiments in Stellar Astrophysics (`MESA`, release `26.4.1`, git tag `26.4.1`, Zenodo record `19722306`)** into Safe Rust and Python/JAX. When publishing scientific results obtained with `SPYRES`, please cite `SPYRES` alongside the **MESA Instrument Papers** and the primary physics references for the active equations of state, opacities, nuclear reaction rates, and mixing prescriptions listed below.
 
 ---
 
@@ -15,7 +15,7 @@
 
 ---
 
-## 2. Equations of State (`flexmesa.eos`)
+## 2. Equations of State (`spyres.eos`)
 
 - **Aparicio Fermi-Dirac Integrals**: Aparicio, J. M. (1998), *A Simple and Accurate Approximation of the Fermi-Dirac Integrals*, ApJS, 117, 627. [doi:10.1086/313121](https://doi.org/10.1086/313121)
 - **`HELM` EOS**: Timmes, F. X., & Swesty, F. D. (2000), *The Accuracy, Consistency, and Speed of an Electron-Positron Equation of State Based on Table Interpolation of the Helmholtz Free Energy*, ApJS, 126, 501. [doi:10.1086/313304](https://doi.org/10.1086/313304)

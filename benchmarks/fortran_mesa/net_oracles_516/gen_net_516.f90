@@ -90,7 +90,7 @@ program gen_net_516
 
    open(newunit=u, file=trim(out_path), status='replace', action='write', iostat=ierr)
    if (ierr /= 0) stop 'failed to open output TSV'
-   write(u, '(A)') '# FlexMESA MESA 26.4.1 one-zone net::net_get capture, approx21_cr60_plus_co56.net (#516)'
+   write(u, '(A)') '# SPYRES MESA 26.4.1 one-zone net::net_get capture, approx21_cr60_plus_co56.net (#516)'
    write(u, '(A)') '# state: star/20M_z2m2_high_rotation, MESA 26.4.1 step dump, model 1, zone 650'
    write(u, '(A)') '# controls: star defaults (chugunov screening, rate_factors=1, weak_rate_factor=1, fe56ec_fake_factor=1d-7)'
    write(u, '(A)') '# mesa_version: ' // trim(adjustl(mesa_ver))

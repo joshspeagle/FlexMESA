@@ -1,6 +1,6 @@
 # Tutorial 4: Interacting Binaries, Mass Transfer & Compact Accretors
 
-Most massive stars and the progenitors of Type Ia supernovae, X-ray binaries, and gravitational-wave mergers evolve in close binary systems where tidal forces distort stellar envelopes and drive mass transfer across the inner Lagrangian point $L_1$. This tutorial walks through simulating detached and semi-detached binaries in `flexmesa.binary`, evaluating Eggleton (1983) Roche-lobe geometry, comparing optically thin (`Ritter`) and optically thick (`Kolb`) Roche-lobe overflow (`RLOF`) mass-transfer rates, tracking Kerr black-hole spin-up and Eddington-limited accretion, computing orbital angular momentum losses ($\dot{J}_{\mathrm{gr}}, \dot{J}_{\mathrm{mb}}, \dot{J}_{\mathrm{ml}}, \dot{J}_{\mathrm{ls}}$), and modeling Hut (1981) tidal circularization and synchronization.
+Most massive stars and the progenitors of Type Ia supernovae, X-ray binaries, and gravitational-wave mergers evolve in close binary systems where tidal forces distort stellar envelopes and drive mass transfer across the inner Lagrangian point $L_1$. This tutorial walks through simulating detached and semi-detached binaries in `spyres.binary`, evaluating Eggleton (1983) Roche-lobe geometry, comparing optically thin (`Ritter`) and optically thick (`Kolb`) Roche-lobe overflow (`RLOF`) mass-transfer rates, tracking Kerr black-hole spin-up and Eddington-limited accretion, computing orbital angular momentum losses ($\dot{J}_{\mathrm{gr}}, \dot{J}_{\mathrm{mb}}, \dot{J}_{\mathrm{ml}}, \dot{J}_{\mathrm{ls}}$), and modeling Hut (1981) tidal circularization and synchronization.
 
 ---
 
@@ -11,12 +11,12 @@ In a binary with donor mass $M_1$, accretor mass $M_2$, mass ratio $q = M_1 / M_
 When the donor photosphere approaches or overflows $R_{\mathrm{RL},1}$:
 
 - **Optically Thin Atmosphere (`Ritter 1988`, `binary.eval_ritter_mdot_thin`)**: Gas flows isothermally across the $L_1$ saddle point at the local sound speed, yielding an exponential sensitivity $\dot{M}_{\mathrm{Ritter}} \propto -\exp[(R_1 - R_{\mathrm{RL},1}) / H_{P,\mathrm{RL}}]$.
-- **Optically Thick Envelope (`Kolb & Ritter 1990`, `binary.eval_kolb_mdot_thick`)**: When $R_1 > R_{\mathrm{RL},1}$, `FlexMESA` adds the optically thick adiabatic pressure-integral over all interior donor shells with $r(m) \in [R_{\mathrm{RL},1}, R_1]$.
+- **Optically Thick Envelope (`Kolb & Ritter 1990`, `binary.eval_kolb_mdot_thick`)**: When $R_1 > R_{\mathrm{RL},1}$, `SPYRES` adds the optically thick adiabatic pressure-integral over all interior donor shells with $r(m) \in [R_{\mathrm{RL},1}, R_1]$.
 
 ```python
 import jax
 import jax.numpy as jnp
-from flexmesa import binary, constants, star
+from spyres import binary, constants, star
 
 donor = star.StarModel.from_zams(initial_mass=4.0, initial_z=0.02)
 m1_g = 4.0 * constants.MSUN
@@ -81,7 +81,7 @@ The `binary.BinarySystem` class couples either a live 1D `StarModel` donor and a
 ```python
 import matplotlib.pyplot as plt
 import numpy as np
-from flexmesa import binary, constants, plotting, star
+from spyres import binary, constants, plotting, star
 
 # 1. Donor + Point-Mass Black Hole Binary
 donor = star.StarModel.from_zams(initial_mass=4.0, initial_z=0.02)
@@ -144,7 +144,7 @@ Beyond Roche-lobe mass transfer, binary orbital evolution is governed by the con
 ```python
 import jax
 import jax.numpy as jnp
-from flexmesa import _rust, binary, constants
+from spyres import _rust, binary, constants
 
 # 1. Kerr Black-Hole ISCO spin-up and Eddington accretion rate
 m_bh_init = 5.0 * constants.MSUN
@@ -232,7 +232,7 @@ print(
 In-library per-case hooks and standalone oracle stubs were removed under `#148`, so `BinarySystem` and `StarModel` execute pure upstream controls unless a test harness or user attaches an explicit callback object (`BinaryExtras` / `StarExtras`). Both `BinarySystem` (`FMBINCP1` v3) and `StarModel` (`FMPHOTO2` v27) support deterministic `serde` byte checkpoints and bit-identical continuation checks (`#150`, `#152`, `#155`, `#156`, `#159`, `#161`, while binary trajectory agreement with MESA `26.4.1` is tracked under `#160` and in the `binary` rows of `notes/audit/case_table.md`; see [Declared Known Gaps](../benchmarks/known-gaps.md)):
 
 ```python
-from flexmesa import binary, star
+from spyres import binary, star
 
 donor = star.StarModel.from_zams(initial_mass=2.0, initial_z=0.02)
 sys_bin = binary.BinarySystem.from_point_mass(

@@ -45,7 +45,7 @@ env:
   MKL_NUM_THREADS: "4"
   RAYON_NUM_THREADS: "4"
   JAX_PLATFORMS: "cpu"
-  FLEXMESA_REQUIRE_ZERO_SKIPS: "1"
+  SPYRES_REQUIRE_ZERO_SKIPS: "1"
 
 jobs:
   shard:
@@ -78,8 +78,8 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v7
 
-      - name: Set up FlexMESA (release)
-        uses: ./.github/actions/setup-flexmesa
+      - name: Set up SPYRES (release)
+        uses: ./.github/actions/setup-spyres
         with:
           github-token: ${{ github.token }}
           pip-spec: '-e ".[test]"'
@@ -135,7 +135,7 @@ jobs:
           DEADLINE=$(( 330 * 60 - ELAPSED - 15 * 60 ))
           if [ "$DEADLINE" -lt 60 ]; then DEADLINE=60; fi
           # shellcheck disable=SC2086
-          flexmesa harness run \
+          spyres harness run \
             $HARNESS_SELECT \
             --jobs "$JOBS" \
             --deadline-sec "$DEADLINE" \

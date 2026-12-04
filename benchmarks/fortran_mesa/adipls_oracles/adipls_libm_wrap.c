@@ -5,7 +5,7 @@
  * call that the ADIPLS objects make to these functions passes through here.
  * Each wrapper evaluates both the system libm (glibc, the function MESA's
  * ADIPLS calls) and the vendored crlibm 1.0beta4 round-to-nearest function
- * that FlexMESA's strict mode uses (flexmesa_math::intrinsic_*), counts the
+ * that SPYRES's strict mode uses (spyres_math::intrinsic_*), counts the
  * arguments where the two differ, and returns one of them:
  *
  *   ADIPLS_LIBM_RETURN=glibc   (default) return the glibc value: outputs are
@@ -13,7 +13,7 @@
  *                              mismatch on MESA's own arguments;
  *   ADIPLS_LIBM_RETURN=crlibm  return the crlibm value: outputs are those of
  *                              an ADIPLS that routes these calls through
- *                              crlibm, as the FlexMESA port will.
+ *                              crlibm, as the SPYRES port will.
  *
  * At exit a summary is written to ADIPLS_LIBM_LOG (if set): one line per
  * function and calling routine (resolved with dladdr; link with -rdynamic)

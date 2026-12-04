@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Build the embedded `FMION001` ionization table from MESA `26.4.1` data.
 
-Rebuilds `crates/flexmesa-ionization/data/ion_tables_full.bin` and its
+Rebuilds `crates/spyres-ionization/data/ion_tables_full.bin` and its
 provenance manifest `ion_tables_full.toml` from the 22 upstream ASCII tables
 `ion_<Z>z<X>x<suffix>.data` read by `ionization/private/ion_tables_load.f90`.
 The tables are taken from an extracted MESA `26.4.1` tree
@@ -547,7 +547,7 @@ def _default_source(mesa_dir: pathlib.Path) -> pathlib.Path:
 def main(argv: list[str] | None = None) -> int:
     """CLI entry point: build or check the embedded `FMION001` table."""
     repo_root = pathlib.Path(__file__).resolve().parents[2]
-    crate_data = repo_root / "crates" / "flexmesa-ionization" / "data"
+    crate_data = repo_root / "crates" / "spyres-ionization" / "data"
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument(
         "--mesa-dir",

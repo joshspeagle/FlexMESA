@@ -1,18 +1,18 @@
 # Tutorial 2: Massive Stars, Shellular Rotation, Winds & HLLC Hydrodynamics
 
-Massive stars ($M_\star \gtrsim 8\,M_\odot$) experience physical processes that play a secondary role in low-mass dwarfs: intense radiation-driven stellar winds that strip multiple solar masses of envelope material, rapid shellular rotation and magnetic-dynamo torques that mix nuclear-processed elements across radiative zones, and supersonic hydrodynamic waves during late burning stages or envelope eruptions. This tutorial demonstrates how to model a $15\,M_\odot$ star in `flexmesa.star` with shellular rotational distortion, the five hydrodynamic rotational instabilities plus the Spruit-Tayler (2002) magnetic dynamo, composite `Dutch` stellar winds, and 1D Lagrangian Harten-Lax-van Leer-Contact (`HLLC`) Riemann hydrodynamics.
+Massive stars ($M_\star \gtrsim 8\,M_\odot$) experience physical processes that play a secondary role in low-mass dwarfs: intense radiation-driven stellar winds that strip multiple solar masses of envelope material, rapid shellular rotation and magnetic-dynamo torques that mix nuclear-processed elements across radiative zones, and supersonic hydrodynamic waves during late burning stages or envelope eruptions. This tutorial demonstrates how to model a $15\,M_\odot$ star in `spyres.star` with shellular rotational distortion, the five hydrodynamic rotational instabilities plus the Spruit-Tayler (2002) magnetic dynamo, composite `Dutch` stellar winds, and 1D Lagrangian Harten-Lax-van Leer-Contact (`HLLC`) Riemann hydrodynamics.
 
 ---
 
 ## 1. Initializing a $15\,M_\odot$ Star and Evaluating Roche Rotational Distortion
 
-In a rotating star with shellular angular velocity $\Omega(m)$, centrifugal acceleration distorts isobars from spheres into Roche equipotentials. Following Paxton et al. (2019, MESA V) and Fabry et al. (2022), `FlexMESA` preserves the 1D spherical form of the hydrostatic and radiative transport equations by introducing dimensionless centrifugal distortion factors $f_P(\Omega / \Omega_{\mathrm{crit}})$ and $f_T(\Omega / \Omega_{\mathrm{crit}})$, where the Eddington-reduced critical Roche angular velocity is:
+In a rotating star with shellular angular velocity $\Omega(m)$, centrifugal acceleration distorts isobars from spheres into Roche equipotentials. Following Paxton et al. (2019, MESA V) and Fabry et al. (2022), `SPYRES` preserves the 1D spherical form of the hydrostatic and radiative transport equations by introducing dimensionless centrifugal distortion factors $f_P(\Omega / \Omega_{\mathrm{crit}})$ and $f_T(\Omega / \Omega_{\mathrm{crit}})$, where the Eddington-reduced critical Roche angular velocity is:
 
 $$
 \Omega_{\mathrm{crit}} = \sqrt{(1 - \Gamma_{\mathrm{Edd}})\,\frac{G m_{\mathrm{grav}}}{r^3}}, \qquad \Gamma_{\mathrm{Edd}} = \frac{\kappa L}{4\pi c G m_{\mathrm{grav}}}
 $$
 
-In `FlexMESA` the solver evaluates $\Omega_{\mathrm{crit}}$, $f_P$, $f_T$ and $i_{\mathrm{rot}}$ through the Rust port of MESA's `hydro_rotation` (`set_rotation_info`, `eval_fp_ft`, `eval_i_rot`) at every `set_hydro_vars` call. No standalone Python entry point exposes these routines, so this section has no runnable snippet. The differentiable JAX kernels `star.eval_omega_crit_jax` and `star.eval_rotation_fp_ft_jax` are frozen derived kernels rather than ports of the Rust routines.
+In `SPYRES` the solver evaluates $\Omega_{\mathrm{crit}}$, $f_P$, $f_T$ and $i_{\mathrm{rot}}$ through the Rust port of MESA's `hydro_rotation` (`set_rotation_info`, `eval_fp_ft`, `eval_i_rot`) at every `set_hydro_vars` call. No standalone Python entry point exposes these routines, so this section has no runnable snippet. The differentiable JAX kernels `star.eval_omega_crit_jax` and `star.eval_rotation_fp_ft_jax` are frozen derived kernels rather than ports of the Rust routines.
 
 ---
 
@@ -20,11 +20,11 @@ In `FlexMESA` the solver evaluates $\Omega_{\mathrm{crit}}$, $f_P$, $f_T$ and $i
 
 Differential rotation in radiative zones drives five hydrodynamic instabilities: Dynamical Shear (`DSI`), Solberg-Høiland (`SH`), Secular Shear (`SSI`), Eddington-Sweet meridional circulation (`ES`), and Goldreich-Schubert-Fricke (`GSF`). In addition, radial shear $q = |\partial \ln \Omega / \partial \ln r|$ winds poloidal magnetic seed fields into toroidal fields until the pinch-type Tayler instability saturates (Spruit 2002), producing an effective magnetic viscosity $\nu_{\mathrm{ST}}$ (which dominates core-envelope angular momentum coupling) and compositional diffusivity $D_{\mathrm{ST}}$.
 
-In `FlexMESA`, `model.set_rotation_mixing_info()` runs the port of MESA's `set_rotation_mixing_info` over the whole profile and returns an `(nz, 9)` array of face values `(d_dsi, d_sh, d_ssi, d_es, d_gsf, d_st, nu_st, b_phi, b_r)` (all zero when $\Omega = 0$ everywhere, as in this non-rotating ZAMS model), and `model.run_omega_mix(...)` applies implicit angular momentum diffusion:
+In `SPYRES`, `model.set_rotation_mixing_info()` runs the port of MESA's `set_rotation_mixing_info` over the whole profile and returns an `(nz, 9)` array of face values `(d_dsi, d_sh, d_ssi, d_es, d_gsf, d_st, nu_st, b_phi, b_r)` (all zero when $\Omega = 0$ everywhere, as in this non-rotating ZAMS model), and `model.run_omega_mix(...)` applies implicit angular momentum diffusion:
 
 ```python
 import numpy as np
-from flexmesa import star
+from spyres import star
 
 model_15m = star.StarModel.from_zams(initial_mass=15.0, initial_z=0.02)
 
@@ -41,12 +41,12 @@ print(f"Updated surface Omega = {model_15m.omega[0]:.4e} rad/s, center Omega = {
 
 ## 3. Radiation-Driven Stellar Winds (`Dutch`, `Vink`, `Nugis & Lamers`, `de Jager`)
 
-For hot O/B stars, Wolf-Rayet stars, and cool red supergiants, `FlexMESA` provides both the `StarModel.apply_wind_and_adjust_mass` step operator (which strips mass over a timestep $\Delta t$ and rescales shell masses) and the differentiable `star.eval_winds_jax` kernel (which evaluates Reimers 1975, Blöcker 1995, de Jager 1988, Vink et al. 2001 with its bistability jump around $T_{\mathrm{eff}} \approx 25{,}000\,\mathrm{K}$, Nugis & Lamers 2000 Wolf-Rayet winds, and the composite `Dutch` recipe):
+For hot O/B stars, Wolf-Rayet stars, and cool red supergiants, `SPYRES` provides both the `StarModel.apply_wind_and_adjust_mass` step operator (which strips mass over a timestep $\Delta t$ and rescales shell masses) and the differentiable `star.eval_winds_jax` kernel (which evaluates Reimers 1975, Blöcker 1995, de Jager 1988, Vink et al. 2001 with its bistability jump around $T_{\mathrm{eff}} \approx 25{,}000\,\mathrm{K}$, Nugis & Lamers 2000 Wolf-Rayet winds, and the composite `Dutch` recipe):
 
 ```python
 import jax
 import jax.numpy as jnp
-from flexmesa import star
+from spyres import star
 
 model_15m = star.StarModel.from_zams(initial_mass=15.0, initial_z=0.02)
 
@@ -76,7 +76,7 @@ print(f"Applied Dutch wind: dM/dt = {mdot_msun_yr:.4e} Msun/yr, new M = {model_1
 
 ## 4. 1D Lagrangian HLLC Riemann Hydrodynamics
 
-When stellar envelopes experience rapid dynamical expansion, pulsations, or shock waves, hydrostatic equilibrium ($\partial P / \partial m = -G m / 4\pi r^4$) must be replaced by the 1D Lagrangian momentum equation with an upwind Riemann solver at cell interfaces. `FlexMESA` implements the Toro (2009) and Paxton et al. (2015, MESA III) 1D Lagrangian Harten-Lax-van Leer-Contact (`HLLC`) solver across both Safe Rust (`_rust.star_eval_hllc_face`, `_rust.star_eval_hllc_surface_face`, `model.eval_riemann_profile`) and JAX (`star.eval_hllc_face_jax`, `star.eval_hllc_surface_face_jax`, `star.eval_riemann_momentum_residual_jax`).
+When stellar envelopes experience rapid dynamical expansion, pulsations, or shock waves, hydrostatic equilibrium ($\partial P / \partial m = -G m / 4\pi r^4$) must be replaced by the 1D Lagrangian momentum equation with an upwind Riemann solver at cell interfaces. `SPYRES` implements the Toro (2009) and Paxton et al. (2015, MESA III) 1D Lagrangian Harten-Lax-van Leer-Contact (`HLLC`) solver across both Safe Rust (`_rust.star_eval_hllc_face`, `_rust.star_eval_hllc_surface_face`, `model.eval_riemann_profile`) and JAX (`star.eval_hllc_face_jax`, `star.eval_hllc_surface_face_jax`, `star.eval_riemann_momentum_residual_jax`).
 
 Given left (inner, $k$) and right (outer, $k-1$) states $(P_L, \rho_L, c_{s,L}, u_L, dm_L)$ and $(P_R, \rho_R, c_{s,R}, u_R, dm_R)$, `eval_hllc_face` computes the 7-tuple `(p_l_star, p_r_star, s_l, s_r, u_face, p_face, ke_flux)` containing the wave-adjusted pressures, Lagrangian shock speeds $(S_L, S_R)$, contact wave velocity $u^\star$ (`index 4`), contact pressure $P^\star$ (`index 5`), and mechanical energy flux $A_{\mathrm{face}} P^\star u^\star$:
 
@@ -84,7 +84,7 @@ Given left (inner, $k$) and right (outer, $k-1$) states $(P_L, \rho_L, c_{s,L}, 
 import jax
 import jax.numpy as jnp
 import numpy as np
-from flexmesa import _rust, constants, star
+from spyres import _rust, constants, star
 
 model_15m = star.StarModel.from_zams(initial_mass=15.0, initial_z=0.02)
 

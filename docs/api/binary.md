@@ -1,4 +1,4 @@
-# Interacting Binaries & Accretors (`flexmesa.binary`)
+# Interacting Binaries & Accretors (`spyres.binary`)
 
 !!! warning "Frozen & Unverified JAX Binary Helpers (`#166`)"
     The JAX `binary` modules (`jax_kernels`, `jax_orbit_mdot`,
@@ -8,12 +8,12 @@
     (`#143`). `BinarySystem` wraps the Rust driver, and these JAX helpers must
     not be modified before `#143` passes.
 
-The `flexmesa.binary` subpackage ports upstream MESA's `binary/` module in canonical Safe Rust (`crates/flexmesa-binary`) alongside frozen (`float64`) JAX helper kernels. It models detached, semi-detached, and compact-object binary evolution by coupling one or two `StarModel` instances (or a donor star and a point-mass Neutron Star or Kerr Black Hole accretor) to orbital angular momentum and eccentricity evolution:
+The `spyres.binary` subpackage ports upstream MESA's `binary/` module in canonical Safe Rust (`crates/spyres-binary`) alongside frozen (`float64`) JAX helper kernels. It models detached, semi-detached, and compact-object binary evolution by coupling one or two `StarModel` instances (or a donor star and a point-mass Neutron Star or Kerr Black Hole accretor) to orbital angular momentum and eccentricity evolution:
 
 - **Roche-Lobe Geometry & Mass-Transfer Schemes**: Keplerian separation $a(M_1, M_2, P)$, Eggleton (1983) volume-equivalent Roche-lobe radius $R_{\mathrm{RL},1}/a$ (`eval_rlobe`), periastron overflow gap (`eval_rl_relative_gap`), explicit Ritter (1988) optically thin atmospheric mass transfer (`eval_ritter_mdot_thin`), Kolb & Ritter (1990) optically thick adiabatic overflow integration (`eval_kolb_mdot_thick`), and implicit bisection/secant $\dot{M}_{\mathrm{RLOF}}$ solvers.
 - **Compact-Object Accretion & Kerr Spin Evolution**: Eddington-limited mass transfer, radiation pressure wind retention (`alpha`, `beta`, `delta`, `gamma`), and exact Bardeen (1970) / Thorne (1974) Innermost Stable Circular Orbit (ISCO) dimensionless spin $a_* \in [0, 0.998]$ and radiative efficiency $\eta_{\mathrm{ISCO}}$ (`eval_bh_spin_and_edd_jax`).
 - **Orbital Angular Momentum & Hut (1981) Tides**: Peters (1964) gravitational-wave radiation (`eval_jdot_gr_jax`), Rappaport, Verbunt & Joss (1983) magnetic braking (`eval_jdot_mb_jax`), L2/circumbinary mass-loss fraction (`eval_l2_mass_loss_fraction`), and Hut (1981) weak-friction tidal eccentricity evolution (`eval_edot_tidal_hut_jax`).
-- **Checkpoints, Counters, `BinaryExtras` Hooks, `binary_history.data` Writers & `binary/test_suite` Runner**: Full coupled binary checkpoints (`FMBINCP1` v3 via `BinarySystem.to_photo_bytes` / `from_photo_bytes` in Python and `to_checkpoint_bytes` / `from_checkpoint_bytes` / `save_checkpoint` / `load_checkpoint` in Rust) preserving orbital state, controls, and retry-proof `BinaryStepCounters` (`num_retries`, `num_implicit_trials`, `num_dt_cuts`, `num_hard_limit_retries`), custom `BinaryExtras` (`other_wind_msun_yr`, `check_model`, `finish_step`, `extra_binary_history_columns`, `extra_star_history_columns`, `BinaryExtrasAction`, `DefaultBinaryExtras`) via `step_with_extras` / `try_step_with_extras` in `flexmesa-binary`, incremental MESA `26.4.1` `binary_history.data` writers (`BinaryLogsWriter`, `IncrementalBinaryHistoryWriter`, `run_binary_test_suite_case_with_logs`, with `append_to_star_history` forwarding to `LOGS1/` and `LOGS2/`; the `edot`, `edot_tidal` and `edot_enhance` columns report the terms the orbital update applied, stored in `BinarySystem::last_edot` as an `EdotBreakdown` from `eval_coupled_edot_breakdown`), and the `binary/test_suite` runner (`run_binary_test_suite_case`, accepting optional caller-supplied test-side `extras` callbacks; coupled binary evolution is currently unverified against real MESA output, pending [#143](https://github.com/joshspeagle/FlexMESA/issues/143) and [#160](https://github.com/joshspeagle/FlexMESA/issues/160)).
+- **Checkpoints, Counters, `BinaryExtras` Hooks, `binary_history.data` Writers & `binary/test_suite` Runner**: Full coupled binary checkpoints (`FMBINCP1` v3 via `BinarySystem.to_photo_bytes` / `from_photo_bytes` in Python and `to_checkpoint_bytes` / `from_checkpoint_bytes` / `save_checkpoint` / `load_checkpoint` in Rust) preserving orbital state, controls, and retry-proof `BinaryStepCounters` (`num_retries`, `num_implicit_trials`, `num_dt_cuts`, `num_hard_limit_retries`), custom `BinaryExtras` (`other_wind_msun_yr`, `check_model`, `finish_step`, `extra_binary_history_columns`, `extra_star_history_columns`, `BinaryExtrasAction`, `DefaultBinaryExtras`) via `step_with_extras` / `try_step_with_extras` in `spyres-binary`, incremental MESA `26.4.1` `binary_history.data` writers (`BinaryLogsWriter`, `IncrementalBinaryHistoryWriter`, `run_binary_test_suite_case_with_logs`, with `append_to_star_history` forwarding to `LOGS1/` and `LOGS2/`; the `edot`, `edot_tidal` and `edot_enhance` columns report the terms the orbital update applied, stored in `BinarySystem::last_edot` as an `EdotBreakdown` from `eval_coupled_edot_breakdown`), and the `binary/test_suite` runner (`run_binary_test_suite_case`, accepting optional caller-supplied test-side `extras` callbacks; coupled binary evolution is currently unverified against real MESA output, pending [#143](https://github.com/joshspeagle/SPYRES/issues/143) and [#160](https://github.com/joshspeagle/SPYRES/issues/160)).
 
 For governing equations and physical derivations, see [Interacting Binaries & Accretors](../concepts/binaries.md) and [Tutorial 4: Interacting Binaries & Accretors](../tutorials/04-interacting-binaries.md).
 
@@ -22,9 +22,9 @@ For governing equations and physical derivations, see [Interacting Binaries & Ac
 ## Quick Usage Example
 
 ```python
-import flexmesa.binary as binary
-import flexmesa.star as star
-from flexmesa import constants
+import spyres.binary as binary
+import spyres.star as star
+from spyres import constants
 
 # Initialize a 4.0 Msun ZAMS donor + 1.4 Msun NS X-ray binary in a 1.5-day orbit
 donor = star.StarModel.from_zams(initial_mass=4.0, initial_z=0.02)
@@ -42,43 +42,43 @@ print(
 
 ---
 
-## Package Overview (`flexmesa.binary`)
+## Package Overview (`spyres.binary`)
 
-::: flexmesa.binary
-
----
-
-## Coupled Binary System Driver (`flexmesa.binary.system`)
-
-::: flexmesa.binary.system
+::: spyres.binary
 
 ---
 
-## Roche-Lobe & Mass-Transfer Wrappers (`flexmesa.binary.orbit_mdot`)
+## Coupled Binary System Driver (`spyres.binary.system`)
 
-::: flexmesa.binary.orbit_mdot
-
----
-
-## Differentiable Roche-Lobe & Kerr BH Kernels (`flexmesa.binary.jax_orbit_mdot`)
-
-::: flexmesa.binary.jax_orbit_mdot
+::: spyres.binary.system
 
 ---
 
-## Differentiable $\dot{J}$ & Hut Tidal Kernels (`flexmesa.binary.jax_jdot_tides`)
+## Roche-Lobe & Mass-Transfer Wrappers (`spyres.binary.orbit_mdot`)
 
-::: flexmesa.binary.jax_jdot_tides
+::: spyres.binary.orbit_mdot
 
 ---
 
-## Compiled Rust Extension Bridge (`flexmesa._rust`)
+## Differentiable Roche-Lobe & Kerr BH Kernels (`spyres.binary.jax_orbit_mdot`)
 
-Low-level Safe Rust PyO3 bindings exposed via `flexmesa._rust` for interacting binaries (`_ArrF64` denotes a `float64` NumPy `ndarray`).
+::: spyres.binary.jax_orbit_mdot
+
+---
+
+## Differentiable $\dot{J}$ & Hut Tidal Kernels (`spyres.binary.jax_jdot_tides`)
+
+::: spyres.binary.jax_jdot_tides
+
+---
+
+## Compiled Rust Extension Bridge (`spyres._rust`)
+
+Low-level Safe Rust PyO3 bindings exposed via `spyres._rust` for interacting binaries (`_ArrF64` denotes a `float64` NumPy `ndarray`).
 
 ### `binary_py` and `extras_py`
 
-- **`RustBinarySystem`** (`class RustBinarySystem`; static constructors `new_point_mass`, `new_two_stars`, `from_photo_bytes`; methods `to_photo_bytes`, `step`): Python wrapper around `flexmesa_binary::BinarySystem` exposing donor/accretor states, orbital separation, period, eccentricity, $J_{\mathrm{orb}}$, Roche radii, relative gaps, $\dot{M}$, and $\dot{J}$.
+- **`RustBinarySystem`** (`class RustBinarySystem`; static constructors `new_point_mass`, `new_two_stars`, `from_photo_bytes`; methods `to_photo_bytes`, `step`): Python wrapper around `spyres_binary::BinarySystem` exposing donor/accretor states, orbital separation, period, eccentricity, $J_{\mathrm{orb}}$, Roche radii, relative gaps, $\dot{M}$, and $\dot{J}$.
 - **`binary_build_anomaly_grid`** (`(anomaly_steps: int, eccentricity: float) -> tuple[_ArrF64, _ArrF64]`): Builds the eccentric true-anomaly and normalized time grid `(theta_co, time_co)`.
 - **`binary_eval_accreted_material_j`** (`(m_donor: float, m_accretor: float, r_accretor: float, separation: float) -> tuple[float, int]`): Evaluates de Mink et al. (2013) accreted specific angular momentum `(j_acc, mode)`.
 - **`binary_eval_arras_mdot_thin`** (`(m_donor: float, m_accretor: float, separation: float, r_donor: float, rho_surf: float, t_surf: float, mu_surf: float) -> float`): Evaluates the Arras optically thin RLOF mass transfer rate ($\mathrm{g\,s^{-1}}$).
@@ -103,6 +103,6 @@ Low-level Safe Rust PyO3 bindings exposed via `flexmesa._rust` for interacting b
 - **`binary_extras_snapshot`** (`(bin: RustBinarySystem, case_dir: str = "") -> dict[str, Any]`): Builds the MESA `binary_info` extras snapshot dictionary for a `RustBinarySystem` without running a full trace (`#148`, `#231`).
 
 
-## Frozen JAX Engine Status (`flexmesa.binary.JAX_ENGINE_STATUS`)
+## Frozen JAX Engine Status (`spyres.binary.JAX_ENGINE_STATUS`)
 
 - **`JAX_ENGINE_STATUS`** (`str`, `"frozen-unverified-until-#143"`): Marks the derived JAX `binary` engine twins as frozen and not an upstream parity oracle until the canonical Rust engine passes the upstream-history harness (`#143`, `#166`).

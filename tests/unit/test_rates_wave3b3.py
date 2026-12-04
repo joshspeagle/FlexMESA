@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Unit and golden-oracle parity tests for `flexmesa.rates` (Wave 3b.3)."""
+"""Unit and golden-oracle parity tests for `spyres.rates` (Wave 3b.3)."""
 
 from __future__ import annotations
 
@@ -11,9 +11,9 @@ import jax.numpy as jnp
 import numpy as np
 import numpy.testing as npt
 
-import flexmesa
-from flexmesa import _rust, chem, eos, rates
-from flexmesa.testing import golden
+import spyres
+from spyres import _rust, chem, eos, rates
+from spyres.testing import golden
 
 _GOLDEN_PATH = (
     pathlib.Path(__file__).resolve().parents[1]
@@ -69,7 +69,7 @@ def test_section1_screening_modes_and_jax_autodiff_match_golden() -> None:
         "no_screening": (1.0, 0.0, 0.0),
     }
 
-    with flexmesa.numerics_mode_context("strict"):
+    with spyres.numerics_mode_context("strict"):
         for mode, (exp_s, exp_dt, exp_dd) in oracles.items():
             res = rates.screen_pair(
                 mode,
@@ -287,7 +287,7 @@ def test_section4_all_307_raw_rates_across_9_temps_match_golden() -> None:
 
 def test_sections5_6_7_pycno_rate_table_and_reaclib_jax_match_golden() -> None:
     """Verify FL_epsnuc_3alf, eval_rate_table, and eval_reaclib_handle + JAX."""
-    with flexmesa.numerics_mode_context("strict"):
+    with spyres.numerics_mode_context("strict"):
         eps_rust = rates.eval_fl_epsnuc_3alf(
             1.0e7, 1.0e10, 1.0, 2.0, backend="rust"
         )
@@ -402,7 +402,7 @@ def test_mesa_26_4_1_rates_oracles_and_rev_coeff1_match_strict() -> None:
         "c12_o16": ("c12", "o16"),
     }
 
-    with flexmesa.numerics_mode_context("strict"):
+    with spyres.numerics_mode_context("strict"):
         coulomb_groups: dict[str, list[list[str]]] = {}
         for cols in rows:
             sec, lbl, out_name = cols[1], cols[2], cols[8]

@@ -1,0 +1,25 @@
+[package]
+name = "spyres-atm"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "Surface boundary conditions, T(tau) relations, irradiated atmospheres, and atmosphere tables for SPYRES"
+
+[dependencies]
+spyres-autodiff = { path = "../spyres-autodiff" }
+spyres-chem = { path = "../spyres-chem" }
+spyres-const = { path = "../spyres-const" }
+spyres-eos = { path = "../spyres-eos" }
+spyres-interp1d = { path = "../spyres-interp1d" }
+spyres-interp2d = { path = "../spyres-interp2d" }
+spyres-math = { path = "../spyres-math" }
+spyres-num = { path = "../spyres-num" }
+spyres-utils = { path = "../spyres-utils" }
+
+[dev-dependencies]
+spyres-kap = { path = "../spyres-kap" }
+
+[lints]
+workspace = true

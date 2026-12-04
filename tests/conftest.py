@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Shared pytest configuration for FlexMESA test suites."""
+"""Shared pytest configuration for SPYRES test suites."""
 
 from __future__ import annotations
 
@@ -14,20 +14,20 @@ import hypothesis
 import jax
 import pytest
 
-import flexmesa
-from flexmesa.data import fetch
-from flexmesa.testing import known_gaps_gate
+import spyres
+from spyres.data import fetch
+from spyres.testing import known_gaps_gate
 
 # Enforce strict zero-skip verification by default unless explicitly opted out.
-os.environ.setdefault("FLEXMESA_REQUIRE_ZERO_SKIPS", "1")
+os.environ.setdefault("SPYRES_REQUIRE_ZERO_SKIPS", "1")
 
 # Disable per-example timing deadlines so first-call JAX JIT compilation or
 # parallel pytest-xdist worker initialization never triggers FlakyFailure.
 hypothesis.settings.register_profile(
-    "flexmesa_ci",
+    "spyres_ci",
     deadline=None,
 )
-hypothesis.settings.load_profile("flexmesa_ci")
+hypothesis.settings.load_profile("spyres_ci")
 
 _SKIPPED_NODEIDS: list[str] = []
 _ISSUE_LINK_RE = re.compile(r"#[1-9][0-9]*\b")
@@ -39,7 +39,7 @@ def pytest_report_header(config: pytest.Config) -> str:
     """Print the pinned upstream MESA reference in every pytest header."""
     del config
     ref = fetch.load_upstream_reference()
-    return f"flexmesa upstream reference: {ref.summary_line()}"
+    return f"spyres upstream reference: {ref.summary_line()}"
 
 
 def _vma_count_exceeds(limit: int) -> bool:
@@ -109,7 +109,7 @@ def pytest_terminal_summary(
     if known_gaps_gate.require_zero_skips_enabled() and _SKIPPED_NODEIDS:
         terminalreporter.write_sep(
             "!",
-            f"FLEXMESA_REQUIRE_ZERO_SKIPS=1 violated by "
+            f"SPYRES_REQUIRE_ZERO_SKIPS=1 violated by "
             f"{len(_SKIPPED_NODEIDS)} skipped test(s)",
         )
         for nodeid in _SKIPPED_NODEIDS:
@@ -119,5 +119,5 @@ def pytest_terminal_summary(
 @pytest.fixture(autouse=True)
 def _enforce_strict_numerics_mode_default() -> Iterator[None]:
     """Ensure every test starts and exits in ``numerics_mode == 'strict'``."""
-    with flexmesa.numerics_mode_context("strict"):
+    with spyres.numerics_mode_context("strict"):
         yield

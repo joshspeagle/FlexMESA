@@ -10,9 +10,9 @@ name: Case Run
 #     -f cases="star/high_z star/ns_h" -f mode=compare
 #
 # Modes:
-#   harness  strict `flexmesa harness run` on the case with
+#   harness  strict `spyres harness run` on the case with
 #            --enforce-step-counts; case table (Markdown and JSON) uploaded.
-#   trace    `flexmesa trace` of the case; trace directory uploaded.
+#   trace    `spyres trace` of the case; trace directory uploaded.
 #   compare  trace plus --compare against the MESA step dump of the case
 #            from the `mesa_stepdumps` bundle, or from `window` of the
 #            `mesa_stepdump_windows` bundle when the ref declares it. The job
@@ -124,7 +124,7 @@ jobs:
       # Python, pip install and the data fetch are skipped here: this job only
       # compiles. The case jobs install the wheel and fetch the bundles.
       - name: Set up toolchain
-        uses: ./.github/actions/setup-flexmesa
+        uses: ./.github/actions/setup-spyres
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           install-python-pkg: "false"
@@ -177,31 +177,32 @@ jobs:
 
       # The wheel is imported, not the checkout's src/. The harness reads the
       # case manifest and reference histories from the working directory.
-      - name: Install FlexMESA from the wheel
+      - name: Install SPYRES from the wheel
         run: |
           python -m pip install --upgrade pip
           python -m pip install "${{ runner.temp }}"/wheel/*.whl
 
-      - name: Cache FlexMESA data and test bundles
+      - name: Cache SPYRES data and test bundles
         uses: actions/cache@v6
         with:
-          path: ~/.cache/flexmesa
-          key: flexmesa-data-v1-${{ hashFiles('src/flexmesa/data/bundles.toml') }}
+          path: ~/.cache/spyres
+          key: spyres-data-v1-${{ hashFiles('src/spyres/data/bundles.toml') }}
 
       - name: Fetch verified physics and test bundles
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SPYRES_DATA_URL: ${{ github.repository_owner == 'joshspeagle' && format('https://github.com/{0}/releases/download/data-v1', github.repository) || '' }}
           WINDOW: ${{ inputs.window }}
         run: |
           command -v zstd >/dev/null || (sudo apt-get update && sudo apt-get install -y zstd)
-          python3 src/flexmesa/data/fetch.py fetch --include-test-inputs
+          python3 src/spyres/data/fetch.py fetch --include-test-inputs
           # The mid-run windows are an on-demand bundle: fetch it only when a
           # window is requested (the plan job has checked the ref declares it).
           if [ -n "$WINDOW" ]; then
-            python3 src/flexmesa/data/fetch.py fetch --bundle mesa_stepdump_windows
+            python3 src/spyres/data/fetch.py fetch --bundle mesa_stepdump_windows
           fi
-          echo "FLEXMESA_DATA_DIR=$HOME/.cache/flexmesa/data" >> "$GITHUB_ENV"
-          echo "MESA_DIR=$HOME/.cache/flexmesa/mesa_test_inputs" >> "$GITHUB_ENV"
+          echo "SPYRES_DATA_DIR=$HOME/.cache/spyres/data" >> "$GITHUB_ENV"
+          echo "MESA_DIR=$HOME/.cache/spyres/mesa_test_inputs" >> "$GITHUB_ENV"
 
       # On-demand bundles the case reads (manifest data_bundles), such as the
       # OP monochromatic opacity data, outside the cached directory.
@@ -229,7 +230,7 @@ jobs:
           STATUS=0
           case "$MODE" in
             harness)
-              flexmesa harness run \
+              spyres harness run \
                 --cases "$SUITE/$CASE" \
                 --numerics-mode strict \
                 --enforce-step-counts \
@@ -248,7 +249,7 @@ jobs:
                 INTERVAL_ARGS="--respect-intervals"
               fi
               # shellcheck disable=SC2086
-              flexmesa trace "$SUITE" "$CASE" \
+              spyres trace "$SUITE" "$CASE" \
                 --out "$OUT_DIR/trace" \
                 --numerics-mode strict \
                 $INTERVAL_ARGS \
@@ -260,7 +261,7 @@ jobs:
             compare)
               DUMP=$(python scripts/ci/case_run_inputs.py dump \
                 --suite "$SUITE" --case "$CASE" --window "$WINDOW" \
-                --mesa-dir "$FLEXMESA_DATA_DIR") || { echo "no step dump" > "$LOG"; STATUS=1; }
+                --mesa-dir "$SPYRES_DATA_DIR") || { echo "no step dump" > "$LOG"; STATUS=1; }
               if [ "$STATUS" -eq 0 ]; then
                 # Unsupported controls are ignored so the case reaches its
                 # first solver call; the case may not do what its inlist
@@ -271,7 +272,7 @@ jobs:
               fi
               if [ "$STATUS" -eq 0 ]; then
                 # shellcheck disable=SC2086
-                flexmesa trace "$SUITE" "$CASE" \
+                spyres trace "$SUITE" "$CASE" \
                   --out "$OUT_DIR/trace" \
                   --numerics-mode strict \
                   --allow-unsupported-controls \

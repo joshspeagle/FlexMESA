@@ -12,7 +12,7 @@
 !     order (column-major (ke, n, m)), whole-array and per element ke.
 ! It also reads a file of synthetic fields with the loader's edit descriptors
 ! (F14.10, E12.6E3, E13.6E3, I2, I3) on a unit opened as the loader opens its
-! file, so the FlexMESA parser can be checked on forms the grid does not hold.
+! file, so the SPYRES parser can be checked on forms the grid does not hold.
 !
 ! Digest (identical in the Rust test): for each 64-bit pattern x, in order,
 !   poly = mod(poly*65599 + limb, 2147483647) for limb = bits 0-15, 16-31,
@@ -63,7 +63,7 @@ program gen_master_grid_oracle
    write (*, '(a,f10.3,a)') 'load_op_master wall time: ', real(t1 - t0, dp)/real(rate, dp), ' s'
 
    open (newunit=u, file=trim(out_path), status='replace', action='write')
-   write (u, '(A)') '# FlexMESA reference values of MESA 26.4.1 load_op_master (#286, P1a)'
+   write (u, '(A)') '# SPYRES reference values of MESA 26.4.1 load_op_master (#286, P1a)'
    write (u, '(A)') '# mesa_version: r26.4.1'
    write (u, '(A)') '# mesa_git_commit: c8c202662922a22b3efefa824473ad615c623afd'
    write (u, '(A)') '# routine: op_load_master::load_op_master (kap/private/op_load_master.f90:33-78)'

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Generates publication-styled Wave 3b microphysics figures for FlexMESA.
+"""Generates publication-styled Wave 3b microphysics figures for SPYRES.
 
 Produces two 300 dpi PNG figures in `docs/assets/figures/` following the
 AASTeX publication plot style (Computer Modern typography, inward ticks on all
@@ -12,7 +12,7 @@ four sides, frameless legends, and journal-derived widths):
    temperature comparing Safe Rust and JAX (right).
 2. `wave3b_benchmark_staircase.png`: MESA `26.4.1` Wave 3b runtime comparison
    at $N_{\\mathrm{zones}} = 4096$ loaded from `benchmarks/raw/26.4.1/` across
-   MESA `26.4.1` Fortran, Safe Rust, Python/PyO3 (`flexmesa._rust`), and
+   MESA `26.4.1` Fortran, Safe Rust, Python/PyO3 (`spyres._rust`), and
    Python/JAX (`@jax.jit(vmap)`) (left), paired with `ATM_TABLE_PHOTOSPHERE`
    vs. Eddington grey $T(\\tau)$ surface pressure boundary conditions across
    $T_{\\mathrm{eff}}$ (right).
@@ -29,7 +29,7 @@ import numpy as np
 from docs import raw_benchmarks as _raw_bench
 from matplotlib import figure
 
-from flexmesa import _rust, atm, chem, constants, kap, net, rates
+from spyres import _rust, atm, chem, constants, kap, net, rates
 
 PT_PER_INCH = 72.27
 TEXT_WIDTH = 513.11743 / PT_PER_INCH

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Unit and property tests for `flexmesa.testing.golden`.
+"""Unit and property tests for `spyres.testing.golden`.
 
 Tests cover:
 1. Fortran double-precision (`D`/`E` and bare 3-digit exponent) float parsing.
@@ -22,7 +22,7 @@ import numpy as np
 import pytest
 from hypothesis import strategies as st
 
-from flexmesa.testing import golden
+from spyres.testing import golden
 
 _SAMPLE_CONST_OUTPUT: str = (
     "  pi     3.1415926535897931E+00\n"

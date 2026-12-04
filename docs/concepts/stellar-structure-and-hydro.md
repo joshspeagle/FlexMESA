@@ -1,10 +1,10 @@
-# 1D Stellar Structure, Henyey Solver, HLLC Hydrodynamics & RSP2 Pulsation (`flexmesa.star`)
+# 1D Stellar Structure, Henyey Solver, HLLC Hydrodynamics & RSP2 Pulsation (`spyres.star`)
 
-`flexmesa.star` (`crates/flexmesa-star` and `src/flexmesa/star/`) implements the 1D Lagrangian hydrostatic and hydrodynamic stellar evolution engine, coupling equations of state (`eos`), radiative and conductive opacities (`kap`), screened nuclear reaction networks (`rates`, `net`), thermal neutrino cooling (`neu`), turbulent convective mixing (`turb`), and surface model atmospheres (`atm`) into a unified block-tridiagonal Newton-Raphson solver.
+`spyres.star` (`crates/spyres-star` and `src/spyres/star/`) implements the 1D Lagrangian hydrostatic and hydrodynamic stellar evolution engine, coupling equations of state (`eos`), radiative and conductive opacities (`kap`), screened nuclear reaction networks (`rates`, `net`), thermal neutrino cooling (`neu`), turbulent convective mixing (`turb`), and surface model atmospheres (`atm`) into a unified block-tridiagonal Newton-Raphson solver.
 
 ![Internal convective structure of a 4 Msun ZAMS star and 8-mass ZAMS HR diagram](../assets/figures/wave4_star_structure_evolution.png)
 
-*Figure 1: The left panel displays radiative ($\nabla_{\mathrm{rad}}$, green dashed), adiabatic ($\nabla_{\mathrm{ad}}$, orange dotted), and Mixing-Length Theory ($\nabla_T$, solid blue Safe Rust curve with red JAX `@jit` samples) logarithmic temperature gradients across enclosed mass $q = m/M_\star$ for a $4\,M_\odot$, $Z = 0.02$ Zero-Age Main Sequence model, highlighting the shaded convective core. The right panel shows `FlexMESA`'s 8-mass $Z = 0.02$ Zero-Age Main Sequence locus ($M_\star \in [0.51, 15.0]\,M_\odot$) in the Hertzsprung-Russell diagram.*
+*Figure 1: The left panel displays radiative ($\nabla_{\mathrm{rad}}$, green dashed), adiabatic ($\nabla_{\mathrm{ad}}$, orange dotted), and Mixing-Length Theory ($\nabla_T$, solid blue Safe Rust curve with red JAX `@jit` samples) logarithmic temperature gradients across enclosed mass $q = m/M_\star$ for a $4\,M_\odot$, $Z = 0.02$ Zero-Age Main Sequence model, highlighting the shaded convective core. The right panel shows `SPYRES`'s 8-mass $Z = 0.02$ Zero-Age Main Sequence locus ($M_\star \in [0.51, 15.0]\,M_\odot$) in the Hertzsprung-Russell diagram.*
 
 ---
 
@@ -73,24 +73,24 @@ $$\frac{\Delta t_{n+1}}{\Delta t_n} = \left(\frac{v_{\mathrm{target}}}{v_{c,n}}\
 ## 4. Well-Balanced Spherical HLLC Riemann Hydrodynamics & `RSP2` Pulsation
 
 ### 4.1 1D Spherical Lagrangian HLLC Riemann Solver (`eval_riemann_profile`, `eval_hllc_face_jax`)
-For dynamic stellar envelopes, supernova shock propagation, and pulsating variables, `FlexMESA` implements the Toro (2009) and Paxton et al. (2018) 1D spherical Lagrangian Harten-Lax-van Leer-Contact (`HLLC`) Riemann solver across cell interfaces $r_k$:
+For dynamic stellar envelopes, supernova shock propagation, and pulsating variables, `SPYRES` implements the Toro (2009) and Paxton et al. (2018) 1D spherical Lagrangian Harten-Lax-van Leer-Contact (`HLLC`) Riemann solver across cell interfaces $r_k$:
 
 - **Well-Balanced Hydrostatic Reconstruction**: Interface left and right pressures $(P_L, P_R)$ incorporate the hydrostatic gravitational jump $\Delta P_{\mathrm{grav}} = \frac{1}{2}(dm_k + dm_{k-1}) g_k / (4\pi r_k^2)$ so that a static hydrostatic profile ($u_k = 0$) produces zero contact velocity ($u_{\mathrm{face},k} = 0$) and zero momentum residual to machine precision ($\le 10^{-16}$).
 - **Acoustic Wave Speeds & Contact State**: Given left and right sound speeds $(c_L, c_R)$ and Davis wave-speed bounds $(S_L, S_R)$, `eval_hllc_face_jax` evaluates the intermediate contact wave speed $S_M = u_{\mathrm{face}}$ and contact pressure $P^*$ for the hydrodynamic momentum and work equations.
 - **Coupled 24-Slot `StarAdOrder1` `u_flag` & Duffell (2016) `RTI` Equations**: In Safe Rust (`riemann_ad.rs` and `hydro_rti.rs`), cell-centered Riemann velocity $u_k$ couples directly into the Henyey block-tridiagonal Jacobian (`do_uface_and_pface`, `do1_riemann_momentum_eqn`, `eval_u_flag_total_energy_rates_ad`) alongside compression, zero-$P_{\mathrm{gas}}$, fixed-$P_{\mathrm{surf}}$, and fixed-$v_{\mathrm{surf}}$ outer boundary conditions and the optional Duffell (2016) Rayleigh-Taylor instability amplitude equation (`do1_dalpha_rti_dt_eqn`) for baroclinic shock mixing.
 
 ### 4.2 Non-Linear Radial Stellar Pulsation (`RSP` & `RSP2`: `rsp_driver`, `eval_rsp2_zone_jax`, `eval_rsp2_face_jax`)
-To model large-amplitude radial pulsators (RR Lyrae, Cepheids, BLAPs, and $\delta$ Scuti variables), `FlexMESA` implements both the Smolec & Moskalik (2008) / Paxton et al. (2019, MESA V) standalone `RSP` subsystem (`STAH` + `RELAX_ENV` static envelope builder, nonsymmetric Schur QR `LINA` linear non-adiabatic eigensolver, and 5-equation banded Newton `HYD` cycle integrator; caller-supplied `RSP` hooks attach via `StarExtras`) and `RSP2` Henyey terms (`hydro_rsp2.f90` and `hydro_rsp2_support.f90`; restoration of pre-audit `RSP2` departures to exact MESA `26.4.1` behaviour is tracked under `#178`):
+To model large-amplitude radial pulsators (RR Lyrae, Cepheids, BLAPs, and $\delta$ Scuti variables), `SPYRES` implements both the Smolec & Moskalik (2008) / Paxton et al. (2019, MESA V) standalone `RSP` subsystem (`STAH` + `RELAX_ENV` static envelope builder, nonsymmetric Schur QR `LINA` linear non-adiabatic eigensolver, and 5-equation banded Newton `HYD` cycle integrator; caller-supplied `RSP` hooks attach via `StarExtras`) and `RSP2` Henyey terms (`hydro_rsp2.f90` and `hydro_rsp2_support.f90`; restoration of pre-audit `RSP2` departures to exact MESA `26.4.1` behaviour is tracked under `#178`):
 
 - Evolves specific turbulent kinetic energy $e_{t,k} = w_k^2$ with isotropic turbulent pressure $P_{\mathrm{trb},k} = \frac{2}{3}\alpha_p \rho_k w_k^2$, Stellingwerf harmonic radiative luminosity $L_{r,k}$, Kuhfuss convective enthalpy factor $\Pi_k = x_{\alpha_s}\alpha C_{P,k} Y_k$ (with optional quintic $C^2$ enthalpy flux limiting `rsp2_flux_limiter_jax`) and convective luminosity $L_{c,k}$, non-local turbulent diffusion luminosity $L_{t,k}$, buoyant source $S_k$, Kolmogorov cascade sink $D_k = (\alpha_d x_{\mathrm{cede}}/\alpha)(w_k^3 - w_{\min}^3)/H_{p,k}$, radiative eddy-cooling sink $D_{r,k} = 4\sigma_{\mathrm{SB}}(x_{\gamma_r}\gamma_r/\alpha)^2 T_k^3 w_k^2 / (\rho_k^2 C_{P,k}\kappa_k H_{p,k}^2)$, eddy viscosity $\mathrm{X}_k$, viscous shear heating $E_{q,\mathrm{cell},k} = 4\pi \mathrm{X}_k \Delta(u/r)_k / \Delta m_k$, and face viscous acceleration $U_{q,\mathrm{face},k}$.
 - `remesh_for_rsp2` maps hydrostatic `StarModel` profiles onto the two-region anchor-temperature `RSP2` grid via Steffen (1990) piecewise-monotonic cubic interpolation followed by quasi-hydrostatic `eosDT` temperature revision, and `solve_stationary_rsp2_w_jax` (`rsp2_adjust_vars_before_call_solver`) solves the local equilibrium balance $S(w) - D(w) - D_r(w) = 0$.
 
-=== "Python & JAX (`flexmesa.star`)"
+=== "Python & JAX (`spyres.star`)"
 
     ```python
     import jax
     import jax.numpy as jnp
-    from flexmesa import star
+    from spyres import star
 
     # 1. Load the canonical 4.0 Msun, Z = 0.02 ZAMS model and evolve 20 steps
     model = star.StarModel.from_zams(initial_mass=4.0, initial_z=0.02)
@@ -120,10 +120,10 @@ To model large-amplitude radial pulsators (RR Lyrae, Cepheids, BLAPs, and $\delt
     )(jnp.asarray(sys.equ))
     ```
 
-=== "Safe Rust (`crates/flexmesa-star`)"
+=== "Safe Rust (`crates/spyres-star`)"
 
     ```rust
-    use flexmesa_star::{
+    use spyres_star::{
         StarControls, StarJobControls, extract_history_row, load_zams_model,
         star_evolve,
     };

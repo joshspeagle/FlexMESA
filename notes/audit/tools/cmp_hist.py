@@ -1,13 +1,13 @@
-"""Compare a FlexMESA per-step history against an upstream MESA history.
+"""Compare a SPYRES per-step history against an upstream MESA history.
 
 The reference may be a raw MESA ``LOGS/history.data`` file or a thinned TSV
-written by ``thin_mesa_history.py``. The FlexMESA side is the TSV written by
+written by ``thin_mesa_history.py``. The SPYRES side is the TSV written by
 the ``star_case_trace`` example. Both tracks are interpolated onto a common
 grid of an independent variable (default ``star_age``, in years) and the final
 values and the largest deviations along the track are printed.
 
 Usage:
-    python cmp_hist.py <mesa history.data | thinned.tsv> <flexmesa.tsv> [xcol]
+    python cmp_hist.py <mesa history.data | thinned.tsv> <spyres.tsv> [xcol]
 """
 
 import sys
@@ -44,14 +44,14 @@ def load(path: str) -> dict[str, np.ndarray]:
 def main() -> None:
     ref, fm = load(sys.argv[1]), load(sys.argv[2])
     x = sys.argv[3] if len(sys.argv) > 3 else "star_age"
-    print(f"stored models: MESA {len(ref[x])}  FlexMESA {len(fm[x])}")
+    print(f"stored models: MESA {len(ref[x])}  SPYRES {len(fm[x])}")
     shared = [
         c for c in fm if c in ref and c not in ("model_number", x, "stage")
     ]
     print("final values:")
     for c in [x, *shared]:
         a, b = ref[c][-1], fm[c][-1]
-        print(f"  {c:16s} MESA {a: .8e}  FlexMESA {b: .8e}  diff {b - a: .3e}")
+        print(f"  {c:16s} MESA {a: .8e}  SPYRES {b: .8e}  diff {b - a: .3e}")
     lo = max(ref[x].min(), fm[x].min())
     hi = min(ref[x].max(), fm[x].max())
     grid = np.linspace(lo, hi, 400)[1:-1]
@@ -73,7 +73,7 @@ def main() -> None:
             print(
                 f"  {c}: MESA min/median/max "
                 f"{ref[c].min():.3g}/{np.median(ref[c]):.3g}/{ref[c].max():.3g}"
-                f"  FlexMESA {fm[c].min():.3g}/{np.median(fm[c]):.3g}/"
+                f"  SPYRES {fm[c].min():.3g}/{np.median(fm[c]):.3g}/"
                 f"{fm[c].max():.3g}"
             )
 

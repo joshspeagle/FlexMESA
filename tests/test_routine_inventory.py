@@ -10,7 +10,7 @@ from typing import Any
 
 import pytest
 
-from flexmesa.testing import (
+from spyres.testing import (
     _fortran_routines,
     port_manifest,
     routine_gate,
@@ -322,7 +322,7 @@ def _mini_repo(
         upstream_lines=10,
         upstream_sha256="0" * 64,
         status=port_manifest.PortStatus.PARTIAL,
-        flexmesa_files=("crates/a.rs",),
+        spyres_files=("crates/a.rs",),
         routine_map=((key, target),),
     )
     manifest = port_manifest.PortManifest(
@@ -456,7 +456,7 @@ def test_gate_rejects_bare_name_defined_more_than_once(
 
 def test_split_target_symbols_and_call_gate_leaf_symbols_agree() -> None:
     """The call-site gate reads ``Type::fn`` as a method, not a module path."""
-    from flexmesa.testing import _port_parsers, _routine_call_gate
+    from spyres.testing import _port_parsers, _routine_call_gate
 
     syms = "AdBvp::new+AdMatch::new+free_fn"
     assert _port_parsers.split_target_symbols(syms) == [
@@ -465,7 +465,7 @@ def test_split_target_symbols_and_call_gate_leaf_symbols_agree() -> None:
         (None, "free_fn"),
     ]
     assert _routine_call_gate.parse_target_symbols(
-        f"crates/flexmesa-gyre/src/ad.rs::{syms}"
+        f"crates/spyres-gyre/src/ad.rs::{syms}"
     ) == {"new", "free_fn"}
 
 

@@ -1,0 +1,35 @@
+[package]
+name = "spyres-bench"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "Waves 1 to 5 four-stage benchmark suite for SPYRES"
+
+[dependencies]
+spyres-const = { path = "../spyres-const" }
+spyres-utils = { path = "../spyres-utils" }
+spyres-math = { path = "../spyres-math" }
+spyres-autodiff = { path = "../spyres-autodiff" }
+spyres-interp1d = { path = "../spyres-interp1d" }
+spyres-interp2d = { path = "../spyres-interp2d" }
+spyres-mtx = { path = "../spyres-mtx" }
+spyres-num = { path = "../spyres-num" }
+spyres-neu = { path = "../spyres-neu" }
+spyres-turb = { path = "../spyres-turb" }
+spyres-chem = { path = "../spyres-chem" }
+spyres-ionization = { path = "../spyres-ionization" }
+spyres-colors = { path = "../spyres-colors" }
+spyres-eos = { path = "../spyres-eos" }
+spyres-kap = { path = "../spyres-kap" }
+spyres-rates = { path = "../spyres-rates" }
+spyres-net = { path = "../spyres-net" }
+spyres-atm = { path = "../spyres-atm" }
+spyres-star = { path = "../spyres-star" }
+spyres-binary = { path = "../spyres-binary" }
+spyres-astero = { path = "../spyres-astero" }
+rayon.workspace = true
+
+[lints]
+workspace = true

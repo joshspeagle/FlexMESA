@@ -1,12 +1,12 @@
-# Asteroseismology & Optimization (`flexmesa.astero`)
+# Asteroseismology & Optimization (`spyres.astero`)
 
 !!! warning "Frozen & Unverified JAX Astero Helpers (`#166`)"
-    `flexmesa.astero.jax_kernels` is **frozen and unverified**
+    `spyres.astero.jax_kernels` is **frozen and unverified**
     (`JAX_ENGINE_STATUS = "frozen-unverified-until-#143"`) until the canonical
     Safe Rust engine passes the upstream MESA `26.4.1` history harness
     (`#143`), and must not be modified before `#143` passes.
 
-The `flexmesa.astero` subpackage implements upstream MESA's `astero/` diagnostic, surface-correction, and seismic model-fitting suite in canonical Safe Rust (`crates/flexmesa-astero`) with frozen (`float64`) JAX helper kernels. In Rust, `crates/flexmesa-astero::adipls_support::AsteroAdipls` bridges `flexmesa_star::pulse_fgong` and `flexmesa-adipls` for `"adipls"` mode evaluation in `eval_model_astero_sample` (supporting `do_redistribute_mesh` startup parsing of `redistrb.c.pruned.in`). For test-side extras, `flexmesa._rust.AsteroAdipls` exposes both `get_one_el_info` (`do_adipls_get_one_el_info`) and `get_astero_one_el_info` (`astero/private/astero_support.f90:55-315`), alongside `astero_interpolate_l0_inertia` (`astero/private/astero_support.f90:702-724`) and `astero_parse_search_controls` (`astero/private/astero_run_support.f90:70-155`). It provides:
+The `spyres.astero` subpackage implements upstream MESA's `astero/` diagnostic, surface-correction, and seismic model-fitting suite in canonical Safe Rust (`crates/spyres-astero`) with frozen (`float64`) JAX helper kernels. In Rust, `crates/spyres-astero::adipls_support::AsteroAdipls` bridges `spyres_star::pulse_fgong` and `spyres-adipls` for `"adipls"` mode evaluation in `eval_model_astero_sample` (supporting `do_redistribute_mesh` startup parsing of `redistrb.c.pruned.in`). For test-side extras, `spyres._rust.AsteroAdipls` exposes both `get_one_el_info` (`do_adipls_get_one_el_info`) and `get_astero_one_el_info` (`astero/private/astero_support.f90:55-315`), alongside `astero_interpolate_l0_inertia` (`astero/private/astero_support.f90:702-724`) and `astero_parse_search_controls` (`astero/private/astero_run_support.f90:70-155`). It provides:
 
 - **Acoustic Profiles & Global Scaling Relations**: Cumulative acoustic radius $\tau(r) = \int_0^r dr'/c_s(r')$, acoustic depth $\tau_0 - \tau(r)$, asymptotic and solar-calibrated $\Delta\nu$, $\nu_{\max}$, and acoustic cutoff frequency $\nu_{\mathrm{ac}}$, traditional asymptotic dipole g-mode period spacing $\Delta\Pi_1$ (with optional rotation modification), and acoustic glitch locations ($\tau_{\mathrm{He\,II}}$, $\tau_{\mathrm{BCZ}}$).
 - **Empirical Surface-Effect Corrections**: Five empirical frequency-shift schemes accounting for near-surface superadiabatic convection and non-adiabatic wave physics (`"none"`, `"kjeldsen"` / `"power_law"`, `"cubic"` / `"bg14_1"`, `"combined"` / `"bg14_2"`, and `"sonoi"`).
@@ -20,8 +20,8 @@ For theoretical background and tutorials, see [Asteroseismology & Pulsation Expo
 ## Quick Usage Example
 
 ```python
-import flexmesa.astero as astero
-from flexmesa import constants
+import spyres.astero as astero
+from spyres import constants
 
 dnu = astero.eval_delta_nu_radius_scaling(
     m_g=1.0 * constants.MSUN, r_phot_cm=1.0 * constants.RSUN
@@ -34,33 +34,33 @@ print(f"Solar scaling: dnu={dnu:.2f} uHz, nu_max={numax:.1f} uHz")
 
 ---
 
-## Package Overview (`flexmesa.astero`)
+## Package Overview (`spyres.astero`)
 
-::: flexmesa.astero
-
----
-
-## Scaling Relations & Surface-Correction Wrappers (`flexmesa.astero.scaling_corr`)
-
-::: flexmesa.astero.scaling_corr
+::: spyres.astero
 
 ---
 
-## Differentiable Acoustic & Surface-Correction Kernels (`flexmesa.astero.jax_kernels`)
+## Scaling Relations & Surface-Correction Wrappers (`spyres.astero.scaling_corr`)
 
-::: flexmesa.astero.jax_kernels
-
----
-
-## Seismic Optimization Drivers (`flexmesa.astero.drivers`)
-
-::: flexmesa.astero.drivers
+::: spyres.astero.scaling_corr
 
 ---
 
-## Compiled Rust Extension Bridge (`flexmesa._rust`)
+## Differentiable Acoustic & Surface-Correction Kernels (`spyres.astero.jax_kernels`)
 
-Low-level Safe Rust PyO3 bindings exposed via `flexmesa._rust` for asteroseismology, GYRE hooks, and optimization (`_ArrF64` and `_ArrI32` denote `float64` and `int32` NumPy arrays).
+::: spyres.astero.jax_kernels
+
+---
+
+## Seismic Optimization Drivers (`spyres.astero.drivers`)
+
+::: spyres.astero.drivers
+
+---
+
+## Compiled Rust Extension Bridge (`spyres._rust`)
+
+Low-level Safe Rust PyO3 bindings exposed via `spyres._rust` for asteroseismology, GYRE hooks, and optimization (`_ArrF64` and `_ArrI32` denote `float64` and `int32` NumPy arrays).
 
 ### `astero_gyre_py` and `gyre_mesa_py`
 
@@ -96,6 +96,6 @@ Low-level Safe Rust PyO3 bindings exposed via `flexmesa._rust` for asteroseismol
 - **`astero_scan_cartesian_grid`** (`(objective: Any, x_lower: list[float], x_upper: list[float], x_delta: list[float]) -> dict[str, Any]`): Scans a Cartesian parameter grid using `objective(x_vec) -> float`.
 
 
-## Frozen JAX Engine Status (`flexmesa.astero.JAX_ENGINE_STATUS`)
+## Frozen JAX Engine Status (`spyres.astero.JAX_ENGINE_STATUS`)
 
 - **`JAX_ENGINE_STATUS`** (`str`, `"frozen-unverified-until-#143"`): Marks the derived JAX `astero` engine twins as frozen and not an upstream parity oracle until the canonical Rust engine passes the upstream-history harness (`#143`, `#166`).

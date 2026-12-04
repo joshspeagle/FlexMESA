@@ -11,8 +11,8 @@ from typing import Literal
 
 import pytest
 
-from flexmesa import _rust
-from flexmesa.testing import (
+from spyres import _rust
+from spyres.testing import (
     _case_verdict,
     case_manifest,
     case_report,
@@ -237,10 +237,10 @@ def test_steps_cell_pairs_stage_models_for_a_multi_stage_case(
 def test_retries_cell_pairs_all_stage_totals_for_a_multi_stage_case(
     files: pathlib.Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """MESA's side sums the stage-end counts, as FlexMESA's sums its stages.
+    """MESA's side sums the stage-end counts, as SPYRES's sums its stages.
 
     `star/1M_pre_ms_to_wd` ends its five MESA stages at num_retries
-    0, 0, 50, 2 and 10; its last history row says 10, FlexMESA's total 62.
+    0, 0, 50, 2 and 10; its last history row says 10, SPYRES's total 62.
     """
     monkeypatch.setattr(
         case_report,
@@ -342,7 +342,7 @@ def test_binary_step_count_uses_binary_model_number_not_star_1(
     """Star 1 stopped at 888 steps while the binary took 1022 (#693).
 
     MESA's table records the binary model number at termination for a
-    binary run, so the gate compares FlexMESA's binary model number with it
+    binary run, so the gate compares SPYRES's binary model number with it
     even when the report also names star 1's final model number.
     """
     with_star1 = _binary_record(

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Golden, autodiff, and property tests for `flexmesa.interp_2d`.
+"""Golden, autodiff, and property tests for `spyres.interp_2d`.
 
-Validates FlexMESA 2D bicubic splines (`interp_mkbicub_db`,
+Validates SPYRES 2D bicubic splines (`interp_mkbicub_db`,
 `interp_evbicub_db`, `interp_evbicub_mask_db`, `interp_mkspline_db`), 2D
 Steffen (1990) piecewise-monotonic splines (`interp_mkbipm_db`,
 `interp_evbipm_db`), and Akima (1996, ACM Algorithm 760) bivariate surface
@@ -20,8 +20,8 @@ import numpy as np
 import pytest
 from hypothesis import strategies as st
 
-import flexmesa
-from flexmesa import interp_2d
+import spyres
+from spyres import interp_2d
 
 
 def _mesa_2d_test_grid() -> tuple[np.ndarray, np.ndarray, np.ndarray]:
@@ -303,7 +303,7 @@ def test_prop_interp2d_bicubic_reproduces_biquadratic_and_derivatives(
     xx, yy = np.meshgrid(x, y, indexing="ij")
     z = a00 + a10 * xx + a01 * yy + a20 * xx**2 + a11 * xx * yy + a02 * yy**2
     coeffs, ilinx, iliny = interp_2d.interp_mkbicub_db(x, y, z)
-    with flexmesa.numerics_mode_context("fast"):
+    with spyres.numerics_mode_context("fast"):
         ev = interp_2d.interp_evbicub_db(xq, yq, x, y, ilinx, iliny, coeffs)
 
     f_exact = (
@@ -488,7 +488,7 @@ def test_renka790_cshep2_cubic_reproduction_and_regression_snapshots() -> None:
         for px in p_grid
         for py in p_grid
     ]
-    # Franke's 33-node set: pinned FlexMESA regression error bounds.
+    # Franke's 33-node set: pinned SPYRES regression error bounds.
     assert abs(max(errs) - 0.1985167087686014) < 1e-12
     assert abs(float(np.mean(errs)) - 0.03217025005461399) < 1e-12
 

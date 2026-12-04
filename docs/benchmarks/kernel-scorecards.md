@@ -2,7 +2,7 @@
 
 # Kernel Performance Scorecards (MESA `r26.4.1`)
 
-These four-stage scorecards report the measurements in the committed MESA `r26.4.1` raw captures in [`benchmarks/raw/26.4.1/`](https://github.com/joshspeagle/FlexMESA/tree/main/benchmarks/raw/26.4.1). All Rust numbers were recorded in `NumericsMode::Strict` (`crlibm` elementary functions, no FMA contraction); see `notes/audit/fast_vs_strict.md` for `fast` vs. `strict` scaling (`#165`).
+These four-stage scorecards report the measurements in the committed MESA `r26.4.1` raw captures in [`benchmarks/raw/26.4.1/`](https://github.com/joshspeagle/SPYRES/tree/main/benchmarks/raw/26.4.1). All Rust numbers were recorded in `NumericsMode::Strict` (`crlibm` elementary functions, no FMA contraction); see `notes/audit/fast_vs_strict.md` for `fast` vs. `strict` scaling (`#165`).
 
 ## Provenance & Stage Semantics
 
@@ -15,8 +15,8 @@ These four-stage scorecards report the measurements in the committed MESA `r26.4
 
 Each workload reports medians in microseconds ($\mu\mathrm{s}$):
 
-1. **Stage 0**: 1-thread baseline (`gfortran -O2`, Safe Rust `--release` strict mode, and 1-thread `flexmesa._rust` PyO3).
-2. **Stage 1**: 1-thread contiguous Structure-of-Arrays (SoA) loops in Fortran and Rust, and 4-thread `rayon` `flexmesa._rust` PyO3 in Python.
+1. **Stage 0**: 1-thread baseline (`gfortran -O2`, Safe Rust `--release` strict mode, and 1-thread `spyres._rust` PyO3).
+2. **Stage 1**: 1-thread contiguous Structure-of-Arrays (SoA) loops in Fortran and Rust, and 4-thread `rayon` `spyres._rust` PyO3 in Python.
 3. **Stage 2**: 1-thread hoisted/fused loops in Fortran and Rust (using Reference Fortran loops on `auto_diff`, `mtx_tridiag`, and `chem_comp`), and warm single-profile `@jax.jit` (`float64` GPU).
 4. **Stage 3**: 4-thread OpenMP (`OMP_NUM_THREADS=4`) in Fortran, 4-thread `rayon` in Safe Rust, and amortized per-profile batched `@jax.jit(jax.vmap)` ($B = 4$ profiles) in JAX.
 
@@ -90,9 +90,9 @@ Full tables and `star/test` comparisons live in the [Four-Way Benchmark & `star/
 
 ---
 
-## 5. Wave 5 Reference Fortran vs. `FlexMESA` ($N_{\mathrm{zones}} = 1024$)
+## 5. Wave 5 Reference Fortran vs. `SPYRES` ($N_{\mathrm{zones}} = 1024$)
 
-Full tables live in the [Wave 5 Benchmark Report](../design/wave-5-benchmark-report.md). Wave 5 compares `FlexMESA` against `benchmarks/fortran_mesa/bench_kernels_wave5.f90` (**Reference Fortran**, not upstream MESA evolution drivers): `w5_diff_rot`, `w5_binary_rlof`, and `w5_astero_seism` mix MESA utility subroutines with local Fortran formula loops (`hybrid`), while `w5_riemann_rsp2` calls zero MESA subroutines (`non-MESA`).
+Full tables live in the [Wave 5 Benchmark Report](../design/wave-5-benchmark-report.md). Wave 5 compares `SPYRES` against `benchmarks/fortran_mesa/bench_kernels_wave5.f90` (**Reference Fortran**, not upstream MESA evolution drivers): `w5_diff_rot`, `w5_binary_rlof`, and `w5_astero_seism` mix MESA utility subroutines with local Fortran formula loops (`hybrid`), while `w5_riemann_rsp2` calls zero MESA subroutines (`non-MESA`).
 
 - **Workloads where Reference Fortran is faster**: At 4 threads, Reference Fortran is faster than Safe Rust on `w5_diff_rot` (`70.66 us` vs. `174.48 us`), `w5_binary_rlof` (`76.75 us` vs. `78.44 us`), and `w5_astero_seism` (`5.84 us` vs. `7.65 us`).
 - **Spruit-Tayler checksum divergence**: `w5_diff_rot` diverges by `99.17%` between Reference Fortran (`3.12476375e+05`) and post-`642da54` Safe Rust/JAX (`2.60091642e+03`), tracked in `#158`.

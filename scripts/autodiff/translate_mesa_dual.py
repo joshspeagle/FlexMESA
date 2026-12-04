@@ -19,7 +19,7 @@ Usage::
         --mesa-dir <MESA 26.4.1 checkout> \
         --module auto_diff_real_2var_order3 \
         --rust-type AutoDiffReal2VarOrder3 \
-        --out crates/flexmesa-autodiff/src/order3_gen.rs
+        --out crates/spyres-autodiff/src/order3_gen.rs
 """
 
 from __future__ import annotations
@@ -181,8 +181,8 @@ def translate_module(
         "    dead_code",
         ")]",
         "",
-        "use flexmesa_const::{LN10, PI};",
-        "use flexmesa_math::{",
+        "use spyres_const::{LN10, PI};",
+        "use spyres_math::{",
         "    acos, acosh, asin, asinh, atan, atanh, cos, cosh, exp, expm1, log,",
         "    log1p, pow, pow2, pow3, pow4, pow5, pow6, pow7, pow8, powm1, safe_log,",
         "    sin, sinh, tan, tanh,",

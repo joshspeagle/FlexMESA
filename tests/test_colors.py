@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Verification suite for ``flexmesa.colors`` (`colors`).
+"""Verification suite for ``spyres.colors`` (`colors`).
 
 Verifies:
 1. Exact reference checks against all 14 golden cases in upstream MESA
@@ -31,8 +31,8 @@ import jax.test_util as jtu
 import numpy as np
 import pytest
 
-import flexmesa
-from flexmesa import _rust, colors, constants
+import spyres
+from spyres import _rust, colors, constants
 
 RSUN: float = constants.RSUN
 D10: float = colors.D_10PC_CM
@@ -234,7 +234,7 @@ def test_linear_knn_methods_and_zero_points_consistency() -> None:
         (5820.0, 4.0, 0.0, RSUN),
         (4800.0, 5.1, 0.1, 0.9 * RSUN),
     )
-    with flexmesa.numerics_mode_context("strict"):
+    with spyres.numerics_mode_context("strict"):
         for teff, logg, mh, rad in test_points:
             for method in ("Hermite", "Linear", "KNN"):
                 _, sed_r = colors.eval_sed(
@@ -293,7 +293,7 @@ def test_multi_zone_random_seed_consistency_across_10_seeds() -> None:
     `backend="jax"` (`@jax.jit` + `jax.vmap`) across 10 `np.random.default_rng`
     realizations in the solar neighborhood.
     """
-    with flexmesa.numerics_mode_context("strict"):
+    with spyres.numerics_mode_context("strict"):
         for seed in range(10):
             rng = np.random.default_rng(seed + 2026)
             teff = rng.uniform(5750.0, 6000.0, size=64)
@@ -323,7 +323,7 @@ def test_dual_autodiff_jacobian_and_jax_check_grads() -> None:
     `(teff, log_g, metallicity, r, d)`.
     """
     t0, g0, m0, r0 = 5820.0, 4.35, -0.25, 1.1 * RSUN
-    with flexmesa.numerics_mode_context("strict"):
+    with spyres.numerics_mode_context("strict"):
         val_r, jac_r = colors.eval_colors_dual(
             t0, g0, m0, r0, D10, backend="rust"
         )
@@ -376,7 +376,7 @@ def test_full_76x11x8x1199_sed_cube_and_full_domain_sweeps() -> None:
     )
     r_arr = np.full_like(teff_arr, RSUN)
 
-    with flexmesa.numerics_mode_context("strict"):
+    with spyres.numerics_mode_context("strict"):
         out_rust = colors.eval_colors_zones(
             teff_arr, logg_arr, meta_arr, r_arr, D10, backend="rust"
         )

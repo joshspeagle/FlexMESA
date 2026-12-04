@@ -22,7 +22,7 @@ Usage:
 
 `--check` always verifies that the committed files match the checksums in
 `PROVENANCE.toml` and the bundle checksum list. When the stored runs are
-present (`FLEXMESA_HISTORIES_DIR` or the default data cache) it also
+present (`SPYRES_HISTORIES_DIR` or the default data cache) it also
 confirms that regenerating gives identical files. `--write` needs the runs.
 """
 
@@ -36,7 +36,7 @@ import re
 import sys
 import tomllib
 
-from flexmesa.data import fetch
+from spyres.data import fetch
 
 SUITE = "star"
 CASE = "rsp_check_2nd_crossing"
@@ -69,7 +69,7 @@ def extract_model_blocks(out_text: str) -> str:
 
 
 def _checksum_list(repo: pathlib.Path) -> dict[str, str]:
-    path = repo / "src/flexmesa/data/bundle_hashes/mesa_histories.sha256.tsv"
+    path = repo / "src/spyres/data/bundle_hashes/mesa_histories.sha256.tsv"
     table: dict[str, str] = {}
     for line in path.read_text(encoding="utf-8").splitlines():
         parts = line.split("\t")
@@ -79,7 +79,7 @@ def _checksum_list(repo: pathlib.Path) -> dict[str, str]:
 
 
 def _bundle_archive_sha(repo: pathlib.Path) -> str:
-    with (repo / "src/flexmesa/data/bundles.toml").open("rb") as fh:
+    with (repo / "src/spyres/data/bundles.toml").open("rb") as fh:
         for entry in tomllib.load(fh)["bundles"]:
             if entry["name"] == "mesa_histories":
                 return str(entry["archive_sha256"])

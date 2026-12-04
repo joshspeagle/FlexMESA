@@ -1,6 +1,6 @@
-# Equations of State (`flexmesa.eos`)
+# Equations of State (`spyres.eos`)
 
-The `flexmesa.eos` subpackage ports MESA's 7-component thermodynamic Equation of State (`eos/`) across Safe Rust (`crates/flexmesa-eos`) and JAX (`float64`). Every evaluation populates the canonical 26-slot thermodynamic state vector `res[0..26]` alongside exact analytical first and second logarithmic density and temperature partial derivatives (`d_dlnd[0..26]`, `d_dln_t[0..26]`) and optional composition partials (`d_dxa`):
+The `spyres.eos` subpackage ports MESA's 7-component thermodynamic Equation of State (`eos/`) across Safe Rust (`crates/spyres-eos`) and JAX (`float64`). Every evaluation populates the canonical 26-slot thermodynamic state vector `res[0..26]` alongside exact analytical first and second logarithmic density and temperature partial derivatives (`d_dlnd[0..26]`, `d_dln_t[0..26]`) and optional composition partials (`d_dxa`):
 
 1. **`Ideal` (`eval_ideal_eos`)**: Neutral ideal gas plus thermal radiation pressure for reference and outer boundary baselines.
 2. **`HELM` (`eval_helm_eos`)**: Timmes & Swesty (2000) Helmholtz free-energy table with biquintic electron-positron interpolation, recursive `@jax.custom_jvp` Horner basis derivatives, and Yakovlev & Shalybkov (1989) Coulomb corrections.
@@ -17,8 +17,8 @@ For physical derivations and phase diagrams, see [Equations of State (eos)](../c
 
 ```python
 import numpy as np
-import flexmesa.eos as eos
-import flexmesa.net as net
+import spyres.eos as eos
+import spyres.net as net
 
 net_info = net.get_net_info("basic.net")
 xa = np.array([0.70, 2.0e-5, 0.28, 3.0e-3, 1.0e-3, 6.0e-3, 2.0e-3, 9.98e-3])
@@ -37,45 +37,45 @@ print(
 
 ---
 
-## Package Overview (`flexmesa.eos`)
+## Package Overview (`spyres.eos`)
 
-::: flexmesa.eos
-
----
-
-## Core State Vector, Blending & 4D Tables (`flexmesa.eos.core`)
-
-::: flexmesa.eos.core
+::: spyres.eos
 
 ---
 
-## Aparicio Gauss-Fermi Integrals (`flexmesa.eos.fermi`)
+## Core State Vector, Blending & 4D Tables (`spyres.eos.core`)
 
-::: flexmesa.eos.fermi
+::: spyres.eos.core
+
+---
+
+## Aparicio Gauss-Fermi Integrals (`spyres.eos.fermi`)
+
+::: spyres.eos.fermi
 
 ---
 
 ## Analytical & Free-Energy Evaluators (`ideal`, `helm`, `pc`, `skye`)
 
-::: flexmesa.eos.ideal
+::: spyres.eos.ideal
 
-::: flexmesa.eos.helm
+::: spyres.eos.helm
 
-::: flexmesa.eos.pc
+::: spyres.eos.pc
 
-::: flexmesa.eos.skye
-
----
-
-## Thermodynamic Root-Finding Inversions (`flexmesa.eos.solver`)
-
-::: flexmesa.eos.solver
+::: spyres.eos.skye
 
 ---
 
-## Compiled Rust Extension Bridge (`flexmesa._rust`)
+## Thermodynamic Root-Finding Inversions (`spyres.eos.solver`)
 
-Low-level Safe Rust PyO3 bindings exposed via `flexmesa._rust` for equations of state (`_ArrF64` denotes a `float64` NumPy `ndarray`).
+::: spyres.eos.solver
+
+---
+
+## Compiled Rust Extension Bridge (`spyres._rust`)
+
+Low-level Safe Rust PyO3 bindings exposed via `spyres._rust` for equations of state (`_ArrF64` denotes a `float64` NumPy `ndarray`).
 
 ### `eos_py`
 

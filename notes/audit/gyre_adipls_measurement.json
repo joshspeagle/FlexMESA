@@ -75,8 +75,8 @@
         }
       }
     },
-    "flexmesa_commit": "c824e1e4fe936c85696970266d00b773f787a5c2",
-    "flexmesa_crates_dirty": true,
+    "spyres_commit": "c824e1e4fe936c85696970266d00b773f787a5c2",
+    "spyres_crates_dirty": true,
     "require_zero_skips": true
   },
   "cases": [
@@ -90,7 +90,7 @@
       "calls_mode_count_mismatch": 0,
       "calls_error": 0,
       "modes_mesa": 5508,
-      "modes_flexmesa": 5508,
+      "modes_spyres": 5508,
       "first_differing_call": null,
       "quantities": [
         {
@@ -185,7 +185,7 @@
       "calls_mode_count_mismatch": 0,
       "calls_error": 0,
       "modes_mesa": 413,
-      "modes_flexmesa": 413,
+      "modes_spyres": 413,
       "first_differing_call": null,
       "quantities": [
         {
@@ -280,7 +280,7 @@
       "calls_error": 0,
       "control_input_mismatch_calls": 0,
       "modes_mesa": 1079,
-      "modes_flexmesa": 1079,
+      "modes_spyres": 1079,
       "first_differing_call": null,
       "quantities": [
         {
@@ -375,7 +375,7 @@
       "calls_error": 0,
       "control_input_mismatch_calls": 0,
       "modes_mesa": 16301,
-      "modes_flexmesa": 16301,
+      "modes_spyres": 16301,
       "first_differing_call": null,
       "quantities": [
         {
@@ -470,7 +470,7 @@
       "calls_error": 0,
       "control_input_mismatch_calls": 0,
       "modes_mesa": 9779,
-      "modes_flexmesa": 9779,
+      "modes_spyres": 9779,
       "first_differing_call": null,
       "quantities": [
         {
@@ -565,7 +565,7 @@
       "calls_error": 0,
       "control_input_mismatch_calls": 0,
       "modes_mesa": 92,
-      "modes_flexmesa": 92,
+      "modes_spyres": 92,
       "first_differing_call": null,
       "quantities": [
         {
@@ -660,7 +660,7 @@
       "calls_error": 0,
       "control_input_mismatch_calls": 0,
       "modes_mesa": 110,
-      "modes_flexmesa": 110,
+      "modes_spyres": 110,
       "first_differing_call": null,
       "quantities": [
         {

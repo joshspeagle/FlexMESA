@@ -1,18 +1,18 @@
 # Tutorial 1: Single-Star Evolution from Pre-MS and ZAMS
 
-This tutorial walks through initializing and evolving single-star models in `flexmesa.star` for a solar-mass star ($1\,M_\odot$, radiative core and convective envelope) and an intermediate-mass star ($4\,M_\odot$, convective core and radiative envelope). Along the way, we inspect global evolutionary tracks (`HistoryRow`), examine 1D Lagrangian radial profiles (`rho`, `t`, `peos`, `eps_nuc`, `gradr`, `grada`, `conv_vel`), and generate publication-styled Hertzsprung-Russell (`HR`), central temperature-density ($\log_{10} T_c$ versus $\log_{10} \rho_c$), and Kippenhahn convective history diagrams using `flexmesa.plotting`.
+This tutorial walks through initializing and evolving single-star models in `spyres.star` for a solar-mass star ($1\,M_\odot$, radiative core and convective envelope) and an intermediate-mass star ($4\,M_\odot$, convective core and radiative envelope). Along the way, we inspect global evolutionary tracks (`HistoryRow`), examine 1D Lagrangian radial profiles (`rho`, `t`, `peos`, `eps_nuc`, `gradr`, `grada`, `conv_vel`), and generate publication-styled Hertzsprung-Russell (`HR`), central temperature-density ($\log_{10} T_c$ versus $\log_{10} \rho_c$), and Kippenhahn convective history diagrams using `spyres.plotting`.
 
 ---
 
 ## 1. Initializing Pre-Main-Sequence and ZAMS Models
 
-A 1D stellar evolution calculation begins from a hydrostatic starting model on a discrete Lagrangian mass grid $\{dq_k\}_{k=0}^{N_{\mathrm{zones}}-1}$ ordered from the photosphere ($k = 0$, $q = 1$) to the center ($k = N_{\mathrm{zones}} - 1$, $q \to 0$). `FlexMESA` provides two primary constructors on `StarModel`:
+A 1D stellar evolution calculation begins from a hydrostatic starting model on a discrete Lagrangian mass grid $\{dq_k\}_{k=0}^{N_{\mathrm{zones}}-1}$ ordered from the photosphere ($k = 0$, $q = 1$) to the center ($k = N_{\mathrm{zones}} - 1$, $q \to 0$). `SPYRES` provides two primary constructors on `StarModel`:
 
 - **Pre-Main-Sequence Model (`StarModel.from_pre_ms`)**: Builds MESA 26.4.1's fully convective pre-main-sequence model (`build_pre_ms_model`), parameterized by total mass `initial_mass` ($M_\odot$), metallicity `initial_z`, and initial central temperature `t_c` ($\mathrm{K}$, typically $3 \times 10^5$ to $9 \times 10^5\,\mathrm{K}$ prior to deuterium or hydrogen ignition), and relaxes it to hydrostatic and thermal equilibrium via the coupled Henyey solver (`eval_hydro=True`).
 - **Zero-Age Main Sequence Interpolation (`StarModel.from_zams`)**: Interpolates log-mass profiles across the built-in 8-mass Zero-Age Main Sequence (`ZAMS`) anchor catalog ($M_\star \in [0.51, 15.0]\,M_\odot$ at $Z = 0.02$) and converges the initial thermal structure where core hydrogen burning ($\epsilon_{\mathrm{nuc}}$) balances surface radiative luminosity ($L_{\mathrm{surf}}$).
 
 ```python
-from flexmesa import constants, star
+from spyres import constants, star
 
 # 1. Construct a 1 Msun pre-main-sequence model at Tc = 9e5 K
 pre_ms = star.StarModel.from_pre_ms(
@@ -52,7 +52,7 @@ Advancing a model in time with `model.evolve` (or step-by-step via `model.evolve
 4. **Söderlind & Wang (2006) `H211` Digital Filter Timestep Control**: Regulates $\Delta t_{n+1}$ so the relative state variation `varcontrol` tracks `varcontrol_target` smoothly without step-size oscillations.
 
 ```python
-from flexmesa import star
+from spyres import star
 
 model_1m = star.StarModel.from_zams(initial_mass=1.0, initial_z=0.02)
 model_1m.set_evolve_controls(mesh_delta_coeff=1.0, varcontrol_target=1.0e-4)
@@ -84,7 +84,7 @@ All 1D profile arrays on `StarModel` follow the **Index and Memory-Order Contrac
 
 ```python
 import numpy as np
-from flexmesa import star
+from spyres import star
 
 zams_1m = star.StarModel.from_zams(initial_mass=1.0, initial_z=0.02)
 zams_4m = star.StarModel.from_zams(initial_mass=4.0, initial_z=0.02)
@@ -118,7 +118,7 @@ for label, mdl in [("1 Msun", zams_1m), ("4 Msun", zams_4m)]:
 
 ## 4. Generating HR, Central $T_c$ vs. $\rho_c$, and Kippenhahn Diagrams
 
-The `flexmesa.plotting` subpackage provides headless, publication-styled `matplotlib` routines that replace legacy `PGSTAR` X11 windows:
+The `spyres.plotting` subpackage provides headless, publication-styled `matplotlib` routines that replace legacy `PGSTAR` X11 windows:
 
 - `plotting.plot_hr_diagram(log_teff, log_l, color_val=...)`: Plots the evolutionary track in $(\log_{10} T_{\mathrm{eff}}, \log_{10} L/L_\odot)$ with inverted effective temperature axis and optional colorbar encoding central hydrogen mass fraction $X_c$.
 - `plotting.plot_tc_rhoc_diagram(log_rhoc, log_tc, show_burn_lines=True)`: Plots the central thermodynamic trajectory $(\log_{10} \rho_c, \log_{10} T_c)$ against hydrogen, helium, and carbon ignition thresholds.
@@ -127,7 +127,7 @@ The `flexmesa.plotting` subpackage provides headless, publication-styled `matplo
 ```python
 import matplotlib.pyplot as plt
 import numpy as np
-from flexmesa import plotting, star
+from spyres import plotting, star
 
 model_4m = star.StarModel.from_zams(initial_mass=4.0, initial_z=0.02)
 n_steps = 8

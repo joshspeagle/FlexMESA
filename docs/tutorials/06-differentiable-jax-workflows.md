@@ -1,6 +1,6 @@
 # Tutorial 6: End-to-End Differentiable JAX Workflows (`float64`)
 
-A central scientific motivation of `FlexMESA` is enabling gradient-based calibration, sensitivity analysis, and Hamiltonian Monte Carlo inference across stellar microphysics, linear solvers, and diagnostic observables. In `FlexMESA`'s architecture, Safe Rust (`"strict"` mode) is the canonical physics engine compared against MESA `26.4.1` (`#165`), while JAX (`backend="jax"`) serves as the derived layer for automatic differentiation and vectorized batching validated against Rust `"strict"` mode (`#166`). Importing `flexmesa` automatically enables 64-bit IEEE-754 floating-point precision (`jax_enable_x64 = True`), though per-module AD modes and device support depend on whether a kernel is pure JAX (`CPU + GPU/TPU`) or wraps Rust via `jax.pure_callback` / `@jax.custom_vjp` (`CPU`-only and, in `net`, reverse-mode at frozen composition moments; see the [Per-Module JAX Status table](../guides/backends-and-performance.md)).
+A central scientific motivation of `SPYRES` is enabling gradient-based calibration, sensitivity analysis, and Hamiltonian Monte Carlo inference across stellar microphysics, linear solvers, and diagnostic observables. In `SPYRES`'s architecture, Safe Rust (`"strict"` mode) is the canonical physics engine compared against MESA `26.4.1` (`#165`), while JAX (`backend="jax"`) serves as the derived layer for automatic differentiation and vectorized batching validated against Rust `"strict"` mode (`#166`). Importing `spyres` automatically enables 64-bit IEEE-754 floating-point precision (`jax_enable_x64 = True`), though per-module AD modes and device support depend on whether a kernel is pure JAX (`CPU + GPU/TPU`) or wraps Rust via `jax.pure_callback` / `@jax.custom_vjp` (`CPU`-only and, in `net`, reverse-mode at frozen composition moments; see the [Per-Module JAX Status table](../guides/backends-and-performance.md)).
 
 This tutorial demonstrates end-to-end differentiable workflows across six core modules:
 
@@ -15,12 +15,12 @@ This tutorial demonstrates end-to-end differentiable workflows across six core m
 
 ## 1. Differentiating Equations of State, Opacity & Nuclear Networks
 
-In traditional stellar evolution codes, thermodynamic and nuclear derivatives with respect to composition $\{X_i\}$ or temperature $T$ are either omitted or approximated by finite differences. In `FlexMESA`, we can compose `eos`, `kap`, `rates`, and `net` inside a single `@jax.jit` function and compute exact gradients or Jacobians via `jax.grad` and `jax.jacfwd`:
+In traditional stellar evolution codes, thermodynamic and nuclear derivatives with respect to composition $\{X_i\}$ or temperature $T$ are either omitted or approximated by finite differences. In `SPYRES`, we can compose `eos`, `kap`, `rates`, and `net` inside a single `@jax.jit` function and compute exact gradients or Jacobians via `jax.grad` and `jax.jacfwd`:
 
 ```python
 import jax
 import jax.numpy as jnp
-from flexmesa import chem, eos, kap, net, rates
+from spyres import chem, eos, kap, net, rates
 
 # 1. Differentiate HELM free-energy EOS pressure w.r.t. (T, rho, abar, zbar)
 def helm_ln_pgas(params: jax.Array) -> jax.Array:
@@ -106,7 +106,7 @@ $$
 ```python
 import jax
 import jax.numpy as jnp
-from flexmesa import mtx, turb
+from spyres import mtx, turb
 
 # 1. Vectorize and differentiate Cox MLT across a batch of 64 radial zones via jax.vmap
 gradr_batch = jnp.linspace(0.35, 0.55, 64, dtype=jnp.float64)
@@ -157,12 +157,12 @@ print(
 
 ## 3. Frozen & Unverified Binary & Asteroseismic Helper Kernels
 
-`flexmesa.binary`, `flexmesa.astero`, and `flexmesa.star` include standalone closed-form JAX formula helpers that remain **frozen and unverified** (`JAX_ENGINE_STATUS = "frozen-unverified-until-#143"`) until the canonical Rust engine passes the `#143` upstream MESA `26.4.1` history harness. There is no JAX stellar or binary evolution step yet; end-to-end trajectories run in Rust (`#166`). The example below exercises those frozen diagnostic formula helpers only:
+`spyres.binary`, `spyres.astero`, and `spyres.star` include standalone closed-form JAX formula helpers that remain **frozen and unverified** (`JAX_ENGINE_STATUS = "frozen-unverified-until-#143"`) until the canonical Rust engine passes the `#143` upstream MESA `26.4.1` history harness. There is no JAX stellar or binary evolution step yet; end-to-end trajectories run in Rust (`#166`). The example below exercises those frozen diagnostic formula helpers only:
 
 ```python
 import jax
 import jax.numpy as jnp
-from flexmesa import astero, binary, constants
+from spyres import astero, binary, constants
 
 # 1. Jacobian of Eggleton Roche-lobe radius R_RL,1 w.r.t. (M_1, M_2, a)
 drl_dparams = jax.jacfwd(

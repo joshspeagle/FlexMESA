@@ -171,403 +171,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "1c66915cc5391097de7a2b0b972e8505aa33c0df401fd3a6811dbdb32881ba48"
 
 [[package]]
-name = "flexmesa-adipls"
-version = "0.1.0"
-dependencies = [
- "flexmesa-const",
- "flexmesa-math",
-]
-
-[[package]]
-name = "flexmesa-astero"
-version = "0.1.0"
-dependencies = [
- "flexmesa-adipls",
- "flexmesa-autodiff",
- "flexmesa-const",
- "flexmesa-gyre",
- "flexmesa-math",
- "flexmesa-num",
- "flexmesa-schema",
- "flexmesa-star",
-]
-
-[[package]]
-name = "flexmesa-atm"
-version = "0.1.0"
-dependencies = [
- "flexmesa-autodiff",
- "flexmesa-chem",
- "flexmesa-const",
- "flexmesa-eos",
- "flexmesa-interp1d",
- "flexmesa-interp2d",
- "flexmesa-kap",
- "flexmesa-math",
- "flexmesa-num",
- "flexmesa-utils",
-]
-
-[[package]]
-name = "flexmesa-autodiff"
-version = "0.1.0"
-dependencies = [
- "flexmesa-const",
- "flexmesa-math",
- "flexmesa-testing",
- "flexmesa-utils",
- "proptest",
- "serde",
-]
-
-[[package]]
-name = "flexmesa-bench"
-version = "0.1.0"
-dependencies = [
- "flexmesa-astero",
- "flexmesa-atm",
- "flexmesa-autodiff",
- "flexmesa-binary",
- "flexmesa-chem",
- "flexmesa-colors",
- "flexmesa-const",
- "flexmesa-eos",
- "flexmesa-interp1d",
- "flexmesa-interp2d",
- "flexmesa-ionization",
- "flexmesa-kap",
- "flexmesa-math",
- "flexmesa-mtx",
- "flexmesa-net",
- "flexmesa-neu",
- "flexmesa-num",
- "flexmesa-rates",
- "flexmesa-star",
- "flexmesa-turb",
- "flexmesa-utils",
- "rayon",
-]
-
-[[package]]
-name = "flexmesa-binary"
-version = "0.1.0"
-dependencies = [
- "flexmesa-autodiff",
- "flexmesa-const",
- "flexmesa-math",
- "flexmesa-schema",
- "flexmesa-star",
- "flexmesa-utils",
- "rayon",
- "serde",
-]
-
-[[package]]
-name = "flexmesa-chem"
-version = "0.1.0"
-dependencies = [
- "flexmesa-autodiff",
- "flexmesa-const",
- "flexmesa-math",
- "flexmesa-utils",
- "rayon",
-]
-
-[[package]]
-name = "flexmesa-colors"
-version = "0.1.0"
-dependencies = [
- "flexmesa-autodiff",
- "flexmesa-const",
- "flexmesa-math",
- "rayon",
-]
-
-[[package]]
-name = "flexmesa-const"
-version = "0.1.0"
-dependencies = [
- "flexmesa-testing",
- "serde",
-]
-
-[[package]]
-name = "flexmesa-crlibm-sys"
-version = "0.1.0"
-dependencies = [
- "cc",
- "flexmesa-utils",
-]
-
-[[package]]
-name = "flexmesa-data"
-version = "0.1.0"
-dependencies = [
- "flexmesa-math",
- "flexmesa-testing",
- "flexmesa-utils",
- "proptest",
- "tempfile",
-]
-
-[[package]]
-name = "flexmesa-eos"
-version = "0.1.0"
-dependencies = [
- "flexmesa-autodiff",
- "flexmesa-chem",
- "flexmesa-const",
- "flexmesa-interp1d",
- "flexmesa-interp2d",
- "flexmesa-math",
- "flexmesa-utils",
- "rayon",
- "serde",
-]
-
-[[package]]
-name = "flexmesa-gyre"
-version = "0.1.0"
-dependencies = [
- "flexmesa-const",
- "flexmesa-math",
- "flexmesa-mtx",
- "flexmesa-utils",
-]
-
-[[package]]
-name = "flexmesa-interp1d"
-version = "0.1.0"
-dependencies = [
- "flexmesa-autodiff",
- "flexmesa-math",
- "flexmesa-testing",
- "flexmesa-utils",
- "proptest",
-]
-
-[[package]]
-name = "flexmesa-interp2d"
-version = "0.1.0"
-dependencies = [
- "flexmesa-interp1d",
- "flexmesa-math",
- "flexmesa-testing",
- "flexmesa-utils",
- "proptest",
-]
-
-[[package]]
-name = "flexmesa-ionization"
-version = "0.1.0"
-dependencies = [
- "flexmesa-autodiff",
- "flexmesa-chem",
- "flexmesa-const",
- "flexmesa-interp2d",
- "flexmesa-math",
- "flexmesa-utils",
- "rayon",
-]
-
-[[package]]
-name = "flexmesa-kap"
-version = "0.1.0"
-dependencies = [
- "flexmesa-autodiff",
- "flexmesa-chem",
- "flexmesa-const",
- "flexmesa-interp1d",
- "flexmesa-interp2d",
- "flexmesa-math",
- "flexmesa-mtx",
- "flexmesa-num",
- "flexmesa-utils",
- "rayon",
- "serde",
-]
-
-[[package]]
-name = "flexmesa-math"
-version = "0.1.0"
-dependencies = [
- "flexmesa-const",
- "flexmesa-crlibm-sys",
- "flexmesa-testing",
- "proptest",
-]
-
-[[package]]
-name = "flexmesa-mtx"
-version = "0.1.0"
-dependencies = [
- "flexmesa-autodiff",
- "flexmesa-math",
- "flexmesa-utils",
- "proptest",
- "rayon",
-]
-
-[[package]]
-name = "flexmesa-net"
-version = "0.1.0"
-dependencies = [
- "flexmesa-chem",
- "flexmesa-const",
- "flexmesa-eos",
- "flexmesa-interp1d",
- "flexmesa-math",
- "flexmesa-mtx",
- "flexmesa-num",
- "flexmesa-rates",
- "flexmesa-utils",
- "rayon",
-]
-
-[[package]]
-name = "flexmesa-neu"
-version = "0.1.0"
-dependencies = [
- "flexmesa-const",
- "flexmesa-math",
- "flexmesa-utils",
-]
-
-[[package]]
-name = "flexmesa-num"
-version = "0.1.0"
-dependencies = [
- "flexmesa-autodiff",
- "flexmesa-math",
- "flexmesa-mtx",
- "flexmesa-utils",
- "proptest",
-]
-
-[[package]]
-name = "flexmesa-py"
-version = "0.1.0"
-dependencies = [
- "flexmesa-astero",
- "flexmesa-atm",
- "flexmesa-autodiff",
- "flexmesa-bench",
- "flexmesa-binary",
- "flexmesa-chem",
- "flexmesa-colors",
- "flexmesa-const",
- "flexmesa-data",
- "flexmesa-eos",
- "flexmesa-gyre",
- "flexmesa-interp1d",
- "flexmesa-interp2d",
- "flexmesa-ionization",
- "flexmesa-kap",
- "flexmesa-math",
- "flexmesa-mtx",
- "flexmesa-net",
- "flexmesa-neu",
- "flexmesa-num",
- "flexmesa-rates",
- "flexmesa-schema",
- "flexmesa-star",
- "flexmesa-testing",
- "flexmesa-turb",
- "flexmesa-utils",
- "numpy",
- "pyo3",
- "rayon",
-]
-
-[[package]]
-name = "flexmesa-rates"
-version = "0.1.0"
-dependencies = [
- "flexmesa-autodiff",
- "flexmesa-chem",
- "flexmesa-const",
- "flexmesa-eos",
- "flexmesa-interp1d",
- "flexmesa-math",
- "flexmesa-utils",
- "serde",
-]
-
-[[package]]
-name = "flexmesa-replay"
-version = "0.1.0"
-dependencies = [
- "flexmesa-autodiff",
- "flexmesa-eos",
- "flexmesa-turb",
-]
-
-[[package]]
-name = "flexmesa-schema"
-version = "0.1.0"
-dependencies = [
- "flexmesa-testing",
- "proptest",
-]
-
-[[package]]
-name = "flexmesa-star"
-version = "0.1.0"
-dependencies = [
- "flexmesa-atm",
- "flexmesa-autodiff",
- "flexmesa-chem",
- "flexmesa-colors",
- "flexmesa-const",
- "flexmesa-eos",
- "flexmesa-interp1d",
- "flexmesa-interp2d",
- "flexmesa-ionization",
- "flexmesa-kap",
- "flexmesa-math",
- "flexmesa-mtx",
- "flexmesa-net",
- "flexmesa-neu",
- "flexmesa-num",
- "flexmesa-rates",
- "flexmesa-replay",
- "flexmesa-schema",
- "flexmesa-turb",
- "flexmesa-utils",
- "rayon",
- "serde",
-]
-
-[[package]]
-name = "flexmesa-testing"
-version = "0.1.0"
-dependencies = [
- "proptest",
-]
-
-[[package]]
-name = "flexmesa-turb"
-version = "0.1.0"
-dependencies = [
- "flexmesa-autodiff",
- "flexmesa-const",
- "flexmesa-math",
- "flexmesa-mtx",
- "flexmesa-testing",
- "flexmesa-utils",
- "serde",
-]
-
-[[package]]
-name = "flexmesa-utils"
-version = "0.1.0"
-dependencies = [
- "flexmesa-testing",
- "proptest",
- "serde",
-]
-
-[[package]]
 name = "fnv"
 version = "1.0.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -953,6 +556,403 @@ name = "shlex"
 version = "2.0.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f8fadd59c855ef2080decdef8ff161eb6661b86933c9d82e5ba29dc602a55aba"
+
+[[package]]
+name = "spyres-adipls"
+version = "0.1.0"
+dependencies = [
+ "spyres-const",
+ "spyres-math",
+]
+
+[[package]]
+name = "spyres-astero"
+version = "0.1.0"
+dependencies = [
+ "spyres-adipls",
+ "spyres-autodiff",
+ "spyres-const",
+ "spyres-gyre",
+ "spyres-math",
+ "spyres-num",
+ "spyres-schema",
+ "spyres-star",
+]
+
+[[package]]
+name = "spyres-atm"
+version = "0.1.0"
+dependencies = [
+ "spyres-autodiff",
+ "spyres-chem",
+ "spyres-const",
+ "spyres-eos",
+ "spyres-interp1d",
+ "spyres-interp2d",
+ "spyres-kap",
+ "spyres-math",
+ "spyres-num",
+ "spyres-utils",
+]
+
+[[package]]
+name = "spyres-autodiff"
+version = "0.1.0"
+dependencies = [
+ "proptest",
+ "serde",
+ "spyres-const",
+ "spyres-math",
+ "spyres-testing",
+ "spyres-utils",
+]
+
+[[package]]
+name = "spyres-bench"
+version = "0.1.0"
+dependencies = [
+ "rayon",
+ "spyres-astero",
+ "spyres-atm",
+ "spyres-autodiff",
+ "spyres-binary",
+ "spyres-chem",
+ "spyres-colors",
+ "spyres-const",
+ "spyres-eos",
+ "spyres-interp1d",
+ "spyres-interp2d",
+ "spyres-ionization",
+ "spyres-kap",
+ "spyres-math",
+ "spyres-mtx",
+ "spyres-net",
+ "spyres-neu",
+ "spyres-num",
+ "spyres-rates",
+ "spyres-star",
+ "spyres-turb",
+ "spyres-utils",
+]
+
+[[package]]
+name = "spyres-binary"
+version = "0.1.0"
+dependencies = [
+ "rayon",
+ "serde",
+ "spyres-autodiff",
+ "spyres-const",
+ "spyres-math",
+ "spyres-schema",
+ "spyres-star",
+ "spyres-utils",
+]
+
+[[package]]
+name = "spyres-chem"
+version = "0.1.0"
+dependencies = [
+ "rayon",
+ "spyres-autodiff",
+ "spyres-const",
+ "spyres-math",
+ "spyres-utils",
+]
+
+[[package]]
+name = "spyres-colors"
+version = "0.1.0"
+dependencies = [
+ "rayon",
+ "spyres-autodiff",
+ "spyres-const",
+ "spyres-math",
+]
+
+[[package]]
+name = "spyres-const"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "spyres-testing",
+]
+
+[[package]]
+name = "spyres-crlibm-sys"
+version = "0.1.0"
+dependencies = [
+ "cc",
+ "spyres-utils",
+]
+
+[[package]]
+name = "spyres-data"
+version = "0.1.0"
+dependencies = [
+ "proptest",
+ "spyres-math",
+ "spyres-testing",
+ "spyres-utils",
+ "tempfile",
+]
+
+[[package]]
+name = "spyres-eos"
+version = "0.1.0"
+dependencies = [
+ "rayon",
+ "serde",
+ "spyres-autodiff",
+ "spyres-chem",
+ "spyres-const",
+ "spyres-interp1d",
+ "spyres-interp2d",
+ "spyres-math",
+ "spyres-utils",
+]
+
+[[package]]
+name = "spyres-gyre"
+version = "0.1.0"
+dependencies = [
+ "spyres-const",
+ "spyres-math",
+ "spyres-mtx",
+ "spyres-utils",
+]
+
+[[package]]
+name = "spyres-interp1d"
+version = "0.1.0"
+dependencies = [
+ "proptest",
+ "spyres-autodiff",
+ "spyres-math",
+ "spyres-testing",
+ "spyres-utils",
+]
+
+[[package]]
+name = "spyres-interp2d"
+version = "0.1.0"
+dependencies = [
+ "proptest",
+ "spyres-interp1d",
+ "spyres-math",
+ "spyres-testing",
+ "spyres-utils",
+]
+
+[[package]]
+name = "spyres-ionization"
+version = "0.1.0"
+dependencies = [
+ "rayon",
+ "spyres-autodiff",
+ "spyres-chem",
+ "spyres-const",
+ "spyres-interp2d",
+ "spyres-math",
+ "spyres-utils",
+]
+
+[[package]]
+name = "spyres-kap"
+version = "0.1.0"
+dependencies = [
+ "rayon",
+ "serde",
+ "spyres-autodiff",
+ "spyres-chem",
+ "spyres-const",
+ "spyres-interp1d",
+ "spyres-interp2d",
+ "spyres-math",
+ "spyres-mtx",
+ "spyres-num",
+ "spyres-utils",
+]
+
+[[package]]
+name = "spyres-math"
+version = "0.1.0"
+dependencies = [
+ "proptest",
+ "spyres-const",
+ "spyres-crlibm-sys",
+ "spyres-testing",
+]
+
+[[package]]
+name = "spyres-mtx"
+version = "0.1.0"
+dependencies = [
+ "proptest",
+ "rayon",
+ "spyres-autodiff",
+ "spyres-math",
+ "spyres-utils",
+]
+
+[[package]]
+name = "spyres-net"
+version = "0.1.0"
+dependencies = [
+ "rayon",
+ "spyres-chem",
+ "spyres-const",
+ "spyres-eos",
+ "spyres-interp1d",
+ "spyres-math",
+ "spyres-mtx",
+ "spyres-num",
+ "spyres-rates",
+ "spyres-utils",
+]
+
+[[package]]
+name = "spyres-neu"
+version = "0.1.0"
+dependencies = [
+ "spyres-const",
+ "spyres-math",
+ "spyres-utils",
+]
+
+[[package]]
+name = "spyres-num"
+version = "0.1.0"
+dependencies = [
+ "proptest",
+ "spyres-autodiff",
+ "spyres-math",
+ "spyres-mtx",
+ "spyres-utils",
+]
+
+[[package]]
+name = "spyres-py"
+version = "0.1.0"
+dependencies = [
+ "numpy",
+ "pyo3",
+ "rayon",
+ "spyres-astero",
+ "spyres-atm",
+ "spyres-autodiff",
+ "spyres-bench",
+ "spyres-binary",
+ "spyres-chem",
+ "spyres-colors",
+ "spyres-const",
+ "spyres-data",
+ "spyres-eos",
+ "spyres-gyre",
+ "spyres-interp1d",
+ "spyres-interp2d",
+ "spyres-ionization",
+ "spyres-kap",
+ "spyres-math",
+ "spyres-mtx",
+ "spyres-net",
+ "spyres-neu",
+ "spyres-num",
+ "spyres-rates",
+ "spyres-schema",
+ "spyres-star",
+ "spyres-testing",
+ "spyres-turb",
+ "spyres-utils",
+]
+
+[[package]]
+name = "spyres-rates"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "spyres-autodiff",
+ "spyres-chem",
+ "spyres-const",
+ "spyres-eos",
+ "spyres-interp1d",
+ "spyres-math",
+ "spyres-utils",
+]
+
+[[package]]
+name = "spyres-replay"
+version = "0.1.0"
+dependencies = [
+ "spyres-autodiff",
+ "spyres-eos",
+ "spyres-turb",
+]
+
+[[package]]
+name = "spyres-schema"
+version = "0.1.0"
+dependencies = [
+ "proptest",
+ "spyres-testing",
+]
+
+[[package]]
+name = "spyres-star"
+version = "0.1.0"
+dependencies = [
+ "rayon",
+ "serde",
+ "spyres-atm",
+ "spyres-autodiff",
+ "spyres-chem",
+ "spyres-colors",
+ "spyres-const",
+ "spyres-eos",
+ "spyres-interp1d",
+ "spyres-interp2d",
+ "spyres-ionization",
+ "spyres-kap",
+ "spyres-math",
+ "spyres-mtx",
+ "spyres-net",
+ "spyres-neu",
+ "spyres-num",
+ "spyres-rates",
+ "spyres-replay",
+ "spyres-schema",
+ "spyres-turb",
+ "spyres-utils",
+]
+
+[[package]]
+name = "spyres-testing"
+version = "0.1.0"
+dependencies = [
+ "proptest",
+]
+
+[[package]]
+name = "spyres-turb"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "spyres-autodiff",
+ "spyres-const",
+ "spyres-math",
+ "spyres-mtx",
+ "spyres-testing",
+ "spyres-utils",
+]
+
+[[package]]
+name = "spyres-utils"
+version = "0.1.0"
+dependencies = [
+ "proptest",
+ "serde",
+ "spyres-testing",
+]
 
 [[package]]
 name = "syn"

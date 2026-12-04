@@ -1,6 +1,6 @@
-# Interacting Binary Evolution, RLOF & Compact Accretors (`flexmesa.binary`)
+# Interacting Binary Evolution, RLOF & Compact Accretors (`spyres.binary`)
 
-Most massive and intermediate-mass stars exchange mass or angular momentum with a binary companion during their lifetimes, producing X-ray binaries, stripped helium stars, Type Ia supernova progenitors, and gravitational-wave merger sources. `flexmesa.binary` (`crates/flexmesa-binary` and `src/flexmesa/binary/`) couples the 1D stellar evolution engine (`flexmesa.star`) with Keplerian orbital dynamics, Eggleton (1983) Roche-lobe geometry, implicit Ritter (1988) and Kolb & Ritter (1990) Roche-lobe overflow (`RLOF`) mass-transfer solvers, Bardeen (1972) Kerr black-hole spin evolution, and gravitational-wave, magnetic-braking, and tidal orbital torques.
+Most massive and intermediate-mass stars exchange mass or angular momentum with a binary companion during their lifetimes, producing X-ray binaries, stripped helium stars, Type Ia supernova progenitors, and gravitational-wave merger sources. `spyres.binary` (`crates/spyres-binary` and `src/spyres/binary/`) couples the 1D stellar evolution engine (`spyres.star`) with Keplerian orbital dynamics, Eggleton (1983) Roche-lobe geometry, implicit Ritter (1988) and Kolb & Ritter (1990) Roche-lobe overflow (`RLOF`) mass-transfer solvers, Bardeen (1972) Kerr black-hole spin evolution, and gravitational-wave, magnetic-braking, and tidal orbital torques.
 
 ![Ritter (1988) RLOF mass-transfer curve and Kerr black-hole ISCO spin evolution](../assets/figures/wave5_binary_rlof_evolution.png)
 
@@ -35,7 +35,7 @@ When a donor star expands toward or beyond its Roche lobe around the inner Lagra
    $$\dot{M}_{\mathrm{RLOF}} = \dot{M}_{\mathrm{thin}}(R_1 = R_{\mathrm{RL},1}) - 2\pi\,F_1(q)\,\frac{R_{\mathrm{RL},1}^3}{G M_1}\int_{P_{\mathrm{ph}}}^{P_{\mathrm{RL}}} F_3(\Gamma_1)\,\sqrt{\frac{P}{\rho}}\,dP.$$
 
 3. **Implicit Timestep RLOF Root-Finder (`solve_implicit_rlof_mdot`, `solve_roche_lobe_mdot_jax`)**:
-   Because explicit evaluation of $\dot{M}_{\mathrm{RLOF}}(R_1)$ exhibits severe numerical oscillations due to the small atmospheric scale height $H_{P,\mathrm{RL}} / R_{\mathrm{RL},1} \sim 10^{-4}$ to $10^{-2}$, `FlexMESA` solves the implicit consistency equation $f(\dot{M}) = \dot{M} - \dot{M}_{\mathrm{scheme}}(M_1 + \dot{M}\Delta t, a(\dot{M})) = 0$ over each timestep $\Delta t$ using a hybrid Bisection-Brent solver in Safe Rust and a differentiable Newton-bisection solver in JAX.
+   Because explicit evaluation of $\dot{M}_{\mathrm{RLOF}}(R_1)$ exhibits severe numerical oscillations due to the small atmospheric scale height $H_{P,\mathrm{RL}} / R_{\mathrm{RL},1} \sim 10^{-4}$ to $10^{-2}$, `SPYRES` solves the implicit consistency equation $f(\dot{M}) = \dot{M} - \dot{M}_{\mathrm{scheme}}(M_1 + \dot{M}\Delta t, a(\dot{M})) = 0$ over each timestep $\Delta t$ using a hybrid Bisection-Brent solver in Safe Rust and a differentiable Newton-bisection solver in JAX.
 4. **Outer $L_2$ Lagrangian Disk Mass Loss & Contact Binary Equipotential Solver (`eval_l2_mass_loss_fraction`, `ImplicitRlofSolver::solve_contact_mdot`)**:
    In overcontact binaries where both stars simultaneously approach or fill their Roche lobes (`contact_scheme` in `binary_mdot.f90:113-147` with mass ratio $q = M_a / M_d$ and Marchant et al. 2016 slope $s_c = q^{-0.52}$), `ImplicitRlofSolver::solve_contact_mdot` solves the dimensionless equipotential balance objective $f_{\mathrm{contact}}(\dot{M}) = s_c\,\delta_{\mathrm{RL},d} - \delta_{\mathrm{RL},a} = 0$ (for $q < 1$, or $\delta_{\mathrm{RL},d} - \delta_{\mathrm{RL},a} / s_c = 0$ for $q \ge 1$) over $[-\dot{M}_{\max}, 0]$, while `eval_l2_mass_loss_fraction` computes the fraction of transferred mass lost through a circumbinary $L_2$ outflow alongside its specific angular momentum. When the companion's relative Roche-lobe overflow exceeds the donor's ($\delta_{\mathrm{RL},2} > \delta_{\mathrm{RL},1}$), `BinarySystem::check_donor_switch` swaps donor and accretor indices (`do_Initial_Binary_Checks` in `binary_evolve.f90`).
 
@@ -57,10 +57,10 @@ When the companion is an accreting black hole (`is_black_hole=True` in `BinarySy
 
 ## 4. Orbital Angular Momentum Loss ($\dot{J}$) & Hut (1981) Tidal Evolution
 
-`flexmesa.binary` evolves orbital angular momentum $J_{\mathrm{orb}}$, eccentricity $e$, and component spin rates $\Omega_{1,2}$ under four secular torque mechanisms:
+`spyres.binary` evolves orbital angular momentum $J_{\mathrm{orb}}$, eccentricity $e$, and component spin rates $\Omega_{1,2}$ under four secular torque mechanisms:
 
 1. **Peters (1964) Gravitational-Wave Radiation (`eval_jdot_gr`, `eval_jdot_gr_jax`)**:
-   Quadrupole gravitational-wave emission extracts orbital angular momentum (`default_jdot_gr`, `binary/private/binary_jdot.f90:95-111`), integrated via upstream's single explicit Euler step (`binary/private/binary_evolve.f90:321`) while omitting gravitational-wave eccentricity decay in `get_edot` (`binary/private/binary_edot.f90:93`; [#175](https://github.com/joshspeagle/FlexMESA/issues/175), `DECISIONS #36`):
+   Quadrupole gravitational-wave emission extracts orbital angular momentum (`default_jdot_gr`, `binary/private/binary_jdot.f90:95-111`), integrated via upstream's single explicit Euler step (`binary/private/binary_evolve.f90:321`) while omitting gravitational-wave eccentricity decay in `get_edot` (`binary/private/binary_edot.f90:93`; [#175](https://github.com/joshspeagle/SPYRES/issues/175), `DECISIONS #36`):
 
    $$\frac{\dot{J}_{\mathrm{gr}}}{J_{\mathrm{orb}}} = -\frac{32}{5}\,\frac{G^3}{c^5}\,\frac{M_1 M_2 (M_1 + M_2)}{a^4}.$$
 
@@ -71,14 +71,14 @@ When the companion is an accreting black hole (`is_black_hole=True` in `BinarySy
 4. **Hut (1981) Weak-Friction Tidal Circularization & Synchronization (`eval_edot_tidal_hut_jax`)**:
    Evaluates the Hut (1981, A&A, 99, 126) fifth-order eccentricity polynomials $f_1(e^2)$ through $f_5(e^2)$ to compute the tidal circularization rate $\dot{e}_{\mathrm{tidal}}$ and spin-orbit synchronization timescales for convective and radiative envelopes, paired with monotonically wrapped $[0, 1)$ true-anomaly phase grids (`build_anomaly_grid`) for eccentric phase-dependent RLOF integration.
 5. **Custom Binary Winds, Post-Step Hooks & Composition Relaxation (`BinaryExtras`, `relax_composition_with_henyey`)**:
-   In Safe Rust, `BinarySystem::step_with_extras` and `BinarySystem::try_step_with_extras` accept custom `BinaryExtras` implementations (`other_wind_msun_yr`, `finish_step` returning `BinaryExtrasAction`, with `step` and `try_step` delegating to `DefaultBinaryExtras`), and `binary/test_suite` startup invokes `relax_composition_with_henyey` for `relax_initial_Z` or `relax_initial_Y` (coupled binary step structure and upstream `do_relax_Z` / `do_relax_Y` alignment are unverified against real MESA output, pending [#143](https://github.com/joshspeagle/FlexMESA/issues/143), [#154](https://github.com/joshspeagle/FlexMESA/issues/154), and [#160](https://github.com/joshspeagle/FlexMESA/issues/160)).
+   In Safe Rust, `BinarySystem::step_with_extras` and `BinarySystem::try_step_with_extras` accept custom `BinaryExtras` implementations (`other_wind_msun_yr`, `finish_step` returning `BinaryExtrasAction`, with `step` and `try_step` delegating to `DefaultBinaryExtras`), and `binary/test_suite` startup invokes `relax_composition_with_henyey` for `relax_initial_Z` or `relax_initial_Y` (coupled binary step structure and upstream `do_relax_Z` / `do_relax_Y` alignment are unverified against real MESA output, pending [#143](https://github.com/joshspeagle/SPYRES/issues/143), [#154](https://github.com/joshspeagle/SPYRES/issues/154), and [#160](https://github.com/joshspeagle/SPYRES/issues/160)).
 
-=== "Python & JAX (`flexmesa.binary`)"
+=== "Python & JAX (`spyres.binary`)"
 
     ```python
     import jax
     import jax.numpy as jnp
-    from flexmesa import binary, constants, star
+    from spyres import binary, constants, star
 
     # 1. Coupled Donor + Kerr Black Hole BinarySystem step
     donor = star.StarModel.from_zams(initial_mass=2.0, initial_z=0.02)
@@ -108,11 +108,11 @@ When the companion is an accreting black hole (`is_black_hole=True` in `BinarySy
     )(jnp.float64(2.502 * constants.RSUN))
     ```
 
-=== "Safe Rust (`crates/flexmesa-binary`)"
+=== "Safe Rust (`crates/spyres-binary`)"
 
     ```rust
-    use flexmesa_binary::{eval_rlobe, eval_ritter_mdot_thin};
-    use flexmesa_const::{MSUN, RSUN};
+    use spyres_binary::{eval_rlobe, eval_ritter_mdot_thin};
+    use spyres_const::{MSUN, RSUN};
 
     fn main() {
         let rl_donor = eval_rlobe(2.0 * MSUN, 1.4 * MSUN, 6.5 * RSUN);

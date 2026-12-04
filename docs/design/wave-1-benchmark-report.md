@@ -16,7 +16,7 @@
 
 ```bash
 make -C benchmarks/fortran_mesa MESA_DIR=/path/to/mesa run_wave1
-cargo run --release -p flexmesa-bench --bin run_rust_benchmarks -- --quick
+cargo run --release -p spyres-bench --bin run_rust_benchmarks -- --quick
 ```
 
 ## 2. Checksum Consistency ($N_{\mathrm{zones}} \in \{128, 1024, 4096\}$)

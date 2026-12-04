@@ -1,6 +1,6 @@
 """Reduce an upstream MESA ``LOGS/history.data`` file to a compact TSV.
 
-Keeps one row per model and the columns that FlexMESA's per-step tracer also
+Keeps one row per model and the columns that SPYRES's per-step tracer also
 writes, so a real MESA trajectory can be stored in the repository as a
 reference for end-to-end comparison.
 

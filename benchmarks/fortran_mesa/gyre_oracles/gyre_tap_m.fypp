@@ -1,7 +1,7 @@
 ! Module  : gyre_tap_m
 ! Purpose : read-only IEEE-754 hex taps inserted into an overlay copy of
 !           GYRE 8.1 (as bundled with MESA 26.4.1) to record intermediate
-!           values for the FlexMESA GYRE port oracles (#170, package G0).
+!           values for the SPYRES GYRE port oracles (#170, package G0).
 !
 ! This file is NOT part of upstream GYRE. `apply_taps.py` copies it into
 ! the overlay's `src/common/` directory and adds it to `libgyre_SRCS`.

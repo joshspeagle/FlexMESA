@@ -13,7 +13,7 @@ on:
       - "docs/**"
       - "mkdocs.yml"
       - "README.md"
-      - "src/flexmesa/**"
+      - "src/spyres/**"
       - "scripts/docs/**"
       - ".github/workflows/docs.yml"
   workflow_call:
@@ -70,20 +70,21 @@ jobs:
       - name: Cache Rust cargo target and registry
         uses: Swatinem/rust-cache@v2
 
-      - name: Cache FlexMESA data-v1 and MESA test bundles
+      - name: Cache SPYRES data-v1 and MESA test bundles
         uses: actions/cache@v6
         with:
-          path: ~/.cache/flexmesa
-          key: flexmesa-data-v1-${{ hashFiles('src/flexmesa/data/bundles.toml') }}
+          path: ~/.cache/spyres
+          key: spyres-data-v1-${{ hashFiles('src/spyres/data/bundles.toml') }}
 
       - name: Fetch verified data-v1 physics bundles
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SPYRES_DATA_URL: ${{ github.repository_owner == 'joshspeagle' && format('https://github.com/{0}/releases/download/data-v1', github.repository) || '' }}
         run: |
           command -v zstd >/dev/null || (sudo apt-get update && sudo apt-get install -y zstd)
-          python3 src/flexmesa/data/fetch.py fetch --include-test-inputs
-          echo "FLEXMESA_DATA_DIR=$HOME/.cache/flexmesa/data" >> "$GITHUB_ENV"
-          echo "MESA_DIR=$HOME/.cache/flexmesa/mesa_test_inputs" >> "$GITHUB_ENV"
+          python3 src/spyres/data/fetch.py fetch --include-test-inputs
+          echo "SPYRES_DATA_DIR=$HOME/.cache/spyres/data" >> "$GITHUB_ENV"
+          echo "MESA_DIR=$HOME/.cache/spyres/mesa_test_inputs" >> "$GITHUB_ENV"
 
       - name: Install documentation and build dependencies
         run: |
@@ -99,7 +100,7 @@ jobs:
 
       - name: Build Safe Rust API documentation (cargo doc)
         run: |
-          cargo doc --workspace --no-deps --exclude flexmesa-py
+          cargo doc --workspace --no-deps --exclude spyres-py
           mkdir -p site/rustdoc
           cp -r target/doc/* site/rustdoc/
 

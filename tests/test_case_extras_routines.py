@@ -21,7 +21,7 @@ from typing import Any, ClassVar
 import pytest
 
 import tests.case_extras as case_extras
-from flexmesa.testing import case_manifest, harness_runner
+from spyres.testing import case_manifest, harness_runner
 from tests.case_extras import routine_diff
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[1]

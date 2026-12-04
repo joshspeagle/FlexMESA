@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Generates publication-styled Wave 4 stellar structure figures for FlexMESA.
+"""Generates publication-styled Wave 4 stellar structure figures for SPYRES.
 
 Produces two 300 dpi PNG figures in `docs/assets/figures/` following the
 AASTeX publication plot style (Computer Modern typography, inward ticks on all
@@ -9,7 +9,7 @@ four sides, frameless legends, and journal-derived widths):
    across enclosed mass fraction $q = m/M_\\star$ in the
    $4.0\\,M_\\odot, Z = 0.02$ ZAMS model comparing Safe Rust and JAX (left),
    paired with the 8-mass $Z = 0.02$ ZAMS Hertzsprung-Russell diagram ($0.51$
-   to $15.0\\,M_\\odot$) computed by `FlexMESA` (right).
+   to $15.0\\,M_\\odot$) computed by `SPYRES` (right).
 2. `wave4_benchmark_staircase.png`: MESA `26.4.1` Wave 4 runtime comparison at
    $N_{\\mathrm{zones}} = 1024$ loaded from `benchmarks/raw/26.4.1/` across
    MESA `26.4.1` Fortran (`need_to_setvars = .true.` post-`51e1adc`;
@@ -29,7 +29,7 @@ import numpy as np
 from docs import raw_benchmarks as _raw_bench
 from matplotlib import figure
 
-from flexmesa import star
+from spyres import star
 
 PT_PER_INCH = 72.27
 TEXT_WIDTH = 513.11743 / PT_PER_INCH
@@ -166,7 +166,7 @@ def plot_wave4_star_structure_evolution(out_dir: pathlib.Path) -> None:
         lw=1.8,
         marker="o",
         ms=4.5,
-        label="FlexMESA ZAMS (Z = 0.02)",
+        label="SPYRES ZAMS (Z = 0.02)",
     )
     for m_lbl, xt, yt, dx, dy in (
         ("0.51", lg_teff[0], lg_lum[0], 0.14, 0.55),

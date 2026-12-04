@@ -14,4 +14,4 @@ labels: bug
 
 ## Environment
 
-<!-- FlexMESA commit, Python/JAX or Rust version, machine profile, and floating-point flags. -->
+<!-- SPYRES commit, Python/JAX or Rust version, machine profile, and floating-point flags. -->

@@ -13,7 +13,7 @@ Generates:
 1. Deterministic ``mesa-histories-<version>.tar.zst`` (plus internal
    ``SHA256SUMS.tsv``, ``PROVENANCE.json``, ``PROVENANCE.md``,
    ``SUMMARY_TABLE.md``, ``summary_table.tsv``, and ``summary_table.json``).
-2. Per-file manifest ``src/flexmesa/data/bundle_hashes/mesa_histories*.tsv``.
+2. Per-file manifest ``src/spyres/data/bundle_hashes/mesa_histories*.tsv``.
 3. ``bundles.toml`` stanza updates (or draft stanza preview files) so release
    metadata stays deterministically synchronized with the assembled tarball.
 """
@@ -136,7 +136,7 @@ class BundleAssemblyResult:
 
 def _load_build_mesa_histories(repo_root: pathlib.Path) -> types.ModuleType:
     """Load ``scripts/data/build_mesa_histories.py`` to reuse tar/sanitizers."""
-    mod_name = "_flexmesa_build_mesa_histories"
+    mod_name = "_spyres_build_mesa_histories"
     existing = sys.modules.get(mod_name)
     if existing is not None:
         return existing

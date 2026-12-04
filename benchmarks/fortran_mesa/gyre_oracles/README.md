@@ -1,6 +1,6 @@
 # GYRE 8.1 Reach Measurement and Hex Oracles from MESA 26.4.1 (`#170`, Package G0)
 
-This directory holds the tools that measure which parts of GYRE MESA 26.4.1 actually runs, and that capture exact reference values for the FlexMESA GYRE port.
+This directory holds the tools that measure which parts of GYRE MESA 26.4.1 actually runs, and that capture exact reference values for the SPYRES GYRE port.
 
 - **Code under test:** GYRE 8.1 as bundled with MESA release `26.4.1` (`r26.4.1`, commit `c8c202662922a22b3efefa824473ad615c623afd`, Zenodo record `19722306`), in the configuration MESA builds it with (`gyre/make/makefile_full`: `FRONTENDS=no TOOLS=no IFACES=yes FORUM=no CRMATH=yes SHARED=no`).
 - **Toolchain:** MESA SDK `x86_64-linux-26.6.1` (GCC 15.2.0). LAPACK and BLAS are netlib 3.12.0 from the SDK's `crmath` math slot.

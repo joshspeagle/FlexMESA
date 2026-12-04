@@ -8,175 +8,175 @@
     },
     "by_crate": [
       {
-        "crate": "flexmesa-adipls",
+        "crate": "spyres-adipls",
         "lines": 6321,
         "covered": 5084,
         "percent": 80.4
       },
       {
-        "crate": "flexmesa-astero",
+        "crate": "spyres-astero",
         "lines": 8805,
         "covered": 6601,
         "percent": 75.0
       },
       {
-        "crate": "flexmesa-atm",
+        "crate": "spyres-atm",
         "lines": 1814,
         "covered": 1653,
         "percent": 91.1
       },
       {
-        "crate": "flexmesa-autodiff",
+        "crate": "spyres-autodiff",
         "lines": 3599,
         "covered": 1652,
         "percent": 45.9
       },
       {
-        "crate": "flexmesa-bench",
+        "crate": "spyres-bench",
         "lines": 3393,
         "covered": 2232,
         "percent": 65.8
       },
       {
-        "crate": "flexmesa-binary",
+        "crate": "spyres-binary",
         "lines": 10441,
         "covered": 8590,
         "percent": 82.3
       },
       {
-        "crate": "flexmesa-chem",
+        "crate": "spyres-chem",
         "lines": 1079,
         "covered": 1046,
         "percent": 96.9
       },
       {
-        "crate": "flexmesa-colors",
+        "crate": "spyres-colors",
         "lines": 2578,
         "covered": 2051,
         "percent": 79.6
       },
       {
-        "crate": "flexmesa-const",
+        "crate": "spyres-const",
         "lines": 19,
         "covered": 19,
         "percent": 100.0
       },
       {
-        "crate": "flexmesa-crlibm-sys",
+        "crate": "spyres-crlibm-sys",
         "lines": 78,
         "covered": 78,
         "percent": 100.0
       },
       {
-        "crate": "flexmesa-data",
+        "crate": "spyres-data",
         "lines": 1032,
         "covered": 734,
         "percent": 71.1
       },
       {
-        "crate": "flexmesa-eos",
+        "crate": "spyres-eos",
         "lines": 10919,
         "covered": 9553,
         "percent": 87.5
       },
       {
-        "crate": "flexmesa-gyre",
+        "crate": "spyres-gyre",
         "lines": 10385,
         "covered": 8939,
         "percent": 86.1
       },
       {
-        "crate": "flexmesa-interp1d",
+        "crate": "spyres-interp1d",
         "lines": 645,
         "covered": 570,
         "percent": 88.4
       },
       {
-        "crate": "flexmesa-interp2d",
+        "crate": "spyres-interp2d",
         "lines": 1824,
         "covered": 1533,
         "percent": 84.0
       },
       {
-        "crate": "flexmesa-ionization",
+        "crate": "spyres-ionization",
         "lines": 1991,
         "covered": 1835,
         "percent": 92.2
       },
       {
-        "crate": "flexmesa-kap",
+        "crate": "spyres-kap",
         "lines": 4981,
         "covered": 3918,
         "percent": 78.7
       },
       {
-        "crate": "flexmesa-math",
+        "crate": "spyres-math",
         "lines": 1537,
         "covered": 1377,
         "percent": 89.6
       },
       {
-        "crate": "flexmesa-mtx",
+        "crate": "spyres-mtx",
         "lines": 11813,
         "covered": 9822,
         "percent": 83.1
       },
       {
-        "crate": "flexmesa-net",
+        "crate": "spyres-net",
         "lines": 9681,
         "covered": 9180,
         "percent": 94.8
       },
       {
-        "crate": "flexmesa-neu",
+        "crate": "spyres-neu",
         "lines": 1034,
         "covered": 1000,
         "percent": 96.7
       },
       {
-        "crate": "flexmesa-num",
+        "crate": "spyres-num",
         "lines": 4822,
         "covered": 4313,
         "percent": 89.4
       },
       {
-        "crate": "flexmesa-rates",
+        "crate": "spyres-rates",
         "lines": 4448,
         "covered": 3992,
         "percent": 89.7
       },
       {
-        "crate": "flexmesa-replay",
+        "crate": "spyres-replay",
         "lines": 1331,
         "covered": 975,
         "percent": 73.3
       },
       {
-        "crate": "flexmesa-schema",
+        "crate": "spyres-schema",
         "lines": 790,
         "covered": 659,
         "percent": 83.4
       },
       {
-        "crate": "flexmesa-star",
+        "crate": "spyres-star",
         "lines": 76202,
         "covered": 62916,
         "percent": 82.6
       },
       {
-        "crate": "flexmesa-testing",
+        "crate": "spyres-testing",
         "lines": 249,
         "covered": 194,
         "percent": 77.9
       },
       {
-        "crate": "flexmesa-turb",
+        "crate": "spyres-turb",
         "lines": 1666,
         "covered": 1576,
         "percent": 94.6
       },
       {
-        "crate": "flexmesa-utils",
+        "crate": "spyres-utils",
         "lines": 1427,
         "covered": 1054,
         "percent": 73.9
@@ -192,163 +192,163 @@
     },
     "by_subpackage": [
       {
-        "subpackage": "flexmesa",
+        "subpackage": "spyres",
         "statements": 152,
         "covered": 128,
         "percent": 84.2
       },
       {
-        "subpackage": "flexmesa.astero",
+        "subpackage": "spyres.astero",
         "statements": 271,
         "covered": 268,
         "percent": 98.9
       },
       {
-        "subpackage": "flexmesa.atm",
+        "subpackage": "spyres.atm",
         "statements": 198,
         "covered": 194,
         "percent": 98.0
       },
       {
-        "subpackage": "flexmesa.auto_diff",
+        "subpackage": "spyres.auto_diff",
         "statements": 563,
         "covered": 482,
         "percent": 85.6
       },
       {
-        "subpackage": "flexmesa.bench",
+        "subpackage": "spyres.bench",
         "statements": 1354,
         "covered": 1349,
         "percent": 99.6
       },
       {
-        "subpackage": "flexmesa.binary",
+        "subpackage": "spyres.binary",
         "statements": 331,
         "covered": 322,
         "percent": 97.3
       },
       {
-        "subpackage": "flexmesa.chem",
+        "subpackage": "spyres.chem",
         "statements": 246,
         "covered": 234,
         "percent": 95.1
       },
       {
-        "subpackage": "flexmesa.colors",
+        "subpackage": "spyres.colors",
         "statements": 450,
         "covered": 372,
         "percent": 82.7
       },
       {
-        "subpackage": "flexmesa.constants",
+        "subpackage": "spyres.constants",
         "statements": 107,
         "covered": 107,
         "percent": 100.0
       },
       {
-        "subpackage": "flexmesa.data",
+        "subpackage": "spyres.data",
         "statements": 725,
         "covered": 602,
         "percent": 83.0
       },
       {
-        "subpackage": "flexmesa.eos",
+        "subpackage": "spyres.eos",
         "statements": 3514,
         "covered": 3338,
         "percent": 95.0
       },
       {
-        "subpackage": "flexmesa.interp_1d",
+        "subpackage": "spyres.interp_1d",
         "statements": 429,
         "covered": 385,
         "percent": 89.7
       },
       {
-        "subpackage": "flexmesa.interp_2d",
+        "subpackage": "spyres.interp_2d",
         "statements": 1053,
         "covered": 863,
         "percent": 82.0
       },
       {
-        "subpackage": "flexmesa.ionization",
+        "subpackage": "spyres.ionization",
         "statements": 334,
         "covered": 312,
         "percent": 93.4
       },
       {
-        "subpackage": "flexmesa.kap",
+        "subpackage": "spyres.kap",
         "statements": 1469,
         "covered": 1409,
         "percent": 95.9
       },
       {
-        "subpackage": "flexmesa.math",
+        "subpackage": "spyres.math",
         "statements": 178,
         "covered": 178,
         "percent": 100.0
       },
       {
-        "subpackage": "flexmesa.mtx",
+        "subpackage": "spyres.mtx",
         "statements": 640,
         "covered": 532,
         "percent": 83.1
       },
       {
-        "subpackage": "flexmesa.net",
+        "subpackage": "spyres.net",
         "statements": 148,
         "covered": 148,
         "percent": 100.0
       },
       {
-        "subpackage": "flexmesa.neu",
+        "subpackage": "spyres.neu",
         "statements": 1059,
         "covered": 524,
         "percent": 49.5
       },
       {
-        "subpackage": "flexmesa.num",
+        "subpackage": "spyres.num",
         "statements": 1699,
         "covered": 1503,
         "percent": 88.5
       },
       {
-        "subpackage": "flexmesa.plotting",
+        "subpackage": "spyres.plotting",
         "statements": 4386,
         "covered": 3919,
         "percent": 89.4
       },
       {
-        "subpackage": "flexmesa.rates",
+        "subpackage": "spyres.rates",
         "statements": 496,
         "covered": 484,
         "percent": 97.6
       },
       {
-        "subpackage": "flexmesa.schema",
+        "subpackage": "spyres.schema",
         "statements": 137,
         "covered": 112,
         "percent": 81.8
       },
       {
-        "subpackage": "flexmesa.star",
+        "subpackage": "spyres.star",
         "statements": 1314,
         "covered": 1168,
         "percent": 88.9
       },
       {
-        "subpackage": "flexmesa.testing",
+        "subpackage": "spyres.testing",
         "statements": 9748,
         "covered": 8414,
         "percent": 86.3
       },
       {
-        "subpackage": "flexmesa.turb",
+        "subpackage": "spyres.turb",
         "statements": 1049,
         "covered": 934,
         "percent": 89.0
       },
       {
-        "subpackage": "flexmesa.utils",
+        "subpackage": "spyres.utils",
         "statements": 90,
         "covered": 83,
         "percent": 92.2

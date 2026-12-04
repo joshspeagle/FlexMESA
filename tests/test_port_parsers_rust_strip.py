@@ -6,7 +6,7 @@ from __future__ import annotations
 import pathlib
 import textwrap
 
-from flexmesa.testing import _port_parsers, routine_gate
+from spyres.testing import _port_parsers, routine_gate
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
 
@@ -123,16 +123,16 @@ def test_previously_truncated_repo_rust_symbols_visible() -> None:
     """Functions following byte-char/char quotes in crates/ remain visible."""
     cache: dict[str, routine_gate._FileFns] = {}
     expected = {
-        "crates/flexmesa-star/src/report_utils.rs": (
+        "crates/spyres-star/src/report_utils.rs": (
             "eval_surf_avg_rotation_info"
         ),
-        "crates/flexmesa-star/src/mesa_history.rs": "evaluate_star_history_row",
-        "crates/flexmesa-star/src/mesa_profile.rs": "save_profile",
-        "crates/flexmesa-star/src/inlist_populate.rs": (
+        "crates/spyres-star/src/mesa_history.rs": "evaluate_star_history_row",
+        "crates/spyres-star/src/mesa_profile.rs": "save_profile",
+        "crates/spyres-star/src/inlist_populate.rs": (
             "populate_controls_output"
         ),
-        "crates/flexmesa-astero/src/sample_eval.rs": "scan_degree",
-        "crates/flexmesa-binary/src/binary_history.rs": (
+        "crates/spyres-astero/src/sample_eval.rs": "scan_degree",
+        "crates/spyres-binary/src/binary_history.rs": (
             "evaluate_binary_history_row"
         ),
     }

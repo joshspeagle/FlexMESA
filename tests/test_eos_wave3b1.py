@@ -12,9 +12,9 @@ import jax.numpy as jnp
 import numpy as np
 import pytest
 
-import flexmesa
-from flexmesa import chem, constants, eos
-from flexmesa import math as fm_math
+import spyres
+from spyres import chem, constants, eos
+from spyres import math as fm_math
 
 _REPO_ROOT = pathlib.Path(__file__).resolve().parents[1]
 _EOS_TEST_OUTPUT = (
@@ -156,7 +156,7 @@ def test_all_320_do_one_trho_scalars_in_upstream_test_output() -> None:
         (0.75 * (1.0 - 0.03), 0.03),
         (0.70, 0.02),
     )
-    with flexmesa.numerics_mode_context("strict"):
+    with spyres.numerics_mode_context("strict"):
         for c_idx, (x_in, z_in) in enumerate(compositions):
             cids, xa = _make_xz_composition(x_in, z_in)
             infos = [chem.get_nuclide_info(c) for c in cids]
@@ -252,7 +252,7 @@ def test_all_56_inversion_and_eospt_scalars_in_upstream_test_output() -> None:
         ln_s_wanted / constants.LN10, ts_blk["wanted logS"], rtol=1e-15
     )
 
-    with flexmesa.numerics_mode_context("strict"):
+    with spyres.numerics_mode_context("strict"):
         inv_rho = eos.eos_dt_get_rho(
             float(fm_math.exp10(4.8)),
             eos.I_LN_S,
@@ -397,7 +397,7 @@ def test_get_t_logp_matches_early_stopped_upstream_iterate() -> None:
     _, inv_entries, _, _ = _parse_upstream_eos_test_output()
     tp_blk = dict(inv_entries[11:16])
     cids, xa = _solar_composition()
-    with flexmesa.numerics_mode_context("strict"):
+    with spyres.numerics_mode_context("strict"):
         inv_tp = eos.eos_dt_get_t(
             1.0e-7,
             -2,
@@ -416,7 +416,7 @@ def test_get_t_logp_matches_early_stopped_upstream_iterate() -> None:
 def test_standalone_4d_tables_and_pt_get_t_match_mesa_26_4_1_oracle() -> None:
     """Verify standalone `OPAL/SCVH`, `FreeEOS`, `CMS`, and `eos_pt_get_t`."""
     cids, xa = _solar_composition()
-    with flexmesa.numerics_mode_context("strict"):
+    with spyres.numerics_mode_context("strict"):
         for case_id, eval_fn, rho, temp, der_rtol in (
             (
                 "opal_scvh_solar_1em2_1e5",
@@ -521,7 +521,7 @@ def test_eval_cms_eos_default_matches_mesa_26_4_1_default_radiation() -> None:
     cids, xa = _solar_composition()
     exp_cms = _load_eos_case("cms_solar_1em2_1e5")
     exp_norad = _load_eos_case("cms_solar_1em2_1e5_norad")
-    with flexmesa.numerics_mode_context("strict"):
+    with spyres.numerics_mode_context("strict"):
         out_r = eos.eval_cms_eos(1.0e-2, 1.0e5, cids, xa, backend="rust")
         out_nr = eos.eval_cms_eos(
             1.0e-2, 1.0e5, cids, xa, include_radiation=False, backend="rust"
@@ -584,7 +584,7 @@ def test_4d_tables_and_eos_dt_get_across_stellar_profiles_and_autodiff() -> (
     None
 ):
     """Verify full 4D tables & `eos_dt_get` across 4 stellar profiles and AD."""
-    with flexmesa.numerics_mode_context("strict"):
+    with spyres.numerics_mode_context("strict"):
         for x_val, z_val, log_rho, log_t in [
             (0.72, 0.015, -3.25, 4.35),
             (0.55, 0.025, -1.15, 5.45),
@@ -750,9 +750,9 @@ def test_helm_ideal_edge_blend_matches_mesa_26_4_1_across_rust_and_jax() -> (
     xa_c12 = np.array([0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0], dtype=np.float64)
     exp = _load_eos_case("eosdt_helm_ideal_hi_rho_blend")
 
-    with flexmesa.numerics_mode_context("strict"):
-        rho = float(flexmesa._rust.exp10(15.05))
-        temp = float(flexmesa._rust.exp10(12.5))
+    with spyres.numerics_mode_context("strict"):
+        rho = float(spyres._rust.exp10(15.05))
+        temp = float(spyres._rust.exp10(12.5))
         out_r = eos.eos_dt_get(
             rho,
             temp,
@@ -816,8 +816,8 @@ def test_helm_ideal_edge_blend_matches_mesa_26_4_1_across_rust_and_jax() -> (
 def test_helm_ideal_edge_skip_blend_rust_and_jax_agree() -> None:
     """Rust and JAX agree on the `F2-6` off-table ideal-gas skip blend."""
     cids_sol, xa_sol = _solar_composition()
-    with flexmesa.numerics_mode_context("strict"):
-        t_lo = float(flexmesa._rust.exp10(2.95))
+    with spyres.numerics_mode_context("strict"):
+        t_lo = float(spyres._rust.exp10(2.95))
         out_skip_r = eos.eos_dt_get(
             1.0,
             t_lo,

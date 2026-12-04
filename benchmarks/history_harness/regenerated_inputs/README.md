@@ -12,12 +12,12 @@ table in `../case_manifest.toml`: the case file it replaces, the committed
 model, the model's SHA-256 and the issue recording why. The harness copies the
 upstream case directory, puts the model in place of the shipped file, and
 fails if the model is missing or its SHA-256 differs
-(`src/flexmesa/testing/regenerated_inputs.py`). Nothing else about the case
+(`src/spyres/testing/regenerated_inputs.py`). Nothing else about the case
 changes.
 
 | Case | Replaced file | Model | Issue |
 | :--- | :--- | :--- | :--- |
 | `star/make_pre_ccsn_13bvn` | `standard_after_si_burn.mod` | [`star/make_pre_ccsn_13bvn/after_si_burn.mod`](star/make_pre_ccsn_13bvn/README.md) | `#866` |
 
-These are MESA outputs, not FlexMESA outputs. Each case directory has a
+These are MESA outputs, not SPYRES outputs. Each case directory has a
 `README.md` with the run that produced the model and a `PROVENANCE.json`.

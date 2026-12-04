@@ -21,7 +21,7 @@
 # projected_sec, by basis:
 #   measured              campaign wall time of a case that completed
 #   mesa_wall_ratio       1.69 x MESA's wall time (the median ratio);
-#                         per_step_sec, FlexMESA s/step x MESA steps, is the
+#                         per_step_sec, SPYRES s/step x MESA steps, is the
 #                         cross-check
 #   mesa_wall_lower_bound the same with MESA itself cut off
 #   timeout_lower_bound   the campaign run ended on its old budget after

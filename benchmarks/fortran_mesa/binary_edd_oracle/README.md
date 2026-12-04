@@ -8,4 +8,4 @@ Standalone Fortran 2008 oracle reproducing `eval_mdot_edd` and `adjust_mdots` (`
 make -C benchmarks/fortran_mesa/binary_edd_oracle MESA_DIR=/path/to/mesa MESASDK_ROOT=/path/to/mesasdk run clean
 ```
 
-The emitted IEEE-754 binary64 bit patterns verify left-to-right denominator associativity (`clight * 0.2d0 * (1d0 + surface_h1) * mdot_edd_eta`) in `crates/flexmesa-binary/src/edd_wind.rs`.
+The emitted IEEE-754 binary64 bit patterns verify left-to-right denominator associativity (`clight * 0.2d0 * (1d0 + surface_h1) * mdot_edd_eta`) in `crates/spyres-binary/src/edd_wind.rs`.

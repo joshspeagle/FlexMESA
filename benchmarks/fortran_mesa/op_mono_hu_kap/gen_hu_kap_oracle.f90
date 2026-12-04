@@ -118,7 +118,7 @@ program gen_hu_kap_oracle
    nullify (s% op_mono_umesh1, s% op_mono_semesh1, s% op_mono_ff1, s% op_mono_rs1)
 
    open (newunit=uout, file=trim(out_path), status='replace', action='write')
-   write (uout, '(A)') '# FlexMESA reference values of MESA 26.4.1''s ''hu'' OP mono opacity (#286, P3)'
+   write (uout, '(A)') '# SPYRES reference values of MESA 26.4.1''s ''hu'' OP mono opacity (#286, P3)'
    write (uout, '(A)') '# mesa_version: r26.4.1'
    write (uout, '(A)') '# mesa_git_commit: c8c202662922a22b3efefa824473ad615c623afd'
    write (uout, '(A)') '# routines: kap_lib::get_op_mono_args (kap/public/kap_lib.f90:611-677),'

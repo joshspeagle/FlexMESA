@@ -16,10 +16,10 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pytest
 
-from flexmesa import chem, cli, constants, plotting, star
-from flexmesa.data import fetch
-from flexmesa.plotting import _roche_orbit
-from flexmesa.testing import case_manifest, harness_runner, history_compare
+from spyres import chem, cli, constants, plotting, star
+from spyres.data import fetch
+from spyres.plotting import _roche_orbit
+from spyres.testing import case_manifest, harness_runner, history_compare
 
 matplotlib.use("Agg")
 
@@ -145,7 +145,7 @@ def _make_full_profile(
         cols["log_j_rot"] = np.linspace(17.4, 14.6, nz, dtype=np.float64)
 
     hdr = {
-        "version_number": '"FlexMESA"',
+        "version_number": '"SPYRES"',
         "compiler": '"rustc"',
         "model_number": str(model_number),
         "num_zones": str(nz),
@@ -202,7 +202,7 @@ def _make_full_history(
         cols["rti_type_1"] = np.where(steps >= 4, 1.0, 0.0)
         cols["rti_qtop_1"] = np.linspace(0.12, 0.44, n_rows, dtype=np.float64)
     hdr = {
-        "version_number": '"FlexMESA"',
+        "version_number": '"SPYRES"',
         "compiler": '"rustc"',
         "msun": f"{constants.MSUN:.16e}",
     }
@@ -287,7 +287,7 @@ def test_pgbinary_orbit_recovers_keplerian_eccentricity_and_fails_loudly(
     )
     ecc_hist = _write_mesa_log(
         tmp_path / "ecc_jorb_binary.data",
-        {"version_number": '"FlexMESA"'},
+        {"version_number": '"SPYRES"'},
         {
             "model_number": np.array([1.0, 2.0]),
             "age": np.array([1.0e5, 2.0e5]),
@@ -322,7 +322,7 @@ def test_pgbinary_orbit_recovers_keplerian_eccentricity_and_fails_loudly(
     # 3. Non-physical J_orb exceeding circular bound raises ValueError loudly.
     bad_jorb_hist = _write_mesa_log(
         tmp_path / "bad_jorb_binary.data",
-        {"version_number": '"FlexMESA"'},
+        {"version_number": '"SPYRES"'},
         {
             "model_number": np.array([1.0, 2.0]),
             "age": np.array([1.0e5, 2.0e5]),
@@ -343,7 +343,7 @@ def test_pgbinary_orbit_recovers_keplerian_eccentricity_and_fails_loudly(
     # without leaking any Matplotlib figure.
     no_ecc_no_jorb = _write_mesa_log(
         tmp_path / "no_ecc_no_jorb.data",
-        {"version_number": '"FlexMESA"'},
+        {"version_number": '"SPYRES"'},
         {
             "model_number": np.array([1.0, 2.0]),
             "age": np.array([1.0e5, 2.0e5]),
@@ -514,7 +514,7 @@ def test_upstream_default_grids_and_full_pgbinary_star_embedding(
 
     pm_bin = _write_mesa_log(
         tmp_path / "pm_binary.data",
-        {"version_number": '"FlexMESA"'},
+        {"version_number": '"SPYRES"'},
         {
             "model_number": np.array([1.0, 2.0]),
             "age": np.array([1.0e5, 2.0e5]),
@@ -600,7 +600,7 @@ def test_rti_history_supports_rti_mix_type_6_and_profiles(
     # History without rti_type_* falls back to mix_type_* == 6.
     hist_mix = _write_mesa_log(
         tmp_path / "hist_mix6.data",
-        {"version_number": '"FlexMESA"'},
+        {"version_number": '"SPYRES"'},
         {
             "model_number": np.array([1.0, 2.0, 3.0]),
             "star_age": np.array([1.0e2, 2.0e2, 3.0e2]),
@@ -626,7 +626,7 @@ def test_rti_history_supports_rti_mix_type_6_and_profiles(
     # History without any mix/rti columns raises KeyError loudly.
     bare_hist = _write_mesa_log(
         tmp_path / "bare.data",
-        {"version_number": '"FlexMESA"'},
+        {"version_number": '"SPYRES"'},
         {
             "model_number": np.array([1.0, 2.0]),
             "star_mass": np.array([1.0, 1.0]),
@@ -688,7 +688,7 @@ def test_network_chart_and_production_profile_match_chem_catalog(
 
     no_iso = _write_mesa_log(
         tmp_path / "no_iso.data",
-        {"version_number": '"FlexMESA"'},
+        {"version_number": '"SPYRES"'},
         {"mass": np.array([1.0, 0.5]), "logT": np.array([4.0, 7.0])},
     )
     with pytest.raises(ValueError, match="no recognized isotope"):
@@ -809,7 +809,7 @@ def test_live_evolution_plotter_and_watch_logs_emit_frames_without_leaks(
         rows["center_he4"].append(float(hrow.center_he4))
         _write_mesa_log(
             logs_dir / "history.data",
-            {"version_number": '"FlexMESA"', "compiler": '"rustc"'},
+            {"version_number": '"SPYRES"', "compiler": '"rustc"'},
             {k: np.asarray(v, dtype=np.float64) for k, v in rows.items()},
         )
         directive = plotter.extras_finish_step({"model_number": step_idx})

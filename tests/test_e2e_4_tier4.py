@@ -10,8 +10,8 @@ import shutil
 
 import pytest
 
-from flexmesa import astero, star
-from flexmesa.testing import case_manifest, known_gaps_gate
+from spyres import astero, star
+from spyres.testing import case_manifest, known_gaps_gate
 from tests.case_extras import resolve_case_extras
 
 

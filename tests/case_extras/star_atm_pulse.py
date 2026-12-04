@@ -19,7 +19,7 @@ import os
 import pathlib
 from typing import Any, ClassVar
 
-from flexmesa import _rust, constants
+from spyres import _rust, constants
 from tests.case_extras import _helpers
 
 
@@ -496,7 +496,7 @@ class CheckPulseAtmStarExtras:
             # s% add_center_point_to_pulse_data,
             # s% keep_surface_point_for_pulse_data,
             # s% add_atmosphere_to_pulse_data, ierr)` (`:122-127`);
-            # `keep_surface_point_for_pulse_data` is not a FlexMESA control,
+            # `keep_surface_point_for_pulse_data` is not a SPYRES control,
             # so it has its default `.false.`
             # (`star/defaults/controls.defaults:602`).
             fgong_text = state["star_model"].fgong_pulse_text(
@@ -504,7 +504,7 @@ class CheckPulseAtmStarExtras:
                 False,
                 bool(state["add_atmosphere_to_pulse_data"]),
             )
-            # `tau = s% atm_build_tau_outer` (`:170`), not a FlexMESA
+            # `tau = s% atm_build_tau_outer` (`:170`), not a SPYRES
             # control: its default `1d-3`
             # (`star/defaults/controls.defaults:4741`).
             t_rms = self.compute_fgong_t_rms(

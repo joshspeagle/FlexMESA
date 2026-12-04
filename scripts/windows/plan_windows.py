@@ -533,7 +533,7 @@ def _resolve_star_reference_history(
 ) -> pathlib.Path | None:
     if ref_hist_dir is not None:
         return ref_hist_dir / f"{case}.data"
-    from flexmesa.testing import _case_verdict
+    from spyres.testing import _case_verdict
 
     full = _case_verdict.resolve_full_reference_history_path("star", case)
     if full is not None and full.is_file():
@@ -1310,7 +1310,7 @@ def render_windows_toml(
         The TOML text.
     """
     lines = [
-        "# FlexMESA MESA 26.4.1 windowed integration manifest (#684 W1)",
+        "# SPYRES MESA 26.4.1 windowed integration manifest (#684 W1)",
         f"# mesa_version: {meta_hdr.get('mesa_version', 'r26.4.1')}",
         "# mesa_git_commit: c8c202662922a22b3efefa824473ad615c623afd",
         f"# mesasdk_version: {meta_hdr.get('mesa_sdk_version', 'unknown')}",

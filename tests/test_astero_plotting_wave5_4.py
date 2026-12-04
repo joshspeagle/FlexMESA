@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Verification suite for Wave 5.4 (`flexmesa.astero` and `flexmesa.plotting`).
+"""Verification suite for Wave 5.4 (`spyres.astero` and `spyres.plotting`).
 
 Validates:
 1. Synthetic frequency recovery on `eval_surface_correction` for `cubic`,
@@ -11,7 +11,7 @@ Validates:
 3. Exact `jax.grad` autodiff verification against analytical derivatives.
 4. Nelder-Mead, Powell quadratic trust-region, Cartesian grid optimizers,
    and Python callback exception propagation.
-5. All 7 `flexmesa.plotting` publication diagnostic figure routines.
+5. All 7 `spyres.plotting` publication diagnostic figure routines.
 """
 
 from __future__ import annotations
@@ -24,8 +24,8 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pytest
 
-import flexmesa
-from flexmesa import astero, plotting
+import spyres
+from spyres import astero, plotting
 
 
 def _bad_obj(_x: np.ndarray) -> float:
@@ -209,7 +209,7 @@ def test_surface_corrections_recover_synthetic_targets() -> None:
 def test_astero_scaling_ratios_chi2_rust_jax_consistency_and_autodiff() -> None:
     """Verifies Rust (`strict`) vs JAX consistency and `jax.grad`."""
     m_g, r_cm, teff, lum = 1.9884098706980504e33, 6.957e10, 5772.0, 3.828e33
-    with flexmesa.numerics_mode_context("strict"):
+    with spyres.numerics_mode_context("strict"):
         dnu_r = astero.eval_delta_nu_scaling(m_g, teff, lum, backend="rust")
         dnu_j = float(
             astero.eval_delta_nu_scaling(
@@ -446,8 +446,8 @@ def test_astero_optimization_drivers_converge_to_global_minimum() -> None:
 def test_publication_plotting_diagnostics_render_cleanly(
     tmp_path: pathlib.Path,
 ) -> None:
-    """Verifies all 7 `flexmesa.plotting` publication diagnostic routines."""
-    assert hasattr(flexmesa, "plotting")
+    """Verifies all 7 `spyres.plotting` publication diagnostic routines."""
+    assert hasattr(spyres, "plotting")
     t_eff, log_l, xc = (
         np.linspace(3.76, 3.68, 25),
         np.linspace(0.0, 1.2, 25),

@@ -6,8 +6,8 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from flexmesa import binary, star
-from flexmesa import constants as const
+from spyres import binary, star
+from spyres import constants as const
 
 
 def test_star_counters_and_photo_bytes_roundtrip_bit_exact() -> None:

@@ -99,7 +99,7 @@ def generate_rsp_models_and_lina(
         .strip()
     )
     lina_lines = [
-        "# FlexMESA upstream Fortran MESA RSP LINA eigenmode reference table",
+        "# SPYRES upstream Fortran MESA RSP LINA eigenmode reference table",
         f"# mesa_version_number={ver}",
         "# mesa_git_tag=26.4.1",
         "# mesa_git_commit=c8c202662922a22b3efefa824473ad615c623afd",
@@ -275,7 +275,7 @@ def generate_rsp_2nd_crossing(
             (work / "out_5M.data").read_text(encoding="utf-8").splitlines()
         )
         tsv_lines = [
-            "# FlexMESA upstream Fortran MESA rsp_check_2nd_crossing 5M reference",
+            "# SPYRES upstream Fortran MESA rsp_check_2nd_crossing 5M reference",
             f"# mesa_version_number={ver}",
             "# mesa_git_tag=26.4.1",
             "# mesa_git_commit=c8c202662922a22b3efefa824473ad615c623afd",
@@ -342,7 +342,7 @@ def main() -> int:
         "--repo-root",
         type=pathlib.Path,
         default=pathlib.Path(__file__).resolve().parents[2],
-        help="Path to FlexMESA repository root.",
+        help="Path to SPYRES repository root.",
     )
     parser.add_argument(
         "--skip-rsp-models",

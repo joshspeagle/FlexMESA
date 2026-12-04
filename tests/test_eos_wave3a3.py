@@ -10,9 +10,9 @@ import jax.numpy as jnp
 import numpy as np
 import pytest
 
-import flexmesa
-from flexmesa import chem, constants, eos
-from flexmesa import math as fm_math
+import spyres
+from spyres import chem, constants, eos
+from spyres import math as fm_math
 
 _EOS_ORACLES_TSV = (
     pathlib.Path(__file__).resolve().parents[1]
@@ -108,7 +108,7 @@ def test_get_pc_and_skye_alfa_match_mesa_26_4_1_oracle() -> None:
     """Verify `get_pc_alfa` and `get_skye_alfa*` against MESA `26.4.1`."""
     _, _, abar_c, zbar_c = _oracle_7sp_composition(0.0, 1.0, 0.0)
     _, _, abar_co, zbar_co = _c12_o16_composition()
-    with flexmesa.numerics_mode_context("strict"):
+    with spyres.numerics_mode_context("strict"):
         for cid, lr, lt, ab, zb, use_gam in (
             ("pc_alfa_gamma_c12_2p9_6p5", 2.9, 6.5, abar_c, zbar_c, True),
             ("pc_alfa_gamma_c12_3p5_8p35", 3.5, 8.35, abar_c, zbar_c, True),
@@ -183,7 +183,7 @@ def test_get_pc_and_skye_alfa_match_mesa_26_4_1_oracle() -> None:
 def test_skye_alfa_simple_default_bounds_match_mesa_26_4_1_real4() -> None:
     """Check `get_skye_alfa_simple` default bounds against MESA `26.4.1`."""
     exp_def = _load_scalar_row("ALFA", "skye_alfa_simple_2p35_7p3")
-    with flexmesa.numerics_mode_context("strict"):
+    with spyres.numerics_mode_context("strict"):
         sm_r = eos.get_skye_alfa_simple(2.35, 7.3, backend="rust")
     sm_j = eos.get_skye_alfa_simple(
         jnp.float64(2.35), jnp.float64(7.3), backend="jax"
@@ -201,7 +201,7 @@ def test_pc_and_skye_rust_strict_match_mesa_26_4_1_at_base_tolerance() -> None:
     """Rust strict `PC` and `Skye` against MESA `26.4.1` with no allowances.
 
     Applies the same base tolerances as the Rust tests to every case
-    (`crates/flexmesa-eos/tests/wave3a3_pc_tests.rs`: `1.0e-11` on values,
+    (`crates/spyres-eos/tests/wave3a3_pc_tests.rs`: `1.0e-11` on values,
     `5.0e-9` on derivatives; `wave3a3_skye_inverse_tests.rs`: `1.0e-11` and
     `1.0e-8`).
     """
@@ -234,7 +234,7 @@ def test_pc_and_skye_rust_strict_match_mesa_26_4_1_at_base_tolerance() -> None:
         ("skye_co_sol_pc", xa_co, ab_co, zb_co, 1.0e6, 2.0e6, False, "PC"),
         ("skye_c12_phase", xa_c, ab_c, zb_c, 1.0e6, 2.65e6, False, "Ogata"),
     )
-    with flexmesa.numerics_mode_context("strict"):
+    with spyres.numerics_mode_context("strict"):
         for cid, xa, ab, zb, rho, temp in pc_cases:
             exp = _load_eos_case(cid)
             out = eos.eval_pc_eos(rho, temp, ab, zb, cids, xa, backend="rust")
@@ -290,7 +290,7 @@ def test_pc_and_skye_oracle_cases_match_mesa_26_4_1_across_backends() -> None:
         ("pc_co_sol", xa_co, ab_co, zb_co, 1.0e6, 1.0e6),
         ("pc_he4_qmelt", xa_he, ab_he, zb_he, 1.0e8, 1.0e5),
     )
-    with flexmesa.numerics_mode_context("strict"):
+    with spyres.numerics_mode_context("strict"):
         for cid, xa, ab, zb, rho, temp in pc_cases:
             exp = _load_eos_case(cid)
             out_r = eos.eval_pc_eos(rho, temp, ab, zb, cids, xa, backend="rust")
@@ -584,7 +584,7 @@ def test_eval_skye_eos_and_eos_dt_get_rust_jax_and_autodiff() -> None:
     rho = 1.0e6
     temp = 1.0e7
 
-    with flexmesa.numerics_mode_context("strict"):
+    with spyres.numerics_mode_context("strict"):
         sk_r = eos.eval_skye_eos(
             rho, temp, abar, zbar, chem_id, xa, backend="rust"
         )
@@ -691,7 +691,7 @@ def test_inverse_solvers_match_mesa_26_4_1_oracle_and_jax_ift_grad() -> None:
     `|ln P_gas(x_i) - ln P_gas_target| < max(other_tol, |dy/dx| * logRho_tol)`.
     """
     cids7, xa_c, abar_c, zbar_c = _oracle_7sp_composition(0.0, 1.0, 0.0)
-    with flexmesa.numerics_mode_context("strict"):
+    with spyres.numerics_mode_context("strict"):
         fwd_c = eos.eos_dt_get(
             1.0e4,
             1.0e8,

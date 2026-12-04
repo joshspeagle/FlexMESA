@@ -8,4 +8,4 @@ Standalone Fortran 2008 oracle reproducing the `center_omega_div_omega_crit` lef
 make -C benchmarks/fortran_mesa/center_omega_oracle MESA_DIR=/path/to/mesa MESASDK_ROOT=/path/to/mesasdk run clean
 ```
 
-The committed output in `expected.txt` records the emitted IEEE-754 binary64 bit pattern verified by `eval_center_omega_div_omega_crit` in `crates/flexmesa-star/src/report_utils.rs`.
+The committed output in `expected.txt` records the emitted IEEE-754 binary64 bit pattern verified by `eval_center_omega_div_omega_crit` in `crates/spyres-star/src/report_utils.rs`.

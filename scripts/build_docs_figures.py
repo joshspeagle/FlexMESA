@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Generates publication-styled diagnostic figures for the FlexMESA docs.
+"""Generates publication-styled diagnostic figures for the SPYRES docs.
 
 Produces 300 dpi PNG figures in `docs/assets/figures/` following the AASTeX
 publication plot style (Computer Modern typography, inward ticks on all four
@@ -24,12 +24,12 @@ import numpy as np
 from docs import raw_benchmarks as _raw_bench
 from matplotlib import figure, font_manager
 
-from flexmesa import auto_diff as _ad
-from flexmesa import constants as _const
-from flexmesa import interp_1d as _i1d
-from flexmesa import interp_2d as _i2d
-from flexmesa import neu as _neu
-from flexmesa import turb as _turb
+from spyres import auto_diff as _ad
+from spyres import constants as _const
+from spyres import interp_1d as _i1d
+from spyres import interp_2d as _i2d
+from spyres import neu as _neu
+from spyres import turb as _turb
 
 PT_PER_INCH = 72.27
 COLUMN_WIDTH = 242.26653 / PT_PER_INCH

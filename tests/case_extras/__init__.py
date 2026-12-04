@@ -250,7 +250,7 @@ ADAPTER_SERVED_STAR_HANDLERS: frozenset[str] = frozenset(
 )
 
 # Binary handlers whose snapshot keys are supplied by `build_binary_snapshot`
-# (`crates/flexmesa-py/src/extras_py.rs`). All 5 custom binary handlers in the
+# (`crates/spyres-py/src/extras_py.rs`). All 5 custom binary handlers in the
 # MESA 26.4.1 manifest are now adapter-served (`DECISIONS #32`).
 ADAPTER_SERVED_BINARY_HANDLERS: frozenset[str] = frozenset(
     {

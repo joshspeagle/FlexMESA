@@ -9,7 +9,7 @@ deterministic tar archive (sorted members, fixed mtime, root ownership)
 compressed with zstd, with a ``PROVENANCE.json`` at its root that lists the
 records per family and case, and writes the per-file manifest
 (``sha256``, ``size_bytes``, ``relpath``) in the layout of
-``src/flexmesa/data/bundle_hashes/`` (#552).
+``src/spyres/data/bundle_hashes/`` (#552).
 
 Usage::
 
@@ -123,7 +123,7 @@ def main() -> None:
         "window": "first models of the first ./rn stage (MESA_SKIP_OPTIONAL=t)",
         "recipe": "benchmarks/fortran_mesa/replay/run_capture.py with "
         "replay_patch.py and stepdump_patch.py (write statements only); "
-        "replay with `flexmesa-replay <case>.replay`",
+        "replay with `spyres-replay <case>.replay`",
         "families": {
             "TDC": "set_TDC calls in Get_results (turb_support.f90)",
             "MLT": "set_MLT calls in Get_results (turb_support.f90)",

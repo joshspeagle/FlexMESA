@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Unit and property-based tests for `flexmesa.data` (`Wave 0C`).
+"""Unit and property-based tests for `spyres.data` (`Wave 0C`).
 
 Verifies:
 1. `manifest.toml` parsing, `SHA-256` digest computation, and integrity
@@ -22,8 +22,8 @@ import pytest
 import safetensors.numpy
 from hypothesis import strategies as st
 
-from flexmesa import cli
-from flexmesa.data import converters, fetch, loader, manifest
+from spyres import cli
+from spyres.data import converters, fetch, loader, manifest
 
 _SAMPLE_LODDERS03 = """\
 ! Table 6 of Lodders (2003), ApJ, 591: 1220
@@ -245,7 +245,7 @@ def test_bundles_manifest_and_directory_resolution(
     assert "MESA 26.4.1" in ref.summary_line()
 
     repo, tag, bundles = fetch.load_bundles_manifest()
-    assert repo == "joshspeagle/FlexMESA"
+    assert repo == "joshspeagle/SPYRES"
     assert tag == "data-v1"
     names = {b.name for b in bundles}
     assert names == {
@@ -355,12 +355,12 @@ def test_bundles_manifest_and_directory_resolution(
     exp_dir = tmp_path / "explicit_data"
     env_dir = tmp_path / "env_data"
     xdg_dir = tmp_path / "xdg"
-    monkeypatch.setenv("FLEXMESA_DATA_DIR", str(env_dir))
+    monkeypatch.setenv("SPYRES_DATA_DIR", str(env_dir))
     monkeypatch.setenv("XDG_CACHE_HOME", str(xdg_dir))
     assert fetch.resolve_data_dir(exp_dir) == exp_dir.resolve()
     assert fetch.resolve_data_dir() == env_dir.resolve()
-    monkeypatch.delenv("FLEXMESA_DATA_DIR")
-    assert fetch.resolve_data_dir() == (xdg_dir / "flexmesa" / "data").resolve()
+    monkeypatch.delenv("SPYRES_DATA_DIR")
+    assert fetch.resolve_data_dir() == (xdg_dir / "spyres" / "data").resolve()
 
     mesa_env = tmp_path / "mesa_env"
     monkeypatch.setenv("MESA_DIR", str(mesa_env))
@@ -371,17 +371,17 @@ def test_bundles_manifest_and_directory_resolution(
         == (tmp_path / "mesa_test_inputs").resolve()
     )
     hist_env = tmp_path / "hist_env"
-    monkeypatch.setenv("FLEXMESA_HISTORIES_DIR", str(hist_env))
+    monkeypatch.setenv("SPYRES_HISTORIES_DIR", str(hist_env))
     assert fetch.resolve_mesa_histories_dir() == hist_env.resolve()
-    monkeypatch.delenv("FLEXMESA_HISTORIES_DIR")
+    monkeypatch.delenv("SPYRES_HISTORIES_DIR")
     assert (
         fetch.resolve_mesa_histories_dir(data_dir=exp_dir)
         == (tmp_path / "mesa_histories").resolve()
     )
     hex_env = tmp_path / "hex_env"
-    monkeypatch.setenv("FLEXMESA_MODULE_HEX_DIR", str(hex_env))
+    monkeypatch.setenv("SPYRES_MODULE_HEX_DIR", str(hex_env))
     assert fetch.resolve_mesa_module_hex_dir() == hex_env.resolve()
-    monkeypatch.delenv("FLEXMESA_MODULE_HEX_DIR")
+    monkeypatch.delenv("SPYRES_MODULE_HEX_DIR")
     assert (
         fetch.resolve_mesa_module_hex_dir(data_dir=exp_dir)
         == (tmp_path / "mesa_module_hex").resolve()
@@ -432,7 +432,7 @@ def test_fetch_and_cli_verify_unpack_and_reject_corrupted_archives(
 
     custom_toml = tmp_path / "bundles.toml"
     custom_toml.write_text(
-        f'[release]\nrepo = "joshspeagle/FlexMESA"\ntag = "data-v1"\n\n'
+        f'[release]\nrepo = "joshspeagle/SPYRES"\ntag = "data-v1"\n\n'
         f'[[bundles]]\nname = "mini_helm"\narchive = "mini_helm.bin.zst"\n'
         f'kind = "single_zst"\ntarget_relpath = "helm_table_full.bin"\n'
         f'archive_sha256 = "{single_sha}"\n'
@@ -595,7 +595,7 @@ def _write_on_demand_fixture(
         )
     toml = tmp_path / "bundles.toml"
     toml.write_text(
-        '[release]\nrepo = "joshspeagle/FlexMESA"\ntag = "data-v1"\n\n'
+        '[release]\nrepo = "joshspeagle/SPYRES"\ntag = "data-v1"\n\n'
         + "\n".join(blocks),
         encoding="utf-8",
     )
@@ -706,7 +706,7 @@ def _write_xz_fixture(
     )
     toml = tmp_path / "bundles.toml"
     toml.write_text(
-        '[release]\nrepo = "joshspeagle/FlexMESA"\ntag = "data-v1"\n\n'
+        '[release]\nrepo = "joshspeagle/SPYRES"\ntag = "data-v1"\n\n'
         '[[bundles]]\nname = "mini_tar_xz"\narchive = "TOP.tar.xz"\n'
         'kind = "tar_xz"\nbundle_root = "data"\ntarget_relpath = "TOP"\n'
         'sentinel_relpaths = ["TOP/mono/m01.index"]\n'
@@ -802,7 +802,7 @@ def test_worker_env_exports_bundle_variables_unless_already_set(
     """Harness workers get the installed bundles' variables; a non-blank
     value the caller set is kept, as upstream reads the caller's environment.
     """
-    from flexmesa.testing import harness_runner
+    from spyres.testing import harness_runner
 
     monkeypatch.setattr(
         fetch,
@@ -834,3 +834,50 @@ def test_op_mono_bundles_carry_zenodo_doi_licence_and_citation() -> None:
         assert bundle.source_doi == doi
         assert bundle.license == "CC-BY-4.0"
         assert doi in bundle.citation
+
+
+def test_fetch_bundles_empty_data_url_falls_back_to_bundles_toml(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: pathlib.Path,
+) -> None:
+    """Empty or blank ``SPYRES_DATA_URL`` falls back to ``bundles.toml``."""
+    import shutil
+
+    src_dir, toml = _write_xz_fixture(tmp_path)
+    orig_loader = fetch.load_bundles_manifest
+    monkeypatch.setattr(
+        fetch,
+        "load_bundles_manifest",
+        lambda manifest_path=None: orig_loader(toml),
+    )
+    seen_urls: list[str] = []
+
+    def _fake_download(url: str, dst: pathlib.Path, expected_size: int) -> None:
+        del expected_size
+        seen_urls.append(url)
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(src_dir / "grid.txt.xz", dst)
+
+    monkeypatch.setattr(fetch, "_download_archive", _fake_download)
+
+    expected_default = (
+        "https://github.com/joshspeagle/SPYRES/"
+        "releases/download/data-v1/grid.txt.xz"
+    )
+    for raw_env, expected_url in [
+        ("", expected_default),
+        ("   ", expected_default),
+        (
+            "https://example.org/custom/",
+            "https://example.org/custom/grid.txt.xz",
+        ),
+    ]:
+        seen_urls.clear()
+        monkeypatch.setenv("SPYRES_DATA_URL", raw_env)
+        dest = tmp_path / f"dest_{len(raw_env)}"
+        fetch.fetch_bundles(
+            dest=dest,
+            quiet=True,
+            names=["mini_single_xz"],
+        )
+        assert seen_urls == [expected_url]

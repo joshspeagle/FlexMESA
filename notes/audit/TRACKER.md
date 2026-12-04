@@ -1,7 +1,7 @@
 # Work tracker
 
 The work that follows from the audit is tracked in GitHub issues. The parent
-issue is [#140](https://github.com/joshspeagle/FlexMESA/issues/140); each
+issue is [#140](https://github.com/joshspeagle/SPYRES/issues/140); each
 package below is a sub-issue of it, sized for one pull request (larger ones
 say where they can be split). This file mirrors the issue list so that the
 mapping from findings to packages is under version control. The issues are
@@ -100,7 +100,7 @@ and exactly one kind label:
 | Enhancement over upstream | `enhancement` | `[Deferred enhancement]` | #175 |
 | In-scope port work scheduled after v0.1.0 (stays under #140) | `deferred-scope` | the package title | #172 |
 
-Status labels: `parity-pending` while FlexMESA code still departs from
+Status labels: `parity-pending` while SPYRES code still departs from
 upstream at that point (#175 under #160, #176 under #161, #177 under #152,
 #178 under #162); `needs-confirmation` until the upstream lines have been read
 at tag `26.4.1` (#178). `tracking` marks parent issues that hold no work

@@ -118,6 +118,7 @@ Scope and the `v0.1.0` definition are in [`SCOPE.md`](SCOPE.md). Work is tracked
 | 102 | Cases Declare Their On-Demand Data Bundles and a Memory Ceiling; CI Honours the Ceiling Only Under `--case-rss-ceilings` (`#286`) | In force | below |
 | 103 | Strict Pass Requires Full-History Bit-Identity and Byte-Equal Declared Artifacts; `tolerance pass` Tracked Separately (`#143`, `#969`) | In force; amends decisions 17, 19, 20, 22, 27, 76, and 81 | below |
 | 104 | `eval_epsnuc_zones_checked` Returns Measured `+0.0` Only for Fresh Active `RSP` Runs and Errors on Unmeasured Paths (`#822`, `#991`) | In force | below |
+| 106 | Project Renamed from FlexMESA to SPYRES (`spyres`) Before `v0.1.0` | In force | below |
 
 ## Pre-audit decisions still in force
 
@@ -1399,3 +1400,17 @@ The text of these four entries predates the audit of 2026-11-16. The decisions s
 - **Alternatives Rejected**:
   - *Erroring on history output before the first `get_freq_corr` or on non-Kjeldsen `get_one_el_info(0)` checks (`DECISIONS #43` default)*: aborts all five shipped `astero` search/tracking test-suite cases at model `1`.
   - *Running Kjeldsen parameter calculation regardless of `correction_scheme`*: overwrites `delta_nu_model`, `a_div_r`, and `correction_r` on non-Kjeldsen tracks when `correction_factor > 0` and `nl(0) > 0`.
+
+## DECISIONS #106: Project Renamed from FlexMESA to SPYRES (`spyres`) Before `v0.1.0`
+
+- **Date**: 2026-12-04
+- **Decision**:
+  1. Rename the project from `FlexMESA` to **`SPYRES`** (*"Stellar Physics in pYthon and Rust for Evolving Stars"*; lowercase **`spyres`** in code identifiers, Rust crate names `spyres-*`, Python package `spyres`, PyO3 module `spyres._rust`, CLI `spyres`, PyPI, `crates.io`, and uppercase GitHub repository slug `joshspeagle/SPYRES`). Both `spyres` and `spyres-core` were confirmed free on PyPI, `crates.io`, and conda-forge on `2026-12-04` (`spyre` on PyPI is an unrelated web-app renderer).
+  2. Cut over all active source, configuration, environment variable (`SPYRES_*`), cache path (`~/.cache/spyres`), and workflow paths in one mechanical PR with zero compatibility shims before `v0.1.0`.
+  3. Keep provenance boundaries untouched: upstream MESA `26.4.1` identifiers (`MESA_DIR`, `r26.4.1`, Zenodo `19722306`), pre-existing `data-v1` release assets and SHA-256 manifests, all `16` 8-byte `FM*` binary magic headers (`FMHELM01`, `FMKAP001`, `FMDTRW01`, `FMCENV01`, `FMPHOTO2`, `FMBINCP1`, etc.), historical `DECISIONS` entries (`#1`-`#105`), frozen audit snapshots, and pre-rename historical benchmark captures.
+  4. Restrict public taglines and documentation claims strictly to measured MESA `26.4.1` CPU parity until `v0.4.0`/`v0.5.0`.
+- **Why**: Establishes a distinct project identity outside upstream MESA (`MESAHub/mesa`) prior to public `v0.1.0` package registry publication while preserving multi-gigabyte `data-v1` bundles and audit traceability back to MESA `26.4.1` baselines.
+- **Alternatives Rejected**:
+  - *Keeping `FlexMESA` into `v0.1.0` and renaming later*: forces a breaking rename on PyPI, `crates.io`, and DOIs after release.
+  - *Maintaining `flexmesa` re-export shims or dual `FLEXMESA_*` env vars pre-`v0.1.0`*: adds dead surface area and duplicate test coverage before any external release exists.
+  - *Rebuilding `data-v1` archives to change `FM*` magic bytes*: invalidates every committed table checksum and `.bin` payload for zero functional gain.

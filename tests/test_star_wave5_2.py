@@ -14,8 +14,8 @@ import jax.test_util
 import numpy as np
 import pytest
 
-import flexmesa
-from flexmesa import _rust, star
+import spyres
+from spyres import _rust, star
 
 _GOLDEN_DIR = pathlib.Path(__file__).resolve().parent / "fixtures" / "golden"
 
@@ -37,7 +37,7 @@ def test_hllc_riemann_face_and_surface_match_jax_and_preserve_hydrostatic() -> (
     p_r = p_star - 0.5 * dm * g_over_a
 
     # 1. Exact hydrostatic equilibrium: u_L = u_R = 0 and P_L^* == P_R^*
-    with flexmesa.numerics_mode_context("strict"):
+    with spyres.numerics_mode_context("strict"):
         f_rust = _rust.star_eval_hllc_face(
             p_l,
             10.0,

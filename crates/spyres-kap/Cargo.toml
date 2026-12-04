@@ -1,0 +1,24 @@
+[package]
+name = "spyres-kap"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "Safe Rust radiative, conductive, and Compton opacity (kap) for SPYRES"
+
+[dependencies]
+spyres-autodiff = { path = "../spyres-autodiff" }
+spyres-chem = { path = "../spyres-chem" }
+spyres-const = { path = "../spyres-const" }
+spyres-interp1d = { path = "../spyres-interp1d" }
+spyres-interp2d = { path = "../spyres-interp2d" }
+spyres-math = { path = "../spyres-math" }
+spyres-mtx = { path = "../spyres-mtx" }
+spyres-num = { path = "../spyres-num" }
+spyres-utils = { path = "../spyres-utils" }
+rayon.workspace = true
+serde.workspace = true
+
+[lints]
+workspace = true

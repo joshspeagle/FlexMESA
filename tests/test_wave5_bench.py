@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Tests for the Wave 5 benchmark suite and FlexMESA regression snapshots.
+"""Tests for the Wave 5 benchmark suite and SPYRES regression snapshots.
 
 Checks that:
 1. All 3 Wave 5 benchmark kernels (`bench_w5_riemann_rsp2`,
@@ -10,7 +10,7 @@ Checks that:
    and `< 2.0e-14` at `n_zones = 128` for `w5_binary_rlof` and
    `w5_astero_seism`, `< 5.0e-12` (`n_zones = 8`) / `< 5.0e-11`
    (`n_zones = 128`) near the `s ~ 0.435` zero crossing of `w5_riemann_rsp2`.
-3. At `n_zones = 8` and `n_zones = 128`, outputs match self-generated FlexMESA
+3. At `n_zones = 8` and `n_zones = 128`, outputs match self-generated SPYRES
    regression snapshots (not upstream MESA outputs; tracked in #146).
 
 The `w5_diff_rot` workload was removed with the non-upstream rotation stubs
@@ -21,11 +21,11 @@ from __future__ import annotations
 
 import numpy as np
 
-from flexmesa import bench
+from spyres import bench
 
 
 def test_wave5_bench_kernels_match_snapshots() -> None:
-    """All 3 Wave 5 benchmark kernels match FlexMESA regression snapshots."""
+    """All 3 Wave 5 benchmark kernels match SPYRES regression snapshots."""
     records = bench.run_all_wave5_benchmarks(
         zone_counts=(8, 128), n_warmup=1, n_repeats=3
     )

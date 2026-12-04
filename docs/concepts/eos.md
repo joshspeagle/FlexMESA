@@ -1,12 +1,12 @@
-# Equations of State (`flexmesa.eos`)
+# Equations of State (`spyres.eos`)
 
-The equation of state (EOS) links the microscopic thermodynamics of a stellar plasma (density $\rho$, temperature $T$, and nuclide mass fractions $\mathbf{X}$) to the macroscopic pressure $P$, specific internal energy $e$, specific entropy $s$, specific heats ($c_V, c_P$), and adiabatic indices ($\Gamma_1, \Gamma_3, \nabla_{\mathrm{ad}}$) that govern hydrostatic balance and convective stability. Because stellar interiors span more than twenty orders of magnitude in density and ten orders of magnitude in temperature, no single physical approximation holds everywhere. `flexmesa.eos` (`crates/flexmesa-eos`) implements a 7-component composite equation of state with $C^2$-continuous polygonal quintic blending, third-order free-energy automatic differentiation, and Implicit Function Theorem $(P_{\mathrm{gas}}, T)$ and $(\gamma, e)$ root-finding inversions (`0 / 391` MESA `26.4.1` hex module vectors currently promoted in `port_manifest.toml`; control hookups and vector verification tracked in `#147` and `#161`).
+The equation of state (EOS) links the microscopic thermodynamics of a stellar plasma (density $\rho$, temperature $T$, and nuclide mass fractions $\mathbf{X}$) to the macroscopic pressure $P$, specific internal energy $e$, specific entropy $s$, specific heats ($c_V, c_P$), and adiabatic indices ($\Gamma_1, \Gamma_3, \nabla_{\mathrm{ad}}$) that govern hydrostatic balance and convective stability. Because stellar interiors span more than twenty orders of magnitude in density and ten orders of magnitude in temperature, no single physical approximation holds everywhere. `spyres.eos` (`crates/spyres-eos`) implements a 7-component composite equation of state with $C^2$-continuous polygonal quintic blending, third-order free-energy automatic differentiation, and Implicit Function Theorem $(P_{\mathrm{gas}}, T)$ and $(\gamma, e)$ root-finding inversions (`0 / 391` MESA `26.4.1` hex module vectors currently promoted in `port_manifest.toml`; control hookups and vector verification tracked in `#147` and `#161`).
 
 ---
 
 ## 1. Canonical 26-Slot Thermodynamic State & Maxwell Consistency
 
-Every equation-of-state evaluator in `FlexMESA` populates the canonical 26-slot MESA thermodynamic state vector `res[0..26]` (including $\ln P_{\mathrm{gas}}$, $\ln e$, $\ln s$, $\mu$, $1/\mu_e$, $\eta$, $c_V$, $c_P$, $\chi_\rho$, $\chi_T$, $\Gamma_1$, $\Gamma_3 - 1$, $\nabla_{\mathrm{ad}}$, and phase indicator $\phi_{\mathrm{cryst}}$) alongside exact analytical partial derivatives with respect to $(\ln\rho, \ln T)$ (`d_dlnd`, `d_dlnT`) and species mass fractions $X_j$ (`d_dxa`, tracking $[\partial \ln P_{\mathrm{gas}}/\partial X_j, \partial \ln e/\partial X_j, \partial \ln s/\partial X_j]$ analytically across `HELM`, `OPAL/SCVH`, `FreeEOS`, `CMS`, and $C^2$ quintic blend transitions, with `Skye`, `PC`, and `Ideal` returning `0.0` matching upstream component evaluators, for coupled Henyey momentum, energy, and $\epsilon_{\mathrm{grav}}$ Jacobians), plus the active component weight vector (`eos_frac`).
+Every equation-of-state evaluator in `SPYRES` populates the canonical 26-slot MESA thermodynamic state vector `res[0..26]` (including $\ln P_{\mathrm{gas}}$, $\ln e$, $\ln s$, $\mu$, $1/\mu_e$, $\eta$, $c_V$, $c_P$, $\chi_\rho$, $\chi_T$, $\Gamma_1$, $\Gamma_3 - 1$, $\nabla_{\mathrm{ad}}$, and phase indicator $\phi_{\mathrm{cryst}}$) alongside exact analytical partial derivatives with respect to $(\ln\rho, \ln T)$ (`d_dlnd`, `d_dlnT`) and species mass fractions $X_j$ (`d_dxa`, tracking $[\partial \ln P_{\mathrm{gas}}/\partial X_j, \partial \ln e/\partial X_j, \partial \ln s/\partial X_j]$ analytically across `HELM`, `OPAL/SCVH`, `FreeEOS`, `CMS`, and $C^2$ quintic blend transitions, with `Skye`, `PC`, and `Ideal` returning `0.0` matching upstream component evaluators, for coupled Henyey momentum, energy, and $\epsilon_{\mathrm{grav}}$ Jacobians), plus the active component weight vector (`eos_frac`).
 
 When an EOS component is formulated in terms of its specific Helmholtz free energy $F(\rho, T, \mathbf{X})$ ($\mathrm{erg\,g^{-1}}$), evaluating $F$ over a two-variable third-order hyperdual number (`AutoDiffReal2VarOrder3` in Safe Rust, or nested forward-mode `jax.jacfwd` in JAX) yields the exact value, gradient, Hessian, and third-order partial derivatives of $F$ with respect to $(\rho, T)$ in a single forward pass. Because all thermodynamic quantities derive analytically from a single scalar potential $F(\rho, T)$, the Maxwell relations ($\partial s / \partial \rho|_T = -\partial (P_{\mathrm{gas}}/\rho^2) / \partial T|_\rho$ and $\partial^2 F / \partial \rho \partial T = \partial^2 F / \partial T \partial \rho$) are satisfied to machine precision:
 
@@ -20,7 +20,7 @@ $$\Gamma_3 - 1 = \frac{P\,\chi_T}{\rho\,T\,c_V}, \qquad \Gamma_1 = \chi_\rho + \
 
 ## 2. The Seven Equation-of-State Components
 
-`flexmesa.eos` combines seven specialized thermodynamic models across the $(\log_{10}\rho, \log_{10} T)$ plane:
+`spyres.eos` combines seven specialized thermodynamic models across the $(\log_{10}\rho, \log_{10} T)$ plane:
 
 | Component | Entry Point | Physical Regime & Formulation |
 | :--- | :--- | :--- |
@@ -42,7 +42,7 @@ To link the neutral zero-point energy of `ideal` with fully ionized interior equ
 ### 2.2 Timmes & Swesty (2000) Helmholtz EOS (`helm`)
 The `HELM` equation of state interpolates the electron-positron Helmholtz free energy $F_{e^\pm}(\rho Y_e, T)$ from 9 precomputed nodal fields ($F, F_\rho, F_T, F_{\rho\rho}, F_{TT}, F_{\rho T}, F_{\rho\rho T}, F_{\rho TT}, F_{\rho\rho TT}$) using 1D quintic Hermite basis polynomials ($\psi_0, \psi_1, \psi_2$ and their first three analytical derivatives), while electron chemical potential $\eta_{e^-}$ and pressure-ionization modifiers are interpolated via bicubic Hermite basis polynomials ($\omega_0, \omega_1, \omega_2$).
 
-In JAX, differentiating directly through the standard algebraic form `w0 = 1 - z^2 (3 - 2 z)` differs from Fortran MESA's Horner derivative polynomial `dw0 = 6 z (z - 1)` by 1 to 2 ULPs, which is amplified by $\mathcal{O}(\Delta\rho^{-2}) \sim 10^{10}$ in second-order density curvature at low density. `FlexMESA` attaches recursive `@jax.custom_jvp` rules (`quintic_w0_coord` and `cubic_w0_coord`) that bind each derivative order to the exact Horner polynomial used by Fortran MESA and Safe Rust.
+In JAX, differentiating directly through the standard algebraic form `w0 = 1 - z^2 (3 - 2 z)` differs from Fortran MESA's Horner derivative polynomial `dw0 = 6 z (z - 1)` by 1 to 2 ULPs, which is amplified by $\mathcal{O}(\Delta\rho^{-2}) \sim 10^{10}$ in second-order density curvature at low density. `SPYRES` attaches recursive `@jax.custom_jvp` rules (`quintic_w0_coord` and `cubic_w0_coord`) that bind each derivative order to the exact Horner polynomial used by Fortran MESA and Safe Rust.
 
 ### 2.3 Potekhin & Chabrier (2010) `PC` and Jermyn et al. (2021) `Skye`
 In dense white-dwarf cores and neutron-star envelopes where the ion Coulomb coupling parameter
@@ -56,7 +56,7 @@ exceeds unity, non-ideal ion-ion and electron-ion correlations dominate the ioni
 - **`Skye` (`eval_skye_eos`)**: Evaluates total liquid and solid free energies using third-order automatic differentiation (`AutoDiffReal2VarOrder3` in Safe Rust and single-pass `jax.jacfwd` in JAX), incorporates Ogata et al. (1993) and Potekhin-Chabrier non-ideal mixing corrections, determines the equilibrium crystallization fraction $\phi_{\mathrm{cryst}} \in [0, 1]$ by minimizing total free energy with thermal blurring across $\Delta F / (k_{\mathrm{B}} T)$, and injects the smoothed crystallization latent heat directly into `latent_ddlnT` and `latent_ddlnRho`.
 
 ### 2.4 4D Tabulated Partial-Ionization Tables (`OPAL/SCVH`, `FreeEOS`, `CMS`)
-In partially ionized stellar envelopes ($\log_{10} T \lesssim 6.5$), `FlexMESA` evaluates four-dimensional $(X, Z, \log_{10} Q, \log_{10} T)$ bicubic spline tables with rescaled density coordinate
+In partially ionized stellar envelopes ($\log_{10} T \lesssim 6.5$), `SPYRES` evaluates four-dimensional $(X, Z, \log_{10} Q, \log_{10} T)$ bicubic spline tables with rescaled density coordinate
 
 $$\log_{10} Q = \log_{10}\rho - 2\log_{10} T + 12.$$
 
@@ -84,12 +84,12 @@ Because both the first and second derivatives of $s(x)$ vanish at the transition
 
 - **Ideal $\gamma$-Law + Radiation $(\rho, e) \mapsto T$ Inversion (`eos_gamma_de_get`)**: Provides an exact closed-form $(\rho, e) \mapsto T$ solver for an ideal $\gamma$-law gas plus radiation pressure by solving the depressed quartic $a T^4 + (\rho N_{\mathrm{A}} k_{\mathrm{B}} / [\bar{A}(\gamma - 1)]) T - \rho e = 0$ via Ferrari's resolvent cubic followed by two Newton-Raphson polishing steps.
 
-=== "Python & JAX (`flexmesa.eos`)"
+=== "Python & JAX (`spyres.eos`)"
 
     ```python
     import jax.numpy as jnp
     import numpy as np
-    from flexmesa import chem, eos
+    from spyres import chem, eos
 
     # 1. Unified (rho, T) EOS evaluation and (P_gas, T) inversion on CPU
     cids = (chem.get_nuclide_index("c12"), chem.get_nuclide_index("o16"))
@@ -126,11 +126,11 @@ Because both the first and second derivatives of $s(x)$ vanish at the transition
     )
     ```
 
-=== "Safe Rust (`crates/flexmesa-eos`)"
+=== "Safe Rust (`crates/spyres-eos`)"
 
     ```rust
-    use flexmesa_chem::NuclideCatalog;
-    use flexmesa_eos::{
+    use spyres_chem::NuclideCatalog;
+    use spyres_eos::{
         EosConfig, HelmTable, I_LN_PGAS, SkyeConfig,
         eos_dt_get, eos_pt_get, eval_skye_eos,
     };

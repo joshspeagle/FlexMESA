@@ -25,7 +25,7 @@ Usage:
     python scripts/audit/mesa_terminations.py --report-stage-steps
 
 `--check` always compares the manifest with the ledger and the exceptions.
-When the stored runs are present (`FLEXMESA_HISTORIES_DIR` or the default data
+When the stored runs are present (`SPYRES_HISTORIES_DIR` or the default data
 cache) it also confirms the ledger is reproducible from them. `--write`
 regenerates the ledger and needs the stored runs; pass `--mesa-source-dir`
 (or set `MESA_SOURCE_DIR`) to verify the upstream source lines at the same
@@ -46,8 +46,8 @@ from typing import Any
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "src"))
 
-from flexmesa.data import fetch  # noqa: E402
-from flexmesa.testing import case_manifest  # noqa: E402
+from spyres.data import fetch  # noqa: E402
+from spyres.testing import case_manifest  # noqa: E402
 
 LEDGER_REL = "benchmarks/history_harness/mesa_terminations.toml"
 EXCEPTIONS_REL = "benchmarks/history_harness/mesa_termination_exceptions.toml"
@@ -217,7 +217,7 @@ def _load_toml(path: pathlib.Path) -> dict[str, Any]:
 
 
 def _bundle_entry(repo_root: pathlib.Path) -> dict[str, object]:
-    bundles = _load_toml(repo_root / "src/flexmesa/data/bundles.toml")
+    bundles = _load_toml(repo_root / "src/spyres/data/bundles.toml")
     for entry in bundles["bundles"]:
         if entry["name"] == BUNDLE_NAME:
             return dict(entry)

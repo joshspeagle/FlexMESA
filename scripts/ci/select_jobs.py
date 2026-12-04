@@ -47,7 +47,7 @@ def classify(path: str) -> str:
     """Return ``docs``, ``py_tests``, ``rust_tests``, ``rust_src`` or ``other``.
 
     ``rust_src`` is Rust library source outside the PyO3 bridge
-    (``crates/<crate>/src/**.rs`` for every crate but ``flexmesa-py``).
+    (``crates/<crate>/src/**.rs`` for every crate but ``spyres-py``).
     """
     parts = path.split("/")
     if (
@@ -60,7 +60,7 @@ def classify(path: str) -> str:
     if (
         len(parts) >= 4
         and parts[0] == "crates"
-        and parts[1] != "flexmesa-py"
+        and parts[1] != "spyres-py"
         and parts[2] == "src"
         and path.endswith(".rs")
     ):

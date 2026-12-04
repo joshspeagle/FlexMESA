@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Run FlexMESA's `astero_gyre` with its ported extras and compare every
+"""Run SPYRES's `astero_gyre` with its ported extras and compare every
 GYRE call with MESA 26.4.1's reference run (#170, package G3c).
 
 For each GYRE call (every 50 models and after the run) this records the
 modes `astero_gyre`'s callback stores and the GYRE input arrays
-(`star_get_pulse_data('GYRE')`) of FlexMESA's own star model, and compares
+(`star_get_pulse_data('GYRE')`) of SPYRES's own star model, and compares
 them with the reference run's `pulse_tap/modes.tsv` and
 `pulse_tap/models/*.gyre` in the `mesa_histories` bundle. The result is
 written as a TSV with a provenance header.
@@ -22,7 +22,7 @@ from typing import Any
 from tests.case_extras import resolve_case_extras
 from tests.case_extras.astero_extras import AsteroGyreExtras
 
-from flexmesa import _rust
+from spyres import _rust
 
 
 def bits(x: float) -> int:
@@ -140,14 +140,14 @@ def main() -> int:
         )
     args.out.parent.mkdir(parents=True, exist_ok=True)
     hdr = [
-        "# FlexMESA astero_gyre run vs MESA 26.4.1 reference run, per GYRE call (#170, G3c)",  # noqa: E501
+        "# SPYRES astero_gyre run vs MESA 26.4.1 reference run, per GYRE call (#170, G3c)",  # noqa: E501
         "# reference: mesa_histories bundle runs/astero/astero_gyre/pulse_tap (MESA r26.4.1, SDK x86_64-linux-26.6.1)",  # noqa: E501
         "# generator: benchmarks/fortran_mesa/gyre_pulse_data/compare_astero_gyre_run.py",  # noqa: E501
-        f"# flexmesa run: {rep.get('total_steps')} steps, termination "
+        f"# spyres run: {rep.get('total_steps')} steps, termination "
         f"{rep.get('termination_code')}, wall {wall:.0f} s, numerics "
-        f"{os.environ.get('FLEXMESA_NUMERICS_MODE', 'strict')}",
+        f"{os.environ.get('SPYRES_NUMERICS_MODE', 'strict')}",
         "# modes_bitexact: modes whose n_pg, freq_uHz, inertia and growth rate equal MESA's bits",  # noqa: E501
-        "# n_points: GYRE input points from FlexMESA's own model and from MESA's .gyre",  # noqa: E501
+        "# n_points: GYRE input points from SPYRES's own model and from MESA's .gyre",  # noqa: E501
         "# pulse_points_bitexact: points with all 18 columns equal to MESA's bits",  # noqa: E501
         "# max_rel_d_r_P_T_rho: max relative difference of r, P, T, rho over points (equal point counts only)",  # noqa: E501
         "model_number\tn_modes\tn_modes_mesa\tmodes_bitexact\tmax_rel_dfreq"

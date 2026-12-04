@@ -14,8 +14,8 @@ from typing import Any
 import numpy as np
 import pytest
 
-from flexmesa import _rust, cli
-from flexmesa.testing import (
+from spyres import _rust, cli
+from spyres.testing import (
     _case_verdict,
     baseline_regression,
     case_manifest,
@@ -596,7 +596,7 @@ def test_guarded_subprocess_worker_and_timeout_partial_history_recovery(
     assert out_to.history_path is not None
 
 
-def test_flexmesa_trace_and_harness_run_cli_smoke(
+def test_spyres_trace_and_harness_run_cli_smoke(
     tmp_path: pathlib.Path,
 ) -> None:
     """CLI trace and harness run subcommands stream logs and enforce --gate."""
@@ -925,16 +925,16 @@ def test_library_extras_flag_prevents_pass_verdict_until_148_lands(
 def test_harness_gate_rejects_fast_mode_from_flag_env_and_process_state(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """`flexmesa harness run --gate` rejects fast mode via CLI, env, or API."""
-    from flexmesa import _dispatch
+    """`spyres harness run --gate` rejects fast mode via CLI, env, or API."""
+    from spyres import _dispatch
 
     assert (
         cli.main(["harness", "run", "--gate", "--numerics-mode", "fast"]) == 1
     )
 
-    monkeypatch.setenv("FLEXMESA_NUMERICS_MODE", "fast")
+    monkeypatch.setenv("SPYRES_NUMERICS_MODE", "fast")
     assert cli.main(["harness", "run", "--gate"]) == 1
-    monkeypatch.delenv("FLEXMESA_NUMERICS_MODE", raising=False)
+    monkeypatch.delenv("SPYRES_NUMERICS_MODE", raising=False)
 
     with _dispatch.numerics_mode_context("fast"):
         assert cli.main(["harness", "run", "--gate"]) == 1
@@ -948,10 +948,10 @@ def test_check_strict_determinism_rejects_same_arch_duplicates_and_bad_records(
     import os
     import sys
 
-    # Verify invalid FLEXMESA_NUMERICS_MODE raises ValueError cleanly on import.
-    env = dict(os.environ, FLEXMESA_NUMERICS_MODE="bogus_mode")
+    # Verify invalid SPYRES_NUMERICS_MODE raises ValueError cleanly on import.
+    env = dict(os.environ, SPYRES_NUMERICS_MODE="bogus_mode")
     proc = subprocess.run(
-        [sys.executable, "-c", "import flexmesa"],
+        [sys.executable, "-c", "import spyres"],
         env=env,
         capture_output=True,
         text=True,
@@ -1230,7 +1230,7 @@ def test_unported_extras_run_is_labelled_diagnostic_and_not_strict() -> None:
     )
 
 
-# Cases whose upstream extras logic FlexMESA does not execute at the MESA
+# Cases whose upstream extras logic SPYRES does not execute at the MESA
 # 26.4.1 baseline (`extras_status.toml`); a case leaves this set only when
 # its handler is served.
 _UNPORTED_EXTRAS_CASES: frozenset[tuple[str, str]] = frozenset()
@@ -1753,7 +1753,7 @@ def test_extract_history_run_stats_and_rel_num_zones_and_mass_loss_tables(
     )
     dense_run = tmp_path / "dense_nz_run.tsv"
     dense_run.write_text(
-        "# FlexMESA logged every step; step-2 remesh jumps 800->1600\n"
+        "# SPYRES logged every step; step-2 remesh jumps 800->1600\n"
         "model_number\tstar_age\tnum_zones\tlog_L\n"
         "1\t1.0e5\t800\t1.000\n"
         "2\t2.0e5\t1600\t1.001\n"
@@ -1796,7 +1796,7 @@ def _make_energy_harness_fixture(
     ref_file = tmp_path / "energy_ref.tsv"
     run_file = tmp_path / "energy_run.tsv"
     run_file.write_text(
-        "# FlexMESA run with log_rel_run_E_err\n"
+        "# SPYRES run with log_rel_run_E_err\n"
         "model_number\tstar_age\tlog_L\tlog_rel_run_E_err\n"
         "1\t0.0\t0.000\t-10.400\n"
         "2\t1.0e6\t0.010\t-9.050\n"
@@ -1976,24 +1976,24 @@ def test_render_case_table_markdown_peak_rss_formatting(
     assert "| - (3) | - | - | - | - |" in md_skip
 
 
-def test_flexmesa_import_respects_worker_rust_only_env(
+def test_spyres_import_respects_worker_rust_only_env(
     tmp_path: pathlib.Path,
 ) -> None:
-    """`FLEXMESA_WORKER_RUST_ONLY=1` skips JAX/plotting while keeping checks."""
+    """`SPYRES_WORKER_RUST_ONLY=1` skips JAX/plotting while keeping checks."""
     import os
     import sys
 
     src_root = str(case_manifest.repo_root() / "src")
     base_env = dict(os.environ, PYTHONPATH=src_root)
-    base_env.pop("FLEXMESA_WORKER_RUST_ONLY", None)
+    base_env.pop("SPYRES_WORKER_RUST_ONLY", None)
 
     probe = (
-        "import json, sys, flexmesa; "
+        "import json, sys, spyres; "
         "print(json.dumps({"
         "'jax': 'jax' in sys.modules, "
         "'mpl': 'matplotlib' in sys.modules, "
         "'scipy': 'scipy' in sys.modules, "
-        "'rust': 'flexmesa._rust' in sys.modules"
+        "'rust': 'spyres._rust' in sys.modules"
         "}))"
     )
     proc_full = subprocess.run(
@@ -2007,7 +2007,7 @@ def test_flexmesa_import_respects_worker_rust_only_env(
     assert full_mods["jax"] is True
     assert full_mods["rust"] is True
 
-    rust_env = dict(base_env, FLEXMESA_WORKER_RUST_ONLY="1")
+    rust_env = dict(base_env, SPYRES_WORKER_RUST_ONLY="1")
     proc_rust = subprocess.run(
         [sys.executable, "-c", probe],
         env=rust_env,
@@ -2021,9 +2021,9 @@ def test_flexmesa_import_respects_worker_rust_only_env(
     assert rust_mods["scipy"] is False
     assert rust_mods["rust"] is True
 
-    bad_env = dict(rust_env, FLEXMESA_NUMERICS_MODE="bogus_mode")
+    bad_env = dict(rust_env, SPYRES_NUMERICS_MODE="bogus_mode")
     proc_bad = subprocess.run(
-        [sys.executable, "-c", "import flexmesa"],
+        [sys.executable, "-c", "import spyres"],
         env=bad_env,
         capture_output=True,
         text=True,
@@ -2033,24 +2033,24 @@ def test_flexmesa_import_respects_worker_rust_only_env(
     assert "ValueError" in proc_bad.stderr
     assert "bogus_mode" in proc_bad.stderr
 
-    # Verify _build_worker_env only enables FLEXMESA_WORKER_RUST_ONLY for
+    # Verify _build_worker_env only enables SPYRES_WORKER_RUST_ONLY for
     # rust_only=True and explicitly clears it otherwise.
     env_rust = harness_runner._build_worker_env(
         tmp_path, "strict", rust_only=True
     )
-    assert env_rust["FLEXMESA_WORKER_RUST_ONLY"] == "1"
-    env_orig = os.environ.get("FLEXMESA_WORKER_RUST_ONLY")
-    os.environ["FLEXMESA_WORKER_RUST_ONLY"] = "1"
+    assert env_rust["SPYRES_WORKER_RUST_ONLY"] == "1"
+    env_orig = os.environ.get("SPYRES_WORKER_RUST_ONLY")
+    os.environ["SPYRES_WORKER_RUST_ONLY"] = "1"
     try:
         env_extras = harness_runner._build_worker_env(
             tmp_path, "strict", rust_only=False
         )
     finally:
         if env_orig is None:
-            os.environ.pop("FLEXMESA_WORKER_RUST_ONLY", None)
+            os.environ.pop("SPYRES_WORKER_RUST_ONLY", None)
         else:
-            os.environ["FLEXMESA_WORKER_RUST_ONLY"] = env_orig
-    assert "FLEXMESA_WORKER_RUST_ONLY" not in env_extras
+            os.environ["SPYRES_WORKER_RUST_ONLY"] = env_orig
+    assert "SPYRES_WORKER_RUST_ONLY" not in env_extras
 
     # Verify _has_active_extras_handler classifies empty, no-op, active, and
     # malformed factory specs cleanly.
@@ -2543,7 +2543,7 @@ def test_stage_logs_runner_snapshots_shared_logs_and_skips_distinct(
     monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path
 ) -> None:
     """Runner snapshots stage_logs/ on shared LOGS and skips distinct dirs."""
-    from flexmesa import _stage_logs_runner
+    from spyres import _stage_logs_runner
 
     shared_case = tmp_path / "suite" / "multi_shared"
     shared_case.mkdir(parents=True)
@@ -2668,20 +2668,20 @@ def test_stage_logs_runner_snapshots_shared_logs_and_skips_distinct(
 
 
 def test_stage_logs_runner_keeps_rust_worker_free_of_jax() -> None:
-    """Importing ``flexmesa._stage_logs_runner`` under rust-only skips JAX."""
+    """Importing ``spyres._stage_logs_runner`` under rust-only skips JAX."""
     import os
     import sys
 
     src_root = str(case_manifest.repo_root() / "src")
-    env = dict(os.environ, PYTHONPATH=src_root, FLEXMESA_WORKER_RUST_ONLY="1")
+    env = dict(os.environ, PYTHONPATH=src_root, SPYRES_WORKER_RUST_ONLY="1")
     probe = (
         "import json, sys; "
-        "from flexmesa import _stage_logs_runner; "
+        "from spyres import _stage_logs_runner; "
         "print(json.dumps({"
         "'jax': 'jax' in sys.modules, "
         "'mpl': 'matplotlib' in sys.modules, "
-        "'testing': 'flexmesa.testing' in sys.modules, "
-        "'rust': 'flexmesa._rust' in sys.modules"
+        "'testing': 'spyres.testing' in sys.modules, "
+        "'rust': 'spyres._rust' in sys.modules"
         "}))"
     )
     proc = subprocess.run(
@@ -2928,7 +2928,7 @@ def test_stage_logs_runner_stops_on_first_non_ok_stage_and_keeps_error(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Multi-stage failures stop early and preserve failed stage status."""
-    from flexmesa import _stage_logs_runner
+    from spyres import _stage_logs_runner
 
     merged = _stage_logs_runner._merge_stage_reports(
         [
@@ -3301,7 +3301,7 @@ def test_strict_pass_enforces_per_stage_step_counts(
         ((10, 20), "step count differs from MESA at stage 1 (10 vs 20)"),
         ((20, 35), "stage count differs from MESA (2 vs 3 stages)"),
         ((10, 20, 35, 40), "step count differs from MESA at stage 1"),
-        ((), "no FlexMESA stage step count"),
+        ((), "no SPYRES stage step count"),
     )
     for bad_stages, expected_note in mismatches:
         rec_bad = _case_verdict.evaluate_case_record(
@@ -3458,7 +3458,7 @@ def test_stage_logs_runner_errors_without_rglob_fallback(
     tmp_path: pathlib.Path,
 ) -> None:
     """Shared-LOGS runner errors if expected history.data is absent."""
-    from flexmesa import _stage_logs_runner
+    from spyres import _stage_logs_runner
 
     case_dir = tmp_path / "suite" / "multi_missing"
     case_dir.mkdir(parents=True)
@@ -3580,8 +3580,8 @@ def test_multistage_case_report_reports_matching_scope_step_pairs(
     assert row["final_stage_steps"] == 377
     assert row["steps_pair"] == "[119, 377] ([119, 377])"
     assert row["stage_step_pairs"] == [
-        {"stage": 1, "flexmesa": 119, "mesa": 119, "delta": 0},
-        {"stage": 2, "flexmesa": 377, "mesa": 377, "delta": 0},
+        {"stage": 1, "spyres": 119, "mesa": 119, "delta": 0},
+        {"stage": 2, "spyres": 377, "mesa": 377, "delta": 0},
     ]
 
     payload = case_report.build_report_payload(
@@ -3617,8 +3617,8 @@ def test_multistage_case_report_reports_matching_scope_step_pairs(
         == "-"
     )
     assert case_report.stage_step_pairs((), (119, 377)) == [
-        {"stage": 1, "flexmesa": None, "mesa": 119, "delta": None},
-        {"stage": 2, "flexmesa": None, "mesa": 377, "delta": None},
+        {"stage": 1, "spyres": None, "mesa": 119, "delta": None},
+        {"stage": 2, "spyres": None, "mesa": 377, "delta": None},
     ]
 
 
@@ -3703,7 +3703,7 @@ def test_stage_logs_runner_preserves_history_across_stages_for_append(
     tmp_path: pathlib.Path,
 ) -> None:
     """Shared-LOGS runner clears stale logs once and keeps append state."""
-    from flexmesa import _stage_logs_runner
+    from spyres import _stage_logs_runner
 
     case_dir = tmp_path / "suite" / "multi_append"
     case_dir.mkdir(parents=True)

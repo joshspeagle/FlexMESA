@@ -486,7 +486,7 @@ parent = ""
 first = 58
 last = 65
 category = "fortran_io"
-reason = "Guards and emits MESA formatted ASCII terminal table headers omitted by FlexMESA."
+reason = "Guards and emits MESA formatted ASCII terminal table headers omitted by SPYRES."
 
 [[na]]
 upstream_path = "star/private/do_one_utils.f90"

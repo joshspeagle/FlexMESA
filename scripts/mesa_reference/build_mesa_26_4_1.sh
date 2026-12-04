@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Download, checksum-verify, and build MESA release 26.4.1 + MESA SDK 26.6.1
-# outside the FlexMESA repository, confirming all 26 module self-checks pass.
+# outside the SPYRES repository, confirming all 26 module self-checks pass.
 
 set -euo pipefail
 

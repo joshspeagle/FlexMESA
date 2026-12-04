@@ -1,5 +1,5 @@
 ! Program : gen_gyre_g4_vectors
-! Purpose : exact IEEE-754 reference vectors for the FlexMESA port of the
+! Purpose : exact IEEE-754 reference vectors for the SPYRES port of the
 !           complex LAPACK/BLAS subset GYRE's nonadiabatic path reaches
 !           (#170, package G4), from the MESA SDK x86_64-linux-26.6.1
 !           crmath-slot liblapack/libblas that MESA 26.4.1 links.

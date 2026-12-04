@@ -11,7 +11,7 @@ from types import ModuleType
 
 import pytest
 
-from flexmesa.testing import history_compare
+from spyres.testing import history_compare
 
 REPO = pathlib.Path(__file__).resolve().parents[1]
 EXTRACTOR = REPO / "scripts" / "mesa_reference" / "extract_stage_steps.py"
@@ -170,7 +170,7 @@ def test_extract_rejects_binary_photo_model_that_misses_history(
 
 def test_committed_binary_rows_match_reference_history_final_model() -> None:
     """Every binary row ends at its reference history's last model."""
-    from flexmesa.testing import _case_verdict
+    from spyres.testing import _case_verdict
 
     cases = json.loads(TABLE.read_text(encoding="utf-8"))["cases"]
     binaries = sorted(k for k in cases if k.startswith("binary/"))

@@ -194,9 +194,9 @@ def test_stale_detection_and_check_in_synthetic_git_repo(
         path.write_text(text, encoding="utf-8")
 
     write(
-        "src/flexmesa/kap/__init__.py",
+        "src/spyres/kap/__init__.py",
         '__all__ = ["fast_wrap", "jax_eval_jax", "py_only_fn", "pure_mirror"]\n'
-        "from flexmesa.kap.kernels import (\n"
+        "from spyres.kap.kernels import (\n"
         "    fast_wrap,\n"
         "    jax_eval_jax,\n"
         "    pure_mirror,\n"
@@ -204,8 +204,8 @@ def test_stale_detection_and_check_in_synthetic_git_repo(
         ")\n",
     )
     write(
-        "src/flexmesa/kap/kernels.py",
-        "from flexmesa import _rust\n\n"
+        "src/spyres/kap/kernels.py",
+        "from spyres import _rust\n\n"
         "def pure_mirror(x: float) -> float:\n"
         "    return x + 1.0\n\n"
         "def jax_eval_jax(x: float) -> float:\n"
@@ -216,7 +216,7 @@ def test_stale_detection_and_check_in_synthetic_git_repo(
         "    return x\n",
     )
     write(
-        "crates/flexmesa-kap/src/lib.rs",
+        "crates/spyres-kap/src/lib.rs",
         "pub fn pure_mirror(x: f64) -> f64 {\n"
         "    x + 1.0\n"
         "}\n\n"
@@ -231,8 +231,8 @@ def test_stale_detection_and_check_in_synthetic_git_repo(
         "}\n",
     )
     write(
-        "crates/flexmesa-py/src/kap_py.rs",
-        "use flexmesa_kap::fast_impl;\n\n"
+        "crates/spyres-py/src/kap_py.rs",
+        "use spyres_kap::fast_impl;\n\n"
         "#[pyfunction]\n"
         "fn kap_fast(x: f64) -> f64 {\n"
         "    fast_impl(x)\n"
@@ -260,7 +260,7 @@ def test_stale_detection_and_check_in_synthetic_git_repo(
 
     # Modify pure_mirror and fast_impl in Rust at a later timestamp.
     write(
-        "crates/flexmesa-kap/src/lib.rs",
+        "crates/spyres-kap/src/lib.rs",
         "pub fn pure_mirror(x: f64) -> f64 {\n"
         "    x + 1.5\n"
         "}\n\n"
@@ -274,7 +274,7 @@ def test_stale_detection_and_check_in_synthetic_git_repo(
         "    x - 1.0\n"
         "}\n",
     )
-    _git(tmp_path, "add", "crates/flexmesa-kap/src/lib.rs")
+    _git(tmp_path, "add", "crates/spyres-kap/src/lib.rs")
     _git(
         tmp_path,
         "commit",

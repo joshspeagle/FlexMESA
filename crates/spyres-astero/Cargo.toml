@@ -1,0 +1,21 @@
+[package]
+name = "spyres-astero"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "Asteroseismic scaling relations, surface corrections, separation ratios, and optimization drivers for SPYRES."
+
+[dependencies]
+spyres-autodiff = { path = "../spyres-autodiff" }
+spyres-const = { path = "../spyres-const" }
+spyres-math = { path = "../spyres-math" }
+spyres-num = { path = "../spyres-num" }
+spyres-schema = { path = "../spyres-schema" }
+spyres-adipls = { path = "../spyres-adipls" }
+spyres-gyre = { path = "../spyres-gyre" }
+spyres-star = { path = "../spyres-star" }
+
+[lints]
+workspace = true

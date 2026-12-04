@@ -2,8 +2,8 @@
 """The recycled-``omega`` reads of `binary/double_bh` (`DECISIONS #83`, `#796`).
 
 Runs ``benchmarks/fortran_mesa/recycled_omega/compare_omega_reads.py`` on the
-committed MESA ``26.4.1`` tap and FlexMESA tap and checks the counts that
-``DECISIONS #83`` cites. The FlexMESA tap is a recorded measurement at commit
+committed MESA ``26.4.1`` tap and SPYRES tap and checks the counts that
+``DECISIONS #83`` cites. The SPYRES tap is a recorded measurement at commit
 ``df0a589b``; this test does not rerun either engine.
 """
 
@@ -17,7 +17,7 @@ from types import ModuleType
 REPO = pathlib.Path(__file__).resolve().parents[1]
 DATA_DIR = REPO / "benchmarks/fortran_mesa/recycled_omega"
 MESA_TAP = DATA_DIR / "double_bh_omega_reads_mesa_26_4_1.txt"
-FLEXMESA_TAP = (
+SPYRES_TAP = (
     DATA_DIR / "flexmesa" / "double_bh_omega_reads_flexmesa_df0a589b.txt"
 )
 
@@ -34,7 +34,7 @@ def _load() -> ModuleType:
 
 cor = _load()
 MESA = cor.read_mesa(MESA_TAP)
-FLEXMESA = cor.read_flexmesa(FLEXMESA_TAP)
+SPYRES = cor.read_spyres(SPYRES_TAP)
 
 
 def test_mesa_header_records_release_compiler_and_sdk() -> None:
@@ -48,10 +48,8 @@ def test_mesa_header_records_release_compiler_and_sdk() -> None:
     assert "# mesa_sdk_version: x86_64-linux-26.6.1" in header
 
 
-def test_through_model_145_flexmesa_reads_all_413_stale_faces_bit_equal() -> (
-    None
-):
-    result = cor.compare(MESA, FLEXMESA, 145)
+def test_through_model_145_spyres_reads_all_413_stale_faces_bit_equal() -> None:
+    result = cor.compare(MESA, SPYRES, 145)
     counts = result.counts
     assert counts["mesa_events"] == 112
     assert counts["mesa_faces"] == 413
@@ -68,7 +66,7 @@ def test_through_model_145_flexmesa_reads_all_413_stale_faces_bit_equal() -> (
 
 
 def test_whole_run_mesa_reads_4157_stale_faces_in_876_remeshes() -> None:
-    result = cor.compare(MESA, FLEXMESA, None)
+    result = cor.compare(MESA, SPYRES, None)
     assert result.counts["mesa_events"] == 876
     assert result.counts["mesa_faces"] == 4157
     assert result.counts["fm_none_reads"] == 0

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Tests for Wave 4.1 (`flexmesa.star` state, ZAMS/pre-MS, and microphysics)."""
+"""Tests for Wave 4.1 (`spyres.star` state, ZAMS/pre-MS, and microphysics)."""
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ import jax.numpy as jnp
 import numpy as np
 import pytest
 
-from flexmesa import constants, star
+from spyres import constants, star
 
 
 def test_star_zams_4msun_star_test_initialization_and_microphysics() -> None:

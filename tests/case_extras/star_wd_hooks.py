@@ -14,7 +14,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from typing import Any, ClassVar
 
-from flexmesa import _rust, constants
+from spyres import _rust, constants
 from tests.case_extras import _helpers
 
 
@@ -50,7 +50,7 @@ class WdAccSmallDmStarExtras:
         if restart:
             raise NotImplementedError(
                 "wd_acc_small_dm: extras_startup(restart=True) requires "
-                "other_photo_read in flexmesa-star (#150)"
+                "other_photo_read in spyres-star (#150)"
             )
         nz = int(state["nz"])
         dm = state["dm"]

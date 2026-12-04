@@ -6,7 +6,7 @@ Counts exact upstream line counts and SHA-256 digests directly from
 ``mesa-26.04.1.zip`` (including bundled ``gyre-8.1.tar.gz``, ``ADIPLS``,
 ``STELLA``, and ``pgstar``/``pgbinary``), seeds statuses and file mappings from
 ``notes/audit/coverage-map.md`` and repository crate inspection, maps public
-Fortran routines to verified ``FlexMESA`` symbols, downgrades any ``PORTED``
+Fortran routines to verified ``SPYRES`` symbols, downgrades any ``PORTED``
 candidate missing a public-routine counterpart to ``partial``, and ensures zero
 entries start in a ``verified`` tier (`#174`).
 """
@@ -32,7 +32,7 @@ for _p in (str(REPO_ROOT / "src"), str(SCRIPT_DIR)):
 
 import _seed_mappings  # noqa: E402
 
-from flexmesa.testing import _port_parsers, port_manifest  # noqa: E402
+from spyres.testing import _port_parsers, port_manifest  # noqa: E402
 
 
 def _md5_file(path: pathlib.Path) -> str:
@@ -101,11 +101,11 @@ def _resolve_coverage_map_files(upstream_path: str, raw_fm: str) -> list[str]:
         return []
     top = upstream_path.split("/")[0]
     default_crate = {
-        "star": "crates/flexmesa-star/src",
-        "star_data": "crates/flexmesa-star/src",
-        "binary": "crates/flexmesa-binary/src",
-        "astero": "crates/flexmesa-astero/src",
-    }.get(top, "crates/flexmesa-star/src")
+        "star": "crates/spyres-star/src",
+        "star_data": "crates/spyres-star/src",
+        "binary": "crates/spyres-binary/src",
+        "astero": "crates/spyres-astero/src",
+    }.get(top, "crates/spyres-star/src")
 
     resolved: set[str] = set()
     for token in re.findall(r"[A-Za-z0-9_/*.-]+\.rs", raw_fm):
@@ -118,8 +118,8 @@ def _resolve_coverage_map_files(upstream_path: str, raw_fm: str) -> list[str]:
         for match in sorted(REPO_ROOT.glob(pat)):
             if match.is_file():
                 resolved.add(match.relative_to(REPO_ROOT).as_posix())
-    if "flexmesa-schema" in raw_fm:
-        resolved.add("crates/flexmesa-schema/src/namelist.rs")
+    if "spyres-schema" in raw_fm:
+        resolved.add("crates/spyres-schema/src/namelist.rs")
     return sorted(resolved)
 
 
@@ -202,11 +202,11 @@ def _hint_symbol_exists(
 def _build_routine_map(
     upstream_path: str,
     source_text: str,
-    flexmesa_files: list[str],
+    spyres_files: list[str],
     sym_cache: dict[str, set[str]],
     sources: dict[str, tuple[str, int, str, str]],
 ) -> tuple[dict[str, str], list[str]]:
-    """Match public Fortran procedures to symbols in ``flexmesa_files``."""
+    """Match public Fortran procedures to symbols in ``spyres_files``."""
     suffix = pathlib.PurePosixPath(upstream_path).suffix
     pubs = _port_parsers.extract_fortran_public_routines(
         source_text,
@@ -215,9 +215,9 @@ def _build_routine_map(
     )
     hints = _seed_mappings.ROUTINE_COUNTERPART_HINTS.get(upstream_path, {})
 
-    for rel_fm in flexmesa_files:
+    for rel_fm in spyres_files:
         if rel_fm not in sym_cache:
-            sym_cache[rel_fm] = _port_parsers.extract_flexmesa_symbols(
+            sym_cache[rel_fm] = _port_parsers.extract_spyres_symbols(
                 REPO_ROOT / rel_fm
             )
 
@@ -227,7 +227,7 @@ def _build_routine_map(
         if proc in hints:
             target = hints[proc]
             rel_fm, syms_raw = target.split("::", 1)
-            if rel_fm in flexmesa_files and all(
+            if rel_fm in spyres_files and all(
                 _hint_symbol_exists(rel_fm, owner, s, sym_cache)
                 for owner, s in _port_parsers.split_target_symbols(syms_raw)
             ):
@@ -235,7 +235,7 @@ def _build_routine_map(
                 continue
         found: str | None = None
         proc_low = proc.lower()
-        for rel_fm in flexmesa_files:
+        for rel_fm in spyres_files:
             by_low = {s.lower(): s for s in sym_cache[rel_fm]}
             if proc_low in by_low:
                 found = f"{rel_fm}::{by_low[proc_low]}"
@@ -302,7 +302,7 @@ def build_manifest(mesa_zip: pathlib.Path, out_path: pathlib.Path) -> None:
                 upstream_lines=nlines,
                 upstream_sha256=sha,
                 status=status,
-                flexmesa_files=tuple(fm_files),
+                spyres_files=tuple(fm_files),
                 routine_map=routine_pairs,
                 notes=note,
             )

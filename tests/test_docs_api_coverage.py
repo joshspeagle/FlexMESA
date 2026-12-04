@@ -31,14 +31,14 @@ def _write_synthetic_repo(root: pathlib.Path, *, documented: bool) -> None:
     upkeep = root / ".claude" / "rules" / "docs-upkeep.md"
     upkeep.parent.mkdir(parents=True, exist_ok=True)
     upkeep.write_text(
-        "| `flexmesa-eos` | `eos` | c | t | `api/eos.md` | b |\n",
+        "| `spyres-eos` | `eos` | c | t | `api/eos.md` | b |\n",
         encoding="utf-8",
     )
 
-    py_pkg = root / "src" / "flexmesa" / "eos"
+    py_pkg = root / "src" / "spyres" / "eos"
     py_pkg.mkdir(parents=True, exist_ok=True)
     (py_pkg / "__init__.py").write_text(
-        "from flexmesa.eos import core\n"
+        "from spyres.eos import core\n"
         "eval_eos = core.eval_eos\n"
         '__all__ = ["eval_eos", "extra_py_sym"]\n',
         encoding="utf-8",
@@ -48,12 +48,12 @@ def _write_synthetic_repo(root: pathlib.Path, *, documented: bool) -> None:
         encoding="utf-8",
     )
 
-    (root / "src" / "flexmesa" / "_rust.pyi").write_text(
+    (root / "src" / "spyres" / "_rust.pyi").write_text(
         "def eos_rust_fn(x: float) -> float: ...\n",
         encoding="utf-8",
     )
 
-    py_src = root / "crates" / "flexmesa-py" / "src"
+    py_src = root / "crates" / "spyres-py" / "src"
     py_src.mkdir(parents=True, exist_ok=True)
     (py_src / "lib.rs").write_text("pub mod eos_py;\n", encoding="utf-8")
     (py_src / "eos_py.rs").write_text(
@@ -68,13 +68,13 @@ def _write_synthetic_repo(root: pathlib.Path, *, documented: bool) -> None:
     api_md.parent.mkdir(parents=True, exist_ok=True)
     if documented:
         api_md.write_text(
-            "::: flexmesa.eos.core\n\n"
+            "::: spyres.eos.core\n\n"
             "- **`extra_py_sym`**: Extra Python symbol.\n"
             "- **`eos_rust_fn`**: Rust bridge function.\n",
             encoding="utf-8",
         )
     else:
-        api_md.write_text("::: flexmesa.eos.core\n", encoding="utf-8")
+        api_md.write_text("::: spyres.eos.core\n", encoding="utf-8")
 
 
 def test_docs_api_coverage_check_passes_on_repo(
@@ -151,7 +151,7 @@ def test_docs_api_coverage_ignores_prose_mentions(
     _write_synthetic_repo(tmp_path, documented=False)
     api_md = tmp_path / "docs" / "api" / "eos.md"
     api_md.write_text(
-        "::: flexmesa.eos.core\n\n"
+        "::: spyres.eos.core\n\n"
         "Prose names extra_py_sym and eos_rust_fn but has no bullet.\n\n"
         "```python\nextra_py_sym()\neos_rust_fn(1.0)\n```\n",
         encoding="utf-8",

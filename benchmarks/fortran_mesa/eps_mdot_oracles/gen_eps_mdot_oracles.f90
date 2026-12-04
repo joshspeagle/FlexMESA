@@ -39,7 +39,7 @@ program gen_eps_mdot_oracles
    open(newunit=u, file=trim(out_path), status='replace', action='write', iostat=ierr)
    if (ierr /= 0) stop 'failed to open output TSV'
 
-   write(u, '(A)') '# FlexMESA MESA 26.4.1 eps_mdot(k) and surface rate oracle vectors (#328, #318)'
+   write(u, '(A)') '# SPYRES MESA 26.4.1 eps_mdot(k) and surface rate oracle vectors (#328, #318)'
    write(u, '(A)') '# mesa_version: ' // trim(adjustl(mesa_ver))
    write(u, '(A)') '# mesa_git_commit: c8c202662922a22b3efefa824473ad615c623afd'
    write(u, '(A)') '# mesasdk_version: ' // trim(adjustl(sdk_ver))

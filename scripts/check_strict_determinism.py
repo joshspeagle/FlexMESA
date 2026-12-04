@@ -111,11 +111,11 @@ def _combined_files_digest(
 def _build_trace_command(
     suite: str, case: str, out_dir: pathlib.Path, max_steps: int | None
 ) -> list[str]:
-    """Construct the ``flexmesa trace`` subprocess command line."""
+    """Construct the ``spyres trace`` subprocess command line."""
     cmd = [
         sys.executable,
         "-m",
-        "flexmesa.cli",
+        "spyres.cli",
         "trace",
         suite,
         case,
@@ -148,14 +148,14 @@ def _run_strict_evolution(
     max_steps: int | None,
     threads: int,
 ) -> tuple[str, int, dict[str, dict[str, Any]], str, int]:
-    """Run ``flexmesa trace`` in an isolated subprocess with ``threads``.
+    """Run ``spyres trace`` in an isolated subprocess with ``threads``.
 
     Returns:
         ``(combined_sha256, total_bytes, per_file_digests, termination_code,
         steps)``. The last two are parsed from the trace summary line.
     """
     with tempfile.TemporaryDirectory(
-        prefix=f"flexmesa_det_{suite}_{threads}t_"
+        prefix=f"spyres_det_{suite}_{threads}t_"
     ) as tmp:
         out_dir = pathlib.Path(tmp) / "run"
         env = dict(os.environ)
@@ -165,7 +165,7 @@ def _run_strict_evolution(
         env["OPENBLAS_NUM_THREADS"] = t_str
         env["MKL_NUM_THREADS"] = t_str
         env["VECLIB_MAXIMUM_THREADS"] = t_str
-        env["FLEXMESA_NUMERICS_MODE"] = "strict"
+        env["SPYRES_NUMERICS_MODE"] = "strict"
         cmd = _build_trace_command(suite, case, out_dir, max_steps)
         proc = subprocess.run(
             cmd,
@@ -252,7 +252,7 @@ def _measure(
     """Compute strict reference-vector and 1-vs-4-thread evolution digests."""
     if not cases:
         raise ValueError("at least one (suite, case) pair is required")
-    from flexmesa import _rust
+    from spyres import _rust
 
     vec_count, vec_sha = _rust.strict_math_vectors_sha256(str(vectors_path))
     case_records = [

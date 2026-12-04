@@ -21,9 +21,9 @@ import jax.numpy as jnp
 import numpy as np
 from hypothesis import strategies as st
 
-from flexmesa import constants, utils
-from flexmesa.data import fetch
-from flexmesa.testing import golden, known_gaps_gate
+from spyres import constants, utils
+from spyres.data import fetch
+from spyres.testing import golden, known_gaps_gate
 
 _EXPECTED_CONST_VALUES: tuple[float, ...] = (
     3.1415926535897931,

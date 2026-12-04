@@ -1,10 +1,10 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Patch a private MESA ``26.4.1`` tree with opt-in phase-tap instrumentation.
 
-Emits structured one-line IEEE-754 hexadecimal records matching FlexMESA's
-``crates/flexmesa-star/src/phase_tap.rs`` whenever the environment variable
-``FLEXMESA_PHASE_TAP`` names an output file. Adds output only: when
-``FLEXMESA_PHASE_TAP`` is unset or empty, an initialized guard returns
+Emits structured one-line IEEE-754 hexadecimal records matching SPYRES's
+``crates/spyres-star/src/phase_tap.rs`` whenever the environment variable
+``SPYRES_PHASE_TAP`` names an output file. Adds output only: when
+``SPYRES_PHASE_TAP`` is unset or empty, an initialized guard returns
 immediately with no allocations, formatting, or control-flow changes.
 
 Patched targets inside a private MESA ``26.4.1`` overlay:
@@ -37,7 +37,7 @@ from __future__ import annotations
 import pathlib
 import sys
 
-MARKER = "FLEXMESA_PHASE_TAP"
+MARKER = "SPYRES_PHASE_TAP"
 
 STAR_UTILS_PUBLIC = """\
       public :: set_zero_alpha_rti
@@ -92,7 +92,7 @@ STAR_UTILS_PROCS = """\
 
          if (fm_tap_inited) return
          fm_tap_inited = .true.
-         call get_environment_variable('FLEXMESA_PHASE_TAP', &
+         call get_environment_variable('SPYRES_PHASE_TAP', &
             fname, status=stat)
          if (stat /= 0 .or. len_trim(fname) == 0) then
             fm_tap_enabled = .false.
@@ -126,34 +126,34 @@ STAR_UTILS_PROCS = """\
          fm_tap_enabled = .true.
          fm_tap_current_stage = n_runs
 
-         call get_environment_variable('FLEXMESA_PHASE_TAP_PHASES', &
+         call get_environment_variable('SPYRES_PHASE_TAP_PHASES', &
             val, status=stat)
          if (stat == 0 .and. len_trim(val) > 0) then
             call fm_tap_parse_phases(trim(val))
          end if
 
-         call get_environment_variable('FLEXMESA_PHASE_TAP_STAGE', &
+         call get_environment_variable('SPYRES_PHASE_TAP_STAGE', &
             val, status=stat)
          if (stat == 0 .and. len_trim(val) > 0) then
             read(val, *, iostat=ios) fm_tap_stage_target
             if (ios /= 0) fm_tap_stage_target = 0
          end if
 
-         call get_environment_variable('FLEXMESA_PHASE_TAP_FIRST', &
+         call get_environment_variable('SPYRES_PHASE_TAP_FIRST', &
             val, status=stat)
          if (stat == 0 .and. len_trim(val) > 0) then
             read(val, *, iostat=ios) fm_tap_first_model
             if (ios /= 0) fm_tap_first_model = -1
          end if
 
-         call get_environment_variable('FLEXMESA_PHASE_TAP_LAST', &
+         call get_environment_variable('SPYRES_PHASE_TAP_LAST', &
             val, status=stat)
          if (stat == 0 .and. len_trim(val) > 0) then
             read(val, *, iostat=ios) fm_tap_last_model
             if (ios /= 0) fm_tap_last_model = -1
          end if
 
-         call get_environment_variable('FLEXMESA_PHASE_TAP_ZONES', &
+         call get_environment_variable('SPYRES_PHASE_TAP_ZONES', &
             val, status=stat)
          if (stat == 0 .and. len_trim(val) > 0) then
             call fm_tap_parse_zones(trim(val))
@@ -1003,7 +1003,7 @@ RUN_STAR_SUPPORT_EDITS: FileEdits = (
         "      use other_extras\n\n      implicit none",
         "      use other_extras\n"
         "      use star_utils, only: fm_phase_tap_begin_run  "
-        "! FLEXMESA_PHASE_TAP\n\n"
+        "! SPYRES_PHASE_TAP\n\n"
         "      implicit none",
     ),
     (
@@ -1019,7 +1019,7 @@ ADJUST_MESH_EDITS: FileEdits = (
     (
         "         s% mesh_call_number = s% mesh_call_number + 1",
         "         s% mesh_call_number = s% mesh_call_number + 1\n"
-        "         call fm_phase_tap_remesh_enter(s)  ! FLEXMESA_PHASE_TAP",
+        "         call fm_phase_tap_remesh_enter(s)  ! SPYRES_PHASE_TAP",
     ),
     (
         "         call set_xqs(nz, xq_new, s% dq, ierr)\n"
@@ -1062,7 +1062,7 @@ MESH_ADJUST_EDITS: FileEdits = (
         "store_rho_in_xh, &\n"
         "         get_lnT_from_xh, store_lnT_in_xh, store_lnd_in_xh\n"
         "      use star_utils, only: fm_phase_tap_remesh_sub  "
-        "! FLEXMESA_PHASE_TAP",
+        "! SPYRES_PHASE_TAP",
     ),
     (
         "            tmp1, tmp2, tmp3, tmp4, tmp5, tmp6, tmp7, ierr)\n"
@@ -1104,7 +1104,7 @@ SPLIT_MERGE_EDITS: FileEdits = (
         "         integer :: ierr",
         "         use star_utils, only: total_angular_momentum, set_dm_bar\n"
         "         use star_utils, only: fm_phase_tap_amr_enter, &\n"
-        "            fm_phase_tap_amr_exit  ! FLEXMESA_PHASE_TAP\n\n"
+        "            fm_phase_tap_amr_exit  ! SPYRES_PHASE_TAP\n\n"
         "         type (star_info), pointer :: s\n"
         "         real(dp) :: old_J, new_J\n"
         "         real(dp) :: tap_tau_c, tap_old_j, tap_new_j\n"
@@ -1243,7 +1243,7 @@ RELAX_EDITS: FileEdits = (
         "      use star_private_def\n"
         "      use star_utils, only: fm_phase_tap_relax_enter, &\n"
         "         fm_phase_tap_relax_exit, fm_phase_tap_relax_pop, &\n"
-        "         fm_phase_tap_relax_sub_current  ! FLEXMESA_PHASE_TAP",
+        "         fm_phase_tap_relax_sub_current  ! SPYRES_PHASE_TAP",
     ),
     # do_relax_mass
     (
@@ -1634,7 +1634,7 @@ REMOVE_SHELLS_EDITS: FileEdits = (
         "      use star_private_def\n"
         "      use star_utils, only: fm_phase_tap_relax_enter, &\n"
         "         fm_phase_tap_relax_exit, fm_phase_tap_relax_pop, &\n"
-        "         fm_phase_tap_relax_sub  ! FLEXMESA_PHASE_TAP",
+        "         fm_phase_tap_relax_sub  ! SPYRES_PHASE_TAP",
     ),
     (
         "         eps_nuc_factor = s% eps_nuc_factor",

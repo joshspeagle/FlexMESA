@@ -2,7 +2,7 @@
 
 This recipe records MESA's own star state at each `export_pulse_data` call,
 together with the GYRE, FGONG and OSC text MESA writes from that state, so
-that FlexMESA's exporters can be compared with MESA byte for byte on
+that SPYRES's exporters can be compared with MESA byte for byte on
 identical input. That separates exporter fidelity from trajectory drift.
 
 ## Files
@@ -21,8 +21,8 @@ gfortran -O2 -ffree-form -ffree-line-length-none -fopenmp -I"$MESA_DIR/include" 
 gcc -O2 -c benchmarks/fortran_mesa/pulse_export_tap/pulse_dump_wrap.c -o <build>/pulse_dump_wrap.o
 OUT=<scratch> PULSE_TAP_OBJS="<build>/pulse_dump_tap.o <build>/pulse_dump_wrap.o" \
     bash scripts/mesa_reference/run_mesa_case_26_4_1.sh astero fast_from_file
-FLEXMESA_PULSE_TAP_DIR=<scratch>/fast_from_file/pulse_dump \
-    cargo test --release -p flexmesa-star --test pulse_export_tap_491_test
+SPYRES_PULSE_TAP_DIR=<scratch>/fast_from_file/pulse_dump \
+    cargo test --release -p spyres-star --test pulse_export_tap_491_test
 ```
 
 `astero/fast_from_file` writes `best.fgong` (FGONG, `fgong_ivers = 1300`)

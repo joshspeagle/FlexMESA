@@ -1,0 +1,1419 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! Block-tridiagonal damped Newton-Raphson Henyey solver (`star_solver.f90`
+//! and `solver_support.f90`).
+//!
+//! Solves the coupled 1D stellar structure (and optional nuclear composition)
+//! equations across all `nz` Lagrangian zones simultaneously at each
+//! evolutionary timestep $\Delta t$ using [`solve_block_tridiag_bcyclic`]
+//! (Hirshman et al. 2010 odd-even cyclic reduction) or sequential block-Thomas
+//! elimination ([`solve_block_tridiagonal`]), reproducing MESA `26.4.1`'s
+//! `do_solver_work`, `adjust_correction` quadratic/cubic backtracking line
+//! search, `Bdomain`, `sizequ`/`sizeB` norms, `max_tries` retry schedule,
+//! `solver_itermin`, and post-convergence checks.
+
+use spyres_mtx::{
+    block_multiply_xa, solve_block_tridiag_bcyclic, solve_block_tridiagonal,
+};
+
+use crate::controls::{StarError, StepFailureInfo};
+use crate::hydro_eqns::{eval_henyey_equations_into, HenyeySystem};
+use crate::model::StarModel;
+pub use crate::solver_norms::{
+    active_correction_tolerances, active_gold_level, active_max_tries,
+    active_solver_tolerances, compute_correction_norms,
+    compute_model_correction_norms, compute_residual_norms,
+    compute_vector_norms, FlailingTracker,
+};
+use crate::solver_norms::{
+    active_residual_tolerances_with_gold,
+    compute_model_correction_norms_in_solver,
+    compute_residual_norms_with_argmax,
+};
+use crate::solver_support::{
+    apply_bdomain, check_after_converge, force_another_iteration,
+    rti_check_after_converge, set_vars_for_solver,
+};
+
+/// Convergence and diagnostic summary returned by [`solve_henyey_step`].
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct HenyeySolverReport {
+    /// Whether both residual and scaled-correction tolerances were satisfied.
+    pub converged: bool,
+    /// Number of Newton-Raphson iterations executed.
+    pub iterations: usize,
+    /// Mean absolute equation residual $\langle |\mathrm{equ}| \rangle$.
+    pub residual_norm: f64,
+    /// Maximum absolute equation residual $\max |\mathrm{equ}|$.
+    pub max_residual: f64,
+    /// Mean absolute dimensionless correction $\langle |\delta\tilde{x}| \rangle$.
+    pub correction_norm: f64,
+    /// Maximum absolute dimensionless correction $\max |\delta\tilde{x}|$.
+    pub max_correction: f64,
+}
+
+/// Computes the initial Newton step damping factor `correction_factor` $\in (0, 1]$
+/// from `scale_correction_norm`, `scale_max_correction`, and [`apply_bdomain`]
+/// (`star_solver.f90:391-416` and `solver_support.f90:623-730`).
+#[must_use]
+pub fn compute_corr_coeff(
+    model: &StarModel,
+    nz: usize,
+    nvar: usize,
+    dx_scaled: &[f64],
+    x_scale: &[f64],
+) -> f64 {
+    if nz == 0 || nvar == 0 || dx_scaled.len() < nz * nvar {
+        return 1.0;
+    }
+    let (correction_norm, max_correction) =
+        compute_model_correction_norms(model, nz, nvar, dx_scaled, x_scale);
+    let c = &model.controls;
+    let scale_max_corr = if c.scale_max_correction == 0.0 {
+        1.0e99
+    } else {
+        c.scale_max_correction
+    };
+    let min_corr_coeff = if model.solver_skip_global_corr_coeff_limit {
+        1.0
+    } else {
+        c.corr_coeff_limit
+    };
+    let mut correction_factor = 1.0_f64;
+    let mut temp_correction_factor = 1.0_f64;
+    if correction_norm * correction_factor > c.scale_correction_norm
+        && correction_norm > 0.0
+    {
+        correction_factor =
+            correction_factor.min(c.scale_correction_norm / correction_norm);
+    }
+    if max_correction * correction_factor > scale_max_corr
+        && max_correction > 0.0
+    {
+        temp_correction_factor = scale_max_corr / max_correction;
+    }
+    correction_factor = correction_factor.max(min_corr_coeff);
+    if !c.ignore_min_corr_coeff_for_scale_max_correction {
+        temp_correction_factor = temp_correction_factor.max(min_corr_coeff);
+    }
+    correction_factor = correction_factor.min(temp_correction_factor);
+
+    let nvar_hydro = model.layout.nvar_hydro;
+    let xh_ref = build_xh_start_buffer(model);
+    let solver_dx = vec![0.0_f64; nz * nvar];
+    let mut soln_copy = dx_scaled[..nz * nvar].to_vec();
+    let _ = nvar_hydro;
+    apply_bdomain(
+        model,
+        nvar,
+        &xh_ref,
+        &solver_dx,
+        x_scale,
+        &mut soln_copy,
+        &mut correction_factor,
+    );
+    correction_factor
+}
+
+fn build_xh_start_buffer(model: &StarModel) -> Vec<f64> {
+    let nz = model.nz;
+    let nvar_hydro = model.layout.nvar_hydro;
+    let mut buf = vec![0.0_f64; nz * nvar_hydro];
+    let layout = &model.layout;
+    for k in 0..nz {
+        let base = k * nvar_hydro;
+        buf[base + layout.i_lnd] = model.lnd_start[k];
+        buf[base + layout.i_lnt] = model.ln_t_start[k];
+        buf[base + layout.i_lnr] = model.ln_r_start[k];
+        buf[base + layout.i_lum] = model.lum_start[k];
+        if let Some(iv) = layout.i_v {
+            buf[base + iv] = model.v_start[k];
+        }
+        if let Some(iu) = layout.i_u {
+            buf[base + iu] = model.u_start[k];
+        }
+        if let Some(iw) = layout.i_w {
+            buf[base + iw] = model.aux.rsp.w_start[k];
+        }
+        if let Some(ihp) = layout.i_hp {
+            buf[base + ihp] = model
+                .xh_start
+                .get(base + ihp)
+                .copied()
+                .filter(|&v| v != 0.0)
+                .unwrap_or_else(|| {
+                    model.aux.rsp.hp_face.get(k).copied().unwrap_or(1.0)
+                });
+        }
+        // `xh_start(i_alpha_RTI,k) = xh(i_alpha_RTI,k)`, unclamped
+        // (`star/private/struct_burn_mix.f90:336-340`).
+        if let Some(ia) = layout.i_alpha_rti {
+            buf[base + ia] = model.xh_start[base + ia];
+        }
+        // `xh_start(i_w_div_wc,k)` is copied from `xh` in `save_start_values`
+        // (`star/private/struct_burn_mix.f90:336-340`).
+        if let Some(iwc) = layout.i_w_div_wc {
+            buf[base + iwc] =
+                model.xh_start.get(base + iwc).copied().unwrap_or_else(|| {
+                    model.aux.w_div_wc.get(k).copied().unwrap_or(0.0)
+                });
+        }
+    }
+    buf
+}
+
+#[inline]
+fn eval_f(nvar: usize, nz: usize, equ: &[f64]) -> f64 {
+    let mut sum_sq = 0.0_f64;
+    for k in 0..nz {
+        let base = k * nvar;
+        for i in 0..nvar {
+            let q = equ[base + i];
+            sum_sq += q * q;
+        }
+    }
+    0.5 * sum_sq
+}
+
+/// Evaluates the line-search directional derivative $\nabla f \cdot B$ using
+/// per-variable radial dot products matching `eval_slope`
+/// (`star/private/star_solver.f90:1911-1919`).
+#[inline]
+fn eval_slope(nvar: usize, nz: usize, grad_f: &[f64], soln: &[f64]) -> f64 {
+    let mut slope = 0.0_f64;
+    for i in 0..nvar {
+        let mut dot_i = 0.0_f64;
+        for k in 0..nz {
+            let idx = k * nvar + i;
+            dot_i += grad_f[idx] * soln[idx];
+        }
+        slope += dot_i;
+    }
+    slope
+}
+
+/// Picks the next line-search coefficient `alam` after a trial correction
+/// failed the sufficient-decrease test, following
+/// `star/private/star_solver.f90:869-931` (inside `adjust_correction`)
+/// verbatim.
+///
+/// The first backtrack minimises the quadratic model through `fold`, `slope`
+/// and `f`; later backtracks minimise the cubic through the two most recent
+/// trials and are capped at `alam_factor * alam`. Upstream has no guard on a
+/// non-finite `tmplam`: a `+inf` from the quadratic branch propagates into
+/// `alam`, and a `NaN` only arises from degenerate `0/0` inputs (where
+/// gfortran's `MAX` with a `NaN` argument is processor dependent; `f64::max`
+/// returns the other operand).
+///
+/// Args:
+///     first_time: Whether this is the first backtrack of the line search.
+///     slope: Directional derivative of `f` along the correction at
+///         `alam = 0`.
+///     f: Merit function `0.5 * |equ|^2` at the current trial `alam`.
+///     fold: Merit function at `alam = 0`.
+///     f2: Merit function at the previous trial `alam2` (cubic branch only).
+///     alam: Current trial coefficient.
+///     alam2: Previous trial coefficient (cubic branch only).
+///     min_corr_coeff: Lower bound on the coefficient.
+///
+/// Returns:
+///     The next trial coefficient,
+///     `max(tmplam, alam_factor * alam, min_corr_coeff)`.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn next_line_search_alam(
+    first_time: bool,
+    slope: f64,
+    f: f64,
+    fold: f64,
+    f2: f64,
+    alam: f64,
+    alam2: f64,
+    min_corr_coeff: f64,
+) -> f64 {
+    // `star_solver.f90:763`: `alam_factor = 0.2d0`.
+    let alam_factor = 0.2_f64;
+    let tmplam = if first_time {
+        // `star_solver.f90:871`.
+        -slope / (2.0 * (f - fold - slope))
+    } else {
+        // `star_solver.f90:884-925`.
+        let rhs1 = f - fold - alam * slope;
+        let rhs2 = f2 - fold - alam2 * slope;
+        let a1 =
+            (rhs1 / (alam * alam) - rhs2 / (alam2 * alam2)) / (alam - alam2);
+        let a2 = (-alam2 * rhs1 / (alam * alam)
+            + alam * rhs2 / (alam2 * alam2))
+            / (alam - alam2);
+        let mut tmplam = if a1 == 0.0 {
+            -slope / (2.0 * a2)
+        } else {
+            let disc = a2 * a2 - 3.0 * a1 * slope;
+            if disc < 0.0 {
+                alam * alam_factor
+            } else if a2 <= 0.0 {
+                (-a2 + disc.sqrt()) / (3.0 * a1)
+            } else {
+                -slope / (a2 + disc.sqrt())
+            }
+        };
+        // `star_solver.f90:926`: the cap applies only in the cubic branch.
+        if tmplam > alam * alam_factor {
+            tmplam = alam * alam_factor;
+        }
+        tmplam
+    };
+    // `star_solver.f90:931`.
+    tmplam.max(alam * alam_factor).max(min_corr_coeff)
+}
+
+#[inline]
+fn apply_coeff(
+    nvar: usize,
+    nz: usize,
+    dxsave: &[f64],
+    soln: &[f64],
+    x_scale: &[f64],
+    coeff: f64,
+    just_use_dx: bool,
+    solver_dx: &mut [f64],
+) {
+    let len = nz * nvar;
+    if just_use_dx {
+        if coeff == 1.0 {
+            for idx in 0..len {
+                solver_dx[idx] += x_scale[idx] * soln[idx];
+            }
+        } else {
+            for idx in 0..len {
+                solver_dx[idx] += coeff * x_scale[idx] * soln[idx];
+            }
+        }
+    } else if coeff == 1.0 {
+        for idx in 0..len {
+            solver_dx[idx] = dxsave[idx] + x_scale[idx] * soln[idx];
+        }
+    } else {
+        for idx in 0..len {
+            solver_dx[idx] = dxsave[idx] + coeff * x_scale[idx] * soln[idx];
+        }
+    }
+}
+
+/// Solves $J\,\delta\tilde{x} = -\mathrm{equ}$ using `bcyclic` or block-Thomas.
+fn solve_linear_henyey_system(
+    sys: &HenyeySystem,
+    use_bcyclic: bool,
+    rhs_buf: &mut Vec<f64>,
+) -> Result<Vec<f64>, StarError> {
+    rhs_buf.clear();
+    rhs_buf.extend(sys.equ.iter().map(|&r| -r));
+    // Upstream factors and solves with `bcyclic_factor` / `bcyclic_solve`
+    // for every `nz`, including `nz == 1`, where the cyclic reduction loop is
+    // skipped and only the dense factorization of row 1 runs
+    // (`star_bcyclic.f90:96-171`, `star_solver.f90:1043-1056`). It has no
+    // sequential alternative; `use_bcyclic == false` keeps the block-Thomas
+    // path only as an API option.
+    let res = if use_bcyclic {
+        solve_block_tridiag_bcyclic(
+            sys.nvar, sys.nz, &sys.lblk, &sys.dblk, &sys.ublk, rhs_buf, true,
+        )
+    } else {
+        solve_block_tridiagonal(
+            sys.nvar, sys.nz, &sys.lblk, &sys.dblk, &sys.ublk, rhs_buf,
+        )
+    };
+    res.map_err(|e| {
+        StarError::ConvergenceFailure(format!(
+            "block-tridiagonal linear solve failed: {e}"
+        ))
+    })
+}
+
+fn worst_residual_site(
+    model: &StarModel,
+    sys: &HenyeySystem,
+) -> Option<(usize, usize, String, String, f64)> {
+    if sys.equ.is_empty() || sys.nvar == 0 {
+        return None;
+    }
+    let (zone, eq, val) = crate::step_trace::argmax_abs(&sys.equ, sys.nvar);
+    Some((
+        zone,
+        eq,
+        model.layout.equation_name(eq, &model.iso_names),
+        model.layout.paired_variable_name(eq, &model.iso_names),
+        val,
+    ))
+}
+
+#[allow(clippy::too_many_arguments)]
+fn build_step_failure_info(
+    model: &StarModel,
+    sys: &HenyeySystem,
+    iterations: usize,
+    residual_norm: f64,
+    max_residual: f64,
+    correction_norm: f64,
+    max_correction: f64,
+    corr_site: Option<(usize, usize, f64)>,
+    detail: String,
+) -> StepFailureInfo {
+    let res_site = worst_residual_site(model, sys);
+    let equation = res_site.as_ref().map(|s| s.2.clone());
+    let (zone, variable, value) = if let Some((k, v_idx, v_val)) = corr_site {
+        (
+            Some(k),
+            Some(model.layout.variable_name(v_idx, &model.iso_names)),
+            Some(v_val),
+        )
+    } else if let Some((k, _, _, var, v_val)) = res_site {
+        (Some(k), Some(var), Some(v_val))
+    } else {
+        (None, None, None)
+    };
+    StepFailureInfo {
+        model_number: model.model_number,
+        zone,
+        equation,
+        variable,
+        value,
+        residual_norm,
+        max_residual,
+        correction_norm,
+        max_correction,
+        dt: model.dt,
+        iterations,
+        retries: model.step_retry_cnt,
+        retry_reason: String::new(),
+        detail,
+    }
+}
+
+/// Layout of `model` for the step dump's `NAMES` and `EQNAMES` records.
+fn stepdump_names(
+    model: &StarModel,
+    nvar: usize,
+) -> (Vec<String>, Vec<String>, usize, usize, usize) {
+    let l = &model.layout;
+    (
+        (0..nvar)
+            .map(|i| l.variable_name(i, &model.iso_names))
+            .collect(),
+        (0..nvar)
+            .map(|i| l.equation_name(i, &model.iso_names))
+            .collect(),
+        l.nvar_hydro,
+        model.species,
+        model.nz,
+    )
+}
+
+/// 1-based `(zone, index)` of an argmax as upstream prints it, `-1` if none.
+fn stepdump_loc(loc: Option<(usize, usize)>) -> [i64; 2] {
+    loc.map_or([-1, -1], |(k, j)| [k as i64 + 1, j as i64 + 1])
+}
+
+/// Writes the `CALL` record and, at the first call of a model, the `STATE`,
+/// `DM` and `EQU` records (`star_solver.f90:274-282`, `#372`).
+fn stepdump_call(
+    model: &StarModel,
+    sys: &HenyeySystem,
+    residual_norm: f64,
+    max_residual: f64,
+    loc: Option<(usize, usize)>,
+) {
+    let dump_model = model.model_number;
+    crate::stepdump::record(
+        dump_model,
+        || stepdump_names(model, sys.nvar),
+        |buf, id, new_model| {
+            crate::stepdump::push_line(
+                buf,
+                "CALL",
+                id,
+                dump_model,
+                &[],
+                &[model.dt, residual_norm, max_residual],
+                &stepdump_loc(loc),
+            );
+            if !new_model {
+                return;
+            }
+            let nvh = model.layout.nvar_hydro;
+            let sp = model.species;
+            for k in 0..model.nz {
+                let mut row: Vec<f64> =
+                    model.xh[k * nvh..(k + 1) * nvh].to_vec();
+                row.extend_from_slice(&model.xa[k * sp..(k + 1) * sp]);
+                crate::stepdump::push_line(
+                    buf,
+                    "STATE",
+                    id,
+                    dump_model,
+                    &[k as i64 + 1],
+                    &row,
+                    &[],
+                );
+                crate::stepdump::push_line(
+                    buf,
+                    "DM",
+                    id,
+                    dump_model,
+                    &[k as i64 + 1],
+                    &[model.dm[k]],
+                    &[],
+                );
+                // Same order as the MESA overlay's AUX record.
+                let aux = [
+                    model.peos[k],
+                    model.opacity[k],
+                    model.gradt[k],
+                    model.gradr[k],
+                    model.grada[k],
+                    model.eps_nuc[k],
+                    model.mlt_vc[k],
+                    model.chi_rho[k],
+                    model.chi_t[k],
+                    model.cp[k],
+                ];
+                crate::stepdump::push_line(
+                    buf,
+                    "AUX",
+                    id,
+                    dump_model,
+                    &[k as i64 + 1],
+                    &aux,
+                    &[],
+                );
+                crate::stepdump::push_line(
+                    buf,
+                    "EQU",
+                    id,
+                    dump_model,
+                    &[k as i64 + 1],
+                    &sys.equ[k * sys.nvar..(k + 1) * sys.nvar],
+                    &[],
+                );
+            }
+        },
+    );
+}
+
+/// Writes one step-dump record of the Newton loop (`#372`).
+fn stepdump_line(
+    model: &StarModel,
+    nvar: usize,
+    tag: &str,
+    ints: &[i64],
+    vals: &[f64],
+    tail: &[i64],
+) {
+    let dump_model = model.model_number;
+    crate::stepdump::record(
+        dump_model,
+        || stepdump_names(model, nvar),
+        |buf, id, _| {
+            crate::stepdump::push_line(
+                buf, tag, id, dump_model, ints, vals, tail,
+            );
+        },
+    );
+}
+
+/// Writes the MESA overlay's `XTRA JAC_L`/`JAC_D`/`JAC_U` records
+/// (`benchmarks/fortran_mesa/stepdumps/xtra_patch.py`): the Jacobian blocks
+/// as they go to the linear solve, at the 1-based zones listed in
+/// `SPYRES_STEPDUMP_XTRA_JAC_ZONES` (for example `1:3,262`), with `i` the
+/// equation and `j` the variable (partials times `x_scale`), in the overlay's
+/// order and line format. Output only; nothing is written without the
+/// variable.
+fn stepdump_xtra_jacobian(model: &StarModel, sys: &HenyeySystem) {
+    let Ok(spec) = std::env::var("SPYRES_STEPDUMP_XTRA_JAC_ZONES") else {
+        return;
+    };
+    let mut zones: Vec<usize> = Vec::new();
+    for part in spec.split(',').map(str::trim).filter(|p| !p.is_empty()) {
+        match part.split_once(':') {
+            Some((a, b)) => {
+                if let (Ok(a), Ok(b)) = (a.parse::<usize>(), b.parse::<usize>())
+                {
+                    zones.extend(a..=b);
+                }
+            }
+            None => {
+                if let Ok(z) = part.parse::<usize>() {
+                    zones.push(z);
+                }
+            }
+        }
+    }
+    let (nvar, nz) = (sys.nvar, sys.nz);
+    let m = model.model_number;
+    let iter = model.aux.solver_iter;
+    crate::stepdump::record(
+        m,
+        || stepdump_names(model, nvar),
+        |buf, _, _| {
+            use std::fmt::Write as _;
+            fn rec(
+                buf: &mut String,
+                tag: &str,
+                m: usize,
+                iter: usize,
+                ints: &[usize],
+                v: f64,
+            ) {
+                let _ = write!(buf, "XTRA {tag} {m} {iter}");
+                for i in ints {
+                    let _ = write!(buf, " {i}");
+                }
+                let _ = writeln!(buf, " {:016X} {v:.16E}", v.to_bits());
+            }
+            rec(
+                buf,
+                "SCALAR_gradT_excess_alpha",
+                m,
+                iter,
+                &[0, 0],
+                model.aux.mixing.gradt_excess_alpha,
+            );
+            for &z in &zones {
+                if z == 0 || z > nz {
+                    continue;
+                }
+                let base = (z - 1) * nvar * nvar;
+                for j in 0..nvar {
+                    for i in 0..nvar {
+                        let idx = base + i * nvar + j;
+                        if z > 1 {
+                            rec(
+                                buf,
+                                "JAC_L",
+                                m,
+                                iter,
+                                &[i + 1, j + 1, z],
+                                sys.lblk[idx],
+                            );
+                        }
+                        rec(
+                            buf,
+                            "JAC_D",
+                            m,
+                            iter,
+                            &[i + 1, j + 1, z],
+                            sys.dblk[idx],
+                        );
+                        if z < nz {
+                            rec(
+                                buf,
+                                "JAC_U",
+                                m,
+                                iter,
+                                &[i + 1, j + 1, z],
+                                sys.ublk[idx],
+                            );
+                        }
+                    }
+                }
+                // `MLT_<field>`: the face values the temperature equation
+                // reads, `p = 0` the value and `p = 1..` the partials.
+                let k = z - 1;
+                let fields: [(&str, Option<&crate::StarAdOrder1>); 6] = [
+                    ("MLT_gradT", model.gradt_ad.get(k)),
+                    ("MLT_gradr", model.gradr_ad.get(k)),
+                    ("MLT_grada_face", model.aux.mixing.grada_face_ad.get(k)),
+                    ("MLT_scale_height", model.scale_height_ad.get(k)),
+                    ("MLT_gradL", model.gradl_ad.get(k)),
+                    ("MLT_mlt_vc", model.mlt_vc_ad.get(k)),
+                ];
+                for (tag, ad) in fields {
+                    let Some(ad) = ad else { continue };
+                    rec(buf, tag, m, iter, &[0, z], ad.val);
+                    for (p, &d) in ad.d1.iter().enumerate() {
+                        rec(buf, tag, m, iter, &[p + 1, z], d);
+                    }
+                }
+            }
+        },
+    );
+}
+
+/// Executes a single implicit damped Newton-Raphson Henyey solve
+/// (`do_solver_converge` and `do_solver_work` in
+/// `star/private/struct_burn_mix.f90:359-799` and
+/// `star/private/star_solver.f90:164-992`).
+///
+/// # Arguments
+/// * `model` - Mutable [`StarModel`] state with `*_start` arrays already
+///   populated for the current step.
+/// * `include_chem` - When `true`, solves the fully coupled `(nvar_hydro + species)`
+///   system; when `false`, solves the `nvar_hydro` hydrostatic/hydrodynamic
+///   equations at fixed composition `xa`.
+/// * `use_bcyclic` - When `true`, uses Hirshman et al. (2010) odd-even parallel
+///   cyclic reduction ([`solve_block_tridiag_bcyclic`]); when `false`, uses
+///   sequential block-Thomas elimination ([`solve_block_tridiagonal`]).
+///
+/// # Errors
+/// Returns [`StarError`] if initial microphysics fails or [`StarError::StepFailure`]
+/// if linear solve, line search, tolerance convergence, or post-convergence
+/// checks fail.
+pub fn solve_henyey_step(
+    model: &mut StarModel,
+    include_chem: bool,
+    use_bcyclic: bool,
+) -> Result<HenyeySolverReport, StarError> {
+    if model.dt <= 0.0 || model.nz == 0 {
+        return Ok(HenyeySolverReport {
+            converged: true,
+            iterations: 0,
+            residual_norm: 0.0,
+            max_residual: 0.0,
+            correction_norm: 0.0,
+            max_correction: 0.0,
+        });
+    }
+
+    crate::hydro_eqns::check_start_of_step_arrays(model)?;
+    let nz = model.nz;
+    let nvar_hydro = model.layout.nvar_hydro;
+    let nvar = model.layout.nvar(include_chem);
+
+    model.total_num_solver_calls += 1;
+    model.used_extra_iter_in_solver_for_accretion = false;
+    let gold_level = active_gold_level(model);
+    model.using_gold_tolerances = gold_level > 0;
+    let (tol_cn, tol_mc) = active_correction_tolerances(model);
+
+    model.pack_xh();
+    // The variables were set from `xh` before the solve (`unpack_xh`), which
+    // zeroes `dxh_lnd`, `dxh_lnT`, `dxh_lnR`, `dxh_v`, `dxh_u`, and
+    // `dxh_alpha_RTI` (`star/private/hydro_vars.f90:296-344`).
+    model.aux.dxh_lnr.clear();
+    model.aux.dxh_lnr.resize(nz, 0.0);
+    model.aux.dxh_lnd.clear();
+    model.aux.dxh_lnd.resize(nz, 0.0);
+    model.aux.dxh_lnt.clear();
+    model.aux.dxh_lnt.resize(nz, 0.0);
+    model.aux.dxh_v.clear();
+    model.aux.dxh_v.resize(nz, 0.0);
+    model.aux.dxh_u.clear();
+    model.aux.dxh_u.resize(nz, 0.0);
+    model.aux.dxh_alpha_rti.clear();
+    model.aux.dxh_alpha_rti.resize(nz, 0.0);
+    let xh_start_buf = build_xh_start_buffer(model);
+    let mut solver_dx = vec![0.0_f64; nz * nvar];
+    for k in 0..nz {
+        let h_base = k * nvar_hydro;
+        let s_base = k * nvar;
+        for j in 0..nvar_hydro {
+            solver_dx[s_base + j] =
+                model.xh[h_base + j] - xh_start_buf[h_base + j];
+        }
+    }
+    if include_chem && model.species > 0 {
+        let species = model.species;
+        model.xa_sub_xa_start.resize(nz * species, 0.0);
+        for k in 0..nz {
+            let c_base = k * species;
+            let s_base = k * nvar + nvar_hydro;
+            for j in 0..species {
+                let xs = model
+                    .xa_start
+                    .get(c_base + j)
+                    .copied()
+                    .unwrap_or(model.xa[c_base + j]);
+                let dx_kj = model.xa[c_base + j] - xs;
+                model.xa_sub_xa_start[c_base + j] = dx_kj;
+                solver_dx[s_base + j] = dx_kj;
+            }
+        }
+    } else {
+        model.xa_sub_xa_start.clear();
+    }
+
+    let saved_doing_sbm = model.aux.doing_struct_burn_mix;
+    // `iter = 0; s% solver_iter = iter` (`star/private/star_solver.f90:190-191`).
+    model.aux.solver_iter = 0;
+    model.aux.fixed_gradr_sticky.resize(nz, false);
+    model.aux.fixed_gradr_sticky.fill(false);
+    model.aux.doing_struct_burn_mix = true;
+
+    let mut sys = HenyeySystem::new(0, 0, Vec::new());
+    if let Err(e) = eval_henyey_equations_into(model, include_chem, &mut sys) {
+        model.aux.doing_struct_burn_mix = saved_doing_sbm;
+        model.xa_sub_xa_start.clear();
+        return Err(e);
+    }
+
+    let (mut residual_norm, mut max_residual, init_resid_loc) =
+        compute_residual_norms_with_argmax(model, sys.nvar, &sys.equ);
+    if !residual_norm.is_finite() || !max_residual.is_finite() {
+        model.aux.doing_struct_burn_mix = saved_doing_sbm;
+        model.xa_sub_xa_start.clear();
+        return Err(StarError::StepFailure(Box::new(build_step_failure_info(
+            model,
+            &sys,
+            0,
+            residual_norm,
+            max_residual,
+            0.0,
+            0.0,
+            None,
+            String::from("solver failure: initial sizequ returned NaN or Inf"),
+        ))));
+    }
+
+    if crate::stepdump::active() {
+        stepdump_call(model, &sys, residual_norm, max_residual, init_resid_loc);
+    }
+
+    let corr_param_factor = if model.controls.corr_param_factor == 0.0 {
+        10.0
+    } else {
+        model.controls.corr_param_factor
+    };
+    let scale_max_correction = if model.controls.scale_max_correction == 0.0 {
+        1.0e99
+    } else {
+        model.controls.scale_max_correction
+    };
+    let corr_norm_jump_limit = if model.controls.corr_norm_jump_limit == 0.0 {
+        1.0e99
+    } else {
+        model.controls.corr_norm_jump_limit
+    };
+    let max_corr_jump_limit = if model.controls.max_corr_jump_limit == 0.0 {
+        1.0e99
+    } else {
+        model.controls.max_corr_jump_limit
+    };
+
+    let mut min_corr_coeff = if model.solver_skip_global_corr_coeff_limit {
+        1.0
+    } else {
+        model.controls.corr_coeff_limit
+    };
+    let max_tries = active_max_tries(model);
+    let mut first_iter = true;
+    let mut iter = 1_usize;
+    // `iter = 1; s% solver_iter = iter` (`star/private/star_solver.f90:283-284`).
+    model.aux.solver_iter = iter;
+    let mut iter_used = 0_usize;
+    let mut tiny_corr_cnt = 0_usize;
+    let mut passed_tol_tests = false;
+    let mut failure_detail = String::new();
+
+    let mut correction_norm = 0.0_f64;
+    let mut max_correction = 0.0_f64;
+    let mut corr_norm_min = 1.0e99_f64;
+    let mut max_corr_min = 1.0e99_f64;
+    let mut resid_norm_min = 1.0e99_f64;
+    let mut max_resid_min = 1.0e99_f64;
+    let mut flailing = FlailingTracker::default();
+    let mut last_corr_site: Option<(usize, usize, f64)> = None;
+
+    let mut rhs_buf = Vec::with_capacity(nz * nvar);
+    let mut grad_f = Vec::new();
+    let mut dxsave = Vec::new();
+    let mut trial_sys = HenyeySystem::new(0, 0, Vec::new());
+
+    // The iteration limit is tested only after an iteration has run
+    // (`star_solver.f90:511`), so `max_tries == 0` still runs iteration 1.
+    while !passed_tol_tests {
+        iter_used = iter;
+        model.total_num_solver_iterations += 1;
+
+        let (tol_rn, tol_mr) = active_residual_tolerances_with_gold(
+            &model.controls,
+            model.aux.doing_relax,
+            gold_level,
+            iter,
+        );
+
+        if crate::stepdump::active() {
+            stepdump_xtra_jacobian(model, &sys);
+        }
+        let mut soln =
+            match solve_linear_henyey_system(&sys, use_bcyclic, &mut rhs_buf) {
+                Ok(v) => v,
+                Err(e) => {
+                    failure_detail = format!("bad_matrix: {e}");
+                    break;
+                }
+            };
+
+        let (cn_raw, mc_raw, corr_argmax) =
+            compute_model_correction_norms_in_solver(
+                model,
+                sys.nz,
+                sys.nvar,
+                &soln,
+                Some((iter, tol_mc, &mut flailing)),
+            );
+        correction_norm = cn_raw.abs();
+        max_correction = mc_raw.abs();
+        corr_norm_min = corr_norm_min.min(correction_norm);
+        max_corr_min = max_corr_min.min(max_correction);
+
+        if !correction_norm.is_finite() || !max_correction.is_finite() {
+            failure_detail = String::from(
+                "bad result from sizeB: correction info either NaN or Inf",
+            );
+            break;
+        }
+        // Written once sizeB has succeeded, as the MESA overlay does.
+        // The signed `max_correction` is `B(j,k)*correction_weight(j,k)`
+        // at the arg max (`solver_support.f90:447,492`). `mc_raw` is its
+        // magnitude and the weights are positive, so the sign is that of
+        // `soln` (upstream's `B`) there; the solver itself uses only the
+        // magnitude (`star_solver.f90:367`).
+        if crate::stepdump::active() {
+            let signed_max = match corr_argmax {
+                Some((k, j)) if soln[k * sys.nvar + j] < 0.0 => -mc_raw,
+                _ => mc_raw,
+            };
+            stepdump_line(
+                model,
+                sys.nvar,
+                "CORR",
+                &[iter as i64],
+                &[cn_raw, signed_max],
+                &stepdump_loc(corr_argmax),
+            );
+        }
+
+        if !model.controls.ignore_too_large_correction
+            && correction_norm
+                > corr_param_factor * model.controls.scale_correction_norm
+            && !model.doing_first_model_of_run
+        {
+            failure_detail = String::from("avg corr too large");
+            break;
+        }
+
+        let mut correction_factor = 1.0_f64;
+        let mut temp_correction_factor = 1.0_f64;
+        if correction_norm * correction_factor
+            > model.controls.scale_correction_norm
+            && correction_norm > 0.0
+        {
+            correction_factor = correction_factor
+                .min(model.controls.scale_correction_norm / correction_norm);
+        }
+        if max_correction * correction_factor > scale_max_correction
+            && max_correction > 0.0
+        {
+            temp_correction_factor = scale_max_correction / max_correction;
+        }
+        if iter > model.controls.solver_itermin_until_reduce_min_corr_coeff
+            && min_corr_coeff == 1.0
+            && model.controls.solver_reduced_min_corr_coeff < 1.0
+        {
+            min_corr_coeff = model.controls.solver_reduced_min_corr_coeff;
+        }
+        correction_factor = correction_factor.max(min_corr_coeff);
+        if !model
+            .controls
+            .ignore_min_corr_coeff_for_scale_max_correction
+        {
+            temp_correction_factor = temp_correction_factor.max(min_corr_coeff);
+        }
+        correction_factor = correction_factor.min(temp_correction_factor);
+
+        apply_bdomain(
+            model,
+            sys.nvar,
+            &xh_start_buf,
+            &solver_dx,
+            &sys.x_scale,
+            &mut soln,
+            &mut correction_factor,
+        );
+
+        let mut slope = 0.0_f64;
+        if min_corr_coeff < 1.0 {
+            grad_f.resize(sys.nz * sys.nvar, 0.0);
+            if let Err(e) = block_multiply_xa(
+                sys.nvar,
+                sys.nz,
+                &sys.lblk,
+                &sys.dblk,
+                &sys.ublk,
+                &sys.equ,
+                &mut grad_f,
+            ) {
+                failure_detail = format!("block_multiply_xa failed: {e}");
+                break;
+            }
+            slope = eval_slope(sys.nvar, sys.nz, &grad_f, &soln);
+            if !slope.is_finite() || slope > 0.0 {
+                slope = 0.0;
+                min_corr_coeff = 1.0;
+            }
+        }
+
+        if crate::stepdump::active() {
+            stepdump_line(
+                model,
+                sys.nvar,
+                "NEWTON",
+                &[iter as i64],
+                &[min_corr_coeff, correction_factor, slope],
+                &[],
+            );
+        }
+
+        // `adjust_correction` (`star/private/star_solver.f90:737-951`).
+        let skip_eval_f = min_corr_coeff == 1.0;
+        // `adjust_correction` saves `dxsave` only when it evaluates `f`
+        // and calls `apply_coeff(..., just_use_dx = skip_eval_f)`
+        // (`star/private/star_solver.f90:771-779, 815`): with the line
+        // search skipped, each try (including the model-1 rescue retries)
+        // adds to the current `solver_dx`.
+        let need_dxsave = !skip_eval_f;
+        if need_dxsave {
+            dxsave.clone_from(&solver_dx);
+        }
+        let fold = if skip_eval_f {
+            0.0
+        } else {
+            let f0 = eval_f(sys.nvar, sys.nz, &sys.equ);
+            if !f0.is_finite() {
+                failure_detail =
+                    String::from("adjust_correction failed in eval_f");
+                break;
+            }
+            f0
+        };
+        if crate::stepdump::active() {
+            stepdump_line(
+                model,
+                sys.nvar,
+                "FOLD",
+                &[iter as i64],
+                &[fold],
+                &[],
+            );
+        }
+
+        let eff_min_coeff = min_corr_coeff.min(correction_factor);
+        let mut alam = correction_factor;
+        let mut first_time = true;
+        let mut f2 = 0.0_f64;
+        let mut alam2 = 0.0_f64;
+        let mut accepted_coeff: Option<f64> = None;
+        let mut adjust_err = String::new();
+        // State of the last search iteration, for the exhausted-search exit
+        // (`star_solver.f90:944-951`).
+        let mut last_coeff_try = 0.0_f64;
+        let mut last_eval_ok = false;
+
+        for adj_iter in 1..=1000_usize {
+            let coeff_try = eff_min_coeff.max(alam);
+            last_coeff_try = coeff_try;
+            last_eval_ok = false;
+            apply_coeff(
+                sys.nvar,
+                sys.nz,
+                &dxsave,
+                &soln,
+                &sys.x_scale,
+                coeff_try,
+                !need_dxsave,
+                &mut solver_dx,
+            );
+
+            let eq_res = set_vars_for_solver(
+                model,
+                include_chem,
+                &xh_start_buf,
+                &mut solver_dx,
+            )
+            .and_then(|()| {
+                eval_henyey_equations_into(model, include_chem, &mut trial_sys)
+            });
+
+            if let Err(e) = eq_res {
+                // `star/private/star_solver.f90:819`: rescue only the
+                // first step of a newly created model. `model_number`
+                // is already `model_number_old + 1` during the solve
+                // (`star/private/evolve.f90:2012`).
+                if alam > eff_min_coeff && model.model_number == 1 {
+                    alam = (alam / 10.0).max(eff_min_coeff);
+                    continue;
+                }
+                adjust_err =
+                    format!("adjust_correction failed in eval_equations: {e}");
+                break;
+            }
+
+            last_eval_ok = true;
+
+            if eff_min_coeff == 1.0 {
+                std::mem::swap(&mut sys, &mut trial_sys);
+                accepted_coeff = Some(coeff_try);
+                break;
+            }
+
+            let f = eval_f(trial_sys.nvar, trial_sys.nz, &trial_sys.equ);
+            if !f.is_finite() {
+                if alam > eff_min_coeff {
+                    alam = (alam / 10.0).max(eff_min_coeff);
+                    continue;
+                }
+                adjust_err = String::from("equ norm is NaN or other bad num");
+                break;
+            }
+
+            let f_target = (0.5 * fold).max(fold + 1.0e-2 * coeff_try * slope);
+            if crate::stepdump::active() {
+                stepdump_line(
+                    model,
+                    trial_sys.nvar,
+                    "TRY",
+                    &[iter as i64, adj_iter as i64],
+                    &[alam, coeff_try, f, f_target],
+                    &[],
+                );
+            }
+            if f <= f_target || alam <= eff_min_coeff {
+                std::mem::swap(&mut sys, &mut trial_sys);
+                accepted_coeff = Some(coeff_try);
+                break;
+            }
+
+            let next_alam = next_line_search_alam(
+                first_time,
+                slope,
+                f,
+                fold,
+                f2,
+                alam,
+                alam2,
+                eff_min_coeff,
+            );
+            first_time = false;
+            alam2 = alam;
+            f2 = f;
+            alam = next_alam;
+        }
+
+        // Exhausting all 1000 search iterations is not an error upstream:
+        // the loop ends with `ierr = 0` after the last trial, `solver_dx` is
+        // restored from `dxsave` and the solve continues with the last
+        // `coeff` and the residuals of the last trial
+        // (`star_solver.f90:944-951`).
+        if accepted_coeff.is_none() && adjust_err.is_empty() {
+            if last_eval_ok {
+                if need_dxsave {
+                    solver_dx.clone_from(&dxsave);
+                }
+                std::mem::swap(&mut sys, &mut trial_sys);
+                accepted_coeff = Some(last_coeff_try);
+            } else {
+                // The last trial was a model-1 rescue retry whose equations
+                // were not evaluated; upstream continues with whatever the
+                // failed evaluation left in `equ` (undefined behaviour).
+                adjust_err = String::from(
+                    "adjust_correction exhausted after a failed evaluation",
+                );
+            }
+        }
+
+        let Some(coeff) = accepted_coeff else {
+            if !skip_eval_f {
+                solver_dx.clone_from(&dxsave);
+            }
+            let trace_model = model.model_number;
+            if crate::step_trace::enabled(trace_model) {
+                if let Some((k_max, _, eq_name, var_name, v_max)) =
+                    worst_residual_site(model, &sys)
+                {
+                    let mut jl = crate::step_trace::JsonLine::new(
+                        "solver_line_search_failed",
+                    );
+                    jl.field_usize("model", trace_model);
+                    jl.field_f64("dt", model.dt);
+                    jl.field_usize("iter", iter);
+                    jl.field_f64("rnorm", residual_norm);
+                    jl.field_f64("rmax", max_residual);
+                    jl.field_usize("zone", k_max);
+                    jl.field_str("eq", &eq_name);
+                    jl.field_str("var", &var_name);
+                    jl.field_f64("val", v_max);
+                    jl.emit();
+                }
+            }
+            failure_detail = if adjust_err.is_empty() {
+                format!("adjust_correction exhausted at iteration {iter}")
+            } else {
+                adjust_err
+            };
+            break;
+        };
+
+        if coeff > model.controls.tiny_corr_factor * min_corr_coeff
+            || min_corr_coeff >= 1.0
+        {
+            tiny_corr_cnt = 0;
+        } else {
+            tiny_corr_cnt += 1;
+        }
+
+        let (rn_raw, mr_raw, resid_loc) =
+            compute_residual_norms_with_argmax(model, sys.nvar, &sys.equ);
+        if !rn_raw.is_finite() || !mr_raw.is_finite() {
+            failure_detail = String::from(
+                "residual_norm or max_residual is a bad number (NaN or Inf)",
+            );
+            break;
+        }
+        // Written once sizequ has succeeded, as the MESA overlay does.
+        if crate::stepdump::active() {
+            stepdump_line(
+                model,
+                sys.nvar,
+                "RESID",
+                &[iter as i64],
+                &[coeff, rn_raw, mr_raw],
+                &stepdump_loc(resid_loc),
+            );
+        }
+        residual_norm = rn_raw.abs();
+        max_residual = mr_raw.abs();
+        resid_norm_min = resid_norm_min.min(residual_norm);
+        max_resid_min = max_resid_min.min(max_residual);
+
+        let trace_model = model.model_number;
+        if crate::step_trace::enabled(trace_model) {
+            let (kz, eqi, eq_n, var_n, vmax) = worst_residual_site(model, &sys)
+                .unwrap_or((0, 0, String::new(), String::new(), 0.0));
+            let (ckz, cvi) = corr_argmax.unwrap_or((0, 0));
+            let cvar_n = model.layout.variable_name(cvi, &model.iso_names);
+            let mut jl = crate::step_trace::JsonLine::new("solver_iter");
+            jl.field_usize("model", trace_model);
+            jl.field_usize("iter", iter);
+            jl.field_f64("coeff", coeff);
+            jl.field_f64("rnorm", residual_norm);
+            jl.field_f64("rmax", vmax);
+            jl.field_usize("rzone", kz);
+            jl.field_usize("req_idx", eqi);
+            jl.field_str("req", &eq_n);
+            jl.field_str("rvar", &var_n);
+            jl.field_f64("cnorm", correction_norm);
+            jl.field_f64("cmax", max_correction);
+            jl.field_usize("czone", ckz);
+            jl.field_str("cvar", &cvar_n);
+            jl.emit();
+        }
+
+        let disabled_resid_tests = tol_mr > 1.0e2 && tol_rn > 1.0e2;
+        let pass_resid_tests = !disabled_resid_tests
+            && max_residual <= tol_mr
+            && residual_norm <= tol_rn;
+        let pass_corr_without_coeff =
+            max_correction <= tol_mc && correction_norm <= tol_cn;
+        let pass_corr_with_coeff = max_correction <= tol_mc * coeff
+            && correction_norm <= tol_cn * coeff;
+        passed_tol_tests = (pass_resid_tests && pass_corr_with_coeff)
+            || (disabled_resid_tests && pass_corr_without_coeff);
+
+        last_corr_site = if pass_resid_tests || disabled_resid_tests {
+            corr_argmax.map(|(z, v)| {
+                (z, v, soln.get(z * sys.nvar + v).copied().unwrap_or(0.0))
+            })
+        } else {
+            None
+        };
+
+        if !passed_tol_tests {
+            if iter >= max_tries {
+                failure_detail =
+                    format!("solver did not converge within {iter} iterations");
+                break;
+            } else if !first_iter && !model.doing_first_model_of_run {
+                if correction_norm > corr_norm_jump_limit * corr_norm_min {
+                    failure_detail = String::from("avg correction jumped");
+                    break;
+                } else if residual_norm
+                    > model.controls.resid_norm_jump_limit * resid_norm_min
+                {
+                    failure_detail = String::from("avg residual jumped");
+                    break;
+                } else if max_correction > max_corr_jump_limit * max_corr_min {
+                    failure_detail = String::from("max correction jumped");
+                    break;
+                } else if max_residual
+                    > model.controls.max_resid_jump_limit * max_resid_min
+                {
+                    failure_detail = String::from("max residual jumped");
+                    break;
+                } else if tiny_corr_cnt >= model.controls.tiny_corr_coeff_limit
+                    && min_corr_coeff < 1.0
+                {
+                    failure_detail = String::from("tiny corrections");
+                    break;
+                }
+            } else if !model.doing_first_model_of_run
+                && coeff < min_corr_coeff.min(correction_factor)
+            {
+                failure_detail = String::from("coeff too small");
+                break;
+            }
+        }
+
+        if passed_tol_tests && iter + 1 < max_tries {
+            let itermin = model.controls.solver_itermin;
+            if force_another_iteration(model, iter, itermin) {
+                passed_tol_tests = false;
+                tiny_corr_cnt = 0;
+                corr_norm_min = 1.0e99;
+                resid_norm_min = 1.0e99;
+                max_corr_min = 1.0e99;
+                max_resid_min = 1.0e99;
+            }
+        }
+
+        iter += 1;
+        // `s% solver_iter = iter` (`star/private/star_solver.f90:609-610`).
+        model.aux.solver_iter = iter;
+        first_iter = false;
+    }
+
+    model.aux.doing_struct_burn_mix = saved_doing_sbm;
+    model.xa_sub_xa_start.clear();
+
+    if passed_tol_tests {
+        if let Err(msg) = check_after_converge(model) {
+            passed_tol_tests = false;
+            failure_detail = msg;
+        } else if model.controls.rti_flag {
+            if let Err(e) = rti_check_after_converge(model) {
+                passed_tol_tests = false;
+                failure_detail =
+                    format!("RTI_check_after_converge failed: {e}");
+            }
+        }
+    }
+
+    let trace_model = model.model_number;
+    if crate::step_trace::enabled(trace_model) {
+        if let Some((k_max, i_max, eq_name, var_name, v_max)) =
+            worst_residual_site(model, &sys)
+        {
+            let (tol_rn, tol_mr) = active_residual_tolerances_with_gold(
+                &model.controls,
+                model.aux.doing_relax,
+                gold_level,
+                iter_used.max(1),
+            );
+            let mut jl = crate::step_trace::JsonLine::new("solver");
+            jl.field_usize("model", trace_model);
+            jl.field_f64("dt", model.dt);
+            jl.field_usize("nz", sys.nz);
+            jl.field_bool("converged", passed_tol_tests);
+            jl.field_usize("iters", iter_used);
+            jl.field_f64("rnorm", residual_norm);
+            jl.field_f64("tol_rn", tol_rn);
+            jl.field_f64("rmax", v_max);
+            jl.field_f64("tol_mr", tol_mr);
+            jl.field_usize("zone", k_max);
+            jl.field_usize("equ_idx", i_max);
+            jl.field_str("eq", &eq_name);
+            jl.field_str("var", &var_name);
+            jl.field_f64("val", v_max);
+            jl.field_usize("nvar_hydro", model.layout.nvar_hydro);
+            jl.field_f64("cnorm", correction_norm);
+            jl.field_f64("tol_cn", tol_cn);
+            jl.field_f64("cmax", max_correction);
+            jl.field_f64("tol_mc", tol_mc);
+            jl.emit();
+        }
+    }
+
+    if !passed_tol_tests {
+        return Err(StarError::StepFailure(Box::new(build_step_failure_info(
+            model,
+            &sys,
+            iter_used,
+            residual_norm,
+            max_residual,
+            correction_norm,
+            max_correction,
+            last_corr_site,
+            failure_detail,
+        ))));
+    }
+
+    // The last action of a converged solve evaluated the accepted state, and
+    // upstream's `set_hydro_vars` ends with `s% need_to_setvars = .false.`
+    // (`star/private/hydro_vars.f90:653`), so `set_final_vars` skips the
+    // basic, micro and MLT variables (`hydro_vars.f90:129-135`).
+    model.aux.need_to_setvars = false;
+    Ok(HenyeySolverReport {
+        converged: true,
+        iterations: iter_used,
+        residual_norm,
+        max_residual,
+        correction_norm,
+        max_correction,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::next_line_search_alam;
+
+    // Expected values below are hand-evaluated from
+    // `star/private/star_solver.f90:871, 884-926, 931`.
+
+    #[test]
+    fn test_first_backtrack_minimises_quadratic_model() {
+        // tmplam = -(-2) / (2 * (1.5 - 1 + 2)) = 2 / 5.
+        let alam =
+            next_line_search_alam(true, -2.0, 1.5, 1.0, 0.0, 1.0, 0.0, 1e-3);
+        assert_eq!(alam, 2.0 / 5.0);
+    }
+
+    #[test]
+    fn test_first_backtrack_is_floored_at_alam_factor_times_alam() {
+        // tmplam = 2 / (2 * (10 - 1 + 2)) = 1/11 < 0.2 * alam = 0.2.
+        let alam =
+            next_line_search_alam(true, -2.0, 10.0, 1.0, 0.0, 1.0, 0.0, 1e-3);
+        assert_eq!(alam, 0.2);
+    }
+
+    #[test]
+    fn test_first_backtrack_has_no_upper_cap() {
+        // tmplam = 2 / (2 * (-0.5 - 1 + 2)) = 2; upstream caps only the
+        // cubic branch (`star_solver.f90:926`).
+        let alam =
+            next_line_search_alam(true, -2.0, -0.5, 1.0, 0.0, 1.0, 0.0, 1e-3);
+        assert_eq!(alam, 2.0);
+    }
+
+    #[test]
+    fn test_first_backtrack_with_infinite_tmplam_propagates_like_upstream() {
+        // f - fold - slope = -1 - 1 + 2 = 0, so tmplam = 2 / 0 = +inf.
+        // Upstream has no finite-value guard (`star_solver.f90:870-931`),
+        // so `alam = max(+inf, 0.2, min_corr_coeff) = +inf`.
+        let alam =
+            next_line_search_alam(true, -2.0, -1.0, 1.0, 0.0, 1.0, 0.0, 1e-3);
+        assert_eq!(alam, f64::INFINITY);
+    }
+
+    #[test]
+    fn test_cubic_backtrack_returns_alam_factor_times_alam() {
+        // The cubic minimiser is 0.1408... (a2 > 0 branch), capped at
+        // 0.2 * alam = 0.1 by line 926 and floored at 0.2 * alam by line 931.
+        let alam =
+            next_line_search_alam(false, -1.0, 1.2, 1.0, 1.5, 0.5, 1.0, 1e-3);
+        assert_eq!(alam, 0.5 * 0.2);
+    }
+
+    #[test]
+    fn test_backtrack_is_floored_at_min_corr_coeff() {
+        let alam =
+            next_line_search_alam(false, -1.0, 1.2, 1.0, 1.5, 0.5, 1.0, 0.3);
+        assert_eq!(alam, 0.3);
+    }
+}

@@ -18,7 +18,7 @@ import sys
 from collections.abc import Sequence
 from typing import Any, ClassVar
 
-from flexmesa import _rust, constants
+from spyres import _rust, constants
 from tests.case_extras import _helpers
 
 _DBL_HUGE = sys.float_info.max
@@ -49,7 +49,7 @@ class CepheidBlueLoopStarExtras:
             raise NotImplementedError(
                 "5M_cepheid_blue_loop: extras_startup(restart=True) unpacks "
                 "s% extra_iwork (:71, 233-318), which requires photo "
-                "extra_iwork persistence in flexmesa-star (#150)"
+                "extra_iwork persistence in spyres-star (#150)"
             )
         self._have_crossed_red_edge = False
         self._have_crossed_blue_edge = False
@@ -149,7 +149,7 @@ class CburnInwardStarExtras:
             raise NotImplementedError(
                 "cburn_inward: extras_startup(restart=True) with "
                 "x_integer_ctrl(1)==2 requires other_photo_read in "
-                "flexmesa-star (#150)"
+                "spyres-star (#150)"
             )
 
     def extras_finish_step(
@@ -364,7 +364,7 @@ class ConductiveFlameStarExtras:
         if restart:
             raise NotImplementedError(
                 "conductive_flame: extras_startup(restart=True) requires "
-                "other_photo_read in flexmesa-star (#150)"
+                "other_photo_read in spyres-star (#150)"
             )
         self._flame_r0 = -1.0
         self._flame_t0 = -1.0
@@ -489,7 +489,7 @@ class CarbonKhStarExtras:
         if restart:
             raise NotImplementedError(
                 "carbon_kh: extras_startup(restart=True) requires "
-                "other_photo_read in flexmesa-star (#150)"
+                "other_photo_read in spyres-star (#150)"
             )
         self._e_res_err_step = 0.0
         self._e_res_err_run = 0.0
@@ -626,7 +626,7 @@ class PisnStarExtras:
         if bool(state["use_other_remove_surface"]):
             raise NotImplementedError(
                 "pisn: extras_controls registers other_remove_surface (:56), "
-                "which flexmesa-star StarExtras does not expose (#153)"
+                "which spyres-star StarExtras does not expose (#153)"
             )
 
     def other_remove_surface(self, state: dict[str, Any]) -> None:
@@ -634,7 +634,7 @@ class PisnStarExtras:
         if float(state["star_ejecta_mass"]) > 0.1 * constants.MSUN:
             raise NotImplementedError(
                 "pisn: remove_ejecta_one_cell_per_step (:65-77) calls "
-                "star_remove_surface_at_cell_k, which flexmesa-star does not "
+                "star_remove_surface_at_cell_k, which spyres-star does not "
                 "implement (#153)"
             )
 
@@ -648,7 +648,7 @@ class PisnStarExtras:
         if int(state["x_integer_ctrl"][0]) == 7:
             raise NotImplementedError(
                 "pisn: extras_startup(restart=True) with x_integer_ctrl(1)==7 "
-                "requires other_photo_read in flexmesa-star (#150)"
+                "requires other_photo_read in spyres-star (#150)"
             )
 
     def extra_history_columns(

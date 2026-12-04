@@ -1,7 +1,7 @@
 """Run a command with a wall-clock timeout and a resident-memory ceiling.
 
 Prints the exit status, wall time and peak resident set size of the direct
-child. Used to keep long FlexMESA campaigns from exhausting a small machine.
+child. Used to keep long SPYRES campaigns from exhausting a small machine.
 
 Usage:
     python guard.py <timeout_s> <max_rss_gb> <command> [args...]

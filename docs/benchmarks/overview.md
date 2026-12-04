@@ -2,11 +2,11 @@
 
 # Verification & Benchmarks Overview
 
-`FlexMESA` compares its numerical kernels, microphysics evaluators, linear solvers, and stellar evolution drivers against upstream Fortran MESA (release `26.4.1`, commit `c8c2026`, Zenodo record `19722306`) across four execution paths:
+`SPYRES` compares its numerical kernels, microphysics evaluators, linear solvers, and stellar evolution drivers against upstream Fortran MESA (release `26.4.1`, commit `c8c2026`, Zenodo record `19722306`) across four execution paths:
 
 1. **Fortran Comparator (`gfortran -O2 -fopenmp`)**: Compiled against MESA `r26.4.1` static archives in `benchmarks/fortran_mesa/`. Across the `28` benchmark workloads, `21` call MESA subroutines in all stages, `3` call MESA in Stages 0-1 and Reference Fortran in Stages 2-3 (`auto_diff`, `mtx_tridiag`, `chem_comp`), `3` combine MESA utilities with local loops (`w5_diff_rot`, `w5_binary_rlof`, `w5_astero_seism`), and `1` is standalone non-MESA Reference Fortran (`w5_riemann_rsp2`).
-2. **Safe Rust (`crates/flexmesa-*`)**: Canonical implementation in `NumericsMode::Strict` (`crlibm`, no FMA contraction, 4-thread `rayon` pool).
-3. **Python / PyO3 (`flexmesa._rust`)**: Zero-copy C-contiguous `numpy.float64` bindings releasing the Python GIL.
+2. **Safe Rust (`crates/spyres-*`)**: Canonical implementation in `NumericsMode::Strict` (`crlibm`, no FMA contraction, 4-thread `rayon` pool).
+3. **Python / PyO3 (`spyres._rust`)**: Zero-copy C-contiguous `numpy.float64` bindings releasing the Python GIL.
 4. **Python / JAX (`@jax.jit` & `jax.vmap` in `float64`)**: Derived XLA GPU kernels validated against Safe Rust `strict` mode (`#166`, `DECISIONS #17`, `#23`).
 
 The acceptance pass rate against MESA `26.4.1` references currently stands at **0 / 106 passing cases** (`0` tolerance passes, `1` declared gaps, `105` unmeasured pre-strict, `0` awaiting reference runs; see [Declared Known Gaps](known-gaps.md) and [Port Coverage Map](coverage-map.md)).
@@ -63,7 +63,7 @@ The acceptance pass rate against MESA `26.4.1` references currently stands at **
 
 ![MESA 26.4.1 four-way runtime staircase for 1D stellar structure, Henyey Newton step, remeshing, and coupled evolution](../assets/figures/wave4_benchmark_staircase.png)
 
-### 6. Reference Fortran Comparator vs. FlexMESA (`w5_*`, Hybrid & Non-MESA)
+### 6. Reference Fortran Comparator vs. SPYRES (`w5_*`, Hybrid & Non-MESA)
 
 ![Wave 5 four-way runtime comparison against Reference Fortran hybrid and non-MESA comparators](../assets/figures/wave5_benchmark_speedup.png)
 
@@ -75,14 +75,14 @@ Run the standalone Rust benchmark binary, Python/JAX suite, or (when a local MES
 
 ```bash
 # 1. Safe Rust Waves 1-5 CLI table (`--quick` runs N_zones=8 smoke pass)
-cargo run --release -p flexmesa-bench --bin run_rust_benchmarks -- --quick
+cargo run --release -p spyres-bench --bin run_rust_benchmarks -- --quick
 
 # 2. Fortran comparator against a local MESA 26.4.1 checkout
 make -C benchmarks/fortran_mesa MESA_DIR=/path/to/mesa run
 ```
 
 ```python
-from flexmesa import bench
+from spyres import bench
 
 # Quick 128-zone Wave 1 PyO3 / JAX timing pass
 records = bench.run_all_wave1_benchmarks(

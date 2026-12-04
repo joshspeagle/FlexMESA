@@ -28,7 +28,7 @@ sys.path.insert(0, str(REPO_ROOT / "src"))
 
 from tests import case_extras  # noqa: E402
 
-from flexmesa.testing import case_manifest, harness_runner  # noqa: E402
+from spyres.testing import case_manifest, harness_runner  # noqa: E402
 
 LEDGER_REL = "benchmarks/history_harness/extras_status.toml"
 UNPORTED_ISSUE = "#231"
@@ -40,7 +40,7 @@ _HEADER = """\
 # status = "ported":   tests.case_extras attaches a handler for this case.
 # status = "stock":    the extras sources equal a reviewed template that
 #                      contains no case logic.
-# status = "unported": the case has upstream extras logic that FlexMESA does
+# status = "unported": the case has upstream extras logic that SPYRES does
 #                      not execute. The harness never reports such a case as
 #                      passing; `issue` is the open issue that owns the port.
 """

@@ -1,0 +1,18 @@
+[package]
+name = "spyres-utils"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "IEEE-754 finiteness guards, string/integer dictionaries, and reaction-network token lexer for SPYRES"
+
+[dependencies]
+serde.workspace = true
+
+[dev-dependencies]
+spyres-testing = { path = "../spyres-testing" }
+proptest = "1.4"
+
+[lints]
+workspace = true

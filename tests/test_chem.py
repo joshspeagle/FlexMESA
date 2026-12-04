@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-r"""Verification suite for `flexmesa.chem` (`Wave 2a`).
+r"""Verification suite for `spyres.chem` (`Wave 2a`).
 
-Validates `flexmesa.chem` against:
+Validates `spyres.chem` against:
 1. 100% of the golden output in upstream MESA `chem/test/test_output` (`o16`
    properties, `AG89 zsol/yesol`, `CNO/Z` across solar scales, `Lodders 2003`
    atom percentages, `composition_info` on a 50/50 `c12`-`fe56` mixture, and
@@ -22,8 +22,8 @@ import numpy as np
 import pytest
 from jax import test_util as jtu
 
-import flexmesa
-from flexmesa import _rust, chem
+import spyres
+from spyres import _rust, chem
 
 
 def test_o16_and_element_lookup_match_mesa_golden_output() -> None:
@@ -242,7 +242,7 @@ def test_composition_info_zones_rust_jax_consistency_across_seeds() -> None:
     """
     species = ["h1", "he3", "he4", "c12", "n14", "o16", "ne20", "mg24", "fe56"]
     n_zones = 128
-    with flexmesa.numerics_mode_context("strict"):
+    with spyres.numerics_mode_context("strict"):
         for seed in range(20):
             rng = np.random.default_rng(seed)
             raw = rng.dirichlet(np.ones(len(species)), size=n_zones)

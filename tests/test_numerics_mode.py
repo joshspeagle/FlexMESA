@@ -5,43 +5,43 @@ from __future__ import annotations
 
 import pytest
 
-import flexmesa
-from flexmesa import _rust
-from flexmesa import math as fmath
+import spyres
+from spyres import _rust
+from spyres import math as fmath
 
 
 def test_numerics_mode_switching_context_and_validation() -> None:
     """Verify default `strict` mode, context restoration, and error guards."""
-    assert flexmesa.get_numerics_mode() == "strict"
+    assert spyres.get_numerics_mode() == "strict"
     assert fmath.get_numerics_mode() == "strict"
 
-    with flexmesa.numerics_mode_context("fast") as active:
+    with spyres.numerics_mode_context("fast") as active:
         assert active == "fast"
-        assert flexmesa.get_numerics_mode() == "fast"
+        assert spyres.get_numerics_mode() == "fast"
         assert fmath.get_numerics_mode() == "fast"
-    assert flexmesa.get_numerics_mode() == "strict"
+    assert spyres.get_numerics_mode() == "strict"
 
     # Exception inside context still restores previous mode.
     with (
         pytest.raises(RuntimeError, match="boom"),
-        flexmesa.numerics_mode_context("fast"),
+        spyres.numerics_mode_context("fast"),
     ):
-        assert flexmesa.get_numerics_mode() == "fast"
+        assert spyres.get_numerics_mode() == "fast"
         raise RuntimeError("boom")
-    assert flexmesa.get_numerics_mode() == "strict"
+    assert spyres.get_numerics_mode() == "strict"
 
     with pytest.raises(ValueError, match="invalid numerics mode"):
-        flexmesa.set_numerics_mode("invalid")
+        spyres.set_numerics_mode("invalid")
 
 
 def test_strict_vs_fast_rust_transcendental_and_small_arg_dispatch() -> None:
     """Verify `_rust` transcendentals switch by mode and keep small args."""
     # For x = 0.73, CRMATH `exp10` (`exp_rd(0.73 * log_rz(10.0))`) and platform
     # `(0.73 * LN10).exp()` differ by 1 ULP on IEEE-754 x86_64/aarch64.
-    with flexmesa.numerics_mode_context("strict"):
+    with spyres.numerics_mode_context("strict"):
         strict_exp10 = _rust.exp10(0.73)
         strict_pow = _rust.pow(0.0, 0.0)
-    with flexmesa.numerics_mode_context("fast"):
+    with spyres.numerics_mode_context("fast"):
         fast_exp10 = _rust.exp10(0.73)
         fast_pow = _rust.pow(0.0, 0.0)
 

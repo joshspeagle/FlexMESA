@@ -39,10 +39,10 @@ ROOT_DIR = pathlib.Path(
 MESA_DIR = pathlib.Path(
     os.environ.get("MESA_DIR", str(pathlib.Path.home() / "mesa-26.04.1"))
 )
-FLEXMESA_DIR = pathlib.Path(
-    os.environ.get("FLEXMESA_DIR", str(SCRIPT_DIR.parents[1]))
+SPYRES_DIR = pathlib.Path(
+    os.environ.get("SPYRES_DIR", str(SCRIPT_DIR.parents[1]))
 )
-THIN_SCRIPT = FLEXMESA_DIR / "notes/audit/tools/thin_mesa_history.py"
+THIN_SCRIPT = SPYRES_DIR / "notes/audit/tools/thin_mesa_history.py"
 RUN_SCRIPT = SCRIPT_DIR / "run_mesa_case_26_4_1.sh"
 
 PROVENANCE_NOTE_PREFIX = (

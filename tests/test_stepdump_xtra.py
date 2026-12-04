@@ -170,7 +170,7 @@ def test_binary_quad_records_bracket_the_find0_fallback() -> None:
     assert out.index("'RLO_QUAD', b%") < fallback
     assert out.index("'RLO_QUAD_FINAL', b%") > fallback
     assert out.count("integer function xtra_bin_unit") == 1
-    assert "FLEXMESA_XTRA_STOPMODEL" in out
+    assert "SPYRES_XTRA_STOPMODEL" in out
 
 
 def test_run_stepdumps_requires_binary_model_range(

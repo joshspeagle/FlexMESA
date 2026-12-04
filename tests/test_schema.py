@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Unit and property tests for `flexmesa.schema.defaults` and `namelist`.
+"""Unit and property tests for `spyres.schema.defaults` and `namelist`.
 
 Tests cover:
 1. Fortran `.defaults` literal parsing (`LOGICAL`, `INTEGER`, `FLOAT`,
@@ -23,7 +23,7 @@ import hypothesis
 import pytest
 from hypothesis import strategies as st
 
-from flexmesa.schema import defaults, namelist
+from spyres.schema import defaults, namelist
 
 _SAMPLE_EOS_DEFAULTS: str = """\
 ! eos module controls

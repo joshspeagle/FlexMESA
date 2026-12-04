@@ -15,7 +15,7 @@ Produces:
 3. ``mesa-module-hex-v1.tar.zst`` containing all 25 module ``test/`` exact
    IEEE-754 hexadecimal / raw ``u64`` reference outputs, compiler FP flags, and
    ``SHA256SUMS.tsv``.
-4. Per-file SHA-256 manifests under ``src/flexmesa/data/bundle_hashes/`` for
+4. Per-file SHA-256 manifests under ``src/spyres/data/bundle_hashes/`` for
    every ``data-v1`` bundle (`#141`, `N1-10`).
 """
 
@@ -312,7 +312,7 @@ def build_module_hex_bundle(
     manifest_out = (
         repo_root
         / "src"
-        / "flexmesa"
+        / "spyres"
         / "data"
         / "bundle_hashes"
         / "mesa_module_hex.sha256.tsv"
@@ -357,7 +357,7 @@ def write_existing_physics_bundle_manifests(
     repo_root: pathlib.Path,
 ) -> None:
     """Write per-file SHA-256 manifests for unpacked physics data bundles."""
-    hashes_dir = repo_root / "src" / "flexmesa" / "data" / "bundle_hashes"
+    hashes_dir = repo_root / "src" / "spyres" / "data" / "bundle_hashes"
     hashes_dir.mkdir(parents=True, exist_ok=True)
 
     single_bundles = (

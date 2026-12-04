@@ -14,7 +14,7 @@ its radiative early exits (``turb/private/tdc.f90:55,113``) and the caller's
 value then passes through. After the ``Get_results`` call in
 ``do1_mlt_eval`` (``:188-192``) it inserts one more writer call (family
 ``GETR``, site 5) with that call's arguments and results: the values the
-caller assembled, which ``FlexMESA``'s tap (``FLEXMESA_REPLAY_TAP``) writes
+caller assembled, which ``SPYRES``'s tap (``SPYRES_REPLAY_TAP``) writes
 for its own run so the two can be compared call by call.
 
 It also inserts, after the cell EOS call of ``do_eos_for_cell``
@@ -24,10 +24,10 @@ unit, model window and field writers are appended to ``star_utils.f90``
 (``fm_replay_unit``, ``fm_put_*``), which ``star/make/makefile_base``
 compiles before ``turb_support.f90`` and ``micro.f90``.
 
-A record is written only when the environment variable ``FLEXMESA_REPLAY``
-names an output file, and only for the first ``FLEXMESA_REPLAY_MODELS``
+A record is written only when the environment variable ``SPYRES_REPLAY``
+names an output file, and only for the first ``SPYRES_REPLAY_MODELS``
 (default 1) distinct model numbers of each star, starting at model number
-``FLEXMESA_REPLAY_FIRST`` when that is set. Every ``./rn`` stage is a
+``SPYRES_REPLAY_FIRST`` when that is set. Every ``./rn`` stage is a
 separate process and appends a ``RUN`` line and the ``SCHEMA`` lines.
 ``Get_results`` runs inside the ``!$OMP PARALLEL DO`` of ``set_mlt_vars``
 (``turb_info.f90:52``), so the writer holds a named critical section and
@@ -67,7 +67,7 @@ from __future__ import annotations
 import pathlib
 import sys
 
-MARKER = "FLEXMESA_REPLAY"
+MARKER = "SPYRES_REPLAY"
 
 # Field schema per family: context, kernel inputs (argument order), then
 # kernel outputs. Names follow the upstream dummy arguments.
@@ -157,7 +157,7 @@ DECL = "      integer :: fm_iters_in\n"
 # capture site writes through one unit and one model window. They read
 # their arguments and write; they assign nothing MESA reads.
 COMMON = f"""
-   ! Added by the {MARKER} overlay (FlexMESA record/replay capture):
+   ! Added by the {MARKER} overlay (SPYRES record/replay capture):
    ! output only, no arithmetic of MESA.
    integer function fm_replay_unit(s) result(u)
       ! Output unit for a record of star s, or 0 when none is written.

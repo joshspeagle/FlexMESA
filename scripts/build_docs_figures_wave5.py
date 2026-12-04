@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Generates publication-styled Wave 5 diagnostic figures for FlexMESA.
+"""Generates publication-styled Wave 5 diagnostic figures for SPYRES.
 
 Produces three 300 dpi PNG figures in `docs/assets/figures/` following the
 AASTeX publication plot style (Computer Modern typography, inward ticks on all
@@ -7,7 +7,7 @@ four sides, frameless legends, and journal-derived widths):
 1. `wave5_benchmark_speedup.png`: Four-way Wave 5 runtime comparison at
    $N_{\\mathrm{zones}} = 1024$ loaded from `benchmarks/raw/26.4.1/` across
    Reference Fortran (`w5_riemann_rsp2` is non-MESA; the remaining three wrap
-   MESA helper calls in local loops), Safe Rust, Python/PyO3 (`flexmesa._rust`),
+   MESA helper calls in local loops), Safe Rust, Python/PyO3 (`spyres._rust`),
    and Python/JAX (left), paired with scaling across $N_{\\mathrm{zones}} \\in
    \\{128, 512, 1024\\}$ for `w5_diff_rot` and `w5_riemann_rsp2` (right).
 2. `wave5_astero_echelle_surface_corr.png`: Asteroseismic echelle diagram
@@ -35,7 +35,7 @@ import numpy as np
 from docs import raw_benchmarks as _raw_bench
 from matplotlib import figure
 
-from flexmesa import _rust, astero, binary, constants
+from spyres import _rust, astero, binary, constants
 
 PT_PER_INCH = 72.27
 TEXT_WIDTH = 513.11743 / PT_PER_INCH

@@ -6,8 +6,8 @@
 ! generators for the Wave 1 four-stage Fortran MESA benchmark suite.
 !
 ! Provides:
-! - LatencyStats and BenchRecord derived types matching flexmesa-bench (Rust)
-!   and flexmesa.bench (Python/NumPy/JAX).
+! - LatencyStats and BenchRecord derived types matching spyres-bench (Rust)
+!   and spyres.bench (Python/NumPy/JAX).
 ! - High-resolution wall-clock timing (now_us, compute_latency_stats).
 ! - NaN-propagating relative discrepancy helpers (max_rel_diff, max_err3).
 ! - Deterministic ThermoGrid, BicubTable, and block-tridiagonal fixtures.

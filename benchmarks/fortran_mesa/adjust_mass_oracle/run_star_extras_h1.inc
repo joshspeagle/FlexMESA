@@ -33,7 +33,7 @@
 
 
       subroutine extras_startup(id, restart, ierr)
-         ! #385 measurement: FlexMESA's test_stellar_winds... setup on MESA's
+         ! #385 measurement: SPYRES's test_stellar_winds... setup on MESA's
          ! own 4 Msun Z=0.02 ZAMS model, through upstream do_adjust_mass.
          use adjust_mass, only: do_adjust_mass
          use chem_def, only: ih1, ihe4
@@ -66,7 +66,7 @@
          do k = 1, s% nz
             h0 = h0 + real(s% dm(k),qp)*real(s% xa(j1,k),qp)
          end do
-         ! FlexMESA's Dutch eta=10 mdot and dt, bit for bit.
+         ! SPYRES's Dutch eta=10 mdot and dt, bit for bit.
          mdotv = transfer(int(z'C330640EAB8DE93D',8), 1d0)
          dtv = transfer(int(z'42BCB39389B80000',8), 1d0)
          s% dt = dtv

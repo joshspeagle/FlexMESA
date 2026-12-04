@@ -18,8 +18,8 @@ from typing import Any
 
 import pytest
 
-from flexmesa import constants
-from flexmesa.testing import harness_runner
+from spyres import constants
+from spyres.testing import harness_runner
 from tests import case_extras
 from tests.case_extras import star_ccsn_iip
 from tests.case_extras._helpers import fortran_sum

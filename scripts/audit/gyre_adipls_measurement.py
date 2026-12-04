@@ -3,19 +3,19 @@
 """Generate the GYRE and ADIPLS per-call measurement table (Stream G, G1).
 
 Replays every GYRE and ADIPLS call MESA 26.4.1 made in the class-I cases
-that reach them, through the FlexMESA ports, given MESA's captured inputs
+that reach them, through the SPYRES ports, given MESA's captured inputs
 (not the cases end to end), and counts per case and per quantity the records
 that match MESA at 0 ULP:
 
 * GYRE (``astero/fast_from_file``, ``star/gyre_in_mesa_wd``): the
   ``pulse_tap`` captures of the ``mesa-histories`` bundle, replayed by
-  ``crates/flexmesa-gyre/examples/g1_measure_pulse_taps.rs``.
+  ``crates/spyres-gyre/examples/g1_measure_pulse_taps.rs``.
 * ADIPLS (``astero/example_astero``, ``astero/fast_scan_grid``,
   ``astero/fast_simplex``, ``astero/astero_adipls``,
   ``astero/surface_effects``): the A0 glue-tap captures under
   ``mesa_adipls_captures`` bundle (``<case>/a0tap``; fetched under the
-  FlexMESA data directory, or ``FLEXMESA_ADIPLS_CAPTURES`` to override),
-  replayed by ``crates/flexmesa-adipls/examples/g1_measure_captures.rs``.
+  SPYRES data directory, or ``SPYRES_ADIPLS_CAPTURES`` to override),
+  replayed by ``crates/spyres-adipls/examples/g1_measure_captures.rs``.
   Their provenance is read from the bundle's ``PROVENANCE.json``. Without
   the captures the ADIPLS rows read "captures pending".
 
@@ -26,7 +26,7 @@ Usage:
     python scripts/audit/gyre_adipls_measurement.py --check # md == render(json)
 
 The default mode builds and runs two cargo examples (``--profile ci``); run it
-through the heavy slot. It sets ``FLEXMESA_REQUIRE_ZERO_SKIPS=1``, so a
+through the heavy slot. It sets ``SPYRES_REQUIRE_ZERO_SKIPS=1``, so a
 missing GYRE capture fails instead of being skipped.
 """
 
@@ -68,9 +68,9 @@ CASE_ORDER = (
 
 
 def _histories_dir() -> pathlib.Path:
-    """Resolve the bundle like ``flexmesa data`` (without importing the
+    """Resolve the bundle like ``spyres data`` (without importing the
     package, which needs the compiled extension)."""
-    path = REPO_ROOT / "src" / "flexmesa" / "data" / "fetch.py"
+    path = REPO_ROOT / "src" / "spyres" / "data" / "fetch.py"
     spec = importlib.util.spec_from_file_location("_g1_fetch", path)
     assert spec is not None and spec.loader is not None
     mod = importlib.util.module_from_spec(spec)
@@ -82,14 +82,14 @@ def _histories_dir() -> pathlib.Path:
 def _adipls_captures_dir() -> pathlib.Path | None:
     """The ``mesa_adipls_captures`` bundle root, or ``None`` if absent.
 
-    ``FLEXMESA_ADIPLS_CAPTURES`` overrides; otherwise the bundle fetched
-    under the FlexMESA data directory (``flexmesa data fetch --bundle
+    ``SPYRES_ADIPLS_CAPTURES`` overrides; otherwise the bundle fetched
+    under the SPYRES data directory (``spyres data fetch --bundle
     mesa_adipls_captures``).
     """
-    env = os.environ.get("FLEXMESA_ADIPLS_CAPTURES", "").strip()
+    env = os.environ.get("SPYRES_ADIPLS_CAPTURES", "").strip()
     if env:
         return pathlib.Path(env)
-    path = REPO_ROOT / "src" / "flexmesa" / "data" / "fetch.py"
+    path = REPO_ROOT / "src" / "spyres" / "data" / "fetch.py"
     spec = importlib.util.spec_from_file_location("_g1_fetch", path)
     assert spec is not None and spec.loader is not None
     mod = importlib.util.module_from_spec(spec)
@@ -101,7 +101,7 @@ def _adipls_captures_dir() -> pathlib.Path | None:
 
 def _bundle_archive_sha256(name: str) -> str:
     """``archive_sha256`` of bundle ``name`` in ``bundles.toml``."""
-    path = REPO_ROOT / "src" / "flexmesa" / "data" / "bundles.toml"
+    path = REPO_ROOT / "src" / "spyres" / "data" / "bundles.toml"
     for b in tomllib.loads(path.read_text())["bundles"]:
         if b["name"] == name:
             return str(b["archive_sha256"])
@@ -242,8 +242,8 @@ def _provenance(histories: pathlib.Path) -> dict[str, Any]:
             "facts": _gyre_facts(histories),
         },
         "adipls": adipls,
-        "flexmesa_commit": _git("rev-parse", "HEAD"),
-        "flexmesa_crates_dirty": bool(status),
+        "spyres_commit": _git("rev-parse", "HEAD"),
+        "spyres_crates_dirty": bool(status),
         "require_zero_skips": True,
     }
 
@@ -275,7 +275,7 @@ def _fmt_adipls_prov(p: dict[str, Any]) -> list[str]:
         return [
             "- **ADIPLS provenance:** captures not present "
             "(bundle `mesa_adipls_captures` not fetched and "
-            "`FLEXMESA_ADIPLS_CAPTURES` unset); "
+            "`SPYRES_ADIPLS_CAPTURES` unset); "
             "ADIPLS rows are not measured."
         ]
     hashes = ", ".join(
@@ -367,23 +367,23 @@ def render_md(doc: dict[str, Any]) -> str:
         "## Scope",
         "",
         "This table covers the GYRE and ADIPLS calls MESA made, replayed "
-        "through the FlexMESA ports **given MESA's captured inputs** "
+        "through the SPYRES ports **given MESA's captured inputs** "
         "(MESA's own pulsation files for GYRE, MESA's own AMDL arrays and "
         "call controls for ADIPLS). It does not cover the cases end to end: "
-        "GYRE and ADIPLS fed by FlexMESA's own star model (G14) are not "
+        "GYRE and ADIPLS fed by SPYRES's own star model (G14) are not "
         "measured. `--check` only re-renders this file from the committed "
         ".json; nothing is replayed in CI.",
         "",
         "## Provenance",
         "",
         f"- **Generator:** `{p['generator']}`, with "
-        "`FLEXMESA_REQUIRE_ZERO_SKIPS=1`.",
+        "`SPYRES_REQUIRE_ZERO_SKIPS=1`.",
         *_fmt_gyre_prov(p),
         *_fmt_adipls_prov(p),
-        f"- **FlexMESA:** `{p['flexmesa_commit'][:12]}`"
+        f"- **SPYRES:** `{p['spyres_commit'][:12]}`"
         + (
             " with uncommitted crate changes"
-            if p["flexmesa_crates_dirty"]
+            if p["spyres_crates_dirty"]
             else ""
         )
         + ".",
@@ -397,7 +397,7 @@ def render_md(doc: dict[str, Any]) -> str:
         "## Per case",
         "",
         "| Case | Code | Calls | Bit-identical calls | Mode-count mismatches | "
-        "Errors | Control-input mismatches | Modes (MESA / FlexMESA) | "
+        "Errors | Control-input mismatches | Modes (MESA / SPYRES) | "
         "First differing record |",
         "| :--- | :--- | ---: | ---: | ---: | ---: | ---: | :--- | :--- |",
     ]
@@ -420,14 +420,14 @@ def render_md(doc: dict[str, Any]) -> str:
             f"{_fmt_int(r['calls_mode_count_mismatch'])} | "
             f"{_fmt_int(r['calls_error'])} | "
             f"{ctl(r)} | "
-            f"{_fmt_int(r['modes_mesa'])} / {_fmt_int(r['modes_flexmesa'])} | "
+            f"{_fmt_int(r['modes_mesa'])} / {_fmt_int(r['modes_spyres'])} | "
             f"{first} |"
         )
     lines += [
         "",
         "## Per quantity",
         "",
-        "Records compared are the modes present in both MESA and FlexMESA "
+        "Records compared are the modes present in both MESA and SPYRES "
         "for a call (times the number of words for `obs_st` and `csummm`).",
         "",
         "| Case | Quantity | Records compared | Match at 0 ULP | Differ | "
@@ -477,13 +477,13 @@ def main(argv: list[str] | None = None) -> int:
 
     histories = _histories_dir()
     env = dict(os.environ)
-    env["FLEXMESA_REQUIRE_ZERO_SKIPS"] = "1"
-    env["FLEXMESA_HISTORIES_DIR"] = str(histories)
+    env["SPYRES_REQUIRE_ZERO_SKIPS"] = "1"
+    env["SPYRES_HISTORIES_DIR"] = str(histories)
     captures = _adipls_captures_dir()
     if captures is not None:
-        env["FLEXMESA_ADIPLS_CAPTURES"] = str(captures)
-    rows = _run_example("flexmesa-gyre", "g1_measure_pulse_taps", env)
-    rows += _run_example("flexmesa-adipls", "g1_measure_captures", env)
+        env["SPYRES_ADIPLS_CAPTURES"] = str(captures)
+    rows = _run_example("spyres-gyre", "g1_measure_pulse_taps", env)
+    rows += _run_example("spyres-adipls", "g1_measure_captures", env)
     doc = {"provenance": _provenance(histories), "cases": _order(rows)}
     OUT_JSON.write_text(json.dumps(doc, indent=2) + "\n")
     OUT_MD.write_text(render_md(doc))

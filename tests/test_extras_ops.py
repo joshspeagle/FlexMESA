@@ -3,7 +3,7 @@
 A Python hook returns the `star_lib` calls an upstream routine makes
 partway through as an ordered `ops` list; `continue_with` names the method
 that holds the rest of the routine, called next with a fresh snapshot
-(`crates/flexmesa-py/src/extras_ops.rs`).
+(`crates/spyres-py/src/extras_ops.rs`).
 """
 
 from __future__ import annotations
@@ -13,7 +13,7 @@ from typing import Any, ClassVar
 
 import pytest
 
-from flexmesa.testing import harness_runner
+from spyres.testing import harness_runner
 
 _PREFIX = "tests.test_extras_ops:"
 # The case's own controls inlist.

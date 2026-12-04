@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Tests of ``flexmesa trace --stage/--occurrence`` option handling (#608)."""
+"""Tests of ``spyres trace --stage/--occurrence`` option handling (#608)."""
 
 from __future__ import annotations
 
@@ -7,7 +7,7 @@ import pathlib
 
 import pytest
 
-from flexmesa.testing import trace_cli
+from spyres.testing import trace_cli
 
 
 def _dump(tmp_path: pathlib.Path, header: str) -> pathlib.Path:

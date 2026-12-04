@@ -1,9 +1,9 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Unit tests for `flexmesa._rust` (`PyO3`), `resolve_backend`, and consistency.
+"""Unit tests for `spyres._rust` (`PyO3`), `resolve_backend`, and consistency.
 
 Verifies that:
 1. Canonical Rust utilities (`utils`, `testing.golden`, `schema`, `data`)
-   delegate to compiled Safe Rust (`flexmesa._rust`) and preserve all
+   delegate to compiled Safe Rust (`spyres._rust`) and preserve all
    invariants.
 2. `resolve_backend` routes Python `float` and `np.ndarray` inputs to `"rust"`
    and `jax.Array` / traced inputs (including nested containers and secondary
@@ -26,8 +26,8 @@ import jax.numpy as jnp
 import numpy as np
 import pytest
 
-import flexmesa
-from flexmesa import (
+import spyres
+from spyres import (
     _rust,
     chem,
     eos,
@@ -50,27 +50,27 @@ def test_resolve_backend_routes_scalars_numpy_and_jax_arrays() -> None:
     x_np = np.linspace(0.0, 1.0, 8, dtype=np.float64)
     x_jax = jnp.linspace(0.0, 1.0, 8, dtype=jnp.float64)
 
-    assert flexmesa.resolve_backend("auto", 1.0, 2.0) == "rust"
-    assert flexmesa.resolve_backend("auto", x_np) == "rust"
-    assert flexmesa.resolve_backend("auto", (1.0, [x_np, {"b": 2.0}])) == "rust"
-    assert flexmesa.resolve_backend("auto", x_jax) == "jax"
-    assert flexmesa.resolve_backend("auto", x_np, x_jax) == "jax"
+    assert spyres.resolve_backend("auto", 1.0, 2.0) == "rust"
+    assert spyres.resolve_backend("auto", x_np) == "rust"
+    assert spyres.resolve_backend("auto", (1.0, [x_np, {"b": 2.0}])) == "rust"
+    assert spyres.resolve_backend("auto", x_jax) == "jax"
+    assert spyres.resolve_backend("auto", x_np, x_jax) == "jax"
     assert (
-        flexmesa.resolve_backend("auto", (1.0, [x_np, {"eta": x_jax}])) == "jax"
+        spyres.resolve_backend("auto", (1.0, [x_np, {"eta": x_jax}])) == "jax"
     )
     dc_np = eos.EosEvalOutput(res=x_np, d_dlnd=x_np, d_dln_t=x_np)
     dc_jax = eos.EosEvalOutput(res=x_np, d_dlnd=x_jax, d_dln_t=x_np)
-    assert flexmesa.resolve_backend("auto", dc_np) == "rust"
-    assert flexmesa.resolve_backend("auto", dc_jax) == "jax"
+    assert spyres.resolve_backend("auto", dc_np) == "rust"
+    assert spyres.resolve_backend("auto", dc_jax) == "jax"
     obj_arr = np.array([1.0, x_jax], dtype=object)
-    assert flexmesa.resolve_backend("auto", obj_arr) == "jax"
+    assert spyres.resolve_backend("auto", obj_arr) == "jax"
     unsortable_map = {1: x_jax, "a": 2.0}
-    assert flexmesa.resolve_backend("auto", unsortable_map) == "jax"
+    assert spyres.resolve_backend("auto", unsortable_map) == "jax"
     cyclic: list[object] = []
     cyclic.append(cyclic)
-    assert flexmesa.resolve_backend("auto", cyclic) == "rust"
-    assert flexmesa.resolve_backend("rust", x_jax) == "rust"
-    assert flexmesa.resolve_backend("jax", x_np) == "jax"
+    assert spyres.resolve_backend("auto", cyclic) == "rust"
+    assert spyres.resolve_backend("rust", x_jax) == "rust"
+    assert spyres.resolve_backend("jax", x_np) == "jax"
 
     # Secondary traced arguments and dispatcher outputs under backend="auto".
     dfe_dlne = float(
@@ -147,7 +147,7 @@ def test_resolve_backend_routes_scalars_numpy_and_jax_arrays() -> None:
     assert math.isfinite(dkap_deta)
 
     with pytest.raises(ValueError, match="Invalid backend"):
-        flexmesa.resolve_backend("invalid", x_np)  # type: ignore[arg-type]
+        spyres.resolve_backend("invalid", x_np)  # type: ignore[arg-type]
 
 
 def test_rust_math_and_autodiff_bindings_match_analytical_identities() -> None:
@@ -187,7 +187,7 @@ def test_interp1d_rust_strict_and_jax_consistency() -> None:
     y = np.sin(x) + 0.15 * x * x
     xq = np.linspace(0.1, 2.9, 50, dtype=np.float64)
 
-    with flexmesa.numerics_mode_context("strict"):
+    with spyres.numerics_mode_context("strict"):
         for builder in (
             interp_1d.interp_pm,
             interp_1d.interp_m3a,
@@ -235,7 +235,7 @@ def test_interp2d_rust_strict_and_jax_consistency_and_autodiff() -> None:
     xx, yy = np.meshgrid(x, y, indexing="ij")
     z = np.sin(xx) * np.cos(yy)
 
-    with flexmesa.numerics_mode_context("strict"):
+    with spyres.numerics_mode_context("strict"):
         c_rust, ilinx_r, iliny_r = interp_2d.interp_mkbicub_db(
             x, y, z, backend="rust"
         )
@@ -287,7 +287,7 @@ def test_neu_and_turb_rust_strict_and_jax_consistency() -> None:
     Checks `neu_get`, `_rust.neu_get_batch`, `set_mlt`, `_rust.set_mlt_batch`,
     and `_rust.set_tdc_batch`.
     """
-    with flexmesa.numerics_mode_context("strict"):
+    with spyres.numerics_mode_context("strict"):
         res_rust = neu.neu_get(
             log10_t=8.7, log10_rho=5.2, abar=12.0, zbar=6.0, backend="rust"
         )

@@ -42,8 +42,8 @@ DOC = "doc"
 # (package, integration-test binary) pairs split into individual tests.
 SPLIT_BY_TEST = frozenset(
     {
-        ("flexmesa-astero", "astero_suite"),
-        ("flexmesa-binary", "tier5_coupled_suite"),
+        ("spyres-astero", "astero_suite"),
+        ("spyres-binary", "tier5_coupled_suite"),
     }
 )
 

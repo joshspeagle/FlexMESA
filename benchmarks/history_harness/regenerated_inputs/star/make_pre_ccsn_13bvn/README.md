@@ -22,7 +22,7 @@ and reached no termination in 240 min and in 20 h.
 
 - MESA `26.4.1` (tag `26.4.1`, commit `c8c2026`, Zenodo `19722306`), MESA SDK
   `x86_64-linux-26.6.1` (gfortran 15.2.0, CRMATH), the same build as every
-  other reference run (`src/flexmesa/data/bundles.toml`).
+  other reference run (`src/spyres/data/bundles.toml`).
 - Upstream's case directory, unmodified, built with `make -C make` and run
   with upstream's `./rn`, `MESA_SKIP_OPTIONAL` unset (upstream's
   `[ci optional]` path), `MESA_FPE_CHECKS_ON` and

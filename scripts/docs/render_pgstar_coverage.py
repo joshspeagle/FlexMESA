@@ -3,7 +3,7 @@
 
 Generates ``docs/benchmarks/pgstar-coverage.md`` deterministically from MESA
 ``26.4.1`` ``pgstar.defaults``, ``pgbinary.defaults``, and
-``astero_pgstar.defaults`` paired with ``flexmesa.plotting.pgstar_coverage``.
+``astero_pgstar.defaults`` paired with ``spyres.plotting.pgstar_coverage``.
 """
 
 from __future__ import annotations
@@ -11,8 +11,8 @@ from __future__ import annotations
 import pathlib
 import sys
 
-from flexmesa.data import fetch
-from flexmesa.plotting import pgstar_coverage
+from spyres.data import fetch
+from spyres.plotting import pgstar_coverage
 
 try:
     import _common
@@ -57,14 +57,14 @@ def render_pgstar_coverage_markdown(repo_root: pathlib.Path) -> str:
         "Generated mechanically from MESA `26.4.1` "
         "`star/defaults/pgstar.defaults`, `binary/defaults/pgbinary.defaults`, "
         "and `astero/defaults/astero_pgstar.defaults` paired with "
-        "`flexmesa.plotting.pgstar_coverage` (`#173`). All plots read strictly "
+        "`spyres.plotting.pgstar_coverage` (`#173`). All plots read strictly "
         "from saved `history.data`, `binary_history.data`, `profileN.data`, "
-        "and MESA `26.4.1` `plot_info` files (`flexmesa plot compare` / "
+        "and MESA `26.4.1` `plot_info` files (`spyres plot compare` / "
         "`profile` / `kipp` / `rti` / `binary` / `track` / `cmd` / "
         "`text-summary` / `grid` / `watch`).",
         "",
         "The status of each family is assigned by hand in "
-        "`flexmesa.plotting.pgstar_coverage` from a reading of the upstream "
+        "`spyres.plotting.pgstar_coverage` from a reading of the upstream "
         "window source. The generator checks only that every upstream window "
         "family has a row and that each named builder exists. No figure has "
         "been compared with a PGSTAR or PGBINARY rendering, and no family has "
@@ -109,14 +109,14 @@ def render_pgstar_coverage_markdown(repo_root: pathlib.Path) -> str:
         "",
         (
             "| Namelist | Panel Family | Windows | Status | "
-            "`flexmesa.plotting` Equivalent | Issue | Notes |"
+            "`spyres.plotting` Equivalent | Issue | Notes |"
         ),
         "| :--- | :--- | ---: | :--- | :--- | :--- | :--- |",
     ]
     for p in report.panels:
         builders = (
-            ", ".join(f"`{b.strip()}`" for b in p.flexmesa_builders.split(","))
-            if p.flexmesa_builders != "-"
+            ", ".join(f"`{b.strip()}`" for b in p.spyres_builders.split(","))
+            if p.spyres_builders != "-"
             else "-"
         )
         lines.append(

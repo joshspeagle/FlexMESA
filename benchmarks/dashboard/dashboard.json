@@ -451,12 +451,12 @@
       }
     ],
     "plotting_panels": {
-      "flexmesa_plot_builders": 34,
+      "spyres_plot_builders": 34,
       "upstream_panel_modules": 46
     },
     "infrastructure_lines": {
       "rust_bridge_testing_bench": 24869,
-      "python_testing_bench": 38676
+      "python_testing_bench": 38672
     }
   },
   "numerics": {
@@ -646,7 +646,7 @@
     {
       "namelist": "star &controls",
       "upstream_scalars": 1444,
-      "matched_in_flexmesa": 1208,
+      "matched_in_spyres": 1208,
       "defaults_agree": 1208,
       "value_mismatch": 0,
       "disabled_limit_none": 0,
@@ -656,7 +656,7 @@
     {
       "namelist": "star &star_job",
       "upstream_scalars": 455,
-      "matched_in_flexmesa": 228,
+      "matched_in_spyres": 228,
       "defaults_agree": 228,
       "value_mismatch": 0,
       "disabled_limit_none": 0,
@@ -666,7 +666,7 @@
     {
       "namelist": "binary &binary_controls + &binary_job",
       "upstream_scalars": 209,
-      "matched_in_flexmesa": 155,
+      "matched_in_spyres": 155,
       "defaults_agree": 155,
       "value_mismatch": 0,
       "disabled_limit_none": 0,
@@ -676,7 +676,7 @@
     {
       "namelist": "astero &astero_search_controls",
       "upstream_scalars": 150,
-      "matched_in_flexmesa": 137,
+      "matched_in_spyres": 137,
       "defaults_agree": 137,
       "value_mismatch": 0,
       "disabled_limit_none": 0,
@@ -686,7 +686,7 @@
     {
       "namelist": "eos &eos",
       "upstream_scalars": 102,
-      "matched_in_flexmesa": 60,
+      "matched_in_spyres": 60,
       "defaults_agree": 60,
       "value_mismatch": 0,
       "disabled_limit_none": 0,
@@ -696,7 +696,7 @@
     {
       "namelist": "kap &kap",
       "upstream_scalars": 36,
-      "matched_in_flexmesa": 21,
+      "matched_in_spyres": 21,
       "defaults_agree": 21,
       "value_mismatch": 0,
       "disabled_limit_none": 0,
@@ -706,7 +706,7 @@
     {
       "namelist": "star &pgstar",
       "upstream_scalars": 2900,
-      "matched_in_flexmesa": 0,
+      "matched_in_spyres": 0,
       "defaults_agree": 0,
       "value_mismatch": 0,
       "disabled_limit_none": 0,
@@ -716,7 +716,7 @@
     {
       "namelist": "binary &pgbinary",
       "upstream_scalars": 1329,
-      "matched_in_flexmesa": 0,
+      "matched_in_spyres": 0,
       "defaults_agree": 0,
       "value_mismatch": 0,
       "disabled_limit_none": 0,
@@ -734,175 +734,175 @@
       },
       "by_crate": [
         {
-          "crate": "flexmesa-adipls",
+          "crate": "spyres-adipls",
           "lines": 6321,
           "covered": 5084,
           "percent": 80.4
         },
         {
-          "crate": "flexmesa-astero",
+          "crate": "spyres-astero",
           "lines": 8805,
           "covered": 6601,
           "percent": 75.0
         },
         {
-          "crate": "flexmesa-atm",
+          "crate": "spyres-atm",
           "lines": 1814,
           "covered": 1653,
           "percent": 91.1
         },
         {
-          "crate": "flexmesa-autodiff",
+          "crate": "spyres-autodiff",
           "lines": 3599,
           "covered": 1652,
           "percent": 45.9
         },
         {
-          "crate": "flexmesa-bench",
+          "crate": "spyres-bench",
           "lines": 3393,
           "covered": 2232,
           "percent": 65.8
         },
         {
-          "crate": "flexmesa-binary",
+          "crate": "spyres-binary",
           "lines": 10441,
           "covered": 8590,
           "percent": 82.3
         },
         {
-          "crate": "flexmesa-chem",
+          "crate": "spyres-chem",
           "lines": 1079,
           "covered": 1046,
           "percent": 96.9
         },
         {
-          "crate": "flexmesa-colors",
+          "crate": "spyres-colors",
           "lines": 2578,
           "covered": 2051,
           "percent": 79.6
         },
         {
-          "crate": "flexmesa-const",
+          "crate": "spyres-const",
           "lines": 19,
           "covered": 19,
           "percent": 100.0
         },
         {
-          "crate": "flexmesa-crlibm-sys",
+          "crate": "spyres-crlibm-sys",
           "lines": 78,
           "covered": 78,
           "percent": 100.0
         },
         {
-          "crate": "flexmesa-data",
+          "crate": "spyres-data",
           "lines": 1032,
           "covered": 734,
           "percent": 71.1
         },
         {
-          "crate": "flexmesa-eos",
+          "crate": "spyres-eos",
           "lines": 10919,
           "covered": 9553,
           "percent": 87.5
         },
         {
-          "crate": "flexmesa-gyre",
+          "crate": "spyres-gyre",
           "lines": 10385,
           "covered": 8939,
           "percent": 86.1
         },
         {
-          "crate": "flexmesa-interp1d",
+          "crate": "spyres-interp1d",
           "lines": 645,
           "covered": 570,
           "percent": 88.4
         },
         {
-          "crate": "flexmesa-interp2d",
+          "crate": "spyres-interp2d",
           "lines": 1824,
           "covered": 1533,
           "percent": 84.0
         },
         {
-          "crate": "flexmesa-ionization",
+          "crate": "spyres-ionization",
           "lines": 1991,
           "covered": 1835,
           "percent": 92.2
         },
         {
-          "crate": "flexmesa-kap",
+          "crate": "spyres-kap",
           "lines": 4981,
           "covered": 3918,
           "percent": 78.7
         },
         {
-          "crate": "flexmesa-math",
+          "crate": "spyres-math",
           "lines": 1537,
           "covered": 1377,
           "percent": 89.6
         },
         {
-          "crate": "flexmesa-mtx",
+          "crate": "spyres-mtx",
           "lines": 11813,
           "covered": 9822,
           "percent": 83.1
         },
         {
-          "crate": "flexmesa-net",
+          "crate": "spyres-net",
           "lines": 9681,
           "covered": 9180,
           "percent": 94.8
         },
         {
-          "crate": "flexmesa-neu",
+          "crate": "spyres-neu",
           "lines": 1034,
           "covered": 1000,
           "percent": 96.7
         },
         {
-          "crate": "flexmesa-num",
+          "crate": "spyres-num",
           "lines": 4822,
           "covered": 4313,
           "percent": 89.4
         },
         {
-          "crate": "flexmesa-rates",
+          "crate": "spyres-rates",
           "lines": 4448,
           "covered": 3992,
           "percent": 89.7
         },
         {
-          "crate": "flexmesa-replay",
+          "crate": "spyres-replay",
           "lines": 1331,
           "covered": 975,
           "percent": 73.3
         },
         {
-          "crate": "flexmesa-schema",
+          "crate": "spyres-schema",
           "lines": 790,
           "covered": 659,
           "percent": 83.4
         },
         {
-          "crate": "flexmesa-star",
+          "crate": "spyres-star",
           "lines": 76202,
           "covered": 62916,
           "percent": 82.6
         },
         {
-          "crate": "flexmesa-testing",
+          "crate": "spyres-testing",
           "lines": 249,
           "covered": 194,
           "percent": 77.9
         },
         {
-          "crate": "flexmesa-turb",
+          "crate": "spyres-turb",
           "lines": 1666,
           "covered": 1576,
           "percent": 94.6
         },
         {
-          "crate": "flexmesa-utils",
+          "crate": "spyres-utils",
           "lines": 1427,
           "covered": 1054,
           "percent": 73.9
@@ -918,163 +918,163 @@
       },
       "by_subpackage": [
         {
-          "subpackage": "flexmesa",
+          "subpackage": "spyres",
           "statements": 152,
           "covered": 128,
           "percent": 84.2
         },
         {
-          "subpackage": "flexmesa.astero",
+          "subpackage": "spyres.astero",
           "statements": 271,
           "covered": 268,
           "percent": 98.9
         },
         {
-          "subpackage": "flexmesa.atm",
+          "subpackage": "spyres.atm",
           "statements": 198,
           "covered": 194,
           "percent": 98.0
         },
         {
-          "subpackage": "flexmesa.auto_diff",
+          "subpackage": "spyres.auto_diff",
           "statements": 563,
           "covered": 482,
           "percent": 85.6
         },
         {
-          "subpackage": "flexmesa.bench",
+          "subpackage": "spyres.bench",
           "statements": 1354,
           "covered": 1349,
           "percent": 99.6
         },
         {
-          "subpackage": "flexmesa.binary",
+          "subpackage": "spyres.binary",
           "statements": 331,
           "covered": 322,
           "percent": 97.3
         },
         {
-          "subpackage": "flexmesa.chem",
+          "subpackage": "spyres.chem",
           "statements": 246,
           "covered": 234,
           "percent": 95.1
         },
         {
-          "subpackage": "flexmesa.colors",
+          "subpackage": "spyres.colors",
           "statements": 450,
           "covered": 372,
           "percent": 82.7
         },
         {
-          "subpackage": "flexmesa.constants",
+          "subpackage": "spyres.constants",
           "statements": 107,
           "covered": 107,
           "percent": 100.0
         },
         {
-          "subpackage": "flexmesa.data",
+          "subpackage": "spyres.data",
           "statements": 725,
           "covered": 602,
           "percent": 83.0
         },
         {
-          "subpackage": "flexmesa.eos",
+          "subpackage": "spyres.eos",
           "statements": 3514,
           "covered": 3338,
           "percent": 95.0
         },
         {
-          "subpackage": "flexmesa.interp_1d",
+          "subpackage": "spyres.interp_1d",
           "statements": 429,
           "covered": 385,
           "percent": 89.7
         },
         {
-          "subpackage": "flexmesa.interp_2d",
+          "subpackage": "spyres.interp_2d",
           "statements": 1053,
           "covered": 863,
           "percent": 82.0
         },
         {
-          "subpackage": "flexmesa.ionization",
+          "subpackage": "spyres.ionization",
           "statements": 334,
           "covered": 312,
           "percent": 93.4
         },
         {
-          "subpackage": "flexmesa.kap",
+          "subpackage": "spyres.kap",
           "statements": 1469,
           "covered": 1409,
           "percent": 95.9
         },
         {
-          "subpackage": "flexmesa.math",
+          "subpackage": "spyres.math",
           "statements": 178,
           "covered": 178,
           "percent": 100.0
         },
         {
-          "subpackage": "flexmesa.mtx",
+          "subpackage": "spyres.mtx",
           "statements": 640,
           "covered": 532,
           "percent": 83.1
         },
         {
-          "subpackage": "flexmesa.net",
+          "subpackage": "spyres.net",
           "statements": 148,
           "covered": 148,
           "percent": 100.0
         },
         {
-          "subpackage": "flexmesa.neu",
+          "subpackage": "spyres.neu",
           "statements": 1059,
           "covered": 524,
           "percent": 49.5
         },
         {
-          "subpackage": "flexmesa.num",
+          "subpackage": "spyres.num",
           "statements": 1699,
           "covered": 1503,
           "percent": 88.5
         },
         {
-          "subpackage": "flexmesa.plotting",
+          "subpackage": "spyres.plotting",
           "statements": 4386,
           "covered": 3919,
           "percent": 89.4
         },
         {
-          "subpackage": "flexmesa.rates",
+          "subpackage": "spyres.rates",
           "statements": 496,
           "covered": 484,
           "percent": 97.6
         },
         {
-          "subpackage": "flexmesa.schema",
+          "subpackage": "spyres.schema",
           "statements": 137,
           "covered": 112,
           "percent": 81.8
         },
         {
-          "subpackage": "flexmesa.star",
+          "subpackage": "spyres.star",
           "statements": 1314,
           "covered": 1168,
           "percent": 88.9
         },
         {
-          "subpackage": "flexmesa.testing",
+          "subpackage": "spyres.testing",
           "statements": 9748,
           "covered": 8414,
           "percent": 86.3
         },
         {
-          "subpackage": "flexmesa.turb",
+          "subpackage": "spyres.turb",
           "statements": 1049,
           "covered": 934,
           "percent": 89.0
         },
         {
-          "subpackage": "flexmesa.utils",
+          "subpackage": "spyres.utils",
           "statements": 90,
           "covered": 83,
           "percent": 92.2
@@ -1086,107 +1086,107 @@
     "rust_ignore_count": 21,
     "rust_ignores": [
       {
-        "location": "crates/flexmesa-astero/tests/astero_suite.rs:606",
+        "location": "crates/spyres-astero/tests/astero_suite.rs:606",
         "reason": "unverified uncapped astero campaign; tracked in #143 and #162",
         "issues": "#143, #162"
       },
       {
-        "location": "crates/flexmesa-astero/tests/astero_suite.rs:612",
+        "location": "crates/spyres-astero/tests/astero_suite.rs:612",
         "reason": "unverified uncapped astero campaign; tracked in #143 and #162",
         "issues": "#143, #162"
       },
       {
-        "location": "crates/flexmesa-astero/tests/astero_suite.rs:618",
+        "location": "crates/spyres-astero/tests/astero_suite.rs:618",
         "reason": "unverified uncapped astero campaign; tracked in #143 and #162",
         "issues": "#143, #162"
       },
       {
-        "location": "crates/flexmesa-astero/tests/astero_suite.rs:624",
+        "location": "crates/spyres-astero/tests/astero_suite.rs:624",
         "reason": "unverified uncapped astero campaign; tracked in #143 and #162",
         "issues": "#143, #162"
       },
       {
-        "location": "crates/flexmesa-astero/tests/astero_suite.rs:630",
+        "location": "crates/spyres-astero/tests/astero_suite.rs:630",
         "reason": "unverified uncapped astero campaign; tracked in #143 and #162",
         "issues": "#143, #162"
       },
       {
-        "location": "crates/flexmesa-binary/tests/tier5_coupled_suite.rs:1064",
+        "location": "crates/spyres-binary/tests/tier5_coupled_suite.rs:1064",
         "reason": "unverified uncapped binary campaign; tracked in #143 and #160",
         "issues": "#143, #160"
       },
       {
-        "location": "crates/flexmesa-binary/tests/tier5_coupled_suite.rs:1072",
+        "location": "crates/spyres-binary/tests/tier5_coupled_suite.rs:1072",
         "reason": "unverified uncapped binary campaign; tracked in #143 and #160",
         "issues": "#143, #160"
       },
       {
-        "location": "crates/flexmesa-binary/tests/tier5_coupled_suite.rs:1081",
+        "location": "crates/spyres-binary/tests/tier5_coupled_suite.rs:1081",
         "reason": "unverified uncapped binary campaign; tracked in #143 and #160",
         "issues": "#143, #160"
       },
       {
-        "location": "crates/flexmesa-binary/tests/tier5_coupled_suite.rs:1089",
+        "location": "crates/spyres-binary/tests/tier5_coupled_suite.rs:1089",
         "reason": "unverified uncapped binary campaign; tracked in #143 and #160",
         "issues": "#143, #160"
       },
       {
-        "location": "crates/flexmesa-binary/tests/tier5_coupled_suite.rs:1097",
+        "location": "crates/spyres-binary/tests/tier5_coupled_suite.rs:1097",
         "reason": "unverified uncapped binary campaign; tracked in #143 and #160",
         "issues": "#143, #160"
       },
       {
-        "location": "crates/flexmesa-binary/tests/tier5_coupled_suite.rs:1104",
+        "location": "crates/spyres-binary/tests/tier5_coupled_suite.rs:1104",
         "reason": "unverified uncapped binary campaign; tracked in #143 and #160",
         "issues": "#143, #160"
       },
       {
-        "location": "crates/flexmesa-binary/tests/tier5_coupled_suite.rs:1112",
+        "location": "crates/spyres-binary/tests/tier5_coupled_suite.rs:1112",
         "reason": "unverified uncapped binary campaign; tracked in #143 and #160",
         "issues": "#143, #160"
       },
       {
-        "location": "crates/flexmesa-kap/tests/op_mono_hu_kap_286_test.rs:56",
+        "location": "crates/spyres-kap/tests/op_mono_hu_kap_286_test.rs:56",
         "reason": "#286: needs the on-demand op_mono_op4stars bundle (MESA_OP_MONO_DATA_PATH) and about 1.3 GB",
         "issues": "#286"
       },
       {
-        "location": "crates/flexmesa-kap/tests/op_mono_hu_radacc_286_test.rs:44",
+        "location": "crates/spyres-kap/tests/op_mono_hu_radacc_286_test.rs:44",
         "reason": "#286: needs the on-demand op_mono_op4stars bundle (MESA_OP_MONO_DATA_PATH) and about 1.3 GB",
         "issues": "#286"
       },
       {
-        "location": "crates/flexmesa-kap/tests/op_mono_master_grid_286_test.rs:197",
+        "location": "crates/spyres-kap/tests/op_mono_master_grid_286_test.rs:197",
         "reason": "#286: needs the on-demand op_mono_master_grid bundle (set MESA_OP_MONO_MASTER_GRID)",
         "issues": "#286"
       },
       {
-        "location": "crates/flexmesa-kap/tests/op_mono_mombarg_kap_286_test.rs:78",
+        "location": "crates/spyres-kap/tests/op_mono_mombarg_kap_286_test.rs:78",
         "reason": "#286: needs the op_mono_master_grid bundle (MESA_OP_MONO_MASTER_GRID) and about 4.5 GB",
         "issues": "#286"
       },
       {
-        "location": "crates/flexmesa-kap/tests/op_mono_op4stars_286_test.rs:117",
+        "location": "crates/spyres-kap/tests/op_mono_op4stars_286_test.rs:117",
         "reason": "#286: needs the on-demand op_mono_op4stars bundle (set MESA_OP_MONO_DATA_PATH)",
         "issues": "#286"
       },
       {
-        "location": "crates/flexmesa-star/src/tests.rs:289",
+        "location": "crates/spyres-star/src/tests.rs:289",
         "reason": "10-yr step on a coarse (d_log10_P = 0.15) pre-MS model ends singular with the upstream pre-MS builder; setup not run in MESA; tracked in #154",
         "issues": "#154"
       },
       {
-        "location": "crates/flexmesa-star/tests/op_mono_get_kap_286_test.rs:84",
+        "location": "crates/spyres-star/tests/op_mono_get_kap_286_test.rs:84",
         "reason": "#286: needs the op_mono_master_grid bundle (MESA_OP_MONO_MASTER_GRID) and about 4.5 GB",
         "issues": "#286"
       },
       {
-        "location": "crates/flexmesa-star/tests/op_mono_hu_get_kap_286_test.rs:55",
+        "location": "crates/spyres-star/tests/op_mono_hu_get_kap_286_test.rs:55",
         "reason": "#286: needs the on-demand op_mono_op4stars bundle (MESA_OP_MONO_DATA_PATH) and about 1.3 GB",
         "issues": "#286"
       },
       {
-        "location": "crates/flexmesa-star/tests/op_mono_hu_radacc_286_test.rs:91",
+        "location": "crates/spyres-star/tests/op_mono_hu_radacc_286_test.rs:91",
         "reason": "#286: needs the on-demand op_mono_op4stars bundle (MESA_OP_MONO_DATA_PATH) and about 1.3 GB",
         "issues": "#286"
       }
@@ -1265,7 +1265,7 @@
       },
       {
         "location": "tests/test_star_wave4_3.py:152",
-        "reason": "pytest.mark.xfail( strict=True, reason=( \"#154: FlexMESA's pre-MS model differs from upstream \" \"build_pre_ms_model (measured on the 7 Msun custom_colors model: \" \"initial residual norm 2.95e-5 against MESA 26.4.1's 1.89e-5 at the \" \"upstream first-step dt, star/private/init.f90:1007). This test \" \"forces a 10-yr coupled step on a 4 Msun pre-MS model, which with \" \"upstream's do_block_multiply_xa (#358) ends in a singular \" \"block-tridiagonal matrix at the second Newton iteration; this 4 \" \"Msun setup has not been run in MESA\" ), )",
+        "reason": "pytest.mark.xfail( strict=True, reason=( \"#154: SPYRES's pre-MS model differs from upstream \" \"build_pre_ms_model (measured on the 7 Msun custom_colors model: \" \"initial residual norm 2.95e-5 against MESA 26.4.1's 1.89e-5 at the \" \"upstream first-step dt, star/private/init.f90:1007). This test \" \"forces a 10-yr coupled step on a 4 Msun pre-MS model, which with \" \"upstream's do_block_multiply_xa (#358) ends in a singular \" \"block-tridiagonal matrix at the second Newton iteration; this 4 \" \"Msun setup has not been run in MESA\" ), )",
         "issues": "#154, #358"
       },
       {
@@ -1275,7 +1275,7 @@
       },
       {
         "location": "tests/test_star_wave4_4.py:101",
-        "reason": "pytest.mark.xfail( strict=True, reason=( \"#154: FlexMESA's pre-MS model differs from upstream \" \"build_pre_ms_model (measured on the 7 Msun custom_colors model: \" \"initial residual norm 2.95e-5 against MESA 26.4.1's 1.89e-5 at the \" \"upstream first-step dt, star/private/init.f90:1007). This test \" \"forces a 10-yr coupled step on a 4 Msun pre-MS model, which with \" \"upstream's do_block_multiply_xa (#358) ends in a singular \" \"block-tridiagonal matrix at the second Newton iteration; this 4 \" \"Msun setup has not been run in MESA\" ), )",
+        "reason": "pytest.mark.xfail( strict=True, reason=( \"#154: SPYRES's pre-MS model differs from upstream \" \"build_pre_ms_model (measured on the 7 Msun custom_colors model: \" \"initial residual norm 2.95e-5 against MESA 26.4.1's 1.89e-5 at the \" \"upstream first-step dt, star/private/init.f90:1007). This test \" \"forces a 10-yr coupled step on a 4 Msun pre-MS model, which with \" \"upstream's do_block_multiply_xa (#358) ends in a singular \" \"block-tridiagonal matrix at the second Newton iteration; this 4 \" \"Msun setup has not been run in MESA\" ), )",
         "issues": "#154, #358"
       },
       {
@@ -1318,7 +1318,7 @@
   },
   "test_taxonomy": {
     "total_files": 393,
-    "total_tests": 2569,
+    "total_tests": 2570,
     "by_kind": {
       "oracle": {
         "files": 146
@@ -1337,19 +1337,19 @@
       },
       "python": {
         "files": 125,
-        "tests": 1182
+        "tests": 1183
       }
     },
     "mislabeled_count": 2,
     "mislabeled_files": [
       {
-        "path": "crates/flexmesa-star/tests/pulse_rsp2_162_parity_test.rs",
+        "path": "crates/spyres-star/tests/pulse_rsp2_162_parity_test.rs",
         "kind": "invariant",
         "module": "star",
         "mislabel_reason": "#563: W4 audit found no real-MESA 26.4.1 oracle comparison; rename away from restricted vocabulary under W4 (#563)"
       },
       {
-        "path": "crates/flexmesa-star/tests/rsp_eqns_162_parity_test.rs",
+        "path": "crates/spyres-star/tests/rsp_eqns_162_parity_test.rs",
         "kind": "invariant",
         "module": "star",
         "mislabel_reason": "#563: W4 audit found no real-MESA 26.4.1 oracle comparison; rename away from restricted vocabulary under W4 (#563)"
@@ -1674,7 +1674,7 @@
         "invariant_files": 7,
         "regression_files": 0,
         "total_files": 7,
-        "total_tests": 51,
+        "total_tests": 52,
         "mislabeled_files": 0,
         "mapped_routines": 0,
         "listed_oracle_routines": 0,
@@ -1731,7 +1731,7 @@
     ]
   },
   "github": {
-    "repo": "joshspeagle/FlexMESA",
+    "repo": "joshspeagle/SPYRES",
     "tracker_issue": 140,
     "backlog_issue": 169,
     "phases_140": [
@@ -1933,7 +1933,7 @@
           },
           {
             "number": 372,
-            "title": "[Parity] First-divergence pipeline: MESA 26.4.1 per-step state and solver dumps, and flexmesa trace --compare",
+            "title": "[Parity] First-divergence pipeline: MESA 26.4.1 per-step state and solver dumps, and spyres trace --compare",
             "state": "closed"
           },
           {
@@ -2587,7 +2587,7 @@
       },
       {
         "number": 468,
-        "title": "[Deferred enhancement] Removed FlexMESA-only simple_photosphere atmosphere option",
+        "title": "[Deferred enhancement] Removed SPYRES-only simple_photosphere atmosphere option",
         "state": "open",
         "kind": "enhancement",
         "parity_pending": false,
@@ -2619,7 +2619,7 @@
       },
       {
         "number": 485,
-        "title": "[Deferred enhancement] Removed FlexMESA departures in the binary timestep (#451)",
+        "title": "[Deferred enhancement] Removed SPYRES departures in the binary timestep (#451)",
         "state": "open",
         "kind": "enhancement",
         "parity_pending": false,
@@ -3003,7 +3003,7 @@
       },
       {
         "number": 842,
-        "title": "[Deferred bug] binary: the implicit-wind skip reads star 2's was_in_implicit_wind_limit through a stale pointer; FlexMESA reads the accretor's",
+        "title": "[Deferred bug] binary: the implicit-wind skip reads star 2's was_in_implicit_wind_limit through a stale pointer; SPYRES reads the accretor's",
         "state": "open",
         "kind": "upstream-bug",
         "parity_pending": false,
@@ -3271,7 +3271,7 @@
       },
       {
         "number": 321,
-        "title": "[Parity] flexmesa-turb: MLT and TDC solvers contain branches and a derivative scheme that are not in turb/private at 26.4.1",
+        "title": "[Parity] spyres-turb: MLT and TDC solvers contain branches and a derivative scheme that are not in turb/private at 26.4.1",
         "state": "closed"
       },
       {
@@ -3321,7 +3321,7 @@
       },
       {
         "number": 372,
-        "title": "[Parity] First-divergence pipeline: MESA 26.4.1 per-step state and solver dumps, and flexmesa trace --compare",
+        "title": "[Parity] First-divergence pipeline: MESA 26.4.1 per-step state and solver dumps, and spyres trace --compare",
         "state": "closed"
       },
       {
@@ -3431,22 +3431,22 @@
       },
       {
         "number": 454,
-        "title": "[Parity] Parse &colors namelist and wire flexmesa-colors history evaluation (#161, #162)",
+        "title": "[Parity] Parse &colors namelist and wire spyres-colors history evaluation (#161, #162)",
         "state": "closed"
       },
       {
         "number": 455,
-        "title": "[Parity] Achieve Level-2 module-hex 0-ULP parity for flexmesa-eos (#144, #161)",
+        "title": "[Parity] Achieve Level-2 module-hex 0-ULP parity for spyres-eos (#144, #161)",
         "state": "closed"
       },
       {
         "number": 456,
-        "title": "[Parity] Complete Level-2 module-hex 0-ULP probes for flexmesa-chem and flexmesa-net (#144, #161)",
+        "title": "[Parity] Complete Level-2 module-hex 0-ULP probes for spyres-chem and spyres-net (#144, #161)",
         "state": "closed"
       },
       {
         "number": 461,
-        "title": "[Parity] Complete Level-2 module-hex 0-ULP probes for flexmesa-num, flexmesa-interp1d, and flexmesa-interp2d (#144, #365)",
+        "title": "[Parity] Complete Level-2 module-hex 0-ULP probes for spyres-num, spyres-interp1d, and spyres-interp2d (#144, #365)",
         "state": "closed"
       },
       {
@@ -3461,7 +3461,7 @@
       },
       {
         "number": 497,
-        "title": "[Parity] Complete Level-2 module-hex 0-ULP probes for flexmesa-colors (#144, #161)",
+        "title": "[Parity] Complete Level-2 module-hex 0-ULP probes for spyres-colors (#144, #161)",
         "state": "open"
       },
       {
@@ -3681,7 +3681,7 @@
       },
       {
         "number": 632,
-        "title": "[Parity] Rates bundle: crates/flexmesa-rates/data/rates_tables.bin lacks b12 and f16 REACLIB handles present in jina_reaclib (star/adjust_net)",
+        "title": "[Parity] Rates bundle: crates/spyres-rates/data/rates_tables.bin lacks b12 and f16 REACLIB handles present in jina_reaclib (star/adjust_net)",
         "state": "closed"
       },
       {
@@ -3801,7 +3801,7 @@
       },
       {
         "number": 663,
-        "title": "[Parity] flexmesa_num::safe_root_with_guess / safe_root_without_brackets add clamps, guards and bracket fallbacks absent from upstream",
+        "title": "[Parity] spyres_num::safe_root_with_guess / safe_root_without_brackets add clamps, guards and bracket fallbacks absent from upstream",
         "state": "closed"
       },
       {
@@ -3811,7 +3811,7 @@
       },
       {
         "number": 665,
-        "title": "[Parity] flexmesa-utils tokenizer, split_line and IntegerDict differ from upstream token, split_line and integer_dict",
+        "title": "[Parity] spyres-utils tokenizer, split_line and IntegerDict differ from upstream token, split_line and integer_dict",
         "state": "closed"
       },
       {
@@ -4156,7 +4156,7 @@
       },
       {
         "number": 814,
-        "title": "[Parity] flexmesa-mtx `dgeev_right` is a stand-in for Reference LAPACK `DGEEV`; RSP LINA eigenvalues differ from MESA 26.4.1",
+        "title": "[Parity] spyres-mtx `dgeev_right` is a stand-in for Reference LAPACK `DGEEV`; RSP LINA eigenvalues differ from MESA 26.4.1",
         "state": "closed"
       },
       {
@@ -4401,7 +4401,7 @@
       },
       {
         "number": 974,
-        "title": "[Parity] flexmesa-binary: forward per-star doing_first_model_of_run to star logs and do_check_limits (jdot_ls_check)",
+        "title": "[Parity] spyres-binary: forward per-star doing_first_model_of_run to star logs and do_check_limits (jdot_ls_check)",
         "state": "closed"
       },
       {
@@ -4551,7 +4551,7 @@
       },
       {
         "number": 1048,
-        "title": "[Parity] flexmesa-binary: eval_star_stopping_limits does not latch need_to_update_history_now / need_to_save_profiles_now across Redo/Retry",
+        "title": "[Parity] spyres-binary: eval_star_stopping_limits does not latch need_to_update_history_now / need_to_save_profiles_now across Redo/Retry",
         "state": "open"
       },
       {

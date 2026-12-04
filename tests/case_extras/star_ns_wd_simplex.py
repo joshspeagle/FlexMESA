@@ -27,10 +27,10 @@ from typing import Any, ClassVar
 
 import numpy as np
 
-from flexmesa import _rust, constants
-from flexmesa import math as fm_math
-from flexmesa.data import fetch as fm_fetch
-from flexmesa.interp_1d import interp_pm, interp_value
+from spyres import _rust, constants
+from spyres import math as fm_math
+from spyres.data import fetch as fm_fetch
+from spyres.interp_1d import interp_pm, interp_value
 from tests.case_extras import _helpers, star_mixing_init
 
 _XTRA_COEFF_DEFAULTS: dict[str, float] = {
@@ -147,7 +147,7 @@ class WdNovaBurstStarExtras:
         if restart:
             raise NotImplementedError(
                 "wd_nova_burst: extras_startup(restart=True) requires "
-                "other_photo_read (:40-45, 62) in flexmesa-star (#150)"
+                "other_photo_read (:40-45, 62) in spyres-star (#150)"
             )
         self.num_bursts = 0
         self.waiting_for_burst = True

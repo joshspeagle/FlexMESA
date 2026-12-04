@@ -23,7 +23,7 @@ import pathlib
 import shutil
 import sys
 
-MARKER = ".flexmesa_gyre_overlay"
+MARKER = ".spyres_gyre_overlay"
 
 USE_TAP = "   use gyre_tap_m\n\n"
 MODULE_IMPLICIT = "   implicit none (type, external)\n"

@@ -12,8 +12,8 @@ from types import ModuleType
 
 import pytest
 
-from flexmesa.data import fetch
-from flexmesa.testing import known_gaps_gate
+from spyres.data import fetch
+from spyres.testing import known_gaps_gate
 
 REPO = pathlib.Path(__file__).resolve().parents[1]
 STEPDUMPS = REPO / "benchmarks" / "fortran_mesa" / "stepdumps"
@@ -124,7 +124,7 @@ def test_patch_tree_unified_diff_has_no_deleted_lines(
         assert not deleted, f"{rel} removed or rewrote lines: {deleted}"
 
     explicit_dir = (
-        os.environ.get("FLEXMESA_MESA_DIR", "").strip()
+        os.environ.get("SPYRES_MESA_DIR", "").strip()
         or os.environ.get("MESA_DIR", "").strip()
     )
     if explicit_dir:
@@ -186,7 +186,7 @@ def test_split_merge_and_relax_edits_preserve_upstream_state() -> None:
 
     # Verify Rust `relax_mass_comp.rs` keeps matching ENTER placement.
     rust_relax = (
-        REPO / "crates" / "flexmesa-star" / "src" / "relax_mass_comp.rs"
+        REPO / "crates" / "spyres-star" / "src" / "relax_mass_comp.rs"
     ).read_text(encoding="utf-8")
     for fn_name, kind, noop_ret in (
         ("fn do_relax_mass_scale", "mass_scale", "return Ok(());"),
@@ -215,24 +215,24 @@ def test_split_merge_and_relax_edits_preserve_upstream_state() -> None:
 def test_patch_tree_upstream_respects_zero_skip_policy(
     tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.delenv("FLEXMESA_MESA_DIR", raising=False)
+    monkeypatch.delenv("SPYRES_MESA_DIR", raising=False)
     monkeypatch.delenv("MESA_DIR", raising=False)
-    monkeypatch.setenv("FLEXMESA_REQUIRE_ZERO_SKIPS", "1")
+    monkeypatch.setenv("SPYRES_REQUIRE_ZERO_SKIPS", "1")
     monkeypatch.setattr(
         fetch,
         "resolve_mesa_test_inputs_dir",
         lambda: tmp_path / "missing_mesa",
     )
-    with pytest.raises(AssertionError, match="FLEXMESA_REQUIRE_ZERO_SKIPS=0"):
+    with pytest.raises(AssertionError, match="SPYRES_REQUIRE_ZERO_SKIPS=0"):
         test_patch_tree_unified_diff_has_no_deleted_lines(tmp_path)
 
-    monkeypatch.setenv("FLEXMESA_REQUIRE_ZERO_SKIPS", "0")
+    monkeypatch.setenv("SPYRES_REQUIRE_ZERO_SKIPS", "0")
     with pytest.warns(RuntimeWarning, match="NOT RUN"):
         test_patch_tree_unified_diff_has_no_deleted_lines(tmp_path)
 
     bad_dir = tmp_path / "explicit_missing"
     bad_dir.mkdir()
-    monkeypatch.setenv("FLEXMESA_MESA_DIR", str(bad_dir))
+    monkeypatch.setenv("SPYRES_MESA_DIR", str(bad_dir))
     with pytest.raises(AssertionError, match="Missing configured upstream"):
         test_patch_tree_unified_diff_has_no_deleted_lines(tmp_path)
 
@@ -247,9 +247,9 @@ def test_reuse_overlay_requires_phase_tap_marker(
     lib_dir = overlay / "lib"
     lib_dir.mkdir(parents=True)
     libstar = lib_dir / "libstar.a"
-    libstar.write_bytes(b"FLEXMESA_STEPDUMP_ONLY\n")
+    libstar.write_bytes(b"SPYRES_STEPDUMP_ONLY\n")
 
-    with pytest.raises(SystemExit, match="FLEXMESA_PHASE_TAP"):
+    with pytest.raises(SystemExit, match="SPYRES_PHASE_TAP"):
         rs.verify_reused_overlay(overlay, phase_taps=True)
     # Without phase taps, a non-tap reused overlay stays allowed.
     rs.verify_reused_overlay(overlay, phase_taps=False)
@@ -272,8 +272,8 @@ def test_reuse_overlay_requires_phase_tap_marker(
             "--phase-taps",
         ],
     )
-    with pytest.raises(SystemExit, match="FLEXMESA_PHASE_TAP"):
+    with pytest.raises(SystemExit, match="SPYRES_PHASE_TAP"):
         rs.main()
 
-    libstar.write_bytes(b"FLEXMESA_PHASE_TAP\n")
+    libstar.write_bytes(b"SPYRES_PHASE_TAP\n")
     rs.verify_reused_overlay(overlay, phase_taps=True)

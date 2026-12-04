@@ -387,7 +387,7 @@ def test_assemble_complete_bundle_writes_valid_archive_manifest_and_toml(
     tmp_path: pathlib.Path,
 ) -> None:
     """Complete bundle assembly packs parts, tracks, provenance, and TOML."""
-    from flexmesa.data.fetch import _open_zstd_reader
+    from spyres.data.fetch import _open_zstd_reader
 
     repo = _write_mini_repo(tmp_path / "repo")
     runs_root = tmp_path / "runs"
@@ -664,7 +664,7 @@ def test_gap_capture_case_ordering_and_v3_row_match_helper(
 
 def test_repo_bundles_toml_mesa_histories_v4_manifest_consistency() -> None:
     """Committed ``bundles.toml`` and SHA-256 manifest match ``v4`` layout."""
-    data_dir = REPO_ROOT / "src" / "flexmesa" / "data"
+    data_dir = REPO_ROOT / "src" / "spyres" / "data"
     parsed = tomllib.loads(
         (data_dir / "bundles.toml").read_text(encoding="utf-8")
     )

@@ -1,0 +1,22 @@
+[package]
+name = "spyres-turb"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "Convective and turbulent mixing (MLT, TDC, semiconvection, thermohaline)"
+
+[dependencies]
+spyres-autodiff = { path = "../spyres-autodiff" }
+spyres-const = { path = "../spyres-const" }
+spyres-math = { path = "../spyres-math" }
+spyres-mtx = { path = "../spyres-mtx" }
+spyres-utils = { path = "../spyres-utils" }
+serde.workspace = true
+
+[dev-dependencies]
+spyres-testing = { path = "../spyres-testing" }
+
+[lints]
+workspace = true

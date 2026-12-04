@@ -1,0 +1,17 @@
+[package]
+name = "spyres-const"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "Physical, mathematical, and astronomical CGS constants for SPYRES"
+
+[dependencies]
+serde.workspace = true
+
+[dev-dependencies]
+spyres-testing = { path = "../spyres-testing" }
+
+[lints]
+workspace = true

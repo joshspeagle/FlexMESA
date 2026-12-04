@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Tests of FlexMESA's per-stage counters beside MESA's ``testhub.yml``."""
+"""Tests of SPYRES's per-stage counters beside MESA's ``testhub.yml``."""
 
 from __future__ import annotations
 
@@ -8,8 +8,8 @@ import json
 import pathlib
 from typing import Any
 
-from flexmesa.testing import case_manifest as cm
-from flexmesa.testing import case_report, harness_runner, testhub_counters
+from spyres.testing import case_manifest as cm
+from spyres.testing import case_report, harness_runner, testhub_counters
 
 REPO = pathlib.Path(__file__).resolve().parents[1]
 
@@ -173,7 +173,7 @@ def test_case_row_carries_stage_counters_and_stored_row_restores_them() -> None:
     )
     rec = _record(counters)
     row = case_report.record_to_dict(rec)
-    assert row["stage_counters"][0]["flexmesa"]["solver_iterations"] == 355
+    assert row["stage_counters"][0]["spyres"]["solver_iterations"] == 355
     assert row["stage_counters"][0]["mesa"]["solver_iterations"] == 354
     assert row["stage_counters"][0]["differs"] == ["solver_iterations"]
     back = testhub_counters.counters_from_dicts(row["stage_counters"])

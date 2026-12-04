@@ -1,5 +1,5 @@
 {
- "flexmesa-astero": {
+ "spyres-astero": {
   "astero_suite": 60.0,
   "astero_suite::test_all_eight_astero_cases_bounded_eight_steps_pass": 40.0,
   "astero_suite::test_just_call_my_extras_astero_adipls_runs_as_plain_star_run": 190.0,
@@ -8,7 +8,7 @@
   "lib": 0.0,
   "loud_controls_test": 0.0
  },
- "flexmesa-binary": {
+ "spyres-binary": {
   "binary_counters_test": 57.7,
   "binary_determinism_test": 57.0,
   "binary_history_numerics_mode_test": 11.5,
@@ -19,7 +19,7 @@
   "phase5c_lifecycle_extras": 40.1,
   "tier5_coupled_suite": 216.5
  },
- "flexmesa-star": {
+ "spyres-star": {
   "diffusion_phase_sep_156_test": 9.8,
   "history_numerics_mode_test": 9.6,
   "lib": 18.9,

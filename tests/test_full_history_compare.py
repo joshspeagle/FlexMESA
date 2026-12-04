@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Unit tests for ``flexmesa.testing.full_history_compare``."""
+"""Unit tests for ``spyres.testing.full_history_compare``."""
 
 from __future__ import annotations
 
@@ -11,9 +11,9 @@ import struct
 import numpy as np
 import pytest
 
-import flexmesa.testing.full_history_compare as fhc
-from flexmesa.data import fetch
-from flexmesa.testing import known_gaps_gate
+import spyres.testing.full_history_compare as fhc
+from spyres.data import fetch
+from spyres.testing import known_gaps_gate
 
 
 def _write_mesa_log(
@@ -703,8 +703,8 @@ def test_header_scalar_bit_identity_and_ignored_metadata(
     prov_hdr = {
         **base_hdr,
         "compiler": '"rustc"',
-        "build": '"flexmesa"',
-        "MESA_SDK_version": '"flexmesa-0.1"',
+        "build": '"spyres"',
+        "MESA_SDK_version": '"spyres-0.1"',
         "math_backend": '"strict"',
         "date": '"20260401"',
     }

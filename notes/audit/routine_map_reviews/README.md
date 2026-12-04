@@ -6,7 +6,7 @@ A review record lets a pull request raise a file in `benchmarks/dashboard/port_m
 
 Each review is two committed files in this directory:
 
-- `<name>.md`, the review text. It states the proposal reviewed (branch and commit), the frame (files, mapped routines and lines by level), the sampling method and seed, how each sampled mapping was graded, the error rates (unweighted and line-weighted), the worst findings with upstream and FlexMESA `file:line`, the corrections required before the raise, and what was not verified. It should include a table of every sampled item with its grade.
+- `<name>.md`, the review text. It states the proposal reviewed (branch and commit), the frame (files, mapped routines and lines by level), the sampling method and seed, how each sampled mapping was graded, the error rates (unweighted and line-weighted), the worst findings with upstream and SPYRES `file:line`, the corrections required before the raise, and what was not verified. It should include a table of every sampled item with its grade.
 - `<name>.toml`, the machine-read record:
 
   | Key | Type | Meaning |
@@ -24,7 +24,7 @@ Each review is two committed files in this directory:
 
 ## What the gate checks
 
-When a pull request raises an entry from `absent` to `partial` without changing any of its `flexmesa_files`, `src/flexmesa/testing/_port_manifest_verify.py` requires all of the following:
+When a pull request raises an entry from `absent` to `partial` without changing any of its `spyres_files`, `src/spyres/testing/_port_manifest_verify.py` requires all of the following:
 
 - The entry has a non-empty `routine_map`.
 - Every entry of that `routine_map` passes `routine_gate` (`routine_key` and `fn_item`) outright, with no allow-list credit.

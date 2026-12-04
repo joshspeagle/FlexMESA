@@ -8,7 +8,7 @@ This directory holds one call of MESA's rotational-mixing routine captured from 
 | `instrumentation.patch` | Patch to `star/private/star_utils.f90` and `star/private/mix_info.f90` that writes the raw dumps |
 | `make_fixture.py` | Trims the raw dumps to the one call kept in the fixture |
 
-The Rust tests in `crates/flexmesa-star/tests/rotmix_oracle_158_test.rs` load the fixture into a `StarModel`. The first runs `set_rotation_mixing_info` (`star/private/rotation_mix_info.f90:47-1123`) and requires every face value of `D_visc`, `D_DSI`, `D_SH`, `D_SSI`, `D_ES`, `D_GSF`, `D_ST`, `nu_ST`, `richardson_number`, `omega_shear` and `domega_dlnR` to be bit-identical to MESA. The second runs `update_rotation_mixing_info` (`star/private/mix_info.f90:1561-1757`) and requires the same of `D_mix` and `D_mix_rotation` (faces 2 to `nz`, the faces upstream sets) and of `am_nu_rot`, `am_nu_non_rot`, `am_nu_omega` and `am_nu_j`.
+The Rust tests in `crates/spyres-star/tests/rotmix_oracle_158_test.rs` load the fixture into a `StarModel`. The first runs `set_rotation_mixing_info` (`star/private/rotation_mix_info.f90:47-1123`) and requires every face value of `D_visc`, `D_DSI`, `D_SH`, `D_SSI`, `D_ES`, `D_GSF`, `D_ST`, `nu_ST`, `richardson_number`, `omega_shear` and `domega_dlnR` to be bit-identical to MESA. The second runs `update_rotation_mixing_info` (`star/private/mix_info.f90:1561-1757`) and requires the same of `D_mix` and `D_mix_rotation` (faces 2 to `nz`, the faces upstream sets) and of `am_nu_rot`, `am_nu_non_rot`, `am_nu_omega` and `am_nu_j`.
 
 ## What the call covers
 

@@ -182,7 +182,7 @@ def test_kap_get_results_jax_rejects_negative_zbase_for_type2_and_jit() -> None:
     import jax.numpy as jnp
     import numpy as np
 
-    from flexmesa.kap import jax_kernels
+    from spyres.kap import jax_kernels
 
     with pytest.raises(ValueError, match="zbase >= 0"):
         jax_kernels.kap_get_results_jax(
@@ -222,7 +222,7 @@ def test_kap_get_results_jax_rejects_negative_zbase_for_type2_and_jit() -> None:
 
     # Standalone Python kap.kap_get also defaults zbase=-1.0 and rejects Type 2
     # when zbase is omitted (MESA kap/defaults/kap.defaults Zbase = -1).
-    from flexmesa import kap as fm_kap
+    from spyres import kap as fm_kap
 
     with pytest.raises(ValueError, match="zbase"):
         fm_kap.kap_get(
@@ -236,7 +236,7 @@ def test_kap_get_results_jax_rejects_negative_zbase_for_type2_and_jit() -> None:
     # (pre_ms_T_c = 3e5, pre_ms_d_log10_P = 0.0).
     import inspect
 
-    from flexmesa import star as fm_star
+    from spyres import star as fm_star
 
     sig = inspect.signature(fm_star.StarModel.from_pre_ms)
     assert sig.parameters["t_c"].default == pytest.approx(3.0e5)
@@ -247,8 +247,8 @@ def test_kap_get_results_jax_rejects_negative_zbase_for_type2_and_jit() -> None:
 
 def test_from_mod_str_leaves_zbase_at_upstream_negative_default() -> None:
     """PyStarModel.from_mod_str leaves kap zbase at upstream -1.0 (#149)."""
-    from flexmesa import _rust
-    from flexmesa import star as fm_star
+    from spyres import _rust
+    from spyres import star as fm_star
 
     zams = fm_star.StarModel.from_zams(
         initial_mass=1.0, initial_z=0.02, eval_hydro=False

@@ -16,7 +16,7 @@ import hashlib
 import pathlib
 
 HEADER = [
-    "# FlexMESA LINA DGEEV reference call (#807)",
+    "# SPYRES LINA DGEEV reference call (#807)",
     "# mesa_version: r26.4.1",
     "# mesa_git_commit: c8c202662922a22b3efefa824473ad615c623afd",
     "# mesa_zenodo_record: 19722306",

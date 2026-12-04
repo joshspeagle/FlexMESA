@@ -67,9 +67,9 @@ and neither is applied unless ``run_stepdumps.py`` is given ``--xtra``.
       ``RLO_REDO`` ``new_mdot_final`` (after the clamp) with
       ``RLO_RESULT_redo`` when the solve continues.
 
-    Runtime variables: ``FLEXMESA_XTRA_BIN`` (output file),
-    ``FLEXMESA_XTRA_FIRSTMODEL`` (first binary model written) and
-    ``FLEXMESA_XTRA_STOPMODEL`` (the run stops when a later model starts).
+    Runtime variables: ``SPYRES_XTRA_BIN`` (output file),
+    ``SPYRES_XTRA_FIRSTMODEL`` (first binary model written) and
+    ``SPYRES_XTRA_STOPMODEL`` (the run stops when a later model starts).
 
 Usage::
 
@@ -524,8 +524,8 @@ BINARY_EDITS: list[tuple[str, str, str]] = [
 _BINARY_HELPER = """
       integer function xtra_bin_unit(model)
          ! Output unit for binary XTRA records (file named by
-         ! FLEXMESA_XTRA_BIN), or 0 when none is written. The run stops
-         ! when a model after FLEXMESA_XTRA_STOPMODEL starts. Output only.
+         ! SPYRES_XTRA_BIN), or 0 when none is written. The run stops
+         ! when a model after SPYRES_XTRA_STOPMODEL starts. Output only.
          integer, intent(in) :: model
          integer, save :: unit = 0, firstmodel = -huge(1)
          integer, save :: stopmodel = huge(1)
@@ -535,23 +535,23 @@ _BINARY_HELPER = """
          xtra_bin_unit = 0
          if (.not. init) then
             init = .true.
-            call get_environment_variable('FLEXMESA_XTRA_BIN', path, &
+            call get_environment_variable('SPYRES_XTRA_BIN', path, &
                status=st)
             if (st == 0 .and. len_trim(path) > 0) then
                open(newunit=unit, file=trim(path), status='unknown', &
                   position='append', action='write')
             end if
-            call get_environment_variable('FLEXMESA_XTRA_FIRSTMODEL', path, &
+            call get_environment_variable('SPYRES_XTRA_FIRSTMODEL', path, &
                status=st)
             if (st == 0 .and. len_trim(path) > 0) read(path, *) firstmodel
-            call get_environment_variable('FLEXMESA_XTRA_STOPMODEL', path, &
+            call get_environment_variable('SPYRES_XTRA_STOPMODEL', path, &
                status=st)
             if (st == 0 .and. len_trim(path) > 0) read(path, *) stopmodel
          end if
          if (unit == 0) return
          if (model > stopmodel) then
             flush(unit)
-            stop 'FLEXMESA_XTRA: requested binary models written'
+            stop 'SPYRES_XTRA: requested binary models written'
          end if
          if (model < firstmodel) return
          xtra_bin_unit = unit

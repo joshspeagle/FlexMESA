@@ -2,7 +2,7 @@
 ! Generate IEEE-754 hex reference vectors against compiled MESA 26.4.1
 ! (`libstar.a` + `libneu.a` + `CRMATH`) for `neu::do_neu_for_cell`
 ! (`star/private/neu.f90`) at the mid-run probe points of
-! `crates/flexmesa-star/tests/micro_161_parity_test.rs` (#161).
+! `crates/spyres-star/tests/micro_161_parity_test.rs` (#161).
 !
 ! The one-zone star state is set as `set_basic_vars` and `do_eos_for_cell`
 ! leave it: `T = exp(lnT)`, `rho = exp(lnd)`, and `abar`, `zbar` from
@@ -54,7 +54,7 @@ program gen_micro_neu_oracles
 
    open(newunit=u, file=trim(out_path), status='replace', action='write', iostat=ierr)
    if (ierr /= 0) stop 'failed to open output TSV'
-   write(u, '(A)') '# FlexMESA MESA 26.4.1 star neu do_neu_for_cell oracle vectors (#161)'
+   write(u, '(A)') '# SPYRES MESA 26.4.1 star neu do_neu_for_cell oracle vectors (#161)'
    write(u, '(A)') '# mesa_version: ' // trim(adjustl(mesa_ver))
    write(u, '(A)') '# mesa_git_commit: c8c202662922a22b3efefa824473ad615c623afd'
    write(u, '(A)') '# mesasdk_version: ' // trim(adjustl(sdk_ver))

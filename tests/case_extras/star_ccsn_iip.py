@@ -14,8 +14,8 @@ from __future__ import annotations
 import pathlib
 from typing import Any, ClassVar
 
-from flexmesa import constants
-from flexmesa.chem import catalog as chem_catalog
+from spyres import constants
+from spyres.chem import catalog as chem_catalog
 from tests.case_extras import _helpers, star_core_collapse
 from tests.case_extras._helpers import fortran_sum
 

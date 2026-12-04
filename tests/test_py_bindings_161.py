@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Standalone PyO3 boundary and analytical tests for `flexmesa._rust`."""
+"""Standalone PyO3 boundary and analytical tests for `spyres._rust`."""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ from typing import Any
 import numpy as np
 import pytest
 
-from flexmesa import _rust
+from spyres import _rust
 
 _D_10PC_CM = 3.0857e19
 _AVO = 6.02214076e23

@@ -19,7 +19,7 @@ import sys
 HERE = pathlib.Path(__file__).resolve().parent
 
 DECLS = """
-      ! --- FlexMESA A0 glue taps (state) ---
+      ! --- SPYRES A0 glue taps (state) ---
       integer, save :: a0tap_state = 0, a0tap_store_id = 0, a0tap_call_id = 0
       integer, save :: a0tap_last_nn = -1, a0tap_calls_unit = -1, a0tap_modes_unit = -1
       logical, save :: a0tap_stored_this_call = .false.
@@ -48,14 +48,14 @@ EDITS: list[tuple[str, str, str, str]] = [
     (
         "adipls_support.f90",
         "         ! If necessary, write it\n",
-        "         call a0tap_store_fgong(global_data, point_data)  ! FlexMESA A0 tap\n\n",
+        "         call a0tap_store_fgong(global_data, point_data)  ! SPYRES A0 tap\n\n",
         "before",
     ),
     (
         "adipls_support.f90",
         "         deallocate(global_data, point_data)\n\n         if (ierr /= 0) then\n"
         "            write(*,*) 'failed in fgong_amdl'\n",
-        "         if (ierr == 0) call a0tap_store_amdl6(nn, data, aa)  ! FlexMESA A0 tap\n",
+        "         if (ierr == 0) call a0tap_store_amdl6(nn, data, aa)  ! SPYRES A0 tap\n",
         "before",
     ),
     (
@@ -63,33 +63,33 @@ EDITS: list[tuple[str, str, str, str]] = [
         "            write(*,*) 'failed in store_amdl'\n"
         "            call mesa_error(__FILE__,__LINE__)\n"
         "         end if\n",
-        "         call a0tap_store_xaa('amdl_store')  ! FlexMESA A0 tap\n",
+        "         call a0tap_store_xaa('amdl_store')  ! SPYRES A0 tap\n",
         "after",
     ),
     (
         "adipls_support.f90",
         "            nn = nn_new\n",
-        "            call a0tap_store_xaa('amdl_redist')  ! FlexMESA A0 tap\n",
+        "            call a0tap_store_xaa('amdl_redist')  ! SPYRES A0 tap\n",
         "after",
     ),
     (
         "adipls_support.f90",
         "         call adipls(i_paramset, ierr_param, i_inout, &\n"
         "               x, aa, data, nn, ivarmd, iaa_arg)\n",
-        "         call a0tap_call(s)  ! FlexMESA A0 tap\n",
+        "         call a0tap_call(s)  ! SPYRES A0 tap\n",
         "before",
     ),
     (
         "adipls_support_procs.f90",
         "         use adipls_support, only: adipls_mode_info\n",
-        "         use adipls_support, only: adipls_mode_info, a0tap_mode  ! FlexMESA A0 tap\n",
+        "         use adipls_support, only: adipls_mode_info, a0tap_mode  ! SPYRES A0 tap\n",
         "replace",
     ),
     (
         "adipls_support_procs.f90",
         "         n = num_results\n         call adipls_mode_info( &\n",
         "         call a0tap_mode(obs_st(:,nobs_st), csummm, new_el, new_order, new_em, &\n"
-        "            new_inertia, new_cyclic_freq, nobs_st)  ! FlexMESA A0 tap\n",
+        "            new_inertia, new_cyclic_freq, nobs_st)  ! SPYRES A0 tap\n",
         "before",
     ),
 ]
@@ -101,7 +101,7 @@ def main() -> int:
         return 2
     astero = pathlib.Path(sys.argv[1])
     priv = astero / "private"
-    if not (astero / ".flexmesa_adipls_overlay").exists():
+    if not (astero / ".spyres_adipls_overlay").exists():
         print(f"refusing: {astero} is not marked as an overlay copy", file=sys.stderr)
         return 2
     texts = {f: (priv / f).read_text() for f in {e[0] for e in EDITS}}

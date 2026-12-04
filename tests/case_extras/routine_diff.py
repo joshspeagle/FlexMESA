@@ -277,7 +277,7 @@ def _reference_root(case_path: pathlib.Path, suite: str) -> pathlib.Path:
             root / suite / "test_suite"
         ):
             return root
-    from flexmesa.testing.harness_runner import resolve_mesa_test_root
+    from spyres.testing.harness_runner import resolve_mesa_test_root
 
     return pathlib.Path(resolve_mesa_test_root(None))
 

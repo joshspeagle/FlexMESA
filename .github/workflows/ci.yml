@@ -31,7 +31,7 @@ env:
   MKL_NUM_THREADS: "4"
   RAYON_NUM_THREADS: "4"
   JAX_PLATFORMS: "cpu"
-  FLEXMESA_REQUIRE_ZERO_SKIPS: "1"
+  SPYRES_REQUIRE_ZERO_SKIPS: "1"
 
 jobs:
   # Decides which job groups this run needs (`scripts/ci/select_jobs.py`,
@@ -73,7 +73,7 @@ jobs:
         uses: actions/checkout@v7
 
       - name: Set up Rust toolchain and verified data bundles
-        uses: ./.github/actions/setup-flexmesa
+        uses: ./.github/actions/setup-spyres
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           install-python-pkg: "false"
@@ -81,13 +81,13 @@ jobs:
       - name: Run Cargo Clippy and rustdoc
         run: |
           cargo clippy --workspace --all-targets -- -D warnings
-          RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --exclude flexmesa-py
+          RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --exclude spyres-py
 
   # The Rust tests run as seven shards. `star`, `astero` and `binary` are
   # each split in two by `scripts/ci/cargo_test_shard.py`, which assigns
   # every test target of the package to exactly one shard
   # (`tests/test_ci_shards.py` checks this); `rest` is every other package.
-  # Together the shards cover exactly `--workspace --exclude flexmesa-py`.
+  # Together the shards cover exactly `--workspace --exclude spyres-py`.
   # They build with `--profile ci` (`Cargo.toml`): the release profile
   # without link-time optimisation.
   rust-tests:
@@ -101,33 +101,33 @@ jobs:
       matrix:
         include:
           - shard: star 1/2
-            package: flexmesa-star
+            package: spyres-star
             index: 1
           - shard: star 2/2
-            package: flexmesa-star
+            package: spyres-star
             index: 2
           - shard: astero 1/2
-            package: flexmesa-astero
+            package: spyres-astero
             index: 1
           - shard: astero 2/2
-            package: flexmesa-astero
+            package: spyres-astero
             index: 2
           - shard: binary 1/2
-            package: flexmesa-binary
+            package: spyres-binary
             index: 1
           - shard: binary 2/2
-            package: flexmesa-binary
+            package: spyres-binary
             index: 2
           - shard: rest
             packages: >-
-              --workspace --exclude flexmesa-py --exclude flexmesa-star
-              --exclude flexmesa-astero --exclude flexmesa-binary
+              --workspace --exclude spyres-py --exclude spyres-star
+              --exclude spyres-astero --exclude spyres-binary
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
 
       - name: Set up Rust toolchain and verified data bundles
-        uses: ./.github/actions/setup-flexmesa
+        uses: ./.github/actions/setup-spyres
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           install-python-pkg: "false"
@@ -174,8 +174,8 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v7
 
-      - name: Set up FlexMESA (debug + JAX cache)
-        uses: ./.github/actions/setup-flexmesa
+      - name: Set up SPYRES (debug + JAX cache)
+        uses: ./.github/actions/setup-spyres
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           pip-spec: '-e ".[test]"'
@@ -209,8 +209,8 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Set up FlexMESA (docs, linters, JAX cache)
-        uses: ./.github/actions/setup-flexmesa
+      - name: Set up SPYRES (docs, linters, JAX cache)
+        uses: ./.github/actions/setup-spyres
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           pip-spec: '-e ".[test,docs]"'
@@ -221,30 +221,31 @@ jobs:
       - name: Clean-room fetch and per-file SHA-256 verification of all data-v1 bundles
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SPYRES_DATA_URL: ${{ github.repository_owner == 'joshspeagle' && format('https://github.com/{0}/releases/download/data-v1', github.repository) || '' }}
         run: |
-          flexmesa data verify --include-test-inputs
-          flexmesa data clean-cache --purge-legacy-in-data
-          CLEAN_ROOT="${{ runner.temp }}/flexmesa-clean-provenance"
+          spyres data verify --include-test-inputs
+          spyres data clean-cache --purge-legacy-in-data
+          CLEAN_ROOT="${{ runner.temp }}/spyres-clean-provenance"
           python -c 'import pathlib, shutil, sys; shutil.rmtree(pathlib.Path(sys.argv[1]), ignore_errors=True)' "$CLEAN_ROOT"
           test ! -e "$CLEAN_ROOT"
-          FLEXMESA_DATA_DIR="$CLEAN_ROOT/data" \
-          FLEXMESA_CACHE_DIR="$CLEAN_ROOT/derived" \
+          SPYRES_DATA_DIR="$CLEAN_ROOT/data" \
+          SPYRES_CACHE_DIR="$CLEAN_ROOT/derived" \
           MESA_DIR="$CLEAN_ROOT/mesa_test_inputs" \
-          FLEXMESA_HISTORIES_DIR="$CLEAN_ROOT/mesa_histories" \
-          FLEXMESA_MODULE_HEX_DIR="$CLEAN_ROOT/mesa_module_hex" \
-            flexmesa data fetch --include-test-inputs
-          FLEXMESA_DATA_DIR="$CLEAN_ROOT/data" \
-          FLEXMESA_CACHE_DIR="$CLEAN_ROOT/derived" \
+          SPYRES_HISTORIES_DIR="$CLEAN_ROOT/mesa_histories" \
+          SPYRES_MODULE_HEX_DIR="$CLEAN_ROOT/mesa_module_hex" \
+            spyres data fetch --include-test-inputs
+          SPYRES_DATA_DIR="$CLEAN_ROOT/data" \
+          SPYRES_CACHE_DIR="$CLEAN_ROOT/derived" \
           MESA_DIR="$CLEAN_ROOT/mesa_test_inputs" \
-          FLEXMESA_HISTORIES_DIR="$CLEAN_ROOT/mesa_histories" \
-          FLEXMESA_MODULE_HEX_DIR="$CLEAN_ROOT/mesa_module_hex" \
-            flexmesa data verify --include-test-inputs
-          FLEXMESA_DATA_DIR="$CLEAN_ROOT/data" \
-          FLEXMESA_CACHE_DIR="$CLEAN_ROOT/derived" \
+          SPYRES_HISTORIES_DIR="$CLEAN_ROOT/mesa_histories" \
+          SPYRES_MODULE_HEX_DIR="$CLEAN_ROOT/mesa_module_hex" \
+            spyres data verify --include-test-inputs
+          SPYRES_DATA_DIR="$CLEAN_ROOT/data" \
+          SPYRES_CACHE_DIR="$CLEAN_ROOT/derived" \
           MESA_DIR="$CLEAN_ROOT/mesa_test_inputs" \
-          FLEXMESA_HISTORIES_DIR="$CLEAN_ROOT/mesa_histories" \
-          FLEXMESA_MODULE_HEX_DIR="$CLEAN_ROOT/mesa_module_hex" \
-            flexmesa data clean-cache --purge-legacy-in-data
+          SPYRES_HISTORIES_DIR="$CLEAN_ROOT/mesa_histories" \
+          SPYRES_MODULE_HEX_DIR="$CLEAN_ROOT/mesa_module_hex" \
+            spyres data clean-cache --purge-legacy-in-data
           python -c 'import pathlib, shutil, sys; shutil.rmtree(pathlib.Path(sys.argv[1]))' "$CLEAN_ROOT"
 
       - name: Run Ruff formatter, linter, and Mypy strict type checker
@@ -255,8 +256,8 @@ jobs:
 
       - name: Verify bijective known-gaps, Level-2 module hex, and T0 window manifest gates
         run: |
-          python -m flexmesa.testing.known_gaps_gate --fail-on-imperative-skips
-          python -m flexmesa.testing.module_hex_gate --check-summary
+          python -m spyres.testing.known_gaps_gate --fail-on-imperative-skips
+          python -m spyres.testing.module_hex_gate --check-summary
           python scripts/audit/diff_mesa_defaults.py --check --enforce
           python scripts/windows/plan_windows.py --check
 
@@ -275,9 +276,9 @@ jobs:
           python scripts/docs/render_benchmark_pages.py --check
           python scripts/dashboard/build_routine_table.py --check
           if [ "${{ github.event_name }}" = "pull_request" ]; then
-            flexmesa dashboard check --no-outputs --base-ref "origin/${{ github.base_ref }}"
+            spyres dashboard check --no-outputs --base-ref "origin/${{ github.base_ref }}"
           else
-            flexmesa dashboard check --no-outputs
+            spyres dashboard check --no-outputs
           fi
 
       - name: Build diagnostic figures, MkDocs site, and verify snippets
@@ -296,8 +297,8 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v7
 
-      - name: Set up FlexMESA (release)
-        uses: ./.github/actions/setup-flexmesa
+      - name: Set up SPYRES (release)
+        uses: ./.github/actions/setup-spyres
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           pip-spec: '-e ".[test]"'
@@ -317,8 +318,8 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v7
 
-      - name: Set up FlexMESA (release)
-        uses: ./.github/actions/setup-flexmesa
+      - name: Set up SPYRES (release)
+        uses: ./.github/actions/setup-spyres
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           pip-spec: '-e ".[test]"'
@@ -326,9 +327,9 @@ jobs:
 
       - name: Run PR uncapped trajectory subset and strict gap gate
         run: |
-          OUT_DIR="${{ runner.temp }}/flexmesa-pr-harness"
+          OUT_DIR="${{ runner.temp }}/spyres-pr-harness"
           mkdir -p "$OUT_DIR"
-          flexmesa harness run \
+          spyres harness run \
             --preset pr-ci \
             --enforce-step-counts \
             --jobs 2 \
@@ -338,7 +339,7 @@ jobs:
             --markdown-out "$OUT_DIR/case_table.md" \
             --json-out "$OUT_DIR/case_table.json" \
             --gate || pr_rc=$?
-          python -m flexmesa.testing.known_gaps_gate \
+          python -m spyres.testing.known_gaps_gate \
             --fail-on-imperative-skips \
             --require-bit-identical-evidence \
             --harness-json "$OUT_DIR/case_table.json" \
@@ -355,9 +356,9 @@ jobs:
 
       - name: Verify T0 bit-identical stepdump windows against MESA 26.4.1
         run: |
-          OUT_DIR="${{ runner.temp }}/flexmesa-pr-harness/stepdumps"
+          OUT_DIR="${{ runner.temp }}/spyres-pr-harness/stepdumps"
           mkdir -p "$OUT_DIR"
-          STEPDUMP_ROOT="$(python -c 'from flexmesa.data import fetch; print(fetch.resolve_data_dir() / "mesa_stepdumps")')"
+          STEPDUMP_ROOT="$(python -c 'from spyres.data import fetch; print(fetch.resolve_data_dir() / "mesa_stepdumps")')"
           for spec in \
             "star/timing" \
             "star/1.3M_ms_high_Z" \
@@ -371,7 +372,7 @@ jobs:
               echo "missing required T0 stepdump fixture: $dump_path" >&2
               exit 1
             fi
-            flexmesa trace "$suite" "$case_name" \
+            spyres trace "$suite" "$case_name" \
               --numerics-mode strict \
               --compare "$dump_path" \
               --out "$OUT_DIR/${suite}/${case_name}" \
@@ -386,7 +387,7 @@ jobs:
           name: pr-history-harness-artifacts
           retention-days: 30
           if-no-files-found: ignore
-          path: ${{ runner.temp }}/flexmesa-pr-harness/
+          path: ${{ runner.temp }}/spyres-pr-harness/
 
   strict-determinism:
     name: Strict Cross-Machine & Thread Determinism (${{ matrix.os }})
@@ -406,8 +407,8 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v7
 
-      - name: Set up FlexMESA (release)
-        uses: ./.github/actions/setup-flexmesa
+      - name: Set up SPYRES (release)
+        uses: ./.github/actions/setup-spyres
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           pip-spec: "-e ."
@@ -415,7 +416,7 @@ jobs:
 
       - name: Run crlibm FFI and MESA 26.4.1 reference-vector tests
         run: |
-          cargo test -p flexmesa-crlibm-sys -p flexmesa-math --release
+          cargo test -p spyres-crlibm-sys -p spyres-math --release
 
       - name: Compute strict vector and 1-vs-4-thread evolution SHA-256 digests
         run: |
@@ -483,8 +484,8 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v7
 
-      - name: Set up FlexMESA (release)
-        uses: ./.github/actions/setup-flexmesa
+      - name: Set up SPYRES (release)
+        uses: ./.github/actions/setup-spyres
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           pip-spec: '-e ".[test]"'
@@ -493,7 +494,7 @@ jobs:
       - name: Verify canary selection is non-empty
         run: |
           python3 - <<'PY'
-          from flexmesa.testing import (
+          from spyres.testing import (
               case_budgets,
               case_manifest,
               case_report,
@@ -525,7 +526,7 @@ jobs:
           OUT_DIR="${{ runner.temp }}/canary-shard"
           mkdir -p "$OUT_DIR"
           # shellcheck disable=SC2086
-          flexmesa harness run \
+          spyres harness run \
             $HARNESS_SELECT \
             --jobs 2 \
             --max-rss-gb 5.5 \
@@ -574,8 +575,8 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v7
 
-      - name: Set up FlexMESA (release)
-        uses: ./.github/actions/setup-flexmesa
+      - name: Set up SPYRES (release)
+        uses: ./.github/actions/setup-spyres
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           pip-spec: '-e ".[test]"'
@@ -597,11 +598,11 @@ jobs:
             echo "expected 8 canary shard reports, found ${#REPORTS[@]}" >&2
             exit 1
           fi
-          flexmesa harness merge "${REPORTS[@]}" \
+          spyres harness merge "${REPORTS[@]}" \
             --markdown-out "$OUT_DIR/case_table.md" \
             --json-out "$OUT_DIR/case_table.json" \
             --gate || merge_rc=$?
-          python -m flexmesa.testing.known_gaps_gate \
+          python -m spyres.testing.known_gaps_gate \
             --fail-on-imperative-skips \
             --require-bit-identical-evidence \
             --require-non-empty-harness \

@@ -27,8 +27,8 @@ program run_wave3b_bench
       bench_rates_screen, bench_net_eval, bench_atm_table
    implicit none
 
-   ! Recorded N_zones = 8 regression snapshots matching flexmesa-bench (Rust)
-   ! and flexmesa.bench (Python/NumPy/JAX).
+   ! Recorded N_zones = 8 regression snapshots matching spyres-bench (Rust)
+   ! and spyres.bench (Python/NumPy/JAX).
    real(dp), parameter :: WAVE3B_REGRESSION_SNAPSHOTS_N8(5) = [ &
       2.037364564689326e2_dp, &
       2.909195757111935e0_dp, &

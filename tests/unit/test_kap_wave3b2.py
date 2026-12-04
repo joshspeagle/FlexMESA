@@ -6,10 +6,10 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-import flexmesa
-from flexmesa import kap
-from flexmesa.data import fetch
-from flexmesa.testing import known_gaps_gate
+import spyres
+from spyres import kap
+from spyres.data import fetch
+from spyres.testing import known_gaps_gate
 
 
 def _parse_mesa_kap_test_output() -> list[dict[str, float]]:
@@ -425,7 +425,7 @@ def test_rust_strict_vs_jax_backend_consistency_across_all_regimes() -> None:
             "d_eta_dln_t": -1.2,
         },
     ]
-    with flexmesa.numerics_mode_context("strict"):
+    with spyres.numerics_mode_context("strict"):
         for kw in cases:
             r_out = kap.kap_get_results(**kw, backend="rust")  # type: ignore[arg-type]
             j_out = kap.kap_get_results(**kw, backend="jax")  # type: ignore[arg-type]
@@ -448,7 +448,7 @@ def test_rust_strict_vs_jax_backend_consistency_across_all_regimes() -> None:
 
 def test_compton_and_conduction_submodels_rust_vs_jax() -> None:
     """Verify Compton and Potekhin/Blouin conduction consistency & derivs."""
-    with flexmesa.numerics_mode_context("strict"):
+    with spyres.numerics_mode_context("strict"):
         for zbar in (1.0, 1.5, 2.5, 6.0):
             for use_blouin in (False, True):
                 kr, dr_r, dt_r = kap.kap_get_elect_cond_opacity(

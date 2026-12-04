@@ -17,9 +17,9 @@ from typing import Any
 import numpy as np
 import pytest
 
-from flexmesa import _rust, astero, binary, constants, star
-from flexmesa.data import fetch
-from flexmesa.testing import harness_runner
+from spyres import _rust, astero, binary, constants, star
+from spyres.data import fetch
+from spyres.testing import harness_runner
 from tests import case_extras
 from tests.case_extras import astero_extras, binary_extras, star_extras
 
@@ -1124,7 +1124,7 @@ def test_surface_effects_live_strict_and_mesa_mode_oracles(
     # `benchmarks/fortran_mesa/adipls_oracles/results/libm_effect.tsv` shows
     # ADIPLS matches MESA at 0 ULP across all 110 `surface_effects` modes on the
     # same model; `rel=1e-5` (freq) / `1e-4` (inertia) envelopes the 1-step
-    # `flexmesa-star` evolution residual before `extras_after_evolve`.
+    # `spyres-star` evolution residual before `extras_after_evolve`.
     for el, oracle_rows in ((1, oracle_l1), (3, oracle_l3)):
         by_order = {row[1]: (row[4], row[3]) for row in ex.raw_modes[el]}
         assert len(oracle_rows) > 10

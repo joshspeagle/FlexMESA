@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Tests of upstream's photo-restart check and FlexMESA's status for it."""
+"""Tests of upstream's photo-restart check and SPYRES's status for it."""
 
 from __future__ import annotations
 
@@ -8,9 +8,9 @@ import pathlib
 
 import pytest
 
-from flexmesa.testing import case_manifest as cm
-from flexmesa.testing import harness_runner, trace_cli
-from flexmesa.testing import photo_restart as pr
+from spyres.testing import case_manifest as cm
+from spyres.testing import harness_runner, trace_cli
+from spyres.testing import photo_restart as pr
 
 _DO1 = """\
 # Slow cases

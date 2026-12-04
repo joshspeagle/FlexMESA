@@ -1,5 +1,5 @@
 # Reproducible MESA 26.4.1 + MESA SDK 26.6.1 reference container (USE_PGSTAR = NO).
-# Build: docker build --platform=linux/amd64 -t flexmesa/mesa:26.4.1 docker/mesa-26.4.1
+# Build: docker build --platform=linux/amd64 -t spyres/mesa:26.4.1 docker/mesa-26.4.1
 
 FROM --platform=linux/amd64 ubuntu:24.04
 

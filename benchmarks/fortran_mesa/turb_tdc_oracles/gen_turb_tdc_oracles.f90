@@ -45,7 +45,7 @@ program gen_turb_tdc_oracles
    open(newunit=u, file=trim(out_path), status='replace', action='write', iostat=ierr)
    if (ierr /= 0) stop 'failed to open output TSV'
 
-   write(u, '(A)') '# FlexMESA MESA 26.4.1 turb::set_TDC value and d1Array partial oracle vectors (#328, #321)'
+   write(u, '(A)') '# SPYRES MESA 26.4.1 turb::set_TDC value and d1Array partial oracle vectors (#328, #321)'
    write(u, '(A)') '# mesa_version: ' // trim(adjustl(mesa_ver))
    write(u, '(A)') '# mesa_git_commit: c8c202662922a22b3efefa824473ad615c623afd'
    write(u, '(A)') '# mesasdk_version: ' // trim(adjustl(sdk_ver))
@@ -180,7 +180,7 @@ contains
       call emit_f64(unit_no, rc, sec, cid, 'param', 'TDC_alpha_C', 0, '-', tdc_alpha_c)
       call emit_f64(unit_no, rc, sec, cid, 'param', 'TDC_alpha_S', 0, '-', tdc_alpha_s)
 
-      ! Emit all 16 differentiable inputs in FlexMESA TdcInputs order
+      ! Emit all 16 differentiable inputs in SPYRES TdcInputs order
       do slot = 1, NUM_DIFF_INPUTS
          call emit_f64(unit_no, rc, sec, cid, 'input', trim(SLOT_NAMES(slot)), slot, trim(SLOT_NAMES(slot)), in_vals(slot))
       end do

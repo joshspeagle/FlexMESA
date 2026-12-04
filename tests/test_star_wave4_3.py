@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Tests for Wave 4.3 convective boundaries, overshooting, structure-burn-mix,
-rotational angular momentum diffusion, and stellar winds (`flexmesa.star`).
+rotational angular momentum diffusion, and stellar winds (`spyres.star`).
 """
 
 from __future__ import annotations
@@ -13,14 +13,14 @@ import jax.test_util as jtu
 import numpy as np
 import pytest
 
-import flexmesa
-from flexmesa import constants as const
-from flexmesa import star
+import spyres
+from spyres import constants as const
+from spyres import star
 
 
 def test_convective_boundaries_overshoot_and_jax_mixing_consistency() -> None:
     """Verify boundary detection, overshooting, and mixing consistency."""
-    with flexmesa.numerics_mode_context("strict"):
+    with spyres.numerics_mode_context("strict"):
         zams = star.StarModel.from_zams(initial_mass=4.0, initial_z=0.02)
         dt = 1.0e8
 
@@ -152,7 +152,7 @@ def test_implicit_diffusion_and_omega_mix_conservation() -> None:
 @pytest.mark.xfail(
     strict=True,
     reason=(
-        "#154: FlexMESA's pre-MS model differs from upstream "
+        "#154: SPYRES's pre-MS model differs from upstream "
         "build_pre_ms_model (measured on the 7 Msun custom_colors model: "
         "initial residual norm 2.95e-5 against MESA 26.4.1's 1.89e-5 at the "
         "upstream first-step dt, star/private/init.f90:1007). This test "
@@ -194,7 +194,7 @@ def test_step_struct_burn_mix_coupled_and_op_split() -> None:
 
 def test_stellar_winds_rust_jax_consistency_and_mass_adjustment() -> None:
     """Verify Rust (`strict`) and JAX wind schemes, grads, and adjust mass."""
-    with flexmesa.numerics_mode_context("strict"):
+    with spyres.numerics_mode_context("strict"):
         zams = star.StarModel.from_zams(initial_mass=4.0, initial_z=0.02)
         winds_jax = zams.eval_winds_jax(eta=1.0)
         secyer = float(const.SECYER)

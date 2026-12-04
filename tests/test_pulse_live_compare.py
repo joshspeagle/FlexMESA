@@ -58,12 +58,12 @@ def test_calls_and_modes_on_one_side_only_are_reported() -> None:
     mine = [(1, [_mode(1, 1.0), _mode(3, 3.0)]), (7, [_mode(1, 1.0)])]
     ref = [(1, [_mode(1, 1.0), _mode(2, 2.0)]), (9, [_mode(1, 1.0)])]
     cmp = M.compare_calls(mine, ref)
-    assert cmp.calls_only_flexmesa == [(7, 0)]
+    assert cmp.calls_only_spyres == [(7, 0)]
     assert cmp.calls_only_mesa == [(9, 0)]
-    assert cmp.modes_only_flexmesa == 1
+    assert cmp.modes_only_spyres == 1
     assert cmp.modes_only_mesa == 1
     assert cmp.calls[0].n_common == 1
-    assert cmp.calls[0].only_flexmesa == [3]
+    assert cmp.calls[0].only_spyres == [3]
     assert cmp.calls[0].only_mesa == [2]
     _, rows = M.format_rows(cmp)
     assert rows[0].split("\t")[-2:] == ["3", "2"]
@@ -112,7 +112,7 @@ def test_repeated_order_label_in_one_call_matches_by_repeat_index() -> None:
     assert cmp.calls[0].n_common == 3
     assert cmp.totals["freq"].compared == 3
     assert cmp.totals["freq"].bit_identical == 3
-    assert cmp.modes_only_flexmesa == cmp.modes_only_mesa == 0
+    assert cmp.modes_only_spyres == cmp.modes_only_mesa == 0
     assert cmp.calls[0].order_same
     # A differing third repeat is a difference, not a collapsed key.
     off = [(3, [_mode(32, 1.0), _mode(32, 1.0), _mode(32, 2.5)])]

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Build the REACLIB section of `crates/flexmesa-rates/data/rates_tables.bin`.
+"""Build the REACLIB section of `crates/spyres-rates/data/rates_tables.bin`.
 
 Reconstructs the REACLIB handle table of the `FXRT0001` bundle from an
 unmodified MESA `26.4.1` tree (`$MESA_DIR`, Zenodo record `19722306`), following
@@ -27,13 +27,13 @@ The other sections of the bundle (reaction metadata, `rate_tables`,
 the existing bundle whose bytes outside the REACLIB section are carried over
 unchanged, and the script refuses to run if that section cannot be located.
 The loader recomputes the detailed-balance fields of non-weak terms at load
-time (`crates/flexmesa-rates/src/loader.rs`), so those fields here only need
+time (`crates/spyres-rates/src/loader.rs`), so those fields here only need
 to be non-zero; they are still evaluated from `isotopes.data` for reference.
 
 Usage:
     python scripts/data/build_rates_tables.py --mesa-dir $MESA_DIR \
-        --base crates/flexmesa-rates/data/rates_tables.bin \
-        --out crates/flexmesa-rates/data/rates_tables.bin
+        --base crates/spyres-rates/data/rates_tables.bin \
+        --out crates/spyres-rates/data/rates_tables.bin
 """
 
 from __future__ import annotations

@@ -13,8 +13,8 @@ from types import ModuleType
 
 import pytest
 
-from flexmesa.testing import _bisect_windows
-from flexmesa.testing import stepdump_compare as sc
+from spyres.testing import _bisect_windows
+from spyres.testing import stepdump_compare as sc
 
 REPO = pathlib.Path(__file__).resolve().parents[1]
 STEPDUMPS = REPO / "benchmarks" / "fortran_mesa" / "stepdumps"

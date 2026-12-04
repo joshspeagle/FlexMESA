@@ -15,7 +15,7 @@ import sys
 
 import pytest
 
-from flexmesa.testing import (
+from spyres.testing import (
     artifact_compare,
     case_manifest,
     case_report,

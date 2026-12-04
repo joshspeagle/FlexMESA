@@ -31,7 +31,7 @@ Generated mechanically against **MESA 26.4.1** (git tag `26.4.1`, commit `c8c202
 
 ## Terminal-Output Controls (`DECISIONS #26`)
 
-These keys only gate or format text that MESA writes to the terminal. Strict validation accepts and records them. `FlexMESA` does not print MESA's terminal log, so they have no effect on a run.
+These keys only gate or format text that MESA writes to the terminal. Strict validation accepts and records them. `SPYRES` does not print MESA's terminal log, so they have no effect on a run.
 
 | Control | Cases |
 | :--- | ---: |

@@ -14,13 +14,13 @@ import pathlib
 
 import pytest
 
-from flexmesa.testing import _oracle_provenance as op
+from spyres.testing import _oracle_provenance as op
 
 pytestmark = pytest.mark.invariant
 
 RID = "turb/private/mlt.f90::calc_MLT"
 TARGETS = {RID: {"calc_mlt"}}
-TEST_REL = "crates/flexmesa-turb/tests/mlt_oracle_test.rs"
+TEST_REL = "crates/spyres-turb/tests/mlt_oracle_test.rs"
 REF_REL = "benchmarks/fortran_mesa/mlt_oracles/mesa_26_4_1_mlt_oracles.tsv"
 RECIPE_REL = "benchmarks/fortran_mesa/mlt_oracles/gen_mlt_oracles.f90"
 HEADER = "# mesa_version: r26.4.1\n# mesa_git_commit: c8c2026\n"
@@ -258,13 +258,13 @@ def _bundle_repo(root: pathlib.Path) -> pathlib.Path:
     )
     _write(
         root,
-        "src/flexmesa/data/bundle_hashes/mesa_stepdumps.sha256.tsv",
+        "src/spyres/data/bundle_hashes/mesa_stepdumps.sha256.tsv",
         "# sha256\tsize_bytes\trelpath\n"
         "00\t1\tmesa_stepdumps/star/a.stepdump\n",
     )
     _write(
         root,
-        "src/flexmesa/data/bundle_hashes/kap_full.sha256.tsv",
+        "src/spyres/data/bundle_hashes/kap_full.sha256.tsv",
         "# sha256\tsize_bytes\trelpath\n00\t1\tkap/a.data\n",
     )
     return root

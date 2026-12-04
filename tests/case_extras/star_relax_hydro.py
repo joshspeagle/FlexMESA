@@ -17,7 +17,7 @@ import pathlib
 import struct
 from typing import Any, ClassVar
 
-from flexmesa import _rust, constants
+from spyres import _rust, constants
 from tests.case_extras import _helpers
 
 # Exact IEEE-754 single-precision literal `1e-5` promoted to `real(dp)` at

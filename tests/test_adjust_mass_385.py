@@ -12,9 +12,9 @@ from __future__ import annotations
 import pathlib
 import struct
 
-import flexmesa
-from flexmesa import constants as const
-from flexmesa import star
+import spyres
+from spyres import constants as const
+from spyres import star
 
 _TABLE = (
     pathlib.Path(__file__).resolve().parents[1]
@@ -52,7 +52,7 @@ def _snapshot(
 
 def test_adjust_mass_matches_mesa_26_4_1_zone_by_zone_bit_for_bit() -> None:
     mesa = _mesa_rows()
-    with flexmesa.numerics_mode_context("strict"):
+    with spyres.numerics_mode_context("strict"):
         z = star.StarModel.from_zams(initial_mass=4.0, initial_z=0.02)
         xa = z.xa.copy()
         for k in range(z.nz):

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Verification tests for Wave 3a.1 (`flexmesa.eos`: blend, dfermi, ideal)."""
+"""Verification tests for Wave 3a.1 (`spyres.eos`: blend, dfermi, ideal)."""
 
 from __future__ import annotations
 
@@ -10,8 +10,8 @@ import jax.numpy as jnp
 import numpy as np
 import pytest
 
-import flexmesa
-from flexmesa import chem, constants, eos
+import spyres
+from spyres import chem, constants, eos
 
 _REPO_ROOT = pathlib.Path(__file__).resolve().parents[1]
 _EOS_TEST_OUTPUT = (
@@ -97,7 +97,7 @@ def test_eos_blend_polygon_matches_upstream_test_output() -> None:
         (-1.0, 3.0),
     ]
 
-    with flexmesa.numerics_mode_context("strict"):
+    with spyres.numerics_mode_context("strict"):
         for (x, y), (exp_in, (exp_d, exp_dx, exp_dy)) in zip(
             query_points, blend_cases, strict=True
         ):
@@ -129,7 +129,7 @@ def test_eos_blend_polygon_matches_upstream_test_output() -> None:
 def test_quintic_blend_rust_jax_consistency() -> None:
     """Verify quintic blend polynomial and derivative across Rust and JAX."""
     alphas = np.linspace(-0.2, 1.2, 15, dtype=np.float64)
-    with flexmesa.numerics_mode_context("strict"):
+    with spyres.numerics_mode_context("strict"):
         for a in alphas:
             s_r, ds_r = eos.quintic_blend(float(a), backend="rust")
             s_j, ds_j = eos.quintic_blend(jnp.float64(a), backend="jax")
@@ -146,7 +146,7 @@ def test_dfermi_matches_mesa_26_4_1_oracle_across_rust_and_jax() -> None:
     temp = 11327678.5183021
     theta = (constants.KERG * temp) / (constants.ME * (constants.CLIGHT**2))
 
-    with flexmesa.numerics_mode_context("strict"):
+    with spyres.numerics_mode_context("strict"):
         for name in (
             "dirac_test_m0p5",
             "dirac_test_p0p5",
@@ -189,7 +189,7 @@ def test_dfermi_matches_mesa_26_4_1_oracle_across_rust_and_jax() -> None:
     # Batch zone evaluation
     etas = np.array([eta, 0.5, 5.0], dtype=np.float64)
     thetas = np.array([theta, 1.0e-3, 1.0e-2], dtype=np.float64)
-    with flexmesa.numerics_mode_context("strict"):
+    with spyres.numerics_mode_context("strict"):
         fd_zr, deta_zr, dtheta_zr = eos.dfermi(
             1.5, etas, thetas, backend="rust"
         )
@@ -216,7 +216,7 @@ def test_ion_offset_and_ideal_eos_match_mesa_26_4_1_oracle() -> None:
     abar = float(comp.abar)
     zbar = float(comp.zbar)
 
-    with flexmesa.numerics_mode_context("strict"):
+    with spyres.numerics_mode_context("strict"):
         off_r = eos.compute_ion_offset_from_za(xa, z, a, backend="rust")
     off_j = eos.compute_ion_offset_from_za(xa, z, a, backend="jax")
     assert abs(float(off_r) - float(off_j)) / float(off_r) < 1.0e-15
@@ -225,7 +225,7 @@ def test_ion_offset_and_ideal_eos_match_mesa_26_4_1_oracle() -> None:
     rho = 1.0e-2
     exp_ideal = _load_eos_case("ideal_solar_1e5_1em2")
 
-    with flexmesa.numerics_mode_context("strict"):
+    with spyres.numerics_mode_context("strict"):
         out_cat = eos.eval_ideal_eos(temp, rho, abar, zbar, xa, cids)
         out_r = eos.eval_ideal_eos_from_weights(
             temp, rho, abar, zbar, xa, weights, a, backend="rust"
@@ -285,7 +285,7 @@ def test_ion_offset_and_ideal_eos_match_mesa_26_4_1_oracle() -> None:
     # Verify batch eval_ideal_eos_zones and blend_eos_results consistency
     t_zones = np.array([1.0e5, 2.0e5], dtype=np.float64)
     r_zones = np.array([1.0e-2, 5.0e-2], dtype=np.float64)
-    with flexmesa.numerics_mode_context("strict"):
+    with spyres.numerics_mode_context("strict"):
         z_r = eos.eval_ideal_eos_zones(
             t_zones, r_zones, abar, zbar, xa, weights, a, backend="rust"
         )
@@ -307,7 +307,7 @@ def test_ion_offset_and_ideal_eos_match_mesa_26_4_1_oracle() -> None:
             backend="rust",
         )
 
-    with flexmesa.numerics_mode_context("strict"):
+    with spyres.numerics_mode_context("strict"):
         b_r = eos.blend_eos_results(
             0.35, 0.8, -0.4, False, out_r, out_r, backend="rust"
         )
@@ -335,7 +335,7 @@ def test_dfermi_autodiff_and_blend_grid_consistency() -> None:
     xa = np.array([0.70, 0.28, 0.02], dtype=np.float64)
     weights = np.array([1.0078250322, 4.0026032541, 12.0], dtype=np.float64)
     a = np.array([1.0, 4.0, 12.0], dtype=np.float64)
-    with flexmesa.numerics_mode_context("strict"):
+    with spyres.numerics_mode_context("strict"):
         out1_r = eos.eval_ideal_eos_from_weights(
             1.0e5, 1.0e-2, 1.3, 1.1, xa, weights, a, backend="rust"
         )
@@ -352,7 +352,7 @@ def test_dfermi_autodiff_and_blend_grid_consistency() -> None:
         jnp.asarray(out2_r.d_dlnd),
         jnp.asarray(out2_r.d_dln_t),
     )
-    with flexmesa.numerics_mode_context("strict"):
+    with spyres.numerics_mode_context("strict"):
         for alfa in (0.15, 0.5, 0.85):
             br = eos.blend_eos_results(
                 alfa, 0.6, -0.3, False, out1_r, out2_r, backend="rust"

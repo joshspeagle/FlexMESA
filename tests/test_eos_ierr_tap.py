@@ -5,7 +5,7 @@
 (`star/test_suite/other_physics_hooks/src/run_star_extras.f90:275-305`), and
 `eos/private/eosdt_eval.f90:256-261` returns it. The committed MESA `26.4.1`
 tap in `benchmarks/fortran_mesa/eos_ierr_tap/` records the value after every
-call of a full run; FlexMESA reproduces it as `0` (`#827`). This test reads
+call of a full run; SPYRES reproduces it as `0` (`#827`). This test reads
 the recorded measurement and does not rerun MESA.
 """
 

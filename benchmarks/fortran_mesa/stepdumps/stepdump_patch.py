@@ -5,13 +5,13 @@ Patches ``star/private/star_solver.f90`` (``#372``) and
 ``star/private/rsp_step.f90`` (``#963``).
 The patch adds output only: it never changes an expression, a branch taken,
 or the order of any arithmetic. A record is written only when the
-environment variable ``FLEXMESA_STEPDUMP`` names an output file, and only for
-the first ``FLEXMESA_STEPDUMP_STEPS`` (default 3) distinct model numbers of
-each star, starting at model number ``FLEXMESA_STEPDUMP_FIRST`` when that is
+environment variable ``SPYRES_STEPDUMP`` names an output file, and only for
+the first ``SPYRES_STEPDUMP_STEPS`` (default 3) distinct model numbers of
+each star, starting at model number ``SPYRES_STEPDUMP_FIRST`` when that is
 set (a window later in the run). Three further variables place that window:
 
-* ``FLEXMESA_STEPDUMP_OCCURRENCE`` (default 1): the window opens at the
-  K-th crossing of ``FLEXMESA_STEPDUMP_FIRST`` by a star's model number. A
+* ``SPYRES_STEPDUMP_OCCURRENCE`` (default 1): the window opens at the
+  K-th crossing of ``SPYRES_STEPDUMP_FIRST`` by a star's model number. A
   crossing is a rise from below ``FIRST`` to it or past it, or a restart (the
   model number drops) that lands at or above ``FIRST``. A run whose model
   numbers restart (a relax phase followed by the evolve phase) crosses
@@ -19,10 +19,10 @@ set (a window later in the run). Three further variables place that window:
   70 of the second phase, and ``FIRST=1`` ``OCCURRENCE=2`` selects the first
   model of an evolve phase that restarts at model 1. Models below ``FIRST``
   are never written.
-* ``FLEXMESA_STEPDUMP_STAGE`` (default every stage): only the process that is
+* ``SPYRES_STEPDUMP_STAGE`` (default every stage): only the process that is
   the N-th (1-based) to write a ``RUN`` record is dumped; the others write
   their ``RUN`` record and nothing else.
-* ``FLEXMESA_STEPDUMP_STOP``: the run stops when the next model after the
+* ``SPYRES_STEPDUMP_STOP``: the run stops when the next model after the
   window starts, after a ``DONE`` record; nothing past that point is
   compared. Without it the run continues and ``DONE`` is written once.
 
@@ -80,7 +80,7 @@ from __future__ import annotations
 import pathlib
 import sys
 
-MARKER = "FLEXMESA_STEPDUMP"
+MARKER = "SPYRES_STEPDUMP"
 HEX = "Z16.16"
 # Per-zone quantities the equations read, at the first call of each model.
 AUX_NAMES = (
@@ -322,11 +322,11 @@ HELPER = f"""
          ! Optional stage: only the stage-th process writes records.
          if (stage > 0 .and. my_stage /= stage) return
          ! Optional window: the occurrence-th crossing of
-         ! FLEXMESA_STEPDUMP_FIRST opens it. A crossing is a rise of the
+         ! SPYRES_STEPDUMP_FIRST opens it. A crossing is a rise of the
          ! model number from below it, or a restart (the model number
          ! drops, as when a relax phase is followed by the evolve phase)
          ! that lands at or above it; models before
-         ! FLEXMESA_STEPDUMP_FIRST are skipped.
+         ! SPYRES_STEPDUMP_FIRST are skipped.
          if (s% model_number /= prev_model(s% id)) then
             if (s% model_number >= first_model .and. &
                   (prev_model(s% id) < first_model .or. &
@@ -347,7 +347,7 @@ HELPER = f"""
                   flush(unit)
                end if
                if (stop_when_done) &
-                  stop 'FLEXMESA_STEPDUMP: requested models dumped'
+                  stop 'SPYRES_STEPDUMP: requested models dumped'
                return
             end if
             nseen(s% id) = nseen(s% id) + 1

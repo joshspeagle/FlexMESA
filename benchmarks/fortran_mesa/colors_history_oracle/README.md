@@ -8,4 +8,4 @@ Standalone Fortran program reproducing `get_XYZ` (`star/private/star_utils.f90:2
 make -C benchmarks/fortran_mesa/colors_history_oracle MESA_DIR=/path/to/mesa MESASDK_ROOT=/path/to/mesasdk run clean
 ```
 
-The emitted IEEE-754 binary64 hex values verify `crates/flexmesa-star/tests/colors_solar_oracle_test.rs`.
+The emitted IEEE-754 binary64 hex values verify `crates/spyres-star/tests/colors_solar_oracle_test.rs`.

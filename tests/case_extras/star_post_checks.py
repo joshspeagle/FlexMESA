@@ -15,7 +15,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from typing import Any, ClassVar
 
-from flexmesa import constants
+from spyres import constants
 from tests.case_extras import _helpers
 
 

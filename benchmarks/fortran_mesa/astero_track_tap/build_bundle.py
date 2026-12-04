@@ -6,7 +6,7 @@ Reads ``<thinned_dir>/<case>/track_NNNN.data`` (written by
 ``thin_track_histories.py``) and writes ``mesa-astero-tracks-v1.tar.zst``
 with members ``mesa_astero_tracks/PROVENANCE.json`` and
 ``mesa_astero_tracks/astero/<case>/track_NNNN.data``, plus the per-file
-SHA-256 manifest read by ``flexmesa data verify``. The tar members carry a
+SHA-256 manifest read by ``spyres data verify``. The tar members carry a
 fixed mtime and owner so the archive is reproducible.
 
 ``PROVENANCE.json`` records the MESA version, compiler, build and SDK read

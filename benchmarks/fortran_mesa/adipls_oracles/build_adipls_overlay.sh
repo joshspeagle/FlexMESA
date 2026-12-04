@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build ADIPLS variants for the FlexMESA ADIPLS oracles (#171, package A0).
+# Build ADIPLS variants for the SPYRES ADIPLS oracles (#171, package A0).
 # The pristine MESA tree is only read.
 #
 # Usage:
@@ -16,7 +16,7 @@
 #             no -O flag), plus adipls_tap.o
 #   coverage  unmodified copy compiled with the same flags plus --coverage
 #   libm      no ADIPLS rebuild: crlibm 1.0beta4 from the vendored sources of
-#             crates/flexmesa-crlibm-sys (compiled with that crate's flags) and
+#             crates/spyres-crlibm-sys (compiled with that crate's flags) and
 #             adipls_libm_wrap.o, for linking with the pristine libadipls.a
 #
 # Outputs: <variant>/adipls/make/libadipls.a (taps, coverage) and the helper
@@ -44,9 +44,9 @@ set -u
 mkdir -p "$DEST"
 
 if [ "$VARIANT" = libm ]; then
-    CR="$REPO/crates/flexmesa-crlibm-sys"
+    CR="$REPO/crates/spyres-crlibm-sys"
     mkdir -p "$DEST/crlibm"
-    # Same sources, configuration headers and flags as crates/flexmesa-crlibm-sys/build.rs
+    # Same sources, configuration headers and flags as crates/spyres-crlibm-sys/build.rs
     srcs="crlibm_private.c triple-double.c exp-td.c exp-td-standalone.c expm1-standalone.c
           expm1.c log.c log1p.c rem_pio2_accurate.c trigo_fast.c trigo_accurate.c trigpi.c
           asincos.c atan_fast.c atan_accurate.c csh_fast.c pow.c
@@ -59,14 +59,14 @@ if [ "$VARIANT" = libm ]; then
             -fwrapv -fno-strict-aliasing -msse2 -mfpmath=sse -w \
             -c "$CR/csrc/$s" -o "$DEST/crlibm/$(echo "$s" | tr / _ | sed 's/\.c$/.o/')"
     done
-    ar rcs "$DEST/libflexmesa_crlibm.a" "$DEST"/crlibm/*.o
+    ar rcs "$DEST/libspyres_crlibm.a" "$DEST"/crlibm/*.o
     gcc -O2 -I"$CR/csrc" -c "$HERE/adipls_libm_wrap.c" -o "$DEST/adipls_libm_wrap.o"
-    echo "built $DEST/libflexmesa_crlibm.a and $DEST/adipls_libm_wrap.o"
+    echo "built $DEST/libspyres_crlibm.a and $DEST/adipls_libm_wrap.o"
     exit 0
 fi
 
 cp -a "$MESA_DIR/adipls" "$DEST/adipls"
-touch "$DEST/adipls/.flexmesa_adipls_overlay"
+touch "$DEST/adipls/.spyres_adipls_overlay"
 find "$DEST/adipls/make" -maxdepth 1 -type f \( -name '*.o' -o -name '*.a' -o -name '*.gcda' \
     -o -name '*.gcno' -o -name 'ofiles_blstio.f' \) -delete
 

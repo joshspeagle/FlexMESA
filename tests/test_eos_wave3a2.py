@@ -10,8 +10,8 @@ import jax.numpy as jnp
 import numpy as np
 import pytest
 
-import flexmesa
-from flexmesa import _rust, eos
+import spyres
+from spyres import _rust, eos
 
 _EOS_ORACLES_TSV = (
     pathlib.Path(__file__).resolve().parents[1]
@@ -153,7 +153,7 @@ def test_eval_helm_eos_matches_mesa_26_4_1_oracle_across_rust_and_jax(
 ) -> None:
     """Verify `eval_helm_eos` Rust `strict` and JAX against MESA `26.4.1`."""
     exp = _load_helm_case(label)
-    with flexmesa.numerics_mode_context("strict"):
+    with spyres.numerics_mode_context("strict"):
         temp, rho = _resolve_td(t_in, r_in, is_log10)
         out_r, da_r, dz_r = eos.eval_helm_eos(
             temp, rho, abar, zbar, backend="rust"
@@ -196,7 +196,7 @@ def test_eval_helm_eos_matches_mesa_26_4_1_oracle_across_rust_and_jax(
 
 def test_eval_helm_eos_zones_and_off_table_error_match_mesa_26_4_1() -> None:
     """Verify `eval_helm_eos_zones` and MESA `26.4.1` `IERR` rejection."""
-    with flexmesa.numerics_mode_context("strict"):
+    with spyres.numerics_mode_context("strict"):
         td_pairs = [_resolve_td(s[1], s[2], s[3]) for s in ORACLE_HELM_STATES]
         temps = np.array([p[0] for p in td_pairs], dtype=np.float64)
         rhos = np.array([p[1] for p in td_pairs], dtype=np.float64)
@@ -258,7 +258,7 @@ def test_eval_helm_eos_zones_and_off_table_error_match_mesa_26_4_1() -> None:
 
     exp_ierr = _load_ierr_code("crystallized_wd_1e6_6p5")
     assert exp_ierr != 0
-    with flexmesa.numerics_mode_context("strict"):
+    with spyres.numerics_mode_context("strict"):
         rho_cryst = float(_rust.exp10(6.5))
     with pytest.raises(ValueError, match=f"ierr = {exp_ierr}"):
         eos.eval_helm_eos(
@@ -290,7 +290,7 @@ def test_eval_helm_eos_jax_autodiff_matches_analytical_derivatives() -> None:
     rho0 = 100.0
     abar0 = 1.72
     zbar0 = 1.15
-    with flexmesa.numerics_mode_context("strict"):
+    with spyres.numerics_mode_context("strict"):
         _, da_r, dz_r = eos.eval_helm_eos(
             temp0, rho0, abar0, zbar0, backend="rust"
         )
@@ -386,7 +386,7 @@ def test_eval_helm_eos_jax_autodiff_matches_analytical_derivatives() -> None:
 
 def test_eval_helm_eos_full_table_matches_mesa_26_4_1_and_autodiff() -> None:
     """Verify `helm_dom_0..7` across MESA `26.4.1`, Rust `strict`, and JAX."""
-    with flexmesa.numerics_mode_context("strict"):
+    with spyres.numerics_mode_context("strict"):
         temps = np.array(
             [float(_rust.exp10(s[2])) for s in ORACLE_HELM_DOMAIN_POINTS],
             dtype=np.float64,

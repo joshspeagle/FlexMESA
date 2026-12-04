@@ -1,6 +1,6 @@
 # MESA I-VI Comparison-Figure Roadmap (`#173`)
 
-`FlexMESA` tracks future validation figures spanning the six MESA instrument papers under [Issue #173](https://github.com/joshspeagle/FlexMESA/issues/173) and [Issue #140](https://github.com/joshspeagle/FlexMESA/issues/140). Every figure added to this page must execute canonical Rust `"strict"` code on unmodified MESA `26.4.1` inlists and overplot real MESA `26.4.1` reference outputs from the same run (`DECISIONS #12`, `#17`).
+`SPYRES` tracks future validation figures spanning the six MESA instrument papers under [Issue #173](https://github.com/joshspeagle/spyres/issues/173) and [Issue #140](https://github.com/joshspeagle/spyres/issues/140). Every figure added to this page must execute canonical Rust `"strict"` code on unmodified MESA `26.4.1` inlists and overplot real MESA `26.4.1` reference outputs from the same run (`DECISIONS #12`, `#17`).
 
 ## Removal of the Pre-Audit Synthetic Atlas (`#142`)
 
@@ -25,10 +25,10 @@ Candidate MESA I-VI overplot comparisons await resolution of their prerequisite 
 
 ## Inspecting Real MESA `26.4.1` Reference Histories for Overplots
 
-Future validation builders under `#173` compare Rust `"strict"` logs directly against committed MESA `26.4.1` histories using `flexmesa.testing.history_compare` rather than hard-coded arrays:
+Future validation builders under `#173` compare Rust `"strict"` logs directly against committed MESA `26.4.1` histories using `spyres.testing.history_compare` rather than hard-coded arrays:
 
 ```python
-from flexmesa.testing import case_manifest, history_compare
+from spyres.testing import case_manifest, history_compare
 
 hist_path = (
     case_manifest.repo_root()

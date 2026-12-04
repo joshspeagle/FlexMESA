@@ -16,7 +16,7 @@ import pathlib
 from collections.abc import Sequence
 from typing import Any, ClassVar
 
-from flexmesa import _rust, constants
+from spyres import _rust, constants
 from tests.case_extras import _helpers
 
 

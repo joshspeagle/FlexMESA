@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# GENERATED VIA python -m flexmesa.testing.routine_gate --write-allowlist (#611).
+# GENERATED VIA python -m spyres.testing.routine_gate --write-allowlist (#611).
 # routine_map entries that failed a gate check when the gate was
 # introduced. The gate allows these and nothing else, and fails
 # when an entry here stops violating, so this file only shrinks.
@@ -12,40 +12,40 @@ fn_item = 6
 check = "fn_item"
 upstream_path = "const/public/const_def.f90"
 routine = "do_const_init"
-target = "crates/flexmesa-const/src/lib.rs::PI"
+target = "crates/spyres-const/src/lib.rs::PI"
 detail = "PI"
 
 [[allow]]
 check = "fn_item"
 upstream_path = "const/public/const_lib.f90"
 routine = "const_init"
-target = "crates/flexmesa-const/src/lib.rs::PI"
+target = "crates/spyres-const/src/lib.rs::PI"
 detail = "PI"
 
 [[allow]]
 check = "fn_item"
 upstream_path = "star/private/ionization_potentials.f90"
 routine = "set_ionization_potentials"
-target = "crates/flexmesa-ionization/src/potentials_data.rs::IONIZATION_POTENTIALS"
+target = "crates/spyres-ionization/src/potentials_data.rs::IONIZATION_POTENTIALS"
 detail = "IONIZATION_POTENTIALS"
 
 [[allow]]
 check = "fn_item"
 upstream_path = "star/private/rsp_def.f90"
 routine = "init_free"
-target = "crates/flexmesa-star/src/rsp_def.rs::RspState"
+target = "crates/spyres-star/src/rsp_def.rs::RspState"
 detail = "RspState"
 
 [[allow]]
 check = "fn_item"
 upstream_path = "star/private/rsp_def.f90"
 routine = "rsp_dump_for_debug"
-target = "crates/flexmesa-star/src/rsp_def.rs::RspState"
+target = "crates/spyres-star/src/rsp_def.rs::RspState"
 detail = "RspState"
 
 [[allow]]
 check = "fn_item"
 upstream_path = "star/private/rsp_def.f90"
 routine = "rsp_phase_time0"
-target = "crates/flexmesa-star/src/rsp_def.rs::RspState"
+target = "crates/spyres-star/src/rsp_def.rs::RspState"
 detail = "RspState"

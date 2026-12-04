@@ -1,0 +1,28 @@
+# GNU C Library 2.39 sources transcribed by crates/spyres-math/src/glibc.rs and src/glibc/exp_pow.rs (#198, DECISIONS #82)
+# source: https://sourceware.org/git/glibc.git tag glibc-2.39 (commit ef321e23c20eebc6d6fb4044425c00e6df27b05f),
+#   fetched per file from https://sourceware.org/git/?p=glibc.git;a=blob_plain;f=<path>;hb=refs/tags/glibc-2.39
+# license: LGPL-2.1-or-later (Copyright (C) Free Software Foundation, Inc.); the transcription keeps that licence
+# columns: path, line_count, sha256
+math/w_exp_template.c	41	be7651c913f3991721bca31853a3f2243caf9e873ee3079b5c49a2fb024d1ea5
+math/w_log10_compat.c	47	6647150d3d97ad946963d678c06633a04d7f763e97be6bc3ebf00bf588b2c517
+math/w_log_template.c	45	8efdbbcdd02fa4470c50c68d85a98cffb9324506a401af4816a6974f7536714a
+math/w_pow_template.c	52	adb42c449afe3f4236aff5c9dfe0edaa6b8da77bcce71745a649a971334a4a6c
+sysdeps/ieee754/dbl-64/e_exp.c	169	68867b659baecfaa37aa81930d74fd91dc44333ed979ac630a1c06dc5b9d4ce8
+sysdeps/ieee754/dbl-64/e_exp_data.c	207	9dee45e089bc8fac36a79da80889c7d784793aae7a00743a32066bd49dbf3434
+sysdeps/ieee754/dbl-64/e_log.c	142	a645fd8877ca71441cbf4268ab1bdd2ca38f3054ebfe15d75e820742f75770ae
+sysdeps/ieee754/dbl-64/e_log10.c	90	55570c500ba623957f0d59f007e0b4a9c9ec54c95eb9282da1a6dbea24e1f913
+sysdeps/ieee754/dbl-64/e_log_data.c	347	614b871035d0511f2ebfdbc5f7305f1974d2087ae3fba6aeed0f42dd5f091ba5
+sysdeps/ieee754/dbl-64/e_pow.c	390	68c6da4de5b99d1c0500d6b5078a702274d22cd8fb77a47a6a21ca025b6455e2
+sysdeps/ieee754/dbl-64/e_pow_log_data.c	195	c64bee05138417398b2d2b2a08c67d96cf22a135c1b6a72509cdadb4edf633be
+sysdeps/ieee754/dbl-64/math_config.h	255	b49c1a791fbc260bfe77889bdc7ebdb3f1c3c87fbede3a4e47622d0863ddbd12
+sysdeps/ieee754/dbl-64/math_err.c	98	1854c6d7c3a8e5bc1f2333cce0f918554595b6cbf047d1f841faf86c12e7b972
+sysdeps/ieee754/k_standard.c	950	a2d5977f0f2e6f165ebc12fcdc14cea6880c349f1a7895f0d77a87b28d17f1b6
+sysdeps/x86_64/fpu/multiarch/e_exp-fma.c	5	460f25e4855aab94257cd438fbce7566a76943bc12c4d236f232ff413e7e6f3c
+sysdeps/x86_64/fpu/multiarch/e_exp.c	32	6d06971d613f5b11903e64ba659ff7a82f52e1fcabf7233c569e9da837c560bd
+sysdeps/x86_64/fpu/multiarch/e_log-fma.c	5	0e7601b59b8fcbb7f3fa7b2eed02ed8ac714812d6e08d6125213318ea1801b3a
+sysdeps/x86_64/fpu/multiarch/e_log.c	32	4be702078a3fd7e4e4e40e956aaf4b03abeb9b1a7c3bd5d883c8756de61e8ae5
+sysdeps/x86_64/fpu/multiarch/e_pow-fma.c	5	fb71f06555b65455aafe7ca252df066acd12688a88232b131f80fff26e6cf820
+sysdeps/x86_64/fpu/multiarch/e_pow.c	32	4dbe2b69a12b9ced06599608bcd4cbcc6a9e40bdd13ae1beac051d2c6ade6ff5
+sysdeps/x86_64/fpu/multiarch/ifunc-avx-fma4.h	43	9e526ff82a36d22699d948b9f6a65e6077bf5b8ec88deee86376ac5492fb9f81
+sysdeps/x86_64/fpu/multiarch/ifunc-fma4.h	39	087e7774c28e9f278f5beba1915224ef31aa767f92c3faa46122a3cb8b070021
+sysdeps/x86_64/fpu/multiarch/Makefile	148	2238be91306db56cfc66bfbaedd1f166a8f964c5669fc5b0e6e57f12cf7fb873

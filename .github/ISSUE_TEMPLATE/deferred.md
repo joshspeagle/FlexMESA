@@ -8,7 +8,7 @@ labels: deferred
 <!--
 Open as a sub-issue of the current deferred register tracker (listed in super-tracker #727; #728 since 2026-11-28) and add a row to the register table in that tracker's body. #169 and its continuations together form the register.
 Add exactly one kind label: `upstream-bug` or `enhancement`.
-Add `parity-pending` if FlexMESA code currently departs from upstream here.
+Add `parity-pending` if SPYRES code currently departs from upstream here.
 Add `needs-confirmation` if the upstream lines were not read at tag 26.4.1.
 -->
 
@@ -28,9 +28,9 @@ Add `needs-confirmation` if the upstream lines were not read at tag 26.4.1.
 
 <!-- Which outputs, controls or test cases are affected, and the size of the effect if known. -->
 
-## FlexMESA today
+## SPYRES today
 
-<!-- Either "reproduces upstream" with the FlexMESA `file` and function, or "departs" with what the code does instead and the package issue that restores upstream behaviour. -->
+<!-- Either "reproduces upstream" with the SPYRES `file` and function, or "departs" with what the code does instead and the package issue that restores upstream behaviour. -->
 
 ## Proposed change after `v0.1.0`
 

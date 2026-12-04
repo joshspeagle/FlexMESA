@@ -14,8 +14,8 @@ import jax.numpy as jnp
 import numpy as np
 import pytest
 
-import flexmesa
-from flexmesa import _rust, star
+import spyres
+from spyres import _rust, star
 
 _DIFFUSION_ORACLES_TSV = (
     pathlib.Path(__file__).resolve().parent.parent
@@ -52,13 +52,13 @@ def test_burgers_and_caplan_ocp_consistency_and_flux() -> None:
     Burgers velocities satisfy flux conservation, and frozen `#166` JAX
     prototypes stay finite and differentiable.
 
-    `src/flexmesa/star/jax_diffusion_rot.py` is frozen under `#166` with its
+    `src/spyres/star/jax_diffusion_rot.py` is frozen under `#166` with its
     pre-`#156` placeholder Caplan/Burgers expressions, so Rust strict is
     checked against the committed MESA 26.4.1 reference table while the frozen
     JAX prototypes are checked for finiteness and reverse-mode autodiff only.
     """
     oracles = _load_mesa_kernel_oracles()
-    with flexmesa.numerics_mode_context("strict"):
+    with spyres.numerics_mode_context("strict"):
         for idx in (1, 2, 3):
             gam = oracles[("dstar_ocp", "Gamma", idx)]
             kap = oracles[("dstar_ocp", "kappa", idx)]
@@ -133,7 +133,7 @@ def test_caplan_ocp_dstar_jax_matches_rust() -> None:
     This is the comparison `test_burgers_and_caplan_ocp_consistency_and_flux`
     made before `#156`, with the same inputs and the same `1e-14` bound.
     """
-    with flexmesa.numerics_mode_context("strict"):
+    with spyres.numerics_mode_context("strict"):
         for gam, kap in [(5.0, 0.5), (20.0, 1.2), (100.0, 0.8)]:
             d_r = _rust.star_eval_caplan_ocp_dstar(gam, kap)
             d_j = float(
@@ -165,7 +165,7 @@ def test_burgers_velocities_jax_match_rust() -> None:
     t = 1.2e7
     dlnt_dr = -1.5e-10
     g_grav = 2.74e4
-    with flexmesa.numerics_mode_context("strict"):
+    with spyres.numerics_mode_context("strict"):
         v_r, diff_r, ee_r = _rust.star_eval_burgers_velocities(
             a, z, x, rho, t, dlnt_dr, g_grav, None, "stanton_murillo"
         )

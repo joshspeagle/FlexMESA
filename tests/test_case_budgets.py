@@ -9,7 +9,7 @@ import types
 
 import pytest
 
-from flexmesa.testing import case_budgets, case_manifest, harness_shards
+from spyres.testing import case_budgets, case_manifest, harness_shards
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[1]
 TABLE = REPO_ROOT / "benchmarks" / "history_harness" / "case_budgets.toml"
@@ -128,7 +128,7 @@ def test_weighted_shards_partition_cases_and_balance_budgets(
 
 def test_harness_case_timeout_prefers_the_table_over_timeout_sec() -> None:
     """``--case-budgets`` sets each case's wall budget; others keep the cap."""
-    from flexmesa.testing import trace_cli
+    from spyres.testing import trace_cli
 
     ns = trace_cli._build_harness_parser().parse_args(
         ["run", "--case-budgets", str(TABLE), "--timeout-sec", "999"]

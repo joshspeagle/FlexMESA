@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build an overlay copy of MESA 26.4.1's bundled GYRE 8.1 for the FlexMESA
+# Build an overlay copy of MESA 26.4.1's bundled GYRE 8.1 for the SPYRES
 # GYRE oracles (#170, package G0). The pristine MESA tree is only read.
 #
 # Usage:
@@ -40,7 +40,7 @@ set -u
 
 mkdir -p "$WORK/$VARIANT"
 cp -a "$MESA_DIR/gyre/gyre" "$DEST"
-touch "$DEST/.flexmesa_gyre_overlay"
+touch "$DEST/.spyres_gyre_overlay"
 
 # Drop build products copied from the pristine tree (keep generated .f90,
 # whose timestamps are older than any .fypp edited below).

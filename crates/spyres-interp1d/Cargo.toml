@@ -1,0 +1,20 @@
+[package]
+name = "spyres-interp1d"
+description = "1D piecewise-monotonic and monotonicity-preserving cubic splines for SPYRES"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[dependencies]
+spyres-autodiff = { path = "../spyres-autodiff" }
+spyres-utils = { path = "../spyres-utils" }
+
+[dev-dependencies]
+spyres-math = { path = "../spyres-math" }
+spyres-testing = { path = "../spyres-testing" }
+proptest = "1.5"
+
+[lints]
+workspace = true

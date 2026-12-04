@@ -1,10 +1,10 @@
-site_name: FlexMESA
+site_name: SPYRES
 site_description: >-
   Modular, Memory-Safe, and Differentiable Stellar Astrophysics in Safe Rust and
   Python/JAX
-site_url: https://joshspeagle.github.io/FlexMESA/
-repo_url: https://github.com/joshspeagle/FlexMESA
-repo_name: joshspeagle/FlexMESA
+site_url: https://joshspeagle.github.io/spyres/
+repo_url: https://github.com/joshspeagle/spyres
+repo_name: joshspeagle/spyres
 edit_uri: edit/main/docs/
 
 theme:

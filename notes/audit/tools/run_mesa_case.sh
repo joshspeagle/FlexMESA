@@ -6,7 +6,7 @@
 #     run_mesa_case.sh <star|binary|astero> <case> [full]
 #
 # By default MESA_SKIP_OPTIONAL is set, so optional early stages are replaced
-# by the saved models shipped with the case (the same branch FlexMESA's runner
+# by the saved models shipped with the case (the same branch SPYRES's runner
 # takes with skip_optional). Pass "full" as the third argument to run them.
 set -eu
 : "${MESA_DIR:?set MESA_DIR to a built MESA checkout}"

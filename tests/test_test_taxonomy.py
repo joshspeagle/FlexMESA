@@ -7,8 +7,8 @@ import pathlib
 
 import pytest
 
-from flexmesa.data import fetch
-from flexmesa.testing import (
+from spyres.data import fetch
+from spyres.testing import (
     _dashboard_render,
     _oracle_provenance,
     dashboard,
@@ -49,7 +49,7 @@ def _write_mini_manifest(repo: pathlib.Path) -> pathlib.Path:
                 'upstream_sha256 = "' + "0" * 64 + '"',
                 'status = "ported_unverified"',
                 'notes = "fixture"',
-                'rust_targets = ["crates/flexmesa-turb/src/mlt.rs"]',
+                'rust_targets = ["crates/spyres-turb/src/mlt.rs"]',
                 "",
                 "[files.routine_map]",
                 'calc_MLT = "calc_mlt"',
@@ -64,15 +64,15 @@ def _write_mini_manifest(repo: pathlib.Path) -> pathlib.Path:
 
 def _write_mini_repo(tmp_path: pathlib.Path) -> pathlib.Path:
     repo = tmp_path / "repo"
-    (repo / "crates" / "flexmesa-turb" / "tests").mkdir(parents=True)
+    (repo / "crates" / "spyres-turb" / "tests").mkdir(parents=True)
     (repo / "tests").mkdir(parents=True)
     _write_mini_manifest(repo)
     (
-        repo / "crates" / "flexmesa-turb" / "tests" / "mlt_oracle_test.rs"
+        repo / "crates" / "spyres-turb" / "tests" / "mlt_oracle_test.rs"
     ).write_text(
         "// SPDX-License-Identifier: GPL-3.0-or-later\n"
         "//! @test-kind: oracle\n"
-        "use flexmesa_turb::calc_mlt;\n"
+        "use spyres_turb::calc_mlt;\n"
         "#[test]\n"
         "fn matches_mesa_hex() {\n"
         "    let got = f64::from_bits(0x3ff0_0000_0000_0000);\n"
@@ -135,7 +135,7 @@ def test_taxonomy_detects_bijection_and_duplicate_errors(
     tax_path = repo / test_taxonomy.DEFAULT_TAXONOMY_REL
     valid = [
         test_taxonomy.TestFileRecord(
-            path="crates/flexmesa-turb/tests/mlt_oracle_test.rs",
+            path="crates/spyres-turb/tests/mlt_oracle_test.rs",
             language="rust",
             module="turb",
             kind="oracle",
@@ -200,7 +200,7 @@ def test_taxonomy_enforces_oracle_provenance_and_evidence_in_code(
         schema_version=1,
         entries=(
             test_taxonomy.TestFileRecord(
-                path="crates/flexmesa-turb/tests/mlt_oracle_test.rs",
+                path="crates/spyres-turb/tests/mlt_oracle_test.rs",
                 language="rust",
                 module="turb",
                 kind="oracle",
@@ -228,7 +228,7 @@ def test_taxonomy_enforces_oracle_provenance_and_evidence_in_code(
         schema_version=1,
         entries=(
             test_taxonomy.TestFileRecord(
-                path="crates/flexmesa-turb/tests/mlt_oracle_test.rs",
+                path="crates/spyres-turb/tests/mlt_oracle_test.rs",
                 language="rust",
                 module="turb",
                 kind="oracle",
@@ -270,7 +270,7 @@ def test_taxonomy_enforces_oracle_provenance_and_evidence_in_code(
         schema_version=1,
         entries=(
             test_taxonomy.TestFileRecord(
-                path="crates/flexmesa-turb/tests/mlt_oracle_test.rs",
+                path="crates/spyres-turb/tests/mlt_oracle_test.rs",
                 language="rust",
                 module="turb",
                 kind="oracle",
@@ -297,9 +297,7 @@ def test_taxonomy_enforces_oracle_provenance_and_evidence_in_code(
     # 4. Golden fixture missing MESA origin metadata fails verification.
     bad_golden = repo / "tests" / "fixtures" / "golden" / "turb" / "out.mod"
     bad_golden.parent.mkdir(parents=True)
-    bad_golden.write_text(
-        "version_number   'flexmesa-local'\n", encoding="utf-8"
-    )
+    bad_golden.write_text("version_number   'spyres-local'\n", encoding="utf-8")
     (repo / "tests" / "test_turb_invariants.py").write_text(
         "import pathlib\n"
         "def test_loads_fixture() -> None:\n"
@@ -313,7 +311,7 @@ def test_taxonomy_enforces_oracle_provenance_and_evidence_in_code(
                 schema_version=1,
                 entries=(
                     test_taxonomy.TestFileRecord(
-                        path="crates/flexmesa-turb/tests/mlt_oracle_test.rs",
+                        path="crates/spyres-turb/tests/mlt_oracle_test.rs",
                         language="rust",
                         module="turb",
                         kind="oracle",
@@ -335,12 +333,12 @@ def test_taxonomy_enforces_oracle_provenance_and_evidence_in_code(
     assert any("without MESA 26.4.1 origin" in e for e in errs)
 
     # 5. Replay fixtures require MESA 26.4.1 origin headers.
-    replay_dir = repo / "crates" / "flexmesa-replay" / "tests" / "data"
+    replay_dir = repo / "crates" / "spyres-replay" / "tests" / "data"
     replay_dir.mkdir(parents=True)
     replay_sample = replay_dir / "sample.replay"
     replay_sample.write_text("# compiler: local\nRUN\n", encoding="utf-8")
     replay_test = (
-        repo / "crates" / "flexmesa-replay" / "tests" / "mesa_sample_test.rs"
+        repo / "crates" / "spyres-replay" / "tests" / "mesa_sample_test.rs"
     )
     replay_test.write_text(
         'const SAMPLE: &str = include_str!("data/sample.replay");\n'
@@ -352,7 +350,7 @@ def test_taxonomy_enforces_oracle_provenance_and_evidence_in_code(
     )
     replay_entries = (
         test_taxonomy.TestFileRecord(
-            path="crates/flexmesa-turb/tests/mlt_oracle_test.rs",
+            path="crates/spyres-turb/tests/mlt_oracle_test.rs",
             language="rust",
             module="turb",
             kind="oracle",
@@ -365,12 +363,12 @@ def test_taxonomy_enforces_oracle_provenance_and_evidence_in_code(
             kind="invariant",
         ),
         test_taxonomy.TestFileRecord(
-            path="crates/flexmesa-replay/tests/mesa_sample_test.rs",
+            path="crates/spyres-replay/tests/mesa_sample_test.rs",
             language="rust",
             module="tooling",
             kind="oracle",
             provenance=(
-                "crates/flexmesa-replay/tests/data/sample.replay "
+                "crates/spyres-replay/tests/data/sample.replay "
                 "(MESA r26.4.1; #552)"
             ),
         ),
@@ -395,9 +393,7 @@ def test_taxonomy_enforces_restricted_vocabulary_mislabel_gate(
 ) -> None:
     """Non-oracle filenames with restricted tokens need `#<issue>` reason."""
     repo = _write_mini_repo(tmp_path)
-    misnamed = (
-        repo / "crates" / "flexmesa-turb" / "tests" / "fake_parity_test.rs"
-    )
+    misnamed = repo / "crates" / "spyres-turb" / "tests" / "fake_parity_test.rs"
     misnamed.write_text(
         "#[test]\nfn check_invariant() {\n    assert!(1 + 1 == 2);\n}\n",
         encoding="utf-8",
@@ -409,7 +405,7 @@ def test_taxonomy_enforces_restricted_vocabulary_mislabel_gate(
 
     base_entries = [
         test_taxonomy.TestFileRecord(
-            path="crates/flexmesa-turb/tests/mlt_oracle_test.rs",
+            path="crates/spyres-turb/tests/mlt_oracle_test.rs",
             language="rust",
             module="turb",
             kind="oracle",
@@ -431,7 +427,7 @@ def test_taxonomy_enforces_restricted_vocabulary_mislabel_gate(
 
     # Without mislabel_reason -> rejected
     bad_rec = test_taxonomy.TestFileRecord(
-        path="crates/flexmesa-turb/tests/fake_parity_test.rs",
+        path="crates/spyres-turb/tests/fake_parity_test.rs",
         language="rust",
         module="turb",
         kind="invariant",
@@ -451,7 +447,7 @@ def test_taxonomy_enforces_restricted_vocabulary_mislabel_gate(
 
     # With #<issue> -> accepted
     good_rec = test_taxonomy.TestFileRecord(
-        path="crates/flexmesa-turb/tests/fake_parity_test.rs",
+        path="crates/spyres-turb/tests/fake_parity_test.rs",
         language="rust",
         module="turb",
         kind="invariant",
@@ -476,7 +472,7 @@ def test_taxonomy_detects_inline_markers_and_invalid_routines(
     tax_path = repo / test_taxonomy.DEFAULT_TAXONOMY_REL
     entries = (
         test_taxonomy.TestFileRecord(
-            path="crates/flexmesa-turb/tests/mlt_oracle_test.rs",
+            path="crates/spyres-turb/tests/mlt_oracle_test.rs",
             language="rust",
             module="turb",
             kind="invariant",
@@ -510,12 +506,12 @@ def test_taxonomy_detects_inline_markers_and_invalid_routines(
 
     # Mapped routine present only in comments/strings/test name fails.
     (
-        repo / "crates" / "flexmesa-turb" / "tests" / "mlt_oracle_test.rs"
+        repo / "crates" / "spyres-turb" / "tests" / "mlt_oracle_test.rs"
     ).write_text(
         "// SPDX-License-Identifier: GPL-3.0-or-later\n"
         "//! @test-kind: oracle\n"
         "// Comment mentions set_MLT and set_mlt\n"
-        "use flexmesa_turb::set_mlt;\n"
+        "use spyres_turb::set_mlt;\n"
         "#[test]\n"
         "fn test_set_mlt_and_set_MLT_in_name_only() {\n"
         '    let _tag = "set_MLT";\n'
@@ -531,7 +527,7 @@ def test_taxonomy_detects_inline_markers_and_invalid_routines(
                 schema_version=1,
                 entries=(
                     test_taxonomy.TestFileRecord(
-                        path="crates/flexmesa-turb/tests/mlt_oracle_test.rs",
+                        path="crates/spyres-turb/tests/mlt_oracle_test.rs",
                         language="rust",
                         module="turb",
                         kind="oracle",
@@ -572,8 +568,8 @@ def test_taxonomy_enforces_call_sites_and_rust_imports(
         'status = "ported_unverified"\n'
         'notes = "method fixture"\n'
         "[files.routine_map]\n"
-        'run_MLT = "crates/flexmesa-turb/src/mlt.rs::run_mlt"\n'
-        'mod_MLT = "crates/flexmesa-turb/src/mlt.rs::mod_mlt"\n'
+        'run_MLT = "crates/spyres-turb/src/mlt.rs::run_mlt"\n'
+        'mod_MLT = "crates/spyres-turb/src/mlt.rs::mod_mlt"\n'
         "\n"
         "[[files]]\n"
         'upstream_path = "auto_diff/private/o1.f90"\n'
@@ -583,11 +579,11 @@ def test_taxonomy_enforces_call_sites_and_rust_imports(
         'status = "ported_unverified"\n'
         'notes = "fixture"\n'
         "[files.routine_map]\n"
-        'diff1 = "crates/flexmesa-autodiff/src/order1.rs::d1val1"\n'
-        'fn_ref_op = "crates/flexmesa-turb/src/mlt.rs::eval_mlt_ref"\n'
+        'diff1 = "crates/spyres-autodiff/src/order1.rs::d1val1"\n'
+        'fn_ref_op = "crates/spyres-turb/src/mlt.rs::eval_mlt_ref"\n'
     )
     man_path.write_text(man_text, encoding="utf-8")
-    turb_src = repo / "crates" / "flexmesa-turb" / "src"
+    turb_src = repo / "crates" / "spyres-turb" / "src"
     turb_src.mkdir(parents=True)
     (turb_src / "mlt.rs").write_text(
         "pub struct MltSolver;\n"
@@ -602,11 +598,11 @@ def test_taxonomy_enforces_call_sites_and_rust_imports(
 
     # 1. Rust field read & missing crate fail; fn-item passes.
     (
-        repo / "crates" / "flexmesa-turb" / "tests" / "mlt_oracle_test.rs"
+        repo / "crates" / "spyres-turb" / "tests" / "mlt_oracle_test.rs"
     ).write_text(
         "// SPDX-License-Identifier: GPL-3.0-or-later\n"
         "//! @test-kind: oracle\n"
-        "use flexmesa_turb::{calc_mlt, eval_mlt_ref};\n"
+        "use spyres_turb::{calc_mlt, eval_mlt_ref};\n"
         "#[test]\n"
         "fn field_and_fn_item() {\n"
         "    let got = eval3(eval_mlt_ref) + z.d1val1;\n"
@@ -615,7 +611,7 @@ def test_taxonomy_enforces_call_sites_and_rust_imports(
         "}\n",
         encoding="utf-8",
     )
-    # 2. Python without `flexmesa._rust` import + attr read fails.
+    # 2. Python without `spyres._rust` import + attr read fails.
     (repo / "tests" / "test_turb_invariants.py").write_text(
         "def test_jax_only(obj: object) -> None:\n"
         "    _ = obj.set_mlt\n"
@@ -628,7 +624,7 @@ def test_taxonomy_enforces_call_sites_and_rust_imports(
         schema_version=1,
         entries=(
             test_taxonomy.TestFileRecord(
-                path="crates/flexmesa-turb/tests/mlt_oracle_test.rs",
+                path="crates/spyres-turb/tests/mlt_oracle_test.rs",
                 language="rust",
                 module="turb",
                 kind="oracle",
@@ -653,15 +649,15 @@ def test_taxonomy_enforces_call_sites_and_rust_imports(
     )
     tax_path.write_text(test_taxonomy.dump_test_taxonomy(tax), encoding="utf-8")
     errs = test_taxonomy.verify_test_taxonomy(repo)
-    assert any("targets crate 'flexmesa_autodiff'" in e for e in errs)
+    assert any("targets crate 'spyres_autodiff'" in e for e in errs)
     assert any("diff1" in e and "not called" in e for e in errs)
     assert not any("fn_ref_op" in e for e in errs)
-    assert any("must import `flexmesa._rust`" in e for e in errs)
+    assert any("must import `spyres._rust`" in e for e in errs)
     assert any("set_MLT" in e and "not called" in e for e in errs)
 
-    # 3. Importing `flexmesa._rust` + calling `_rust.set_mlt` passes.
+    # 3. Importing `spyres._rust` + calling `_rust.set_mlt` passes.
     (repo / "tests" / "test_turb_invariants.py").write_text(
-        "from flexmesa import _rust\n"
+        "from spyres import _rust\n"
         "def test_pyo3_call() -> None:\n"
         "    _ = _rust.set_mlt(1.0)\n"
         "    golden_output = 0x3ff0_0000_0000_0000\n"
@@ -672,7 +668,7 @@ def test_taxonomy_enforces_call_sites_and_rust_imports(
         schema_version=1,
         entries=(
             test_taxonomy.TestFileRecord(
-                path="crates/flexmesa-turb/tests/mlt_oracle_test.rs",
+                path="crates/spyres-turb/tests/mlt_oracle_test.rs",
                 language="rust",
                 module="turb",
                 kind="oracle",
@@ -701,11 +697,11 @@ def test_taxonomy_enforces_call_sites_and_rust_imports(
 
     # 4. Crate `use ... as alias` + qualified `alias::sym` passes.
     (
-        repo / "crates" / "flexmesa-turb" / "tests" / "mlt_oracle_test.rs"
+        repo / "crates" / "spyres-turb" / "tests" / "mlt_oracle_test.rs"
     ).write_text(
         "// SPDX-License-Identifier: GPL-3.0-or-later\n"
         "//! @test-kind: oracle\n"
-        "use flexmesa_turb as t;\n"
+        "use spyres_turb as t;\n"
         "#[test]\n"
         "fn alias_qualified_call_and_fn_item() {\n"
         "    let got = eval3(t::eval_mlt_ref);\n"
@@ -719,12 +715,12 @@ def test_taxonomy_enforces_call_sites_and_rust_imports(
     # 5. Reject unrelated `.sym()`, local `fn sym`, cross-crate calls, and
     #    method calls without target type/constructor (#605 review).
     (
-        repo / "crates" / "flexmesa-turb" / "tests" / "mlt_oracle_test.rs"
+        repo / "crates" / "spyres-turb" / "tests" / "mlt_oracle_test.rs"
     ).write_text(
         "// SPDX-License-Identifier: GPL-3.0-or-later\n"
         "//! @test-kind: oracle\n"
-        "use flexmesa_math::calc_mlt;\n"
-        "use flexmesa_turb::eval_mlt_ref;\n"
+        "use spyres_math::calc_mlt;\n"
+        "use spyres_turb::eval_mlt_ref;\n"
         "fn mod_mlt(x: f64) -> f64 { x }\n"
         "#[test]\n"
         "fn false_accept_patterns() {\n"
@@ -739,7 +735,7 @@ def test_taxonomy_enforces_call_sites_and_rust_imports(
     )
     # Reject Python `jax_twin.set_mlt()` even when `_rust` is imported.
     (repo / "tests" / "test_turb_invariants.py").write_text(
-        "from flexmesa import _rust\n"
+        "from spyres import _rust\n"
         "class JaxMock:\n"
         "    def set_mlt(self, x: float) -> float:\n"
         "        return x\n"
@@ -755,7 +751,7 @@ def test_taxonomy_enforces_call_sites_and_rust_imports(
         schema_version=1,
         entries=(
             test_taxonomy.TestFileRecord(
-                path="crates/flexmesa-turb/tests/mlt_oracle_test.rs",
+                path="crates/spyres-turb/tests/mlt_oracle_test.rs",
                 language="rust",
                 module="turb",
                 kind="oracle",
@@ -793,19 +789,19 @@ def test_taxonomy_enforces_call_sites_and_rust_imports(
         e.startswith("tests/test_turb_invariants.py:") and "set_MLT" in e
         for e in strict_errs
     )
-    assert not any("must import `flexmesa._rust`" in e for e in strict_errs)
+    assert not any("must import `spyres._rust`" in e for e in strict_errs)
 
     # 6. Accept symbol alias, module glob + target-type method call, and
-    #    direct `from flexmesa._rust import sym as alias` in Python.
+    #    direct `from spyres._rust import sym as alias` in Python.
     (
-        repo / "crates" / "flexmesa-turb" / "tests" / "mlt_oracle_test.rs"
+        repo / "crates" / "spyres-turb" / "tests" / "mlt_oracle_test.rs"
     ).write_text(
         "// SPDX-License-Identifier: GPL-3.0-or-later\n"
         "//! @test-kind: oracle\n"
-        "use flexmesa_turb::mlt::calc_mlt as run_c;\n"
-        "use flexmesa_turb::mlt::*;\n"
-        "use flexmesa_turb::MltSolver;\n"
-        "use flexmesa_turb::set_mlt;\n"
+        "use spyres_turb::mlt::calc_mlt as run_c;\n"
+        "use spyres_turb::mlt::*;\n"
+        "use spyres_turb::MltSolver;\n"
+        "use spyres_turb::set_mlt;\n"
         "#[test]\n"
         "fn valid_aliases_globs_and_methods() {\n"
         "    let got = eval3(eval_mlt_ref);\n"
@@ -819,7 +815,7 @@ def test_taxonomy_enforces_call_sites_and_rust_imports(
         encoding="utf-8",
     )
     (repo / "tests" / "test_turb_invariants.py").write_text(
-        "from flexmesa._rust import set_mlt as rust_set_mlt\n"
+        "from spyres._rust import set_mlt as rust_set_mlt\n"
         "def test_direct_pyo3_alias_call() -> None:\n"
         "    _ = rust_set_mlt(1.0)\n"
         "    golden_output = 0x3ff0_0000_0000_0000\n"
@@ -830,12 +826,12 @@ def test_taxonomy_enforces_call_sites_and_rust_imports(
 
     # Reject local `fn` shadowing even under valid glob, and wrong glob module.
     (
-        repo / "crates" / "flexmesa-turb" / "tests" / "mlt_oracle_test.rs"
+        repo / "crates" / "spyres-turb" / "tests" / "mlt_oracle_test.rs"
     ).write_text(
         "// SPDX-License-Identifier: GPL-3.0-or-later\n"
         "//! @test-kind: oracle\n"
-        "use flexmesa_turb::mlt::*;\n"
-        "use flexmesa_turb::other::*;\n"
+        "use spyres_turb::mlt::*;\n"
+        "use spyres_turb::other::*;\n"
         "fn mod_mlt(x: f64) -> f64 { x }\n"
         "#[test]\n"
         "fn local_shadow_and_wrong_glob() {\n"
@@ -849,7 +845,7 @@ def test_taxonomy_enforces_call_sites_and_rust_imports(
         schema_version=1,
         entries=(
             test_taxonomy.TestFileRecord(
-                path="crates/flexmesa-turb/tests/mlt_oracle_test.rs",
+                path="crates/spyres-turb/tests/mlt_oracle_test.rs",
                 language="rust",
                 module="turb",
                 kind="oracle",
@@ -879,20 +875,20 @@ def test_taxonomy_enforces_call_sites_and_rust_imports(
     assert any("set_MLT" in e and "not called" in e for e in glob_errs)
 
 
-def test_call_site_gate_followup_skips_let_shadows_and_flexmesa_rust(
+def test_call_site_gate_followup_skips_let_shadows_and_spyres_rust(
     tmp_path: pathlib.Path,
 ) -> None:
-    """Reject let-bound shadows and skipped tests; accept flexmesa._rust."""
+    """Reject let-bound shadows and skipped tests; accept spyres._rust."""
     repo = _write_mini_repo(tmp_path)
     man_path = repo / "benchmarks" / "dashboard" / "port_manifest.toml"
     man_path.write_text(
         man_path.read_text(encoding="utf-8")
-        + 'eval3 = "crates/flexmesa-turb/src/mlt.rs::eval3"\n'
-        + 'eval_mlt_ref = "crates/flexmesa-turb/src/mlt.rs::eval_mlt_ref"\n'
-        + 'fn_disabled = "crates/flexmesa-turb/src/mlt.rs::fn_disabled"\n',
+        + 'eval3 = "crates/spyres-turb/src/mlt.rs::eval3"\n'
+        + 'eval_mlt_ref = "crates/spyres-turb/src/mlt.rs::eval_mlt_ref"\n'
+        + 'fn_disabled = "crates/spyres-turb/src/mlt.rs::fn_disabled"\n',
         encoding="utf-8",
     )
-    turb_src = repo / "crates" / "flexmesa-turb" / "src"
+    turb_src = repo / "crates" / "spyres-turb" / "src"
     turb_src.mkdir(parents=True)
     (turb_src / "mlt.rs").write_text(
         "pub fn eval3(f: fn(f64) -> f64) -> f64 { f(1.0) }\n"
@@ -910,11 +906,11 @@ def test_call_site_gate_followup_skips_let_shadows_and_flexmesa_rust(
     # 3. Active test calling `eval3(eval_mlt_ref)` still satisfies `eval3`
     #    and `eval_mlt_ref`.
     (
-        repo / "crates" / "flexmesa-turb" / "tests" / "mlt_oracle_test.rs"
+        repo / "crates" / "spyres-turb" / "tests" / "mlt_oracle_test.rs"
     ).write_text(
         "// SPDX-License-Identifier: GPL-3.0-or-later\n"
         "//! @test-kind: oracle\n"
-        "use flexmesa_turb::mlt::{\n"
+        "use spyres_turb::mlt::{\n"
         "    calc_mlt, eval3, eval_mlt_ref, fn_disabled, set_mlt,\n"
         "};\n"
         "#[test]\n"
@@ -937,20 +933,20 @@ def test_call_site_gate_followup_skips_let_shadows_and_flexmesa_rust(
         "}\n",
         encoding="utf-8",
     )
-    # 4. Python `@pytest.mark.skip` calls must not satisfy; `import flexmesa;
-    #    flexmesa._rust.sym()` in an active test must pass!
+    # 4. Python `@pytest.mark.skip` calls must not satisfy; `import spyres;
+    #    spyres._rust.sym()` in an active test must pass!
     (repo / "tests" / "test_turb_invariants.py").write_text(
-        "import flexmesa\n"
+        "import spyres\n"
         "import pytest\n"
         "@pytest.mark.skip(reason='disabled')\n"
         "def test_skipped_rust_call() -> None:\n"
-        "    _ = flexmesa._rust.calc_mlt(1.0)\n"
+        "    _ = spyres._rust.calc_mlt(1.0)\n"
         "@pytest.mark.skip\n"
         "class TestSkippedClass:\n"
         "    def test_in_skipped_cls(self) -> None:\n"
-        "        _ = flexmesa._rust.calc_mlt(2.0)\n"
+        "        _ = spyres._rust.calc_mlt(2.0)\n"
         "def test_active_attr_call() -> None:\n"
-        "    _ = flexmesa._rust.set_mlt(1.0)\n"
+        "    _ = spyres._rust.set_mlt(1.0)\n"
         "    golden_output = 0x3ff0_0000_0000_0000\n"
         "    assert golden_output > 0\n",
         encoding="utf-8",
@@ -959,7 +955,7 @@ def test_call_site_gate_followup_skips_let_shadows_and_flexmesa_rust(
         schema_version=1,
         entries=(
             test_taxonomy.TestFileRecord(
-                path="crates/flexmesa-turb/tests/mlt_oracle_test.rs",
+                path="crates/spyres-turb/tests/mlt_oracle_test.rs",
                 language="rust",
                 module="turb",
                 kind="oracle",
@@ -1012,13 +1008,13 @@ def test_call_site_gate_followup_skips_let_shadows_and_flexmesa_rust(
     assert not any(
         "test_turb_invariants.py" in e and "set_MLT" in e for e in errs
     )
-    assert not any("must import `flexmesa._rust`" in e for e in errs)
+    assert not any("must import `spyres._rust`" in e for e in errs)
 
-    # `import flexmesa` with only `flexmesa.other()` must fail `_rust` import.
+    # `import spyres` with only `spyres.other()` must fail `_rust` import.
     (repo / "tests" / "test_turb_invariants.py").write_text(
-        "import flexmesa\n"
-        "def test_non_rust_flexmesa_attr() -> None:\n"
-        "    _ = flexmesa.other()\n"
+        "import spyres\n"
+        "def test_non_rust_spyres_attr() -> None:\n"
+        "    _ = spyres.other()\n"
         "    golden_output = 0x3ff0_0000_0000_0000\n"
         "    assert golden_output > 0\n",
         encoding="utf-8",
@@ -1040,7 +1036,7 @@ def test_call_site_gate_followup_skips_let_shadows_and_flexmesa_rust(
         test_taxonomy.dump_test_taxonomy(tax_other), encoding="utf-8"
     )
     other_errs = test_taxonomy.verify_test_taxonomy(repo)
-    assert any("must import `flexmesa._rust`" in e for e in other_errs)
+    assert any("must import `spyres._rust`" in e for e in other_errs)
 
 
 def test_dashboard_and_cli_report_file_only_taxonomy_labels(

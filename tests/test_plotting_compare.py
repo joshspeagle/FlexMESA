@@ -15,11 +15,11 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pytest
 
-from flexmesa import cli, plotting
-from flexmesa.data import fetch
-from flexmesa.plotting import cli as plot_cli
-from flexmesa.plotting import compare, pgstar_coverage, stellar_plots
-from flexmesa.testing import (
+from spyres import cli, plotting
+from spyres.data import fetch
+from spyres.plotting import cli as plot_cli
+from spyres.plotting import compare, pgstar_coverage, stellar_plots
+from spyres.testing import (
     case_manifest,
     case_report,
     harness_runner,
@@ -63,7 +63,7 @@ def _write_mesa_profile(
         "math_backend",
     ]
     hdr_vals = [
-        '"FlexMESA"',
+        '"SPYRES"',
         f"{model_number}",
         "6",
         f"{star_age:.16e}",
@@ -211,7 +211,7 @@ def test_plot_case_comparison_suite_layouts(
     fig, axes = plotting.plot_case_comparison(
         case,
         suite=suite,
-        flexmesa_history=ref_path,
+        spyres_history=ref_path,
         mesa_history=ref_path,
         save_path=out_png,
         numerics_mode="strict",
@@ -282,7 +282,7 @@ def test_plot_case_comparison_diverging_residuals_and_sentinel_masking(
     fig, axes = plotting.plot_case_comparison(
         "1.3M_ms_high_Z",
         suite="star",
-        flexmesa_history=run_p,
+        spyres_history=run_p,
         mesa_history=ref_p,
         case_entry=custom_entry,
         numerics_mode="strict",
@@ -328,7 +328,7 @@ def test_plot_case_comparison_handles_single_row_nonmonotonic_and_missing(
     fig, axes = compare.plot_case_comparison(
         "1.3M_ms_high_Z",
         suite="star",
-        flexmesa_history=one_row_hist,
+        spyres_history=one_row_hist,
         mesa_history=star_ref,
     )
     try:
@@ -362,7 +362,7 @@ def test_plot_case_comparison_handles_single_row_nonmonotonic_and_missing(
     fig_nm, axes_nm = compare.plot_case_comparison(
         "1.3M_ms_high_Z",
         suite="star",
-        flexmesa_history=nonmono,
+        spyres_history=nonmono,
         mesa_history=star_ref,
     )
     try:
@@ -377,7 +377,7 @@ def test_plot_case_comparison_handles_single_row_nonmonotonic_and_missing(
         compare.plot_case_comparison(
             "1.3M_ms_high_Z",
             suite="star",
-            flexmesa_dir=tmp_path / "empty_dir",
+            spyres_dir=tmp_path / "empty_dir",
         )
 
 
@@ -490,7 +490,7 @@ def test_profile_loader_panels_and_kippenhahn(
         plotting.plot_profile_kippenhahn([p1])
 
 
-def test_flexmesa_plot_cli_explicit_dir_auto_trace_and_fast_fail(
+def test_spyres_plot_cli_explicit_dir_auto_trace_and_fast_fail(
     tmp_path: pathlib.Path,
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
@@ -513,7 +513,7 @@ def test_flexmesa_plot_cli_explicit_dir_auto_trace_and_fast_fail(
             "plot",
             "compare",
             "1.3M_ms_high_Z",
-            "--flexmesa-dir",
+            "--spyres-dir",
             str(tmp_path / "run_out"),
             "--profile",
             str(prof),
@@ -740,8 +740,8 @@ def test_pgstar_coverage_and_rendered_doc_match(
 
 
 def test_plotting_modules_contain_no_large_hardcoded_data_arrays() -> None:
-    """Ensure flexmesa.plotting modules hold zero hardcoded trajectory lists."""
-    plot_dir = REPO_ROOT / "src" / "flexmesa" / "plotting"
+    """Ensure spyres.plotting modules hold zero hardcoded trajectory lists."""
+    plot_dir = REPO_ROOT / "src" / "spyres" / "plotting"
     for py_file in sorted(plot_dir.glob("*.py")):
         tree = ast.parse(
             py_file.read_text(encoding="utf-8"), filename=str(py_file)
@@ -772,7 +772,7 @@ def test_comparison_title_never_reports_a_diagnostic_or_smoke_run_as_pass(
         fig, _ = plotting.plot_case_comparison(
             entry.case,
             suite=entry.suite,
-            flexmesa_history=ref_path,
+            spyres_history=ref_path,
             mesa_history=ref_path,
             numerics_mode="strict",
             **kwargs,

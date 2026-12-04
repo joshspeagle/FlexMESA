@@ -2,7 +2,7 @@
 ! Generate IEEE-754 hex reference vectors against compiled MESA 26.4.1 for
 ! `overshoot_utils::eval_conv_bdy_r` and `eval_conv_bdy_Hp` at the three
 ! convective-boundary stencils of
-! `crates/flexmesa-star/tests/overshoot_hp_cb_mesa_hex_test.rs`.
+! `crates/spyres-star/tests/overshoot_hp_cb_mesa_hex_test.rs`.
 !
 ! A five-cell `star_info` is built holding only the fields those routines
 ! read. The boundary cell is k = 3 (1-based); cells 2, 3, 4 hold the recorded
@@ -41,7 +41,7 @@ program gen_overshoot_cb_oracles
 
    open(newunit=u, file=trim(out_path), status='replace', action='write', iostat=ierr)
    if (ierr /= 0) stop 'failed to open output TSV'
-   write(u, '(A)') '# FlexMESA MESA 26.4.1 overshoot eval_conv_bdy_r / eval_conv_bdy_Hp oracle vectors'
+   write(u, '(A)') '# SPYRES MESA 26.4.1 overshoot eval_conv_bdy_r / eval_conv_bdy_Hp oracle vectors'
    write(u, '(A)') '# mesa_version: ' // trim(adjustl(mesa_ver))
    write(u, '(A)') '# mesa_git_commit: c8c202662922a22b3efefa824473ad615c623afd'
    write(u, '(A)') '# mesasdk_version: ' // trim(adjustl(sdk_ver))

@@ -1,0 +1,35 @@
+[package]
+name = "spyres-star"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "Core 1D stellar structure, Henyey hydrostatic/hydrodynamic solver, and evolution engine (star_data and star)."
+
+[dependencies]
+spyres-atm = { path = "../spyres-atm" }
+spyres-autodiff = { path = "../spyres-autodiff" }
+spyres-chem = { path = "../spyres-chem" }
+spyres-colors = { path = "../spyres-colors" }
+spyres-const = { path = "../spyres-const" }
+spyres-eos = { path = "../spyres-eos" }
+spyres-interp1d = { path = "../spyres-interp1d" }
+spyres-interp2d = { path = "../spyres-interp2d" }
+spyres-ionization = { path = "../spyres-ionization" }
+spyres-kap = { path = "../spyres-kap" }
+spyres-math = { path = "../spyres-math" }
+spyres-mtx = { path = "../spyres-mtx" }
+spyres-net = { path = "../spyres-net" }
+spyres-neu = { path = "../spyres-neu" }
+spyres-num = { path = "../spyres-num" }
+spyres-rates = { path = "../spyres-rates" }
+spyres-replay = { path = "../spyres-replay" }
+spyres-schema = { path = "../spyres-schema" }
+spyres-turb = { path = "../spyres-turb" }
+spyres-utils = { path = "../spyres-utils" }
+rayon.workspace = true
+serde.workspace = true
+
+[lints]
+workspace = true

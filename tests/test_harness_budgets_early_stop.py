@@ -17,7 +17,7 @@ import pathlib
 import numpy as np
 import pytest
 
-from flexmesa.testing import (
+from spyres.testing import (
     _case_verdict,
     baseline_regression,
     case_manifest,
@@ -1003,7 +1003,7 @@ def test_enforced_wrong_count_in_either_stage_of_save_and_load_fails() -> None:
 
 def test_enforced_run_missing_a_mesa_stage_fails_with_stage_count() -> None:
     # Aligned from the end the one stage agrees, but MESA's first stage has
-    # no FlexMESA stage.
+    # no SPYRES stage.
     key = ("star", "make_he_wd")
     rec = _verdict(key, (136,), enforce=True)
     assert rec.verdict == "fail (step count)"
@@ -1016,7 +1016,7 @@ def test_enforced_run_missing_a_mesa_stage_fails_with_stage_count() -> None:
 def test_enforced_run_without_stage_counts_cannot_pass() -> None:
     rec = _verdict(("star", "high_mass"), (), enforce=True)
     assert rec.verdict == "fail (step count)"
-    assert "no FlexMESA stage step count" in rec.error_message
+    assert "no SPYRES stage step count" in rec.error_message
 
 
 def test_enforced_case_without_mesa_stage_counts_cannot_pass(

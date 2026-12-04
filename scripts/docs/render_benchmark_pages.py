@@ -15,7 +15,7 @@ import sys
 from collections.abc import Callable
 from typing import cast
 
-from flexmesa.testing import case_report
+from spyres.testing import case_report
 
 try:
     import _common
@@ -254,8 +254,7 @@ def _render_kernel_scorecards(
     r_fe56 = suite.get("rust", "ion_fe56", 4096)
     p_fe56 = suite.get("python", "ion_fe56", 4096)
     raw_url = (
-        "https://github.com/joshspeagle/FlexMESA/tree/main/"
-        "benchmarks/raw/26.4.1"
+        "https://github.com/joshspeagle/spyres/tree/main/benchmarks/raw/26.4.1"
     )
     rel_mic = _rel_diff(r_w4_mic.checksum, f_w4_mic.checksum)
     rel_hyd = _rel_diff(r_w4_hyd.checksum, f_w4_hyd.checksum)
@@ -286,11 +285,11 @@ def _render_kernel_scorecards(
         "",
         (
             "1. **Stage 0**: 1-thread baseline (`gfortran -O2`, Safe Rust "
-            "`--release` strict mode, and 1-thread `flexmesa._rust` PyO3)."
+            "`--release` strict mode, and 1-thread `spyres._rust` PyO3)."
         ),
         (
             "2. **Stage 1**: 1-thread contiguous Structure-of-Arrays (SoA) "
-            "loops in Fortran and Rust, and 4-thread `rayon` `flexmesa._rust` "
+            "loops in Fortran and Rust, and 4-thread `rayon` `spyres._rust` "
             "PyO3 in Python."
         ),
         (
@@ -494,14 +493,14 @@ def _render_kernel_scorecards(
         "---",
         "",
         (
-            "## 5. Wave 5 Reference Fortran vs. `FlexMESA` "
+            "## 5. Wave 5 Reference Fortran vs. `SPYRES` "
             "($N_{\\mathrm{zones}} = 1024$)"
         ),
         "",
         (
             "Full tables live in the [Wave 5 Benchmark Report]"
             "(../design/wave-5-benchmark-report.md). Wave 5 compares "
-            "`FlexMESA` against `benchmarks/fortran_mesa/"
+            "`SPYRES` against `benchmarks/fortran_mesa/"
             "bench_kernels_wave5.f90` (**Reference Fortran**, not upstream "
             "MESA evolution drivers): `w5_diff_rot`, `w5_binary_rlof`, and "
             "`w5_astero_seism` mix MESA utility subroutines with local "
@@ -682,7 +681,7 @@ def _render_overview(
         "# Verification & Benchmarks Overview",
         "",
         (
-            "`FlexMESA` compares its numerical kernels, microphysics "
+            "`SPYRES` compares its numerical kernels, microphysics "
             "evaluators, linear solvers, and stellar evolution drivers "
             "against upstream Fortran MESA (release `26.4.1`, commit "
             "`c8c2026`, Zenodo record `19722306`) across four execution paths:"
@@ -700,12 +699,12 @@ def _render_overview(
             "Fortran (`w5_riemann_rsp2`)."
         ),
         (
-            "2. **Safe Rust (`crates/flexmesa-*`)**: Canonical implementation "
+            "2. **Safe Rust (`crates/spyres-*`)**: Canonical implementation "
             "in `NumericsMode::Strict` (`crlibm`, no FMA contraction, "
             "4-thread `rayon` pool)."
         ),
         (
-            "3. **Python / PyO3 (`flexmesa._rust`)**: Zero-copy C-contiguous "
+            "3. **Python / PyO3 (`spyres._rust`)**: Zero-copy C-contiguous "
             "`numpy.float64` bindings releasing the Python GIL."
         ),
         (
@@ -815,7 +814,7 @@ def _render_overview(
         ),
         "",
         (
-            "### 6. Reference Fortran Comparator vs. FlexMESA (`w5_*`, "
+            "### 6. Reference Fortran Comparator vs. SPYRES (`w5_*`, "
             "Hybrid & Non-MESA)"
         ),
         "",
@@ -841,7 +840,7 @@ def _render_overview(
             "smoke pass)"
         ),
         (
-            "cargo run --release -p flexmesa-bench --bin "
+            "cargo run --release -p spyres-bench --bin "
             "run_rust_benchmarks -- --quick"
         ),
         "",
@@ -850,7 +849,7 @@ def _render_overview(
         "```",
         "",
         "```python",
-        "from flexmesa import bench",
+        "from spyres import bench",
         "",
         "# Quick 128-zone Wave 1 PyO3 / JAX timing pass",
         "records = bench.run_all_wave1_benchmarks(",
@@ -1015,7 +1014,7 @@ def _render_wave1_report(
         "```bash",
         "make -C benchmarks/fortran_mesa MESA_DIR=/path/to/mesa run_wave1",
         (
-            "cargo run --release -p flexmesa-bench --bin "
+            "cargo run --release -p spyres-bench --bin "
             "run_rust_benchmarks -- --quick"
         ),
         "```",
@@ -1470,7 +1469,7 @@ def _render_wave4_report(
             "    1. Raw MESA `r26.4.1` timings below were captured cleanly "
             "post-`51e1adc` (`need_to_setvars = .true.`, `fortran_wave4.txt`), "
             "but **all five workloads disagree in checksum** between MESA "
-            "and `FlexMESA`.\n"
+            "and `SPYRES`.\n"
             "    2. `star_remesh` exhibits a three-way mismatch across "
             "Fortran, Rust, and Python/JAX; `star_newton_step` Stage 0 PyO3 "
             "times only the linear solve; `star_evolve_step` compares "
@@ -1507,13 +1506,13 @@ def _render_wave4_report(
             "1.00e5 yr` (11 steps, `do_remesh=False, op_split_burn=False`) "
             "in pre-audit docs quoted an uncommitted `0b2e6bb` run (`log_L "
             "= 2.374600` vs. `2.374853` in MESA `26.4.1`, leaving pre-audit "
-            "`FlexMESA` `2.373933` `9.20e-4` dex away) with `1e-3` dex "
+            "`SPYRES` `2.373933` `9.20e-4` dex away) with `1e-3` dex "
             "bounds wider than MESA's 11-step signal (`3.89e-4` dex on "
             "`log_L`, `1.59e-4` dex on `log_R`, `1.79e-5` dex on `log_Teff`):"
         ),
         "",
         (
-            "| Observable | Pre-Audit Uncommitted Ref. | `FlexMESA` "
+            "| Observable | Pre-Audit Uncommitted Ref. | `SPYRES` "
             "(`0b2e6bb`) | Pre-Audit Quoted Dev. | Pre-Audit Bound |"
         ),
         "| :--- | ---: | ---: | ---: | ---: |",
@@ -1562,14 +1561,14 @@ def _render_wave4_report(
         ),
         (
             "- **Regression status (`tests/test_wave4_bench.py`)**: MESA "
-            "`26.4.1` remeshes `2464 -> 992` zones at step 2; `FlexMESA` runs "
+            "`26.4.1` remeshes `2464 -> 992` zones at step 2; `SPYRES` runs "
             "with `do_remesh=False` currently diverge by `1.11e-3` dex (`> "
             "1.0e-3`) on `log_cntr_Rho` at step 11 (`xfail(strict=True)` "
             "tracked under `#153`)."
         ),
         "",
         (
-            "### 1.3 MESA `r26.4.1` vs. `FlexMESA` Standalone Checksum "
+            "### 1.3 MESA `r26.4.1` vs. `SPYRES` Standalone Checksum "
             "Discrepancies"
         ),
         "",
@@ -1840,7 +1839,7 @@ def render_all_pages(repo_root: pathlib.Path) -> dict[pathlib.Path, str]:
     """Render all eight benchmark scorecards and wave report Markdown files.
 
     Args:
-        repo_root: Root directory of the `FlexMESA` repository.
+        repo_root: Root directory of the `SPYRES` repository.
 
     Returns:
         Mapping from repository-relative Markdown path to rendered content.
@@ -1868,7 +1867,7 @@ def main(argv: list[str] | None = None) -> int:
         "--repo-root",
         type=pathlib.Path,
         default=DEFAULT_REPO_ROOT,
-        help="Path to FlexMESA repository root.",
+        help="Path to SPYRES repository root.",
     )
     parser.add_argument(
         "--check",

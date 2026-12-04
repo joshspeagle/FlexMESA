@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Autodiff, JAX, semiconvection, and thermohaline tests for `flexmesa.turb`.
+"""Autodiff, JAX, semiconvection, and thermohaline tests for `spyres.turb`.
 
 Verifies:
 1. Forward-mode `DualOrder1` derivatives against centered finite differences
@@ -25,11 +25,11 @@ import jax.numpy as jnp
 import numpy as np
 import pytest
 
-from flexmesa import _rust
-from flexmesa import auto_diff as _ad
-from flexmesa import constants as _const
-from flexmesa import turb as _turb
-from flexmesa.turb import types as _types
+from spyres import _rust
+from spyres import auto_diff as _ad
+from spyres import constants as _const
+from spyres import turb as _turb
+from spyres.turb import types as _types
 
 
 def _assert_rel(actual: float, expected: float, rtol: float = 1.0e-12) -> None:

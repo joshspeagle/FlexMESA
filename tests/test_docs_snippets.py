@@ -14,7 +14,7 @@ import textwrap
 import matplotlib
 import matplotlib.pyplot as plt
 
-from flexmesa.data import fetch
+from spyres.data import fetch
 
 matplotlib.use("Agg")
 
@@ -35,10 +35,10 @@ EXPECTED_API_PAGES: tuple[str, ...] = (
 
 INTERNAL_REEXPORTED_HELPERS: frozenset[str] = frozenset(
     {
-        "flexmesa.bench.bicub_fast",
-        "flexmesa.bench.tdc_fast",
-        "flexmesa.bench.tridiag_fast",
-        "flexmesa.binary.jax_kernels",
+        "spyres.bench.bicub_fast",
+        "spyres.bench.tdc_fast",
+        "spyres.bench.tridiag_fast",
+        "spyres.binary.jax_kernels",
     }
 )
 
@@ -107,7 +107,7 @@ def test_api_reference_covers_all_public_submodules() -> None:
         assert (api_dir / page_name).is_file(), f"Missing API page: {page_name}"
 
     directive_re = re.compile(
-        r"^:::\s+(flexmesa[a-zA-Z0-9_.]*)", flags=re.MULTILINE
+        r"^:::\s+(spyres[a-zA-Z0-9_.]*)", flags=re.MULTILINE
     )
     documented_modules: set[str] = set()
     for api_md in sorted(api_dir.glob("*.md")):
@@ -119,9 +119,9 @@ def test_api_reference_covers_all_public_submodules() -> None:
             assert mod is not None
             documented_modules.add(mod_path)
 
-    src_pkg_root = REPO_ROOT / "src" / "flexmesa"
+    src_pkg_root = REPO_ROOT / "src" / "spyres"
     for init_path in sorted(src_pkg_root.glob("*/__init__.py")):
-        pkg_name = f"flexmesa.{init_path.parent.name}"
+        pkg_name = f"spyres.{init_path.parent.name}"
         assert any(
             mod == pkg_name or mod.startswith(f"{pkg_name}.")
             for mod in documented_modules
@@ -276,8 +276,8 @@ def test_upstream_mesa_26_4_1_citations_and_defaults_diff_resolve() -> None:
     frozen_jax_dirs = {"star", "binary", "astero"}
     non_frozen_py = [
         p
-        for p in sorted((REPO_ROOT / "src" / "flexmesa").rglob("*.py"))
-        if p.relative_to(REPO_ROOT / "src" / "flexmesa").parts[0]
+        for p in sorted((REPO_ROOT / "src" / "spyres").rglob("*.py"))
+        if p.relative_to(REPO_ROOT / "src" / "spyres").parts[0]
         not in frozen_jax_dirs
     ]
     scan_paths: list[pathlib.Path] = [
@@ -299,7 +299,7 @@ def test_upstream_mesa_26_4_1_citations_and_defaults_diff_resolve() -> None:
         "crmath_c_dp.f90": 254,
     }
 
-    # Reference LAPACK/BLAS 3.12.0 sources cited by flexmesa-gyre (#170):
+    # Reference LAPACK/BLAS 3.12.0 sources cited by spyres-gyre (#170):
     # basename -> line count, from the committed manifest.
     lapack_manifest = (
         REPO_ROOT
@@ -404,16 +404,16 @@ def test_upstream_mesa_26_4_1_citations_and_defaults_diff_resolve() -> None:
 def test_glibc_2_39_citations_resolve_against_sources_manifest() -> None:
     """Check `sysdeps/...` and `math/...` glibc 2.39 line citations (#198).
 
-    `crates/flexmesa-math/src/glibc.rs` transcribes glibc 2.39 and cites it
+    `crates/spyres-math/src/glibc.rs` transcribes glibc 2.39 and cites it
     as `<path>:<lines>` with paths relative to the glibc source tree. Every
     such citation must name a file listed, with its line count and SHA-256,
-    in `crates/flexmesa-math/tests/data/glibc_2_39/SOURCES.tsv`, and stay
+    in `crates/spyres-math/tests/data/glibc_2_39/SOURCES.tsv`, and stay
     within that file's lines.
     """
     manifest = (
         REPO_ROOT
         / "crates"
-        / "flexmesa-math"
+        / "spyres-math"
         / "tests"
         / "data"
         / "glibc_2_39"

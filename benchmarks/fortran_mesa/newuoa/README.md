@@ -1,6 +1,6 @@
 # MESA 26.4.1 `NEWUOA` Reference Oracles (package G2)
 
-Reference outputs for the transcription of Powell's `NEWUOA` in `crates/flexmesa-num/src/newuoa.rs` (upstream `num/public/num_newuoa.dek:22-34` and `num/private/mod_newuoa.f:7-1581`). They were produced by MESA release `26.4.1` (`r26.4.1`) built with MESA SDK `x86_64-linux-26.6.1` (`gfortran 15.2.0`, `CRMATH`); every file records the version string, compiler and SDK in its header.
+Reference outputs for the transcription of Powell's `NEWUOA` in `crates/spyres-num/src/newuoa.rs` (upstream `num/public/num_newuoa.dek:22-34` and `num/private/mod_newuoa.f:7-1581`). They were produced by MESA release `26.4.1` (`r26.4.1`) built with MESA SDK `x86_64-linux-26.6.1` (`gfortran 15.2.0`, `CRMATH`); every file records the version string, compiler and SDK in its header.
 
 ## Files
 
@@ -41,4 +41,4 @@ The Makefile includes MESA's `utils/makefile_header` for the compiler flags and 
 
 `make coverage` compiles a private copy of `mod_newuoa.f` with the flags `num/make/makefile_base` uses for it (`COMPILE_XTRA`) plus `--coverage`, links it ahead of `libnum.a`, reruns every case, checks that its output is byte-identical to the reference files, and records per-run `gcov` line counts. `do_newuoa`, `NEWUOB`, `TRSAPP` and `UPDATE` run in every full run and `BIGLAG` in every full run except `quad_rhoend1`. No full run reaches `BIGDEN` (a search over further objectives did not find one), so `BIGDEN` is evidenced by the direct-call cases only (`bigden 100.00% of 223` lines).
 
-The replay test is `crates/flexmesa-num/tests/newuoa_oracle_test.rs`.
+The replay test is `crates/spyres-num/tests/newuoa_oracle_test.rs`.

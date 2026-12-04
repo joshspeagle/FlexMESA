@@ -1,0 +1,1107 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! Pre-step operator-split physics hooks (`apply_step_pre_physics`),
+//! domain total-energy integration (`eval_total_energy_integrals`), and
+//! discrete energy-conservation residual accounting
+//! (`update_step_energy_conservation`) corresponding to
+//! `star/private/evolve.f90:605-665,1101-1373,1646-1681` and
+//! `star/private/star_utils.f90:2452-2612`.
+
+use spyres_const::{M_SUN, SECDAY, SECYER};
+use spyres_turb::MltOption;
+use spyres_utils::is_bad;
+
+use crate::cell_energy::{
+    cell_rsp2_eturb, cell_specific_ke, cell_specific_pe,
+    cell_specific_rotational_energy, cell_specific_total_energy,
+};
+use crate::controls::StarError;
+use crate::conv_premix::do_conv_premix;
+use crate::element_diffusion::{
+    do_element_diffusion_step, finish_element_diffusion,
+};
+use crate::mesh_adjust::{do_adjust_mesh_for_step, MeshFunctionConfig};
+use crate::model::StarModel;
+use crate::phase_separation::do_phase_separation_step;
+use crate::primary_state::PrimaryStateBuffer;
+
+/// Evaluates domain-integrated `(e_int, e_grav, e_kin, e_rot, e_turb, e_tot)`
+/// over zero-based zones `klo..khi` with optional mass cap `delta_m`, optional
+/// TDC turbulent energy inclusion, and optional per-cell profile recording
+/// (`eval_deltaM_total_energy_integrals` and `eval_total_energy_profile` in
+/// `star/private/star_utils.f90:2439-2560`).
+#[must_use]
+pub(crate) fn eval_energy_integrals_kernel(
+    model: &StarModel,
+    klo: usize,
+    khi: usize,
+    delta_m: Option<f64>,
+    include_tdc_eturb: bool,
+    save_profile: bool,
+) -> (Vec<f64>, (f64, f64, f64, f64, f64, f64)) {
+    let nz = model.nz;
+    if khi > nz || klo >= khi {
+        return (Vec::new(), (0.0, 0.0, 0.0, 0.0, 0.0, 0.0));
+    }
+    let mut profile = if save_profile {
+        vec![0.0_f64; nz]
+    } else {
+        Vec::new()
+    };
+    let (
+        mut total_internal_energy,
+        mut total_gravitational_energy,
+        mut total_radial_kinetic_energy,
+        mut total_rotational_kinetic_energy,
+        mut total_turbulent_energy,
+    ) = (0.0_f64, 0.0_f64, 0.0_f64, 0.0_f64, 0.0_f64);
+
+    let tdc_turb = include_tdc_eturb
+        && model.controls.mlt_option == MltOption::Tdc
+        && model.controls.tdc_include_eturb_in_energy_equation;
+
+    // Matches `star/private/star_utils.f90:2467-2514` verbatim (upstream tests
+    // `sum_dm` against `deltaM` and clips `dm` if `sum_dm + dm > deltaM`
+    // without incrementing `sum_dm`).
+    let sum_dm = 0.0_f64;
+    for k in klo..khi {
+        let mut dm = model.dm[k];
+        if let Some(cap) = delta_m {
+            if sum_dm >= cap {
+                break;
+            }
+            if sum_dm + dm > cap {
+                dm = cap - sum_dm;
+            }
+        }
+        let mut cell_total = 0.0_f64;
+        let mut cell1 = dm * model.energy[k];
+        cell_total += cell1;
+        total_internal_energy += cell1;
+
+        if model.controls.v_flag || model.controls.u_flag {
+            cell1 = dm * cell_specific_ke(model, k);
+            cell_total += cell1;
+            total_radial_kinetic_energy += cell1;
+        }
+
+        cell1 = dm * cell_specific_pe(model, k);
+        cell_total += cell1;
+        total_gravitational_energy += cell1;
+
+        if model.controls.rotation_flag {
+            cell1 = dm * cell_specific_rotational_energy(model, k);
+            total_rotational_kinetic_energy += cell1;
+            if model.controls.include_rotation_in_total_energy {
+                cell_total += cell1;
+            }
+        }
+
+        if model.controls.rsp2_flag {
+            cell1 = dm * cell_rsp2_eturb(model, k);
+            cell_total += cell1;
+            total_turbulent_energy += cell1;
+        } else if tdc_turb {
+            let vc_00 = model.mlt_vc.get(k).copied().unwrap_or(0.0);
+            let tdc_eturb_cell = if k + 1 < nz {
+                let vc_p1 = model.mlt_vc.get(k + 1).copied().unwrap_or(0.0);
+                0.75 * (spyres_math::pow2(vc_00) + spyres_math::pow2(vc_p1))
+            } else {
+                0.75 * spyres_math::pow2(vc_00)
+            };
+            cell1 = dm * tdc_eturb_cell;
+            cell_total += cell1;
+            total_turbulent_energy += cell1;
+        }
+
+        if model.controls.rsp_flag {
+            cell1 = dm * model.aux.rsp.et_rsp.get(k).copied().unwrap_or(0.0);
+            cell_total += cell1;
+            total_turbulent_energy += cell1;
+        }
+
+        if save_profile {
+            profile[k] = cell_total;
+        }
+    }
+
+    let mut sum_total = total_internal_energy
+        + total_gravitational_energy
+        + total_radial_kinetic_energy
+        + total_turbulent_energy;
+    if model.controls.include_rotation_in_total_energy {
+        sum_total += total_rotational_kinetic_energy;
+    }
+
+    (
+        profile,
+        (
+            total_internal_energy,
+            total_gravitational_energy,
+            total_radial_kinetic_energy,
+            total_rotational_kinetic_energy,
+            total_turbulent_energy,
+            sum_total,
+        ),
+    )
+}
+
+/// Evaluates `eval_deltaM_total_energy_integrals`
+/// (`star/private/star_utils.f90:2439-2522`) over zero-based zones
+/// `klo..khi` up to mass `delta_m` ($\mathrm{g}$), returning
+/// `(profile, (e_int, e_grav, e_kin, e_rot, e_turb, e_tot))` in $\mathrm{erg}$.
+///
+/// Uses [`crate::cell_energy::cell_specific_pe`] and
+/// [`crate::cell_energy::cell_specific_ke`] (`real(qp)` arithmetic via
+/// [`spyres_math::Quad`]) and matches upstream's exact addition order and
+/// `include_rotation_in_total_energy`, `RSP2`, `TDC`, and `RSP` rules.
+#[must_use]
+pub fn eval_delta_m_total_energy_integrals(
+    model: &StarModel,
+    klo: usize,
+    khi: usize,
+    delta_m: f64,
+    save_profile: bool,
+) -> (Vec<f64>, (f64, f64, f64, f64, f64, f64)) {
+    eval_energy_integrals_kernel(
+        model,
+        klo,
+        khi,
+        Some(delta_m),
+        true,
+        save_profile,
+    )
+}
+
+/// Evaluates domain-integrated `(e_int, e_grav, e_kin, e_rot, e_turb, e_tot)`
+/// in $\mathrm{erg}$ (`eval_total_energy_integrals` in
+/// `star/private/star_utils.f90:2582-2599`).
+#[must_use]
+pub fn eval_total_energy_integrals(
+    model: &StarModel,
+) -> (f64, f64, f64, f64, f64, f64) {
+    eval_delta_m_total_energy_integrals(model, 0, model.nz, model.mstar, false)
+        .1
+}
+
+/// Accumulates per-step `error_in_energy_conservation` into
+/// `cumulative_energy_error` (`star/private/evolve.f90:1359-1365`).
+#[must_use]
+pub(crate) fn next_cumulative_energy_error(
+    model: &StarModel,
+    err_e: f64,
+) -> f64 {
+    if model.controls.absolute_cumulative_energy_err {
+        model.aux.step_hist.cumulative_energy_error_old + err_e.abs()
+    } else {
+        model.aux.step_hist.cumulative_energy_error_old + err_e
+    }
+}
+
+/// Captures beginning-of-Phase-1 (post-remesh) total-energy integrals,
+/// surface cell specific total energy, and initial-model energy integral,
+/// while zeroing per-attempt energy accumulators
+/// (`do_step_part1` in `star/private/evolve.f90:430-453`).
+pub fn record_start_of_step_energy_integrals(model: &mut StarModel) {
+    let (e_int, _, _, _, _, e_tot) = eval_total_energy_integrals(model);
+    // `total_internal_energy_old` for the new mesh (`evolve.f90:420-431`),
+    // read by `set_energy_eqn_scal` (`star_utils.f90:3693`).
+    model.aux.total_internal_energy_start = Some(e_int);
+    let surf_e = if model.nz > 0 {
+        cell_specific_total_energy(model, 0)
+    } else {
+        0.0
+    };
+    model.aux.total_energy = e_tot;
+    model.aux.non_epsnuc_energy_change_from_split_burn = 0.0;
+    let sh = &mut model.aux.step_hist;
+    sh.total_energy_old = e_tot;
+    sh.surface_cell_specific_total_energy_old = surf_e;
+    if !sh.have_initial_energy_integrals {
+        sh.total_energy_initial = e_tot;
+        sh.have_initial_energy_integrals = true;
+    }
+    sh.clear_adjust_mass_energy_fields();
+    sh.work_outward_at_surface = 0.0;
+    sh.work_inward_at_center = 0.0;
+    sh.tot_e_equ_err = 0.0;
+    sh.used_op_split_burn = false;
+}
+
+/// Applies pre-solver operator-split physics (`do_conv_premix`,
+/// `do_phase_separation`, `do_element_diffusion`, uniform extra heating, and
+/// `do_solve_omega_mix`) corresponding to `do_step_part2` and
+/// `check_for_extra_heat` in `star/private/evolve.f90:605-665,1646-1681`.
+///
+/// # Errors
+/// Returns [`StarError`] if refreshing hydrodynamic/microphysics state or
+/// pre-step `premix_omega` transport fails.
+pub fn apply_step_pre_physics(
+    model: &mut StarModel,
+    dt: f64,
+) -> Result<(), StarError> {
+    let mut extras = crate::inlist_runner::DefaultStarExtras;
+    apply_step_pre_physics_with_extras(model, dt, &mut extras)
+}
+
+/// Populates `model.aux.extra_heat` from `extra_power_source`,
+/// `inject_uniform_extra_heat`, and targeted energy injection
+/// (`inject_until_reach_model_with_total_energy`, `base_of_inject_extra_ergs_sec`,
+/// `total_mass_for_inject_extra_ergs_sec`, `start_time_for_inject_extra_ergs_sec`,
+/// `duration_for_inject_extra_ergs_sec`), matching `check_for_extra_heat`
+/// (`star/private/evolve.f90:1645-1745`).
+///
+/// # Errors
+/// Returns [`StarError::MicrophysicsError`] if targeted energy injection yields
+/// non-finite specific heating (for example zero duration or empty mass region).
+pub fn apply_extra_heat_controls(
+    model: &mut StarModel,
+    dt: f64,
+) -> Result<(), StarError> {
+    let nz = model.nz;
+    if model.aux.extra_heat.len() != nz {
+        model.aux.extra_heat.resize(nz, 0.0);
+        model.aux.d_extra_heat_dlnd.resize(nz, 0.0);
+        model.aux.d_extra_heat_dlnt.resize(nz, 0.0);
+    }
+    let (extra_src, inject_heat, qmin_raw, qmax_raw) = {
+        let mw = &model.controls.mix_wind;
+        (
+            mw.extra_power_source,
+            mw.inject_uniform_extra_heat,
+            mw.min_q_for_uniform_extra_heat,
+            mw.max_q_for_uniform_extra_heat,
+        )
+    };
+    model.aux.extra_heat.fill(extra_src);
+    model.aux.d_extra_heat_dlnd.fill(0.0);
+    model.aux.d_extra_heat_dlnt.fill(0.0);
+
+    // `use_other_energy` replaces the uniform injection
+    // (`star/private/evolve.f90:1649-1655`); the entropy relax is the one
+    // `other_energy` routine ported (`star/private/relax.f90:919-945`).
+    if let Some(target) = model.aux.relax_entropy.clone() {
+        target.apply_other_energy(model)?;
+    }
+    let qmin = qmin_raw.clamp(0.0, 1.0);
+    let qmax = qmax_raw.clamp(0.0, 1.0);
+    if model.aux.relax_entropy.is_none()
+        && inject_heat != 0.0
+        && qmax > qmin
+        && nz > 0
+    {
+        let mut qp1 = 0.0_f64;
+        for k in (0..nz).rev() {
+            let q00 = model.q[k];
+            let q_top = q00.min(qmax);
+            let q_bot = qp1.max(qmin);
+            if q_top > q_bot {
+                model.aux.extra_heat[k] +=
+                    inject_heat * (q_top - q_bot) / model.dq[k].max(1.0e-30);
+            }
+            qp1 = q00;
+        }
+    }
+
+    let target_e = model
+        .controls
+        .mix_wind
+        .inject_until_reach_model_with_total_energy;
+    let total_mass_msun =
+        model.controls.mix_wind.total_mass_for_inject_extra_ergs_sec;
+    let mut e_init = model.aux.step_hist.total_energy_initial;
+    if !model.aux.step_hist.have_initial_energy_integrals {
+        e_init = model.aux.total_energy;
+    }
+    if target_e <= e_init || dt <= 0.0 || total_mass_msun <= 0.0 || nz == 0 {
+        return Ok(());
+    }
+
+    let start_time =
+        model.controls.mix_wind.start_time_for_inject_extra_ergs_sec;
+    if model.time_sec < start_time {
+        return Ok(());
+    }
+
+    let duration = model.controls.mix_wind.duration_for_inject_extra_ergs_sec;
+    let end_time = if duration > 0.0 {
+        start_time + duration
+    } else if let Some(max_sec) =
+        model.controls.max_age_in_seconds.filter(|&v| v > 0.0)
+    {
+        max_sec
+    } else if model.controls.ts_stop.max_age_in_days > 0.0 {
+        model.controls.ts_stop.max_age_in_days * SECDAY
+    } else {
+        model.controls.max_age * SECYER
+    };
+    if model.time_old_sec > end_time {
+        return Ok(());
+    }
+
+    let target_injection_ergs = target_e - e_init;
+    let target_injection_time = end_time - start_time;
+    let inject_ergs_sec = target_injection_ergs / target_injection_time;
+    model.controls.mix_wind.inject_extra_ergs_sec = inject_ergs_sec;
+
+    let left_to_inject = target_e - model.aux.step_hist.total_energy_old;
+    let base_msun = model.controls.mix_wind.base_of_inject_extra_ergs_sec;
+    let xmstar = model.xmstar.max(1.0e-30);
+    let qmin_inj = ((M_SUN * base_msun - model.m_center) / xmstar).max(0.0);
+    let qmax_inj = (qmin_inj + (M_SUN * total_mass_msun) / xmstar).min(1.0);
+    let qspan = qmax_inj - qmin_inj;
+    if qspan <= 0.0 {
+        return Err(StarError::MicrophysicsError(format!(
+            "check_for_extra_heat: empty injection mass range (qmin={qmin_inj}, qmax={qmax_inj})"
+        )));
+    }
+    let mut extra = inject_ergs_sec / (xmstar * qspan);
+    if model.time_sec > end_time || model.time_old_sec < start_time {
+        extra *= (model.time_sec.min(end_time)
+            - model.time_old_sec.max(start_time))
+            / dt;
+    }
+    if left_to_inject < extra * dt * xmstar * qspan {
+        extra = left_to_inject / (dt * xmstar * qspan);
+    }
+    if is_bad(extra) {
+        return Err(StarError::MicrophysicsError(format!(
+            "check_for_extra_heat: non-finite extra heat ({extra}) at model {}",
+            model.model_number
+        )));
+    }
+    let mut qp1 = 0.0_f64;
+    for k in (0..nz).rev() {
+        let q00 = model.q[k];
+        if qp1 >= qmin_inj && q00 <= qmax_inj {
+            model.aux.extra_heat[k] += extra;
+        } else {
+            let qtop = q00.min(qmax_inj);
+            let qbot = qp1.max(qmin_inj);
+            if qtop > qbot {
+                model.aux.extra_heat[k] +=
+                    extra * (qtop - qbot) / model.dq[k].max(1.0e-30);
+            }
+        }
+        qp1 = q00;
+    }
+    Ok(())
+}
+
+/// Runs pre-step operator-split physics hooks with custom
+/// [`crate::inlist_runner::StarExtras`] callbacks (`other_torque`, `other_torque_implicit`) forwarded into
+/// `do_solve_omega_mix_with_extras` when `premix_omega` is enabled
+/// (`star/private/evolve.f90:648-655`).
+///
+/// # Errors
+/// Returns [`StarError`] if refreshing hydrodynamic/microphysics state or
+/// pre-step `premix_omega` transport fails.
+pub fn apply_step_pre_physics_with_extras(
+    model: &mut StarModel,
+    dt: f64,
+    extras: &mut dyn crate::inlist_runner::StarExtras,
+) -> Result<(), StarError> {
+    let nz = model.nz;
+    model.aux.mixing.okay_to_set_mixing_info = true;
+    model.aux.mixing.have_new_cz_bdy_info = false;
+    model.aux.phase_sep_mixing_mass = -1.0;
+    // `gradT_excess_alpha_old` is copied once per step at `new_generation`
+    // and `gradT_excess_alpha` is set in `set_start_of_step_info`, before
+    // the mass change (`evolve.f90:409, 1790-1793`; `evolve_support.f90:
+    // 104-105`), not here (#777). Copying `alpha_old = alpha` here on every
+    // try made each retry age alpha again from the failed try's value
+    // (`turb_info.f90:502-505` blends with `alpha_old`), where upstream
+    // starts every try of a step from the same `alpha_old`.
+
+    // Refresh hydro and mixing info before operator-split pre-physics
+    // (`evolve.f90:569,606`): `set_vars_if_needed`.
+    if model.aux.need_to_setvars {
+        crate::hydro_vars::set_vars(model)?;
+        // `star/private/hydro_vars.f90:653`.
+        model.aux.need_to_setvars = false;
+    }
+
+    if model.controls.do_conv_premix {
+        if model.aux.eps_pre_mix.len() != nz {
+            model.aux.eps_pre_mix.resize(nz, 0.0);
+        }
+        model.aux.eps_pre_mix.copy_from_slice(&model.energy[..nz]);
+        let saved_dt = model.dt;
+        if dt > 0.0 {
+            model.dt = dt;
+        }
+        let pm_res = do_conv_premix(model);
+        model.dt = saved_dt;
+        let _ = pm_res?;
+        // `set_vars_if_needed` after `do_conv_premix` (`evolve.f90:613-616`)
+        // reaches `set_hydro_vars`, which unpacks `xh` first
+        // (`hydro_vars.f90:226`), discarding the premix trial `lnd`.
+        // `do_conv_premix` sets `need_to_setvars` (`conv_premix.f90:176`).
+        if model.aux.need_to_setvars {
+            model.try_unpack_xh()?;
+            crate::hydro_vars::set_vars(model)?;
+            model.aux.need_to_setvars = false;
+        }
+        if dt > 0.0 {
+            for k in 0..nz {
+                model.aux.eps_pre_mix[k] =
+                    (model.aux.eps_pre_mix[k] - model.energy[k]) / dt;
+            }
+        } else {
+            model.aux.eps_pre_mix.fill(0.0);
+        }
+    } else {
+        model.aux.eps_pre_mix.fill(0.0);
+    }
+
+    if model.controls.do_phase_separation {
+        do_phase_separation_step(model, dt)?;
+        // `set_vars_if_needed(s, dt, 'after phase separation')`
+        // (`star/private/evolve.f90:622-627`). `phase_separation.f90:139,
+        // 355-361` updates `lnd` under `fix_Pgas` without touching `xh` and
+        // sets `need_to_setvars`; `set_vars` then unpacks `xh`
+        // (`star/private/hydro_vars.f90:226`), restoring `lnd` before
+        // `set_hydro_vars` and `do_element_diffusion` (#156).
+        if model.aux.need_to_setvars {
+            model.try_unpack_xh()?;
+            crate::hydro_vars::set_vars(model)?;
+            model.aux.need_to_setvars = false;
+        }
+    } else {
+        model.aux.crystal_core_boundary_mass = -1.0;
+        model.aux.phase_sep_mixing_mass = -1.0;
+        model.aux.eps_phase_separation.fill(0.0);
+    }
+
+    // Lock mixing info before element diffusion and `do_struct_burn_mix`
+    // (`star/private/evolve.f90:632`).
+    model.aux.mixing.okay_to_set_mixing_info = false;
+
+    if model.controls.do_element_diffusion {
+        do_element_diffusion_step(model, dt)?;
+        // `set_vars_if_needed(s, dt, 'after element diffusion')`
+        // (`star/private/evolve.f90:637`, flag from `element_diffusion.f90:93`).
+        if model.aux.need_to_setvars {
+            crate::hydro_vars::set_vars(model)?;
+            model.aux.need_to_setvars = false;
+        }
+        finish_element_diffusion(model, dt);
+    } else {
+        model.aux.step_hist.num_diffusion_solver_steps = 0;
+        model.aux.step_hist.num_diffusion_solver_iters = 0;
+        model.aux.eps_diffusion.fill(0.0);
+        model.aux.eps_wd_sedimentation.fill(0.0);
+    }
+
+    apply_extra_heat_controls(model, dt)?;
+
+    // `star/private/evolve.f90:648-655`: `do_solve_omega_mix` over half the
+    // step, then `set_rotation_info(s, .false., ierr)` and
+    // `set_vars_if_needed`. Neither sets `need_to_setvars`
+    // (`star/private/hydro_rotation.f90:537-586`), so the structure solve
+    // starts from the variables of the last `set_vars`. `j_rot_flag` is not
+    // a supported control, so `.not. s% j_rot_flag` holds.
+    if model.controls.rotation_flag
+        && model.controls.mix_wind.premix_omega
+        && dt > 0.0
+    {
+        match crate::omega_mix::do_solve_omega_mix_with_extras(
+            model,
+            0.5 * dt,
+            extras,
+        )? {
+            crate::omega_mix::OmegaMixOutcome::KeepGoing => {}
+            crate::omega_mix::OmegaMixOutcome::Retry(msg) => {
+                return Err(StarError::ConvergenceFailure(msg));
+            }
+            crate::omega_mix::OmegaMixOutcome::Terminate(msg) => {
+                return Err(StarError::Terminated {
+                    model_number: model.model_number,
+                    reason: msg,
+                });
+            }
+        }
+        crate::hydro_rotation::set_rotation_info(model, false);
+        if model.aux.need_to_setvars {
+            crate::hydro_vars::set_vars(model)?;
+            // `star/private/hydro_vars.f90:653`.
+            model.aux.need_to_setvars = false;
+        }
+    }
+    Ok(())
+}
+
+/// Evaluates end-of-step total-energy integrals and updates
+/// `error_in_energy_conservation` and `cumulative_energy_error` for both
+/// `dedt` and `eps_grav` energy formulations (`okay_energy_conservation` in
+/// `star/private/evolve.f90:1101-1373`).
+///
+/// Computes the global total-energy balance:
+/// $$\Delta E_{\mathrm{err}} = E_{\mathrm{end}} - \left(E_{\mathrm{old}} + S_{\mathrm{phase1}} + S_{\mathrm{phase2}}\right)$$
+/// across Phase 1 operator-split updates (`adjust_mass`, `conv_premix`,
+/// `phase_separation`, `element_diffusion`, `op_split_burn`) and Phase 2
+/// solver sources, sinks, radiation, and surface/center mechanical work.
+pub fn update_step_energy_conservation(model: &mut StarModel, dt: f64) {
+    if model.controls.rsp_flag {
+        return;
+    }
+    let (e_int, e_grav, e_kin, e_rot, e_turb, e_end) =
+        eval_total_energy_integrals(model);
+    finish_energy_conservation_with_totals(
+        model, dt, e_int, e_grav, e_kin, e_rot, e_turb, e_end, None,
+    );
+}
+
+/// Evaluates `RSP` end-of-step total-energy conservation accounting matching
+/// `okay_energy_conservation` (`star/private/evolve.f90:1137-1373`) using the
+/// integrated energy components and `total_radiation` already populated by
+/// [`crate::rsp_driver::rsp_total_energy_integrals`].
+pub fn update_rsp_step_energy_conservation(
+    model: &mut StarModel,
+    dt: f64,
+    e_end: f64,
+    total_radiation: f64,
+) {
+    let (e_int, e_grav, e_kin, e_turb) = (
+        model.aux.rsp.ethe,
+        model.aux.rsp.egrv,
+        model.aux.rsp.ekin,
+        model.aux.rsp.econ,
+    );
+    finish_energy_conservation_with_totals(
+        model,
+        dt,
+        e_int,
+        e_grav,
+        e_kin,
+        0.0,
+        e_turb,
+        e_end,
+        Some(total_radiation),
+    );
+}
+
+#[allow(clippy::too_many_arguments)]
+fn finish_energy_conservation_with_totals(
+    model: &mut StarModel,
+    dt: f64,
+    e_int: f64,
+    e_grav: f64,
+    e_kin: f64,
+    e_rot: f64,
+    e_turb: f64,
+    e_end: f64,
+    rsp_total_radiation: Option<f64>,
+) {
+    let nz = model.nz;
+
+    model.aux.total_energy = e_end;
+    model.aux.step_hist.total_internal_energy_end = e_int;
+    model.aux.step_hist.total_gravitational_energy_end = e_grav;
+    model.aux.step_hist.total_radial_kinetic_energy_end = e_kin;
+    model.aux.step_hist.total_rotational_kinetic_energy_end = e_rot;
+    model.aux.step_hist.total_turbulent_energy_end = e_turb;
+    model.aux.step_hist.total_energy_end = e_end;
+
+    if dt <= 0.0 || nz == 0 {
+        model.aux.step_hist.total_energy_sources_and_sinks = 0.0;
+        model.aux.step_hist.error_in_energy_conservation = 0.0;
+        model.aux.cumulative_energy_error =
+            model.aux.step_hist.cumulative_energy_error_old;
+        return;
+    }
+
+    let dot_dm = |vals: &[f64]| -> f64 {
+        let mut s = 0.0_f64;
+        for k in 0..nz {
+            s += model.dm[k] * vals.get(k).copied().unwrap_or(0.0);
+        }
+        s
+    };
+
+    // `evolve.f90:1173-1174`
+    let mut virial = 0.0_f64;
+    for k in 0..nz {
+        virial += model.dm[k] * model.peos[k] / model.rho[k];
+    }
+    let virial_thm_p_avg = 3.0 * virial;
+
+    // `evolve.f90:1176-1181`
+    let total_eps_grav = if model.controls.u_flag {
+        0.0
+    } else {
+        let mut s = 0.0_f64;
+        for k in 0..nz {
+            s += model.dm[k] * model.eps_grav_ad[k].val;
+        }
+        dt * s
+    };
+
+    // `evolve.f90:1220-1235`
+    let using_op_split_burn =
+        model.controls.op_split_burn || model.aux.step_hist.used_op_split_burn;
+    let total_nuclear_heating = if model.controls.eps_nuc_factor == 0.0
+        || model.controls.nonlocal_nico_decay_heat
+    {
+        0.0
+    } else if using_op_split_burn {
+        let mut sum = 0.0_f64;
+        for k in 0..nz {
+            let t_start_k = spyres_math::exp(
+                model.ln_t_start.get(k).copied().unwrap_or(model.ln_t[k]),
+            );
+            if t_start_k >= model.controls.op_split_burn_min_t {
+                let burn_eps = model
+                    .aux
+                    .burn_avg_epsnuc
+                    .get(k)
+                    .copied()
+                    .unwrap_or(model.eps_nuc[k]);
+                sum += dt * model.dm[k] * burn_eps;
+            } else {
+                sum += dt * model.dm[k] * model.eps_nuc[k];
+            }
+        }
+        sum
+    } else {
+        dt * dot_dm(&model.eps_nuc)
+    };
+
+    // `evolve.f90:1237-1245`
+    let (total_non_nuc_neu_cooling, total_irradiation_heating) =
+        if model.controls.rsp_flag {
+            (0.0, 0.0)
+        } else {
+            let mut neu_sum = 0.0_f64;
+            for k in 0..nz {
+                let neu_start = model
+                    .non_nuc_neu_start
+                    .get(k)
+                    .copied()
+                    .unwrap_or(model.non_nuc_neu[k]);
+                neu_sum += (model.non_nuc_neu[k] + neu_start) * model.dm[k];
+            }
+            (dt * 0.5 * neu_sum, dt * dot_dm(&model.aux.irradiation_heat))
+        };
+
+    // `evolve.f90:1247-1269`
+    let total_wd_sedimentation_heating = if model.controls.do_element_diffusion
+        && model.controls.diffusion.do_wd_sedimentation_heating
+    {
+        dt * dot_dm(&model.aux.eps_wd_sedimentation)
+    } else {
+        0.0
+    };
+
+    let total_energy_from_diffusion = if model.controls.do_element_diffusion
+        && model.controls.diffusion.do_diffusion_heating
+    {
+        dt * dot_dm(&model.aux.eps_diffusion)
+    } else {
+        0.0
+    };
+
+    let total_energy_from_pre_mixing = if model.controls.do_conv_premix {
+        dt * dot_dm(&model.aux.eps_pre_mix)
+    } else {
+        0.0
+    };
+
+    let total_energy_from_phase_separation =
+        if model.controls.do_phase_separation {
+            dt * dot_dm(&model.aux.eps_phase_separation)
+        } else {
+            0.0
+        };
+
+    // `evolve.f90:1271-1288`: when `RSP_flag` is true, `do_struct_burn_mix`
+    // returns via `do_rsp_step` (`struct_burn_mix.f90:53-62`) without calling
+    // `eval1_work` (`hydro_energy.f90:177, 644, 769, 872`), so `evolve.f90:62`
+    // keeps `work_outward_at_surface = 0.0` and `work_inward_at_center = 0.0`.
+    let phase2_total_energy_from_mdot = dt * dot_dm(&model.eps_mdot);
+    let total_extra_heating = dt * dot_dm(&model.aux.extra_heat);
+    let (work_surf, work_center) = if model.controls.rsp_flag {
+        (0.0, 0.0)
+    } else {
+        crate::hydro_energy::eval_surface_and_center_work(model)
+    };
+    let phase2_work = dt * (work_surf - work_center);
+
+    // `evolve.f90:1278-1288`
+    let total_radiation = rsp_total_radiation.unwrap_or_else(|| {
+        let l_theta = crate::hydro_energy::eval_l_theta(model, 0);
+        let l_start_0 =
+            model.lum_start.first().copied().unwrap_or(model.lum[0]);
+        let l_surf = l_theta * model.lum[0] + (1.0 - l_theta) * l_start_0;
+        dt * (l_surf - model.l_center)
+    });
+
+    // `evolve.f90:1310-1336` (exact upstream term order, without algebraic
+    // cancellation of Phase 1 / Phase 2 operator-split terms).
+    let phase1_total_energy_from_mdot = model
+        .aux
+        .step_hist
+        .energy_change_from_do_adjust_mass_and_calculate_eps_mdot
+        + model.aux.step_hist.mdot_adiabatic_surface;
+
+    let phase1_sources_and_sinks = phase1_total_energy_from_mdot
+        + total_energy_from_pre_mixing
+        + total_energy_from_phase_separation
+        + total_wd_sedimentation_heating
+        + total_energy_from_diffusion
+        + model.aux.non_epsnuc_energy_change_from_split_burn;
+
+    let phase2_sources_and_sinks = -total_energy_from_pre_mixing
+        - total_energy_from_phase_separation
+        - total_wd_sedimentation_heating
+        - total_energy_from_diffusion
+        + phase2_total_energy_from_mdot
+        + total_nuclear_heating
+        - total_non_nuc_neu_cooling
+        + total_irradiation_heating
+        + total_extra_heating
+        - total_radiation
+        - phase2_work;
+
+    let total_energy_sources_and_sinks =
+        phase1_sources_and_sinks + phase2_sources_and_sinks;
+
+    // `evolve.f90:1356-1365`
+    let error_in_energy_conservation = e_end
+        - (model.aux.step_hist.total_energy_old
+            + total_energy_sources_and_sinks);
+
+    model.aux.cumulative_energy_error =
+        next_cumulative_energy_error(model, error_in_energy_conservation);
+    let sh = &mut model.aux.step_hist;
+    sh.work_outward_at_surface = work_surf;
+    sh.work_inward_at_center = work_center;
+    sh.virial_thm_p_avg = virial_thm_p_avg;
+    sh.total_eps_grav = total_eps_grav;
+    sh.total_nuclear_heating = total_nuclear_heating;
+    sh.total_non_nuc_neu_cooling = total_non_nuc_neu_cooling;
+    sh.total_irradiation_heating = total_irradiation_heating;
+    sh.total_wd_sedimentation_heating = total_wd_sedimentation_heating;
+    sh.total_extra_heating = total_extra_heating;
+    sh.total_energy_sources_and_sinks = total_energy_sources_and_sinks;
+    sh.error_in_energy_conservation = error_in_energy_conservation;
+}
+
+/// Evaluates enclosed nuclear luminosity by reaction category (`erg/s`) from
+/// center outward (`set_luminosity_by_category` in `star/private/star_utils.f90:4112-4132`).
+#[must_use]
+pub fn eval_lum_by_category_erg_s(
+    model: &StarModel,
+) -> Vec<[f64; spyres_chem::NUM_CATEGORIES]> {
+    let nz = model.nz;
+    let mut out = vec![[0.0_f64; spyres_chem::NUM_CATEGORIES]; nz];
+    if nz == 0 {
+        return out;
+    }
+    let mut running = [0.0_f64; spyres_chem::NUM_CATEGORIES];
+    for k in (0..nz).rev() {
+        let dm_k = model.dm[k];
+        if let Some(cats) = model.aux.eps_nuc_categories.get(k) {
+            for (c, &val) in cats.iter().enumerate() {
+                running[c] += dm_k * val;
+            }
+        }
+        out[k] = running;
+    }
+    out
+}
+
+/// Snapshots start-of-step `ye_start`, `eps_nuc_start`, and
+/// `lum_by_category_start` (`set_start_of_step_info` in
+/// `star/private/evolve.f90:1748-1808` and `struct_burn_mix.f90:268-356`).
+pub fn snapshot_step_start_extras(model: &mut StarModel) {
+    model.ye_start.clone_from(&model.ye);
+    model.eps_nuc_start.clone_from(&model.eps_nuc);
+    model.lum_by_category_start = eval_lum_by_category_erg_s(model);
+}
+
+/// Snapshots inner-boundary and elapsed-time `*_old` scalars (`new_generation`
+/// in `star/private/evolve_support.f90:82-90`).
+pub fn snapshot_step_old_extras(model: &mut StarModel) {
+    // `s% time_old = s% time` (`star/private/evolve_support.f90:82`).
+    model.time_old_sec = model.time_sec;
+    model.m_center_old = model.m_center;
+    // `star/private/evolve_support.f90:85`.
+    model.xmstar_old = model.xmstar;
+    model.r_center_old = model.r_center;
+    model.l_center_old = model.l_center;
+    model.v_center_old = model.v_center;
+}
+
+/// `set_vars_if_needed(s, s% dt_next, 'prepare_for_new_step', ierr)` at the
+/// end of `prepare_for_new_step`, after the remesh and before
+/// `new_generation` (`star/private/evolve.f90:1891`). Upstream sets
+/// `need_to_setvars = .true.` at the start of every step
+/// (`evolve.f90:319`), so the variables are set here on every first try:
+/// in particular `s% rho = exp(lnd)` after `use_xh_to_set_rho_to_dm_div_dV`
+/// has reset `lnd` (`star_utils.f90:606-632` stores only `xh`), which is the
+/// density `update_radius` reads in `do_adjust_mass`
+/// (`adjust_mass.f90:152`). On the first model of a run the remesh is
+/// skipped (`evolve.f90:1882`), so nothing else refreshes it.
+///
+/// `set_vars` runs with `have_new_generation = .false.` (cleared at the
+/// start of `do_step_part1`, `evolve.f90:377`), so it skips
+/// `set_cz_bdy_mass` (`hydro_vars.f90:81`); `okay_to_set_mlt_vc` is still
+/// `.false.` here (`evolve.f90:321`). Its `dt` argument is not used by the
+/// variables it sets.
+///
+/// # Errors
+///
+/// Returns the [`StarError`] of [`set_hydro_vars`].
+pub fn set_vars_for_new_step(model: &mut StarModel) -> Result<(), StarError> {
+    if !model.aux.need_to_setvars {
+        return Ok(());
+    }
+    // `s% okay_to_set_mixing_info = .true.` at the start of the step
+    // (`star/private/evolve.f90:320`); nothing clears it before this point.
+    model.aux.mixing.okay_to_set_mixing_info = true;
+    let prev_have_new_generation = model.aux.mixing.have_new_generation;
+    model.aux.mixing.have_new_generation = false;
+    let res = crate::hydro_vars::set_vars(model);
+    model.aux.mixing.have_new_generation = prev_have_new_generation;
+    res?;
+    // `set_vars` ends with `need_to_setvars = .false.`
+    // (`star/private/hydro_vars.f90:653`).
+    model.aux.need_to_setvars = false;
+    Ok(())
+}
+
+/// `set_vars_if_needed` at the start of `set_start_of_step_info`, on every
+/// try (`star/private/evolve.f90:409, 1768-1771`). `new_generation` and
+/// `set_current_to_old` have set `need_to_setvars = .true.` just before
+/// (`star/private/evolve_support.f90:121, 238`), `have_new_generation` is
+/// `.true.` (`evolve.f90:383`) and `okay_to_set_mixing_info` is `.true.`
+/// (`evolve.f90:320`).
+///
+/// # Errors
+///
+/// Returns the [`StarError`] of [`set_hydro_vars`].
+pub fn set_vars_for_new_try(model: &mut StarModel) -> Result<(), StarError> {
+    if !model.aux.need_to_setvars {
+        return Ok(());
+    }
+    model.aux.mixing.okay_to_set_mixing_info = true;
+    crate::hydro_vars::set_vars(model)?;
+    // `star/private/hydro_vars.f90:653`.
+    model.aux.need_to_setvars = false;
+    Ok(())
+}
+
+/// The part of `do_report` that changes the model: with `rotation_flag`,
+/// `set_surf_avg_rotation_info` (`star/private/report.f90:211`) starts with
+/// `set_rotation_info(s, .true., ierr)` (`star/private/hydro_rotation.f90:617`),
+/// which refreshes `i_rot`, `omega = j_rot/i_rot`, `fp_rot` and `ft_rot`.
+/// With a tidal deformation hook each call moves `i_rot` and `omega`, since
+/// the blend reads the current `omega` (`hydro_rotation.f90:317-336`). The
+/// surface averages it then computes are evaluated on demand elsewhere
+/// (`report_utils`, `mdot_redo`). `do_report` runs in
+/// [`set_start_of_step_info`] (`star/private/evolve.f90:1774`) and at the
+/// end of a converged step (`evolve.f90:720`).
+pub(crate) fn do_report_rotation_info(model: &mut StarModel) {
+    crate::hydro_rotation::set_rotation_info(model, true);
+}
+
+/// The age part of `do_report` (`star/private/report.f90:215-223`):
+/// `s% star_age = s% time/secyer`, and `s% star_age = 0` when
+/// `s% model_number <= 0`.
+///
+/// `time` (seconds, `model.time_sec`) is the primary clock and `star_age`
+/// (years) is derived from it here and where a step advances the clock
+/// (`star/private/evolve.f90:567-568`). A path that changes `time` alone,
+/// such as a relax that zeroes it (`star/private/relax.f90:763, 1018`),
+/// therefore moves `star_age` at the next `do_report`; a path that writes
+/// `star_age` alone does not move `time`. `do_report` runs in
+/// `finish_load_model` (`star/private/read_model.f90:198`), in
+/// [`set_start_of_step_info`] (`star/private/evolve.f90:1774`) and at the
+/// end of a converged step (`evolve.f90:721`).
+pub fn do_report_age(model: &mut StarModel) {
+    model.star_age = model.time_sec / SECYER;
+    if model.model_number == 0 {
+        model.star_age = 0.0;
+    }
+}
+
+/// The two calls of `set_start_of_step_info` in a step
+/// (`star/private/evolve.f90:1757-1800`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum StartOfStepCall {
+    /// `set_start_of_step_info(s, 'before do_mesh')` in
+    /// `prepare_for_new_step` (`star/private/evolve.f90:1884`), before
+    /// `new_generation`, with `have_new_generation = .false.`
+    /// (`evolve.f90:377`).
+    BeforeDoMesh,
+    /// `set_start_of_step_info(s, 'after prepare_for_new_try')` on every try
+    /// (`star/private/evolve.f90:409`), after `set_current_to_old`.
+    AfterPrepareForNewTry,
+}
+
+/// `set_start_of_step_info` (`star/private/evolve.f90:1757-1800`), in
+/// upstream order.
+///
+/// Without RSP: `set_vars_if_needed` (`:1768-1769`), here
+/// [`set_vars_for_new_step`] or [`set_vars_for_new_try`] for the
+/// `have_new_generation` of each call; `edv = 0` (`:1771`);
+/// `set_luminosity_by_category` (`:1772`); `total_angular_momentum`
+/// (`:1773`), stored for `new_generation` to copy into
+/// `total_angular_momentum_old` (`evolve_support.f90:93`); and `do_report`
+/// (`:1774`). `SPYRES` evaluates the report values on demand from the
+/// model arrays (`report_utils`, `eval_lum_by_category_erg_s`), so the only
+/// parts of `do_report` run here are the ones that change model state: with
+/// rotation on, `set_surf_avg_rotation_info` (`report.f90:211`) runs
+/// `set_rotation_info(s, .true.)` (`hydro_rotation.f90:617`), refreshing
+/// `i_rot`, `omega`, `fp_rot` and `ft_rot` ([`do_report_rotation_info`],
+/// issue #782); then `star_age` is derived from `time`
+/// (`report.f90:215-223`, [`do_report_age`]); and `set_phot_info` sets
+/// `s% Teff` (`report.f90:327`, [`crate::report_utils::set_phot_info`]).
+/// `do_report` does not set the `power_*` values
+/// that `new_generation` copies (`evolve_support.f90:94-98`): those come
+/// from `set_power_info` at the end of the previous step (`evolve.f90:715`,
+/// `report.f90:54-136`).
+///
+/// Then `starting_T_center` and `prev_Ledd = eval_Ledd` (`:1784, 1787`).
+/// `surf_r_equatorial`, `surf_csound` and `surf_rho` (`:1779-1786`) have
+/// no counterpart: nothing in MESA 26.4.1 reads them.
+///
+/// Last, without RSP, `set_gradT_excess_alpha` (`:1790-1793`), on every
+/// call: before `do_mesh` and on every try, before `set_mdot` (`:409,
+/// 427`). Each try computes it from the step's `gradT_excess_alpha_old`.
+///
+/// # Errors
+///
+/// Returns the [`StarError`] of the `set_vars` call.
+pub fn set_start_of_step_info(
+    model: &mut StarModel,
+    call: StartOfStepCall,
+) -> Result<(), StarError> {
+    if !model.controls.rsp_flag {
+        match call {
+            StartOfStepCall::BeforeDoMesh => set_vars_for_new_step(model)?,
+            StartOfStepCall::AfterPrepareForNewTry => {
+                set_vars_for_new_try(model)?;
+            }
+        }
+        // `s% edv(1:s% species, 1:s% nz) = 0` (`evolve.f90:1771`).
+        model.aux.edv.fill(0.0);
+        // `evolve.f90:1773`.
+        model.aux.step_hist.total_angular_momentum =
+            Some(crate::hydro_rotation::total_angular_momentum(model));
+        // `do_report` (`evolve.f90:1774`).
+        do_report_rotation_info(model);
+        do_report_age(model);
+        // `call set_phot_info(s)` (`report.f90:327`) sets `s% Teff`, which
+        // `set_mdot` reads next (`evolve.f90:427`).
+        crate::report_utils::set_phot_info(model);
+        crate::report_utils::do_report_entropy(model)?;
+    }
+    // `evolve.f90:1784, 1787`.
+    if model.nz > 0 {
+        model.aux.step_hist.starting_t_center = Some(model.t[model.nz - 1]);
+        model.aux.step_hist.prev_ledd =
+            Some(crate::report_utils::eval_ledd_erg_s(model));
+    }
+    if !model.controls.rsp_flag {
+        // `evolve.f90:1790-1793`.
+        crate::mix_info::set_gradt_excess_alpha(model);
+    }
+    Ok(())
+}
+
+/// Executes pre-step adaptive remeshing (`set_start_of_step_info(s,
+/// 'before do_mesh')` and `do_mesh` in
+/// `star/private/evolve.f90:1882-1889, 1961-1989`), returning
+/// `(num_splits, num_merges, pre_remesh_snapshot)`.
+///
+/// # Errors
+/// Returns [`StarError`] if microphysics or mesh adjustment fails.
+pub fn remesh_star_before_step(
+    model: &mut StarModel,
+    dt_prev: f64,
+) -> Result<(usize, usize, Option<PrimaryStateBuffer>), StarError> {
+    let mw = &model.controls.mix_wind;
+    let hold_after_retry = mw.restore_mesh_on_retry
+        && mw.num_steps_to_hold_mesh_after_retry > 0
+        && model.aux.step_hist.model_number_for_last_retry.is_some_and(
+            |m_ret| {
+                (m_ret as isize) + mw.num_steps_to_hold_mesh_after_retry
+                    > (model.model_number as isize)
+            },
+        );
+    let min_remesh_dt = mw.remesh_dt_limit;
+    // `remesh` returns when `s% dt < s% remesh_dt_limit`
+    // (`star/private/adjust_mesh.f90:99`); `remesh_split_merge` has no such
+    // check, but this gate also skips it (issue #778).
+    let dt_remesh_ok = dt_prev <= 0.0 || dt_prev >= min_remesh_dt;
+    let allow_first =
+        model.controls.rsp_flag || !model.doing_first_model_of_run;
+    let use_split_merge_amr = mw.use_split_merge_amr;
+    if !(model.controls.okay_to_remesh && allow_first) {
+        return Ok((0, 0, None));
+    }
+    // `set_start_of_step_info(s, 'before do_mesh')`, called before `do_mesh`
+    // checks its own conditions (`star/private/evolve.f90:1882-1885`). Two
+    // of its values outlive the remesh: `new_generation` stores its
+    // `total_angular_momentum` (`evolve.f90:1773`), on the mesh before
+    // `do_mesh`, as `total_angular_momentum_old`
+    // (`evolve_support.f90:93`), and its `set_gradT_excess_alpha`
+    // (`evolve.f90:1790-1793`), which smooths against the
+    // `gradT_excess_alpha_old` of the previous `new_generation`, as
+    // `gradT_excess_alpha_old` (`evolve_support.f90:104`). The try's
+    // `set_start_of_step_info` (`evolve.f90:409`) sets `edv`,
+    // `starting_T_center` and `prev_Ledd` again before they are read.
+    set_start_of_step_info(model, StartOfStepCall::BeforeDoMesh)?;
+    // `do_mesh` returns without remeshing while the mesh is held after a
+    // retry, and otherwise sets `need_to_setvars = .true.` before remeshing
+    // (`evolve.f90:1971-1973`).
+    if hold_after_retry {
+        return Ok((0, 0, None));
+    }
+    model.aux.need_to_setvars = true;
+    if (!model.controls.rsp_flag || use_split_merge_amr) && dt_remesh_ok {
+        let snap = PrimaryStateBuffer::from_model(model);
+        let mesh_cfg = MeshFunctionConfig::from_controls(&model.controls);
+        // `do_mesh` remeshes (`evolve.f90:1975-1983`); the variables are set
+        // afterwards by `set_vars_if_needed` (`evolve.f90:1891`,
+        // `set_vars_for_new_step`), and the old and start values are stored
+        // later in the step.
+        let (ns, nm) = do_adjust_mesh_for_step(model, &mesh_cfg)?;
+        // With `restore_mesh_on_retry`, every retry of the step restores the
+        // model stored before `do_mesh` (`prev_mesh_*`,
+        // `star/private/evolve.f90:1859-1869, 2191-2208`), also when the
+        // remesh changed the mesh without a split or merge.
+        let keep = ns + nm > 0
+            || (model.controls.mix_wind.restore_mesh_on_retry
+                && !model.controls.rsp_flag);
+        let pre_snap = keep.then_some(snap);
+        Ok((ns, nm, pre_snap))
+    } else {
+        Ok((0, 0, None))
+    }
+}
+
+/// Relaxes a rotating stellar model to a uniform angular velocity
+/// `target_omega` ($\mathrm{rad\,s^{-1}}$) over `num_steps` relax steps:
+/// `star_relax_uniform_omega` with `relax_to_new_omega`
+/// (`do_relax_uniform_omega`, `star/private/relax.f90:1234-1391`), run on
+/// `do_internal_evolve` without case extras.
+///
+/// # Errors
+/// Returns [`StarError`] if `num_steps == 0` or a relax step fails.
+pub fn relax_uniform_omega(
+    model: &mut StarModel,
+    target_omega: f64,
+    num_steps: usize,
+    max_yrs_dt: f64,
+) -> Result<(), StarError> {
+    crate::relax_driver::do_relax_uniform_omega(
+        model,
+        crate::relax_driver::RelaxOmegaKind::NewOmega,
+        target_omega,
+        isize::try_from(num_steps).unwrap_or(isize::MAX),
+        max_yrs_dt,
+        &mut crate::inlist_runner::DefaultStarExtras,
+    )
+}

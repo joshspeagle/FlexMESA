@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Unit and repository-gate tests for `flexmesa.testing.known_gaps_gate`."""
+"""Unit and repository-gate tests for `spyres.testing.known_gaps_gate`."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ import pathlib
 
 import pytest
 
-from flexmesa.testing import (
+from spyres.testing import (
     _dashboard_github,
     case_manifest,
     case_report,
@@ -107,16 +107,16 @@ def test_live_repo_known_test_gaps_gate_passes() -> None:
 def test_require_zero_skips_defaults_on_and_respects_explicit_opt_out(
     monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path
 ) -> None:
-    """Verify FLEXMESA_REQUIRE_ZERO_SKIPS defaults to active unless disabled."""
-    monkeypatch.delenv("FLEXMESA_REQUIRE_ZERO_SKIPS", raising=False)
+    """Verify SPYRES_REQUIRE_ZERO_SKIPS defaults to active unless disabled."""
+    monkeypatch.delenv("SPYRES_REQUIRE_ZERO_SKIPS", raising=False)
     monkeypatch.delenv("MESA_DIR", raising=False)
     assert known_gaps_gate.require_zero_skips_enabled() is True
 
     missing = tmp_path / "does_not_exist.txt"
-    with pytest.raises(AssertionError, match="FLEXMESA_REQUIRE_ZERO_SKIPS=0"):
+    with pytest.raises(AssertionError, match="SPYRES_REQUIRE_ZERO_SKIPS=0"):
         known_gaps_gate.require_upstream_file(missing, label="golden output")
 
-    monkeypatch.setenv("FLEXMESA_REQUIRE_ZERO_SKIPS", "0")
+    monkeypatch.setenv("SPYRES_REQUIRE_ZERO_SKIPS", "0")
     assert known_gaps_gate.require_zero_skips_enabled() is False
     assert (
         known_gaps_gate.require_upstream_file(missing, label="golden output")
@@ -131,15 +131,15 @@ def test_require_zero_skips_defaults_on_and_respects_explicit_opt_out(
     present.write_text("ok", encoding="utf-8")
     assert known_gaps_gate.require_upstream_file(present) is True
 
-    monkeypatch.delenv("FLEXMESA_REQUIRE_ZERO_SKIPS", raising=False)
+    monkeypatch.delenv("SPYRES_REQUIRE_ZERO_SKIPS", raising=False)
     monkeypatch.setenv("MESA_DIR", str(tmp_path / "empty_mesa"))
-    with pytest.raises(AssertionError, match="FLEXMESA_REQUIRE_ZERO_SKIPS=0"):
+    with pytest.raises(AssertionError, match="SPYRES_REQUIRE_ZERO_SKIPS=0"):
         known_gaps_gate.require_mesa_test_inputs_dir()
 
-    monkeypatch.setenv("FLEXMESA_REQUIRE_ZERO_SKIPS", "0")
+    monkeypatch.setenv("SPYRES_REQUIRE_ZERO_SKIPS", "0")
     monkeypatch.delenv("MESA_DIR", raising=False)
     monkeypatch.setattr(
-        "flexmesa.data.fetch.resolve_mesa_test_inputs_dir",
+        "spyres.data.fetch.resolve_mesa_test_inputs_dir",
         lambda: tmp_path / "missing_cache",
     )
     assert known_gaps_gate.require_mesa_test_inputs_dir() is None

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Wave 5.3 verification suite for `flexmesa.binary` (`crates/flexmesa-binary`).
+"""Wave 5.3 verification suite for `spyres.binary` (`crates/spyres-binary`).
 
 Verifies:
 1. Exact 16-digit parity against the upstream Fortran MESA
@@ -28,9 +28,9 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 
-import flexmesa
-from flexmesa import _rust, binary, star
-from flexmesa import constants as const
+import spyres
+from spyres import _rust, binary, star
+from spyres import constants as const
 
 
 def test_binary_pick_next_timestep_matches_upstream_golden_output() -> None:
@@ -126,7 +126,7 @@ def test_orbital_mechanics_invertibility_and_rust_jax_consistency() -> None:
     a = 12.0 * const.RSUN
     e = 0.25
 
-    with flexmesa.numerics_mode_context("strict"):
+    with spyres.numerics_mode_context("strict"):
         rl_r = float(binary.eval_rlobe(m1, m2, a, backend="rust"))
         rl_j = float(binary.eval_rlobe(jnp.float64(m1), m2, a, backend="jax"))
         q = (m1 / m2) ** (1.0 / 3.0)
@@ -196,7 +196,7 @@ def test_rlof_edd_jdot_tides_rust_jax_consistency() -> None:
     md = 2.0 * const.MSUN
     ma = 1.2 * const.MSUN
     sep = 8.0 * const.RSUN
-    with flexmesa.numerics_mode_context("strict"):
+    with spyres.numerics_mode_context("strict"):
         rld = float(binary.eval_rlobe(md, ma, sep, backend="rust"))
         rd = 0.998 * rld
         rho_s = 1.0e-7
@@ -321,7 +321,7 @@ def _check_scalar_grad(
 
 def test_jax_binary_kernels_automatic_differentiation() -> None:
     """Verify forward/reverse-mode automatic differentiation (`jax.grad`) across
-    all `@jax.jit` kernels in `flexmesa.binary`, including the custom_vjp
+    all `@jax.jit` kernels in `spyres.binary`, including the custom_vjp
     implicit RLOF solver `solve_roche_lobe_mdot_jax`.
     """
     md = 2.0 * const.MSUN

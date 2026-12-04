@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Verification suite for `flexmesa.star` Wave 4.4 (`#71`): adaptive remeshing
+"""Verification suite for `spyres.star` Wave 4.4 (`#71`): adaptive remeshing
 (`adjust_mesh`), Söderlind & Wang (2006) H211 timestep control
 (`pick_next_timestep`), end-to-end `star/test` evolution (`evolve`), and
 `history.data` / `profile.data` output.
@@ -12,9 +12,9 @@ import numpy as np
 import pytest
 from jax import test_util
 
-import flexmesa
-from flexmesa import constants as const
-from flexmesa import star
+import spyres
+from spyres import constants as const
+from spyres import star
 
 
 def _specific_pe(model: star.StarModel) -> np.ndarray:
@@ -101,7 +101,7 @@ def test_adaptive_remeshing_and_mesh_gval_jax_consistency() -> None:
 @pytest.mark.xfail(
     strict=True,
     reason=(
-        "#154: FlexMESA's pre-MS model differs from upstream "
+        "#154: SPYRES's pre-MS model differs from upstream "
         "build_pre_ms_model (measured on the 7 Msun custom_colors model: "
         "initial residual norm 2.95e-5 against MESA 26.4.1's 1.89e-5 at the "
         "upstream first-step dt, star/private/init.f90:1007). This test "
@@ -113,7 +113,7 @@ def test_adaptive_remeshing_and_mesh_gval_jax_consistency() -> None:
 )
 def test_varcontrol_and_h211_timestep_filter_rust_vs_jax() -> None:
     """Verify `varcontrol` and Söderlind & Wang (2006) H211 consistency."""
-    with flexmesa.numerics_mode_context("strict"):
+    with spyres.numerics_mode_context("strict"):
         pre = star.StarModel.from_pre_ms(
             initial_mass=4.0, initial_z=0.02, t_c=9.0e5, d_log10_p=0.15
         )

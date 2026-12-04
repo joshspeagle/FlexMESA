@@ -3,7 +3,7 @@
 !!! note "Historical Pre-Audit Specification (`0b2e6bb`)"
     Retained for design context; current MESA `26.4.1` trajectory parity stands at `0 / 106` (`#142`, [Declared Known Gaps](../benchmarks/known-gaps.md)).
 
-Wave 4 ports the 1D Lagrangian hydrostatic and hydrodynamic stellar evolution engine (`star_data` and `star`, corresponding to `crates/flexmesa-star`, `crates/flexmesa-py/src/star_py.rs`, and `src/flexmesa/star/`) within the **Integrated Three-Tier Hybrid Architecture**.
+Wave 4 ports the 1D Lagrangian hydrostatic and hydrodynamic stellar evolution engine (`star_data` and `star`, corresponding to `crates/spyres-star`, `crates/spyres-py/src/star_py.rs`, and `src/spyres/star/`) within the **Integrated Three-Tier Hybrid Architecture**.
 
 ---
 
@@ -21,8 +21,8 @@ flowchart TD
 ```
 
 1. **Tier A (`StarModel` State, `.mod` / `ZAMS` I/O, and History/Profile Diagnostics)**:
-   - Canonical memory-safe ownership in `crates/flexmesa-star` (`#![forbid(unsafe_code)]`) with flat contiguous `Vec<f64>` zone arrays (`lnd`, `ln_t`, `ln_r`, `lum`, `dq`, `xa`) indexed from outer surface ($k = 0$) to inner core ($k = \mathrm{nz} - 1$).
-   - Built-in binary Zero-Age Main Sequence (`ZAMS`) catalog (`crates/flexmesa-star/data/zams_z2m2_y28_subset.bin`) covering $M \in \{0.51, 1.0, 2.0, 3.0, 4.0, 5.0, 10.0, 15.0\}\,M_\odot$ at $Z = 0.02$ with piecewise-linear interpolation in $\log_{10}(M/M_\odot)$ and conservative mass-overlap remapping (`interp_q`).
+   - Canonical memory-safe ownership in `crates/spyres-star` (`#![forbid(unsafe_code)]`) with flat contiguous `Vec<f64>` zone arrays (`lnd`, `ln_t`, `ln_r`, `lum`, `dq`, `xa`) indexed from outer surface ($k = 0$) to inner core ($k = \mathrm{nz} - 1$).
+   - Built-in binary Zero-Age Main Sequence (`ZAMS`) catalog (`crates/spyres-star/data/zams_z2m2_y28_subset.bin`) covering $M \in \{0.51, 1.0, 2.0, 3.0, 4.0, 5.0, 10.0, 15.0\}\,M_\odot$ at $Z = 0.02$ with piecewise-linear interpolation in $\log_{10}(M/M_\odot)$ and conservative mass-overlap remapping (`interp_q`).
 2. **Tier B (Zone/Face Microphysics, Mesh Gradient Function, and Timestep Filters)**:
    - Safe Rust CPU kernels (`hydro_vars`, `brunt`, `mix_info`, `overshoot`, `winds`, `mesh_adjust`, `timestep`) paired with branchless `@jax.jit` flat-array kernels (`eval_face_mlt_and_brunt_jax`, `eval_mesh_gval_jax`, `eval_varcontrol_jax`, `eval_h211_timestep_jax`).
 3. **Tier C (Coupled 1D Henyey Equations, Block-Tridiagonal Newton Solver, and Evolutionary Driver)**:
@@ -39,7 +39,7 @@ $$\Delta m_k = M_\star \Delta q_k, \qquad \overline{\Delta m}_k = \begin{cases} 
 
 The primary structure variables per zone are `i_lnd` ($\ln\rho_k$, cell center), `i_lnt` ($\ln T_k$, cell center), `i_lnr` ($\ln r_k$, outer face), and `i_lum` ($L_k$, outer face), optionally followed by `i_v` ($v_k$), `RSP2` turbulent speed and face scale height (`i_w`, `i_hp`), and $\mathrm{species}$ nuclear mass fractions $X_{j,k}$ (`basic.net`: ${}^1\mathrm{H}, {}^3\mathrm{He}, {}^4\mathrm{He}, {}^{12}\mathrm{C}, {}^{14}\mathrm{N}, {}^{16}\mathrm{O}, {}^{20}\mathrm{Ne}, {}^{24}\mathrm{Mg}$).
 
-Local face and cell equations depend on primary variables in at most three adjacent shells ($k - 1$, $k$, and $k + 1$). `StarAdOrder1` (`crates/flexmesa-star/src/star_ad.rs`) propagates a 24-component first-order tangent vector across the 3-cell stencil (`m1`, `00`, `p1` for `lnd`, `lnt`, `lnr`, `lum`, `v`, `w_div_wc`, `w`, `hp`), assembling exact diagonal (`dblk`), sub-diagonal (`lblk`), and super-diagonal (`ublk`) Jacobian blocks in a single forward pass.
+Local face and cell equations depend on primary variables in at most three adjacent shells ($k - 1$, $k$, and $k + 1$). `StarAdOrder1` (`crates/spyres-star/src/star_ad.rs`) propagates a 24-component first-order tangent vector across the 3-cell stencil (`m1`, `00`, `p1` for `lnd`, `lnt`, `lnr`, `lum`, `v`, `w_div_wc`, `w`, `hp`), assembling exact diagonal (`dblk`), sub-diagonal (`lblk`), and super-diagonal (`ublk`) Jacobian blocks in a single forward pass.
 
 ---
 

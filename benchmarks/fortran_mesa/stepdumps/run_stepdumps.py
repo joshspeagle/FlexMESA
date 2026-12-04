@@ -228,7 +228,7 @@ def verify_reused_overlay(
         raise SystemExit(f"--reuse-overlay: missing overlay library {libstar}")
     if phase_tap_patch.MARKER.encode() not in libstar.read_bytes():
         raise SystemExit(
-            "--reuse-overlay: overlay libstar.a lacks FLEXMESA_PHASE_TAP; "
+            "--reuse-overlay: overlay libstar.a lacks SPYRES_PHASE_TAP; "
             "rebuild without --reuse-overlay and with --phase-taps or "
             "--phase-taps-only"
         )
@@ -419,10 +419,10 @@ def _run_snapshot_case(
         **env,
         "OUT": str(case_root),
         snapshot_patch.MARKER: str(raw_clock),
-        "FLEXMESA_SNAPSHOT_DIR": str(snap_dir),
-        "FLEXMESA_SNAPSHOT_CASE": case,
-        "FLEXMESA_SNAPSHOT_SPEC": spec_path,
-        "FLEXMESA_SNAPSHOT_STOP_WHEN_DONE": (
+        "SPYRES_SNAPSHOT_DIR": str(snap_dir),
+        "SPYRES_SNAPSHOT_CASE": case,
+        "SPYRES_SNAPSHOT_SPEC": spec_path,
+        "SPYRES_SNAPSHOT_STOP_WHEN_DONE": (
             "1" if meta.get("snapshot_stop_when_done") else ""
         ),
     }
@@ -633,9 +633,9 @@ def run_case(
     xtra_raw = raw.with_suffix(".xtra.raw")
     if meta.get("xtra_binary_models"):
         first, _, last = meta["xtra_binary_models"].partition(":")
-        run_env["FLEXMESA_XTRA_BIN"] = str(xtra_raw)
-        run_env["FLEXMESA_XTRA_FIRSTMODEL"] = first
-        run_env["FLEXMESA_XTRA_STOPMODEL"] = last
+        run_env["SPYRES_XTRA_BIN"] = str(xtra_raw)
+        run_env["SPYRES_XTRA_FIRSTMODEL"] = first
+        run_env["SPYRES_XTRA_STOPMODEL"] = last
         xtra_raw.unlink(missing_ok=True)
     phase_raw = raw.with_suffix(".phasetap.raw")
     if meta.get("phase_taps"):
@@ -944,19 +944,19 @@ def main() -> None:
     parser.add_argument(
         "--phase-tap-phases",
         default=None,
-        help="Comma-separated phase filter for FLEXMESA_PHASE_TAP_PHASES "
+        help="Comma-separated phase filter for SPYRES_PHASE_TAP_PHASES "
         "(relax, remesh, amr).",
     )
     parser.add_argument(
         "--phase-tap-last",
         type=int,
         default=None,
-        help="Inclusive last model number for FLEXMESA_PHASE_TAP_LAST.",
+        help="Inclusive last model number for SPYRES_PHASE_TAP_LAST.",
     )
     parser.add_argument(
         "--phase-tap-zones",
         default=None,
-        help="Zone selector for FLEXMESA_PHASE_TAP_ZONES "
+        help="Zone selector for SPYRES_PHASE_TAP_ZONES "
         "(none, default, all, or 1,mid,nz).",
     )
     parser.add_argument("--jobs", type=int, default=2)

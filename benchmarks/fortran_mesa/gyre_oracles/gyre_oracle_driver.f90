@@ -2,7 +2,7 @@
 ! Purpose : run MESA 26.4.1's bundled GYRE 8.1 (through its MESA interface
 !           gyre_mesa_m) on a captured input model and write every mode's
 !           results, eigenfunction samples and model coefficients as exact
-!           IEEE-754 hex, for the FlexMESA GYRE port (#170, package G0).
+!           IEEE-754 hex, for the SPYRES GYRE port (#170, package G0).
 !
 ! Usage:
 !   gyre_oracle_driver <gyre.in> <model.gyre> <l list, e.g. 0,1,2> <out.tsv> <eig_stride>

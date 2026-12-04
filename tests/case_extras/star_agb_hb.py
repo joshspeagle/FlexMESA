@@ -14,7 +14,7 @@ from __future__ import annotations
 import pathlib
 from typing import Any, ClassVar
 
-from flexmesa import constants
+from spyres import constants
 from tests.case_extras import _helpers
 
 
@@ -63,7 +63,7 @@ class C13PocketStarExtras:
             if part in (1, 2, 4):
                 raise NotImplementedError(
                     f"c13_pocket: extras_startup(restart=True) in part {part} "
-                    "requires other_photo_read (:44-65) in flexmesa-star (#231)"
+                    "requires other_photo_read (:44-65) in spyres-star (#231)"
                 )
             return
         if part == 1:
@@ -309,7 +309,7 @@ class Hb2MStarExtras:
         if int(state["x_integer_ctrl"][0]) == 3:
             raise NotImplementedError(
                 "hb_2M: extras_startup(restart=True) with x_integer_ctrl(1)==3 "
-                "requires other_photo_read (:39-53) in flexmesa-star (#231)"
+                "requires other_photo_read (:39-53) in spyres-star (#231)"
             )
 
     def extras_check_model(self, _state: dict[str, Any]) -> str:

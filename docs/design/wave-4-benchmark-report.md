@@ -3,7 +3,7 @@
 # Wave 4 Four-Way Benchmark & `star/test` Report (MESA `r26.4.1`)
 
 !!! warning "Known Wave 4 Parity & Work-Scope Discrepancies (`#146`)"
-    1. Raw MESA `r26.4.1` timings below were captured cleanly post-`51e1adc` (`need_to_setvars = .true.`, `fortran_wave4.txt`), but **all five workloads disagree in checksum** between MESA and `FlexMESA`.
+    1. Raw MESA `r26.4.1` timings below were captured cleanly post-`51e1adc` (`need_to_setvars = .true.`, `fortran_wave4.txt`), but **all five workloads disagree in checksum** between MESA and `SPYRES`.
     2. `star_remesh` exhibits a three-way mismatch across Fortran, Rust, and Python/JAX; `star_newton_step` Stage 0 PyO3 times only the linear solve; `star_evolve_step` compares `dt = 100 s` in MESA `do_struct_burn_mix` against Rust `base.dt`, and MESA's 8-zone pre-flight run logs `hydro_solver_step returned ierr -1`.
 
 Wave 4 evaluates the 1D stellar structure engine across five workloads (`N_zones` in `{128, 512, 1024}`) and the `star/test` ($4.0\,M_\odot, Z = 0.02$) trajectory.
@@ -16,9 +16,9 @@ Wave 4 evaluates the 1D stellar structure engine across five workloads (`N_zones
 
 ### 1.1 Historical Audit Finding on Pre-Audit Local Reference (`0b2e6bb`)
 
-Evolving `StarModel.from_zams(4.0, 0.02)` to `max_age = 1.00e5 yr` (11 steps, `do_remesh=False, op_split_burn=False`) in pre-audit docs quoted an uncommitted `0b2e6bb` run (`log_L = 2.374600` vs. `2.374853` in MESA `26.4.1`, leaving pre-audit `FlexMESA` `2.373933` `9.20e-4` dex away) with `1e-3` dex bounds wider than MESA's 11-step signal (`3.89e-4` dex on `log_L`, `1.59e-4` dex on `log_R`, `1.79e-5` dex on `log_Teff`):
+Evolving `StarModel.from_zams(4.0, 0.02)` to `max_age = 1.00e5 yr` (11 steps, `do_remesh=False, op_split_burn=False`) in pre-audit docs quoted an uncommitted `0b2e6bb` run (`log_L = 2.374600` vs. `2.374853` in MESA `26.4.1`, leaving pre-audit `SPYRES` `2.373933` `9.20e-4` dex away) with `1e-3` dex bounds wider than MESA's 11-step signal (`3.89e-4` dex on `log_L`, `1.59e-4` dex on `log_R`, `1.79e-5` dex on `log_Teff`):
 
-| Observable | Pre-Audit Uncommitted Ref. | `FlexMESA` (`0b2e6bb`) | Pre-Audit Quoted Dev. | Pre-Audit Bound |
+| Observable | Pre-Audit Uncommitted Ref. | `SPYRES` (`0b2e6bb`) | Pre-Audit Quoted Dev. | Pre-Audit Bound |
 | :--- | ---: | ---: | ---: | ---: |
 | `log_center_T` | `7.412400` | `7.412298` | `1.02e-04` dex | `<= 1.0e-03` dex |
 | `log_center_Rho` | `1.436800` | `1.436338` | `4.62e-04` dex | `<= 1.0e-03` dex |
@@ -32,9 +32,9 @@ Evolving `StarModel.from_zams(4.0, 0.02)` to `max_age = 1.00e5 yr` (11 steps, `d
 Under `#141` and `#143`, the real MESA `26.4.1` `star/test/LOGS/history.data` fixture (`tests/fixtures/golden/star_test/history.data`) is committed in git (`model_number` 1 at `3125 yr` -> `model_number` 11 at `1.00e5 yr`):
 
 - **Committed MESA `26.4.1` Step-11 values**: `log_L = 2.374853`, `log_Teff = 4.169854`, `log_R = 0.370371`, `log_cntr_T = 7.412483`, `log_cntr_Rho = 1.437448`, `center_h1 = 0.6967304`.
-- **Regression status (`tests/test_wave4_bench.py`)**: MESA `26.4.1` remeshes `2464 -> 992` zones at step 2; `FlexMESA` runs with `do_remesh=False` currently diverge by `1.11e-3` dex (`> 1.0e-3`) on `log_cntr_Rho` at step 11 (`xfail(strict=True)` tracked under `#153`).
+- **Regression status (`tests/test_wave4_bench.py`)**: MESA `26.4.1` remeshes `2464 -> 992` zones at step 2; `SPYRES` runs with `do_remesh=False` currently diverge by `1.11e-3` dex (`> 1.0e-3`) on `log_cntr_Rho` at step 11 (`xfail(strict=True)` tracked under `#153`).
 
-### 1.3 MESA `r26.4.1` vs. `FlexMESA` Standalone Checksum Discrepancies
+### 1.3 MESA `r26.4.1` vs. `SPYRES` Standalone Checksum Discrepancies
 
 Provenance summary (`benchmarks/raw/26.4.1/`): every `1024`-zone checksum mismatch is measured directly below (`star_micro_vars` `6.04e-05`, `star_hydro_eqns` `1.60e-05`, `star_newton_step` `9.15%`, `star_evolve_step` `7.48e-06` with unequal `dt`, and `star_remesh` 3-way mismatch across Fortran `5.73660892e+05`, Rust `4.25843355e+02`, and Python `4.21132239e+02`).
 

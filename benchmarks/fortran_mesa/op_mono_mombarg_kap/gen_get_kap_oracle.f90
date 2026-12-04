@@ -102,7 +102,7 @@ program gen_get_kap_oracle
    if (ierr /= 0) stop 'call_load_op_master failed'
 
    open (newunit=uout, file=trim(out_path), status='replace', action='write')
-   write (uout, '(A)') '# FlexMESA reference values of MESA 26.4.1 get_kap with op_mono_method = ''mombarg'' (#286, P2)'
+   write (uout, '(A)') '# SPYRES reference values of MESA 26.4.1 get_kap with op_mono_method = ''mombarg'' (#286, P2)'
    write (uout, '(A)') '# mesa_version: r26.4.1'
    write (uout, '(A)') '# mesa_git_commit: c8c202662922a22b3efefa824473ad615c623afd'
    write (uout, '(A)') '# routines: kap_support::frac_op_mono (star/private/kap_support.f90:138-201),'

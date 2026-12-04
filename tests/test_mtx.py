@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Golden, JAX autodiff, and Hypothesis property tests for `flexmesa.mtx`.
+"""Golden, JAX autodiff, and Hypothesis property tests for `spyres.mtx`.
 
-Validates FlexMESA dense (`dgetrf`, `dgetrs`, `solve_dense`, `solve_dense_jax`),
+Validates SPYRES dense (`dgetrf`, `dgetrs`, `solve_dense`, `solve_dense_jax`),
 banded (`dense_to_band`, `band_to_dense`, `dgbtrf`, `dgbtrs`, `solve_banded`,
 `rcond_banded`, `band_multiply_xa`), sparse (`SparseFormat`, CSR/CSC 1-based
 and 0-based conversions, `find_loc_in_sparse`), and block-tridiagonal
@@ -20,9 +20,9 @@ import numpy.typing as npt
 import pytest
 from hypothesis import strategies
 
-from flexmesa import mtx
-from flexmesa.data import fetch
-from flexmesa.testing import known_gaps_gate
+from spyres import mtx
+from spyres.data import fetch
+from spyres.testing import known_gaps_gate
 
 
 def _blk_loss(
@@ -140,7 +140,7 @@ def test_sparse_and_band_conversions_roundtrip_on_support_matrix() -> None:
         mtx.col_sparse_0_based_to_dense(n, cp0, ri0, vc0), a
     )
     fmt_csc0 = mtx.SparseFormat.COMPRESSED_COL_SPARSE_0_BASED
-    # Mirrors crates/flexmesa-mtx/tests/mtx_tests.rs:312-400:
+    # Mirrors crates/spyres-mtx/tests/mtx_tests.rs:312-400:
     # Column 1 has colptr=[2, 5]; k = colptr(1) - 1 = 1 finds col 0 row 1.
     loc0 = mtx.find_loc_in_sparse(fmt_csc0, n, cp0, ri0, 1, 1)
     assert loc0 == 1 and vc0[loc0] == a[1, 0]

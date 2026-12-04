@@ -32,4 +32,4 @@ done
 
 python3 "$HERE/build_bundle.py" "$OUT/thinned" "$STORED_THINNED" \
     "$OUT/mesa-astero-tracks-v1.tar.zst" \
-    "$REPO/src/flexmesa/data/bundle_hashes/mesa_astero_tracks.sha256.tsv"
+    "$REPO/src/spyres/data/bundle_hashes/mesa_astero_tracks.sha256.tsv"

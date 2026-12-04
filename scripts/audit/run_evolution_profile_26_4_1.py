@@ -51,13 +51,13 @@ _OUT_DIR = _REPO_ROOT / "benchmarks" / "evolution_profile" / "26.4.1"
 
 
 def _resolve_mesa_test_inputs_dir() -> pathlib.Path:
-    """Resolve ``mesa_test_inputs`` without requiring ``flexmesa._rust``."""
+    """Resolve ``mesa_test_inputs`` without requiring ``spyres._rust``."""
     spec = importlib.util.spec_from_file_location(
-        "flexmesa_fetch", _REPO_ROOT / "src" / "flexmesa" / "data" / "fetch.py"
+        "spyres_fetch", _REPO_ROOT / "src" / "spyres" / "data" / "fetch.py"
     )
     assert spec is not None and spec.loader is not None
     fetch_mod = importlib.util.module_from_spec(spec)
-    sys.modules["flexmesa_fetch"] = fetch_mod
+    sys.modules["spyres_fetch"] = fetch_mod
     spec.loader.exec_module(fetch_mod)
     return cast(pathlib.Path, fetch_mod.resolve_mesa_test_inputs_dir())
 
@@ -137,7 +137,7 @@ def _run_profile_bin(
     threads: int,
 ) -> dict[str, Any]:
     env = dict(os.environ)
-    env["FLEXMESA_NUMERICS_MODE"] = mode
+    env["SPYRES_NUMERICS_MODE"] = mode
     env["RAYON_NUM_THREADS"] = str(threads)
     env["OMP_NUM_THREADS"] = str(threads)
     env["OPENBLAS_NUM_THREADS"] = str(threads)
@@ -438,7 +438,7 @@ def main(argv: list[str] | None = None) -> int:
         for cname in SELECTED_CASES:
             cdir = test_inputs / "star" / "test_suite" / cname
             sys.stdout.write(
-                f"[168] Running FlexMESA strict ({repeats}x) on {cname}...\n"
+                f"[168] Running SPYRES strict ({repeats}x) on {cname}...\n"
             )
             sys.stdout.flush()
             shist = h_root / f"{cname}_strict.data"
@@ -470,7 +470,7 @@ def main(argv: list[str] | None = None) -> int:
             strict_records.append(unpert_s)
 
             sys.stdout.write(
-                f"[168] Running FlexMESA fast ({repeats}x) on {cname}...\n"
+                f"[168] Running SPYRES fast ({repeats}x) on {cname}...\n"
             )
             sys.stdout.flush()
             fhist = h_root / f"{cname}_fast.data"
@@ -715,8 +715,8 @@ def main(argv: list[str] | None = None) -> int:
         "schema_version": 2,
         "issue": "#168",
         "date_utc": date_utc,
-        "flexmesa_origin_main_commit": base_commit,
-        "flexmesa_branch_commit": head_commit,
+        "spyres_origin_main_commit": base_commit,
+        "spyres_branch_commit": head_commit,
         "pre_150_commit": pre150["commit"],
         "post_150_commit": post150["commit"],
         "ci_continuous_verification": False,
@@ -729,7 +729,7 @@ def main(argv: list[str] | None = None) -> int:
             "matched_repeats_per_engine": repeats,
             "summary_statistic": "median with min-max range",
             "history_output_every_repeat": True,
-            "flexmesa_logs_mode": (
+            "spyres_logs_mode": (
                 "history.data (every step) + final.mod on every repeat "
                 "(profiles disabled because semiconvection "
                 "profile_columns.list uses unported grad_temperature)"
@@ -741,7 +741,7 @@ def main(argv: list[str] | None = None) -> int:
             "batch_experiment_protocol": "smoke: 60 steps",
         },
         "build_flags": {
-            "flexmesa_cargo_profile": (
+            "spyres_cargo_profile": (
                 "release (opt-level=3, lto=fat, codegen-units=1)"
             ),
             "mesa_fortran_flags": (
@@ -773,10 +773,8 @@ def main(argv: list[str] | None = None) -> int:
     }
 
     _write_json(out_dir / "provenance.json", prov_payload)
-    _write_json(
-        out_dir / "flexmesa_cases_strict.json", {"cases": strict_records}
-    )
-    _write_json(out_dir / "flexmesa_cases_fast.json", {"cases": fast_records})
+    _write_json(out_dir / "spyres_cases_strict.json", {"cases": strict_records})
+    _write_json(out_dir / "spyres_cases_fast.json", {"cases": fast_records})
     _write_json(out_dir / "mesa_26_4_1_cases.json", {"cases": mesa_records})
     _write_json(
         out_dir / "strict_vs_fast_trajectories.json",

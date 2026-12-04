@@ -11,8 +11,8 @@ import tempfile
 
 import pytest
 
-from flexmesa import star
-from flexmesa.testing import known_gaps_gate
+from spyres import star
+from spyres.testing import known_gaps_gate
 
 
 def test_parse_inlist_bundle_recursively_resolves_extra_inlists() -> None:
@@ -158,7 +158,7 @@ def test_optional_upstream_mesa_dir_inlists_and_mods_parse() -> None:
     base = known_gaps_gate.require_mesa_test_inputs_dir()
     if base is None:
         return
-    # Models whose network file is not shipped with FlexMESA now fail to load
+    # Models whose network file is not shipped with SPYRES now fail to load
     # with the missing file named instead of falling back to another network
     # (declared gaps for custom_rates #161 and wd_aic #152).
     declared_unloadable_mods = {

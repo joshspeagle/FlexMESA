@@ -10,7 +10,7 @@ import re
 import struct
 from typing import Any, ClassVar
 
-from flexmesa import _rust, constants
+from spyres import _rust, constants
 
 _BROTT_WIND_RE = re.compile(r"s%\s*other_wind\s*=>\s*brott_wind\b")
 _DOUBLE_BH_FINISH_RE = re.compile(r"terminate due to overflow of l2 at zams")

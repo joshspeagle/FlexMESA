@@ -2,7 +2,7 @@
 """Verification tests for the four-stage benchmark suites (Waves 1 through 3b).
 
 Checks that Stages 0, 1, 2, and 3 agree internally and match self-generated
-FlexMESA regression snapshots at N_zones = 8 across all Wave 1, Wave 2,
+SPYRES regression snapshots at N_zones = 8 across all Wave 1, Wave 2,
 Wave 3a, and Wave 3b workloads (internal regression checks, not upstream MESA
 outputs; tracked in #146).
 """
@@ -14,7 +14,7 @@ from collections.abc import Sequence
 
 import pytest
 
-from flexmesa import bench
+from spyres import bench
 
 _WAVE1_REGRESSION_SNAPSHOTS_N8: tuple[tuple[str, float], ...] = (
     ("auto_diff", 1.0892741555532441e04),

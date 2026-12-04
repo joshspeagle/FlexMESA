@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Provenance, cache isolation, and corruption tests for `flexmesa.data`."""
+"""Provenance, cache isolation, and corruption tests for `spyres.data`."""
 
 from __future__ import annotations
 
@@ -19,10 +19,10 @@ import h5py
 import numpy as np
 import pytest
 
-from flexmesa import cli
-from flexmesa.data import fetch
-from flexmesa.kap import tables_jax
-from flexmesa.testing import known_gaps_gate
+from spyres import cli
+from spyres.data import fetch
+from spyres.kap import tables_jax
+from spyres.testing import known_gaps_gate
 
 _REPO_ROOT = pathlib.Path(__file__).resolve().parents[1]
 
@@ -134,7 +134,7 @@ def _write_mini_bundle_fixture(
 
     custom_toml = tmp_path / "bundles.toml"
     custom_toml.write_text(
-        f'[release]\nrepo = "joshspeagle/FlexMESA"\ntag = "data-v1"\n\n'
+        f'[release]\nrepo = "joshspeagle/spyres"\ntag = "data-v1"\n\n'
         f'[[bundles]]\nname = "mini_helm"\narchive = "mini_helm.bin.zst"\n'
         f'kind = "single_zst"\ntarget_relpath = "helm_table_full.bin"\n'
         f'manifest_file = "bundle_hashes/mini_helm.sha256.tsv"\n'
@@ -158,7 +158,7 @@ def _write_mini_bundle_fixture(
 def _run_py_subprocess(
     code: str, env_overrides: dict[str, str]
 ) -> subprocess.CompletedProcess[str]:
-    """Run an isolated Python subprocess with clean FlexMESA env overrides."""
+    """Run an isolated Python subprocess with clean SPYRES env overrides."""
     env = dict(os.environ)
     env["JAX_PLATFORMS"] = "cpu"
     env.setdefault("OMP_NUM_THREADS", "1")
@@ -477,20 +477,20 @@ def test_incomplete_ionization_data_dir_errors_loudly_without_fallback(
     """Incomplete `ionization_data/` raises `ValueError` naming file and dir."""
     cache_dir = tmp_path / "cache"
 
-    # 1. Empty $FLEXMESA_DATA_DIR/ionization_data -> loud ValueError
+    # 1. Empty $SPYRES_DATA_DIR/ionization_data -> loud ValueError
     data_empty = tmp_path / "data_empty"
     (data_empty / "ionization_data").mkdir(parents=True)
     for backend_name in ("rust", "jax"):
         call_expr = (
-            "from flexmesa.ionization import eval_ionization; "
+            "from spyres.ionization import eval_ionization; "
             "eval_ionization(0.02, 0.70, log10_rho=-5.0, log10_t=4.5, "
             f"backend={backend_name!r})"
         )
         proc = _run_py_subprocess(
             call_expr,
             {
-                "FLEXMESA_DATA_DIR": str(data_empty),
-                "FLEXMESA_CACHE_DIR": str(cache_dir),
+                "SPYRES_DATA_DIR": str(data_empty),
+                "SPYRES_CACHE_DIR": str(cache_dir),
                 "MESA_DIR": "",
             },
         )
@@ -509,12 +509,12 @@ def test_incomplete_ionization_data_dir_errors_loudly_without_fallback(
     mesa_ion.mkdir(parents=True)
     (mesa_ion / "ion_00z00x.data").write_text("placeholder\n", encoding="utf-8")
     proc_mesa = _run_py_subprocess(
-        "from flexmesa.ionization import eval_ionization; "
+        "from spyres.ionization import eval_ionization; "
         "eval_ionization(0.02, 0.70, log10_rho=-5.0, log10_t=4.5, "
         "backend='rust')",
         {
-            "FLEXMESA_DATA_DIR": str(data_clean),
-            "FLEXMESA_CACHE_DIR": str(cache_dir),
+            "SPYRES_DATA_DIR": str(data_clean),
+            "SPYRES_CACHE_DIR": str(cache_dir),
             "MESA_DIR": str(mesa_partial),
         },
     )
@@ -528,13 +528,13 @@ def test_incomplete_ionization_data_dir_errors_loudly_without_fallback(
     mesa_test_only = tmp_path / "mesa_test_only"
     (mesa_test_only / "data" / "star_data").mkdir(parents=True)
     proc_ok = _run_py_subprocess(
-        "from flexmesa.ionization import eval_ionization; "
+        "from spyres.ionization import eval_ionization; "
         "res = eval_ionization("
         "0.02, 0.70, log10_rho=-5.0, log10_t=4.5, backend='rust'); "
         "assert res.values.shape == (28,)",
         {
-            "FLEXMESA_DATA_DIR": str(data_clean),
-            "FLEXMESA_CACHE_DIR": str(cache_dir),
+            "SPYRES_DATA_DIR": str(data_clean),
+            "SPYRES_CACHE_DIR": str(cache_dir),
             "MESA_DIR": str(mesa_test_only),
         },
     )
@@ -615,17 +615,17 @@ def test_verify_bundles_rejects_unexpected_files_and_clean_cache_removes_them(
     assert (cache_root / "keep.txt").is_file()
     assert not legacy_dir.exists()
 
-    # Cleanup still removes v1 when FLEXMESA_DISABLE_RUNTIME_CACHE=1 is active
+    # Cleanup still removes v1 when SPYRES_DISABLE_RUNTIME_CACHE=1 is active
     v1_cache.mkdir(parents=True)
     (v1_cache / "cached2.bin").write_bytes(b"ok")
-    monkeypatch.setenv("FLEXMESA_CACHE_DIR", str(cache_root))
-    monkeypatch.setenv("FLEXMESA_DATA_DIR", str(data_dest))
-    monkeypatch.setenv("FLEXMESA_DISABLE_RUNTIME_CACHE", "1")
+    monkeypatch.setenv("SPYRES_CACHE_DIR", str(cache_root))
+    monkeypatch.setenv("SPYRES_DATA_DIR", str(data_dest))
+    monkeypatch.setenv("SPYRES_DISABLE_RUNTIME_CACHE", "1")
     assert fetch.resolve_cache_dir() is None
     assert cli.main(["data", "clean-cache", "--quiet"]) == 0
     assert not (cache_root / "v1").exists()
     assert (cache_root / "keep.txt").is_file()
-    monkeypatch.delenv("FLEXMESA_DISABLE_RUNTIME_CACHE")
+    monkeypatch.delenv("SPYRES_DISABLE_RUNTIME_CACHE")
 
     # Overlapping cache_dir and data_dir raises ValueError in resolve & clean
     for bad_cache, bad_data in (
@@ -633,16 +633,16 @@ def test_verify_bundles_rejects_unexpected_files_and_clean_cache_removes_them(
         (data_dest / "sub", data_dest),
         (cache_root, cache_root / "v1" / "data"),
     ):
-        monkeypatch.setenv("FLEXMESA_DATA_DIR", str(bad_data))
-        monkeypatch.setenv("FLEXMESA_CACHE_DIR", str(bad_cache))
+        monkeypatch.setenv("SPYRES_DATA_DIR", str(bad_data))
+        monkeypatch.setenv("SPYRES_CACHE_DIR", str(bad_cache))
         with pytest.raises(ValueError, match="overlaps physics data directory"):
             fetch.resolve_cache_dir()
         with pytest.raises(ValueError, match="overlaps physics data directory"):
             fetch.clean_runtime_cache(
                 cache_dir=bad_cache, data_dir=bad_data, quiet=True
             )
-    monkeypatch.setenv("FLEXMESA_DATA_DIR", str(data_dest))
-    monkeypatch.setenv("FLEXMESA_CACHE_DIR", str(cache_root))
+    monkeypatch.setenv("SPYRES_DATA_DIR", str(data_dest))
+    monkeypatch.setenv("SPYRES_CACHE_DIR", str(cache_root))
 
     assert (
         fetch.verify_bundles(
@@ -666,11 +666,11 @@ def test_runtime_cache_isolation_disable_and_pyo3_error_handling(
 
     # 1. Missing kap bundle raises ValueError/FileNotFoundError, never panic
     proc_missing = _run_py_subprocess(
-        "from flexmesa import _rust; "
+        "from spyres import _rust; "
         "_rust.kap_get_fixed_metal_rust(0.02, 0.70, -5.0, 5.0)",
         {
-            "FLEXMESA_DATA_DIR": str(data_dir),
-            "FLEXMESA_CACHE_DIR": str(cache_dir),
+            "SPYRES_DATA_DIR": str(data_dir),
+            "SPYRES_CACHE_DIR": str(cache_dir),
             "MESA_DIR": "",
         },
     )
@@ -683,11 +683,11 @@ def test_runtime_cache_isolation_disable_and_pyo3_error_handling(
     kap_file.parent.mkdir(parents=True)
     kap_file.write_bytes(b"FMKAP001_TRUNCATED")
     proc_corrupt_kap = _run_py_subprocess(
-        "from flexmesa import _rust; "
+        "from spyres import _rust; "
         "_rust.kap_get_fixed_metal_rust(0.02, 0.70, -5.0, 5.0)",
         {
-            "FLEXMESA_DATA_DIR": str(data_dir),
-            "FLEXMESA_CACHE_DIR": str(cache_dir),
+            "SPYRES_DATA_DIR": str(data_dir),
+            "SPYRES_CACHE_DIR": str(cache_dir),
             "MESA_DIR": "",
         },
     )
@@ -702,13 +702,13 @@ def test_runtime_cache_isolation_disable_and_pyo3_error_handling(
 
     # Disabled mode writes zero files to cache_dir and data_dir/eos_4d_slices
     proc_dis = _run_py_subprocess(
-        "from flexmesa.eos._cache_io import load_dt_slice_jax; "
+        "from spyres.eos._cache_io import load_dt_slice_jax; "
         "res = load_dt_slice_jax(0, 1, 1, 'mesa-eosDT_00z00x'); "
         "assert res[-1].shape == (4, 4, 16, 4)",
         {
-            "FLEXMESA_DATA_DIR": str(data_dir),
-            "FLEXMESA_CACHE_DIR": str(cache_dir),
-            "FLEXMESA_DISABLE_RUNTIME_CACHE": "1",
+            "SPYRES_DATA_DIR": str(data_dir),
+            "SPYRES_CACHE_DIR": str(cache_dir),
+            "SPYRES_DISABLE_RUNTIME_CACHE": "1",
         },
     )
     assert proc_dis.returncode == 0, proc_dis.stderr
@@ -717,12 +717,12 @@ def test_runtime_cache_isolation_disable_and_pyo3_error_handling(
 
     # Enabled mode populates cache_dir/v1/eos_4d_slices only
     proc_en = _run_py_subprocess(
-        "from flexmesa.eos._cache_io import load_dt_slice_jax; "
+        "from spyres.eos._cache_io import load_dt_slice_jax; "
         "res = load_dt_slice_jax(0, 1, 1, 'mesa-eosDT_00z00x'); "
         "assert res[-1].shape == (4, 4, 16, 4)",
         {
-            "FLEXMESA_DATA_DIR": str(data_dir),
-            "FLEXMESA_CACHE_DIR": str(cache_dir),
+            "SPYRES_DATA_DIR": str(data_dir),
+            "SPYRES_CACHE_DIR": str(cache_dir),
         },
     )
     assert proc_en.returncode == 0, proc_en.stderr
@@ -735,11 +735,11 @@ def test_runtime_cache_isolation_disable_and_pyo3_error_handling(
     blob[-1] ^= 0x01
     cached_bins[0].write_bytes(bytes(blob))
     proc_bad = _run_py_subprocess(
-        "from flexmesa.eos._cache_io import load_dt_slice_jax; "
+        "from spyres.eos._cache_io import load_dt_slice_jax; "
         "load_dt_slice_jax(0, 1, 1, 'mesa-eosDT_00z00x')",
         {
-            "FLEXMESA_DATA_DIR": str(data_dir),
-            "FLEXMESA_CACHE_DIR": str(cache_dir),
+            "SPYRES_DATA_DIR": str(data_dir),
+            "SPYRES_CACHE_DIR": str(cache_dir),
         },
     )
     assert proc_bad.returncode != 0
@@ -769,7 +769,7 @@ def test_jax_kap_loader_rejects_nan_opacities_and_corrupt_fmkap001(
     tmp_path: pathlib.Path,
 ) -> None:
     """JAX kap loader rejects NaN opacities and corrupt/truncated FMKAP001."""
-    from flexmesa.kap import tables_co_lowt_jax, tables_jax
+    from spyres.kap import tables_co_lowt_jax, tables_jax
 
     lrs = np.array([-8.0, -7.0, -6.0, -5.0], dtype=np.float64)
     lts = np.array([3.2, 3.3, 3.4, 3.5], dtype=np.float64)
@@ -788,7 +788,7 @@ def test_jax_kap_loader_rejects_nan_opacities_and_corrupt_fmkap001(
     data_dir = tmp_path / "kap_jax_data"
     kap_path = data_dir / "kap_full" / "kap_tables_full.bin"
     kap_path.parent.mkdir(parents=True)
-    monkeypatch.setenv("FLEXMESA_DATA_DIR", str(data_dir))
+    monkeypatch.setenv("SPYRES_DATA_DIR", str(data_dir))
     tables_jax.reset_index_cache()
     tables_co_lowt_jax._AESOPUS_SPLINE_CACHE.clear()
 
@@ -1040,7 +1040,7 @@ def test_embedded_ion_tables_reproducible_from_mesa_26_4_1_and_matches_rust(
     sources = bi.read_sources(tarball, "")
     res = bi.build(sources, "")
 
-    crate_data = _REPO_ROOT / "crates" / "flexmesa-ionization" / "data"
+    crate_data = _REPO_ROOT / "crates" / "spyres-ionization" / "data"
     shipped_bin = (crate_data / "ion_tables_full.bin").read_bytes()
     shipped_toml = (crate_data / "ion_tables_full.toml").read_text(
         encoding="utf-8"
@@ -1124,7 +1124,7 @@ def test_embedded_ion_tables_reproducible_from_mesa_26_4_1_and_matches_rust(
 
     eval_code = (
         "import json; "
-        "from flexmesa.ionization import eval_ionization; "
+        "from spyres.ionization import eval_ionization; "
         "r1 = eval_ionization(0.0188, 0.725, rho=9.0768775206067858e-6, "
         "t=3.2345529591587989e4, backend='rust').values.tolist(); "
         "r2 = eval_ionization(1.0, 0.0, log10_rho=-2.0, log10_t=6.0, "
@@ -1134,9 +1134,9 @@ def test_embedded_ion_tables_reproducible_from_mesa_26_4_1_and_matches_rust(
     proc_ext = _run_py_subprocess(
         eval_code,
         {
-            "FLEXMESA_DATA_DIR": str(ext_root),
-            "FLEXMESA_CACHE_DIR": str(cache_dir),
-            "FLEXMESA_DISABLE_RUNTIME_CACHE": "1",
+            "SPYRES_DATA_DIR": str(ext_root),
+            "SPYRES_CACHE_DIR": str(cache_dir),
+            "SPYRES_DISABLE_RUNTIME_CACHE": "1",
             "MESA_DIR": "",
         },
     )
@@ -1144,9 +1144,9 @@ def test_embedded_ion_tables_reproducible_from_mesa_26_4_1_and_matches_rust(
     proc_emb = _run_py_subprocess(
         eval_code,
         {
-            "FLEXMESA_DATA_DIR": str(empty_data),
-            "FLEXMESA_CACHE_DIR": str(cache_dir),
-            "FLEXMESA_DISABLE_RUNTIME_CACHE": "1",
+            "SPYRES_DATA_DIR": str(empty_data),
+            "SPYRES_CACHE_DIR": str(cache_dir),
+            "SPYRES_DISABLE_RUNTIME_CACHE": "1",
             "MESA_DIR": "",
         },
     )
@@ -1161,9 +1161,9 @@ def test_embedded_ion_tables_reproducible_from_mesa_26_4_1_and_matches_rust(
     proc_bad = _run_py_subprocess(
         eval_code,
         {
-            "FLEXMESA_DATA_DIR": str(ext_root),
-            "FLEXMESA_CACHE_DIR": str(cache_dir),
-            "FLEXMESA_DISABLE_RUNTIME_CACHE": "1",
+            "SPYRES_DATA_DIR": str(ext_root),
+            "SPYRES_CACHE_DIR": str(cache_dir),
+            "SPYRES_DISABLE_RUNTIME_CACHE": "1",
             "MESA_DIR": "",
         },
     )

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Unit and upstream reference tests for `flexmesa.neu`.
+"""Unit and upstream reference tests for `spyres.neu`.
 
 Verifies:
     1. Upstream MESA reference checks ($\\le 10^{-10}$ relative error) on all
@@ -30,11 +30,11 @@ import jax.numpy as jnp
 import numpy as np
 import pytest
 
-import flexmesa
-from flexmesa import _rust, neu
-from flexmesa import constants as _const
-from flexmesa.data import fetch
-from flexmesa.testing import known_gaps_gate
+import spyres
+from spyres import _rust, neu
+from spyres import constants as _const
+from spyres.data import fetch
+from spyres.testing import known_gaps_gate
 
 
 def _exp10(x: float) -> float:
@@ -348,7 +348,7 @@ def test_all_10000_golden_rows_and_jax_consistency() -> None:
 
     flags = neu.NeuFlags.all()
     n_rows = data.shape[0]
-    with flexmesa.numerics_mode_context("strict"):
+    with spyres.numerics_mode_context("strict"):
         for row_idx in range(n_rows):
             row = data[row_idx]
             log10_t, log10_rho, abar, zbar = (
@@ -483,7 +483,7 @@ def test_solar_profile_test_1_0_data_all_194_zones() -> None:
 
 def test_jax_all_5_channels_and_jacfwd_derivatives_consistency() -> None:
     """Verifies all 5 JAX channels and `jacfwd` derivatives vs Rust."""
-    with flexmesa.numerics_mode_context("strict"):
+    with spyres.numerics_mode_context("strict"):
         for row in GOLDEN_ROWS:
             log10_t, log10_rho, abar, zbar = row[0], row[1], row[2], row[3]
             t_val = _exp10(log10_t)
@@ -662,7 +662,7 @@ def test_jax_pair_plas_grad_and_vmap_consistency() -> None:
     flags = neu.NeuFlags(
         pair=True, plas=True, phot=False, brem=False, reco=False
     )
-    with flexmesa.numerics_mode_context("strict"):
+    with spyres.numerics_mode_context("strict"):
         ref = neu.neu_get(
             t=t_val, rho=rho_val, abar=abar_val, zbar=zbar_val, flags=flags
         )
@@ -768,7 +768,7 @@ def test_mesa_26_4_1_neu_oracles_and_batch_zones_match_zero_ulp() -> None:
     assert len(cases) == 36
     assert row_count == 1080
 
-    with flexmesa.numerics_mode_context("strict"):
+    with spyres.numerics_mode_context("strict"):
         batch_inputs: list[list[float]] = []
         batch_expected: list[list[float]] = []
 

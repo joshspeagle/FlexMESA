@@ -3,7 +3,7 @@
 ! (`libstar.a`) for `winds::set_mdot` (which calls the module-private
 ! `do_set_mdot`, `eval_super_eddington_wind`, `eval_rlo_wind` and the
 ! contained wind-scheme evaluators) at the operating points of
-! `crates/flexmesa-star/tests/winds_159_parity_test.rs` (#159).
+! `crates/spyres-star/tests/winds_159_parity_test.rs` (#159).
 !
 ! `set_mdot` is the only public entry point of `winds`, so each case builds a
 ! `star_info` holding only the fields `do_set_mdot` reads, calls
@@ -67,7 +67,7 @@ program gen_winds_oracles
 
    open(newunit=u, file=trim(out_path), status='replace', action='write', iostat=ierr)
    if (ierr /= 0) stop 'failed to open output TSV'
-   write(u, '(A)') '# FlexMESA MESA 26.4.1 winds set_mdot oracle vectors (#159)'
+   write(u, '(A)') '# SPYRES MESA 26.4.1 winds set_mdot oracle vectors (#159)'
    write(u, '(A)') '# mesa_version: ' // trim(adjustl(mesa_ver))
    write(u, '(A)') '# mesa_git_commit: c8c202662922a22b3efefa824473ad615c623afd'
    write(u, '(A)') '# mesasdk_version: ' // trim(adjustl(sdk_ver))

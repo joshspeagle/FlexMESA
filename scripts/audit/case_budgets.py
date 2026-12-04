@@ -5,7 +5,7 @@
 Two committed tables, one data flow:
 
 * ``benchmarks/history_harness/case_timings.toml`` holds the measurements:
-  for every manifest case, the wall time and step count of FlexMESA on a
+  for every manifest case, the wall time and step count of SPYRES on a
   hosted runner (the shard reports of one full strict campaign) and of
   MESA 26.4.1 itself (``case_result.json`` of each stored run in the
   ``mesa-histories`` bundle). ``scripts/audit/case_timings.py`` writes it
@@ -24,7 +24,7 @@ Projection of the time a case needs on a hosted runner:
   has diverged from MESA (one case took 230 s per step while stuck in
   retries). It is projected from MESA's own wall time on the case times the
   median hosted-to-MESA wall ratio ``R`` of the measured cases:
-  ``mesa_wall_ratio``. The per-step projection (FlexMESA seconds per step
+  ``mesa_wall_ratio``. The per-step projection (SPYRES seconds per step
   times MESA steps) is stored beside it as a cross-check, and a case where
   the two differ by more than a factor of 3 is listed as ``disputed``.
 
@@ -54,12 +54,12 @@ REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 
 
 def _load_case_budgets() -> Any:
-    """Load ``flexmesa.testing.case_budgets`` without importing the package.
+    """Load ``spyres.testing.case_budgets`` without importing the package.
 
     The module has no package dependencies, so the generator and its CI check
     need no compiled extension.
     """
-    path = REPO_ROOT / "src" / "flexmesa" / "testing" / "case_budgets.py"
+    path = REPO_ROOT / "src" / "spyres" / "testing" / "case_budgets.py"
     spec = importlib.util.spec_from_file_location("_case_budgets", path)
     assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)
@@ -117,7 +117,7 @@ _BUDGETS_HEADER = """\
 # projected_sec, by basis:
 #   measured              campaign wall time of a case that completed
 #   mesa_wall_ratio       {ratio:g} x MESA's wall time (the median ratio);
-#                         per_step_sec, FlexMESA s/step x MESA steps, is the
+#                         per_step_sec, SPYRES s/step x MESA steps, is the
 #                         cross-check
 #   mesa_wall_lower_bound the same with MESA itself cut off
 #   timeout_lower_bound   the campaign run ended on its old budget after

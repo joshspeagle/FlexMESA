@@ -4,7 +4,7 @@
 # status = "ported":   tests.case_extras attaches a handler for this case.
 # status = "stock":    the extras sources equal a reviewed template that
 #                      contains no case logic.
-# status = "unported": the case has upstream extras logic that FlexMESA does
+# status = "unported": the case has upstream extras logic that SPYRES does
 #                      not execute. The harness never reports such a case as
 #                      passing; `issue` is the open issue that owns the port.
 

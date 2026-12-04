@@ -2,7 +2,7 @@
 """Tests for the reviewed routine-map raise exception (`DECISIONS #79`).
 
 A pull request may raise a ``port_manifest.toml`` entry from ``absent`` to
-``partial`` without changing its ``flexmesa_files`` when every mapped routine
+``partial`` without changing its ``spyres_files`` when every mapped routine
 passes ``routine_gate`` and an independent review record changed in the pull
 request lists the file. Each test builds a one-entry manifest and a small
 repository root (routine inventory, one Rust file, review texts) in
@@ -15,10 +15,10 @@ import dataclasses
 import json
 import pathlib
 
-from flexmesa.testing import _port_manifest_verify, port_manifest
+from spyres.testing import _port_manifest_verify, port_manifest
 
 UPSTREAM = "star/private/demo.f90"
-RUST = "crates/flexmesa-demo/src/lib.rs"
+RUST = "crates/spyres-demo/src/lib.rs"
 RECORD = "notes/audit/routine_map_reviews/demo.toml"
 MANIFEST = "benchmarks/dashboard/port_manifest.toml"
 GOOD_MAP = (
@@ -87,7 +87,7 @@ def _manifest(
         upstream_lines=20,
         upstream_sha256="0" * 64,
         status=status,
-        flexmesa_files=(
+        spyres_files=(
             () if status == port_manifest.PortStatus.ABSENT else (RUST,)
         ),
         routine_map=routine_map,
@@ -225,7 +225,7 @@ def test_lowering_a_reviewed_partial_back_to_absent_is_allowed(
             dataclasses.replace(
                 base.entries[0],
                 status=port_manifest.PortStatus.ABSENT,
-                flexmesa_files=(),
+                spyres_files=(),
                 routine_map=(),
             ),
         ),

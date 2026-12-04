@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Run ``star/test_suite/hb_2M`` with ``use_Ledoux_criterion`` on and off.
 
-The experiment is a 2x2 grid of {MESA 26.4.1, FlexMESA} by
+The experiment is a 2x2 grid of {MESA 26.4.1, SPYRES} by
 {``use_Ledoux_criterion = .true.`` (upstream inlist), ``.false.``}. Each run
 copies the upstream case directory from ``$MESA_DIR`` into a scratch work
 root and changes only the ``use_Ledoux_criterion`` line of ``inlist_hb_2M``
@@ -11,7 +11,7 @@ the run starts from upstream's stored ``standard_2.0_ZACHeB.mod``.
 
 Subcommands:
 
-* ``run --engine {mesa,flexmesa} --ledoux {true,false} --work-root DIR``
+* ``run --engine {mesa,spyres} --ledoux {true,false} --work-root DIR``
   executes one cell of the grid and writes ``run_meta.json`` in its cell
   directory. Wrap each call in ``flock`` so heavy runs never overlap.
 * ``summarize --work-root DIR --out-dir DIR`` reads the four cells and writes
@@ -21,7 +21,7 @@ Environment:
 
 * ``MESA_DIR`` and ``MESASDK_ROOT`` select the MESA build and SDK; the MESA
   environment is initialized by ``scripts/mesa_reference/env_mesa.sh``.
-* ``PYTHONPATH`` must import the FlexMESA build under test; the FlexMESA
+* ``PYTHONPATH`` must import the SPYRES build under test; the SPYRES
   commit is read from the git checkout that contains the imported package.
 """
 
@@ -61,7 +61,7 @@ UNSUPPORTED_RE = re.compile(
 SUMMARY_RE = re.compile(
     r"status=(\S+) term=(\S+) steps=(\d+) retries=(\d+) wall_s=([\d.]+)"
 )
-ENGINES = ("mesa", "flexmesa")
+ENGINES = ("mesa", "spyres")
 VARIANTS = ("true", "false")
 
 
@@ -138,14 +138,14 @@ def run_mesa(dest: pathlib.Path, ledoux: str, timeout: float) -> dict[str, Any]:
     return meta
 
 
-def flexmesa_commit() -> str:
-    """Return the git commit of the checkout providing ``flexmesa``."""
+def spyres_commit() -> str:
+    """Return the git commit of the checkout providing ``spyres``."""
     proc = subprocess.run(
         [
             sys.executable,
             "-c",
-            "import flexmesa, pathlib; "
-            "print(pathlib.Path(flexmesa.__file__).resolve().parent)",
+            "import spyres, pathlib; "
+            "print(pathlib.Path(spyres.__file__).resolve().parent)",
         ],
         capture_output=True,
         text=True,
@@ -164,11 +164,11 @@ def flexmesa_commit() -> str:
 def trace(
     case_dir: pathlib.Path, out: pathlib.Path, timeout: float, allow: bool
 ) -> subprocess.CompletedProcess[str]:
-    """Run ``flexmesa trace star <case_dir>`` in strict numerics mode."""
+    """Run ``spyres trace star <case_dir>`` in strict numerics mode."""
     cmd = [
         sys.executable,
         "-m",
-        "flexmesa.cli",
+        "spyres.cli",
         "trace",
         "star",
         str(case_dir),
@@ -187,7 +187,7 @@ def trace(
     )
 
 
-def run_flexmesa(
+def run_spyres(
     dest: pathlib.Path, ledoux: str, timeout: float
 ) -> dict[str, Any]:
     """Probe strict control validation, then run with controls ignored."""
@@ -215,7 +215,7 @@ def run_flexmesa(
         "wall_s_outer": wall,
         "timed_out": m_sum.group(1) == "timeout",
         "ignored_controls": ignored,
-        "flexmesa_commit": flexmesa_commit(),
+        "spyres_commit": spyres_commit(),
         "numerics_mode": "strict",
     }
 
@@ -226,7 +226,7 @@ def cmd_run(ns: argparse.Namespace) -> int:
     if ns.engine == "mesa":
         meta = run_mesa(dest, ns.ledoux, ns.timeout_sec)
     else:
-        meta = run_flexmesa(dest, ns.ledoux, ns.timeout_sec)
+        meta = run_spyres(dest, ns.ledoux, ns.timeout_sec)
     meta.update(engine=ns.engine, ledoux=ns.ledoux, timeout_sec=ns.timeout_sec)
     (dest / "run_meta.json").write_text(
         json.dumps(meta, indent=2) + "\n", encoding="utf-8"
@@ -403,7 +403,7 @@ def summarize_cell(work_root: pathlib.Path, engine: str, ledoux: str) -> Any:
             termination_code=meta["termination_code"],
             steps=meta["steps"],
             retries=meta["retries"],
-            flexmesa_commit=meta["flexmesa_commit"],
+            spyres_commit=meta["spyres_commit"],
             numerics_mode=meta["numerics_mode"],
             n_controls_ignored=len(ign),
             ignored_controls=ign,

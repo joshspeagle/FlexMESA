@@ -7,12 +7,12 @@
 
 Wave 2 ports MESA's three atomic and photometric microphysics packages (`chem`, `ionization`, and `colors`) under the **Integrated Three-Tier Hybrid Architecture** (`DECISIONS #6`–`#8`):
 
-1. **`chem` (`crates/flexmesa-chem` + `src/flexmesa/chem/`)**:
-   - **Tier A / B Hybrid**: Static element, reaction-category, solar-abundance, and nuclide catalogs (`NuclideData`, `ChemCatalog`, `NuclideSet`) are implemented canonically in Safe Rust (`#![forbid(unsafe_code)]`) and exposed zero-copy via `flexmesa._rust`. Shell-local composition moment reductions (`get_composition_info`, `basic_composition_info`, `composition_info`) provide both a zero-copy Safe Rust kernel (`backend="rust"`, scalar and persistent `rayon` multi-zone batch) and a branchless `@jax.jit` `float64` kernel (`backend="jax"`, `get_composition_info_jax`) behind `backend="auto" | "rust" | "jax"`.
-2. **`ionization` (`crates/flexmesa-ionization` + `src/flexmesa/ionization/`)**:
-   - **Tier B Differentiable Microphysics**: Implements the 2D Thomas-Fermi Debye-Huckel $^{56}\mathrm{Fe}$-in-$^{4}\mathrm{He}$ effective charge interpolator (`eval_charge_of_Fe56_in_He4`), the 4D $(Z, X, \log Q, \log T)$ 28-quantity ionization table evaluator (`eval_ionization`), and the Paquette et al. (1986) / Dupuis et al. (1992) continuum-depression typical ionic charge (`chi_info`, `chi_effective`, `eval_typical_charge`) across Safe Rust (`flexmesa._rust`) and `@jax.jit` (`float64`).
-3. **`colors` (`crates/flexmesa-colors` + `src/flexmesa/colors/`)**:
-   - **Tier B Differentiable Post-Processing & Photometry**: Implements 4D incomplete cubic Hermite spectral energy distribution (SED) interpolation (`hermite_interp_vector`), log-trilinear (`trilinear_interp_vector`) and $K=4$ inverse-distance-weighted nearest-neighbor (`construct_sed_knn`) interpolation, distance dilution (`dilute_flux`), composite non-uniform Simpson + trapezoidal integration (`simpson_integration`), bolometric photometry (`calculate_bolometric`), and photon-counting synthetic filter magnitudes (`calculate_synthetic`) in the Vega, AB, and ST photometric systems across Safe Rust (`flexmesa._rust`) and `@jax.jit` (`float64`).
+1. **`chem` (`crates/spyres-chem` + `src/spyres/chem/`)**:
+   - **Tier A / B Hybrid**: Static element, reaction-category, solar-abundance, and nuclide catalogs (`NuclideData`, `ChemCatalog`, `NuclideSet`) are implemented canonically in Safe Rust (`#![forbid(unsafe_code)]`) and exposed zero-copy via `spyres._rust`. Shell-local composition moment reductions (`get_composition_info`, `basic_composition_info`, `composition_info`) provide both a zero-copy Safe Rust kernel (`backend="rust"`, scalar and persistent `rayon` multi-zone batch) and a branchless `@jax.jit` `float64` kernel (`backend="jax"`, `get_composition_info_jax`) behind `backend="auto" | "rust" | "jax"`.
+2. **`ionization` (`crates/spyres-ionization` + `src/spyres/ionization/`)**:
+   - **Tier B Differentiable Microphysics**: Implements the 2D Thomas-Fermi Debye-Huckel $^{56}\mathrm{Fe}$-in-$^{4}\mathrm{He}$ effective charge interpolator (`eval_charge_of_Fe56_in_He4`), the 4D $(Z, X, \log Q, \log T)$ 28-quantity ionization table evaluator (`eval_ionization`), and the Paquette et al. (1986) / Dupuis et al. (1992) continuum-depression typical ionic charge (`chi_info`, `chi_effective`, `eval_typical_charge`) across Safe Rust (`spyres._rust`) and `@jax.jit` (`float64`).
+3. **`colors` (`crates/spyres-colors` + `src/spyres/colors/`)**:
+   - **Tier B Differentiable Post-Processing & Photometry**: Implements 4D incomplete cubic Hermite spectral energy distribution (SED) interpolation (`hermite_interp_vector`), log-trilinear (`trilinear_interp_vector`) and $K=4$ inverse-distance-weighted nearest-neighbor (`construct_sed_knn`) interpolation, distance dilution (`dilute_flux`), composite non-uniform Simpson + trapezoidal integration (`simpson_integration`), bolometric photometry (`calculate_bolometric`), and photon-counting synthetic filter magnitudes (`calculate_synthetic`) in the Vega, AB, and ST photometric systems across Safe Rust (`spyres._rust`) and `@jax.jit` (`float64`).
 
 ---
 
@@ -20,7 +20,7 @@ Wave 2 ports MESA's three atomic and photometric microphysics packages (`chem`, 
 
 Every Wave 2 module translates upstream Fortran MESA's 1-based column-major conventions into 0-based C-contiguous row-major layouts at the public API boundary while preserving exact 1-based MESA identifier compatibility where required by upstream golden tests:
 
-| Quantity | Upstream Fortran MESA | FlexMESA (Safe Rust & Python/JAX) |
+| Quantity | Upstream Fortran MESA | SPYRES (Safe Rust & Python/JAX) |
 | :--- | :--- | :--- |
 | **Element ID (`el_id` / `Z`)** | `e_h = 1 .. e_cn = 112` (`el_name(0:112)` with `'neut'` at `0`) | `ElementId` / integer `1 .. 112` matching atomic number $Z$ (`0` for neutron) |
 | **Nuclide ID (`chem_id`)** | `1 .. 7856` (`nuclide_not_found = -1`) | `1 .. 7856` for MESA `chem_id` compatibility + 0-based array slices (`nuclide_not_found = -1`) |
@@ -38,7 +38,7 @@ For each nuclide $i$ with proton number $Z_i$, neutron number $N_i$, baryon numb
 
 1. **Double-Precision Atomic Weight ($W_i$ in $\mathrm{amu}$)**:
    $$W_i = A_i + \Delta M_i\,\frac{\mathrm{mev\_to\_ergs}}{\mathrm{amu}\cdot c^2},$$
-   where $\mathrm{mev\_to\_ergs} = 10^6\,\mathrm{eV\_to\_ergs}$, $\mathrm{amu}$, and $c = \mathrm{clight}$ are taken directly from `flexmesa.constants` (`crates/flexmesa-const`).
+   where $\mathrm{mev\_to\_ergs} = 10^6\,\mathrm{eV\_to\_ergs}$, $\mathrm{amu}$, and $c = \mathrm{clight}$ are taken directly from `spyres.constants` (`crates/spyres-const`).
 2. **Nuclear Binding Energy ($B_i$ in $\mathrm{MeV}$) and Reaction $Q$-Value**:
    $$B_i = Z_i \Delta M_p + N_i \Delta M_n - \Delta M_i, \qquad Q_i = -\Delta M_i = B_i - Z_i \Delta M_p - N_i \Delta M_n,$$
    with proton mass excess $\Delta M_p = 7.288970500\,\mathrm{MeV}$ (`h1`) and neutron mass excess $\Delta M_n = 8.071317100\,\mathrm{MeV}$ (`neut`). For a reaction with $N_{\mathrm{in}}$ reactants and $N_{\mathrm{out}}$ products:

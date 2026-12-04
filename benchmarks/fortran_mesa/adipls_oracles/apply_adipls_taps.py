@@ -82,7 +82,7 @@ def main() -> int:
         print(__doc__)
         return 2
     root = pathlib.Path(sys.argv[1])
-    if not (root / ".flexmesa_adipls_overlay").exists():
+    if not (root / ".spyres_adipls_overlay").exists():
         print(f"refusing: {root} is not marked as an overlay copy", file=sys.stderr)
         return 2
     src = root / "adipack.c" / "adipls"

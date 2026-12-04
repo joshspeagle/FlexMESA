@@ -75,7 +75,7 @@ program gen_eos_oracles
       action='write', iostat=ierr)
    if (ierr /= 0) stop 'failed to open output TSV'
 
-   write (out_unit, '(a)') '# FlexMESA upstream Fortran MESA 26.4.1 EOS module oracle table (#161, T2-15, T1-11)'
+   write (out_unit, '(a)') '# SPYRES upstream Fortran MESA 26.4.1 EOS module oracle table (#161, T2-15, T1-11)'
    write (out_unit, '(a,a)') '# mesa_version_number=', trim(adjustl(ver_str))
    write (out_unit, '(a)') '# mesa_git_tag=26.4.1'
    write (out_unit, '(a)') '# mesa_git_commit=c8c202662922a22b3efefa824473ad615c623afd'

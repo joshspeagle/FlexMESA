@@ -13,11 +13,11 @@
 # `runs/astero/<case>/tracks` directory in the `mesa-histories-v4` data bundle
 # holding one full 53-column MESA history per search track, `track_0001.data`
 # ... `track_NNNN.data`. MESA rewrites LOGS/history.data for every track, so
-# `reference_path` is the last track's history; FlexMESA's track i is compared
+# `reference_path` is the last track's history; SPYRES's track i is compared
 # with MESA's track i instead.
 #
-# `data_bundles` names the on-demand bundles of src/flexmesa/data/bundles.toml
-# a case reads; `flexmesa harness run --list-bundles` prints those of the
+# `data_bundles` names the on-demand bundles of src/spyres/data/bundles.toml
+# a case reads; `spyres harness run --list-bundles` prints those of the
 # selected cases so a CI job fetches them. `max_rss_gb` is the resident-memory
 # ceiling (GB) of a case that needs more than a run's --max-rss-gb; under
 # --case-rss-ceilings (CI runners) such a case runs with its own ceiling and

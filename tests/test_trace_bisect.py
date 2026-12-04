@@ -1,10 +1,10 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Tests of ``flexmesa trace bisect`` (window choice, narrowing, report).
+"""Tests of ``spyres trace bisect`` (window choice, narrowing, report).
 
 The dumps are synthetic: model ``m`` of MESA has the ``dt`` bits ``m``, and
-FlexMESA agrees up to a chosen first differing model, from which its ``dt``
+SPYRES agrees up to a chosen first differing model, from which its ``dt``
 bits are ``m + 2**40``. The command runner is replaced by one that writes
-the dumps ``flexmesa trace --compare`` and ``run_stepdumps.py`` would write.
+the dumps ``spyres trace --compare`` and ``run_stepdumps.py`` would write.
 """
 
 from __future__ import annotations
@@ -15,9 +15,9 @@ from collections.abc import Sequence
 
 import pytest
 
-from flexmesa.testing import _bisect_windows as bw
-from flexmesa.testing import trace_bisect as tb
-from flexmesa.testing import trace_cli
+from spyres.testing import _bisect_windows as bw
+from spyres.testing import trace_bisect as tb
+from spyres.testing import trace_cli
 
 CASE = "toy"
 SHIFT = 1 << 40
@@ -40,7 +40,7 @@ def _dump_text(
         shift_from: Star 1 differs from this model on (``stars`` unset).
         zone_shift: The difference is in ``STATE`` ``lnT``, not ``CALL dt``.
         stars: Star id -> first differing model (``None``: never).
-        flex: Write the FlexMESA ``# restarts: recorded`` header line.
+        flex: Write the SPYRES ``# restarts: recorded`` header line.
         restart: A ``RESTART`` record to write before the records.
     """
     stars = {1: shift_from} if stars is None else stars
@@ -87,10 +87,10 @@ class FakeRunner:
         zone_shift: See :func:`_dump_text`.
         stars: Per-star first differing models (overrides ``first_diff``).
         status: ``status=`` of the trace summary line.
-        last_model: FlexMESA writes no model past this one (a run ended or
+        last_model: SPYRES writes no model past this one (a run ended or
             cut short).
-        restart: ``RESTART`` record FlexMESA writes.
-        header: FlexMESA writes ``# restarts: recorded``.
+        restart: ``RESTART`` record SPYRES writes.
+        header: SPYRES writes ``# restarts: recorded``.
         mesa_restart: The MESA window drops its numbering inside.
         scan_restart: ``RESTART`` record the whole-run scan writes.
     """
@@ -122,7 +122,7 @@ class FakeRunner:
         self, cmd: Sequence[str], env: dict[str, str] | None
     ) -> tuple[int, str]:
         self.calls.append(list(cmd))
-        scan = (env or {}).get("FLEXMESA_STEPDUMP")
+        scan = (env or {}).get("SPYRES_STEPDUMP")
         if scan is not None:
             lines = ["# case: star/toy", "# first_model: 1000000000000"]
             if self.header:
@@ -141,7 +141,7 @@ class FakeRunner:
             assert span is not None
             top = span[1] if self.last_model is None else self.last_model
             flex_models = range(span[0], min(span[1], top) + 1)
-            out = pathlib.Path(_arg(cmd, "--out")) / "flexmesa.stepdump"
+            out = pathlib.Path(_arg(cmd, "--out")) / "spyres.stepdump"
             _write(
                 out,
                 _dump_text(
@@ -190,7 +190,7 @@ def _bisect(
         case=CASE,
         stage=1,
         work=tmp / "work",
-        flex_cmd=["python", "-m", "flexmesa.cli"],
+        flex_cmd=["python", "-m", "spyres.cli"],
         flex_env={},
         trace_args=[],
         mesa_cmd=["run_stepdumps"] if mesa else None,
@@ -440,7 +440,7 @@ def test_binary_difference_is_the_earliest_model_over_both_stars(
 
 
 def test_first_divergence_by_model_prefers_lower_star_on_a_tie() -> None:
-    from flexmesa.testing import stepdump_compare as sc
+    from spyres.testing import stepdump_compare as sc
 
     mesa = sc.parse_dump(_dump_text(range(1, 4), 1, stars={1: None, 2: None}))
     flex = sc.parse_dump(_dump_text(range(1, 4), 1, stars={1: 2, 2: 2}))
@@ -482,7 +482,7 @@ def test_missing_mesa_dumps_dir_and_unfetched_bundle_are_errors(
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    monkeypatch.setenv("FLEXMESA_DATA_DIR", str(tmp_path / "data"))
+    monkeypatch.setenv("SPYRES_DATA_DIR", str(tmp_path / "data"))
     argv = ["star/ns_h", "--work-dir", str(tmp_path / "w"), "--stage", "1"]
     argv += ["--first-div-model", "5"]
     assert tb.main(argv) == tb.EXIT_FAILED

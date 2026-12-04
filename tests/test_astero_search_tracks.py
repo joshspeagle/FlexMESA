@@ -16,8 +16,8 @@ import pathlib
 import numpy as np
 import pytest
 
-from flexmesa.data import fetch
-from flexmesa.testing import (
+from spyres.data import fetch
+from spyres.testing import (
     _case_verdict,
     case_manifest,
     case_report,
@@ -121,7 +121,7 @@ def _run_tracks(
                 teff_kick=(4, 0.05) if track == kick_track else None,
             )
         )
-    # FlexMESA copies one track to LOGS/history.data as well.
+    # SPYRES copies one track to LOGS/history.data as well.
     hist = root / "run" / "LOGS" / "history.data"
     _write_track(hist, 1)
     return tuple(paths)
@@ -166,7 +166,7 @@ def test_finished_run_with_matching_tracks_passes(
     tmp_path: pathlib.Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Every FlexMESA track equal to the same-numbered MESA track passes."""
+    """Every SPYRES track equal to the same-numbered MESA track passes."""
     monkeypatch.setattr(
         _case_verdict,
         "_mesa_stage_table",
@@ -208,7 +208,7 @@ def test_finished_run_with_fewer_tracks_than_mesa_fails(
     rec = _evaluate(tmp_path, _outcome(tmp_path, _run_tracks(tmp_path, 2)))
     assert sorted(rec.component_comparisons) == ["track_0001", "track_0002"]
     assert rec.has_component_error
-    assert "FlexMESA ran 2 search tracks, MESA 3" in rec.error_message
+    assert "SPYRES ran 2 search tracks, MESA 3" in rec.error_message
     assert rec.verdict == "fail (undeclared)"
     assert rec.is_undeclared_failure
 
@@ -216,13 +216,13 @@ def test_finished_run_with_fewer_tracks_than_mesa_fails(
 def test_finished_run_with_more_tracks_than_mesa_fails(
     tmp_path: pathlib.Path,
 ) -> None:
-    """Extra FlexMESA tracks have no MESA counterpart and fail the case."""
+    """Extra SPYRES tracks have no MESA counterpart and fail the case."""
     _mesa_refs(tmp_path, n_tracks=2)
     spec = dataclasses.replace(_spec(), reference_path="refs/track_0002.data")
     outcome = _outcome(tmp_path, _run_tracks(tmp_path, 3))
     rec = _evaluate(tmp_path, outcome, spec=spec)
     assert sorted(rec.component_comparisons) == ["track_0001", "track_0002"]
-    assert "FlexMESA ran 3 search tracks, MESA 2" in rec.error_message
+    assert "SPYRES ran 3 search tracks, MESA 2" in rec.error_message
     assert rec.verdict == "fail (undeclared)"
 
 

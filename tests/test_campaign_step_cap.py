@@ -21,7 +21,7 @@ from typing import Any
 
 import pytest
 
-from flexmesa.testing import (
+from spyres.testing import (
     baseline_regression,
     case_manifest,
     case_report,

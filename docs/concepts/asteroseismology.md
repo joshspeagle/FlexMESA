@@ -1,6 +1,6 @@
-# Asteroseismology, Surface Corrections & Pulsation Exports (`flexmesa.astero`, `flexmesa.star`)
+# Asteroseismology, Surface Corrections & Pulsation Exports (`spyres.astero`, `spyres.star`)
 
-Asteroseismology probes the interior sound speed $c_s(r)$ and buoyancy frequency $N(r)$ of solar-like oscillators, red giants, and compact pulsators to sub-percent precision. `flexmesa.astero` (`crates/flexmesa-astero` and `src/flexmesa/astero/`) and the pulsation exporters in `flexmesa.star` provide cumulative acoustic transit integrals, global scaling relations, empirical surface-effect frequency corrections, Roxburgh & Vorontsov (2003) separation ratios, standard pulsation structure file exporters (`GYRE`, `FGONG`, `OSC`), and seismic $\chi^2$ optimization drivers.
+Asteroseismology probes the interior sound speed $c_s(r)$ and buoyancy frequency $N(r)$ of solar-like oscillators, red giants, and compact pulsators to sub-percent precision. `spyres.astero` (`crates/spyres-astero` and `src/spyres/astero/`) and the pulsation exporters in `spyres.star` provide cumulative acoustic transit integrals, global scaling relations, empirical surface-effect frequency corrections, Roxburgh & Vorontsov (2003) separation ratios, standard pulsation structure file exporters (`GYRE`, `FGONG`, `OSC`), and seismic $\chi^2$ optimization drivers.
 
 ![Asteroseismic echelle diagram with surface-effect corrections and 5-point separation ratios](../assets/figures/wave5_astero_echelle_surface_corr.png)
 
@@ -57,7 +57,7 @@ $$r_{02}(n) = \frac{\nu_{n,0} - \nu_{n-1,2}}{\nu_{n,1} - \nu_{n-1,1}}.$$
 
 ## 4. Dziembowski Variables & Pulsation Exporters (`GYRE`, `FGONG`, `OSC`)
 
-To compute full non-radial adiabatic or non-adiabatic oscillation eigenfrequencies with external pulsation solvers such as [`GYRE`](https://gyre.readthedocs.io) or `ADIPLS`, `flexmesa.star` evaluates the five dimensionless Dziembowski (1971) pulsation structure variables (`eval_dziembowski_variables_jax`, `build_pulse_points`):
+To compute full non-radial adiabatic or non-adiabatic oscillation eigenfrequencies with external pulsation solvers such as [`GYRE`](https://gyre.readthedocs.io) or `ADIPLS`, `spyres.star` evaluates the five dimensionless Dziembowski (1971) pulsation structure variables (`eval_dziembowski_variables_jax`, `build_pulse_points`):
 
 $$V = \frac{G m \rho}{P r}, \qquad V_g = \frac{V}{\Gamma_1}, \qquad A^* = \frac{r N^2}{g}, \qquad U = \frac{4\pi r^3 \rho}{m}, \qquad c_1 = \frac{(r/R_\star)^3}{m/M_\star},$$
 
@@ -67,11 +67,11 @@ and exports stellar structure profiles (with optional central boundary point ins
 - `model.to_fgong_str(...)`: `FGONG` text with `fgong_ivers = 1300` or `300`.
 - `model.to_osc_str(...)`: `OSC` 2K text (22 structure and 14 abundance columns).
 
-These three are ports of MESA's `get_gyre_data`, `get_fgong_data` and `get_osc_data` and their writers (`star/private/pulse_gyre.f90`, `pulse_fgong.f90`, `pulse_osc.f90`). On MESA `26.4.1`'s own star state, captured during an `astero/fast_from_file` run, they reproduce the files MESA writes byte for byte (`benchmarks/fortran_mesa/pulse_export_tap/`, `#491`). For `FGONG` (`flexmesa_star::pulse_fgong::get_fgong_data`), `add_atmosphere=True` runs `build_atm` when `atm_option = 'T_tau'` (`Fixed`, `Iterated`, `Varying`) and returns `GyreDataError::Unported` for `'table'`, `'irradiated_grey'`, or `use_other_kap = True`; `GYRE` and `OSC` still return `GyreDataError::Unported` for `add_atmosphere=True`. The in-house pulsation grid (`build_pulse_points`) and the `GSM`, `SAIO`, `CAFEIN` and `GR1D` exporters are not ports.
+These three are ports of MESA's `get_gyre_data`, `get_fgong_data` and `get_osc_data` and their writers (`star/private/pulse_gyre.f90`, `pulse_fgong.f90`, `pulse_osc.f90`). On MESA `26.4.1`'s own star state, captured during an `astero/fast_from_file` run, they reproduce the files MESA writes byte for byte (`benchmarks/fortran_mesa/pulse_export_tap/`, `#491`). For `FGONG` (`spyres_star::pulse_fgong::get_fgong_data`), `add_atmosphere=True` runs `build_atm` when `atm_option = 'T_tau'` (`Fixed`, `Iterated`, `Varying`) and returns `GyreDataError::Unported` for `'table'`, `'irradiated_grey'`, or `use_other_kap = True`; `GYRE` and `OSC` still return `GyreDataError::Unported` for `add_atmosphere=True`. The in-house pulsation grid (`build_pulse_points`) and the `GSM`, `SAIO`, `CAFEIN` and `GR1D` exporters are not ports.
 
-The port of `GYRE` 8.1 is under way in the `crates/flexmesa-gyre` crate, licensed `GPL-3.0-only` as `GYRE` is. Its numerics substrate (gfortran complex arithmetic, GCC integer-power chains, CRMATH complex functions and the inlined `MATMUL` order) and the real LAPACK routines `GYRE` reaches are checked bit for bit against vectors from MESA's own `GYRE` build and SDK libraries. The crate is not yet connected to `flexmesa.astero`.
+The port of `GYRE` 8.1 is under way in the `crates/spyres-gyre` crate, licensed `GPL-3.0-only` as `GYRE` is. Its numerics substrate (gfortran complex arithmetic, GCC integer-power chains, CRMATH complex functions and the inlined `MATMUL` order) and the real LAPACK routines `GYRE` reaches are checked bit for bit against vectors from MESA's own `GYRE` build and SDK libraries. The crate is not yet connected to `spyres.astero`.
 
-The pure-Rust `ADIPLS` solver lives in `crates/flexmesa-adipls`, licensed `GPL-3.0-or-later`. It covers input parsing (`adipls.c.pruned.in`, `redistrb.c.pruned.in`), FGONG-to-AMDL conversion, control setup, `mdintg=5` shooting scans and eigenfrequency solving, variational frequency and kinetic-energy post-processing, and grand/short summary records checked bit for bit (`0 ULP` under `NumericsMode::Strict`) against captured MESA `26.4.1` calls. `flexmesa_star::pulse_fgong` (with `'T_tau'` `build_atm`) and `flexmesa_astero::adipls_support::AsteroAdipls` wire this solver into the `"adipls"` branch of `eval_model_astero_sample` and `AsteroSearchControls::do_redistribute_mesh` (defaulting to `true`, parsing `redistrb.c.pruned.in` at startup, and failing loudly with `InvalidInput` if runtime `srdist` mesh redistribution is requested), while `flexmesa._rust.AsteroAdipls` (`get_one_el_info` and `get_astero_one_el_info`) alongside `astero_interpolate_l0_inertia` and `astero_parse_search_controls` expose it for test-side `AsteroAdiplsExtras` (`astero/astero_adipls`) and `SurfaceEffectsExtras` (`astero/surface_effects`).
+The pure-Rust `ADIPLS` solver lives in `crates/spyres-adipls`, licensed `GPL-3.0-or-later`. It covers input parsing (`adipls.c.pruned.in`, `redistrb.c.pruned.in`), FGONG-to-AMDL conversion, control setup, `mdintg=5` shooting scans and eigenfrequency solving, variational frequency and kinetic-energy post-processing, and grand/short summary records checked bit for bit (`0 ULP` under `NumericsMode::Strict`) against captured MESA `26.4.1` calls. `spyres_star::pulse_fgong` (with `'T_tau'` `build_atm`) and `spyres_astero::adipls_support::AsteroAdipls` wire this solver into the `"adipls"` branch of `eval_model_astero_sample` and `AsteroSearchControls::do_redistribute_mesh` (defaulting to `true`, parsing `redistrb.c.pruned.in` at startup, and failing loudly with `InvalidInput` if runtime `srdist` mesh redistribution is requested), while `spyres._rust.AsteroAdipls` (`get_one_el_info` and `get_astero_one_el_info`) alongside `astero_interpolate_l0_inertia` and `astero_parse_search_controls` expose it for test-side `AsteroAdiplsExtras` (`astero/astero_adipls`) and `SurfaceEffectsExtras` (`astero/surface_effects`).
 
 ---
 
@@ -81,13 +81,13 @@ The pure-Rust `ADIPLS` solver lives in `crates/flexmesa-adipls`, licensed `GPL-3
 
 $$\chi^2_{\mathrm{total}} = f_{\mathrm{seismo}}\,\chi^2_{\mathrm{seismo}} + \left(1 - f_{\mathrm{seismo}}\right)\,\chi^2_{\mathrm{spectro}}.$$
 
-For model calibration and parameter estimation over $(M_\star, Y_0, Z_0, \alpha_{\mathrm{MLT}}, f_{\mathrm{ov}})$, `flexmesa.astero` provides three built-in derivative-free drivers (`nelder_mead_minimize`, `powell_quadratic_minimize`, and `scan_cartesian_grid`) alongside full reverse-mode `jax.grad` differentiation of the JAX seismic kernels (`flexmesa.astero.jax_kernels`).
+For model calibration and parameter estimation over $(M_\star, Y_0, Z_0, \alpha_{\mathrm{MLT}}, f_{\mathrm{ov}})$, `spyres.astero` provides three built-in derivative-free drivers (`nelder_mead_minimize`, `powell_quadratic_minimize`, and `scan_cartesian_grid`) alongside full reverse-mode `jax.grad` differentiation of the JAX seismic kernels (`spyres.astero.jax_kernels`).
 
-=== "Python & JAX (`flexmesa.astero`, `flexmesa.star`)"
+=== "Python & JAX (`spyres.astero`, `spyres.star`)"
 
     ```python
     import numpy as np
-    from flexmesa import astero, star
+    from spyres import astero, star
 
     # 1. Export a 1.0 Msun ZAMS model to GYRE and FGONG pulsation formats
     model = star.StarModel.from_zams(initial_mass=1.0, initial_z=0.02)
@@ -112,10 +112,10 @@ For model calibration and parameter estimation over $(M_\star, Y_0, Z_0, \alpha_
     )
     ```
 
-=== "Safe Rust (`crates/flexmesa-astero`)"
+=== "Safe Rust (`crates/spyres-astero`)"
 
     ```rust
-    use flexmesa_astero::{eval_combined_corr, eval_seismic_chi2};
+    use spyres_astero::{eval_combined_corr, eval_seismic_chi2};
 
     fn main() {
         let nu_mod: Vec<f64> = (14..26).map(|n| 135.0 * (n as f64 + 1.45)).collect();

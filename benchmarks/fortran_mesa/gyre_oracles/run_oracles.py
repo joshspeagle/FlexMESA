@@ -233,7 +233,7 @@ def cmd_verify(args: argparse.Namespace) -> int:
         first = f"eval {bad[0][0]}: {bad[0][1][0]}" if bad else "-"
         lines.append(f"{case.key}\t{len(rs)}\t{n_modes}\t{len(bad)}\t{first}")
     report = "\n".join(lines) + "\n"
-    head = [f"# FlexMESA GYRE oracle check: {args.label} (#170, package G0)"]
+    head = [f"# SPYRES GYRE oracle check: {args.label} (#170, package G0)"]
     head += [f"# {k}: {v}" for k, v in PROVENANCE.items()]
     head += [
         f"# driver_build: {args.label}",
@@ -364,7 +364,7 @@ def header_lines(
     kind: str, case: Case, eval_id: int, variant: str, eig_stride: int, extra: dict[str, str]
 ) -> list[str]:
     model = case.models[eval_id]
-    lines = [f"# FlexMESA GYRE oracle: {kind} (#170, package G0)"]
+    lines = [f"# SPYRES GYRE oracle: {kind} (#170, package G0)"]
     for k, v in PROVENANCE.items():
         lines.append(f"# {k}: {v}")
     lines += [
@@ -452,7 +452,7 @@ def main() -> int:
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
     ap.add_argument(
-        "--histories", type=pathlib.Path, default=HOME / ".cache/flexmesa/mesa_histories"
+        "--histories", type=pathlib.Path, default=HOME / ".cache/spyres/mesa_histories"
     )
     ap.add_argument(
         "--mesa-dir",

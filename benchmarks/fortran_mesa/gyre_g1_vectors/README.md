@@ -1,6 +1,6 @@
 # GYRE G1 Numerics-Substrate Reference Vectors from MESA 26.4.1 (`#170`, Package G1)
 
-This directory produces the exact IEEE-754 vectors that `crates/flexmesa-gyre/tests/g1_vectors.rs` checks bit for bit. It also checks the GCC expansions that the Rust code transcribes.
+This directory produces the exact IEEE-754 vectors that `crates/spyres-gyre/tests/g1_vectors.rs` checks bit for bit. It also checks the GCC expansions that the Rust code transcribes.
 
 - **Reference build:** MESA release `26.4.1` (`r26.4.1`, commit `c8c202662922a22b3efefa824473ad615c623afd`, Zenodo record `19722306`), with its bundled GYRE 8.1, ForUM 1.0.4 and CRMATH 1.2.
 - **Toolchain:** MESA SDK `x86_64-linux-26.6.1`, GCC 15.2.0.
@@ -10,7 +10,7 @@ This directory produces the exact IEEE-754 vectors that `crates/flexmesa-gyre/te
 | File | Role |
 | :--- | :--- |
 | `gen_gyre_g1_vectors.f90` | Generator. It calls the pristine MESA GYRE build's `ext_m`, `math_m` and `integ_m`, ForUM's `sort_indices`/`locate`, and CRMATH through GYRE's `math_m`. It also evaluates complex arithmetic, integer powers and `MATMUL` in procedures compiled here with **exactly GYRE's flags**. Inputs come from a fixed xorshift64* sequence. |
-| `Makefile`, `stamp_header.py` | Build with GYRE's flags, run single-threaded, and write `crates/flexmesa-gyre/tests/data/mesa_26_4_1_gyre_g1_vectors.tsv` with a provenance header. |
+| `Makefile`, `stamp_header.py` | Build with GYRE's flags, run single-threaded, and write `crates/spyres-gyre/tests/data/mesa_26_4_1_gyre_g1_vectors.tsv` with a provenance header. |
 | `probe_expansions.f90`, `check_gimple.py` | Compile probe procedures with GYRE's flags, dump GIMPLE (`-fdump-tree-optimized`) and the front-end tree (`-fdump-tree-original`), assert the expansions below, and write `gimple_evidence.txt`. |
 | `gimple_evidence.txt` | Generated excerpts and check results. |
 
@@ -23,7 +23,7 @@ source "$MESASDK_ROOT/bin/mesasdk_init.sh"
 cd benchmarks/fortran_mesa/gyre_g1_vectors
 make OUT_DIR=/path/to/scratch generate      # writes the vector file
 python3 check_gimple.py                     # writes gimple_evidence.txt
-cargo test --release -p flexmesa-gyre       # bit-for-bit check
+cargo test --release -p spyres-gyre       # bit-for-bit check
 ```
 
 GYRE's flags, as `gyre/gyre/build/Make.inc` sets them for MESA's build: `-std=f2018 -finit-real=snan -fmax-errors=25 -fPIC -ffpe-trap=invalid,overflow,zero -O2 -fno-backtrace -fopenmp -ffp-contract=off`.
@@ -42,7 +42,7 @@ The generator keeps every input inside the range where these flags do not trap.
 | `z**2` | `(zr*zr - zi*zi, (zr*zi)*2)` | `Cplx::powi2` |
 | `z**(-1)` | `1/z` (Smith) | `Cplx::powi_m1` |
 | `x**n`, `n` constant | `powi_as_mults` chains: `x**5 = (x*x)*(x*(x*x))`, `x**6 = (x*(x*x))**2`, `x**7 = (x*(x*x))*((x*x)*(x*x))`; negative `n` as `1/x**\|n\|` | `powi::powi_const` |
-| `x**n`, `n` variable | `__builtin_powi`, i.e. libgcc `__powidf2` | `powi::powi_var` (`flexmesa_math::powi_f90`) |
+| `x**n`, `n` variable | `__builtin_powi`, i.e. libgcc `__powidf2` | `powi::powi_var` (`spyres_math::powi_f90`) |
 | `C = MATMUL(A, B)` | Inlined when `(real(m)*real(n))*real(k) <= 2.7e4` (`REAL(4)`). `C = 0`, then `do j; do l; do i: C(i,j) = C(i,j) + A(i,l)*B(l,j)`. Otherwise `_gfortran_matmul_r8`/`_c8` | `matmul::matmul_rr`/`_cc` (an error beyond the limit) |
 | `y = MATMUL(A, x)` | Always inlined: `y = 0`, then `do l; do i: y(i) = y(i) + A(i,l)*x(l)` | `matmul::matvec_r`/`_c` |
 | complex `z**3`, `z**4` | `_gfortran_pow_c8_i4` (library) | not ported: GYRE's reached code has no such power |
@@ -94,5 +94,5 @@ The library-computed sections check the same expansions inside the pristine MESA
 | Textbook complex division | 134/200 `cdiv` |
 | `__powidf2` in place of the constant-exponent chains | 129/200 `rpow_const` |
 | Reversed `MATMUL` summation order | 30/36 `matmul_rr` |
-| `flexmesa_math::atan2` (the Fortran-intrinsic port) in place of CRMATH's `atan2` | 54/194 `atan2` |
+| `spyres_math::atan2` (the Fortran-intrinsic port) in place of CRMATH's `atan2` | 54/194 `atan2` |
 | Componentwise complex-times-real | 2/200 `cmulr` (signed zeros only) |

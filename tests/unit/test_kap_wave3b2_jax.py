@@ -8,9 +8,9 @@ import jax.numpy as jnp
 import numpy as np
 import pytest
 
-import flexmesa
-from flexmesa import kap
-from flexmesa.kap import jax_co_lowt, jax_interp, jax_kernels
+import spyres
+from spyres import kap
+from spyres.kap import jax_co_lowt, jax_interp, jax_kernels
 
 
 def test_jax_grad_and_jacfwd_derivatives_match_analytical_and_fd() -> None:
@@ -111,7 +111,7 @@ def test_jax_grad_and_jacfwd_derivatives_match_analytical_and_fd() -> None:
 )
 def test_kapcn_knot_and_multi_zone_batch_consistency() -> None:
     """Verify `kap_get_kapcn` knot value and `kap_get_zones` consistency."""
-    with flexmesa.numerics_mode_context("strict"):
+    with spyres.numerics_mode_context("strict"):
         for backend in ("rust", "jax"):
             kap_cn, _, _ = kap.kap_get_kapcn(
                 zbase=0.02,
@@ -209,7 +209,7 @@ def test_kapcn_knot_and_multi_zone_batch_consistency() -> None:
     lk_aes, (dr_aes, dt_aes) = jax.value_and_grad(fn_aes, argnums=(0, 1))(
         jnp.float64(-8.4), jnp.float64(3.55)
     )
-    with flexmesa.numerics_mode_context("strict"):
+    with spyres.numerics_mode_context("strict"):
         ref_aes = kap.kap_get_results(
             0.035,
             0.70,
@@ -247,7 +247,7 @@ def test_op_a09_compton_and_gn93_low_t_bounds_match_mesa_26_4_1_jax() -> None:
             1.0,
         ),
     ):
-        with flexmesa.numerics_mode_context("strict"):
+        with spyres.numerics_mode_context("strict"):
             out_r = kap.kap_get_results(
                 0.014,
                 0.70,

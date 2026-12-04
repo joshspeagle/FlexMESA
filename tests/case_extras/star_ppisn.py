@@ -14,8 +14,8 @@ import sys
 from collections.abc import Sequence
 from typing import Any, ClassVar
 
-from flexmesa import _rust, constants
-from flexmesa import math as fm_math
+from spyres import _rust, constants
+from spyres import math as fm_math
 from tests.case_extras import _helpers
 from tests.case_extras._helpers import fortran_sum
 
@@ -202,7 +202,7 @@ class PpisnStarExtras:
         if bool(state["use_other_eval_fp_ft"]):
             raise NotImplementedError(
                 "ppisn: extras_controls registers s% other_eval_fp_ft => "
-                "my_other_eval_fp_ft (:135, 335-406), which flexmesa-star "
+                "my_other_eval_fp_ft (:135, 335-406), which spyres-star "
                 "StarExtras does not expose (#159)"
             )
 

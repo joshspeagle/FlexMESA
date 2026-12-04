@@ -13,8 +13,8 @@ import shutil
 
 import pytest
 
-from flexmesa import star
-from flexmesa.testing import case_manifest, known_gaps_gate
+from spyres import star
+from spyres.testing import case_manifest, known_gaps_gate
 from tests.case_extras import resolve_case_extras
 
 
@@ -97,7 +97,7 @@ def test_fidelity4_representative_multi_tier_physical_e2e_execution(
         # case's own run_star_extras hooks. `20M_z2m2_high_rotation` sets
         # `use_other_alpha_mlt` (`inlist_to_end_core_he_burn:134`) with no
         # hook of its own, so upstream runs `default_other_alpha_mlt`
-        # (`star/other/other_alpha_mlt.f90:30-39`), which FlexMESA reproduces.
+        # (`star/other/other_alpha_mlt.f90:30-39`), which SPYRES reproduces.
         rep = star.run_test_suite_case(
             run_dir,
             max_steps_per_stage=2,

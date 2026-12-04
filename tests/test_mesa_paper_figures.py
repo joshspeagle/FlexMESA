@@ -26,7 +26,7 @@ from typing import Protocol, cast
 
 import pytest
 
-from flexmesa.testing import (
+from spyres.testing import (
     _case_verdict,
     full_history_compare,
     history_compare,
@@ -126,23 +126,23 @@ def _write_minimal_coverage_tree(root: pathlib.Path) -> None:
         '[[files]]\nupstream_path = "star/private/d.f90"\nmodule = "star"\n'
         'upstream_lines = 30\nupstream_sha256 = "' + "3" * 64 + '"\n'
         'status = "ported_unverified"\n'
-        'flexmesa_files = ["crates/flexmesa-star/src/d.rs"]\n'
+        'spyres_files = ["crates/spyres-star/src/d.rs"]\n'
         "[files.routine_map]\n"
-        'sub_d = "crates/flexmesa-star/src/d.rs::sub_d"\n\n'
+        'sub_d = "crates/spyres-star/src/d.rs::sub_d"\n\n'
         '[[files]]\nupstream_path = "star/private/e.f90"\nmodule = "star"\n'
         'upstream_lines = 20\nupstream_sha256 = "' + "4" * 64 + '"\n'
         'status = "kernel_reference_vectors"\n'
-        'flexmesa_files = ["crates/flexmesa-star/src/e.rs"]\n'
+        'spyres_files = ["crates/spyres-star/src/e.rs"]\n'
         'evidence_artifacts = ["art.txt"]\nevidence_tests = ["test_e.py"]\n'
         "[files.routine_map]\n"
-        'sub_e = "crates/flexmesa-star/src/e.rs::sub_e"\n\n'
+        'sub_e = "crates/spyres-star/src/e.rs::sub_e"\n\n'
         '[[files]]\nupstream_path = "const/public/c.f90"\nmodule = "const"\n'
         'upstream_lines = 60\nupstream_sha256 = "' + "5" * 64 + '"\n'
         'status = "case_level_evidence"\n'
-        'flexmesa_files = ["crates/flexmesa-const/src/lib.rs"]\n'
+        'spyres_files = ["crates/spyres-const/src/lib.rs"]\n'
         'evidence_artifacts = ["art_c.txt"]\nevidence_tests = ["test_c.py"]\n'
         'harness_cases = ["star/c1"]\n'
-        '[files.routine_map]\nsub_c = "crates/flexmesa-const/src/lib.rs::c"\n',
+        '[files.routine_map]\nsub_c = "crates/spyres-const/src/lib.rs::c"\n',
         encoding="utf-8",
     )
 

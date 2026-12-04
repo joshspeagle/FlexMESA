@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-r"""Verification suite for `flexmesa.ionization` (`Wave 2b`).
+r"""Verification suite for `spyres.ionization` (`Wave 2b`).
 
-Validates `flexmesa.ionization` against:
+Validates `spyres.ionization` against:
 1. 100% of the golden output in upstream MESA `ionization/test/test_output`
    (`test_fe56_in_he4` at 3 $(\log_{10} n_e, \log_{10} T)$ points and
    `do_test_eval_ionization` across all 28 output quantities: `logPgas`,
@@ -24,8 +24,8 @@ import numpy as np
 import pytest
 from jax import test_util as jtu
 
-import flexmesa
-from flexmesa import _rust, ionization
+import spyres
+from spyres import _rust, ionization
 
 _GOLDEN_EVAL_IONIZATION: np.ndarray = np.array(
     [
@@ -144,7 +144,7 @@ def test_fe56_in_he4_zones_rust_vs_jax_across_random_seeds() -> None:
     and parallel `rayon` Rust execution to `1e-15`.
     """
     n_zones = 128
-    with flexmesa.numerics_mode_context("strict"):
+    with spyres.numerics_mode_context("strict"):
         for seed in range(20):
             rng = np.random.default_rng(seed)
             lne = rng.uniform(24.1, 30.9, size=n_zones)
@@ -171,7 +171,7 @@ def test_fe56_in_he4_zones_rust_vs_jax_across_random_seeds() -> None:
 def test_fe56_in_he4_zones_rust_vs_jax_parity() -> None:
     r"""Verify multi-zone `Fe56`-in-`He4` Rust vs. JAX across random seeds."""
     n_zones = 128
-    with flexmesa.numerics_mode_context("strict"):
+    with spyres.numerics_mode_context("strict"):
         for seed in range(20):
             rng = np.random.default_rng(seed)
             lne = rng.uniform(24.1, 30.9, size=n_zones)
@@ -205,7 +205,7 @@ def test_eval_ionization_zones_rust_vs_jax_across_random_seeds() -> None:
     clamping.
     """
     n_zones = 128
-    with flexmesa.numerics_mode_context("strict"):
+    with spyres.numerics_mode_context("strict"):
         for seed in range(20):
             rng = np.random.default_rng(seed)
             z = rng.uniform(0.0, 1.0, size=n_zones)
@@ -255,7 +255,7 @@ def test_typical_charge_and_chi_effective_rust_vs_jax() -> None:
         ionization.ionization_potential(26, 26), 9278.0, rtol=1e-15, atol=0.0
     )
 
-    with flexmesa.numerics_mode_context("strict"):
+    with spyres.numerics_mode_context("strict"):
         for seed in range(20):
             rng = np.random.default_rng(seed)
             abar = float(rng.uniform(1.2, 4.0))

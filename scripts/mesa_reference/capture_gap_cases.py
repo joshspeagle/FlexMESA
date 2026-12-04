@@ -289,7 +289,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument(
         "--v3-runs-root",
         type=pathlib.Path,
-        default=pathlib.Path.home() / ".cache/flexmesa/mesa_histories/runs",
+        default=pathlib.Path.home() / ".cache/spyres/mesa_histories/runs",
     )
     parser.add_argument(
         "--mesa-dir",

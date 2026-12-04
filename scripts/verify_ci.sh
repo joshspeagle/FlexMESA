@@ -6,7 +6,7 @@
 # Executes from an isolated temporary working directory so relative repository
 # caches cannot mask missing data or test dependencies, and runs all CI gates
 # (`rust`, `docs` + static analysis, `python-jax`, and `e2e`) with
-# `FLEXMESA_DATA_DIR`, `MESA_DIR`, `FLEXMESA_REQUIRE_ZERO_SKIPS=1`, and
+# `SPYRES_DATA_DIR`, `MESA_DIR`, `SPYRES_REQUIRE_ZERO_SKIPS=1`, and
 # `JAX_PLATFORMS=cpu` configured identically to GitHub Actions.
 
 set -euo pipefail
@@ -39,17 +39,17 @@ export OPENBLAS_NUM_THREADS="${OPENBLAS_NUM_THREADS:-4}"
 export MKL_NUM_THREADS="${MKL_NUM_THREADS:-4}"
 export RAYON_NUM_THREADS="${RAYON_NUM_THREADS:-4}"
 export JAX_PLATFORMS="${JAX_PLATFORMS:-cpu}"
-export FLEXMESA_REQUIRE_ZERO_SKIPS=1
+export SPYRES_REQUIRE_ZERO_SKIPS=1
 
-DATA_CACHE_ROOT="${XDG_CACHE_HOME:-$HOME/.cache}/flexmesa"
-export FLEXMESA_DATA_DIR="${FLEXMESA_DATA_DIR:-$DATA_CACHE_ROOT/data}"
+DATA_CACHE_ROOT="${XDG_CACHE_HOME:-$HOME/.cache}/spyres"
+export SPYRES_DATA_DIR="${SPYRES_DATA_DIR:-$DATA_CACHE_ROOT/data}"
 export MESA_DIR="${MESA_DIR:-$DATA_CACHE_ROOT/mesa_test_inputs}"
-export JAX_COMPILATION_CACHE_DIR="${JAX_COMPILATION_CACHE_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}/flexmesa-jax}"
+export JAX_COMPILATION_CACHE_DIR="${JAX_COMPILATION_CACHE_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}/spyres-jax}"
 
 echo "[verify_ci] 1/5 Verifying data-v1 physics & MESA test bundles..."
-"$PYTHON_BIN" "$REPO_ROOT/src/flexmesa/data/fetch.py" fetch --include-test-inputs
-"$PYTHON_BIN" "$REPO_ROOT/src/flexmesa/data/fetch.py" verify --include-test-inputs
-"$PYTHON_BIN" "$REPO_ROOT/src/flexmesa/data/fetch.py" clean-cache --purge-legacy-in-data
+"$PYTHON_BIN" "$REPO_ROOT/src/spyres/data/fetch.py" fetch --include-test-inputs
+"$PYTHON_BIN" "$REPO_ROOT/src/spyres/data/fetch.py" verify --include-test-inputs
+"$PYTHON_BIN" "$REPO_ROOT/src/spyres/data/fetch.py" clean-cache --purge-legacy-in-data
 
 CLEAN_CWD="$(mktemp -d)"
 SITE_OUT=""
@@ -66,10 +66,10 @@ cd "$CLEAN_CWD"
 
 echo "[verify_ci] 2/5 Running Cargo Clippy, rustdoc, Safe Rust tests & maturin build..."
 cargo clippy --manifest-path "$REPO_ROOT/Cargo.toml" --workspace --all-targets -- -D warnings
-RUSTDOCFLAGS="-D warnings" cargo doc --manifest-path "$REPO_ROOT/Cargo.toml" --workspace --no-deps --exclude flexmesa-py
-cargo test --manifest-path "$REPO_ROOT/Cargo.toml" --workspace --exclude flexmesa-py --release
-cargo test --manifest-path "$REPO_ROOT/Cargo.toml" --workspace --exclude flexmesa-py --doc
-PYO3_PYTHON="$PYTHON_BIN" "$MATURIN_BIN" develop --release --manifest-path "$REPO_ROOT/crates/flexmesa-py/Cargo.toml"
+RUSTDOCFLAGS="-D warnings" cargo doc --manifest-path "$REPO_ROOT/Cargo.toml" --workspace --no-deps --exclude spyres-py
+cargo test --manifest-path "$REPO_ROOT/Cargo.toml" --workspace --exclude spyres-py --release
+cargo test --manifest-path "$REPO_ROOT/Cargo.toml" --workspace --exclude spyres-py --doc
+PYO3_PYTHON="$PYTHON_BIN" "$MATURIN_BIN" develop --release --manifest-path "$REPO_ROOT/crates/spyres-py/Cargo.toml"
 
 echo "[verify_ci] 3/5 Running Ruff, Mypy (--strict), figures, gates, MkDocs (--strict) & snippet checks..."
 test -f "$REPO_ROOT/rust-toolchain.toml"
@@ -104,9 +104,9 @@ test -f "$REPO_ROOT/rust-toolchain.toml"
   "$REPO_ROOT/scripts/mesa_reference/measure_mesa_spread.py" \
   "$REPO_ROOT/scripts/audit/case_timings.py" \
   "$REPO_ROOT/scripts/mesa_reference/extract_testhub.py"
-PYTHONPATH="$REPO_ROOT/src" "$PYTHON_BIN" -m flexmesa.testing.known_gaps_gate \
+PYTHONPATH="$REPO_ROOT/src" "$PYTHON_BIN" -m spyres.testing.known_gaps_gate \
   --repo-root "$REPO_ROOT" --fail-on-imperative-skips
-PYTHONPATH="$REPO_ROOT/src" "$PYTHON_BIN" -m flexmesa.testing.module_hex_gate \
+PYTHONPATH="$REPO_ROOT/src" "$PYTHON_BIN" -m spyres.testing.module_hex_gate \
   --repo-root "$REPO_ROOT" --check-summary
 "$PYTHON_BIN" "$REPO_ROOT/scripts/audit/diff_mesa_defaults.py" --check --enforce
 "$PYTHON_BIN" "$REPO_ROOT/scripts/docs/render_known_gaps_page.py" --repo-root "$REPO_ROOT" --check
@@ -121,9 +121,9 @@ PYTHONPATH="$REPO_ROOT/src" "$PYTHON_BIN" -m flexmesa.testing.module_hex_gate \
 "$PYTHON_BIN" "$REPO_ROOT/scripts/docs/render_benchmark_pages.py" --repo-root "$REPO_ROOT" --check
 "$PYTHON_BIN" "$REPO_ROOT/scripts/build_docs_figures.py"
 if git -C "$REPO_ROOT" rev-parse --verify origin/main >/dev/null 2>&1; then
-  "$PYTHON_BIN" -m flexmesa.cli dashboard check --no-outputs --repo-root "$REPO_ROOT" --base-ref origin/main
+  "$PYTHON_BIN" -m spyres.cli dashboard check --no-outputs --repo-root "$REPO_ROOT" --base-ref origin/main
 else
-  "$PYTHON_BIN" -m flexmesa.cli dashboard check --no-outputs --repo-root "$REPO_ROOT"
+  "$PYTHON_BIN" -m spyres.cli dashboard check --no-outputs --repo-root "$REPO_ROOT"
 fi
 SITE_OUT="$(mktemp -d)"
 "$MKDOCS_BIN" build --config-file "$REPO_ROOT/mkdocs.yml" --strict --site-dir "$SITE_OUT"

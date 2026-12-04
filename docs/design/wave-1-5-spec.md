@@ -3,7 +3,7 @@
 !!! note "Historical Pre-Audit Specification (`0b2e6bb`)"
     Three-tier hybrid governance and `Wave X.5` merge gates described here are superseded by `DECISIONS #17` and `#23` (`Rust` canonical, `JAX` derived).
 
-This specification defines the engineering contract for **Wave 1.5** ([Issue #28](https://github.com/joshspeagle/FlexMESA/issues/28)), which serves as the inaugural **Phase `X.5`** holistic consolidation, optimization, upstream Fortran MESA verification, and public documentation milestone (`DECISIONS #6`–`#8`).
+This specification defines the engineering contract for **Wave 1.5** ([Issue #28](https://github.com/joshspeagle/spyres/issues/28)), which serves as the inaugural **Phase `X.5`** holistic consolidation, optimization, upstream Fortran MESA verification, and public documentation milestone (`DECISIONS #6`–`#8`).
 
 ---
 
@@ -16,8 +16,8 @@ While per-pull-request CI checks verify unit correctness, static types, and loca
    - Record four-stage execution latencies and checksums across Fortran comparators (`benchmarks/raw/26.4.1/`), Safe Rust (`crates/`), Python (`backend="rust"`), and JAX (`backend="jax"`).
 2. **Holistic Multi-Lens Review & Algorithmic Optimization**:
    - Audit all code written in Wave `X` to remove redundant abstractions, eliminate host-device or FFI copy bottlenecks, replace suboptimal algorithms, and ensure uniform `backend="auto" | "rust" | "jax"` behavior.
-3. **Iterative Re-Verification Loop Against `FlexMESA` CI**:
-   - After each optimization batch, re-run the `FlexMESA` correctness test suites (`pytest`, `cargo test`, `check_grads`, `proptest`, `hypothesis`) and re-record offline benchmarks when needed.
+3. **Iterative Re-Verification Loop Against `SPYRES` CI**:
+   - After each optimization batch, re-run the `SPYRES` correctness test suites (`pytest`, `cargo test`, `check_grads`, `proptest`, `hypothesis`) and re-record offline benchmarks when needed.
    - **Advancement Note (`#146`, `DECISIONS #17`/`#23`)**: Performance is informational only and is **not** a wave or merge gate ahead of verified MESA `26.4.1` correctness. CI runs unit, history, and strict-determinism gates without building the offline Fortran benchmark harness.
 4. **Public Documentation Website Sync (`docs/` + `mkdocs build --strict`)**:
    - Author and verify the Wave `X` module explainers, governing equations, publication-styled diagnostic figures (`scripts/build_docs_figures.py`), updated post-`X.5` 4-way benchmark scorecards, and synced API reference pages on the public MkDocs Material website.
@@ -28,23 +28,23 @@ While per-pull-request CI checks verify unit correctness, static types, and loca
 
 ### 2.1 Tier Classification
 
-| Tier | Modules | Safe Rust (`crates/`) | Python / JAX (`src/flexmesa/`) | Default Dispatch (`backend="auto"`) |
+| Tier | Modules | Safe Rust (`crates/`) | Python / JAX (`src/spyres/`) | Default Dispatch (`backend="auto"`) |
 | :--- | :--- | :--- | :--- | :--- |
-| **Tier A: Infrastructure, I/O & Explicit Dual Types** | `utils`, `schema`, `data`, `testing`, `auto_diff` | Canonical implementation (`#![forbid(unsafe_code)]`, `rayon`, zero-copy `.safetensors` `mmap`) | Thin `PyO3` wrappers over `flexmesa._rust`; zero duplicated Python parser/loader or dual-number loop code | Always executes in Safe Rust via `flexmesa._rust` |
-| **Tier B: Differentiable Shell-Local Microphysics & Splines** | `const`, `math`, `interp_1d`, `interp_2d`, `neu`, `turb`, `chem`, `ionization`, `colors`, `eos`, `kap`, `rates`, `atm` | Monomorphized `f64` and `DualOrder1<N>` CPU kernels with Implicit Function Theorem root derivatives and persistent `rayon` parallel zone loops | Branchless `@jax.jit` flat-array kernels (`jnp.where`, `lax.fori_loop`, `jax.custom_jvp`) | Routes `np.ndarray` and float inputs zero-copy to `flexmesa._rust`; routes `jax.Array` and traced inputs to `@jax.jit` |
-| **Tier C: Coupled Linear & Stiff Solvers** | `mtx`, `num`, `net`, `star_solver` | Sequential block-Thomas, Hirshman `bcyclic` odd-even cyclic reduction, and stiff Rosenbrock/Newton solvers | Native JAX Parallel Cyclic Reduction (`solver_mode="pcr"`) + `flexmesa._rust` FFI bindings with analytical `jax.custom_vjp` (`solver_mode="rust_ffi"`) | Routes `np.ndarray` to `flexmesa._rust`; routes `jax.Array` to `solver_mode` (`"pcr"` default on GPU/vmap, `"rust_ffi"` optional) |
+| **Tier A: Infrastructure, I/O & Explicit Dual Types** | `utils`, `schema`, `data`, `testing`, `auto_diff` | Canonical implementation (`#![forbid(unsafe_code)]`, `rayon`, zero-copy `.safetensors` `mmap`) | Thin `PyO3` wrappers over `spyres._rust`; zero duplicated Python parser/loader or dual-number loop code | Always executes in Safe Rust via `spyres._rust` |
+| **Tier B: Differentiable Shell-Local Microphysics & Splines** | `const`, `math`, `interp_1d`, `interp_2d`, `neu`, `turb`, `chem`, `ionization`, `colors`, `eos`, `kap`, `rates`, `atm` | Monomorphized `f64` and `DualOrder1<N>` CPU kernels with Implicit Function Theorem root derivatives and persistent `rayon` parallel zone loops | Branchless `@jax.jit` flat-array kernels (`jnp.where`, `lax.fori_loop`, `jax.custom_jvp`) | Routes `np.ndarray` and float inputs zero-copy to `spyres._rust`; routes `jax.Array` and traced inputs to `@jax.jit` |
+| **Tier C: Coupled Linear & Stiff Solvers** | `mtx`, `num`, `net`, `star_solver` | Sequential block-Thomas, Hirshman `bcyclic` odd-even cyclic reduction, and stiff Rosenbrock/Newton solvers | Native JAX Parallel Cyclic Reduction (`solver_mode="pcr"`) + `spyres._rust` FFI bindings with analytical `jax.custom_vjp` (`solver_mode="rust_ffi"`) | Routes `np.ndarray` to `spyres._rust`; routes `jax.Array` to `solver_mode` (`"pcr"` default on GPU/vmap, `"rust_ffi"` optional) |
 
-### 2.2 Zero-Copy `PyO3` Extension Bridge (`crates/flexmesa-py` $\to$ `flexmesa._rust`)
+### 2.2 Zero-Copy `PyO3` Extension Bridge (`crates/spyres-py` $\to$ `spyres._rust`)
 
 - All 14 core numerical, physics, schema, data, and benchmark crates in `crates/` enforce `#![forbid(unsafe_code)]` via `[workspace.lints.rust]`.
-- The thin `PyO3` binding crate `crates/flexmesa-py` (`cdylib` built via `maturin` into `flexmesa._rust`) sets `#![deny(unsafe_code)]` with targeted allowance only for `#[pymodule]` / `#[pyfunction]` macro expansion, containing zero hand-written `unsafe` blocks.
+- The thin `PyO3` binding crate `crates/spyres-py` (`cdylib` built via `maturin` into `spyres._rust`) sets `#![deny(unsafe_code)]` with targeted allowance only for `#[pymodule]` / `#[pyfunction]` macro expansion, containing zero hand-written `unsafe` blocks.
 - Array arguments cross the Python-to-Rust boundary via `numpy::PyReadonlyArray1<f64>` / `PyReadonlyArray2<f64>` (`as_slice()`) and return contiguous `PyArray1<f64>` / `PyArray2<f64>` buffers without intermediate copying.
 
 ---
 
 ## 3. Parallel Block Cyclic Reduction (`bcyclic` & PCR) and Implicit Solver Adjoints (`DECISIONS #7`)
 
-### 3.1 Hirshman et al. (2010) Odd-Even Block Cyclic Reduction (`crates/flexmesa-mtx/src/bcyclic.rs`)
+### 3.1 Hirshman et al. (2010) Odd-Even Block Cyclic Reduction (`crates/spyres-mtx/src/bcyclic.rs`)
 
 For an $N_z$-shell block-tridiagonal system with $N_{\mathrm{var}} \times N_{\mathrm{var}}$ blocks,
 $$L_k x_{k-1} + D_k x_k + U_k x_{k+1} = b_k, \qquad k \in \{0, \dots, N_z - 1\},$$
@@ -59,7 +59,7 @@ odd-even block cyclic reduction proceeds across $\lceil \log_2 N_z \rceil$ level
 3. **Root Solve & Backward Substitution**: Solve $D_0^{(S)} x_0 = b_0^{(S)}$ at the root shell $k = 0$, then traverse $s = S-1 \dots 0$ in reverse to recover every odd-multiple shell via
    $$x_j = \tilde{b}_j - \tilde{L}_j x_{j-p} - \tilde{U}_j x_{j+p}.$$
 
-### 3.2 Vectorized Parallel Cyclic Reduction (PCR) in JAX (`src/flexmesa/mtx`)
+### 3.2 Vectorized Parallel Cyclic Reduction (PCR) in JAX (`src/spyres/mtx`)
 
 On SIMD/SIMT accelerators (`@jax.jit` and `jax.vmap`), all-row Parallel Cyclic Reduction (PCR) updates all $N_z$ rows simultaneously at each stride $p = 2^s$ ($s = 0 \dots \lceil \log_2 N_z \rceil - 1$) using uniform tensor shapes `(N_z, nvar, nvar)`:
 1. Normalize all rows in parallel via `jax.vmap(jnp.linalg.solve)`:

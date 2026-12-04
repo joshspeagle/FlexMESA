@@ -4,10 +4,10 @@
     Dual-track parity and `100%` wave-gate criteria here are superseded by `DECISIONS #17` and `#23` (`crlibm` `"strict"` mode vs. derived JAX); see [Port Coverage Map](../benchmarks/coverage-map.md) for current MESA `26.4.1` status.
 
 This document specifies the mathematical formulas, array shape and physical
-unit contracts, and numerical verification tolerances for Wave 1 of FlexMESA.
+unit contracts, and numerical verification tolerances for Wave 1 of SPYRES.
 Wave 1 implements the ten foundational numerical and microphysical modules of
 upstream MESA in parallel across Safe Rust (`crates/`) and Python/JAX `float64`
-(`src/flexmesa/`), followed by a 4-stage performance staircase benchmark.
+(`src/spyres/`), followed by a 4-stage performance staircase benchmark.
 
 ---
 
@@ -18,17 +18,17 @@ subpackage:
 
 | Upstream Module | Safe Rust Crate | Python Subpackage | Primary Responsibility |
 | :--- | :--- | :--- | :--- |
-| `const` | `crates/flexmesa-const` | `src/flexmesa/constants` | CODATA 2018 and IAU 2015 CGS constants and mixing enums |
-| `utils` | `crates/flexmesa-utils` | `src/flexmesa/utils` | IEEE-754 finiteness guards, string/integer dicts, `.net` token lexer |
-| `math` | `crates/flexmesa-math` | `src/flexmesa/math` | IEEE-754 `float64` mathematical intrinsics and safe powers/exponentials |
-| `auto_diff` | `crates/flexmesa-autodiff` | `src/flexmesa/auto_diff` | Forward-mode dual and second-order hyperdual numbers |
-| `interp_1d` | `crates/flexmesa-interp1d` | `src/flexmesa/interp_1d` | 1D Steffen (1990) and Huynh (1993) piecewise-monotonic cubic splines |
-| `interp_2d` | `crates/flexmesa-interp2d` | `src/flexmesa/interp_2d` | 2D bicubic, Akima, and piecewise-monotonic tensor-product splines |
-| `mtx` | `crates/flexmesa-mtx` | `src/flexmesa/mtx` | Dense LU, banded LU, and block-tridiagonal linear solvers |
-| `num` | `crates/flexmesa-num` | `src/flexmesa/num` | Compensated summation, Brent root-finding, damped Newton, and ODE solvers |
-| `neu` | `crates/flexmesa-neu` | `src/flexmesa/neu` | Itoh et al. (1996) thermal neutrino cooling rates and partials |
-| `turb` | `crates/flexmesa-turb` | `src/flexmesa/turb` | Mixing-length theory (MLT), time-dependent convection (TDC), and mixing |
-| *(Wave 1F Bench)* | `crates/flexmesa-bench` | `src/flexmesa/bench` | Four-stage performance staircase across $N_{\mathrm{zones}} \in \{128, 1024, 4096\}$ |
+| `const` | `crates/spyres-const` | `src/spyres/constants` | CODATA 2018 and IAU 2015 CGS constants and mixing enums |
+| `utils` | `crates/spyres-utils` | `src/spyres/utils` | IEEE-754 finiteness guards, string/integer dicts, `.net` token lexer |
+| `math` | `crates/spyres-math` | `src/spyres/math` | IEEE-754 `float64` mathematical intrinsics and safe powers/exponentials |
+| `auto_diff` | `crates/spyres-autodiff` | `src/spyres/auto_diff` | Forward-mode dual and second-order hyperdual numbers |
+| `interp_1d` | `crates/spyres-interp1d` | `src/spyres/interp_1d` | 1D Steffen (1990) and Huynh (1993) piecewise-monotonic cubic splines |
+| `interp_2d` | `crates/spyres-interp2d` | `src/spyres/interp_2d` | 2D bicubic, Akima, and piecewise-monotonic tensor-product splines |
+| `mtx` | `crates/spyres-mtx` | `src/spyres/mtx` | Dense LU, banded LU, and block-tridiagonal linear solvers |
+| `num` | `crates/spyres-num` | `src/spyres/num` | Compensated summation, Brent root-finding, damped Newton, and ODE solvers |
+| `neu` | `crates/spyres-neu` | `src/spyres/neu` | Itoh et al. (1996) thermal neutrino cooling rates and partials |
+| `turb` | `crates/spyres-turb` | `src/spyres/turb` | Mixing-length theory (MLT), time-dependent convection (TDC), and mixing |
+| *(Wave 1F Bench)* | `crates/spyres-bench` | `src/spyres/bench` | Four-stage performance staircase across $N_{\mathrm{zones}} \in \{128, 1024, 4096\}$ |
 
 ---
 
@@ -152,7 +152,7 @@ full IEEE-754 `float64` precision (fixing the missing `implicit none` 32-bit
 ### 2.4 Wave 1D: Linear Algebra (`mtx`) and Numerical Solvers (`num`)
 
 #### Index and Memory-Order Contract (`mtx` and `num`)
-| Quantity | Upstream Fortran (`mtx` / `num`) | Safe Rust (`crates/flexmesa-{mtx,num}`) | Python/JAX (`src/flexmesa/{mtx,num}`) |
+| Quantity | Upstream Fortran (`mtx` / `num`) | Safe Rust (`crates/spyres-{mtx,num}`) | Python/JAX (`src/spyres/{mtx,num}`) |
 | :--- | :--- | :--- | :--- |
 | Array indexing | 1-based (`1..=n`), except `_0_based` sparse routines | 0-based (`0..n`); sparse routines support both 1-based and 0-based CSR/CSC conventions; `binary_search` and `qsort_index` provide both 0-based and upstream-compatible 1-based variants | 0-based (`0..n`); sparse routines provide explicit 1-based and `_0_based` CSR/CSC conversions, and `binary_search` / `binary_search_1based` provide 0-based and 1-based search |
 | Dense matrix layout | Column-major `A(lda, n)` | Row-major `n * n` contiguous slice `&[f64]` (`A[i * n + j]`) | Row-major 2D array of shape `(n, n)` (`float64`) |
@@ -200,7 +200,7 @@ full IEEE-754 `float64` precision (fixing the missing `implicit none` 32-bit
     with 0-based `k`, and 1-based `a(i, j)` with unshifted 0-based `j =
     colind(k)`; similarly, `find_loc_in_column_0_based` (`mtx_formats.dek`)
     iterates over `k = colptr(j)-1 .. colptr(j+1)` instead of
-    `colptr(j) .. colptr(j+1)-1`. FlexMESA uses consistent 0-based half-open
+    `colptr(j) .. colptr(j+1)-1`. SPYRES uses consistent 0-based half-open
     pointer ranges `ptr[idx]..ptr[idx + 1]` for 0-based CSR/CSC formats and
     `1`-based `(ptr[idx] - 1)..(ptr[idx + 1] - 1)` offsets for 1-based CSR/CSC
     formats.
@@ -217,7 +217,7 @@ full IEEE-754 `float64` precision (fixing the missing `implicit none` 32-bit
     `integrate`.
   - **Upstream Bug Fix in `find_max_quadratic`**: Upstream `num_lib.f90` line
     581 checks `if (y2 < max(y1, y2)) ierr = -1` (which is identically false)
-    instead of `if (y2 < max(y1, y3) .or. c >= 0) ierr = -1`. FlexMESA enforces
+    instead of `if (y2 < max(y1, y3) .or. c >= 0) ierr = -1`. SPYRES enforces
     $y_2 \ge \max(y_1, y_3)$ and negative quadratic curvature $c < 0$ so convex
     parabolas or non-interior points cannot be misclassified as a quadratic
     maximum.
@@ -259,7 +259,7 @@ full IEEE-754 `float64` precision (fixing the missing `implicit none` 32-bit
 ### 2.5 Wave 1E: Thermal Neutrinos (`neu`) and Convection (`turb`)
 
 #### Index and Memory-Order Contract (`neu` & `turb`)
-| Concept | Upstream MESA Fortran (`neu_def.f90`, `turb.f90`) | FlexMESA Safe Rust (`flexmesa-neu`, `flexmesa-turb`) | FlexMESA Python/JAX (`flexmesa.neu`, `flexmesa.turb`) |
+| Concept | Upstream MESA Fortran (`neu_def.f90`, `turb.f90`) | SPYRES Safe Rust (`spyres-neu`, `spyres-turb`) | SPYRES Python/JAX (`spyres.neu`, `spyres.turb`) |
 | --- | --- | --- | --- |
 | Neutrino channel index (`num_neu_types = 5`) | 1-based `ipair_neu_type = 1`, `iplas_neu_type = 2`, `iphot_neu_type = 3`, `ibrem_neu_type = 4`, `ireco_neu_type = 5` | 0-based `NeuChannel` enum (`Pair = 0`, `Plas = 1`, `Phot = 2`, `Brem = 3`, `Reco = 4`) and named struct fields | 0-based array axis `[pair, plas, phot, brem, reco]` of shape `(5, 5)` and named dataclass attributes |
 | Neutrino derivative index (`num_neu_rvs = 5`) | 1-based `ineu = 1`, `idneu_dT = 2`, `idneu_dRho = 3`, `idneu_dabar = 4`, `idneu_dzbar = 5` (`sources(5, 5)` column-major) | `NeuRate` struct (`val`, `d_t`, `d_rho`, `d_abar`, `d_zbar`) and row-major `sources: [[f64; 5]; 5]` (`sources[channel][deriv]`) | `NeuResult` with `loss: (5,)` (`[val, dT, dRho, dabar, dzbar]`) and C-contiguous `sources: (5, 5)` (`sources[channel, deriv]`) |
@@ -345,8 +345,8 @@ Matches all golden output values in `turb/test/test_output`
 
 ### 2.6 Wave 1F: 4-Stage Performance Staircase and Architecture Synthesis
 
-Evaluates Safe Rust (`crates/flexmesa-bench`), Python/NumPy
-(`src/flexmesa/bench`), and Python/JAX (`jax.jit` + `jax.vmap` in `float64`)
+Evaluates Safe Rust (`crates/spyres-bench`), Python/NumPy
+(`src/spyres/bench`), and Python/JAX (`jax.jit` + `jax.vmap` in `float64`)
 across six representative workloads (`auto_diff`, `interp_2d`, `neu`,
 `mtx_tridiag`, `turb_mlt`, and `turb_tdc`), three radial zone counts
 $N_{\mathrm{zones}} \in \{128, 1024, 4096\}$, and four optimization stages:

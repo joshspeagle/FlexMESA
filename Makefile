@@ -12,14 +12,14 @@ Z1_SUFFIX ?=
 
 help:
 	@echo "Reproducible MESA 26.4.1 data pipeline targets:"
-	@echo "  make data-nets              MESA_DIR=...   Rebuild crates/flexmesa-net/data/nets.bin"
-	@echo "  make data-ionization        MESA_DIR=... [Z1_SUFFIX=| _CO_0 | _CO_1] Rebuild crates/flexmesa-ionization/data/ion_tables_full.{bin,toml}"
+	@echo "  make data-nets              MESA_DIR=...   Rebuild crates/spyres-net/data/nets.bin"
+	@echo "  make data-ionization        MESA_DIR=... [Z1_SUFFIX=| _CO_0 | _CO_1] Rebuild crates/spyres-ionization/data/ion_tables_full.{bin,toml}"
 	@echo "  make data-physics           MESA_DIR=... OUT_DIR=..."
 	@echo "  make data-verify-converters MESA_DIR=...   Verify unpacked physics and ionization converters against pinned SHA-256 manifests"
 	@echo "  make data-test-inputs       MESA_DIR=... MESA_ZIP=... OUT_DIR=..."
 	@echo "  make data-histories         GROUND_TRUTH_DIR=... OUT_DIR=..."
 	@echo "  make data-bundles           Run data-physics + data-test-inputs"
-	@echo "  make data-verify            Run flexmesa data verify --include-test-inputs (alias: verify-data)"
+	@echo "  make data-verify            Run spyres data verify --include-test-inputs (alias: verify-data)"
 	@echo "  make data-clean-cache       Remove runtime derived caches"
 
 data-nets:
@@ -42,7 +42,7 @@ data-test-inputs:
 		--mesa-zip "$(MESA_ZIP)" \
 		--mesa-dir "$(MESA_DIR)" \
 		--out-archive "$(OUT_DIR)/mesa-test-inputs-v2.tar.zst" \
-		--manifest-out "$(CURDIR)/src/flexmesa/data/bundle_hashes/mesa_test_inputs.sha256.tsv"
+		--manifest-out "$(CURDIR)/src/spyres/data/bundle_hashes/mesa_test_inputs.sha256.tsv"
 
 data-histories:
 	mkdir -p "$(OUT_DIR)"
@@ -50,14 +50,14 @@ data-histories:
 		--ground-truth-dir "$(GROUND_TRUTH_DIR)" \
 		--staging-dir "$(OUT_DIR)" \
 		--repo-root "$(CURDIR)" \
-		--data-dir "$$($(PYTHON) -m flexmesa.cli data path)"
+		--data-dir "$$($(PYTHON) -m spyres.cli data path)"
 
 data-bundles: data-physics data-test-inputs
 
 data-verify:
-	$(PYTHON) -m flexmesa.cli data verify --include-test-inputs
+	$(PYTHON) -m spyres.cli data verify --include-test-inputs
 
 verify-data: data-verify
 
 data-clean-cache:
-	$(PYTHON) -m flexmesa.cli data clean-cache --purge-legacy-in-data
+	$(PYTHON) -m spyres.cli data clean-cache --purge-legacy-in-data

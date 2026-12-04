@@ -8,8 +8,8 @@ import pathlib
 
 import pytest
 
-from flexmesa import _rust, constants
-from flexmesa.testing import (
+from spyres import _rust, constants
+from spyres.testing import (
     case_manifest,
     module_hex_gate,
 )

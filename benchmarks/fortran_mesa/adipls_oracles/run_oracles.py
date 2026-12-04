@@ -330,7 +330,7 @@ def cmd_verify(args: argparse.Namespace) -> int:
             f"{len(bad_calls) if res['errors'] else 0}\t{first}"
         )
         print(lines[-1], flush=True)
-    head = [f"# FlexMESA ADIPLS oracle check: {args.label} (#171, package A0)"]
+    head = [f"# SPYRES ADIPLS oracle check: {args.label} (#171, package A0)"]
     head += [f"# {k}: {v}" for k, v in PROVENANCE.items()]
     head += [
         f"# driver_build: {args.label}",
@@ -448,7 +448,7 @@ def header_lines(
 ) -> list[str]:
     amdl = case.tap / row["amdl_file"]
     suite, name = case.key.split("/")
-    lines = [f"# FlexMESA ADIPLS oracle: {kind} (#171, package A0)"]
+    lines = [f"# SPYRES ADIPLS oracle: {kind} (#171, package A0)"]
     lines += [f"# {k}: {v}" for k, v in PROVENANCE.items()]
     lines += [
         f"# adipls_build: {variant}",
@@ -613,13 +613,13 @@ def cmd_libm(args: argparse.Namespace) -> int:
     glibc = glibc.splitlines()[0]
     sample = "all" if args.max_calls is None else f"evenly spaced sample of {args.max_calls}"
     head = [
-        "# FlexMESA ADIPLS libm measurement: glibc vs crlibm 1.0beta4 round-to-nearest "
+        "# SPYRES ADIPLS libm measurement: glibc vs crlibm 1.0beta4 round-to-nearest "
         "(#171, A0, DECISIONS #60)"
     ]
     head += [f"# {k}: {v}" for k, v in PROVENANCE.items()]
     head += [
         f"# glibc: {glibc}",
-        "# crlibm: vendored crates/flexmesa-crlibm-sys sources and flags; "
+        "# crlibm: vendored crates/spyres-crlibm-sys sources and flags; "
         "pow_rn, exp_rn, log_rn, log10_rn, sin_rn, cos_rn",
         f"# calls per case: {sample}",
         f"# extra environment: {' '.join(args.env) or '-'}",
@@ -642,7 +642,7 @@ def main() -> int:
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
     ap.add_argument(
-        "--histories", type=pathlib.Path, default=HOME / ".cache/flexmesa/mesa_histories"
+        "--histories", type=pathlib.Path, default=HOME / ".cache/spyres/mesa_histories"
     )
     ap.add_argument(
         "--mesa-dir",

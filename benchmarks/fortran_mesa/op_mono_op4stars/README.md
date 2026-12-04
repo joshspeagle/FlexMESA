@@ -1,6 +1,6 @@
 # MESA 26.4.1 OP4STARS Loader Reference (`#286`)
 
-`op_mono_method = 'hu'` evaluates the OP4STARS 1.3 monochromatic opacity data (the `mono` directory of `OP4STARS_1.3.tar.xz`, Zenodo record `4390522`, the on-demand `op_mono_op4stars` bundle). MESA loads them with `op_dload` (`kap/private/op_load.f:33-394`), through `load_op_mono_data` (`kap/public/kap_lib.f90:420-430`). This directory records what that loader puts in memory, so that the FlexMESA loader (`crates/flexmesa-kap/src/op_mono/op4stars.rs`) can be checked bit for bit.
+`op_mono_method = 'hu'` evaluates the OP4STARS 1.3 monochromatic opacity data (the `mono` directory of `OP4STARS_1.3.tar.xz`, Zenodo record `4390522`, the on-demand `op_mono_op4stars` bundle). MESA loads them with `op_dload` (`kap/private/op_load.f:33-394`), through `load_op_mono_data` (`kap/public/kap_lib.f90:420-430`). This directory records what that loader puts in memory, so that the SPYRES loader (`crates/spyres-kap/src/op_mono/op4stars.rs`) can be checked bit for bit.
 
 - **Release:** MESA `26.4.1` (`r26.4.1`, commit `c8c202662922a22b3efefa824473ad615c623afd`, Zenodo record `19722306`).
 - **Build:** MESA SDK `x86_64-linux-26.6.1` (`gfortran 15.2.0`), linked against the built tree's `libkap.a`, `libmath.a`, `libutils.a` and `libconst.a` and the SDK's crmath. The driver is compiled with MESA's flags (`utils/makefile_header`).
@@ -35,17 +35,17 @@ make -C benchmarks/fortran_mesa/op_mono_op4stars \
 
 The default `CACHE` names a file in a directory that does not exist, so `op_dload` loads the data files and neither reads nor writes its cache. The load took 2.5 s and the driver peaked at 1.32 GB resident.
 
-The FlexMESA checks:
+The SPYRES checks:
 
-- `synth_*` rows: `cargo test -p flexmesa-kap --lib synthetic_list_values`. These need no data and always run.
-- Everything else: `MESA_OP_MONO_DATA_PATH=/path/to/OP4STARS_1.3/mono cargo test --release -p flexmesa-kap --test op_mono_op4stars_286_test -- --ignored --nocapture`. The test is `#[ignore]` (declared in `benchmarks/history_harness/known_gaps.toml` under `#286`), fails when the variable is unset, and holds about 1.3 GB.
+- `synth_*` rows: `cargo test -p spyres-kap --lib synthetic_list_values`. These need no data and always run.
+- Everything else: `MESA_OP_MONO_DATA_PATH=/path/to/OP4STARS_1.3/mono cargo test --release -p spyres-kap --test op_mono_op4stars_286_test -- --ignored --nocapture`. The test is `#[ignore]` (declared in `benchmarks/history_harness/known_gaps.toml` under `#286`), fails when the variable is unset, and holds about 1.3 GB.
 
 ## Evidence against MESA's own cache
 
-MESA can also hold these arrays in its OP cache file, which `op_dload` writes after a text load and reads instead of the data files when it exists (`op_load.f:96-118,353-361`). FlexMESA neither reads nor writes that file; it was used once, for this package, as a second independent check, and is not a committed test.
+MESA can also hold these arrays in its OP cache file, which `op_dload` writes after a text load and reads instead of the data files when it exists (`op_load.f:96-118,353-361`). SPYRES neither reads nor writes that file; it was used once, for this package, as a second independent check, and is not a committed test.
 
 - **Reference file:** the cache MESA 26.4.1 wrote during its reference run of `star/radiative_levitation` with the OP4STARS 1.3 data. It is one gfortran unformatted record of 1,363,517,148 bytes (1,363,517,156 with its two record markers).
-- **Procedure:** the file was streamed in the order of upstream's write list (`op_load.f:357-359`: `op_cache_version`, `ntotv`, `dv`, `dv1`, `umesh`, ..., `yy2`, `nx`, `yx`), and every 32-bit item was compared with the corresponding value of the FlexMESA load of the text data (`load_op_mono_data`, strict mode), checking that the record ended where the list did.
+- **Procedure:** the file was streamed in the order of upstream's write list (`op_load.f:357-359`: `op_cache_version`, `ntotv`, `dv`, `dv1`, `umesh`, ..., `yy2`, `nx`, `yx`), and every 32-bit item was compared with the corresponding value of the SPYRES load of the text data (`load_op_mono_data`, strict mode), checking that the record ended where the list did.
 - **Result:** all 340,879,287 values are bit-identical.
 - **Same check on the Fortran side:** the driver above, run with `CACHE` naming a new file, makes MESA's `op_dload` load the text data and write its cache. That file is byte-identical (`cmp`) to the reference-run cache. Run again with `CACHE` naming the reference-run cache, `op_dload` reads the cache instead of the text (0.6 s), and the driver's output is identical to the committed reference.
 

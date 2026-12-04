@@ -11,7 +11,7 @@
 #
 # `why` describes what the window covers. Windows whose reason reads "mid-run
 # window for first-divergence bisection" or "step-count disagreements" were
-# captured while localizing a FlexMESA/MESA difference; the case's own
+# captured while localizing a SPYRES/MESA difference; the case's own
 # history is the record of which difference.
 
 [[window]]

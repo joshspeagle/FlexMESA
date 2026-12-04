@@ -14,7 +14,7 @@ import math
 import pathlib
 from typing import Any, ClassVar
 
-from flexmesa import _rust, constants, num
+from spyres import _rust, constants, num
 from tests.case_extras import _helpers
 
 
@@ -365,7 +365,7 @@ class MakeEnvStarExtras:
     `star/test_suite/make_env/src/run_star_extras.f90:36-605`.
 
     `extras_controls` builds the envelope cell by cell through the
-    `star_lib` subset (`flexmesa._rust.StarLibModel`) and writes `start.mod`,
+    `star_lib` subset (`spyres._rust.StarLibModel`) and writes `start.mod`,
     which the run then loads (`load_model_filename = 'start.mod'`).
     """
 

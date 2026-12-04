@@ -17,7 +17,7 @@ Allocate at least `35 GB` of free Docker storage before building because the com
 docker build \
   --platform=linux/amd64 \
   --build-arg BUILD_NPROCS=4 \
-  -t flexmesa/mesa:26.4.1 \
+  -t spyres/mesa:26.4.1 \
   docker/mesa-26.4.1
 ```
 
@@ -28,9 +28,9 @@ The container entrypoint initializes MESA SDK (`mesasdk_init.sh`) and exports `M
 ```bash
 docker run --rm -it \
   --platform=linux/amd64 \
-  -v "$(pwd):/work/FlexMESA" \
-  -w /work/FlexMESA \
-  flexmesa/mesa:26.4.1 \
+  -v "$(pwd):/work/spyres" \
+  -w /work/spyres \
+  spyres/mesa:26.4.1 \
   python3 scripts/mesa_reference/measure_mesa_spread.py \
     --mesa-dir /opt/mesa \
     --mesasdk-root /opt/mesasdk \
@@ -40,13 +40,13 @@ docker run --rm -it \
 You can also run a standalone MESA test-suite case inside an ephemeral copy of `/opt/mesa/star/test_suite/1.3M_ms_high_Z`:
 
 ```bash
-docker run --rm --platform=linux/amd64 flexmesa/mesa:26.4.1 \
+docker run --rm --platform=linux/amd64 spyres/mesa:26.4.1 \
   bash -c 'mkdir -p /work/run && cp -r "$MESA_DIR/star/test_suite/1.3M_ms_high_Z" /work/run/ && cd /work/run/1.3M_ms_high_Z && make MESA_DIR="$MESA_DIR" WITH_PGSTAR=no && ./rn'
 ```
 
 You can also inspect `build.log` inside the image to verify that all 25 tested MESA modules compiled, tested, and exported cleanly:
 
 ```bash
-docker run --rm --platform=linux/amd64 flexmesa/mesa:26.4.1 \
+docker run --rm --platform=linux/amd64 spyres/mesa:26.4.1 \
   grep -c "has been built, tested, and exported." /opt/mesa/build.log
 ```

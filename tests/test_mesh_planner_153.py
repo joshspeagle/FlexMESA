@@ -9,7 +9,7 @@ import tempfile
 
 import numpy as np
 
-from flexmesa import star
+from spyres import star
 
 _MESH_CONTROLS_INLIST: str = "\n".join(
     [

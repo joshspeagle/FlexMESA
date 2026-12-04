@@ -2,8 +2,8 @@
 
 Per-iteration records of MESA's star and RSP solvers, written by `write`
 statements that a patch adds to private copies of `star/private/star_solver.f90`
-and `star/private/rsp_step.f90`. FlexMESA's own trace writes the same records,
-and `flexmesa trace <suite> <case> --compare <dump>` reports the first record at
+and `star/private/rsp_step.f90`. SPYRES's own trace writes the same records,
+and `spyres trace <suite> <case> --compare <dump>` reports the first record at
 which the two differ (record type, model, zone, variable, ULP distance). The
 patch adds output only: no expression, branch or order of arithmetic of either
 solver changes.
@@ -17,10 +17,10 @@ solver changes.
 | `first_divergence_table.py` | First-divergence table over a directory of dumps. |
 | `xtra_patch.py` | Opt-in `XTRA` diagnostics (`--xtra star`, `--xtra binary-rlo`), see below. |
 | `snapshot_patch.py` | Opt-in `#684` W1 window `.mod` snapshots and per-step wall-clock logging on `star/job/run_star_support.f90`. |
-| `phase_tap_patch.py` | Opt-in multi-stage phase taps (`RELAX_*`, `REMESH_*`, `AMR_*`) gated by `FLEXMESA_PHASE_TAP`. |
-| `flexmesa.testing.stepdump_compare` | The comparison (reads any dump described here). |
-| `flexmesa.testing.phase_tap_compare` | Bitwise sequence comparator for `FLEXMESA_PHASE_TAP` outputs. |
-| `flexmesa.testing.trace_bisect` | `flexmesa trace bisect`: the first model whose dump differs, below the harness's first diverging row (see below). |
+| `phase_tap_patch.py` | Opt-in multi-stage phase taps (`RELAX_*`, `REMESH_*`, `AMR_*`) gated by `SPYRES_PHASE_TAP`. |
+| `spyres.testing.stepdump_compare` | The comparison (reads any dump described here). |
+| `spyres.testing.phase_tap_compare` | Bitwise sequence comparator for `SPYRES_PHASE_TAP` outputs. |
+| `spyres.testing.trace_bisect` | `spyres trace bisect`: the first model whose dump differs, below the harness's first diverging row (see below). |
 
 The bundle builder is `scripts/data/build_mesa_stepdump_windows.py`.
 
@@ -50,11 +50,11 @@ the case. These options place a longer or later window.
 
 | Option | Environment variable of the patch | Meaning |
 | :--- | :--- | :--- |
-| `--steps N` | `FLEXMESA_STEPDUMP_STEPS` | Distinct consecutive model numbers dumped per star. |
-| `--first-model F` | `FLEXMESA_STEPDUMP_FIRST` | The window opens when the model number crosses `F`; models below `F` are never written. |
-| `--occurrence K` | `FLEXMESA_STEPDUMP_OCCURRENCE` | The window opens at the K-th crossing of `F` (default 1). |
-| `--stage S` | `FLEXMESA_STEPDUMP_STAGE` | Dump only the S-th process of the case that calls the solver (default every process). |
-| `--keep-running` | (omits `FLEXMESA_STEPDUMP_STOP`) | Let the run continue after the window instead of stopping it. |
+| `--steps N` | `SPYRES_STEPDUMP_STEPS` | Distinct consecutive model numbers dumped per star. |
+| `--first-model F` | `SPYRES_STEPDUMP_FIRST` | The window opens when the model number crosses `F`; models below `F` are never written. |
+| `--occurrence K` | `SPYRES_STEPDUMP_OCCURRENCE` | The window opens at the K-th crossing of `F` (default 1). |
+| `--stage S` | `SPYRES_STEPDUMP_STAGE` | Dump only the S-th process of the case that calls the solver (default every process). |
+| `--keep-running` | (omits `SPYRES_STEPDUMP_STOP`) | Let the run continue after the window instead of stopping it. |
 
 Each `./rn` stage is a separate process, and the patch numbers them by the
 `RUN` records already in the output file, so `--stage 2` of a case with
@@ -191,7 +191,7 @@ At the `--xtra-corr-zones` zones the dump also holds the Jacobian blocks
 as `solve_equ` hands them to the factorization: `JAC_L` (`k > 1`), `JAC_D`
 and `JAC_U` (`k < nz`), written `XTRA <tag> model iter i j k hex decimal`
 with `i` the equation, `j` the variable and `iter` the solver iteration.
-FlexMESA writes the same records when `FLEXMESA_STEPDUMP_XTRA_JAC_ZONES`
+SPYRES writes the same records when `SPYRES_STEPDUMP_XTRA_JAC_ZONES`
 names the zones (for example `1:3`), so the two can be compared block by
 block.
 
@@ -248,25 +248,25 @@ python run_stepdumps.py --mesa-dir "$MESA_DIR" --mesasdk-root "$MESASDK_ROOT" \
 ## Comparing
 
 ```bash
-flexmesa trace star <case> --out <dir> --compare <dump>.stepdump \
+spyres trace star <case> --out <dir> --compare <dump>.stepdump \
     --allow-unsupported-controls
 python first_divergence_table.py --dumps <dir of suite/case.stepdump> \
     --work <scratch> --markdown-out table.md --json-out table.json
 ```
 
-FlexMESA's own dump (`crates/flexmesa-star/src/stepdump.rs`) takes the same
-window selectors as the MESA patch, through `flexmesa trace --compare`:
+SPYRES's own dump (`crates/spyres-star/src/stepdump.rs`) takes the same
+window selectors as the MESA patch, through `spyres trace --compare`:
 
-| `flexmesa trace` option | Environment variable | Meaning |
+| `spyres trace` option | Environment variable | Meaning |
 | :--- | :--- | :--- |
-| (from the dump) | `FLEXMESA_STEPDUMP_STEPS` | Models dumped per star. |
-| (from the dump) | `FLEXMESA_STEPDUMP_FIRST` | First model of the window. |
-| `--occurrence K` | `FLEXMESA_STEPDUMP_OCCURRENCE` | The window opens at the K-th crossing of the first model (the same rule as the MESA patch: a rise to it, or a restart that lands at or above it). |
-| `--stage S` | `FLEXMESA_STEPDUMP_STAGE` | Dump only the S-th stage that reaches the solver. Earlier stages run without dumping and uncapped; the run stops after the window. |
+| (from the dump) | `SPYRES_STEPDUMP_STEPS` | Models dumped per star. |
+| (from the dump) | `SPYRES_STEPDUMP_FIRST` | First model of the window. |
+| `--occurrence K` | `SPYRES_STEPDUMP_OCCURRENCE` | The window opens at the K-th crossing of the first model (the same rule as the MESA patch: a rise to it, or a restart that lands at or above it). |
+| `--stage S` | `SPYRES_STEPDUMP_STAGE` | Dump only the S-th stage that reaches the solver. Earlier stages run without dumping and uncapped; the run stops after the window. |
 
 Without the options, `trace --compare` takes the stage and occurrence from
 the MESA dump's `# stage:` and `# occurrence:` header lines, so a window
-dump compares against the run that matches it. The FlexMESA dump records the
+dump compares against the run that matches it. The SPYRES dump records the
 same header lines, plus `# restarts: recorded` and a `RESTART id model
 previous` record at every drop of a star's model number in the dumped stage
 (written whether or not the window is open; the comparison skips it). A stage is one `./rn` inlist stage that reaches the solver,
@@ -277,13 +277,13 @@ The case-run workflow passes both options from the window id.
 
 ## Bisecting to the first differing model
 
-`flexmesa trace bisect` finds the first model whose step dump differs, below
+`spyres trace bisect` finds the first model whose step dump differs, below
 the first history row at which the harness sees the case leave tolerance:
 
 ```bash
-flexmesa trace bisect star/<case> --work-dir <dir> [--stage S] \
+spyres trace bisect star/<case> --work-dir <dir> [--stage S] \
     [--first-div-model D | --harness-json case_table.json] \
-    [--flexmesa-src <worktree>/src] [--run-prefix "<scheduler wrapper>"] \
+    [--spyres-src <worktree>/src] [--run-prefix "<scheduler wrapper>"] \
     [--mesa-dir "$MESA_DIR" --mesasdk-root "$MESASDK_ROOT" --mesa-scratch <dir> \
      --mesa-prefix "<scheduler wrapper>"]
 ```
@@ -292,7 +292,7 @@ flexmesa trace bisect star/<case> --work-dir <dir> [--stage S] \
    since the history row of model `D` is written after its step and a
    difference in the timestep chosen there first appears in the `dt` of the
    next `CALL` record. Without `--first-div-model` or `--harness-json` the
-   bisect runs `flexmesa harness run --cases <suite>/<case>` into the work
+   bisect runs `spyres harness run --cases <suite>/<case>` into the work
    directory.
 2. MESA dumps already on disk are compared first, the one nearest the middle
    of the interval first: the start-of-run dump of `mesa_stepdumps`, the
@@ -309,7 +309,7 @@ flexmesa trace bisect star/<case> --work-dir <dir> [--stage S] \
    exits with status 3; make the window with that `--out` and run the same
    bisect again.
 
-Each comparison is one `flexmesa trace --compare` run over the window, with
+Each comparison is one `spyres trace --compare` run over the window, with
 `--stage` and `--occurrence 1` passed explicitly. A window that agrees moves
 the lower bound to its last model; one that differs moves the upper bound to
 its first differing model, and the lower bound to the model before it when
@@ -324,7 +324,7 @@ differs, the report adds a line with both values and their ratio. It assumes
 a difference persists once present; a difference that disappears again is
 reported where a window found it.
 
-A FlexMESA run that the engine ends before the window's last model compares
+A SPYRES run that the engine ends before the window's last model compares
 as a `missing` model, a difference like any other. A run that was stopped
 (timeout, `--max-rss-gb`) or failed (`status=` other than `ok` in the trace
 summary line) decides nothing: its dump may be cut short, so the bisect stops
@@ -335,27 +335,27 @@ larger budget.
 crossing of its first model, and in a case whose numbering restarts within a
 stage (a relax phase, then the evolve phase) the K-th crossing of a model
 depends on the model, so windows could land in another phase than the one
-the harness compares. FlexMESA's dump records every drop of the numbering
+the harness compares. SPYRES's dump records every drop of the numbering
 within a stage, before or inside the window, as a `RESTART id model previous
 stage` record (header line `# restarts: recorded`; the comparison skips the
 record). Before any window the bisect scans the whole run for them: the
 harness run it makes carries a dump whose window never opens, so it holds
 only these records; with `--harness-json` or `--first-div-model` the scan is
-one extra full `flexmesa trace` run. A restart in the bisected stage, a
-`RESTART` record in a window's FlexMESA dump, or a MESA window whose `CALL`
+one extra full `spyres trace` run. A restart in the bisected stage, a
+`RESTART` record in a window's SPYRES dump, or a MESA window whose `CALL`
 model numbers drop ends the bisect with status 5, naming the case and the
-drop; compare such cases window by window with `flexmesa trace --compare
---occurrence`. A FlexMESA build from before the `RESTART` record (a commit
+drop; compare such cases window by window with `spyres trace --compare
+--occurrence`. A SPYRES build from before the `RESTART` record (a commit
 being bisected) writes no such header, and the bisect then refuses to run
 unless `--assume-no-restarts` states that the case does not restart (this
 also skips the scan).
 
 The work directory holds `harness.json`, the MESA windows
-(`mesa/<window id>/<suite>/<case>.stepdump`), the FlexMESA dumps
+(`mesa/<window id>/<suite>/<case>.stepdump`), the SPYRES dumps
 (`flex/<window id>/`) and `state.json` with the finished comparisons, so an
 interrupted bisect resumes without repeating them. A work directory of
-another case, stage or FlexMESA command is refused. Every command is printed
-before it runs. `--flexmesa-src` runs another tree's FlexMESA (its `src` with
+another case, stage or SPYRES command is refused. Every command is printed
+before it runs. `--spyres-src` runs another tree's SPYRES (its `src` with
 the extension built in it), for example a commit before a fix. The harness
 and trace runs take `--run-prefix` and the MESA runs `--mesa-prefix`: on a
 machine whose heavy runs go through a scheduler, pass its wrapper in both.
@@ -390,7 +390,7 @@ SHA-256 manifest.
 
 `snapshot_patch.py` adds opt-in timing and `star_write_model` hooks to
 `star/job/run_star_support.f90` when `run_stepdumps.py --snapshots` builds the
-overlay. Nothing executes unless `FLEXMESA_SNAPSHOT_LOG` is set:
+overlay. Nothing executes unless `SPYRES_SNAPSHOT_LOG` is set:
 
 ```bash
 python run_stepdumps.py --mesa-dir "$MESA_DIR" --mesasdk-root "$MESASDK_ROOT" \
@@ -460,15 +460,15 @@ python run_stepdumps.py --mesa-dir "$MESA_DIR" --mesasdk-root "$MESASDK_ROOT" \
     --scratch /path/to/scratch --out /path/to/out --phase-taps-only \
     --cases star/wd_stable_h_burn
 
-# Capture the matching FlexMESA stream:
-FLEXMESA_PHASE_TAP=/path/to/flexmesa.phasetap \
-    python -m flexmesa.cli trace star wd_stable_h_burn --respect-intervals --no-compare
+# Capture the matching SPYRES stream:
+SPYRES_PHASE_TAP=/path/to/spyres.phasetap \
+    python -m spyres.cli trace star wd_stable_h_burn --respect-intervals --no-compare
 
 # Compare event by event (exit 0 full bit-identical, 3 prefix_identical with
 # --prefix-only, 2 diverged, 1 parse/usage error):
-python -m flexmesa.testing.phase_tap_compare \
+python -m spyres.testing.phase_tap_compare \
     /path/to/out/star/wd_stable_h_burn.phasetap \
-    /path/to/flexmesa.phasetap
+    /path/to/spyres.phasetap
 ```
 
 Timing and blind spots to keep in mind when interpreting `.phasetap` streams:
@@ -481,7 +481,7 @@ Timing and blind spots to keep in mind when interpreting `.phasetap` streams:
 * **What phase taps cannot see**:
   * **Digest compression**: rotate-left-1 XOR digests collapse an entire active
     profile vector into one 64-bit word. A digest mismatch detects a difference
-    without localizing which zone changed (use `FLEXMESA_PHASE_TAP_ZONES=all`
+    without localizing which zone changed (use `SPYRES_PHASE_TAP_ZONES=all`
     or step dumps to localize zones), and distinct arrays can collide with
     probability $2^{-64}$.
   * **Error paths and no-op early returns**: failing solver or relax setup
@@ -499,15 +499,15 @@ Timing and blind spots to keep in mind when interpreting `.phasetap` streams:
     Newton internals).
 * **Reusing overlays**: passing `--reuse-overlay` together with
   `--phase-taps` or `--phase-taps-only` requires an overlay whose compiled
-  `lib/libstar.a` carries the `FLEXMESA_PHASE_TAP` marker.
+  `lib/libstar.a` carries the `SPYRES_PHASE_TAP` marker.
 
-Environment filters (zero overhead when `FLEXMESA_PHASE_TAP` is unset or empty):
+Environment filters (zero overhead when `SPYRES_PHASE_TAP` is unset or empty):
 
 | Variable | Meaning |
 | :--- | :--- |
-| `FLEXMESA_PHASE_TAP` | Output path for `.phasetap` records. |
-| `FLEXMESA_PHASE_TAP_PHASES` | Comma-separated subset of `relax`, `remesh`, `amr`. |
-| `FLEXMESA_PHASE_TAP_STAGE` | 1-based `RUN` stage selector. |
-| `FLEXMESA_PHASE_TAP_FIRST` | Inclusive minimum `model_number`. |
-| `FLEXMESA_PHASE_TAP_LAST` | Inclusive maximum `model_number`. |
-| `FLEXMESA_PHASE_TAP_ZONES` | `none`, `default` (`1,nz`), `all`, or 1-based indices (`1,mid,nz`). |
+| `SPYRES_PHASE_TAP` | Output path for `.phasetap` records. |
+| `SPYRES_PHASE_TAP_PHASES` | Comma-separated subset of `relax`, `remesh`, `amr`. |
+| `SPYRES_PHASE_TAP_STAGE` | 1-based `RUN` stage selector. |
+| `SPYRES_PHASE_TAP_FIRST` | Inclusive minimum `model_number`. |
+| `SPYRES_PHASE_TAP_LAST` | Inclusive maximum `model_number`. |
+| `SPYRES_PHASE_TAP_ZONES` | `none`, `default` (`1,nz`), `all`, or 1-based indices (`1,mid,nz`). |

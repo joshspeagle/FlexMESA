@@ -59,8 +59,8 @@ case "$MODE" in
     if [ "$PACKAGE" = "rest" ]; then
       SKIP_ARGS=()
       for name in "${RUST_SKIPS[@]}"; do SKIP_ARGS+=(--skip "$name"); done
-      cargo test --workspace --exclude flexmesa-py --exclude flexmesa-star \
-        --exclude flexmesa-astero --exclude flexmesa-binary --profile ci \
+      cargo test --workspace --exclude spyres-py --exclude spyres-star \
+        --exclude spyres-astero --exclude spyres-binary --profile ci \
         -- "${SKIP_ARGS[@]}"
     else
       SHARD_SKIPS=()
@@ -83,7 +83,7 @@ case "$MODE" in
       --ignore="$REPO_ROOT/tests/test_history_harness.py" \
       --ignore-glob="$REPO_ROOT/tests/test_e2e_*.py" \
       -k "not test_dashboard_freshness_gate_matches_committed_outputs" \
-      --cov="$REPO_ROOT/src/flexmesa" \
+      --cov="$REPO_ROOT/src/spyres" \
       --cov-report="json:$OUT_JSON" \
       -q
     ;;

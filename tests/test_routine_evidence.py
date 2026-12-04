@@ -8,7 +8,7 @@ from typing import Any
 
 import pytest
 
-from flexmesa.testing import (
+from spyres.testing import (
     port_manifest,
     routine_backlog,
     routine_gate,
@@ -53,7 +53,7 @@ def _mini(
         upstream_lines=30,
         upstream_sha256="0" * 64,
         status=status,
-        flexmesa_files=("crates/a.rs",),
+        spyres_files=("crates/a.rs",),
         routine_map=tuple(
             (k, f"crates/a.rs::f_{n}")
             for k, n in zip(keys, ("one", "two"), strict=False)
@@ -276,7 +276,7 @@ def _dup_manifest(
         upstream_lines=60,
         upstream_sha256="0" * 64,
         status=S.PARTIAL,
-        flexmesa_files=("crates/a.rs",),
+        spyres_files=("crates/a.rs",),
         routine_map=tuple((k, "crates/a.rs::f_one") for k in keys),
     )
     return port_manifest.PortManifest(
@@ -371,7 +371,7 @@ def _nest_manifest(
         upstream_lines=60,
         upstream_sha256="0" * 64,
         status=S.PARTIAL,
-        flexmesa_files=("crates/a.rs",),
+        spyres_files=("crates/a.rs",),
         routine_map=tuple((k, "crates/a.rs::f_one") for k in keys),
         routine_map_partial=partial,
     )

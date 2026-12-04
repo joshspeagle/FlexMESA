@@ -13,9 +13,9 @@ from typing import Any
 import numpy as np
 import pytest
 
-from flexmesa import star
-from flexmesa.star import e2e
-from flexmesa.testing import known_gaps_gate
+from spyres import star
+from spyres.star import e2e
+from spyres.testing import known_gaps_gate
 from tests.case_extras import resolve_case_extras
 
 from . import cleaned_case_gaps

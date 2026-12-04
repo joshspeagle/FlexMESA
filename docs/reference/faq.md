@@ -8,23 +8,23 @@ This page answers common questions regarding floating-point precision, backend r
 
 ### What is the difference between `"strict"` and `"fast"` numerics modes?
 
-All Rust physics crates call `flexmesa-math` (`#165`) and support two run-level arithmetic modes built from the same Rust physics source (`flexmesa.get_numerics_mode()`, `flexmesa.set_numerics_mode("fast")`, `flexmesa.numerics_mode_context("fast")`, or `--numerics-mode {strict,fast}`):
+All Rust physics crates call `spyres-math` (`#165`) and support two run-level arithmetic modes built from the same Rust physics source (`spyres.get_numerics_mode()`, `spyres.set_numerics_mode("fast")`, `spyres.numerics_mode_context("fast")`, or `--numerics-mode {strict,fast}`):
 
-- **`"strict"` (Default)**: Calls vendored `crlibm 1.0beta4` (`CRMATH 1.2`) through `flexmesa-crlibm-sys` without fused multiply-add contraction (`a * b + c`) and preserves upstream operation order. `"strict"` is hardware- and thread-count-independent (`x86_64` and `aarch64`) and is the **only** mode judged against MESA `26.4.1`.
+- **`"strict"` (Default)**: Calls vendored `crlibm 1.0beta4` (`CRMATH 1.2`) through `spyres-crlibm-sys` without fused multiply-add contraction (`a * b + c`) and preserves upstream operation order. `"strict"` is hardware- and thread-count-independent (`x86_64` and `aarch64`) and is the **only** mode judged against MESA `26.4.1`.
 - **`"fast"`**: Uses platform `std` `f64` intrinsics and hardware `mul_add`. `"fast"` is hardware-dependent, is validated exclusively against `"strict"` (`notes/audit/fast_vs_strict.md`), and is never compared against MESA.
 
-### Why does importing `flexmesa` enable 64-bit precision in JAX (`jax_enable_x64`)?
+### Why does importing `spyres` enable 64-bit precision in JAX (`jax_enable_x64`)?
 
-Stellar structure, spline table interpolation, and stiff nuclear networks span 15 to 30 orders of magnitude in density, pressure, and reaction timescale. In 32-bit `float32` arithmetic ($\epsilon_{\mathrm{mach}} \approx 1.19 \times 10^{-7}$), hydrostatic pressure differences across thin photospheric shells ($dq_k \sim 10^{-10}$) and second-order Helmholtz free-energy derivatives suffer severe catastrophic cancellation. Importing `flexmesa` calls `flexmesa.enable_float64()`, which sets `jax.config.update("jax_enable_x64", True)` before any arrays or JIT traces are constructed.
+Stellar structure, spline table interpolation, and stiff nuclear networks span 15 to 30 orders of magnitude in density, pressure, and reaction timescale. In 32-bit `float32` arithmetic ($\epsilon_{\mathrm{mach}} \approx 1.19 \times 10^{-7}$), hydrostatic pressure differences across thin photospheric shells ($dq_k \sim 10^{-10}$) and second-order Helmholtz free-energy derivatives suffer severe catastrophic cancellation. Importing `spyres` calls `spyres.enable_float64()`, which sets `jax.config.update("jax_enable_x64", True)` before any arrays or JIT traces are constructed.
 
-If you import `jax.numpy` before `flexmesa` in a custom script, either import `flexmesa` first or set `JAX_ENABLE_X64=1` in your shell environment.
+If you import `jax.numpy` before `spyres` in a custom script, either import `spyres` first or set `JAX_ENABLE_X64=1` in your shell environment.
 
 ### How does `backend="auto"` decide between Safe Rust and JAX?
 
-Safe Rust is the canonical implementation across `FlexMESA`, and every dual-backend dispatcher inspects its positional and keyword arguments recursively via `flexmesa.resolve_backend(backend, *args)` (descending through nested containers, dataclasses, object-dtype NumPy arrays, `__jax_array__` objects, and registered JAX PyTrees):
+Safe Rust is the canonical implementation across `SPYRES`, and every dual-backend dispatcher inspects its positional and keyword arguments recursively via `spyres.resolve_backend(backend, *args)` (descending through nested containers, dataclasses, object-dtype NumPy arrays, `__jax_array__` objects, and registered JAX PyTrees):
 
-- If **any** inspected leaf is a `jax.Array` or active JAX tracer (`jax.core.Tracer` inside `jax.jit`, `jax.grad`, `jax.jacfwd`, or `jax.vmap`), `backend="auto"` routes to the derived JAX path (either a pure `@jax.jit` kernel or a `@jax.custom_vjp` / `@jax.custom_jvp` host callback wrapping `flexmesa._rust`; `star`, `binary`, and `astero` JAX helper modules remain frozen under `JAX_ENGINE_STATUS`).
-- Otherwise (for Python scalars and `numpy.ndarray` arrays), `backend="auto"` dispatches zero-copy to the compiled `flexmesa._rust` (`PyO3`) Safe Rust extension.
+- If **any** inspected leaf is a `jax.Array` or active JAX tracer (`jax.core.Tracer` inside `jax.jit`, `jax.grad`, `jax.jacfwd`, or `jax.vmap`), `backend="auto"` routes to the derived JAX path (either a pure `@jax.jit` kernel or a `@jax.custom_vjp` / `@jax.custom_jvp` host callback wrapping `spyres._rust`; `star`, `binary`, and `astero` JAX helper modules remain frozen under `JAX_ENGINE_STATUS`).
+- Otherwise (for Python scalars and `numpy.ndarray` arrays), `backend="auto"` dispatches zero-copy to the compiled `spyres._rust` (`PyO3`) Safe Rust extension.
 
 You can override this behavior at any time by passing `backend="rust"` or `backend="jax"` explicitly. See the [Backends & JAX Contract guide](../guides/backends-and-performance.md) for per-package AD modes and device support.
 
@@ -32,16 +32,16 @@ You can override this behavior at any time by passing `backend="rust"` or `backe
 
 ## 2. Linear Solvers & Automatic Differentiation
 
-### When should I use `solver_mode="pcr"` versus `solver_mode="rust_ffi"` in `flexmesa.mtx`?
+### When should I use `solver_mode="pcr"` versus `solver_mode="rust_ffi"` in `spyres.mtx`?
 
 When solving block-tridiagonal linear systems $A x = b$ of shape `(nz, m, m)` in JAX (`mtx.solve_block_tridiagonal_jax`):
 
 - **`solver_mode="pcr"` (Native GPU Parallel Cyclic Reduction)**: Executes $\lceil \log_2 N_{\mathrm{zones}} \rceil$ vectorized block reduction steps (`12` steps at $N_{\mathrm{zones}} = 4096$) entirely inside XLA without leaving the GPU. Use `"pcr"` whenever you are vectorizing across batches of stars with `jax.vmap` on a GPU or TPU.
-- **`solver_mode="rust_ffi"` (Safe Rust `bcyclic` + Analytical `@jax.custom_vjp`)**: Dispatches the forward pass to `flexmesa._rust.solve_block_tridiag_bcyclic` via `jax.pure_callback` and differentiates the reverse pass analytically via the Implicit Function Theorem adjoint system $A^\top \lambda = \bar{x}$ and $\bar{A} = -\lambda x^\top$. Use `"rust_ffi"` for single-star CPU workflows or hybrid CPU/GPU adjoint sensitivities where host solvers (`1.38 ms` 1-thread `PyO3` `bcyclic` and `1.29 ms` single-system Safe Rust block-Thomas vs. `7.45 ms` single-profile GPU `PCR` at $N_{\mathrm{zones}} = 4096$, or `0.32 ms` 4-system amortized Safe Rust block-Thomas vs. `2.80 ms` `vmap` GPU `PCR`; see [Kernel Performance Scorecards](../benchmarks/kernel-scorecards.md) and [Stellar Evolution Profiling](../benchmarks/evolution-profiling.md)) are faster than `PCR` and GPU dispatch overhead.
+- **`solver_mode="rust_ffi"` (Safe Rust `bcyclic` + Analytical `@jax.custom_vjp`)**: Dispatches the forward pass to `spyres._rust.solve_block_tridiag_bcyclic` via `jax.pure_callback` and differentiates the reverse pass analytically via the Implicit Function Theorem adjoint system $A^\top \lambda = \bar{x}$ and $\bar{A} = -\lambda x^\top$. Use `"rust_ffi"` for single-star CPU workflows or hybrid CPU/GPU adjoint sensitivities where host solvers (`1.38 ms` 1-thread `PyO3` `bcyclic` and `1.29 ms` single-system Safe Rust block-Thomas vs. `7.45 ms` single-profile GPU `PCR` at $N_{\mathrm{zones}} = 4096$, or `0.32 ms` 4-system amortized Safe Rust block-Thomas vs. `2.80 ms` `vmap` GPU `PCR`; see [Kernel Performance Scorecards](../benchmarks/kernel-scorecards.md) and [Stellar Evolution Profiling](../benchmarks/evolution-profiling.md)) are faster than `PCR` and GPU dispatch overhead.
 
 ```python
 import jax.numpy as jnp
-import flexmesa.mtx as mtx
+import spyres.mtx as mtx
 
 # Solve a 4-zone, 2x2 block-tridiagonal system with native PCR
 nz, m = 4, 2
@@ -54,7 +54,7 @@ sol = mtx.solve_block_tridiagonal_jax(sub, diag, sup, rhs, solver_mode="pcr")
 print("PCR solution norm:", float(jnp.linalg.norm(sol)))
 ```
 
-### How does `FlexMESA` differentiate iterative solvers (`set_mlt`, `set_tdc`, `eos_pt_get`) without differentiating through the iteration loop?
+### How does `SPYRES` differentiate iterative solvers (`set_mlt`, `set_tdc`, `eos_pt_get`) without differentiating through the iteration loop?
 
 Propagating 33-variable or 70-variable dual numbers through every bracket-search and Newton-Raphson iteration is expensive (the measured `turb_tdc` timings are in the [Wave 1 benchmark report](../design/wave-1-benchmark-report.md)). The derived JAX layer instead converges the scalar root $y^*$ in plain `f64` and applies the **Implicit Function Theorem** once at the converged root $Q(y^*, \theta) = 0$ (Time-Dependent Convection is the exception: both Safe Rust and Python/JAX follow MESA and carry the partials through the Newton iteration):
 
@@ -68,7 +68,7 @@ This yields the exact analytical tangent (matching infinite-precision unrolled A
 
 ### Can I load existing Fortran MESA `.mod` files and `inlist` directories directly?
 
-Yes, though `&controls` and `&star_job` coverage is currently partial (`#147`). `StarModel.from_mod_file("path/to/model.mod")` parses upstream ASCII `.mod` files (converting 1-based Fortran zone indexing and `D` exponents into 0-based C-contiguous `FlexMESA` arrays), and `star.parse_inlist_bundle("path/to/inlist")` recursively resolves `read_extra_star_job_inlist*`, `read_extra_controls_inlist*`, and `&pgstar` namelist chains (unrecognized or unported keys are stored in `extra_fields` or ignored by the step driver until wired under `#147`). See [Inlists, Models & Data Caches](../guides/inlists-and-models.md) for worked examples.
+Yes, though `&controls` and `&star_job` coverage is currently partial (`#147`). `StarModel.from_mod_file("path/to/model.mod")` parses upstream ASCII `.mod` files (converting 1-based Fortran zone indexing and `D` exponents into 0-based C-contiguous `SPYRES` arrays), and `star.parse_inlist_bundle("path/to/inlist")` recursively resolves `read_extra_star_job_inlist*`, `read_extra_controls_inlist*`, and `&pgstar` namelist chains (unrecognized or unported keys are stored in `extra_fields` or ignored by the step driver until wired under `#147`). See [Inlists, Models & Data Caches](../guides/inlists-and-models.md) for worked examples.
 
 ### Why does zone index `0` correspond to the stellar surface instead of the center?
 

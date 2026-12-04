@@ -1,12 +1,12 @@
 # Tutorial 5: Asteroseismology, Surface Corrections, RSP2 & Pulsation Exports
 
-Asteroseismology probes the interior sound speed $c_s(r)$, buoyancy frequency $N(r)$, and convective core or envelope boundaries of stars by comparing observed pressure (`p-mode`) and gravity (`g-mode`) oscillation frequencies against theoretical eigenfrequencies. This tutorial demonstrates how to compute acoustic transit profiles and global scaling parameters in `flexmesa.astero`, apply five empirical surface-effect corrections, evaluate Roxburgh & Vorontsov (2003) 5-point frequency separation ratios, run Nelder-Mead and Powell quadratic $\chi^2$ optimizations, evaluate Kuhfuss (1986) / Smolec & Moskalik (2008) `RSP2` turbulent radial pulsation equations, and export stellar interiors to `GYRE`, `FGONG`, and `OSC` files.
+Asteroseismology probes the interior sound speed $c_s(r)$, buoyancy frequency $N(r)$, and convective core or envelope boundaries of stars by comparing observed pressure (`p-mode`) and gravity (`g-mode`) oscillation frequencies against theoretical eigenfrequencies. This tutorial demonstrates how to compute acoustic transit profiles and global scaling parameters in `spyres.astero`, apply five empirical surface-effect corrections, evaluate Roxburgh & Vorontsov (2003) 5-point frequency separation ratios, run Nelder-Mead and Powell quadratic $\chi^2$ optimizations, evaluate Kuhfuss (1986) / Smolec & Moskalik (2008) `RSP2` turbulent radial pulsation equations, and export stellar interiors to `GYRE`, `FGONG`, and `OSC` files.
 
 ---
 
 ## 1. Acoustic Profiles, Global Scaling Relations & Glitch Depths
 
-For a 1D stellar model (`StarModel`), `astero.eval_acoustic_profile` integrates the cumulative acoustic radius $\tau(r) = \int_0^r dr' / c_s(r')$ and photospheric acoustic transit time $T_0 = \tau(R_{\mathrm{phot}})$. From this profile and the surface parameters $(M, R_{\mathrm{phot}}, T_{\mathrm{eff}}, L)$, `flexmesa.astero` computes:
+For a 1D stellar model (`StarModel`), `astero.eval_acoustic_profile` integrates the cumulative acoustic radius $\tau(r) = \int_0^r dr' / c_s(r')$ and photospheric acoustic transit time $T_0 = \tau(R_{\mathrm{phot}})$. From this profile and the surface parameters $(M, R_{\mathrm{phot}}, T_{\mathrm{eff}}, L)$, `spyres.astero` computes:
 
 - **Asymptotic and Solar-Scaled Large Frequency Separation (`eval_delta_nu_asymptotic`, `eval_delta_nu_scaling`, `eval_delta_nu_radius_scaling`)**: $\Delta\nu_{\mathrm{asymp}} = (2 T_0)^{-1}$ and $\Delta\nu_{\mathrm{scale}} = \Delta\nu_\odot (M/M_\odot)^{1/2} (R/R_\odot)^{-3/2}$.
 - **Frequency of Maximum Oscillation Power (`eval_nu_max`)** and **Acoustic Cutoff Frequency (`eval_nu_ac`)**: $\nu_{\max} \propto M R^{-2} T_{\mathrm{eff}}^{-1/2}$ and $\nu_{\mathrm{ac}} = c_s / (4\pi H_P)$.
@@ -16,7 +16,7 @@ For a 1D stellar model (`StarModel`), `astero.eval_acoustic_profile` integrates 
 ```python
 import matplotlib.pyplot as plt
 import numpy as np
-from flexmesa import astero, plotting, star
+from spyres import astero, plotting, star
 
 model = star.StarModel.from_zams(initial_mass=1.0, initial_z=0.02)
 r_cm = np.asarray(model.r)
@@ -92,7 +92,7 @@ To isolate core structure from surface effects, `astero.eval_ratios_r01_r10` and
 ```python
 import matplotlib.pyplot as plt
 import numpy as np
-from flexmesa import astero, plotting
+from spyres import astero, plotting
 
 # Synthetic radial (l=0), dipole (l=1), and quadrupole (l=2) mode set
 orders = np.arange(16, 23, dtype=np.float64)
@@ -164,14 +164,14 @@ plt.close(fig)
 
 ## 3. `RSP2` Turbulent Radial Pulsation Equations & `GYRE` / `FGONG` / `OSC` Exports
 
-For radially pulsating RR Lyrae, Cepheid, and $\delta$ Scuti variables, `FlexMESA` provides both:
+For radially pulsating RR Lyrae, Cepheid, and $\delta$ Scuti variables, `SPYRES` provides both:
 
 1. **Kuhfuss (1986) / Smolec & Moskalik (2008) `RSP` & `RSP2` Turbulent Convection Kernels**: `_rust.star_solve_stationary_rsp2_w` (`star.solve_stationary_rsp2_w_jax`), `_rust.star_eval_rsp2_zone` (`star.eval_rsp2_zone_jax`), `_rust.star_eval_rsp2_face` (`star.eval_rsp2_face_jax`), `star.rsp2_flux_limiter_jax`, `star.compute_rsp2_uq_face_jax`, and `star.eval_rsp_hyd_fluxes_jax` compute the stationary turbulent velocity $w = \sqrt{e_t}$, buoyant source $S$, radiative eddy cooling $D_r$, Kolmogorov cascade dissipation $D$, turbulent pressure $P_{\mathrm{trb}}$, eddy viscosity $\mathrm{X}_{\mathrm{cell}}$, viscous shear heating $E_{q,\mathrm{cell}}$, quintic $C^2$ flux-limited convective enthalpy factor $\Pi_{\mathrm{face}}$, and Stellingwerf / Richtmyer-Morton fluxes $(L_r, L_c, L_t, Q_{\mathrm{visc}})$.
 2. **Pulsation Structure Exporters (`to_gyre_str`, `to_fgong_str`, `to_osc_str`)**: Write the stellar structure, with an optional centre point at $r = 0$, as the `GYRE` (schema `101`, 18 columns), `FGONG` (`fgong_ivers = 1300`, 40 variables) and `OSC` (2K, 36 variables) files MESA's `star_export_pulse_data` writes.
 
 ```python
 import jax.numpy as jnp
-from flexmesa import star
+from spyres import star
 
 model = star.StarModel.from_zams(initial_mass=1.0, initial_z=0.02)
 

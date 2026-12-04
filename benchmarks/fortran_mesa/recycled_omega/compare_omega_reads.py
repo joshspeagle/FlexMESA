@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Compares the recycled-``omega`` reads of MESA and FlexMESA (`#796`).
+"""Compares the recycled-``omega`` reads of MESA and SPYRES (`#796`).
 
 In MESA ``26.4.1``, ``adjust1_omega`` blends ``i_rot`` with ``s% omega(k)``
 before it sets it (``star/private/mesh_adjust.f90:2101-2103``), and after the
@@ -15,7 +15,7 @@ MESA tap (``mesa_omega_tap.patch``), one line per record::
     RESIZE id model nz_new size realloc heldnz hook rotation_flag
     UNSET  id model k nz size realloc*1000+min(heldnz,999) omega_hex
 
-FlexMESA tap (see ``README.md``)::
+SPYRES tap (see ``README.md``)::
 
     REMESH star model nz_new prev_nz_old storage_kind
     READ   star model k nz omega_hex|NONE
@@ -32,7 +32,7 @@ the limit ends that star's sequence (relax model numbers stay below it).
 
 Usage::
 
-    python compare_omega_reads.py MESA_TAP FLEXMESA_TAP [--limit 145]
+    python compare_omega_reads.py MESA_TAP SPYRES_TAP [--limit 145]
 """
 
 from __future__ import annotations
@@ -83,10 +83,10 @@ class Comparison:
         counts: Totals over both stars, keyed by :data:`COUNT_KEYS`.
             ``*_events`` count remeshes with at least one read past the
             previous mesh; ``*_faces`` count those reads.
-        hooked_remeshes_per_star: Star index to ``(MESA, FlexMESA)`` numbers
+        hooked_remeshes_per_star: Star index to ``(MESA, SPYRES)`` numbers
             of hooked remeshes within the limit.
         first_mismatch: ``(star, event index, model, face, MESA hex,
-            FlexMESA hex, FlexMESA model)`` of the first differing read, or
+            SPYRES hex, SPYRES model)`` of the first differing read, or
             ``None``.
     """
 
@@ -144,11 +144,11 @@ def read_mesa(path: pathlib.Path) -> Events:
     return dict(events)
 
 
-def read_flexmesa(path: pathlib.Path) -> Events:
-    """Reads the FlexMESA tap.
+def read_spyres(path: pathlib.Path) -> Events:
+    """Reads the SPYRES tap.
 
     Args:
-        path: The FlexMESA tap file.
+        path: The SPYRES tap file.
 
     Returns:
         Star index to its hooked remeshes in run order.
@@ -181,12 +181,12 @@ def _within(events: list[RemeshEvent], limit: int | None) -> list[RemeshEvent]:
     return out
 
 
-def compare(mesa: Events, flexmesa: Events, limit: int | None) -> Comparison:
+def compare(mesa: Events, spyres: Events, limit: int | None) -> Comparison:
     """Matches the two taps event by event and face by face.
 
     Args:
         mesa: Output of :func:`read_mesa`.
-        flexmesa: Output of :func:`read_flexmesa`.
+        spyres: Output of :func:`read_spyres`.
         limit: Last model number counted, or ``None`` for the whole run.
 
     Returns:
@@ -195,9 +195,9 @@ def compare(mesa: Events, flexmesa: Events, limit: int | None) -> Comparison:
     tot = dict.fromkeys(COUNT_KEYS, 0)
     per_star: dict[int, tuple[int, int]] = {}
     first_bad = None
-    for star in sorted(set(mesa) | set(flexmesa)):
+    for star in sorted(set(mesa) | set(spyres)):
         m_ev = _within(mesa.get(star, []), limit)
-        f_ev = _within(flexmesa.get(star, []), limit)
+        f_ev = _within(spyres.get(star, []), limit)
         per_star[star] = (len(m_ev), len(f_ev))
         for i, (me, fe) in enumerate(zip(m_ev, f_ev, strict=False)):
             tot["hooked_remeshes"] += 1
@@ -238,7 +238,7 @@ def main() -> None:
     """Prints the comparison of two tap files."""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("mesa_tap", type=pathlib.Path)
-    parser.add_argument("flexmesa_tap", type=pathlib.Path)
+    parser.add_argument("spyres_tap", type=pathlib.Path)
     parser.add_argument(
         "--limit",
         type=int,
@@ -253,17 +253,17 @@ def main() -> None:
     args = parser.parse_args()
     limit = None if args.whole_run else args.limit
     result = compare(
-        read_mesa(args.mesa_tap), read_flexmesa(args.flexmesa_tap), limit
+        read_mesa(args.mesa_tap), read_spyres(args.spyres_tap), limit
     )
     print("whole run:" if limit is None else f"through model {limit}:")
     for star, (n_mesa, n_fm) in sorted(result.hooked_remeshes_per_star.items()):
-        print(f"  star {star}: {n_mesa} MESA, {n_fm} FlexMESA hooked remeshes")
+        print(f"  star {star}: {n_mesa} MESA, {n_fm} SPYRES hooked remeshes")
     for key in COUNT_KEYS:
         print(f"  {key}: {result.counts[key]}")
     if result.first_mismatch is not None:
         print(
             "  first mismatch (star, event index, model, face, MESA, "
-            f"FlexMESA, FlexMESA model): {result.first_mismatch}"
+            f"SPYRES, SPYRES model): {result.first_mismatch}"
         )
 
 

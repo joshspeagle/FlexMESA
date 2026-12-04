@@ -1,17 +1,17 @@
 # 5-Minute Quickstart
 
-This walkthrough introduces the five core workflows in `FlexMESA`: evaluating equations of state and nuclear reaction networks across CPU (`backend="rust"`) and GPU (`backend="jax"`), differentiating microphysics with `jax.grad`, evolving a $1\,M_\odot$ Zero-Age Main Sequence (`ZAMS`) star, evolving a mass-transferring binary system, and computing asteroseismic surface corrections and publication-styled diagnostic figures.
+This walkthrough introduces the five core workflows in `SPYRES`: evaluating equations of state and nuclear reaction networks across CPU (`backend="rust"`) and GPU (`backend="jax"`), differentiating microphysics with `jax.grad`, evolving a $1\,M_\odot$ Zero-Age Main Sequence (`ZAMS`) star, evolving a mass-transferring binary system, and computing asteroseismic surface corrections and publication-styled diagnostic figures.
 
 ---
 
 ## 1. Evaluating Equations of State & Nuclear Networks (`rust` vs. `jax`)
 
-Every shell-local microphysics kernel in `FlexMESA` exposes a unified dispatcher controlled by `backend="auto" | "rust" | "jax"`. When `backend="auto"` (the default), standard Python floats and `numpy.ndarray` inputs route zero-copy to the parallel Safe Rust engine (`flexmesa._rust`), whereas `jax.Array` inputs compile into branchless `@jax.jit` kernels in IEEE-754 double precision (`jnp.float64`).
+Every shell-local microphysics kernel in `SPYRES` exposes a unified dispatcher controlled by `backend="auto" | "rust" | "jax"`. When `backend="auto"` (the default), standard Python floats and `numpy.ndarray` inputs route zero-copy to the parallel Safe Rust engine (`spyres._rust`), whereas `jax.Array` inputs compile into branchless `@jax.jit` kernels in IEEE-754 double precision (`jnp.float64`).
 
 ```python
 import jax.numpy as jnp
 import numpy as np
-from flexmesa import chem, eos, net
+from spyres import chem, eos, net
 
 # 1. Unified 26-slot EOS evaluation on CPU (Safe Rust) and (P_gas, T) inversion
 cids = (chem.get_nuclide_index("c12"), chem.get_nuclide_index("o16"))
@@ -75,13 +75,13 @@ print(
 
 ## 2. Differentiating Microphysics with `jax.grad`
 
-Because `FlexMESA` implements branchless `@jax.jit` kernels alongside `@jax.custom_jvp` and `@jax.custom_vjp` analytical Jacobian rules for tabulated opacities (`flexmesa.kap`), nuclear reaction networks (`flexmesa.net`), and block-tridiagonal solvers (`flexmesa.mtx`), you can compose any microphysics evaluator directly with `jax.grad`, `jax.jacfwd`, or `jax.hessian`:
+Because `SPYRES` implements branchless `@jax.jit` kernels alongside `@jax.custom_jvp` and `@jax.custom_vjp` analytical Jacobian rules for tabulated opacities (`spyres.kap`), nuclear reaction networks (`spyres.net`), and block-tridiagonal solvers (`spyres.mtx`), you can compose any microphysics evaluator directly with `jax.grad`, `jax.jacfwd`, or `jax.hessian`:
 
 ```python
 import jax
 import jax.numpy as jnp
 import numpy as np
-from flexmesa import chem, kap, net, neu
+from spyres import chem, kap, net, neu
 
 # 1. Exact temperature and density gradients of Rosseland mean opacity
 kap_fn = kap.make_differentiable_kap(z=0.02, x=0.70, zbase=0.02, zbar=1.28)
@@ -125,13 +125,13 @@ print(f"d^2(eps_neu)/dT^2 = {float(d2eps_dt2):.6e} erg/g/s/K^2")
 
 ---
 
-## 3. Building & Evolving a $1\,M_\odot$ ZAMS Stellar Model (`flexmesa.star`)
+## 3. Building & Evolving a $1\,M_\odot$ ZAMS Stellar Model (`spyres.star`)
 
 `StarModel` manages a 1D spherical star discretized into $\mathrm{nz}$ Lagrangian shells ordered from the outer photosphere ($k = 0$) to the stellar center ($k = \mathrm{nz} - 1$). Calling `model.evolve()` advances the coupled hydrostatic structure, nuclear reaction network, and convective mixing equations using the parallel Hirshman et al. (2010) `bcyclic` block-tridiagonal Henyey solver and the Söderlind & Wang (2006) H211 digital timestep controller:
 
 ```python
 import numpy as np
-from flexmesa import star
+from spyres import star
 
 # Initialize a 1.0 Msun, Z = 0.02 Zero-Age Main Sequence star
 model = star.StarModel.from_zams(initial_mass=1.0, initial_z=0.02)
@@ -161,14 +161,14 @@ print(
 
 ---
 
-## 4. Evolving a Mass-Transferring Binary (`flexmesa.binary`)
+## 4. Evolving a Mass-Transferring Binary (`spyres.binary`)
 
 `BinarySystem` couples a donor `StarModel` to either a compact point-mass companion (`from_point_mass`, supporting Kerr black-hole ISCO spin and Eddington-limited accretion) or an evolved secondary star (`from_two_stars`). Each call to `binary.step(dt)` updates the Keplerian orbit, evaluates Eggleton (1983) Roche-lobe radii and implicit Ritter (1988) / Kolb & Ritter (1990) Roche-lobe overflow (`RLOF`) mass-transfer rates, and integrates gravitational-wave, magnetic-braking, and tidal torques:
 
 ```python
 import jax
 import jax.numpy as jnp
-from flexmesa import binary, constants, star
+from spyres import binary, constants, star
 
 # 1. Construct a 2.0 Msun donor orbiting a 1.4 Msun compact accretor
 donor = star.StarModel.from_zams(initial_mass=2.0, initial_z=0.02)
@@ -206,15 +206,15 @@ print(f"Ritter RLOF sensitivity d(mdot)/dR_1 = {float(dmdot_dr):.4e} g/s/cm")
 
 ---
 
-## 5. Asteroseismology (`flexmesa.astero`) & Diagnostic Plots (`flexmesa.plotting`)
+## 5. Asteroseismology (`spyres.astero`) & Diagnostic Plots (`spyres.plotting`)
 
-`flexmesa.astero` computes cumulative acoustic transit integrals, global scaling relations ($\Delta\nu$, $\nu_{\max}$, $\nu_{\mathrm{ac}}$, $\Delta\Pi_1$), five empirical surface-effect frequency corrections, and Roxburgh & Vorontsov (2003) 5-point frequency separation ratios. `flexmesa.plotting` (commonly aliased as `plot`) generates publication-ready `matplotlib` figures that replace Fortran MESA's interactive X11 `PGSTAR` windows:
+`spyres.astero` computes cumulative acoustic transit integrals, global scaling relations ($\Delta\nu$, $\nu_{\max}$, $\nu_{\mathrm{ac}}$, $\Delta\Pi_1$), five empirical surface-effect frequency corrections, and Roxburgh & Vorontsov (2003) 5-point frequency separation ratios. `spyres.plotting` (commonly aliased as `plot`) generates publication-ready `matplotlib` figures that replace Fortran MESA's interactive X11 `PGSTAR` windows:
 
 ```python
 import matplotlib.pyplot as plt
 import numpy as np
-from flexmesa import astero, constants
-from flexmesa import plotting as plot
+from spyres import astero, constants
+from spyres import plotting as plot
 
 # 1. Compute asymptotic and solar-scaled global oscillation parameters
 dnu_solar = astero.eval_delta_nu_radius_scaling(

@@ -76,7 +76,7 @@ def main() -> int:
                                  text=True, check=True).stdout.splitlines()[0]
 
     out = [
-        "# GCC expansions reproduced by crates/flexmesa-gyre (#170, package G1)",
+        "# GCC expansions reproduced by crates/spyres-gyre (#170, package G1)",
         f"# compiler: {version}",
         f"# flags: {' '.join(FLAGS)}",
         "# source: benchmarks/fortran_mesa/gyre_g1_vectors/probe_expansions.f90",

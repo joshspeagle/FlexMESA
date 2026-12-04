@@ -1,6 +1,6 @@
 # GYRE G2 Real LAPACK/BLAS Reference Vectors (`#170`, Package G2)
 
-This directory produces the vectors that `crates/flexmesa-gyre/tests/g2_vectors.rs` checks bit for bit, for the port of the real LAPACK/BLAS routines that GYRE 8.1 reaches in MESA 26.4.1 (`crates/flexmesa-gyre/src/lapack/`). It also establishes how the MESA SDK builds those routines.
+This directory produces the vectors that `crates/spyres-gyre/tests/g2_vectors.rs` checks bit for bit, for the port of the real LAPACK/BLAS routines that GYRE 8.1 reaches in MESA 26.4.1 (`crates/spyres-gyre/src/lapack/`). It also establishes how the MESA SDK builds those routines.
 
 - **Reference libraries:** the MESA SDK `x86_64-linux-26.6.1` `crmath` math-slot `liblapack`/`libblas`. MESA links these because `utils/makefile_header` sets `USE_CRMATH = YES` and exports `MESASDK_MATH_SLOT = crmath`.
 - **Release:** MESA release `26.4.1` (`r26.4.1`, commit `c8c202662922a22b3efefa824473ad615c623afd`, Zenodo record `19722306`).
@@ -10,7 +10,7 @@ This directory produces the vectors that `crates/flexmesa-gyre/tests/g2_vectors.
 | File | Role |
 | :--- | :--- |
 | `extract_tapped_inputs.py` | Extracts the real `XGETRF`, `XGESVX` and `DGESVD` inputs GYRE passed in the G0 oracle calls (`../gyre_oracles/data/*.taps.tsv`). |
-| `gen_gyre_g2_vectors.f90`, `Makefile`, `stamp_header.py` | Replays those calls with GYRE's exact arguments and adds synthetic edge cases. The calls are `DGETRF(m, n, A, m, ...)`, `DGESVX('E', 'N', ..., work(4n), iwork(n))` and `DGESVD('A', 'A', n, n, ..., lwork = 5n)`. The synthetic cases cover the leaf routines `DNRM2`, `DLARTG`, `DLAS2`, `DLASV2`, `DLAPY2`, `DLARFG`, plus `DLAMCH` and `ILAENV`. Writes `crates/flexmesa-gyre/tests/data/mesa_26_4_1_gyre_g2_vectors.tsv` with a provenance header. |
+| `gen_gyre_g2_vectors.f90`, `Makefile`, `stamp_header.py` | Replays those calls with GYRE's exact arguments and adds synthetic edge cases. The calls are `DGETRF(m, n, A, m, ...)`, `DGESVX('E', 'N', ..., work(4n), iwork(n))` and `DGESVD('A', 'A', n, n, ..., lwork = 5n)`. The synthetic cases cover the leaf routines `DNRM2`, `DLARTG`, `DLAS2`, `DLASV2`, `DLAPY2`, `DLARFG`, plus `DLAMCH` and `ILAENV`. Writes `crates/spyres-gyre/tests/data/mesa_26_4_1_gyre_g2_vectors.tsv` with a provenance header. |
 | `check_sdk_objects.sh` | Disassembles each SDK object and compares it with Reference LAPACK 3.12.0 compiled by the SDK's gfortran. Writes `sdk_object_check.txt`. |
 
 ## Recipe
@@ -22,7 +22,7 @@ source "$MESASDK_ROOT/bin/mesasdk_init.sh"
 cd benchmarks/fortran_mesa/gyre_g2_vectors
 make OUT_DIR=/path/to/scratch generate
 LAPACK_TARBALL=/path/to/lapack-v3.12.0.tar.gz WORK=/path/to/scratch2 bash check_sdk_objects.sh
-cargo test --release -p flexmesa-gyre
+cargo test --release -p spyres-gyre
 ```
 
 The tarball is `https://github.com/Reference-LAPACK/lapack/archive/refs/tags/v3.12.0.tar.gz`, SHA-256 `eac9570f8e0ad6f30ce4b963f4f033f0f643e7c3912fc9ee6cd99120675ad48b`.

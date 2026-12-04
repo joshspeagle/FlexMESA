@@ -3,7 +3,7 @@
 
 A case manifest entry may name the on-demand data bundles it reads
 (``data_bundles``) and a resident-memory ceiling above the run's
-(``max_rss_gb``). ``flexmesa harness run --list-bundles`` prints the bundles
+(``max_rss_gb``). ``spyres harness run --list-bundles`` prints the bundles
 of the cases a run (or one shard of it) would execute, so a CI job fetches
 only those; a case with its own higher ceiling runs with that ceiling and
 with no other case at the same time.
@@ -23,8 +23,8 @@ from typing import Any
 
 import pytest
 
-from flexmesa.data import fetch
-from flexmesa.testing import (
+from spyres.data import fetch
+from spyres.testing import (
     case_manifest,
     case_report,
     harness_runner,
@@ -356,7 +356,7 @@ def test_list_bundles_follows_the_campaign_shard_plan(
 
 # --- campaign shard workflow ----------------------------------------------
 
-#: Options of ``flexmesa harness run`` that change which cases a shard runs.
+#: Options of ``spyres harness run`` that change which cases a shard runs.
 PACKING_FLAGS = (
     "--preset",
     "--cases",
@@ -402,7 +402,7 @@ def test_campaign_shard_lists_bundles_with_the_run_selection() -> None:
         fetch_steps[0],
         re.MULTILINE,
     )
-    run_steps = [s for s in steps if "flexmesa harness run" in s]
+    run_steps = [s for s in steps if "spyres harness run" in s]
     assert len(run_steps) == 1
     assert "$HARNESS_SELECT" in run_steps[0]
     for step in (fetch_steps[0], run_steps[0]):

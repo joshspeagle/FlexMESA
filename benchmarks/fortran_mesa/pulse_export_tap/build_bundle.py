@@ -7,7 +7,7 @@ written by this recipe's tap during `astero/fast_from_file`, and writes
 `mesa-pulse-export-v1.tar.zst` with members
 `mesa_pulse_export/astero/fast_from_file/call_NNNN.*` and
 `mesa_pulse_export/PROVENANCE.json`, plus the per-file SHA-256 manifest read
-by `flexmesa data verify`. Tar members carry a fixed mtime and owner so the
+by `spyres data verify`. Tar members carry a fixed mtime and owner so the
 archive is reproducible. The MESA version, compiler, build and SDK are read
 from the run's own `LOGS/history.data` header.
 

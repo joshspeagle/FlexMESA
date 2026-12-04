@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Tests for inlist-driven panel rendering (`flexmesa.plotting.pgstar_case`)."""
+"""Tests for inlist-driven panel rendering (`spyres.plotting.pgstar_case`)."""
 
 from __future__ import annotations
 
@@ -10,9 +10,9 @@ import matplotlib
 import matplotlib.pyplot as plt
 import pytest
 
-from flexmesa import plotting
-from flexmesa.plotting import _plot_support, pgstar_case
-from flexmesa.testing import harness_runner, history_compare
+from spyres import plotting
+from spyres.plotting import _plot_support, pgstar_case
+from spyres.testing import harness_runner, history_compare
 from tests.test_plotting_inc3 import _make_full_history, _make_full_profile
 
 matplotlib.use("Agg")

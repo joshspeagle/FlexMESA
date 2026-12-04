@@ -2,9 +2,9 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Generate or check the Python and JAX port inventory (`P1.5`).
 
-Maps every public function and class in ``src/flexmesa/<pkg>/`` (excluding
+Maps every public function and class in ``src/spyres/<pkg>/`` (excluding
 ``testing/`` and ``plotting/``) to the Rust item it mirrors across
-``crates/flexmesa-*``, classifies each Python symbol by execution kind
+``crates/spyres-*``, classifies each Python symbol by execution kind
 (``pure-python mirror``, ``PyO3 wrapper``, ``JAX kernel``,
 ``JAX engine twin (frozen)``), computes staleness from per-span ``git blame``
 committer timestamps (``mirror-current``, ``mirror-stale``, ``python-only``,
@@ -37,430 +37,430 @@ MD_RELPATH = pathlib.Path("notes") / "audit" / "python_inventory.md"
 
 EXCLUDED_PY_SUBPACKAGES: frozenset[str] = frozenset({"testing", "plotting"})
 EXCLUDED_CRATES: frozenset[str] = frozenset(
-    {"flexmesa-py", "flexmesa-testing", "flexmesa-crlibm-sys"}
+    {"spyres-py", "spyres-testing", "spyres-crlibm-sys"}
 )
 
 CRATE_ONLY_GROUPS: dict[str, str] = {
-    "flexmesa-adipls": "adipls",
-    "flexmesa-gyre": "gyre",
-    "flexmesa-replay": "replay",
+    "spyres-adipls": "adipls",
+    "spyres-gyre": "gyre",
+    "spyres-replay": "replay",
 }
 
 PKG_TO_CRATES: dict[str, tuple[str, ...]] = {
-    "astero": ("flexmesa-astero",),
-    "atm": ("flexmesa-atm",),
-    "auto_diff": ("flexmesa-autodiff",),
-    "bench": ("flexmesa-bench",),
-    "binary": ("flexmesa-binary",),
-    "chem": ("flexmesa-chem",),
-    "colors": ("flexmesa-colors",),
-    "constants": ("flexmesa-const",),
-    "data": ("flexmesa-data", "flexmesa-utils"),
-    "eos": ("flexmesa-eos",),
-    "interp_1d": ("flexmesa-interp1d",),
-    "interp_2d": ("flexmesa-interp2d",),
-    "ionization": ("flexmesa-ionization",),
-    "kap": ("flexmesa-kap",),
-    "math": ("flexmesa-math", "flexmesa-autodiff"),
-    "mtx": ("flexmesa-mtx",),
-    "net": ("flexmesa-net",),
-    "neu": ("flexmesa-neu",),
-    "num": ("flexmesa-num",),
-    "rates": ("flexmesa-rates",),
-    "schema": ("flexmesa-schema",),
-    "star": ("flexmesa-star",),
-    "turb": ("flexmesa-turb", "flexmesa-autodiff"),
-    "utils": ("flexmesa-utils",),
+    "astero": ("spyres-astero",),
+    "atm": ("spyres-atm",),
+    "auto_diff": ("spyres-autodiff",),
+    "bench": ("spyres-bench",),
+    "binary": ("spyres-binary",),
+    "chem": ("spyres-chem",),
+    "colors": ("spyres-colors",),
+    "constants": ("spyres-const",),
+    "data": ("spyres-data", "spyres-utils"),
+    "eos": ("spyres-eos",),
+    "interp_1d": ("spyres-interp1d",),
+    "interp_2d": ("spyres-interp2d",),
+    "ionization": ("spyres-ionization",),
+    "kap": ("spyres-kap",),
+    "math": ("spyres-math", "spyres-autodiff"),
+    "mtx": ("spyres-mtx",),
+    "net": ("spyres-net",),
+    "neu": ("spyres-neu",),
+    "num": ("spyres-num",),
+    "rates": ("spyres-rates",),
+    "schema": ("spyres-schema",),
+    "star": ("spyres-star",),
+    "turb": ("spyres-turb", "spyres-autodiff"),
+    "utils": ("spyres-utils",),
 }
 
 FROZEN_TWIN_FILES: frozenset[str] = frozenset(
     {
-        "src/flexmesa/astero/jax_kernels.py",
-        "src/flexmesa/binary/jax_jdot_tides.py",
-        "src/flexmesa/binary/jax_kernels.py",
-        "src/flexmesa/binary/jax_orbit_mdot.py",
-        "src/flexmesa/star/jax_diffusion_rot.py",
-        "src/flexmesa/star/jax_evolve.py",
-        "src/flexmesa/star/jax_hydro_pulse.py",
-        "src/flexmesa/star/jax_kernels.py",
-        "src/flexmesa/star/jax_rsp.py",
-        "src/flexmesa/star/jax_winds_mix.py",
+        "src/spyres/astero/jax_kernels.py",
+        "src/spyres/binary/jax_jdot_tides.py",
+        "src/spyres/binary/jax_kernels.py",
+        "src/spyres/binary/jax_orbit_mdot.py",
+        "src/spyres/star/jax_diffusion_rot.py",
+        "src/spyres/star/jax_evolve.py",
+        "src/spyres/star/jax_hydro_pulse.py",
+        "src/spyres/star/jax_kernels.py",
+        "src/spyres/star/jax_rsp.py",
+        "src/spyres/star/jax_winds_mix.py",
     }
 )
 FROZEN_TWIN_SYMBOLS: frozenset[tuple[str, str]] = frozenset(
-    {("src/flexmesa/star/model.py", "JaxStarState")}
+    {("src/spyres/star/model.py", "JaxStarState")}
 )
 
 # Verified (py_relpath, py_name) -> (rs_relpath, rs_symbol_or_scoped_name).
 # Every target is validated at runtime against the parsed Rust index.
 EXPLICIT_PY_TO_RUST: dict[tuple[str, str], tuple[str, str]] = {
     (
-        "src/flexmesa/astero/jax_kernels.py",
+        "src/spyres/astero/jax_kernels.py",
         "eval_ratios_r01_r10_jax",
     ): (
-        "crates/flexmesa-astero/src/ratios_chi2.rs",
+        "crates/spyres-astero/src/ratios_chi2.rs",
         "eval_frequency_ratios_r01_r10",
     ),
-    ("src/flexmesa/astero/jax_kernels.py", "eval_ratios_r02_jax"): (
-        "crates/flexmesa-astero/src/ratios_chi2.rs",
+    ("src/spyres/astero/jax_kernels.py", "eval_ratios_r02_jax"): (
+        "crates/spyres-astero/src/ratios_chi2.rs",
         "eval_frequency_ratios_r02",
     ),
-    ("src/flexmesa/bench/bicub_fast.py", "locate_uniform_cell_jax"): (
-        "crates/flexmesa-interp2d/src/bicub_eval.rs",
+    ("src/spyres/bench/bicub_fast.py", "locate_uniform_cell_jax"): (
+        "crates/spyres-interp2d/src/bicub_eval.rs",
         "herm2xy_prevalidated_db",
     ),
-    ("src/flexmesa/bench/bicub_fast.py", "eval_bicub_point_jax"): (
-        "crates/flexmesa-bench/src/bicub_fast.rs",
+    ("src/spyres/bench/bicub_fast.py", "eval_bicub_point_jax"): (
+        "crates/spyres-bench/src/bicub_fast.rs",
         "eval_bicub_prevalidated",
     ),
-    ("src/flexmesa/bench/tdc_fast.py", "eval_tdc_point_jax"): (
-        "crates/flexmesa-bench/src/kernels_solver.rs",
+    ("src/spyres/bench/tdc_fast.py", "eval_tdc_point_jax"): (
+        "crates/spyres-bench/src/kernels_solver.rs",
         "eval_tdc_zone",
     ),
-    ("src/flexmesa/binary/jax_jdot_tides.py", "eval_bh_spin_and_edd_jax"): (
-        "crates/flexmesa-binary/src/edd_wind.rs",
+    ("src/spyres/binary/jax_jdot_tides.py", "eval_bh_spin_and_edd_jax"): (
+        "crates/spyres-binary/src/edd_wind.rs",
         "eval_point_mass_edd_and_retention",
     ),
     (
-        "src/flexmesa/binary/jax_orbit_mdot.py",
+        "src/spyres/binary/jax_orbit_mdot.py",
         "solve_roche_lobe_mdot_jax",
     ): (
-        "crates/flexmesa-binary/src/mdot_implicit.rs",
+        "crates/spyres-binary/src/mdot_implicit.rs",
         "ImplicitRlofSolver::solve_roche_lobe_mdot",
     ),
-    ("src/flexmesa/chem/catalog.py", "NuclideInfo"): (
-        "crates/flexmesa-chem/src/nuclides.rs",
+    ("src/spyres/chem/catalog.py", "NuclideInfo"): (
+        "crates/spyres-chem/src/nuclides.rs",
         "NuclideEntry",
     ),
-    ("src/flexmesa/chem/catalog.py", "ag89_namsol"): (
-        "crates/flexmesa-chem/src/solar_ag89.rs",
+    ("src/spyres/chem/catalog.py", "ag89_namsol"): (
+        "crates/spyres-chem/src/solar_ag89.rs",
         "chem_get_solar",
     ),
-    ("src/flexmesa/chem/composition.py", "CompositionInfo"): (
-        "crates/flexmesa-chem/src/composition.rs",
+    ("src/spyres/chem/composition.py", "CompositionInfo"): (
+        "crates/spyres-chem/src/composition.rs",
         "CompositionResult",
     ),
-    ("src/flexmesa/chem/composition.py", "basic_composition_info"): (
-        "crates/flexmesa-chem/src/composition.rs",
+    ("src/spyres/chem/composition.py", "basic_composition_info"): (
+        "crates/spyres-chem/src/composition.rs",
         "get_composition_info",
     ),
-    ("src/flexmesa/chem/composition.py", "composition_info"): (
-        "crates/flexmesa-chem/src/composition.rs",
+    ("src/spyres/chem/composition.py", "composition_info"): (
+        "crates/spyres-chem/src/composition.rs",
         "get_composition_info",
     ),
-    ("src/flexmesa/colors/photometry.py", "eval_colors_jax"): (
-        "crates/flexmesa-colors/src/photometry.rs",
+    ("src/spyres/colors/photometry.py", "eval_colors_jax"): (
+        "crates/spyres-colors/src/photometry.rs",
         "SedCube::eval_colors",
     ),
-    ("src/flexmesa/colors/sed.py", "eval_sed_hermite_jax"): (
-        "crates/flexmesa-colors/src/interp.rs",
+    ("src/spyres/colors/sed.py", "eval_sed_hermite_jax"): (
+        "crates/spyres-colors/src/interp.rs",
         "SedCube::eval_sed_hermite_generic",
     ),
-    ("src/flexmesa/colors/sed.py", "eval_sed_linear_jax"): (
-        "crates/flexmesa-colors/src/interp.rs",
+    ("src/spyres/colors/sed.py", "eval_sed_linear_jax"): (
+        "crates/spyres-colors/src/interp.rs",
         "SedCube::eval_sed_trilinear",
     ),
-    ("src/flexmesa/colors/sed.py", "eval_sed_knn_jax"): (
-        "crates/flexmesa-colors/src/interp.rs",
+    ("src/spyres/colors/sed.py", "eval_sed_knn_jax"): (
+        "crates/spyres-colors/src/interp.rs",
         "SedCube::eval_sed_knn",
     ),
-    ("src/flexmesa/colors/synthetic.py", "clean_sed_fluxes_jax"): (
-        "crates/flexmesa-colors/src/photometry.rs",
+    ("src/spyres/colors/synthetic.py", "clean_sed_fluxes_jax"): (
+        "crates/spyres-colors/src/photometry.rs",
         "cleaned_flux_at",
     ),
-    ("src/flexmesa/colors/utils.py", "ColorsBuiltinGrid"): (
-        "crates/flexmesa-colors/src/sed_cube.rs",
+    ("src/spyres/colors/utils.py", "ColorsBuiltinGrid"): (
+        "crates/spyres-colors/src/sed_cube.rs",
         "SedCube",
     ),
-    ("src/flexmesa/data/fetch.py", "resolve_cache_dir"): (
-        "crates/flexmesa-utils/src/lib.rs",
-        "resolve_flexmesa_cache_dir",
+    ("src/spyres/data/fetch.py", "resolve_cache_dir"): (
+        "crates/spyres-utils/src/lib.rs",
+        "resolve_spyres_cache_dir",
     ),
-    ("src/flexmesa/data/fetch.py", "resolve_data_dir"): (
-        "crates/flexmesa-utils/src/lib.rs",
-        "resolve_flexmesa_data_dir",
+    ("src/spyres/data/fetch.py", "resolve_data_dir"): (
+        "crates/spyres-utils/src/lib.rs",
+        "resolve_spyres_data_dir",
     ),
-    ("src/flexmesa/data/loader.py", "LoadedTableBundle"): (
-        "crates/flexmesa-data/src/safetensors.rs",
+    ("src/spyres/data/loader.py", "LoadedTableBundle"): (
+        "crates/spyres-data/src/safetensors.rs",
         "SafeTensorBundle",
     ),
-    ("src/flexmesa/data/loader.py", "save_safetensors_bundle"): (
-        "crates/flexmesa-data/src/safetensors.rs",
+    ("src/spyres/data/loader.py", "save_safetensors_bundle"): (
+        "crates/spyres-data/src/safetensors.rs",
         "save_safetensors_file",
     ),
-    ("src/flexmesa/data/loader.py", "load_safetensors_bundle"): (
-        "crates/flexmesa-data/src/safetensors.rs",
+    ("src/spyres/data/loader.py", "load_safetensors_bundle"): (
+        "crates/spyres-data/src/safetensors.rs",
         "load_safetensors_file",
     ),
-    ("src/flexmesa/eos/ideal.py", "pack_free_energy_thermo_jax"): (
-        "crates/flexmesa-eos/src/free_energy.rs",
+    ("src/spyres/eos/ideal.py", "pack_free_energy_thermo_jax"): (
+        "crates/spyres-eos/src/free_energy.rs",
         "pack_for_export",
     ),
-    ("src/flexmesa/interp_1d/pm.py", "validate_1d_grid"): (
-        "crates/flexmesa-interp1d/src/lib.rs",
+    ("src/spyres/interp_1d/pm.py", "validate_1d_grid"): (
+        "crates/spyres-interp1d/src/lib.rs",
         "validate_grid_and_widths",
     ),
-    ("src/flexmesa/interp_2d/renka790.py", "cs2hes_db"): (
-        "crates/flexmesa-interp2d/src/renka790.rs",
+    ("src/spyres/interp_2d/renka790.py", "cs2hes_db"): (
+        "crates/spyres-interp2d/src/renka790.rs",
         "Cshep2Interpolant::eval_hess",
     ),
-    ("src/flexmesa/interp_2d/spline1d.py", "interp_mkspline_db"): (
-        "crates/flexmesa-interp2d/src/spline1d.rs",
+    ("src/spyres/interp_2d/spline1d.py", "interp_mkspline_db"): (
+        "crates/spyres-interp2d/src/spline1d.rs",
         "mkspline_db",
     ),
-    ("src/flexmesa/ionization/tables.py", "IonizationResult"): (
-        "crates/flexmesa-ionization/src/ion_table.rs",
+    ("src/spyres/ionization/tables.py", "IonizationResult"): (
+        "crates/spyres-ionization/src/ion_table.rs",
         "eval_ionization",
     ),
-    ("src/flexmesa/kap/jax_co_lowt.py", "eval_co_kap_jax"): (
-        "crates/flexmesa-kap/src/co.rs",
+    ("src/spyres/kap/jax_co_lowt.py", "eval_co_kap_jax"): (
+        "crates/spyres-kap/src/co.rs",
         "get1_kap_co_results",
     ),
-    ("src/flexmesa/kap/jax_co_lowt.py", "eval_aesopus_jax"): (
-        "crates/flexmesa-kap/src/low_t.rs",
+    ("src/spyres/kap/jax_co_lowt.py", "eval_aesopus_jax"): (
+        "crates/spyres-kap/src/low_t.rs",
         "aesopus_get",
     ),
-    ("src/flexmesa/kap/jax_co_lowt.py", "eval_kapcn_jax"): (
-        "crates/flexmesa-kap/src/low_t.rs",
+    ("src/spyres/kap/jax_co_lowt.py", "eval_kapcn_jax"): (
+        "crates/spyres-kap/src/low_t.rs",
         "kapcn_get",
     ),
-    ("src/flexmesa/kap/jax_interp.py", "interp_evbicub_jax"): (
-        "crates/flexmesa-interp2d/src/bicub_eval.rs",
+    ("src/spyres/kap/jax_interp.py", "interp_evbicub_jax"): (
+        "crates/spyres-interp2d/src/bicub_eval.rs",
         "interp_evbicub_prevalidated_db",
     ),
-    ("src/flexmesa/kap/jax_interp.py", "interp_pm_1d_jax"): (
-        "crates/flexmesa-interp1d/src/pm.rs",
+    ("src/spyres/kap/jax_interp.py", "interp_pm_1d_jax"): (
+        "crates/spyres-interp1d/src/pm.rs",
         "interp_pm",
     ),
-    ("src/flexmesa/kap/jax_interp.py", "interp_pm_4pt_with_partials_jax"): (
-        "crates/flexmesa-interp1d/src/pm.rs",
+    ("src/spyres/kap/jax_interp.py", "interp_pm_4pt_with_partials_jax"): (
+        "crates/spyres-interp1d/src/pm.rs",
         "interp_4pt_pm",
     ),
-    ("src/flexmesa/kap/jax_interp.py", "eval_fixed_metal_jax"): (
-        "crates/flexmesa-kap/src/fixed.rs",
+    ("src/spyres/kap/jax_interp.py", "eval_fixed_metal_jax"): (
+        "crates/spyres-kap/src/fixed.rs",
         "get1_kap_fixed_metal_results",
     ),
     (
-        "src/flexmesa/kap/jax_kernels.py",
+        "src/spyres/kap/jax_kernels.py",
         "electron_conduction_potekhin_jax",
     ): (
-        "crates/flexmesa-kap/src/conduction.rs",
+        "crates/spyres-kap/src/conduction.rs",
         "do_electron_conduction_potekhin",
     ),
-    ("src/flexmesa/kap/jax_kernels.py", "electron_conduction_jax"): (
-        "crates/flexmesa-kap/src/conduction.rs",
+    ("src/spyres/kap/jax_kernels.py", "electron_conduction_jax"): (
+        "crates/spyres-kap/src/conduction.rs",
         "do_electron_conduction",
     ),
-    ("src/flexmesa/kap/jax_kernels.py", "kap_get_results_jax"): (
-        "crates/flexmesa-kap/src/eval.rs",
+    ("src/spyres/kap/jax_kernels.py", "kap_get_results_jax"): (
+        "crates/spyres-kap/src/eval.rs",
         "get_kap_results",
     ),
-    ("src/flexmesa/kap/tables_co_lowt_jax.py", "get_co_meta_jax"): (
-        "crates/flexmesa-kap/src/loader.rs",
+    ("src/spyres/kap/tables_co_lowt_jax.py", "get_co_meta_jax"): (
+        "crates/spyres-kap/src/loader.rs",
         "KapCoSet",
     ),
-    ("src/flexmesa/kap/tables_co_lowt_jax.py", "get_co_z_coeffs_jax"): (
-        "crates/flexmesa-kap/src/loader.rs",
+    ("src/spyres/kap/tables_co_lowt_jax.py", "get_co_z_coeffs_jax"): (
+        "crates/spyres-kap/src/loader.rs",
         "KapCoZTable",
     ),
-    ("src/flexmesa/kap/tables_co_lowt_jax.py", "get_co_all_z_coeffs_jax"): (
-        "crates/flexmesa-kap/src/loader.rs",
+    ("src/spyres/kap/tables_co_lowt_jax.py", "get_co_all_z_coeffs_jax"): (
+        "crates/spyres-kap/src/loader.rs",
         "KapCoSet",
     ),
-    ("src/flexmesa/kap/tables_co_lowt_jax.py", "get_aesopus_meta_jax"): (
-        "crates/flexmesa-kap/src/loader.rs",
+    ("src/spyres/kap/tables_co_lowt_jax.py", "get_aesopus_meta_jax"): (
+        "crates/spyres-kap/src/loader.rs",
         "AesopusData",
     ),
-    ("src/flexmesa/kap/tables_co_lowt_jax.py", "get_aesopus_z_coeffs_jax"): (
-        "crates/flexmesa-kap/src/loader.rs",
+    ("src/spyres/kap/tables_co_lowt_jax.py", "get_aesopus_z_coeffs_jax"): (
+        "crates/spyres-kap/src/loader.rs",
         "AesopusZSet",
     ),
     (
-        "src/flexmesa/kap/tables_co_lowt_jax.py",
+        "src/spyres/kap/tables_co_lowt_jax.py",
         "get_aesopus_all_z_coeffs_jax",
     ): (
-        "crates/flexmesa-kap/src/loader.rs",
+        "crates/spyres-kap/src/loader.rs",
         "AesopusData",
     ),
-    ("src/flexmesa/kap/tables_co_lowt_jax.py", "get_kapcn_jax"): (
-        "crates/flexmesa-kap/src/low_t.rs",
+    ("src/spyres/kap/tables_co_lowt_jax.py", "get_kapcn_jax"): (
+        "crates/spyres-kap/src/low_t.rs",
         "kapcn_get",
     ),
-    ("src/flexmesa/kap/tables_jax.py", "splinck"): (
-        "crates/flexmesa-kap/src/spline.rs",
+    ("src/spyres/kap/tables_jax.py", "splinck"): (
+        "crates/spyres-kap/src/spline.rs",
         "check_grid_uniform",
     ),
-    ("src/flexmesa/kap/tables_jax.py", "fit_bicubic_batch"): (
-        "crates/flexmesa-kap/src/spline.rs",
+    ("src/spyres/kap/tables_jax.py", "fit_bicubic_batch"): (
+        "crates/spyres-kap/src/spline.rs",
         "fit_bicubic_not_a_knot",
     ),
-    ("src/flexmesa/kap/tables_jax.py", "get_kap_blend_bounds_jax"): (
-        "crates/flexmesa-kap/src/loader.rs",
+    ("src/spyres/kap/tables_jax.py", "get_kap_blend_bounds_jax"): (
+        "crates/spyres-kap/src/loader.rs",
         "KapTables::temp_blend_bounds",
     ),
-    ("src/flexmesa/kap/tables_jax.py", "get_fixed_set_jax"): (
-        "crates/flexmesa-kap/src/loader.rs",
+    ("src/spyres/kap/tables_jax.py", "get_fixed_set_jax"): (
+        "crates/spyres-kap/src/loader.rs",
         "KapFixedSet",
     ),
-    ("src/flexmesa/kap/tables_jax.py", "get_potekhin_jax"): (
-        "crates/flexmesa-kap/src/conduction.rs",
+    ("src/spyres/kap/tables_jax.py", "get_potekhin_jax"): (
+        "crates/spyres-kap/src/conduction.rs",
         "potekhin_table",
     ),
-    ("src/flexmesa/mtx/pcr.py", "solve_block_tridiag_pcr"): (
-        "crates/flexmesa-mtx/src/block_tridiag.rs",
+    ("src/spyres/mtx/pcr.py", "solve_block_tridiag_pcr"): (
+        "crates/spyres-mtx/src/block_tridiag.rs",
         "solve_block_tridiagonal",
     ),
-    ("src/flexmesa/net/_core.py", "NetInfo"): (
-        "crates/flexmesa-net/src/types.rs",
+    ("src/spyres/net/_core.py", "NetInfo"): (
+        "crates/spyres-net/src/types.rs",
         "NetGeneralInfo",
     ),
-    ("src/flexmesa/net/_core.py", "NetEvalOutput"): (
-        "crates/flexmesa-net/src/types.rs",
+    ("src/spyres/net/_core.py", "NetEvalOutput"): (
+        "crates/spyres-net/src/types.rs",
         "NetEvalResult",
     ),
-    ("src/flexmesa/neu/driver.py", "neu_pair_plas_jax"): (
-        "crates/flexmesa-neu/src/pair_plas.rs",
+    ("src/spyres/neu/driver.py", "neu_pair_plas_jax"): (
+        "crates/spyres-neu/src/pair_plas.rs",
         "pair_neu",
     ),
-    ("src/flexmesa/num/newton.py", "newton_solve_jax"): (
-        "crates/flexmesa-num/src/newton.rs",
+    ("src/spyres/num/newton.py", "newton_solve_jax"): (
+        "crates/spyres-num/src/newton.rs",
         "newton_solve_dense",
     ),
-    ("src/flexmesa/num/root.py", "safe_root_jax"): (
-        "crates/flexmesa-num/src/root.rs",
+    ("src/spyres/num/root.py", "safe_root_jax"): (
+        "crates/spyres-num/src/root.rs",
         "safe_root_dual",
     ),
-    ("src/flexmesa/rates/jax_kernels.py", "eval_reaclib_jax"): (
-        "crates/flexmesa-rates/src/raw_rates.rs",
+    ("src/spyres/rates/jax_kernels.py", "eval_reaclib_jax"): (
+        "crates/spyres-rates/src/raw_rates.rs",
         "eval_reaclib_handle",
     ),
-    ("src/flexmesa/schema/defaults.py", "parse_assignment_clause"): (
-        "crates/flexmesa-schema/src/lib.rs",
+    ("src/spyres/schema/defaults.py", "parse_assignment_clause"): (
+        "crates/spyres-schema/src/lib.rs",
         "split_assignment",
     ),
-    ("src/flexmesa/star/jax_evolve.py", "eval_h211_timestep_jax"): (
-        "crates/flexmesa-star/src/timestep.rs",
+    ("src/spyres/star/jax_evolve.py", "eval_h211_timestep_jax"): (
+        "crates/spyres-star/src/timestep.rs",
         "eval_h211_factor",
     ),
     (
-        "src/flexmesa/star/jax_hydro_pulse.py",
+        "src/spyres/star/jax_hydro_pulse.py",
         "eval_dziembowski_variables_jax",
     ): (
-        "crates/flexmesa-star/src/pulse_utils.rs",
+        "crates/spyres-star/src/pulse_utils.rs",
         "make_pulse_point_on_segment",
     ),
     (
-        "src/flexmesa/star/jax_hydro_pulse.py",
+        "src/spyres/star/jax_hydro_pulse.py",
         "eval_sobolev_feii_5169_tau_jax",
     ): (
-        "crates/flexmesa-star/src/stella.rs",
+        "crates/spyres-star/src/stella.rs",
         "eval_sobolev_feii_5169_snapshot",
     ),
-    ("src/flexmesa/star/jax_kernels.py", "compute_staggered_grid_jax"): (
-        "crates/flexmesa-star/src/mesh.rs",
+    ("src/spyres/star/jax_kernels.py", "compute_staggered_grid_jax"): (
+        "crates/spyres-star/src/mesh.rs",
         "StarModel::sync_mesh_and_pack",
     ),
-    ("src/flexmesa/star/jax_kernels.py", "face_weights_jax"): (
-        "crates/flexmesa-star/src/mesh.rs",
+    ("src/spyres/star/jax_kernels.py", "face_weights_jax"): (
+        "crates/spyres-star/src/mesh.rs",
         "StarModel::get_face_weights",
     ),
-    ("src/flexmesa/star/jax_kernels.py", "interp_cell_to_face_jax"): (
-        "crates/flexmesa-star/src/mesh.rs",
+    ("src/spyres/star/jax_kernels.py", "interp_cell_to_face_jax"): (
+        "crates/spyres-star/src/mesh.rs",
         "StarModel::get_face_value",
     ),
-    ("src/flexmesa/star/jax_kernels.py", "eval_optical_depth_jax"): (
-        "crates/flexmesa-star/src/micro.rs",
+    ("src/spyres/star/jax_kernels.py", "eval_optical_depth_jax"): (
+        "crates/spyres-star/src/micro.rs",
         "get_tau",
     ),
-    ("src/flexmesa/star/jax_kernels.py", "eval_face_mlt_and_brunt_jax"): (
-        "crates/flexmesa-star/src/hydro_vars.rs",
+    ("src/spyres/star/jax_kernels.py", "eval_face_mlt_and_brunt_jax"): (
+        "crates/spyres-star/src/hydro_vars.rs",
         "set_mlt_vars",
     ),
-    ("src/flexmesa/star/jax_kernels.py", "eval_hydro_residuals_jax"): (
-        "crates/flexmesa-star/src/hydro_eqns.rs",
+    ("src/spyres/star/jax_kernels.py", "eval_hydro_residuals_jax"): (
+        "crates/spyres-star/src/hydro_eqns.rs",
         "eval_henyey_equations",
     ),
-    ("src/flexmesa/star/jax_kernels.py", "solve_henyey_linear_jax"): (
-        "crates/flexmesa-star/src/solver.rs",
+    ("src/spyres/star/jax_kernels.py", "solve_henyey_linear_jax"): (
+        "crates/spyres-star/src/solver.rs",
         "solve_henyey_step",
     ),
     (
-        "src/flexmesa/star/jax_rsp.py",
+        "src/spyres/star/jax_rsp.py",
         "eval_rsp2_turbulent_eqn_residual_jax",
     ): (
-        "crates/flexmesa-star/src/rsp_eqns_cell.rs",
+        "crates/spyres-star/src/rsp_eqns_cell.rs",
         "turbulent_energy_eqn",
     ),
-    ("src/flexmesa/star/jax_rsp.py", "eval_rsp_hyd_fluxes_jax"): (
-        "crates/flexmesa-star/src/rsp_hyd_flux.rs",
+    ("src/spyres/star/jax_rsp.py", "eval_rsp_hyd_fluxes_jax"): (
+        "crates/spyres-star/src/rsp_hyd_flux.rs",
         "calc_lt",
     ),
-    ("src/flexmesa/star/jax_winds_mix.py", "eval_convection_sigmas_jax"): (
-        "crates/flexmesa-star/src/mix_info.rs",
+    ("src/spyres/star/jax_winds_mix.py", "eval_convection_sigmas_jax"): (
+        "crates/spyres-star/src/mix_info.rs",
         "compute_convection_sigmas",
     ),
-    ("src/flexmesa/star/jax_winds_mix.py", "eval_winds_jax"): (
-        "crates/flexmesa-star/src/winds_driver.rs",
+    ("src/spyres/star/jax_winds_mix.py", "eval_winds_jax"): (
+        "crates/spyres-star/src/winds_driver.rs",
         "do_set_mdot",
     ),
-    ("src/flexmesa/turb/types.py", "val_of"): (
-        "crates/flexmesa-turb/src/lib.rs",
+    ("src/spyres/turb/types.py", "val_of"): (
+        "crates/spyres-turb/src/lib.rs",
         "TurbScalar::val",
     ),
-    ("src/flexmesa/turb/types.py", "const_like"): (
-        "crates/flexmesa-turb/src/lib.rs",
+    ("src/spyres/turb/types.py", "const_like"): (
+        "crates/spyres-turb/src/lib.rs",
         "TurbScalar::from_f64",
     ),
-    ("src/flexmesa/turb/types.py", "with_val_like"): (
-        "crates/flexmesa-turb/src/lib.rs",
+    ("src/spyres/turb/types.py", "with_val_like"): (
+        "crates/spyres-turb/src/lib.rs",
         "TurbScalar::with_val",
     ),
-    ("src/flexmesa/turb/types.py", "s_abs"): (
-        "crates/flexmesa-turb/src/lib.rs",
+    ("src/spyres/turb/types.py", "s_abs"): (
+        "crates/spyres-turb/src/lib.rs",
         "TurbScalar::abs",
     ),
-    ("src/flexmesa/turb/types.py", "s_sqrt"): (
-        "crates/flexmesa-turb/src/lib.rs",
+    ("src/spyres/turb/types.py", "s_sqrt"): (
+        "crates/spyres-turb/src/lib.rs",
         "TurbScalar::sqrt",
     ),
-    ("src/flexmesa/turb/types.py", "s_exp"): (
-        "crates/flexmesa-turb/src/lib.rs",
+    ("src/spyres/turb/types.py", "s_exp"): (
+        "crates/spyres-turb/src/lib.rs",
         "TurbScalar::exp",
     ),
-    ("src/flexmesa/turb/types.py", "s_log"): (
-        "crates/flexmesa-turb/src/lib.rs",
+    ("src/spyres/turb/types.py", "s_log"): (
+        "crates/spyres-turb/src/lib.rs",
         "TurbScalar::log",
     ),
-    ("src/flexmesa/turb/types.py", "s_powf"): (
-        "crates/flexmesa-turb/src/lib.rs",
+    ("src/spyres/turb/types.py", "s_powf"): (
+        "crates/spyres-turb/src/lib.rs",
         "TurbScalar::powf",
     ),
-    ("src/flexmesa/turb/types.py", "s_pow2"): (
-        "crates/flexmesa-turb/src/lib.rs",
+    ("src/spyres/turb/types.py", "s_pow2"): (
+        "crates/spyres-turb/src/lib.rs",
         "TurbScalar::pow2",
     ),
-    ("src/flexmesa/turb/types.py", "s_pow3"): (
-        "crates/flexmesa-turb/src/lib.rs",
+    ("src/spyres/turb/types.py", "s_pow3"): (
+        "crates/spyres-turb/src/lib.rs",
         "TurbScalar::pow3",
     ),
-    ("src/flexmesa/turb/types.py", "s_pow4"): (
-        "crates/flexmesa-turb/src/lib.rs",
+    ("src/spyres/turb/types.py", "s_pow4"): (
+        "crates/spyres-turb/src/lib.rs",
         "TurbScalar::pow4",
     ),
-    ("src/flexmesa/turb/types.py", "s_tanh"): (
-        "crates/flexmesa-turb/src/lib.rs",
+    ("src/spyres/turb/types.py", "s_tanh"): (
+        "crates/spyres-turb/src/lib.rs",
         "TurbScalar::tanh",
     ),
-    ("src/flexmesa/turb/types.py", "s_tan"): (
-        "crates/flexmesa-turb/src/lib.rs",
+    ("src/spyres/turb/types.py", "s_tan"): (
+        "crates/spyres-turb/src/lib.rs",
         "TurbScalar::tan",
     ),
-    ("src/flexmesa/turb/types.py", "s_atan"): (
-        "crates/flexmesa-turb/src/lib.rs",
+    ("src/spyres/turb/types.py", "s_atan"): (
+        "crates/spyres-turb/src/lib.rs",
         "TurbScalar::atan",
     ),
-    ("src/flexmesa/utils/__init__.py", "TokenKind"): (
-        "crates/flexmesa-utils/src/lib.rs",
+    ("src/spyres/utils/__init__.py", "TokenKind"): (
+        "crates/spyres-utils/src/lib.rs",
         "Token",
     ),
 }
@@ -468,37 +468,37 @@ EXPLICIT_PY_TO_RUST: dict[tuple[str, str], tuple[str, str]] = {
 # Verified Python-only helpers/utilities with no Rust counterpart.
 EXPLICIT_PYTHON_ONLY: frozenset[tuple[str, str]] = frozenset(
     {
-        ("src/flexmesa/auto_diff/base.py", "AutoDiffBase"),
-        ("src/flexmesa/bench/harness.py", "measure_and_capture"),
-        ("src/flexmesa/bench/harness.py", "measure_stage3_batch"),
-        ("src/flexmesa/data/converters.py", "convert_helm_table_file"),
-        ("src/flexmesa/data/converters.py", "convert_isotopes_file"),
-        ("src/flexmesa/data/converters.py", "convert_lodders03_file"),
-        ("src/flexmesa/data/fetch.py", "EmbeddedIonizationAsset"),
-        ("src/flexmesa/data/fetch.py", "ReleaseBundle"),
-        ("src/flexmesa/data/fetch.py", "UpstreamReference"),
-        ("src/flexmesa/data/fetch.py", "build_parser"),
-        ("src/flexmesa/data/fetch.py", "clean_runtime_cache"),
-        ("src/flexmesa/data/fetch.py", "fetch_bundles"),
-        ("src/flexmesa/data/fetch.py", "is_bundle_ready"),
-        ("src/flexmesa/data/fetch.py", "load_bundles_manifest"),
-        ("src/flexmesa/data/fetch.py", "load_embedded_ionization_asset"),
-        ("src/flexmesa/data/fetch.py", "load_upstream_reference"),
-        ("src/flexmesa/data/fetch.py", "main"),
-        ("src/flexmesa/data/fetch.py", "resolve_mesa_astero_tracks_dir"),
-        ("src/flexmesa/data/fetch.py", "resolve_mesa_histories_dir"),
-        ("src/flexmesa/data/fetch.py", "resolve_mesa_module_hex_dir"),
-        ("src/flexmesa/data/fetch.py", "select_bundles"),
-        ("src/flexmesa/data/fetch.py", "verify_bundles"),
-        ("src/flexmesa/eos/core.py", "nuclide_arrays_jax"),
-        ("src/flexmesa/eos/core.py", "pack_dt_jvp"),
-        ("src/flexmesa/eos/skye.py", "eval_host_dt_jvp"),
-        ("src/flexmesa/interp_2d/spline1d.py", "reshape_grid_2d"),
-        ("src/flexmesa/kap/jax_kernels.py", "make_differentiable_kap"),
-        ("src/flexmesa/kap/tables_jax.py", "ensure_indexed"),
-        ("src/flexmesa/kap/tables_jax.py", "reset_index_cache"),
-        ("src/flexmesa/math/intrinsics.py", "as_f64"),
-        ("src/flexmesa/mtx/pcr.py", "validate_jax_blocks"),
+        ("src/spyres/auto_diff/base.py", "AutoDiffBase"),
+        ("src/spyres/bench/harness.py", "measure_and_capture"),
+        ("src/spyres/bench/harness.py", "measure_stage3_batch"),
+        ("src/spyres/data/converters.py", "convert_helm_table_file"),
+        ("src/spyres/data/converters.py", "convert_isotopes_file"),
+        ("src/spyres/data/converters.py", "convert_lodders03_file"),
+        ("src/spyres/data/fetch.py", "EmbeddedIonizationAsset"),
+        ("src/spyres/data/fetch.py", "ReleaseBundle"),
+        ("src/spyres/data/fetch.py", "UpstreamReference"),
+        ("src/spyres/data/fetch.py", "build_parser"),
+        ("src/spyres/data/fetch.py", "clean_runtime_cache"),
+        ("src/spyres/data/fetch.py", "fetch_bundles"),
+        ("src/spyres/data/fetch.py", "is_bundle_ready"),
+        ("src/spyres/data/fetch.py", "load_bundles_manifest"),
+        ("src/spyres/data/fetch.py", "load_embedded_ionization_asset"),
+        ("src/spyres/data/fetch.py", "load_upstream_reference"),
+        ("src/spyres/data/fetch.py", "main"),
+        ("src/spyres/data/fetch.py", "resolve_mesa_astero_tracks_dir"),
+        ("src/spyres/data/fetch.py", "resolve_mesa_histories_dir"),
+        ("src/spyres/data/fetch.py", "resolve_mesa_module_hex_dir"),
+        ("src/spyres/data/fetch.py", "select_bundles"),
+        ("src/spyres/data/fetch.py", "verify_bundles"),
+        ("src/spyres/eos/core.py", "nuclide_arrays_jax"),
+        ("src/spyres/eos/core.py", "pack_dt_jvp"),
+        ("src/spyres/eos/skye.py", "eval_host_dt_jvp"),
+        ("src/spyres/interp_2d/spline1d.py", "reshape_grid_2d"),
+        ("src/spyres/kap/jax_kernels.py", "make_differentiable_kap"),
+        ("src/spyres/kap/tables_jax.py", "ensure_indexed"),
+        ("src/spyres/kap/tables_jax.py", "reset_index_cache"),
+        ("src/spyres/math/intrinsics.py", "as_f64"),
+        ("src/spyres/mtx/pcr.py", "validate_jax_blocks"),
     }
 )
 
@@ -557,7 +557,7 @@ XFAIL_EXTRA_TARGETS: dict[tuple[str, str], tuple[str, ...]] = {
 
 @dataclasses.dataclass(frozen=True)
 class PySymbol:
-    """One public Python function or class in ``src/flexmesa/<pkg>/``."""
+    """One public Python function or class in ``src/spyres/<pkg>/``."""
 
     subpackage: str
     rel_path: str
@@ -709,7 +709,7 @@ def _extract_init_reexports(
             parts = node.module.split(".") if node.module else []
             if (node.level == 1 and len(parts) == 1) or (
                 node.level == 0
-                and parts[:2] == ["flexmesa", pkg_name]
+                and parts[:2] == ["spyres", pkg_name]
                 and len(parts) == 3
             ):
                 target_mod = parts[-1]
@@ -717,7 +717,7 @@ def _extract_init_reexports(
                     for al in node.names:
                         alias_map[al.asname or al.name] = (target_mod, al.name)
             elif (node.level == 1 and node.module is None) or (
-                node.level == 0 and parts == ["flexmesa", pkg_name]
+                node.level == 0 and parts == ["spyres", pkg_name]
             ):
                 for al in node.names:
                     if al.name in mod_defs:
@@ -758,8 +758,8 @@ def _extract_init_reexports(
 
 
 def collect_python_symbols(repo_root: pathlib.Path) -> list[PySymbol]:
-    """Collect public Python functions/classes in ``src/flexmesa/<pkg>``."""
-    src_root = repo_root / "src" / "flexmesa"
+    """Collect public Python functions/classes in ``src/spyres/<pkg>``."""
+    src_root = repo_root / "src" / "spyres"
     collected: dict[tuple[str, str], PySymbol] = {}
 
     for sub in sorted(src_root.iterdir()):
@@ -1088,7 +1088,7 @@ def map_pyo3_to_rust(
     rust_by_crate_name: dict[tuple[str, str], list[RustItem]],
 ) -> tuple[dict[str, list[RustItem]], set[tuple[str, int, str]]]:
     """Map ``_rust.<sym>`` PyO3 bindings to target ``crates/`` items."""
-    py_src = repo_root / "crates" / "flexmesa-py" / "src"
+    py_src = repo_root / "crates" / "spyres-py" / "src"
     pyo3_targets: dict[str, list[RustItem]] = {}
     pyo3_accessed: set[tuple[str, int, str]] = set()
 
@@ -1099,7 +1099,7 @@ def map_pyo3_to_rust(
         clean = _strip_line_comments(text)
         imported: dict[str, tuple[str, str]] = {}
         for um in re.finditer(
-            r"(?:pub\s+)?use\s+(flexmesa_[a-z0-9_]+)::([^;]+);",
+            r"(?:pub\s+)?use\s+(spyres_[a-z0-9_]+)::([^;]+);",
             clean,
             flags=re.DOTALL,
         ):
@@ -1187,7 +1187,7 @@ def map_pyo3_to_rust(
             body = "\n".join(lines[i:j])
             hits: list[RustItem] = []
             for cm in re.finditer(
-                r"(flexmesa_[a-z0-9_]+)::(?:[A-Za-z0-9_]+::)*"
+                r"(spyres_[a-z0-9_]+)::(?:[A-Za-z0-9_]+::)*"
                 r"([A-Za-z_][A-Za-z0-9_]*)",
                 body,
             ):
@@ -1243,9 +1243,9 @@ def _match_python_to_rust(
             chosen = _pick_best_candidate(same or pool)
             return chosen, "pyo3-call"
 
-    # 2. Explicit docstring citation `flexmesa_<crate>::...::sym`
+    # 2. Explicit docstring citation `spyres_<crate>::...::sym`
     for dm in re.finditer(
-        r"flexmesa_[a-z0-9_]+::([A-Za-z0-9_:]+)", py_sym.docstring
+        r"spyres_[a-z0-9_]+::([A-Za-z0-9_:]+)", py_sym.docstring
     ):
         sym = dm.group(1).rsplit("::", 1)[-1]
         for cr in crates:
@@ -1646,9 +1646,9 @@ def build_inventory(repo_root: pathlib.Path) -> dict[str, Any]:
         "header": {
             "generator": "scripts/dashboard/build_python_inventory.py",
             "scope": (
-                "src/flexmesa/<pkg>/ excluding testing/ and plotting/; "
-                "public Rust items across crates/flexmesa-* excluding "
-                "flexmesa-py, flexmesa-testing, flexmesa-crlibm-sys, "
+                "src/spyres/<pkg>/ excluding testing/ and plotting/; "
+                "public Rust items across crates/spyres-* excluding "
+                "spyres-py, spyres-testing, spyres-crlibm-sys, "
                 "and binaries"
             ),
             "staleness_rule": (
@@ -1683,7 +1683,7 @@ def render_outputs(repo_root: pathlib.Path) -> dict[pathlib.Path, str]:
         "(P1.5). Do not edit by hand. -->",
         "",
         "Scope: "
-        "`src/flexmesa/<pkg>/` (excluding `testing/` and `plotting/`) and "
+        "`src/spyres/<pkg>/` (excluding `testing/` and `plotting/`) and "
         "externally-reachable top-level public Rust items across library "
         "crates.",
         "",
@@ -1702,7 +1702,7 @@ def render_outputs(repo_root: pathlib.Path) -> dict[pathlib.Path, str]:
         "SHAs differ (a timestamp heuristic, not a behavioural comparison), "
         "otherwise `mirror-current`. Unpaired Python items are "
         "`python-only`; externally-reachable public Rust items with neither a "
-        "Python counterpart nor a PyO3 binding in `crates/flexmesa-py` are "
+        "Python counterpart nor a PyO3 binding in `crates/spyres-py` are "
         "`rust-only`.",
         "",
         "## Per-Subpackage Summary",

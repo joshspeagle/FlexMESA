@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Golden, autodiff, and property tests for `flexmesa.interp_1d`.
+"""Golden, autodiff, and property tests for `spyres.interp_1d`.
 
-Validates FlexMESA 1D piecewise-monotonic cubic spline builders (`interp_pm`,
+Validates SPYRES 1D piecewise-monotonic cubic spline builders (`interp_pm`,
 `interp_m3a`, `interp_m3b`, `interp_m3q`, `interp_4pt_pm`), evaluators
 (`interp_values`, `interp_value_and_slope`), definite integrator
 (`integrate_values`), and Lagrangian remeshing stencils (`interp_3_to_1`,
@@ -19,7 +19,7 @@ import jax.numpy as jnp
 import numpy as np
 from hypothesis import strategies as st
 
-from flexmesa import auto_diff, interp_1d
+from spyres import auto_diff, interp_1d
 
 # Upstream MESA 100-point test vector `u` (`test_interp_1d.f90`).
 # Represents a smooth non-monotonic bell-shaped profile used by `test1`
@@ -113,7 +113,7 @@ def test_upstream_mesa_interp1d_test2_sin_and_integral_match_golden() -> None:
     `26.4.1` `interp_1d/test/test_output`. On the decreasing grid upstream's
     `do_integrate_values` does not subtract the lower sub-interval
     (`interp_1d/private/interp_1d_misc.f90:97` tests `x1 > x0`), so those
-    integrals differ from the increasing-grid ones. FlexMESA reproduces this
+    integrals differ from the increasing-grid ones. SPYRES reproduces this
     (deferred issue #218).
     """
     n = 43

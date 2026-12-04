@@ -1,6 +1,6 @@
 # Convection, Element Diffusion, Shellular Rotation & Magnetic Dynamos (`turb`, `star`)
 
-Heat and chemical transport across stellar interiors depend on the interplay between buoyancy-driven turbulence (`flexmesa.turb`), boundary mixing and overshooting, microscopic multi-fluid atomic diffusion, rotational distortion, and magnetohydrodynamic angular-momentum transport (`flexmesa.star`).
+Heat and chemical transport across stellar interiors depend on the interplay between buoyancy-driven turbulence (`spyres.turb`), boundary mixing and overshooting, microscopic multi-fluid atomic diffusion, rotational distortion, and magnetohydrodynamic angular-momentum transport (`spyres.star`).
 
 ---
 
@@ -11,7 +11,7 @@ In a shell where the radiative temperature gradient exceeds the Ledoux or Schwar
 
 $$a_0 \Gamma^3 + \Gamma^2 + \Gamma - a_0 B^3 = 0, \qquad B = A\,\left(\nabla_r - \nabla_L\right)^{1/2},$$
 
-where the geometric prefactor $a_0$ and radiative-to-convective conductance ratio $A$ depend on the selected prescription (`Cox`, `TDC`, `Henyey`, `ML1`, `ML2`, or `Mihalas`). `FlexMESA` solves this depressed cubic analytically via hyperbolic and trigonometric Vieta-Cardano formulas in `DualOrder1<6>` (Safe Rust) and branchless `jnp.where` (JAX), recovering the superadiabaticity $Y$ and actual temperature gradient $\nabla_T$:
+where the geometric prefactor $a_0$ and radiative-to-convective conductance ratio $A$ depend on the selected prescription (`Cox`, `TDC`, `Henyey`, `ML1`, `ML2`, or `Mihalas`). `SPYRES` solves this depressed cubic analytically via hyperbolic and trigonometric Vieta-Cardano formulas in `DualOrder1<6>` (Safe Rust) and branchless `jnp.where` (JAX), recovering the superadiabaticity $Y$ and actual temperature gradient $\nabla_T$:
 
 $$Y = \nabla_T - \nabla_L = \frac{\nabla_r - \nabla_L}{1 + a_0 \Gamma^2 (\Gamma + 1)^{-1}}, \qquad \nabla_T = \nabla_L + Y.$$
 
@@ -24,7 +24,7 @@ To guarantee convergence across 80 orders of magnitude in $Y$, `set_tdc` searche
 
 1. **Bisection Bracketing**: Narrows the bracket $[Z_{\mathrm{lb}}, Z_{\mathrm{ub}}]$ until $Z_{\mathrm{ub}} - Z_{\mathrm{lb}} < 1.0$.
 2. **Damped Newton-Raphson Refinement**: Iterates $Z_{n+1} = Z_n - Q(Z_n) / Q'(Z_n)$ with midpoint bracket clamping whenever a trial step exits $[Z_{\mathrm{lb}}, Z_{\mathrm{ub}}]$, terminating when $|Q| / \mathrm{scale} \le 10^{-8}$ or $|\Delta Z| < 10^{-13}$.
-3. **Partial Derivatives of the Root**: Both the Safe Rust engine and the Python twin (`flexmesa.turb.tdc_dual.AutoDiffRealTdc`) run the Newton iteration on a nested dual number (`AutoDiffRealTdc`, upstream's `auto_diff_real_tdc`) that carries the value, its derivative with respect to $Z$, the structure partials and the mixed second partials (and the JAX benchmark kernel propagates `jax.jvp` through the same bisection-stopped Newton updates). Each update $Z + (-Q / Q')$ therefore carries structure partials forward, and the returned $Y$ has the partials of the last update, as in `turb/private/tdc.f90:253-345`. They approach the Implicit Function Theorem result
+3. **Partial Derivatives of the Root**: Both the Safe Rust engine and the Python twin (`spyres.turb.tdc_dual.AutoDiffRealTdc`) run the Newton iteration on a nested dual number (`AutoDiffRealTdc`, upstream's `auto_diff_real_tdc`) that carries the value, its derivative with respect to $Z$, the structure partials and the mixed second partials (and the JAX benchmark kernel propagates `jax.jvp` through the same bisection-stopped Newton updates). Each update $Z + (-Q / Q')$ therefore carries structure partials forward, and the returned $Y$ has the partials of the last update, as in `turb/private/tdc.f90:253-345`. They approach the Implicit Function Theorem result
 
    $$\frac{\partial Y^*}{\partial \theta} = -\left(\frac{\partial Q}{\partial Y}\bigg|_{Y^*}\right)^{-1} \frac{\partial Q}{\partial \theta}\bigg|_{Y^*}$$
 
@@ -38,7 +38,7 @@ To guarantee convergence across 80 orders of magnitude in $Y$, `set_tdc` searche
 
 ## 2. Semiconvection, Thermohaline Mixing & Convective Boundaries
 
-### 2.1 Semiconvection, Salt-Finger Thermohaline Mixing & Brassard Brunt-Väisälä $B_k$ (`flexmesa.turb`, `flexmesa.star`)
+### 2.1 Semiconvection, Salt-Finger Thermohaline Mixing & Brassard Brunt-Väisälä $B_k$ (`spyres.turb`, `spyres.star`)
 - **Brassard et al. (1991) Finite-Difference EOS vs. $\nabla_\mu$ Composition Gradient (`do_brunt_b`)**: When `use_brunt_gradmux_form = false` (default, matching `star/private/brunt.f90:236-306`), `do_brunt_b` evaluates `eos_dt_get` at the interpolated face state $(\rho_f, T_f)$ with the compositions $\mathbf{X}_k$ and $\mathbf{X}_{k-1}$ of the adjacent cells:
 
   $$B_k = \frac{\ln\!\left[P_{\mathrm{rad},f} + P_{\mathrm{gas}}(\rho_f, T_f, \mathbf{X}_k)\right] - \ln\!\left[P_{\mathrm{rad},f} + P_{\mathrm{gas}}(\rho_f, T_f, \mathbf{X}_{k-1})\right]}{(\ln P_{\mathrm{eos},k-1} - \ln P_{\mathrm{eos},k})\,\chi_{T,f}},$$
@@ -50,8 +50,8 @@ To guarantee convergence across 80 orders of magnitude in $Y$, `set_tdc` searche
 
 - **Salt-Finger Thermohaline Mixing (`set_thermohaline` in `set_mlt_vars`)**: In Schwarzschild-stable faces ($\nabla_r < \nabla_L$) destabilized by an inverted mean-molecular-weight gradient ($B_k < 0$) with `thermohaline_coeff > 0`, `set_mlt_vars` dispatches to `set_thermohaline` (`Kippenhahn`, `TraxlerGaraudStellmach11`, or `BrownGaraudStellmach13`) to compute double-diffusive salt-finger diffusivity $D_{\mathrm{thrm}}$.
 
-### 2.2 Overshooting, Convective Premixing (`CPM`) & Predictive Mixing (`flexmesa.star`)
-- **16-Set Exponential & Step Convective Overshooting (`OvershootConfig`, `OvershootParamSet`, `update_mixing`)**: `model.update_mixing()` (backed by `flexmesa_star::locate_convection_boundaries` and `add_overshooting` in Safe Rust) detects sub-cell Schwarzschild or Ledoux sign crossings $(\nabla_r - \nabla_{\mathrm{crit}} = 0)$, evaluates up to 16 `overshoot_sets` in upstream MESA priority order with `'none'` short-circuiting and case-sensitive selector matching (`star/private/overshoot.f90`), caps $H_{P,\mathrm{cb}}$ by the convection-zone radial thickness (`limit_overshoot_Hp_using_size_of_convection_zone`), and extends the convective diffusion coefficient beyond the boundary from an anchor point $r_0$ at distance $f_0 H_P$ inside the convection zone:
+### 2.2 Overshooting, Convective Premixing (`CPM`) & Predictive Mixing (`spyres.star`)
+- **16-Set Exponential & Step Convective Overshooting (`OvershootConfig`, `OvershootParamSet`, `update_mixing`)**: `model.update_mixing()` (backed by `spyres_star::locate_convection_boundaries` and `add_overshooting` in Safe Rust) detects sub-cell Schwarzschild or Ledoux sign crossings $(\nabla_r - \nabla_{\mathrm{crit}} = 0)$, evaluates up to 16 `overshoot_sets` in upstream MESA priority order with `'none'` short-circuiting and case-sensitive selector matching (`star/private/overshoot.f90`), caps $H_{P,\mathrm{cb}}$ by the convection-zone radial thickness (`limit_overshoot_Hp_using_size_of_convection_zone`), and extends the convective diffusion coefficient beyond the boundary from an anchor point $r_0$ at distance $f_0 H_P$ inside the convection zone:
 
   $$D_{\mathrm{ov}}(r) = D_0 \exp\!\left(-\frac{2\,|r - r_0|}{f\,H_P}\right).$$
 
@@ -67,7 +67,7 @@ In radiative stellar envelopes, solar interiors, subdwarfs, and white dwarfs, mi
 1. **Burgers (1969) Multi-Fluid Resistance Equations (`do_element_diffusion_step`, `do_solve_diffusion`, `get_matrix_coeffs`)**:
    Solves the coupled multi-species Burgers (1969) momentum and heat-flow equations per diffusion class across active stellar faces via Thoul-Hu (`do1_solve_thoul_hu`) or CGS (`solve_burgers_cgs_with_thermal` / `solve_burgers_cgs_no_thermal` with linear degeneracy blending across `cgs_thermal_diffusion_eta_full_{on,off}`), using Paquette et al. (1986) spline collision integrals (`paquette_coefficients`), pure-Coulomb Debye-Huckel resistance, or Stanton & Murillo (2016) effective screening (`get_sm_coeffs`). Time integration supports adaptive backward-Euler substepping (`BE_solve`) and block-tridiagonal Rosenbrock `solve_with_isolve` across all seven MESA solvers (`ros2_solver` through `rodasp_solver`), together with `fixup`, `smooth_x`, `redistribute_mass`, and `finish_element_diffusion` (`eps_diffusion` and `eps_WD_sedimentation`).
 2. **Caplan, Bauer & Freeman (2022) Strong-Coupling OCP (`get_cbf_coeffs`, `get_dstar_ocp`, `kappa_cbf`)**:
-   In strongly coupled white-dwarf and neutron-star interiors ($\Gamma > 4$), `FlexMESA` blends Stanton & Murillo (2016) into the Caplan, Bauer & Freeman (2022) screened one-component plasma (`OCP`) dimensionless self-diffusion parameterization $D^*(\Gamma, \kappa)$ (with `bitsafe_erf_fit` and relativistic electron screening for $\rho \ge 10^6\,\mathrm{g\,cm^{-3}}$).
+   In strongly coupled white-dwarf and neutron-star interiors ($\Gamma > 4$), `SPYRES` blends Stanton & Murillo (2016) into the Caplan, Bauer & Freeman (2022) screened one-component plasma (`OCP`) dimensionless self-diffusion parameterization $D^*(\Gamma, \kappa)$ (with `bitsafe_erf_fit` and relativistic electron screening for $\rho \ge 10^6\,\mathrm{g\,cm^{-3}}$).
 3. **White-Dwarf Crystallization Phase Separation (`do_phase_separation_step`, `blouin_delta_xo`, `blouin_delta_xne`)**:
    When a $\mathrm{C}/\mathrm{O}$ or $\mathrm{O}/\mathrm{Ne}$ white-dwarf core crosses the Skye EOS crystallization boundary (`phase > 0.9`), the solid lattice is enriched in the higher-$Z$ species relative to the coexisting liquid using the Blouin et al. (2021a,b) number-fraction fits (`'CO'` and `'ONe'`, matching MESA `26.4.1` `phase_separation.f90`, where three-component Medin-Cumming tables are absent). `do_phase_separation_step` updates thermodynamic state at constant $P_{\mathrm{gas}}$ with `Skye_use_ion_offsets = .false.`, mixes the buoyant carbon- or oxygen-enriched liquid outward via Ledoux/Brunt-B or mean-molecular-weight stability (`mix_outward`), records `eps_phase_separation`, and marks crystallized and phase-separation mixing regions (`MixingType::Crystallized`, `MixingType::PhaseSeparationMixing`).
 
@@ -78,7 +78,7 @@ In radiative stellar envelopes, solar interiors, subdwarfs, and white dwarfs, mi
 *(Note: Integrated stellar evolution with rotation as coupled solver variables and Spruit-Tayler transport remains unverified against MESA `26.4.1` tracks, with related cases failing or timing out under `#158`.)*
 
 ### 4.1 Rotational Distortion Factors $(f_P, f_T)$, `solve_omega_mix` & Wind Boost
-In the Endal & Sofia (1976) and Paxton et al. (2019) shellular rotation formalism, angular velocity $\Omega(m)$ is constant on isobars of volume-equivalent radius $r_P$. Centrifugal forces distort isobaric surfaces relative to the Eddington-reduced critical break-up rate $\Omega_{\mathrm{crit}} = \sqrt{G m (1 - \Gamma_{\mathrm{Edd}}) / r_P^3}$ (`eval_upstream_omega_crit`), enhance mass-loss rates near critical rotation in `do_set_mdot` using the optical-depth surface-averaged `v_div_v_crit_avg_surf` shared across `flexmesa-star` and `flexmesa-binary` alongside Reimers, Blocker, Vink, Nieuwenhuijzen, de Jager, van Loon, Björklund, Nugis-Lamers, Dutch, `'other'`, super-Eddington (`0.5 * vesc2` and start-of-step `prev_Ledd`), and single-star RLO winds (`#159`; frozen JAX helpers remain in `eval_winds_jax`), diffuse internal angular momentum implicitly via `solve_omega_mix`, and modify the hydrostatic pressure gradient and radiative temperature gradient via the dimensionless correction factors $(f_P, f_T)$ (`eval_rotation_fp_ft_jax`, `set_rotation_mixing_info`):
+In the Endal & Sofia (1976) and Paxton et al. (2019) shellular rotation formalism, angular velocity $\Omega(m)$ is constant on isobars of volume-equivalent radius $r_P$. Centrifugal forces distort isobaric surfaces relative to the Eddington-reduced critical break-up rate $\Omega_{\mathrm{crit}} = \sqrt{G m (1 - \Gamma_{\mathrm{Edd}}) / r_P^3}$ (`eval_upstream_omega_crit`), enhance mass-loss rates near critical rotation in `do_set_mdot` using the optical-depth surface-averaged `v_div_v_crit_avg_surf` shared across `spyres-star` and `spyres-binary` alongside Reimers, Blocker, Vink, Nieuwenhuijzen, de Jager, van Loon, Björklund, Nugis-Lamers, Dutch, `'other'`, super-Eddington (`0.5 * vesc2` and start-of-step `prev_Ledd`), and single-star RLO winds (`#159`; frozen JAX helpers remain in `eval_winds_jax`), diffuse internal angular momentum implicitly via `solve_omega_mix`, and modify the hydrostatic pressure gradient and radiative temperature gradient via the dimensionless correction factors $(f_P, f_T)$ (`eval_rotation_fp_ft_jax`, `set_rotation_mixing_info`):
 
 $$\frac{\partial P}{\partial m} = -\frac{G m}{4\pi r_P^4}\,f_P, \qquad \nabla_{\mathrm{rad,rot}} = \nabla_{\mathrm{rad}}\,\frac{f_T}{f_P}.$$
 
@@ -93,12 +93,12 @@ Differential rotation ($q = |\partial \ln\Omega / \partial \ln r| > 0$) drives b
 
 `update_rotation_mixing_info` turns these coefficients into the rotational chemical diffusivity $D_{\mathrm{mix,rot}} = f\,f_c\,\sum_i f_i D_i$ (with `am_D_mix_factor` $f_c$, the `D_*_factor` weights $f_i$ and an optical-depth switch $f$) and into the angular-momentum viscosities `am_nu_rot`, `am_nu_omega` and `am_nu_j`. With `&star_job` `change_D_omega_flag = .true.` and `new_D_omega_flag = .true.`, the weighted sum is first stored as $D_\omega$, smoothed over `smooth_D_omega` cells and diffused between faces by one implicit step at rate `D_omega_mixing_rate`. $D_\omega$ is zeroed in convective cells with $q \le$ `max_q_for_D_omega_zero_in_convection_region`, and it then replaces the sum in $D_{\mathrm{mix,rot}}$ and, unless `use_D_omega_for_am_nu_rot = .false.`, sets `am_nu_rot` $= $ `am_nu_factor` $\cdot D_\omega$. `change_am_nu_rot_flag` applies the same smoothing and mixing to `am_nu_rot` itself (`smooth_am_nu_rot`, `nu_omega_mixing_rate`). The Rust routines follow `star/private/rotation_mix_info.f90` and `star/private/mix_info.f90` of MESA `26.4.1`.
 
-=== "Python & JAX (`flexmesa.turb`, `flexmesa.star`)"
+=== "Python & JAX (`spyres.turb`, `spyres.star`)"
 
     ```python
     import jax
     import jax.numpy as jnp
-    from flexmesa import star, turb
+    from spyres import star, turb
 
     # 1. Differentiate Cox MLT temperature gradient w.r.t. radiative gradient
     dgradt_dgradr = jax.grad(
@@ -133,11 +133,11 @@ Differential rotation ($q = |\partial \ln\Omega / \partial \ln r| > 0$) drives b
     )
     ```
 
-=== "Safe Rust (`crates/flexmesa-turb`, `crates/flexmesa-star`)"
+=== "Safe Rust (`crates/spyres-turb`, `crates/spyres-star`)"
 
     ```rust
-    use flexmesa_autodiff::DualOrder1;
-    use flexmesa_turb::{MltInputs, MltParams, set_mlt};
+    use spyres_autodiff::DualOrder1;
+    use spyres_turb::{MltInputs, MltParams, set_mlt};
 
     fn main() {
         let gradr = DualOrder1::<6>::independent(0.45, 5);

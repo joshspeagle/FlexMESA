@@ -1,6 +1,6 @@
 # GYRE G4 Complex LAPACK/BLAS Reference Vectors (`#170`, Package G4)
 
-This directory produces the vectors that `crates/flexmesa-gyre/tests/g4_zlapack_vectors.rs` checks bit for bit, for the port of the complex LAPACK/BLAS routines that GYRE 8.1's nonadiabatic path reaches in MESA 26.4.1 (`crates/flexmesa-gyre/src/lapack/{zblas,zaux,zlu,zsvd}.rs`).
+This directory produces the vectors that `crates/spyres-gyre/tests/g4_zlapack_vectors.rs` checks bit for bit, for the port of the complex LAPACK/BLAS routines that GYRE 8.1's nonadiabatic path reaches in MESA 26.4.1 (`crates/spyres-gyre/src/lapack/{zblas,zaux,zlu,zsvd}.rs`).
 
 - **Reference libraries:** the MESA SDK `x86_64-linux-26.6.1` `crmath` math-slot `liblapack`/`libblas`, which MESA links because `utils/makefile_header` sets `USE_CRMATH = YES` and exports `MESASDK_MATH_SLOT = crmath`.
 - **Release:** MESA release `26.4.1` (`r26.4.1`, commit `c8c202662922a22b3efefa824473ad615c623afd`, Zenodo record `19722306`).
@@ -11,7 +11,7 @@ This directory produces the vectors that `crates/flexmesa-gyre/tests/g4_zlapack_
 | :--- | :--- |
 | `extract_tapped_inputs.py` | Extracts from the G0 oracle taps (`../gyre_oracles/data/*.taps.tsv`) the complex `ZGESVD` inputs GYRE passed, GYRE's own `ZGESVD` outputs, and the complex blocks `E_l`, `E_r` of each `BUILD`. |
 | `gen_gyre_g4_vectors.f90`, `Makefile` | Replays the tapped calls with GYRE's argument patterns and adds synthetic edge cases. |
-| `stamp_header.py` | Runs the generator, checks that the replayed `ZGESVD` calls reproduce GYRE's tapped outputs bit for bit (and fails otherwise), and writes `crates/flexmesa-gyre/tests/data/mesa_26_4_1_gyre_g4_vectors.tsv` with a provenance header. |
+| `stamp_header.py` | Runs the generator, checks that the replayed `ZGESVD` calls reproduce GYRE's tapped outputs bit for bit (and fails otherwise), and writes `crates/spyres-gyre/tests/data/mesa_26_4_1_gyre_g4_vectors.tsv` with a provenance header. |
 
 ## Recipe
 
@@ -21,7 +21,7 @@ export MESA_DIR=/path/to/mesa-26.04.1
 source "$MESASDK_ROOT/bin/mesasdk_init.sh"
 cd benchmarks/fortran_mesa/gyre_g4_vectors
 make OUT_DIR=/path/to/scratch generate
-cargo test --release -p flexmesa-gyre --test g4_zlapack_vectors
+cargo test --release -p spyres-gyre --test g4_zlapack_vectors
 ```
 
 ## What the Vectors Contain
@@ -40,7 +40,7 @@ cargo test --release -p flexmesa-gyre --test g4_zlapack_vectors
 
 The object comparison of package G2 (`../gyre_g2_vectors/sdk_object_check.txt`) and the CRMATH symbol references of the SDK objects establish the following.
 
-- **Same object code as netlib `-O2 -fPIC`:** every routine of the set except the six below. None of them references CRMATH or a libm function, so their complex arithmetic is gfortran's inline expansion (`crates/flexmesa-gyre/src/fcomplex.rs`).
+- **Same object code as netlib `-O2 -fPIC`:** every routine of the set except the six below. None of them references CRMATH or a libm function, so their complex arithmetic is gfortran's inline expansion (`crates/spyres-gyre/src/fcomplex.rs`).
 - **CRMATH-patched (netlib plus `USE CRMATH`):**
   - `zgetrf2` and `zlange` call `abs_c_dp` for the complex `ABS` (`hypot`, not libm `cabs`).
   - `zdscal`, `zladiv` and `zlarfg` call `dcmplx_r_r_dp`/`dcmplx_r_dp` for `DCMPLX`, a plain constructor.

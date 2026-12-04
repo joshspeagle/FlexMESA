@@ -1,6 +1,6 @@
 # Tutorial 3: White Dwarf Cooling, Crystallization & Atomic Diffusion
 
-As a carbon-oxygen (`C/O`) or oxygen-neon (`O/Ne`) white dwarf cools over gigayear timescales, its degenerate interior transitions from a strongly coupled Coulomb liquid into a body-centered cubic (`bcc`) solid lattice while trace heavy isotopes sink gravitationally toward the core. These two processes release gravitational and latent energy that delays white dwarf cooling by up to $1\text{ to }2\,\mathrm{Gyr}$. This tutorial demonstrates the `Skye` and Potekhin-Chabrier (`PC`) degenerate equations of state in `flexmesa.eos`, together with crystallization, Blouin et al. (2021a,b) `'CO'` and `'ONe'` phase-separation, Burgers (1969) atomic-diffusion, Caplan, Bauer, & Freeman (2022) one-component plasma (`OCP`), and standalone radiative-acceleration helpers in `flexmesa.star`. The Safe Rust element-diffusion and phase-separation kernels are partly ported from MESA `26.4.1` in `#156` (routine-level evidence in `notes/audit/routine_table.md`), while monochromatic `op_mono` radiative levitation fails loudly pending C10 and end-to-end evolutionary track agreement with MESA `26.4.1` is tracked under `#143` and `notes/audit/case_table.md`.
+As a carbon-oxygen (`C/O`) or oxygen-neon (`O/Ne`) white dwarf cools over gigayear timescales, its degenerate interior transitions from a strongly coupled Coulomb liquid into a body-centered cubic (`bcc`) solid lattice while trace heavy isotopes sink gravitationally toward the core. These two processes release gravitational and latent energy that delays white dwarf cooling by up to $1\text{ to }2\,\mathrm{Gyr}$. This tutorial demonstrates the `Skye` and Potekhin-Chabrier (`PC`) degenerate equations of state in `spyres.eos`, together with crystallization, Blouin et al. (2021a,b) `'CO'` and `'ONe'` phase-separation, Burgers (1969) atomic-diffusion, Caplan, Bauer, & Freeman (2022) one-component plasma (`OCP`), and standalone radiative-acceleration helpers in `spyres.star`. The Safe Rust element-diffusion and phase-separation kernels are partly ported from MESA `26.4.1` in `#156` (routine-level evidence in `notes/audit/routine_table.md`), while monochromatic `op_mono` radiative levitation fails loudly pending C10 and end-to-end evolutionary track agreement with MESA `26.4.1` is tracked under `#143` and `notes/audit/case_table.md`.
 
 ---
 
@@ -18,7 +18,7 @@ When the mean coupling parameter $\bar{\Gamma}$ approaches $\Gamma_{\mathrm{crit
 import jax
 import jax.numpy as jnp
 import numpy as np
-from flexmesa import _rust, chem, eos
+from spyres import _rust, chem, eos
 
 # Define a 50/50 Carbon-12 / Oxygen-16 white dwarf core mixture
 c12 = chem.get_nuclide_info("c12").chem_id
@@ -82,12 +82,12 @@ print(f"Skye JAX sensitivity d(ln E)/dT at T=5e6 K = {float(d_lne_dt):.4e} K^-1"
 
 When a liquid binary mixture of ${}^{12}\mathrm{C}$ ($Z = 6$) and ${}^{16}\mathrm{O}$ ($Z = 8$) freezes, the solid crystal lattice is enriched in the higher-charge species (${}^{16}\mathrm{O}$) relative to the coexisting liquid by a composition shift $\Delta X_{\mathrm{O}}(X_{\mathrm{O}})$. Because the newly frozen solid is denser and oxygen-rich, the residual carbon-enriched liquid at the crystallization front is buoyant and mixes upward via Rayleigh-Taylor overturn (`model.do_phase_separation`).
 
-In `FlexMESA`, `_rust.star_eval_phase_separation_shift` evaluates the MESA `26.4.1` Blouin et al. (2021a,b) `C/O` (`is_one_mixture=False`) and `O/Ne` (`is_one_mixture=True`) phase-diagram shifts $\Delta X_{\mathrm{heavy}}$ (the frozen `#166` JAX prototype `star.eval_phase_separation_shift_jax` remains for standalone autodiff demonstration), while `_rust.star_eval_wd_sedimentation_heating` computes the local gravitational energy release $\epsilon_{\mathrm{sed}}$ from heavy-ion sedimentation:
+In `SPYRES`, `_rust.star_eval_phase_separation_shift` evaluates the MESA `26.4.1` Blouin et al. (2021a,b) `C/O` (`is_one_mixture=False`) and `O/Ne` (`is_one_mixture=True`) phase-diagram shifts $\Delta X_{\mathrm{heavy}}$ (the frozen `#166` JAX prototype `star.eval_phase_separation_shift_jax` remains for standalone autodiff demonstration), while `_rust.star_eval_wd_sedimentation_heating` computes the local gravitational energy release $\epsilon_{\mathrm{sed}}$ from heavy-ion sedimentation:
 
 ```python
 import jax
 import jax.numpy as jnp
-from flexmesa import _rust, star
+from spyres import _rust, star
 
 # 1. Evaluate C/O and O/Ne crystallization phase-diagram enrichment shifts
 for x_o in (0.25, 0.50, 0.75):
@@ -113,13 +113,13 @@ print(f"Evaluated phase separation profile across {len(eps_phase)} zones.")
 
 ## 3. Burgers Multi-Fluid Atomic Diffusion, Caplan OCP & Radiative Levitation
 
-In white dwarf envelopes and radiative stellar interiors, gravitational settling, thermal diffusion, electric fields, and selective radiative acceleration separate chemical species over diffusion timescales. As standalone building blocks (live end-to-end trajectories for `1.5M_with_diffusion`, `diffusion_smoothness`, `wd_diffusion`, `wd_cool_0.6M`, and `1.4M_ms_op_mono` are tracked against MESA `26.4.1` in `notes/audit/case_table.md`, [Declared Known Gaps](../benchmarks/known-gaps.md), and `notes/audit/routine_table.md`; `op_mono` radiative levitation remains tracked under `#286`), `FlexMESA` exposes Burgers (1969) multi-fluid resistance kernels in Safe Rust (`_rust.star_eval_burgers_velocities`) and JAX (`star.eval_burgers_velocities_jax`), Stanton & Murillo (2016) screened collision integrals, Caplan et al. (2022) strongly coupled one-component plasma (`OCP`) self-diffusion (`star.eval_caplan_ocp_dstar_jax`), and a standalone monochromatic radiative-acceleration helper (`_rust.star_eval_radiative_levitation_accel`).
+In white dwarf envelopes and radiative stellar interiors, gravitational settling, thermal diffusion, electric fields, and selective radiative acceleration separate chemical species over diffusion timescales. As standalone building blocks (live end-to-end trajectories for `1.5M_with_diffusion`, `diffusion_smoothness`, `wd_diffusion`, `wd_cool_0.6M`, and `1.4M_ms_op_mono` are tracked against MESA `26.4.1` in `notes/audit/case_table.md`, [Declared Known Gaps](../benchmarks/known-gaps.md), and `notes/audit/routine_table.md`; `op_mono` radiative levitation remains tracked under `#286`), `SPYRES` exposes Burgers (1969) multi-fluid resistance kernels in Safe Rust (`_rust.star_eval_burgers_velocities`) and JAX (`star.eval_burgers_velocities_jax`), Stanton & Murillo (2016) screened collision integrals, Caplan et al. (2022) strongly coupled one-component plasma (`OCP`) self-diffusion (`star.eval_caplan_ocp_dstar_jax`), and a standalone monochromatic radiative-acceleration helper (`_rust.star_eval_radiative_levitation_accel`).
 
 ```python
 import jax
 import jax.numpy as jnp
 import numpy as np
-from flexmesa import _rust, star
+from spyres import _rust, star
 
 # 1. Solve Burgers multi-fluid diffusion velocities for a C12 / O16 / Ne22 mixture
 a_ions = np.array([12.0, 16.0, 22.0], dtype=np.float64)

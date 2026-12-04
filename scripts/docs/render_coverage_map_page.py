@@ -15,7 +15,7 @@ import re
 import sys
 from typing import Any
 
-from flexmesa.testing import (
+from spyres.testing import (
     _dashboard_collect,
     _dashboard_render,
     port_manifest,
@@ -95,7 +95,7 @@ def render_coverage_map_markdown(repo_root: pathlib.Path) -> str:
     """Render deterministic Markdown for `docs/benchmarks/coverage-map.md`.
 
     Args:
-        repo_root: Root directory of the `FlexMESA` repository checkout.
+        repo_root: Root directory of the `SPYRES` repository checkout.
 
     Returns:
         Deterministic UTF-8 Markdown document ending with a newline.
@@ -173,7 +173,7 @@ def render_coverage_map_markdown(repo_root: pathlib.Path) -> str:
         "# Upstream Port Coverage Map (MESA `26.4.1`)",
         "",
         "Routine- and line-level port tracking in "
-        "`benchmarks/dashboard/port_manifest.toml` measures `FlexMESA` against "
+        "`benchmarks/dashboard/port_manifest.toml` measures `SPYRES` against "
         f"**MESA release `{manifest.upstream_version}`** (commit "
         f"`{manifest.upstream_commit[:7]}`, archive MD5 "
         f"`{manifest.archive_md5}`), reconciled below with the pre-rebaseline "
@@ -285,7 +285,7 @@ def render_coverage_map_markdown(repo_root: pathlib.Path) -> str:
             "loud rejection of unsupported keys is tracked in `#147` and "
             "default alignment in `#149`):",
             "",
-            "| Namelist | Upstream Scalars | Matched in FlexMESA | "
+            "| Namelist | Upstream Scalars | Matched in SPYRES | "
             "Defaults Agree | Value Mismatch | Disabled (`none`/limit) | "
             "Non-Scalar Rust | Unimplemented |",
             "| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
@@ -295,7 +295,7 @@ def render_coverage_map_markdown(repo_root: pathlib.Path) -> str:
     for ctrl in controls:
         lines.append(
             f"| `{ctrl['namelist']}` | {ctrl['upstream_scalars']:,} | "
-            f"{ctrl['matched_in_flexmesa']:,} | {ctrl['defaults_agree']:,} | "
+            f"{ctrl['matched_in_spyres']:,} | {ctrl['defaults_agree']:,} | "
             f"{ctrl['value_mismatch']:,} | {ctrl['disabled_limit_none']:,} | "
             f"{ctrl.get('skipped_unparseable_rust', 0):,} | "
             f"{ctrl['unimplemented']:,} |"
@@ -331,14 +331,14 @@ def render_coverage_map_markdown(repo_root: pathlib.Path) -> str:
             "- **Bundled Codes & Plotting (`#170`-`#173`)**: Upstream `GYRE`, "
             f"`ADIPLS`, and `STELLA` (`{bundled_loc:,}` combined upstream LOC) "
             "are the bundled codes: `GYRE` and `ADIPLS` are partly ported to "
-            "Safe Rust (`flexmesa-gyre`, `flexmesa-adipls`; per-routine "
+            "Safe Rust (`spyres-gyre`, `spyres-adipls`; per-routine "
             "status in `notes/audit/routine_table.md`), `STELLA` follows "
-            "`v0.1.0` (`#172`), and `flexmesa.plotting` provides "
-            f"`{plot_counts['flexmesa_plot_builders']}` Matplotlib builders "
+            "`v0.1.0` (`#172`), and `spyres.plotting` provides "
+            f"`{plot_counts['spyres_plot_builders']}` Matplotlib builders "
             f"against `{plot_counts['upstream_panel_modules']}` upstream "
             "`PGSTAR`/`PGBINARY` panel modules.",
             "- **Derived JAX Engine Twins (`#166`)**: Python/JAX kernels under "
-            "`src/flexmesa/{star,binary,astero}` are frozen from new engine "
+            "`src/spyres/{star,binary,astero}` are frozen from new engine "
             "feature additions until canonical Safe Rust `strict` mode "
             "clears the MESA `26.4.1` trajectory harness.",
             "",
@@ -346,7 +346,7 @@ def render_coverage_map_markdown(repo_root: pathlib.Path) -> str:
             "",
             "```python",
             "import collections",
-            "from flexmesa.testing import case_manifest, port_manifest",
+            "from spyres.testing import case_manifest, port_manifest",
             "",
             "m = port_manifest.load_port_manifest(",
             '    case_manifest.repo_root() / "benchmarks" / "dashboard" '

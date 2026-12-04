@@ -13,7 +13,7 @@ from typing import Any, ClassVar
 
 import numpy as np
 
-from flexmesa import _rust, constants, interp_1d
+from spyres import _rust, constants, interp_1d
 
 _FORTRAN_REAL_RE = re.compile(r"[+-]?(\d+\.?\d*|\.\d+)([EeDd][+-]?\d+)?")
 _FORTRAN_NAME_RE = re.compile(r"[A-Za-z_]\w*")

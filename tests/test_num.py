@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Verification test suite for ``flexmesa.num``.
+"""Verification test suite for ``spyres.num``.
 
 Covers 100% golden verification against upstream MESA ``num/test/test_output``
 (all 6 Nelder-Mead simplex functions, all 10 Brent local/global minimization
@@ -23,7 +23,7 @@ import numpy.typing as npt
 import pytest
 from hypothesis import strategies as st
 
-from flexmesa import num
+from spyres import num
 
 
 def _fn_sin(x: float) -> tuple[float, float]:
@@ -122,7 +122,7 @@ def test_binary_search_qsort_and_quadratic_helpers() -> None:
     xmax, ymax, ierr = num.find_max_quadratic(0.0, 1.0, 2.0, 5.0, 4.0, -3.0)
     assert ierr == 0
     assert abs(xmax - 5.0 / 3.0) < 1e-14 and abs(ymax - 31.0 / 6.0) < 1e-14
-    # Mirrors crates/flexmesa-num/tests/num_tests.rs:195-221 (#670, #671):
+    # Mirrors crates/spyres-num/tests/num_tests.rs:195-221 (#670, #671):
     # Deferred upstream bug #671 (`num_lib.f90:576` tests `y2 < max(y1, y2)`):
     # concave parabola with y3 > y2 >= y1 keeps ierr == 0.
     xm_y3, ym_y3, ierr_y3 = num.find_max_quadratic(0.0, 1.0, 1.0, 5.0, 2.0, 6.0)
@@ -244,7 +244,7 @@ def test_safe_root_matches_mesa_golden_sin_root() -> None:
 def test_look_for_brackets_and_tanh_match_rust_667() -> None:
     """Verifies #667 and #669 look_for_brackets and safe_root_with_brackets."""
 
-    # Mirrors crates/flexmesa-num/tests/num_tests.rs:312-335 (test_root2).
+    # Mirrors crates/spyres-num/tests/num_tests.rs:312-335 (test_root2).
     def fn_tanh(x: float) -> tuple[float, float]:
         t = math.tanh(x)
         c = math.cosh(x)
@@ -260,7 +260,7 @@ def test_look_for_brackets_and_tanh_match_rust_667() -> None:
     )
     assert abs(r2_root - 5.000_000_000_000_001e-1) <= 1e-14
 
-    # Mirrors crates/flexmesa-num/src/root.rs::tests::
+    # Mirrors crates/spyres-num/src/root.rs::tests::
     # look_for_brackets_errors_at_i_31_where_upstream_overflows (#669).
     calls = 0
 
@@ -283,7 +283,7 @@ def test_look_for_brackets_and_tanh_match_rust_667() -> None:
 
 def test_safe_root_with_guess_and_without_brackets_match_rust_663() -> None:
     """Verifies #663 safe_root_with_guess and safe_root_without_brackets."""
-    # Mirrors crates/flexmesa-num/src/root.rs::tests::
+    # Mirrors crates/spyres-num/src/root.rs::tests::
     # safe_root_with_guess_reevaluates_newton_brackets.
     calls: list[float] = []
 
@@ -324,7 +324,7 @@ def test_safe_root_with_guess_and_without_brackets_match_rust_663() -> None:
     )
     assert abs(root_fb - 0.3) < 1e-12
 
-    # Mirrors crates/flexmesa-num/tests/num_tests.rs:337-365 (test_root3).
+    # Mirrors crates/spyres-num/tests/num_tests.rs:337-365 (test_root3).
     def fn_tanh(x: float) -> tuple[float, float]:
         t = math.tanh(x)
         c = math.cosh(x)

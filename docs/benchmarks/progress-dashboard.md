@@ -1,20 +1,20 @@
 # Live Progress & Verification Dashboard
 
 <!-- BEGIN GENERATED DASHBOARD -->
-Generated mechanically by `flexmesa dashboard render` from [`port_manifest.toml`](https://github.com/joshspeagle/FlexMESA/blob/main/benchmarks/dashboard/port_manifest.toml), [`benchmarks/history_harness/`](https://github.com/joshspeagle/FlexMESA/tree/main/benchmarks/history_harness), `cargo llvm-cov`, `pytest --cov`, and the GitHub API ([#174](https://github.com/joshspeagle/FlexMESA/issues/174)). Reference: **MESA release `26.4.1`** (commit `c8c2026`, Zenodo `19722306`).
+Generated mechanically by `spyres dashboard render` from [`port_manifest.toml`](https://github.com/joshspeagle/spyres/blob/main/benchmarks/dashboard/port_manifest.toml), [`benchmarks/history_harness/`](https://github.com/joshspeagle/spyres/tree/main/benchmarks/history_harness), `cargo llvm-cov`, `pytest --cov`, and the GitHub API ([#174](https://github.com/joshspeagle/spyres/issues/174)). Reference: **MESA release `26.4.1`** (commit `c8c2026`, Zenodo `19722306`).
 
 ### Headline Status
 
 | Metric | Value | Source |
 | :--- | ---: | :--- |
-| `star` + `star_data` + `binary` + `astero` ported (unverified) | 45,127 / 144,952 (31.1%; `star`+`binary`+`astero`: 32.2%) | [`port_manifest.toml`](https://github.com/joshspeagle/FlexMESA/blob/main/benchmarks/dashboard/port_manifest.toml) |
-| Upstream lines verified (all 26 modules) | 5,640 / 497,703 (1.1%) | [`port_manifest.toml`](https://github.com/joshspeagle/FlexMESA/blob/main/benchmarks/dashboard/port_manifest.toml) |
-| End-to-end MESA `26.4.1` cases passing (`90`/`8`/`8`) | 0 / 106 (0 tolerance pass, 1 declared gaps, 105 unmeasured pre-strict, 0 no reference yet, 0 undeclared failures) | [`case_table.md`](https://github.com/joshspeagle/FlexMESA/blob/main/notes/audit/case_table.md) |
-| Strict mode bit-identical across machines (`#165`) | gated in CI by scripts/check_strict_determinism.py (x86_64 vs aarch64, 1 vs 4 threads; 474,062 math vectors + uncapped star/1.3M_ms_high_Z + binary/jdot_gr_check run with unsupported controls ignored; a bit-identity check, not a comparison with MESA) | [#165](https://github.com/joshspeagle/FlexMESA/issues/165) |
-| Strict-mode kernels bit-identical to MESA `26.4.1` (`#165`) | math: 403,258/403,258 CRMATH 0 ULP (70,804 libm <= 1 ULP); 305,967/305,967 probed module hex 0 ULP (12 with every probed value at 0 ULP, 16 non-math probed) | [#165](https://github.com/joshspeagle/FlexMESA/issues/165) |
-| Test line coverage (Rust `llvm-cov` / Python `pytest --cov`) | 82.8% (153,146/184,904) / 88.3% (28,364/32,140) | [`coverage_summary.json`](https://github.com/joshspeagle/FlexMESA/blob/main/benchmarks/dashboard/coverage_summary.json) |
-| Road-to-`v0.1.0` packages ([#140](https://github.com/joshspeagle/FlexMESA/issues/140)) & open PRs | 36 closed, 33 open; 0 open PR(s) | [`github_snapshot.json`](https://github.com/joshspeagle/FlexMESA/blob/main/benchmarks/dashboard/github_snapshot.json) |
-| Deferred upstream-divergence backlog ([#169](https://github.com/joshspeagle/FlexMESA/issues/169)) | 140 open (133 upstream bugs, 7 enhancements, 10 `parity-pending`) | [`github_snapshot.json`](https://github.com/joshspeagle/FlexMESA/blob/main/benchmarks/dashboard/github_snapshot.json) |
+| `star` + `star_data` + `binary` + `astero` ported (unverified) | 45,127 / 144,952 (31.1%; `star`+`binary`+`astero`: 32.2%) | [`port_manifest.toml`](https://github.com/joshspeagle/spyres/blob/main/benchmarks/dashboard/port_manifest.toml) |
+| Upstream lines verified (all 26 modules) | 5,640 / 497,703 (1.1%) | [`port_manifest.toml`](https://github.com/joshspeagle/spyres/blob/main/benchmarks/dashboard/port_manifest.toml) |
+| End-to-end MESA `26.4.1` cases passing (`90`/`8`/`8`) | 0 / 106 (0 tolerance pass, 1 declared gaps, 105 unmeasured pre-strict, 0 no reference yet, 0 undeclared failures) | [`case_table.md`](https://github.com/joshspeagle/spyres/blob/main/notes/audit/case_table.md) |
+| Strict mode bit-identical across machines (`#165`) | gated in CI by scripts/check_strict_determinism.py (x86_64 vs aarch64, 1 vs 4 threads; 474,062 math vectors + uncapped star/1.3M_ms_high_Z + binary/jdot_gr_check run with unsupported controls ignored; a bit-identity check, not a comparison with MESA) | [#165](https://github.com/joshspeagle/spyres/issues/165) |
+| Strict-mode kernels bit-identical to MESA `26.4.1` (`#165`) | math: 403,258/403,258 CRMATH 0 ULP (70,804 libm <= 1 ULP); 305,967/305,967 probed module hex 0 ULP (12 with every probed value at 0 ULP, 16 non-math probed) | [#165](https://github.com/joshspeagle/spyres/issues/165) |
+| Test line coverage (Rust `llvm-cov` / Python `pytest --cov`) | 82.8% (153,146/184,904) / 88.3% (28,364/32,140) | [`coverage_summary.json`](https://github.com/joshspeagle/spyres/blob/main/benchmarks/dashboard/coverage_summary.json) |
+| Road-to-`v0.1.0` packages ([#140](https://github.com/joshspeagle/spyres/issues/140)) & open PRs | 36 closed, 33 open; 0 open PR(s) | [`github_snapshot.json`](https://github.com/joshspeagle/spyres/blob/main/benchmarks/dashboard/github_snapshot.json) |
+| Deferred upstream-divergence backlog ([#169](https://github.com/joshspeagle/spyres/issues/169)) | 140 open (133 upstream bugs, 7 enhancements, 10 `parity-pending`) | [`github_snapshot.json`](https://github.com/joshspeagle/spyres/blob/main/benchmarks/dashboard/github_snapshot.json) |
 
 ### 1. Port Coverage by Module (MESA `26.4.1`)
 
@@ -51,14 +51,14 @@ Progress is measured by **upstream MESA `26.4.1` source lines by status**, never
 | **Subtotal: star + star_data + binary + astero** | 144,952 | 22,205 | 6,378 | 71,242 | 39,487 | 5,640 | 0 | 164,023 | 6,548 | 31.1% | 3.9% |
 | **Total (all 26 modules)** | 497,703 | 210,855 | 6,378 | 231,783 | 43,047 | 5,640 | 0 | 277,194 | 58,967 | 9.8% | 1.1% |
 
-*Notes*: `star_data` state structs reside in `crates/flexmesa-star`. Bridge, testing, and benchmark infrastructure account for an additional `24,869` Rust lines (`flexmesa-py`, `flexmesa-testing`, `flexmesa-bench`) and `38,676` Python lines (`flexmesa.testing`, `flexmesa.bench`). For plotting ([#173](https://github.com/joshspeagle/FlexMESA/issues/173)), `flexmesa.plotting` currently provides `34` `plot_*` builders against `46` upstream `pgstar`/`pgbinary` panel modules.
+*Notes*: `star_data` state structs reside in `crates/spyres-star`. Bridge, testing, and benchmark infrastructure account for an additional `24,869` Rust lines (`spyres-py`, `spyres-testing`, `spyres-bench`) and `38,672` Python lines (`spyres.testing`, `spyres.bench`). For plotting ([#173](https://github.com/joshspeagle/spyres/issues/173)), `spyres.plotting` currently provides `34` `plot_*` builders against `46` upstream `pgstar`/`pgbinary` panel modules.
 
 ### 2. Verification & Numerics Status
 
 | Check | Status | Notes |
 | :--- | :--- | :--- |
-| Strict mode bit-identical across machines & thread counts (Level 1) | `gated in CI by scripts/check_strict_determinism.py (x86_64 vs aarch64, 1 vs 4 threads; 474,062 math vectors + uncapped star/1.3M_ms_high_Z + binary/jdot_gr_check run with unsupported controls ignored; a bit-identity check, not a comparison with MESA)` | Measured in [#165](https://github.com/joshspeagle/FlexMESA/issues/165) CI jobs (`x86_64` vs `aarch64`) |
-| Strict-mode kernels bit-identical to MESA `26.4.1` hex outputs (Level 2) | `math: 403,258/403,258 CRMATH 0 ULP (70,804 libm <= 1 ULP); 305,967/305,967 probed module hex 0 ULP (12 with every probed value at 0 ULP, 16 non-math probed)` | `348,321` exact IEEE-754 values captured across 24 in-scope module test suites (`mesa-module-hex-v1`); measured in [#165](https://github.com/joshspeagle/FlexMESA/issues/165) |
+| Strict mode bit-identical across machines & thread counts (Level 1) | `gated in CI by scripts/check_strict_determinism.py (x86_64 vs aarch64, 1 vs 4 threads; 474,062 math vectors + uncapped star/1.3M_ms_high_Z + binary/jdot_gr_check run with unsupported controls ignored; a bit-identity check, not a comparison with MESA)` | Measured in [#165](https://github.com/joshspeagle/spyres/issues/165) CI jobs (`x86_64` vs `aarch64`) |
+| Strict-mode kernels bit-identical to MESA `26.4.1` hex outputs (Level 2) | `math: 403,258/403,258 CRMATH 0 ULP (70,804 libm <= 1 ULP); 305,967/305,967 probed module hex 0 ULP (12 with every probed value at 0 ULP, 16 non-math probed)` | `348,321` exact IEEE-754 values captured across 24 in-scope module test suites (`mesa-module-hex-v1`); measured in [#165](https://github.com/joshspeagle/spyres/issues/165) |
 
 | Module | Upstream `26.4.1` Exact Values (`test_output` / hex) | Strict Bit-Identical Compared (`#165`) |
 | :--- | ---: | :--- |
@@ -96,14 +96,14 @@ Progress is measured by **upstream MESA `26.4.1` source lines by status**, never
 | `astero` | 8 | 8 | 0 | 8 | 0 | 8 | 8 | 0 | 0 | 0 | 0 |
 | **Total** | **106** | **106** | **0** | **106** | **0** | **106** | **105** | **0** | **0** | **1** | **0** |
 
-- **Full per-case table**: [`notes/audit/case_table.md`](https://github.com/joshspeagle/FlexMESA/blob/main/notes/audit/case_table.md).
-- **Declared gaps by owning package**: [#162](https://github.com/joshspeagle/FlexMESA/issues/162) (1).
+- **Full per-case table**: [`notes/audit/case_table.md`](https://github.com/joshspeagle/spyres/blob/main/notes/audit/case_table.md).
+- **Declared gaps by owning package**: [#162](https://github.com/joshspeagle/spyres/issues/162) (1).
 - **Full-history bit-identical measured**: `0 / 106` (`105` unmeasured pre-strict).
-- **Trajectory comparison figures ([#173](https://github.com/joshspeagle/FlexMESA/issues/173))**: `0` committed.
+- **Trajectory comparison figures ([#173](https://github.com/joshspeagle/spyres/issues/173))**: `0` committed.
 
 ### 4. Controls & Defaults Coverage (`#147`, `#149`)
 
-| Namelist | Upstream `26.4.1` Scalars | Matched in `FlexMESA` | Defaults Agree | Value Mismatch | Active Limit `None` | Non-Scalar Rust | Unimplemented |
+| Namelist | Upstream `26.4.1` Scalars | Matched in `SPYRES` | Defaults Agree | Value Mismatch | Active Limit `None` | Non-Scalar Rust | Unimplemented |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | `star &controls` | 1,444 | 1,208 | 1,208 | 0 | 0 | 17 | 219 |
 | `star &star_job` | 455 | 228 | 228 | 0 | 0 | 1 | 226 |
@@ -114,15 +114,15 @@ Progress is measured by **upstream MESA `26.4.1` source lines by status**, never
 | `star &pgstar` | 2,900 | 0 | 0 | 0 | 0 | 0 | 2,900 |
 | `binary &pgbinary` | 1,329 | 0 | 0 | 0 | 0 | 0 | 1,329 |
 
-Full scalar diff: [`notes/audit/defaults_diff_26_4_1.md`](https://github.com/joshspeagle/FlexMESA/blob/main/notes/audit/defaults_diff_26_4_1.md) (loud errors on unknown controls tracked in [#147](https://github.com/joshspeagle/FlexMESA/issues/147); defaults alignment tracked in [#149](https://github.com/joshspeagle/FlexMESA/issues/149)).
+Full scalar diff: [`notes/audit/defaults_diff_26_4_1.md`](https://github.com/joshspeagle/spyres/blob/main/notes/audit/defaults_diff_26_4_1.md) (loud errors on unknown controls tracked in [#147](https://github.com/joshspeagle/spyres/issues/147); defaults alignment tracked in [#149](https://github.com/joshspeagle/spyres/issues/149)).
 
 ### 5. Test & Code Health
 
 - **Rust workspace line coverage (`cargo llvm-cov`)**: **82.8%** (`153,146` / `184,904` lines across `29` crates).
 - **Python package statement coverage (`pytest --cov`)**: **88.3%** (`28,364` / `32,140` statements across `27` subpackages).
-- **Ignored / skipped tests**: `21` Rust `#[ignore]` ([#143](https://github.com/joshspeagle/FlexMESA/issues/143), [#154](https://github.com/joshspeagle/FlexMESA/issues/154), [#160](https://github.com/joshspeagle/FlexMESA/issues/160), [#162](https://github.com/joshspeagle/FlexMESA/issues/162), [#286](https://github.com/joshspeagle/FlexMESA/issues/286)) and `24` Python `xfail`/`skip` ([#43](https://github.com/joshspeagle/FlexMESA/issues/43), [#154](https://github.com/joshspeagle/FlexMESA/issues/154), [#156](https://github.com/joshspeagle/FlexMESA/issues/156), [#161](https://github.com/joshspeagle/FlexMESA/issues/161), [#291](https://github.com/joshspeagle/FlexMESA/issues/291), [#295](https://github.com/joshspeagle/FlexMESA/issues/295), [#340](https://github.com/joshspeagle/FlexMESA/issues/340), [#349](https://github.com/joshspeagle/FlexMESA/issues/349), [#358](https://github.com/joshspeagle/FlexMESA/issues/358), [#402](https://github.com/joshspeagle/FlexMESA/issues/402), [#413](https://github.com/joshspeagle/FlexMESA/issues/413), [#420](https://github.com/joshspeagle/FlexMESA/issues/420), [#433](https://github.com/joshspeagle/FlexMESA/issues/433), [#672](https://github.com/joshspeagle/FlexMESA/issues/672), [#680](https://github.com/joshspeagle/FlexMESA/issues/680); `0` unlinked).
+- **Ignored / skipped tests**: `21` Rust `#[ignore]` ([#143](https://github.com/joshspeagle/spyres/issues/143), [#154](https://github.com/joshspeagle/spyres/issues/154), [#160](https://github.com/joshspeagle/spyres/issues/160), [#162](https://github.com/joshspeagle/spyres/issues/162), [#286](https://github.com/joshspeagle/spyres/issues/286)) and `24` Python `xfail`/`skip` ([#43](https://github.com/joshspeagle/spyres/issues/43), [#154](https://github.com/joshspeagle/spyres/issues/154), [#156](https://github.com/joshspeagle/spyres/issues/156), [#161](https://github.com/joshspeagle/spyres/issues/161), [#291](https://github.com/joshspeagle/spyres/issues/291), [#295](https://github.com/joshspeagle/spyres/issues/295), [#340](https://github.com/joshspeagle/spyres/issues/340), [#349](https://github.com/joshspeagle/spyres/issues/349), [#358](https://github.com/joshspeagle/spyres/issues/358), [#402](https://github.com/joshspeagle/spyres/issues/402), [#413](https://github.com/joshspeagle/spyres/issues/413), [#420](https://github.com/joshspeagle/spyres/issues/420), [#433](https://github.com/joshspeagle/spyres/issues/433), [#672](https://github.com/joshspeagle/spyres/issues/672), [#680](https://github.com/joshspeagle/spyres/issues/680); `0` unlinked).
 - **Static & documentation gates**: `cargo clippy --all-targets -- -D warnings`, `RUSTDOCFLAGS='-D warnings' cargo doc`, `ruff check`, `ruff format --check`, `mypy --strict`, `mkdocs build --strict`, and MESA `26.4.1` `file:line` citation resolution enforced in CI.
-- **Test classification & listed routine oracles (`W4`, `#563`)**: `146` oracle files, `245` invariant files, `2` regression files (out of `393` test files totaling `2,569` test functions); `2` tracked mislabeled files; `67` / `2297` mapped MESA routines (`2.9%`) have a listed oracle test.
+- **Test classification & listed routine oracles (`W4`, `#563`)**: `146` oracle files, `245` invariant files, `2` regression files (out of `393` test files totaling `2,570` test functions); `2` tracked mislabeled files; `67` / `2297` mapped MESA routines (`2.9%`) have a listed oracle test.
 
 #### Test Classification & Routines with a Listed Oracle Test (W4)
 
@@ -158,67 +158,67 @@ Full scalar diff: [`notes/audit/defaults_diff_26_4_1.md`](https://github.com/jos
 
 | Crate | Executable Lines | Covered Lines | Line Coverage |
 | :--- | ---: | ---: | ---: |
-| `flexmesa-adipls` | 6,321 | 5,084 | 80.4% |
-| `flexmesa-astero` | 8,805 | 6,601 | 75.0% |
-| `flexmesa-atm` | 1,814 | 1,653 | 91.1% |
-| `flexmesa-autodiff` | 3,599 | 1,652 | 45.9% |
-| `flexmesa-bench` | 3,393 | 2,232 | 65.8% |
-| `flexmesa-binary` | 10,441 | 8,590 | 82.3% |
-| `flexmesa-chem` | 1,079 | 1,046 | 96.9% |
-| `flexmesa-colors` | 2,578 | 2,051 | 79.6% |
-| `flexmesa-const` | 19 | 19 | 100.0% |
-| `flexmesa-crlibm-sys` | 78 | 78 | 100.0% |
-| `flexmesa-data` | 1,032 | 734 | 71.1% |
-| `flexmesa-eos` | 10,919 | 9,553 | 87.5% |
-| `flexmesa-gyre` | 10,385 | 8,939 | 86.1% |
-| `flexmesa-interp1d` | 645 | 570 | 88.4% |
-| `flexmesa-interp2d` | 1,824 | 1,533 | 84.0% |
-| `flexmesa-ionization` | 1,991 | 1,835 | 92.2% |
-| `flexmesa-kap` | 4,981 | 3,918 | 78.7% |
-| `flexmesa-math` | 1,537 | 1,377 | 89.6% |
-| `flexmesa-mtx` | 11,813 | 9,822 | 83.1% |
-| `flexmesa-net` | 9,681 | 9,180 | 94.8% |
-| `flexmesa-neu` | 1,034 | 1,000 | 96.7% |
-| `flexmesa-num` | 4,822 | 4,313 | 89.4% |
-| `flexmesa-rates` | 4,448 | 3,992 | 89.7% |
-| `flexmesa-replay` | 1,331 | 975 | 73.3% |
-| `flexmesa-schema` | 790 | 659 | 83.4% |
-| `flexmesa-star` | 76,202 | 62,916 | 82.6% |
-| `flexmesa-testing` | 249 | 194 | 77.9% |
-| `flexmesa-turb` | 1,666 | 1,576 | 94.6% |
-| `flexmesa-utils` | 1,427 | 1,054 | 73.9% |
+| `spyres-adipls` | 6,321 | 5,084 | 80.4% |
+| `spyres-astero` | 8,805 | 6,601 | 75.0% |
+| `spyres-atm` | 1,814 | 1,653 | 91.1% |
+| `spyres-autodiff` | 3,599 | 1,652 | 45.9% |
+| `spyres-bench` | 3,393 | 2,232 | 65.8% |
+| `spyres-binary` | 10,441 | 8,590 | 82.3% |
+| `spyres-chem` | 1,079 | 1,046 | 96.9% |
+| `spyres-colors` | 2,578 | 2,051 | 79.6% |
+| `spyres-const` | 19 | 19 | 100.0% |
+| `spyres-crlibm-sys` | 78 | 78 | 100.0% |
+| `spyres-data` | 1,032 | 734 | 71.1% |
+| `spyres-eos` | 10,919 | 9,553 | 87.5% |
+| `spyres-gyre` | 10,385 | 8,939 | 86.1% |
+| `spyres-interp1d` | 645 | 570 | 88.4% |
+| `spyres-interp2d` | 1,824 | 1,533 | 84.0% |
+| `spyres-ionization` | 1,991 | 1,835 | 92.2% |
+| `spyres-kap` | 4,981 | 3,918 | 78.7% |
+| `spyres-math` | 1,537 | 1,377 | 89.6% |
+| `spyres-mtx` | 11,813 | 9,822 | 83.1% |
+| `spyres-net` | 9,681 | 9,180 | 94.8% |
+| `spyres-neu` | 1,034 | 1,000 | 96.7% |
+| `spyres-num` | 4,822 | 4,313 | 89.4% |
+| `spyres-rates` | 4,448 | 3,992 | 89.7% |
+| `spyres-replay` | 1,331 | 975 | 73.3% |
+| `spyres-schema` | 790 | 659 | 83.4% |
+| `spyres-star` | 76,202 | 62,916 | 82.6% |
+| `spyres-testing` | 249 | 194 | 77.9% |
+| `spyres-turb` | 1,666 | 1,576 | 94.6% |
+| `spyres-utils` | 1,427 | 1,054 | 73.9% |
 
 #### Python Statement Coverage by Subpackage (`pytest --cov`)
 
 | Subpackage | Statements | Covered | Coverage |
 | :--- | ---: | ---: | ---: |
-| `flexmesa` | 152 | 128 | 84.2% |
-| `flexmesa.astero` | 271 | 268 | 98.9% |
-| `flexmesa.atm` | 198 | 194 | 98.0% |
-| `flexmesa.auto_diff` | 563 | 482 | 85.6% |
-| `flexmesa.bench` | 1,354 | 1,349 | 99.6% |
-| `flexmesa.binary` | 331 | 322 | 97.3% |
-| `flexmesa.chem` | 246 | 234 | 95.1% |
-| `flexmesa.colors` | 450 | 372 | 82.7% |
-| `flexmesa.constants` | 107 | 107 | 100.0% |
-| `flexmesa.data` | 725 | 602 | 83.0% |
-| `flexmesa.eos` | 3,514 | 3,338 | 95.0% |
-| `flexmesa.interp_1d` | 429 | 385 | 89.7% |
-| `flexmesa.interp_2d` | 1,053 | 863 | 82.0% |
-| `flexmesa.ionization` | 334 | 312 | 93.4% |
-| `flexmesa.kap` | 1,469 | 1,409 | 95.9% |
-| `flexmesa.math` | 178 | 178 | 100.0% |
-| `flexmesa.mtx` | 640 | 532 | 83.1% |
-| `flexmesa.net` | 148 | 148 | 100.0% |
-| `flexmesa.neu` | 1,059 | 524 | 49.5% |
-| `flexmesa.num` | 1,699 | 1,503 | 88.5% |
-| `flexmesa.plotting` | 4,386 | 3,919 | 89.4% |
-| `flexmesa.rates` | 496 | 484 | 97.6% |
-| `flexmesa.schema` | 137 | 112 | 81.8% |
-| `flexmesa.star` | 1,314 | 1,168 | 88.9% |
-| `flexmesa.testing` | 9,748 | 8,414 | 86.3% |
-| `flexmesa.turb` | 1,049 | 934 | 89.0% |
-| `flexmesa.utils` | 90 | 83 | 92.2% |
+| `spyres` | 152 | 128 | 84.2% |
+| `spyres.astero` | 271 | 268 | 98.9% |
+| `spyres.atm` | 198 | 194 | 98.0% |
+| `spyres.auto_diff` | 563 | 482 | 85.6% |
+| `spyres.bench` | 1,354 | 1,349 | 99.6% |
+| `spyres.binary` | 331 | 322 | 97.3% |
+| `spyres.chem` | 246 | 234 | 95.1% |
+| `spyres.colors` | 450 | 372 | 82.7% |
+| `spyres.constants` | 107 | 107 | 100.0% |
+| `spyres.data` | 725 | 602 | 83.0% |
+| `spyres.eos` | 3,514 | 3,338 | 95.0% |
+| `spyres.interp_1d` | 429 | 385 | 89.7% |
+| `spyres.interp_2d` | 1,053 | 863 | 82.0% |
+| `spyres.ionization` | 334 | 312 | 93.4% |
+| `spyres.kap` | 1,469 | 1,409 | 95.9% |
+| `spyres.math` | 178 | 178 | 100.0% |
+| `spyres.mtx` | 640 | 532 | 83.1% |
+| `spyres.net` | 148 | 148 | 100.0% |
+| `spyres.neu` | 1,059 | 524 | 49.5% |
+| `spyres.num` | 1,699 | 1,503 | 88.5% |
+| `spyres.plotting` | 4,386 | 3,919 | 89.4% |
+| `spyres.rates` | 496 | 484 | 97.6% |
+| `spyres.schema` | 137 | 112 | 81.8% |
+| `spyres.star` | 1,314 | 1,168 | 88.9% |
+| `spyres.testing` | 9,748 | 8,414 | 86.3% |
+| `spyres.turb` | 1,049 | 934 | 89.0% |
+| `spyres.utils` | 90 | 83 | 92.2% |
 
 ### 6. Work Tracking (`#140` & `#169`)
 
@@ -227,13 +227,13 @@ Full scalar diff: [`notes/audit/defaults_diff_26_4_1.md`](https://github.com/jos
 | Phase 0 | 6 | 0 | none |
 | Phase A | 4 | 0 | none |
 | Phase B | 5 | 0 | none |
-| Phase C | 21 | 16 | [#152](https://github.com/joshspeagle/FlexMESA/issues/152), [#153](https://github.com/joshspeagle/FlexMESA/issues/153), [#154](https://github.com/joshspeagle/FlexMESA/issues/154), [#155](https://github.com/joshspeagle/FlexMESA/issues/155), [#156](https://github.com/joshspeagle/FlexMESA/issues/156), [#157](https://github.com/joshspeagle/FlexMESA/issues/157), [#158](https://github.com/joshspeagle/FlexMESA/issues/158), [#159](https://github.com/joshspeagle/FlexMESA/issues/159), [#160](https://github.com/joshspeagle/FlexMESA/issues/160), [#161](https://github.com/joshspeagle/FlexMESA/issues/161), [#162](https://github.com/joshspeagle/FlexMESA/issues/162), [#231](https://github.com/joshspeagle/FlexMESA/issues/231), [#286](https://github.com/joshspeagle/FlexMESA/issues/286), [#295](https://github.com/joshspeagle/FlexMESA/issues/295), [#365](https://github.com/joshspeagle/FlexMESA/issues/365), [#436](https://github.com/joshspeagle/FlexMESA/issues/436) |
-| Phase D | 0 | 3 | [#170](https://github.com/joshspeagle/FlexMESA/issues/170), [#171](https://github.com/joshspeagle/FlexMESA/issues/171), [#172](https://github.com/joshspeagle/FlexMESA/issues/172) |
-| Phase E | 1 | 1 | [#173](https://github.com/joshspeagle/FlexMESA/issues/173) |
-| Deferred scope | 0 | 13 | [#477](https://github.com/joshspeagle/FlexMESA/issues/477), [#706](https://github.com/joshspeagle/FlexMESA/issues/706), [#707](https://github.com/joshspeagle/FlexMESA/issues/707), [#708](https://github.com/joshspeagle/FlexMESA/issues/708), [#709](https://github.com/joshspeagle/FlexMESA/issues/709), [#710](https://github.com/joshspeagle/FlexMESA/issues/710), [#711](https://github.com/joshspeagle/FlexMESA/issues/711), [#712](https://github.com/joshspeagle/FlexMESA/issues/712), [#713](https://github.com/joshspeagle/FlexMESA/issues/713), [#714](https://github.com/joshspeagle/FlexMESA/issues/714), [#715](https://github.com/joshspeagle/FlexMESA/issues/715), [#716](https://github.com/joshspeagle/FlexMESA/issues/716), [#721](https://github.com/joshspeagle/FlexMESA/issues/721) |
+| Phase C | 21 | 16 | [#152](https://github.com/joshspeagle/spyres/issues/152), [#153](https://github.com/joshspeagle/spyres/issues/153), [#154](https://github.com/joshspeagle/spyres/issues/154), [#155](https://github.com/joshspeagle/spyres/issues/155), [#156](https://github.com/joshspeagle/spyres/issues/156), [#157](https://github.com/joshspeagle/spyres/issues/157), [#158](https://github.com/joshspeagle/spyres/issues/158), [#159](https://github.com/joshspeagle/spyres/issues/159), [#160](https://github.com/joshspeagle/spyres/issues/160), [#161](https://github.com/joshspeagle/spyres/issues/161), [#162](https://github.com/joshspeagle/spyres/issues/162), [#231](https://github.com/joshspeagle/spyres/issues/231), [#286](https://github.com/joshspeagle/spyres/issues/286), [#295](https://github.com/joshspeagle/spyres/issues/295), [#365](https://github.com/joshspeagle/spyres/issues/365), [#436](https://github.com/joshspeagle/spyres/issues/436) |
+| Phase D | 0 | 3 | [#170](https://github.com/joshspeagle/spyres/issues/170), [#171](https://github.com/joshspeagle/spyres/issues/171), [#172](https://github.com/joshspeagle/spyres/issues/172) |
+| Phase E | 1 | 1 | [#173](https://github.com/joshspeagle/spyres/issues/173) |
+| Deferred scope | 0 | 13 | [#477](https://github.com/joshspeagle/spyres/issues/477), [#706](https://github.com/joshspeagle/spyres/issues/706), [#707](https://github.com/joshspeagle/spyres/issues/707), [#708](https://github.com/joshspeagle/spyres/issues/708), [#709](https://github.com/joshspeagle/spyres/issues/709), [#710](https://github.com/joshspeagle/spyres/issues/710), [#711](https://github.com/joshspeagle/spyres/issues/711), [#712](https://github.com/joshspeagle/spyres/issues/712), [#713](https://github.com/joshspeagle/spyres/issues/713), [#714](https://github.com/joshspeagle/spyres/issues/714), [#715](https://github.com/joshspeagle/spyres/issues/715), [#716](https://github.com/joshspeagle/spyres/issues/716), [#721](https://github.com/joshspeagle/spyres/issues/721) |
 
 - **Open pull requests (0)**: none.
-- **Deferred upstream-divergence backlog ([#169](https://github.com/joshspeagle/FlexMESA/issues/169))**: `140` open issues (`133` `upstream-bug`, `7` `enhancement`; `10` marked `parity-pending` for upstream restoration before `v0.1.0`).
+- **Deferred upstream-divergence backlog ([#169](https://github.com/joshspeagle/spyres/issues/169))**: `140` open issues (`133` `upstream-bug`, `7` `enhancement`; `10` marked `parity-pending` for upstream restoration before `v0.1.0`).
 
 ### 7. Headline History Across Merges
 

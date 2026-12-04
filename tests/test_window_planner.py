@@ -93,16 +93,16 @@ def _synthetic_run_star_support() -> str:
 def test_snapshot_patch_is_output_only_and_idempotent_guarded() -> None:
     src = _synthetic_run_star_support()
     out = sp.patch_text(src)
-    assert out.count("call flexmesa_snap_hook(id, 1, ierr)") == 1
-    assert out.count("call flexmesa_snap_hook(id, 2, ierr)") == 1
-    assert out.count("call flexmesa_snap_hook(id, 3, ierr)") == 1
+    assert out.count("call spyres_snap_hook(id, 1, ierr)") == 1
+    assert out.count("call spyres_snap_hook(id, 2, ierr)") == 1
+    assert out.count("call spyres_snap_hook(id, 3, ierr)") == 1
     # Hook mode 1 (m0, before the first step) and mode 2 (after a step).
     assert out.count("call star_write_model(id, trim(snap_path), ierr)") == 2
     mode1 = out.split("if (mode == 1) then", 1)[1].split("mode == 2", 1)[0]
     assert "call star_set_vars(id, 0d0, ierr)" in mode1
     assert "call star_write_model(id, trim(snap_path), ierr)" in mode1
     # The early stop is opt-in and only fires once no request is left.
-    assert "'FLEXMESA_SNAPSHOT_STOP_WHEN_DONE'" in out
+    assert "'SPYRES_SNAPSHOT_STOP_WHEN_DONE'" in out
     assert "if (.not. stop_when_done) return" in out
     added = [x for x in out.splitlines() if x not in src.splitlines()]
     assign = re.compile(r"^\s*s%\s*\w+(\([^)]*\))?\s*=[^=]")

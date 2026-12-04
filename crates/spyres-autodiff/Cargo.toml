@@ -1,0 +1,21 @@
+[package]
+name = "spyres-autodiff"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "Forward-mode first-order dual and second-order hyperdual numbers for SPYRES"
+
+[dependencies]
+spyres-const = { path = "../spyres-const" }
+spyres-math = { path = "../spyres-math" }
+serde.workspace = true
+
+[dev-dependencies]
+spyres-testing = { path = "../spyres-testing" }
+spyres-utils = { path = "../spyres-utils" }
+proptest = "1.5"
+
+[lints]
+workspace = true

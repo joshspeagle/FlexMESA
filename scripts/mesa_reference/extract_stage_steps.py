@@ -9,7 +9,7 @@ print at ``:102-103``) from ``extras_after_evolve``, which
 ``steps`` there is the model number at the end of the stage, so for a stage
 that starts at model 0 it is the number of steps taken, and for a stage that
 continues a loaded model it includes the models of the earlier stage. The
-harness compares FlexMESA's final model number of each stage with this value.
+harness compares SPYRES's final model number of each stage with this value.
 
 Three kinds of run print these lines differently:
 

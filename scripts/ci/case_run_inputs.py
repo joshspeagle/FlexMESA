@@ -12,7 +12,7 @@ variables or arguments, never through shell interpolation. Two subcommands:
     file named by ``--github-output``.
 
 ``dump``
-    Prints the path of the MESA step dump that ``flexmesa trace --compare``
+    Prints the path of the MESA step dump that ``spyres trace --compare``
     should read for one case, from the ``mesa_stepdumps`` bundle or, with a
     window, from the ``mesa_stepdump_windows`` bundle.
 """
@@ -89,7 +89,7 @@ def declared_bundles(root: pathlib.Path) -> set[str]:
     Args:
         root: Repository root.
     """
-    path = root / "src" / "flexmesa" / "data" / "bundles.toml"
+    path = root / "src" / "spyres" / "data" / "bundles.toml"
     with path.open("rb") as fh:
         data = tomllib.load(fh)
     return {str(b["name"]) for b in data["bundles"]}
@@ -236,7 +236,7 @@ def resolve_dump(
 
 
 def window_trace_args(window: str) -> list[str]:
-    """Returns the ``flexmesa trace`` options that select a window.
+    """Returns the ``spyres trace`` options that select a window.
 
     Args:
         window: Window id ``<case>_s<S>_k<K>_m<M>_n<N>`` (stage, occurrence,

@@ -11,7 +11,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 WORK_ROOT="${MESA_GROUND_TRUTH_ROOT:-$HOME/mesa-ground-truth-26.4.1}"
 export MESA_GROUND_TRUTH_ROOT="$WORK_ROOT"
-export FLEXMESA_DIR="${FLEXMESA_DIR:-$REPO_ROOT}"
+export SPYRES_DIR="${SPYRES_DIR:-$REPO_ROOT}"
 PYTHON_BIN="${PYTHON_BIN:-python3}"
 
 mkdir -p "$WORK_ROOT/build"

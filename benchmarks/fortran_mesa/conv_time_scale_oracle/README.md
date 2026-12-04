@@ -8,4 +8,4 @@ Standalone Fortran 2008 oracle reproducing `conv_time_scale` (`star/private/star
 make -C benchmarks/fortran_mesa/conv_time_scale_oracle MESA_DIR=/path/to/mesa MESASDK_ROOT=/path/to/mesasdk run clean
 ```
 
-The emitted IEEE-754 binary64 bit pattern (recorded in `expected.txt`) verifies `eval_conv_time_scale_zone` in `crates/flexmesa-star/src/report_utils.rs`.
+The emitted IEEE-754 binary64 bit pattern (recorded in `expected.txt`) verifies `eval_conv_time_scale_zone` in `crates/spyres-star/src/report_utils.rs`.

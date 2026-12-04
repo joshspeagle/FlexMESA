@@ -13,8 +13,8 @@
 !
 ! First verifies internal cross-stage agreement (Stages 1..3 vs. Stage 0 <= 1e-12)
 ! across N_zones in {8, 32} and checks N_zones = 8 checksums against the
-! recorded regression snapshots matching flexmesa-bench (Rust) and
-! flexmesa.bench (Python/NumPy/JAX). Then runs the full timing suite across
+! recorded regression snapshots matching spyres-bench (Rust) and
+! spyres.bench (Python/NumPy/JAX). Then runs the full timing suite across
 ! N_zones in {128, 1024, 4096} and prints the Markdown summary table.
 ! -----------------------------------------------------------------------------
 program run_wave1_bench
@@ -28,8 +28,8 @@ program run_wave1_bench
       bench_turb_tdc
    implicit none
 
-   ! Recorded N_zones = 8 regression snapshots matching flexmesa-bench (Rust)
-   ! and flexmesa.bench (Python/NumPy/JAX).
+   ! Recorded N_zones = 8 regression snapshots matching spyres-bench (Rust)
+   ! and spyres.bench (Python/NumPy/JAX).
    real(dp), parameter :: REGRESSION_SNAPSHOTS_N8(6) = [ &
       1.089274155553244e4_dp, &
       3.622775349153983e2_dp, &

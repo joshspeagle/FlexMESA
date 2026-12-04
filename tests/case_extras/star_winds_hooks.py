@@ -15,7 +15,7 @@ import pathlib
 import re
 from typing import Any, ClassVar
 
-from flexmesa import _rust, constants
+from spyres import _rust, constants
 from tests.case_extras import _helpers
 
 _NML_KV_RE = re.compile(r"^([A-Za-z_]\w*)(?:\((\d+)\))?\s*=\s*(.+)$")
@@ -500,7 +500,7 @@ class OtherPhysicsHooksStarExtras:
     sets its `intent(out)` `ierr`
     (`star/test_suite/other_physics_hooks/src/run_star_extras.f90:275-305`),
     which `eos/private/eosdt_eval.f90:256-261` returns to the EOS call, so
-    upstream reads an undefined value there; FlexMESA reproduces the value
+    upstream reads an undefined value there; SPYRES reproduces the value
     MESA keeps in practice, `0` (no error), deferred `#827`. That `0` is
     measured: a MESA `26.4.1` tap after every hook call of a full run found
     `ierr = 0` in all 3,493,905 calls

@@ -8,7 +8,7 @@ import pathlib
 import sys
 from types import ModuleType
 
-from flexmesa.testing import case_manifest, stage_steps
+from spyres.testing import case_manifest, stage_steps
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[1]
 

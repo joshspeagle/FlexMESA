@@ -1,12 +1,12 @@
 # Nuclear Composition, Reaction Networks & Thermal Neutrinos (`chem`, `ionization`, `neu`, `rates`, `net`)
 
-Nuclear burning and neutrino cooling drive the secular evolution of stars from core hydrogen ignition through advanced carbon, neon, oxygen, and silicon burning. `FlexMESA` organizes its nuclear and plasma microphysics into five tightly coupled packages: isotopic registries and composition moments (`flexmesa.chem`), partial ionization and plasma screening charges (`flexmesa.ionization`), five-channel thermal neutrino emission (`flexmesa.neu`), screened thermonuclear and weak reaction rates (`flexmesa.rates`), and stiff implicit nuclear reaction networks (`flexmesa.net`).
+Nuclear burning and neutrino cooling drive the secular evolution of stars from core hydrogen ignition through advanced carbon, neon, oxygen, and silicon burning. `SPYRES` organizes its nuclear and plasma microphysics into five tightly coupled packages: isotopic registries and composition moments (`spyres.chem`), partial ionization and plasma screening charges (`spyres.ionization`), five-channel thermal neutrino emission (`spyres.neu`), screened thermonuclear and weak reaction rates (`spyres.rates`), and stiff implicit nuclear reaction networks (`spyres.net`).
 
 ---
 
-## 1. Nuclide Catalog, Solar Mixtures & Composition Moments (`flexmesa.chem`)
+## 1. Nuclide Catalog, Solar Mixtures & Composition Moments (`spyres.chem`)
 
-Stellar equations of state, radiative opacities, and nuclear reaction networks depend on moments of the nuclide mass-fraction vector $\mathbf{X} = (X_1, \dots, X_K)$ across $K$ active isotopes. `flexmesa.chem` (`crates/flexmesa-chem`) embeds 347 built-in reference nuclides (plus a full `isotopes.data` ground-state and isomeric catalog parser with Wigner-function 24-point temperature-dependent nuclear partition functions and relativistic mass excesses $\Delta M_i$ in $\mathrm{MeV}$), 286 solar isotopes, and 10 solar and meteoritic reference abundance scales (`AG89` through `AAG21`, including Anders & Grevesse 1989, Grevesse & Noels 1993, Grevesse & Sauval 1998, Lodders 2003, Asplund et al. 2004, 2005, 2009, 2021, and Caffau et al. 2011).
+Stellar equations of state, radiative opacities, and nuclear reaction networks depend on moments of the nuclide mass-fraction vector $\mathbf{X} = (X_1, \dots, X_K)$ across $K$ active isotopes. `spyres.chem` (`crates/spyres-chem`) embeds 347 built-in reference nuclides (plus a full `isotopes.data` ground-state and isomeric catalog parser with Wigner-function 24-point temperature-dependent nuclear partition functions and relativistic mass excesses $\Delta M_i$ in $\mathrm{MeV}$), 286 solar isotopes, and 10 solar and meteoritic reference abundance scales (`AG89` through `AAG21`, including Anders & Grevesse 1989, Grevesse & Noels 1993, Grevesse & Sauval 1998, Lodders 2003, Asplund et al. 2004, 2005, 2009, 2021, and Caffau et al. 2011).
 
 ### 1.1 Exact Composition Moments & Species Derivatives
 Given mass fractions $X_i$, integer baryon numbers $A_i = Z_i + N_i$, atomic charges $Z_i$, and atomic weights $W_i$ ($\mathrm{g\,mol^{-1}}$), `basic_composition_info` and `get_composition_info` compute the molar abundances $Y_i = X_i / A_i$, mean atomic weight $\bar{A}$, mean ionic charge $\bar{Z}$, free-electron abundance $Y_e$, atomic-weight mass correction, and Coulomb coupling moments in a single $\mathcal{O}(K)$ pass:
@@ -23,9 +23,9 @@ For any nuclear reaction $\sum_r \nu_r \, {}^{A_r}\mathrm{El}_r \to \sum_p \nu_p
 
 ---
 
-## 2. Partial Ionization & Effective Ionic Charge (`flexmesa.ionization`)
+## 2. Partial Ionization & Effective Ionic Charge (`spyres.ionization`)
 
-In dense, partially ionized stellar interiors and white-dwarf envelopes, pressure ionization and plasma screening modify the effective ionic charge $Z_{\mathrm{eff}}$ of trace heavy elements and alter both Burgers atomic diffusion velocities and Coulomb transport coefficients. `flexmesa.ionization` (`crates/flexmesa-ionization`) implements three ionization subsystems:
+In dense, partially ionized stellar interiors and white-dwarf envelopes, pressure ionization and plasma screening modify the effective ionic charge $Z_{\mathrm{eff}}$ of trace heavy elements and alter both Burgers atomic diffusion velocities and Coulomb transport coefficients. `spyres.ionization` (`crates/spyres-ionization`) implements three ionization subsystems:
 
 1. **2D Bicubic Spline Evaluation of $\mathrm{Fe}^{56}$ in a $\mathrm{He}^4$ Plasma (`eval_charge_of_fe56_in_he4`)**:
    Interpolates $Z_{\mathrm{eff}}(\log_{10} n_e, \log_{10} T)$ over a $105 \times 30$ Thomas-Fermi-Dirac-Hubbard grid spanning $\log_{10}(n_e / \mathrm{cm}^{-3}) \in [24.0, 31.0]$ and $\log_{10}(T / \mathrm{K}) \in [6.0, 8.0]$ using pre-validated 2D bicubic Hermite splines (`interp_evbicub_prevalidated_db`), returning $(Z_{\mathrm{eff}}, \partial Z_{\mathrm{eff}}/\partial \log_{10} n_e, \partial Z_{\mathrm{eff}}/\partial \log_{10} T)$.
@@ -36,9 +36,9 @@ In dense, partially ionized stellar interiors and white-dwarf envelopes, pressur
 
 ---
 
-## 3. Five-Channel Thermal Neutrino Energy Loss (`flexmesa.neu`)
+## 3. Five-Channel Thermal Neutrino Energy Loss (`spyres.neu`)
 
-In evolved stellar cores at $T \gtrsim 10^{7.5}\,\mathrm{K}$, thermal neutrino emission ($\epsilon_\nu$ in $\mathrm{erg\,g^{-1}\,s^{-1}}$) escapes freely from the star and dominates energy loss over surface photon radiation. `flexmesa.neu` (`crates/flexmesa-neu`) implements the Itoh et al. (1996, ApJS, 102, 411) fitting formulae across five thermal neutrino emission channels (`pair`, `plas`, `phot`, `brem`, `reco`):
+In evolved stellar cores at $T \gtrsim 10^{7.5}\,\mathrm{K}$, thermal neutrino emission ($\epsilon_\nu$ in $\mathrm{erg\,g^{-1}\,s^{-1}}$) escapes freely from the star and dominates energy loss over surface photon radiation. `spyres.neu` (`crates/spyres-neu`) implements the Itoh et al. (1996, ApJS, 102, 411) fitting formulae across five thermal neutrino emission channels (`pair`, `plas`, `phot`, `brem`, `reco`):
 
 1. **Electron-Positron Pair Annihilation ($e^- + e^+ \to \nu + \bar{\nu}$, `pair`)**: Dominant at high temperature ($T \gtrsim 10^9\,\mathrm{K}$) and moderate density where thermal $e^\pm$ pairs are abundant.
 2. **Plasmon Decay ($\gamma_{\mathrm{plas}} \to \nu + \bar{\nu}$, `plas`)**: Collective transverse and longitudinal plasma excitations decaying in degenerate electron gases ($\rho \gtrsim 10^5\,\mathrm{g\,cm^{-3}}$).
@@ -58,38 +58,38 @@ $$\mathbf{J}_{\nu} = \left(\epsilon_\nu,\, \frac{\partial \epsilon_\nu}{\partial
 
 ---
 
-## 4. Screened Thermonuclear Rates & Weak Reactions (`flexmesa.rates`)
+## 4. Screened Thermonuclear Rates & Weak Reactions (`spyres.rates`)
 
-`flexmesa.rates` (`crates/flexmesa-rates`) evaluates forward and reverse thermonuclear reaction rates across all 316 built-in MESA reactions together with electrostatic plasma screening and weak nuclear rates:
+`spyres.rates` (`crates/spyres-rates`) evaluates forward and reverse thermonuclear reaction rates across all 316 built-in MESA reactions together with electrostatic plasma screening and weak nuclear rates:
 
 - **7-Parameter REACLIB Forward & Detailed-Balance Reverse Rates (`eval_reaclib_handle`, `eval_reaclib_jax`)**: Evaluates JINA REACLIB rate fits $\lambda(T_9) = \exp\!\left(a_0 + \sum_{k=1}^5 a_k T_9^{(2k-5)/3} + a_6 \ln T_9\right)$ and applies nuclear partition function ratios and mass-excess $Q$-values for endothermic reverse reactions.
-- **Weak, Intermediate & Strong Plasma Screening (`screen_pair`, `screen_salpeter_jax`, `screen_chugunov_jax`, `screen_extended_jax`)**: In dense stellar plasmas, surrounding electron and ion clouds shield the repulsive Coulomb barrier between reacting nuclei $(Z_1, Z_2)$ and enhance the bare reaction rate by $\exp(H_{12})$. `FlexMESA` implements Salpeter (1954) weak screening, Graboske et al. (1973) / Dewitt et al. (1973) intermediate-to-strong screening (`extended`), and Chugunov, DeWitt & Yakovlev (2007) quantum one-component plasma screening with exact $(\rho, T)$ derivatives.
+- **Weak, Intermediate & Strong Plasma Screening (`screen_pair`, `screen_salpeter_jax`, `screen_chugunov_jax`, `screen_extended_jax`)**: In dense stellar plasmas, surrounding electron and ion clouds shield the repulsive Coulomb barrier between reacting nuclei $(Z_1, Z_2)$ and enhance the bare reaction rate by $\exp(H_{12})$. `SPYRES` implements Salpeter (1954) weak screening, Graboske et al. (1973) / Dewitt et al. (1973) intermediate-to-strong screening (`extended`), and Chugunov, DeWitt & Yakovlev (2007) quantum one-component plasma screening with exact $(\rho, T)$ derivatives.
 - **2D Tabulated Weak Rates & Phase-Space Electron Captures (`eval_weak_pair`, `eval_ecapture_pair`)**: Evaluates 2D bicubic spline weak-rate tables (`Langanke & Martínez-Pinedo 2000`, `Oda et al. 1994`, `Fuller, Fowler & Newman 1985`, `Suzuki, Toki & Nomoto 2016`) and relativistic Fermi-Dirac phase-space integrals for electron capture and $\beta$-decay.
 
 ---
 
-## 5. Stiff Nuclear Reaction Networks (`flexmesa.net`)
+## 5. Stiff Nuclear Reaction Networks (`spyres.net`)
 
 A nuclear reaction network over $K$ isotopes evolves molar abundances $Y_i = X_i / A_i$ according to the stiff nonlinear ODE system
 
 $$\frac{dY_i}{dt} = \sum_{r} \nu_{i,r}\,R_r(\rho, T, \mathbf{Y}), \qquad \epsilon_{\mathrm{nuc}} = N_{\mathrm{A}} \sum_{r} Q_r\,R_r(\rho, T, \mathbf{Y}) - \epsilon_{\mathrm{neu,weak}}.$$
 
-`flexmesa.net` (`crates/flexmesa-net`) provides:
+`spyres.net` (`crates/spyres-net`) provides:
 
 1. **SIMD Dual-Number RHS & Analytical Jacobians (`eval_net`, `net_get`)**:
-   Assembles the molar abundance rate vector $dY_i/dt$, net nuclear energy generation $\epsilon_{\mathrm{nuc}}$, weak neutrino loss $\epsilon_{\mathrm{neu}}$, and the full analytical Jacobian $(\partial \dot{X}_i/\partial X_j, \partial \dot{X}_i/\partial T, \partial \dot{X}_i/\partial \rho)$ accumulating the rate sums in `real(qp)` (IEEE-754 `binary128`, `flexmesa_math::Quad`) as upstream `net_derivs.f90` does, with thread-local preallocated workspace buffers (`with_thread_local_work`) across built-in networks (`basic.net`, `approx21.net`, `cno_extras.net`, `pp_and_cno_extras.net`, `co_burn.net`).
+   Assembles the molar abundance rate vector $dY_i/dt$, net nuclear energy generation $\epsilon_{\mathrm{nuc}}$, weak neutrino loss $\epsilon_{\mathrm{neu}}$, and the full analytical Jacobian $(\partial \dot{X}_i/\partial X_j, \partial \dot{X}_i/\partial T, \partial \dot{X}_i/\partial \rho)$ accumulating the rate sums in `real(qp)` (IEEE-754 `binary128`, `spyres_math::Quad`) as upstream `net_derivs.f90` does, with thread-local preallocated workspace buffers (`with_thread_local_work`) across built-in networks (`basic.net`, `approx21.net`, `cno_extras.net`, `pp_and_cno_extras.net`, `co_burn.net`).
 2. **Reverse-Mode `@jax.custom_vjp` Network Wrapper (`eval_net_jax`)**:
    Wraps `eval_net` in a `@jax.custom_vjp` rule backed by the exact analytical Jacobian from Safe Rust so that `jax.grad` differentiates through nuclear energy generation and abundance rates with zero finite-difference overhead.
 3. **Stiff Single-Zone Burn Integrators & Temperature-Thresholded Operator Splitting (`burn_1_zone`, `burn_1_zone_const_density`, `burn_1_zone_const_p`)**:
    Integrates stiff single-zone burning trajectories at constant density (`burn_1_zone_const_density`) or constant pressure (`burn_1_zone_const_p`) using 4th-order L-stable Kaps-Rentrop / Hairer-Wanner `RODAS4` Rosenbrock and Bader-Deuflhard semi-implicit midpoint solvers backed by thread-local `NetWorkState` buffers. During coupled stellar evolution (`do_struct_burn_mix`), setting `op_split_burn = true` restricts operator-split stiff burning to hot shells satisfying $T_{\mathrm{start},k} \ge T_{\mathrm{op\_split,min}}$ (`op_split_burn_min_t = 2.0e9 K` by default) while retaining fully coupled implicit burning and mixing in cooler zones.
 
-=== "Python & JAX (`flexmesa.chem`, `flexmesa.neu`, `flexmesa.net`)"
+=== "Python & JAX (`spyres.chem`, `spyres.neu`, `spyres.net`)"
 
     ```python
     import jax
     import jax.numpy as jnp
     import numpy as np
-    from flexmesa import chem, net, neu
+    from spyres import chem, net, neu
 
     # 1. Vectorized composition moments across 1024 zones
     isos = ("h1", "he4", "c12", "o16")
@@ -122,13 +122,13 @@ $$\frac{dY_i}{dt} = \sum_{r} \nu_{i,r}\,R_r(\rho, T, \mathbf{Y}), \qquad \epsilo
     )(jnp.float64(8.0e7))
     ```
 
-=== "Safe Rust (`crates/flexmesa-chem`, `crates/flexmesa-neu`, `crates/flexmesa-net`)"
+=== "Safe Rust (`crates/spyres-chem`, `crates/spyres-neu`, `crates/spyres-net`)"
 
     ```rust
-    use flexmesa_chem::{NuclideCatalog, get_composition_info};
-    use flexmesa_net::{NetGeneralInfo, net_get};
-    use flexmesa_neu::{NeuFlags, neu_get};
-    use flexmesa_rates::ScreeningMode;
+    use spyres_chem::{NuclideCatalog, get_composition_info};
+    use spyres_net::{NetGeneralInfo, net_get};
+    use spyres_neu::{NeuFlags, neu_get};
+    use spyres_rates::ScreeningMode;
 
     let cat = NuclideCatalog::builtin();
     let ids: Vec<usize> = ["h1", "he4", "c12", "o16"]

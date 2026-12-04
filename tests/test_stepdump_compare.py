@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import struct
 
-from flexmesa.testing import stepdump_compare as sc
+from spyres.testing import stepdump_compare as sc
 
 
 def _h(x: float) -> str:
@@ -132,7 +132,7 @@ def test_only_the_first_run_segment_with_records_is_compared() -> None:
     assert sc.first_divergence(a, b) is None
 
 
-def test_a_star_written_only_by_flexmesa_is_reported() -> None:
+def test_a_star_written_only_by_spyres_is_reported() -> None:
     extra = f"CALL 2 5 {_h(10.0)} {_h(1e-3)} {_h(2e-3)} 2 1"
     a = sc.parse_dump(_dump())
     b = sc.parse_dump(_dump(extra=extra))

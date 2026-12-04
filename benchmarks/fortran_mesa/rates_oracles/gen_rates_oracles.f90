@@ -53,7 +53,7 @@ program gen_rates_oracles
    open(newunit=u, file=trim(out_path), status='replace', action='write', iostat=ierr)
    if (ierr /= 0) stop 'failed to open output file'
 
-   write(u, '(A)') '# FlexMESA MESA 26.4.1 nuclear reaction rates (rates) oracle vectors (#161)'
+   write(u, '(A)') '# SPYRES MESA 26.4.1 nuclear reaction rates (rates) oracle vectors (#161)'
    write(u, '(A)') '# mesa_version: ' // trim(mesa_ver)
    write(u, '(A)') '# mesa_git_commit: c8c202662922a22b3efefa824473ad615c623afd'
    write(u, '(A)') '# mesasdk_version: ' // trim(sdk_ver)

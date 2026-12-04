@@ -13,7 +13,7 @@
 !   - digests of every array in Fortran memory order (column-major), whole,
 !     and for yy2 also per block of 10,000,000 values.
 ! It also reads a file of synthetic values list-directed (READ(u,*)), as
-! op_dload reads the .index files, so the FlexMESA reader can be checked on
+! op_dload reads the .index files, so the SPYRES reader can be checked on
 ! forms the data do not hold.
 !
 ! Digest (identical in the Rust test): for each 32-bit pattern x (a REAL's
@@ -92,7 +92,7 @@ program gen_op4stars_oracle
    call msh(dv_m, ntot_m, umesh_m, semesh_m, uf_m, dscat_m)
 
    open (newunit=u, file=trim(out_path), status='replace', action='write')
-   write (u, '(A)') '# FlexMESA reference values of MESA 26.4.1 op_dload (#286, P1b)'
+   write (u, '(A)') '# SPYRES reference values of MESA 26.4.1 op_dload (#286, P1b)'
    write (u, '(A)') '# mesa_version: r26.4.1'
    write (u, '(A)') '# mesa_git_commit: c8c202662922a22b3efefa824473ad615c623afd'
    write (u, '(A)') '# routine: op_load::op_dload (kap/private/op_load.f:33-394), op_load::msh (:446-472)'

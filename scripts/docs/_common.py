@@ -9,7 +9,7 @@ import pathlib
 import sys
 from collections.abc import Callable
 
-from flexmesa.testing import _dashboard_render
+from spyres.testing import _dashboard_render
 
 DEFAULT_REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 REPO_URL = _dashboard_render.REPO_URL
@@ -65,7 +65,7 @@ def run_render_cli(
         "--repo-root",
         type=pathlib.Path,
         default=DEFAULT_REPO_ROOT,
-        help="Path to FlexMESA repository root.",
+        help="Path to SPYRES repository root.",
     )
     parser.add_argument(
         "--output",

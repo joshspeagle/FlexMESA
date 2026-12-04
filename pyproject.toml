@@ -3,9 +3,9 @@ requires = ["maturin>=1.7,<2.0"]
 build-backend = "maturin"
 
 [project]
-name = "flexmesa"
+name = "spyres"
 version = "0.1.0"
-description = "Modular, differentiable, and memory-safe re-engineering of MESA in Rust and Python/JAX."
+description = "SPYRES (Stellar Physics in pYthon and Rust for Evolving Stars): modular, differentiable, and memory-safe re-engineering of MESA in Rust and Python/JAX."
 readme = "README.md"
 license = "GPL-3.0-or-later"
 requires-python = ">=3.12"
@@ -22,7 +22,7 @@ dependencies = [
 ]
 
 [project.scripts]
-flexmesa = "flexmesa.cli:main"
+spyres = "spyres.cli:main"
 
 [project.optional-dependencies]
 test = [
@@ -41,8 +41,8 @@ docs = [
 
 [tool.maturin]
 python-source = "src"
-module-name = "flexmesa._rust"
-manifest-path = "crates/flexmesa-py/Cargo.toml"
+module-name = "spyres._rust"
+manifest-path = "crates/spyres-py/Cargo.toml"
 
 [tool.pytest.ini_options]
 pythonpath = ["src"]
@@ -52,7 +52,7 @@ addopts = "--doctest-modules --strict-markers"
 markers = [
     "oracle: tests comparing outputs against MESA 26.4.1 reference data (W4, #563)",
     "invariant: unit, analytical, property, AD, and internal consistency tests (W4, #563)",
-    "regression: tests against self-generated FlexMESA regression snapshots (W4, #563)",
+    "regression: tests against self-generated SPYRES regression snapshots (W4, #563)",
 ]
 
 [tool.ruff]
@@ -74,6 +74,6 @@ mypy_path = "src"
 ignore_missing_imports = true
 
 [[tool.mypy.overrides]]
-module = ["tests.*", "flexmesa.*"]
+module = ["tests.*", "spyres.*"]
 disallow_untyped_decorators = false
 disallow_untyped_calls = false

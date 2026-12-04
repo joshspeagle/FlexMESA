@@ -2,15 +2,15 @@
 """Phase 5a Python/PyO3 & JAX verification tests (`Issue #112`, `PR #135`).
 
 Verifies:
-1. `flexmesa.net.burn_1_zone_const_density` (`BurnConstDensityOutput`)
+1. `spyres.net.burn_1_zone_const_density` (`BurnConstDensityOutput`)
    conserves baryon mass fraction to `<= 1.0e-12` and integrates coupled
    temperature self-heating `(Y_i, ln T)` during exothermic triple-alpha
    helium burning.
-2. `flexmesa.star.parse_inlist_bundle` exposes all documented Phase 5a
+2. `spyres.star.parse_inlist_bundle` exposes all documented Phase 5a
    `&star_job` and `&controls` keys (`rti_flag`, `rsp2_flag`,
    `okay_to_remesh`, `use_gold_tolerances`, `use_gold2_tolerances`,
    `op_split_burn_min_t`).
-3. `flexmesa.star.eval_hydro_residuals_jax` respects trapezoidal thermal
+3. `spyres.star.eval_hydro_residuals_jax` respects trapezoidal thermal
    neutrino time-centering (`non_nuc_neu_start`), `dedt_eqn_r_scale`, and
    `use_momentum_outer_bc`, and its `jax.jacrev` Jacobian matches closed-form
    analytical derivatives to `<= 1.0e-13`.
@@ -25,7 +25,7 @@ import jax.numpy as jnp
 import numpy as np
 import pytest
 
-from flexmesa import constants, net, star
+from spyres import constants, net, star
 
 
 def test_burn_1_zone_const_density_conserves_baryons_and_heats_mixture() -> (

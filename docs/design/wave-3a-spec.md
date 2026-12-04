@@ -5,14 +5,14 @@
 
 ## 1. Scope and Architectural Placement
 
-Wave 3a ports the analytical and single-table equation-of-state (`eos`) foundation of MESA into `FlexMESA` under the **Integrated Three-Tier Hybrid Architecture** (`DECISIONS #6` through `#8`):
+Wave 3a ports the analytical and single-table equation-of-state (`eos`) foundation of MESA into `SPYRES` under the **Integrated Three-Tier Hybrid Architecture** (`DECISIONS #6` through `#8`):
 
-1. **Two-Variable Third-Order Automatic Differentiation (`crates/flexmesa-autodiff`)**:
-   - **Tier A / B Foundation**: Extends `flexmesa-autodiff` with `AutoDiffReal2VarOrder3`, a 10-component two-variable third-order hyperdual number storing $(f, \partial_1 f, \partial_2 f, \partial_{11} f, \partial_{12} f, \partial_{22} f, \partial_{111} f, \partial_{112} f, \partial_{122} f, \partial_{222} f)$ along with order-reduction operators `differentiate_1()` and `differentiate_2()`. This enables exact Maxwell-consistent thermodynamic state assembly from the specific Helmholtz free energy $F(T, \rho)$ in `Skye`.
-2. **Core EOS Schema, Ideal Gas, Ion Offsets, Blending & Fermi-Dirac Integrals (`crates/flexmesa-eos` + `src/flexmesa/eos/`)**:
+1. **Two-Variable Third-Order Automatic Differentiation (`crates/spyres-autodiff`)**:
+   - **Tier A / B Foundation**: Extends `spyres-autodiff` with `AutoDiffReal2VarOrder3`, a 10-component two-variable third-order hyperdual number storing $(f, \partial_1 f, \partial_2 f, \partial_{11} f, \partial_{12} f, \partial_{22} f, \partial_{111} f, \partial_{112} f, \partial_{122} f, \partial_{222} f)$ along with order-reduction operators `differentiate_1()` and `differentiate_2()`. This enables exact Maxwell-consistent thermodynamic state assembly from the specific Helmholtz free energy $F(T, \rho)$ in `Skye`.
+2. **Core EOS Schema, Ideal Gas, Ion Offsets, Blending & Fermi-Dirac Integrals (`crates/spyres-eos` + `src/spyres/eos/`)**:
    - **Tier B Differentiable Microphysics**: Implements the 26-channel MESA thermodynamic state vector (`EosEvalOutput`), neutral ground-state ionization energy offsets (`ion_offset`), ideal gas + radiation thermodynamics (`ideal`), $C^2$ quintic smootherstep and 2D polygon signed-distance blending (`eos_blend`), and the Aparicio (1998) four-subinterval Gauss-Legendre / Gauss-Laguerre relativistic Fermi-Dirac integral quadrature (`gauss_fermi`).
-3. **Helmholtz (`HELM`), Potekhin-Chabrier (`PC`) & `Skye` Equations of State (`crates/flexmesa-eos` + `src/flexmesa/eos/`)**:
-   - **Tier B Differentiable Microphysics**: Implements the Timmes & Swesty (2000) biquintic (`h5`) and bicubic (`h3`) Hermite Helmholtz EOS (`helm`), the Potekhin & Chabrier (2000, 2010, 2013) degenerate Coulomb liquid and BCC solid EOS (`pc`), the Jermyn et al. (2021) `Skye` third-order free-energy minimization EOS with smoothed latent heat across crystallization (`skye`), and Newton/Brent $(P_{\mathrm{gas}}, T)$ and $(S, T) / (E, T)$ thermodynamic inversions (`eosPT_get`, `eosDT_get_Rho`, `eosDT_get_T`) with Implicit Function Theorem partial derivatives across Safe Rust (`flexmesa._rust`) and `@jax.jit` (`float64`).
+3. **Helmholtz (`HELM`), Potekhin-Chabrier (`PC`) & `Skye` Equations of State (`crates/spyres-eos` + `src/spyres/eos/`)**:
+   - **Tier B Differentiable Microphysics**: Implements the Timmes & Swesty (2000) biquintic (`h5`) and bicubic (`h3`) Hermite Helmholtz EOS (`helm`), the Potekhin & Chabrier (2000, 2010, 2013) degenerate Coulomb liquid and BCC solid EOS (`pc`), the Jermyn et al. (2021) `Skye` third-order free-energy minimization EOS with smoothed latent heat across crystallization (`skye`), and Newton/Brent $(P_{\mathrm{gas}}, T)$ and $(S, T) / (E, T)$ thermodynamic inversions (`eosPT_get`, `eosDT_get_Rho`, `eosDT_get_T`) with Implicit Function Theorem partial derivatives across Safe Rust (`spyres._rust`) and `@jax.jit` (`float64`).
 
 ---
 
@@ -20,7 +20,7 @@ Wave 3a ports the analytical and single-table equation-of-state (`eos`) foundati
 
 Every Wave 3a module translates upstream Fortran MESA's 1-based column-major conventions into 0-based C-contiguous row-major layouts at the public API boundary while preserving exact channel ordering for upstream golden verification:
 
-| Quantity | Upstream Fortran MESA | FlexMESA (Safe Rust & Python/JAX) |
+| Quantity | Upstream Fortran MESA | SPYRES (Safe Rust & Python/JAX) |
 | :--- | :--- | :--- |
 | **Basic EOS result vector (`res`)** | `res(1:26)` (`i_lnPgas = 1 .. i_frac_ideal = 26`) | `[f64; 26]` / shape `(..., 26)` (`0: lnPgas .. 25: frac_ideal`) |
 | **Composition derivatives (`d_dxa`)** | `d_dxa(1:2, 1:species)` (column-major: `1=lnPgas, 2=lnE`) | C-contiguous shape `(..., species, 2)` or `[ [dlnPgas_dxa, dlnE_dxa]; species ]` |

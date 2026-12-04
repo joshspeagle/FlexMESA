@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Unit, fixture, and CLI tests for ``flexmesa.testing.mod_compare``."""
+"""Unit, fixture, and CLI tests for ``spyres.testing.mod_compare``."""
 
 from __future__ import annotations
 
@@ -14,9 +14,9 @@ import sys
 import numpy as np
 import pytest
 
-from flexmesa import cli
-from flexmesa.data import fetch
-from flexmesa.testing import known_gaps_gate, mod_compare
+from spyres import cli
+from spyres.data import fetch
+from spyres.testing import known_gaps_gate, mod_compare
 
 pytestmark = pytest.mark.invariant
 
@@ -122,7 +122,7 @@ def test_byte_identical_vs_values_bit_identical_d_vs_e(
         use_d_exp=True,
     )
     txt_b = _make_mod_text(
-        comments=("! FlexMESA math_backend: strict",),
+        comments=("! SPYRES math_backend: strict",),
         previous_block=prev_b,
         use_d_exp=False,
     )
@@ -802,11 +802,11 @@ def test_real_mesa_bundle_mod_fixtures_and_perturbations(
 def test_module_entrypoint_runs_without_runtime_warning(
     tmp_path: pathlib.Path,
 ) -> None:
-    """Verify ``python -m flexmesa.testing.mod_compare`` raises no warnings."""
+    """Verify ``python -m spyres.testing.mod_compare`` raises no warnings."""
     a_path = tmp_path / "a.mod"
     a_path.write_text(_make_mod_text(), encoding="utf-8")
     env = os.environ.copy()
-    env["FLEXMESA_WORKER_RUST_ONLY"] = "1"
+    env["SPYRES_WORKER_RUST_ONLY"] = "1"
     repo_src = str(pathlib.Path(__file__).resolve().parents[1] / "src")
     env["PYTHONPATH"] = (
         f"{repo_src}{os.pathsep}{env['PYTHONPATH']}"
@@ -819,7 +819,7 @@ def test_module_entrypoint_runs_without_runtime_warning(
             "-W",
             "error",
             "-m",
-            "flexmesa.testing.mod_compare",
+            "spyres.testing.mod_compare",
             str(a_path),
             str(a_path),
         ],

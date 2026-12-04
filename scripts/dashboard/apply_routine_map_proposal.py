@@ -4,7 +4,7 @@
 
 Each ``[[files]]`` entry of the proposal must name an ``absent`` entry of the
 manifest. That entry is raised to ``partial`` and takes the proposal's
-``flexmesa_files``, ``routine_map`` (in proposal order) and
+``spyres_files``, ``routine_map`` (in proposal order) and
 ``routine_map_partial``. The proposal's ``notes`` replace the entry's notes,
 prefixed with the review record that evidences the raise (`DECISIONS #79`).
 Only the changed ``[[files]]`` blocks are rewritten. Every other byte of the
@@ -25,7 +25,7 @@ import re
 import sys
 import tomllib
 
-from flexmesa.testing import port_manifest
+from spyres.testing import port_manifest
 
 MANIFEST = pathlib.Path("benchmarks/dashboard/port_manifest.toml")
 _BLOCK_SEP = "\n[[files]]\n"
@@ -97,8 +97,8 @@ def apply_proposal(
             upstream_lines=prev.upstream_lines,
             upstream_sha256=prev.upstream_sha256,
             status=port_manifest.PortStatus.PARTIAL,
-            flexmesa_files=tuple(
-                sorted(str(f) for f in item["flexmesa_files"])
+            spyres_files=tuple(
+                sorted(str(f) for f in item["spyres_files"])
             ),
             routine_map=rmap,
             routine_map_partial=partial,

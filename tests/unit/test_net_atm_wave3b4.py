@@ -11,8 +11,8 @@ import jax.numpy as jnp
 import numpy as np
 import pytest
 
-import flexmesa
-from flexmesa import _rust, atm, chem, constants, net
+import spyres
+from spyres import _rust, atm, chem, constants, net
 
 
 def _solar_species_and_xa(
@@ -35,7 +35,7 @@ def test_atm_t_tau_relations_and_jax_derivatives_match_analytical_hopf() -> (
     """Verify `eval_t_tau` vs `eval_t_tau_jax` consistency and Hopf grad."""
     tau = 0.42
     teff = 5772.0
-    with flexmesa.numerics_mode_context("strict"):
+    with spyres.numerics_mode_context("strict"):
         for rel_id in (
             atm.ATM_T_TAU_EDDINGTON,
             atm.ATM_T_TAU_SOLAR_HOPF,
@@ -72,7 +72,7 @@ def test_atm_t_tau_relations_and_jax_derivatives_match_analytical_hopf() -> (
 
 def test_atm_paczynski_gradr_rust_and_jax_consistency() -> None:
     """Verify `eval_paczynski_gradr` and `eval_paczynski_gradr_jax` match."""
-    with flexmesa.numerics_mode_context("strict"):
+    with spyres.numerics_mode_context("strict"):
         for tau in (0.15, 2.0 / 3.0, 5.0):
             g_rust = atm.eval_paczynski_gradr(
                 5800.0,
@@ -165,7 +165,7 @@ def test_atm_table_and_custom_vjp_match_golden_and_finite_differences() -> None:
     # mirrors MESA's `f32` `fvbicub_db` basis terms).
     z_node = 0.0179
     eps = 1.0e-5
-    with flexmesa.numerics_mode_context("fast"):
+    with spyres.numerics_mode_context("fast"):
         grad_lnt_z = jax.grad(
             lambda lv, rv, mv: atm.eval_table_jax(
                 lv, rv, mv, cgrav, atm.ATM_TABLE_PHOTOSPHERE, z_node
@@ -619,7 +619,7 @@ def test_f2_23_eval_t_tau_atm_and_eval_table_atm_modes_and_errors() -> None:
     cgrav = constants.STANDARD_CGRAV
     teff_sun = _atm_teff(constants.LSUN, constants.RSUN)
 
-    with flexmesa.numerics_mode_context("strict"):
+    with spyres.numerics_mode_context("strict"):
         # Verify `pextra_factor` monotonic radiation-pressure shift in `fixed`.
         f_p0 = atm.eval_t_tau_atm(
             2.0 / 3.0,
@@ -802,7 +802,7 @@ def test_mesa_26_4_1_atm_oracles_match_in_strict_mode() -> None:
 
     assert row_count == 234
 
-    with flexmesa.numerics_mode_context("strict"):
+    with spyres.numerics_mode_context("strict"):
         for (sec, lbl, x1, x2, x3, x4, x5), outs in groups.items():
             v1, v2, v3, v4, v5 = (
                 _hex_to_f64(x1),

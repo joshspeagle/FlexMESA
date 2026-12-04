@@ -1,36 +1,37 @@
+# SPYRES: Stellar Physics in pYthon and Rust for Evolving Stars
 [workspace]
 resolver = "2"
 members = [
-  "crates/flexmesa-testing",
-  "crates/flexmesa-schema",
-  "crates/flexmesa-data",
-  "crates/flexmesa-const",
-  "crates/flexmesa-utils",
-  "crates/flexmesa-crlibm-sys",
-  "crates/flexmesa-math",
-  "crates/flexmesa-autodiff",
-  "crates/flexmesa-interp1d",
-  "crates/flexmesa-interp2d",
-  "crates/flexmesa-mtx",
-  "crates/flexmesa-num",
-  "crates/flexmesa-neu",
-  "crates/flexmesa-turb",
-  "crates/flexmesa-chem",
-  "crates/flexmesa-ionization",
-  "crates/flexmesa-colors",
-  "crates/flexmesa-eos",
-  "crates/flexmesa-kap",
-  "crates/flexmesa-rates",
-  "crates/flexmesa-atm",
-  "crates/flexmesa-net",
-  "crates/flexmesa-star",
-  "crates/flexmesa-binary",
-  "crates/flexmesa-astero",
-  "crates/flexmesa-gyre",
-  "crates/flexmesa-adipls",
-  "crates/flexmesa-replay",
-  "crates/flexmesa-bench",
-  "crates/flexmesa-py",
+  "crates/spyres-testing",
+  "crates/spyres-schema",
+  "crates/spyres-data",
+  "crates/spyres-const",
+  "crates/spyres-utils",
+  "crates/spyres-crlibm-sys",
+  "crates/spyres-math",
+  "crates/spyres-autodiff",
+  "crates/spyres-interp1d",
+  "crates/spyres-interp2d",
+  "crates/spyres-mtx",
+  "crates/spyres-num",
+  "crates/spyres-neu",
+  "crates/spyres-turb",
+  "crates/spyres-chem",
+  "crates/spyres-ionization",
+  "crates/spyres-colors",
+  "crates/spyres-eos",
+  "crates/spyres-kap",
+  "crates/spyres-rates",
+  "crates/spyres-atm",
+  "crates/spyres-net",
+  "crates/spyres-star",
+  "crates/spyres-binary",
+  "crates/spyres-astero",
+  "crates/spyres-gyre",
+  "crates/spyres-adipls",
+  "crates/spyres-replay",
+  "crates/spyres-bench",
+  "crates/spyres-py",
 ]
 
 [workspace.package]
@@ -38,7 +39,7 @@ version = "0.1.0"
 edition = "2021"
 license = "GPL-3.0-or-later"
 authors = ["Josh Speagle <j.speagle@utoronto.ca>"]
-repository = "https://github.com/joshspeagle/FlexMESA"
+repository = "https://github.com/joshspeagle/spyres"
 
 [workspace.dependencies]
 numpy = "0.30"

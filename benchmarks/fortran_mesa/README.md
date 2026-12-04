@@ -2,8 +2,8 @@
 
 This directory contains the native Fortran 2008 benchmark harness comparing
 upstream Fortran MESA (`gfortran -O2 -fopenmp`) and reference Fortran kernels
-directly against the Safe Rust (`crates/flexmesa-bench`) and Python/NumPy/JAX
-(`src/flexmesa/bench`) Wave 1 to Wave 5 implementations across identical
+directly against the Safe Rust (`crates/spyres-bench`) and Python/NumPy/JAX
+(`src/spyres/bench`) Wave 1 to Wave 5 implementations across identical
 thermodynamic inputs, spline grids, Henyey matrices, microphysics tables,
 stellar structure profiles, and asteroseismic grids.
 
@@ -23,7 +23,7 @@ workload (`w5_riemann_rsp2`) calls zero MESA subroutines and is labeled
 Every workload runs across production zone counts ($N_{\mathrm{zones}} \in
 \{128, 1024, 4096\}$ in Waves 1 to 3b; $\{128, 512, 1024\}$ in Waves 4 and 5)
 after checking internal Stage 1..3 agreement against Stage 0 (and comparing
-$N_{\mathrm{zones}} = 8$ checksums in Waves 1 to 3b against recorded FlexMESA
+$N_{\mathrm{zones}} = 8$ checksums in Waves 1 to 3b against recorded SPYRES
 regression snapshots):
 
 ### Wave 1 Workloads (`run_wave1_bench`)
@@ -141,9 +141,9 @@ Standalone Fortran 2008 reference generators compiled against upstream MESA
 `benchmarks/fortran_mesa/`:
 
 - `math_hex_vectors/`: IEEE-754 bit-exact hex reference vectors for
-  `flexmesa-math` (`make -C benchmarks/fortran_mesa/math_hex_vectors MESA_DIR=/path/to/mesa MESASDK_ROOT=/path/to/mesasdk run`).
+  `spyres-math` (`make -C benchmarks/fortran_mesa/math_hex_vectors MESA_DIR=/path/to/mesa MESASDK_ROOT=/path/to/mesasdk run`).
 - `eos_oracles/`: Component and inverse-solver reference tables for
-  `flexmesa-eos` and `flexmesa.eos` (`DFERMI`, `ALFA`, `HELM`, `ideal`, `PC`,
+  `spyres-eos` and `spyres.eos` (`DFERMI`, `ALFA`, `HELM`, `ideal`, `PC`,
   `Skye`, `OPAL/SCVH`, `FreeEOS`, `CMS`, and `(P, T)` / `(rho, T)` inversions;
   `make -C benchmarks/fortran_mesa/eos_oracles MESA_DIR=/path/to/mesa MESASDK_ROOT=/path/to/mesasdk run`).
 - `atm_oracles/`: Surface atmosphere and `F2-23` outer boundary condition
@@ -186,8 +186,8 @@ Standalone Fortran 2008 reference generators compiled against upstream MESA
 
 All 42 subdirectories under `benchmarks/fortran_mesa/` stay at their current
 paths so CI, `crates/*/tests/`, `tests/`, `scripts/data/`, and
-`flexmesa trace bisect` keep working without broken path references. Note that
-Python **comparator** modules belong under `src/flexmesa/testing/` while
+`spyres trace bisect` keep working without broken path references. Note that
+Python **comparator** modules belong under `src/spyres/testing/` while
 `benchmarks/fortran_mesa/` holds MESA-side oracle generators, overlays, and
 experiment drivers (with release-level MESA build and hex/pulse capture
 scripts in `scripts/mesa_reference/`).
@@ -199,7 +199,7 @@ scripts in `scripts/mesa_reference/`).
   window snapshots (`snapshot_patch.py`), overlay runner (`run_stepdumps.py`),
   `windows.toml`, `regenerate_windows.py`, and `first_divergence_table.py`.
 - `replay/`: Live MESA `TDC`, `MLT`, `GETR`, and `EOS` routine capture overlay
-  (`replay_patch.py`, `run_capture.py`) paired with `crates/flexmesa-replay/`.
+  (`replay_patch.py`, `run_capture.py`) paired with `crates/spyres-replay/`.
 - `binary_rlof_fixture/`: Synthetic point-mass binary RLOF fixture verifier
   (`run_fixture_check.py`) and `instrumented/run_instrumented.py` state tap.
 - `ledoux_hb_2m_experiment/`: Reproducible `2x2` `use_Ledoux_criterion`

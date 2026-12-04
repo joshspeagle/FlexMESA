@@ -10,8 +10,8 @@ import re
 
 import pytest
 
-from flexmesa.data import fetch
-from flexmesa.testing import (
+from spyres.data import fetch
+from spyres.testing import (
     _case_verdict,
     _dashboard_collect,
     _dashboard_coverage,
@@ -141,7 +141,7 @@ def test_port_manifest_rejects_verified_without_artifact_or_test(
         target,
         status=port_manifest.PortStatus.KERNEL_REFERENCE_VECTORS,
         evidence_artifacts=("benchmarks/../README.md",),
-        evidence_tests=("crates/flexmesa-const/tests/const_tests.rs",),
+        evidence_tests=("crates/spyres-const/tests/const_tests.rs",),
     )
     mutated_1c = dataclasses.replace(
         manifest,
@@ -224,7 +224,7 @@ def test_port_manifest_promotion_and_base_metadata_immutability() -> None:
     unver_promoted = dataclasses.replace(
         absent_entry,
         status=port_manifest.PortStatus.PARTIAL,
-        flexmesa_files=("crates/flexmesa-math/src/lib.rs",),
+        spyres_files=("crates/spyres-math/src/lib.rs",),
     )
     unver_manifest = dataclasses.replace(
         base,
@@ -241,7 +241,7 @@ def test_port_manifest_promotion_and_base_metadata_immutability() -> None:
         base_manifest=base,
         changed_paths=frozenset({"benchmarks/dashboard/port_manifest.toml"}),
     )
-    assert any("implementing flexmesa_files" in e for e in errs_unver_blocked)
+    assert any("implementing spyres_files" in e for e in errs_unver_blocked)
 
     tampered_lines = dataclasses.replace(
         ported_entry, upstream_lines=ported_entry.upstream_lines + 10
@@ -267,7 +267,7 @@ def test_port_manifest_promotion_and_base_metadata_immutability() -> None:
         ported_entry,
         status=port_manifest.PortStatus.KERNEL_REFERENCE_VECTORS,
         evidence_artifacts=("tests/fixtures/golden/module_hex/summary.json",),
-        evidence_tests=("crates/flexmesa-const/tests/const_tests.rs",),
+        evidence_tests=("crates/spyres-const/tests/const_tests.rs",),
     )
     promoted_manifest = dataclasses.replace(
         base,
@@ -419,7 +419,7 @@ def test_fortran_and_rust_parsers_handle_interfaces_fixed_form_and_macros(
         'unary_method!(exp, kernels::u_exp, "doc");\n',
         encoding="utf-8",
     )
-    syms = _port_parsers.extract_flexmesa_symbols(rs_file)
+    syms = _port_parsers.extract_spyres_symbols(rs_file)
     assert "real_const_fn" in syms
     assert "exp" in syms
     assert "fake_comment" not in syms
@@ -476,11 +476,11 @@ def test_coverage_parsers_aggregate_crate_and_subpackage_totals() -> None:
             {
                 "files": [
                     {
-                        "filename": "/work/crates/flexmesa-const/src/lib.rs",
+                        "filename": "/work/crates/spyres-const/src/lib.rs",
                         "summary": {"lines": {"count": 100, "covered": 95}},
                     },
                     {
-                        "filename": "/work/crates/flexmesa-math/src/lib.rs",
+                        "filename": "/work/crates/spyres-math/src/lib.rs",
                         "summary": {"lines": {"count": 100, "covered": 85}},
                     },
                 ]
@@ -493,10 +493,10 @@ def test_coverage_parsers_aggregate_crate_and_subpackage_totals() -> None:
 
     py_sample = {
         "files": {
-            "src/flexmesa/__init__.py": {
+            "src/spyres/__init__.py": {
                 "summary": {"num_statements": 10, "covered_lines": 10}
             },
-            "src/flexmesa/eos/core.py": {
+            "src/spyres/eos/core.py": {
                 "summary": {"num_statements": 90, "covered_lines": 70}
             },
         }
@@ -508,8 +508,8 @@ def test_coverage_parsers_aggregate_crate_and_subpackage_totals() -> None:
         "percent": 80.0,
     }
     assert [r["subpackage"] for r in py_out["by_subpackage"]] == [
-        "flexmesa",
-        "flexmesa.eos",
+        "spyres",
+        "spyres.eos",
     ]
 
 
@@ -518,7 +518,7 @@ def test_dashboard_separates_pass_and_tolerance_pass_and_surfaces_first_diff(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Dashboard summary and renderers split pass vs tolerance pass."""
-    from flexmesa.testing import _dashboard_readme, full_history_compare
+    from spyres.testing import _dashboard_readme, full_history_compare
 
     monkeypatch.setattr(_case_verdict, "_mesa_stage_steps", lambda _key: (2,))
 

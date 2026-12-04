@@ -8,7 +8,7 @@ those held in `other_star_info` (`star/private/adjust_mesh.f90:302-319`).
 it reads whatever an earlier, larger mesh left in the recycled storage. This
 directory holds the measurement that `DECISIONS #83` cites: a MESA `26.4.1`
 tap of those reads over the whole `binary/double_bh` run, the matching
-FlexMESA tap, and the comparison.
+SPYRES tap, and the comparison.
 
 ## Files
 
@@ -16,7 +16,7 @@ FlexMESA tap, and the comparison.
 | :--- | :--- |
 | `mesa_omega_tap.patch` | Patch against MESA `26.4.1` `star/private/adjust_mesh.f90` and `star/private/mesh_adjust.f90` that adds the tap: module variables, `open`/`write`/`close` statements and an `!$omp critical` section around the write. No expression, branch or order of arithmetic of MESA changes. |
 | `double_bh_omega_reads_mesa_26_4_1.txt` | MESA `26.4.1` tap of `binary/double_bh`, upstream inlists unmodified (SHA-256 of each in the header), run to upstream's termination. The `#` header records the MESA version, compiler, SDK and thread count of the run. |
-| `flexmesa/double_bh_omega_reads_flexmesa_df0a589b.txt` | FlexMESA measurement of the same run at commit `df0a589b` (strict numerics). It is a FlexMESA output, not a MESA reference. |
+| `flexmesa/double_bh_omega_reads_flexmesa_df0a589b.txt` | SPYRES measurement of the same run at commit `df0a589b` (strict numerics). It is a SPYRES output, not a MESA reference. |
 | `compare_omega_reads.py` | Matches the two taps event by event and face by face (see its docstring). |
 
 `tests/test_recycled_omega_reads.py` runs the comparison on these files and
@@ -47,12 +47,12 @@ every face of a reallocated or fresh storage) of a remesh with the hook
 attached. The faces of one remesh are not in `k` order (the loop is an OpenMP
 loop). `omega_hex` is the IEEE-754 binary64 bit pattern in hexadecimal.
 
-## FlexMESA tap records
+## SPYRES tap records
 
-The FlexMESA tap was a temporary set of print statements on commit
+The SPYRES tap was a temporary set of print statements on commit
 `df0a589b`; it was not committed and is described here instead. It printed at
 the remesh call site of `omega_read_by_i_rot_blend` in
-`execute_adjust_mesh_from_plan` (`crates/flexmesa-star/src/mesh_remap.rs`),
+`execute_adjust_mesh_from_plan` (`crates/spyres-star/src/mesh_remap.rs`),
 only while the tidal deformation hook was attached:
 
 - `REMESH star model nz_new prev_nz_old storage_kind`, once per remesh after
@@ -72,10 +72,10 @@ python benchmarks/fortran_mesa/recycled_omega/compare_omega_reads.py \
     [--limit 145 | --whole-run]
 ```
 
-| Window | Hooked remeshes (both stars) | MESA remeshes with stale reads | MESA stale faces | FlexMESA faces equal bit for bit | Mismatched faces | FlexMESA reads of never-written faces |
+| Window | Hooked remeshes (both stars) | MESA remeshes with stale reads | MESA stale faces | SPYRES faces equal bit for bit | Mismatched faces | SPYRES reads of never-written faces |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: |
 | Through model 145 | 496 | 112 | 413 | 413 | 0 | 0 |
-| Whole run | 2,114 MESA, 2,116 FlexMESA | 876 | 4,157 | 469 | 3,688 | 0 |
+| Whole run | 2,114 MESA, 2,116 SPYRES | 876 | 4,157 | 469 | 3,688 | 0 |
 
 The first stale read is star 1, model 7, faces 464 to 466 (face 465 reads
 `3ED5D50E28784C57`). All 4,157 values MESA reads are finite, between
@@ -83,7 +83,7 @@ The first stale read is star 1, model 7, faces 464 to 466 (face 465 reads
 history comparison (not held in this directory), that both stars' histories
 equal MESA's bit for bit through model 145 and first differ at model 146; the
 whole-run mismatches above therefore compare two different trajectories and
-are not a test of the storage model. The whole-run row shows that FlexMESA
+are not a test of the storage model. The whole-run row shows that SPYRES
 never reads a face its storage has not held. Events are matched in order, star by star, because the
 orbit-sync relax and the evolution reuse model numbers.
 

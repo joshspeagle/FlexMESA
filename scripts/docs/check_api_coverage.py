@@ -6,12 +6,12 @@ Reads the crate-to-page and subpackage-to-page mapping table in
 
 1. every name listed in each mapped Python subpackage's ``__all__`` (or public
    module-level definitions when ``__all__`` is omitted, as in
-   ``flexmesa.constants`` and ``flexmesa._dispatch``), and
-2. every top-level function and class stub in ``src/flexmesa/_rust.pyi``,
-   grouped by the ``crates/flexmesa-py/src/*.rs`` PyO3 module that exports it.
+   ``spyres.constants`` and ``spyres._dispatch``), and
+2. every top-level function and class stub in ``src/spyres/_rust.pyi``,
+   grouped by the ``crates/spyres-py/src/*.rs`` PyO3 module that exports it.
 
 For each collected symbol, checks that its mapped ``docs/api/*.md`` page either
-includes a ``::: flexmesa...`` directive that renders that symbol or has an API
+includes a ``::: spyres...`` directive that renders that symbol or has an API
 bullet for it (a list item that starts ``- **`name`**``), or, for a submodule
 name in a package ``__all__``, has a ``::: <package>.<name>`` directive. A
 whole-word mention in prose, a table or a code snippet does not count. Symbols
@@ -33,69 +33,69 @@ import tomllib
 DEFAULT_REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 UPKEEP_RELPATH = pathlib.Path(".claude") / "rules" / "docs-upkeep.md"
 ALLOWLIST_RELPATH = pathlib.Path("docs") / "api_coverage_allowlist.toml"
-PYI_RELPATH = pathlib.Path("src") / "flexmesa" / "_rust.pyi"
-PY_SRC_RELPATH = pathlib.Path("crates") / "flexmesa-py" / "src"
+PYI_RELPATH = pathlib.Path("src") / "spyres" / "_rust.pyi"
+PY_SRC_RELPATH = pathlib.Path("crates") / "spyres-py" / "src"
 
 BASELINE_REASON = "undocumented as of 2026-11-28 (P1.4)"
 
-# Static PyO3 module -> owning Rust crate mapping for crates/flexmesa-py/src/.
+# Static PyO3 module -> owning Rust crate mapping for crates/spyres-py/src/.
 PYO3_MODULE_TO_CRATE: dict[str, str] = {
-    "astero_adipls_py": "flexmesa-adipls",
-    "astero_case_hooks_py": "flexmesa-astero",
-    "astero_gyre_py": "flexmesa-gyre",
-    "astero_py": "flexmesa-astero",
-    "atm_py": "flexmesa-atm",
-    "binary_py": "flexmesa-binary",
-    "chem_py": "flexmesa-chem",
-    "colors_py": "flexmesa-colors",
-    "eos_helm_py": "flexmesa-eos",
-    "eos_pc_skye_py": "flexmesa-eos",
-    "eos_py": "flexmesa-eos",
-    "eos_solver_py": "flexmesa-eos",
-    "extras_py": "flexmesa-star",
-    "gyre_mesa_py": "flexmesa-gyre",
-    "interp_1d": "flexmesa-interp1d",
-    "interp_2d": "flexmesa-interp2d",
-    "ionization_py": "flexmesa-ionization",
-    "kap_py": "flexmesa-kap",
-    "math_hex_probe": "flexmesa-math",
-    "math_solvers": "flexmesa-math",
-    "math_vec_audit": "flexmesa-math",
-    "net_py": "flexmesa-net",
-    "neu_py": "flexmesa-neu",
-    "rates_py": "flexmesa-rates",
-    "star_e2e_py": "flexmesa-star",
-    "star_helpers_py": "flexmesa-star",
-    "star_lib_py": "flexmesa-star",
-    "star_py": "flexmesa-star",
-    "star_wave5_2_py": "flexmesa-star",
-    "star_wave5_py": "flexmesa-star",
-    "tier_a_data": "flexmesa-data",
-    "tier_a_parse": "flexmesa-schema",
-    "trace_py": "flexmesa-testing",
-    "turb_py": "flexmesa-turb",
-    "wave5_bench_py": "flexmesa-bench",
+    "astero_adipls_py": "spyres-adipls",
+    "astero_case_hooks_py": "spyres-astero",
+    "astero_gyre_py": "spyres-gyre",
+    "astero_py": "spyres-astero",
+    "atm_py": "spyres-atm",
+    "binary_py": "spyres-binary",
+    "chem_py": "spyres-chem",
+    "colors_py": "spyres-colors",
+    "eos_helm_py": "spyres-eos",
+    "eos_pc_skye_py": "spyres-eos",
+    "eos_py": "spyres-eos",
+    "eos_solver_py": "spyres-eos",
+    "extras_py": "spyres-star",
+    "gyre_mesa_py": "spyres-gyre",
+    "interp_1d": "spyres-interp1d",
+    "interp_2d": "spyres-interp2d",
+    "ionization_py": "spyres-ionization",
+    "kap_py": "spyres-kap",
+    "math_hex_probe": "spyres-math",
+    "math_solvers": "spyres-math",
+    "math_vec_audit": "spyres-math",
+    "net_py": "spyres-net",
+    "neu_py": "spyres-neu",
+    "rates_py": "spyres-rates",
+    "star_e2e_py": "spyres-star",
+    "star_helpers_py": "spyres-star",
+    "star_lib_py": "spyres-star",
+    "star_py": "spyres-star",
+    "star_wave5_2_py": "spyres-star",
+    "star_wave5_py": "spyres-star",
+    "tier_a_data": "spyres-data",
+    "tier_a_parse": "spyres-schema",
+    "trace_py": "spyres-testing",
+    "turb_py": "spyres-turb",
+    "wave5_bench_py": "spyres-bench",
 }
 
 # Explicit per-symbol overrides for multi-crate PyO3 bridge files.
 PYO3_SYMBOL_CRATE_OVERRIDES: dict[tuple[str, str], str] = {
-    ("tier_a_parse", "is_bad"): "flexmesa-utils",
-    ("tier_a_parse", "is_bad_array"): "flexmesa-utils",
-    ("tier_a_parse", "replace_bad_nums"): "flexmesa-utils",
-    ("tier_a_parse", "remove_underbars"): "flexmesa-utils",
-    ("tier_a_parse", "split_line"): "flexmesa-utils",
-    ("tier_a_parse", "tokenize"): "flexmesa-utils",
-    ("tier_a_parse", "is_fortran_float_token"): "flexmesa-utils",
-    ("tier_a_parse", "parse_fortran_float"): "flexmesa-utils",
-    ("tier_a_parse", "parse_golden_text"): "flexmesa-testing",
-    ("tier_a_data", "const_probe_values"): "flexmesa-const",
-    ("extras_py", "binary_extras_snapshot"): "flexmesa-binary",
-    ("math_solvers", "get_numerics_mode"): "flexmesa-py",
-    ("math_solvers", "set_numerics_mode"): "flexmesa-py",
+    ("tier_a_parse", "is_bad"): "spyres-utils",
+    ("tier_a_parse", "is_bad_array"): "spyres-utils",
+    ("tier_a_parse", "replace_bad_nums"): "spyres-utils",
+    ("tier_a_parse", "remove_underbars"): "spyres-utils",
+    ("tier_a_parse", "split_line"): "spyres-utils",
+    ("tier_a_parse", "tokenize"): "spyres-utils",
+    ("tier_a_parse", "is_fortran_float_token"): "spyres-utils",
+    ("tier_a_parse", "parse_fortran_float"): "spyres-utils",
+    ("tier_a_parse", "parse_golden_text"): "spyres-testing",
+    ("tier_a_data", "const_probe_values"): "spyres-const",
+    ("extras_py", "binary_extras_snapshot"): "spyres-binary",
+    ("math_solvers", "get_numerics_mode"): "spyres-py",
+    ("math_solvers", "set_numerics_mode"): "spyres-py",
 }
 
 DIRECTIVE_RE = re.compile(
-    r"^:::\s+(flexmesa[a-zA-Z0-9_.]*)(?:\n((?:[ \t]+.*\n)*))?",
+    r"^:::\s+(spyres[a-zA-Z0-9_.]*)(?:\n((?:[ \t]+.*\n)*))?",
     flags=re.MULTILINE,
 )
 HTML_COMMENT_RE = re.compile(r"<!--.*?-->", flags=re.DOTALL)
@@ -145,7 +145,7 @@ def parse_upkeep_table(
     """Parse crate-to-page and package-to-page maps from ``docs-upkeep.md``.
 
     Args:
-        repo_root: Root directory of the FlexMESA repository.
+        repo_root: Root directory of the SPYRES repository.
 
     Returns:
         Tuple ``(crate_to_page, pkg_to_page)`` mapping crate names and dotted
@@ -157,7 +157,7 @@ def parse_upkeep_table(
     pkg_to_page: dict[str, str] = {}
 
     for line in text.splitlines():
-        if not line.startswith("| `flexmesa-"):
+        if not line.startswith("| `spyres-"):
             continue
         cols = [col.strip() for col in line.strip("|").split("|")]
         if len(cols) < 5:
@@ -165,14 +165,14 @@ def parse_upkeep_table(
         raw_page = cols[4].strip("`").lstrip("/")
         if not raw_page.startswith("docs/"):
             raw_page = f"docs/{raw_page}"
-        for crate in re.findall(r"`(flexmesa-[a-z0-9-]+)`", cols[0]):
+        for crate in re.findall(r"`(spyres-[a-z0-9-]+)`", cols[0]):
             crate_to_page[crate] = raw_page
         if "(none yet" not in cols[1]:
             for raw_pkg in re.findall(r"`([A-Za-z0-9_.]+)`", cols[1]):
                 pkg = (
                     raw_pkg
-                    if raw_pkg.startswith("flexmesa")
-                    else f"flexmesa.{raw_pkg}"
+                    if raw_pkg.startswith("spyres")
+                    else f"spyres.{raw_pkg}"
                 )
                 pkg_to_page[pkg] = raw_page
 
@@ -241,7 +241,7 @@ def _extract_dunder_all(tree: ast.Module) -> list[str] | None:
         ):
             return _extract_string_list(stmt.value)
         elif isinstance(stmt, ast.If) and stmt.orelse:
-            # Matches src/flexmesa/__init__.py where full __all__ sits in else.
+            # Matches src/spyres/__init__.py where full __all__ sits in else.
             for sub in stmt.orelse:
                 if isinstance(sub, ast.Assign):
                     for target in sub.targets:
@@ -256,7 +256,7 @@ def _extract_dunder_all(tree: ast.Module) -> list[str] | None:
 def _resolve_module_file(
     repo_root: pathlib.Path, mod_path: str
 ) -> pathlib.Path | None:
-    """Resolve a dotted ``flexmesa...`` module path under ``src/``."""
+    """Resolve a dotted ``spyres...`` module path under ``src/``."""
     parts = mod_path.split(".")
     py_candidate = (
         repo_root / "src" / pathlib.Path(*parts[:-1], f"{parts[-1]}.py")
@@ -275,7 +275,7 @@ def collect_python_symbols(
     """Collect public symbols for every Python subpackage in ``docs-upkeep.md``.
 
     Args:
-        repo_root: Root directory of the FlexMESA repository.
+        repo_root: Root directory of the SPYRES repository.
         pkg_to_page: Package-to-API-page mapping from ``docs-upkeep.md``.
 
     Returns:
@@ -284,13 +284,13 @@ def collect_python_symbols(
     symbols: list[ApiSymbol] = []
     errors: list[str] = []
 
-    src_pkg_root = repo_root / "src" / "flexmesa"
+    src_pkg_root = repo_root / "src" / "spyres"
     if src_pkg_root.is_dir():
         for init_path in sorted(src_pkg_root.glob("*/__init__.py")):
             subpkg = init_path.parent.name
             if subpkg.startswith("_"):
                 continue
-            dotted = f"flexmesa.{subpkg}"
+            dotted = f"spyres.{subpkg}"
             if dotted not in pkg_to_page:
                 errors.append(
                     f"Python subpackage {dotted} missing from {UPKEEP_RELPATH}"
@@ -321,7 +321,7 @@ def collect_python_symbols(
 def _scan_pyo3_exports(
     repo_root: pathlib.Path,
 ) -> tuple[dict[str, list[str]], list[str]]:
-    """Map exported Python names to their declaring ``crates/flexmesa-py/src/``
+    """Map exported Python names to their declaring ``crates/spyres-py/src/``
     module stems.
     """
     py_src_dir = repo_root / PY_SRC_RELPATH
@@ -374,7 +374,7 @@ def collect_rust_pyi_symbols(
     """Collect ``_rust.pyi`` functions and classes grouped by PyO3 module.
 
     Args:
-        repo_root: Root directory of the FlexMESA repository.
+        repo_root: Root directory of the SPYRES repository.
         crate_to_page: Crate-to-API-page mapping from ``docs-upkeep.md``.
 
     Returns:
@@ -714,7 +714,7 @@ def main(argv: list[str] | None = None) -> int:
         "--repo-root",
         type=pathlib.Path,
         default=DEFAULT_REPO_ROOT,
-        help="Path to the FlexMESA repository root.",
+        help="Path to the SPYRES repository root.",
     )
     parser.add_argument(
         "--allowlist",

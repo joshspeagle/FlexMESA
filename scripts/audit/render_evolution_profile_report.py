@@ -73,9 +73,12 @@ def _build_shared_sections(
     in_dir: pathlib.Path, *, for_docs: bool
 ) -> list[str]:
     prov = _read_json(in_dir / "provenance.json")
+    strict_path = in_dir / "spyres_cases_strict.json"
+    if not strict_path.is_file():
+        strict_path = in_dir / "flexmesa_cases_strict.json"
     strict_cases = cast(
         list[dict[str, Any]],
-        _read_json(in_dir / "flexmesa_cases_strict.json")["cases"],
+        _read_json(strict_path)["cases"],
     )
     mesa_cases = cast(
         list[dict[str, Any]],
@@ -98,8 +101,16 @@ def _build_shared_sections(
     qh = cast(dict[str, Any], prov["quiet_host"])
     tp = cast(dict[str, Any], prov["timing_protocol"])
     bf = cast(dict[str, Any], prov["build_flags"])
-    main_short = str(prov["flexmesa_origin_main_commit"])[:8]
-    branch_short = str(prov["flexmesa_branch_commit"])[:8]
+    orig_main = prov.get(
+        "spyres_origin_main_commit",
+        prov.get("flexmesa_origin_main_commit", ""),
+    )
+    branch_commit = prov.get(
+        "spyres_branch_commit",
+        prov.get("flexmesa_branch_commit", ""),
+    )
+    main_short = str(orig_main)[:8]
+    branch_short = str(branch_commit)[:8]
     repeats = int(tp["matched_repeats_per_engine"])
 
     lines: list[str] = []
@@ -119,7 +130,7 @@ def _build_shared_sections(
         "CSV captures in `benchmarks/evolution_profile/26.4.1/`. Section 3 "
         "compares with compiled Fortran MESA `r26.4.1` (`commit c8c2026`, "
         "Zenodo `19722306`) under a matched timing protocol; Sections 2, 4, "
-        "5, and 6 compare FlexMESA with itself."
+        "5, and 6 compare SPYRES with itself."
     )
     lines.append("")
     n_diag = sum(
@@ -143,16 +154,16 @@ def _build_shared_sections(
     else:
         step_matched_txt = "none"
     lines.append(
-        f"**Every FlexMESA run in this report is a diagnostic run.** "
+        f"**Every SPYRES run in this report is a diagnostic run.** "
         f"`{n_diag}` of the `{len(strict_cases)}` `strict` records carry "
         f"`allow_unsupported_controls = true` ({mode_summary}), so the runs "
-        f"continued past upstream controls FlexMESA does not implement and "
+        f"continued past upstream controls SPYRES does not implement and "
         f"did not execute every control requested by the inlists "
         f"(`DECISIONS #26`). All four cases are declared known gaps in "
         f"`benchmarks/history_harness/known_gaps.toml` and none counts as "
         f"passing under `#143`. Although {step_matched_txt} match MESA's step "
         f"counts identically at `{main_short}`, track differences in Section 1 "
-        f"remain non-zero; these timings profile FlexMESA at `{main_short}` "
+        f"remain non-zero; these timings profile SPYRES at `{main_short}` "
         f"rather than a passing `#143` acceptance run."
     )
     lines.append("")
@@ -179,14 +190,17 @@ def _build_shared_sections(
         f"MESA SDK `{tc['mesa_sdk']}`, `{tc['gfortran']}`, `CRMATH`, "
         f"flags `{bf['mesa_fortran_flags']}`"
     )
+    cargo_profile = bf.get(
+        "spyres_cargo_profile", bf.get("flexmesa_cargo_profile", "")
+    )
     lines.append(
-        f"- **FlexMESA Toolchain**: `{tc['rustc']}`, `{tc['python']}`, "
+        f"- **SPYRES Toolchain**: `{tc['rustc']}`, `{tc['python']}`, "
         f"`JAX {tc['jax']}`, `origin/main` `{main_short}` (driver commit "
-        f"`{branch_short}`), profile `{bf['flexmesa_cargo_profile']}`"
+        f"`{branch_short}`), profile `{cargo_profile}`"
     )
     lines.append(
         f"- **Matched Timing Protocol**: `{repeats}` repeats per case on "
-        f"both MESA `26.4.1` and FlexMESA (`strict` and `fast`), reporting "
+        f"both MESA `26.4.1` and SPYRES (`strict` and `fast`), reporting "
         f"median and `[min, max]` spread, with normal history output written "
         f"on every timed repeat and matched thread caps "
         f"`OMP_NUM_THREADS={tc['omp_num_threads']}`, "
@@ -209,7 +223,7 @@ def _build_shared_sections(
         lines.append(f"- **`{cname}`**: {_CASE_PHYSICS_NOTES[cname]}.")
     lines.append("")
     lines.append(
-        "| Case | FlexMESA Run Mode | Termination (`strict` / MESA) | "
+        "| Case | SPYRES Run Mode | Termination (`strict` / MESA) | "
         "Steps (`strict` / MESA) | Zones (`init -> final`) | "
         "Final Age (`strict` / MESA, yr) | `d_age / age` | "
         "Max Track `|d log L|` | Max Track `|d log Teff|` | "
@@ -245,7 +259,7 @@ def _build_shared_sections(
     lines.append(
         f"Unperturbed wall times (`repeats = {repeats}` median, with full "
         f"`history.data` written on every repeat) are measured without "
-        f"instrumentation hooks inside `flexmesa-star`. A second pass "
+        f"instrumentation hooks inside `spyres-star`. A second pass "
         f"(`profile_evolution case --with-phase-profile`) times read-only step "
         f"probes cloned before each step while verifying a `0-ULP` match on "
         f"the serialized `.photo` state checksum so phase attribution never "
@@ -372,21 +386,21 @@ def _build_shared_sections(
     )
     lines.append("")
 
-    # Section 3: Matched-protocol real MESA 26.4.1 vs FlexMESA strict
+    # Section 3: Matched-protocol real MESA 26.4.1 vs SPYRES strict
     lines.append(
         "## 3. Matched-Protocol Comparison: Real Fortran MESA `26.4.1` vs "
-        f"FlexMESA (`strict`) at `{tc['omp_num_threads']}` Threads"
+        f"SPYRES (`strict`) at `{tc['omp_num_threads']}` Threads"
     )
     lines.append("")
     lines.append(
         f"Each upstream case was compiled once against `$MESA_DIR` (`r26.4.1`) "
         f"and timed over `{repeats}` clean `./rn` repeats with "
         f"`OMP_NUM_THREADS={tc['omp_num_threads']}` and `MESA_SKIP_OPTIONAL=t` "
-        f"under the same exclusive host lock as FlexMESA (`{repeats}` repeats "
+        f"under the same exclusive host lock as SPYRES (`{repeats}` repeats "
         f"at `RAYON_NUM_THREADS={tc['rayon_num_threads']}`, writing full "
         f"`history.data` and `final.mod` on every repeat). Exact cumulative "
         f"Newton solver iterations (including retries) are read from MESA's "
-        f"`testhub.yml` (`s% total_num_solver_iterations`) and FlexMESA's "
+        f"`testhub.yml` (`s% total_num_solver_iterations`) and SPYRES's "
         f"`model.total_num_solver_iterations`. For MESA, both internal "
         f"`runtime (minutes)` (excluding table startup, quantized to `0.6 s`) "
         f"and full `./rn` wall time are recorded:"
@@ -396,7 +410,7 @@ def _build_shared_sections(
         "| Case | Engine & Run Mode (`2t`) | Steps | Retries | "
         "Newton Iters | Mean Zones | Evolve Wall Median `[min, max]` (`s`) | "
         "`ms / step` | `us / zone-step` | `ms / Newton-iter` | "
-        "`MESA / FlexMESA` (`us/zs` ; `ms/iter`) |"
+        "`MESA / SPYRES` (`us/zs` ; `ms/iter`) |"
     )
     lines.append(
         "| :--- | :--- | ---: | ---: | ---: | ---: | ---: | "
@@ -422,7 +436,7 @@ def _build_shared_sections(
             divergent_zs_ratios.append(zs_sp)
             divergent_nit_ratios.append(nit_sp)
         lines.append(
-            f"| `{cname}` | FlexMESA `strict`, `{sc['run_mode']}` | "
+            f"| `{cname}` | SPYRES `strict`, `{sc['run_mode']}` | "
             f"`{sc['steps_taken']}` | `{sc['total_retries']}` | "
             f"`{sc['total_newton_iterations']}` | `{sc['mean_zones']:.0f}` | "
             f"`{sc['evolve_wall_sec']:.3f}` "
@@ -456,7 +470,7 @@ def _build_shared_sections(
     if matched_zs_ratios:
         lines.append(
             f"On the two step-matched cases ({step_matched_txt}), wall time "
-            f"per zone-step for the FlexMESA `strict` diagnostic runs is "
+            f"per zone-step for the SPYRES `strict` diagnostic runs is "
             f"`{min(matched_zs_ratios):.2f}x` to "
             f"`{max(matched_zs_ratios):.2f}x` smaller than MESA `26.4.1` "
             f"(`{min(matched_nit_ratios):.2f}x` to "
@@ -476,7 +490,7 @@ def _build_shared_sections(
     else:
         lines.append(
             "All four cases take different step counts and tracks from MESA "
-            "(Section 1), and every FlexMESA run is diagnostic "
+            "(Section 1), and every SPYRES run is diagnostic "
             "(`allow_unsupported_controls = true`)."
         )
     lines.append("")
@@ -490,12 +504,12 @@ def _build_shared_sections(
     comp_commit = str(
         waste.get(
             "head_component_measured_commit",
-            prov["flexmesa_origin_main_commit"],
+            orig_main,
         )
     )[:8]
     lines.append(
         "Issue `#150` removed two recurring sources of per-step waste in "
-        "`flexmesa-star`: (1) redundant microphysics evaluations across "
+        "`spyres-star`: (1) redundant microphysics evaluations across "
         "unchanged `(lnRho, lnT, X)` zone states via `MicrophysicsCache`, and "
         "(2) unconditional full `StarModel::clone()` heap allocations prior to "
         "every timestep via the pre-sized `PrimaryStateBuffer` retry snapshot."
@@ -868,10 +882,10 @@ def _build_shared_sections(
         "3. **Where Native Pure-XLA JAX Kernels Pay (`#166`)**: Prioritize "
         "pure `@jax.jit` / `jax.vmap` kernels on stateless, fixed-shape batch "
         "workloads that run outside the Henyey iteration loop, specifically "
-        "bolometric and filter photometry (`flexmesa.colors`), analytical "
-        "screening and neutrino emission (`flexmesa.rates`, `flexmesa.neu`), "
-        "local `set_mlt_jax` / `T(tau)` boundary evaluations (`flexmesa.turb`, "
-        "`flexmesa.atm`), and batch inference likelihoods over `>= 10^4` "
+        "bolometric and filter photometry (`spyres.colors`), analytical "
+        "screening and neutrino emission (`spyres.rates`, `spyres.neu`), "
+        "local `set_mlt_jax` / `T(tau)` boundary evaluations (`spyres.turb`, "
+        "`spyres.atm`), and batch inference likelihoods over `>= 10^4` "
         "evaluation points. Porting stateful 4D `eos` / `kap` bicubic tables "
         "or stiff `net` Rosenbrock solvers to pure GPU solely to accelerate "
         "1D Henyey steps is bounded by the `<= "
@@ -884,7 +898,7 @@ def _build_shared_sections(
     lines.append("")
     lines.append(
         "- **Agreement with MESA (`#143`)**: None of the four cases passes "
-        "the upstream-history harness. Every FlexMESA run here is a diagnostic "
+        "the upstream-history harness. Every SPYRES run here is a diagnostic "
         "run (`allow_unsupported_controls = true`, exact counts in Section 1), "
         "and track differences remain non-zero even on the step-matched cases. "
         "No timing in this report represents a passing `#143` acceptance run."
@@ -909,7 +923,7 @@ def _build_shared_sections(
         "overshoot."
     )
     lines.append(
-        f"- **Engine version**: FlexMESA measurements were taken at "
+        f"- **Engine version**: SPYRES measurements were taken at "
         f"`origin/main` `{main_short}` and have not been repeated on later "
         f"commits."
     )
@@ -940,7 +954,7 @@ def _build_shared_sections(
         f"measurements from un-rescaled probe estimates."
     )
     lines.append(
-        f"- **Grid-scale GPU evolution**: Because `src/flexmesa/star/` JAX "
+        f"- **Grid-scale GPU evolution**: Because `src/spyres/star/` JAX "
         f"helpers are frozen (`JAX_ENGINE_STATUS = "
         f'"frozen-unverified-until-#143"`), the `N = 1..1024` hybrid GPU '
         f"numbers in Section 6.2 come from an analytical model assuming a "
@@ -957,10 +971,10 @@ def _build_shared_sections(
         lines.append("import csv")
         lines.append("import json")
         lines.append("import pathlib")
-        lines.append("import flexmesa")
+        lines.append("import spyres")
         lines.append("")
         lines.append(
-            "repo_root = pathlib.Path(flexmesa.__file__).resolve().parents[2]"
+            "repo_root = pathlib.Path(spyres.__file__).resolve().parents[2]"
         )
         lines.append(
             "prof_dir = repo_root / 'benchmarks' / 'evolution_profile' / "

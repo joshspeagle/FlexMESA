@@ -12,7 +12,7 @@ include $(MESA_DIR)/utils/makefile_header
 
 OUT_DIR ?= .
 TAPS_DIR ?= ../gyre_oracles/data
-VECTORS = ../../../crates/flexmesa-gyre/tests/data/mesa_26_4_1_gyre_g2_vectors.tsv
+VECTORS = ../../../crates/spyres-gyre/tests/data/mesa_26_4_1_gyre_g2_vectors.tsv
 
 $(OUT_DIR)/gen_gyre_g2_vectors : gen_gyre_g2_vectors.f90
 	gfortran -O2 -J$(OUT_DIR) -o $@ $< $(LOAD_CRMATH) $(LOAD_LAPACK) $(LOAD_BLAS)

@@ -2,17 +2,17 @@
 
 In Fortran MESA, customizing a simulation (for example, stopping at a user-defined core helium fraction, rescaling an individual nuclear reaction rate, modifying convective mixing diffusivities, or coupling an external orbital/seismic optimizer) requires editing `src/run_star_extras.f90` or `src/run_binary_extras.f90`, assigning procedure pointers (`s% other_wind => ...`, `s% extras_finish_step => ...`), and recompiling the Fortran executable.
 
-In `FlexMESA`, the evolution loop and microphysics evaluators are ordinary Python and Rust functions operating on inspectable `StarModel` and `BinarySystem` objects. You never recompile the library to inject custom physics or stopping criteria.
+In `SPYRES`, the evolution loop and microphysics evaluators are ordinary Python and Rust functions operating on inspectable `StarModel` and `BinarySystem` objects. You never recompile the library to inject custom physics or stopping criteria.
 
 ---
 
 ## 1. Replacing `extras_check_model` and `extras_finish_step`
 
-In Fortran MESA's `run_star_extras.f90`, users implement `extras_check_model`, `extras_finish_step`, and `how_many_extra_history_columns` to monitor custom diagnostics and trigger termination. In `FlexMESA`, you write a standard Python evolution loop around `model.evolve_step`, inspect any 1D profile array (`model.t`, `model.rho`, `model.xa`, `model.brunt_n2`) or scalar `model.history_row()`, and break or adjust controls dynamically:
+In Fortran MESA's `run_star_extras.f90`, users implement `extras_check_model`, `extras_finish_step`, and `how_many_extra_history_columns` to monitor custom diagnostics and trigger termination. In `SPYRES`, you write a standard Python evolution loop around `model.evolve_step`, inspect any 1D profile array (`model.t`, `model.rho`, `model.xa`, `model.brunt_n2`) or scalar `model.history_row()`, and break or adjust controls dynamically:
 
 ```python
 import numpy as np
-from flexmesa import constants, star
+from spyres import constants, star
 
 model = star.StarModel.from_zams(initial_mass=2.0, initial_z=0.02)
 model.set_evolve_controls(mesh_delta_coeff=1.0, varcontrol_target=1.0e-4)
@@ -58,7 +58,7 @@ Nuclear astrophysics sensitivity studies frequently vary an individual bottlenec
 
 ```python
 import numpy as np
-from flexmesa import chem, net
+from spyres import chem, net
 
 net_info = net.get_net_info("basic.net")
 print("Reactions in basic.net:", net_info.reaction_names)
@@ -103,7 +103,7 @@ When you need finer control than `model.evolve_step` (equivalent to Fortran MESA
 5. `model.set_primary_state(lnd, ln_t, ln_r, lum, dq, xa)` and `model.eval_hydro_vars()`: Inject a custom modified state profile and refresh all derived thermodynamic, opacity, and nuclear arrays.
 
 ```python
-from flexmesa import star
+from spyres import star
 
 model = star.StarModel.from_zams(initial_mass=1.0, initial_z=0.02)
 
@@ -134,11 +134,11 @@ print(
 
 ## 4. Replacing `run_binary_extras.f90` (`BinaryExtras` & Orbital Step Loops)
 
-In Fortran MESA's `binary` module, custom wind prescriptions (`s% other_wind`), custom mass-transfer laws, and binary stopping triggers (`extras_binary_finish_step`) live in `src/run_binary_extras.f90`. In Safe Rust (`flexmesa_binary`), the `BinaryExtras` trait (`other_wind_msun_yr` and `finish_step` returning `BinaryExtrasAction::KeepGoing` or `BinaryExtrasAction::Terminate`) plugs directly into `BinarySystem::step_with_extras` and `BinarySystem::try_step_with_extras` without embedding test-suite logic inside the core binary solver:
+In Fortran MESA's `binary` module, custom wind prescriptions (`s% other_wind`), custom mass-transfer laws, and binary stopping triggers (`extras_binary_finish_step`) live in `src/run_binary_extras.f90`. In Safe Rust (`spyres_binary`), the `BinaryExtras` trait (`other_wind_msun_yr` and `finish_step` returning `BinaryExtrasAction::KeepGoing` or `BinaryExtrasAction::Terminate`) plugs directly into `BinarySystem::step_with_extras` and `BinarySystem::try_step_with_extras` without embedding test-suite logic inside the core binary solver:
 
 ```rust
-use flexmesa_binary::{BinaryExtras, BinaryExtrasAction, BinarySystem};
-use flexmesa_star::{StarError, StarModel};
+use spyres_binary::{BinaryExtras, BinaryExtrasAction, BinarySystem};
+use spyres_star::{StarError, StarModel};
 
 struct ConstantWindExtras {
     mdot_msun_yr: f64,
@@ -171,7 +171,7 @@ impl BinaryExtras for ConstantWindExtras {
 From Python, you drive `binary.BinarySystem.step(dt)` inside a standard loop and inspect orbital separation, Roche-lobe gaps, and component profiles after every step:
 
 ```python
-from flexmesa import binary, constants, star
+from spyres import binary, constants, star
 
 donor = star.StarModel.from_zams(initial_mass=2.0, initial_z=0.02)
 sys_bin = binary.BinarySystem.from_point_mass(

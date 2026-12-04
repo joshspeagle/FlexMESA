@@ -5,17 +5,17 @@
 
 ## 1. Scope and Architectural Placement
 
-Wave 3b completes the stellar microphysics layer of `FlexMESA` under the **Integrated Three-Tier Hybrid Architecture** (`DECISIONS #6` through `#8`):
+Wave 3b completes the stellar microphysics layer of `SPYRES` under the **Integrated Three-Tier Hybrid Architecture** (`DECISIONS #6` through `#8`):
 
-1. **4D Tabulated Equations of State (`OPAL/SCVH`, `FreeEOS`, `CMS`) & Full 6-Component Cascade (`crates/flexmesa-eos` + `src/flexmesa/eos/`)**:
+1. **4D Tabulated Equations of State (`OPAL/SCVH`, `FreeEOS`, `CMS`) & Full 6-Component Cascade (`crates/spyres-eos` + `src/spyres/eos/`)**:
    - **Tier B Differentiable Microphysics**: Ports MESA's 4D $(X, Z, \log_{10} Q, \log_{10} T)$ bicubic spline interpolators (`eosDT_eval.f90`, `eosdt_load_tables.f90`, `cms.f90`, `free_eos.f90`, `opal_scvh.f90`) with 2D not-a-knot bicubic splines in $(\log_{10} Q, \log_{10} T)$ ($\log_{10} Q = \log_{10}\rho - 2\log_{10} T + 12$), quadratic/cubic Lagrange interpolation in $X$, linear interpolation in $Z$, additive `CMS` H/He volume-additivity mixing, the full 6-component `eosDT_get` priority cascade (`CMS -> PC -> Skye -> FreeEOS -> OPAL/SCVH -> HELM -> ideal`), and the analytic ideal $\gamma$-law $(\rho, E)$ inverse solver `eos_gamma_DE_get`.
-2. **Radiative, Conductive & Compton Opacities (`crates/flexmesa-kap` + `src/flexmesa/kap/`)**:
+2. **Radiative, Conductive & Compton Opacities (`crates/spyres-kap` + `src/spyres/kap/`)**:
    - **Tier B Differentiable Microphysics**: Ports `kap` (`kap_eval.f90`, `kap_eval_fixed.f90`, `kap_eval_co.f90`, `kap_eval_lt.f90`, `kap_cond.f90`, `compton.f90`) covering OPAL/OP Type 1 fixed-metal tables (`gn93`, `gs98`, `a09`, `op_gs98`, `op_a09_nans_removed_by_hand`), Type 2 C/O-enhanced 2D $(f_C, f_O)$ bilinear/biquadratic tables (`gn93_co`, `gs98_co`, `a09_co`), Ferguson et al. (2005), Freedman et al. (2008, 2014), Lederer & Aringer (2009) `kapCN`, and Marigo & Aringer (2009) `AESOPUS` low-$T$ molecular opacities, Potekhin (`condint.f`) and Blouin et al. (2020) H/He electron-conduction opacities, Poutanen (2017) relativistic/degenerate Compton scattering, and $C^2$ quintic smootherstep regime blending.
-3. **Nuclear Reaction Rates, Plasma Screening & Weak Rates (`crates/flexmesa-rates` + `src/flexmesa/rates/`)**:
+3. **Nuclear Reaction Rates, Plasma Screening & Weak Rates (`crates/spyres-rates` + `src/spyres/rates/`)**:
    - **Tier B Differentiable Microphysics**: Ports `rates` (`rates_def.f90`, `raw_rates.f90`, `reaclib_rates.f90`, `ratelib.f90`, `screen.f90`, `screen5.f90`, `rates_weak.f90`, `ecapture.f90`) covering the 316 built-in MESA reactions, 7-parameter REACLIB forward and detailed-balance reverse rate expansions over the 24-node `TPART` partition-function grid, Salpeter (1954), Graboske/Alastuey/Itoh (`screen5`), and Chugunov et al. (2007) plasma electrostatic screening, Langanke & Martinez-Pinedo (2000), Oda et al. (1994), Fuller, Fowler & Newman (1985), and Suzuki, Toki & Nomoto (2016) 2D bicubic weak-rate tables, and analytical/4-point Gauss-Laguerre Fermi-Dirac phase-space electron captures (`eval_ecapture`).
-4. **Nuclear Reaction Networks, Analytical Jacobians & Stiff Burners (`crates/flexmesa-net` + `src/flexmesa/net/`)**:
+4. **Nuclear Reaction Networks, Analytical Jacobians & Stiff Burners (`crates/spyres-net` + `src/spyres/net/`)**:
    - **Tier C Coupled Solvers & Networks**: Ports `net` (`net_initialize.f90`, `net_derivs.f90`, `net_eval.f90`, `net_burn.f90`, `net_burn_const_p.f90`) parsing recursive MESA `.net` files (`basic.net`, `approx21.net`, `pp_and_cno_extras.net`, `cno_extras.net`, `co_burn.net`, `hot_cno.net`, etc.), assembling molar abundance derivatives $dY_i/dt$, nuclear and neutrino energy generation rates $(\epsilon_{\mathrm{nuc}}, \epsilon_{\mathrm{neu}})$, and exact analytical Jacobians $(\partial \dot{X}_i/\partial X_j, \partial \dot{X}_i/\partial T, \partial \dot{X}_i/\partial \rho)$ via 2-lane SIMD dual numbers (`F64x2`), paired with stiff Kaps-Rentrop (`ROS3P`) and Hairer-Wanner `RODAS4` Rosenbrock/Bader-Deuflhard single-zone constant-$(\rho, T)$ and constant-$P$ burners and a `jax.custom_vjp` wrapper (`eval_net_jax`).
-5. **Stellar Model Atmospheres & Optical-Depth Integrations (`crates/flexmesa-atm` + `src/flexmesa/atm/`)**:
+5. **Stellar Model Atmospheres & Optical-Depth Integrations (`crates/spyres-atm` + `src/spyres/atm/`)**:
    - **Tier B Differentiable Microphysics**: Ports `atm` (`atm_lib.f90`, `t_tau_relations.f90`, `integrate_atm.f90`, `irradiated.f90`, `table_atm.f90`) implementing Eddington, solar Hopf, Krishna-Swamy (1966), and Trampedach et al. (2014) / Ball (2021) $T(\tau)$ relations, uniform-opacity fixed-point iteration (`eval_t_tau_uniform`), Cash-Karp RK45 $dP/d\tau = g/\kappa$ integration (`eval_t_tau_varying`, `build_t_tau_varying`), Guillot (2010) irradiated grey atmospheres (`eval_irradiated`) with Steffen cubic spline evaluation of $E_2(x)$, Paczynski (1969) optical-depth-diluted $\nabla_{\mathrm{rad}}$, and 2D bicubic/Steffen model atmosphere table interpolation (`eval_table`, `get_table_alfa_beta`).
 
 ---
@@ -24,7 +24,7 @@ Wave 3b completes the stellar microphysics layer of `FlexMESA` under the **Integ
 
 All Wave 3b modules translate Fortran 1-based column-major arrays into 0-based C-contiguous row-major layouts at the public API boundary while preserving exact physical channel ordering:
 
-| Quantity | Upstream Fortran MESA | FlexMESA (Safe Rust & Python/JAX) |
+| Quantity | Upstream Fortran MESA | SPYRES (Safe Rust & Python/JAX) |
 | :--- | :--- | :--- |
 | **4D EOS vertex spline (`f1`)** | `f(1:4, 1:nv, 1:num_logQs, 1:num_logTs)` (`nv = 16`) | `EosDtVertex { coeffs: [f64; 64] }` (`coeffs[4*k + m]` for variable `k`, moment `m`) |
 | **Opacity regime fractions (`kap_fracs`)** | `kap_fracs(1:4)` (`i_frac_lowT = 1 .. i_frac_Compton = 4`) | `[f64; 4]` (`[low_t, high_t, type2, compton]`) |

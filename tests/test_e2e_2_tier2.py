@@ -13,8 +13,8 @@ from typing import Any
 import numpy as np
 import pytest
 
-from flexmesa.star import e2e
-from flexmesa.testing import known_gaps_gate
+from spyres.star import e2e
+from spyres.testing import known_gaps_gate
 
 from . import cleaned_case_gaps
 

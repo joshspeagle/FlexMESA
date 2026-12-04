@@ -20,7 +20,7 @@ from typing import Any, ClassVar
 import numpy as np
 from numpy.typing import NDArray
 
-from flexmesa import _rust, constants
+from spyres import _rust, constants
 
 _SET_PARAM_RE = re.compile(r"subroutine set_param\(.*?end subroutine set_param")
 
@@ -438,7 +438,7 @@ _STOCK_ROUTINE_DIGESTS: dict[str, frozenset[str]] = {
             # `:256-286`: stock body plus a `.not. astero_gyre_is_enabled`
             # early exit.
             # The MESA 26.4.1 reference build has GYRE enabled (5508 modes
-            # recorded for the case) and FlexMESA always provides GYRE, so
+            # recorded for the case) and SPYRES always provides GYRE, so
             # the branch is never taken.
             "107584e9f8240baba27e63962661579903100104bc58535f18ea9338ce9d08ae",
         }

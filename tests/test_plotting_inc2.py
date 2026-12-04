@@ -11,9 +11,9 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pytest
 
-from flexmesa import cli, plotting
-from flexmesa.plotting import _plot_support, _roche_orbit, pgstar_grid
-from flexmesa.testing import harness_runner
+from spyres import cli, plotting
+from spyres.plotting import _plot_support, _roche_orbit, pgstar_grid
+from spyres.testing import harness_runner
 
 matplotlib.use("Agg")
 
@@ -146,7 +146,7 @@ def _with_eccentricity(
 def _make_kipp_history(path: pathlib.Path) -> pathlib.Path:
     """Create a 5-step MESA history.data with mix/burn regions and tracks."""
     hdr = {
-        "version_number": '"FlexMESA"',
+        "version_number": '"SPYRES"',
         "compiler": '"rustc"',
         "math_backend": '"strict"',
         "msun": "1.9884098706980504e+33",
@@ -399,7 +399,7 @@ def test_plot_pgbinary_panels_and_summary_history_with_component_hrs(
 
     out_png = tmp_path / "pgbinary_cmp.png"
     fig, axes = plotting.plot_pgbinary_panels(
-        flexmesa_dir=run_dir,
+        spyres_dir=run_dir,
         case="evolve_both_stars",
         numerics_mode="strict",
         save_path=out_png,
@@ -638,7 +638,7 @@ def test_pgstar_history_tracks_panels_and_inlist_grid_composer(
     assert not plt.get_fignums()
 
 
-def test_flexmesa_plot_cli_increment2_subcommands_write_figures_cleanly(
+def test_spyres_plot_cli_increment2_subcommands_write_figures_cleanly(
     tmp_path: pathlib.Path,
 ) -> None:
     """CLI subcommands kipp, binary, profile, track, and grid succeed."""

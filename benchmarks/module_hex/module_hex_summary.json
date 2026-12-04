@@ -17,7 +17,7 @@
       "zero_ulp_values": 23,
       "max_ulp": 0,
       "issue": null,
-      "notes": "All 23 CGS constants of the Rust `flexmesa-const` crate."
+      "notes": "All 23 CGS constants of the Rust `spyres-const` crate."
     },
     {
       "module": "utils",

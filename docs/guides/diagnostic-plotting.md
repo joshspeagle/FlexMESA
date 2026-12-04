@@ -1,6 +1,6 @@
-# User Guide: Publication Diagnostic Plotting (`flexmesa.plotting`)
+# User Guide: Publication Diagnostic Plotting (`spyres.plotting`)
 
-Fortran MESA's `PGSTAR` subsystem relies on `PGPLOT` and an interactive X11 server to render diagnostic windows during a run. In `FlexMESA`, the `flexmesa.plotting` and `flexmesa.colors` subpackages provide headless, scriptable `matplotlib` routines styled for astronomical journals (Computer Modern typography, inward ticks on all four axes, frameless legends, and colorblind-safe Okabe-Ito palettes). Every plotting function returns `(fig, ax)` (or `(fig, axes)` for multi-panel layouts) so you can customize annotations or save 300 dpi PNG and vector PDF figures directly.
+Fortran MESA's `PGSTAR` subsystem relies on `PGPLOT` and an interactive X11 server to render diagnostic windows during a run. In `SPYRES`, the `spyres.plotting` and `spyres.colors` subpackages provide headless, scriptable `matplotlib` routines styled for astronomical journals (Computer Modern typography, inward ticks on all four axes, frameless legends, and colorblind-safe Okabe-Ito palettes). Every plotting function returns `(fig, ax)` (or `(fig, axes)` for multi-panel layouts) so you can customize annotations or save 300 dpi PNG and vector PDF figures directly.
 
 ---
 
@@ -9,7 +9,7 @@ Fortran MESA's `PGSTAR` subsystem relies on `PGPLOT` and an interactive X11 serv
 Calling `plotting.use_mesa_plot_style()` applies `plotting.mesa_rc_params()` globally, while `plotting.figsize(layout="single" | "double" | "grid")` returns standard journal column dimensions in inches:
 
 ```python
-from flexmesa import plotting
+from spyres import plotting
 
 plotting.use_mesa_plot_style()
 rc = plotting.mesa_rc_params()
@@ -24,7 +24,7 @@ print(
 
 ## 2. Stellar Structure & Evolutionary Track Plots
 
-`flexmesa.plotting` provides three core functions for single-star structure and evolutionary tracks:
+`spyres.plotting` provides three core functions for single-star structure and evolutionary tracks:
 
 1. **Hertzsprung-Russell Diagram (`plotting.plot_hr_diagram`)**: Plots $\log_{10}(L/L_\odot)$ against inverted $\log_{10}(T_{\mathrm{eff}}/\mathrm{K})$, optionally coloring points along the track by a third scalar such as central hydrogen fraction $X_c$ (`color_val`, `vmin`, `vmax`).
 2. **Central Temperature-Density Diagram (`plotting.plot_tc_rhoc_diagram`)**: Plots $\log_{10}(T_c/\mathrm{K})$ against $\log_{10}(\rho_c/\mathrm{g\,cm^{-3}})$ with reference hydrogen, helium, and carbon ignition curves (`show_burn_lines=True`).
@@ -33,7 +33,7 @@ print(
 ```python
 import matplotlib.pyplot as plt
 import numpy as np
-from flexmesa import plotting, star
+from spyres import plotting, star
 
 model = star.StarModel.from_zams(initial_mass=2.0, initial_z=0.02)
 n_steps, n_grid = 5, 80
@@ -78,7 +78,7 @@ print("Rendered HR, Tc-rhoc, and Kippenhahn diagnostic figures.")
 
 ## 3. Asteroseismic, Binary & Synthetic Photometry Figures
 
-For asteroseismology, binary evolution, and synthetic photometry, `flexmesa.plotting` and `flexmesa.colors` provide four specialized visualization workflows:
+For asteroseismology, binary evolution, and synthetic photometry, `spyres.plotting` and `spyres.colors` provide four specialized visualization workflows:
 
 - **Propagation Diagram (`plotting.plot_propagation_diagram`)**: Plots the Brunt-Väisälä buoyancy frequency $N(r)$ and Lamb acoustic frequencies $S_\ell(r) = \sqrt{\ell(\ell+1)}\,c_s(r)/r$ for $\ell \in \{1, 2\}$ in microhertz ($\mu\mathrm{Hz}$) against fractional radius $r/R_\star$.
 - **Echelle Diagram (`plotting.plot_echelle_diagram`)**: Plots mode frequencies $\nu_{n\ell}$ against reduced frequency $\nu_{n\ell} \bmod \Delta\nu$, overlaying observed error bars, uncorrected adiabatic model frequencies, and surface-corrected model frequencies.
@@ -88,7 +88,7 @@ For asteroseismology, binary evolution, and synthetic photometry, `flexmesa.plot
 ```python
 import matplotlib.pyplot as plt
 import numpy as np
-from flexmesa import astero, colors, plotting, star
+from spyres import astero, colors, plotting, star
 
 model = star.StarModel.from_zams(initial_mass=1.0, initial_z=0.02)
 r_cm = np.asarray(model.r)
@@ -151,40 +151,40 @@ print(
 
 ---
 
-## 4. Saved-Output `PGSTAR`, Kippenhahn, `PGBINARY` & `Grid` Panels (`flexmesa plot`)
+## 4. Saved-Output `PGSTAR`, Kippenhahn, `PGBINARY` & `Grid` Panels (`spyres plot`)
 
-Every file-based diagnostic and comparison builder in `flexmesa.plotting` reads strictly from saved ASCII outputs (`history.data`, `binary_history.data`, `profileN.data`, bundled MESA `26.4.1` `data/star_data/plot_info/*.data` guide curves, and stored MESA `26.4.1` full references resolved from the fetched `mesa_histories` `runs/` bundle) without recomputing physics inside plotting code (`#173`). Whenever a reference file is supplied, the figure title or subtitle records the reference provenance alongside the candidate run.
+Every file-based diagnostic and comparison builder in `spyres.plotting` reads strictly from saved ASCII outputs (`history.data`, `binary_history.data`, `profileN.data`, bundled MESA `26.4.1` `data/star_data/plot_info/*.data` guide curves, and stored MESA `26.4.1` full references resolved from the fetched `mesa_histories` `runs/` bundle) without recomputing physics inside plotting code (`#173`). Whenever a reference file is supplied, the figure title or subtitle records the reference provenance alongside the candidate run.
 
 - **Kippenhahn & RTI Evolution Diagrams (`plotting.plot_history_kippenhahn`, `plotting.plot_profile_kippenhahn`, `plotting.plot_rti_history`)**: Renders convective, overshoot, semiconvective, thermohaline, rotational, Rayleigh-Taylor, and leftover-convective mixing zones, signed nuclear burning and neutrino cooling regions, core mass boundaries (`he_core_mass` through `fe_core_mass`), and optional right-axis luminosities across `mass`, `q`, or `radius` versus `model_number` or `star_age` (including `log_xaxis` and `time_from_present`), plus dedicated Rayleigh-Taylor Instability (`rti`) tracks from `rti_type_*`, `mix_type_* == 6`, or profile `mixing_type`/`alpha_RTI`.
 - **Radial `pgstar` Profile & Nucleosynthesis Panels (`plotting.pgstar_panels`, `plotting.pgstar_summary`, `plotting.pgstar_extra`, `plotting.pgstar_nucleosyn`)**: Ports `TRho_Profile` (`plotting.plot_trho_profile`), 22-category nuclear reaction `Power` (`plotting.plot_power_profile`), ranked multi-isotope `Abundance` (`plotting.plot_abundance_profile`), log-diffusivity `Mixing` with all seven rotational diffusion curves (`D_ST`, `D_visc`, `D_DSI`, `D_SH`, `D_SSI`, `D_ES`, `D_GSF`; `plotting.plot_mixing_profile`), magnetic and rotational `Dynamo` (`plotting.plot_dynamo_profile`), `Network` chart of nuclides (`plotting.plot_network_chart`), stable-isotope `Production` factors (`plotting.plot_production_profile`), normalized `Summary_Profile` (`plotting.plot_summary_profile`), `Summary_Burn` (`plotting.plot_summary_burn_profile`), and dual-axis `Profile_Panels<N>` (`plotting.plot_profile_custom_panels`).
 - **Evolutionary Tracks, Photometric CMDs, Text Summaries & `Grid<N>` Composer (`plotting.pgstar_grid`, `plotting.pgstar_text`, `plotting.pgstar_extra`)**: Ports `History_Track<N>` plus all 14 named two-column presets (`plotting.plot_history_track`, `plotting.plot_dpg_dnu`, and `pgstar_grid.TRACK_PRESETS`, including `HR`, `TRho`, `TmaxRho`, `logg_Teff`, `logg_logT`, `logL_Teff`, and `dPg_dnu`), `Color_magnitude<N>` (`plotting.plot_color_magnitude`, `plotting.parse_inlist_cmd_spec`), `Summary_History` (`plotting.plot_summary_history`), `History_Panels<N>` (`plotting.plot_history_panels`), `Text_Summary<N>` (`plotting.plot_text_summary`, `plotting.plot_pgbinary_text_summary`, `plotting.parse_inlist_text_summary_spec`), and multi-panel `Grid<N>` layouts (`plotting.plot_pgstar_grid` and `plotting.parse_inlist_grid_spec`), including upstream's default `Grid1`, `Grid2`, `Grid3`, and `Grid4`.
 - **Interacting Binary `pgbinary` Panels (`plotting.pgbinary_panels`)**: Ports 2D Keplerian orbit and dimensionless Roche-lobe equipotential snapshots (`plotting.plot_pgbinary_orbit`), arbitrary component window embedding for `Star1`/`Star2` (`plotting.plot_pgbinary_star`), normalized `Summary_History` (`plotting.plot_pgbinary_summary_history`), binary `Text_Summary<N>` (`plotting.plot_pgbinary_text_summary`), and synchronized 6-panel binary diagnostics with donor/accretor HR tracks (`plotting.plot_pgbinary_panels`).
 
-From the command line, `flexmesa plot` exposes subcommands for every saved-output and live-watch workflow:
+From the command line, `spyres plot` exposes subcommands for every saved-output and live-watch workflow:
 
 ```bash
-flexmesa plot compare 1.3M_ms_high_Z --out compare_1.3M.png
-flexmesa plot compare evolve_both_stars --flexmesa-dir out_binary/ --out compare_bin.png
-flexmesa plot profile LOGS/profile1.data --panel trho --out trho_profile1.png
-flexmesa plot profile LOGS/profile1.data --panel dynamo --out dynamo_profile1.png
-flexmesa plot profile LOGS/profile1.data --panel network --out network_profile1.png
-flexmesa plot profile LOGS/profile1.data --panel production --out production_profile1.png
-flexmesa plot kipp --history LOGS/history.data --yaxis mass --show-luminosities --out kipp.png
-flexmesa plot rti --history LOGS/history.data --out rti.png
-flexmesa plot binary --binary-history binary_history.data --out pgbinary_panels.png
-flexmesa plot track LOGS/history.data --preset dPg_dnu --out dpg_dnu.png
-flexmesa plot cmd LOGS/history.data --x1 abs_mag_B --x2 abs_mag_V --y abs_mag_V --out cmd.png
-flexmesa plot text-summary LOGS/history.data --out text_summary.png
-flexmesa plot grid --inlist inlist_pgstar --history LOGS/history.data --profile LOGS/profile1.data --out grid1.png
-flexmesa plot watch LOGS/ --out-dir live_frames/ --panels HR,TRho,Text_Summary1 --poll-interval 1.0
+spyres plot compare 1.3M_ms_high_Z --out compare_1.3M.png
+spyres plot compare evolve_both_stars --spyres-dir out_binary/ --out compare_bin.png
+spyres plot profile LOGS/profile1.data --panel trho --out trho_profile1.png
+spyres plot profile LOGS/profile1.data --panel dynamo --out dynamo_profile1.png
+spyres plot profile LOGS/profile1.data --panel network --out network_profile1.png
+spyres plot profile LOGS/profile1.data --panel production --out production_profile1.png
+spyres plot kipp --history LOGS/history.data --yaxis mass --show-luminosities --out kipp.png
+spyres plot rti --history LOGS/history.data --out rti.png
+spyres plot binary --binary-history binary_history.data --out pgbinary_panels.png
+spyres plot track LOGS/history.data --preset dPg_dnu --out dpg_dnu.png
+spyres plot cmd LOGS/history.data --x1 abs_mag_B --x2 abs_mag_V --y abs_mag_V --out cmd.png
+spyres plot text-summary LOGS/history.data --out text_summary.png
+spyres plot grid --inlist inlist_pgstar --history LOGS/history.data --profile LOGS/profile1.data --out grid1.png
+spyres plot watch LOGS/ --out-dir live_frames/ --panels HR,TRho,Text_Summary1 --poll-interval 1.0
 ```
 
 In Python, call the corresponding builders directly to inspect or customize `(fig, ax)` / `(fig, axes)` objects:
 
 ```python
 import matplotlib.pyplot as plt
-from flexmesa import plotting
-from flexmesa.testing import harness_runner
+from spyres import plotting
+from spyres.testing import harness_runner
 
 ref_star = harness_runner.resolve_full_reference_history_path(
     "star", "1.3M_ms_high_Z"
@@ -197,7 +197,7 @@ assert ref_star is not None and ref_bin is not None
 fig_cmp, axes_cmp = plotting.plot_case_comparison(
     "1.3M_ms_high_Z",
     suite="star",
-    flexmesa_history=ref_star,
+    spyres_history=ref_star,
     mesa_history=ref_star,
 )
 plt.close(fig_cmp)
@@ -233,14 +233,14 @@ print("Rendered comparison, Kippenhahn, track, text-summary, orbit, and binary s
 
 ## 5. Live-Evolution Plotting (`LiveEvolutionPlotter` & `watch_logs`)
 
-To emit updated figures while an evolution runs without X11 or PGPLOT, attach `plotting.LiveEvolutionPlotter` as an `extras` object (implementing `extras_startup`, `extras_finish_step`, and `extras_after_evolve` for single stars, plus `extras_binary_startup`, `finish_step`, and `extras_binary_after_evolve` for binaries) or poll an active `LOGS/` directory with `plotting.watch_logs` (or `flexmesa plot watch`). Every frame is written atomically via temporary file rename (with an optional `frame_latest.png` copy), and each Matplotlib figure is closed inside a `finally` block so long runs leak zero figures:
+To emit updated figures while an evolution runs without X11 or PGPLOT, attach `plotting.LiveEvolutionPlotter` as an `extras` object (implementing `extras_startup`, `extras_finish_step`, and `extras_after_evolve` for single stars, plus `extras_binary_startup`, `finish_step`, and `extras_binary_after_evolve` for binaries) or poll an active `LOGS/` directory with `plotting.watch_logs` (or `spyres plot watch`). Every frame is written atomically via temporary file rename (with an optional `frame_latest.png` copy), and each Matplotlib figure is closed inside a `finally` block so long runs leak zero figures:
 
 ```python
 import pathlib
 import shutil
 import tempfile
-from flexmesa import plotting
-from flexmesa.testing import harness_runner
+from spyres import plotting
+from spyres.testing import harness_runner
 
 ref_star = harness_runner.resolve_full_reference_history_path(
     "star", "1.3M_ms_high_Z"
@@ -264,4 +264,4 @@ with tempfile.TemporaryDirectory() as tmp:
     print(f"Emitted {len(plotter.frames)} live frame(s), latest={plotter.frames[0].latest_path.name}")
 ```
 
-For the full mapping of upstream `pgstar.defaults`, `pgbinary.defaults`, and `astero_pgstar.defaults` windows (`pgstar_coverage.build_pgstar_coverage_report`) onto `flexmesa.plotting` builders, see the [PGSTAR & PGBINARY Coverage Report](../benchmarks/pgstar-coverage.md) and the [I/O, Plotting & Benchmark API Reference](../api/io-plotting-bench.md).
+For the full mapping of upstream `pgstar.defaults`, `pgbinary.defaults`, and `astero_pgstar.defaults` windows (`pgstar_coverage.build_pgstar_coverage_report`) onto `spyres.plotting` builders, see the [PGSTAR & PGBINARY Coverage Report](../benchmarks/pgstar-coverage.md) and the [I/O, Plotting & Benchmark API Reference](../api/io-plotting-bench.md).

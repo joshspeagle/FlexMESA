@@ -21,7 +21,7 @@ A reference run's file is committed verbatim beside its reference history as
 ``benchmarks/history_harness/reference_histories/<suite>/<case>.testhub.yml``
 (the ``mesa-histories`` bundle does not carry it). This script turns those
 files into ``benchmarks/history_harness/mesa_testhub_26_4_1.json``, so the
-counters can be compared with FlexMESA's without a data download.
+counters can be compared with SPYRES's without a data download.
 
 Each entry of a case's ``inlists`` list is one counter block, in file order,
 with ``block`` its 1-based position under its inlist line. Most inlists have

@@ -112,8 +112,8 @@ def run_setup(
     raw.unlink(missing_ok=True)
     subprocess.run(["bash", "./mk"], cwd=work, env=env, check=True)
     run_env = dict(env)
-    run_env["FLEXMESA_RELAX154_DUMP"] = str(raw)
-    run_env["FLEXMESA_RELAX154_STOP"] = "1"
+    run_env["SPYRES_RELAX154_DUMP"] = str(raw)
+    run_env["SPYRES_RELAX154_STOP"] = "1"
     subprocess.run(["bash", "./rn"], cwd=work, env=run_env, check=True)
     text = inlist.read_text(encoding="utf-8")
     digest = hashlib.sha256(inlist.read_bytes()).hexdigest()

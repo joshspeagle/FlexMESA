@@ -7,7 +7,7 @@ call DGEEV('n','v',NZN3,LLL,LD_LLL,WRx,WIx,VLx,LD_VL,VRx,LD_VR, &
            WORKx,4*NZN3,INFO)
 ```
 
-The pulsation periods and growth rates of the starting model come from these eigenvalues. This directory records the calls exactly as MESA makes them, with the MESA SDK library's outputs, so that a FlexMESA port of `DGEEV` can be checked bit for bit on real LINA matrices.
+The pulsation periods and growth rates of the starting model come from these eigenvalues. This directory records the calls exactly as MESA makes them, with the MESA SDK library's outputs, so that a SPYRES port of `DGEEV` can be checked bit for bit on real LINA matrices.
 
 - **Reference library:** the MESA SDK `x86_64-linux-26.6.1` `crmath` math-slot `liblapack.a`/`libblas.a`. That is Reference LAPACK 3.12.0 built with `gfortran -O2 -fPIC`, with `dlanv2` and `iparmq` CRMATH-patched; see `../gyre_g2_vectors/README.md`.
 - **Release:** MESA release `26.4.1` (`r26.4.1`, commit `c8c202662922a22b3efefa824473ad615c623afd`, Zenodo record `19722306`).

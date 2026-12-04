@@ -1,0 +1,16 @@
+[package]
+name = "spyres-neu"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "Thermal neutrino energy loss rates and derivatives (Itoh et al. 1996)"
+
+[dependencies]
+spyres-const = { path = "../spyres-const" }
+spyres-math = { path = "../spyres-math" }
+spyres-utils = { path = "../spyres-utils" }
+
+[lints]
+workspace = true

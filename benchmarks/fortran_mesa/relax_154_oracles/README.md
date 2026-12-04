@@ -1,6 +1,6 @@
 # MESA 26.4.1 Initial-Model Captures for the `#154` Oracle Tests
 
-Captures, from compiled MESA release `26.4.1` (`r26.4.1`, `MESA SDK x86_64-linux-26.6.1`, `gfortran 15.2.0`), the zone-by-zone initial model of the three setups that `crates/flexmesa-star/tests/relax_154_parity_test.rs` pins: `create_initial_model` with `new_net_name = 'pp_and_cno_extras.net'`, the `make_brown_dwarf`-style `create_initial_model` with the default `basic.net`, and the `15M_dynamo` `create_pre_main_sequence_model`. The committed samples are the scalars plus the zones the Rust test inspects.
+Captures, from compiled MESA release `26.4.1` (`r26.4.1`, `MESA SDK x86_64-linux-26.6.1`, `gfortran 15.2.0`), the zone-by-zone initial model of the three setups that `crates/spyres-star/tests/relax_154_parity_test.rs` pins: `create_initial_model` with `new_net_name = 'pp_and_cno_extras.net'`, the `make_brown_dwarf`-style `create_initial_model` with the default `basic.net`, and the `15M_dynamo` `create_pre_main_sequence_model`. The committed samples are the scalars plus the zones the Rust test inspects.
 
 ## What is dumped, and where
 
@@ -12,7 +12,7 @@ Captures, from compiled MESA release `26.4.1` (`r26.4.1`, `MESA SDK x86_64-linux
 | `LOADED` | line 1054, after `finish_load_model` (1046) | the above plus `q`, `m`, and the `s% lnd`, `s% lnT`, `s% lnR`, `s% L` arrays |
 | `FINAL` | line 1121, end of `model_builder` | same as `LOADED`, after the mass relaxation, `do_relax_num_steps` and, for the pre-main-sequence setup, `do_relax_to_radiative_core` (default `pre_ms_relax_to_start_radiative_core`, which takes `nz` from 1033 to 680) |
 
-The two `create_initial_model` setups agree at all three points. For the 15 Msun setup, `BUILD` and `LOADED` are the freshly built model (`nz = 1033`, as the Rust test asserts); `FINAL` is what a MESA run actually starts evolving from. Right after `FINAL`, with `FLEXMESA_RELAX154_STOP` set, the process executes `stop 0`, so no evolve step runs and the state is never changed by a step or rounded by a profile. That early exit is the only change to control flow.
+The two `create_initial_model` setups agree at all three points. For the 15 Msun setup, `BUILD` and `LOADED` are the freshly built model (`nz = 1033`, as the Rust test asserts); `FINAL` is what a MESA run actually starts evolving from. Right after `FINAL`, with `SPYRES_RELAX154_STOP` set, the process executes `stop 0`, so no evolve step runs and the state is never changed by a step or rounded by a profile. That early exit is the only change to control flow.
 
 Per zone `k = 1..nz` (`k = 1` is the surface): `lnd`, `lnT`, `lnR`, `L`, `dq`, `q`, `m`, `xa(1:species, k)`. Scalars: `nz`, `species`, `net_name`, the species names with `chem_id`, `mstar`, `xmstar`, `M_center`, `R_center`, `L_center`, `initial_mass`, `dt_next`. Every float is written as `ES25.16E3` decimal and as 16-digit IEEE-754 hex; `xa` is hex only.
 

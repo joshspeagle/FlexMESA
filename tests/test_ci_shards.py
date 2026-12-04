@@ -91,17 +91,17 @@ def test_ci_job_selection_runs_everything_unless_change_is_narrow() -> None:
 
     # Anything outside the three narrow classes runs every group.
     for path in (
-        "crates/flexmesa-py/src/lib.rs",
-        "crates/flexmesa-star/Cargo.toml",
+        "crates/spyres-py/src/lib.rs",
+        "crates/spyres-star/Cargo.toml",
         "Cargo.lock",
-        "src/flexmesa/cli.py",
+        "src/spyres/cli.py",
         "pyproject.toml",
         "benchmarks/history_harness/known_gaps.toml",
         "scripts/ci/select_jobs.py",
         ".github/workflows/ci.yml",
         "tests/fixtures/zams.mod",
         "tests/conftest.txt",
-        "crates/flexmesa-math/tests/data/binary128_vectors.tsv",
+        "crates/spyres-math/tests/data/binary128_vectors.tsv",
     ):
         assert sel.select([path, "docs/index.md"], "pull_request") == (
             everything
@@ -120,11 +120,11 @@ def test_ci_job_selection_runs_everything_unless_change_is_narrow() -> None:
         "engine_runs": False,
     }
     assert sel.select(
-        ["crates/flexmesa-star/tests/rsp2_test.rs", "README.md"],
+        ["crates/spyres-star/tests/rsp2_test.rs", "README.md"],
         "pull_request",
     ) == {"rust": True, "python": False, "engine_runs": False}
     assert sel.select(
-        ["crates/flexmesa-star/tests/rsp2_test.rs", "tests/unit/test_x.py"],
+        ["crates/spyres-star/tests/rsp2_test.rs", "tests/unit/test_x.py"],
         "pull_request",
     ) == {"rust": True, "python": True, "engine_runs": False}
 
@@ -135,7 +135,7 @@ def test_ci_job_selection_skips_python_for_rust_source_except_on_trains() -> (
     """Rust library source alone skips Python, except on train PRs (#81)."""
     sel = _load_select_module()
     everything = {"rust": True, "python": True, "engine_runs": True}
-    rust_only = ["crates/flexmesa-star/src/hydro_vars.rs", "README.md"]
+    rust_only = ["crates/spyres-star/src/hydro_vars.rs", "README.md"]
     assert sel.select(rust_only, "pull_request") == {
         "rust": True,
         "python": False,
@@ -143,7 +143,7 @@ def test_ci_job_selection_skips_python_for_rust_source_except_on_trains() -> (
     }
     assert sel.select(rust_only, "pull_request", train=True) == everything
     assert sel.select(rust_only, "push") == everything
-    with_py = [*rust_only, "src/flexmesa/cli.py"]
+    with_py = [*rust_only, "src/spyres/cli.py"]
     assert sel.select(with_py, "pull_request") == everything
 
 
@@ -159,7 +159,7 @@ def _load_cargo_shard_module() -> types.ModuleType:
 def test_ci_cargo_shards_partition_every_test_target() -> None:
     """Each Rust test target, or test of a split binary, is in one shard."""
     shard = _load_cargo_shard_module()
-    for package in ("flexmesa-star", "flexmesa-binary", "flexmesa-astero"):
+    for package in ("spyres-star", "spyres-binary", "spyres-astero"):
         targets = shard.discover_targets(package, REPO_ROOT)
         on_disk = {
             p.stem

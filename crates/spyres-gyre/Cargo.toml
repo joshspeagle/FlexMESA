@@ -1,0 +1,19 @@
+[package]
+name = "spyres-gyre"
+description = "Safe Rust port of the GYRE 8.1 oscillation code as bundled with MESA 26.4.1 (#170)"
+version.workspace = true
+edition.workspace = true
+license = "GPL-3.0-only"
+authors.workspace = true
+repository.workspace = true
+
+[dependencies]
+spyres-math = { path = "../spyres-math" }
+spyres-mtx = { path = "../spyres-mtx" }
+
+[dev-dependencies]
+spyres-const = { path = "../spyres-const" }
+spyres-utils = { path = "../spyres-utils" }
+
+[lints]
+workspace = true

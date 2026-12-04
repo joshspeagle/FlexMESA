@@ -120,7 +120,7 @@ def main() -> int:
     mesa_ver = _read_mesa_version(mesa_dir)
 
     lines = [
-        "# FlexMESA MESA 26.4.1 EXCOR7.data checksum and sample nodes (#161)",
+        "# SPYRES MESA 26.4.1 EXCOR7.data checksum and sample nodes (#161)",
         f"# mesa_version: {mesa_ver}",
         "# compiler: gfortran 15.2.0",
         "# mesa_sdk_version: x86_64-linux-26.6.1",

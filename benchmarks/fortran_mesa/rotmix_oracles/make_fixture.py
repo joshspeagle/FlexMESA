@@ -16,7 +16,7 @@ Usage:
 import sys
 
 HEADER = """\
-# FlexMESA MESA 26.4.1 set_rotation_mixing_info oracle (#158)
+# SPYRES MESA 26.4.1 set_rotation_mixing_info oracle (#158)
 # mesa_version: r26.4.1
 # mesa_git_commit: c8c202662922a22b3efefa824473ad615c623afd
 # mesasdk_version: x86_64-linux-26.6.1

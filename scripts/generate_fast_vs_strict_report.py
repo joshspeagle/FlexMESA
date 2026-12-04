@@ -33,7 +33,7 @@ from typing import Any
 import numpy as np
 import numpy.typing as npt
 
-from flexmesa import _rust
+from spyres import _rust
 
 _REPO_ROOT = pathlib.Path(__file__).resolve().parents[1]
 _DEFAULT_VECTORS = (
@@ -67,19 +67,19 @@ def _run_mode_history(
     max_steps: int,
     mode: str,
 ) -> tuple[list[str], _ArrF64]:
-    """Run ``flexmesa trace`` in ``mode`` and parse ``LOGS/history.data``."""
-    with tempfile.TemporaryDirectory(prefix=f"flexmesa_{mode}_") as tmp:
+    """Run ``spyres trace`` in ``mode`` and parse ``LOGS/history.data``."""
+    with tempfile.TemporaryDirectory(prefix=f"spyres_{mode}_") as tmp:
         out_dir = pathlib.Path(tmp) / "run"
         env = dict(os.environ)
         env["RAYON_NUM_THREADS"] = "2"
         env["OMP_NUM_THREADS"] = "2"
         env["OPENBLAS_NUM_THREADS"] = "2"
         env["MKL_NUM_THREADS"] = "2"
-        env["FLEXMESA_NUMERICS_MODE"] = mode
+        env["SPYRES_NUMERICS_MODE"] = mode
         cmd = [
             sys.executable,
             "-m",
-            "flexmesa.cli",
+            "spyres.cli",
             "trace",
             suite,
             case,

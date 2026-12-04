@@ -15,10 +15,10 @@ from typing import Any, ClassVar
 import numpy as np
 import pytest
 
-from flexmesa import _rust, constants
-from flexmesa import math as fm_math
-from flexmesa.data import fetch as fm_fetch
-from flexmesa.testing import case_manifest, harness_runner
+from spyres import _rust, constants
+from spyres import math as fm_math
+from spyres.data import fetch as fm_fetch
+from spyres.testing import case_manifest, harness_runner
 from tests import case_extras
 from tests.case_extras import (
     binary_extras,

@@ -10,7 +10,7 @@ make -C benchmarks/fortran_mesa/turb_mix_oracles MESA_DIR=/path/to/mesa MESASDK_
 
 ## Coverage
 
-The operating points are those of `crates/flexmesa-star/tests/turb_155_bd_parity_test.rs`. Each differentiable input is an `auto_diff_real_star_order1` seeded in `d1Array(1)` only, and the table records the value and slot-1 partial of `gradT`, `Y_face`, `conv_vel` and `D`, plus `mixing_type` and `ierr`:
+The operating points are those of `crates/spyres-star/tests/turb_155_bd_parity_test.rs`. Each differentiable input is an `auto_diff_real_star_order1` seeded in `d1Array(1)` only, and the table records the value and slot-1 partial of `gradT`, `Y_face`, `conv_vel` and `D`, plus `mixing_type` and `ierr`:
 
 - `set_semiconvection` (through `semiconvection::calc_semiconvection`) with `'Langer_85 mixing; gradT = gradr'`, with `'Langer_85'`, and with `alpha_semiconvection = 0` and `gradr == gradL`;
 - `set_thermohaline` with `'Kippenhahn'`, `'Traxler_Garaud_Stellmach_11'` and `'Brown_Garaud_Stellmach_13'`, driven by `he3`.

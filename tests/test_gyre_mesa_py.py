@@ -9,8 +9,8 @@ from typing import Any
 
 import pytest
 
-from flexmesa import _rust
-from flexmesa.testing import harness_runner
+from spyres import _rust
+from spyres.testing import harness_runner
 from tests import case_extras
 from tests.case_extras import rsp_extras, star_extras
 

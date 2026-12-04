@@ -9,7 +9,7 @@ from types import ModuleType
 
 import pytest
 
-from flexmesa.testing import history_compare
+from spyres.testing import history_compare
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[1]
 COLS = ["model_number", "num_zones", "star_age", "log_Teff"]
@@ -133,7 +133,7 @@ def _stored_run(root: pathlib.Path, with_map: bool) -> None:
 def test_full_reference_paths_list_map_history_after_history(
     tmp_path: pathlib.Path,
 ) -> None:
-    from flexmesa.testing import _case_verdict as cv
+    from spyres.testing import _case_verdict as cv
 
     _stored_run(tmp_path, with_map=True)
     paths = cv.resolve_full_reference_history_paths(
@@ -152,7 +152,7 @@ def test_full_reference_paths_list_map_history_after_history(
 def test_full_reference_paths_without_map_history_are_one_file(
     tmp_path: pathlib.Path,
 ) -> None:
-    from flexmesa.testing import _case_verdict as cv
+    from spyres.testing import _case_verdict as cv
 
     _stored_run(tmp_path, with_map=False)
     paths = cv.resolve_full_reference_history_paths(

@@ -7,7 +7,7 @@ Packs the MESA 26.4.1 step dumps written by
 ``<suite>/<case>.stepdump`` per case) into a deterministic tar archive
 (sorted members, fixed mtime, root ownership) compressed with zstd, with a
 ``PROVENANCE.json`` at its root, and writes the per-file manifest
-``src/flexmesa/data/bundle_hashes/mesa_stepdumps.sha256.tsv`` (#372).
+``src/spyres/data/bundle_hashes/mesa_stepdumps.sha256.tsv`` (#372).
 
 Usage::
 
@@ -31,7 +31,7 @@ REPO = pathlib.Path(__file__).resolve().parents[2]
 ROOT = "mesa_stepdumps"
 CANONICAL_MTIME = 0
 FORBIDDEN = (b"/home/", b"/tmp/", b"/mnt/", b"/Users/")
-MANIFEST = REPO / "src/flexmesa/data/bundle_hashes/mesa_stepdumps.sha256.tsv"
+MANIFEST = REPO / "src/spyres/data/bundle_hashes/mesa_stepdumps.sha256.tsv"
 
 
 def _zstd_writer(path: pathlib.Path) -> BinaryIO:

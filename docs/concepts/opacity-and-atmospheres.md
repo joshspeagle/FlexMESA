@@ -1,23 +1,23 @@
 # Opacity, Model Atmospheres & Synthetic Photometry (`kap`, `atm`, `colors`)
 
-Radiation transport through a stellar interior and emergent flux at the stellar surface depend on three coupled modules: the Rosseland mean opacity (`flexmesa.kap`), the outer photospheric boundary condition (`flexmesa.atm`), and the synthetic spectral energy distribution and filter photometry (`flexmesa.colors`).
+Radiation transport through a stellar interior and emergent flux at the stellar surface depend on three coupled modules: the Rosseland mean opacity (`spyres.kap`), the outer photospheric boundary condition (`spyres.atm`), and the synthetic spectral energy distribution and filter photometry (`spyres.colors`).
 
 ---
 
-## 1. Radiative, Conductive & Compton Opacities (`flexmesa.kap`)
+## 1. Radiative, Conductive & Compton Opacities (`spyres.kap`)
 
 In the diffusion approximation for radiative energy transport, the radiative temperature gradient $\nabla_{\mathrm{rad}}$ across a shell of enclosed luminosity $L$ and pressure $P$ is proportional to the total Rosseland mean opacity $\kappa(\rho, T, \mathbf{X})$ ($\mathrm{cm^2\,g^{-1}}$):
 
 $$\nabla_{\mathrm{rad}} = \frac{3}{16\pi a c G}\,\frac{\kappa\,L\,P}{m\,T^4}, \qquad \frac{1}{\kappa} = \frac{1}{\kappa_{\mathrm{rad}}} + \frac{1}{\kappa_{\mathrm{cond}}}.$$
 
-`flexmesa.kap` (`crates/flexmesa-kap`) evaluates both radiative opacity $\kappa_{\mathrm{rad}}$ and degenerate electron thermal conduction opacity $\kappa_{\mathrm{cond}}$ alongside their exact logarithmic partial derivatives $(\partial \ln\kappa/\partial \ln\rho)_T$ and $(\partial \ln\kappa/\partial \ln T)_\rho$:
+`spyres.kap` (`crates/spyres-kap`) evaluates both radiative opacity $\kappa_{\mathrm{rad}}$ and degenerate electron thermal conduction opacity $\kappa_{\mathrm{cond}}$ alongside their exact logarithmic partial derivatives $(\partial \ln\kappa/\partial \ln\rho)_T$ and $(\partial \ln\kappa/\partial \ln T)_\rho$:
 
 1. **High-Temperature Radiative Tables (Type 1 Fixed-Metal & Type 2 C/O-Enhanced)**:
    - `kap_get_fixed_metal` (Type 1) and `kap_get_co` (Type 2) interpolate 2D pre-validated bicubic Hermite splines (`interp_evbicub_prevalidated_db`) in $(\log_{10} R, \log_{10} T)$ where the rescaled density parameter is
 
      $$\log_{10} R = \log_{10}\rho - 3\log_{10} T + 18.$$
 
-   - Across hydrogen mass fraction $X$ and metallicity $Z$, `FlexMESA` supports both linear and Steffen (1990) monotonic cubic (`interp_pm`) interpolation, paired with 2D biquadratic $(f_{\mathrm{C}}, f_{\mathrm{O}})$ carbon-oxygen enhancement subtables for helium-burning cores and white-dwarf interiors.
+   - Across hydrogen mass fraction $X$ and metallicity $Z$, `SPYRES` supports both linear and Steffen (1990) monotonic cubic (`interp_pm`) interpolation, paired with 2D biquadratic $(f_{\mathrm{C}}, f_{\mathrm{O}})$ carbon-oxygen enhancement subtables for helium-burning cores and white-dwarf interiors.
 2. **Low-Temperature Molecular & Dust Opacities**:
    - In cool stellar atmospheres and red-giant envelopes ($\log_{10} T \lesssim 4.0$), radiative tables blend smoothly into Ferguson et al. (2005) (`lowT_fa05_gs98`, `gn93`, `a09p`), Freedman et al. (2008, 2014) (`lowT_Freedman11`), Lederer & Aringer (2009) C/N-varying `kapCN`, and Marigo & Aringer (2009) C/N/O-varying `AESOPUS` tables.
 3. **Relativistic Compton Scattering & Degenerate Electron Conduction**:
@@ -31,16 +31,16 @@ $$\nabla_{\mathrm{rad}} = \frac{3}{16\pi a c G}\,\frac{\kappa\,L\,P}{m\,T^4}, \q
 
 ---
 
-## 2. Stellar Model Atmospheres (`flexmesa.atm`)
+## 2. Stellar Model Atmospheres (`spyres.atm`)
 
-Integrating the 1D stellar structure equations requires outer boundary values for the photospheric gas pressure $\ln P_{\mathrm{surf}}$ and temperature $\ln T_{\mathrm{surf}}$ at the surface optical depth $\tau_{\mathrm{surf}}$, together with their partial derivatives with respect to $(L, \ln R, \ln M, \ln \kappa)$. `flexmesa.atm` (`crates/flexmesa-atm`) provides three atmosphere boundary families:
+Integrating the 1D stellar structure equations requires outer boundary values for the photospheric gas pressure $\ln P_{\mathrm{surf}}$ and temperature $\ln T_{\mathrm{surf}}$ at the surface optical depth $\tau_{\mathrm{surf}}$, together with their partial derivatives with respect to $(L, \ln R, \ln M, \ln \kappa)$. `spyres.atm` (`crates/spyres-atm`) provides three atmosphere boundary families:
 
 1. **Analytic & Integrated Grey $T(\tau)$ Relations (`eval_t_tau_atm`, `eval_t_tau_uniform`, `eval_t_tau_varying`, `get_t_tau_id`)**:
    In a plane-parallel grey atmosphere in radiative equilibrium, temperature varies with optical depth $\tau$ according to a dimensionless Hopf function $q(\tau)$:
 
    $$T^4(\tau) = \frac{3}{4}\,T_{\mathrm{eff}}^4\,\left[\tau + q(\tau)\right], \qquad \frac{dP}{d\tau} = \frac{g}{\kappa(\rho, T)}.$$
 
-   `flexmesa.atm` supports the classic Eddington ($q(\tau) = 2/3$), solar Hopf, Krishna-Swamy (1966), and Trampedach et al. (2014) / Ball (2021) radiation-hydrodynamics $T(\tau)$ relations (`get_t_tau_id`), solving for $P_{\mathrm{surf}}$ via `eval_t_tau_atm` (`star/private/atm_support.f90:218-343`) across `'fixed'` uniform opacity (`max_iters = 0`), `'iterated'` 0.5-underrelaxed fixed-point opacity iteration with radiation-pressure enhancement `pextra_factor` and implicit $(\chi_\rho, \chi_T, \kappa_\rho, \kappa_T)$ partial-derivative corrections, or `'varying'` adaptive Dormand-Prince 5(4) (`dopri5`, `num/private/mod_dopri5.f` and `atm/private/atm_t_tau_varying.f90:182-279`) integration of $dP/d\tau = g/\kappa$.
+   `spyres.atm` supports the classic Eddington ($q(\tau) = 2/3$), solar Hopf, Krishna-Swamy (1966), and Trampedach et al. (2014) / Ball (2021) radiation-hydrodynamics $T(\tau)$ relations (`get_t_tau_id`), solving for $P_{\mathrm{surf}}$ via `eval_t_tau_atm` (`star/private/atm_support.f90:218-343`) across `'fixed'` uniform opacity (`max_iters = 0`), `'iterated'` 0.5-underrelaxed fixed-point opacity iteration with radiation-pressure enhancement `pextra_factor` and implicit $(\chi_\rho, \chi_T, \kappa_\rho, \kappa_T)$ partial-derivative corrections, or `'varying'` adaptive Dormand-Prince 5(4) (`dopri5`, `num/private/mod_dopri5.f` and `atm/private/atm_t_tau_varying.f90:182-279`) integration of $dP/d\tau = g/\kappa$.
 2. **Irradiated Planetary & Binary Atmospheres (`eval_irradiated`)**:
    Implements the Guillot (2010) semi-grey two-stream irradiated atmosphere model for close-in giant planets and strongly irradiated binary companions, using a precomputed Steffen (1990) monotonic spline (`eval_e2`) for the second exponential integral $E_2(x)$.
 3. **Tabulated Model Atmospheres & Off-Table Blending (`eval_table_atm`, `eval_table`, `get_table_alfa_beta`, `get_table_id`)**:
@@ -48,12 +48,12 @@ Integrating the 1D stellar structure equations requires outer boundary values fo
 
 ---
 
-## 3. Synthetic Spectra & Filter Photometry (`flexmesa.colors`)
+## 3. Synthetic Spectra & Filter Photometry (`spyres.colors`)
 
-To compare theoretical evolutionary tracks directly against observed color-magnitude diagrams without intermediate post-processing tools, `flexmesa.colors` (`crates/flexmesa-colors`) synthesizes emergent stellar spectral energy distributions (SEDs), bolometric magnitudes $M_{\mathrm{bol}}$, bolometric fluxes $F_{\mathrm{bol}}$, normalized grid interpolation distances `Interp_rad`, and synthetic magnitudes across the 7 Johnson photometric passbands (`U, B, V, R, I, J, M`, 10 output columns total) in Vega, AB, and ST zero-point systems from the Kurucz (2003, `lcb98cor.dat`) stellar atmosphere atlas ($76 \times 11 \times 8$ grid over $T_{\mathrm{eff}} \in [3500, 50000]\,\mathrm{K}$, $\log g \in [0.0, 5.0]$, $[\mathrm{M/H}] \in [-5.0, 1.0]$ at $N_\lambda = 1199$ wavelengths).
+To compare theoretical evolutionary tracks directly against observed color-magnitude diagrams without intermediate post-processing tools, `spyres.colors` (`crates/spyres-colors`) synthesizes emergent stellar spectral energy distributions (SEDs), bolometric magnitudes $M_{\mathrm{bol}}$, bolometric fluxes $F_{\mathrm{bol}}$, normalized grid interpolation distances `Interp_rad`, and synthetic magnitudes across the 7 Johnson photometric passbands (`U, B, V, R, I, J, M`, 10 output columns total) in Vega, AB, and ST zero-point systems from the Kurucz (2003, `lcb98cor.dat`) stellar atmosphere atlas ($76 \times 11 \times 8$ grid over $T_{\mathrm{eff}} \in [3500, 50000]\,\mathrm{K}$, $\log g \in [0.0, 5.0]$, $[\mathrm{M/H}] \in [-5.0, 1.0]$ at $N_\lambda = 1199$ wavelengths).
 
 ### 3.1 32-Gather Deduplicated 3D Cubic Hermite SED Synthesis
-Upstream Fortran MESA evaluates each stellar SED by performing a 64-point (`4 x 4 x 4`) 3D cubic Hermite interpolation at every wavelength $\lambda_m$. Because the three 1D Catmull-Rom finite-difference tangent operators share the 8 interior cell corners $(i_x + k_x, i_y + k_y, i_z + k_z)$ for $k_x, k_y, k_z \in \{0, 1\}$, `FlexMESA` factors the interior corner value weight $w_{\mathrm{val}}$ and the three tangent weights $(w_{dx}, w_{dy}, w_{dz})$ into a single combined weight:
+Upstream Fortran MESA evaluates each stellar SED by performing a 64-point (`4 x 4 x 4`) 3D cubic Hermite interpolation at every wavelength $\lambda_m$. Because the three 1D Catmull-Rom finite-difference tangent operators share the 8 interior cell corners $(i_x + k_x, i_y + k_y, i_z + k_z)$ for $k_x, k_y, k_z \in \{0, 1\}$, `SPYRES` factors the interior corner value weight $w_{\mathrm{val}}$ and the three tangent weights $(w_{dx}, w_{dy}, w_{dz})$ into a single combined weight:
 
 $$w_{\mathrm{corner}}(k_x, k_y, k_z) = h_{00}(t_x)\text{ or }h_{01}(t_x)\;\cdots\; + w_{dx} + w_{dy} + w_{dz}.$$
 
@@ -70,12 +70,12 @@ Precomputing $(c_{0,p}, c_{1,p}, c_{2,p})$ and the wavelength-weighted filter ve
 
 *Figure 2: The left panel shows emergent Kurucz (2003) stellar spectral energy distributions at $T_{\mathrm{eff}} = 5920\,\mathrm{K}$ ($\log g = 4.30$, $[\mathrm{M/H}] = 0.0$) and $T_{\mathrm{eff}} = 5770\,\mathrm{K}$ ($\log g = 4.10$, $[\mathrm{M/H}] = -0.4$) overlaid with scaled Johnson $B, V, R$ filter transmission curves. The right panel displays the resulting synthetic $(B - V)$ color index across $T_{\mathrm{eff}} \in [5760, 5990]\,\mathrm{K}$ at fixed $\log g = 4.25$ and $[\mathrm{M/H}] \in \{0.0, -0.4\}$ comparing Safe Rust and JAX `@jit`.*
 
-=== "Python & JAX (`flexmesa.kap`, `flexmesa.atm`, `flexmesa.colors`)"
+=== "Python & JAX (`spyres.kap`, `spyres.atm`, `spyres.colors`)"
 
     ```python
     import jax
     import jax.numpy as jnp
-    from flexmesa import atm, colors, constants, kap
+    from spyres import atm, colors, constants, kap
 
     # 1. Differentiable opacity evaluation with @jax.custom_jvp
     kap_fn = kap.make_differentiable_kap(z=0.02, x=0.70, zbase=0.02, zbar=1.28)
@@ -101,12 +101,12 @@ Precomputing $(c_{0,p}, c_{1,p}, c_{2,p})$ and the wavelength-weighted filter ve
     )
     ```
 
-=== "Safe Rust (`crates/flexmesa-kap`, `crates/flexmesa-atm`)"
+=== "Safe Rust (`crates/spyres-kap`, `crates/spyres-atm`)"
 
     ```rust
-    use flexmesa_atm::{ATM_TABLE_PHOTOSPHERE, eval_table};
-    use flexmesa_const::{CLIGHT, CRAD, MSUN, PI, RSUN, STANDARD_CGRAV};
-    use flexmesa_kap::{KapConfig, get_kap_results};
+    use spyres_atm::{ATM_TABLE_PHOTOSPHERE, eval_table};
+    use spyres_const::{CLIGHT, CRAD, MSUN, PI, RSUN, STANDARD_CGRAV};
+    use spyres_kap::{KapConfig, get_kap_results};
 
     // 1. Evaluate Type 1 + conductive + Compton opacity
     let kap_out = get_kap_results(

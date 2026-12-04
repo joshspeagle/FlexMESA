@@ -10,14 +10,14 @@ import shutil
 
 import pytest
 
-from flexmesa import star
-from flexmesa.testing import known_gaps_gate
+from spyres import star
+from spyres.testing import known_gaps_gate
 
 # Each raw copy is strictly valid. `20M_z2m2_high_rotation`
 # (`use_other_alpha_mlt`) and `tzo` (`use_other_cgrav`) set a hook flag; run
 # without extras no hook is installed, so upstream's default routine runs
 # (`default_other_alpha_mlt`, `default_other_cgrav`,
-# `star/private/init.f90:615-617`), which FlexMESA reproduces.
+# `star/private/init.f90:615-617`), which SPYRES reproduces.
 _REPRESENTATIVE_TIER3_CASES = (
     "high_mass",
     "20M_z2m2_high_rotation",

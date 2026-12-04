@@ -1,0 +1,20 @@
+[package]
+name = "spyres-mtx"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "Dense, banded, sparse, and block-tridiagonal linear algebra"
+
+[dependencies]
+spyres-autodiff = { path = "../spyres-autodiff" }
+spyres-math = { path = "../spyres-math" }
+spyres-utils = { path = "../spyres-utils" }
+rayon.workspace = true
+
+[dev-dependencies]
+proptest = "1.4"
+
+[lints]
+workspace = true

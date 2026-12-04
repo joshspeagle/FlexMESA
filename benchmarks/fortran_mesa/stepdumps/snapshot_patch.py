@@ -5,19 +5,19 @@ MESA 26.4.1 ``star/job/run_star_support.f90`` for ``#684`` W1.
 The patch adds read-only timing logs and optional ``star_write_model``
 calls at listed ``(stage, model_number)`` targets; no arithmetic, solver
 state, or control flow of the star run changes. Nothing runs unless the
-environment variable ``FLEXMESA_SNAPSHOT_LOG`` names an output path.
+environment variable ``SPYRES_SNAPSHOT_LOG`` names an output path.
 
-Environment variables read once per process when ``FLEXMESA_SNAPSHOT_LOG``
+Environment variables read once per process when ``SPYRES_SNAPSHOT_LOG``
 is set and non-empty:
 
-* ``FLEXMESA_SNAPSHOT_LOG``: tab-delimited log path appended across ``./rn``
+* ``SPYRES_SNAPSHOT_LOG``: tab-delimited log path appended across ``./rn``
   stages (records ``STAGE_START``, ``STEP``, ``SNAP``, ``STAGE_END``).
-* ``FLEXMESA_SNAPSHOT_SPEC``: optional path listing ``<stage> <model>``
+* ``SPYRES_SNAPSHOT_SPEC``: optional path listing ``<stage> <model>``
   pairs (whitespace-delimited) to dump via ``star_write_model``.
-* ``FLEXMESA_SNAPSHOT_DIR``: directory where ``<case>_<stage>_<model>.mod``
+* ``SPYRES_SNAPSHOT_DIR``: directory where ``<case>_<stage>_<model>.mod``
   snapshots are written.
-* ``FLEXMESA_SNAPSHOT_CASE``: case name prefix used in snapshot filenames.
-* ``FLEXMESA_SNAPSHOT_STOP_WHEN_DONE``: when set and non-empty, the process
+* ``SPYRES_SNAPSHOT_CASE``: case name prefix used in snapshot filenames.
+* ``SPYRES_SNAPSHOT_STOP_WHEN_DONE``: when set and non-empty, the process
   stops (Fortran ``stop``, after a ``STOP`` log record) as soon as no request
   for the current or a later stage is left. Only for snapshot-only reruns:
   the run is cut short, so its clocks are not a full-run record.
@@ -44,7 +44,7 @@ from __future__ import annotations
 import pathlib
 import sys
 
-MARKER = "FLEXMESA_SNAPSHOT_LOG"
+MARKER = "SPYRES_SNAPSHOT_LOG"
 
 EDITS: list[tuple[str, str, str]] = [
     (
@@ -52,7 +52,7 @@ EDITS: list[tuple[str, str, str]] = [
         "         if (dbg) write(*,*) 'call extras_startup'\n"
         "         call s% extras_startup(id, restart, ierr)\n"
         "         if (failed('extras_startup',ierr)) return\n",
-        "         call flexmesa_snap_hook(id, 1, ierr)\n",
+        "         call spyres_snap_hook(id, 1, ierr)\n",
         "after",
     ),
     (
@@ -64,8 +64,8 @@ EDITS: list[tuple[str, str, str]] = [
         "            write(*, *) 'model saved to ' // "
         "trim(s% job% save_model_filename)\n"
         "         end if\n",
-        "         call flexmesa_snap_hook(id, 2, ierr)\n"
-        "         if (failed('flexmesa_snap_hook',ierr)) return\n",
+        "         call spyres_snap_hook(id, 2, ierr)\n"
+        "         if (failed('spyres_snap_hook',ierr)) return\n",
         "after",
     ),
     (
@@ -75,13 +75,13 @@ EDITS: list[tuple[str, str, str]] = [
         "            write(*, '(a)') 'termination code: ' // &\n"
         "               trim(termination_code_str(s% termination_code))\n"
         "         end if\n",
-        "         call flexmesa_snap_hook(id, 3, ierr)\n",
+        "         call spyres_snap_hook(id, 3, ierr)\n",
         "after",
     ),
 ]
 
 HELPER = f"""
-      subroutine flexmesa_snap_hook(id, mode, ierr)
+      subroutine spyres_snap_hook(id, mode, ierr)
          use, intrinsic :: iso_fortran_env, only: int64
          integer, intent(in) :: id, mode
          integer, intent(out) :: ierr
@@ -124,13 +124,13 @@ HELPER = f"""
                end if
                open(newunit=snap_u, file=trim(log_path), status='unknown', &
                   position='append', action='write')
-               call get_environment_variable('FLEXMESA_SNAPSHOT_DIR', &
+               call get_environment_variable('SPYRES_SNAPSHOT_DIR', &
                   snap_dir, status=st)
                if (st /= 0) snap_dir = ''
-               call get_environment_variable('FLEXMESA_SNAPSHOT_CASE', &
+               call get_environment_variable('SPYRES_SNAPSHOT_CASE', &
                   snap_case, status=st)
                if (st /= 0) snap_case = 'star'
-               call get_environment_variable('FLEXMESA_SNAPSHOT_SPEC', &
+               call get_environment_variable('SPYRES_SNAPSHOT_SPEC', &
                   spec_path, status=st)
                if (st == 0 .and. len_trim(spec_path) > 0) then
                   open(newunit=cu, file=trim(spec_path), status='old', &
@@ -149,7 +149,7 @@ HELPER = f"""
                   end if
                end if
                call get_environment_variable( &
-                  'FLEXMESA_SNAPSHOT_STOP_WHEN_DONE', line, status=st)
+                  'SPYRES_SNAPSHOT_STOP_WHEN_DONE', line, status=st)
                stop_when_done = (st == 0 .and. len_trim(line) > 0)
                call system_clock(count_rate=t_rate)
             end if
@@ -193,7 +193,7 @@ HELPER = f"""
                end do
             end if
             flush(snap_u)
-            call flexmesa_snap_stop_if_done()
+            call spyres_snap_stop_if_done()
             call system_clock(t_prev(id))
          else if (mode == 2) then
             if (.not. in_evolve(id)) return
@@ -229,7 +229,7 @@ HELPER = f"""
                end do
             end if
             flush(snap_u)
-            call flexmesa_snap_stop_if_done()
+            call spyres_snap_stop_if_done()
             call system_clock(t_prev(id))
          else if (mode == 3) then
             if (.not. in_evolve(id)) return
@@ -254,7 +254,7 @@ HELPER = f"""
 
       contains
 
-         subroutine flexmesa_snap_stop_if_done()
+         subroutine spyres_snap_stop_if_done()
             integer :: kk
             if (.not. stop_when_done) return
             do kk = 1, n_req
@@ -265,9 +265,9 @@ HELPER = f"""
                id_stage(id), achar(9), s% model_number
             flush(snap_u)
             stop
-         end subroutine flexmesa_snap_stop_if_done
+         end subroutine spyres_snap_stop_if_done
 
-      end subroutine flexmesa_snap_hook
+      end subroutine spyres_snap_hook
 
 """
 

@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Build FlexMESA physics data bundles and embedded crate assets from MESA.
+"""Build SPYRES physics data bundles and embedded crate assets from MESA.
 
 Reconstructs the `data-v1` release assets and embedded `nets.bin` payload from
 an extracted MESA `26.4.1` tree (`$MESA_DIR`, Zenodo record `19722306`):
 
-1. `crates/flexmesa-net/data/nets.bin` (`FNET0001` map of `.net` and `add_*`)
+1. `crates/spyres-net/data/nets.bin` (`FNET0001` map of `.net` and `add_*`)
 2. `helm_table_full.bin.zst` (`FMHLM001` 9-jet `HELM` grid)
 3. `kap_tables_full_v2.bin.zst` (`FMKAP001` full opacity table bundle)
 4. `eos_opal_scvh_raw_v1.tar.zst` (`FMDTRW01` `OPAL/SCVH` 4D EOS slices)
@@ -431,7 +431,7 @@ def build_helm_full_bundle(
     src_dat = mesa_dir / "data" / "eosDT_data" / "helm_table.dat"
     if not src_dat.is_file():
         raise FileNotFoundError(f"Missing MESA HELM table: {src_dat}")
-    with tempfile.TemporaryDirectory(prefix="flexmesa_helm_build_") as tmp:
+    with tempfile.TemporaryDirectory(prefix="spyres_helm_build_") as tmp:
         raw_bin = pathlib.Path(tmp) / "helm_table_full.bin"
         convert_helm_ascii_to_full(src_dat, raw_bin)
         unpacked_sha = sha256_file(raw_bin)
@@ -454,7 +454,7 @@ def convert_aesopus_hdf5_to_section(
 
     Asserts that upstream `kap` datasets are natively `float32` (`N1-13`) and
     finite so zero implicit quantization occurs between MESA's HDF5 table and
-    FlexMESA's `FMKAP001` archive.
+    SPYRES's `FMKAP001` archive.
     """
     import h5py
 
@@ -520,11 +520,11 @@ def build_kap_full_bundle(
     level: int = 19,
 ) -> tuple[str, str, int]:
     """Build `kap_tables_full_v2.bin.zst` offline into `out_dir`."""
-    from flexmesa import _rust
+    from spyres import _rust
 
     kap_dir = mesa_dir / "data" / "kap_data"
     h5_path = kap_dir / "AESOPUS_AGSS09.h5"
-    with tempfile.TemporaryDirectory(prefix="flexmesa_kap_build_") as tmp:
+    with tempfile.TemporaryDirectory(prefix="spyres_kap_build_") as tmp:
         tmp_dir = pathlib.Path(tmp)
         aes_section = tmp_dir / "aesopus_section.bin"
         raw_bin = tmp_dir / "kap_tables_full.bin"
@@ -570,17 +570,17 @@ def verify_unpacked_physics_bundles(
     Rebuilds `nets.bin`, `helm_table_full.bin`, `kap_tables_full.bin`, and all
     116 unpacked EOS `.raw` slices (`eos_opal_scvh`, `eos_cms`, `eos_free_eos`)
     in a temporary staging directory and checks every byte size and `SHA-256`
-    digest against `src/flexmesa/data/bundles.toml`,
-    `src/flexmesa/data/bundle_hashes/*.sha256.tsv`, and
-    `crates/flexmesa-net/data/nets.bin`.
+    digest against `src/spyres/data/bundles.toml`,
+    `src/spyres/data/bundle_hashes/*.sha256.tsv`, and
+    `crates/spyres-net/data/nets.bin`.
 
     Raises:
         ValueError: If any converted artifact differs from its pinned digest or
             size.
     """
-    from flexmesa import _rust
+    from spyres import _rust
 
-    data_pkg = repo_root / "src" / "flexmesa" / "data"
+    data_pkg = repo_root / "src" / "spyres" / "data"
     raw_toml = tomllib.loads(
         (data_pkg / "bundles.toml").read_text(encoding="utf-8")
     )
@@ -589,7 +589,7 @@ def verify_unpacked_physics_bundles(
 
     own_tmp = stage_dir is None
     work_dir = (
-        pathlib.Path(tempfile.mkdtemp(prefix="flexmesa_physics_verify_"))
+        pathlib.Path(tempfile.mkdtemp(prefix="spyres_physics_verify_"))
         if stage_dir is None
         else stage_dir
     )
@@ -602,7 +602,7 @@ def verify_unpacked_physics_bundles(
         nets_sha = build_nets_bin(mesa_dir, nets_out)
         nets_sz = nets_out.stat().st_size
         committed_nets = (
-            repo_root / "crates" / "flexmesa-net" / "data" / "nets.bin"
+            repo_root / "crates" / "spyres-net" / "data" / "nets.bin"
         )
         pinned_nets_sha = sha256_file(committed_nets)
         pinned_nets_sz = committed_nets.stat().st_size
@@ -753,7 +753,7 @@ def main() -> int:
         "--repo-root",
         type=pathlib.Path,
         default=pathlib.Path(__file__).resolve().parents[2],
-        help="Path to FlexMESA repository root.",
+        help="Path to SPYRES repository root.",
     )
     parser.add_argument(
         "--out-dir",
@@ -764,12 +764,12 @@ def main() -> int:
     parser.add_argument(
         "--nets-only",
         action="store_true",
-        help="Only rebuild crates/flexmesa-net/data/nets.bin.",
+        help="Only rebuild crates/spyres-net/data/nets.bin.",
     )
     parser.add_argument(
         "--special-rates-only",
         action="store_true",
-        help="Only rebuild crates/flexmesa-rates/data/special_rate_tables.bin.",
+        help="Only rebuild crates/spyres-rates/data/special_rate_tables.bin.",
     )
     parser.add_argument(
         "--helm-only",
@@ -785,7 +785,7 @@ def main() -> int:
         "--install-local-kap",
         type=pathlib.Path,
         default=None,
-        help="Optional local $FLEXMESA_DATA_DIR to update kap_tables_full.bin.",
+        help="Optional local $SPYRES_DATA_DIR to update kap_tables_full.bin.",
     )
     parser.add_argument(
         "--verify-unpacked",
@@ -813,7 +813,7 @@ def main() -> int:
         srt_out = (
             args.repo_root
             / "crates"
-            / "flexmesa-rates"
+            / "spyres-rates"
             / "data"
             / "special_rate_tables.bin"
         )
@@ -824,7 +824,7 @@ def main() -> int:
         )
         return 0
 
-    nets_out = args.repo_root / "crates" / "flexmesa-net" / "data" / "nets.bin"
+    nets_out = args.repo_root / "crates" / "spyres-net" / "data" / "nets.bin"
     nets_sha = build_nets_bin(args.mesa_dir, nets_out)
     print(f"nets.bin: sha256={nets_sha} bytes={nets_out.stat().st_size}")
     if args.nets_only:
@@ -868,7 +868,7 @@ def main() -> int:
     if args.kap_only:
         return 0
 
-    with tempfile.TemporaryDirectory(prefix="flexmesa_eos_raw_") as tmp:
+    with tempfile.TemporaryDirectory(prefix="spyres_eos_raw_") as tmp:
         stage = pathlib.Path(tmp)
         dt_dir = args.mesa_dir / "data" / "eosDT_data"
         dt_rels: list[str] = []

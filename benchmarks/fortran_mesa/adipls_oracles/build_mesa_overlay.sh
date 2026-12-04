@@ -45,7 +45,7 @@ for entry in "$MESA_DIR"/* "$MESA_DIR"/.[!.]*; do
         *) ln -s "$entry" "$OV/$name" ;;
     esac
 done
-touch "$OV/astero/.flexmesa_adipls_overlay"
+touch "$OV/astero/.spyres_adipls_overlay"
 
 python3 "$HERE/apply_astero_taps.py" "$OV/astero"
 

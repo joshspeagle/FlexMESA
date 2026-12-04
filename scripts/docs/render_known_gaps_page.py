@@ -15,7 +15,7 @@ import pathlib
 import re
 import sys
 
-from flexmesa.testing import (
+from spyres.testing import (
     _dashboard_collect,
     _dashboard_render,
     case_manifest,
@@ -95,7 +95,7 @@ def render_known_gaps_markdown(repo_root: pathlib.Path) -> str:
     """Render deterministic Markdown for `docs/benchmarks/known-gaps.md`.
 
     Args:
-        repo_root: Root directory of the `FlexMESA` repository checkout.
+        repo_root: Root directory of the `SPYRES` repository checkout.
 
     Returns:
         Deterministic UTF-8 Markdown document ending with a newline.
@@ -138,7 +138,7 @@ def render_known_gaps_markdown(repo_root: pathlib.Path) -> str:
         GENERATED_COMMENT,
         "# Declared Known Gaps & Baseline Trajectory Status",
         "",
-        f"`FlexMESA` tracks all **{summary['total_cases']}** end-to-end "
+        f"`SPYRES` tracks all **{summary['total_cases']}** end-to-end "
         f"`test_suite` cases of **MESA release `{manifest.mesa_release}`** "
         f"(`{suites['star']}` `star`, `{suites['binary']}` `binary`, "
         f"`{suites['astero']}` `astero`; Zenodo record "
@@ -359,7 +359,7 @@ def render_known_gaps_markdown(repo_root: pathlib.Path) -> str:
             "## Inspecting Known Gaps Programmatically",
             "",
             "```python",
-            "from flexmesa.testing import case_manifest",
+            "from spyres.testing import case_manifest",
             "",
             "manifest = case_manifest.load_case_manifest()",
             "gaps = case_manifest.load_known_gaps()",

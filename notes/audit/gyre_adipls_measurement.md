@@ -4,20 +4,20 @@
 
 ## Scope
 
-This table covers the GYRE and ADIPLS calls MESA made, replayed through the FlexMESA ports **given MESA's captured inputs** (MESA's own pulsation files for GYRE, MESA's own AMDL arrays and call controls for ADIPLS). It does not cover the cases end to end: GYRE and ADIPLS fed by FlexMESA's own star model (G14) are not measured. `--check` only re-renders this file from the committed .json; nothing is replayed in CI.
+This table covers the GYRE and ADIPLS calls MESA made, replayed through the SPYRES ports **given MESA's captured inputs** (MESA's own pulsation files for GYRE, MESA's own AMDL arrays and call controls for ADIPLS). It does not cover the cases end to end: GYRE and ADIPLS fed by SPYRES's own star model (G14) are not measured. `--check` only re-renders this file from the committed .json; nothing is replayed in CI.
 
 ## Provenance
 
-- **Generator:** `scripts/audit/gyre_adipls_measurement.py`, with `FLEXMESA_REQUIRE_ZERO_SKIPS=1`.
+- **Generator:** `scripts/audit/gyre_adipls_measurement.py`, with `SPYRES_REQUIRE_ZERO_SKIPS=1`.
 - **GYRE provenance** (from the `PROVENANCE.json` of bundle `mesa-histories-v1`, 2026-11-16): MESA 26.4.1 (`c8c202662922`), SDK `x86_64-linux-26.6.1`, compiler GNU Fortran (GCC) 15.2.0, math backend CRMATH (MESASDK_MATH_SLOT=crmath: libcrmath + libcrlibm + math-slots/crmath BLAS/LAPACK), `OMP_NUM_THREADS=4`; `pulse_tap/modes.tsv` sha256 `fast_from_file` `eb3bfd27d41f`, `gyre_in_mesa_wd` `8220103a179d`.
 - **ADIPLS provenance** (from the `PROVENANCE.json` of bundle `mesa-adipls-captures-v1`, archive sha256 `02687723ca96b55360526edac0a9e7c19c48a51de441a91423613f547f0b51ac`, 2026-11-28): MESA 26.4.1 (`c8c202662922`), SDK `x86_64-linux-26.6.1`, compiler GNU Fortran (GCC) 15.2.0 (output of `mesasdk-26.6.1/bin/gfortran --version | head -1` taken after the runs from the same SDK install; the math backend (MESASDK_MATH_SLOT) used by the capture runs was not recorded); recipe `benchmarks/fortran_mesa/adipls_oracles/build_mesa_overlay.sh` then `benchmarks/fortran_mesa/adipls_oracles/run_mesa_captures.sh <case>` with `OMP_NUM_THREADS=4`, `MESA_SKIP_OPTIONAL=t`; sha256 `astero_adipls` calls `1f4ee739f5e4` modes `36b2d09b9e70`, `example_astero` calls `15169eecfec5` modes `5247bbe845cc`, `fast_scan_grid` calls `0a07cdce353f` modes `780366d6868b`, `fast_simplex` calls `03d5fde8db16` modes `a146dd0059b6`, `surface_effects` calls `cc8a0da3c1eb` modes `77b6e49a5b4e`.
-- **FlexMESA:** `c824e1e4fe93` with uncommitted crate changes.
+- **SPYRES:** `c824e1e4fe93` with uncommitted crate changes.
 
 A call is one `get_modes(l)` (GYRE) or one per-model `adipls` call (ADIPLS). A call is fully bit-identical when it returns the same number of modes as MESA and every compared quantity of every mode has MESA's 64 bits. ULP distances are over binary64 bit patterns; for integer quantities the column gives the absolute difference.
 
 ## Per case
 
-| Case | Code | Calls | Bit-identical calls | Mode-count mismatches | Errors | Control-input mismatches | Modes (MESA / FlexMESA) | First differing record |
+| Case | Code | Calls | Bit-identical calls | Mode-count mismatches | Errors | Control-input mismatches | Modes (MESA / SPYRES) | First differing record |
 | :--- | :--- | ---: | ---: | ---: | ---: | ---: | :--- | :--- |
 | `astero/fast_from_file` | GYRE | 702 | 702 | 0 | 0 | not checked | 5,508 / 5,508 | none |
 | `star/gyre_in_mesa_wd` | GYRE | 52 | 52 | 0 | 0 | not checked | 413 / 413 | none |
@@ -29,7 +29,7 @@ A call is one `get_modes(l)` (GYRE) or one per-model `adipls` call (ADIPLS). A c
 
 ## Per quantity
 
-Records compared are the modes present in both MESA and FlexMESA for a call (times the number of words for `obs_st` and `csummm`).
+Records compared are the modes present in both MESA and SPYRES for a call (times the number of words for `obs_st` and `csummm`).
 
 | Case | Quantity | Records compared | Match at 0 ULP | Differ | Max ULP | Median ULP (differing) | First difference |
 | :--- | :--- | ---: | ---: | ---: | ---: | ---: | :--- |

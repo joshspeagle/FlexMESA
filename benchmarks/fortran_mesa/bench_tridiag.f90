@@ -4,7 +4,7 @@
 !
 ! Pre-validated 5 x 5 block-tridiagonal fixture and Thomas LU solver
 ! (make_block_tridiag_fixture and fast_block_thomas_solve) matching
-! crates/flexmesa-bench/src/tridiag_fast.rs and src/flexmesa/bench/harness.py.
+! crates/spyres-bench/src/tridiag_fast.rs and src/spyres/bench/harness.py.
 !
 ! Provides:
 ! - make_block_tridiag_fixture: Constructs the diagonally dominant 5 x 5
@@ -23,7 +23,7 @@ module bench_tridiag
 contains
 
    !> Constructs the diagonally dominant 5 x 5 block-tridiagonal system across
-   !! nz radial shells matching flexmesa-bench and flexmesa.bench:
+   !! nz radial shells matching spyres-bench and spyres.bench:
    !! - lblk(5, 5, nz): Sub-diagonal blocks (lblk(:, :, 1) = 0).
    !! - dblk(5, 5, nz): Diagonal blocks with diagonal 4 + 0.5*(i-1) + 0.2*s.
    !! - ublk(5, 5, nz): Super-diagonal blocks (ublk(:, :, nz) = 0).

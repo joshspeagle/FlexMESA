@@ -15504,9 +15504,9 @@
       "python_path_line": "src/spyres/star/e2e.py:16",
       "python_name": "copy_cleaned_case",
       "python_type": "function",
-      "rust_path": "crates/spyres-star/src/inlist/inventory.rs",
-      "rust_line": 1941,
-      "rust_path_line": "crates/spyres-star/src/inlist/inventory.rs:1941",
+      "rust_path": "crates/spyres-star/src/inlist/inventory/copy_cleaned.rs",
+      "rust_line": 19,
+      "rust_path_line": "crates/spyres-star/src/inlist/inventory/copy_cleaned.rs:19",
       "rust_name": "copy_cleaned_star_case",
       "rust_crate": "spyres-star",
       "match_source": "pyo3-call",
@@ -15515,9 +15515,9 @@
       "py_last_ts": 1794914411,
       "py_last_date": "2026-11-17T11:20Z",
       "py_last_sha": "c876dd16",
-      "rs_last_ts": 1795491397,
-      "rs_last_date": "2026-11-24T03:36Z",
-      "rs_last_sha": "06ce88c2",
+      "rs_last_ts": 1796427411,
+      "rs_last_date": "2026-12-04T23:36Z",
+      "rs_last_sha": "144d51b5",
       "xfail_295": []
     },
     {
@@ -16561,9 +16561,9 @@
       "py_last_ts": 1796364929,
       "py_last_date": "2026-12-04T06:15Z",
       "py_last_sha": "98da2863",
-      "rs_last_ts": 1796411896,
-      "rs_last_date": "2026-12-04T19:18Z",
-      "rs_last_sha": "71d651ad",
+      "rs_last_ts": 1796427411,
+      "rs_last_date": "2026-12-04T23:36Z",
+      "rs_last_sha": "144d51b5",
       "xfail_295": []
     },
     {
@@ -26951,16 +26951,6 @@
     {
       "group": "star",
       "crate": "spyres-star",
-      "rust_path": "crates/spyres-star/src/controls/controls.rs",
-      "rust_line": 955,
-      "rust_path_line": "crates/spyres-star/src/controls/controls.rs:955",
-      "item_kind": "struct",
-      "rust_name": "ColorsControls",
-      "state": "rust-only"
-    },
-    {
-      "group": "star",
-      "crate": "spyres-star",
       "rust_path": "crates/spyres-star/src/controls/diffusion.rs",
       "rust_line": 17,
       "rust_path_line": "crates/spyres-star/src/controls/diffusion.rs:17",
@@ -26971,9 +26961,9 @@
     {
       "group": "star",
       "crate": "spyres-star",
-      "rust_path": "crates/spyres-star/src/controls/job_controls.rs",
-      "rust_line": 90,
-      "rust_path_line": "crates/spyres-star/src/controls/job_controls.rs:90",
+      "rust_path": "crates/spyres-star/src/controls/error_layout.rs",
+      "rust_line": 89,
+      "rust_path_line": "crates/spyres-star/src/controls/error_layout.rs:89",
       "item_kind": "enum",
       "rust_name": "AtmIrradiatedOpacity",
       "state": "rust-only"
@@ -26981,9 +26971,9 @@
     {
       "group": "star",
       "crate": "spyres-star",
-      "rust_path": "crates/spyres-star/src/controls/job_controls.rs",
-      "rust_line": 100,
-      "rust_path_line": "crates/spyres-star/src/controls/job_controls.rs:100",
+      "rust_path": "crates/spyres-star/src/controls/error_layout.rs",
+      "rust_line": 99,
+      "rust_path_line": "crates/spyres-star/src/controls/error_layout.rs:99",
       "item_kind": "struct",
       "rust_name": "StepFailureInfo",
       "state": "rust-only"
@@ -26991,9 +26981,9 @@
     {
       "group": "star",
       "crate": "spyres-star",
-      "rust_path": "crates/spyres-star/src/controls/job_controls.rs",
-      "rust_line": 229,
-      "rust_path_line": "crates/spyres-star/src/controls/job_controls.rs:229",
+      "rust_path": "crates/spyres-star/src/controls/error_layout.rs",
+      "rust_line": 228,
+      "rust_path_line": "crates/spyres-star/src/controls/error_layout.rs:228",
       "item_kind": "enum",
       "rust_name": "EnergyEqnOption",
       "state": "rust-only"
@@ -27001,9 +26991,9 @@
     {
       "group": "star",
       "crate": "spyres-star",
-      "rust_path": "crates/spyres-star/src/controls/job_controls.rs",
-      "rust_line": 242,
-      "rust_path_line": "crates/spyres-star/src/controls/job_controls.rs:242",
+      "rust_path": "crates/spyres-star/src/controls/error_layout.rs",
+      "rust_line": 241,
+      "rust_path_line": "crates/spyres-star/src/controls/error_layout.rs:241",
       "item_kind": "struct",
       "rust_name": "VarLayout",
       "state": "rust-only"
@@ -27036,6 +27026,16 @@
       "rust_path_line": "crates/spyres-star/src/controls/mix_wind.rs:106",
       "item_kind": "struct",
       "rust_name": "MixWindControls",
+      "state": "rust-only"
+    },
+    {
+      "group": "star",
+      "crate": "spyres-star",
+      "rust_path": "crates/spyres-star/src/controls/mod.rs",
+      "rust_line": 968,
+      "rust_path_line": "crates/spyres-star/src/controls/mod.rs:968",
+      "item_kind": "struct",
+      "rust_name": "ColorsControls",
       "state": "rust-only"
     },
     {
@@ -27681,6 +27681,86 @@
     {
       "group": "star",
       "crate": "spyres-star",
+      "rust_path": "crates/spyres-star/src/evolve/core_masses.rs",
+      "rust_line": 59,
+      "rust_path_line": "crates/spyres-star/src/evolve/core_masses.rs:59",
+      "item_kind": "fn",
+      "rust_name": "compute_core_masses_msun",
+      "state": "rust-only"
+    },
+    {
+      "group": "star",
+      "crate": "spyres-star",
+      "rust_path": "crates/spyres-star/src/evolve/core_masses.rs",
+      "rust_line": 83,
+      "rust_path_line": "crates/spyres-star/src/evolve/core_masses.rs:83",
+      "item_kind": "fn",
+      "rust_name": "get_ejecta_mass",
+      "state": "rust-only"
+    },
+    {
+      "group": "star",
+      "crate": "spyres-star",
+      "rust_path": "crates/spyres-star/src/evolve/core_masses.rs",
+      "rust_line": 132,
+      "rust_path_line": "crates/spyres-star/src/evolve/core_masses.rs:132",
+      "item_kind": "fn",
+      "rust_name": "get_remnant_mass",
+      "state": "rust-only"
+    },
+    {
+      "group": "star",
+      "crate": "spyres-star",
+      "rust_path": "crates/spyres-star/src/evolve/core_masses.rs",
+      "rust_line": 142,
+      "rust_path_line": "crates/spyres-star/src/evolve/core_masses.rs:142",
+      "item_kind": "fn",
+      "rust_name": "get_shock_mass_msun",
+      "state": "rust-only"
+    },
+    {
+      "group": "star",
+      "crate": "spyres-star",
+      "rust_path": "crates/spyres-star/src/evolve/core_masses.rs",
+      "rust_line": 220,
+      "rust_path_line": "crates/spyres-star/src/evolve/core_masses.rs:220",
+      "item_kind": "fn",
+      "rust_name": "eval_min_gamma1",
+      "state": "rust-only"
+    },
+    {
+      "group": "star",
+      "crate": "spyres-star",
+      "rust_path": "crates/spyres-star/src/evolve/core_masses.rs",
+      "rust_line": 464,
+      "rust_path_line": "crates/spyres-star/src/evolve/core_masses.rs:464",
+      "item_kind": "fn",
+      "rust_name": "eval_phase_of_evolution",
+      "state": "rust-only"
+    },
+    {
+      "group": "star",
+      "crate": "spyres-star",
+      "rust_path": "crates/spyres-star/src/evolve/core_masses.rs",
+      "rust_line": 481,
+      "rust_path_line": "crates/spyres-star/src/evolve/core_masses.rs:481",
+      "item_kind": "fn",
+      "rust_name": "set_phase_of_evolution_checked",
+      "state": "rust-only"
+    },
+    {
+      "group": "star",
+      "crate": "spyres-star",
+      "rust_path": "crates/spyres-star/src/evolve/core_masses.rs",
+      "rust_line": 494,
+      "rust_path_line": "crates/spyres-star/src/evolve/core_masses.rs:494",
+      "item_kind": "fn",
+      "rust_name": "set_phase_of_evolution",
+      "state": "rust-only"
+    },
+    {
+      "group": "star",
+      "crate": "spyres-star",
       "rust_path": "crates/spyres-star/src/evolve/evolve.rs",
       "rust_line": 60,
       "rust_path_line": "crates/spyres-star/src/evolve/evolve.rs:60",
@@ -27822,8 +27902,8 @@
       "group": "star",
       "crate": "spyres-star",
       "rust_path": "crates/spyres-star/src/evolve/termination.rs",
-      "rust_line": 63,
-      "rust_path_line": "crates/spyres-star/src/evolve/termination.rs:63",
+      "rust_line": 26,
+      "rust_path_line": "crates/spyres-star/src/evolve/termination.rs:26",
       "item_kind": "enum",
       "rust_name": "LimitCheckOutcome",
       "state": "rust-only"
@@ -27832,88 +27912,8 @@
       "group": "star",
       "crate": "spyres-star",
       "rust_path": "crates/spyres-star/src/evolve/termination.rs",
-      "rust_line": 92,
-      "rust_path_line": "crates/spyres-star/src/evolve/termination.rs:92",
-      "item_kind": "fn",
-      "rust_name": "compute_core_masses_msun",
-      "state": "rust-only"
-    },
-    {
-      "group": "star",
-      "crate": "spyres-star",
-      "rust_path": "crates/spyres-star/src/evolve/termination.rs",
-      "rust_line": 116,
-      "rust_path_line": "crates/spyres-star/src/evolve/termination.rs:116",
-      "item_kind": "fn",
-      "rust_name": "get_ejecta_mass",
-      "state": "rust-only"
-    },
-    {
-      "group": "star",
-      "crate": "spyres-star",
-      "rust_path": "crates/spyres-star/src/evolve/termination.rs",
-      "rust_line": 165,
-      "rust_path_line": "crates/spyres-star/src/evolve/termination.rs:165",
-      "item_kind": "fn",
-      "rust_name": "get_remnant_mass",
-      "state": "rust-only"
-    },
-    {
-      "group": "star",
-      "crate": "spyres-star",
-      "rust_path": "crates/spyres-star/src/evolve/termination.rs",
-      "rust_line": 175,
-      "rust_path_line": "crates/spyres-star/src/evolve/termination.rs:175",
-      "item_kind": "fn",
-      "rust_name": "get_shock_mass_msun",
-      "state": "rust-only"
-    },
-    {
-      "group": "star",
-      "crate": "spyres-star",
-      "rust_path": "crates/spyres-star/src/evolve/termination.rs",
-      "rust_line": 253,
-      "rust_path_line": "crates/spyres-star/src/evolve/termination.rs:253",
-      "item_kind": "fn",
-      "rust_name": "eval_min_gamma1",
-      "state": "rust-only"
-    },
-    {
-      "group": "star",
-      "crate": "spyres-star",
-      "rust_path": "crates/spyres-star/src/evolve/termination.rs",
-      "rust_line": 497,
-      "rust_path_line": "crates/spyres-star/src/evolve/termination.rs:497",
-      "item_kind": "fn",
-      "rust_name": "eval_phase_of_evolution",
-      "state": "rust-only"
-    },
-    {
-      "group": "star",
-      "crate": "spyres-star",
-      "rust_path": "crates/spyres-star/src/evolve/termination.rs",
-      "rust_line": 514,
-      "rust_path_line": "crates/spyres-star/src/evolve/termination.rs:514",
-      "item_kind": "fn",
-      "rust_name": "set_phase_of_evolution_checked",
-      "state": "rust-only"
-    },
-    {
-      "group": "star",
-      "crate": "spyres-star",
-      "rust_path": "crates/spyres-star/src/evolve/termination.rs",
-      "rust_line": 527,
-      "rust_path_line": "crates/spyres-star/src/evolve/termination.rs:527",
-      "item_kind": "fn",
-      "rust_name": "set_phase_of_evolution",
-      "state": "rust-only"
-    },
-    {
-      "group": "star",
-      "crate": "spyres-star",
-      "rust_path": "crates/spyres-star/src/evolve/termination.rs",
-      "rust_line": 1871,
-      "rust_path_line": "crates/spyres-star/src/evolve/termination.rs:1871",
+      "rust_line": 1388,
+      "rust_path_line": "crates/spyres-star/src/evolve/termination.rs:1388",
       "item_kind": "fn",
       "rust_name": "do_check_limits",
       "state": "rust-only"
@@ -27922,8 +27922,8 @@
       "group": "star",
       "crate": "spyres-star",
       "rust_path": "crates/spyres-star/src/evolve/termination.rs",
-      "rust_line": 1900,
-      "rust_path_line": "crates/spyres-star/src/evolve/termination.rs:1900",
+      "rust_line": 1417,
+      "rust_path_line": "crates/spyres-star/src/evolve/termination.rs:1417",
       "item_kind": "fn",
       "rust_name": "check_termination_limits",
       "state": "rust-only"
@@ -27932,8 +27932,8 @@
       "group": "star",
       "crate": "spyres-star",
       "rust_path": "crates/spyres-star/src/evolve/termination.rs",
-      "rust_line": 1913,
-      "rust_path_line": "crates/spyres-star/src/evolve/termination.rs:1913",
+      "rust_line": 1430,
+      "rust_path_line": "crates/spyres-star/src/evolve/termination.rs:1430",
       "item_kind": "fn",
       "rust_name": "check_termination_limits_with_history",
       "state": "rust-only"
@@ -29072,8 +29072,8 @@
       "group": "star",
       "crate": "spyres-star",
       "rust_path": "crates/spyres-star/src/init/job_init.rs",
-      "rust_line": 410,
-      "rust_path_line": "crates/spyres-star/src/init/job_init.rs:410",
+      "rust_line": 47,
+      "rust_path_line": "crates/spyres-star/src/init/job_init.rs:47",
       "item_kind": "fn",
       "rust_name": "init_or_update_model_from_bundle",
       "state": "rust-only"
@@ -29082,8 +29082,8 @@
       "group": "star",
       "crate": "spyres-star",
       "rust_path": "crates/spyres-star/src/init/job_init.rs",
-      "rust_line": 567,
-      "rust_path_line": "crates/spyres-star/src/init/job_init.rs:567",
+      "rust_line": 204,
+      "rust_path_line": "crates/spyres-star/src/init/job_init.rs:204",
       "item_kind": "fn",
       "rust_name": "init_model_from_zams_seed",
       "state": "rust-only"
@@ -29381,9 +29381,9 @@
     {
       "group": "star",
       "crate": "spyres-star",
-      "rust_path": "crates/spyres-star/src/inlist/inventory.rs",
-      "rust_line": 18,
-      "rust_path_line": "crates/spyres-star/src/inlist/inventory.rs:18",
+      "rust_path": "crates/spyres-star/src/inlist/inventory/mod.rs",
+      "rust_line": 30,
+      "rust_path_line": "crates/spyres-star/src/inlist/inventory/mod.rs:30",
       "item_kind": "struct",
       "rust_name": "StarControlInventory",
       "state": "rust-only"
@@ -29391,9 +29391,9 @@
     {
       "group": "star",
       "crate": "spyres-star",
-      "rust_path": "crates/spyres-star/src/inlist/inventory.rs",
-      "rust_line": 53,
-      "rust_path_line": "crates/spyres-star/src/inlist/inventory.rs:53",
+      "rust_path": "crates/spyres-star/src/inlist/inventory/mod.rs",
+      "rust_line": 65,
+      "rust_path_line": "crates/spyres-star/src/inlist/inventory/mod.rs:65",
       "item_kind": "fn",
       "rust_name": "supported_star_control_inventory",
       "state": "rust-only"
@@ -29411,9 +29411,9 @@
     {
       "group": "star",
       "crate": "spyres-star",
-      "rust_path": "crates/spyres-star/src/inlist/runner.rs",
-      "rust_line": 448,
-      "rust_path_line": "crates/spyres-star/src/inlist/runner.rs:448",
+      "rust_path": "crates/spyres-star/src/inlist/runner/helpers.rs",
+      "rust_line": 25,
+      "rust_path_line": "crates/spyres-star/src/inlist/runner/helpers.rs:25",
       "item_kind": "fn",
       "rust_name": "photo_restart_filename",
       "state": "rust-only"
@@ -29421,9 +29421,9 @@
     {
       "group": "star",
       "crate": "spyres-star",
-      "rust_path": "crates/spyres-star/src/inlist/runner.rs",
-      "rust_line": 477,
-      "rust_path_line": "crates/spyres-star/src/inlist/runner.rs:477",
+      "rust_path": "crates/spyres-star/src/inlist/runner/helpers.rs",
+      "rust_line": 54,
+      "rust_path_line": "crates/spyres-star/src/inlist/runner/helpers.rs:54",
       "item_kind": "fn",
       "rust_name": "termination_code_string_okay",
       "state": "rust-only"
@@ -29431,9 +29431,9 @@
     {
       "group": "star",
       "crate": "spyres-star",
-      "rust_path": "crates/spyres-star/src/inlist/runner.rs",
-      "rust_line": 507,
-      "rust_path_line": "crates/spyres-star/src/inlist/runner.rs:507",
+      "rust_path": "crates/spyres-star/src/inlist/runner/helpers.rs",
+      "rust_line": 84,
+      "rust_path_line": "crates/spyres-star/src/inlist/runner/helpers.rs:84",
       "item_kind": "fn",
       "rust_name": "rel_run_e_err_exceeds_warn_limit",
       "state": "rust-only"
@@ -29441,9 +29441,9 @@
     {
       "group": "star",
       "crate": "spyres-star",
-      "rust_path": "crates/spyres-star/src/inlist/runner.rs",
-      "rust_line": 525,
-      "rust_path_line": "crates/spyres-star/src/inlist/runner.rs:525",
+      "rust_path": "crates/spyres-star/src/inlist/runner/helpers.rs",
+      "rust_line": 102,
+      "rust_path_line": "crates/spyres-star/src/inlist/runner/helpers.rs:102",
       "item_kind": "fn",
       "rust_name": "virial_thm_rel_err_exceeds_warn_limit",
       "state": "rust-only"
@@ -29451,9 +29451,9 @@
     {
       "group": "star",
       "crate": "spyres-star",
-      "rust_path": "crates/spyres-star/src/inlist/runner.rs",
-      "rust_line": 643,
-      "rust_path_line": "crates/spyres-star/src/inlist/runner.rs:643",
+      "rust_path": "crates/spyres-star/src/inlist/runner/helpers.rs",
+      "rust_line": 220,
+      "rust_path_line": "crates/spyres-star/src/inlist/runner/helpers.rs:220",
       "item_kind": "fn",
       "rust_name": "write_pulse_data_to_case_dir",
       "state": "rust-only"
@@ -29461,9 +29461,9 @@
     {
       "group": "star",
       "crate": "spyres-star",
-      "rust_path": "crates/spyres-star/src/inlist/runner.rs",
-      "rust_line": 678,
-      "rust_path_line": "crates/spyres-star/src/inlist/runner.rs:678",
+      "rust_path": "crates/spyres-star/src/inlist/runner/helpers.rs",
+      "rust_line": 255,
+      "rust_path_line": "crates/spyres-star/src/inlist/runner/helpers.rs:255",
       "item_kind": "struct",
       "rust_name": "StageRunReport",
       "state": "rust-only"
@@ -29471,9 +29471,9 @@
     {
       "group": "star",
       "crate": "spyres-star",
-      "rust_path": "crates/spyres-star/src/inlist/runner.rs",
-      "rust_line": 706,
-      "rust_path_line": "crates/spyres-star/src/inlist/runner.rs:706",
+      "rust_path": "crates/spyres-star/src/inlist/runner/helpers.rs",
+      "rust_line": 283,
+      "rust_path_line": "crates/spyres-star/src/inlist/runner/helpers.rs:283",
       "item_kind": "struct",
       "rust_name": "StageCounters",
       "state": "rust-only"
@@ -29481,9 +29481,9 @@
     {
       "group": "star",
       "crate": "spyres-star",
-      "rust_path": "crates/spyres-star/src/inlist/runner.rs",
-      "rust_line": 947,
-      "rust_path_line": "crates/spyres-star/src/inlist/runner.rs:947",
+      "rust_path": "crates/spyres-star/src/inlist/runner/stage_stepper.rs",
+      "rust_line": 30,
+      "rust_path_line": "crates/spyres-star/src/inlist/runner/stage_stepper.rs:30",
       "item_kind": "fn",
       "rust_name": "run_inlist_stage",
       "state": "rust-only"
@@ -29491,9 +29491,9 @@
     {
       "group": "star",
       "crate": "spyres-star",
-      "rust_path": "crates/spyres-star/src/inlist/runner.rs",
-      "rust_line": 962,
-      "rust_path_line": "crates/spyres-star/src/inlist/runner.rs:962",
+      "rust_path": "crates/spyres-star/src/inlist/runner/stage_stepper.rs",
+      "rust_line": 45,
+      "rust_path_line": "crates/spyres-star/src/inlist/runner/stage_stepper.rs:45",
       "item_kind": "fn",
       "rust_name": "run_inlist_stage_with_logs",
       "state": "rust-only"
@@ -29501,9 +29501,9 @@
     {
       "group": "star",
       "crate": "spyres-star",
-      "rust_path": "crates/spyres-star/src/inlist/runner.rs",
-      "rust_line": 1664,
-      "rust_path_line": "crates/spyres-star/src/inlist/runner.rs:1664",
+      "rust_path": "crates/spyres-star/src/inlist/runner/suite_driver.rs",
+      "rust_line": 135,
+      "rust_path_line": "crates/spyres-star/src/inlist/runner/suite_driver.rs:135",
       "item_kind": "fn",
       "rust_name": "run_test_suite_case",
       "state": "rust-only"
@@ -29511,9 +29511,9 @@
     {
       "group": "star",
       "crate": "spyres-star",
-      "rust_path": "crates/spyres-star/src/inlist/runner.rs",
-      "rust_line": 1687,
-      "rust_path_line": "crates/spyres-star/src/inlist/runner.rs:1687",
+      "rust_path": "crates/spyres-star/src/inlist/runner/suite_driver.rs",
+      "rust_line": 158,
+      "rust_path_line": "crates/spyres-star/src/inlist/runner/suite_driver.rs:158",
       "item_kind": "fn",
       "rust_name": "run_test_suite_case_with_logs",
       "state": "rust-only"
@@ -29521,11 +29521,181 @@
     {
       "group": "star",
       "crate": "spyres-star",
-      "rust_path": "crates/spyres-star/src/inlist/runner.rs",
-      "rust_line": 1709,
-      "rust_path_line": "crates/spyres-star/src/inlist/runner.rs:1709",
+      "rust_path": "crates/spyres-star/src/inlist/runner/suite_driver.rs",
+      "rust_line": 180,
+      "rust_path_line": "crates/spyres-star/src/inlist/runner/suite_driver.rs:180",
       "item_kind": "fn",
       "rust_name": "run_test_suite_case_with_options",
+      "state": "rust-only"
+    },
+    {
+      "group": "star",
+      "crate": "spyres-star",
+      "rust_path": "crates/spyres-star/src/io/history/eval.rs",
+      "rust_line": 1942,
+      "rust_path_line": "crates/spyres-star/src/io/history/eval.rs:1942",
+      "item_kind": "fn",
+      "rust_name": "star_get_history_output",
+      "state": "rust-only"
+    },
+    {
+      "group": "star",
+      "crate": "spyres-star",
+      "rust_path": "crates/spyres-star/src/io/history/eval.rs",
+      "rust_line": 1964,
+      "rust_path_line": "crates/spyres-star/src/io/history/eval.rs:1964",
+      "item_kind": "fn",
+      "rust_name": "evaluate_star_history_row",
+      "state": "rust-only"
+    },
+    {
+      "group": "star",
+      "crate": "spyres-star",
+      "rust_path": "crates/spyres-star/src/io/history/eval.rs",
+      "rust_line": 1979,
+      "rust_path_line": "crates/spyres-star/src/io/history/eval.rs:1979",
+      "item_kind": "fn",
+      "rust_name": "evaluate_star_history_row_with_ctx",
+      "state": "rust-only"
+    },
+    {
+      "group": "star",
+      "crate": "spyres-star",
+      "rust_path": "crates/spyres-star/src/io/history/parser.rs",
+      "rust_line": 102,
+      "rust_path_line": "crates/spyres-star/src/io/history/parser.rs:102",
+      "item_kind": "fn",
+      "rust_name": "parse_star_history_columns",
+      "state": "rust-only"
+    },
+    {
+      "group": "star",
+      "crate": "spyres-star",
+      "rust_path": "crates/spyres-star/src/io/history/parser.rs",
+      "rust_line": 405,
+      "rust_path_line": "crates/spyres-star/src/io/history/parser.rs:405",
+      "item_kind": "fn",
+      "rust_name": "load_star_colors_context",
+      "state": "rust-only"
+    },
+    {
+      "group": "star",
+      "crate": "spyres-star",
+      "rust_path": "crates/spyres-star/src/io/history/parser.rs",
+      "rust_line": 435,
+      "rust_path_line": "crates/spyres-star/src/io/history/parser.rs:435",
+      "item_kind": "fn",
+      "rust_name": "resolve_star_history_columns",
+      "state": "rust-only"
+    },
+    {
+      "group": "star",
+      "crate": "spyres-star",
+      "rust_path": "crates/spyres-star/src/io/history/parser.rs",
+      "rust_line": 490,
+      "rust_path_line": "crates/spyres-star/src/io/history/parser.rs:490",
+      "item_kind": "fn",
+      "rust_name": "default_star_history_specs",
+      "state": "rust-only"
+    },
+    {
+      "group": "star",
+      "crate": "spyres-star",
+      "rust_path": "crates/spyres-star/src/io/history/parser.rs",
+      "rust_line": 503,
+      "rust_path_line": "crates/spyres-star/src/io/history/parser.rs:503",
+      "item_kind": "fn",
+      "rust_name": "default_star_history_column_names",
+      "state": "rust-only"
+    },
+    {
+      "group": "star",
+      "crate": "spyres-star",
+      "rust_path": "crates/spyres-star/src/io/history/specs.rs",
+      "rust_line": 78,
+      "rust_path_line": "crates/spyres-star/src/io/history/specs.rs:78",
+      "item_kind": "enum",
+      "rust_name": "MesaCellValue",
+      "state": "rust-only"
+    },
+    {
+      "group": "star",
+      "crate": "spyres-star",
+      "rust_path": "crates/spyres-star/src/io/history/specs.rs",
+      "rust_line": 99,
+      "rust_path_line": "crates/spyres-star/src/io/history/specs.rs:99",
+      "item_kind": "enum",
+      "rust_name": "HistoryIsoQuery",
+      "state": "rust-only"
+    },
+    {
+      "group": "star",
+      "crate": "spyres-star",
+      "rust_path": "crates/spyres-star/src/io/history/specs.rs",
+      "rust_line": 127,
+      "rust_path_line": "crates/spyres-star/src/io/history/specs.rs:127",
+      "item_kind": "enum",
+      "rust_name": "HistoryColumnSpec",
+      "state": "rust-only"
+    },
+    {
+      "group": "star",
+      "crate": "spyres-star",
+      "rust_path": "crates/spyres-star/src/io/history/writer.rs",
+      "rust_line": 39,
+      "rust_path_line": "crates/spyres-star/src/io/history/writer.rs:39",
+      "item_kind": "fn",
+      "rust_name": "format_star_history_file_header",
+      "state": "rust-only"
+    },
+    {
+      "group": "star",
+      "crate": "spyres-star",
+      "rust_path": "crates/spyres-star/src/io/history/writer.rs",
+      "rust_line": 49,
+      "rust_path_line": "crates/spyres-star/src/io/history/writer.rs:49",
+      "item_kind": "fn",
+      "rust_name": "format_star_history_file_header_with_extra",
+      "state": "rust-only"
+    },
+    {
+      "group": "star",
+      "crate": "spyres-star",
+      "rust_path": "crates/spyres-star/src/io/history/writer.rs",
+      "rust_line": 66,
+      "rust_path_line": "crates/spyres-star/src/io/history/writer.rs:66",
+      "item_kind": "fn",
+      "rust_name": "format_star_history_file_header_with_extras",
+      "state": "rust-only"
+    },
+    {
+      "group": "star",
+      "crate": "spyres-star",
+      "rust_path": "crates/spyres-star/src/io/history/writer.rs",
+      "rust_line": 116,
+      "rust_path_line": "crates/spyres-star/src/io/history/writer.rs:116",
+      "item_kind": "fn",
+      "rust_name": "format_star_history_data_line",
+      "state": "rust-only"
+    },
+    {
+      "group": "star",
+      "crate": "spyres-star",
+      "rust_path": "crates/spyres-star/src/io/history/writer.rs",
+      "rust_line": 125,
+      "rust_path_line": "crates/spyres-star/src/io/history/writer.rs:125",
+      "item_kind": "fn",
+      "rust_name": "format_star_history_data_line_with_extra",
+      "state": "rust-only"
+    },
+    {
+      "group": "star",
+      "crate": "spyres-star",
+      "rust_path": "crates/spyres-star/src/io/history/writer.rs",
+      "rust_line": 152,
+      "rust_path_line": "crates/spyres-star/src/io/history/writer.rs:152",
+      "item_kind": "struct",
+      "rust_name": "IncrementalHistoryWriter",
       "state": "rust-only"
     },
     {
@@ -29601,269 +29771,9 @@
     {
       "group": "star",
       "crate": "spyres-star",
-      "rust_path": "crates/spyres-star/src/io/mesa_history.rs",
-      "rust_line": 104,
-      "rust_path_line": "crates/spyres-star/src/io/mesa_history.rs:104",
-      "item_kind": "enum",
-      "rust_name": "MesaCellValue",
-      "state": "rust-only"
-    },
-    {
-      "group": "star",
-      "crate": "spyres-star",
-      "rust_path": "crates/spyres-star/src/io/mesa_history.rs",
-      "rust_line": 125,
-      "rust_path_line": "crates/spyres-star/src/io/mesa_history.rs:125",
-      "item_kind": "enum",
-      "rust_name": "HistoryIsoQuery",
-      "state": "rust-only"
-    },
-    {
-      "group": "star",
-      "crate": "spyres-star",
-      "rust_path": "crates/spyres-star/src/io/mesa_history.rs",
-      "rust_line": 153,
-      "rust_path_line": "crates/spyres-star/src/io/mesa_history.rs:153",
-      "item_kind": "enum",
-      "rust_name": "HistoryColumnSpec",
-      "state": "rust-only"
-    },
-    {
-      "group": "star",
-      "crate": "spyres-star",
-      "rust_path": "crates/spyres-star/src/io/mesa_history.rs",
-      "rust_line": 770,
-      "rust_path_line": "crates/spyres-star/src/io/mesa_history.rs:770",
-      "item_kind": "fn",
-      "rust_name": "parse_star_history_columns",
-      "state": "rust-only"
-    },
-    {
-      "group": "star",
-      "crate": "spyres-star",
-      "rust_path": "crates/spyres-star/src/io/mesa_history.rs",
-      "rust_line": 1073,
-      "rust_path_line": "crates/spyres-star/src/io/mesa_history.rs:1073",
-      "item_kind": "fn",
-      "rust_name": "load_star_colors_context",
-      "state": "rust-only"
-    },
-    {
-      "group": "star",
-      "crate": "spyres-star",
-      "rust_path": "crates/spyres-star/src/io/mesa_history.rs",
-      "rust_line": 1103,
-      "rust_path_line": "crates/spyres-star/src/io/mesa_history.rs:1103",
-      "item_kind": "fn",
-      "rust_name": "resolve_star_history_columns",
-      "state": "rust-only"
-    },
-    {
-      "group": "star",
-      "crate": "spyres-star",
-      "rust_path": "crates/spyres-star/src/io/mesa_history.rs",
-      "rust_line": 1158,
-      "rust_path_line": "crates/spyres-star/src/io/mesa_history.rs:1158",
-      "item_kind": "fn",
-      "rust_name": "default_star_history_specs",
-      "state": "rust-only"
-    },
-    {
-      "group": "star",
-      "crate": "spyres-star",
-      "rust_path": "crates/spyres-star/src/io/mesa_history.rs",
-      "rust_line": 1171,
-      "rust_path_line": "crates/spyres-star/src/io/mesa_history.rs:1171",
-      "item_kind": "fn",
-      "rust_name": "default_star_history_column_names",
-      "state": "rust-only"
-    },
-    {
-      "group": "star",
-      "crate": "spyres-star",
-      "rust_path": "crates/spyres-star/src/io/mesa_history.rs",
-      "rust_line": 3095,
-      "rust_path_line": "crates/spyres-star/src/io/mesa_history.rs:3095",
-      "item_kind": "fn",
-      "rust_name": "star_get_history_output",
-      "state": "rust-only"
-    },
-    {
-      "group": "star",
-      "crate": "spyres-star",
-      "rust_path": "crates/spyres-star/src/io/mesa_history.rs",
-      "rust_line": 3117,
-      "rust_path_line": "crates/spyres-star/src/io/mesa_history.rs:3117",
-      "item_kind": "fn",
-      "rust_name": "evaluate_star_history_row",
-      "state": "rust-only"
-    },
-    {
-      "group": "star",
-      "crate": "spyres-star",
-      "rust_path": "crates/spyres-star/src/io/mesa_history.rs",
-      "rust_line": 3132,
-      "rust_path_line": "crates/spyres-star/src/io/mesa_history.rs:3132",
-      "item_kind": "fn",
-      "rust_name": "evaluate_star_history_row_with_ctx",
-      "state": "rust-only"
-    },
-    {
-      "group": "star",
-      "crate": "spyres-star",
-      "rust_path": "crates/spyres-star/src/io/mesa_history.rs",
-      "rust_line": 3455,
-      "rust_path_line": "crates/spyres-star/src/io/mesa_history.rs:3455",
-      "item_kind": "fn",
-      "rust_name": "format_star_history_file_header",
-      "state": "rust-only"
-    },
-    {
-      "group": "star",
-      "crate": "spyres-star",
-      "rust_path": "crates/spyres-star/src/io/mesa_history.rs",
-      "rust_line": 3465,
-      "rust_path_line": "crates/spyres-star/src/io/mesa_history.rs:3465",
-      "item_kind": "fn",
-      "rust_name": "format_star_history_file_header_with_extra",
-      "state": "rust-only"
-    },
-    {
-      "group": "star",
-      "crate": "spyres-star",
-      "rust_path": "crates/spyres-star/src/io/mesa_history.rs",
-      "rust_line": 3482,
-      "rust_path_line": "crates/spyres-star/src/io/mesa_history.rs:3482",
-      "item_kind": "fn",
-      "rust_name": "format_star_history_file_header_with_extras",
-      "state": "rust-only"
-    },
-    {
-      "group": "star",
-      "crate": "spyres-star",
-      "rust_path": "crates/spyres-star/src/io/mesa_history.rs",
-      "rust_line": 3533,
-      "rust_path_line": "crates/spyres-star/src/io/mesa_history.rs:3533",
-      "item_kind": "fn",
-      "rust_name": "format_star_history_data_line",
-      "state": "rust-only"
-    },
-    {
-      "group": "star",
-      "crate": "spyres-star",
-      "rust_path": "crates/spyres-star/src/io/mesa_history.rs",
-      "rust_line": 3542,
-      "rust_path_line": "crates/spyres-star/src/io/mesa_history.rs:3542",
-      "item_kind": "fn",
-      "rust_name": "format_star_history_data_line_with_extra",
-      "state": "rust-only"
-    },
-    {
-      "group": "star",
-      "crate": "spyres-star",
-      "rust_path": "crates/spyres-star/src/io/mesa_history.rs",
-      "rust_line": 3569,
-      "rust_path_line": "crates/spyres-star/src/io/mesa_history.rs:3569",
-      "item_kind": "struct",
-      "rust_name": "IncrementalHistoryWriter",
-      "state": "rust-only"
-    },
-    {
-      "group": "star",
-      "crate": "spyres-star",
-      "rust_path": "crates/spyres-star/src/io/mesa_profile.rs",
-      "rust_line": 61,
-      "rust_path_line": "crates/spyres-star/src/io/mesa_profile.rs:61",
-      "item_kind": "enum",
-      "rust_name": "ProfileColumnSpec",
-      "state": "rust-only"
-    },
-    {
-      "group": "star",
-      "crate": "spyres-star",
-      "rust_path": "crates/spyres-star/src/io/mesa_profile.rs",
-      "rust_line": 347,
-      "rust_path_line": "crates/spyres-star/src/io/mesa_profile.rs:347",
-      "item_kind": "fn",
-      "rust_name": "parse_star_profile_columns",
-      "state": "rust-only"
-    },
-    {
-      "group": "star",
-      "crate": "spyres-star",
-      "rust_path": "crates/spyres-star/src/io/mesa_profile.rs",
-      "rust_line": 491,
-      "rust_path_line": "crates/spyres-star/src/io/mesa_profile.rs:491",
-      "item_kind": "fn",
-      "rust_name": "resolve_star_profile_columns",
-      "state": "rust-only"
-    },
-    {
-      "group": "star",
-      "crate": "spyres-star",
-      "rust_path": "crates/spyres-star/src/io/mesa_profile.rs",
-      "rust_line": 526,
-      "rust_path_line": "crates/spyres-star/src/io/mesa_profile.rs:526",
-      "item_kind": "fn",
-      "rust_name": "default_star_profile_specs",
-      "state": "rust-only"
-    },
-    {
-      "group": "star",
-      "crate": "spyres-star",
-      "rust_path": "crates/spyres-star/src/io/mesa_profile.rs",
-      "rust_line": 1570,
-      "rust_path_line": "crates/spyres-star/src/io/mesa_profile.rs:1570",
-      "item_kind": "fn",
-      "rust_name": "format_star_profile_text_checked",
-      "state": "rust-only"
-    },
-    {
-      "group": "star",
-      "crate": "spyres-star",
-      "rust_path": "crates/spyres-star/src/io/mesa_profile.rs",
-      "rust_line": 1583,
-      "rust_path_line": "crates/spyres-star/src/io/mesa_profile.rs:1583",
-      "item_kind": "fn",
-      "rust_name": "format_star_profile_text",
-      "state": "rust-only"
-    },
-    {
-      "group": "star",
-      "crate": "spyres-star",
-      "rust_path": "crates/spyres-star/src/io/mesa_profile.rs",
-      "rust_line": 1594,
-      "rust_path_line": "crates/spyres-star/src/io/mesa_profile.rs:1594",
-      "item_kind": "fn",
-      "rust_name": "format_star_profile_text_with_extras",
-      "state": "rust-only"
-    },
-    {
-      "group": "star",
-      "crate": "spyres-star",
-      "rust_path": "crates/spyres-star/src/io/mesa_profile.rs",
-      "rust_line": 1850,
-      "rust_path_line": "crates/spyres-star/src/io/mesa_profile.rs:1850",
-      "item_kind": "struct",
-      "rust_name": "ProfilesIndexEntry",
-      "state": "rust-only"
-    },
-    {
-      "group": "star",
-      "crate": "spyres-star",
-      "rust_path": "crates/spyres-star/src/io/mesa_profile.rs",
-      "rust_line": 1862,
-      "rust_path_line": "crates/spyres-star/src/io/mesa_profile.rs:1862",
-      "item_kind": "struct",
-      "rust_name": "ProfilesIndex",
-      "state": "rust-only"
-    },
-    {
-      "group": "star",
-      "crate": "spyres-star",
-      "rust_path": "crates/spyres-star/src/io/mesa_profile.rs",
-      "rust_line": 2065,
-      "rust_path_line": "crates/spyres-star/src/io/mesa_profile.rs:2065",
+      "rust_path": "crates/spyres-star/src/io/logs_writer.rs",
+      "rust_line": 26,
+      "rust_path_line": "crates/spyres-star/src/io/logs_writer.rs:26",
       "item_kind": "struct",
       "rust_name": "StarStepLogExtras",
       "state": "rust-only"
@@ -29871,61 +29781,11 @@
     {
       "group": "star",
       "crate": "spyres-star",
-      "rust_path": "crates/spyres-star/src/io/mesa_profile.rs",
-      "rust_line": 2084,
-      "rust_path_line": "crates/spyres-star/src/io/mesa_profile.rs:2084",
+      "rust_path": "crates/spyres-star/src/io/logs_writer.rs",
+      "rust_line": 45,
+      "rust_path_line": "crates/spyres-star/src/io/logs_writer.rs:45",
       "item_kind": "struct",
       "rust_name": "StarLogsWriter",
-      "state": "rust-only"
-    },
-    {
-      "group": "star",
-      "crate": "spyres-star",
-      "rust_path": "crates/spyres-star/src/io/mesa_profile.rs",
-      "rust_line": 2654,
-      "rust_path_line": "crates/spyres-star/src/io/mesa_profile.rs:2654",
-      "item_kind": "enum",
-      "rust_name": "RspMapColumn",
-      "state": "rust-only"
-    },
-    {
-      "group": "star",
-      "crate": "spyres-star",
-      "rust_path": "crates/spyres-star/src/io/mesa_profile.rs",
-      "rust_line": 2695,
-      "rust_path_line": "crates/spyres-star/src/io/mesa_profile.rs:2695",
-      "item_kind": "fn",
-      "rust_name": "parse_rsp_map_columns",
-      "state": "rust-only"
-    },
-    {
-      "group": "star",
-      "crate": "spyres-star",
-      "rust_path": "crates/spyres-star/src/io/mesa_profile.rs",
-      "rust_line": 2733,
-      "rust_path_line": "crates/spyres-star/src/io/mesa_profile.rs:2733",
-      "item_kind": "fn",
-      "rust_name": "resolve_rsp_map_column_names",
-      "state": "rust-only"
-    },
-    {
-      "group": "star",
-      "crate": "spyres-star",
-      "rust_path": "crates/spyres-star/src/io/mesa_profile.rs",
-      "rust_line": 2782,
-      "rust_path_line": "crates/spyres-star/src/io/mesa_profile.rs:2782",
-      "item_kind": "fn",
-      "rust_name": "format_rsp_map_header",
-      "state": "rust-only"
-    },
-    {
-      "group": "star",
-      "crate": "spyres-star",
-      "rust_path": "crates/spyres-star/src/io/mesa_profile.rs",
-      "rust_line": 2805,
-      "rust_path_line": "crates/spyres-star/src/io/mesa_profile.rs:2805",
-      "item_kind": "fn",
-      "rust_name": "format_rsp_map_rows",
       "state": "rust-only"
     },
     {
@@ -29941,9 +29801,9 @@
     {
       "group": "star",
       "crate": "spyres-star",
-      "rust_path": "crates/spyres-star/src/io/phase_tap.rs",
-      "rust_line": 41,
-      "rust_path_line": "crates/spyres-star/src/io/phase_tap.rs:41",
+      "rust_path": "crates/spyres-star/src/io/phase_tap/mod.rs",
+      "rust_line": 35,
+      "rust_path_line": "crates/spyres-star/src/io/phase_tap/mod.rs:35",
       "item_kind": "fn",
       "rust_name": "hash_f64_slice",
       "state": "rust-only"
@@ -29951,9 +29811,9 @@
     {
       "group": "star",
       "crate": "spyres-star",
-      "rust_path": "crates/spyres-star/src/io/phase_tap.rs",
-      "rust_line": 51,
-      "rust_path_line": "crates/spyres-star/src/io/phase_tap.rs:51",
+      "rust_path": "crates/spyres-star/src/io/phase_tap/mod.rs",
+      "rust_line": 45,
+      "rust_path_line": "crates/spyres-star/src/io/phase_tap/mod.rs:45",
       "item_kind": "fn",
       "rust_name": "hash_i64_iter",
       "state": "rust-only"
@@ -29961,9 +29821,9 @@
     {
       "group": "star",
       "crate": "spyres-star",
-      "rust_path": "crates/spyres-star/src/io/phase_tap.rs",
-      "rust_line": 934,
-      "rust_path_line": "crates/spyres-star/src/io/phase_tap.rs:934",
+      "rust_path": "crates/spyres-star/src/io/phase_tap/mod.rs",
+      "rust_line": 89,
+      "rust_path_line": "crates/spyres-star/src/io/phase_tap/mod.rs:89",
       "item_kind": "fn",
       "rust_name": "active",
       "state": "rust-only"
@@ -29971,9 +29831,9 @@
     {
       "group": "star",
       "crate": "spyres-star",
-      "rust_path": "crates/spyres-star/src/io/phase_tap.rs",
-      "rust_line": 940,
-      "rust_path_line": "crates/spyres-star/src/io/phase_tap.rs:940",
+      "rust_path": "crates/spyres-star/src/io/phase_tap/mod.rs",
+      "rust_line": 95,
+      "rust_path_line": "crates/spyres-star/src/io/phase_tap/mod.rs:95",
       "item_kind": "fn",
       "rust_name": "begin_stage",
       "state": "rust-only"
@@ -29981,9 +29841,9 @@
     {
       "group": "star",
       "crate": "spyres-star",
-      "rust_path": "crates/spyres-star/src/io/phase_tap.rs",
-      "rust_line": 948,
-      "rust_path_line": "crates/spyres-star/src/io/phase_tap.rs:948",
+      "rust_path": "crates/spyres-star/src/io/phase_tap/mod.rs",
+      "rust_line": 103,
+      "rust_path_line": "crates/spyres-star/src/io/phase_tap/mod.rs:103",
       "item_kind": "struct",
       "rust_name": "RelaxScope",
       "state": "rust-only"
@@ -29991,9 +29851,9 @@
     {
       "group": "star",
       "crate": "spyres-star",
-      "rust_path": "crates/spyres-star/src/io/phase_tap.rs",
-      "rust_line": 999,
-      "rust_path_line": "crates/spyres-star/src/io/phase_tap.rs:999",
+      "rust_path": "crates/spyres-star/src/io/phase_tap/mod.rs",
+      "rust_line": 154,
+      "rust_path_line": "crates/spyres-star/src/io/phase_tap/mod.rs:154",
       "item_kind": "fn",
       "rust_name": "relax_sub_current",
       "state": "rust-only"
@@ -30001,9 +29861,9 @@
     {
       "group": "star",
       "crate": "spyres-star",
-      "rust_path": "crates/spyres-star/src/io/phase_tap.rs",
-      "rust_line": 1014,
-      "rust_path_line": "crates/spyres-star/src/io/phase_tap.rs:1014",
+      "rust_path": "crates/spyres-star/src/io/phase_tap/mod.rs",
+      "rust_line": 169,
+      "rust_path_line": "crates/spyres-star/src/io/phase_tap/mod.rs:169",
       "item_kind": "fn",
       "rust_name": "relax_sub_kind",
       "state": "rust-only"
@@ -30011,9 +29871,9 @@
     {
       "group": "star",
       "crate": "spyres-star",
-      "rust_path": "crates/spyres-star/src/io/phase_tap.rs",
-      "rust_line": 1024,
-      "rust_path_line": "crates/spyres-star/src/io/phase_tap.rs:1024",
+      "rust_path": "crates/spyres-star/src/io/phase_tap/mod.rs",
+      "rust_line": 179,
+      "rust_path_line": "crates/spyres-star/src/io/phase_tap/mod.rs:179",
       "item_kind": "fn",
       "rust_name": "remesh_enter",
       "state": "rust-only"
@@ -30021,9 +29881,9 @@
     {
       "group": "star",
       "crate": "spyres-star",
-      "rust_path": "crates/spyres-star/src/io/phase_tap.rs",
-      "rust_line": 1033,
-      "rust_path_line": "crates/spyres-star/src/io/phase_tap.rs:1033",
+      "rust_path": "crates/spyres-star/src/io/phase_tap/mod.rs",
+      "rust_line": 188,
+      "rust_path_line": "crates/spyres-star/src/io/phase_tap/mod.rs:188",
       "item_kind": "fn",
       "rust_name": "remesh_plan",
       "state": "rust-only"
@@ -30031,9 +29891,9 @@
     {
       "group": "star",
       "crate": "spyres-star",
-      "rust_path": "crates/spyres-star/src/io/phase_tap.rs",
-      "rust_line": 1042,
-      "rust_path_line": "crates/spyres-star/src/io/phase_tap.rs:1042",
+      "rust_path": "crates/spyres-star/src/io/phase_tap/mod.rs",
+      "rust_line": 197,
+      "rust_path_line": "crates/spyres-star/src/io/phase_tap/mod.rs:197",
       "item_kind": "fn",
       "rust_name": "remesh_sub",
       "state": "rust-only"
@@ -30041,9 +29901,9 @@
     {
       "group": "star",
       "crate": "spyres-star",
-      "rust_path": "crates/spyres-star/src/io/phase_tap.rs",
-      "rust_line": 1056,
-      "rust_path_line": "crates/spyres-star/src/io/phase_tap.rs:1056",
+      "rust_path": "crates/spyres-star/src/io/phase_tap/mod.rs",
+      "rust_line": 211,
+      "rust_path_line": "crates/spyres-star/src/io/phase_tap/mod.rs:211",
       "item_kind": "fn",
       "rust_name": "remesh_exit",
       "state": "rust-only"
@@ -30051,9 +29911,9 @@
     {
       "group": "star",
       "crate": "spyres-star",
-      "rust_path": "crates/spyres-star/src/io/phase_tap.rs",
-      "rust_line": 1065,
-      "rust_path_line": "crates/spyres-star/src/io/phase_tap.rs:1065",
+      "rust_path": "crates/spyres-star/src/io/phase_tap/mod.rs",
+      "rust_line": 220,
+      "rust_path_line": "crates/spyres-star/src/io/phase_tap/mod.rs:220",
       "item_kind": "fn",
       "rust_name": "amr_enter",
       "state": "rust-only"
@@ -30061,9 +29921,9 @@
     {
       "group": "star",
       "crate": "spyres-star",
-      "rust_path": "crates/spyres-star/src/io/phase_tap.rs",
-      "rust_line": 1074,
-      "rust_path_line": "crates/spyres-star/src/io/phase_tap.rs:1074",
+      "rust_path": "crates/spyres-star/src/io/phase_tap/mod.rs",
+      "rust_line": 229,
+      "rust_path_line": "crates/spyres-star/src/io/phase_tap/mod.rs:229",
       "item_kind": "fn",
       "rust_name": "amr_split",
       "state": "rust-only"
@@ -30071,9 +29931,9 @@
     {
       "group": "star",
       "crate": "spyres-star",
-      "rust_path": "crates/spyres-star/src/io/phase_tap.rs",
-      "rust_line": 1089,
-      "rust_path_line": "crates/spyres-star/src/io/phase_tap.rs:1089",
+      "rust_path": "crates/spyres-star/src/io/phase_tap/mod.rs",
+      "rust_line": 244,
+      "rust_path_line": "crates/spyres-star/src/io/phase_tap/mod.rs:244",
       "item_kind": "fn",
       "rust_name": "amr_merge",
       "state": "rust-only"
@@ -30081,9 +29941,9 @@
     {
       "group": "star",
       "crate": "spyres-star",
-      "rust_path": "crates/spyres-star/src/io/phase_tap.rs",
-      "rust_line": 1104,
-      "rust_path_line": "crates/spyres-star/src/io/phase_tap.rs:1104",
+      "rust_path": "crates/spyres-star/src/io/phase_tap/mod.rs",
+      "rust_line": 259,
+      "rust_path_line": "crates/spyres-star/src/io/phase_tap/mod.rs:259",
       "item_kind": "fn",
       "rust_name": "amr_exit",
       "state": "rust-only"
@@ -30131,9 +29991,99 @@
     {
       "group": "star",
       "crate": "spyres-star",
-      "rust_path": "crates/spyres-star/src/io/report_utils.rs",
-      "rust_line": 50,
-      "rust_path_line": "crates/spyres-star/src/io/report_utils.rs:50",
+      "rust_path": "crates/spyres-star/src/io/profile/columns.rs",
+      "rust_line": 35,
+      "rust_path_line": "crates/spyres-star/src/io/profile/columns.rs:35",
+      "item_kind": "enum",
+      "rust_name": "ProfileColumnSpec",
+      "state": "rust-only"
+    },
+    {
+      "group": "star",
+      "crate": "spyres-star",
+      "rust_path": "crates/spyres-star/src/io/profile/columns.rs",
+      "rust_line": 321,
+      "rust_path_line": "crates/spyres-star/src/io/profile/columns.rs:321",
+      "item_kind": "fn",
+      "rust_name": "parse_star_profile_columns",
+      "state": "rust-only"
+    },
+    {
+      "group": "star",
+      "crate": "spyres-star",
+      "rust_path": "crates/spyres-star/src/io/profile/columns.rs",
+      "rust_line": 465,
+      "rust_path_line": "crates/spyres-star/src/io/profile/columns.rs:465",
+      "item_kind": "fn",
+      "rust_name": "resolve_star_profile_columns",
+      "state": "rust-only"
+    },
+    {
+      "group": "star",
+      "crate": "spyres-star",
+      "rust_path": "crates/spyres-star/src/io/profile/columns.rs",
+      "rust_line": 500,
+      "rust_path_line": "crates/spyres-star/src/io/profile/columns.rs:500",
+      "item_kind": "fn",
+      "rust_name": "default_star_profile_specs",
+      "state": "rust-only"
+    },
+    {
+      "group": "star",
+      "crate": "spyres-star",
+      "rust_path": "crates/spyres-star/src/io/profile/writer.rs",
+      "rust_line": 56,
+      "rust_path_line": "crates/spyres-star/src/io/profile/writer.rs:56",
+      "item_kind": "fn",
+      "rust_name": "format_star_profile_text_checked",
+      "state": "rust-only"
+    },
+    {
+      "group": "star",
+      "crate": "spyres-star",
+      "rust_path": "crates/spyres-star/src/io/profile/writer.rs",
+      "rust_line": 69,
+      "rust_path_line": "crates/spyres-star/src/io/profile/writer.rs:69",
+      "item_kind": "fn",
+      "rust_name": "format_star_profile_text",
+      "state": "rust-only"
+    },
+    {
+      "group": "star",
+      "crate": "spyres-star",
+      "rust_path": "crates/spyres-star/src/io/profile/writer.rs",
+      "rust_line": 80,
+      "rust_path_line": "crates/spyres-star/src/io/profile/writer.rs:80",
+      "item_kind": "fn",
+      "rust_name": "format_star_profile_text_with_extras",
+      "state": "rust-only"
+    },
+    {
+      "group": "star",
+      "crate": "spyres-star",
+      "rust_path": "crates/spyres-star/src/io/profile/writer.rs",
+      "rust_line": 338,
+      "rust_path_line": "crates/spyres-star/src/io/profile/writer.rs:338",
+      "item_kind": "struct",
+      "rust_name": "ProfilesIndexEntry",
+      "state": "rust-only"
+    },
+    {
+      "group": "star",
+      "crate": "spyres-star",
+      "rust_path": "crates/spyres-star/src/io/profile/writer.rs",
+      "rust_line": 350,
+      "rust_path_line": "crates/spyres-star/src/io/profile/writer.rs:350",
+      "item_kind": "struct",
+      "rust_name": "ProfilesIndex",
+      "state": "rust-only"
+    },
+    {
+      "group": "star",
+      "crate": "spyres-star",
+      "rust_path": "crates/spyres-star/src/io/report/format.rs",
+      "rust_line": 19,
+      "rust_path_line": "crates/spyres-star/src/io/report/format.rs:19",
       "item_kind": "fn",
       "rust_name": "write_mesa_dbl_width",
       "state": "rust-only"
@@ -30141,9 +30091,9 @@
     {
       "group": "star",
       "crate": "spyres-star",
-      "rust_path": "crates/spyres-star/src/io/report_utils.rs",
-      "rust_line": 80,
-      "rust_path_line": "crates/spyres-star/src/io/report_utils.rs:80",
+      "rust_path": "crates/spyres-star/src/io/report/format.rs",
+      "rust_line": 49,
+      "rust_path_line": "crates/spyres-star/src/io/report/format.rs:49",
       "item_kind": "fn",
       "rust_name": "format_mesa_dbl_width",
       "state": "rust-only"
@@ -30151,9 +30101,9 @@
     {
       "group": "star",
       "crate": "spyres-star",
-      "rust_path": "crates/spyres-star/src/io/report_utils.rs",
-      "rust_line": 89,
-      "rust_path_line": "crates/spyres-star/src/io/report_utils.rs:89",
+      "rust_path": "crates/spyres-star/src/io/report/format.rs",
+      "rust_line": 58,
+      "rust_path_line": "crates/spyres-star/src/io/report/format.rs:58",
       "item_kind": "fn",
       "rust_name": "format_mesa_dbl",
       "state": "rust-only"
@@ -30161,9 +30111,9 @@
     {
       "group": "star",
       "crate": "spyres-star",
-      "rust_path": "crates/spyres-star/src/io/report_utils.rs",
-      "rust_line": 95,
-      "rust_path_line": "crates/spyres-star/src/io/report_utils.rs:95",
+      "rust_path": "crates/spyres-star/src/io/report/format.rs",
+      "rust_line": 64,
+      "rust_path_line": "crates/spyres-star/src/io/report/format.rs:64",
       "item_kind": "fn",
       "rust_name": "write_mesa_int_width",
       "state": "rust-only"
@@ -30171,9 +30121,9 @@
     {
       "group": "star",
       "crate": "spyres-star",
-      "rust_path": "crates/spyres-star/src/io/report_utils.rs",
-      "rust_line": 102,
-      "rust_path_line": "crates/spyres-star/src/io/report_utils.rs:102",
+      "rust_path": "crates/spyres-star/src/io/report/format.rs",
+      "rust_line": 71,
+      "rust_path_line": "crates/spyres-star/src/io/report/format.rs:71",
       "item_kind": "fn",
       "rust_name": "format_mesa_int_width",
       "state": "rust-only"
@@ -30181,9 +30131,9 @@
     {
       "group": "star",
       "crate": "spyres-star",
-      "rust_path": "crates/spyres-star/src/io/report_utils.rs",
-      "rust_line": 109,
-      "rust_path_line": "crates/spyres-star/src/io/report_utils.rs:109",
+      "rust_path": "crates/spyres-star/src/io/report/format.rs",
+      "rust_line": 78,
+      "rust_path_line": "crates/spyres-star/src/io/report/format.rs:78",
       "item_kind": "fn",
       "rust_name": "format_mesa_int",
       "state": "rust-only"
@@ -30191,9 +30141,9 @@
     {
       "group": "star",
       "crate": "spyres-star",
-      "rust_path": "crates/spyres-star/src/io/report_utils.rs",
-      "rust_line": 115,
-      "rust_path_line": "crates/spyres-star/src/io/report_utils.rs:115",
+      "rust_path": "crates/spyres-star/src/io/report/format.rs",
+      "rust_line": 84,
+      "rust_path_line": "crates/spyres-star/src/io/report/format.rs:84",
       "item_kind": "fn",
       "rust_name": "write_mesa_txt_width",
       "state": "rust-only"
@@ -30201,9 +30151,9 @@
     {
       "group": "star",
       "crate": "spyres-star",
-      "rust_path": "crates/spyres-star/src/io/report_utils.rs",
-      "rust_line": 122,
-      "rust_path_line": "crates/spyres-star/src/io/report_utils.rs:122",
+      "rust_path": "crates/spyres-star/src/io/report/format.rs",
+      "rust_line": 91,
+      "rust_path_line": "crates/spyres-star/src/io/report/format.rs:91",
       "item_kind": "fn",
       "rust_name": "format_mesa_txt_width",
       "state": "rust-only"
@@ -30211,9 +30161,9 @@
     {
       "group": "star",
       "crate": "spyres-star",
-      "rust_path": "crates/spyres-star/src/io/report_utils.rs",
-      "rust_line": 129,
-      "rust_path_line": "crates/spyres-star/src/io/report_utils.rs:129",
+      "rust_path": "crates/spyres-star/src/io/report/format.rs",
+      "rust_line": 98,
+      "rust_path_line": "crates/spyres-star/src/io/report/format.rs:98",
       "item_kind": "fn",
       "rust_name": "format_mesa_txt",
       "state": "rust-only"
@@ -30221,9 +30171,9 @@
     {
       "group": "star",
       "crate": "spyres-star",
-      "rust_path": "crates/spyres-star/src/io/report_utils.rs",
-      "rust_line": 137,
-      "rust_path_line": "crates/spyres-star/src/io/report_utils.rs:137",
+      "rust_path": "crates/spyres-star/src/io/report/format.rs",
+      "rust_line": 106,
+      "rust_path_line": "crates/spyres-star/src/io/report/format.rs:106",
       "item_kind": "fn",
       "rust_name": "format_mesa_header_str_width",
       "state": "rust-only"
@@ -30231,9 +30181,9 @@
     {
       "group": "star",
       "crate": "spyres-star",
-      "rust_path": "crates/spyres-star/src/io/report_utils.rs",
-      "rust_line": 145,
-      "rust_path_line": "crates/spyres-star/src/io/report_utils.rs:145",
+      "rust_path": "crates/spyres-star/src/io/report/format.rs",
+      "rust_line": 114,
+      "rust_path_line": "crates/spyres-star/src/io/report/format.rs:114",
       "item_kind": "fn",
       "rust_name": "format_mesa_header_str",
       "state": "rust-only"
@@ -30241,9 +30191,9 @@
     {
       "group": "star",
       "crate": "spyres-star",
-      "rust_path": "crates/spyres-star/src/io/report_utils.rs",
-      "rust_line": 151,
-      "rust_path_line": "crates/spyres-star/src/io/report_utils.rs:151",
+      "rust_path": "crates/spyres-star/src/io/report/format.rs",
+      "rust_line": 120,
+      "rust_path_line": "crates/spyres-star/src/io/report/format.rs:120",
       "item_kind": "fn",
       "rust_name": "push_mesa_6line_header",
       "state": "rust-only"
@@ -30251,9 +30201,9 @@
     {
       "group": "star",
       "crate": "spyres-star",
-      "rust_path": "crates/spyres-star/src/io/report_utils.rs",
-      "rust_line": 184,
-      "rust_path_line": "crates/spyres-star/src/io/report_utils.rs:184",
+      "rust_path": "crates/spyres-star/src/io/report/format.rs",
+      "rust_line": 153,
+      "rust_path_line": "crates/spyres-star/src/io/report/format.rs:153",
       "item_kind": "fn",
       "rust_name": "parse_quoted_include_arg",
       "state": "rust-only"
@@ -30261,9 +30211,9 @@
     {
       "group": "star",
       "crate": "spyres-star",
-      "rust_path": "crates/spyres-star/src/io/report_utils.rs",
-      "rust_line": 244,
-      "rust_path_line": "crates/spyres-star/src/io/report_utils.rs:244",
+      "rust_path": "crates/spyres-star/src/io/report/scalars.rs",
+      "rust_line": 62,
+      "rust_path_line": "crates/spyres-star/src/io/report/scalars.rs:62",
       "item_kind": "fn",
       "rust_name": "center_value_by",
       "state": "rust-only"
@@ -30271,9 +30221,9 @@
     {
       "group": "star",
       "crate": "spyres-star",
-      "rust_path": "crates/spyres-star/src/io/report_utils.rs",
-      "rust_line": 260,
-      "rust_path_line": "crates/spyres-star/src/io/report_utils.rs:260",
+      "rust_path": "crates/spyres-star/src/io/report/scalars.rs",
+      "rust_line": 78,
+      "rust_path_line": "crates/spyres-star/src/io/report/scalars.rs:78",
       "item_kind": "fn",
       "rust_name": "eval_center_omega_div_omega_crit",
       "state": "rust-only"
@@ -30281,9 +30231,9 @@
     {
       "group": "star",
       "crate": "spyres-star",
-      "rust_path": "crates/spyres-star/src/io/report_utils.rs",
-      "rust_line": 286,
-      "rust_path_line": "crates/spyres-star/src/io/report_utils.rs:286",
+      "rust_path": "crates/spyres-star/src/io/report/scalars.rs",
+      "rust_line": 104,
+      "rust_path_line": "crates/spyres-star/src/io/report/scalars.rs:104",
       "item_kind": "fn",
       "rust_name": "iso_slot_for_chem_id",
       "state": "rust-only"
@@ -30291,9 +30241,9 @@
     {
       "group": "star",
       "crate": "spyres-star",
-      "rust_path": "crates/spyres-star/src/io/report_utils.rs",
-      "rust_line": 297,
-      "rust_path_line": "crates/spyres-star/src/io/report_utils.rs:297",
+      "rust_path": "crates/spyres-star/src/io/report/scalars.rs",
+      "rust_line": 115,
+      "rust_path_line": "crates/spyres-star/src/io/report/scalars.rs:115",
       "item_kind": "fn",
       "rust_name": "resolve_iso_slot",
       "state": "rust-only"
@@ -30301,9 +30251,9 @@
     {
       "group": "star",
       "crate": "spyres-star",
-      "rust_path": "crates/spyres-star/src/io/report_utils.rs",
-      "rust_line": 317,
-      "rust_path_line": "crates/spyres-star/src/io/report_utils.rs:317",
+      "rust_path": "crates/spyres-star/src/io/report/scalars.rs",
+      "rust_line": 135,
+      "rust_path_line": "crates/spyres-star/src/io/report/scalars.rs:135",
       "item_kind": "fn",
       "rust_name": "center_avg_x_slot",
       "state": "rust-only"
@@ -30311,9 +30261,9 @@
     {
       "group": "star",
       "crate": "spyres-star",
-      "rust_path": "crates/spyres-star/src/io/report_utils.rs",
-      "rust_line": 373,
-      "rust_path_line": "crates/spyres-star/src/io/report_utils.rs:373",
+      "rust_path": "crates/spyres-star/src/io/report/scalars.rs",
+      "rust_line": 191,
+      "rust_path_line": "crates/spyres-star/src/io/report/scalars.rs:191",
       "item_kind": "fn",
       "rust_name": "star_avg_x_slot",
       "state": "rust-only"
@@ -30321,9 +30271,9 @@
     {
       "group": "star",
       "crate": "spyres-star",
-      "rust_path": "crates/spyres-star/src/io/report_utils.rs",
-      "rust_line": 425,
-      "rust_path_line": "crates/spyres-star/src/io/report_utils.rs:425",
+      "rust_path": "crates/spyres-star/src/io/report/scalars.rs",
+      "rust_line": 243,
+      "rust_path_line": "crates/spyres-star/src/io/report/scalars.rs:243",
       "item_kind": "fn",
       "rust_name": "eval_csound_at",
       "state": "rust-only"
@@ -30331,9 +30281,9 @@
     {
       "group": "star",
       "crate": "spyres-star",
-      "rust_path": "crates/spyres-star/src/io/report_utils.rs",
-      "rust_line": 455,
-      "rust_path_line": "crates/spyres-star/src/io/report_utils.rs:455",
+      "rust_path": "crates/spyres-star/src/io/report/scalars.rs",
+      "rust_line": 273,
+      "rust_path_line": "crates/spyres-star/src/io/report/scalars.rs:273",
       "item_kind": "fn",
       "rust_name": "csound_face_at",
       "state": "rust-only"
@@ -30341,9 +30291,9 @@
     {
       "group": "star",
       "crate": "spyres-star",
-      "rust_path": "crates/spyres-star/src/io/report_utils.rs",
-      "rust_line": 475,
-      "rust_path_line": "crates/spyres-star/src/io/report_utils.rs:475",
+      "rust_path": "crates/spyres-star/src/io/report/scalars.rs",
+      "rust_line": 293,
+      "rust_path_line": "crates/spyres-star/src/io/report/scalars.rs:293",
       "item_kind": "fn",
       "rust_name": "equatorial_and_polar_r_cm",
       "state": "rust-only"
@@ -30351,9 +30301,9 @@
     {
       "group": "star",
       "crate": "spyres-star",
-      "rust_path": "crates/spyres-star/src/io/report_utils.rs",
-      "rust_line": 506,
-      "rust_path_line": "crates/spyres-star/src/io/report_utils.rs:506",
+      "rust_path": "crates/spyres-star/src/io/report/scalars.rs",
+      "rust_line": 324,
+      "rust_path_line": "crates/spyres-star/src/io/report/scalars.rs:324",
       "item_kind": "fn",
       "rust_name": "get_ledd",
       "state": "rust-only"
@@ -30361,9 +30311,9 @@
     {
       "group": "star",
       "crate": "spyres-star",
-      "rust_path": "crates/spyres-star/src/io/report_utils.rs",
-      "rust_line": 527,
-      "rust_path_line": "crates/spyres-star/src/io/report_utils.rs:527",
+      "rust_path": "crates/spyres-star/src/io/report/scalars.rs",
+      "rust_line": 345,
+      "rust_path_line": "crates/spyres-star/src/io/report/scalars.rs:345",
       "item_kind": "fn",
       "rust_name": "get_lrad_div_ledd",
       "state": "rust-only"
@@ -30371,9 +30321,9 @@
     {
       "group": "star",
       "crate": "spyres-star",
-      "rust_path": "crates/spyres-star/src/io/report_utils.rs",
-      "rust_line": 549,
-      "rust_path_line": "crates/spyres-star/src/io/report_utils.rs:549",
+      "rust_path": "crates/spyres-star/src/io/report/scalars.rs",
+      "rust_line": 367,
+      "rust_path_line": "crates/spyres-star/src/io/report/scalars.rs:367",
       "item_kind": "fn",
       "rust_name": "eval_upstream_omega_crit",
       "state": "rust-only"
@@ -30381,9 +30331,9 @@
     {
       "group": "star",
       "crate": "spyres-star",
-      "rust_path": "crates/spyres-star/src/io/report_utils.rs",
-      "rust_line": 583,
-      "rust_path_line": "crates/spyres-star/src/io/report_utils.rs:583",
+      "rust_path": "crates/spyres-star/src/io/report/scalars.rs",
+      "rust_line": 401,
+      "rust_path_line": "crates/spyres-star/src/io/report/scalars.rs:401",
       "item_kind": "fn",
       "rust_name": "eval_conv_time_scale_zone",
       "state": "rust-only"
@@ -30391,9 +30341,9 @@
     {
       "group": "star",
       "crate": "spyres-star",
-      "rust_path": "crates/spyres-star/src/io/report_utils.rs",
-      "rust_line": 634,
-      "rust_path_line": "crates/spyres-star/src/io/report_utils.rs:634",
+      "rust_path": "crates/spyres-star/src/io/report/scalars.rs",
+      "rust_line": 452,
+      "rust_path_line": "crates/spyres-star/src/io/report/scalars.rs:452",
       "item_kind": "fn",
       "rust_name": "eval_conv_time_scales",
       "state": "rust-only"
@@ -30401,9 +30351,9 @@
     {
       "group": "star",
       "crate": "spyres-star",
-      "rust_path": "crates/spyres-star/src/io/report_utils.rs",
-      "rust_line": 676,
-      "rust_path_line": "crates/spyres-star/src/io/report_utils.rs:676",
+      "rust_path": "crates/spyres-star/src/io/report/scalars.rs",
+      "rust_line": 494,
+      "rust_path_line": "crates/spyres-star/src/io/report/scalars.rs:494",
       "item_kind": "fn",
       "rust_name": "eval_ledd_erg_s",
       "state": "rust-only"
@@ -30411,9 +30361,9 @@
     {
       "group": "star",
       "crate": "spyres-star",
-      "rust_path": "crates/spyres-star/src/io/report_utils.rs",
-      "rust_line": 710,
-      "rust_path_line": "crates/spyres-star/src/io/report_utils.rs:710",
+      "rust_path": "crates/spyres-star/src/io/report/scalars.rs",
+      "rust_line": 528,
+      "rust_path_line": "crates/spyres-star/src/io/report/scalars.rs:528",
       "item_kind": "struct",
       "rust_name": "PhotosphereInfo",
       "state": "rust-only"
@@ -30421,9 +30371,9 @@
     {
       "group": "star",
       "crate": "spyres-star",
-      "rust_path": "crates/spyres-star/src/io/report_utils.rs",
-      "rust_line": 748,
-      "rust_path_line": "crates/spyres-star/src/io/report_utils.rs:748",
+      "rust_path": "crates/spyres-star/src/io/report/scalars.rs",
+      "rust_line": 566,
+      "rust_path_line": "crates/spyres-star/src/io/report/scalars.rs:566",
       "item_kind": "fn",
       "rust_name": "eval_photosphere_info",
       "state": "rust-only"
@@ -30431,9 +30381,9 @@
     {
       "group": "star",
       "crate": "spyres-star",
-      "rust_path": "crates/spyres-star/src/io/report_utils.rs",
-      "rust_line": 908,
-      "rust_path_line": "crates/spyres-star/src/io/report_utils.rs:908",
+      "rust_path": "crates/spyres-star/src/io/report/scalars.rs",
+      "rust_line": 726,
+      "rust_path_line": "crates/spyres-star/src/io/report/scalars.rs:726",
       "item_kind": "struct",
       "rust_name": "SurfAvgRotationInfo",
       "state": "rust-only"
@@ -30441,9 +30391,9 @@
     {
       "group": "star",
       "crate": "spyres-star",
-      "rust_path": "crates/spyres-star/src/io/report_utils.rs",
-      "rust_line": 941,
-      "rust_path_line": "crates/spyres-star/src/io/report_utils.rs:941",
+      "rust_path": "crates/spyres-star/src/io/report/scalars.rs",
+      "rust_line": 759,
+      "rust_path_line": "crates/spyres-star/src/io/report/scalars.rs:759",
       "item_kind": "fn",
       "rust_name": "star_surface_omega_crit",
       "state": "rust-only"
@@ -30451,69 +30401,9 @@
     {
       "group": "star",
       "crate": "spyres-star",
-      "rust_path": "crates/spyres-star/src/io/report_utils.rs",
-      "rust_line": 1094,
-      "rust_path_line": "crates/spyres-star/src/io/report_utils.rs:1094",
-      "item_kind": "fn",
-      "rust_name": "eval_cz_bdy_dq",
-      "state": "rust-only"
-    },
-    {
-      "group": "star",
-      "crate": "spyres-star",
-      "rust_path": "crates/spyres-star/src/io/report_utils.rs",
-      "rust_line": 1136,
-      "rust_path_line": "crates/spyres-star/src/io/report_utils.rs:1136",
-      "item_kind": "struct",
-      "rust_name": "ConvAndMixSummary",
-      "state": "rust-only"
-    },
-    {
-      "group": "star",
-      "crate": "spyres-star",
-      "rust_path": "crates/spyres-star/src/io/report_utils.rs",
-      "rust_line": 1344,
-      "rust_path_line": "crates/spyres-star/src/io/report_utils.rs:1344",
-      "item_kind": "fn",
-      "rust_name": "eval_epsnuc_zones_checked",
-      "state": "rust-only"
-    },
-    {
-      "group": "star",
-      "crate": "spyres-star",
-      "rust_path": "crates/spyres-star/src/io/report_utils.rs",
-      "rust_line": 1505,
-      "rust_path_line": "crates/spyres-star/src/io/report_utils.rs:1505",
-      "item_kind": "fn",
-      "rust_name": "eval_epsnuc_zones",
-      "state": "rust-only"
-    },
-    {
-      "group": "star",
-      "crate": "spyres-star",
-      "rust_path": "crates/spyres-star/src/io/report_utils.rs",
-      "rust_line": 1581,
-      "rust_path_line": "crates/spyres-star/src/io/report_utils.rs:1581",
-      "item_kind": "fn",
-      "rust_name": "eval_history_mixing_regions",
-      "state": "rust-only"
-    },
-    {
-      "group": "star",
-      "crate": "spyres-star",
-      "rust_path": "crates/spyres-star/src/io/report_utils.rs",
-      "rust_line": 1682,
-      "rust_path_line": "crates/spyres-star/src/io/report_utils.rs:1682",
-      "item_kind": "fn",
-      "rust_name": "eval_history_burning_regions",
-      "state": "rust-only"
-    },
-    {
-      "group": "star",
-      "crate": "spyres-star",
-      "rust_path": "crates/spyres-star/src/io/report_utils.rs",
-      "rust_line": 1741,
-      "rust_path_line": "crates/spyres-star/src/io/report_utils.rs:1741",
+      "rust_path": "crates/spyres-star/src/io/report/scalars.rs",
+      "rust_line": 912,
+      "rust_path_line": "crates/spyres-star/src/io/report/scalars.rs:912",
       "item_kind": "fn",
       "rust_name": "eval_astero_report_scalars",
       "state": "rust-only"
@@ -30521,9 +30411,9 @@
     {
       "group": "star",
       "crate": "spyres-star",
-      "rust_path": "crates/spyres-star/src/io/report_utils.rs",
-      "rust_line": 1818,
-      "rust_path_line": "crates/spyres-star/src/io/report_utils.rs:1818",
+      "rust_path": "crates/spyres-star/src/io/report/scalars.rs",
+      "rust_line": 989,
+      "rust_path_line": "crates/spyres-star/src/io/report/scalars.rs:989",
       "item_kind": "fn",
       "rust_name": "get_delta_pg_traditional",
       "state": "rust-only"
@@ -30531,9 +30421,9 @@
     {
       "group": "star",
       "crate": "spyres-star",
-      "rust_path": "crates/spyres-star/src/io/report_utils.rs",
-      "rust_line": 1847,
-      "rust_path_line": "crates/spyres-star/src/io/report_utils.rs:1847",
+      "rust_path": "crates/spyres-star/src/io/report/scalars.rs",
+      "rust_line": 1018,
+      "rust_path_line": "crates/spyres-star/src/io/report/scalars.rs:1018",
       "item_kind": "fn",
       "rust_name": "get_delta_pg_bildsten2012",
       "state": "rust-only"
@@ -30541,49 +30431,9 @@
     {
       "group": "star",
       "crate": "spyres-star",
-      "rust_path": "crates/spyres-star/src/io/report_utils.rs",
-      "rust_line": 1893,
-      "rust_path_line": "crates/spyres-star/src/io/report_utils.rs:1893",
-      "item_kind": "struct",
-      "rust_name": "StepReportContext",
-      "state": "rust-only"
-    },
-    {
-      "group": "star",
-      "crate": "spyres-star",
-      "rust_path": "crates/spyres-star/src/io/report_utils.rs",
-      "rust_line": 2070,
-      "rust_path_line": "crates/spyres-star/src/io/report_utils.rs:2070",
-      "item_kind": "struct",
-      "rust_name": "ShockInfo",
-      "state": "rust-only"
-    },
-    {
-      "group": "star",
-      "crate": "spyres-star",
-      "rust_path": "crates/spyres-star/src/io/report_utils.rs",
-      "rust_line": 2213,
-      "rust_path_line": "crates/spyres-star/src/io/report_utils.rs:2213",
-      "item_kind": "fn",
-      "rust_name": "eval_cell_entropy_kerg",
-      "state": "rust-only"
-    },
-    {
-      "group": "star",
-      "crate": "spyres-star",
-      "rust_path": "crates/spyres-star/src/io/report_utils.rs",
-      "rust_line": 2234,
-      "rust_path_line": "crates/spyres-star/src/io/report_utils.rs:2234",
-      "item_kind": "fn",
-      "rust_name": "do_report_entropy",
-      "state": "rust-only"
-    },
-    {
-      "group": "star",
-      "crate": "spyres-star",
-      "rust_path": "crates/spyres-star/src/io/report_utils.rs",
-      "rust_line": 2510,
-      "rust_path_line": "crates/spyres-star/src/io/report_utils.rs:2510",
+      "rust_path": "crates/spyres-star/src/io/report/scalars.rs",
+      "rust_line": 1317,
+      "rust_path_line": "crates/spyres-star/src/io/report/scalars.rs:1317",
       "item_kind": "fn",
       "rust_name": "gravity_darkening_table",
       "state": "rust-only"
@@ -30591,9 +30441,9 @@
     {
       "group": "star",
       "crate": "spyres-star",
-      "rust_path": "crates/spyres-star/src/io/report_utils.rs",
-      "rust_line": 2528,
-      "rust_path_line": "crates/spyres-star/src/io/report_utils.rs:2528",
+      "rust_path": "crates/spyres-star/src/io/report/scalars.rs",
+      "rust_line": 1335,
+      "rust_path_line": "crates/spyres-star/src/io/report/scalars.rs:1335",
       "item_kind": "fn",
       "rust_name": "gravity_darkening_teff_coeff",
       "state": "rust-only"
@@ -30601,9 +30451,9 @@
     {
       "group": "star",
       "crate": "spyres-star",
-      "rust_path": "crates/spyres-star/src/io/report_utils.rs",
-      "rust_line": 2536,
-      "rust_path_line": "crates/spyres-star/src/io/report_utils.rs:2536",
+      "rust_path": "crates/spyres-star/src/io/report/scalars.rs",
+      "rust_line": 1343,
+      "rust_path_line": "crates/spyres-star/src/io/report/scalars.rs:1343",
       "item_kind": "fn",
       "rust_name": "gravity_darkening_l_coeff",
       "state": "rust-only"
@@ -30611,11 +30461,161 @@
     {
       "group": "star",
       "crate": "spyres-star",
-      "rust_path": "crates/spyres-star/src/io/report_utils.rs",
-      "rust_line": 2544,
-      "rust_path_line": "crates/spyres-star/src/io/report_utils.rs:2544",
+      "rust_path": "crates/spyres-star/src/io/report/scalars.rs",
+      "rust_line": 1351,
+      "rust_path_line": "crates/spyres-star/src/io/report/scalars.rs:1351",
       "item_kind": "fn",
       "rust_name": "eval_surface_w_div_w_kep",
+      "state": "rust-only"
+    },
+    {
+      "group": "star",
+      "crate": "spyres-star",
+      "rust_path": "crates/spyres-star/src/io/report/summaries.rs",
+      "rust_line": 27,
+      "rust_path_line": "crates/spyres-star/src/io/report/summaries.rs:27",
+      "item_kind": "fn",
+      "rust_name": "eval_cz_bdy_dq",
+      "state": "rust-only"
+    },
+    {
+      "group": "star",
+      "crate": "spyres-star",
+      "rust_path": "crates/spyres-star/src/io/report/summaries.rs",
+      "rust_line": 69,
+      "rust_path_line": "crates/spyres-star/src/io/report/summaries.rs:69",
+      "item_kind": "struct",
+      "rust_name": "ConvAndMixSummary",
+      "state": "rust-only"
+    },
+    {
+      "group": "star",
+      "crate": "spyres-star",
+      "rust_path": "crates/spyres-star/src/io/report/summaries.rs",
+      "rust_line": 277,
+      "rust_path_line": "crates/spyres-star/src/io/report/summaries.rs:277",
+      "item_kind": "fn",
+      "rust_name": "eval_epsnuc_zones_checked",
+      "state": "rust-only"
+    },
+    {
+      "group": "star",
+      "crate": "spyres-star",
+      "rust_path": "crates/spyres-star/src/io/report/summaries.rs",
+      "rust_line": 438,
+      "rust_path_line": "crates/spyres-star/src/io/report/summaries.rs:438",
+      "item_kind": "fn",
+      "rust_name": "eval_epsnuc_zones",
+      "state": "rust-only"
+    },
+    {
+      "group": "star",
+      "crate": "spyres-star",
+      "rust_path": "crates/spyres-star/src/io/report/summaries.rs",
+      "rust_line": 514,
+      "rust_path_line": "crates/spyres-star/src/io/report/summaries.rs:514",
+      "item_kind": "fn",
+      "rust_name": "eval_history_mixing_regions",
+      "state": "rust-only"
+    },
+    {
+      "group": "star",
+      "crate": "spyres-star",
+      "rust_path": "crates/spyres-star/src/io/report/summaries.rs",
+      "rust_line": 615,
+      "rust_path_line": "crates/spyres-star/src/io/report/summaries.rs:615",
+      "item_kind": "fn",
+      "rust_name": "eval_history_burning_regions",
+      "state": "rust-only"
+    },
+    {
+      "group": "star",
+      "crate": "spyres-star",
+      "rust_path": "crates/spyres-star/src/io/report/summaries.rs",
+      "rust_line": 672,
+      "rust_path_line": "crates/spyres-star/src/io/report/summaries.rs:672",
+      "item_kind": "struct",
+      "rust_name": "StepReportContext",
+      "state": "rust-only"
+    },
+    {
+      "group": "star",
+      "crate": "spyres-star",
+      "rust_path": "crates/spyres-star/src/io/report/summaries.rs",
+      "rust_line": 851,
+      "rust_path_line": "crates/spyres-star/src/io/report/summaries.rs:851",
+      "item_kind": "struct",
+      "rust_name": "ShockInfo",
+      "state": "rust-only"
+    },
+    {
+      "group": "star",
+      "crate": "spyres-star",
+      "rust_path": "crates/spyres-star/src/io/report/summaries.rs",
+      "rust_line": 994,
+      "rust_path_line": "crates/spyres-star/src/io/report/summaries.rs:994",
+      "item_kind": "fn",
+      "rust_name": "eval_cell_entropy_kerg",
+      "state": "rust-only"
+    },
+    {
+      "group": "star",
+      "crate": "spyres-star",
+      "rust_path": "crates/spyres-star/src/io/report/summaries.rs",
+      "rust_line": 1015,
+      "rust_path_line": "crates/spyres-star/src/io/report/summaries.rs:1015",
+      "item_kind": "fn",
+      "rust_name": "do_report_entropy",
+      "state": "rust-only"
+    },
+    {
+      "group": "star",
+      "crate": "spyres-star",
+      "rust_path": "crates/spyres-star/src/io/rsp_map.rs",
+      "rust_line": 25,
+      "rust_path_line": "crates/spyres-star/src/io/rsp_map.rs:25",
+      "item_kind": "enum",
+      "rust_name": "RspMapColumn",
+      "state": "rust-only"
+    },
+    {
+      "group": "star",
+      "crate": "spyres-star",
+      "rust_path": "crates/spyres-star/src/io/rsp_map.rs",
+      "rust_line": 66,
+      "rust_path_line": "crates/spyres-star/src/io/rsp_map.rs:66",
+      "item_kind": "fn",
+      "rust_name": "parse_rsp_map_columns",
+      "state": "rust-only"
+    },
+    {
+      "group": "star",
+      "crate": "spyres-star",
+      "rust_path": "crates/spyres-star/src/io/rsp_map.rs",
+      "rust_line": 104,
+      "rust_path_line": "crates/spyres-star/src/io/rsp_map.rs:104",
+      "item_kind": "fn",
+      "rust_name": "resolve_rsp_map_column_names",
+      "state": "rust-only"
+    },
+    {
+      "group": "star",
+      "crate": "spyres-star",
+      "rust_path": "crates/spyres-star/src/io/rsp_map.rs",
+      "rust_line": 153,
+      "rust_path_line": "crates/spyres-star/src/io/rsp_map.rs:153",
+      "item_kind": "fn",
+      "rust_name": "format_rsp_map_header",
+      "state": "rust-only"
+    },
+    {
+      "group": "star",
+      "crate": "spyres-star",
+      "rust_path": "crates/spyres-star/src/io/rsp_map.rs",
+      "rust_line": 176,
+      "rust_path_line": "crates/spyres-star/src/io/rsp_map.rs:176",
+      "item_kind": "fn",
+      "rust_name": "format_rsp_map_rows",
       "state": "rust-only"
     },
     {
@@ -32161,79 +32161,9 @@
     {
       "group": "star",
       "crate": "spyres-star",
-      "rust_path": "crates/spyres-star/src/pulse/exporters.rs",
-      "rust_line": 43,
-      "rust_path_line": "crates/spyres-star/src/pulse/exporters.rs:43",
-      "item_kind": "fn",
-      "rust_name": "fortran_e_no_1p",
-      "state": "rust-only"
-    },
-    {
-      "group": "star",
-      "crate": "spyres-star",
-      "rust_path": "crates/spyres-star/src/pulse/exporters.rs",
-      "rust_line": 90,
-      "rust_path_line": "crates/spyres-star/src/pulse/exporters.rs:90",
-      "item_kind": "struct",
-      "rust_name": "GsmData",
-      "state": "rust-only"
-    },
-    {
-      "group": "star",
-      "crate": "spyres-star",
-      "rust_path": "crates/spyres-star/src/pulse/exporters.rs",
-      "rust_line": 156,
-      "rust_path_line": "crates/spyres-star/src/pulse/exporters.rs:156",
-      "item_kind": "fn",
-      "rust_name": "try_export_gsm_data",
-      "state": "rust-only"
-    },
-    {
-      "group": "star",
-      "crate": "spyres-star",
-      "rust_path": "crates/spyres-star/src/pulse/exporters.rs",
-      "rust_line": 226,
-      "rust_path_line": "crates/spyres-star/src/pulse/exporters.rs:226",
-      "item_kind": "fn",
-      "rust_name": "export_gsm_data",
-      "state": "rust-only"
-    },
-    {
-      "group": "star",
-      "crate": "spyres-star",
-      "rust_path": "crates/spyres-star/src/pulse/exporters.rs",
-      "rust_line": 303,
-      "rust_path_line": "crates/spyres-star/src/pulse/exporters.rs:303",
-      "item_kind": "fn",
-      "rust_name": "get_saio_data_strict",
-      "state": "rust-only"
-    },
-    {
-      "group": "star",
-      "crate": "spyres-star",
-      "rust_path": "crates/spyres-star/src/pulse/exporters.rs",
-      "rust_line": 341,
-      "rust_path_line": "crates/spyres-star/src/pulse/exporters.rs:341",
-      "item_kind": "fn",
-      "rust_name": "write_saio_data",
-      "state": "rust-only"
-    },
-    {
-      "group": "star",
-      "crate": "spyres-star",
-      "rust_path": "crates/spyres-star/src/pulse/exporters.rs",
-      "rust_line": 368,
-      "rust_path_line": "crates/spyres-star/src/pulse/exporters.rs:368",
-      "item_kind": "fn",
-      "rust_name": "export_saio_strict",
-      "state": "rust-only"
-    },
-    {
-      "group": "star",
-      "crate": "spyres-star",
-      "rust_path": "crates/spyres-star/src/pulse/exporters.rs",
-      "rust_line": 623,
-      "rust_path_line": "crates/spyres-star/src/pulse/exporters.rs:623",
+      "rust_path": "crates/spyres-star/src/pulse/cafein.rs",
+      "rust_line": 107,
+      "rust_path_line": "crates/spyres-star/src/pulse/cafein.rs:107",
       "item_kind": "fn",
       "rust_name": "get_cafein_data",
       "state": "rust-only"
@@ -32241,9 +32171,9 @@
     {
       "group": "star",
       "crate": "spyres-star",
-      "rust_path": "crates/spyres-star/src/pulse/exporters.rs",
-      "rust_line": 932,
-      "rust_path_line": "crates/spyres-star/src/pulse/exporters.rs:932",
+      "rust_path": "crates/spyres-star/src/pulse/cafein.rs",
+      "rust_line": 416,
+      "rust_path_line": "crates/spyres-star/src/pulse/cafein.rs:416",
       "item_kind": "fn",
       "rust_name": "write_cafein_data",
       "state": "rust-only"
@@ -32252,28 +32182,18 @@
       "group": "star",
       "crate": "spyres-star",
       "rust_path": "crates/spyres-star/src/pulse/exporters.rs",
-      "rust_line": 988,
-      "rust_path_line": "crates/spyres-star/src/pulse/exporters.rs:988",
+      "rust_line": 35,
+      "rust_path_line": "crates/spyres-star/src/pulse/exporters.rs:35",
       "item_kind": "fn",
-      "rust_name": "get_gr1d_data_strict",
+      "rust_name": "fortran_e_no_1p",
       "state": "rust-only"
     },
     {
       "group": "star",
       "crate": "spyres-star",
       "rust_path": "crates/spyres-star/src/pulse/exporters.rs",
-      "rust_line": 1027,
-      "rust_path_line": "crates/spyres-star/src/pulse/exporters.rs:1027",
-      "item_kind": "fn",
-      "rust_name": "export_gr1d_strict",
-      "state": "rust-only"
-    },
-    {
-      "group": "star",
-      "crate": "spyres-star",
-      "rust_path": "crates/spyres-star/src/pulse/exporters.rs",
-      "rust_line": 1139,
-      "rust_path_line": "crates/spyres-star/src/pulse/exporters.rs:1139",
+      "rust_line": 134,
+      "rust_path_line": "crates/spyres-star/src/pulse/exporters.rs:134",
       "item_kind": "fn",
       "rust_name": "export_pulse_with_controls",
       "state": "rust-only"
@@ -32316,6 +32236,56 @@
       "rust_path_line": "crates/spyres-star/src/pulse/fgong.rs:791",
       "item_kind": "fn",
       "rust_name": "get_fgong_data",
+      "state": "rust-only"
+    },
+    {
+      "group": "star",
+      "crate": "spyres-star",
+      "rust_path": "crates/spyres-star/src/pulse/gr1d.rs",
+      "rust_line": 20,
+      "rust_path_line": "crates/spyres-star/src/pulse/gr1d.rs:20",
+      "item_kind": "fn",
+      "rust_name": "get_gr1d_data_strict",
+      "state": "rust-only"
+    },
+    {
+      "group": "star",
+      "crate": "spyres-star",
+      "rust_path": "crates/spyres-star/src/pulse/gr1d.rs",
+      "rust_line": 59,
+      "rust_path_line": "crates/spyres-star/src/pulse/gr1d.rs:59",
+      "item_kind": "fn",
+      "rust_name": "export_gr1d_strict",
+      "state": "rust-only"
+    },
+    {
+      "group": "star",
+      "crate": "spyres-star",
+      "rust_path": "crates/spyres-star/src/pulse/gsm.rs",
+      "rust_line": 18,
+      "rust_path_line": "crates/spyres-star/src/pulse/gsm.rs:18",
+      "item_kind": "struct",
+      "rust_name": "GsmData",
+      "state": "rust-only"
+    },
+    {
+      "group": "star",
+      "crate": "spyres-star",
+      "rust_path": "crates/spyres-star/src/pulse/gsm.rs",
+      "rust_line": 84,
+      "rust_path_line": "crates/spyres-star/src/pulse/gsm.rs:84",
+      "item_kind": "fn",
+      "rust_name": "try_export_gsm_data",
+      "state": "rust-only"
+    },
+    {
+      "group": "star",
+      "crate": "spyres-star",
+      "rust_path": "crates/spyres-star/src/pulse/gsm.rs",
+      "rust_line": 154,
+      "rust_path_line": "crates/spyres-star/src/pulse/gsm.rs:154",
+      "item_kind": "fn",
+      "rust_name": "export_gsm_data",
       "state": "rust-only"
     },
     {
@@ -32436,6 +32406,36 @@
       "rust_path_line": "crates/spyres-star/src/pulse/pulse.rs:163",
       "item_kind": "fn",
       "rust_name": "default_fgong_header",
+      "state": "rust-only"
+    },
+    {
+      "group": "star",
+      "crate": "spyres-star",
+      "rust_path": "crates/spyres-star/src/pulse/saio.rs",
+      "rust_line": 55,
+      "rust_path_line": "crates/spyres-star/src/pulse/saio.rs:55",
+      "item_kind": "fn",
+      "rust_name": "get_saio_data_strict",
+      "state": "rust-only"
+    },
+    {
+      "group": "star",
+      "crate": "spyres-star",
+      "rust_path": "crates/spyres-star/src/pulse/saio.rs",
+      "rust_line": 93,
+      "rust_path_line": "crates/spyres-star/src/pulse/saio.rs:93",
+      "item_kind": "fn",
+      "rust_name": "write_saio_data",
+      "state": "rust-only"
+    },
+    {
+      "group": "star",
+      "crate": "spyres-star",
+      "rust_path": "crates/spyres-star/src/pulse/saio.rs",
+      "rust_line": 120,
+      "rust_path_line": "crates/spyres-star/src/pulse/saio.rs:120",
+      "item_kind": "fn",
+      "rust_name": "export_saio_strict",
       "state": "rust-only"
     },
     {
@@ -32792,8 +32792,8 @@
       "group": "star",
       "crate": "spyres-star",
       "rust_path": "crates/spyres-star/src/rsp/config.rs",
-      "rust_line": 12,
-      "rust_path_line": "crates/spyres-star/src/rsp/config.rs:12",
+      "rust_line": 9,
+      "rust_path_line": "crates/spyres-star/src/rsp/config.rs:9",
       "item_kind": "struct",
       "rust_name": "RspConfig",
       "state": "rust-only"
@@ -32802,8 +32802,8 @@
       "group": "star",
       "crate": "spyres-star",
       "rust_path": "crates/spyres-star/src/rsp/config.rs",
-      "rust_line": 318,
-      "rust_path_line": "crates/spyres-star/src/rsp/config.rs:318",
+      "rust_line": 315,
+      "rust_path_line": "crates/spyres-star/src/rsp/config.rs:315",
       "item_kind": "struct",
       "rust_name": "Rsp2Controls",
       "state": "rust-only"
@@ -33721,6 +33721,66 @@
     {
       "group": "star",
       "crate": "spyres-star",
+      "rust_path": "crates/spyres-star/src/state/aux_hooks.rs",
+      "rust_line": 9,
+      "rust_path_line": "crates/spyres-star/src/state/aux_hooks.rs:9",
+      "item_kind": "struct",
+      "rust_name": "StepHistoryScalars",
+      "state": "rust-only"
+    },
+    {
+      "group": "star",
+      "crate": "spyres-star",
+      "rust_path": "crates/spyres-star/src/state/aux_hooks.rs",
+      "rust_line": 293,
+      "rust_path_line": "crates/spyres-star/src/state/aux_hooks.rs:293",
+      "item_kind": "struct",
+      "rust_name": "TidalShellDeformation",
+      "state": "rust-only"
+    },
+    {
+      "group": "star",
+      "crate": "spyres-star",
+      "rust_path": "crates/spyres-star/src/state/aux_hooks.rs",
+      "rust_line": 313,
+      "rust_path_line": "crates/spyres-star/src/state/aux_hooks.rs:313",
+      "item_kind": "trait",
+      "rust_name": "TidalDeformationHook",
+      "state": "rust-only"
+    },
+    {
+      "group": "star",
+      "crate": "spyres-star",
+      "rust_path": "crates/spyres-star/src/state/aux_hooks.rs",
+      "rust_line": 327,
+      "rust_path_line": "crates/spyres-star/src/state/aux_hooks.rs:327",
+      "item_kind": "struct",
+      "rust_name": "TidalDeformationHandle",
+      "state": "rust-only"
+    },
+    {
+      "group": "star",
+      "crate": "spyres-star",
+      "rust_path": "crates/spyres-star/src/state/aux_hooks.rs",
+      "rust_line": 340,
+      "rust_path_line": "crates/spyres-star/src/state/aux_hooks.rs:340",
+      "item_kind": "trait",
+      "rust_name": "BinaryOtherTorqueHook",
+      "state": "rust-only"
+    },
+    {
+      "group": "star",
+      "crate": "spyres-star",
+      "rust_path": "crates/spyres-star/src/state/aux_hooks.rs",
+      "rust_line": 354,
+      "rust_path_line": "crates/spyres-star/src/state/aux_hooks.rs:354",
+      "item_kind": "struct",
+      "rust_name": "BinaryOtherTorqueHandle",
+      "state": "rust-only"
+    },
+    {
+      "group": "star",
+      "crate": "spyres-star",
       "rust_path": "crates/spyres-star/src/state/core_boundaries.rs",
       "rust_line": 27,
       "rust_path_line": "crates/spyres-star/src/state/core_boundaries.rs:27",
@@ -33792,68 +33852,8 @@
       "group": "star",
       "crate": "spyres-star",
       "rust_path": "crates/spyres-star/src/state/hydro_state.rs",
-      "rust_line": 17,
-      "rust_path_line": "crates/spyres-star/src/state/hydro_state.rs:17",
-      "item_kind": "struct",
-      "rust_name": "StepHistoryScalars",
-      "state": "rust-only"
-    },
-    {
-      "group": "star",
-      "crate": "spyres-star",
-      "rust_path": "crates/spyres-star/src/state/hydro_state.rs",
-      "rust_line": 301,
-      "rust_path_line": "crates/spyres-star/src/state/hydro_state.rs:301",
-      "item_kind": "struct",
-      "rust_name": "TidalShellDeformation",
-      "state": "rust-only"
-    },
-    {
-      "group": "star",
-      "crate": "spyres-star",
-      "rust_path": "crates/spyres-star/src/state/hydro_state.rs",
-      "rust_line": 321,
-      "rust_path_line": "crates/spyres-star/src/state/hydro_state.rs:321",
-      "item_kind": "trait",
-      "rust_name": "TidalDeformationHook",
-      "state": "rust-only"
-    },
-    {
-      "group": "star",
-      "crate": "spyres-star",
-      "rust_path": "crates/spyres-star/src/state/hydro_state.rs",
-      "rust_line": 335,
-      "rust_path_line": "crates/spyres-star/src/state/hydro_state.rs:335",
-      "item_kind": "struct",
-      "rust_name": "TidalDeformationHandle",
-      "state": "rust-only"
-    },
-    {
-      "group": "star",
-      "crate": "spyres-star",
-      "rust_path": "crates/spyres-star/src/state/hydro_state.rs",
-      "rust_line": 348,
-      "rust_path_line": "crates/spyres-star/src/state/hydro_state.rs:348",
-      "item_kind": "trait",
-      "rust_name": "BinaryOtherTorqueHook",
-      "state": "rust-only"
-    },
-    {
-      "group": "star",
-      "crate": "spyres-star",
-      "rust_path": "crates/spyres-star/src/state/hydro_state.rs",
-      "rust_line": 362,
-      "rust_path_line": "crates/spyres-star/src/state/hydro_state.rs:362",
-      "item_kind": "struct",
-      "rust_name": "BinaryOtherTorqueHandle",
-      "state": "rust-only"
-    },
-    {
-      "group": "star",
-      "crate": "spyres-star",
-      "rust_path": "crates/spyres-star/src/state/hydro_state.rs",
-      "rust_line": 662,
-      "rust_path_line": "crates/spyres-star/src/state/hydro_state.rs:662",
+      "rust_line": 30,
+      "rust_path_line": "crates/spyres-star/src/state/hydro_state.rs:30",
       "item_kind": "struct",
       "rust_name": "HydroAuxState",
       "state": "rust-only"
@@ -33861,9 +33861,9 @@
     {
       "group": "star",
       "crate": "spyres-star",
-      "rust_path": "crates/spyres-star/src/state/primary_state.rs",
-      "rust_line": 364,
-      "rust_path_line": "crates/spyres-star/src/state/primary_state.rs:364",
+      "rust_path": "crates/spyres-star/src/state/primary_state/mod.rs",
+      "rust_line": 34,
+      "rust_path_line": "crates/spyres-star/src/state/primary_state/mod.rs:34",
       "item_kind": "struct",
       "rust_name": "PrimaryStateBuffer",
       "state": "rust-only"

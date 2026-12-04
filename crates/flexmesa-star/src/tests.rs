@@ -976,7 +976,8 @@ fn test_pulse_gyre_saio_and_step_report_photosphere_paths() {
         saio_before
     );
     // `StepReportContext::compute` (`report.f90:327`) calls `set_phot_info` live.
-    let rep_ctx = crate::report_utils::StepReportContext::compute(&model);
+    let rep_ctx = crate::report_utils::StepReportContext::compute(&model)
+        .expect("StepReportContext::compute");
     assert_eq!(rep_ctx.phot.r_rsun.to_bits(), live.r_rsun.to_bits());
     assert_ne!(rep_ctx.phot.r_rsun.to_bits(), cached.r_rsun.to_bits());
 }

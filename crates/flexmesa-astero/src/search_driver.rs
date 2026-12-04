@@ -2315,6 +2315,60 @@ mod tests {
             avg_age_sigma_limit: -1.0,
             ..AsteroSearchControls::default()
         };
+        let avg = SampleAverages {
+            age: -1.0,
+            age_sigma: 1.0,
+            ..SampleAverages::NONE
+        };
+        let mut extras = AsteroTrackExtras {
+            ctrl: &ctrl,
+            hooks: None,
+            after_evolve_termination: None,
+            params: ctrl.first_params(),
+            sample_number: 1,
+            case_dir: &root,
+            output_root: &root,
+            best_sample: None,
+            best_model: None,
+            averages: avg,
+            bad_count: 0,
+            astero_using_revised_max_yr_dt: false,
+            astero_revised_max_yr_dt: 1.0e8,
+            astero_max_dt_next: 1.0e99,
+            constraint_values: [0.0; MAX_CONSTRAINTS],
+            checked_model_number: None,
+            eval_error: None,
+            just_call_my_extras: false,
+            current_chi2: 0.0,
+            current_delta_nu_model: 0.0,
+            current_surf_coef1: 0.0,
+            current_surf_coef2: 0.0,
+            module_ratios: None,
+        };
+
+        let dir_err = StarExtras::extras_check_model(&mut extras, &mut model);
+        assert!(matches!(
+            dir_err,
+            ExtrasDirective::Error(ref m) if m.contains("photosphere cache is empty")
+        ));
+        assert!(matches!(
+            extras.eval_error,
+            Some(StarError::InvalidInput(_))
+        ));
+        extras.eval_error = None;
+
+        // `extras_support.f90:172`: `L_nuc < L_phot * Lnuc_div_L_limit` keeps going.
+        model.controls.tau_factor = 0.5;
+        model.tau_base = 1.0e99;
+        model.l_center = 1.0e6 * flexmesa_const::L_SUN;
+        flexmesa_star::report_utils::set_phot_info(&mut model);
+        let cached =
+            flexmesa_star::report_utils::cached_photosphere_info(&model)
+                .expect("cached");
+        model.l_center = 1.0e-3 * flexmesa_const::L_SUN;
+        let live = flexmesa_star::report_utils::eval_photosphere_info(&model);
+        assert_ne!(live.l_lsun.to_bits(), cached.l_lsun.to_bits());
+
         let dir_ok = StarExtras::extras_check_model(&mut extras, &mut model);
         assert!(matches!(dir_ok, ExtrasDirective::KeepGoing));
     }

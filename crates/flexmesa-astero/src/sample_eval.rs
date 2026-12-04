@@ -6,8 +6,8 @@
 use std::path::Path;
 
 use flexmesa_num::SimplexOp;
+use flexmesa_star::cached_photosphere_info;
 use flexmesa_star::controls::StarError;
-use flexmesa_star::eval_photosphere_info;
 use flexmesa_star::history::extract_history_row;
 use flexmesa_star::model::StarModel;
 use flexmesa_star::pulse_modes::scan_bounds_from_targets;
@@ -140,17 +140,20 @@ fn eval_spectro_obs(
     model: &StarModel,
     ctrl: &AsteroSearchControls,
     constraint_values: &[f64; MAX_CONSTRAINTS],
-) -> (
-    Vec<f64>,
-    Vec<f64>,
-    Vec<f64>,
-    Vec<String>,
-    f64,
-    f64,
-    f64,
-    f64,
-) {
-    let hr = extract_history_row(model);
+) -> Result<
+    (
+        Vec<f64>,
+        Vec<f64>,
+        Vec<f64>,
+        Vec<String>,
+        f64,
+        f64,
+        f64,
+        f64,
+    ),
+    StarError,
+> {
+    let hr = extract_history_row(model)?;
     let teff = model.teff.max(1.0);
     let (mut obs, mut sig, mut mval, mut names) =
         (Vec::new(), Vec::new(), Vec::new(), Vec::new());
@@ -173,27 +176,35 @@ fn eval_spectro_obs(
             });
         }
     }
-    (obs, sig, mval, names, teff, hr.log_g, hr.log_l, hr.log_r)
+    Ok((obs, sig, mval, names, teff, hr.log_g, hr.log_l, hr.log_r))
 }
 
-fn eval_model_delta_nu_and_nu_max(model: &StarModel) -> (f64, f64) {
+fn eval_model_delta_nu_and_nu_max(
+    model: &StarModel,
+) -> Result<(f64, f64), StarError> {
     // Match `star/private/report.f90:329-354` -> `s% delta_nu` / `s% nu_max`
-    // (`astero/private/extras_support.f90:155-156`) bit-for-bit.
-    let phot = eval_photosphere_info(model);
+    // (`astero/private/extras_support.f90:155-156`) bit-for-bit, reading
+    // cached photosphere scalars populated before `extras_check_model`
+    // (`star/private/report.f90:327`).
+    let phot = cached_photosphere_info(model)?;
     let (_, delta_nu_uhz, nu_max_uhz, _) =
         eval_astero_report_scalars(model, &phot);
-    (delta_nu_uhz, nu_max_uhz)
+    Ok((delta_nu_uhz, nu_max_uhz))
 }
 
 /// Fast pre-screen returning `(chi2_spectro, chi2_delta_nu, delta_nu_uhz)` without mode solving.
-#[must_use]
+///
+/// # Errors
+/// Returns [`StarError`] if `model.photosphere` has not been populated by
+/// `set_phot_info`, or propagates short-array failures from
+/// [`extract_history_row`].
 pub fn eval_spectro_and_delta_nu_chi2(
     model: &StarModel,
     ctrl: &AsteroSearchControls,
     constraint_values: &[f64; MAX_CONSTRAINTS],
-) -> (f64, f64, f64) {
+) -> Result<(f64, f64, f64), StarError> {
     let (sp_obs, sp_sig, sp_mod, _, _, _, _, _) =
-        eval_spectro_obs(model, ctrl, constraint_values);
+        eval_spectro_obs(model, ctrl, constraint_values)?;
     let mut sum_sp = 0.0_f64;
     let cnt_sp = sp_obs.len();
     for i in 0..cnt_sp {
@@ -204,7 +215,7 @@ pub fn eval_spectro_and_delta_nu_chi2(
     } else {
         sum_sp
     };
-    let (delta_nu_uhz, _) = eval_model_delta_nu_and_nu_max(model);
+    let (delta_nu_uhz, _) = eval_model_delta_nu_and_nu_max(model)?;
     // `if (delta_nu_sigma > 0) chi2_delta_nu = pow2((delta_nu -
     // delta_nu_model)/delta_nu_sigma)`, else 0
     // (`astero/private/extras_support.f90:236-241`).
@@ -215,7 +226,7 @@ pub fn eval_spectro_and_delta_nu_chi2(
     } else {
         0.0
     };
-    (chi2_spectro, chi2_delta_nu, delta_nu_uhz)
+    Ok((chi2_spectro, chi2_delta_nu, delta_nu_uhz))
 }
 
 struct L0SurfaceStageOutput {
@@ -360,8 +371,8 @@ pub(crate) fn eval_model_astero_sample_with_output_root(
     output_root: &Path,
 ) -> Result<AsteroSampleResult, StarError> {
     let (sp_obs, sp_sig, sp_mod, sp_names, teff, logg, log_l, log_r) =
-        eval_spectro_obs(model, ctrl, constraint_values);
-    let (mut delta_nu_uhz, nu_max_uhz) = eval_model_delta_nu_and_nu_max(model);
+        eval_spectro_obs(model, ctrl, constraint_values)?;
+    let (mut delta_nu_uhz, nu_max_uhz) = eval_model_delta_nu_and_nu_max(model)?;
     let dnu_obs = if ctrl.delta_nu > 0.0 {
         ctrl.delta_nu
     } else {
@@ -1030,7 +1041,7 @@ pub(crate) fn scan_and_save_mode_at_number(
     {
         return Ok(());
     }
-    let (delta_nu_uhz, _) = eval_model_delta_nu_and_nu_max(model);
+    let (delta_nu_uhz, _) = eval_model_delta_nu_and_nu_max(model)?;
     let dnu_obs = if ctrl.delta_nu > 0.0 {
         ctrl.delta_nu
     } else {
@@ -1320,6 +1331,7 @@ mod tests {
         let mut model = load_zams_model(controls, StarJobControls::default())
             .expect("zams");
         set_hydro_vars(&mut model, false, true).expect("set_hydro_vars");
+        flexmesa_star::report_utils::set_phot_info(&mut model);
         model
     }
 
@@ -1546,12 +1558,14 @@ mod tests {
         };
         ctrl.weights.normalize_chi2_spectro = true;
         let (chi2_empty_norm, _, _) =
-            eval_spectro_and_delta_nu_chi2(&model, &ctrl, &values);
+            eval_spectro_and_delta_nu_chi2(&model, &ctrl, &values)
+                .expect("eval_spectro_and_delta_nu_chi2");
         assert!(chi2_empty_norm.is_nan());
 
         ctrl.weights.normalize_chi2_spectro = false;
         let (chi2_empty_raw, _, _) =
-            eval_spectro_and_delta_nu_chi2(&model, &ctrl, &values);
+            eval_spectro_and_delta_nu_chi2(&model, &ctrl, &values)
+                .expect("eval_spectro_and_delta_nu_chi2");
         assert_eq!(chi2_empty_raw.to_bits(), 0.0_f64.to_bits());
 
         // 2. Constraint with `sigma == 0`: `+Inf` if `value != target`, `NaN` if equal.
@@ -1562,13 +1576,15 @@ mod tests {
         let mut vals_diff = values;
         vals_diff[0] = 5800.0;
         let (chi2_inf, _, _) =
-            eval_spectro_and_delta_nu_chi2(&model, &ctrl, &vals_diff);
+            eval_spectro_and_delta_nu_chi2(&model, &ctrl, &vals_diff)
+                .expect("eval_spectro_and_delta_nu_chi2");
         assert!(chi2_inf.is_infinite() && chi2_inf.is_sign_positive());
 
         let mut vals_eq = values;
         vals_eq[0] = 5777.0;
         let (chi2_zero_div_zero, _, _) =
-            eval_spectro_and_delta_nu_chi2(&model, &ctrl, &vals_eq);
+            eval_spectro_and_delta_nu_chi2(&model, &ctrl, &vals_eq)
+                .expect("eval_spectro_and_delta_nu_chi2");
         assert!(chi2_zero_div_zero.is_nan());
 
         // 3. `include_age_in_chi2_spectro = true` with `age_sigma == 0` -> Inf.
@@ -1577,7 +1593,8 @@ mod tests {
         ctrl.age_target = model.star_age + 1.0e8;
         ctrl.age_sigma = 0.0;
         let (chi2_age_inf, _, _) =
-            eval_spectro_and_delta_nu_chi2(&model, &ctrl, &values);
+            eval_spectro_and_delta_nu_chi2(&model, &ctrl, &values)
+                .expect("eval_spectro_and_delta_nu_chi2");
         assert!(chi2_age_inf.is_infinite() && chi2_age_inf.is_sign_positive());
 
         // 4. Negative sigma is squared and included in `cnt`, matching `get_chi2_spectro`.
@@ -1586,7 +1603,8 @@ mod tests {
         ctrl.indexed_constraints[0].target = 5777.0;
         ctrl.indexed_constraints[0].sigma = -10.0;
         let (chi2_neg_sig, _, _) =
-            eval_spectro_and_delta_nu_chi2(&model, &ctrl, &vals_diff);
+            eval_spectro_and_delta_nu_chi2(&model, &ctrl, &vals_diff)
+                .expect("eval_spectro_and_delta_nu_chi2");
         let expected_term0 = flexmesa_math::pow2((5800.0_f64 - 5777.0) / -10.0);
         assert_eq!(chi2_neg_sig.to_bits(), 0x4015_28F5_C28F_5C28);
         assert_eq!(chi2_neg_sig.to_bits(), expected_term0.to_bits());
@@ -1597,7 +1615,8 @@ mod tests {
         ctrl.indexed_constraints[1].sigma = 2.0;
         vals_diff[1] = 3.0;
         let (chi2_two_terms, _, _) =
-            eval_spectro_and_delta_nu_chi2(&model, &ctrl, &vals_diff);
+            eval_spectro_and_delta_nu_chi2(&model, &ctrl, &vals_diff)
+                .expect("eval_spectro_and_delta_nu_chi2");
         assert_eq!(
             chi2_two_terms.to_bits(),
             ((expected_term0 + 1.0) / 2.0).to_bits()
@@ -1694,5 +1713,62 @@ mod tests {
         assert_eq!(out_cf0.correction_r, -1.0);
         assert_eq!(out_cf0.surf_coef1, -1.0);
         assert_eq!(out_cf0.surf_coef2, -1.0);
+    }
+
+    #[test]
+    fn photosphere_cache_required_and_used_by_delta_nu_and_chi2() {
+        let mut model = load_zams_model(
+            StarControls {
+                zbase: 0.02,
+                ..StarControls::default()
+            },
+            StarJobControls::default(),
+        )
+        .expect("zams");
+        set_hydro_vars(&mut model, false, true).expect("set_hydro_vars");
+        let mut ctrl = AsteroSearchControls {
+            delta_nu: 135.0,
+            delta_nu_sigma: 2.0,
+            ..AsteroSearchControls::default()
+        };
+        let values = [0.0_f64; MAX_CONSTRAINTS];
+
+        assert!(matches!(
+            super::eval_model_delta_nu_and_nu_max(&model),
+            Err(flexmesa_star::StarError::InvalidInput(_))
+        ));
+        assert!(matches!(
+            eval_spectro_and_delta_nu_chi2(&model, &ctrl, &values),
+            Err(flexmesa_star::StarError::InvalidInput(_))
+        ));
+
+        flexmesa_star::report_utils::set_phot_info(&mut model);
+        let cached =
+            flexmesa_star::report_utils::cached_photosphere_info(&model)
+                .expect("cached");
+        let expected_dnu =
+            super::eval_model_delta_nu_and_nu_max(&model).expect("cached dnu");
+        let (_, chi2_before, dnu_before) =
+            eval_spectro_and_delta_nu_chi2(&model, &ctrl, &values)
+                .expect("cached chi2");
+
+        // Mutate live `eval_photosphere_info` without refreshing cache (`report.f90:327`).
+        model.controls.tau_factor = 0.5;
+        model.tau_base = 1.0e99;
+        model.l_center = 16.0 * flexmesa_const::L_SUN;
+        let live = flexmesa_star::report_utils::eval_photosphere_info(&model);
+        assert_ne!(live.r_rsun.to_bits(), cached.r_rsun.to_bits());
+
+        let got_dnu = super::eval_model_delta_nu_and_nu_max(&model)
+            .expect("dnu ignores uncached live change");
+        let (_, chi2_after, dnu_after) =
+            eval_spectro_and_delta_nu_chi2(&model, &ctrl, &values)
+                .expect("chi2 ignores uncached live change");
+        assert_eq!(got_dnu.0.to_bits(), expected_dnu.0.to_bits());
+        assert_eq!(got_dnu.1.to_bits(), expected_dnu.1.to_bits());
+        assert_eq!(dnu_after.to_bits(), dnu_before.to_bits());
+        assert_eq!(chi2_after.to_bits(), chi2_before.to_bits());
+        ctrl.delta_nu_sigma = -1.0;
+        assert!(eval_spectro_and_delta_nu_chi2(&model, &ctrl, &values).is_ok());
     }
 }

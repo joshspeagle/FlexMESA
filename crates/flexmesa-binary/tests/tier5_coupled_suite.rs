@@ -471,6 +471,7 @@ impl BinaryExtras for DoubleBhExtras {
         if bin.ignore_rlof_flag {
             let zams_settled = bin.star_ref(1).map(|s1| {
                 let lnuc = flexmesa_star::compute_power_categories(s1)
+                    .expect("compute_power_categories")
                     .power_nuc_burn
                     .abs()
                     * LSUN;
@@ -706,15 +707,17 @@ fn test_initial_separation_and_dynamic_point_mass_conversion() {
         zbase: 0.02,
         ..StarControls::default()
     };
-    let s1 =
+    let mut s1 =
         load_zams_model(c1, StarJobControls::default()).expect("1 Msun ZAMS");
+    flexmesa_star::report_utils::set_phot_info(&mut s1);
     let c2 = StarControls {
         initial_mass: 0.8,
         zbase: 0.02,
         ..StarControls::default()
     };
-    let s2 =
+    let mut s2 =
         load_zams_model(c2, StarJobControls::default()).expect("0.8 Msun ZAMS");
+    flexmesa_star::report_utils::set_phot_info(&mut s2);
 
     let ctrl = BinaryInlistControls {
         evolve_both_stars: true,

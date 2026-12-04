@@ -41,7 +41,7 @@ fn old_powers(star: &StarModel) -> [f64; 5] {
 }
 
 fn computed_powers(star: &StarModel) -> [f64; 5] {
-    let c = compute_power_categories(star);
+    let c = compute_power_categories(star).expect("compute_power_categories");
     [
         c.power_h_burn,
         c.power_he_burn,
@@ -193,6 +193,7 @@ fn binary_loaded_mod_burn_powers_survive_init_and_step1_retry() {
     let mut donor =
         read_mod_str(&patched, donor_base.controls, StarJobControls::default())
             .expect("read patched donor .mod");
+    flexmesa_star::report_utils::set_phot_info(&mut donor);
     donor.dt = 1.0e3 * SECYER;
     donor.dt_next = 1.0e3 * SECYER;
 

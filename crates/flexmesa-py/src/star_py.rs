@@ -442,13 +442,15 @@ macro_rules! impl_py_star_model {
             }
 
             /// Extracts `(int_counts, float_metrics)` for `history.data`.
-            pub fn history_tuple(&self) -> HistoryTuple {
+            pub fn history_tuple(&self) -> PyResult<HistoryTuple> {
                 self.do_history_tuple()
             }
 
             /// Formats a fixed-width MESA `history.data` row string.
-            pub fn to_history_line(&self) -> String {
-                format_history_row(&extract_history_row(&self.inner))
+            pub fn to_history_line(&self) -> PyResult<String> {
+                let row =
+                    extract_history_row(&self.inner).map_err(to_py_err)?;
+                Ok(format_history_row(&row))
             }
 
             /// Formats a radial MESA `profile.data` table string.

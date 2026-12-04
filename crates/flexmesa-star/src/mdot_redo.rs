@@ -175,11 +175,13 @@ impl MdotRedoState {
             && self.iwind_lambda > 0.0
         {
             let saved_mdot = model.mstar_dot;
-            // `star/private/evolve.f90:801-821` calls `set_mdot` on the
+            // `star/private/evolve.f90:800-821` calls live `get_phot_info`
+            // (`do_set_mdot_live_phot_with_extras`) before `set_mdot` on the
             // end-of-step star without saving/restoring `s% rotational_mdot_boost`;
             // `set_current_to_old` (`evolve_support.f90:147-240`) leaves it
             // untouched across redos, and any retry resets it in `do_step_part1`.
-            match crate::winds::do_set_mdot_with_extras(model, extras) {
+            match crate::winds::do_set_mdot_live_phot_with_extras(model, extras)
+            {
                 Ok(_) => {}
                 Err(e) if !e.is_retriable() => {
                     model.mstar_dot = saved_mdot;

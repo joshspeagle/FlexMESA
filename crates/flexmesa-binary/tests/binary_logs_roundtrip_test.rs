@@ -120,9 +120,11 @@ fn test_binary_history_donor_switch_mapping_and_width_32() {
     c2.initial_mass = 1.2;
     c2.output.log_directory = String::from("LOGS2");
 
-    let s1 =
+    let mut s1 =
         load_zams_model(c1.clone(), StarJobControls::default()).expect("s1");
-    let s2 = load_zams_model(c2, StarJobControls::default()).expect("s2");
+    let mut s2 = load_zams_model(c2, StarJobControls::default()).expect("s2");
+    flexmesa_star::report_utils::set_phot_info(&mut s1);
+    flexmesa_star::report_utils::set_phot_info(&mut s2);
 
     // Verify colliding component `log_directory` paths fail loudly.
     {
@@ -153,7 +155,8 @@ fn test_binary_history_donor_switch_mapping_and_width_32() {
 
     let specs = default_binary_history_specs();
     assert_eq!(specs.len(), 31);
-    let row_d1 = evaluate_binary_history_row(&sys, &specs);
+    let row_d1 = evaluate_binary_history_row(&sys, &specs)
+        .expect("evaluate_binary_history_row");
     let get_val = |row: &[(String, MesaCellValue)], name: &str| -> f64 {
         row.iter()
             .find_map(|(k, v)| {
@@ -182,7 +185,8 @@ fn test_binary_history_donor_switch_mapping_and_width_32() {
         -3.0e-6 * MSUN / SECYER, // donor = star 2
         1.5e-6 * MSUN / SECYER,  // accretor = star 1
     ];
-    let row_d2 = evaluate_binary_history_row(&sys, &specs);
+    let row_d2 = evaluate_binary_history_row(&sys, &specs)
+        .expect("evaluate_binary_history_row");
     assert_eq!(get_val(&row_d2, "donor_index") as i64, 2);
     assert!((get_val(&row_d2, "star_1_mass") - 2.0).abs() < 1.0e-10);
     assert!((get_val(&row_d2, "star_2_mass") - 1.2).abs() < 1.0e-10);
@@ -236,6 +240,7 @@ fn test_binary_logs_writer_coupled_stepping_intervals() {
     donor_pm.dt = 1.0e2 * SECYER;
     donor_pm.dt_next = donor_pm.dt;
     set_hydro_vars(&mut donor_pm, false, false).expect("hydro");
+    flexmesa_star::report_utils::set_phot_info(&mut donor_pm);
     donor_pm.save_start_values().expect("save_start_values");
 
     let mut sys_pm =
@@ -321,8 +326,10 @@ fn test_binary_history_edot_columns_report_applied_terms() {
     };
     let mut c2 = c1.clone();
     c2.initial_mass = 1.2;
-    let s1 = load_zams_model(c1, StarJobControls::default()).expect("s1");
-    let s2 = load_zams_model(c2, StarJobControls::default()).expect("s2");
+    let mut s1 = load_zams_model(c1, StarJobControls::default()).expect("s1");
+    let mut s2 = load_zams_model(c2, StarJobControls::default()).expect("s2");
+    flexmesa_star::report_utils::set_phot_info(&mut s1);
+    flexmesa_star::report_utils::set_phot_info(&mut s2);
     let mut sys = BinarySystem::new_two_stars(s1, s2, 2.5, 0.3);
     sys.model_number = 7;
     // Tidal circularisation is switched on so that a recomputed value would
@@ -338,7 +345,8 @@ fn test_binary_history_edot_columns_report_applied_terms() {
     let specs =
         parse_binary_history_columns("edot\nedot_tidal\nedot_enhance\n", None)
             .expect("edot columns");
-    let row = evaluate_binary_history_row(&sys, &specs);
+    let row = evaluate_binary_history_row(&sys, &specs)
+        .expect("evaluate_binary_history_row");
     let get = |name: &str| -> f64 {
         row.iter()
             .find_map(|(k, v)| match *v {
@@ -369,8 +377,9 @@ fn test_binary_history_header_point_mass_preserves_m2_without_msun_roundtrip() {
         zbase: 0.02,
         ..StarControls::default()
     };
-    let donor =
+    let mut donor =
         load_zams_model(donor_ctrl, StarJobControls::default()).expect("donor");
+    flexmesa_star::report_utils::set_phot_info(&mut donor);
     let sys_pm =
         BinarySystem::new_point_mass(donor.clone(), 1.4, 0.5, 0.0, false, 0.0);
     assert_eq!(sys_pm.initial_mass_msun[1].to_bits(), 1.4_f64.to_bits());
@@ -401,8 +410,9 @@ fn test_binary_point_mass_model_twins_flag_fails_explicitly() {
         zbase: 0.02,
         ..StarControls::default()
     };
-    let donor =
+    let mut donor =
         load_zams_model(donor_ctrl, StarJobControls::default()).expect("donor");
+    flexmesa_star::report_utils::set_phot_info(&mut donor);
 
     for (change_initial, change_any) in [(true, false), (false, true)] {
         let ctrl = BinaryInlistControls {
@@ -511,6 +521,8 @@ fn test_post_relax_component_logs_skip_model_1_while_companion_and_binary_keep_c
     s2.dt_next = 1.0e2 * SECYER;
     set_hydro_vars(&mut s1, false, false).expect("set_hydro_vars s1");
     set_hydro_vars(&mut s2, false, false).expect("set_hydro_vars s2");
+    flexmesa_star::report_utils::set_phot_info(&mut s1);
+    flexmesa_star::report_utils::set_phot_info(&mut s2);
 
     let bctrl = BinaryInlistControls {
         evolve_both_stars: true,
@@ -618,6 +630,8 @@ fn test_eval_star_stopping_limits_uses_per_star_doing_first_model_of_run() {
         s2.dt_next = 1.0e2 * SECYER;
         set_hydro_vars(&mut s1, false, false).expect("set_hydro_vars s1");
         set_hydro_vars(&mut s2, false, false).expect("set_hydro_vars s2");
+        flexmesa_star::report_utils::set_phot_info(&mut s1);
+        flexmesa_star::report_utils::set_phot_info(&mut s2);
         let bctrl = BinaryInlistControls {
             evolve_both_stars: true,
             m1_msun: 1.0,
@@ -673,6 +687,7 @@ fn test_binary_doing_first_model_of_run_governs_step1_and_checkpoints_independen
         apply_uniform_rotation(&mut donor, 2.0e-5);
         donor.dt_next = 1.0e2 * SECYER;
         set_hydro_vars(&mut donor, false, false).expect("set_hydro_vars");
+        flexmesa_star::report_utils::set_phot_info(&mut donor);
         let bctrl = BinaryInlistControls {
             m1_msun: 1.5,
             m2_msun: 1.4,
@@ -771,6 +786,7 @@ fn make_post_relax_binary_test_system() -> BinarySystem {
     donor.controls.output.need_to_set_history_names_etc = true;
     donor.doing_first_model_of_run = false;
     set_hydro_vars(&mut donor, false, false).expect("set_hydro_vars");
+    flexmesa_star::report_utils::set_phot_info(&mut donor);
     let bctrl = BinaryInlistControls {
         m1_msun: 1.5,
         m2_msun: 1.4,

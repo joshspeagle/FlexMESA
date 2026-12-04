@@ -461,12 +461,12 @@ impl BinarySystem {
         let init_rl_relative_gap_old = {
             let r_a0 = match &companion {
                 BinaryCompanion::PointMass { .. } => 0.0,
-                BinaryCompanion::Star(s2) => star_photosphere_radius_cm(s2),
+                BinaryCompanion::Star(s2) => star_photosphere_radius_cm(s2)?,
             };
             compute_rl_and_gaps(
                 m_d,
                 m_a,
-                star_photosphere_radius_cm(&donor),
+                star_photosphere_radius_cm(&donor)?,
                 r_a0,
                 separation,
                 eccentricity,
@@ -494,12 +494,12 @@ impl BinarySystem {
         let j_orb = eval_j_orb(m_d, m_a, separation, eccentricity);
         let r_a = match &companion {
             BinaryCompanion::PointMass { .. } => 0.0,
-            BinaryCompanion::Star(s2) => star_photosphere_radius_cm(s2),
+            BinaryCompanion::Star(s2) => star_photosphere_radius_cm(s2)?,
         };
         let (rl, rl_relative_gap) = compute_rl_and_gaps(
             m_d,
             m_a,
-            star_photosphere_radius_cm(&donor),
+            star_photosphere_radius_cm(&donor)?,
             r_a,
             separation,
             eccentricity,
@@ -608,20 +608,22 @@ impl BinarySystem {
         if apply_job_controls {
             sys.apply_binary_job_controls_after(false)?;
         }
-        sys.refresh_binary_star_baselines();
+        sys.refresh_binary_star_baselines()?;
         sys.refresh_tidal_deformation_hooks(false)?;
         Ok(sys)
     }
 
     /// Captures the start-of-step `b% m`, `b% r`, and prior `s% omega_avg_surf`
     /// snapshots (`binary_evolve.f90:92-97, 275-296`, `report.f90:211`).
-    pub(crate) fn refresh_binary_star_baselines(&mut self) {
+    pub(crate) fn refresh_binary_star_baselines(
+        &mut self,
+    ) -> Result<(), StarError> {
         let masses = self.star_masses_g();
         for idx in 1..=2 {
             let slot = idx - 1;
             let (r_cm, om_surf) = if let Some(star) = self.star_ref(idx) {
                 (
-                    star_photosphere_radius_cm(star),
+                    star_photosphere_radius_cm(star)?,
                     eval_surf_avg_rotation_info(star).omega,
                 )
             } else {
@@ -631,6 +633,13 @@ impl BinarySystem {
             self.star_b_r_cm[slot] = r_cm;
             self.star_b_omega_avg_surf[slot] = om_surf;
         }
+        Ok(())
+    }
+
+    /// Returns stored component photospheric radii `[b% r(1), b% r(2)]` (cm).
+    #[must_use]
+    pub(crate) const fn star_b_r_cm(&self) -> [f64; 2] {
+        self.star_b_r_cm
     }
 
     /// Attaches or updates the `use_tidal_deformation` Roche-potential hooks and
@@ -743,10 +752,12 @@ impl BinarySystem {
     }
 
     /// Returns the current accretor photospheric radius $R_a$ (cm).
-    #[must_use]
-    pub fn accretor_radius_cm(&self) -> f64 {
+    ///
+    /// # Errors
+    /// Returns [`StarError`] if a stellar accretor's `photosphere` cache is empty.
+    pub fn accretor_radius_cm(&self) -> Result<f64, StarError> {
         match &self.companion {
-            BinaryCompanion::PointMass { .. } => 0.0,
+            BinaryCompanion::PointMass { .. } => Ok(0.0),
             BinaryCompanion::Star(s2) => star_photosphere_radius_cm(s2),
         }
     }
@@ -869,15 +880,15 @@ impl BinarySystem {
         let (rl, gaps) = compute_rl_and_gaps(
             m_d,
             m_a,
-            star_photosphere_radius_cm(&self.donor),
-            self.accretor_radius_cm(),
+            star_photosphere_radius_cm(&self.donor)?,
+            self.accretor_radius_cm()?,
             self.separation,
             self.eccentricity,
         );
         self.rl = rl;
         self.rl_relative_gap = gaps;
         self.ignore_hard_limits_this_step = true;
-        self.refresh_binary_star_baselines();
+        self.refresh_binary_star_baselines()?;
         self.refresh_tidal_deformation_hooks(false)
     }
 
@@ -899,15 +910,15 @@ impl BinarySystem {
         let (rl, gaps) = compute_rl_and_gaps(
             m_d,
             m_a,
-            star_photosphere_radius_cm(&self.donor),
-            self.accretor_radius_cm(),
+            star_photosphere_radius_cm(&self.donor)?,
+            self.accretor_radius_cm()?,
             self.separation,
             self.eccentricity,
         );
         self.rl = rl;
         self.rl_relative_gap = gaps;
         self.ignore_hard_limits_this_step = true;
-        self.refresh_binary_star_baselines();
+        self.refresh_binary_star_baselines()?;
         self.refresh_tidal_deformation_hooks(false)
     }
 
@@ -1090,7 +1101,7 @@ impl BinarySystem {
         // `b% rl_relative_gap` as they are; the next step's update recomputes
         // them, so the history of the conversion step still shows the stored
         // values (`binary_history.f90:555-558`).
-        self.refresh_binary_star_baselines();
+        self.refresh_binary_star_baselines()?;
         self.refresh_tidal_deformation_hooks(false)?;
         Ok(())
     }
@@ -1496,7 +1507,7 @@ mod tests {
     #[test]
     fn test_rl_relative_gap_old_at_step_start_keys_on_doing_first_model_of_run()
     {
-        let s1 = load_zams_model(
+        let mut s1 = load_zams_model(
             StarControls {
                 initial_mass: 1.0,
                 zbase: 0.02,
@@ -1505,6 +1516,7 @@ mod tests {
             StarJobControls::default(),
         )
         .expect("1 Msun ZAMS");
+        flexmesa_star::report_utils::set_phot_info(&mut s1);
         let mut sys =
             BinarySystem::new_point_mass(s1, 1.4, 2.0, 0.0, false, 0.0);
         sys.init_rl_relative_gap_old = [-0.25, -0.50];

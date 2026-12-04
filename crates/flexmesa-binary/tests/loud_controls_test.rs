@@ -212,7 +212,7 @@ fn test_binary_option_strings_and_removed_clamps_fail_loudly() {
         .evaluate_trial("Arras", 1, 10, 0.0, 0.0, -1.0, -1.0, 0.8)
         .is_ok());
 
-    let donor = load_zams_model(
+    let mut donor = load_zams_model(
         StarControls {
             zbase: 0.02,
             ..StarControls::default()
@@ -220,6 +220,7 @@ fn test_binary_option_strings_and_removed_clamps_fail_loudly() {
         StarJobControls::default(),
     )
     .expect("zams");
+    flexmesa_star::report_utils::set_phot_info(&mut donor);
     assert!(
         eval_scheme_explicit_mdot(
             "roche_lobe",

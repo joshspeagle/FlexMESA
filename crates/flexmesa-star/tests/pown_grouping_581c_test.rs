@@ -302,6 +302,9 @@ fn make_cafein_test_model() -> StarModel {
     model.scale_height = vec![1.0_e9; 5];
     model.lum = vec![L_SUN, 0.9 * L_SUN, 0.7 * L_SUN, 0.4 * L_SUN, 0.1 * L_SUN];
     model.ln_s = vec![20.0; 5];
+    // `finish_load_model` -> `do_report` -> `set_phot_info` populates
+    // `s% photosphere_r` read by `pulse_cafein.f90:112` (`pulse_gyre.f90:205`).
+    flexmesa_star::report_utils::set_phot_info(&mut model);
     model
 }
 

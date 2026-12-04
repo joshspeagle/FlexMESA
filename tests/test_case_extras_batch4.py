@@ -7,6 +7,7 @@ graduation).
 from __future__ import annotations
 
 import csv
+import math
 import pathlib
 import shutil
 import struct
@@ -16,7 +17,7 @@ from typing import Any
 import numpy as np
 import pytest
 
-from flexmesa import _rust, astero, constants, star
+from flexmesa import _rust, astero, binary, constants, star
 from flexmesa.data import fetch
 from flexmesa.testing import harness_runner
 from tests import case_extras
@@ -1377,3 +1378,67 @@ def test_astero_after_evolve_pyo3_hook_and_validation(
             verify_restart=False,
             extras=_BadAfterEvolveHooks(),
         )
+
+
+def test_binary_other_wind_msun_yr_receives_cached_photosphere_l(
+    tmp_path: pathlib.Path,
+) -> None:
+    """`PyBinaryExtrasAdapter::other_wind_msun_yr` computes `(L1, M1, R1, T1)`
+    from cached `s% L_phot` (`star/private/winds.f90:81-84,345`,
+    `star/private/report.f90:327`).
+    """
+    cdir = tmp_path / "bin_other_wind"
+    cdir.mkdir()
+    (cdir / "inlist").write_text(
+        "&binary_job\n"
+        "  evolve_both_stars = .false.\n"
+        "/\n"
+        "&binary_controls\n"
+        "  m1 = 1.0d0\n"
+        "  m2 = 0.8d0\n"
+        "  initial_period_in_days = 5.0d0\n"
+        "/\n",
+        encoding="utf-8",
+    )
+    (cdir / "inlist1").write_text(
+        "&star_job\n/\n&kap\n  zbase = 0.02d0\n/\n"
+        "&controls\n"
+        "  initial_mass = 1.0d0\n"
+        "  max_model_number = 1\n"
+        "  use_other_wind = .true.\n"
+        "  hot_wind_scheme = 'other'\n"
+        "  cool_wind_RGB_scheme = 'other'\n"
+        "  cool_wind_AGB_scheme = 'other'\n"
+        "/\n",
+        encoding="utf-8",
+    )
+
+    seen: list[tuple[float, float, float, float, float]] = []
+
+    class _WindCaptureExtras:
+        def other_wind_msun_yr(
+            self,
+            state: dict[str, Any],
+            _star_idx: int,
+            _ignore_rlof: bool,
+            l_surf: float,
+            m_surf: float,
+            r_surf: float,
+            t_surf: float,
+        ) -> float:
+            seen.append(
+                (float(state["l_phot"]), l_surf, m_surf, r_surf, t_surf)
+            )
+            return -1.0e-12
+
+    binary.run_binary_test_suite_case(
+        cdir, max_steps_cap=1, extras=_WindCaptureExtras()
+    )
+    assert seen, "other_wind_msun_yr hook must be called"
+    phot_l_lsun, l_surf, _m_surf, r_surf, t_surf = seen[0]
+    expected_l = phot_l_lsun * constants.LSUN
+    expected_r = math.sqrt(
+        expected_l / (math.pi * constants.CRAD * constants.CLIGHT * t_surf**4)
+    )
+    assert l_surf == pytest.approx(expected_l, rel=1.0e-13)
+    assert r_surf == pytest.approx(expected_r, rel=1.0e-13)

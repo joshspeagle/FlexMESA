@@ -13,7 +13,7 @@ use flexmesa_const::{MSUN, RSUN, SECYER};
 use flexmesa_star::inlist_runner::{DefaultStarExtras, StarExtras};
 use flexmesa_star::winds::do_set_mdot_with_extras;
 use flexmesa_star::{
-    eval_photosphere_info, star_evolve_step, star_evolve_step_part1,
+    cached_photosphere_info, star_evolve_step, star_evolve_step_part1,
     star_evolve_step_part2, surface_avg_x_by_name, EvolveStepReport,
     PrimaryStateBuffer, StarError, StarModel, StarStepAttemptOutcome,
     StarStepPart1State,
@@ -338,15 +338,19 @@ impl StarExtras for StarWindExtrasAdapter<'_> {
     fn other_wind(
         &self,
         model: &StarModel,
-        _l: f64,
-        _ms: f64,
-        _r: f64,
-        _t: f64,
+        l: f64,
+        ms: f64,
+        r: f64,
+        t: f64,
     ) -> Result<Option<f64>, StarError> {
-        let opt = self.extras.borrow_mut().other_wind_msun_yr(
+        let opt = self.extras.borrow_mut().other_wind_msun_yr_with_surface(
             model,
             self.star_idx,
             self.ignore_rlof,
+            l,
+            ms,
+            r,
+            t,
         )?;
         // The hook returns upstream's `-w` in Msun/yr; `set_mdot` applies
         // `wind*Msun/secyer` once (`star/private/winds.f90:186-189`), so a
@@ -393,6 +397,62 @@ pub fn eval_star_intrinsic_wind_cgs_with_extras(
     ignore_rlof: bool,
     extras: &mut dyn BinaryExtras,
 ) -> Result<f64, StarError> {
+    eval_star_intrinsic_wind_cgs_eccentric_with_b_r(
+        star,
+        star_idx,
+        rl_cm,
+        None,
+        do_enhance,
+        b_wind,
+        0.0,
+        500,
+        ignore_rlof,
+        extras,
+    )
+}
+
+/// Evaluates intrinsic stellar wind $\dot{M}_{\mathrm{wind}} \le 0$ ($\mathrm{g\,s^{-1}}$)
+/// with orbit-averaged Tout & Eggleton (1988) tidal wind enhancement over
+/// `(eccentricity, anomaly_steps)` (`binary_wind.f90:131-170`).
+#[allow(clippy::too_many_arguments)]
+pub fn eval_star_intrinsic_wind_cgs_eccentric(
+    star: &mut StarModel,
+    star_idx: usize,
+    rl_cm: f64,
+    do_enhance: bool,
+    b_wind: f64,
+    eccentricity: f64,
+    anomaly_steps: usize,
+    ignore_rlof: bool,
+    extras: &mut dyn BinaryExtras,
+) -> Result<f64, StarError> {
+    eval_star_intrinsic_wind_cgs_eccentric_with_b_r(
+        star,
+        star_idx,
+        rl_cm,
+        None,
+        do_enhance,
+        b_wind,
+        eccentricity,
+        anomaly_steps,
+        ignore_rlof,
+        extras,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+fn eval_star_intrinsic_wind_cgs_eccentric_with_b_r(
+    star: &mut StarModel,
+    star_idx: usize,
+    rl_cm: f64,
+    b_r_cm: Option<f64>,
+    do_enhance: bool,
+    b_wind: f64,
+    eccentricity: f64,
+    anomaly_steps: usize,
+    ignore_rlof: bool,
+    extras: &mut dyn BinaryExtras,
+) -> Result<f64, StarError> {
     let saved_mc = std::mem::replace(&mut star.controls.mass_change, 0.0);
     let saved_other_adj =
         std::mem::replace(&mut star.controls.use_other_adjust_mdot, false);
@@ -420,46 +480,15 @@ pub fn eval_star_intrinsic_wind_cgs_with_extras(
     res?;
 
     if do_enhance && wind_cgs < 0.0 {
+        // `binary/private/binary_wind.f90:155` reads stored `b% r(s_i)` when
+        // called from `adjust_mdots`; standalone helpers fall back to star cache.
+        let r_phot_cm = match b_r_cm {
+            Some(r) => r,
+            None => star_photosphere_radius_cm(star)?,
+        };
         wind_cgs = eval_tout_wind_enhancement_orbit_averaged(
             wind_cgs,
-            star_photosphere_radius_cm(star),
-            rl_cm,
-            b_wind,
-            0.0,
-            500,
-        );
-    }
-    Ok(wind_cgs)
-}
-
-/// Evaluates intrinsic stellar wind $\dot{M}_{\mathrm{wind}} \le 0$ ($\mathrm{g\,s^{-1}}$)
-/// with orbit-averaged Tout & Eggleton (1988) tidal wind enhancement over
-/// `(eccentricity, anomaly_steps)` (`binary_wind.f90:131-170`).
-#[allow(clippy::too_many_arguments)]
-pub fn eval_star_intrinsic_wind_cgs_eccentric(
-    star: &mut StarModel,
-    star_idx: usize,
-    rl_cm: f64,
-    do_enhance: bool,
-    b_wind: f64,
-    eccentricity: f64,
-    anomaly_steps: usize,
-    ignore_rlof: bool,
-    extras: &mut dyn BinaryExtras,
-) -> Result<f64, StarError> {
-    let mut wind_cgs = eval_star_intrinsic_wind_cgs_with_extras(
-        star,
-        star_idx,
-        rl_cm,
-        false,
-        b_wind,
-        ignore_rlof,
-        extras,
-    )?;
-    if do_enhance && wind_cgs < 0.0 {
-        wind_cgs = eval_tout_wind_enhancement_orbit_averaged(
-            wind_cgs,
-            star_photosphere_radius_cm(star),
+            r_phot_cm,
             rl_cm,
             b_wind,
             eccentricity,
@@ -575,6 +604,7 @@ pub fn prepare_coupled_mdots_with_extras(
         point_mass_state,
         donor_i,
         rl,
+        None,
         separation,
         eccentricity,
         trial_mtransfer_rate,
@@ -587,6 +617,10 @@ pub fn prepare_coupled_mdots_with_extras(
 /// Evaluates `adjust_mdots` (`binary/private/binary_mdot.f90:495-622`),
 /// optionally skipping accretor wind and accretion updates during implicit
 /// redos when `s_accretor` hit `was_in_implicit_wind_limit` (`:526, 555`).
+/// When `star_b_r_cm` (`[b% r(1), b% r(2)]`) is supplied by [`BinarySystem`],
+/// Tout wind enhancement, Bondi-Hoyle wind transfer, and accreted angular
+/// momentum read stored `b% r` (`binary_wind.f90:118,155`,
+/// `binary_mdot.f90:970-981`, `binary_evolve.f90:606-607`).
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn prepare_coupled_mdots_for_trial(
     ctrl: &BinaryInlistControls,
@@ -595,6 +629,7 @@ pub(crate) fn prepare_coupled_mdots_for_trial(
     point_mass_state: Option<(f64, f64)>,
     donor_i: usize,
     rl: [f64; 2],
+    star_b_r_cm: Option<[f64; 2]>,
     separation: f64,
     eccentricity: f64,
     trial_mtransfer_rate: f64,
@@ -660,11 +695,18 @@ pub(crate) fn prepare_coupled_mdots_for_trial(
         .unwrap_or(0.0);
 
     let acc_i = 3 - donor_i;
-    let r_d_phot = star_photosphere_radius_cm(donor);
-    let w_d = eval_star_intrinsic_wind_cgs_eccentric(
+    let d_slot = donor_i.saturating_sub(1).min(1);
+    let a_slot = 1 - d_slot;
+    let r_d_phot = match star_b_r_cm {
+        Some(b_r) => b_r[d_slot],
+        None => star_photosphere_radius_cm(donor)?,
+    };
+    let r_a_phot_opt = star_b_r_cm.map(|b_r| b_r[a_slot]);
+    let w_d = eval_star_intrinsic_wind_cgs_eccentric_with_b_r(
         donor,
         donor_i,
         rl[0],
+        Some(r_d_phot),
         enh_d,
         b_d,
         eccentricity,
@@ -674,10 +716,11 @@ pub(crate) fn prepare_coupled_mdots_for_trial(
     )?;
     let w_a = match accretor_star.as_deref_mut() {
         Some(acc) if skip_accretor_implicit_wind => acc.mstar_dot,
-        Some(acc) => eval_star_intrinsic_wind_cgs_eccentric(
+        Some(acc) => eval_star_intrinsic_wind_cgs_eccentric_with_b_r(
             acc,
             acc_i,
             rl[1],
+            r_a_phot_opt,
             enh_a,
             b_a,
             eccentricity,
@@ -703,16 +746,22 @@ pub(crate) fn prepare_coupled_mdots_for_trial(
         0.0
     };
     let f_wt_a = match accretor_star.as_deref() {
-        Some(acc) if do_wt_a => eval_bondi_hoyle_wind_fraction(
-            m_a,
-            m_d,
-            star_photosphere_radius_cm(acc),
-            separation,
-            eccentricity,
-            abh_a,
-            bbh_a,
-            maxf_a,
-        ),
+        Some(acc) if do_wt_a => {
+            let r_a_phot = match r_a_phot_opt {
+                Some(r) => r,
+                None => star_photosphere_radius_cm(acc)?,
+            };
+            eval_bondi_hoyle_wind_fraction(
+                m_a,
+                m_d,
+                r_a_phot,
+                separation,
+                eccentricity,
+                abh_a,
+                bbh_a,
+                maxf_a,
+            )
+        }
         _ => 0.0,
     };
 
@@ -767,13 +816,11 @@ pub(crate) fn prepare_coupled_mdots_for_trial(
             // `s_accretor% mstar_dot` directly without touching `mass_change`.
             acc.mstar_dot = acc_net_mdot;
             out.accreted_material_j = if ctrl.do_j_accretion {
-                eval_accreted_material_j(
-                    m_d,
-                    m_a,
-                    star_photosphere_radius_cm(acc),
-                    separation,
-                )
-                .0
+                let r_a_phot = match r_a_phot_opt {
+                    Some(r) => r,
+                    None => star_photosphere_radius_cm(acc)?,
+                };
+                eval_accreted_material_j(m_d, m_a, r_a_phot, separation).0
             } else {
                 0.0
             };
@@ -834,7 +881,10 @@ pub fn eval_scheme_explicit_mdot_with_steps(
     if donor.nz == 0 {
         return Ok(0.0);
     }
-    let (m_d, r_d) = (donor.mstar, RSUN * eval_photosphere_info(donor).r_rsun);
+    // `binary/private/binary_mdot.f90:695,715,775,802,845,870,913` reads
+    // cached `b% r(b% d_i) = Rsun * s_donor% photosphere_r`.
+    let (m_d, r_d) =
+        (donor.mstar, RSUN * cached_photosphere_info(donor)?.r_rsun);
     // `binary/private/binary_mdot.f90:693-697, 800-804, 843-847`: upstream
     // reads raw zone-1 `rho`, `Peos`, `T`, and `mu` without synthetic floors.
     let (rho0, p0, t0, mu0) =
@@ -1363,8 +1413,9 @@ mod tests {
             zbase: 0.02,
             ..StarControls::default()
         };
-        let donor = load_zams_model(ctrl_star, StarJobControls::default())
+        let mut donor = load_zams_model(ctrl_star, StarJobControls::default())
             .expect("20 Msun");
+        flexmesa_star::report_utils::set_phot_info(&mut donor);
         let bctrl = BinaryInlistControls {
             m1_msun: 20.0,
             m2_msun: 10.0,
@@ -1524,15 +1575,23 @@ mod tests {
     /// `-w`, negated, with no `max(0)` (`star/private/winds.f90:172-189`).
     #[test]
     fn test_wind_adapter_passes_negative_w_unclamped() {
-        struct SignedWind(f64);
+        struct SignedWind {
+            ret: f64,
+            seen_surface: Option<(f64, f64, f64, f64)>,
+        }
         impl crate::extras::BinaryExtras for SignedWind {
-            fn other_wind_msun_yr(
+            fn other_wind_msun_yr_with_surface(
                 &mut self,
                 _star: &StarModel,
                 _star_idx: usize,
                 _ignore_rlof_flag: bool,
+                l1_erg_s: f64,
+                m1_g: f64,
+                r1_cm: f64,
+                t1_k: f64,
             ) -> Result<Option<f64>, StarError> {
-                Ok(Some(self.0))
+                self.seen_surface = Some((l1_erg_s, m1_g, r1_cm, t1_k));
+                Ok(Some(self.ret))
             }
         }
         let star = flexmesa_star::load_zams_model(
@@ -1545,17 +1604,158 @@ mod tests {
         )
         .expect("ZAMS");
         for hook_value in [-2.5e-6, 0.0, 3.0e-7] {
-            let mut extras = SignedWind(hook_value);
+            let mut extras = SignedWind {
+                ret: hook_value,
+                seen_surface: None,
+            };
             let adapter = StarWindExtrasAdapter {
                 extras: RefCell::new(&mut extras),
                 star_idx: 1,
                 ignore_rlof: false,
             };
             let w = adapter
-                .other_wind(&star, 1.0, 1.0, 1.0, 1.0)
+                .other_wind(&star, 1.5e33, 2.0e33, 7.0e10, 5800.0)
                 .expect("other_wind")
                 .expect("some");
-            assert_eq!(w.to_bits(), (-hook_value).to_bits(), "hook {hook_value}");
+            assert_eq!(
+                w.to_bits(),
+                (-hook_value).to_bits(),
+                "hook {hook_value}"
+            );
+            assert_eq!(
+                extras.seen_surface.map(|(l, m, r, t)| (
+                    l.to_bits(),
+                    m.to_bits(),
+                    r.to_bits(),
+                    t.to_bits(),
+                )),
+                Some((
+                    1.5e33_f64.to_bits(),
+                    2.0e33_f64.to_bits(),
+                    7.0e10_f64.to_bits(),
+                    5800.0_f64.to_bits(),
+                ))
+            );
         }
+    }
+
+    #[test]
+    fn test_adjust_mdots_reads_stored_b_r_for_winds_and_accreted_j() {
+        let mut s1 = flexmesa_star::load_zams_model(
+            flexmesa_star::StarControls {
+                initial_mass: 2.0,
+                zbase: 0.02,
+                ..flexmesa_star::StarControls::default()
+            },
+            flexmesa_star::StarJobControls::default(),
+        )
+        .expect("s1");
+        let mut s2 = flexmesa_star::load_zams_model(
+            flexmesa_star::StarControls {
+                initial_mass: 1.2,
+                zbase: 0.02,
+                ..flexmesa_star::StarControls::default()
+            },
+            flexmesa_star::StarJobControls::default(),
+        )
+        .expect("s2");
+        flexmesa_star::set_hydro_vars(&mut s1, false, false).expect("h1");
+        flexmesa_star::set_hydro_vars(&mut s2, false, false).expect("h2");
+        flexmesa_star::report_utils::set_phot_info(&mut s1);
+        flexmesa_star::report_utils::set_phot_info(&mut s2);
+        s1.controls.reimers_scaling_factor = 0.5;
+        s2.controls.reimers_scaling_factor = 0.5;
+
+        let ctrl = BinaryInlistControls {
+            evolve_both_stars: true,
+            do_enhance_wind_1: true,
+            tout_b_wind_1: 1.0e4,
+            do_wind_mass_transfer_1: true,
+            wind_bh_alpha_1: 1.5,
+            wind_bh_beta_1: 0.5,
+            max_wind_transfer_fraction_1: 0.5,
+            do_j_accretion: true,
+            ..BinaryInlistControls::default()
+        };
+        let b_r = [
+            star_photosphere_radius_cm(&s1).expect("r1"),
+            star_photosphere_radius_cm(&s2).expect("r2"),
+        ];
+        let rl = [12.0 * RSUN, 8.0 * RSUN];
+        let sep = 30.0 * RSUN;
+
+        let acct_ref = prepare_coupled_mdots_for_trial(
+            &ctrl,
+            &mut s1.clone(),
+            Some(&mut s2.clone()),
+            None,
+            1,
+            rl,
+            Some(b_r),
+            sep,
+            0.0,
+            -1.0e-7 * MSUN / SECYER,
+            false,
+            &mut DefaultBinaryExtras,
+            false,
+        )
+        .expect("adjust_mdots ref");
+
+        // Advance `s% photosphere_r` in star caches as `star_evolve_step_part1`
+        // does while keeping `L_phot`, `Teff`, and stored `b% r` (`b_r`) fixed.
+        let old_phot1 =
+            flexmesa_star::report_utils::cached_photosphere_info(&s1)
+                .expect("old p1");
+        s1.photosphere = Some(flexmesa_star::PhotosphereInfo {
+            r_rsun: 2.0 * old_phot1.r_rsun,
+            r_cm: 2.0 * old_phot1.r_cm,
+            ..old_phot1
+        });
+        assert_ne!(
+            star_photosphere_radius_cm(&s1).expect("new r1").to_bits(),
+            b_r[0].to_bits()
+        );
+        let old_phot2 =
+            flexmesa_star::report_utils::cached_photosphere_info(&s2)
+                .expect("old p2");
+        s2.photosphere = Some(flexmesa_star::PhotosphereInfo {
+            r_rsun: 2.0 * old_phot2.r_rsun,
+            r_cm: 2.0 * old_phot2.r_cm,
+            ..old_phot2
+        });
+        assert_ne!(
+            star_photosphere_radius_cm(&s2).expect("new r2").to_bits(),
+            b_r[1].to_bits()
+        );
+
+        let acct_b_r = prepare_coupled_mdots_for_trial(
+            &ctrl,
+            &mut s1,
+            Some(&mut s2),
+            None,
+            1,
+            rl,
+            Some(b_r),
+            sep,
+            0.0,
+            -1.0e-7 * MSUN / SECYER,
+            false,
+            &mut DefaultBinaryExtras,
+            false,
+        )
+        .expect("adjust_mdots uses stored b_r");
+
+        assert_eq!(
+            acct_b_r.mdot_wind_intrinsic[0].to_bits(),
+            acct_ref.mdot_wind_intrinsic[0].to_bits()
+        );
+        assert_eq!(
+            acct_b_r.wind_xfer_fraction[0].to_bits(),
+            acct_ref.wind_xfer_fraction[0].to_bits()
+        );
+        assert_eq!(
+            acct_b_r.accreted_material_j.to_bits(),
+            acct_ref.accreted_material_j.to_bits()
+        );
     }
 }

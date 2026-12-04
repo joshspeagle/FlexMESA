@@ -540,19 +540,28 @@ pub fn get_gyre_data(
 }
 
 impl<'a> GyreDataInput<'a> {
-    /// The view of a [`StarModel`] that `get_gyre_data` reads, with
-    /// `photosphere_r` from [`crate::report_utils::eval_photosphere_info`],
-    /// the routine that also supplies the `photosphere_r` history column.
+    /// The view of a [`StarModel`] that `get_gyre_data` reads, with cached
+    /// `photosphere_r` from [`crate::report_utils::cached_photosphere_info`]
+    /// (`star/private/pulse_gyre.f90:205`, populated by `set_phot_info`).
     ///
     /// # Errors
     ///
-    /// [`GyreDataError::Upstream`] if a model array is shorter than `nz`.
+    /// [`GyreDataError::Upstream`] if a model array is shorter than `nz` or if
+    /// [`StarModel::photosphere`] has not been populated by `set_phot_info`.
     pub fn from_model(model: &'a StarModel) -> Result<Self, GyreDataError> {
         let nz = model.nz;
         let take = |v: &'a [f64]| -> Result<&'a [f64], GyreDataError> {
             v.get(..nz)
                 .ok_or(GyreDataError::Upstream("model array shorter than nz"))
         };
+        // `star/private/pulse_gyre.f90:205` reads cached `s% photosphere_r`.
+        let photosphere_r = crate::report_utils::cached_photosphere_info(model)
+            .map_err(|_| {
+                GyreDataError::Upstream(
+                    "photosphere cache is empty; call set_phot_info before reading photosphere_r",
+                )
+            })?
+            .r_rsun;
         let c = &model.controls;
         Ok(Self {
             r: take(&model.r)?,
@@ -581,8 +590,7 @@ impl<'a> GyreDataInput<'a> {
             d_epsnuc_dlnt: take(&model.d_epsnuc_dlnt)?,
             d_epsnuc_dlnd: take(&model.d_epsnuc_dlnd)?,
             omega: take(&model.omega)?,
-            photosphere_r: crate::report_utils::eval_photosphere_info(model)
-                .r_rsun,
+            photosphere_r,
             gyre_data_schema: c.gyre_data_schema,
             rotation_flag: c.rotation_flag,
             interpolate_rho_for_pulse_data: c.interpolate_rho_for_pulse_data,

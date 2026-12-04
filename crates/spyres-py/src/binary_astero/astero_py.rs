@@ -22,7 +22,7 @@ use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 use pyo3::types::PyDict;
 
-use crate::star_helpers_py::to_py_err;
+use crate::star::star_helpers_py::to_py_err;
 
 fn as_slice<'a, T: numpy::Element>(
     arr: &'a PyReadonlyArray1<'_, T>,

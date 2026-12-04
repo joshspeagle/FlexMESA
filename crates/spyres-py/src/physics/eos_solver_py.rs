@@ -16,9 +16,9 @@ use numpy::{PyArray1, PyArray2, PyArrayMethods, PyReadonlyArray1};
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 
-use crate::eos_pc_skye_py::parse_mixing_rule;
-use crate::eos_py::{into_py_eos_tuple, PyEosTuple};
 use crate::eval_batch_2d;
+use crate::physics::eos_pc_skye_py::parse_mixing_rule;
+use crate::physics::eos_py::{into_py_eos_tuple, PyEosTuple};
 
 type PyPtTuple<'py> = (
     f64,

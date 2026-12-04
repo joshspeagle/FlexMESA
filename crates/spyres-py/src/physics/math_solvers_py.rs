@@ -14,12 +14,11 @@
 //!   reduction), and `block_multiply_xa`.
 
 use spyres_autodiff::AutoDiffReal2VarOrder2;
-use spyres_bench::stage3_pool;
 use numpy::{PyArray1, PyArray2, PyArrayMethods, PyReadonlyArray1};
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 
-use crate::eval_batch_2d;
+use crate::{bcyclic_pool, eval_batch_2d};
 
 /// Evaluates `f(x, y) = exp(0.1*x*y) + x^1.5 / (y + 2)` in
 /// `AutoDiffReal2VarOrder2`.
@@ -302,7 +301,7 @@ fn solve_block_tridiag_bcyclic<'py>(
 ) -> PyResult<Bound<'py, PyArray2<f64>>> {
     let (ls, ds, us, rs) = unpack_block_tridiag(&lblk, &dblk, &ublk, &rhs)?;
     let sol = if parallel {
-        stage3_pool().install(|| {
+        bcyclic_pool().install(|| {
             spyres_mtx::solve_block_tridiag_bcyclic(
                 nvar, nz, ls, ds, us, rs, true,
             )

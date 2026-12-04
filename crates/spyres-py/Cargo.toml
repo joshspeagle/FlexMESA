@@ -13,11 +13,15 @@ crate-type = ["cdylib"]
 test = false
 doctest = false
 
+[features]
+default = []
+bench = ["dep:spyres-bench"]
+
 [dependencies]
 spyres-astero = { path = "../spyres-astero" }
 spyres-atm = { path = "../spyres-atm" }
 spyres-autodiff = { path = "../spyres-autodiff" }
-spyres-bench = { path = "../spyres-bench" }
+spyres-bench = { path = "../spyres-bench", optional = true }
 spyres-binary = { path = "../spyres-binary" }
 spyres-chem = { path = "../spyres-chem" }
 spyres-colors = { path = "../spyres-colors" }

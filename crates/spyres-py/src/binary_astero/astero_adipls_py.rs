@@ -12,7 +12,7 @@ use spyres_astero::parse_astero_search_controls;
 use pyo3::exceptions::{PyRuntimeError, PyValueError};
 use pyo3::prelude::*;
 
-use crate::astero_gyre_py::PyStarModelHandle;
+use crate::binary_astero::astero_gyre_py::PyStarModelHandle;
 
 fn osc_results_to_tuples(
     results: Vec<OscResult>,

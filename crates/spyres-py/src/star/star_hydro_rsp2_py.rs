@@ -18,7 +18,7 @@ use numpy::{
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 
-use crate::star_py::PyStarModel;
+use crate::star::star_py::PyStarModel;
 
 /// Evaluates the well-balanced Lagrangian HLLC Riemann state at an interior
 /// cell interface (`hydro_riemann.f90`).
@@ -486,7 +486,7 @@ pub fn star_export_pulse_by_format(
 ) -> PyResult<String> {
     py.detach(|| {
         export_pulse_by_format(&model.inner, format, add_center_point)
-            .map_err(crate::star_helpers_py::to_py_err)
+            .map_err(crate::star::star_helpers_py::to_py_err)
     })
 }
 

@@ -26,9 +26,9 @@ use spyres_star::{
 use pyo3::prelude::*;
 use pyo3::types::{PyDict, PyList};
 
-use crate::extras_py::{run_with_binary_extras, run_with_star_extras};
-use crate::star_helpers_py::to_py_err;
-use crate::star_py::PyStarModel;
+use crate::star::extras_py::{run_with_binary_extras, run_with_star_extras};
+use crate::star::star_helpers_py::to_py_err;
+use crate::star::star_py::PyStarModel;
 
 /// Copies a `star`, `binary`, or `astero` case directory from `src_dir` to
 /// `dst_dir` while stripping unsupported or unused namelist keys.
@@ -359,7 +359,9 @@ pub fn star_run_astero_test_suite_case<'py>(
         return case_report_to_pydict(py, &rep);
     }
     let mut set_param =
-        crate::astero_case_hooks_py::adapter_from_extras(py, extras)?;
+        crate::binary_astero::astero_case_hooks_py::adapter_from_extras(
+            py, extras,
+        )?;
     let rep = py
         .detach(|| {
             run_astero_test_suite_case_with_case_hooks(

@@ -1,0 +1,35 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! Data hashing, table conversion, parsing, tracing, mathematical parity
+//! probes, and feature-gated batch benchmark `PyO3` bindings (`spyres._rust`).
+
+use pyo3::prelude::*;
+
+/// Batch PyO3 bindings for the four-stage benchmark suite (`bench` feature).
+#[cfg(feature = "bench")]
+pub mod bench_batch_py;
+/// Data bindings for `.safetensors` table conversion, `SHA-256` hashing, and
+/// physical constants probes.
+pub mod data_py;
+/// Level-2 exact-hex test-suite probes for `math` and `auto_diff`.
+pub mod math_hex_probe_py;
+/// Reference-vector `Strict` digest, `Fast`-vs-`Strict` audit, and dispatch
+/// timing.
+pub mod math_vec_audit_py;
+/// Parsing bindings for `utils`, `testing`, and `schema`.
+pub mod tier_a_parse;
+/// PyO3 bindings for `spyres trace` (`star`, `binary`, `astero`) and MESA log
+/// reading.
+pub mod trace_py;
+
+/// Registers infrastructure, probe, tracing, and optional benchmark bindings
+/// on `spyres._rust`.
+pub fn register(m: &Bound<'_, PyModule>) -> PyResult<()> {
+    tier_a_parse::register(m)?;
+    data_py::register(m)?;
+    math_hex_probe_py::register(m)?;
+    math_vec_audit_py::register(m)?;
+    trace_py::register(m)?;
+    #[cfg(feature = "bench")]
+    bench_batch_py::register(m)?;
+    Ok(())
+}

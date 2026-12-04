@@ -33,7 +33,7 @@ use crate::{BenchRecord, max_err3, max_rel_diff, measure_us, stage3_pool};
 /// Constructs a resampled $4.0\,M_\odot, Z = 0.02$ ZAMS [`StarModel`] with
 /// `nz` Lagrangian zones by interpolating along the cumulative ZAMS mass grid.
 #[must_use]
-pub fn make_wave4_zams_model(nz: usize) -> StarModel {
+pub fn make_star_bench_zams_model(nz: usize) -> StarModel {
     let controls = StarControls {
         initial_mass: 4.0,
         initial_z: 0.02,
@@ -135,7 +135,7 @@ pub fn bench_star_micro_vars(
     n_warmup: usize,
     n_repeats: usize,
 ) -> BenchRecord {
-    let base = make_wave4_zams_model(nz);
+    let base = make_star_bench_zams_model(nz);
     let mut m0 = base.clone();
     let mut m1 = base.clone();
     let mut m2 = base.clone();
@@ -197,7 +197,7 @@ pub fn bench_star_hydro_eqns(
     n_warmup: usize,
     n_repeats: usize,
 ) -> BenchRecord {
-    let base = make_wave4_zams_model(nz);
+    let base = make_star_bench_zams_model(nz);
     let m0 = base.clone();
     let mut m1 = base.clone();
     let mut m2 = base.clone();
@@ -266,7 +266,7 @@ pub fn bench_star_newton_step(
     n_warmup: usize,
     n_repeats: usize,
 ) -> BenchRecord {
-    let mut base = make_wave4_zams_model(nz);
+    let mut base = make_star_bench_zams_model(nz);
     base.dt = 1.0e2_f64;
     let nvar = 4_usize;
     let n_z = base.nz;
@@ -349,7 +349,7 @@ pub fn bench_star_remesh(
     n_warmup: usize,
     n_repeats: usize,
 ) -> BenchRecord {
-    let model = make_wave4_zams_model(nz);
+    let model = make_star_bench_zams_model(nz);
     let cfg = MeshFunctionConfig::default();
     let mut g0 = Vec::new();
     let mut g1 = Vec::new();
@@ -409,7 +409,7 @@ pub fn bench_star_evolve_step(
     n_warmup: usize,
     n_repeats: usize,
 ) -> BenchRecord {
-    let mut base = make_wave4_zams_model(nz.max(MIN_EVOLVE_STEP_ZONES));
+    let mut base = make_star_bench_zams_model(nz.max(MIN_EVOLVE_STEP_ZONES));
     let dt = base.dt;
     star_evolve_step(&mut base, false, false, true)
         .expect("equilibrate resampled ZAMS step");
@@ -479,7 +479,7 @@ pub fn bench_star_evolve_step(
 
 /// Runs all five Wave 4 benchmarks across `zone_counts`.
 #[must_use]
-pub fn run_all_wave4_benchmarks(
+pub fn run_all_star_benchmarks(
     zone_counts: &[usize],
     n_warmup: usize,
     n_repeats: usize,

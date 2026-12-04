@@ -54,13 +54,13 @@ use pyo3::exceptions::{PyRuntimeError, PyValueError};
 use pyo3::prelude::*;
 use pyo3::types::{PyDict, PyList, PyTuple};
 
-use crate::binary_py::PyBinarySystem;
-use crate::extras_micro_hooks_py::{
+use crate::binary_astero::binary_py::PyBinarySystem;
+use crate::star::extras_micro_hooks_py::{
     PyOtherKapGetHook, PyOtherScreeningHook, PySetOpMonoFactorsHook,
 };
-use crate::extras_ops::OpsRequest;
-use crate::star_helpers_py::to_py_err;
-use crate::star_py::PyStarModel;
+use crate::star::extras_ops_py::OpsRequest;
+use crate::star::star_helpers_py::to_py_err;
+use crate::star::star_py::PyStarModel;
 
 /// Context passed into Python `other_rsp_build_model` hooks so test suites can
 /// build static `RSP` envelopes and run linear `LINA` instability scans using
@@ -592,8 +592,8 @@ impl PyAdapterState {
         &self,
         case_dir: &'a Path,
         logs_dir: Option<&'a Path>,
-    ) -> crate::extras_ops::OpsRun<'a> {
-        crate::extras_ops::OpsRun {
+    ) -> crate::star::extras_ops_py::OpsRun<'a> {
+        crate::star::extras_ops_py::OpsRun {
             case_dir,
             logs_dir,
             write_profiles: !self
@@ -2561,7 +2561,7 @@ impl OtherOvershootingSchemeHook for PyOtherOvershootingSchemeHook {
 /// `other_before_struct_burn_mix(star, dt)`
 /// (`star/private/struct_burn_mix.f90:64-67`). Its result is a directive
 /// like an `extras_start_step` result, with `ops` and `continue_with`
-/// (see [`crate::extras_ops`]); `relax_to_star_cut` is not available inside
+/// (see [`crate::star::extras_ops_py`]); `relax_to_star_cut` is not available inside
 /// the solve.
 struct PyOtherBeforeStructBurnMixHook {
     py_obj: Arc<Py<PyAny>>,
@@ -2592,7 +2592,7 @@ impl OtherBeforeStructBurnMix for PyOtherBeforeStructBurnMixHook {
                     .bind(py)
                     .call_method1(name.as_str(), (snap, dt))
                     .map_err(|e| wrap(&e))?;
-                let req = crate::extras_ops::extract_ops_request(
+                let req = crate::star::extras_ops_py::extract_ops_request(
                     &res,
                     &name,
                     self.py_obj.bind(py),
@@ -2618,7 +2618,7 @@ impl OtherBeforeStructBurnMix for PyOtherBeforeStructBurnMixHook {
             })?;
             let logs_dir = self.state.logs_dir_path();
             let run = self.state.ops_run(&case_path, logs_dir.as_deref());
-            crate::extras_ops::run_star_ops(req.ops, model, &run, &name, None)?;
+            crate::star::extras_ops_py::run_star_ops(req.ops, model, &run, &name, None)?;
             match req.continue_with {
                 Some(next) => name = next,
                 None => return Ok(dir),
@@ -3093,7 +3093,7 @@ impl PyStarExtrasAdapter {
                 "star_model",
                 Py::new(
                     py,
-                    crate::astero_gyre_py::PyStarModelHandle::new(model),
+                    crate::binary_astero::astero_gyre_py::PyStarModelHandle::new(model),
                 )?,
             )?;
         }
@@ -3119,7 +3119,7 @@ impl PyStarExtrasAdapter {
     /// Calls a directive hook, runs the `star_lib` calls its result lists
     /// in `ops` and, while it names a `continue_with` method, calls that
     /// method with a fresh snapshot and runs its ops in turn (see
-    /// [`crate::extras_ops`]). Returns the last call's directive and any
+    /// [`crate::star::extras_ops_py`]). Returns the last call's directive and any
     /// surface-cut request, which may not be combined with ops.
     fn call_directive_hook_with_ops(
         &mut self,
@@ -3165,7 +3165,7 @@ impl PyStarExtrasAdapter {
             let logs_dir = self.state.logs_dir_path();
             let state = Arc::clone(&self.state);
             let run = state.ops_run(&case_dir, logs_dir.as_deref());
-            if let Err(e) = crate::extras_ops::run_star_ops(
+            if let Err(e) = crate::star::extras_ops_py::run_star_ops(
                 req.ops,
                 model,
                 &run,
@@ -3240,7 +3240,7 @@ impl PyStarExtrasAdapter {
             };
             match self.py_obj.bind(py).call_method1(method, (snap,)) {
                 Ok(res) => {
-                    let req = match crate::extras_ops::extract_ops_request(
+                    let req = match crate::star::extras_ops_py::extract_ops_request(
                         &res,
                         method,
                         self.py_obj.bind(py),

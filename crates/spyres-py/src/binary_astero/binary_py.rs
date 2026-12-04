@@ -22,8 +22,8 @@ use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 use pyo3::types::PyBytes;
 
-use crate::star_helpers_py::to_py_err;
-use crate::star_py::PyStarModel;
+use crate::star::star_helpers_py::to_py_err;
+use crate::star::star_py::PyStarModel;
 
 /// Python-exposed wrapper around [`spyres_binary::BinarySystem`].
 #[pyclass(name = "RustBinarySystem")]

@@ -7,14 +7,15 @@
 //! are internal regression values, not upstream MESA outputs (tracked in #146).
 
 use spyres_bench::{
-    run_all_wave1_benchmarks, run_all_wave2_benchmarks,
-    run_all_wave3a_benchmarks, run_all_wave3b_benchmarks,
-    run_all_wave4_benchmarks, run_all_wave5_benchmarks, BenchRecord,
+    run_all_chem_colors_benchmarks, run_all_eos_benchmarks,
+    run_all_kap_net_atm_benchmarks, run_all_micro_solver_benchmarks,
+    run_all_pulse_binary_astero_benchmarks, run_all_star_benchmarks,
+    BenchRecord,
 };
 
 /// `SPYRES` regression snapshots for $N_{\mathrm{zones}} = 8$ across all six
-/// Wave 1 workloads (internal self-consistency check, tracked in #146).
-const WAVE1_REGRESSION_SNAPSHOTS_N8: [(&str, f64); 6] = [
+/// microphysics and solver workloads (internal self-consistency check, tracked in #146).
+const MICRO_SOLVER_REGRESSION_SNAPSHOTS_N8: [(&str, f64); 6] = [
     ("auto_diff", 1.089_274_155_553_244e4),
     // Under #672, `interp_2d` shifted from `3.622_775_349_153_983e2` to
     // `3.622_775_375_231_549e2` after aligning `interp_evbicub_db` Strict mode
@@ -33,7 +34,7 @@ const WAVE1_REGRESSION_SNAPSHOTS_N8: [(&str, f64); 6] = [
 /// `z_fe56_he4.data` entries and `interp_2d/private/bicub_db.f:1371-1575`
 /// implicit `f32` `fvbicub_db` basis arithmetic across all four stages;
 /// tracked in #146).
-const WAVE2_REGRESSION_SNAPSHOTS_N8: [(&str, f64); 4] = [
+const CHEM_COLORS_REGRESSION_SNAPSHOTS_N8: [(&str, f64); 4] = [
     ("chem_comp", 1.687_001_493_521_061e1),
     ("ion_fe56", 1.683_709_384_818_426e2),
     ("ion_4d", 6.118_846_146_172_181e1),
@@ -42,7 +43,7 @@ const WAVE2_REGRESSION_SNAPSHOTS_N8: [(&str, f64); 4] = [
 
 /// `SPYRES` regression snapshots for $N_{\mathrm{zones}} = 8$ across all four
 /// Wave 3a EOS workloads (internal self-consistency check, tracked in #146).
-const WAVE3A_REGRESSION_SNAPSHOTS_N8: [(&str, f64); 4] = [
+const EOS_REGRESSION_SNAPSHOTS_N8: [(&str, f64); 4] = [
     ("eos_ideal", 1.438_224_257_481_198e2),
     ("eos_helm", 3.561_688_957_866_044e2),
     ("eos_pc", 4.117_886_894_420_108e2),
@@ -55,7 +56,7 @@ const WAVE3A_REGRESSION_SNAPSHOTS_N8: [(&str, f64); 4] = [
 /// `interp_2d/private/bicub_db.f:1371-1575` implicit `f32` `fvbicub_db` basis
 /// scalars), `atm_table` shifted from `8.985_411_175_716_764e1` to
 /// `8.985_411_168_787_93e1`.
-const WAVE3B_REGRESSION_SNAPSHOTS_N8: [(&str, f64); 5] = [
+const KAP_NET_ATM_REGRESSION_SNAPSHOTS_N8: [(&str, f64); 5] = [
     ("eos_4d", 2.037_364_564_689_326e2),
     ("kap_fixed", 2.909_195_757_111_935),
     ("rates_screen", -1.139_188_914_724_813e2),
@@ -113,7 +114,7 @@ const WAVE3B_REGRESSION_SNAPSHOTS_N8: [(&str, f64); 5] = [
 /// `star/private/star_utils.f90:669-752`, and no renormalization of `dq` in
 /// the mesh sync), `star_newton_step` (`8.653_548_285_862_873e5` ->
 /// `8.653_548_271_013_098e5`) shifted.
-const WAVE4_REGRESSION_SNAPSHOTS_N8: [(&str, f64); 5] = [
+const STAR_REGRESSION_SNAPSHOTS_N8: [(&str, f64); 5] = [
     ("star_micro_vars", 2.253_780_782_165_539e2),
     ("star_hydro_eqns", 1.742_907_215_943_594e6),
     ("star_newton_step", 8.653_548_271_013_098e5),
@@ -125,7 +126,7 @@ const WAVE4_REGRESSION_SNAPSHOTS_N8: [(&str, f64); 5] = [
 /// three Wave 5 workloads (internal self-consistency check, not an upstream
 /// MESA output; tracked in #146). The `w5_diff_rot` workload was removed with
 /// the non-upstream rotation stubs (#633).
-const WAVE5_REGRESSION_SNAPSHOTS_N8: [(&str, f64); 3] = [
+const PULSE_BINARY_ASTERO_REGRESSION_SNAPSHOTS_N8: [(&str, f64); 3] = [
     ("w5_riemann_rsp2", -2.543_418_211_346_364e5),
     ("w5_binary_rlof", 6.234_702_123_446_103),
     ("w5_astero_seism", 7.563_537_818_023_943e1),
@@ -176,54 +177,71 @@ fn assert_records_match_snapshots(
     assert_records_match_snapshots_with_tol(records, snapshots_n8, 1.0e-12);
 }
 
-/// Checks that all six Wave 1 benchmark workloads execute across Stages 0..3
+/// Checks that all six microphysics and solver benchmark workloads execute
+/// across Stages 0..3 and match their `SPYRES` regression snapshots
+/// ($\le 10^{-12}$).
+#[test]
+fn test_micro_solver_four_stage_benchmarks_match_snapshots() {
+    let records = run_all_micro_solver_benchmarks(&[8, 32], 1, 3);
+    assert_records_match_snapshots(
+        &records,
+        &MICRO_SOLVER_REGRESSION_SNAPSHOTS_N8,
+    );
+}
+
+/// Checks that all four chem/ionization/colors benchmark workloads execute
+/// across Stages 0..3 and match their `SPYRES` regression snapshots
+/// ($\le 10^{-12}$).
+#[test]
+fn test_chem_colors_four_stage_benchmarks_match_snapshots() {
+    let records = run_all_chem_colors_benchmarks(&[8, 32], 1, 3);
+    assert_records_match_snapshots(
+        &records,
+        &CHEM_COLORS_REGRESSION_SNAPSHOTS_N8,
+    );
+}
+
+/// Checks that all four EOS benchmark workloads execute across Stages 0..3
 /// and match their `SPYRES` regression snapshots ($\le 10^{-12}$).
 #[test]
-fn test_wave1_four_stage_benchmarks_match_snapshots() {
-    let records = run_all_wave1_benchmarks(&[8, 32], 1, 3);
-    assert_records_match_snapshots(&records, &WAVE1_REGRESSION_SNAPSHOTS_N8);
+fn test_eos_four_stage_benchmarks_match_snapshots() {
+    let records = run_all_eos_benchmarks(&[8, 32], 1, 3);
+    assert_records_match_snapshots(&records, &EOS_REGRESSION_SNAPSHOTS_N8);
 }
 
-/// Checks that all four Wave 2 benchmark workloads execute across Stages 0..3
-/// and match their `SPYRES` regression snapshots ($\le 10^{-12}$).
+/// Checks that all five opacity, reaction-rate, network, and atmosphere
+/// benchmark workloads execute across Stages 0..3 and match their `SPYRES`
+/// regression snapshots ($\le 10^{-12}$).
 #[test]
-fn test_wave2_four_stage_benchmarks_match_snapshots() {
-    let records = run_all_wave2_benchmarks(&[8, 32], 1, 3);
-    assert_records_match_snapshots(&records, &WAVE2_REGRESSION_SNAPSHOTS_N8);
+fn test_kap_net_atm_four_stage_benchmarks_match_snapshots() {
+    let records = run_all_kap_net_atm_benchmarks(&[8, 32], 1, 3);
+    assert_records_match_snapshots(
+        &records,
+        &KAP_NET_ATM_REGRESSION_SNAPSHOTS_N8,
+    );
 }
 
-/// Checks that all four Wave 3a EOS benchmark workloads execute across Stages
-/// 0..3 and match their `SPYRES` regression snapshots ($\le 10^{-12}$).
+/// Checks that all five 1D stellar engine benchmark workloads execute
+/// across Stages 0..3 and match their `SPYRES` regression snapshots
+/// ($\le 10^{-10}$).
 #[test]
-fn test_wave3a_four_stage_benchmarks_match_snapshots() {
-    let records = run_all_wave3a_benchmarks(&[8, 32], 1, 3);
-    assert_records_match_snapshots(&records, &WAVE3A_REGRESSION_SNAPSHOTS_N8);
-}
-
-/// Checks that all five Wave 3b microphysics benchmark workloads execute
-/// across Stages 0..3 and match their `SPYRES` regression snapshots ($\le 10^{-12}$).
-#[test]
-fn test_wave3b_four_stage_benchmarks_match_snapshots() {
-    let records = run_all_wave3b_benchmarks(&[8, 32], 1, 3);
-    assert_records_match_snapshots(&records, &WAVE3B_REGRESSION_SNAPSHOTS_N8);
-}
-
-/// Checks that all five Wave 4 1D stellar engine benchmark workloads execute
-/// across Stages 0..3 and match their `SPYRES` regression snapshots ($\le 10^{-10}$).
-#[test]
-fn test_wave4_four_stage_benchmarks_match_snapshots() {
-    let records = run_all_wave4_benchmarks(&[8, 32], 1, 3);
+fn test_star_four_stage_benchmarks_match_snapshots() {
+    let records = run_all_star_benchmarks(&[8, 32], 1, 3);
     assert_records_match_snapshots_with_tol(
         &records,
-        &WAVE4_REGRESSION_SNAPSHOTS_N8,
+        &STAR_REGRESSION_SNAPSHOTS_N8,
         1.0e-10,
     );
 }
 
-/// Checks that all three Wave 5 benchmark workloads execute across Stages 0..3
-/// and match their `SPYRES` regression snapshots ($\le 10^{-12}$).
+/// Checks that all three pulsation, binary, and asteroseismology benchmark
+/// workloads execute across Stages 0..3 and match their `SPYRES` regression
+/// snapshots ($\le 10^{-12}$).
 #[test]
-fn test_wave5_four_stage_benchmarks_match_snapshots() {
-    let records = run_all_wave5_benchmarks(&[8, 32], 1, 3);
-    assert_records_match_snapshots(&records, &WAVE5_REGRESSION_SNAPSHOTS_N8);
+fn test_pulse_binary_astero_four_stage_benchmarks_match_snapshots() {
+    let records = run_all_pulse_binary_astero_benchmarks(&[8, 32], 1, 3);
+    assert_records_match_snapshots(
+        &records,
+        &PULSE_BINARY_ASTERO_REGRESSION_SNAPSHOTS_N8,
+    );
 }

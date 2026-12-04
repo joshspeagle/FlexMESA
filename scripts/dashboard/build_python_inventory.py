@@ -1093,8 +1093,8 @@ def map_pyo3_to_rust(
     pyo3_targets: dict[str, list[RustItem]] = {}
     pyo3_accessed: set[tuple[str, int, str]] = set()
 
-    for rs in sorted(py_src.glob("*.rs")):
-        if rs.name == "lib.rs":
+    for rs in sorted(py_src.rglob("*.rs")):
+        if rs.name in {"lib.rs", "mod.rs"} or rs.name.endswith("_tests.rs"):
             continue
         text = rs.read_text(encoding="utf-8")
         clean = _strip_line_comments(text)

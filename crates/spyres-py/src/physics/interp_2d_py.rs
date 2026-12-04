@@ -16,14 +16,47 @@
 //! (`z[ix * ny + iy] = f(x[ix], y[iy])`). Boundary condition codes `ibc*`
 //! follow upstream PSPLINE / MESA (`-1..=7`, with `0` = not-a-knot default).
 
-use spyres_bench::bicub_fast::eval_bicub_prevalidated;
 use spyres_interp2d::BicubicBc;
 use numpy::{PyArray1, PyArray2, PyArray3, PyArrayMethods, PyReadonlyArray1};
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 
 use crate::eval_batch_2d;
-use crate::interp_1d::slice_to_coeffs4;
+use crate::physics::interp_1d_py::slice_to_coeffs4;
+
+/// Clamps finite queries onto `(x_grid, y_grid)` and evaluates a pre-validated
+/// uniform 2D bicubic spline grid via `spyres_interp2d`.
+#[inline]
+fn eval_bicub_prevalidated(
+    x_query: f64,
+    y_query: f64,
+    x_grid: &[f64],
+    y_grid: &[f64],
+    coeffs: &[[f64; 4]],
+) -> [f64; 6] {
+    let xq = if x_query.is_finite() {
+        x_query.clamp(x_grid[0], x_grid[x_grid.len() - 1])
+    } else {
+        x_query
+    };
+    let yq = if y_query.is_finite() {
+        y_query.clamp(y_grid[0], y_grid[y_grid.len() - 1])
+    } else {
+        y_query
+    };
+    let ev = spyres_interp2d::interp_evbicub_prevalidated_db(
+        xq, yq, x_grid, y_grid, true, true, coeffs,
+    )
+    .expect("valid prevalidated uniform bicubic grid and finite query");
+    [
+        ev.f,
+        ev.df_dx,
+        ev.df_dy,
+        ev.d2f_dx2,
+        ev.d2f_dy2,
+        ev.d2f_dxdy,
+    ]
+}
 
 /// Constructs 2D bicubic spline coefficients `(nx, ny, 4)` and spacing flags
 /// `(ilinx, iliny)`.

@@ -22,9 +22,9 @@ use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 use pyo3::types::{PyDict, PyList};
 
-use crate::extras_py::{run_with_binary_extras, run_with_star_extras};
-use crate::star_e2e_py::{binary_report_to_pydict, case_report_to_pydict};
-use crate::star_helpers_py::to_py_err;
+use crate::star::extras_py::{run_with_binary_extras, run_with_star_extras};
+use crate::star::star_e2e_py::{binary_report_to_pydict, case_report_to_pydict};
+use crate::star::star_helpers_py::to_py_err;
 
 fn parse_opt_mode(
     mode: Option<&str>,
@@ -226,7 +226,9 @@ pub fn trace_astero_case<'py>(
         return case_report_to_pydict(py, &rep);
     }
     let mut set_param =
-        crate::astero_case_hooks_py::adapter_from_extras(py, extras)?;
+        crate::binary_astero::astero_case_hooks_py::adapter_from_extras(
+            py, extras,
+        )?;
     let rep = py
         .detach(|| {
             run_in_opt_mode(mode, || {

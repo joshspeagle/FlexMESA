@@ -443,10 +443,10 @@ pub fn bench_atm_table(
     rec
 }
 
-/// Runs all five Wave 3b microphysics benchmark workloads across a list of zone
-/// counts `zone_counts`.
+/// Runs all five opacity, reaction-rate, network, and atmosphere benchmark
+/// workloads across a list of zone counts `zone_counts`.
 #[must_use]
-pub fn run_all_wave3b_benchmarks(
+pub fn run_all_kap_net_atm_benchmarks(
     zone_counts: &[usize],
     n_warmup: usize,
     n_repeats: usize,

@@ -10,7 +10,7 @@ use spyres_gyre::GyreError;
 use pyo3::exceptions::PyRuntimeError;
 use pyo3::prelude::*;
 
-use crate::astero_gyre_py::PyStarModelHandle;
+use crate::binary_astero::astero_gyre_py::PyStarModelHandle;
 
 fn gyre_err(e: &GyreError) -> PyErr {
     PyRuntimeError::new_err(format!("GYRE: {e}"))

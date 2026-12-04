@@ -40,58 +40,58 @@ BASELINE_REASON = "undocumented as of 2026-11-28 (P1.4)"
 
 # Static PyO3 module -> owning Rust crate mapping for crates/spyres-py/src/.
 PYO3_MODULE_TO_CRATE: dict[str, str] = {
-    "astero_adipls_py": "spyres-adipls",
-    "astero_case_hooks_py": "spyres-astero",
-    "astero_gyre_py": "spyres-gyre",
-    "astero_py": "spyres-astero",
-    "atm_py": "spyres-atm",
-    "binary_py": "spyres-binary",
-    "chem_py": "spyres-chem",
-    "colors_py": "spyres-colors",
-    "eos_helm_py": "spyres-eos",
-    "eos_pc_skye_py": "spyres-eos",
-    "eos_py": "spyres-eos",
-    "eos_solver_py": "spyres-eos",
-    "extras_py": "spyres-star",
-    "gyre_mesa_py": "spyres-gyre",
-    "interp_1d": "spyres-interp1d",
-    "interp_2d": "spyres-interp2d",
-    "ionization_py": "spyres-ionization",
-    "kap_py": "spyres-kap",
-    "math_hex_probe": "spyres-math",
-    "math_solvers": "spyres-math",
-    "math_vec_audit": "spyres-math",
-    "net_py": "spyres-net",
-    "neu_py": "spyres-neu",
-    "rates_py": "spyres-rates",
-    "star_e2e_py": "spyres-star",
-    "star_helpers_py": "spyres-star",
-    "star_lib_py": "spyres-star",
-    "star_py": "spyres-star",
-    "star_wave5_2_py": "spyres-star",
-    "star_wave5_py": "spyres-star",
-    "tier_a_data": "spyres-data",
-    "tier_a_parse": "spyres-schema",
-    "trace_py": "spyres-testing",
-    "turb_py": "spyres-turb",
-    "wave5_bench_py": "spyres-bench",
+    "binary_astero.astero_adipls_py": "spyres-adipls",
+    "binary_astero.astero_case_hooks_py": "spyres-astero",
+    "binary_astero.astero_gyre_py": "spyres-gyre",
+    "binary_astero.astero_py": "spyres-astero",
+    "binary_astero.binary_py": "spyres-binary",
+    "binary_astero.gyre_mesa_py": "spyres-gyre",
+    "infra.bench_batch_py": "spyres-bench",
+    "infra.data_py": "spyres-data",
+    "infra.math_hex_probe_py": "spyres-math",
+    "infra.math_vec_audit_py": "spyres-math",
+    "infra.tier_a_parse": "spyres-schema",
+    "infra.trace_py": "spyres-testing",
+    "physics.atm_py": "spyres-atm",
+    "physics.chem_py": "spyres-chem",
+    "physics.colors_py": "spyres-colors",
+    "physics.eos_helm_py": "spyres-eos",
+    "physics.eos_pc_skye_py": "spyres-eos",
+    "physics.eos_py": "spyres-eos",
+    "physics.eos_solver_py": "spyres-eos",
+    "physics.interp_1d_py": "spyres-interp1d",
+    "physics.interp_2d_py": "spyres-interp2d",
+    "physics.ionization_py": "spyres-ionization",
+    "physics.kap_py": "spyres-kap",
+    "physics.math_solvers_py": "spyres-math",
+    "physics.net_py": "spyres-net",
+    "physics.neu_py": "spyres-neu",
+    "physics.rates_py": "spyres-rates",
+    "physics.turb_py": "spyres-turb",
+    "star.extras_py": "spyres-star",
+    "star.star_diffusion_rot_py": "spyres-star",
+    "star.star_e2e_py": "spyres-star",
+    "star.star_helpers_py": "spyres-star",
+    "star.star_hydro_rsp2_py": "spyres-star",
+    "star.star_lib_py": "spyres-star",
+    "star.star_py": "spyres-star",
 }
 
 # Explicit per-symbol overrides for multi-crate PyO3 bridge files.
 PYO3_SYMBOL_CRATE_OVERRIDES: dict[tuple[str, str], str] = {
-    ("tier_a_parse", "is_bad"): "spyres-utils",
-    ("tier_a_parse", "is_bad_array"): "spyres-utils",
-    ("tier_a_parse", "replace_bad_nums"): "spyres-utils",
-    ("tier_a_parse", "remove_underbars"): "spyres-utils",
-    ("tier_a_parse", "split_line"): "spyres-utils",
-    ("tier_a_parse", "tokenize"): "spyres-utils",
-    ("tier_a_parse", "is_fortran_float_token"): "spyres-utils",
-    ("tier_a_parse", "parse_fortran_float"): "spyres-utils",
-    ("tier_a_parse", "parse_golden_text"): "spyres-testing",
-    ("tier_a_data", "const_probe_values"): "spyres-const",
-    ("extras_py", "binary_extras_snapshot"): "spyres-binary",
-    ("math_solvers", "get_numerics_mode"): "spyres-py",
-    ("math_solvers", "set_numerics_mode"): "spyres-py",
+    ("infra.tier_a_parse", "is_bad"): "spyres-utils",
+    ("infra.tier_a_parse", "is_bad_array"): "spyres-utils",
+    ("infra.tier_a_parse", "replace_bad_nums"): "spyres-utils",
+    ("infra.tier_a_parse", "remove_underbars"): "spyres-utils",
+    ("infra.tier_a_parse", "split_line"): "spyres-utils",
+    ("infra.tier_a_parse", "tokenize"): "spyres-utils",
+    ("infra.tier_a_parse", "is_fortran_float_token"): "spyres-utils",
+    ("infra.tier_a_parse", "parse_fortran_float"): "spyres-utils",
+    ("infra.tier_a_parse", "parse_golden_text"): "spyres-testing",
+    ("infra.data_py", "const_probe_values"): "spyres-const",
+    ("star.extras_py", "binary_extras_snapshot"): "spyres-binary",
+    ("physics.math_solvers_py", "get_numerics_mode"): "spyres-py",
+    ("physics.math_solvers_py", "set_numerics_mode"): "spyres-py",
 }
 
 DIRECTIVE_RE = re.compile(
@@ -318,53 +318,78 @@ def collect_python_symbols(
     return symbols, errors
 
 
+def _extract_exported_names(rs_path: pathlib.Path) -> set[str]:
+    """Extract exported PyO3 function and class names from one `.rs` file."""
+    text = rs_path.read_text(encoding="utf-8")
+    lines = text.splitlines()
+    exported: set[str] = set()
+
+    for match in re.finditer(
+        r"wrap_pyfunction!\(\s*(?:[A-Za-z0-9_]+::)?([A-Za-z0-9_]+)", text
+    ):
+        exported.add(match.group(1))
+    for match in re.finditer(
+        r"add_class::<(?:[A-Za-z0-9_]+::)?([A-Za-z0-9_]+)>", text
+    ):
+        exported.add(match.group(1))
+    for idx, line in enumerate(lines):
+        if "#[pyclass" in line or "#[pyfunction" in line:
+            block = "\n".join(lines[idx : idx + 12])
+            name_match = re.search(r'name\s*=\s*"([^"]+)"', block)
+            if name_match:
+                exported.add(name_match.group(1))
+        for match in re.finditer(r'm\.add\(\s*"([^"]+)"', line):
+            exported.add(match.group(1))
+    return exported
+
+
+def _scan_pyo3_mod_tree(
+    mod_dir: pathlib.Path,
+    mod_file: pathlib.Path,
+    prefix: str,
+    repo_root: pathlib.Path,
+    sym_to_mods: dict[str, list[str]],
+    errors: list[str],
+) -> None:
+    """Recursively scan `pub mod` declarations rooted at `mod_file`."""
+    mod_text = mod_file.read_text(encoding="utf-8")
+    mod_stems = re.findall(
+        r"^\s*pub\s+mod\s+([A-Za-z0-9_]+)\s*;",
+        mod_text,
+        flags=re.MULTILINE,
+    )
+    for stem in sorted(set(mod_stems)):
+        key = f"{prefix}.{stem}" if prefix else stem
+        rs_path = mod_dir / f"{stem}.rs"
+        sub_mod = mod_dir / stem / "mod.rs"
+        if rs_path.is_file():
+            for sym in sorted(_extract_exported_names(rs_path)):
+                sym_to_mods.setdefault(sym, []).append(key)
+        elif sub_mod.is_file():
+            _scan_pyo3_mod_tree(
+                mod_dir / stem, sub_mod, key, repo_root, sym_to_mods, errors
+            )
+        else:
+            errors.append(
+                f"Declared PyO3 module {key} "
+                f"({mod_dir.relative_to(repo_root)}) not found"
+            )
+
+
 def _scan_pyo3_exports(
     repo_root: pathlib.Path,
 ) -> tuple[dict[str, list[str]], list[str]]:
     """Map exported Python names to their declaring ``crates/spyres-py/src/``
-    module stems.
+    module keys.
     """
     py_src_dir = repo_root / PY_SRC_RELPATH
     lib_rs = py_src_dir / "lib.rs"
     if not lib_rs.is_file():
         return {}, [f"Missing {lib_rs.relative_to(repo_root)}"]
 
-    lib_text = lib_rs.read_text(encoding="utf-8")
-    mod_stems = re.findall(
-        r"^\s*pub\s+mod\s+([A-Za-z0-9_]+)\s*;", lib_text, flags=re.MULTILINE
-    )
     sym_to_mods: dict[str, list[str]] = {}
     errors: list[str] = []
-
-    for stem in sorted(set(mod_stems)):
-        rs_path = py_src_dir / f"{stem}.rs"
-        if not rs_path.is_file():
-            errors.append(f"Declared PyO3 module {stem}.rs not found")
-            continue
-        text = rs_path.read_text(encoding="utf-8")
-        lines = text.splitlines()
-        exported: set[str] = set()
-
-        for match in re.finditer(
-            r"wrap_pyfunction!\(\s*(?:[A-Za-z0-9_]+::)?([A-Za-z0-9_]+)", text
-        ):
-            exported.add(match.group(1))
-        for match in re.finditer(
-            r"add_class::<(?:[A-Za-z0-9_]+::)?([A-Za-z0-9_]+)>", text
-        ):
-            exported.add(match.group(1))
-        for idx, line in enumerate(lines):
-            if "#[pyclass" in line or "#[pyfunction" in line:
-                block = "\n".join(lines[idx : idx + 12])
-                name_match = re.search(r'name\s*=\s*"([^"]+)"', block)
-                if name_match:
-                    exported.add(name_match.group(1))
-            for match in re.finditer(r'm\.add\(\s*"([^"]+)"', line):
-                exported.add(match.group(1))
-
-        for sym in sorted(exported):
-            sym_to_mods.setdefault(sym, []).append(stem)
-
+    _scan_pyo3_mod_tree(py_src_dir, lib_rs, "", repo_root, sym_to_mods, errors)
     return sym_to_mods, errors
 
 

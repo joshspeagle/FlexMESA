@@ -13,7 +13,7 @@ use numpy::{PyArray1, PyArray2, PyArrayMethods, PyReadonlyArray1};
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 
-use crate::star_py::PyStarModel;
+use crate::star::star_py::PyStarModel;
 
 fn parse_diffusion_scheme(scheme: &str) -> PyResult<DiffusionScheme> {
     match scheme.to_ascii_lowercase().as_str() {
@@ -140,7 +140,7 @@ pub fn star_do_element_diffusion<'py>(
     let nz = model.inner.nz;
     let nc = model.inner.species;
     let (v_gt, eps_wd) = do_element_diffusion(&mut model.inner, dt, sch)
-        .map_err(crate::star_helpers_py::to_py_err)?;
+        .map_err(crate::star::star_helpers_py::to_py_err)?;
     let v_arr = PyArray1::from_vec(py, v_gt).reshape([nz, nc])?;
     Ok((v_arr, PyArray1::from_vec(py, eps_wd)))
 }
@@ -162,7 +162,7 @@ pub fn star_set_rotation_mixing_info<'py>(
     model: &mut PyStarModel,
 ) -> PyResult<Bound<'py, PyArray2<f64>>> {
     set_rotation_mixing_info(&mut model.inner)
-        .map_err(crate::star_helpers_py::to_py_err)?;
+        .map_err(crate::star::star_helpers_py::to_py_err)?;
     let nz = model.inner.nz;
     let rm = &model.inner.aux.rotmix;
     let mut flat = Vec::with_capacity(nz * 9);
@@ -203,7 +203,7 @@ pub fn star_do_conv_premix(
     avoid_fuel_increase: bool,
 ) -> PyResult<usize> {
     do_conv_premix(&mut model.inner, max_iters, avoid_fuel_increase)
-        .map_err(crate::star_helpers_py::to_py_err)
+        .map_err(crate::star::star_helpers_py::to_py_err)
 }
 
 /// Applies predictive mixing at convective boundaries on `model`.
@@ -221,7 +221,7 @@ pub fn star_add_predictive_mixing(
         ingested_mass_limit_coeff,
         superad_thresh,
     )
-    .map_err(crate::star_helpers_py::to_py_err)
+    .map_err(crate::star::star_helpers_py::to_py_err)
 }
 
 /// Executes white-dwarf crystallization phase separation on `model` and returns
@@ -243,7 +243,7 @@ pub fn star_do_phase_separation<'py>(
         gamma_crystallization,
         is_one_mixture,
     )
-    .map_err(crate::star_helpers_py::to_py_err)?;
+    .map_err(crate::star::star_helpers_py::to_py_err)?;
     Ok(PyArray1::from_vec(py, eps))
 }
 

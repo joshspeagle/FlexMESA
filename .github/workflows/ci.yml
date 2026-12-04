@@ -180,6 +180,7 @@ jobs:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           pip-spec: '-e ".[test]"'
           release: "false"
+          cargo-features: "bench"
           cache-jax: "true"
 
       - name: Run Python, PyO3, and JAX parity tests (shard ${{ matrix.shard }}/6)

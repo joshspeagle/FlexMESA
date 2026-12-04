@@ -35,7 +35,7 @@ use crate::BenchRecord;
 
 /// Canonical 8-isotope stellar benchmark network (`h1`, `he3`, `he4`, `c12`,
 /// `n14`, `o16`, `ne20`, `mg24`).
-pub const WAVE2_ISO_NAMES: [&str; 8] =
+pub const CHEM_BENCH_ISO_NAMES: [&str; 8] =
     ["h1", "he3", "he4", "c12", "n14", "o16", "ne20", "mg24"];
 
 /// Builds the deterministic 8-isotope mass fraction profile `xa` of length
@@ -47,7 +47,7 @@ pub const WAVE2_ISO_NAMES: [&str; 8] =
 /// - $X(s) = 0.70 (1 - s) + 0.05 s$
 /// - $Y(s) = 1 - X(s) - Z(s)$
 #[must_use]
-pub fn make_wave2_composition_profile(nz: usize) -> Vec<[f64; 8]> {
+pub fn make_chem_bench_composition_profile(nz: usize) -> Vec<[f64; 8]> {
     let denom = (nz.saturating_sub(1)).max(1) as f64;
     (0..nz)
         .map(|k| {
@@ -83,13 +83,13 @@ pub fn bench_chem_comp(
     n_repeats: usize,
 ) -> BenchRecord {
     let cat = NuclideCatalog::builtin();
-    let chem_ids: Vec<usize> = WAVE2_ISO_NAMES
+    let chem_ids: Vec<usize> = CHEM_BENCH_ISO_NAMES
         .iter()
         .map(|&name| cat.get_nuclide_index(name).expect("valid nuclide"))
         .collect();
     let props = SpeciesProps::from_catalog(&cat, &chem_ids)
         .expect("valid SpeciesProps");
-    let xa_rows = make_wave2_composition_profile(nz);
+    let xa_rows = make_chem_bench_composition_profile(nz);
 
     let mut rec = bench_zone_fn::<10, _, _>(
         "chem_comp",
@@ -311,11 +311,11 @@ pub fn bench_colors_sed(
     rec
 }
 
-/// Runs the complete Wave 2 four-stage benchmark suite (`chem_comp`,
-/// `ion_fe56`, `ion_4d`, and `colors_sed`) across `zone_counts` and returns all
-/// [`BenchRecord`] entries.
+/// Runs the complete composition, ionization, and colors four-stage benchmark
+/// suite (`chem_comp`, `ion_fe56`, `ion_4d`, and `colors_sed`) across
+/// `zone_counts` and returns all [`BenchRecord`] entries.
 #[must_use]
-pub fn run_all_wave2_benchmarks(
+pub fn run_all_chem_colors_benchmarks(
     zone_counts: &[usize],
     n_warmup: usize,
     n_repeats: usize,

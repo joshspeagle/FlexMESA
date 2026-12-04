@@ -1,19 +1,20 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Compiled `PyO3` extension bridge (`spyres._rust`) for `SPYRES`.
 //!
-//! Exposes the canonical Safe Rust (`crates/`) implementations of:
-//! - **Tier A (`utils`, `schema`, `data`, `testing`, `auto_diff`)**:
-//!   Infrastructure parsers, `.safetensors` table converters and `SHA-256`
-//!   hashing, golden baseline parsers, and 1st/2nd-order dual-number kernels.
-//! - **Tier B (`math`, `interp_1d`, `interp_2d`, `neu`, `turb`, `chem`,
-//!   `ionization`, `colors`)**:
-//!   Domain-safe elementary intrinsics, 1D/2D spline builders and evaluators,
-//!   Itoh et al. (1996) 5-channel thermal neutrino losses, and Cox (1968) /
-//!   Kuhfuss (1986) convective transport (`MLT` and `TDC`) with persistent
-//!   4-thread `rayon` data parallelism.
-//! - **Tier C (`mtx`, `num`)**:
-//!   Dense, banded, sequential block-Thomas, and parallel `bcyclic` odd-even
-//!   cyclic reduction solvers, plus bracketed root-finding and minimization.
+//! Exposes the canonical Safe Rust (`crates/`) implementations grouped across
+//! four domains:
+//! - **`physics`**: microphysics (`chem`, `ionization`, `colors`, `neu`,
+//!   `turb`, `eos`, `kap`, `rates`, `net`, `atm`), 1D/2D spline builders and
+//!   evaluators, elementary math intrinsics, dual numbers, and linear/block
+//!   solvers.
+//! - **`star`**: `RustStarModel`, `StarLibModel`, hydrodynamics/pulsation
+//!   exports, diffusion/rotation/mixing, end-to-end `test_suite` runners, and
+//!   test-side callback adapters.
+//! - **`binary_astero`**: `RustBinarySystem`, RLOF/tidal physics,
+//!   asteroseismology (`ADIPLS`, `GYRE`), scaling relations, and optimization.
+//! - **`infra`**: parsing/schema conversion, `.safetensors` hashing, `spyres`
+//!   tracing, exact-hex audit probes, and optional batch benchmark kernels
+//!   (`bench` Cargo feature).
 
 #![forbid(unsafe_code)]
 #![deny(missing_docs)]
@@ -39,84 +40,15 @@
     clippy::unreadable_literal
 )]
 
-/// PyO3 bindings for astero's ADIPLS interface (test-side extras).
-pub mod astero_adipls_py;
-/// PyO3 adapter for an `astero` case's own `set_param` (test-side extras).
-pub mod astero_case_hooks_py;
-/// PyO3 bindings for astero's GYRE interface (`astero/private/gyre_support.f90`).
-pub mod astero_gyre_py;
-/// Tier B/C bindings for Wave 5.4 `astero` (scaling relations, surface effects, optimization).
-pub mod astero_py;
-/// Tier B bindings for `atm` (surface boundary conditions, $T(\tau)$, tables).
-pub mod atm_py;
-/// Tier B/C bindings for Wave 5.3 `binary` (orbital mechanics, RLOF, tides, binary evolution).
-pub mod binary_py;
-/// Tier A and Tier B bindings for `chem` (elements, nuclides, solar scales,
-/// composition).
-pub mod chem_py;
-/// Tier B bindings for `colors` (Kurucz2003 SEDs, bolometric and synthetic
-/// photometry).
-pub mod colors_py;
-/// Tier B bindings for `eos` Wave 3a.2 (`HELM` equation of state).
-pub mod eos_helm_py;
-/// Tier B bindings for `eos` Wave 3a.3 (`PC` and `Skye` equations of state).
-pub mod eos_pc_skye_py;
-/// Tier B bindings for `eos` Wave 3a (`ideal`, `gauss_fermi`, `ion_offset`).
-pub mod eos_py;
-/// Tier B bindings for `eos` Wave 3a.3 (`eosDT_get` blend and inverse solvers).
-pub mod eos_solver_py;
-/// Per-cell `other_screening` and `other_kap_get` bridges for test-side extras.
-pub mod extras_micro_hooks_py;
-/// Ordered `star_lib` calls (`ops`) and continuations requested by
-/// test-side extras hooks.
-pub mod extras_ops;
-/// PyO3 callback adapters and RSP/GYRE helpers for test-side extras.
-pub mod extras_py;
-/// GYRE's `gyre_mesa_m` interface for test-side star extras (`#170`).
-pub mod gyre_mesa_py;
-/// Tier B bindings for 1D piecewise-monotonic and MP cubic interpolation.
-pub mod interp_1d;
-/// Tier B bindings for 2D bicubic and piecewise-monotonic interpolation.
-pub mod interp_2d;
-/// Tier B bindings for `ionization` (`Fe56` in `He4`, 4D tables,
-/// `typical_charge`).
-pub mod ionization_py;
-/// Tier B bindings for `kap` (`kap` radiative, conductive, and Compton opacities).
-pub mod kap_py;
-/// Level-2 exact-hex test-suite probes for `math` and `auto_diff`.
-pub mod math_hex_probe;
-/// Tier A/B/C bindings for `auto_diff`, `math`, and `mtx`.
-pub mod math_solvers;
-/// Reference-vector `Strict` digest, `Fast`-vs-`Strict` audit, and dispatch timing.
-pub mod math_vec_audit;
-/// Tier B/C bindings for `net` (nuclear networks, analytical Jacobians, burners).
-pub mod net_py;
-/// Tier B bindings for `neu` (Itoh et al. 1996 thermal neutrino losses).
-pub mod neu_py;
-/// Tier B bindings for `rates` (nuclear reaction rates, screening, and weak rates).
-pub mod rates_py;
-/// PyO3 bindings for `star` end-to-end `inlist` parsing and `test_suite` runner.
-pub mod star_e2e_py;
-/// Internal helper routines for [`star_py::PyStarModel`].
-pub mod star_helpers_py;
-/// `star_lib` subset for test-side model builders (`StarLibModel`).
-pub mod star_lib_py;
-/// Tier A/B/C bindings for `star` (stellar structure, ZAMS/pre-MS, I/O, microphysics).
-pub mod star_py;
-/// Tier A/B bindings for Wave 5.2 `star` hydrodynamics and pulsation export.
-pub mod star_wave5_2_py;
-/// Tier B/C bindings for Wave 5.1 `star` extensions (diffusion, rotation, premix).
-pub mod star_wave5_py;
-/// Tier A bindings for `data` (`SHA-256` hashing and `.safetensors` parsers).
-pub mod tier_a_data;
-/// Tier A bindings for `utils`, `testing`, and `schema`.
-pub mod tier_a_parse;
-/// PyO3 bindings for `spyres trace` (`star`, `binary`, `astero`) and MESA log reading.
-pub mod trace_py;
-/// Tier B bindings for `turb` (`MLT` and `TDC` convective transport).
-pub mod turb_py;
-/// Batch PyO3 bindings for the Wave 5 benchmark suite.
-pub mod wave5_bench_py;
+/// Binary evolution, asteroseismology, `ADIPLS`, and `GYRE` PyO3 bindings.
+pub mod binary_astero;
+/// Data conversion, parsers, tracing, exact-hex probes, and optional
+/// benchmarks.
+pub mod infra;
+/// Microphysics, EOS, opacity, network, spline, and solver PyO3 bindings.
+pub mod physics;
+/// 1D stellar evolution, hydrodynamics, `StarLibModel`, and extras adapters.
+pub mod star;
 
 use std::sync::atomic::{AtomicU8, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
@@ -191,6 +123,21 @@ fn worker_slots() -> &'static [Arc<WorkerSlot>; 3] {
 fn team_dispatch_lock() -> &'static Mutex<()> {
     static LOCK: OnceLock<Mutex<()>> = OnceLock::new();
     LOCK.get_or_init(|| Mutex::new(()))
+}
+
+/// Number of worker threads used for parallel `bcyclic` block-tridiagonal solves.
+const BCYCLIC_THREADS: usize = 4;
+
+/// Returns a reference to the persistent 4-thread `rayon` worker pool used
+/// for parallel `bcyclic` block-tridiagonal solves.
+pub(crate) fn bcyclic_pool() -> &'static rayon::ThreadPool {
+    static POOL: OnceLock<rayon::ThreadPool> = OnceLock::new();
+    POOL.get_or_init(|| {
+        rayon::ThreadPoolBuilder::new()
+            .num_threads(BCYCLIC_THREADS)
+            .build()
+            .expect("failed to build persistent bcyclic rayon thread pool")
+    })
 }
 
 /// Evaluates `eval_zone(k)` across `nz` zones into a `(nz, W)` `f64` array.
@@ -290,38 +237,9 @@ fn _rust(m: &Bound<'_, PyModule>) -> PyResult<()> {
         }
     }
     spyres_math::math_init();
-    tier_a_parse::register(m)?;
-    tier_a_data::register(m)?;
-    math_hex_probe::register(m)?;
-    math_solvers::register(m)?;
-    math_vec_audit::register(m)?;
-    interp_1d::register(m)?;
-    interp_2d::register(m)?;
-    neu_py::register(m)?;
-    turb_py::register(m)?;
-    chem_py::register(m)?;
-    colors_py::register(m)?;
-    ionization_py::register(m)?;
-    eos_py::register(m)?;
-    eos_helm_py::register(m)?;
-    eos_pc_skye_py::register(m)?;
-    eos_solver_py::register(m)?;
-    kap_py::register(m)?;
-    rates_py::register(m)?;
-    atm_py::register(m)?;
-    net_py::register(m)?;
-    star_py::register(m)?;
-    star_lib_py::register(m)?;
-    extras_py::register(m)?;
-    star_e2e_py::register(m)?;
-    star_wave5_py::register(m)?;
-    star_wave5_2_py::register(m)?;
-    binary_py::register(m)?;
-    astero_py::register(m)?;
-    astero_adipls_py::register(m)?;
-    astero_gyre_py::register(m)?;
-    gyre_mesa_py::register(m)?;
-    trace_py::register(m)?;
-    wave5_bench_py::register(m)?;
+    infra::register(m)?;
+    physics::register(m)?;
+    star::register(m)?;
+    binary_astero::register(m)?;
     Ok(())
 }

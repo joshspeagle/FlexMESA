@@ -31,8 +31,8 @@ use numpy::{
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 
-use crate::chem_py::builtin_catalog;
 use crate::eval_batch_2d;
+use crate::physics::chem_py::builtin_catalog;
 
 /// Return the ordered list of 28 `eval_ionization` output channel names.
 ///

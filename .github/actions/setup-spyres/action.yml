@@ -26,6 +26,10 @@ inputs:
     description: Whether to build the PyO3 extension with --profile=release.
     required: false
     default: "true"
+  cargo-features:
+    description: Optional comma-separated Cargo features passed to maturin builds.
+    required: false
+    default: ""
   cache-jax:
     description: Whether to cache persistent JAX XLA compilation artifacts.
     required: false
@@ -134,8 +138,15 @@ runs:
       if: inputs.install-python-pkg == 'true'
       shell: bash
       run: |
+        pep517_args=""
         if [ "${{ inputs.release }}" = "true" ]; then
-          export MATURIN_PEP517_ARGS="--profile=release"
+          pep517_args="--profile=release"
+        fi
+        if [ -n "${{ inputs.cargo-features }}" ]; then
+          pep517_args="${pep517_args:+${pep517_args} }--features=${{ inputs.cargo-features }}"
+        fi
+        if [ -n "$pep517_args" ]; then
+          export MATURIN_PEP517_ARGS="$pep517_args"
         fi
         python -m pip install --upgrade pip
         python -m pip install "maturin==1.16.0" ${{ inputs.extra-pip-packages }}

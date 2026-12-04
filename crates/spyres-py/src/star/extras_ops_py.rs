@@ -482,7 +482,7 @@ pub(crate) fn run_star_ops(
             }
             StarOp::Updates(u) => {
                 Python::attach(|py| {
-                    crate::extras_py::apply_star_updates(model, u.bind(py))
+                    crate::star::extras_py::apply_star_updates(model, u.bind(py))
                         .map_err(|e| StarError::InvalidInput(e.to_string()))
                 })
                 .map_err(ctx)?;

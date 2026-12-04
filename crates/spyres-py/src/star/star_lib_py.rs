@@ -18,8 +18,8 @@ use spyres_star::state::star_lib;
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 
-use crate::astero_gyre_py::PyStarModelHandle;
-use crate::star_helpers_py::to_py_err;
+use crate::binary_astero::astero_gyre_py::PyStarModelHandle;
+use crate::star::star_helpers_py::to_py_err;
 
 /// A star model under construction through the `star_lib` subset.
 #[pyclass(name = "StarLibModel", module = "spyres._rust")]

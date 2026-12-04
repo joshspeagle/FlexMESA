@@ -6,7 +6,7 @@
 //! progressive optimization stages in Safe Rust:
 //! 1. `bench_eos_ideal`: Neutral ideal-gas plus Planckian radiation EOS
 //!    (`eval_ideal_eos` / `eval_ideal_eos_from_weights`) over the 8-isotope
-//!    `WAVE2_ISO_NAMES` composition profile at $\log_{10}\rho \in [-6, -2]$ and
+//!    `CHEM_BENCH_ISO_NAMES` composition profile at $\log_{10}\rho \in [-6, -2]$ and
 //!    $\log_{10}T \in [3.5, 4.5]$.
 //! 2. `bench_eos_helm`: Timmes & Swesty (2000) biquintic/bicubic Helmholtz
 //!    electron-positron + Hull & Lewis (1956) Coulomb + ideal-ion + radiation
@@ -34,7 +34,9 @@ use spyres_eos::{
 use spyres_math::exp10;
 
 use crate::kernels_micro::bench_zone_fn;
-use crate::kernels_wave2::{make_wave2_composition_profile, WAVE2_ISO_NAMES};
+use crate::kernels_chem_colors::{
+    make_chem_bench_composition_profile, CHEM_BENCH_ISO_NAMES,
+};
 use crate::BenchRecord;
 
 /// Packs a 26-channel [`EosEvalOutput`] into a `[f64; 26]` array while forcing
@@ -96,11 +98,11 @@ pub fn bench_eos_ideal(
     n_repeats: usize,
 ) -> BenchRecord {
     let cat = NuclideCatalog::builtin_ref();
-    let chem_ids: Vec<usize> = WAVE2_ISO_NAMES
+    let chem_ids: Vec<usize> = CHEM_BENCH_ISO_NAMES
         .iter()
         .map(|&name| cat.get_nuclide_index(name).expect("valid nuclide"))
         .collect();
-    let xa = make_wave2_composition_profile(1)[0];
+    let xa = make_chem_bench_composition_profile(1)[0];
     let comp = get_composition_info(cat, &chem_ids, &xa, true)
         .expect("valid composition_info");
     let abar = comp.abar;
@@ -316,11 +318,11 @@ pub fn bench_eos_skye(
     rec
 }
 
-/// Runs the complete Wave 3a four-stage benchmark suite (`eos_ideal`,
+/// Runs the complete EOS four-stage benchmark suite (`eos_ideal`,
 /// `eos_helm`, `eos_pc`, and `eos_skye`) across `zone_counts` and returns all
 /// [`BenchRecord`] entries.
 #[must_use]
-pub fn run_all_wave3a_benchmarks(
+pub fn run_all_eos_benchmarks(
     zone_counts: &[usize],
     n_warmup: usize,
     n_repeats: usize,

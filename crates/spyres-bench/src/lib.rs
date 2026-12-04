@@ -1,7 +1,9 @@
-//! Waves 1 through 5 four-stage performance benchmark harness (`spyres-bench`).
+//! Four-stage performance benchmark harness (`spyres-bench`).
 //!
-//! Evaluates all 25 migrated SPYRES modules across Waves 1, 2, 3a, 3b, 4, and
-//! 5 across four progressive optimization stages in Safe Rust:
+//! Evaluates 25 migrated SPYRES workloads across microphysics, solvers,
+//! composition/colors, equations of state, opacity/network/atmosphere, 1D
+//! stellar structure/evolution, hydrodynamics/RSP2, interacting binaries, and
+//! asteroseismology across four progressive optimization stages in Safe Rust:
 //! - **Stage 0 (Idiomatic Scalar Baseline)**: Zone-by-zone scalar calls with
 //!   per-call output allocation.
 //! - **Stage 1 (Contiguous Structure-of-Arrays Layout)**: Pre-allocated
@@ -31,13 +33,13 @@
 )]
 
 pub mod bicub_fast;
+pub mod kernels_chem_colors;
+pub mod kernels_eos;
+pub mod kernels_kap_net_atm;
 pub mod kernels_micro;
+pub mod kernels_pulse_binary_astero;
 pub mod kernels_solver;
-pub mod kernels_wave2;
-pub mod kernels_wave3a;
-pub mod kernels_wave3b;
-pub mod kernels_wave4;
-pub mod kernels_wave5;
+pub mod kernels_star;
 pub mod tridiag_fast;
 
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -48,31 +50,31 @@ use spyres_interp2d::{interp_mkbicub_db, BicubicBc};
 use spyres_math::{cospi, exp10, sinpi};
 use rayon::ThreadPool;
 
+pub use kernels_chem_colors::{
+    bench_chem_comp, bench_colors_sed, bench_ion_4d, bench_ion_fe56,
+    run_all_chem_colors_benchmarks,
+};
+pub use kernels_eos::{
+    bench_eos_helm, bench_eos_ideal, bench_eos_pc, bench_eos_skye,
+    run_all_eos_benchmarks,
+};
+pub use kernels_kap_net_atm::{
+    bench_atm_table, bench_eos_4d, bench_kap_fixed, bench_net_eval,
+    bench_rates_screen, run_all_kap_net_atm_benchmarks,
+};
 pub use kernels_micro::{bench_autodiff, bench_interp2d, bench_neu};
+pub use kernels_pulse_binary_astero::{
+    bench_astero_seism, bench_binary_rlof, bench_riemann_rsp2,
+    eval_astero_seism_workload, eval_binary_rlof_zone,
+    run_all_pulse_binary_astero_benchmarks, RiemannRsp2Grid,
+};
 pub use kernels_solver::{
     bench_mtx_block_tridiag, bench_turb_mlt, bench_turb_tdc,
 };
-pub use kernels_wave2::{
-    bench_chem_comp, bench_colors_sed, bench_ion_4d, bench_ion_fe56,
-    run_all_wave2_benchmarks,
-};
-pub use kernels_wave3a::{
-    bench_eos_helm, bench_eos_ideal, bench_eos_pc, bench_eos_skye,
-    run_all_wave3a_benchmarks,
-};
-pub use kernels_wave3b::{
-    bench_atm_table, bench_eos_4d, bench_kap_fixed, bench_net_eval,
-    bench_rates_screen, run_all_wave3b_benchmarks,
-};
-pub use kernels_wave4::{
+pub use kernels_star::{
     bench_star_evolve_step, bench_star_hydro_eqns, bench_star_micro_vars,
-    bench_star_newton_step, bench_star_remesh, make_wave4_zams_model,
-    run_all_wave4_benchmarks,
-};
-pub use kernels_wave5::{
-    bench_w5_astero_seism, bench_w5_binary_rlof, bench_w5_riemann_rsp2,
-    eval_astero_seism_workload, eval_binary_rlof_zone,
-    run_all_wave5_benchmarks, RiemannRsp2Grid,
+    bench_star_newton_step, bench_star_remesh, make_star_bench_zams_model,
+    run_all_star_benchmarks,
 };
 
 /// Number of worker threads used in Stage 3 multi-core benchmarks.
@@ -401,9 +403,10 @@ impl Default for BicubTable {
     }
 }
 
-/// Runs the complete Wave 1 four-stage benchmark suite across `zone_counts` and
-/// returns all [`BenchRecord`] entries.
-pub fn run_all_wave1_benchmarks(
+/// Runs the complete microphysics and solver four-stage benchmark suite
+/// (`auto_diff`, `interp_2d`, `neu`, `mtx_tridiag`, `turb_mlt`, `turb_tdc`)
+/// across `zone_counts` and returns all [`BenchRecord`] entries.
+pub fn run_all_micro_solver_benchmarks(
     zone_counts: &[usize],
     n_warmup: usize,
     n_repeats: usize,

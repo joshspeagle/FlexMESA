@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Internal implementation helpers for [`crate::star_py::PyStarModel`].
+//! Internal implementation helpers for [`crate::star::star_py::PyStarModel`].
 //!
 //! Separates the multi-step marshalling, validation, and GIL-releasing logic
 //! for ZAMS/pre-MS initialization, primary state synchronization, block
 //! Jacobian reshaping, mixing/overshooting updates, stellar winds, and
 //! history extraction from the `#[pymethods]` dispatch table in
-//! [`crate::star_py`].
+//! [`crate::star::star_py`].
 
 use spyres_star::{
     apply_overshoot_configs, build_pre_ms_model, clean_mixing_glitches,
@@ -23,7 +23,7 @@ use numpy::{
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 
-use crate::star_py::PyStarModel;
+use crate::star::star_py::PyStarModel;
 
 /// Return tuple for `eval_equations` (`(equ, lblk, dblk, ublk, x_scale)`).
 pub type HenyeyEquationsPyTuple<'py> = (

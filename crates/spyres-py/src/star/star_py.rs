@@ -18,7 +18,7 @@ use numpy::{
 use pyo3::prelude::*;
 use pyo3::types::PyBytes;
 
-use crate::star_helpers_py::{
+use crate::star::star_helpers_py::{
     report_to_tuple, to_py_err, EvolveStepTuple, HenyeyEquationsPyTuple,
     HistoryTuple, SolverReportTuple,
 };

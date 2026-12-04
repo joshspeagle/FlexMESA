@@ -12,8 +12,8 @@ use numpy::{PyArray2, PyReadonlyArray1};
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 
-use crate::eos_py::{into_py_eos_tuple, PyEosTuple};
 use crate::eval_batch_2d;
+use crate::physics::eos_py::{into_py_eos_tuple, PyEosTuple};
 
 pub(crate) fn parse_mixing_rule(rule: &str) -> PyResult<SkyeSolidMixingRule> {
     match rule.to_ascii_lowercase().as_str() {

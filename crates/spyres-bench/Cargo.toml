@@ -5,7 +5,7 @@ edition.workspace = true
 license.workspace = true
 authors.workspace = true
 repository.workspace = true
-description = "Waves 1 to 5 four-stage benchmark suite for SPYRES"
+description = "Four-stage microphysics, stellar, binary, and asteroseismology benchmark suite for SPYRES"
 
 [dependencies]
 spyres-const = { path = "../spyres-const" }

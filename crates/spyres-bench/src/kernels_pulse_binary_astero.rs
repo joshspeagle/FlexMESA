@@ -3,20 +3,20 @@
 //! asteroseismology benchmarks (`w5_riemann_rsp2`, `w5_binary_rlof`, and
 //! `w5_astero_seism`).
 //!
-//! Evaluates the three Wave 5 workloads across four progressive optimization
-//! stages in Safe Rust (`spyres-star`, `spyres-binary`, `spyres-astero`),
-//! matching `benchmarks/fortran_mesa/bench_kernels_wave5.f90`:
-//! 1. `bench_w5_riemann_rsp2`: Well-balanced 1D spherical Lagrangian HLLC
+//! Evaluates three pulsation, binary, and asteroseismology workloads across
+//! four progressive optimization stages in Safe Rust (`spyres-star`,
+//! `spyres-binary`, `spyres-astero`):
+//! 1. `bench_riemann_rsp2`: Well-balanced 1D spherical Lagrangian HLLC
 //!    Riemann solver, momentum residual assembly, Kuhfuss (1986) / Smolec &
 //!    Moskalik (2008) `RSP2` turbulent convection equations, and Dziembowski
 //!    dimensionless pulsation variables $(V, V_g, A^*, U, c_1)$.
-//! 2. `bench_w5_binary_rlof`: Eggleton (1983) Roche-lobe radius, Keplerian
+//! 2. `bench_binary_rlof`: Eggleton (1983) Roche-lobe radius, Keplerian
 //!    orbital mechanics, Ritter (1988) optically thin RLOF mass transfer,
 //!    Bardeen (1972) / King & Kolb (1999) / Podsiadlowski (2003) Kerr black
 //!    hole ISCO spin and Eddington accretion, Peters (1964) + Rappaport,
 //!    Verbunt & Joss (1983) orbital $\dot{J}$, and Hut (1981) tidal
 //!    eccentricity evolution.
-//! 3. `bench_w5_astero_seism`: Cumulative acoustic radius/depth integrals,
+//! 3. `bench_astero_seism`: Cumulative acoustic radius/depth integrals,
 //!    asymptotic and solar-scaled $\Delta\nu, \nu_{\max}, \nu_{\mathrm{ac}},
 //!    \Delta\Pi_1$, Ball & Gizon (2014) 1-term cubic and 2-term combined
 //!    surface-effect frequency corrections, and Roxburgh & Vorontsov (2003)
@@ -347,7 +347,7 @@ pub fn eval_astero_seism_workload(nz: usize) -> f64 {
 }
 
 /// Shared 1D zone benchmark wrapper normalizing `rec.checksum` by `nz`.
-fn bench_w5_zone_1d<F>(
+fn bench_pulse_zone_1d<F>(
     workload: &'static str,
     nz: usize,
     n_warmup: usize,
@@ -365,40 +365,40 @@ where
     rec
 }
 
-/// Benchmarks Wave 5.2 HLLC Riemann hydrodynamics, `RSP2` turbulent convection,
+/// Benchmarks HLLC Riemann hydrodynamics, `RSP2` turbulent convection,
 /// and Dziembowski pulsation variables (`w5_riemann_rsp2`) across Stages 0..3
 /// for `nz` zones.
 #[must_use]
-pub fn bench_w5_riemann_rsp2(
+pub fn bench_riemann_rsp2(
     nz: usize,
     n_warmup: usize,
     n_repeats: usize,
 ) -> BenchRecord {
     let grid = RiemannRsp2Grid::new(nz);
-    bench_w5_zone_1d("w5_riemann_rsp2", nz, n_warmup, n_repeats, |k| {
+    bench_pulse_zone_1d("w5_riemann_rsp2", nz, n_warmup, n_repeats, |k| {
         grid.eval_zone(k)
     })
 }
 
-/// Benchmarks Wave 5.3 interacting binary orbital mechanics, RLOF mass
+/// Benchmarks interacting binary orbital mechanics, RLOF mass
 /// transfer, Kerr BH accretion, orbital $\dot{J}$, and Hut tides
 /// (`w5_binary_rlof`) across Stages 0..3 for `nz` binary configurations.
 #[must_use]
-pub fn bench_w5_binary_rlof(
+pub fn bench_binary_rlof(
     nz: usize,
     n_warmup: usize,
     n_repeats: usize,
 ) -> BenchRecord {
-    bench_w5_zone_1d("w5_binary_rlof", nz, n_warmup, n_repeats, |k| {
+    bench_pulse_zone_1d("w5_binary_rlof", nz, n_warmup, n_repeats, |k| {
         eval_binary_rlof_zone(k, nz)
     })
 }
 
-/// Benchmarks Wave 5.4 asteroseismology acoustic transit integrals, scaling
+/// Benchmarks asteroseismology acoustic transit integrals, scaling
 /// relations, Ball & Gizon surface corrections, and Roxburgh & Vorontsov
 /// separation ratios (`w5_astero_seism`) across Stages 0..3 for `nz` zones.
 #[must_use]
-pub fn bench_w5_astero_seism(
+pub fn bench_astero_seism(
     nz: usize,
     n_warmup: usize,
     n_repeats: usize,
@@ -438,18 +438,19 @@ pub fn bench_w5_astero_seism(
     }
 }
 
-/// Runs all three Wave 5 benchmarks across `zone_counts`.
+/// Runs all three pulsation, binary, and asteroseismology benchmarks across
+/// `zone_counts`.
 #[must_use]
-pub fn run_all_wave5_benchmarks(
+pub fn run_all_pulse_binary_astero_benchmarks(
     zone_counts: &[usize],
     n_warmup: usize,
     n_repeats: usize,
 ) -> Vec<BenchRecord> {
     let mut records = Vec::with_capacity(zone_counts.len() * 3);
     for &nz in zone_counts {
-        records.push(bench_w5_riemann_rsp2(nz, n_warmup, n_repeats));
-        records.push(bench_w5_binary_rlof(nz, n_warmup, n_repeats));
-        records.push(bench_w5_astero_seism(nz, n_warmup, n_repeats));
+        records.push(bench_riemann_rsp2(nz, n_warmup, n_repeats));
+        records.push(bench_binary_rlof(nz, n_warmup, n_repeats));
+        records.push(bench_astero_seism(nz, n_warmup, n_repeats));
     }
     records
 }

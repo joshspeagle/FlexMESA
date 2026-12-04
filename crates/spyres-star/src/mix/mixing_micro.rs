@@ -13,7 +13,7 @@ use spyres_eos::{
 };
 use rayon::prelude::*;
 
-use crate::controls::controls::StarError;
+use crate::controls::StarError;
 use crate::micro::micro::{
     builtin_helm_table, eval_kap_for_range, solve_fix_pgas_cell,
     store_eos_for_cell,

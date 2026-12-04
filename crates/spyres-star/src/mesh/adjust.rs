@@ -15,7 +15,7 @@ use crate::mesh::split_merge::{
 use crate::mesh::support::{
     check_validity, get_gval_info_with_controls_and_xa,
 };
-use crate::controls::controls::{StarControls, StarError};
+use crate::controls::{StarControls, StarError};
 use crate::controls::mix_wind::{MixWindControls, NUM_XA_FUNCTION};
 use crate::mesh::functions::{
     get_net_iso_0based, num_mesh_functions_with_controls,

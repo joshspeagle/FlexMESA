@@ -12,7 +12,7 @@ use spyres_eos::{EosConfig, NUM_EOS_BASIC_RESULTS};
 use spyres_kap::KapConfig;
 use spyres_rates::ScreeningMode;
 
-use crate::controls::controls::StarError;
+use crate::controls::StarError;
 use crate::micro::micro::{
     do_eos, do_net, do_neu, eval_kap_all_cells, resolve_model_net,
     set_basic_vars_with,
@@ -875,7 +875,7 @@ impl MicrophysicsCache {
 
 /// The special weak-rate strings that change the network's weak rates.
 fn special_weak_files_and_options(
-    j: &crate::controls::job_controls::StarJobControls,
+    j: &crate::controls::star_job::StarJobControls,
 ) -> [String; 4] {
     [
         j.special_weak_states_file.clone(),

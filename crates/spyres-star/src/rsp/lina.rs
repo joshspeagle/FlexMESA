@@ -7,7 +7,7 @@ use std::path::Path;
 use spyres_const::PI;
 use spyres_mtx::lapack::eig::dgeev;
 
-use crate::controls::controls::StarError;
+use crate::controls::StarError;
 use crate::state::model::StarModel;
 use crate::rsp::def::{RspDerivedConsts, MAX_RSP_NZN};
 use crate::rsp::eos_kap::RspChemCache;

@@ -31,7 +31,7 @@ use spyres_net::{
 };
 use rayon::prelude::*;
 
-use crate::controls::controls::StarError;
+use crate::controls::StarError;
 use crate::micro::micro::resolve_model_net;
 use crate::micro::net::eval_zone_eps_nuc_categories;
 use crate::mix::mix_info::{

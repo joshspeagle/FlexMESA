@@ -16,7 +16,7 @@ use spyres_atm::radiation_pressure;
 use spyres_const::{LN10, RSUN, STANDARD_CGRAV};
 use spyres_eos::{eos_dt_get, HelmTable, I_LN_PGAS};
 use spyres_math::log10;
-use spyres_star::controls::job_controls::{
+use spyres_star::controls::error_layout::{
     AtmOption, AtmTTauOpacity, AtmTTauRelation,
 };
 use spyres_star::io::model_io::read_mod_str_with_dir;
@@ -40,7 +40,7 @@ fn build_hydrated_solar_zams() -> StarModel {
     let mut model =
         load_zams_model(controls, StarJobControls::default()).expect("zams");
     set_hydro_vars(&mut model, false, true).expect("set_hydro_vars");
-    spyres_star::io::report_utils::set_phot_info(&mut model);
+    spyres_star::io::report::set_phot_info(&mut model);
     model
 }
 

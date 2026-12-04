@@ -1,0 +1,418 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! `run_star_extras` hook trait ([`StarExtras`]), control directives
+//! ([`ExtrasDirective`], [`RspBuildOutcome`]), and [`DefaultStarExtras`].
+
+use std::path::Path;
+
+use crate::controls::StarError;
+use crate::inlist::parser::InlistBundle;
+use crate::rsp::eos_kap::RspChemCache;
+use crate::state::model::StarModel;
+
+/// Control flow directive returned by [`StarExtras`] step hooks (`keep_going`,
+/// `redo`, `retry`, `terminate` in `star/public/star_def.inc`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ExtrasDirective {
+    /// Continue normal evolution (`keep_going`).
+    KeepGoing,
+    /// Re-run the current step at identical timestep (`redo`).
+    Redo,
+    /// Force a step retry with reduced timestep (`retry`).
+    Retry,
+    /// Terminate the evolutionary stage with the given reason string (`terminate`).
+    Terminate(String),
+    /// Abort the stage immediately with a fatal error message (`#147`).
+    Error(String),
+}
+
+/// Outcome returned by [`StarExtras::other_rsp_build_model`] (`RSP` envelope
+/// construction or clean pre-evolution termination as in `rsp_check_2nd_crossing`).
+#[derive(Debug, Clone)]
+pub enum RspBuildOutcome {
+    /// Constructed static `RSP` [`StarModel`].
+    Model(Box<StarModel>),
+    /// Terminated cleanly during model construction with termination code (`ierr = -1`).
+    Terminate(String),
+}
+
+/// Rust trait equivalent of upstream MESA's `run_star_extras.f90` hooks and
+/// `other_*` physics callbacks.
+pub trait StarExtras {
+    /// Invoked after `inlist` controls are loaded before `&star_job` relaxations.
+    ///
+    /// # Errors
+    /// Returns [`StarError`] if custom control setup fails.
+    fn extras_controls(
+        &mut self,
+        model: &mut StarModel,
+    ) -> Result<(), StarError> {
+        install_star_aux_hooks(self, model);
+        Ok(())
+    }
+
+    /// Invoked once at the start of an evolutionary stage after model loading.
+    ///
+    /// # Errors
+    /// Returns [`StarError`] if custom startup initialization fails.
+    fn extras_startup(
+        &mut self,
+        _m: &mut StarModel,
+        _r: bool,
+    ) -> Result<(), StarError> {
+        Ok(())
+    }
+    /// Invoked at the start of each evolutionary step before remeshing.
+    fn extras_start_step(&mut self, _m: &mut StarModel) -> ExtrasDirective {
+        ExtrasDirective::KeepGoing
+    }
+    /// Invoked immediately after a step converges to check custom limits.
+    fn extras_check_model(&mut self, _m: &mut StarModel) -> ExtrasDirective {
+        ExtrasDirective::KeepGoing
+    }
+    /// Optional custom timestep limiter (`use_other_timestep_limit` in `timestep.f90:134-138`),
+    /// returning `(ExtrasDirective, dt_limit_ratio)`.
+    fn other_timestep_limit(
+        &mut self,
+        _m: &mut StarModel,
+        _skip_hard_limit: bool,
+        _dt: f64,
+    ) -> (ExtrasDirective, f64) {
+        (ExtrasDirective::KeepGoing, 0.0)
+    }
+    /// Invoked at the end of a step after history extraction.
+    fn extras_finish_step(&mut self, _m: &mut StarModel) -> ExtrasDirective {
+        ExtrasDirective::KeepGoing
+    }
+    /// Invoked once after the evolutionary loop terminates.
+    ///
+    /// # Errors
+    /// Returns [`StarError`] if post-run export or verification fails.
+    fn extras_after_evolve(
+        &mut self,
+        _m: &mut StarModel,
+    ) -> Result<(), StarError> {
+        Ok(())
+    }
+    /// Custom wind mass-loss rate $\dot{M}$ ($M_\odot\,\mathrm{yr^{-1}}$).
+    ///
+    /// # Errors
+    /// Returns [`StarError`] if evaluating custom wind fails.
+    fn other_wind(
+        &self,
+        _m: &StarModel,
+        _l: f64,
+        _ms: f64,
+        _r: f64,
+        _t: f64,
+    ) -> Result<Option<f64>, StarError> {
+        Ok(None)
+    }
+    /// Custom adjusted $\dot{M}$ ($\mathrm{g\,s^{-1}}$) or `None` to keep `current_mdot`.
+    /// Hooks may also mutate `m` (such as `m.controls.mix_wind.accreted_material_j`,
+    /// mirroring `star/other/other_adjust_mdot.f90` and `star/private/winds.f90:44-50`).
+    ///
+    /// # Errors
+    /// Returns [`StarError`] if evaluating custom $\dot{M}$ fails.
+    fn other_adjust_mdot(
+        &mut self,
+        _m: &mut StarModel,
+        _current_mdot: f64,
+    ) -> Result<Option<f64>, StarError> {
+        Ok(None)
+    }
+    /// Custom specific angular momentum torque $\dot{j}_{\mathrm{extra}}(k)$ ($\mathrm{cm^2\,s^{-2}}$).
+    fn other_torque(&self, _m: &StarModel) -> Option<Vec<f64>> {
+        None
+    }
+    /// Populates `model.aux.extra_jdot` and/or `model.aux.extra_omegadot`
+    /// inside `do_solve_omega_mix` when `use_other_torque` is enabled
+    /// (`other_torque` in `star/private/solve_omega_mix.f90:81-88`).
+    ///
+    /// By default delegates to [`Self::other_torque`] and copies any returned
+    /// profile into `model.aux.extra_jdot`.
+    ///
+    /// # Errors
+    /// Returns [`StarError`] if evaluating or validating the torque fails.
+    fn apply_other_torque(
+        &mut self,
+        m: &mut StarModel,
+    ) -> Result<(), StarError> {
+        if let Some(jdot) = self.other_torque(m) {
+            if jdot.len() != m.nz {
+                return Err(StarError::InvalidInput(format!(
+                    "other_torque returned {} values for nz = {}",
+                    jdot.len(),
+                    m.nz
+                )));
+            }
+            m.aux.extra_jdot.resize(m.nz, 0.0);
+            m.aux.extra_jdot[..m.nz].copy_from_slice(&jdot);
+        }
+        Ok(())
+    }
+    /// Populates implicit torque sources (`extra_jdot`, `extra_omegadot`) and
+    /// their $\Omega$-partials (`d_extra_{jdot,omegadot}_domega_{m1,00,p1}`)
+    /// inside each Newton iteration of `do_solve_omega_mix` when
+    /// `use_other_torque_implicit` is enabled
+    /// (`other_torque_implicit` in `star/private/solve_omega_mix.f90:201-208`).
+    ///
+    /// # Errors
+    /// Returns [`StarError`] to trigger an outer-step retry (`solve_omega_mix.f90:204-206`).
+    fn other_torque_implicit(
+        &mut self,
+        _m: &mut StarModel,
+    ) -> Result<(), StarError> {
+        Ok(())
+    }
+    /// Custom extra specific energy generation $\epsilon_{\mathrm{extra}}(k)$ ($\mathrm{erg\,g^{-1}\,s^{-1}}$).
+    fn other_energy(&self, _m: &StarModel) -> Option<Vec<f64>> {
+        None
+    }
+    /// Optional custom initial model builder (`use_other_build_initial_model`).
+    ///
+    /// # Errors
+    /// Returns [`StarError`] if custom model construction fails.
+    fn other_build_initial_model(
+        &mut self,
+        _bundle: &InlistBundle,
+    ) -> Result<Option<StarModel>, StarError> {
+        Ok(None)
+    }
+    /// Optional custom `RSP` model builder (`use_other_rsp_build_model`).
+    ///
+    /// # Errors
+    /// Returns [`StarError`] if custom `RSP` envelope construction fails.
+    fn other_rsp_build_model(
+        &mut self,
+        _bundle: &InlistBundle,
+    ) -> Result<Option<RspBuildOutcome>, StarError> {
+        Ok(None)
+    }
+    /// Optional custom `RSP` linear analysis (`use_other_rsp_linear_analysis`).
+    ///
+    /// Returns `Ok(true)` when the hook populated `lina_*`, `period`, and
+    /// initial velocities, or `Ok(false)` when unimplemented.
+    ///
+    /// # Errors
+    /// Returns [`StarError`] if custom linear pulsation analysis fails.
+    fn other_rsp_linear_analysis(
+        &mut self,
+        _model: &mut StarModel,
+        _chem: &RspChemCache,
+        _log_dir: Option<&Path>,
+    ) -> Result<bool, StarError> {
+        Ok(false)
+    }
+    /// Extra per-step history columns appended to `history.data` rows
+    /// (`data_for_extra_history_columns`).
+    fn extra_history_columns(&self, _m: &StarModel) -> Vec<(String, f64)> {
+        Vec::new()
+    }
+    /// Extra per-zone profile columns appended to `profileN.data` rows
+    /// (`how_many_extra_profile_columns` + `data_for_extra_profile_columns`).
+    ///
+    /// # Errors
+    /// Returns [`StarError`] if extra profile column generation fails.
+    fn extra_profile_columns(
+        &self,
+        _m: &StarModel,
+    ) -> Result<Vec<(String, Vec<f64>)>, StarError> {
+        Ok(Vec::new())
+    }
+    /// Extra header items emitted when starting a `history.data` log
+    /// (`how_many_extra_history_header_items` +
+    /// `data_for_extra_history_header_items`).
+    ///
+    /// # Errors
+    /// Returns [`StarError`] if extra history header generation fails.
+    fn extra_history_header_items(
+        &self,
+        _m: &StarModel,
+    ) -> Result<Vec<(String, f64)>, StarError> {
+        Ok(Vec::new())
+    }
+    /// Extra header items emitted on each `profileN.data` snapshot
+    /// (`how_many_extra_profile_header_items` +
+    /// `data_for_extra_profile_header_items`).
+    ///
+    /// # Errors
+    /// Returns [`StarError`] if extra profile header generation fails.
+    fn extra_profile_header_items(
+        &self,
+        _m: &StarModel,
+    ) -> Result<Vec<(String, f64)>, StarError> {
+        Ok(Vec::new())
+    }
+    /// Receives the staged temporary case directory path before stage execution
+    /// so caller-supplied extras write auxiliary outputs inside the staged copy.
+    fn set_staged_case_dir(&mut self, _case_dir: &Path) {}
+
+    /// Receives whether the run writes radial profiles before stage
+    /// execution. A run started with profiles off (the history harness)
+    /// skips the profiles extras request with `star_write_profile_info`,
+    /// as it skips its own; profiles do not change the star.
+    fn set_profile_output(&mut self, _enabled: bool) {}
+
+    /// Receives the directory the stage writes its logs to (upstream's
+    /// `log_directory`, relative to the case's working directory), so that
+    /// files extras write under `log_directory` land beside the history.
+    fn set_logs_dir(&mut self, _logs_dir: Option<&Path>) {}
+
+    /// Receives the optional stage output directory (`output_root`, or parent
+    /// of `explicit_history_file`) before stage execution so caller-supplied
+    /// extras write auxiliary artifacts outside shared test-suite inputs.
+    fn set_output_dir(&mut self, _output_dir: Option<&Path>) {}
+
+    /// Optional custom convective overshooting scheme handle installed onto
+    /// `model.aux.other_overshooting_scheme` (`other_overshooting_scheme` in
+    /// `star/other/other_overshooting_scheme.f90`).
+    fn other_overshooting_scheme_handle(
+        &self,
+    ) -> Option<crate::state::aux_hooks::OtherOvershootingSchemeHandle> {
+        None
+    }
+
+    /// Optional custom `adjust_mlt_gradT_fraction` handle installed onto
+    /// `model.aux.other_adjust_mlt_gradt_fraction`
+    /// (`other_adjust_mlt_gradT_fraction` in
+    /// `star/other/other_adjust_mlt_gradt_fraction.f90`).
+    fn other_adjust_mlt_gradt_fraction_handle(
+        &self,
+    ) -> Option<crate::state::aux_hooks::OtherAdjustMltGradtFractionHandle>
+    {
+        None
+    }
+
+    /// Optional custom effective gravitational constant profile
+    /// $G_{\mathrm{eff}}(k)$ installed onto `model.aux.other_cgrav`
+    /// (`other_cgrav`, called from `set_cgrav` in
+    /// `star/private/hydro_vars.f90:763-776`).
+    fn other_cgrav_handle(
+        &self,
+    ) -> Option<crate::state::aux_hooks::StarModelHookHandle> {
+        None
+    }
+
+    /// Optional custom mixing-length parameter profile
+    /// $\alpha_{\mathrm{MLT}}(k)$ installed onto `model.aux.other_alpha_mlt`
+    /// (`other_alpha_mlt`, `star/private/hydro_vars.f90:572-579`).
+    fn other_alpha_mlt_handle(
+        &self,
+    ) -> Option<crate::state::aux_hooks::StarModelHookHandle> {
+        None
+    }
+
+    /// Optional custom screening handle installed onto
+    /// `model.aux.other_screening` (`other_screening`, used when
+    /// `use_other_screening` is set, `star/private/net.f90:79-82`).
+    fn other_screening_handle(
+        &self,
+    ) -> Option<crate::micro::other_hooks::OtherScreeningHandle> {
+        None
+    }
+
+    /// Optional custom opacity handle installed onto `model.aux.other_kap_get`
+    /// (`other_kap_get`, used when `use_other_kap` is set,
+    /// `star/private/kap_support.f90:481-487`).
+    fn other_kap_get_handle(
+        &self,
+    ) -> Option<crate::micro::other_hooks::OtherKapGetHandle> {
+        None
+    }
+
+    /// Optional `set_op_mono_factors` routine installed onto
+    /// `model.aux.set_op_mono_factors` (`s% set_op_mono_factors`, called from
+    /// `set_net`, `star/private/net.f90:676-683`).
+    fn set_op_mono_factors_handle(
+        &self,
+    ) -> Option<crate::micro::other_hooks::SetOpMonoFactorsHandle> {
+        None
+    }
+
+    /// Optional custom outer-boundary temperature and pressure hook installed
+    /// onto `model.aux.other_surface_pt` (`other_surface_PT`,
+    /// `star/private/hydro_vars.f90:435-440`).
+    fn other_surface_pt_handle(
+        &self,
+    ) -> Option<crate::state::aux_hooks::OtherSurfacePtHandle> {
+        None
+    }
+
+    /// Optional hook installed onto `model.aux.other_before_struct_burn_mix`
+    /// (`other_before_struct_burn_mix`,
+    /// `star/private/struct_burn_mix.f90:64-67`).
+    fn other_before_struct_burn_mix_handle(
+        &self,
+    ) -> Option<crate::state::aux_hooks::OtherBeforeStructBurnMixHandle> {
+        None
+    }
+
+    /// Optional custom mesh spacing functions handle installed onto
+    /// `model.aux.other_mesh_functions` (`other_mesh_functions` in
+    /// `star/other/other_mesh_functions.f90`).
+    fn other_mesh_functions_handle(
+        &self,
+    ) -> Option<crate::mesh::functions::OtherMeshFunctionsHandle> {
+        None
+    }
+
+    /// Optional custom local mesh multiplier handle installed onto
+    /// `model.aux.other_mesh_delta_coeff_factor`
+    /// (`other_mesh_delta_coeff_factor` in
+    /// `star/other/other_mesh_delta_coeff_factor.f90`).
+    fn other_mesh_delta_coeff_factor_handle(
+        &self,
+    ) -> Option<crate::mesh::support::OtherMeshDeltaCoeffFactorHandle> {
+        None
+    }
+}
+
+/// Installs any `other_overshooting_scheme`, `other_adjust_mlt_gradT_fraction`,
+/// `other_cgrav`, `other_alpha_mlt`, `other_screening`, `other_kap_get`,
+/// `other_surface_PT`, `other_mesh_functions`, and
+/// `other_mesh_delta_coeff_factor` handles exposed by `extras` onto
+/// `model.aux` without clearing handles already installed directly by
+/// `extras_controls`.
+pub fn install_star_aux_hooks<E: StarExtras + ?Sized>(
+    extras: &E,
+    model: &mut StarModel,
+) {
+    if let Some(handle) = extras.other_overshooting_scheme_handle() {
+        model.aux.other_overshooting_scheme = Some(handle);
+    }
+    if let Some(handle) = extras.other_adjust_mlt_gradt_fraction_handle() {
+        model.aux.other_adjust_mlt_gradt_fraction = Some(handle);
+    }
+    if let Some(handle) = extras.other_cgrav_handle() {
+        model.aux.other_cgrav = Some(handle);
+    }
+    if let Some(handle) = extras.other_alpha_mlt_handle() {
+        model.aux.other_alpha_mlt = Some(handle);
+    }
+    if let Some(handle) = extras.other_screening_handle() {
+        model.aux.other_screening = Some(handle);
+    }
+    if let Some(handle) = extras.other_kap_get_handle() {
+        model.aux.other_kap_get = Some(handle);
+    }
+    if let Some(handle) = extras.set_op_mono_factors_handle() {
+        model.aux.set_op_mono_factors = Some(handle);
+    }
+    if let Some(handle) = extras.other_surface_pt_handle() {
+        model.aux.other_surface_pt = Some(handle);
+    }
+    if let Some(handle) = extras.other_mesh_functions_handle() {
+        model.aux.other_mesh_functions = Some(handle);
+    }
+    if let Some(handle) = extras.other_mesh_delta_coeff_factor_handle() {
+        model.aux.other_mesh_delta_coeff_factor = Some(handle);
+    }
+    if let Some(handle) = extras.other_before_struct_burn_mix_handle() {
+        model.aux.other_before_struct_burn_mix = Some(handle);
+    }
+}
+
+/// Default no-op [`StarExtras`] implementation (`standard_run_star_extras.inc`).
+#[derive(Debug, Clone, Copy, Default)]
+pub struct DefaultStarExtras;
+impl StarExtras for DefaultStarExtras {}

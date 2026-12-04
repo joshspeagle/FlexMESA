@@ -19,13 +19,13 @@
 
 use std::path::Path;
 
-use crate::controls::controls::StarError;
+use crate::controls::StarError;
 use crate::inlist::parser::{InlistBundle, InlistLoadOptions};
 use crate::inlist::runner::{
     is_abnormal_termination, StageRunReport, StageStepper, StarExtras,
     StarLogsOptions,
 };
-use crate::io::mesa_profile::StarLogsWriter;
+use crate::io::logs_writer::StarLogsWriter;
 use crate::state::model::StarModel;
 use crate::init::rn_parser::MultiStarsJob;
 use crate::init::job_init::{

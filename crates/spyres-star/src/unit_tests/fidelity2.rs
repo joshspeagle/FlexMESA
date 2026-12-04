@@ -16,7 +16,7 @@
 use spyres_const::{MixingType, L_SUN, M_SUN};
 use spyres_turb::{MltOption, SemiconvectionOption, ThermohalineOption};
 
-use crate::controls::controls::{AtmOption, StarControls, StarJobControls};
+use crate::controls::{AtmOption, StarControls, StarJobControls};
 use crate::hydro::rotation::{
     set_rotation_info, use_xh_to_update_i_rot_and_j_rot,
 };
@@ -340,7 +340,7 @@ fn test_do_kap_multi_isotope_cno_and_nugis_lamers_and_omega_mix() {
 
 #[test]
 fn test_eval_surf_bc_t_tau_opacity_fixed_iterated_varying_and_inlist() {
-    use crate::controls::controls::{AtmTTauOpacity, StarError};
+    use crate::controls::{AtmTTauOpacity, StarError};
     use crate::inlist::parser::InlistBundle;
 
     // 1. Inlist parsing accepts fixed/iterated/varying + tuning controls with 0

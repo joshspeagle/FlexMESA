@@ -24,7 +24,7 @@ use spyres_math::Quad;
 use spyres_star::hydro::rotation::{
     set_rotation_info, use_xh_to_update_i_rot_and_j_rot,
 };
-use spyres_star::io::report_utils::{
+use spyres_star::io::report::{
     equatorial_and_polar_r_cm, eval_upstream_omega_crit, get_lrad_div_ledd,
 };
 use spyres_star::mesh::accretion_xa::build_accreted_xa;

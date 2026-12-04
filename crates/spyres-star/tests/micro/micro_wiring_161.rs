@@ -12,7 +12,7 @@ use spyres_const::{
     AVO, CRAD, FOUR_THIRDS_PI, KERG, LN10, ONE_THIRD, QE, SECYER,
 };
 use spyres_star::inlist::parser::InlistBundle;
-use spyres_star::io::mesa_profile::{
+use spyres_star::io::profile::{
     format_star_profile_text, parse_star_profile_columns,
 };
 use spyres_star::micro::micro::{

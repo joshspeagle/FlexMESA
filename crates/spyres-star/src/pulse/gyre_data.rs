@@ -541,7 +541,7 @@ pub fn get_gyre_data(
 
 impl<'a> GyreDataInput<'a> {
     /// The view of a [`StarModel`] that `get_gyre_data` reads, with cached
-    /// `photosphere_r` from [`crate::io::report_utils::cached_photosphere_info`]
+    /// `photosphere_r` from [`crate::io::report::cached_photosphere_info`]
     /// (`star/private/pulse_gyre.f90:205`, populated by `set_phot_info`).
     ///
     /// # Errors
@@ -555,7 +555,7 @@ impl<'a> GyreDataInput<'a> {
                 .ok_or(GyreDataError::Upstream("model array shorter than nz"))
         };
         // `star/private/pulse_gyre.f90:205` reads cached `s% photosphere_r`.
-        let photosphere_r = crate::io::report_utils::cached_photosphere_info(model)
+        let photosphere_r = crate::io::report::cached_photosphere_info(model)
             .map_err(|_| {
                 GyreDataError::Upstream(
                     "photosphere cache is empty; call set_phot_info before reading photosphere_r",

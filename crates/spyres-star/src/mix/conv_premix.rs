@@ -15,7 +15,7 @@ use std::fs;
 use spyres_chem::NuclideCatalog;
 use spyres_const::{MixingType, M_SUN};
 
-use crate::controls::controls::StarError;
+use crate::controls::StarError;
 use crate::hydro::brunt_surf::do_brunt_b;
 use crate::hydro::vars::set_mlt_vars_range;
 use crate::mix::mixing_micro::{

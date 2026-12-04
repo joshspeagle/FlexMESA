@@ -19,7 +19,7 @@ use spyres_schema::{
     ControlValidationReport, ControlValue, NamelistAssignment,
 };
 
-use crate::controls::controls::{StarControls, StarError, StarJobControls};
+use crate::controls::{StarControls, StarError, StarJobControls};
 use crate::inlist::inventory::{
     supported_star_control_inventory, CONTROLS_SUPPORTED_ONLY_FALSE,
 };

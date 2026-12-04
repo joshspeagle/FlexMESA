@@ -186,7 +186,7 @@ fn test_do_set_mdot_bjorklund_dutch_and_rotational_boost_match_analytic_laws() {
     let mut model = load_zams_model(ctrl, StarJobControls::default())
         .expect("load 4 Msun ZAMS");
     set_hydro_vars(&mut model, false, false).expect("set_hydro_vars");
-    spyres_star::io::report_utils::set_phot_info(&mut model);
+    spyres_star::io::report::set_phot_info(&mut model);
 
     // `min_star_mass_for_loss` is enforced in `compute_delta_m` / `do_adjust_mass_step`
     // (`star/private/adjust_mass.f90:49-54`), not inside `do_set_mdot`.
@@ -207,7 +207,7 @@ fn test_do_set_mdot_bjorklund_dutch_and_rotational_boost_match_analytic_laws() {
     model.controls.mix_wind.mdot_omega_power = 0.43;
     model.omega.fill(0.5 * omega_crit);
     let surf_rot =
-        spyres_star::io::report_utils::eval_surf_avg_rotation_info(&model);
+        spyres_star::io::report::eval_surf_avg_rotation_info(&model);
     let expected_boost =
         spyres_math::pow((1.0 - surf_rot.v_div_v_crit).max(1.0e-22), -0.43);
     let mdot_rot = do_set_mdot(&mut model).expect("rotational mdot");
@@ -242,7 +242,7 @@ fn test_do_adjust_mass_step_and_eps_mdot_conserve_accreted_species_and_angular_m
     let mut model = load_zams_model(ctrl, StarJobControls::default())
         .expect("load 1 Msun ZAMS");
     set_hydro_vars(&mut model, false, false).expect("set_hydro_vars");
-    spyres_star::io::report_utils::set_phot_info(&mut model);
+    spyres_star::io::report::set_phot_info(&mut model);
     model.omega.fill(1.0e-5);
     for k in 0..model.nz {
         let i_k = ((2.0 / 3.0) * model.r[k] * model.r[k]).max(1.0e-99);
@@ -530,7 +530,7 @@ fn test_timestep_controller_hard_limit_triggers_retry_and_termination_stops_evol
     )
     .expect("load 1 Msun ZAMS");
     set_hydro_vars(&mut model, false, false).expect("set_hydro_vars");
-    spyres_star::io::report_utils::set_phot_info(&mut model);
+    spyres_star::io::report::set_phot_info(&mut model);
     star_evolve_step(&mut model, false, false, true).expect("initial step");
 
     let mut m_retry = model.clone();

@@ -505,7 +505,7 @@ pub(crate) fn apply_face_fp_ft(
     k: usize,
     r_k: f64,
     om_k: f64,
-    tidal: Option<&crate::state::hydro_state::TidalDeformationHandle>,
+    tidal: Option<&crate::state::aux_hooks::TidalDeformationHandle>,
 ) {
     let (fp_dual, ft_dual) = eval_fp_ft_single_dual(model.aux.w_div_wc[k]);
     let (fp_s, ft_s) = (fp_dual.val, ft_dual.val);

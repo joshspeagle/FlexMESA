@@ -14,7 +14,7 @@ use spyres_const::{CLIGHT, CRAD, LSUN, MSUN, RSUN, STANDARD_CGRAV};
 use spyres_gyre::mesa::GyreMesa;
 use spyres_gyre::mode::Mode;
 use spyres_gyre::GyreError;
-use spyres_star::controls::controls::StarError;
+use spyres_star::controls::StarError;
 use spyres_star::state::model::StarModel;
 use spyres_star::pulse::pulse::default_fgong_header;
 use spyres_star::pulse::fgong::{get_fgong_data, PulseDataInput};

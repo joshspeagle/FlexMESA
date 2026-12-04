@@ -7,7 +7,7 @@ use spyres_const::{LN10, PI4};
 use spyres_ionization::get_typical_charge;
 
 use crate::diffusion::support::TINY_MASS;
-use crate::controls::job_controls::StarError;
+use crate::controls::error_layout::StarError;
 
 /// Diagnostic details returned when [`fixup`] rejects a diffusion substep
 /// (`diffusion_procs.f90:58-59`).

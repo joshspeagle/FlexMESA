@@ -7,7 +7,7 @@ use std::sync::OnceLock;
 use spyres_chem::NuclideCatalog;
 use spyres_const::{M_SUN, SECYER};
 
-use crate::controls::controls::{StarControls, StarError, StarJobControls};
+use crate::controls::{StarControls, StarError, StarJobControls};
 use crate::state::model::StarModel;
 
 const BUILTIN_ZAMS_BYTES: &[u8] =

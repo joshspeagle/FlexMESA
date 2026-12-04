@@ -4,7 +4,7 @@
 
 use spyres_utils::bin_codec;
 
-use crate::controls::controls::{StarControls, StarError, StarJobControls};
+use crate::controls::{StarControls, StarError, StarJobControls};
 use crate::state::model::StarModel;
 
 const PHOTO_MAGIC: &[u8; 8] = b"FMPHOTO2";

@@ -593,7 +593,7 @@ mod tests {
             StarJobControls::default(),
         )
         .expect("1 Msun ZAMS");
-        spyres_star::io::report_utils::set_phot_info(&mut s1);
+        spyres_star::io::report::set_phot_info(&mut s1);
         s1.star_age = 10.0;
         s1.model_number = 3;
         s1.job
@@ -632,7 +632,7 @@ mod tests {
             },
         )
         .expect("1 Msun ZAMS");
-        spyres_star::io::report_utils::set_phot_info(&mut s1);
+        spyres_star::io::report::set_phot_info(&mut s1);
         let mut bin =
             BinarySystem::new_point_mass(s1, 1.4, 2.0, 0.0, false, 0.0);
         let err = before_step_loop_for_stars(&mut bin, Path::new("."))

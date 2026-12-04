@@ -389,7 +389,7 @@ def compare_trajectories_by_age(
 _BENCH_150_EXAMPLE_RS = """// SPDX-License-Identifier: GPL-3.0-or-later
 use std::path::Path;
 use std::time::Instant;
-use spyres_star::controls::controls::{StarControls, StarJobControls};
+use spyres_star::controls::{StarControls, StarJobControls};
 use spyres_star::hydro::vars::set_hydro_vars;
 use spyres_star::inlist::parser::InlistLoadOptions;
 use spyres_star::inlist::runner::{

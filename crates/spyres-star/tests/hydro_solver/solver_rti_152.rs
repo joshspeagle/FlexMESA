@@ -9,7 +9,7 @@
 use spyres_chem::NuclideCatalog;
 use spyres_const::{MixingType, FOUR_PI, LN10, L_SUN, M_SUN};
 use spyres_star::hydro::eqns::HenyeySystem;
-use spyres_star::io::report_utils::{
+use spyres_star::io::report::{
     csound_face_at, eval_photosphere_info, eval_shock_info,
 };
 use spyres_star::solver::henyey::compute_corr_coeff;
@@ -45,7 +45,7 @@ fn setup_zams_for_timestep_test() -> StarModel {
     .expect("1.0 Msun ZAMS should load");
     set_hydro_vars(&mut model, false, false)
         .expect("set_hydro_vars on 1.0 Msun ZAMS");
-    spyres_star::io::report_utils::set_phot_info(&mut model);
+    spyres_star::io::report::set_phot_info(&mut model);
     model.save_start_values().expect("save_start_values");
     model.dt = 1.0e8;
     model.dt_next = 1.0e8;
@@ -365,7 +365,7 @@ fn test_timestep_before_near_zams_and_delta_hr_use_photosphere_luminosity() {
     model.r_center = model.r[nz - 1];
     model.lum[0] = 1.0e-4 * L_SUN;
     model.l_center = 10.0 * L_SUN;
-    spyres_star::io::report_utils::set_phot_info(&mut model);
+    spyres_star::io::report::set_phot_info(&mut model);
     let l_phot = eval_photosphere_info(&model).l_lsun;
     assert!((l_phot - 10.0).abs() <= 1.0e-12, "l_phot={l_phot}");
     assert!(model.surface_l_lsun() < 1.0e-3);
@@ -399,7 +399,7 @@ fn test_timestep_before_near_zams_and_delta_hr_use_photosphere_luminosity() {
     model.ln_t[nz - 1] = model.ln_t_start[nz - 1] + 0.5 * LN10;
 
     model.l_center = 1.0e6 * L_SUN;
-    spyres_star::io::report_utils::set_phot_info(&mut model);
+    spyres_star::io::report::set_phot_info(&mut model);
     let (act_before, _) = timestep_controller(&mut model);
     assert!(
         matches!(act_before, TimestepAction::KeepGoing),
@@ -407,7 +407,7 @@ fn test_timestep_before_near_zams_and_delta_hr_use_photosphere_luminosity() {
     );
 
     model.l_center = 1.0e-2 * L_SUN;
-    spyres_star::io::report_utils::set_phot_info(&mut model);
+    spyres_star::io::report::set_phot_info(&mut model);
     let (act_after, _) = timestep_controller(&mut model);
     assert!(
         matches!(act_after, TimestepAction::Retry(_)),

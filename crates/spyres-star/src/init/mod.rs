@@ -3,6 +3,7 @@
 
 pub mod create_initial_model;
 pub mod job_init;
+pub(crate) mod load_model;
 pub mod pre_ms;
 pub mod relax;
 pub mod relax_comp;

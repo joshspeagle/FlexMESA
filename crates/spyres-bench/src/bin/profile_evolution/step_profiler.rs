@@ -10,9 +10,7 @@ use std::time::Instant;
 
 use spyres_math::{math_init, numerics_mode};
 use spyres_mtx::{solve_block_tridiag_bcyclic, solve_block_tridiagonal};
-use spyres_star::controls::controls::{
-    StarControls, StarError, StarJobControls,
-};
+use spyres_star::controls::{StarControls, StarError, StarJobControls};
 use spyres_star::evolve::struct_burn_mix::op_split_burn_zones;
 use spyres_star::evolve::timestep_limits::timestep_controller;
 use spyres_star::hydro::eps_grav::eval_eps_grav;

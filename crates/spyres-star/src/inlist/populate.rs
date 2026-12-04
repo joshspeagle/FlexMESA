@@ -7,7 +7,7 @@
 use spyres_rates::ScreeningMode;
 use spyres_turb::{MltOption, SemiconvectionOption, ThermohalineOption};
 
-use crate::controls::controls::{
+use crate::controls::{
     AtmIrradiatedOpacity, AtmOption, AtmTTauOpacity, AtmTTauRelation,
     EnergyEqnOption, StarControls, StarError, StarJobControls,
 };
@@ -183,7 +183,7 @@ impl InlistBundle {
             )?;
         }
         self.populate_user_x_controls()?;
-        crate::rsp::config::populate_rsp_inlist(
+        super::populate_rsp::populate_rsp_inlist(
             self.sections.get("star_job"),
             self.sections.get("controls"),
             &mut self.job,
@@ -245,7 +245,7 @@ impl InlistBundle {
             )?;
         }
         b.populate_user_x_controls()?;
-        crate::rsp::config::populate_rsp_inlist(
+        super::populate_rsp::populate_rsp_inlist(
             None,
             b.sections.get("controls"),
             &mut b.job,

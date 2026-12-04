@@ -11,7 +11,7 @@ use std::path::Path;
 
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
-use spyres_star::controls::controls::{
+use spyres_star::controls::{
     AtmOption, AtmTTauOpacity, AtmTTauRelation, StarError,
 };
 use spyres_star::state::model::StarModel;

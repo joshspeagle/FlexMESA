@@ -88,7 +88,7 @@ fn test_wave5_2_riemann_rsp2_and_pulse_exporters_preserve_invariants() {
     set_hydro_vars(&mut model, false, false).expect("hydro_vars");
     // `finish_load_model` ends in `do_report` -> `set_phot_info`
     // (`star/private/init.f90:1046`, `read_model.f90:198`, `report.f90:327`).
-    spyres_star::io::report_utils::set_phot_info(&mut model);
+    spyres_star::io::report::set_phot_info(&mut model);
     let pts = build_pulse_points(&model, true, false, 1.0e99);
     let n_pts = model.nz + 1;
     assert_eq!(pts.len(), n_pts);

@@ -14,14 +14,14 @@ use std::path::Path;
 
 use spyres_const::{AVO, KERG, M_SUN};
 
-use crate::controls::controls::StarError;
+use crate::controls::StarError;
 use crate::inlist::runner::StarExtras;
 use crate::micro::micro::change_model_network_with_adjust;
 use crate::state::model::StarModel;
 use crate::init::relax_comp::CompositionProfile;
 use crate::init::relax_entropy::{do_relax_entropy, RelaxEntropyTarget};
 use crate::init::relax_mass_comp::do_relax_composition;
-use crate::init::job_init::prepare_new_model_for_relax;
+use crate::init::load_model::prepare_new_model_for_relax;
 use crate::init::zams::{load_zams_model_from_catalog, ZamsCatalog};
 
 /// Net that the ZAMS model is loaded on (`remove_shells.f90:1303`).
@@ -356,7 +356,7 @@ pub fn do_relax_to_star_cut(
         model.u = vec![0.0; nz_new];
         model.u_start = vec![0.0; nz_new];
     }
-    model.layout = crate::controls::controls::VarLayout::from_controls(
+    model.layout = crate::controls::VarLayout::from_controls(
         model.species,
         &model.controls,
     );
@@ -385,7 +385,7 @@ pub fn do_relax_to_star_cut(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::controls::controls::{StarControls, StarJobControls};
+    use crate::controls::{StarControls, StarJobControls};
     use crate::inlist::runner::DefaultStarExtras;
 
     /// A 1 Msun ZAMS model whose composition varies smoothly with `q`
@@ -505,7 +505,7 @@ mod tests {
     /// `other_alpha_mlt` call, then stops the cut.
     struct RecordGradtExcessAlpha(std::sync::Mutex<Option<(f64, f64)>>);
 
-    impl crate::state::hydro_state::StarModelHook for RecordGradtExcessAlpha {
+    impl crate::state::aux_hooks::StarModelHook for RecordGradtExcessAlpha {
         fn apply(&self, model: &mut StarModel) -> Result<(), StarError> {
             let mut seen = self.0.lock().expect("recorder lock");
             seen.get_or_insert((
@@ -516,12 +516,12 @@ mod tests {
         }
     }
 
-    struct AlphaRecorderExtras(crate::state::hydro_state::StarModelHookHandle);
+    struct AlphaRecorderExtras(crate::state::aux_hooks::StarModelHookHandle);
 
     impl crate::inlist::runner::StarExtras for AlphaRecorderExtras {
         fn other_alpha_mlt_handle(
             &self,
-        ) -> Option<crate::state::hydro_state::StarModelHookHandle> {
+        ) -> Option<crate::state::aux_hooks::StarModelHookHandle> {
             Some(self.0.clone())
         }
     }
@@ -542,7 +542,7 @@ mod tests {
             std::sync::Mutex::new(None),
         ));
         let mut extras = AlphaRecorderExtras(
-            crate::state::hydro_state::StarModelHookHandle(recorder.clone()),
+            crate::state::aux_hooks::StarModelHookHandle(recorder.clone()),
         );
         let err = do_relax_to_star_cut(
             &mut model,

@@ -2809,7 +2809,7 @@ mod tests {
             StarJobControls::default(),
         )
         .expect("1.0 Msun ZAMS");
-        spyres_star::io::report_utils::set_phot_info(&mut donor);
+        spyres_star::io::report::set_phot_info(&mut donor);
         let bctrl = BinaryInlistControls {
             m1_msun: 1.0,
             m2_msun: 0.8,
@@ -2854,7 +2854,7 @@ mod tests {
             StarJobControls::default(),
         )
         .expect("1.5 Msun donor");
-        spyres_star::io::report_utils::set_phot_info(&mut donor);
+        spyres_star::io::report::set_phot_info(&mut donor);
         donor.dt = 1.0e3 * SECYER;
         donor.dt_next = donor.dt;
         let bctrl = BinaryInlistControls {
@@ -2929,7 +2929,7 @@ mod tests {
             StarJobControls::default(),
         )
         .expect("1.0 Msun ZAMS");
-        spyres_star::io::report_utils::set_phot_info(&mut donor);
+        spyres_star::io::report::set_phot_info(&mut donor);
         let bctrl = BinaryInlistControls {
             m1_msun: 1.0,
             m2_msun: 0.8,
@@ -3068,7 +3068,7 @@ mod tests {
             StarJobControls::default(),
         )
         .expect("1.0 Msun ZAMS");
-        spyres_star::io::report_utils::set_phot_info(&mut donor);
+        spyres_star::io::report::set_phot_info(&mut donor);
         let bctrl = BinaryInlistControls {
             m1_msun: 1.0,
             m2_msun: 0.8,
@@ -3140,9 +3140,9 @@ mod tests {
         .expect_err("explicit mdot requires cached photosphere");
         assert!(matches!(err_mdot, StarError::InvalidInput(_)));
 
-        spyres_star::io::report_utils::set_phot_info(&mut s1);
+        spyres_star::io::report::set_phot_info(&mut s1);
         let cached_s1 =
-            spyres_star::io::report_utils::cached_photosphere_info(&s1)
+            spyres_star::io::report::cached_photosphere_info(&s1)
                 .expect("cached s1");
         let mdot_before = eval_scheme_explicit_mdot_with_steps(
             "Ritter",
@@ -3158,7 +3158,7 @@ mod tests {
         s1.controls.tau_factor = 0.5;
         s1.tau_base = 1.0e99;
         s1.l_center = 16.0 * spyres_const::L_SUN;
-        let live_s1 = spyres_star::io::report_utils::eval_photosphere_info(&s1);
+        let live_s1 = spyres_star::io::report::eval_photosphere_info(&s1);
         assert_ne!(live_s1.r_rsun.to_bits(), cached_s1.r_rsun.to_bits());
         let mdot_after = eval_scheme_explicit_mdot_with_steps(
             "Ritter",
@@ -3185,7 +3185,7 @@ mod tests {
             StarJobControls::default(),
         )
         .expect("1 Msun donor");
-        spyres_star::io::report_utils::set_phot_info(&mut s1);
+        spyres_star::io::report::set_phot_info(&mut s1);
         let s2 = s1.clone();
         let bctrl = BinaryInlistControls {
             evolve_both_stars: true,
@@ -3212,15 +3212,15 @@ mod tests {
             BinaryCompanion::Star(st) => &mut **st,
             BinaryCompanion::PointMass { .. } => unreachable!(),
         };
-        spyres_star::io::report_utils::set_phot_info(s2_mut);
+        spyres_star::io::report::set_phot_info(s2_mut);
         let cached_s2 =
-            spyres_star::io::report_utils::cached_photosphere_info(s2_mut)
+            spyres_star::io::report::cached_photosphere_info(s2_mut)
                 .expect("cached s2");
         s2_mut.controls.tau_factor = 0.5;
         s2_mut.tau_base = 1.0e99;
         s2_mut.l_center = 16.0 * spyres_const::L_SUN;
         let live_s2 =
-            spyres_star::io::report_utils::eval_photosphere_info(s2_mut);
+            spyres_star::io::report::eval_photosphere_info(s2_mut);
         assert_ne!(live_s2.l_lsun.to_bits(), cached_s2.l_lsun.to_bits());
 
         sys.adjust_irradiation().expect("adjust_irradiation");

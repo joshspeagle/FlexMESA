@@ -14,7 +14,7 @@ use spyres_chem::NuclideCatalog;
 use spyres_const::{MixingType, AMU, BOLTZM, FOUR_PI};
 use spyres_num::find0;
 
-use crate::controls::controls::StarError;
+use crate::controls::StarError;
 use crate::hydro::vars::do1_mlt_2;
 use crate::micro::micro::eval_kap_for_range;
 use crate::mix::mixing_micro::{eval_uniform_xa_eos_kap_range, CellRangeSnapshot};
@@ -665,7 +665,7 @@ pub(crate) fn eval_ingest_limit(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::controls::controls::{StarControls, StarJobControls};
+    use crate::controls::{StarControls, StarJobControls};
     use crate::hydro::vars::set_hydro_vars;
     use crate::init::zams::load_zams_model;
 

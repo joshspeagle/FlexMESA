@@ -7,7 +7,7 @@
 use spyres_chem::{NuclideCatalog, NUM_CATEGORIES};
 use spyres_const::{LN10, L_SUN, M_SUN, R_SUN};
 
-use crate::controls::controls::StarError;
+use crate::controls::StarError;
 use crate::state::model::StarModel;
 
 /// Category index for proton-proton burning (`"pp"`, `CATEGORY_NAME[0]`).
@@ -214,7 +214,7 @@ pub fn get_info_at_q(model: &StarModel, bdy_q: f64) -> CoreBoundaryInfo {
         };
         let (omega, omega_div_omega_crit) = if model.controls.rotation_flag {
             let om = model.omega[0];
-            let wc = crate::io::report_utils::eval_upstream_omega_crit(model, 0);
+            let wc = crate::io::report::eval_upstream_omega_crit(model, 0);
             let ratio = if wc > 0.0 { (om / wc).min(1.0) } else { 0.0 };
             (om, ratio)
         } else {
@@ -280,8 +280,8 @@ pub fn get_info_at_q(model: &StarModel, bdy_q: f64) -> CoreBoundaryInfo {
     let (omega, omega_div_omega_crit) = if model.controls.rotation_flag {
         let om = interp2(model.omega[k0], model.omega[k0 + 1]);
         let wc = interp2(
-            crate::io::report_utils::eval_upstream_omega_crit(model, k0),
-            crate::io::report_utils::eval_upstream_omega_crit(model, k0 + 1),
+            crate::io::report::eval_upstream_omega_crit(model, k0),
+            crate::io::report::eval_upstream_omega_crit(model, k0 + 1),
         );
         let ratio = if wc > 0.0 { (om / wc).min(1.0) } else { 0.0 };
         (om, ratio)
@@ -560,7 +560,7 @@ pub fn compute_power_categories(
 }
 
 /// Updates persisted end-of-step `power_*` scalars on
-/// [`crate::state::hydro_state::StepHistoryScalars`] from the current zone profiles
+/// [`crate::state::aux_hooks::StepHistoryScalars`] from the current zone profiles
 /// (`set_power_info`, `star/private/report.f90:54-113`).
 ///
 /// # Errors
@@ -617,7 +617,7 @@ mod tests {
     use spyres_chem::{category_id, NUM_CATEGORIES};
 
     use super::{compute_power_categories, set_power_info, CAT_PHOTO};
-    use crate::controls::controls::{StarControls, StarError, StarJobControls};
+    use crate::controls::{StarControls, StarError, StarJobControls};
     use crate::state::model::StarModel;
     use spyres_const::L_SUN;
 

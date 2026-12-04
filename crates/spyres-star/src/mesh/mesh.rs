@@ -5,7 +5,7 @@
 
 use spyres_eos::{I_DE_DRHO, I_LN_E, I_LN_S, NUM_EOS_BASIC_RESULTS};
 
-use crate::controls::controls::StarError;
+use crate::controls::StarError;
 use crate::state::model::StarModel;
 use crate::state::star_ad::{StarAdExt, StarAdOrder1};
 

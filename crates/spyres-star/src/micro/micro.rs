@@ -35,7 +35,7 @@ use spyres_rates::{
 use spyres_utils::is_bad;
 use rayon::prelude::*;
 
-use crate::controls::controls::{StarError, VarLayout};
+use crate::controls::{StarError, VarLayout};
 pub use crate::micro::net::{build_rate_factors, do_net};
 use crate::state::model::StarModel;
 use crate::state::star_ad::{StarAdExt, StarAdOrder1};
@@ -252,7 +252,7 @@ impl SpecialWeakSpec {
     /// Returns the spec for `job`, or `None` when `use_special_weak_rates` is
     /// false (upstream `do_ecapture = .false.`, `rates/public/rates_lib.f90:74`).
     pub(crate) fn from_job(
-        job: &crate::controls::job_controls::StarJobControls,
+        job: &crate::controls::star_job::StarJobControls,
     ) -> Option<Self> {
         job.use_special_weak_rates.then(|| Self {
             states_file: job.special_weak_states_file.clone(),

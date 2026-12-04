@@ -9,7 +9,7 @@
 
 use spyres_const::{FOUR_THIRDS_PI, LN10};
 
-use crate::controls::controls::StarError;
+use crate::controls::StarError;
 use crate::state::model::StarModel;
 
 /// Evaluates the active negative mass-fraction hard limit interpolated by

@@ -17,7 +17,7 @@
 //!    `star/high_mass` zone 558 plus `1-2 ULP` face cases).
 
 use spyres_const::{M_SUN, STANDARD_CGRAV};
-use spyres_star::controls::controls::{StarControls, StarJobControls};
+use spyres_star::controls::{StarControls, StarJobControls};
 use spyres_star::hydro::vars::{set_hydro_vars, set_mlt_vars};
 use spyres_star::init::relax::apply_uniform_rotation;
 use spyres_star::io::model_io::read_mod_str;

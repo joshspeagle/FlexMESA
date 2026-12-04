@@ -14,7 +14,7 @@ use spyres_utils::is_bad;
 use crate::mesh::support::{
     fortran_maxloc_0based, fortran_minloc_0based,
 };
-use crate::controls::controls::StarError;
+use crate::controls::StarError;
 use crate::hydro::vars::set_hydro_vars;
 use crate::mesh::adjust::PlannedMeshOutcome;
 use crate::state::model::StarModel;
@@ -2293,20 +2293,20 @@ mod tests {
         seen: std::sync::Mutex<Vec<(usize, f64)>>,
     }
 
-    impl crate::state::hydro_state::TidalDeformationHook for RecordingTidalHook {
+    impl crate::state::aux_hooks::TidalDeformationHook for RecordingTidalHook {
         fn eval_shell(
             &self,
             k: usize,
             r_cm: f64,
             omega: f64,
-        ) -> crate::state::hydro_state::TidalShellDeformation {
+        ) -> crate::state::aux_hooks::TidalShellDeformation {
             self.seen.lock().expect("lock").push((k, omega));
             let f_switch = if omega.is_nan() {
                 0.0
             } else {
                 (omega.abs() * 1.0e4).min(1.0)
             };
-            crate::state::hydro_state::TidalShellDeformation {
+            crate::state::aux_hooks::TidalShellDeformation {
                 fp: 0.9,
                 d_fp_dlnr: 0.01,
                 ft: 0.95,
@@ -2388,7 +2388,7 @@ mod tests {
             seen: std::sync::Mutex::new(Vec::new()),
         });
         model.aux.tidal_deformation =
-            Some(crate::state::hydro_state::TidalDeformationHandle(hook.clone()));
+            Some(crate::state::aux_hooks::TidalDeformationHandle(hook.clone()));
         hook
     }
 

@@ -6,7 +6,7 @@ use spyres_const::{FOUR_THIRDS_PI, LN10, PI4, SQRT_2_DIV_3};
 use spyres_eos::{eos_dt_get_t, WHICH_OTHER_LOG_PTOT};
 use spyres_interp1d::interpolate_vector_pm;
 
-use crate::controls::controls::StarError;
+use crate::controls::StarError;
 use crate::hydro::vars::{
     set_hydro_vars, set_hydro_vars_with_skips, SetHydroVarsSkips,
 };
@@ -323,7 +323,7 @@ mod tests {
     use spyres_const::MixingType;
 
     use super::*;
-    use crate::controls::controls::{StarControls, StarJobControls};
+    use crate::controls::{StarControls, StarJobControls};
     use crate::init::zams::load_zams_model;
 
     /// Verifies that `remesh_for_rsp2`'s initial `setvars`

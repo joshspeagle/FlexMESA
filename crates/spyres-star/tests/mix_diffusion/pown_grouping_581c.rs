@@ -12,8 +12,8 @@ use spyres_const::{
 use spyres_math::{
     exp, pow2, pow3, pow4, pow6, powi_f90, with_numerics_mode, NumericsMode,
 };
-use spyres_star::controls::controls::{StarControls, StarJobControls};
-use spyres_star::pulse::exporters::get_cafein_data;
+use spyres_star::controls::{StarControls, StarJobControls};
+use spyres_star::pulse::cafein::get_cafein_data;
 use spyres_star::pulse::utils::{
     build_pulse_points_with_options, PulseExportOptions,
 };
@@ -304,7 +304,7 @@ fn make_cafein_test_model() -> StarModel {
     model.ln_s = vec![20.0; 5];
     // `finish_load_model` -> `do_report` -> `set_phot_info` populates
     // `s% photosphere_r` read by `pulse_cafein.f90:112` (`pulse_gyre.f90:205`).
-    spyres_star::io::report_utils::set_phot_info(&mut model);
+    spyres_star::io::report::set_phot_info(&mut model);
     model
 }
 

@@ -1,0 +1,482 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! `history.data` 6-line header/row ASCII formatting and incremental flushing
+//! writer (`star/private/history.f90:378-557`).
+
+use std::fmt::Write as _;
+use std::fs::{self, File, OpenOptions};
+use std::io::{BufWriter, Write};
+use std::path::{Path, PathBuf};
+
+use spyres_const::{L_SUN, M_SUN, R_SUN};
+
+use super::eval::{eval_colors_for_model, evaluate_star_history_row_with_ctx};
+use super::specs::{HistoryColumnSpec, MesaCellValue};
+use crate::controls::StarError;
+use crate::io::report::{
+    format_mesa_dbl, format_mesa_header_str, push_mesa_6line_header,
+    write_mesa_dbl_width, write_mesa_int_width, StepReportContext,
+    MESA_REF_VERSION_NUMBER, STAR_LOG_COL_WIDTH,
+};
+use crate::state::model::StarModel;
+
+pub(crate) fn validate_extra_header_items(
+    kind: &str,
+    items: &[(String, f64)],
+) -> Result<(), StarError> {
+    for (idx, (name, _)) in items.iter().enumerate() {
+        if name.trim().is_empty() {
+            return Err(StarError::InvalidInput(format!(
+                "extra {kind} header item #{idx} has an empty name"
+            )));
+        }
+    }
+    Ok(())
+}
+
+/// Formats the 6-line MESA `26.4.1` `history.data` header (`do_history_info` in
+/// `star/private/history.f90:378-405, 469-484`).
+#[must_use]
+pub fn format_star_history_file_header(
+    model: &StarModel,
+    specs: &[HistoryColumnSpec],
+) -> String {
+    format_star_history_file_header_with_extra(model, specs, &[])
+}
+
+/// Formats the 6-line MESA `26.4.1` `history.data` header including optional
+/// appended extra/binary columns (`do_binary_col` in `star/private/history.f90:548-557`).
+#[must_use]
+pub fn format_star_history_file_header_with_extra(
+    model: &StarModel,
+    specs: &[HistoryColumnSpec],
+    extra_col_names: &[&str],
+) -> String {
+    format_star_history_file_header_with_extras(
+        model,
+        specs,
+        &[],
+        extra_col_names,
+    )
+}
+
+/// Formats the 6-line MESA `26.4.1` `history.data` header including both
+/// `extra_history_header_items` (`star/private/history.f90:353-398`) and
+/// appended extra/binary column names (`history.f90:548-557`).
+#[must_use]
+pub fn format_star_history_file_header_with_extras(
+    model: &StarModel,
+    specs: &[HistoryColumnSpec],
+    extra_header_items: &[(String, f64)],
+    extra_col_names: &[&str],
+) -> String {
+    let o = &model.controls.output;
+    let mut hdr_items: Vec<(&str, String)> =
+        Vec::with_capacity(11 + extra_header_items.len());
+    hdr_items.push((
+        "version_number",
+        format_mesa_header_str(MESA_REF_VERSION_NUMBER),
+    ));
+    hdr_items.push(("compiler", format_mesa_header_str("rustc")));
+    hdr_items.push(("build", format_mesa_header_str("spyres")));
+    hdr_items.push(("MESA_SDK_version", format_mesa_header_str("spyres-0.1")));
+    hdr_items.push((
+        "math_backend",
+        format_mesa_header_str(spyres_math::numerics_mode().as_str()),
+    ));
+    hdr_items.push(("date", format_mesa_header_str("20260401")));
+    hdr_items.push(("burn_min1", format_mesa_dbl(o.burn_min1)));
+    hdr_items.push(("burn_min2", format_mesa_dbl(o.burn_min2)));
+    hdr_items.push(("msun", format_mesa_dbl(M_SUN)));
+    hdr_items.push(("rsun", format_mesa_dbl(R_SUN)));
+    hdr_items.push(("lsun", format_mesa_dbl(L_SUN)));
+    for (name, val) in extra_header_items {
+        hdr_items.push((name.trim(), format_mesa_dbl(*val)));
+    }
+    let spec_names: Vec<String> =
+        specs.iter().map(HistoryColumnSpec::column_name).collect();
+    let mut col_names: Vec<&str> =
+        Vec::with_capacity(spec_names.len() + extra_col_names.len());
+    for n in &spec_names {
+        col_names.push(n.as_str());
+    }
+    col_names.extend_from_slice(extra_col_names);
+
+    let mut out = String::with_capacity(512 + col_names.len() * 84);
+    push_mesa_6line_header(
+        &mut out,
+        &hdr_items,
+        &col_names,
+        STAR_LOG_COL_WIDTH,
+    );
+    out
+}
+
+/// Formats one evaluated `history.data` row line (`do_col_pass3` in `history.f90:1073-1155`).
+#[must_use]
+pub fn format_star_history_data_line(
+    row: &[(String, MesaCellValue)],
+) -> String {
+    format_star_history_data_line_with_extra(row, &[])
+}
+
+/// Formats one evaluated `history.data` row line plus optional appended `f64`
+/// columns (`do_binary_col` in `star/private/history.f90:548-557`).
+#[must_use]
+pub fn format_star_history_data_line_with_extra(
+    row: &[(String, MesaCellValue)],
+    extra_cols: &[(String, f64)],
+) -> String {
+    let mut line =
+        String::with_capacity((row.len() + extra_cols.len()) * 41 + 1);
+    for (_, val) in row {
+        match *val {
+            MesaCellValue::Int(i) => {
+                write_mesa_int_width(&mut line, i, STAR_LOG_COL_WIDTH);
+            }
+            MesaCellValue::Float(x) => {
+                write_mesa_dbl_width(&mut line, x, STAR_LOG_COL_WIDTH);
+            }
+        }
+    }
+    for (_, x) in extra_cols {
+        write_mesa_dbl_width(&mut line, *x, STAR_LOG_COL_WIDTH);
+    }
+    let _ = writeln!(line);
+    line
+}
+
+/// Incremental `LOGS/history.data` writer that writes the 6-line MESA header on
+/// the first recorded step (or to `<log_dir>/<star_history_header_name>` when
+/// configured per `star/private/history.f90:315-318, 423-431`) and flushes every
+/// row immediately to disk (`#163`).
+pub struct IncrementalHistoryWriter {
+    path: PathBuf,
+    header_path: Option<PathBuf>,
+    specs: Vec<HistoryColumnSpec>,
+    colors_specs: Vec<HistoryColumnSpec>,
+    writer: Option<BufWriter<File>>,
+    rows_written: usize,
+}
+
+impl IncrementalHistoryWriter {
+    /// Creates an incremental writer targeting `path` with resolved `specs`.
+    #[must_use]
+    pub fn new(path: PathBuf, specs: Vec<HistoryColumnSpec>) -> Self {
+        Self::with_header_path(path, None, specs)
+    }
+
+    /// Creates an incremental writer targeting `path` with an optional split
+    /// `header_path` (`star_history_header_name`).
+    #[must_use]
+    pub fn with_header_path(
+        path: PathBuf,
+        header_path: Option<PathBuf>,
+        specs: Vec<HistoryColumnSpec>,
+    ) -> Self {
+        // Place `&colors` columns after `extra_cols` in `history.data`,
+        // matching `star/private/history.f90:472-483, 572-581`.
+        let (colors_specs, regular_specs): (Vec<_>, Vec<_>) =
+            specs.into_iter().partition(HistoryColumnSpec::is_colors);
+        Self {
+            path,
+            header_path,
+            specs: regular_specs,
+            colors_specs,
+            writer: None,
+            rows_written: 0,
+        }
+    }
+
+    /// Removes any pre-existing file at `self.path` (and `self.header_path`) before
+    /// step 1 so a step-1 stage failure never leaves a previous stage's file intact.
+    pub fn clear_stale_file(&self) -> Result<(), StarError> {
+        if self.path.is_file() {
+            fs::remove_file(&self.path).map_err(|e| {
+                StarError::IoError(format!(
+                    "failed to clear stale {}: {e}",
+                    self.path.display()
+                ))
+            })?;
+        }
+        if let Some(ref hp) = self.header_path {
+            if hp.is_file() {
+                fs::remove_file(hp).map_err(|e| {
+                    StarError::IoError(format!(
+                        "failed to clear stale {}: {e}",
+                        hp.display()
+                    ))
+                })?;
+            }
+        }
+        Ok(())
+    }
+
+    /// Output file path.
+    #[must_use]
+    pub fn path(&self) -> &Path {
+        &self.path
+    }
+
+    /// Number of data rows flushed to disk so far.
+    #[must_use]
+    pub const fn rows_written(&self) -> usize {
+        self.rows_written
+    }
+
+    /// Returns whether the initial `history.data` header has already been emitted.
+    #[must_use]
+    pub fn header_written(&self) -> bool {
+        self.writer.is_some()
+    }
+
+    fn files_exist_for_append(&self) -> bool {
+        // `star/private/history.f90:310-313`: upstream checks only
+        // `inquire(file = trim(fname), exist = history_file_exists)` on
+        // `star_history_name` (regardless of file size or `star_history_header_name`).
+        self.path.exists()
+    }
+
+    /// Returns whether the next write for `model` and `is_first_step` will
+    /// write a fresh 6-line header rather than appending to an existing file
+    /// (`star/private/history.f90:311-322`).
+    #[must_use]
+    pub fn will_write_header(
+        &self,
+        model: &StarModel,
+        is_first_step: bool,
+    ) -> bool {
+        let force_replace = model.controls.output.need_to_set_history_names_etc;
+        if self.writer.is_some() && !force_replace && self.path.exists() {
+            return false;
+        }
+        force_replace || is_first_step || !self.files_exist_for_append()
+    }
+
+    /// Evaluates `model`, writes the header on the first row, appends the row,
+    /// clears `need_to_set_history_names_etc`, and flushes immediately
+    /// (`write_history_info` in `star/private/history.f90:48-53, 499`).
+    pub fn write_step(
+        &mut self,
+        model: &mut StarModel,
+    ) -> Result<(), StarError> {
+        self.write_step_with_extra(model, &[])
+    }
+
+    /// Evaluates `model` plus optional extra/binary columns (`append_to_star_history`
+    /// in `star/private/history.f90:475-477, 548-557`), writes the header on the
+    /// first row, appends the row, clears `need_to_set_history_names_etc`, and
+    /// flushes immediately.
+    pub fn write_step_with_extra(
+        &mut self,
+        model: &mut StarModel,
+        extra_cols: &[(String, f64)],
+    ) -> Result<(), StarError> {
+        let ctx = StepReportContext::compute_checked(model)?;
+        self.write_step_with_ctx_and_extra(model, &ctx, extra_cols)
+    }
+
+    /// Evaluates `model` reusing `ctx`, writes the header on the first row, appends
+    /// the row, clears `need_to_set_history_names_etc`, and flushes immediately.
+    pub fn write_step_with_ctx_and_extra(
+        &mut self,
+        model: &mut StarModel,
+        ctx: &StepReportContext,
+        extra_cols: &[(String, f64)],
+    ) -> Result<(), StarError> {
+        self.write_step_with_ctx_and_extras(model, ctx, &[], extra_cols)
+    }
+
+    /// Evaluates `model` reusing `ctx` with both `extra_history_header_items`
+    /// (`star/private/history.f90:353-398`) and appended `extra_cols`, writing
+    /// the header when replacing or creating the file, clearing
+    /// `need_to_set_history_names_etc`, and flushing immediately.
+    pub fn write_step_with_ctx_and_extras(
+        &mut self,
+        model: &mut StarModel,
+        ctx: &StepReportContext,
+        extra_header_items: &[(String, f64)],
+        extra_cols: &[(String, f64)],
+    ) -> Result<(), StarError> {
+        let is_first_step = model.doing_first_model_of_run;
+        self.write_step_with_ctx_and_extras_for_step(
+            model,
+            ctx,
+            extra_header_items,
+            extra_cols,
+            is_first_step,
+        )
+    }
+
+    /// Evaluates `model` reusing `ctx` with explicit `is_first_step`
+    /// (`doing_first_model_of_run`), replacing an existing file only when
+    /// `self.path` does not exist (`history.f90:310-313`), `is_first_step` is
+    /// true, or `need_to_set_history_names_etc` is set, otherwise opening
+    /// for append (`i0 = 3` in `star/private/history.f90:311-322`), and
+    /// clearing `need_to_set_history_names_etc` after writing (`history.f90:499`).
+    pub fn write_step_with_ctx_and_extras_for_step(
+        &mut self,
+        model: &mut StarModel,
+        ctx: &StepReportContext,
+        extra_header_items: &[(String, f64)],
+        extra_cols: &[(String, f64)],
+        is_first_step: bool,
+    ) -> Result<(), StarError> {
+        let force_replace = model.controls.output.need_to_set_history_names_etc;
+        // Upstream checks for the file before every row and, when it is
+        // gone, writes a new one with its header as on the first row
+        // (`star/private/history.f90:312-314`).
+        if self.writer.is_some() && (force_replace || !self.path.exists()) {
+            self.writer = None;
+        }
+        let header_row = if self.writer.is_none() {
+            let replace_existing = force_replace
+                || is_first_step
+                || !self.files_exist_for_append();
+            if replace_existing {
+                validate_extra_header_items("history", extra_header_items)?;
+                if let Some(parent) =
+                    self.path.parent().filter(|p| !p.as_os_str().is_empty())
+                {
+                    fs::create_dir_all(parent).map_err(|e| {
+                        StarError::IoError(format!(
+                            "failed to create log directory {}: {e}",
+                            parent.display()
+                        ))
+                    })?;
+                }
+                let color_names: Vec<String> = self
+                    .colors_specs
+                    .iter()
+                    .map(HistoryColumnSpec::column_name)
+                    .collect();
+                let mut extra_names: Vec<&str> =
+                    Vec::with_capacity(extra_cols.len() + color_names.len());
+                extra_names.extend(extra_cols.iter().map(|(k, _)| k.as_str()));
+                extra_names.extend(color_names.iter().map(String::as_str));
+                let hdr = format_star_history_file_header_with_extras(
+                    model,
+                    &self.specs,
+                    extra_header_items,
+                    &extra_names,
+                );
+                if let Some(ref hp) = self.header_path {
+                    if let Some(hparent) =
+                        hp.parent().filter(|p| !p.as_os_str().is_empty())
+                    {
+                        fs::create_dir_all(hparent).map_err(|e| {
+                            StarError::IoError(format!(
+                                "failed to create header directory {}: {e}",
+                                hparent.display()
+                            ))
+                        })?;
+                    }
+                    fs::write(hp, hdr.as_bytes()).map_err(|e| {
+                        StarError::IoError(format!(
+                            "failed to write history header {}: {e}",
+                            hp.display()
+                        ))
+                    })?;
+                }
+                let f = OpenOptions::new()
+                    .create(true)
+                    .write(true)
+                    .truncate(true)
+                    .open(&self.path)
+                    .map_err(|e| {
+                        StarError::IoError(format!(
+                            "failed to open {}: {e}",
+                            self.path.display()
+                        ))
+                    })?;
+                let mut bw = BufWriter::new(f);
+                if self.header_path.is_none() {
+                    bw.write_all(hdr.as_bytes()).map_err(|e| {
+                        StarError::IoError(format!(
+                            "failed to write history header {}: {e}",
+                            self.path.display()
+                        ))
+                    })?;
+                }
+                self.writer = Some(bw);
+                true
+            } else {
+                // `star/private/history.f90:319-322`: `i0 = 3`, append row to
+                // the existing file without rewriting headers.
+                let f = OpenOptions::new()
+                    .create(true)
+                    .append(true)
+                    .open(&self.path)
+                    .map_err(|e| {
+                        StarError::IoError(format!(
+                            "failed to open {} for appending: {e}",
+                            self.path.display()
+                        ))
+                    })?;
+                self.writer = Some(BufWriter::new(f));
+                false
+            }
+        } else {
+            false
+        };
+
+        let row = evaluate_star_history_row_with_ctx(model, &self.specs, ctx)?;
+        let line = if let Some(c_ctx) = self
+            .colors_specs
+            .first()
+            .and_then(HistoryColumnSpec::colors_context)
+        {
+            let out = eval_colors_for_model(model, ctx, c_ctx, true)?;
+            let mut tail: Vec<(String, f64)> =
+                Vec::with_capacity(extra_cols.len() + self.colors_specs.len());
+            tail.extend(extra_cols.iter().cloned());
+            for sp in &self.colors_specs {
+                let val = match sp {
+                    HistoryColumnSpec::ColorBolMag(_) => out.mag_bol,
+                    HistoryColumnSpec::ColorBolFlux(_) => out.flux_bol,
+                    HistoryColumnSpec::ColorInterpRad(_) => out.interp_rad,
+                    HistoryColumnSpec::ColorBand(_, idx) => {
+                        out.filter_mags.get(*idx).copied().unwrap_or(-1.0)
+                    }
+                    _ => 0.0,
+                };
+                tail.push((sp.column_name(), val));
+            }
+            format_star_history_data_line_with_extra(&row, &tail)
+        } else {
+            format_star_history_data_line_with_extra(&row, extra_cols)
+        };
+        if let Some(ref mut bw) = self.writer {
+            bw.write_all(line.as_bytes()).map_err(|e| {
+                StarError::IoError(format!(
+                    "failed to write history row to {}: {e}",
+                    self.path.display()
+                ))
+            })?;
+            bw.flush().map_err(|e| {
+                StarError::IoError(format!(
+                    "failed to flush {}: {e}",
+                    self.path.display()
+                ))
+            })?;
+        }
+        // Upstream opens the file for every row: it replaces the file on the
+        // first row of a run (or when the file is gone) and appends after
+        // that (`star/private/history.f90:307-321`). Appending from here on
+        // keeps the rows another writer adds to the same file in between
+        // (the stars of a multi-star run, `star/job/multi_stars_extras.inc`).
+        if header_row && self.writer.is_some() {
+            let f = OpenOptions::new().append(true).open(&self.path).map_err(
+                |e| {
+                    StarError::IoError(format!(
+                        "failed to reopen {} for appending: {e}",
+                        self.path.display()
+                    ))
+                },
+            )?;
+            self.writer = Some(BufWriter::new(f));
+        }
+        model.controls.output.need_to_set_history_names_etc = false;
+        self.rows_written += 1;
+        Ok(())
+    }
+}

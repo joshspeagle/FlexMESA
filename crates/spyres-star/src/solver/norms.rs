@@ -571,7 +571,7 @@ pub fn active_max_tries(model: &StarModel) -> usize {
 /// fixed `gold_level` (`star_solver.f90:196-236, 309-322`).
 #[must_use]
 pub fn active_residual_tolerances_with_gold(
-    c: &crate::controls::controls::StarControls,
+    c: &crate::controls::StarControls,
     doing_relax: bool,
     level: u8,
     iter: usize,

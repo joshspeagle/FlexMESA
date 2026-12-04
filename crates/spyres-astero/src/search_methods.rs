@@ -8,7 +8,7 @@ use std::fs;
 use std::path::Path;
 
 use spyres_num::SimplexOp;
-use spyres_star::io::mesa_profile::{
+use spyres_star::io::profile::{
     format_star_profile_text_checked, resolve_star_profile_columns,
 };
 use spyres_star::pulse::pulse::default_fgong_header;

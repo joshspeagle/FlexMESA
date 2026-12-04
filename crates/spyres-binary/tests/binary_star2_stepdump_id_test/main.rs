@@ -29,7 +29,7 @@ fn rotating_zams(mass_msun: f64) -> spyres_star::StarModel {
     s.controls.rotation_flag = true;
     s.dt = 2.0 * SECYER;
     s.dt_next = 2.0 * SECYER;
-    spyres_star::io::report_utils::set_phot_info(&mut s);
+    spyres_star::io::report::set_phot_info(&mut s);
     s
 }
 

@@ -7,7 +7,7 @@
 use spyres_chem::NuclideCatalog;
 use spyres_const::{MixingType, CRAD, FOUR_PI, LN10, M_SUN, SQRT_2_DIV_3};
 
-use crate::controls::controls::StarError;
+use crate::controls::StarError;
 use crate::controls::mix_wind::MixWindControls;
 use crate::mix::mixing_state::MAX_NUM_MIXING_REGIONS;
 use crate::state::model::StarModel;
@@ -1165,10 +1165,10 @@ fn apply_d_mix_zero_regions(model: &mut StarModel) {
     let mut region_top_q = mw.d_mix_zero_region_top_q;
 
     if mw.dq_d_mix_zero_at_h_he_crossover > 0.0 {
-        let i_h1 = crate::io::report_utils::resolve_iso_slot(model, "h1")
+        let i_h1 = crate::io::report::resolve_iso_slot(model, "h1")
             .ok()
             .and_then(|(_, s)| s);
-        let i_he4 = crate::io::report_utils::resolve_iso_slot(model, "he4")
+        let i_he4 = crate::io::report::resolve_iso_slot(model, "he4")
             .ok()
             .and_then(|(_, s)| s);
         if let (Some(jh), Some(jhe)) = (i_h1, i_he4) {
@@ -1199,10 +1199,10 @@ fn apply_d_mix_zero_regions(model: &mut StarModel) {
     let mut c_bottom_q = 1.0e99_f64;
     let mut c_top_q = -1.0e99_f64;
     if mw.dq_d_mix_zero_at_h_c_crossover > 0.0 {
-        let i_h1 = crate::io::report_utils::resolve_iso_slot(model, "h1")
+        let i_h1 = crate::io::report::resolve_iso_slot(model, "h1")
             .ok()
             .and_then(|(_, s)| s);
-        let i_c12 = crate::io::report_utils::resolve_iso_slot(model, "c12")
+        let i_c12 = crate::io::report::resolve_iso_slot(model, "c12")
             .ok()
             .and_then(|(_, s)| s);
         if let (Some(jh), Some(jc)) = (i_h1, i_c12) {
@@ -1799,10 +1799,10 @@ mod tests {
     use spyres_const::{MixingType, M_SUN};
 
     use super::set_cz_bdy_mass;
-    use crate::controls::controls::{StarControls, StarJobControls};
+    use crate::controls::{StarControls, StarJobControls};
     use crate::mix::mixing_state::MAX_NUM_MIXING_REGIONS;
     use crate::state::model::StarModel;
-    use crate::io::report_utils::eval_conv_and_mx_summary;
+    use crate::io::report::eval_conv_and_mx_summary;
 
     fn make_alternating_conv_model(
         n_regions: usize,

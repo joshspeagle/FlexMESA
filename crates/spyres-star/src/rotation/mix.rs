@@ -6,7 +6,7 @@
 
 use spyres_const::MixingType;
 
-use crate::controls::controls::StarError;
+use crate::controls::StarError;
 use crate::state::model::StarModel;
 use crate::rotation::rotation::conserve_shell_j_rot_and_distortion;
 
@@ -380,7 +380,7 @@ mod tests {
     use spyres_const::MixingType;
 
     use super::{eval_d_mix_non_rotation_vec, update_rotation_mixing_info};
-    use crate::controls::controls::{StarControls, StarJobControls};
+    use crate::controls::{StarControls, StarJobControls};
     use crate::init::zams::load_zams_model;
 
     fn rotating_zams_1m() -> crate::state::model::StarModel {

@@ -3,7 +3,7 @@
 //! phase probe collector (`#168`).
 
 use spyres_math::exp10;
-use spyres_star::controls::controls::StarError;
+use spyres_star::controls::StarError;
 use spyres_star::inlist::runner::{ExtrasDirective, StarExtras};
 use spyres_star::io::history_cols_legacy::HistoryRow;
 use spyres_star::state::model::StarModel;

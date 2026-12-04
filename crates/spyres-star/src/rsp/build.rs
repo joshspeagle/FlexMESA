@@ -9,7 +9,7 @@ use std::path::Path;
 use spyres_eos::EosConfig;
 use spyres_kap::{KapCoOption, KapConfig, KapLowTOption, KapOption};
 
-use crate::controls::controls::{StarControls, StarError, StarJobControls};
+use crate::controls::{StarControls, StarError, StarJobControls};
 use crate::micro::micro::get_or_load_net;
 use crate::state::model::StarModel;
 use crate::rsp::def::{RspDerivedConsts, MAX_RSP_NZN};

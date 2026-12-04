@@ -24,7 +24,7 @@
 use spyres_const::{PI, SQRT_2_DIV_3};
 use spyres_turb::MltOption;
 
-use crate::controls::controls::StarError;
+use crate::controls::StarError;
 use crate::hydro::momentum::{wrap_d_00, wrap_d_m1, wrap_peos_00, wrap_peos_m1};
 use crate::state::model::StarModel;
 use crate::state::star_ad::{

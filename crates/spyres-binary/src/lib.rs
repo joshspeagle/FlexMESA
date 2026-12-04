@@ -311,7 +311,7 @@ mod tests {
             spyres_star::StarJobControls::default(),
         )
         .expect("s1");
-        spyres_star::io::report_utils::set_phot_info(&mut s1);
+        spyres_star::io::report::set_phot_info(&mut s1);
         let mut s2 = spyres_star::load_zams_model(
             spyres_star::StarControls {
                 initial_mass: 1.1,
@@ -321,7 +321,7 @@ mod tests {
             spyres_star::StarJobControls::default(),
         )
         .expect("s2");
-        spyres_star::io::report_utils::set_phot_info(&mut s2);
+        spyres_star::io::report::set_phot_info(&mut s2);
         let mut ctrl = BinaryInlistControls {
             do_jdot_gr: true,
             do_tidal_circ: false,

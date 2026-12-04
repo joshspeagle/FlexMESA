@@ -106,7 +106,7 @@ fn total_energy_profile_impl(
 /// Always returns `Ok`; retains `Result` return type for API compatibility.
 pub fn total_energy_profile_before_adjust_mass(
     model: &StarModel,
-) -> Result<Vec<f64>, crate::controls::controls::StarError> {
+) -> Result<Vec<f64>, crate::controls::StarError> {
     Ok(total_energy_profile_impl(model, true))
 }
 
@@ -117,7 +117,7 @@ pub fn total_energy_profile_before_adjust_mass(
 /// Always returns `Ok`; retains `Result` return type for API compatibility.
 pub fn eval_total_energy_profile(
     model: &StarModel,
-) -> Result<Vec<f64>, crate::controls::controls::StarError> {
+) -> Result<Vec<f64>, crate::controls::StarError> {
     Ok(total_energy_profile_impl(model, false))
 }
 
@@ -398,7 +398,7 @@ pub fn calculate_eps_mdot(
     model: &mut StarModel,
     record: &AdjustMassRecord,
     dt: f64,
-) -> Result<EpsMdotSurface, crate::controls::controls::StarError> {
+) -> Result<EpsMdotSurface, crate::controls::StarError> {
     let nz = model.nz;
     model.eps_mdot.resize(nz, 0.0);
     if model.mstar_dot == 0.0 || dt <= 0.0 {
@@ -418,7 +418,7 @@ pub fn calculate_eps_mdot(
         || record.total_energy_profile_before.len() != nz
         || nz < 2
     {
-        return Err(crate::controls::controls::StarError::InvalidInput(format!(
+        return Err(crate::controls::StarError::InvalidInput(format!(
             "calculate_eps_mdot: record sized for {} zones, model has {nz}",
             record.dm_before.len()
         )));

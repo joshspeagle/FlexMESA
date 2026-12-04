@@ -7,7 +7,7 @@
 use spyres_const::{CLIGHT, CRAD, FOUR_PI};
 use spyres_turb::MltOption;
 
-use crate::controls::controls::{EnergyEqnOption, StarControls, StarJobControls};
+use crate::controls::{EnergyEqnOption, StarControls, StarJobControls};
 use crate::hydro::eps_grav::{
     eval_eps_grav, eval_eps_grav_lns_cell, eval_eps_grav_std_cell,
 };
@@ -914,7 +914,7 @@ fn test_eval_face_dm_bar_innermost_zone_uses_symmetric_half_sum() {
 /// Row `0` of the pressure or momentum equation after a full assembly.
 fn surface_row_after_assembly(
     model: &mut StarModel,
-) -> Result<f64, crate::controls::controls::StarError> {
+) -> Result<f64, crate::controls::StarError> {
     let sys = eval_henyey_equations(model, false)?;
     Ok(sys.equ[model.layout.i_dv_dt])
 }
@@ -957,7 +957,7 @@ fn test_fixed_vsurf_outer_bc_without_velocity_flag_is_an_error() {
     model.controls.use_fixed_vsurf_outer_bc = true;
     assert!(matches!(
         surface_row_after_assembly(&mut model),
-        Err(crate::controls::controls::StarError::InvalidInput(_))
+        Err(crate::controls::StarError::InvalidInput(_))
     ));
 }
 
@@ -1451,7 +1451,7 @@ fn test_start_of_step_check_covers_structure_and_velocity_starts() {
 fn test_restore_from_old_restores_unclamped_alpha_rti_row() {
     let mut model = build_solar_test_model(false);
     model.controls.rti_flag = true;
-    model.layout = crate::controls::controls::VarLayout::from_controls(
+    model.layout = crate::controls::VarLayout::from_controls(
         model.species,
         &model.controls,
     );

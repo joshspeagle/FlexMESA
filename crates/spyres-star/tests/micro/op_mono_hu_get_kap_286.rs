@@ -31,7 +31,7 @@ use std::path::{Path, PathBuf};
 use spyres_chem::NuclideCatalog;
 use spyres_kap::op_mono::load_op_mono_data;
 use spyres_kap::KapConfig;
-use spyres_star::controls::controls::StarError;
+use spyres_star::controls::StarError;
 use spyres_star::controls::op_mono::{OpMonoControls, OpMonoMethod};
 use spyres_star::micro::op_mono::{
     blend_op_mono, frac_op_mono, get_kap_op_mono, species_names_and_weights,

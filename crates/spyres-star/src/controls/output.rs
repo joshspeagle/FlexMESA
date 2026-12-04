@@ -203,7 +203,7 @@ const fn default_true() -> bool {
 /// (`star/defaults/controls.defaults:11466-11473`).
 pub(crate) fn maybe_report_ierr(
     report_ierr: bool,
-    err: &crate::controls::controls::StarError,
+    err: &crate::controls::StarError,
 ) {
     if report_ierr {
         eprintln!("report_ierr: {err}");
@@ -214,8 +214,8 @@ pub(crate) fn maybe_report_ierr(
 /// (`star/defaults/controls.defaults:11466-11473`).
 pub(crate) fn report_result_ierr<T>(
     report_ierr: bool,
-    res: Result<T, crate::controls::controls::StarError>,
-) -> Result<T, crate::controls::controls::StarError> {
+    res: Result<T, crate::controls::StarError>,
+) -> Result<T, crate::controls::StarError> {
     if let Err(ref err) = res {
         maybe_report_ierr(report_ierr, err);
     }

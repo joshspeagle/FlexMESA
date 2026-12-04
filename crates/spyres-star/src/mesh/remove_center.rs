@@ -6,11 +6,11 @@
 
 use spyres_utils::is_bad;
 
-use crate::controls::controls::StarError;
+use crate::controls::StarError;
 use crate::inlist::runner::StarExtras;
 use crate::state::model::StarModel;
-use crate::io::report_utils::eval_cell_entropy_kerg;
-use crate::init::job_init::finish_load_model;
+use crate::io::report::eval_cell_entropy_kerg;
+use crate::init::load_model::finish_load_model;
 
 /// Removes inner cells `k_cut..model.nz` (keeping outer cells `0..k_cut`),
 /// updating inner boundary conditions and calling `finish_load_model`.

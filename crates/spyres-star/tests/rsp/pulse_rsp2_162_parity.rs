@@ -9,10 +9,14 @@
 use spyres_const::{CGAS, CLIGHT, CRAD, PI4, R_SUN, SQRT_2_DIV_3};
 use spyres_star::hydro::energy::set_energy_eqn_scal;
 use spyres_star::init::zams::load_zams_model;
-use spyres_star::pulse::exporters::{
-    export_cafein, export_gr1d, export_gr1d_strict, export_saio,
-    export_saio_strict, fortran_e_no_1p, get_cafein_data, get_gr1d_data_strict,
-    get_saio_data_strict, try_export_gsm_data,
+use spyres_star::pulse::cafein::{export_cafein, get_cafein_data};
+use spyres_star::pulse::exporters::fortran_e_no_1p;
+use spyres_star::pulse::gr1d::{
+    export_gr1d, export_gr1d_strict, get_gr1d_data_strict,
+};
+use spyres_star::pulse::gsm::try_export_gsm_data;
+use spyres_star::pulse::saio::{
+    export_saio, export_saio_strict, get_saio_data_strict,
 };
 use spyres_star::pulse::gyre_data::{get_gyre_data, GyreDataInput};
 use spyres_star::rsp::rsp2::{rsp2_flux_limiter, X_ALFAS};
@@ -41,7 +45,7 @@ fn hydrated_solar_zams() -> StarModel {
     )
     .expect("zams");
     set_hydro_vars(&mut model, false, false).expect("hydro_vars");
-    spyres_star::io::report_utils::set_phot_info(&mut model);
+    spyres_star::io::report::set_phot_info(&mut model);
     model
 }
 
@@ -69,7 +73,7 @@ fn remeshed_rsp2_zams(customize: impl FnOnce(&mut StarControls)) -> StarModel {
         load_zams_model(controls, StarJobControls::default()).expect("zams");
     remesh_for_rsp2(&mut model).expect("remesh_for_rsp2");
     set_hydro_vars(&mut model, false, false).expect("hydro_vars");
-    spyres_star::io::report_utils::set_phot_info(&mut model);
+    spyres_star::io::report::set_phot_info(&mut model);
     model.dt = 25.0;
     model.save_start_values().expect("save_start_values");
     record_start_of_step_energy_integrals(&mut model);

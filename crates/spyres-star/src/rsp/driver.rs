@@ -9,10 +9,10 @@ use std::path::{Path, PathBuf};
 
 use spyres_const::{CLIGHT, CRAD, PI, SECYER};
 
-use crate::controls::controls::{StarControls, StarError, StarJobControls};
+use crate::controls::{StarControls, StarError, StarJobControls};
 use crate::inlist::parser::InlistBundle;
 use crate::inlist::runner::{DefaultStarExtras, RspBuildOutcome, StarExtras};
-use crate::io::mesa_profile::{
+use crate::io::rsp_map::{
     format_rsp_map_header, format_rsp_map_rows, parse_rsp_map_columns,
     resolve_rsp_map_column_names,
 };
@@ -32,7 +32,7 @@ use crate::rsp::lina::do_lina;
 use crate::rsp::stats::{
     calculate_work_integrals, gather_pulse_statistics, get_grpdv,
 };
-use crate::init::job_init::resolve_model_path;
+use crate::init::load_model::resolve_model_path;
 
 fn effective_max_timestep_factor(controls: &StarControls) -> f64 {
     if controls.rsp.max_timestep_factor == 1.2 {
@@ -447,7 +447,7 @@ pub fn rsp_setup_model(
         // `do_report` (`star/private/read_model.f90:198`, called from
         // `star/private/init.f90:1046`) calls `set_phot_info`
         // (`star/private/report.f90:327`).
-        crate::io::report_utils::set_phot_info(model);
+        crate::io::report::set_phot_info(model);
         Ok(())
     })();
     model.aux.doing_finish_load_model = false;
@@ -472,7 +472,7 @@ pub fn rsp_setup_model(
     if !restart_flag {
         // `star/private/init.f90:921, 1054` (runs after `finish_load_model`
         // for loaded and built models, skipped on `.photo` restarts at `:912`).
-        crate::evolve::termination::set_phase_of_evolution_checked(
+        crate::evolve::core_masses::set_phase_of_evolution_checked(
             model,
             model.doing_first_model_of_run,
         )?;
@@ -902,7 +902,7 @@ pub fn rsp_after_step_map(
 #[cfg(test)]
 mod tests {
     use super::set_rsp_xyz_from_surface;
-    use crate::controls::controls::{StarControls, StarJobControls};
+    use crate::controls::{StarControls, StarJobControls};
     use crate::micro::micro::get_or_load_net;
     use crate::state::model::StarModel;
     use crate::rsp::eos_kap::compute_standard_metals_xa;

@@ -5,7 +5,7 @@
 
 use spyres_mtx::{dgbtrf, dgbtrs};
 
-use crate::controls::controls::StarError;
+use crate::controls::StarError;
 use crate::state::model::StarModel;
 use crate::rsp::def::RspDerivedConsts;
 use crate::rsp::eqns_cell::{

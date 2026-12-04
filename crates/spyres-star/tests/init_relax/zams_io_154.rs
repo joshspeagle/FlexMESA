@@ -12,7 +12,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use spyres_const::{M_SUN, SECYER};
 use spyres_math::log;
-use spyres_star::io::mesa_profile::{
+use spyres_star::io::profile::{
     default_star_profile_specs, format_star_profile_text_with_extras,
 };
 use spyres_star::rotation::mix_info::StStartInfo;

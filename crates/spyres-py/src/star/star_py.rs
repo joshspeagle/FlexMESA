@@ -152,7 +152,7 @@ macro_rules! impl_py_star_model {
             /// (`star/private/report.f90:327`), which ends every model load
             /// (`star/private/read_model.f90:198`).
             pub fn set_phot_info(&mut self) -> f64 {
-                spyres_star::io::report_utils::set_phot_info(&mut self.inner)
+                spyres_star::io::report::set_phot_info(&mut self.inner)
             }
 
             /// Replaces primary state arrays and updates staggered geometry.

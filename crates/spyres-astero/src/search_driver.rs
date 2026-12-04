@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 
 use spyres_const::SECYER;
 use spyres_num::SimplexOp;
-use spyres_star::controls::controls::StarError;
+use spyres_star::controls::StarError;
 use spyres_star::state::core_boundaries::compute_power_categories;
 use spyres_star::io::history_cols_legacy::extract_history_row;
 use spyres_star::inlist::parser::{InlistBundle, InlistLoadOptions};
@@ -17,7 +17,7 @@ use spyres_star::inlist::runner::{
     StarLogsOptions,
 };
 use spyres_star::state::model::StarModel;
-use spyres_star::io::report_utils::{
+use spyres_star::io::report::{
     cached_photosphere_info, eval_astero_report_scalars,
 };
 use spyres_star::init::job_init::init_or_update_model_from_bundle;
@@ -1582,7 +1582,7 @@ mod tests {
     use std::path::{Path, PathBuf};
 
     use spyres_const::SECYER;
-    use spyres_star::controls::controls::{
+    use spyres_star::controls::{
         AtmOption, AtmTTauOpacity, AtmTTauRelation, StarControls, StarError,
         StarJobControls,
     };
@@ -1646,7 +1646,7 @@ mod tests {
         let mut model = load_zams_model(controls, StarJobControls::default())
             .expect("zams");
         set_hydro_vars(&mut model, false, true).expect("set_hydro_vars");
-        spyres_star::io::report_utils::set_phot_info(&mut model);
+        spyres_star::io::report::set_phot_info(&mut model);
         model
     }
 
@@ -2007,8 +2007,8 @@ mod tests {
         let mut model = StarModel::new(
             4,
             vec![1],
-            spyres_star::controls::controls::StarJobControls::default(),
-            spyres_star::controls::controls::StarControls::default(),
+            spyres_star::controls::StarJobControls::default(),
+            spyres_star::controls::StarControls::default(),
         );
 
         let mut no_sample_hooks = AfterEvolveCaptureHooks {
@@ -2283,7 +2283,7 @@ mod tests {
         // (`extras_support.f90:155,172`): `delta_nu_model = s% delta_nu`, `chi2 = -1`.
         model.star_age = 2.0e8;
         let expected_dnu = {
-            let phot = spyres_star::io::report_utils::eval_photosphere_info(&model);
+            let phot = spyres_star::io::report::eval_photosphere_info(&model);
             super::eval_astero_report_scalars(&model, &phot).1
         };
         assert_eq!(
@@ -2361,12 +2361,12 @@ mod tests {
         model.controls.tau_factor = 0.5;
         model.tau_base = 1.0e99;
         model.l_center = 1.0e6 * spyres_const::L_SUN;
-        spyres_star::io::report_utils::set_phot_info(&mut model);
+        spyres_star::io::report::set_phot_info(&mut model);
         let cached =
-            spyres_star::io::report_utils::cached_photosphere_info(&model)
+            spyres_star::io::report::cached_photosphere_info(&model)
                 .expect("cached");
         model.l_center = 1.0e-3 * spyres_const::L_SUN;
-        let live = spyres_star::io::report_utils::eval_photosphere_info(&model);
+        let live = spyres_star::io::report::eval_photosphere_info(&model);
         assert_ne!(live.l_lsun.to_bits(), cached.l_lsun.to_bits());
 
         let dir_ok = StarExtras::extras_check_model(&mut extras, &mut model);

@@ -146,7 +146,7 @@ NAMELIST_SPECS: tuple[tuple[str, tuple[str, ...], tuple[str, ...]], ...] = (
             "star/defaults/star_job.defaults",
             "star/defaults/star_job_dev.defaults",
         ),
-        ("crates/spyres-star/src/controls/job_controls.rs",),
+        ("crates/spyres-star/src/controls/star_job.rs",),
     ),
     (
         "binary &binary_controls + &binary_job",

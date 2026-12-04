@@ -17,9 +17,9 @@ use spyres_const::{FOUR_PI, M_SUN};
 use crate::hydro::eqns::HenyeySystem;
 use spyres_utils::is_bad;
 
-use crate::controls::job_controls::StarError;
+use crate::controls::error_layout::StarError;
 use crate::state::model::StarModel;
-use crate::io::report_utils::{csound_face_at, eval_shock_info};
+use crate::io::report::{csound_face_at, eval_shock_info};
 
 /// Sentinel `reset_starting_vectors` stores in `dPdr_dRhodr_info(k)`
 /// (`star/private/star_utils.f90:1578`), marking it unset for this step.
@@ -560,9 +560,9 @@ pub fn do1_dalpha_rti_dt_eqn(
 #[cfg(test)]
 mod tests {
     use super::do1_dalpha_rti_dt_eqn;
-    use crate::controls::controls::{StarControls, StarJobControls};
+    use crate::controls::{StarControls, StarJobControls};
     use crate::hydro::eqns::HenyeySystem;
-    use crate::controls::job_controls::StarError;
+    use crate::controls::error_layout::StarError;
     use crate::state::model::StarModel;
 
     const NZ: usize = 5;
@@ -907,7 +907,7 @@ mod tests {
         m.u_start = vec![1.0e7, 3.0e7, 2.0e7, 2.5e7, 9.0e6];
         m.csound = vec![4.0e6, 6.0e6, 5.0e6, 7.0e6, 3.0e6];
         m.aux.csound_start = vec![1.0e6, 2.0e6, 3.0e6, 4.0e6, 5.0e6];
-        crate::io::mesa_history::set_abs_du_div_cs(&mut m);
+        crate::io::history::set_abs_du_div_cs(&mut m);
         let us = m.u_start.clone();
         // Cell 3 (0-based 2): `max(|du|)` plus the window's maximum `csound`.
         let du2 = (us[2] - us[3]).abs().max((us[2] - us[1]).abs());

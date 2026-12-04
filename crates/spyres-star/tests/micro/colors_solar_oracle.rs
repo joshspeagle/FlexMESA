@@ -13,12 +13,12 @@ use std::sync::Arc;
 use spyres_colors::Z_OVER_X_REF_GS98;
 use spyres_const::{L_SUN, R_SUN, STANDARD_CGRAV};
 use spyres_math::{with_numerics_mode, NumericsMode};
-use spyres_star::controls::controls::ColorsControls;
-use spyres_star::io::mesa_history::{
+use spyres_star::controls::ColorsControls;
+use spyres_star::io::history::{
     evaluate_star_history_row, evaluate_star_history_row_with_ctx,
     resolve_star_history_columns, HistoryColumnSpec,
 };
-use spyres_star::io::report_utils::StepReportContext;
+use spyres_star::io::report::StepReportContext;
 use spyres_star::{StarControls, StarError, StarJobControls, StarModel};
 
 static TMP_COUNTER: AtomicUsize = AtomicUsize::new(0);

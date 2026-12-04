@@ -32,7 +32,7 @@
 
 use spyres_const::{FOUR_PI, LN10, SECYER};
 
-use crate::controls::controls::StarError;
+use crate::controls::StarError;
 use crate::hydro::energy::{eval_face_area_time_centered_ad, eval_pvsc_cell_ad};
 use crate::hydro::eqns::HenyeySystem;
 use crate::state::model::StarModel;
@@ -116,7 +116,7 @@ pub fn eval_time_centered_hse_geom_ad(
 /// `use_fixed_psurf_outer_bc`).
 #[must_use]
 #[inline]
-pub const fn has_surf_momentum_bc(c: &crate::controls::controls::StarControls) -> bool {
+pub const fn has_surf_momentum_bc(c: &crate::controls::StarControls) -> bool {
     c.use_momentum_outer_bc
         || c.use_zero_pgas_outer_bc
         || c.use_fixed_psurf_outer_bc
@@ -672,7 +672,7 @@ mod tests {
         wrap_d_00, wrap_d_m1, StarAdExt, StarAdOrder1, I_LND_00, I_LND_M1,
         I_LNR_00, I_V_00,
     };
-    use crate::controls::controls::{StarControls, StarError, StarJobControls};
+    use crate::controls::{StarControls, StarError, StarJobControls};
     use crate::hydro::eqns::HenyeySystem;
     use crate::hydro::vars::set_hydro_vars;
     use crate::inlist::parser::{InlistBundle, InlistLoadOptions};

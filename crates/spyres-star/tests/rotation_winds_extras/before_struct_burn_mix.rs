@@ -10,7 +10,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
 
 use spyres_star::inlist::runner::ExtrasDirective;
-use spyres_star::state::hydro_state::{
+use spyres_star::state::aux_hooks::{
     OtherBeforeStructBurnMix, OtherBeforeStructBurnMixHandle,
 };
 use spyres_star::{

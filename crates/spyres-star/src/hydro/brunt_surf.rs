@@ -15,7 +15,7 @@ use spyres_eos::{
 };
 use spyres_kap::{get_kap_results, KapConfig};
 
-use crate::controls::controls::{
+use crate::controls::{
     AtmIrradiatedOpacity, AtmOption, AtmTTauOpacity, StarControls, StarError,
 };
 use crate::state::model::{StarModel, SurfPt};
@@ -320,7 +320,7 @@ pub fn eval_surf_bc(model: &mut StarModel) -> Result<(), StarError> {
     // (`hydro_vars.f90:418-419`, `star/private/star_utils.f90:1094-1106`),
     // and `get_surf_PT` passes that `Teff` to the atmosphere
     // (`hydro_vars.f90:821, 962-966`).
-    let teff = crate::io::report_utils::set_phot_info(model);
+    let teff = crate::io::report::set_phot_info(model);
     if model.controls.rsp_flag {
         // `hydro_vars.f90:421-433`: `RSP_flag` sets `T_surf = T(1)` and
         // `P_surf = Peos(1)` with zero atmosphere partials.
@@ -369,7 +369,7 @@ pub fn eval_surf_bc(model: &mut StarModel) -> Result<(), StarError> {
     // `set_phot_info` again because `T_surf` may have changed (affects
     // `tau_factor < 1` photosphere interpolation in `get_phot_info`).
     set_surf_diagnostic_ad(model);
-    crate::io::report_utils::set_phot_info(model);
+    crate::io::report::set_phot_info(model);
     Ok(())
 }
 
@@ -1121,7 +1121,7 @@ pub(crate) fn eval_grey_t_tau_surf(
 #[cfg(test)]
 mod tests {
     use super::eval_surf_bc;
-    use crate::controls::controls::{
+    use crate::controls::{
         AtmIrradiatedOpacity, AtmOption, AtmTTauOpacity, StarControls,
         StarError, StarJobControls,
     };
@@ -1150,7 +1150,7 @@ mod tests {
         ln_p: f64,
     }
 
-    impl crate::state::hydro_state::OtherSurfacePtHook for ConstantSurfacePt {
+    impl crate::state::aux_hooks::OtherSurfacePtHook for ConstantSurfacePt {
         fn eval(
             &self,
             _model: &crate::state::model::StarModel,
@@ -1171,7 +1171,7 @@ mod tests {
         let atm = model.surf_pt;
         model.controls.use_other_surface_pt = true;
         model.aux.other_surface_pt =
-            Some(crate::state::hydro_state::OtherSurfacePtHandle::new(
+            Some(crate::state::aux_hooks::OtherSurfacePtHandle::new(
                 ConstantSurfacePt { ln_t: 9.5, ln_p: 40.25 },
             ));
         eval_surf_bc(&mut model).expect("hook path");
@@ -1403,15 +1403,15 @@ mod tests {
         model.controls.tau_factor = tau_factor;
         model.ln_t_surf_ad =
             crate::StarAdOrder1::constant(spyres_math::log(2.0));
-        crate::io::report_utils::set_phot_info(&mut model);
-        let stale_atm = crate::io::report_utils::cached_photosphere_info(&model)
+        crate::io::report::set_phot_info(&mut model);
+        let stale_atm = crate::io::report::cached_photosphere_info(&model)
             .expect("stale photosphere");
         assert_eq!(stale_atm.cell_k_1based, 1);
 
         eval_surf_bc(&mut model).expect("get_surf_pt refresh");
-        let after_atm = crate::io::report_utils::cached_photosphere_info(&model)
+        let after_atm = crate::io::report::cached_photosphere_info(&model)
             .expect("refreshed atm photosphere");
-        let live_atm = crate::io::report_utils::eval_photosphere_info(&model);
+        let live_atm = crate::io::report::eval_photosphere_info(&model);
         assert_eq!(after_atm.cell_k_1based, 1);
         assert_ne!(after_atm.t_phot.to_bits(), stale_atm.t_phot.to_bits());
         assert_eq!(after_atm.t_phot.to_bits(), live_atm.t_phot.to_bits());
@@ -1420,25 +1420,25 @@ mod tests {
         other_model.controls.tau_factor = tau_factor;
         other_model.controls.use_other_surface_pt = true;
         other_model.aux.other_surface_pt = Some(
-            crate::state::hydro_state::OtherSurfacePtHandle::new(ConstantSurfacePt {
+            crate::state::aux_hooks::OtherSurfacePtHandle::new(ConstantSurfacePt {
                 ln_t: 9.5,
                 ln_p: 40.25,
             }),
         );
         other_model.ln_t_surf_ad =
             crate::StarAdOrder1::constant(spyres_math::log(2.0));
-        crate::io::report_utils::set_phot_info(&mut other_model);
+        crate::io::report::set_phot_info(&mut other_model);
         let stale_other =
-            crate::io::report_utils::cached_photosphere_info(&other_model)
+            crate::io::report::cached_photosphere_info(&other_model)
                 .expect("stale other photosphere");
         assert_eq!(stale_other.cell_k_1based, 1);
 
         eval_surf_bc(&mut other_model).expect("other_surface_PT refresh");
         let after_other =
-            crate::io::report_utils::cached_photosphere_info(&other_model)
+            crate::io::report::cached_photosphere_info(&other_model)
                 .expect("refreshed other photosphere");
         let live_other =
-            crate::io::report_utils::eval_photosphere_info(&other_model);
+            crate::io::report::eval_photosphere_info(&other_model);
         assert_eq!(after_other.cell_k_1based, 1);
         assert_ne!(after_other.t_phot.to_bits(), stale_other.t_phot.to_bits());
         assert_eq!(after_other.t_phot.to_bits(), live_other.t_phot.to_bits());

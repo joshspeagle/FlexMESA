@@ -8,7 +8,7 @@ use spyres_const::{FOUR_PI, FOUR_THIRDS_PI, LN10};
 use crate::mesh::support::{
     fortran_maxloc_0based, fortran_minloc_0based,
 };
-use crate::controls::controls::StarError;
+use crate::controls::StarError;
 use crate::hydro::vars::set_hydro_vars;
 use crate::mesh::remap::{solve_cell_lnt_for_energy, total_angular_momentum};
 use crate::state::model::StarModel;

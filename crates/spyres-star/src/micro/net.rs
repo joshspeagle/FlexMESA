@@ -14,7 +14,7 @@ use spyres_net::{NetGeneralInfo, NetWorkOutputs};
 use spyres_utils::is_bad;
 use rayon::prelude::*;
 
-use crate::controls::controls::{StarError, StarJobControls};
+use crate::controls::{StarError, StarJobControls};
 use crate::state::model::StarModel;
 
 /// Builds the 0-based `rate_factors` vector (`len = net_info.num_reactions`)
@@ -645,7 +645,7 @@ fn do_net_inner(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::controls::controls::{StarControls, StarJobControls};
+    use crate::controls::{StarControls, StarJobControls};
     use crate::micro::micro::{do_eos, resolve_model_net, set_basic_vars};
     use spyres_eos::EosConfig;
 

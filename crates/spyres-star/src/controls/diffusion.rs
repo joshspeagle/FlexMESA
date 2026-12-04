@@ -3,7 +3,7 @@
 //! MESA `26.4.1` `star/defaults/controls.defaults:6883-7570` and
 //! `star/defaults/controls_dev.defaults:152-161`.
 
-use crate::controls::controls::StarError;
+use crate::controls::StarError;
 use spyres_schema::ControlValue;
 
 use crate::inlist::parser::SectionControls;

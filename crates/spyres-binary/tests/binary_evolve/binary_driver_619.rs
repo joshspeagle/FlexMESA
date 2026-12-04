@@ -57,7 +57,7 @@ fn detached_pm_binary(
         StarJobControls::default(),
     )
     .expect("ZAMS donor");
-    spyres_star::io::report_utils::set_phot_info(&mut donor);
+    spyres_star::io::report::set_phot_info(&mut donor);
     let scheme = if max_tries > 0 {
         "roche_lobe"
     } else {
@@ -102,8 +102,8 @@ fn two_star_binary(
     .expect("star 2 ZAMS");
     s1.controls.use_other_wind = true;
     s2.controls.use_other_wind = true;
-    spyres_star::io::report_utils::set_phot_info(&mut s1);
-    spyres_star::io::report_utils::set_phot_info(&mut s2);
+    spyres_star::io::report::set_phot_info(&mut s1);
+    spyres_star::io::report::set_phot_info(&mut s2);
     let scheme = if max_tries > 0 {
         "roche_lobe"
     } else {

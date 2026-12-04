@@ -12,7 +12,7 @@
 use spyres_const::PI;
 use spyres_utils::is_bad;
 
-use crate::controls::controls::{StarError, VarLayout};
+use crate::controls::{StarError, VarLayout};
 use crate::hydro::eps_grav::eval_eps_grav;
 pub use crate::hydro::energy::do1_energy_eqn;
 pub use crate::hydro::momentum::{

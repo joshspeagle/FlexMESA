@@ -33,7 +33,7 @@ use spyres_const::{FOUR_PI, LN10};
 use spyres_eos::I_LN_E;
 use spyres_turb::MltOption;
 
-use crate::controls::controls::{EnergyEqnOption, StarError};
+use crate::controls::{EnergyEqnOption, StarError};
 use crate::hydro::eqns::HenyeySystem;
 use crate::state::model::StarModel;
 use crate::state::star_ad::{
@@ -823,7 +823,7 @@ pub(crate) fn do1_energy_eqn_with_ergs_error(
 #[cfg(test)]
 mod tests {
     use super::{fdotv_drag_energy_value, setup_sources_and_others};
-    use crate::controls::controls::{StarControls, StarJobControls};
+    use crate::controls::{StarControls, StarJobControls};
     use crate::state::model::StarModel;
     use crate::state::star_ad::{StarAdExt, StarAdOrder1, I_V_00, I_V_P1};
     use spyres_math::{log10, with_numerics_mode, NumericsMode};

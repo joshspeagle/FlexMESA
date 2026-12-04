@@ -14,7 +14,7 @@ use spyres_const::{MixingType, CRAD, FOUR_PI};
 use spyres_eos::{eos_dt_get, I_LN_PGAS, I_PHASE};
 use spyres_utils::is_bad;
 
-use crate::controls::job_controls::StarError;
+use crate::controls::error_layout::StarError;
 use crate::micro::micro::{
     builtin_helm_table, do_eos_fix_pgas_range, eval_kap_for_range,
 };

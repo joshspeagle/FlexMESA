@@ -4,6 +4,7 @@
 pub mod inventory;
 pub mod parser;
 pub mod populate;
+mod populate_rsp;
 mod populate_limits;
 mod populate_micro;
 mod populate_phase5b;

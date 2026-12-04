@@ -33,7 +33,7 @@ use spyres_eos::{
 use spyres_utils::is_bad;
 use rayon::prelude::*;
 
-use crate::controls::controls::StarError;
+use crate::controls::StarError;
 use crate::micro::micro::EosZoneContext;
 use crate::state::model::StarModel;
 use crate::state::star_ad::{StarAdExt, StarAdOrder1, I_LND_00, I_LNT_00};
@@ -415,7 +415,7 @@ pub fn eval_eps_grav(model: &mut StarModel) -> Result<(), StarError> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::controls::controls::{StarControls, StarJobControls};
+    use crate::controls::{StarControls, StarJobControls};
     use crate::init::zams::load_zams_model;
 
     fn test_solar_model() -> StarModel {

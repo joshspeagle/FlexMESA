@@ -12,7 +12,7 @@ use spyres_star::inlist::runner::ExtrasDirective;
 use spyres_star::mix::overshoot::{
     eval_conv_bdy_hp, eval_over_bdy_params, OverBdyAnchorCache,
 };
-use spyres_star::state::hydro_state::{
+use spyres_star::state::aux_hooks::{
     OtherAdjustMltGradtFractionHook, OtherBeforeStructBurnMix,
     OtherOvershootingSchemeHook, OtherSurfacePtHook, StarModelHook,
 };

@@ -11,11 +11,11 @@ use spyres_chem::NuclideCatalog;
 use spyres_const::{MixingType, LN10 as LN_10, L_SUN, M_SUN, SECYER};
 use spyres_num::binary_search_1based;
 
-use crate::controls::controls::StarError;
+use crate::controls::StarError;
 use crate::controls::timestep_stop::MAX_DX_LIMIT_CTRLS;
 use crate::state::core_boundaries::{compute_power_categories, PowerCategories};
 use crate::evolve::support::eval_lum_by_category_erg_s;
-use crate::io::mesa_history::{eval_min_cell_collapse_time, eval_min_dr_div_cs};
+use crate::io::history::{eval_min_cell_collapse_time, eval_min_dr_div_cs};
 use crate::state::model::StarModel;
 
 #[derive(Debug)]
@@ -435,7 +435,7 @@ impl<'a> LimitCtx<'a> {
         if m.nz == 0 || m.xh_mass[m.nz - 1] <= 0.1 {
             return Ok(false);
         }
-        let l_phot_lsun = crate::io::report_utils::cached_photosphere_info(m)
+        let l_phot_lsun = crate::io::report::cached_photosphere_info(m)
             .map_err(CheckFailure::Fatal)?
             .l_lsun;
         Ok(l_phot_lsun > 0.0
@@ -1620,7 +1620,7 @@ pub(crate) fn check_delta_hr(
     let ts = &model.controls.ts_stop;
     let sh = &model.aux.step_hist;
     if sh.l_surf_old > 0.0 && model.teff > 0.0 && sh.teff_old > 0.0 {
-        let l_phot = crate::io::report_utils::cached_photosphere_info(model)
+        let l_phot = crate::io::report::cached_photosphere_info(model)
             .map_err(CheckFailure::Fatal)?
             .l_lsun;
         if l_phot > 0.0 {
@@ -1678,8 +1678,8 @@ pub(crate) fn check_dx_nuc_drop(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::controls::controls::StarControls;
-    use crate::controls::job_controls::StarJobControls;
+    use crate::controls::StarControls;
+    use crate::controls::star_job::StarJobControls;
 
     fn delta_mdot_model(
         mdot: f64,
@@ -1968,12 +1968,12 @@ mod tests {
         // to `1e-3 Lsun` via `lum[0]` without updating the cache (`timestep.f90:1324,1997`).
         model.controls.tau_factor = 1.0;
         model.lum[0] = 10.0 * L_SUN;
-        crate::io::report_utils::set_phot_info(&mut model);
-        let cached = crate::io::report_utils::cached_photosphere_info(&model)
+        crate::io::report::set_phot_info(&mut model);
+        let cached = crate::io::report::cached_photosphere_info(&model)
             .expect("cached photosphere");
 
         model.lum[0] = 1.0e-3 * L_SUN;
-        let live = crate::io::report_utils::eval_photosphere_info(&model);
+        let live = crate::io::report::eval_photosphere_info(&model);
         assert_ne!(live.l_lsun.to_bits(), cached.l_lsun.to_bits());
 
         // `before_near_zams` reads cached `L_phot = 10` -> skips hard limit.

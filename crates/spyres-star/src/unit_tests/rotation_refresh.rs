@@ -11,7 +11,7 @@ use std::sync::Arc;
 use spyres_const::R_SUN;
 
 use crate::evolve::support::{set_start_of_step_info, StartOfStepCall};
-use crate::state::hydro_state::{
+use crate::state::aux_hooks::{
     TidalDeformationHandle, TidalDeformationHook, TidalShellDeformation,
 };
 use crate::state::star_ad::I_LNR_00;
@@ -351,7 +351,7 @@ fn test_equatorial_and_polar_r_use_pow4_and_pow6_of_w() {
         let re = (r * crate::hydro::rotation::re_from_rpsi_factor(w2, w4, w6))
             .max(r);
         let rp = (re / (1.0 + 0.5 * w2)).min(r);
-        let (re_got, rp_got) = crate::io::report_utils::equatorial_and_polar_r_cm(&m, k);
+        let (re_got, rp_got) = crate::io::report::equatorial_and_polar_r_cm(&m, k);
         assert_eq!((re_got.to_bits(), rp_got.to_bits()), (re.to_bits(), rp.to_bits()), "w {w}");
         let (_, _, rp_fp, re_fp) = crate::hydro::rotation::eval_fp_ft(r, w);
         assert_eq!((re_fp.to_bits(), rp_fp.to_bits()), (re.to_bits(), rp.to_bits()), "w {w}");
@@ -372,9 +372,9 @@ fn test_equatorial_and_polar_r_use_pow4_and_pow6_of_w() {
 fn test_tidal_hook_sets_equatorial_and_polar_radii_to_r() {
     let mut m = rotating_model();
     m.aux.w_div_wc[0] = 0.5;
-    let (re, rp) = crate::io::report_utils::equatorial_and_polar_r_cm(&m, 0);
+    let (re, rp) = crate::io::report::equatorial_and_polar_r_cm(&m, 0);
     assert!(re > m.r[0] && rp < m.r[0], "single-star distortion expected");
     attach(&mut m, 0.5);
-    let (re, rp) = crate::io::report_utils::equatorial_and_polar_r_cm(&m, 0);
+    let (re, rp) = crate::io::report::equatorial_and_polar_r_cm(&m, 0);
     assert_eq!((re.to_bits(), rp.to_bits()), (m.r[0].to_bits(), m.r[0].to_bits()));
 }

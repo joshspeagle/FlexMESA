@@ -22,7 +22,7 @@ use spyres_const::{MixingType, L_SUN, M_SUN, R_SUN, SECYER, STANDARD_CGRAV};
 use spyres_eos::{EosConfig, NUM_EOS_BASIC_RESULTS};
 use spyres_kap::KapConfig;
 
-use crate::controls::controls::{StarControls, StarError, StarJobControls, VarLayout};
+use crate::controls::{StarControls, StarError, StarJobControls, VarLayout};
 use crate::state::hydro_state::HydroAuxState;
 use crate::state::star_ad::{StarAdExt, StarAdOrder1};
 
@@ -468,13 +468,13 @@ pub struct StarModel {
 
     // --- Surface Boundary Conditions ---
     /// Effective temperature $T_{\mathrm{eff}}$ in K (`Teff`), as the last
-    /// `set_phot_info` stored it ([`crate::io::report_utils::set_phot_info`]).
+    /// `set_phot_info` stored it ([`crate::io::report::set_phot_info`]).
     pub teff: f64,
     /// Cached photosphere summary (`photosphere_r`, `photosphere_L`, etc.)
     /// stored by the last `set_phot_info` call
     /// (`star/private/star_utils.f90:1094-1125`).
     #[serde(default)]
-    pub photosphere: Option<crate::io::report_utils::PhotosphereInfo>,
+    pub photosphere: Option<crate::io::report::PhotosphereInfo>,
     /// Atmosphere surface $\ln P_{\mathrm{surf}}$ and $\ln T_{\mathrm{surf}}$
     /// with their partials in $(L, \ln R, \ln M, \ln \kappa)$, as
     /// `get_surf_PT` returns them (`star/private/hydro_vars.f90:779-1030`).

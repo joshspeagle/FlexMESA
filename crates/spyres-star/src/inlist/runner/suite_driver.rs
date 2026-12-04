@@ -1,0 +1,501 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! Multi-stage `./rn` test-suite runner and `.photo` restart parity harness.
+
+use std::fs;
+use std::path::Path;
+use std::time::Instant;
+
+use super::extras_traits::{DefaultStarExtras, StarExtras};
+use super::helpers::{
+    termination_code_string_okay, CaseRunReport, StageRunReport,
+    StarLogsOptions,
+};
+use super::stage_stepper::{
+    is_abnormal_termination, run_inlist_stage_with_logs_inner,
+};
+use crate::controls::StarError;
+use crate::evolve::evolve::star_evolve_step;
+use crate::init::job_init::{
+    init_or_update_model_from_bundle_outcome, InitModelOutcome,
+};
+use crate::init::rn_parser::{parse_rn_stages_with_multi_stars, RnStage};
+use crate::inlist::parser::{InlistBundle, InlistLoadOptions};
+use crate::io::history_cols_legacy::{extract_history_row, HistoryRow};
+use crate::io::logs_writer::StarLogsWriter;
+use crate::io::model_io::{
+    compute_photo_checksum, load_photo_bytes, write_photo_bytes,
+};
+use crate::state::case_staging::TempCaseStaging;
+use crate::state::model::StarModel;
+
+/// Verifies bit-identical `.photo` restart parity on `model`:
+/// 1. Clones `model`, advances 1 warm-up step if `lnd_old` is unpopulated so
+///    H211 filter memory (`dt_limit_ratio_old`) and `*_old` arrays are active,
+///    then serializes `.photo` bytes and deserializes a fresh `restarted` model.
+/// 2. Evolves both `continued` and `restarted` for `n_verify_steps` steps.
+/// 3. Asserts `compute_photo_checksum` of both serialized states is equal.
+///
+/// # Errors
+/// Returns [`StarError`] if `.photo` serialization, step evolution, or
+/// bit-identical checksum comparison fails.
+pub fn verify_photo_restart_parity(
+    model: &StarModel,
+    n_verify_steps: usize,
+) -> Result<(u64, u64), StarError> {
+    let mut continued = model.clone();
+    // Clear age-stop limits on the cloned parity models so a model that ended
+    // at `max_age`, `max_age_in_days`, or `max_age_in_seconds` can still take
+    // `n_verify_steps` continuation steps instead of immediately returning
+    // `StarError::Terminated`.
+    continued.controls.max_age = -1.0;
+    continued.controls.ts_stop.max_age_in_days = -1.0;
+    continued.controls.max_age_in_seconds = None;
+    continued
+        .controls
+        .ts_stop
+        .num_adjusted_dt_steps_before_max_age = 0;
+    continued.aux.step_hist.using_revised_max_yr_dt = false;
+    if continued.dt_next <= 0.0 {
+        let fallback_dt = continued.dt.max(continued.dt_old);
+        if fallback_dt > 0.0 {
+            continued.dt_next = fallback_dt;
+        }
+    }
+    let do_remesh = continued.controls.okay_to_remesh
+        && continued.controls.mesh_delta_coeff > 0.0;
+    let op_split = continued.controls.op_split_burn;
+    if continued.lnd_old.is_empty() || continued.doing_first_model_of_run {
+        star_evolve_step(&mut continued, do_remesh, op_split, true)?;
+    }
+
+    let photo_bytes = write_photo_bytes(&continued);
+    let mut restarted = load_photo_bytes(&photo_bytes)?;
+    // Re-attach non-serialized `other_*` callback handles onto the reloaded
+    // photo model (matching MESA's `extras_controls` hook re-registration on
+    // restart; `.photo` files serialize numerical state only).
+    restarted
+        .aux
+        .tidal_deformation
+        .clone_from(&continued.aux.tidal_deformation);
+    restarted
+        .aux
+        .binary_other_torque
+        .clone_from(&continued.aux.binary_other_torque);
+    restarted
+        .aux
+        .binary_other_torque_implicit
+        .clone_from(&continued.aux.binary_other_torque_implicit);
+    restarted
+        .aux
+        .other_overshooting_scheme
+        .clone_from(&continued.aux.other_overshooting_scheme);
+    restarted
+        .aux
+        .other_adjust_mlt_gradt_fraction
+        .clone_from(&continued.aux.other_adjust_mlt_gradt_fraction);
+    restarted
+        .aux
+        .other_mesh_functions
+        .clone_from(&continued.aux.other_mesh_functions);
+    restarted
+        .aux
+        .other_mesh_delta_coeff_factor
+        .clone_from(&continued.aux.other_mesh_delta_coeff_factor);
+
+    for _ in 0..n_verify_steps {
+        star_evolve_step(&mut continued, do_remesh, op_split, true)?;
+        star_evolve_step(&mut restarted, do_remesh, op_split, true)?;
+    }
+
+    let (b_cont, b_rest) =
+        (write_photo_bytes(&continued), write_photo_bytes(&restarted));
+    let (c_cont, c_rest) = (
+        compute_photo_checksum(&b_cont),
+        compute_photo_checksum(&b_rest),
+    );
+    if c_cont != c_rest {
+        let diff_at = b_cont
+            .iter()
+            .zip(&b_rest)
+            .position(|(a, b)| a != b)
+            .unwrap_or_else(|| b_cont.len().min(b_rest.len()));
+        return Err(StarError::IoError(format!(
+            "photo restart parity mismatch at byte {diff_at}: {c_cont:#x} != {c_rest:#x}"
+        )));
+    }
+    Ok((c_cont, c_rest))
+}
+
+/// Executes all stages of an upstream MESA `test_suite` case directory
+/// according to its `./rn` script (`skip_optional` controls whether
+/// `MESA_SKIP_OPTIONAL` branches are skipped).
+///
+/// # Errors
+/// Returns [`StarError`] if `inlist` parsing or stage execution fails.
+pub fn run_test_suite_case(
+    orig_case_dir: &Path,
+    skip_optional: bool,
+    max_steps_per_stage: Option<usize>,
+    verify_restart: bool,
+) -> Result<CaseRunReport, StarError> {
+    run_test_suite_case_with_logs(
+        orig_case_dir,
+        skip_optional,
+        max_steps_per_stage,
+        verify_restart,
+        StarLogsOptions::default(),
+    )
+}
+
+/// Executes all stages of an upstream MESA `test_suite` case directory while
+/// optionally streaming incremental MESA-format `LOGS/history.data`,
+/// `LOGS/profileN.data`, and `LOGS/profiles.index` files according to `logs_opts` (`#163`).
+///
+/// Uses default strict inlist validation (`allow_unsupported_controls = false`).
+///
+/// # Errors
+/// Returns [`StarError`] if `inlist` parsing, stage execution, or log output fails.
+pub fn run_test_suite_case_with_logs(
+    orig_case_dir: &Path,
+    skip_optional: bool,
+    max_steps_per_stage: Option<usize>,
+    verify_restart: bool,
+    logs_opts: StarLogsOptions<'_>,
+) -> Result<CaseRunReport, StarError> {
+    run_test_suite_case_with_options(
+        orig_case_dir,
+        skip_optional,
+        max_steps_per_stage,
+        verify_restart,
+        logs_opts,
+        InlistLoadOptions::default(),
+    )
+}
+
+/// Executes all stages of an upstream MESA `test_suite` case directory with
+/// explicit `logs_opts` and `load_opts` (`#147`).
+///
+/// # Errors
+/// Returns [`StarError`] if `inlist` parsing, stage execution, or log output fails.
+pub fn run_test_suite_case_with_options(
+    orig_case_dir: &Path,
+    skip_optional: bool,
+    max_steps_per_stage: Option<usize>,
+    verify_restart: bool,
+    logs_opts: StarLogsOptions<'_>,
+    load_opts: InlistLoadOptions,
+) -> Result<CaseRunReport, StarError> {
+    let mut extras = DefaultStarExtras;
+    run_test_suite_case_with_extras(
+        orig_case_dir,
+        skip_optional,
+        max_steps_per_stage,
+        verify_restart,
+        logs_opts,
+        load_opts,
+        &mut extras,
+    )
+}
+
+/// Executes all stages of an upstream MESA `test_suite` case directory with
+/// explicit `logs_opts`, `load_opts`, and caller-supplied [`StarExtras`] hooks.
+///
+/// # Errors
+/// Returns [`StarError`] if `inlist` parsing, stage execution, or log output fails.
+pub fn run_test_suite_case_with_extras(
+    orig_case_dir: &Path,
+    skip_optional: bool,
+    max_steps_per_stage: Option<usize>,
+    verify_restart: bool,
+    logs_opts: StarLogsOptions<'_>,
+    load_opts: InlistLoadOptions,
+    extras: &mut dyn StarExtras,
+) -> Result<CaseRunReport, StarError> {
+    let t0 = Instant::now();
+    let staging = TempCaseStaging::new(orig_case_dir)?;
+    let case_dir = staging.staged_dir.as_path();
+    let _net_dir_guard = crate::micro::micro::NetSearchDirGuard::new(case_dir);
+    extras.set_staged_case_dir(case_dir);
+    extras
+        .set_profile_output(logs_opts.write_profiles_override.unwrap_or(true));
+    let output_dir = logs_opts.output_root.or_else(|| {
+        logs_opts
+            .explicit_history_file
+            .and_then(Path::parent)
+            .filter(|p| !p.as_os_str().is_empty())
+    });
+    extras.set_output_dir(output_dir);
+    let case_name = case_dir
+        .file_name()
+        .and_then(|s| s.to_str())
+        .unwrap_or("unknown")
+        .to_string();
+
+    let (rn_stages, multi_stars) =
+        parse_rn_stages_with_multi_stars(case_dir, skip_optional)?;
+
+    // Each `do_one` is a separate MESA process: nothing but files in the
+    // work directory crosses a stage boundary, so the model of a finished
+    // stage is kept only for the end-of-case assertions and never handed to
+    // the next stage (`star/job/run_star_support.f90:do_load1_star`).
+    let mut last_stage_model: Option<StarModel> = None;
+    let mut stage_reports = Vec::with_capacity(rn_stages.len());
+    let (mut total_steps, mut total_newton, mut total_retries) = (0, 0, 0);
+    let mut photo_restart_verified = false;
+    let mut terminated_in_init = false;
+    let mut last_stage_terminated_by_extras = false;
+    let mut all_required_terminations_ok = true;
+
+    let mut next_stage = 0;
+    while next_stage < rn_stages.len() {
+        let stage = &rn_stages[next_stage];
+        // The `do_one` of a multi-star run (`./star` runs
+        // `do_run_multi_stars`): its stars evolve together, one report each.
+        if let Some(job) =
+            multi_stars.as_ref().filter(|j| j.first_stage == next_stage)
+        {
+            next_stage += job.num_stars;
+            let outcomes = crate::state::multi_stars::run_multi_stars(
+                job,
+                case_dir,
+                load_opts,
+                &logs_opts,
+                extras,
+                max_steps_per_stage,
+            )?;
+            let mut stop_case = false;
+            for o in outcomes {
+                let (rep, model) = (o.report, o.model);
+                last_stage_terminated_by_extras = o.terminated_by_extras;
+                let stage_abnormal =
+                    is_abnormal_termination(&rep.termination_code);
+                // A star the loop stopped never reaches
+                // `terminate_normal_evolve_loop`, the only place upstream
+                // checks `required_termination_code_string`
+                // (`star/job/run_star_support.f90:828-842`).
+                let stage_term_ok = o.forced_stop
+                    || termination_code_string_okay(
+                        &model.job.required_termination_code_string,
+                        &rep.termination_code,
+                    );
+                if !stage_term_ok {
+                    all_required_terminations_ok = false;
+                }
+                let is_capped_smoke = max_steps_per_stage.is_some()
+                    && rep.termination_code == "max_steps_cap";
+                if verify_restart && !photo_restart_verified && !stage_abnormal
+                {
+                    let (c1, c2) = verify_photo_restart_parity(&model, 1)?;
+                    photo_restart_verified = c1 == c2;
+                }
+                total_steps += rep.steps_taken;
+                total_newton += rep.total_newton_iterations;
+                total_retries += rep.total_retries;
+                stage_reports.push(rep);
+                last_stage_model = Some(model);
+                if stage_abnormal || (!stage_term_ok && !is_capped_smoke) {
+                    stop_case = true;
+                }
+            }
+            if stop_case || crate::io::stepdump::selected_stage_ended() {
+                break;
+            }
+            continue;
+        }
+        next_stage += 1;
+        match stage {
+            RnStage::CopyCheckpoint { src_mod, dst_mod } => {
+                last_stage_model = None;
+                last_stage_terminated_by_extras = false;
+                let (src, dst) =
+                    (case_dir.join(src_mod), case_dir.join(dst_mod));
+                if !src.exists() {
+                    return Err(StarError::IoError(format!(
+                        "missing checkpoint '{}' for copy to '{}'",
+                        src.display(),
+                        dst.display()
+                    )));
+                }
+                fs::copy(&src, &dst).map_err(|e| {
+                    StarError::IoError(format!(
+                        "failed to copy checkpoint {} -> {}: {e}",
+                        src.display(),
+                        dst.display()
+                    ))
+                })?;
+            }
+            RnStage::DoOne {
+                inlist,
+                output_mod,
+                logs_dir,
+            } => {
+                crate::io::stepdump::begin_stage();
+                crate::io::phase_tap::begin_stage();
+                let bundle = InlistBundle::from_file_in_case_dir_with_options(
+                    case_dir, inlist, load_opts,
+                )?;
+                // Remove stale stage output `.mod` before execution so a
+                // `required_termination_code_string` mismatch cannot mask a
+                // withheld save, and missing stage output fails loudly
+                // (`star/test_suite/test_suite_helpers:22`).
+                if let Some(out_name) = output_mod {
+                    let out_path = case_dir.join(out_name);
+                    if out_path.is_file() {
+                        fs::remove_file(&out_path).map_err(|e| {
+                            StarError::IoError(format!(
+                                "failed to remove stale {}: {e}",
+                                out_path.display()
+                            ))
+                        })?;
+                    }
+                }
+
+                let mut model = match init_or_update_model_from_bundle_outcome(
+                    &bundle, None, extras,
+                )? {
+                    InitModelOutcome::Model(m) => *m,
+                    InitModelOutcome::Terminate(reason) => {
+                        terminated_in_init = true;
+                        if !termination_code_string_okay(
+                            &bundle.job.required_termination_code_string,
+                            &reason,
+                        ) {
+                            all_required_terminations_ok = false;
+                        }
+                        stage_reports.push(StageRunReport {
+                            inlist_name: bundle.entry_inlist.clone(),
+                            steps_taken: 0,
+                            total_newton_iterations: 0,
+                            total_retries: 0,
+                            termination_code: reason,
+                            runtime_sec: t0.elapsed().as_secs_f64(),
+                            final_history: HistoryRow::default(),
+                            history_rows: Vec::new(),
+                            counters: None,
+                        });
+                        break;
+                    }
+                };
+
+                let mut stage_logs = logs_opts.build_writer_with_extras(
+                    &model,
+                    case_dir,
+                    logs_dir.as_deref(),
+                    extras,
+                )?;
+                extras.set_logs_dir(
+                    stage_logs.as_ref().map(StarLogsWriter::log_dir),
+                );
+
+                let (rep, stage_terminated_by_extras) =
+                    run_inlist_stage_with_logs_inner(
+                        &mut model,
+                        &bundle,
+                        extras,
+                        max_steps_per_stage,
+                        stage_logs.as_mut(),
+                    )?;
+                last_stage_terminated_by_extras = stage_terminated_by_extras;
+
+                let stage_abnormal =
+                    is_abnormal_termination(&rep.termination_code);
+                let stage_term_ok = termination_code_string_okay(
+                    &model.job.required_termination_code_string,
+                    &rep.termination_code,
+                );
+                if !stage_term_ok {
+                    all_required_terminations_ok = false;
+                }
+                let is_capped_smoke = max_steps_per_stage.is_some()
+                    && rep.termination_code == "max_steps_cap";
+                let stage_term_mismatch = !stage_term_ok && !is_capped_smoke;
+                if verify_restart && !photo_restart_verified && !stage_abnormal
+                {
+                    let (c1, c2) = verify_photo_restart_parity(&model, 1)?;
+                    photo_restart_verified = c1 == c2;
+                }
+                if !stage_abnormal && !stage_term_mismatch && !is_capped_smoke {
+                    if let Some(out_name) = output_mod {
+                        let out_path = case_dir.join(out_name);
+                        if !out_path.is_file() {
+                            return Err(StarError::IoError(format!(
+                                "failed to create {} when running {} \
+                                 (`star/test_suite/test_suite_helpers:32-43`)",
+                                out_path.display(),
+                                inlist
+                            )));
+                        }
+                    }
+                }
+                total_steps += rep.steps_taken;
+                total_newton += rep.total_newton_iterations;
+                total_retries += rep.total_retries;
+                stage_reports.push(rep);
+                last_stage_model = Some(model);
+                let capped_missing_handoff = is_capped_smoke
+                    && output_mod.as_ref().is_some_and(|out_name| {
+                        !case_dir.join(out_name).is_file()
+                    });
+                if stage_abnormal
+                    || stage_term_mismatch
+                    || capped_missing_handoff
+                {
+                    break;
+                }
+                // A selected step-dump stage is the last one that matters.
+                if crate::io::stepdump::selected_stage_ended() {
+                    break;
+                }
+            }
+        }
+    }
+
+    let runtime_sec = t0.elapsed().as_secs_f64();
+    let assertions_passed = terminated_in_init
+        || last_stage_model
+            .as_ref()
+            .is_some_and(|m| m.nz >= 2 && m.teff.is_finite() && m.teff > 0.0);
+    let final_hr = match stage_reports.last().map(|s| s.final_history) {
+        Some(hr) => Some(hr),
+        None => last_stage_model
+            .as_ref()
+            .map(extract_history_row)
+            .transpose()?,
+    };
+    let termination_code = stage_reports.last().map_or_else(
+        || String::from("no_stages_executed"),
+        |s| s.termination_code.clone(),
+    );
+    let abnormal_termination = is_abnormal_termination(&termination_code);
+    let reached_terminal_stop = (last_stage_terminated_by_extras
+        || !termination_code.is_empty())
+        && termination_code != "max_steps_cap"
+        && termination_code != "no_stages_executed"
+        && !abnormal_termination;
+    let passed = assertions_passed
+        && reached_terminal_stop
+        && all_required_terminations_ok
+        && (terminated_in_init || !verify_restart || photo_restart_verified);
+
+    Ok(CaseRunReport {
+        case_name,
+        tier: 0,
+        passed,
+        termination_code,
+        stages: stage_reports,
+        total_steps,
+        total_newton_iterations: total_newton,
+        total_retries,
+        total_runtime_sec: runtime_sec,
+        wall_time_ms: runtime_sec * 1000.0,
+        final_teff: final_hr.map_or(0.0, |h| spyres_math::exp10(h.log_teff)),
+        final_log_l: final_hr.map_or(0.0, |h| h.log_l),
+        final_log_r: final_hr.map_or(0.0, |h| h.log_r),
+        final_log_tc: final_hr.map_or(0.0, |h| h.log_center_t),
+        final_log_rhoc: final_hr.map_or(0.0, |h| h.log_center_rho),
+        final_center_h1: final_hr.map_or(0.0, |h| h.center_h1),
+        final_center_he4: final_hr.map_or(0.0, |h| h.center_he4),
+        photo_restart_verified,
+        assertions_passed,
+    })
+}

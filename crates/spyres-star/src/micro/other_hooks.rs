@@ -14,7 +14,7 @@ use std::sync::Arc;
 use spyres_kap::KapConfig;
 use spyres_rates::{OtherScreening, Screening};
 
-use crate::controls::controls::StarError;
+use crate::controls::StarError;
 use crate::state::model::StarModel;
 
 /// Cloneable handle on an installed `other_screening` routine

@@ -173,7 +173,8 @@ ROUTINE_COUNTERPART_HINTS: dict[str, dict[str, str]] = {
     },
     "star/job/run_star.f90": {
         "do_run_star": (
-            "crates/spyres-star/src/inlist/runner.rs::run_test_suite_case"
+            "crates/spyres-star/src/inlist/runner/suite_driver.rs"
+            "::run_test_suite_case"
         ),
     },
     "binary/job/run_binary.f90": {
@@ -319,28 +320,37 @@ ROUTINE_COUNTERPART_HINTS: dict[str, dict[str, str]] = {
 
 POST_AUDIT_PARTIALS: dict[str, tuple[list[str], str]] = {
     "star/private/history.f90": (
-        ["crates/spyres-star/src/io/mesa_history.rs"],
+        [
+            "crates/spyres-star/src/io/history/eval.rs",
+            "crates/spyres-star/src/io/history/writer.rs",
+        ],
         (
             "updated for #163: selectable history_columns.list writer "
             "(partial; microphysics columns under #161)"
         ),
     ),
     "star/private/history_specs.f90": (
-        ["crates/spyres-star/src/io/mesa_history.rs"],
+        [
+            "crates/spyres-star/src/io/history/specs.rs",
+            "crates/spyres-star/src/io/history/parser.rs",
+        ],
         (
             "updated for #163: recursive history_columns.list parser "
             "(partial; #161)"
         ),
     ),
     "star/private/profile.f90": (
-        ["crates/spyres-star/src/io/mesa_profile.rs"],
+        [
+            "crates/spyres-star/src/io/profile/columns.rs",
+            "crates/spyres-star/src/io/profile/writer.rs",
+        ],
         (
             "updated for #163: profileN.data and profiles.index priority "
             "writer (partial; #161)"
         ),
     ),
     "star/private/profile_getval.f90": (
-        ["crates/spyres-star/src/io/mesa_profile.rs"],
+        ["crates/spyres-star/src/io/profile/eval.rs"],
         "updated for #163: profile column evaluator (partial; #161)",
     ),
     "binary/private/binary_history.f90": (
@@ -480,19 +490,20 @@ def classify_non_coverage_map_file(
             [
                 "crates/spyres-star/src/state/model.rs",
                 "crates/spyres-star/src/state/hydro_state.rs",
+                "crates/spyres-star/src/state/aux_hooks.rs",
             ],
             "seeded from coverage-map.md aggregate: StarModel subset",
         )
     if relpath.startswith("star_data/private/star_controls"):
         return (
             p.PARTIAL,
-            ["crates/spyres-star/src/controls/controls.rs"],
+            ["crates/spyres-star/src/controls/mod.rs"],
             "seeded from coverage-map.md aggregate: &controls subset",
         )
     if relpath.startswith("star_data/private/star_job_controls"):
         return (
             p.PARTIAL,
-            ["crates/spyres-star/src/controls/job_controls.rs"],
+            ["crates/spyres-star/src/controls/star_job.rs"],
             "seeded from coverage-map.md aggregate: &star_job subset",
         )
     if relpath in {

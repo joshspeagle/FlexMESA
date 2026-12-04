@@ -783,7 +783,7 @@ fn test_zero_ignored_controls_on_affected_mesa_sample_cases() {
 
 #[test]
 fn test_warn_when_large_rel_run_e_err_parsing_roundtrip_and_trigger() {
-    use spyres_star::controls::controls::StarControls;
+    use spyres_star::controls::StarControls;
 
     let tmp = TempCaseGuard::new("warn_rel_e");
     assert!(

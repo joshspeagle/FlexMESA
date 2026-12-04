@@ -3,7 +3,11 @@
 
 pub mod bvp;
 pub mod bvp_recon;
+pub mod cafein;
 pub mod exporters;
+pub mod gr1d;
+pub mod gsm;
+pub mod saio;
 pub mod fgong;
 pub mod gyre_data;
 pub mod modes;

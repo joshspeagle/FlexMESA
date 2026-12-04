@@ -27,8 +27,8 @@ use spyres_eos::{
 };
 use spyres_kap::{get_kap_results, KapConfig};
 
-use crate::controls::controls::StarControls;
-use crate::controls::job_controls::{AtmOption, AtmTTauOpacity, AtmTTauRelation};
+use crate::controls::StarControls;
+use crate::controls::error_layout::{AtmOption, AtmTTauOpacity, AtmTTauRelation};
 use crate::state::model::StarModel;
 use crate::pulse::gyre_data::{
     eval_center, eval_center_rho, eval_face, eval_face_a_ast, eval_face_rho,
@@ -1071,7 +1071,7 @@ impl<'a> PulseDataInput<'a> {
             }
             None => None,
         };
-        let summary = crate::io::report_utils::eval_conv_and_mx_summary(model);
+        let summary = crate::io::report::eval_conv_and_mx_summary(model);
         let c = &model.controls;
         Ok(Self {
             base,

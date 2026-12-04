@@ -15,7 +15,7 @@ use spyres_mtx::{
     block_multiply_xa, solve_block_tridiag_bcyclic, solve_block_tridiagonal,
 };
 
-use crate::controls::controls::{StarError, StepFailureInfo};
+use crate::controls::{StarError, StepFailureInfo};
 use crate::hydro::eqns::{eval_henyey_equations_into, HenyeySystem};
 use crate::state::model::StarModel;
 pub use crate::solver::norms::{

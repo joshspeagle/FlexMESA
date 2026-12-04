@@ -15,7 +15,7 @@ use spyres_math::exp;
 use spyres_star::inlist::inventory::{STAR_JOB_SUPPORTED, STAR_JOB_UNUSED};
 use spyres_star::inlist::parser::InlistBundle;
 use spyres_star::inlist::runner::{DefaultStarExtras, StarExtras};
-use spyres_star::state::hydro_state::{StarModelHook, StarModelHookHandle};
+use spyres_star::state::aux_hooks::{StarModelHook, StarModelHookHandle};
 use spyres_star::{
     do_remove_center, do_remove_center_by_entropy,
     do_remove_center_by_temperature, do_remove_inner_fraction_q,

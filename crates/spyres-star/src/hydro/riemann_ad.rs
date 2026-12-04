@@ -13,7 +13,7 @@
 use spyres_const::FOUR_PI;
 use spyres_eos::I_GAMMA1;
 
-use crate::controls::controls::StarError;
+use crate::controls::StarError;
 use crate::hydro::energy::eval_pvsc_cell_ad;
 use crate::hydro::momentum::{
     eval_cell_peos_time_centered_ad, wrap_d_00, wrap_d_m1, wrap_peos_00,

@@ -17,7 +17,7 @@ use spyres_turb::{
     ThermohalineParams,
 };
 
-use crate::controls::controls::StarError;
+use crate::controls::StarError;
 pub use crate::hydro::brunt_surf::{do_brunt_b, do_brunt_n2, eval_surf_bc};
 use crate::micro::cache::MicrophysicsCache;
 use crate::mix::mixing_state::driving_species_for_cid;
@@ -1938,7 +1938,7 @@ pub(crate) fn set_hydro_vars_with_skips(
         if !(skips.solver || skips.mixing_info)
             && model.aux.mixing.okay_to_set_mixing_info
         {
-            crate::io::mesa_history::set_abs_du_div_cs(model);
+            crate::io::history::set_abs_du_div_cs(model);
         }
         // `set_vars` does not evaluate `eps_grav`; the energy equation does
         // (`star/private/hydro_vars.f90`, `star/private/hydro_energy.f90:389-418`).
@@ -2008,7 +2008,7 @@ pub(crate) fn set_hydro_vars_with_skips(
         // (`star/private/hydro_vars.f90:555-563`); it reads only the
         // start velocities and the sound speeds, which the MLT and mixing
         // calls between there and here leave alone.
-        crate::io::mesa_history::set_abs_du_div_cs(model);
+        crate::io::history::set_abs_du_div_cs(model);
         let skip_set_cz_bdy_mass =
             skips.set_cz_bdy_mass || !model.aux.mixing.have_new_generation;
         crate::mix::mix_info::set_mixing_info_with_skip(
@@ -2027,7 +2027,7 @@ pub(crate) fn set_hydro_vars_with_skips(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::controls::controls::{StarControls, StarJobControls};
+    use crate::controls::{StarControls, StarJobControls};
 
     fn cid(name: &str) -> usize {
         spyres_chem::NuclideCatalog::builtin_ref()
@@ -2064,7 +2064,7 @@ mod tests {
     /// A case `other_cgrav` hook that scales `cgrav` by a constant.
     struct HalfCgrav;
 
-    impl crate::state::hydro_state::StarModelHook for HalfCgrav {
+    impl crate::state::aux_hooks::StarModelHook for HalfCgrav {
         fn apply(&self, model: &mut StarModel) -> Result<(), StarError> {
             let nz = model.nz;
             model.cgrav[..nz].fill(0.5 * spyres_const::STANDARD_CGRAV);
@@ -2077,7 +2077,7 @@ mod tests {
         let mut m = model(&["h1", "he4"], &[0.7, 0.3, 0.7, 0.3]);
         m.controls.use_other_cgrav = true;
         m.aux.other_cgrav =
-            Some(crate::state::hydro_state::StarModelHookHandle::new(HalfCgrav));
+            Some(crate::state::aux_hooks::StarModelHookHandle::new(HalfCgrav));
         assert!(check_other_cgrav_step_call_points(&m).is_ok());
         m.controls.rotation_flag = true;
         let err = check_other_cgrav_step_call_points(&m).unwrap_err();
@@ -2122,7 +2122,7 @@ mod tests {
             );
         }
         m.aux.other_cgrav =
-            Some(crate::state::hydro_state::StarModelHookHandle::new(HalfCgrav));
+            Some(crate::state::aux_hooks::StarModelHookHandle::new(HalfCgrav));
         set_cgrav(&mut m).expect("hooked other_cgrav");
         for (k, g) in m.cgrav.iter().enumerate() {
             assert_eq!(
@@ -2747,7 +2747,7 @@ mod tests {
             saw_reset_state: Arc<AtomicBool>,
         }
 
-        impl crate::state::hydro_state::OtherAdjustMltGradtFractionHook
+        impl crate::state::aux_hooks::OtherAdjustMltGradtFractionHook
             for SelectiveGradtHook
         {
             fn apply(&self, model: &mut StarModel) -> Result<(), StarError> {
@@ -2770,7 +2770,7 @@ mod tests {
         assert_ne!(k_keep, k_other);
         let saw_reset_state = Arc::new(AtomicBool::new(false));
         m.aux.other_adjust_mlt_gradt_fraction =
-            Some(crate::state::hydro_state::OtherAdjustMltGradtFractionHandle::new(
+            Some(crate::state::aux_hooks::OtherAdjustMltGradtFractionHandle::new(
                 SelectiveGradtHook {
                     k_keep,
                     fraction: 0.25,

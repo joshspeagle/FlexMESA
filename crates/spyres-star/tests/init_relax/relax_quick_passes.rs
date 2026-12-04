@@ -16,7 +16,7 @@
 use std::fs;
 use std::path::PathBuf;
 
-use spyres_star::controls::controls::{AtmOption, AtmTTauOpacity};
+use spyres_star::controls::{AtmOption, AtmTTauOpacity};
 use spyres_star::inlist::inventory::STAR_JOB_SUPPORTED;
 use spyres_star::inlist::parser::InlistBundle;
 use spyres_star::inlist::runner::{

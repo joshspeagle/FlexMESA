@@ -13,9 +13,7 @@ use std::path::PathBuf;
 
 use spyres_const::TWO_THIRDS;
 use spyres_math::{log, pow, pow2, pow3, pow4, pow5, pow6};
-use spyres_star::controls::controls::{
-    StarControls, StarJobControls, VarLayout,
-};
+use spyres_star::controls::{StarControls, StarJobControls, VarLayout};
 use spyres_star::hydro::eqns::HenyeySystem;
 use spyres_star::hydro::rotation::{
     roche_sigmoid, set_rotation_info, use_xh_to_update_i_rot_and_j_rot,

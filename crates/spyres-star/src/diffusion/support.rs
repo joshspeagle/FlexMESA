@@ -12,7 +12,7 @@ use spyres_const::{
 };
 use spyres_mtx::{dgetrf, dgetrs};
 
-use crate::controls::job_controls::StarError;
+use crate::controls::error_layout::StarError;
 use crate::diffusion::paquette_coeffs::paquette_coefficients;
 
 /// Mass-fraction limit constant matching `diffusion_support.f90:34`.

@@ -7,7 +7,7 @@
 use spyres_const::{MixingType, CRAD, PI};
 use spyres_math::Quad;
 
-use crate::controls::controls::StarError;
+use crate::controls::StarError;
 use crate::state::model::StarModel;
 use crate::rsp::def::{RspDerivedConsts, F_EDD_ISOTROPIC};
 use crate::rsp::eos_kap::{
@@ -664,7 +664,7 @@ pub fn finish_after_build_model(model: &mut StarModel) {
 #[cfg(test)]
 mod tests {
     use super::copy_from_xh_to_rsp;
-    use crate::controls::controls::{StarControls, StarJobControls};
+    use crate::controls::{StarControls, StarJobControls};
     use crate::state::model::StarModel;
     use crate::rsp::def::{RspDerivedConsts, F_EDD_ISOTROPIC};
 

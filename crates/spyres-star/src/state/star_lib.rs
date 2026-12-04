@@ -14,7 +14,7 @@ use spyres_const::LN10;
 use spyres_eos::{eos_dt_get_rho, EosEvalOutput, I_LN_PGAS};
 use spyres_math::{exp10, log10};
 
-use crate::controls::controls::{StarControls, StarError, StarJobControls};
+use crate::controls::{StarControls, StarError, StarJobControls};
 use crate::state::model::StarModel;
 
 /// `arg_not_provided` (`const/public/const_def.f90`).
@@ -151,7 +151,7 @@ pub fn star_get_atm_pt(
     cgrav: f64,
     teff: f64,
 ) -> Result<(f64, f64), StarError> {
-    if model.controls.atm_option != crate::controls::controls::AtmOption::TTau {
+    if model.controls.atm_option != crate::controls::AtmOption::TTau {
         return Err(StarError::InvalidInput(String::from(
             "star_get_atm_PT is available for atm_option = 'T_tau' only \
              (star/private/atm_support.f90:37-147)",

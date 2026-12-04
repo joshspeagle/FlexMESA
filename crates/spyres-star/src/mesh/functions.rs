@@ -5,7 +5,7 @@
 use spyres_chem::NuclideCatalog;
 use spyres_const::{MixingType, LN10, M_SUN, R_SUN, SECYER};
 
-use crate::controls::controls::StarError;
+use crate::controls::StarError;
 use crate::controls::mix_wind::{MixWindControls, NUM_XA_FUNCTION};
 use crate::state::model::StarModel;
 

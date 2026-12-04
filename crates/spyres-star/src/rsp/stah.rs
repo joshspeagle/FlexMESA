@@ -5,7 +5,7 @@
 use spyres_const::{CRAD, PI};
 use spyres_num::{brent_safe_zero, NumError};
 
-use crate::controls::controls::StarError;
+use crate::controls::StarError;
 use crate::state::model::StarModel;
 use crate::rsp::def::RspDerivedConsts;
 use crate::rsp::eos_kap::{get_surf_p_t_kap, RspChemCache};

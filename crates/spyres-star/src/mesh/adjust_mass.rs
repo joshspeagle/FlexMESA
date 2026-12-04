@@ -9,7 +9,7 @@ use spyres_const::{FOUR_THIRDS_PI, LN10, M_SUN, ONE_THIRD, SECYER};
 pub use crate::mesh::accretion_xa::{build_accreted_xa, get_xa_for_accretion};
 use spyres_math::Quad;
 
-use crate::controls::controls::StarError;
+use crate::controls::StarError;
 use crate::state::core_boundaries::dominant_species_index;
 use crate::mesh::eps_mdot::{calculate_eps_mdot, AdjustMassRecord};
 use crate::hydro::rotation::{

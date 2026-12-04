@@ -444,6 +444,9 @@ def test_campaign_rust_ignored_fetches_op_mono_and_runs_kap_serially() -> None:
         r"-- --ignored --test-threads=1\b",
         job_text,
     )
+    # Capture stdout/stderr inside libtest so `test <name> ... ok|FAILED` stays
+    # on one contiguous line for known_gaps_gate.parse_cargo_test_outcomes.
+    assert "--nocapture" not in job_text
     for log_name in (
         "eos_ignored.log",
         "campaign_ignored.log",

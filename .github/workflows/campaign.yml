@@ -451,23 +451,23 @@ jobs:
           set -o pipefail
           set +e
           cargo test -p spyres-eos --release --no-fail-fast \
-            -- --ignored --nocapture \
+            -- --ignored \
             2>&1 | tee "$LOG_DIR/eos_ignored.log"
           cargo run -p spyres-bench --release --bin run_rust_benchmarks \
             2>&1 | tee "$LOG_DIR/rust_benchmarks.md"
           # --no-fail-fast: without it cargo stops at the first test binary
           # with a failure and the remaining campaigns are never run.
           cargo test -p spyres-binary -p spyres-astero \
-            --release --no-fail-fast -- --ignored --test-threads=2 --nocapture \
+            --release --no-fail-fast -- --ignored --test-threads=2 \
             2>&1 | tee "$LOG_DIR/campaign_ignored.log"
           # Run spyres-kap and spyres-star serially (--test-threads=1):
           # the #286 master-grid OP-mono tests hold ~4.5 GB resident each and
           # share a 16 GB GitHub runner.
           cargo test -p spyres-kap --release --no-fail-fast \
-            -- --ignored --test-threads=1 --nocapture \
+            -- --ignored --test-threads=1 \
             2>&1 | tee "$LOG_DIR/kap_ignored.log"
           cargo test -p spyres-star --release --no-fail-fast \
-            -- --ignored --test-threads=1 --nocapture \
+            -- --ignored --test-threads=1 \
             2>&1 | tee "$LOG_DIR/star_ignored.log"
           set -e
           python -m spyres.testing.known_gaps_gate \

@@ -403,13 +403,7 @@
       ]
     }
   ],
-  "open_pull_requests": [
-    {
-      "number": 1075,
-      "title": "refactor(S3-C1): organize spyres-py and spyres-bench by domain with opt-in bench feature",
-      "draft": false
-    }
-  ],
+  "open_pull_requests": [],
   "deferred_169": [
     {
       "number": 175,

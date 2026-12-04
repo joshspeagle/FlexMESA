@@ -455,7 +455,7 @@
       "upstream_panel_modules": 46
     },
     "infrastructure_lines": {
-      "rust_bridge_testing_bench": 24869,
+      "rust_bridge_testing_bench": 25355,
       "python_testing_bench": 38681
     }
   },
@@ -2133,13 +2133,7 @@
         ]
       }
     ],
-    "open_pull_requests": [
-      {
-        "number": 1075,
-        "title": "refactor(S3-C1): organize spyres-py and spyres-bench by domain with opt-in bench feature",
-        "draft": false
-      }
-    ],
+    "open_pull_requests": [],
     "deferred_169": [
       {
         "number": 175,
@@ -7335,6 +7329,19 @@
     {
       "date_utc": "2026-12-04",
       "commit": "6e12a2fa",
+      "event": "main merge",
+      "engine_ported_pct": "31.1",
+      "all_verified_pct": "1.1",
+      "cases_passing": "106",
+      "rust_cov_pct": "82.8",
+      "python_cov_pct": "88.3",
+      "closed_140": "36",
+      "total_140": "69",
+      "deferred_169": "140"
+    },
+    {
+      "date_utc": "2026-12-04",
+      "commit": "c3110d2a",
       "event": "main merge",
       "engine_ported_pct": "31.1",
       "all_verified_pct": "1.1",

@@ -22,12 +22,6 @@ _BENCH_FIG_SCRIPTS: tuple[str, ...] = (
 _RENDERED_DOC_PATHS: tuple[pathlib.Path, ...] = (
     _REPO_ROOT / "docs" / "benchmarks" / "kernel-scorecards.md",
     _REPO_ROOT / "docs" / "benchmarks" / "overview.md",
-    _REPO_ROOT / "docs" / "design" / "wave-1-benchmark-report.md",
-    _REPO_ROOT / "docs" / "design" / "wave-2-benchmark-report.md",
-    _REPO_ROOT / "docs" / "design" / "wave-3a-benchmark-report.md",
-    _REPO_ROOT / "docs" / "design" / "wave-3b-benchmark-report.md",
-    _REPO_ROOT / "docs" / "design" / "wave-4-benchmark-report.md",
-    _REPO_ROOT / "docs" / "design" / "wave-5-benchmark-report.md",
 )
 
 

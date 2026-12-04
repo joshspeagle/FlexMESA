@@ -1,20 +1,20 @@
 # Coming from Fortran MESA
 
-If you have an existing workflow built around upstream Fortran MESA (release `26.4.1`), `SPYRES` aims for `v0.1.0` compatibility with MESA's physical equations, control names, ASCII `.mod` files, and pulsation structure exports (`GYRE`, `FGONG`, `OSC`), replacing Fortran namelist executables and X11 `PGSTAR` windows with a Safe Rust and Python/JAX library. Current port status is generated in the [Port Coverage Map](../benchmarks/coverage-map.md), [Declared Known Gaps](../benchmarks/known-gaps.md), `notes/audit/case_table.md` (acceptance cases) and `notes/audit/routine_table.md` (routine-level mapping); trajectory agreement with MESA `26.4.1` and control coverage remain under active development (`#140`). This guide maps upstream concepts onto the current library surface.
+If you have an existing workflow built around upstream Fortran MESA (release `26.4.1`), `SPYRES` targets `v0.1.0` compatibility with MESA's physical equations, control names, ASCII `.mod` files, and pulsation structure exports (`GYRE`, `FGONG`, `OSC`), replacing Fortran namelist executables and X11 `PGSTAR` windows with a Safe Rust engine and Python front end. Current port status is generated in the [Port Coverage Map](../benchmarks/coverage-map.md), [Declared Known Gaps](../benchmarks/known-gaps.md), `notes/audit/case_table.md` (acceptance cases) and `notes/audit/routine_table.md` (routine-level mapping). This guide maps upstream concepts onto the current library surface.
 
 ---
 
 ## 1. Workflow Comparison at a Glance
 
-| Task | Upstream Fortran MESA | SPYRES (Safe Rust & Python/JAX) |
+| Task | Upstream Fortran MESA | SPYRES (Safe Rust & Python) |
 | :--- | :--- | :--- |
 | **Build a work directory** | Copy `$MESA_DIR/star/work`, edit `makefile`, run `./mk` (`gfortran`) | `import spyres` in any Python script or notebook (no per-run compilation) |
 | **Configure controls** | Text files `inlist`, `&star_job`, `&controls`, `&binary_controls` | Typed Python methods/dataclasses (`StarModel.from_zams`, `set_evolve_controls`) or validated namelist parsing via `spyres.schema.namelist` |
 | **Load / save models** | `load_saved_model = .true.`, `save_model_filename = 'foo.mod'` | `StarModel.from_mod_file("foo.mod")` and `model.write_mod_file("foo.mod")` |
 | **Binary restarts (`photos/`)** | Unformatted Fortran binary `photos/x100` (compiler-dependent) | Portable deterministic byte buffers via `model.to_photo_bytes()` and `StarModel.from_photo_bytes(data)` |
-| **Custom physics hooks** | Edit `src/run_star_extras.f90` (`extras_check_model`, `other_wind`, `other_mlt`) and recompile | Standard Python control loops over `model.evolve_step()` or differentiable `@jax.jit` functions |
+| **Custom physics hooks** | Edit `src/run_star_extras.f90` (`extras_check_model`, `other_wind`, `other_mlt`) and recompile | Standard Python control loops over `model.evolve_step()` or Rust `StarExtras` / `BinaryExtras` callbacks |
 | **Live / post-run plotting** | `PGSTAR` (`&pgstar`, X11 server + PGPLOT) | Publication-styled `matplotlib` functions in `spyres.plotting` (`plot_hr_diagram`, `plot_kippenhahn`, `plot_echelle_diagram`) |
-| **Sensitivity / derivatives** | Finite differences across multiple `./rn` directories or internal 33-slot `auto_diff_real_star_order1` | Direct `jax.grad`, `jax.jacfwd`, `jax.vmap`, or const-generic `DualOrder1<N>` in Safe Rust |
+| **Sensitivity / derivatives** | Finite differences across multiple `./rn` directories or internal 33-slot `auto_diff_real_star_order1` | Analytical derivative fields in Safe Rust (`DualOrder1<N>`, hyperduals) exposed to Python |
 
 ---
 
@@ -23,7 +23,7 @@ If you have an existing workflow built around upstream Fortran MESA (release `26
 In Fortran MESA, run configuration is split across four namelist blocks (`&star_job`, `&controls`, `&binary_controls`, and `&astero_search_controls`). In `SPYRES`, you can either parse and validate existing Fortran `inlist` files directly using `spyres.schema` or configure models programmatically in Python and Rust.
 
 ### Parsing Existing Fortran `inlist` Files (`spyres.schema`)
-If you have existing MESA `inlist` files, `spyres.schema.namelist` parses Fortran `&section ... /` syntax (including `!` comments, `.true.`/`.false.` booleans, `1.0d-4` double-precision literals, and 1-based array assignments such as `xa_central_lower_limit_species(1) = 'h1'`) and validates keys against explicitly loaded `.defaults` schemas. Note that the runtime `StarModel` inlist loader currently honors only the subset of implemented keys (`41.7%` of `&controls` and `18.6%` of `&star_job`) and silently ignores unimplemented controls or unknown option strings pending loud-rejection enforcement in `#147`:
+If you have existing MESA `inlist` files, `spyres.schema.namelist` parses Fortran `&section ... /` syntax (including `!` comments, `.true.`/`.false.` booleans, `1.0d-4` double-precision literals, and 1-based array assignments such as `xa_central_lower_limit_species(1) = 'h1'`) and validates keys against `.defaults` schemas. Strict runtime `inlist` loading fails loudly by default on unported control keys (`notes/audit/defaults_diff_26_4_1.md`); pass `allow_unsupported_controls=True` (or `--allow-unsupported-controls` on the CLI) only for diagnostic exploration:
 
 ```python
 from spyres.schema import defaults, namelist
@@ -69,8 +69,8 @@ print(validated)
 | `do_phase_separation = .true.` | `model.do_phase_separation(dt, gamma_crystallization=175.0)` *(partly ported from MESA `26.4.1` Blouin `'CO'`/`'ONe'` in `#156`, with routine-level evidence in `notes/audit/routine_table.md`)* |
 | **`&binary_controls`** | |
 | `m1`, `m2`, `initial_period_in_days`, `initial_eccentricity` | `BinarySystem.from_point_mass(donor, companion_mass_msun=..., initial_period_days=..., eccentricity=...)` or `BinarySystem.from_two_stars(donor, accretor, initial_period_days=...)` |
-| `mdot_scheme = 'Ritter'` / `'Kolb'` | `binary.eval_ritter_mdot_thin`, `binary.eval_kolb_mdot_thick`, `binary.solve_roche_lobe_mdot_jax` |
-| `do_jdot_gr`, `do_jdot_mb`, `do_tidal_sync` | `binary.eval_jdot_gr_jax`, `binary.eval_jdot_mb_jax`, `binary.eval_edot_tidal_hut_jax` |
+| `mdot_scheme = 'Ritter'` / `'Kolb'` | `binary.eval_ritter_mdot_thin`, `binary.eval_kolb_mdot_thick` |
+| `do_jdot_gr`, `do_jdot_mb`, `do_tidal_sync` | `BinarySystem` orbital torque controls (`eval_jdot_gr`, `eval_jdot_mb`, `eval_edot_tidal_hut` in `crates/spyres-binary`) |
 | **`&astero_search_controls`** | |
 | `search_type = 'simplex'` / `'bobyqa'` / `'scan_grid'` | `astero.nelder_mead_minimize`, `astero.powell_quadratic_minimize`, `astero.scan_cartesian_grid` |
 | `correction_scheme = 'kjeldsen'` / `'cubic'` / `'combined'` / `'sonoi'` | `astero.eval_surface_correction(scheme, nu_obs, sigma, nu_mod, inertia, nu_max=...)` |
@@ -107,7 +107,7 @@ When porting formulas or `run_star_extras.f90` diagnostics from Fortran MESA to 
    - **Central shell**: `k = s% nz` in Fortran $\Longleftrightarrow$ `k = model.nz - 1` (`arr[-1]`) in `SPYRES`.
    - **Interior face $k$**: separates outer zone `k - 1` from inner zone `k` for `k in 1 .. nz - 1` (with `k = 0` at the outer surface boundary).
 2. **Column-Major (`F`) vs. C-Contiguous Row-Major (`C`) Memory Layout**:
-   Fortran MESA stores multi-dimensional arrays in column-major order with the zone index last (for example, `s% xa(1:species, 1:nz)` and `lblk(1:nvar, 1:nvar, 1:nz)`). `SPYRES` stores all arrays in **C-contiguous row-major order with the zone index first** so that per-zone slices are contiguous in cache and compatible with `jax.vmap`:
+   Fortran MESA stores multi-dimensional arrays in column-major order with the zone index last (for example, `s% xa(1:species, 1:nz)` and `lblk(1:nvar, 1:nvar, 1:nz)`). `SPYRES` stores all arrays in **C-contiguous row-major order with the zone index first** so that per-zone slices are contiguous in cache:
 
 | Array | Upstream Fortran MESA Shape | SPYRES Shape (`C`-Contiguous) |
 | :--- | :--- | :--- |
@@ -119,11 +119,11 @@ When porting formulas or `run_star_extras.f90` diagnostics from Fortran MESA to 
 
 ---
 
-## 5. Replacing `run_star_extras.f90` with Python & JAX Callbacks
+## 5. Replacing `run_star_extras.f90` with Python Callbacks
 
 In Fortran MESA, customizing a run requires copying `standard_run_star_extras.inc` into `src/run_star_extras.f90`, assigning procedure pointers (`s% extras_startup`, `s% extras_check_model`, `s% extras_finish_step`, `s% other_wind`), and recompiling the executable.
 
-In `SPYRES`, the evolutionary loop is a regular Python or Rust loop over `model.evolve_step()`. You can inspect or modify the stellar state before or after any step, apply custom termination criteria, or evaluate differentiable JAX physics hooks directly on `model.to_jax_state()`:
+In `SPYRES`, the evolutionary loop is a regular Python or Rust loop over `model.evolve_step()`. You can inspect or modify the stellar state before or after any step, apply custom termination criteria, or attach Safe Rust `StarExtras` / `BinaryExtras` hooks via Python (`run_with_extras`, see [Custom Physics Hooks](../guides/custom-physics-hooks.md)):
 
 ```python
 from spyres import star
@@ -150,7 +150,7 @@ for step_idx in range(1, 51):
 
 ## 6. Replacing `PGSTAR` Windows with `spyres.plotting`
 
-Upstream MESA's `PGSTAR` module (`~26,000` lines of Fortran wrapping PGPLOT and X11) renders live diagnostic dashboards during a terminal run. `SPYRES` validates `&pgstar`, `&pgbinary`, and `&astero_pgstar_controls` keys against upstream `.defaults` schemas (failing loudly on unknown or misspelled keys while treating valid plotting keys and `pgstar_flag` / `pgbinary_flag` as headless no-ops, matching upstream `USE_PGSTAR = NO`), and replaces live X11 windows with [`spyres.plotting`](../api/index.md) (`from spyres import plotting as plot`), which produces publication-styled `matplotlib` figures (`300 dpi`, Computer Modern math typography, inward ticks on all four sides, and colorblind-safe Okabe-Ito palettes) directly from NumPy or JAX arrays:
+Upstream MESA's `PGSTAR` module (`~26,000` lines of Fortran wrapping PGPLOT and X11) renders live diagnostic dashboards during a terminal run. `SPYRES` validates `&pgstar`, `&pgbinary`, and `&astero_pgstar_controls` keys against upstream `.defaults` schemas (failing loudly on unknown or misspelled keys while treating valid plotting keys and `pgstar_flag` / `pgbinary_flag` as headless no-ops, matching upstream `USE_PGSTAR = NO`), and replaces live X11 windows with [`spyres.plotting`](../api/index.md) (`from spyres import plotting as plot`), which produces publication-styled `matplotlib` figures (`300 dpi`, Computer Modern math typography, inward ticks on all four sides, and colorblind-safe Okabe-Ito palettes) directly from NumPy arrays:
 
 | `PGSTAR` Window | `spyres.plotting` Function |
 | :--- | :--- |

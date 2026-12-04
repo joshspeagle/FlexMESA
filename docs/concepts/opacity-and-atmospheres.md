@@ -21,13 +21,12 @@ $$\nabla_{\mathrm{rad}} = \frac{3}{16\pi a c G}\,\frac{\kappa\,L\,P}{m\,T^4}, \q
 2. **Low-Temperature Molecular & Dust Opacities**:
    - In cool stellar atmospheres and red-giant envelopes ($\log_{10} T \lesssim 4.0$), radiative tables blend smoothly into Ferguson et al. (2005) (`lowT_fa05_gs98`, `gn93`, `a09p`), Freedman et al. (2008, 2014) (`lowT_Freedman11`), Lederer & Aringer (2009) C/N-varying `kapCN`, and Marigo & Aringer (2009) C/N/O-varying `AESOPUS` tables.
 3. **Relativistic Compton Scattering & Degenerate Electron Conduction**:
-   - Near the upper temperature or lower $\log_{10} R$ edges of the loaded Type 1 and Type 2 radiative tables ($\log_{10} T_{\mathrm{hi}} = \min(\log_{10} T_{\max,\mathrm{Type1}}, \log_{10} T_{\max,\mathrm{CO}}) - 0.01$, i.e. $8.69$ for `gs98`/`a09`/`OP_gs98` and $7.99$ for `OP_a09`), bound-free and free-free absorption give way to Compton scattering off partially degenerate, relativistic electrons (`kap/private/kap_eval.f90:287-318`). `compton_opacity_jax` evaluates the Poutanen (2017) relativistic Compton opacity and blends it with the radiative table via a $C^2$ quintic smootherstep over a $0.5\,\mathrm{dex}$ band (`get_kap_blend_bounds_jax`).
-   - In degenerate cores, `combine_rad_with_conduction_jax` combines radiative opacity harmonically with Potekhin et al. (1999, `condint.f`) electron conduction tables and Blouin et al. (2020) H/He strong-coupling conductive corrections.
-   - `make_differentiable_kap` wraps the full composite opacity evaluator in a `@jax.custom_jvp` rule so that `jax.grad` and `jax.jacfwd` propagate exact analytical $(\log_{10}\rho, \log_{10} T)$ spline derivatives without finite differences.
+   - Near the upper temperature or lower $\log_{10} R$ edges of the loaded Type 1 and Type 2 radiative tables ($\log_{10} T_{\mathrm{hi}} = \min(\log_{10} T_{\max,\mathrm{Type1}}, \log_{10} T_{\max,\mathrm{CO}}) - 0.01$, i.e. $8.69$ for `gs98`/`a09`/`OP_gs98` and $7.99$ for `OP_a09`), bound-free and free-free absorption give way to Compton scattering off partially degenerate, relativistic electrons (`kap/private/kap_eval.f90:287-318`). Safe Rust evaluates Poutanen (2017) relativistic Compton opacity and blends it with the radiative table via a $C^2$ quintic smootherstep over a $0.5\,\mathrm{dex}$ band (`kap_eval`).
+   - In degenerate cores, `kap_eval` combines radiative opacity harmonically with Potekhin et al. (1999, `condint.f`) electron conduction tables and Blouin et al. (2020) H/He strong-coupling conductive corrections while returning exact analytical $(\log_{10}\rho, \log_{10} T)$ derivatives (`dlnkap_dln_rho`, `dlnkap_dln_t`).
 
-![Rosseland mean opacity regimes and basic.net nuclear energy generation across Safe Rust and JAX](../assets/figures/wave3b_microphysics_diagnostics.png)
+![Rosseland mean opacity regimes and basic.net nuclear energy generation](../assets/figures/wave3b_microphysics_diagnostics.png)
 
-*Figure 1: The left panel displays total Rosseland mean opacity $\log_{10}(\kappa / \mathrm{cm^2\,g^{-1}})$ as a function of $\log_{10}(T/\mathrm{K})$ at fixed $\log_{10} R = -3.0$ for solar composition ($X = 0.70, Z = 0.02$), comparing Safe Rust and JAX `custom_jvp` across the shaded low/high-$T$ transition band ($\log_{10} T \in [3.80, 3.88]$). The right panel shows `basic.net` nuclear energy generation $\log_{10}\epsilon_{\mathrm{nuc}}$ at $\rho = 100\,\mathrm{g\,cm^{-3}}$ (Safe Rust curve and JAX samples) alongside the shifted forward ${}^{12}\mathrm{C}(\alpha,\gamma){}^{16}\mathrm{O}$ REACLIB rate $\log_{10}\lambda + 22$.*
+*Figure 1: The left panel displays total Rosseland mean opacity $\log_{10}(\kappa / \mathrm{cm^2\,g^{-1}})$ as a function of $\log_{10}(T/\mathrm{K})$ at fixed $\log_{10} R = -3.0$ for solar composition ($X = 0.70, Z = 0.02$) across the shaded low/high-$T$ transition band ($\log_{10} T \in [3.80, 3.88]$). The right panel shows `basic.net` nuclear energy generation $\log_{10}\epsilon_{\mathrm{nuc}}$ at $\rho = 100\,\mathrm{g\,cm^{-3}}$ alongside the shifted forward ${}^{12}\mathrm{C}(\alpha,\gamma){}^{16}\mathrm{O}$ REACLIB rate $\log_{10}\lambda + 22$.*
 
 ---
 
@@ -64,23 +63,26 @@ For each filter transmission curve $S_k(\lambda)$ resampled onto the 1199-point 
 
 $$I = \sum_{p=0}^{598} \left(c_{0,p} y_{2p} + c_{1,p} y_{2p+1} + c_{2,p} y_{2p+2}\right), \qquad \begin{cases} c_{0,p} = \dfrac{h_0 + h_1}{6 h_0}(2 h_0 - h_1), \\[6pt] c_{1,p} = \dfrac{(h_0 + h_1)^3}{6 h_0 h_1}, \\[6pt] c_{2,p} = \dfrac{h_0 + h_1}{6 h_1}(2 h_1 - h_0). \end{cases}$$
 
-Precomputing $(c_{0,p}, c_{1,p}, c_{2,p})$ and the wavelength-weighted filter vectors $\lambda_m S_k(\lambda_m)$ once at table initialization avoids per-zone filter weight reconstruction over the `[T; 1199]` buffer (see [Verification & Benchmarks Overview](../benchmarks/overview.md) and `#146` for pre-audit timing notes and upcoming MESA `26.4.1` benchmarks).
+Precomputing $(c_{0,p}, c_{1,p}, c_{2,p})$ and the wavelength-weighted filter vectors $\lambda_m S_k(\lambda_m)$ once at table initialization avoids per-zone filter weight reconstruction over the `[T; 1199]` buffer (see [Verification & Benchmarks Overview](../benchmarks/overview.md)).
 
 ![Kurucz emergent SEDs with Johnson B, V, R passbands and synthetic B-V colors](../assets/figures/colors_kurucz_sed_johnson.png)
 
-*Figure 2: The left panel shows emergent Kurucz (2003) stellar spectral energy distributions at $T_{\mathrm{eff}} = 5920\,\mathrm{K}$ ($\log g = 4.30$, $[\mathrm{M/H}] = 0.0$) and $T_{\mathrm{eff}} = 5770\,\mathrm{K}$ ($\log g = 4.10$, $[\mathrm{M/H}] = -0.4$) overlaid with scaled Johnson $B, V, R$ filter transmission curves. The right panel displays the resulting synthetic $(B - V)$ color index across $T_{\mathrm{eff}} \in [5760, 5990]\,\mathrm{K}$ at fixed $\log g = 4.25$ and $[\mathrm{M/H}] \in \{0.0, -0.4\}$ comparing Safe Rust and JAX `@jit`.*
+*Figure 2: The left panel shows emergent Kurucz (2003) stellar spectral energy distributions at $T_{\mathrm{eff}} = 5920\,\mathrm{K}$ ($\log g = 4.30$, $[\mathrm{M/H}] = 0.0$) and $T_{\mathrm{eff}} = 5770\,\mathrm{K}$ ($\log g = 4.10$, $[\mathrm{M/H}] = -0.4$) overlaid with scaled Johnson $B, V, R$ filter transmission curves. The right panel displays the resulting synthetic $(B - V)$ color index across $T_{\mathrm{eff}} \in [5760, 5990]\,\mathrm{K}$ at fixed $\log g = 4.25$ and $[\mathrm{M/H}] \in \{0.0, -0.4\}$ (with discrete comparison markers in the pre-generated plot).*
 
-=== "Python & JAX (`spyres.kap`, `spyres.atm`, `spyres.colors`)"
+=== "Python (Safe Rust CPU)"
 
     ```python
-    import jax
-    import jax.numpy as jnp
-    from spyres import atm, colors, constants, kap
+    import numpy as np
+    from spyres import atm, colors, constants, kap, net
 
-    # 1. Differentiable opacity evaluation with @jax.custom_jvp
-    kap_fn = kap.make_differentiable_kap(z=0.02, x=0.70, zbase=0.02, zbar=1.28)
-    dlogkap_dlogrho, dlogkap_dlogt = jax.grad(kap_fn, argnums=(0, 1))(
-        jnp.float64(-5.0), jnp.float64(6.0)
+    # 1. Composite Rosseland opacity evaluation and analytical derivatives
+    info = net.get_net_info("basic.net")
+    xa_solar = np.array(
+        [0.70, 3.0e-5, 0.28, 0.0034, 0.001, 0.0096, 0.002, 0.0039702],
+        dtype=np.float64,
+    )
+    kap_out = kap.kap_get(
+        np.asarray(info.chem_id), xa_solar, log_rho=-5.0, log_t=6.0, zbase=0.02
     )
 
     # 2. Tabulated photosphere boundary condition (tau = 2/3)

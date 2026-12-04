@@ -1,6 +1,6 @@
 # Bibliography & Primary Literature
 
-`SPYRES` translates the physical equations, tabulated microphysics, and numerical algorithms of **Modules for Experiments in Stellar Astrophysics (`MESA`, release `26.4.1`, git tag `26.4.1`, Zenodo record `19722306`)** into Safe Rust and Python/JAX. When publishing scientific results obtained with `SPYRES`, please cite `SPYRES` alongside the **MESA Instrument Papers** and the primary physics references for the active equations of state, opacities, nuclear reaction rates, and mixing prescriptions listed below.
+`SPYRES` translates the physical equations, tabulated microphysics, and numerical algorithms of **Modules for Experiments in Stellar Astrophysics (`MESA`, release `26.4.1`, git tag `26.4.1`, Zenodo record `19722306`)** into Safe Rust with a Python front end. When publishing scientific results obtained with `SPYRES`, please cite `SPYRES` alongside the **MESA Instrument Papers** and the primary physics references for the active equations of state, opacities, nuclear reaction rates, and mixing prescriptions listed below.
 
 ---
 

@@ -48,7 +48,7 @@ In evolved stellar cores at $T \gtrsim 10^{7.5}\,\mathrm{K}$, thermal neutrino e
 
    $$f_{\mathrm{cut}}(\log_{10} T) = \frac{1}{2}\left[1 - \cos\!\left(\pi\,\frac{\log_{10} T - \log_{10} T_{\min}}{\log_{10} T_{\mathrm{lim}} - \log_{10} T_{\min}}\right)\right].$$
 
-Both Safe Rust (`neu_get` propagating exact analytical chain-rule derivatives in `NeuRate`) and Python/JAX (`neu_get` with `backend="auto" | "rust" | "jax"` and `neu_pair_plas_jax`) return the total loss rate $\epsilon_\nu$ and 5-channel breakdown alongside the exact 4-variable analytical Jacobian with respect to $(T, \rho, \bar{A}, \bar{Z})$:
+`neu_get` in Safe Rust (propagating exact analytical chain-rule derivatives in `NeuRate`) returns the total loss rate $\epsilon_\nu$ and 5-channel breakdown alongside the exact 4-variable analytical Jacobian with respect to $(T, \rho, \bar{A}, \bar{Z})$:
 
 $$\mathbf{J}_{\nu} = \left(\epsilon_\nu,\, \frac{\partial \epsilon_\nu}{\partial T},\, \frac{\partial \epsilon_\nu}{\partial \rho},\, \frac{\partial \epsilon_\nu}{\partial \bar{A}},\, \frac{\partial \epsilon_\nu}{\partial \bar{Z}}\right).$$
 
@@ -62,8 +62,8 @@ $$\mathbf{J}_{\nu} = \left(\epsilon_\nu,\, \frac{\partial \epsilon_\nu}{\partial
 
 `spyres.rates` (`crates/spyres-rates`) evaluates forward and reverse thermonuclear reaction rates across all 316 built-in MESA reactions together with electrostatic plasma screening and weak nuclear rates:
 
-- **7-Parameter REACLIB Forward & Detailed-Balance Reverse Rates (`eval_reaclib_handle`, `eval_reaclib_jax`)**: Evaluates JINA REACLIB rate fits $\lambda(T_9) = \exp\!\left(a_0 + \sum_{k=1}^5 a_k T_9^{(2k-5)/3} + a_6 \ln T_9\right)$ and applies nuclear partition function ratios and mass-excess $Q$-values for endothermic reverse reactions.
-- **Weak, Intermediate & Strong Plasma Screening (`screen_pair`, `screen_salpeter_jax`, `screen_chugunov_jax`, `screen_extended_jax`)**: In dense stellar plasmas, surrounding electron and ion clouds shield the repulsive Coulomb barrier between reacting nuclei $(Z_1, Z_2)$ and enhance the bare reaction rate by $\exp(H_{12})$. `SPYRES` implements Salpeter (1954) weak screening, Graboske et al. (1973) / Dewitt et al. (1973) intermediate-to-strong screening (`extended`), and Chugunov, DeWitt & Yakovlev (2007) quantum one-component plasma screening with exact $(\rho, T)$ derivatives.
+- **7-Parameter REACLIB Forward & Detailed-Balance Reverse Rates (`eval_reaclib_handle`)**: Evaluates JINA REACLIB rate fits $\lambda(T_9) = \exp\!\left(a_0 + \sum_{k=1}^5 a_k T_9^{(2k-5)/3} + a_6 \ln T_9\right)$ and applies nuclear partition function ratios and mass-excess $Q$-values for endothermic reverse reactions.
+- **Weak, Intermediate & Strong Plasma Screening (`screen_pair`)**: In dense stellar plasmas, surrounding electron and ion clouds shield the repulsive Coulomb barrier between reacting nuclei $(Z_1, Z_2)$ and enhance the bare reaction rate by $\exp(H_{12})$. `SPYRES` implements Salpeter (1954) weak screening, Graboske et al. (1973) / Dewitt et al. (1973) intermediate-to-strong screening (`extended`), and Chugunov, DeWitt & Yakovlev (2007) quantum one-component plasma screening with exact $(\rho, T)$ derivatives.
 - **2D Tabulated Weak Rates & Phase-Space Electron Captures (`eval_weak_pair`, `eval_ecapture_pair`)**: Evaluates 2D bicubic spline weak-rate tables (`Langanke & Martínez-Pinedo 2000`, `Oda et al. 1994`, `Fuller, Fowler & Newman 1985`, `Suzuki, Toki & Nomoto 2016`) and relativistic Fermi-Dirac phase-space integrals for electron capture and $\beta$-decay.
 
 ---
@@ -78,16 +78,12 @@ $$\frac{dY_i}{dt} = \sum_{r} \nu_{i,r}\,R_r(\rho, T, \mathbf{Y}), \qquad \epsilo
 
 1. **SIMD Dual-Number RHS & Analytical Jacobians (`eval_net`, `net_get`)**:
    Assembles the molar abundance rate vector $dY_i/dt$, net nuclear energy generation $\epsilon_{\mathrm{nuc}}$, weak neutrino loss $\epsilon_{\mathrm{neu}}$, and the full analytical Jacobian $(\partial \dot{X}_i/\partial X_j, \partial \dot{X}_i/\partial T, \partial \dot{X}_i/\partial \rho)$ accumulating the rate sums in `real(qp)` (IEEE-754 `binary128`, `spyres_math::Quad`) as upstream `net_derivs.f90` does, with thread-local preallocated workspace buffers (`with_thread_local_work`) across built-in networks (`basic.net`, `approx21.net`, `cno_extras.net`, `pp_and_cno_extras.net`, `co_burn.net`).
-2. **Reverse-Mode `@jax.custom_vjp` Network Wrapper (`eval_net_jax`)**:
-   Wraps `eval_net` in a `@jax.custom_vjp` rule backed by the exact analytical Jacobian from Safe Rust so that `jax.grad` differentiates through nuclear energy generation and abundance rates with zero finite-difference overhead.
-3. **Stiff Single-Zone Burn Integrators & Temperature-Thresholded Operator Splitting (`burn_1_zone`, `burn_1_zone_const_density`, `burn_1_zone_const_p`)**:
+2. **Stiff Single-Zone Burn Integrators & Temperature-Thresholded Operator Splitting (`burn_1_zone`, `burn_1_zone_const_density`, `burn_1_zone_const_p`)**:
    Integrates stiff single-zone burning trajectories at constant density (`burn_1_zone_const_density`) or constant pressure (`burn_1_zone_const_p`) using 4th-order L-stable Kaps-Rentrop / Hairer-Wanner `RODAS4` Rosenbrock and Bader-Deuflhard semi-implicit midpoint solvers backed by thread-local `NetWorkState` buffers. During coupled stellar evolution (`do_struct_burn_mix`), setting `op_split_burn = true` restricts operator-split stiff burning to hot shells satisfying $T_{\mathrm{start},k} \ge T_{\mathrm{op\_split,min}}$ (`op_split_burn_min_t = 2.0e9 K` by default) while retaining fully coupled implicit burning and mixing in cooler zones.
 
-=== "Python & JAX (`spyres.chem`, `spyres.neu`, `spyres.net`)"
+=== "Python (Safe Rust CPU)"
 
     ```python
-    import jax
-    import jax.numpy as jnp
     import numpy as np
     from spyres import chem, net, neu
 
@@ -96,30 +92,35 @@ $$\frac{dY_i}{dt} = \sum_{r} \nu_{i,r}\,R_r(\rho, T, \mathbf{Y}), \qquad \epsilo
     x_grid = np.tile(np.array([0.70, 0.28, 0.008, 0.012]), (1024, 1))
     comp_cpu = chem.get_composition_info_zones(isos, x_grid, backend="rust")
 
-    # 2. Thermal neutrino energy loss and JAX temperature gradient
+    # 2. Thermal neutrino energy loss and analytical temperature derivative
     res_neu = neu.neu_get(
-        t=1.0e9, log10_t=9.0, rho=1.0e6, log10_rho=6.0, abar=12.0, zbar=6.0
+        t=1.0e9,
+        log10_t=9.0,
+        rho=1.0e6,
+        log10_rho=6.0,
+        abar=12.0,
+        zbar=6.0,
+        backend="rust",
     )
-    grad_neu_t = jax.grad(
-        lambda t: neu.neu_pair_plas_jax(t, jnp.float64(1.0e6), 12.0, 6.0)
-    )(jnp.float64(1.0e9))
+    d_neu_dt = res_neu.total.d_t
 
-    # 3. Differentiable basic.net nuclear network evaluation via @jax.custom_vjp
+    # 3. basic.net nuclear network rate and analytical Jacobian on CPU
     info = net.get_net_info("basic.net")
-    xa = jnp.array([0.70, 3e-5, 0.28, 0.0034, 0.001, 0.0096, 0.002, 0.0039702])
-    c0 = chem.get_composition_info(info.chem_id, np.asarray(xa))
-    grad_eps_t = jax.grad(
-        lambda t: net.eval_net_jax(
-            "basic.net",
-            xa,
-            t,
-            jnp.float64(100.0),
-            float(c0.abar),
-            float(c0.zbar),
-            float(c0.z2bar),
-            float(c0.ye),
-        )[0]
-    )(jnp.float64(8.0e7))
+    xa = np.array(
+        [0.70, 3.0e-5, 0.28, 0.0034, 0.001, 0.0096, 0.002, 0.0039702],
+        dtype=np.float64,
+    )
+    c0 = chem.get_composition_info(info.chem_id, xa)
+    net_res = net.eval_net(
+        "basic.net",
+        x=xa,
+        temp=8.0e7,
+        rho=100.0,
+        abar=float(c0.abar),
+        zbar=float(c0.zbar),
+        z2bar=float(c0.z2bar),
+        ye=float(c0.ye),
+    )
     ```
 
 === "Safe Rust (`crates/spyres-chem`, `crates/spyres-neu`, `crates/spyres-net`)"

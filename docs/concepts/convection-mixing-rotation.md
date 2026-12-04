@@ -6,12 +6,12 @@ Heat and chemical transport across stellar interiors depend on the interplay bet
 
 ## 1. Local Mixing-Length Theory (`MLT`) & Time-Dependent Convection (`TDC`)
 
-### 1.1 Local Mixing-Length Theory (`set_mlt`, `set_mlt_jax`)
+### 1.1 Local Mixing-Length Theory (`set_mlt`)
 In a shell where the radiative temperature gradient exceeds the Ledoux or Schwarzschild stability threshold ($\nabla_r > \nabla_L$), local Mixing-Length Theory solves the cubic convective efficiency equation (Cox & Giuli 1968, §14.82) for the dimensionless convective efficiency $\Gamma$:
 
 $$a_0 \Gamma^3 + \Gamma^2 + \Gamma - a_0 B^3 = 0, \qquad B = A\,\left(\nabla_r - \nabla_L\right)^{1/2},$$
 
-where the geometric prefactor $a_0$ and radiative-to-convective conductance ratio $A$ depend on the selected prescription (`Cox`, `TDC`, `Henyey`, `ML1`, `ML2`, or `Mihalas`). `SPYRES` solves this depressed cubic analytically via hyperbolic and trigonometric Vieta-Cardano formulas in `DualOrder1<6>` (Safe Rust) and branchless `jnp.where` (JAX), recovering the superadiabaticity $Y$ and actual temperature gradient $\nabla_T$:
+where the geometric prefactor $a_0$ and radiative-to-convective conductance ratio $A$ depend on the selected prescription (`Cox`, `TDC`, `Henyey`, `ML1`, `ML2`, or `Mihalas`). `SPYRES` solves this depressed cubic analytically via hyperbolic and trigonometric Vieta-Cardano formulas in `DualOrder1<6>` in Safe Rust, recovering the superadiabaticity $Y$ and actual temperature gradient $\nabla_T$:
 
 $$Y = \nabla_T - \nabla_L = \frac{\nabla_r - \nabla_L}{1 + a_0 \Gamma^2 (\Gamma + 1)^{-1}}, \qquad \nabla_T = \nabla_L + Y.$$
 
@@ -24,7 +24,7 @@ To guarantee convergence across 80 orders of magnitude in $Y$, `set_tdc` searche
 
 1. **Bisection Bracketing**: Narrows the bracket $[Z_{\mathrm{lb}}, Z_{\mathrm{ub}}]$ until $Z_{\mathrm{ub}} - Z_{\mathrm{lb}} < 1.0$.
 2. **Damped Newton-Raphson Refinement**: Iterates $Z_{n+1} = Z_n - Q(Z_n) / Q'(Z_n)$ with midpoint bracket clamping whenever a trial step exits $[Z_{\mathrm{lb}}, Z_{\mathrm{ub}}]$, terminating when $|Q| / \mathrm{scale} \le 10^{-8}$ or $|\Delta Z| < 10^{-13}$.
-3. **Partial Derivatives of the Root**: Both the Safe Rust engine and the Python twin (`spyres.turb.tdc_dual.AutoDiffRealTdc`) run the Newton iteration on a nested dual number (`AutoDiffRealTdc`, upstream's `auto_diff_real_tdc`) that carries the value, its derivative with respect to $Z$, the structure partials and the mixed second partials (and the JAX benchmark kernel propagates `jax.jvp` through the same bisection-stopped Newton updates). Each update $Z + (-Q / Q')$ therefore carries structure partials forward, and the returned $Y$ has the partials of the last update, as in `turb/private/tdc.f90:253-345`. They approach the Implicit Function Theorem result
+3. **Partial Derivatives of the Root**: Both the Safe Rust engine and the Python implementation (`spyres.turb.tdc_dual.AutoDiffRealTdc`) run the Newton iteration on a nested dual number (`AutoDiffRealTdc`, upstream's `auto_diff_real_tdc`) that carries the value, its derivative with respect to $Z$, the structure partials and the mixed second partials. Each update $Z + (-Q / Q')$ therefore carries structure partials forward, and the returned $Y$ has the partials of the last update, as in `turb/private/tdc.f90:253-345`. They approach the Implicit Function Theorem result
 
    $$\frac{\partial Y^*}{\partial \theta} = -\left(\frac{\partial Q}{\partial Y}\bigg|_{Y^*}\right)^{-1} \frac{\partial Q}{\partial \theta}\bigg|_{Y^*}$$
 
@@ -78,12 +78,12 @@ In radiative stellar envelopes, solar interiors, subdwarfs, and white dwarfs, mi
 *(Note: Integrated stellar evolution with rotation as coupled solver variables and Spruit-Tayler transport remains unverified against MESA `26.4.1` tracks, with related cases failing or timing out under `#158`.)*
 
 ### 4.1 Rotational Distortion Factors $(f_P, f_T)$, `solve_omega_mix` & Wind Boost
-In the Endal & Sofia (1976) and Paxton et al. (2019) shellular rotation formalism, angular velocity $\Omega(m)$ is constant on isobars of volume-equivalent radius $r_P$. Centrifugal forces distort isobaric surfaces relative to the Eddington-reduced critical break-up rate $\Omega_{\mathrm{crit}} = \sqrt{G m (1 - \Gamma_{\mathrm{Edd}}) / r_P^3}$ (`eval_upstream_omega_crit`), enhance mass-loss rates near critical rotation in `do_set_mdot` using the optical-depth surface-averaged `v_div_v_crit_avg_surf` shared across `spyres-star` and `spyres-binary` alongside Reimers, Blocker, Vink, Nieuwenhuijzen, de Jager, van Loon, Björklund, Nugis-Lamers, Dutch, `'other'`, super-Eddington (`0.5 * vesc2` and start-of-step `prev_Ledd`), and single-star RLO winds (`#159`; frozen JAX helpers remain in `eval_winds_jax`), diffuse internal angular momentum implicitly via `solve_omega_mix`, and modify the hydrostatic pressure gradient and radiative temperature gradient via the dimensionless correction factors $(f_P, f_T)$ (`eval_rotation_fp_ft_jax`, `set_rotation_mixing_info`):
+In the Endal & Sofia (1976) and Paxton et al. (2019) shellular rotation formalism, angular velocity $\Omega(m)$ is constant on isobars of volume-equivalent radius $r_P$. Centrifugal forces distort isobaric surfaces relative to the Eddington-reduced critical break-up rate $\Omega_{\mathrm{crit}} = \sqrt{G m (1 - \Gamma_{\mathrm{Edd}}) / r_P^3}$ (`eval_upstream_omega_crit`), enhance mass-loss rates near critical rotation in `do_set_mdot` using the optical-depth surface-averaged `v_div_v_crit_avg_surf` shared across `spyres-star` and `spyres-binary` alongside Reimers, Blocker, Vink, Nieuwenhuijzen, de Jager, van Loon, Björklund, Nugis-Lamers, Dutch, `'other'`, super-Eddington (`0.5 * vesc2` and start-of-step `prev_Ledd`), and single-star RLO winds (`#159`), diffuse internal angular momentum implicitly via `solve_omega_mix`, and modify the hydrostatic pressure gradient and radiative temperature gradient via the dimensionless correction factors $(f_P, f_T)$ (`set_rotation_mixing_info`):
 
 $$\frac{\partial P}{\partial m} = -\frac{G m}{4\pi r_P^4}\,f_P, \qquad \nabla_{\mathrm{rad,rot}} = \nabla_{\mathrm{rad}}\,\frac{f_T}{f_P}.$$
 
 ### 4.2 Five Hydrodynamic Instabilities & Spruit-Tayler (2002) Magnetic Dynamo
-Differential rotation ($q = |\partial \ln\Omega / \partial \ln r| > 0$) drives both hydrodynamic shear instabilities and magnetohydrodynamic winding of poloidal magnetic fields into toroidal fields ($B_\phi \gg B_r$). `eval_rotational_mixing_zone_jax` and `set_rotation_mixing_info` combine five hydrodynamic instabilities with the Spruit (2002) magnetic Tayler dynamo using the thermal and compositional Brunt-Väisälä components $(N_T^2, N_\mu^2)$:
+Differential rotation ($q = |\partial \ln\Omega / \partial \ln r| > 0$) drives both hydrodynamic shear instabilities and magnetohydrodynamic winding of poloidal magnetic fields into toroidal fields ($B_\phi \gg B_r$). `set_rotation_mixing_info` in Safe Rust combines five hydrodynamic instabilities with the Spruit (2002) magnetic Tayler dynamo using the thermal and compositional Brunt-Väisälä components $(N_T^2, N_\mu^2)$:
 
 - **Dynamical Shear Instability (`DSI`)** and **Solberg-Høiland Instability (`SH`)**: Fast dynamical instabilities triggered when rotational shear or an inward decline in specific angular momentum overcomes buoyancy stabilization (Richardson criterion $R_i < R_{i,\mathrm{crit}} = 1/4$).
 - **Secular Shear Instability (`SSI`)**: Radiative thermal diffusion weakens thermal buoyancy $N_T^2$ on small spatial scales, allowing shear turbulence to develop when the Péclet-reduced Richardson number falls below $1/4$.
@@ -93,43 +93,52 @@ Differential rotation ($q = |\partial \ln\Omega / \partial \ln r| > 0$) drives b
 
 `update_rotation_mixing_info` turns these coefficients into the rotational chemical diffusivity $D_{\mathrm{mix,rot}} = f\,f_c\,\sum_i f_i D_i$ (with `am_D_mix_factor` $f_c$, the `D_*_factor` weights $f_i$ and an optical-depth switch $f$) and into the angular-momentum viscosities `am_nu_rot`, `am_nu_omega` and `am_nu_j`. With `&star_job` `change_D_omega_flag = .true.` and `new_D_omega_flag = .true.`, the weighted sum is first stored as $D_\omega$, smoothed over `smooth_D_omega` cells and diffused between faces by one implicit step at rate `D_omega_mixing_rate`. $D_\omega$ is zeroed in convective cells with $q \le$ `max_q_for_D_omega_zero_in_convection_region`, and it then replaces the sum in $D_{\mathrm{mix,rot}}$ and, unless `use_D_omega_for_am_nu_rot = .false.`, sets `am_nu_rot` $= $ `am_nu_factor` $\cdot D_\omega$. `change_am_nu_rot_flag` applies the same smoothing and mixing to `am_nu_rot` itself (`smooth_am_nu_rot`, `nu_omega_mixing_rate`). The Rust routines follow `star/private/rotation_mix_info.f90` and `star/private/mix_info.f90` of MESA `26.4.1`.
 
-=== "Python & JAX (`spyres.turb`, `spyres.star`)"
+=== "Python (Safe Rust CPU)"
 
     ```python
-    import jax
-    import jax.numpy as jnp
-    from spyres import star, turb
+    from spyres import turb
 
-    # 1. Differentiate Cox MLT temperature gradient w.r.t. radiative gradient
-    dgradt_dgradr = jax.grad(
-        lambda gr: turb.set_mlt_jax(
-            1.0, 1.0, 2.0e8, 2.7e4, 1.5e9,
-            1.0e-5, 1.0e8, 1.0e5, 1.0, gr, 0.40, 0.40,
-        )[1]
-    )(jnp.float64(0.45))
-
-    # 2. Evaluate Roche rotational distortion (f_P, f_T, i_rot/r^2) and Spruit-Tayler dynamo
-    fp, ft, i_rot_over_r2 = star.eval_rotation_fp_ft_jax(
-        w_div_w_crit=jnp.float64(1.0e-4 / 3.0e-4)
+    # 1. Compare Cox MLT temperature gradient on CPU (Safe Rust)
+    mlt_out = turb.set_mlt(
+        turb.MltParams(option=turb.MltOption.COX, mixing_length_alpha=2.0),
+        turb.MltInputs(
+            chi_t=1.0,
+            chi_rho=1.0,
+            cp=2.0e8,
+            grav=2.7e4,
+            lambda_=1.5e9,
+            rho=1.0e-5,
+            p=1.0e8,
+            t=1.0e5,
+            opacity=1.0,
+            gradr=0.45,
+            grada=0.40,
+            gradl=0.40,
+        ),
+        backend="rust",
     )
-    rot_mix = star.eval_rotational_mixing_zone_jax(
-        r=jnp.float64(2.0e10),
-        hp=jnp.float64(5.0e9),
-        grav=jnp.float64(1.0e5),
-        rho=jnp.float64(10.0),
-        t=jnp.float64(2.0e7),
-        cp=jnp.float64(3.5e8),
-        opacity=jnp.float64(0.4),
-        chi_t=jnp.float64(1.0),
-        chi_rho=jnp.float64(1.0),
-        grada=jnp.float64(0.40),
-        gradt=jnp.float64(0.35),
-        brunt_n2_t=jnp.float64(1.0e-6),
-        brunt_n2_mu=jnp.float64(2.0e-7),
-        omega=jnp.float64(1.0e-4),
-        dln_omega_dln_r=jnp.float64(-0.8),
-        abar=jnp.float64(1.3),
-        zbar=jnp.float64(1.1),
+
+    # 2. Evaluate transient Kuhfuss (1986) Time-Dependent Convection (TDC)
+    tdc_out = turb.set_tdc(
+        turb.TdcParams(mixing_length_alpha=2.0, dt=15.0, conv_vel_start=1.0e4),
+        turb.TdcInputs(
+            chi_t=1.0,
+            chi_rho=1.0,
+            gradr=0.45,
+            r=7.0e10,
+            p=1.0e8,
+            t=1.0e5,
+            rho=1.0e-5,
+            dv=1.0e15,
+            cp=2.0e8,
+            opacity=1.0,
+            scale_height=1.5e9,
+            gradl=0.40,
+            grada=0.40,
+            eq_div_w=1.0e-1,
+            grav=2.7e4,
+            energy=1.0e13,
+        ),
     )
     ```
 

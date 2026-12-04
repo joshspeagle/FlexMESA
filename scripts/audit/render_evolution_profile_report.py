@@ -153,13 +153,14 @@ def _build_shared_sections(
         step_matched_txt = ", ".join(f"`{c}`" for c in step_matched_names)
     else:
         step_matched_txt = "none"
+    diag_tail = "" if for_docs else " (`DECISIONS #26`)"
     lines.append(
         f"**Every SPYRES run in this report is a diagnostic run.** "
         f"`{n_diag}` of the `{len(strict_cases)}` `strict` records carry "
         f"`allow_unsupported_controls = true` ({mode_summary}), so the runs "
         f"continued past upstream controls SPYRES does not implement and "
-        f"did not execute every control requested by the inlists "
-        f"(`DECISIONS #26`). All four cases are declared known gaps in "
+        f"did not execute every control requested by the inlists{diag_tail}. "
+        f"All four cases are declared known gaps in "
         f"`benchmarks/history_harness/known_gaps.toml` and none counts as "
         f"passing under `#143`. Although {step_matched_txt} match MESA's step "
         f"counts identically at `{main_short}`, track differences in Section 1 "
@@ -178,11 +179,12 @@ def _build_shared_sections(
         f"after the `8`-thread `N = 32` worker-pool burst; serialized with "
         f"an exclusive host timing lock)"
     )
+    gpu_suffix = "" if for_docs else f", GPU `{hw['gpu_model']}`"
     lines.append(
         f"- **Host Hardware**: `{hw['cpu_model']}` "
         f"(`{hw['physical_cores']}` physical / `{hw['logical_cores']}` logical "
-        f"cores, `{hw['total_ram_gib']:.2f} GiB` RAM, `{hw['os']}`, GPU "
-        f"`{hw['gpu_model']}`)"
+        f"cores, `{hw['total_ram_gib']:.2f} GiB` RAM, `{hw['os']}`"
+        f"{gpu_suffix})"
     )
     lines.append(
         f"- **Upstream MESA Toolchain**: `{tc['mesa_release']}` "
@@ -193,9 +195,10 @@ def _build_shared_sections(
     cargo_profile = bf.get(
         "spyres_cargo_profile", bf.get("flexmesa_cargo_profile", "")
     )
+    jax_frag = "" if for_docs else f"`JAX {tc['jax']}`, "
     lines.append(
         f"- **SPYRES Toolchain**: `{tc['rustc']}`, `{tc['python']}`, "
-        f"`JAX {tc['jax']}`, `origin/main` `{main_short}` (driver commit "
+        f"{jax_frag}`origin/main` `{main_short}` (driver commit "
         f"`{branch_short}`), profile `{cargo_profile}`"
     )
     lines.append(
@@ -594,8 +597,9 @@ def _build_shared_sections(
         "## 5. What `fast` Math Buys Over `strict` (`#165`) & Trajectory Drift"
     )
     lines.append("")
+    mode_basis = "For `#165`" if for_docs else "Per `DECISIONS #23` and `#165`"
     lines.append(
-        f"Per `DECISIONS #23` and `#165`, `NumericsMode::Fast` (platform `std` "
+        f"{mode_basis}, `NumericsMode::Fast` (platform `std` "
         f"`f64` intrinsics and hardware `mul_add`) is compared **exclusively** "
         f"against `NumericsMode::Strict` (`crlibm 1.0beta4` without FMA "
         f"contraction) over `{repeats}` matched repeats per mode and is never "
@@ -671,11 +675,16 @@ def _build_shared_sections(
     )
     lines.append("")
 
-    # Section 6: N-star worker pool batching + GPU grid estimate (#166)
-    lines.append(
-        "## 6. `N`-Star Worker-Pool Batching (`smoke: 60 steps`) vs Stateless "
-        "Accelerator Model (`#166` Input)"
-    )
+    # Section 6: N-star worker pool batching (+ GPU grid estimate in audit)
+    if for_docs:
+        lines.append(
+            "## 6. `N`-Star Worker-Pool Batch Scaling (`smoke: 60 steps`)"
+        )
+    else:
+        lines.append(
+            "## 6. `N`-Star Worker-Pool Batching (`smoke: 60 steps`) vs "
+            "Stateless Accelerator Model (`#166` Input)"
+        )
     lines.append("")
     lines.append(
         "### 6.1 Safe Rust `rayon::ThreadPool` Multi-Star Batch Scaling "
@@ -748,150 +757,161 @@ def _build_shared_sections(
     )
     lines.append("")
 
-    lines.append(
-        "### 6.2 Kernel Anchors (`benchmarks/raw/26.4.1/`) & Grid-Scale "
-        "Accelerator Model"
-    )
-    lines.append("")
-    lines.append(
-        "Single-kernel timings from `benchmarks/raw/26.4.1/` anchor what an "
-        "accelerator (`NVIDIA GeForce RTX 5080`, `jax.vmap` `float64`) "
-        "achieves relative to `4`-thread Safe Rust CPU per zone:"
-    )
-    lines.append("")
-    lines.append(
-        "| Kernel (`benchmarks/raw/26.4.1/`) | Ref Zones | "
-        "Safe Rust `4t` (`us / zone`) | JAX `vmap` (`us / zone`) | "
-        "JAX / Rust `4t` Speedup | Execution Notes |"
-    )
-    lines.append("| :--- | ---: | ---: | ---: | ---: | :--- |")
-    kernel_notes = {
-        "eos_helm": (
-            "GPU `@jax.jit` poly eval on pre-fetched cells "
-            "(public API does `N1-25` host lookup)"
-        ),
-        "eos_skye": (
-            "GPU `@jax.jit` 3rd-order AD on pre-fetched cells "
-            "(public API does `N1-25` host lookup)"
-        ),
-        "eos_4d": (
-            "GPU `@jax.jit` bicubic eval on pre-fetched cells "
-            "(public API does `N1-25` host lookup)"
-        ),
-        "kap_fixed": (
-            "`pure_callback` into `_rust.kap_get_results_zones_rust` (`N1-25`)"
-        ),
-        "rates_screen": "Pure `@jax.jit` analytical screening kernel",
-        "net_eval_host_cb": "`pure_callback` into `_rust.net_eval` (`N1-24`)",
-        "turb_mlt": "Pure `@jax.jit` local cubic/quartic MLT solver",
-        "turb_tdc": "Pure `@jax.jit` unrolled Newton/dual TDC vs Rust IFT",
-        "colors_sed": "Pure `@jax.jit` 3D SED + filter integration",
-        "mtx_tridiag": (
-            "`O(N log N)` GPU `vmap` PCR vs 4-system amortized "
-            "`O(N)` CPU block-Thomas"
-        ),
-    }
-    anchors = cast(
-        dict[str, dict[str, float]], accel["measured_kernel_anchors"]
-    )
-    for kname, krec in anchors.items():
-        lines.append(
-            f"| `{kname}` | `{int(krec['n_zones_ref'])}` | "
-            f"`{krec['rust_4t_us_per_zone']:.4f}` | "
-            f"`{krec['jax_gpu_vmap_us_per_zone']:.4f}` | "
-            f"`{krec['gpu_vs_rust_4t_speedup']:.2f}x` | "
-            f"{kernel_notes[kname]} |"
-        )
-    lines.append("")
     assump = cast(dict[str, Any], accel["model_assumptions"])
     dev_sp = float(assump["hypothetical_device_micro_speedup_vs_2t_rust"])
     pcie_bw = float(assump["pcie_effective_bandwidth_gb_s"])
     xla_us = float(assump["xla_dispatch_latency_us_per_iter"])
     lock_eff = float(assump["heterogeneous_grid_lockstep_efficiency"])
     amdahl_ceil = float(accel["amdahl_infinite_gpu_micro_speedup_ceiling"])
-    lines.append(
-        f"Combining the modelled `{micro_tot_pct:.1f}%` stateless microphysics "
-        f"share (Section 2) with Amdahl's law fixes an upper bound of "
-        f"`{amdahl_ceil:.2f}x` for any hybrid CPU-Henyey + GPU-microphysics "
-        f"step, even before finite device speedup and host-device overheads. "
-        f"The analytical grid table below explicitly assumes a hypothetical "
-        f"**`{dev_sp:.1f}x` device speedup** for pure-GPU stateless "
-        f"microphysics over `2`-thread Safe Rust (assuming `N1-24`/`N1-25` "
-        f"host callbacks were removed), together with PCIe transfers "
-        f"(`{pcie_bw:.0f} GB/s`), XLA dispatch latency (`{xla_us:.0f} us` per "
-        f"Newton iteration), and heterogeneous adaptive-timestep lockstep "
-        f"efficiency (`{lock_eff:.2f}`). By contrast, standalone stateless "
-        f"grid evaluations (`SED` photometry, screening, analytical EOS, MLT "
-        f"surrogates) avoid the Henyey solver loop entirely:"
-    )
-    lines.append("")
-    lines.append(
-        "| Grid Stars `N` | Total Zones | `8t` Rust Pool Step (`s`) | "
-        "Hybrid GPU-Micro Step (`s`) | Hybrid / `8t` Rust Speedup | "
-        "Stateless-Only `8t` Rust (`s`) | Stateless-Only GPU (`s`) | "
-        "Stateless GPU Speedup |"
-    )
-    lines.append("| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |")
-    for gp in cast(list[dict[str, Any]], accel["grid_projections"]):
+
+    if not for_docs:
         lines.append(
-            f"| `{gp['n_stars']}` | `{gp['total_grid_zones']}` | "
-            f"`{gp['rust_8t_worker_pool_step_sec']:.4f}` | "
-            f"`{gp['hybrid_gpu_micro_step_sec']:.4f}` | "
-            f"`{gp['hybrid_gpu_vs_rust_8t_ratio']:.2f}x` | "
-            f"`{gp['stateless_batch_only_rust_8t_sec']:.4f}` | "
-            f"`{gp['stateless_batch_only_gpu_sec']:.5f}` | "
-            f"`{gp['stateless_batch_only_gpu_speedup_vs_rust_8t']:.2f}x` |"
+            "### 6.2 Kernel Anchors (`benchmarks/raw/26.4.1/`) & Grid-Scale "
+            "Accelerator Model"
         )
-    lines.append("")
-    lines.append(
-        f"*Model footnote: Both GPU columns assume a hypothetical "
-        f"`{dev_sp:.1f}x` device kernel speedup over `2`-thread Safe Rust "
-        f"(`run_evolution_profile_26_4_1.py`, `accelerator_grid_estimate.json` "
-        f"`hypothetical_device_micro_speedup_vs_2t_rust`), "
-        f"`{pcie_bw:.0f} GB/s` effective PCIe bandwidth, `{xla_us:.0f} us` "
-        f"per Newton iteration, and `{lock_eff:.2f}` lockstep utilization "
-        f"for `N > 1`, anchored to the Section 2 rescaled subsystem shares "
-        f"and the Section 6.1 `smoke: {b_cap} steps` `8`-thread Rust pool "
-        f"throughput.*"
-    )
-    lines.append("")
-    lines.append("### 6.3 Concrete Recommendations for `#166`")
-    lines.append("")
-    lines.append(
-        "1. **Population & Grid Stellar Evolution (`N >= 8` tracks)**: Run "
-        "independent `StarModel` trajectories across a Safe Rust `rayon` "
-        "worker pool rather than padding heterogeneous meshes (`nz`) and "
-        "adaptive timesteps (`dt`) into lockstep GPU batches. Shared "
-        "`OnceLock` physics tables keep memory overhead small across dozens "
-        "of concurrent stars, and each worker runs asynchronously with zero "
-        "host-device synchronization."
-    )
-    lines.append(
-        "2. **Differentiable Stellar Structure & Evolution (Post-`#143`)**: "
-        "Keep forward evolution in Safe Rust and expose Implicit Function "
-        "Theorem (`@jax.custom_vjp` / `@jax.custom_jvp`) step wrappers solved "
-        'on CPU (`bcyclic` via `mtx` `solver_mode="rust_ffi"` or '
-        "`fast_block_thomas_solve`) plus `#150` `.photo` binomial "
-        "checkpointing. At `N = 4096`, GPU `PCR` (`7.45 ms` single-profile, "
-        "`2.80 ms` `vmap` amortized) is slower than CPU solvers (`1.38 ms` "
-        "1-thread `PyO3` `bcyclic`, `1.29 ms` 1-thread Rust block-Thomas, "
-        "`0.32 ms` 4-system amortized Rust block-Thomas) because `PCR` "
-        "performs `O(N log2 N)` dense block multiplications in `float64`."
-    )
-    lines.append(
-        "3. **Where Native Pure-XLA JAX Kernels Pay (`#166`)**: Prioritize "
-        "pure `@jax.jit` / `jax.vmap` kernels on stateless, fixed-shape batch "
-        "workloads that run outside the Henyey iteration loop, specifically "
-        "bolometric and filter photometry (`spyres.colors`), analytical "
-        "screening and neutrino emission (`spyres.rates`, `spyres.neu`), "
-        "local `set_mlt_jax` / `T(tau)` boundary evaluations (`spyres.turb`, "
-        "`spyres.atm`), and batch inference likelihoods over `>= 10^4` "
-        "evaluation points. Porting stateful 4D `eos` / `kap` bicubic tables "
-        "or stiff `net` Rosenbrock solvers to pure GPU solely to accelerate "
-        "1D Henyey steps is bounded by the `<= "
-        f"{amdahl_ceil:.2f}x` modelled Amdahl ceiling."
-    )
-    lines.append("")
+        lines.append("")
+        lines.append(
+            "Single-kernel timings from `benchmarks/raw/26.4.1/` anchor what "
+            "an accelerator (`NVIDIA GeForce RTX 5080`, `jax.vmap` `float64`) "
+            "achieves relative to `4`-thread Safe Rust CPU per zone:"
+        )
+        lines.append("")
+        lines.append(
+            "| Kernel (`benchmarks/raw/26.4.1/`) | Ref Zones | "
+            "Safe Rust `4t` (`us / zone`) | JAX `vmap` (`us / zone`) | "
+            "JAX / Rust `4t` Speedup | Execution Notes |"
+        )
+        lines.append("| :--- | ---: | ---: | ---: | ---: | :--- |")
+        kernel_notes = {
+            "eos_helm": (
+                "GPU `@jax.jit` poly eval on pre-fetched cells "
+                "(public API does `N1-25` host lookup)"
+            ),
+            "eos_skye": (
+                "GPU `@jax.jit` 3rd-order AD on pre-fetched cells "
+                "(public API does `N1-25` host lookup)"
+            ),
+            "eos_4d": (
+                "GPU `@jax.jit` bicubic eval on pre-fetched cells "
+                "(public API does `N1-25` host lookup)"
+            ),
+            "kap_fixed": (
+                "`pure_callback` into `_rust.kap_get_results_zones_rust` "
+                "(`N1-25`)"
+            ),
+            "rates_screen": "Pure `@jax.jit` analytical screening kernel",
+            "net_eval_host_cb": (
+                "`pure_callback` into `_rust.net_eval` (`N1-24`)"
+            ),
+            "turb_mlt": "Pure `@jax.jit` local cubic/quartic MLT solver",
+            "turb_tdc": "Pure `@jax.jit` unrolled Newton/dual TDC vs Rust IFT",
+            "colors_sed": "Pure `@jax.jit` 3D SED + filter integration",
+            "mtx_tridiag": (
+                "`O(N log N)` GPU `vmap` PCR vs 4-system amortized "
+                "`O(N)` CPU block-Thomas"
+            ),
+        }
+        anchors = cast(
+            dict[str, dict[str, float]], accel["measured_kernel_anchors"]
+        )
+        for kname, krec in anchors.items():
+            lines.append(
+                f"| `{kname}` | `{int(krec['n_zones_ref'])}` | "
+                f"`{krec['rust_4t_us_per_zone']:.4f}` | "
+                f"`{krec['jax_gpu_vmap_us_per_zone']:.4f}` | "
+                f"`{krec['gpu_vs_rust_4t_speedup']:.2f}x` | "
+                f"{kernel_notes[kname]} |"
+            )
+        lines.append("")
+        lines.append(
+            f"Combining the modelled `{micro_tot_pct:.1f}%` stateless "
+            f"microphysics share (Section 2) with Amdahl's law fixes an upper "
+            f"bound of `{amdahl_ceil:.2f}x` for any hybrid CPU-Henyey + "
+            f"GPU-microphysics step, even before finite device speedup and "
+            f"host-device overheads. The analytical grid table below "
+            f"explicitly assumes a hypothetical **`{dev_sp:.1f}x` device "
+            f"speedup** for pure-GPU stateless microphysics over `2`-thread "
+            f"Safe Rust (assuming `N1-24`/`N1-25` host callbacks were "
+            f"removed), together with PCIe transfers (`{pcie_bw:.0f} GB/s`), "
+            f"XLA dispatch latency (`{xla_us:.0f} us` per Newton iteration), "
+            f"and heterogeneous adaptive-timestep lockstep efficiency "
+            f"(`{lock_eff:.2f}`). By contrast, standalone stateless grid "
+            f"evaluations (`SED` photometry, screening, analytical EOS, MLT "
+            f"surrogates) avoid the Henyey solver loop entirely:"
+        )
+        lines.append("")
+        lines.append(
+            "| Grid Stars `N` | Total Zones | `8t` Rust Pool Step (`s`) | "
+            "Hybrid GPU-Micro Step (`s`) | Hybrid / `8t` Rust Speedup | "
+            "Stateless-Only `8t` Rust (`s`) | Stateless-Only GPU (`s`) | "
+            "Stateless GPU Speedup |"
+        )
+        lines.append(
+            "| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |"
+        )
+        for gp in cast(list[dict[str, Any]], accel["grid_projections"]):
+            lines.append(
+                f"| `{gp['n_stars']}` | `{gp['total_grid_zones']}` | "
+                f"`{gp['rust_8t_worker_pool_step_sec']:.4f}` | "
+                f"`{gp['hybrid_gpu_micro_step_sec']:.4f}` | "
+                f"`{gp['hybrid_gpu_vs_rust_8t_ratio']:.2f}x` | "
+                f"`{gp['stateless_batch_only_rust_8t_sec']:.4f}` | "
+                f"`{gp['stateless_batch_only_gpu_sec']:.5f}` | "
+                f"`{gp['stateless_batch_only_gpu_speedup_vs_rust_8t']:.2f}x` |"
+            )
+        lines.append("")
+        lines.append(
+            f"*Model footnote: Both GPU columns assume a hypothetical "
+            f"`{dev_sp:.1f}x` device kernel speedup over `2`-thread Safe Rust "
+            f"(`run_evolution_profile_26_4_1.py`, "
+            f"`accelerator_grid_estimate.json` "
+            f"`hypothetical_device_micro_speedup_vs_2t_rust`), "
+            f"`{pcie_bw:.0f} GB/s` effective PCIe bandwidth, "
+            f"`{xla_us:.0f} us` per Newton iteration, and `{lock_eff:.2f}` "
+            f"lockstep utilization for `N > 1`, anchored to the Section 2 "
+            f"rescaled subsystem shares and the Section 6.1 "
+            f"`smoke: {b_cap} steps` `8`-thread Rust pool throughput.*"
+        )
+        lines.append("")
+        lines.append("### 6.3 Concrete Recommendations for `#166`")
+        lines.append("")
+        lines.append(
+            "1. **Population & Grid Stellar Evolution (`N >= 8` tracks)**: "
+            "Run independent `StarModel` trajectories across a Safe Rust "
+            "`rayon` worker pool rather than padding heterogeneous meshes "
+            "(`nz`) and adaptive timesteps (`dt`) into lockstep GPU "
+            "batches. Shared `OnceLock` physics tables keep memory overhead "
+            "small across dozens of concurrent stars, and each worker runs "
+            "asynchronously with zero host-device synchronization."
+        )
+        lines.append(
+            "2. **Differentiable Stellar Structure & Evolution (Post-`#143`)**"
+            ": Keep forward evolution in Safe Rust and expose Implicit "
+            "Function Theorem (`@jax.custom_vjp` / `@jax.custom_jvp`) step "
+            "wrappers solved on CPU (`bcyclic` via `mtx` "
+            '`solver_mode="rust_ffi"` or `fast_block_thomas_solve`) plus '
+            "`#150` `.photo` binomial checkpointing. At `N = 4096`, GPU `PCR` "
+            "(`7.45 ms` single-profile, `2.80 ms` `vmap` amortized) is slower "
+            "than CPU solvers (`1.38 ms` 1-thread `PyO3` `bcyclic`, `1.29 ms` "
+            "1-thread Rust block-Thomas, `0.32 ms` 4-system amortized Rust "
+            "block-Thomas) because `PCR` performs `O(N log2 N)` dense block "
+            "multiplications in `float64`."
+        )
+        lines.append(
+            "3. **Where Native Pure-XLA JAX Kernels Pay (`#166`)**: "
+            "Prioritize pure `@jax.jit` / `jax.vmap` kernels on stateless, "
+            "fixed-shape batch workloads that run outside the Henyey iteration "
+            "loop, specifically bolometric and filter photometry "
+            "(`spyres.colors`), analytical screening and neutrino emission "
+            "(`spyres.rates`, `spyres.neu`), local `set_mlt_jax` / `T(tau)` "
+            "boundary evaluations (`spyres.turb`, `spyres.atm`), and batch "
+            "inference likelihoods over `>= 10^4` evaluation points. Porting "
+            "stateful 4D `eos` / `kap` bicubic tables or stiff `net` "
+            "Rosenbrock solvers to pure GPU solely to accelerate 1D Henyey "
+            f"steps is bounded by the `<= {amdahl_ceil:.2f}x` modelled "
+            "Amdahl ceiling."
+        )
+        lines.append("")
 
     # Section 7: Plain Disclosure (What Was Not Verified)
     lines.append("## 7. What Was Not Verified")
@@ -916,12 +936,18 @@ def _build_shared_sections(
         "in `history.data`, and compiler defaults differ (`gfortran -O2` vs "
         "Cargo `opt-level=3, lto=fat`)."
     )
-    lines.append(
-        "- **Subsystem shares**: The per-subsystem shares are a rescaled "
-        "bottom-up model (Section 2), not instrumented wall timings, and the "
-        "stateless share and Amdahl ceiling in Section 6 inherit that model "
-        "overshoot."
-    )
+    if for_docs:
+        lines.append(
+            "- **Subsystem shares**: The per-subsystem shares are a rescaled "
+            "bottom-up model (Section 2), not instrumented wall timings."
+        )
+    else:
+        lines.append(
+            "- **Subsystem shares**: The per-subsystem shares are a rescaled "
+            "bottom-up model (Section 2), not instrumented wall timings, and "
+            "the stateless share and Amdahl ceiling in Section 6 inherit that "
+            "model overshoot."
+        )
     lines.append(
         f"- **Engine version**: SPYRES measurements were taken at "
         f"`origin/main` `{main_short}` and have not been repeated on later "
@@ -953,15 +979,16 @@ def _build_shared_sections(
         f"Section 4.2 separates direct `{comp_commit}` cache/memory "
         f"measurements from un-rescaled probe estimates."
     )
-    lines.append(
-        f"- **Grid-scale GPU evolution**: Because `src/spyres/star/` JAX "
-        f"helpers are frozen (`JAX_ENGINE_STATUS = "
-        f'"frozen-unverified-until-#143"`), the `N = 1..1024` hybrid GPU '
-        f"numbers in Section 6.2 come from an analytical model assuming a "
-        f"`{dev_sp:.1f}x` device speedup, `{pcie_bw:.0f} GB/s` PCIe, "
-        f"`{xla_us:.0f} us` XLA launch overhead, and `{lock_eff:.2f}` "
-        f"lockstep efficiency rather than an executed GPU Henyey engine."
-    )
+    if not for_docs:
+        lines.append(
+            f"- **Grid-scale GPU evolution**: Because `src/spyres/star/` JAX "
+            f"helpers are frozen (`JAX_ENGINE_STATUS = "
+            f'"frozen-unverified-until-#143"`), the `N = 1..1024` hybrid GPU '
+            f"numbers in Section 6.2 come from an analytical model assuming a "
+            f"`{dev_sp:.1f}x` device speedup, `{pcie_bw:.0f} GB/s` PCIe, "
+            f"`{xla_us:.0f} us` XLA launch overhead, and `{lock_eff:.2f}` "
+            f"lockstep efficiency rather than an executed GPU Henyey engine."
+        )
 
     if for_docs:
         lines.append("")

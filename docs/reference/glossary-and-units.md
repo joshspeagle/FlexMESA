@@ -76,7 +76,7 @@ print(
 
 ## 3. Index and Memory-Order Contract
 
-Every module in `SPYRES` adheres to a single, explicit indexing and memory-layout contract bridging Fortran MESA (`1`-based, column-major) and Safe Rust / NumPy / JAX (`0`-based, C-contiguous row-major):
+Every module in `SPYRES` adheres to a single, explicit indexing and memory-layout contract bridging Fortran MESA (`1`-based, column-major) and Safe Rust / NumPy (`0`-based, C-contiguous row-major):
 
 1. **Radial Direction (`k = 0` Photosphere to `k = nz - 1` Center)**:
    - Index `k = 0` is the **outermost surface (photospheric) zone** (`q[0] = 1.0`, matching Fortran MESA's `k = 1`).
@@ -94,5 +94,5 @@ Every module in `SPYRES` adheres to a single, explicit indexing and memory-layou
 
 All Rust physics crates route elementary functions and `fma` through `spyres-math` (`#165`) with two run-level modes (`NumericsMode`):
 
-- **`"strict"` (default)**: Vendored `crlibm 1.0beta4` (`CRMATH 1.2`) with no fused multiply-add contraction and upstream operation order. `"strict"` is the sole mode compared against MESA `26.4.1` across **Level 1** (bit-identical across `x86_64`/`aarch64` machines and `1`/`4` threads), **Level 2** (bit-identical kernel outputs against exact hexadecimal MESA `26.4.1` vectors where operation order matches), and **Level 3** (uncapped evolutions bit-identical across every column, row, part, and non-provenance header scalar of MESA `26.4.1`'s full histories with byte-equal declared artifacts per `DECISIONS #103`; `#143` and `#969` track the separate `"tolerance pass"` milestone using `DECISIONS #20` bounds).
+- **`"strict"` (default)**: Vendored `crlibm 1.0beta4` (`CRMATH 1.2`) with no fused multiply-add contraction and upstream operation order. `"strict"` is the sole mode compared against MESA `26.4.1` across **Level 1** (bit-identical across `x86_64`/`aarch64` machines and `1`/`4` threads), **Level 2** (bit-identical kernel outputs against exact hexadecimal MESA `26.4.1` vectors where operation order matches), and **Level 3** (uncapped evolutions bit-identical across every column, row, part, and non-provenance header scalar of MESA `26.4.1`'s full histories with byte-equal declared artifacts, while `"tolerance pass"` tracks manifest bounds separately).
 - **`"fast"`**: Platform `std` `f64` intrinsics and `mul_add` from the same Rust physics source, validated exclusively against `"strict"`.

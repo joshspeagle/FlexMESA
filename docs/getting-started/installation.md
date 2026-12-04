@@ -1,6 +1,6 @@
 # Installation & Environment Setup
 
-`SPYRES` combines a compiled Safe Rust workspace (`crates/spyres-*`) with a Python and JAX package (`src/spyres/`) bridged via [`PyO3`](https://pyo3.rs) and [`maturin`](https://www.maturin.rs). This guide covers installing prerequisites, building `SPYRES` from source, configuring multi-core CPU thread pools and 64-bit JAX execution on CPU or GPU, and managing `.safetensors` microphysics data tables.
+`SPYRES` combines a compiled Safe Rust workspace (`crates/spyres-*`) with a Python front end (`src/spyres/`) bridged via [`PyO3`](https://pyo3.rs) and [`maturin`](https://www.maturin.rs). This guide covers installing prerequisites, building `SPYRES` from source, configuring multi-core CPU thread pools, and managing `.safetensors` microphysics data tables.
 
 ---
 
@@ -10,7 +10,7 @@ Building and running `SPYRES` requires:
 
 - **Python (`>= 3.12`)**: Required for modern type annotations (`type` aliases and PEP 695 generics) and `tomllib` manifest parsing.
 - **Rust Toolchain (`>= 1.80`, `stable`)**: Required to compile the Cargo workspace crates (`crates/spyres-*`, enforcing `#![forbid(unsafe_code)]` across all crates except the sole vendored `crlibm` FFI wrapper `spyres-crlibm-sys`) and the `spyres._rust` native extension module via `cargo` and `maturin`.
-- **C/C++ Compiler & Linker (`gcc` or `clang`)**: Compiles the vendored C99 `crlibm 1.0beta4` sources inside `crates/spyres-crlibm-sys` using fixed committed target headers (no `autoconf` or system `crlibm` required) and links the shared `PyO3` library (`_rust.abi3.so` on Linux/macOS or `_rust.pyd` on Windows). No Fortran compiler (`gfortran`) or MESA SDK installation is required to build or run `SPYRES`.
+- **C/C++ Compiler & Linker (`gcc` or `clang`)**: Compiles the vendored C99 `crlibm 1.0beta4` sources inside `crates/spyres-crlibm-sys` using fixed committed target headers (no `autoconf` or system `crlibm` required) and links the shared `PyO3` CPython extension (`_rust*.so` on Linux/macOS or `_rust*.pyd` on Windows). No Fortran compiler (`gfortran`) or MESA SDK installation is required to build or run `SPYRES`.
 
 To verify your Python and Rust toolchains before installation:
 
@@ -30,7 +30,7 @@ curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y
 
 ## 2. Installing from Source (`uv` or `pip` + `maturin`)
 
-Clone the `SPYRES` repository and install the package in release mode. Because `pyproject.toml` declares `maturin` as the PEP 517 build backend, installing with `uv pip install` or `pip install` automatically compiles the Rust workspace and installs the Python and JAX modules alongside all required runtime dependencies (`numpy>=2.0`, `scipy>=1.12`, `jax>=0.4.30`, `safetensors>=0.4`, and `matplotlib>=3.9`).
+Clone the `SPYRES` repository and install the package in release mode. Because `pyproject.toml` declares `maturin` as the PEP 517 build backend, installing with `uv pip install` or `pip install` automatically compiles the Rust workspace and installs the Python package alongside its required runtime dependencies.
 
 === "Using `uv` (Recommended)"
 
@@ -56,25 +56,17 @@ Clone the `SPYRES` repository and install the package in release mode. Because `
     maturin develop --release
     ```
 
-### Installing GPU-Accelerated JAX (Optional)
-
-By default, `jax>=0.4.30` installs the CPU backend (`jaxlib`). On Linux workstations or cluster nodes equipped with NVIDIA GPUs, install the matching CUDA 12 plugin so `@jax.jit`, `jax.vmap`, and Parallel Cyclic Reduction (`solver_mode="pcr"`) execute on the GPU:
-
-```bash
-pip install -U "jax[cuda12]"
-```
-
 ---
 
 ## 3. Verifying the Installation
 
-Run the following one-liner to verify that the compiled `spyres._rust` extension, the built-in `.safetensors` physics tables, and 64-bit JAX precision are active:
+Run the following one-liner to verify that the compiled `spyres._rust` extension and default `"strict"` numerics mode are active:
 
 ```bash
-python3 -c "import spyres, jax; print('SPYRES', spyres.__version__, '| x64:', jax.config.jax_enable_x64, '| devices:', jax.devices())"
+python3 -c "import spyres; print('SPYRES', spyres.__version__, '| mode:', spyres.get_numerics_mode())"
 ```
 
-To run the fast verification suite across Python/JAX (`pytest`) and the Safe Rust workspace (`cargo test`):
+To run the verification suite across Python (`pytest`) and the Safe Rust workspace (`cargo test`):
 
 ```bash
 pytest -q
@@ -83,22 +75,7 @@ cargo test --workspace --release
 
 ---
 
-## 4. Runtime Configuration: Thread Pools & `float64` Precision
-
-### Automatic IEEE-754 `float64` Precision in JAX
-Stellar structure equations, bicubic and biquintic thermodynamic splines, and block-tridiagonal Henyey Jacobians require 64-bit IEEE-754 floating-point arithmetic (`f64` / `jnp.float64`) because 32-bit `float32` rounding errors ($\sim 10^{-7}$) exceed the convergence tolerance of hydrostatic equilibrium ($\le 10^{-10}$) and amplify curvature noise in second-order Helmholtz free-energy derivatives. Importing `spyres` automatically calls `spyres.enable_float64()`, which sets `jax_enable_x64 = True`.
-
-If you import `jax` and allocate arrays before importing `spyres`, either set the environment variable before launching Python:
-
-```bash
-export JAX_ENABLE_X64=1
-```
-
-or call `spyres.enable_float64()` at the top of your script. To force CPU execution on a machine that also has a GPU (for example, in deterministic CI jobs or small single-zone scripts), set:
-
-```bash
-export JAX_PLATFORMS=cpu
-```
+## 4. Runtime Configuration: CPU Thread Pools
 
 ### Controlling Safe Rust CPU Parallelism (`RAYON_NUM_THREADS`)
 Multi-zone microphysics evaluators (`neu`, `turb`, `chem`, `ionization`, `colors`, `eos`, `kap`, `rates`, `net`, `atm`) and the Hirshman et al. (2010) `bcyclic` block-tridiagonal solver parallelize across radial shells using a persistent [`rayon`](https://docs.rs/rayon) worker pool in `spyres._rust`. You can control the number of CPU worker threads via standard environment variables:
@@ -148,7 +125,7 @@ spyres data fetch --include-test-inputs
   spyres data verify --bundle mesa_stepdump_windows
   ```
 
-  The full-chain MESA `26.4.1` run of `star/make_pre_ccsn_13bvn` that produced the case's regenerated part-6 starting model (`mesa-13bvn-full-chain-v1`: all six parts, 4 MB compressed and 31 MB unpacked; `DECISIONS #93`) is provenance only and opt-in in the same way; the harness reads the committed model:
+  The full-chain MESA `26.4.1` run of `star/make_pre_ccsn_13bvn` that produced the case's regenerated part-6 starting model (`mesa-13bvn-full-chain-v1`: all six parts, 4 MB compressed and 31 MB unpacked) is provenance only and opt-in in the same way; the harness reads the committed model:
 
   ```bash
   spyres data fetch --bundle mesa_13bvn_full_chain

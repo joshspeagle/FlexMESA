@@ -7,12 +7,12 @@
 [![Rust 1.100](https://img.shields.io/badge/Rust-1.100-dea584.svg)](rust-toolchain.toml)
 [![Python 3.12+](https://img.shields.io/badge/Python-3.12%2B-3776ab.svg)](pyproject.toml)
 
-**SPYRES** (*Stellar Physics in pYthon and Rust for Evolution Simulations*) ports [MESA (Modules for Experiments in Stellar Astrophysics)](https://github.com/MESAHub/mesa) into a canonical **Safe Rust** engine (`crates/`, enforcing `#![forbid(unsafe_code)]` across all crates except the sole vendored `crlibm` FFI wrapper `spyres-crlibm-sys`, exposed to Python via `PyO3` as `spyres._rust`) with a Python front end and a derived `float64` **JAX (`@jax.jit` + `jax.vmap`)** layer (`src/spyres/`). The long-term goal for `v0.1.0` (tracked against the live baseline counters in the dashboard below) is a faithful, evidence-verified port of **MESA release `26.4.1`** (git tag `26.4.1`, Zenodo record `19722306`), including the bundled codes required by its test suites (`notes/SCOPE.md`).
+**SPYRES** (*Stellar Physics in pYthon and Rust for Evolution Simulations*) is a port of [MESA (Modules for Experiments in Stellar Astrophysics)](https://github.com/MESAHub/mesa) release `26.4.1` (git tag `26.4.1`, Zenodo record `19722306`) to Safe Rust (`crates/`, enforcing `#![forbid(unsafe_code)]` across all crates except the sole vendored `crlibm` FFI wrapper `spyres-crlibm-sys`) with a Python front end (`src/spyres/`, `PyO3` extension `spyres._rust`), checked against stored MESA `26.4.1` runs and bundled test-suite codes (`notes/SCOPE.md`).
 
 ## Architecture & Scope Principles
 
-1. **Canonical Safe Rust Engine (`strict` and `fast` Modes)**: Physics and evolution algorithms live in Safe Rust (`crates/`), with a default hardware-independent `strict` numerics mode (`crlibm 1.0beta4` matching `CRMATH`, no FMA) judged directly against MESA `26.4.1` and a `fast` mode validated against `strict` (`#165`, `DECISIONS #23`).
-2. **Python Front End and Derived `float64` JAX Layer**: Python drives configuration, diagnostics, and plotting (`spyres.plotting`), while JAX (`src/spyres/`) provides forward and reverse automatic differentiation (`jax.grad`, `jax.jacfwd`, `@jax.custom_vjp`) and batched execution (`jax.vmap`) validated against Rust `strict` mode (`#166`).
+1. **Canonical Safe Rust Engine (`strict` and `fast` Modes)**: Physics and evolution algorithms live in Safe Rust (`crates/`), with a default hardware-independent `strict` numerics mode (`crlibm 1.0beta4` matching `CRMATH`, no FMA) judged directly against MESA `26.4.1` and a `fast` mode validated against `strict` (`#165`).
+2. **Python Front End and Zero-Copy Bindings**: Python (`src/spyres/`) drives model configuration, namelist parsing, harness diagnostics, and `matplotlib` plotting (`spyres.plotting`) over zero-copy `numpy.float64` views into `spyres._rust`.
 3. **Evidence-Gated Parity Verification**: Every status table, end-to-end trajectory comparison (`notes/audit/case_table.md`), and dashboard counter below is generated mechanically from the repository, `benchmarks/dashboard/port_manifest.toml`, `benchmarks/history_harness/`, coverage reports, and the GitHub API (`#143`, `#145`, `#174`).
 
 ## Development Progress Dashboard
@@ -154,7 +154,7 @@ A case passes only when upstream's unmodified inlists run in strict mode with ME
 | Directory | Contents |
 | :--- | :--- |
 | [`crates/`](crates/) | Canonical Safe Rust Cargo workspace crates (`#![forbid(unsafe_code)]` across all crates except `spyres-crlibm-sys`) and `crates/spyres-py` (`PyO3` extension) |
-| [`src/spyres/`](src/spyres/) | Python front end, zero-copy `PyO3` bindings (`spyres._rust`), and derived `float64` JAX layer |
+| [`src/spyres/`](src/spyres/) | Python front end, zero-copy `PyO3` bindings (`spyres._rust`), test harness, and plotting tools |
 | [`tests/`](tests/) | Unit, doctest, hybrid bridge, autodiff, and `hypothesis` property test suites |
 | [`benchmarks/`](benchmarks/) | Upstream trajectory harness (`benchmarks/history_harness/`), port manifest and dashboard data (`benchmarks/dashboard/`), and Fortran comparators (`benchmarks/fortran_mesa/`) |
 | [`docs/`](docs/) | MkDocs Material documentation website (`mkdocs.yml`) |
@@ -176,7 +176,7 @@ spyres data verify --include-test-inputs
 spyres harness table --check
 spyres dashboard check
 
-# Run Python, PyO3, and JAX unit/doctest suites plus static checks
+# Run Python unit, doc-snippet, and harness verification suites plus static checks
 pytest
 ruff check src tests
 ruff format --check --line-length 80 src tests

@@ -1,7 +1,7 @@
 # MESA Codebase Architecture & Migration Strategy (`Rust` / `Python` / `JAX`)
 
 !!! warning "Historical Pre-Audit Document (`0b2e6bb`)"
-    Preserved for early architectural context. Line counts, scope exclusions (`gyre`/`adipls`/`stella`/`plotting`), and architecture rules (`DECISIONS #1`-`#8`) have been superseded by MESA `26.4.1` tracking in [`notes/SCOPE.md`](https://github.com/joshspeagle/spyres/blob/main/notes/SCOPE.md), [`notes/DECISIONS.md`](https://github.com/joshspeagle/spyres/blob/main/notes/DECISIONS.md), and the [Port Coverage Map](../benchmarks/coverage-map.md).
+    Preserved for early architectural context. Line counts, scope exclusions (`gyre`/`adipls`/`stella`/`plotting`), and architecture rules (`DECISIONS #1`-`#8`) have been superseded by MESA `26.4.1` tracking in [`notes/SCOPE.md`](https://github.com/joshspeagle/SPYRES/blob/main/notes/SCOPE.md), [`notes/DECISIONS.md`](https://github.com/joshspeagle/SPYRES/blob/main/notes/DECISIONS.md), and the [Port Coverage Map](../benchmarks/coverage-map.md).
 
 !!! note "Scope at a Glance"
     A full checkout of [`MESAHub/mesa`](https://github.com/MESAHub/mesa) comprises **2,357 tracked source and documentation files** totaling **546,959 lines (404,831 non-blank, non-comment LOC)**, accompanied by **2.18 GiB of Git LFS physics data tables** and two bundled Fortran tarballs (`gyre-9.1.1.tar.gz` at 54,760 lines of `.fypp` and `forum-1.2.3.tar.gz` at 4,219 lines of `.fypp`). Excluding documentation (`.rst`), bundled external codes (`stella`, `adipls`, `gyre`), legacy X11 plotting (`pgstar`, `pgbinary`), and legacy `RSP1`, the core MESA 1D stellar and binary evolution engine and its 20 supporting numerical and microphysics packages represent **~250,000 LOC** organized in a strict **12-tier Directed Acyclic Graph (DAG)** with **21 standalone module unit-test suites** and **107 end-to-end integration test cases**.
@@ -289,10 +289,10 @@ Evaluating MESA's 12 tiers against Safe Rust (`#![forbid(unsafe_code)]`), Python
 
 ### Settled Target Architecture (`DECISIONS #1` & `#3`): **Wave 1 Dual-Track (`crates/` Safe Rust + `src/spyres/` Python/JAX) & Three-Layer Design**
 
-Per [`notes/DECISIONS.md`](https://github.com/joshspeagle/spyres/blob/main/notes/DECISIONS.md), `SPYRES` runs **Wave 1 on a Dual Track** (implementing all 8 foundational numerical modules plus stateless Tier 3/5 microphysics modules `neu` and `turb` in both Safe Rust and Python/JAX `float64`) to benchmark numerical parity, code organization, readability, and 4-stage performance before selecting the single or hybrid backend for Waves 2 through 5. Across the workspace, the system is organized into three layers:
+Per [`notes/DECISIONS.md`](https://github.com/joshspeagle/SPYRES/blob/main/notes/DECISIONS.md), `SPYRES` runs **Wave 1 on a Dual Track** (implementing all 8 foundational numerical modules plus stateless Tier 3/5 microphysics modules `neu` and `turb` in both Safe Rust and Python/JAX `float64`) to benchmark numerical parity, code organization, readability, and 4-stage performance before selecting the single or hybrid backend for Waves 2 through 5. Across the workspace, the system is organized into three layers:
 
 1. **Layer 1: Modernized `.safetensors` Data & Declarative Schema Layer (`DECISIONS #3`)**:
-   - Convert MESA's `2.18 GiB` of ASCII/HDF5 tables (`10.3 GiB` uncompressed ASCII) and pre-fitted spline caches into contiguous, 64-byte-aligned `float64` **`.safetensors`** files (`mmap`-ready in `~/.cache/spyres/data/`) distributed as modular `.safetensors.zst` bundles on **GitHub Release Assets** (`joshspeagle/spyres`) with a committed `SHA-256` manifest (`src/spyres/data/manifest.toml`), alongside declarative schema parsing from `*.defaults` and `*_columns.list`.
+   - Convert MESA's `2.18 GiB` of ASCII/HDF5 tables (`10.3 GiB` uncompressed ASCII) and pre-fitted spline caches into contiguous, 64-byte-aligned `float64` **`.safetensors`** files (`mmap`-ready in `~/.cache/spyres/data/`) distributed as modular `.safetensors.zst` bundles on **GitHub Release Assets** (`joshspeagle/SPYRES`) with a committed `SHA-256` manifest (`src/spyres/data/manifest.toml`), alongside declarative schema parsing from `*.defaults` and `*_columns.list`.
 2. **Layer 2: Pure Functional Microphysics & Stencil Equations (`crates/` Safe Rust & `src/spyres/` JAX `float64`)**:
    - Implement Tiers 0 through 8 (`const`, `math`, `interp_1d`, `interp_2d`, `chem`, `neu`, `turb`, `eos`, `kap`, `rates`, `net`, `atm`, `colors`) as **100% stateless, pure functions** over contiguous SoA arrays (`<= 400` LOC per file).
 3. **Layer 3: Modular 1D Stellar & Binary Evolution Engine (`star` & `binary`)**:
@@ -302,7 +302,7 @@ Per [`notes/DECISIONS.md`](https://github.com/joshspeagle/spyres/blob/main/notes
 
 ## 6. Wave Execution Strategy (`Waves 0 through 5`)
 
-Because MESA's 12-tier dependency DAG is strictly acyclic and **every module from Tier 0 to Tier 8 has its own standalone golden unit test (`<pkg>/test/test_output`)**, the migration proceeds across six waves ([`notes/archive/PLAN.md`](https://github.com/joshspeagle/spyres/blob/main/notes/archive/PLAN.md)):
+Because MESA's 12-tier dependency DAG is strictly acyclic and **every module from Tier 0 to Tier 8 has its own standalone golden unit test (`<pkg>/test/test_output`)**, the migration proceeds across six waves ([`notes/archive/PLAN.md`](https://github.com/joshspeagle/SPYRES/blob/main/notes/archive/PLAN.md)):
 
 ```mermaid
 flowchart LR
@@ -328,6 +328,6 @@ flowchart LR
 
 ### Settled Scope Exclusions & Modern Replacements (`DECISIONS #2`, Saving ~98,000 LOC of Legacy Baggage)
 
-1. **`star/private/pgstar_*.f90` & `binary/private/pgbinary_*.f90` (`~26,000` LOC + `2,957` struct fields on `s% pg`; tracked in [Issue #3](https://github.com/joshspeagle/spyres/issues/3))**: Replace Fortran PGPLOT X11/PNG plotting with a lightweight Python/Matplotlib diagnostic plotting module (`spyres.plotting`) operating directly on history and profile structures.
-2. **`stella/` (`36,778` LOC), `adipls/` (`17,831` LOC) & `gyre/` (`58,414` lines in tarball; tracked in [Issue #4](https://github.com/joshspeagle/spyres/issues/4))**: Exclude internal ports of bundled external radiation-hydrodynamics and oscillation packages; decouple at the pulsation export boundary by porting MESA's `GYRE`, `FGONG`, and `OSC` structure exporters (`pulse_*.f90`, `3,885` LOC).
-3. **Legacy `RSP1` (`star/private/rsp_*.f90`, `10,371` lines; tracked in [Issue #5](https://github.com/joshspeagle/spyres/issues/5))**: Exclude the standalone Fortran 77-derived Smolec & Moskalik (2008) pulsation loop and port only the modern unified Time-Dependent Convection (`TDC`, `turb/private/tdc.f90`) and `RSP2` (`star/private/hydro_rsp2.f90`, `1,699` lines) implementation inside the coupled Henyey solver.
+1. **`star/private/pgstar_*.f90` & `binary/private/pgbinary_*.f90` (`~26,000` LOC + `2,957` struct fields on `s% pg`; tracked in [Issue #3](https://github.com/joshspeagle/SPYRES/issues/3))**: Replace Fortran PGPLOT X11/PNG plotting with a lightweight Python/Matplotlib diagnostic plotting module (`spyres.plotting`) operating directly on history and profile structures.
+2. **`stella/` (`36,778` LOC), `adipls/` (`17,831` LOC) & `gyre/` (`58,414` lines in tarball; tracked in [Issue #4](https://github.com/joshspeagle/SPYRES/issues/4))**: Exclude internal ports of bundled external radiation-hydrodynamics and oscillation packages; decouple at the pulsation export boundary by porting MESA's `GYRE`, `FGONG`, and `OSC` structure exporters (`pulse_*.f90`, `3,885` LOC).
+3. **Legacy `RSP1` (`star/private/rsp_*.f90`, `10,371` lines; tracked in [Issue #5](https://github.com/joshspeagle/SPYRES/issues/5))**: Exclude the standalone Fortran 77-derived Smolec & Moskalik (2008) pulsation loop and port only the modern unified Time-Dependent Convection (`TDC`, `turb/private/tdc.f90`) and `RSP2` (`star/private/hydro_rsp2.f90`, `1,699` lines) implementation inside the coupled Henyey solver.

@@ -35,7 +35,7 @@ Clone the `SPYRES` repository and install the package in release mode. Because `
 === "Using `uv` (Recommended)"
 
     ```bash
-    git clone https://github.com/joshspeagle/spyres.git
+    git clone https://github.com/joshspeagle/SPYRES.git
     cd SPYRES
     uv pip install -e ".[test,docs]"
     ```
@@ -43,7 +43,7 @@ Clone the `SPYRES` repository and install the package in release mode. Because `
 === "Using `pip`"
 
     ```bash
-    git clone https://github.com/joshspeagle/spyres.git
+    git clone https://github.com/joshspeagle/SPYRES.git
     cd SPYRES
     pip install -e ".[test,docs]"
     ```

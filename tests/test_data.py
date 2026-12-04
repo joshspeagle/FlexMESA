@@ -245,7 +245,7 @@ def test_bundles_manifest_and_directory_resolution(
     assert "MESA 26.4.1" in ref.summary_line()
 
     repo, tag, bundles = fetch.load_bundles_manifest()
-    assert repo == "joshspeagle/spyres"
+    assert repo == "joshspeagle/SPYRES"
     assert tag == "data-v1"
     names = {b.name for b in bundles}
     assert names == {
@@ -432,7 +432,7 @@ def test_fetch_and_cli_verify_unpack_and_reject_corrupted_archives(
 
     custom_toml = tmp_path / "bundles.toml"
     custom_toml.write_text(
-        f'[release]\nrepo = "joshspeagle/spyres"\ntag = "data-v1"\n\n'
+        f'[release]\nrepo = "joshspeagle/SPYRES"\ntag = "data-v1"\n\n'
         f'[[bundles]]\nname = "mini_helm"\narchive = "mini_helm.bin.zst"\n'
         f'kind = "single_zst"\ntarget_relpath = "helm_table_full.bin"\n'
         f'archive_sha256 = "{single_sha}"\n'
@@ -595,7 +595,7 @@ def _write_on_demand_fixture(
         )
     toml = tmp_path / "bundles.toml"
     toml.write_text(
-        '[release]\nrepo = "joshspeagle/spyres"\ntag = "data-v1"\n\n'
+        '[release]\nrepo = "joshspeagle/SPYRES"\ntag = "data-v1"\n\n'
         + "\n".join(blocks),
         encoding="utf-8",
     )
@@ -706,7 +706,7 @@ def _write_xz_fixture(
     )
     toml = tmp_path / "bundles.toml"
     toml.write_text(
-        '[release]\nrepo = "joshspeagle/spyres"\ntag = "data-v1"\n\n'
+        '[release]\nrepo = "joshspeagle/SPYRES"\ntag = "data-v1"\n\n'
         '[[bundles]]\nname = "mini_tar_xz"\narchive = "TOP.tar.xz"\n'
         'kind = "tar_xz"\nbundle_root = "data"\ntarget_relpath = "TOP"\n'
         'sentinel_relpaths = ["TOP/mono/m01.index"]\n'
@@ -861,7 +861,7 @@ def test_fetch_bundles_empty_data_url_falls_back_to_bundles_toml(
     monkeypatch.setattr(fetch, "_download_archive", _fake_download)
 
     expected_default = (
-        "https://github.com/joshspeagle/spyres/"
+        "https://github.com/joshspeagle/SPYRES/"
         "releases/download/data-v1/grid.txt.xz"
     )
     for raw_env, expected_url in [

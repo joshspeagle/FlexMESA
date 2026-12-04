@@ -23,7 +23,7 @@ compiler = "gfortran 15.2.0"
 math_backend = "CRMATH"
 
 [release]
-repo = "joshspeagle/spyres"
+repo = "joshspeagle/SPYRES"
 tag = "data-v1"
 
 [[bundles]]

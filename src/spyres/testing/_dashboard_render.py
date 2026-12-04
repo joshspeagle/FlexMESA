@@ -13,7 +13,7 @@ END_MARKER = "<!-- END GENERATED DASHBOARD -->"
 BEGIN_SUMMARY_MARKER = "<!-- BEGIN GENERATED DASHBOARD SUMMARY -->"
 END_SUMMARY_MARKER = "<!-- END GENERATED DASHBOARD SUMMARY -->"
 
-REPO_URL = "https://github.com/joshspeagle/spyres"
+REPO_URL = "https://github.com/joshspeagle/SPYRES"
 _ZENODO_RECORD = fetch.load_upstream_reference().zenodo_record
 
 

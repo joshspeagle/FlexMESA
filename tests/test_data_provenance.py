@@ -134,7 +134,7 @@ def _write_mini_bundle_fixture(
 
     custom_toml = tmp_path / "bundles.toml"
     custom_toml.write_text(
-        f'[release]\nrepo = "joshspeagle/spyres"\ntag = "data-v1"\n\n'
+        f'[release]\nrepo = "joshspeagle/SPYRES"\ntag = "data-v1"\n\n'
         f'[[bundles]]\nname = "mini_helm"\narchive = "mini_helm.bin.zst"\n'
         f'kind = "single_zst"\ntarget_relpath = "helm_table_full.bin"\n'
         f'manifest_file = "bundle_hashes/mini_helm.sha256.tsv"\n'

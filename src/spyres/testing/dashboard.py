@@ -372,7 +372,7 @@ def _build_cli_parser() -> argparse.ArgumentParser:
         "sync-github", help="Refresh github_snapshot.json from the GitHub API."
     )
     p_gh.add_argument("--repo-root", type=pathlib.Path, default=None)
-    p_gh.add_argument("--repo", type=str, default="joshspeagle/spyres")
+    p_gh.add_argument("--repo", type=str, default="joshspeagle/SPYRES")
 
     p_cov = sub.add_parser(
         "collect-coverage",

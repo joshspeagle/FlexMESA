@@ -14,7 +14,7 @@ from urllib.parse import quote
 
 from spyres.testing import case_manifest
 
-REPO_URL = "https://github.com/joshspeagle/spyres"
+REPO_URL = "https://github.com/joshspeagle/SPYRES"
 _DOCS_PAGE = f"{REPO_URL}/blob/main/docs/benchmarks/progress-dashboard.md"
 _CASE_TABLE = f"{REPO_URL}/blob/main/notes/audit/case_table.md"
 

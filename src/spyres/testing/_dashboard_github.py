@@ -315,7 +315,7 @@ def _parse_parity_issues(
 
 
 def sync_github_snapshot(
-    snapshot_path: pathlib.Path, repo: str = "joshspeagle/spyres"
+    snapshot_path: pathlib.Path, repo: str = "joshspeagle/SPYRES"
 ) -> dict[str, Any]:
     """Query GitHub API for `#140`, `#726` parity states, `#727`, and open PRs.
 

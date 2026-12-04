@@ -1,7 +1,7 @@
 # Work tracker
 
 The work that follows from the audit is tracked in GitHub issues. The parent
-issue is [#140](https://github.com/joshspeagle/spyres/issues/140); each
+issue is [#140](https://github.com/joshspeagle/SPYRES/issues/140); each
 package below is a sub-issue of it, sized for one pull request (larger ones
 say where they can be split). This file mirrors the issue list so that the
 mapping from findings to packages is under version control. The issues are

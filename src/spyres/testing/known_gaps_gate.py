@@ -29,7 +29,7 @@ from spyres.testing import _dashboard_github, case_manifest
 GapKind = Literal["rust_ignore", "python_xfail", "python_skip"]
 GapRole = Literal["physics_gap", "campaign", "benchmark"]
 
-DEFAULT_REPO_SLUG = "joshspeagle/spyres"
+DEFAULT_REPO_SLUG = "joshspeagle/SPYRES"
 DEFAULT_TEST_GAPS_REL = pathlib.Path(
     "benchmarks/history_harness/known_gaps.toml"
 )

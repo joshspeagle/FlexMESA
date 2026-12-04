@@ -1,6 +1,6 @@
 # MESA I-VI Comparison-Figure Roadmap (`#173`)
 
-`SPYRES` tracks future validation figures spanning the six MESA instrument papers under [Issue #173](https://github.com/joshspeagle/spyres/issues/173) and [Issue #140](https://github.com/joshspeagle/spyres/issues/140). Every figure added to this page must execute canonical Rust `"strict"` code on unmodified MESA `26.4.1` inlists and overplot real MESA `26.4.1` reference outputs from the same run (`DECISIONS #12`, `#17`).
+`SPYRES` tracks future validation figures spanning the six MESA instrument papers under [Issue #173](https://github.com/joshspeagle/SPYRES/issues/173) and [Issue #140](https://github.com/joshspeagle/SPYRES/issues/140). Every figure added to this page must execute canonical Rust `"strict"` code on unmodified MESA `26.4.1` inlists and overplot real MESA `26.4.1` reference outputs from the same run (`DECISIONS #12`, `#17`).
 
 ## Removal of the Pre-Audit Synthetic Atlas (`#142`)
 

@@ -2,7 +2,7 @@
 
 # Kernel Performance Scorecards (MESA `r26.4.1`)
 
-These four-stage scorecards report the measurements in the committed MESA `r26.4.1` raw captures in [`benchmarks/raw/26.4.1/`](https://github.com/joshspeagle/spyres/tree/main/benchmarks/raw/26.4.1). All Rust numbers were recorded in `NumericsMode::Strict` (`crlibm` elementary functions, no FMA contraction); see `notes/audit/fast_vs_strict.md` for `fast` vs. `strict` scaling (`#165`).
+These four-stage scorecards report the measurements in the committed MESA `r26.4.1` raw captures in [`benchmarks/raw/26.4.1/`](https://github.com/joshspeagle/SPYRES/tree/main/benchmarks/raw/26.4.1). All Rust numbers were recorded in `NumericsMode::Strict` (`crlibm` elementary functions, no FMA contraction); see `notes/audit/fast_vs_strict.md` for `fast` vs. `strict` scaling (`#165`).
 
 ## Provenance & Stage Semantics
 

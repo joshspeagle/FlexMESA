@@ -60,7 +60,7 @@ When the companion is an accreting black hole (`is_black_hole=True` in `BinarySy
 `spyres.binary` evolves orbital angular momentum $J_{\mathrm{orb}}$, eccentricity $e$, and component spin rates $\Omega_{1,2}$ under four secular torque mechanisms:
 
 1. **Peters (1964) Gravitational-Wave Radiation (`eval_jdot_gr`, `eval_jdot_gr_jax`)**:
-   Quadrupole gravitational-wave emission extracts orbital angular momentum (`default_jdot_gr`, `binary/private/binary_jdot.f90:95-111`), integrated via upstream's single explicit Euler step (`binary/private/binary_evolve.f90:321`) while omitting gravitational-wave eccentricity decay in `get_edot` (`binary/private/binary_edot.f90:93`; [#175](https://github.com/joshspeagle/spyres/issues/175), `DECISIONS #36`):
+   Quadrupole gravitational-wave emission extracts orbital angular momentum (`default_jdot_gr`, `binary/private/binary_jdot.f90:95-111`), integrated via upstream's single explicit Euler step (`binary/private/binary_evolve.f90:321`) while omitting gravitational-wave eccentricity decay in `get_edot` (`binary/private/binary_edot.f90:93`; [#175](https://github.com/joshspeagle/SPYRES/issues/175), `DECISIONS #36`):
 
    $$\frac{\dot{J}_{\mathrm{gr}}}{J_{\mathrm{orb}}} = -\frac{32}{5}\,\frac{G^3}{c^5}\,\frac{M_1 M_2 (M_1 + M_2)}{a^4}.$$
 
@@ -71,7 +71,7 @@ When the companion is an accreting black hole (`is_black_hole=True` in `BinarySy
 4. **Hut (1981) Weak-Friction Tidal Circularization & Synchronization (`eval_edot_tidal_hut_jax`)**:
    Evaluates the Hut (1981, A&A, 99, 126) fifth-order eccentricity polynomials $f_1(e^2)$ through $f_5(e^2)$ to compute the tidal circularization rate $\dot{e}_{\mathrm{tidal}}$ and spin-orbit synchronization timescales for convective and radiative envelopes, paired with monotonically wrapped $[0, 1)$ true-anomaly phase grids (`build_anomaly_grid`) for eccentric phase-dependent RLOF integration.
 5. **Custom Binary Winds, Post-Step Hooks & Composition Relaxation (`BinaryExtras`, `relax_composition_with_henyey`)**:
-   In Safe Rust, `BinarySystem::step_with_extras` and `BinarySystem::try_step_with_extras` accept custom `BinaryExtras` implementations (`other_wind_msun_yr`, `finish_step` returning `BinaryExtrasAction`, with `step` and `try_step` delegating to `DefaultBinaryExtras`), and `binary/test_suite` startup invokes `relax_composition_with_henyey` for `relax_initial_Z` or `relax_initial_Y` (coupled binary step structure and upstream `do_relax_Z` / `do_relax_Y` alignment are unverified against real MESA output, pending [#143](https://github.com/joshspeagle/spyres/issues/143), [#154](https://github.com/joshspeagle/spyres/issues/154), and [#160](https://github.com/joshspeagle/spyres/issues/160)).
+   In Safe Rust, `BinarySystem::step_with_extras` and `BinarySystem::try_step_with_extras` accept custom `BinaryExtras` implementations (`other_wind_msun_yr`, `finish_step` returning `BinaryExtrasAction`, with `step` and `try_step` delegating to `DefaultBinaryExtras`), and `binary/test_suite` startup invokes `relax_composition_with_henyey` for `relax_initial_Z` or `relax_initial_Y` (coupled binary step structure and upstream `do_relax_Z` / `do_relax_Y` alignment are unverified against real MESA output, pending [#143](https://github.com/joshspeagle/SPYRES/issues/143), [#154](https://github.com/joshspeagle/SPYRES/issues/154), and [#160](https://github.com/joshspeagle/SPYRES/issues/160)).
 
 === "Python & JAX (`spyres.binary`)"
 

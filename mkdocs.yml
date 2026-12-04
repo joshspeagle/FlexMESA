@@ -2,9 +2,9 @@ site_name: SPYRES
 site_description: >-
   Modular, Memory-Safe, and Differentiable Stellar Astrophysics in Safe Rust and
   Python/JAX
-site_url: https://joshspeagle.github.io/spyres/
-repo_url: https://github.com/joshspeagle/spyres
-repo_name: joshspeagle/spyres
+site_url: https://joshspeagle.github.io/SPYRES/
+repo_url: https://github.com/joshspeagle/SPYRES
+repo_name: joshspeagle/SPYRES
 edit_uri: edit/main/docs/
 
 theme:

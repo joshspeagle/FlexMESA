@@ -39,7 +39,7 @@ version = "0.1.0"
 edition = "2021"
 license = "GPL-3.0-or-later"
 authors = ["Josh Speagle <j.speagle@utoronto.ca>"]
-repository = "https://github.com/joshspeagle/spyres"
+repository = "https://github.com/joshspeagle/SPYRES"
 
 [workspace.dependencies]
 numpy = "0.30"

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Unit and integration tests for Stage `Fidelity-4` ([#115](https://github.com/joshspeagle/spyres/issues/115)):
+//! Unit and integration tests for Stage `Fidelity-4` ([#115](https://github.com/joshspeagle/SPYRES/issues/115)):
 //! `.mod` checkpoint round-trip with extended header scalars (`M_center`,
 //! `cumulative_energy_error`) and optional zone columns (`w`, `et_RSP`,
 //! `w_div_wc`, `alpha_RTI`), uniform rotation (`relax.rs`), and physical E2E

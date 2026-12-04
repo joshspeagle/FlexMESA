@@ -254,7 +254,7 @@ def _render_kernel_scorecards(
     r_fe56 = suite.get("rust", "ion_fe56", 4096)
     p_fe56 = suite.get("python", "ion_fe56", 4096)
     raw_url = (
-        "https://github.com/joshspeagle/spyres/tree/main/benchmarks/raw/26.4.1"
+        "https://github.com/joshspeagle/SPYRES/tree/main/benchmarks/raw/26.4.1"
     )
     rel_mic = _rel_diff(r_w4_mic.checksum, f_w4_mic.checksum)
     rel_hyd = _rel_diff(r_w4_hyd.checksum, f_w4_hyd.checksum)

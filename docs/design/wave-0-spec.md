@@ -7,13 +7,13 @@
 
 Wave 0 establishes the shared verification, schema-generation, and binary data-loading infrastructure required by both tracks (`crates/` in Safe Rust and `src/spyres/` in Python/JAX `float64`) before Wave 1 numerical and microphysics kernels are implemented.
 
-Following the project's milestone-to-sub-issue workflow (`DECISIONS #5`), Wave 0 ([Issue #6](https://github.com/joshspeagle/spyres/issues/6)) is decomposed into three focused pull requests:
+Following the project's milestone-to-sub-issue workflow (`DECISIONS #5`), Wave 0 ([Issue #6](https://github.com/joshspeagle/SPYRES/issues/6)) is decomposed into three focused pull requests:
 
 | Sub-Issue | Branch / PR Scope | Primary Modules & Crates | Verification Gate |
 | :--- | :--- | :--- | :--- |
-| **[#7 (Wave 0A)](https://github.com/joshspeagle/spyres/issues/7)** | Wave 0 specification, Index & Memory-Order Contract, and `<pkg>/test/test_output` golden baseline parser & numerical comparator | `docs/design/wave-0-spec.md`, `src/spyres/testing/`, `crates/spyres-testing/` | Parse and verify MESA `<pkg>/test/test_output*` files in `pytest`, `hypothesis`, and `cargo test` with $\le 10^{-12}$ relative tolerance. |
-| **[#8 (Wave 0B)](https://github.com/joshspeagle/spyres/issues/8)** | Declarative `<pkg>/defaults/*.defaults` and `*_columns.list` parser & Fortran `inlist` validator | `src/spyres/schema/`, `crates/spyres-schema/` | Parse MESA's `controls.defaults`, `star_job.defaults`, `eos.defaults`, and `kap.defaults` without textual `.inc` or `ctrls_io.f90` boilerplate. |
-| **[#9 (Wave 0C)](https://github.com/joshspeagle/spyres/issues/9)** | Physics table `.safetensors` converter (`isotopes.data`, `lodders03.data`, `helm_table`), `SHA-256` manifest (`manifest.toml`), and zero-copy `mmap` loader | `src/spyres/data/`, `crates/spyres-data/` | Bit-exact round-trip parity between MESA ASCII tables and memory-mapped `float64` `.safetensors` tensors in Python/JAX and Safe Rust. |
+| **[#7 (Wave 0A)](https://github.com/joshspeagle/SPYRES/issues/7)** | Wave 0 specification, Index & Memory-Order Contract, and `<pkg>/test/test_output` golden baseline parser & numerical comparator | `docs/design/wave-0-spec.md`, `src/spyres/testing/`, `crates/spyres-testing/` | Parse and verify MESA `<pkg>/test/test_output*` files in `pytest`, `hypothesis`, and `cargo test` with $\le 10^{-12}$ relative tolerance. |
+| **[#8 (Wave 0B)](https://github.com/joshspeagle/SPYRES/issues/8)** | Declarative `<pkg>/defaults/*.defaults` and `*_columns.list` parser & Fortran `inlist` validator | `src/spyres/schema/`, `crates/spyres-schema/` | Parse MESA's `controls.defaults`, `star_job.defaults`, `eos.defaults`, and `kap.defaults` without textual `.inc` or `ctrls_io.f90` boilerplate. |
+| **[#9 (Wave 0C)](https://github.com/joshspeagle/SPYRES/issues/9)** | Physics table `.safetensors` converter (`isotopes.data`, `lodders03.data`, `helm_table`), `SHA-256` manifest (`manifest.toml`), and zero-copy `mmap` loader | `src/spyres/data/`, `crates/spyres-data/` | Bit-exact round-trip parity between MESA ASCII tables and memory-mapped `float64` `.safetensors` tensors in Python/JAX and Safe Rust. |
 
 ---
 

@@ -403,18 +403,7 @@
       ]
     }
   ],
-  "open_pull_requests": [
-    {
-      "number": 1061,
-      "title": "star, binary, astero: replace redundant photosphere recomputations with cached values (#1037)",
-      "draft": false
-    },
-    {
-      "number": 1062,
-      "title": "star, astero, py: make compute_power_categories and set_power_info fallible (#956)",
-      "draft": false
-    }
-  ],
+  "open_pull_requests": [],
   "deferred_169": [
     {
       "number": 175,
@@ -1821,12 +1810,12 @@
     {
       "number": 549,
       "title": "[Parity] W2 cluster: surface gradT differs at model 1 (accreted_material_j, ns_c, tzo)",
-      "state": "open"
+      "state": "closed"
     },
     {
       "number": 550,
       "title": "[Parity] W2 cluster: composition equation residuals equ_h1/equ_ne22 at model 2-3",
-      "state": "open"
+      "state": "closed"
     },
     {
       "number": 555,
@@ -1871,12 +1860,12 @@
     {
       "number": 577,
       "title": "[Parity] Missing csound_start = -1e99 reset / < 0 latch and pre-burn csound overwrite perturb star/pisn EQU du_dt",
-      "state": "open"
+      "state": "closed"
     },
     {
       "number": 580,
       "title": "[Parity] Split-burn constant-density lgRho/lgT recomputation and times/ending_x departures in deep core-collapse zones (12M, 20M, zams_to_cc_80)",
-      "state": "open"
+      "state": "closed"
     },
     {
       "number": 587,
@@ -1961,7 +1950,7 @@
     {
       "number": 632,
       "title": "[Parity] Rates bundle: crates/flexmesa-rates/data/rates_tables.bin lacks b12 and f16 REACLIB handles present in jina_reaclib (star/adjust_net)",
-      "state": "open"
+      "state": "closed"
     },
     {
       "number": 633,
@@ -2701,22 +2690,22 @@
     {
       "number": 995,
       "title": "[Parity] Cluster: RSP pulsation trajectories and burn history fields",
-      "state": "open"
+      "state": "closed"
     },
     {
       "number": 996,
       "title": "[Parity] Cluster: solver, timestep, remesh, EOS, and reaction-network departures",
-      "state": "open"
+      "state": "closed"
     },
     {
       "number": 997,
       "title": "[Parity] Cluster: rotation and angular-momentum transport departures",
-      "state": "open"
+      "state": "closed"
     },
     {
       "number": 998,
       "title": "[Parity] Cluster: unported controls, star_job stand-ins, and extras hook departures",
-      "state": "open"
+      "state": "closed"
     },
     {
       "number": 999,
@@ -2821,7 +2810,7 @@
     {
       "number": 1037,
       "title": "[Parity] Replace remaining 18 eval_photosphere_info sites with cached_photosphere_info",
-      "state": "open"
+      "state": "closed"
     },
     {
       "number": 1038,

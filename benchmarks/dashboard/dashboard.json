@@ -21,7 +21,7 @@
         "verified_total": 5640,
         "pct_ported": 35.6,
         "pct_verified": 4.7,
-        "rust_lines": 132462,
+        "rust_lines": 133075,
         "python_jax_lines": 4009
       },
       {
@@ -55,7 +55,7 @@
         "verified_total": 0,
         "pct_ported": 18.7,
         "pct_verified": 0.0,
-        "rust_lines": 16135,
+        "rust_lines": 16771,
         "python_jax_lines": 1244
       },
       {
@@ -72,7 +72,7 @@
         "verified_total": 0,
         "pct_ported": 0.0,
         "pct_verified": 0.0,
-        "rust_lines": 13941,
+        "rust_lines": 14177,
         "python_jax_lines": 1295
       },
       {
@@ -455,7 +455,7 @@
       "upstream_panel_modules": 46
     },
     "infrastructure_lines": {
-      "rust_bridge_testing_bench": 24848,
+      "rust_bridge_testing_bench": 24869,
       "python_testing_bench": 38676
     }
   },
@@ -1111,37 +1111,37 @@
         "issues": "#143, #162"
       },
       {
-        "location": "crates/flexmesa-binary/tests/tier5_coupled_suite.rs:1061",
+        "location": "crates/flexmesa-binary/tests/tier5_coupled_suite.rs:1064",
         "reason": "unverified uncapped binary campaign; tracked in #143 and #160",
         "issues": "#143, #160"
       },
       {
-        "location": "crates/flexmesa-binary/tests/tier5_coupled_suite.rs:1069",
+        "location": "crates/flexmesa-binary/tests/tier5_coupled_suite.rs:1072",
         "reason": "unverified uncapped binary campaign; tracked in #143 and #160",
         "issues": "#143, #160"
       },
       {
-        "location": "crates/flexmesa-binary/tests/tier5_coupled_suite.rs:1078",
+        "location": "crates/flexmesa-binary/tests/tier5_coupled_suite.rs:1081",
         "reason": "unverified uncapped binary campaign; tracked in #143 and #160",
         "issues": "#143, #160"
       },
       {
-        "location": "crates/flexmesa-binary/tests/tier5_coupled_suite.rs:1086",
+        "location": "crates/flexmesa-binary/tests/tier5_coupled_suite.rs:1089",
         "reason": "unverified uncapped binary campaign; tracked in #143 and #160",
         "issues": "#143, #160"
       },
       {
-        "location": "crates/flexmesa-binary/tests/tier5_coupled_suite.rs:1094",
+        "location": "crates/flexmesa-binary/tests/tier5_coupled_suite.rs:1097",
         "reason": "unverified uncapped binary campaign; tracked in #143 and #160",
         "issues": "#143, #160"
       },
       {
-        "location": "crates/flexmesa-binary/tests/tier5_coupled_suite.rs:1101",
+        "location": "crates/flexmesa-binary/tests/tier5_coupled_suite.rs:1104",
         "reason": "unverified uncapped binary campaign; tracked in #143 and #160",
         "issues": "#143, #160"
       },
       {
-        "location": "crates/flexmesa-binary/tests/tier5_coupled_suite.rs:1109",
+        "location": "crates/flexmesa-binary/tests/tier5_coupled_suite.rs:1112",
         "reason": "unverified uncapped binary campaign; tracked in #143 and #160",
         "issues": "#143, #160"
       },
@@ -1318,7 +1318,7 @@
   },
   "test_taxonomy": {
     "total_files": 393,
-    "total_tests": 2565,
+    "total_tests": 2569,
     "by_kind": {
       "oracle": {
         "files": 146
@@ -1333,11 +1333,11 @@
     "by_language": {
       "rust": {
         "files": 268,
-        "tests": 1385
+        "tests": 1387
       },
       "python": {
         "files": 125,
-        "tests": 1180
+        "tests": 1182
       }
     },
     "mislabeled_count": 2,
@@ -1434,7 +1434,7 @@
         "invariant_files": 103,
         "regression_files": 1,
         "total_files": 147,
-        "total_tests": 912,
+        "total_tests": 914,
         "mislabeled_files": 2,
         "mapped_routines": 1197,
         "listed_oracle_routines": 20,
@@ -1446,7 +1446,7 @@
         "invariant_files": 17,
         "regression_files": 0,
         "total_files": 22,
-        "total_tests": 115,
+        "total_tests": 116,
         "mislabeled_files": 0,
         "mapped_routines": 116,
         "listed_oracle_routines": 0,
@@ -1458,7 +1458,7 @@
         "invariant_files": 11,
         "regression_files": 0,
         "total_files": 12,
-        "total_tests": 66,
+        "total_tests": 67,
         "mislabeled_files": 0,
         "mapped_routines": 93,
         "listed_oracle_routines": 0,
@@ -2135,18 +2135,7 @@
         ]
       }
     ],
-    "open_pull_requests": [
-      {
-        "number": 1061,
-        "title": "star, binary, astero: replace redundant photosphere recomputations with cached values (#1037)",
-        "draft": false
-      },
-      {
-        "number": 1062,
-        "title": "star, astero, py: make compute_power_categories and set_power_info fallible (#956)",
-        "draft": false
-      }
-    ],
+    "open_pull_requests": [],
     "deferred_169": [
       {
         "number": 175,
@@ -3553,12 +3542,12 @@
       {
         "number": 549,
         "title": "[Parity] W2 cluster: surface gradT differs at model 1 (accreted_material_j, ns_c, tzo)",
-        "state": "open"
+        "state": "closed"
       },
       {
         "number": 550,
         "title": "[Parity] W2 cluster: composition equation residuals equ_h1/equ_ne22 at model 2-3",
-        "state": "open"
+        "state": "closed"
       },
       {
         "number": 555,
@@ -3603,12 +3592,12 @@
       {
         "number": 577,
         "title": "[Parity] Missing csound_start = -1e99 reset / < 0 latch and pre-burn csound overwrite perturb star/pisn EQU du_dt",
-        "state": "open"
+        "state": "closed"
       },
       {
         "number": 580,
         "title": "[Parity] Split-burn constant-density lgRho/lgT recomputation and times/ending_x departures in deep core-collapse zones (12M, 20M, zams_to_cc_80)",
-        "state": "open"
+        "state": "closed"
       },
       {
         "number": 587,
@@ -3693,7 +3682,7 @@
       {
         "number": 632,
         "title": "[Parity] Rates bundle: crates/flexmesa-rates/data/rates_tables.bin lacks b12 and f16 REACLIB handles present in jina_reaclib (star/adjust_net)",
-        "state": "open"
+        "state": "closed"
       },
       {
         "number": 633,
@@ -4433,22 +4422,22 @@
       {
         "number": 995,
         "title": "[Parity] Cluster: RSP pulsation trajectories and burn history fields",
-        "state": "open"
+        "state": "closed"
       },
       {
         "number": 996,
         "title": "[Parity] Cluster: solver, timestep, remesh, EOS, and reaction-network departures",
-        "state": "open"
+        "state": "closed"
       },
       {
         "number": 997,
         "title": "[Parity] Cluster: rotation and angular-momentum transport departures",
-        "state": "open"
+        "state": "closed"
       },
       {
         "number": 998,
         "title": "[Parity] Cluster: unported controls, star_job stand-ins, and extras hook departures",
-        "state": "open"
+        "state": "closed"
       },
       {
         "number": 999,
@@ -4553,7 +4542,7 @@
       {
         "number": 1037,
         "title": "[Parity] Replace remaining 18 eval_photosphere_info sites with cached_photosphere_info",
-        "state": "open"
+        "state": "closed"
       },
       {
         "number": 1038,
@@ -7238,6 +7227,19 @@
     {
       "date_utc": "2026-12-04",
       "commit": "73c580ff",
+      "event": "main merge",
+      "engine_ported_pct": "31.1",
+      "all_verified_pct": "1.1",
+      "cases_passing": "0",
+      "rust_cov_pct": "82.8",
+      "python_cov_pct": "88.3",
+      "closed_140": "36",
+      "total_140": "69",
+      "deferred_169": "140"
+    },
+    {
+      "date_utc": "2026-12-04",
+      "commit": "daa75591",
       "event": "main merge",
       "engine_ported_pct": "31.1",
       "all_verified_pct": "1.1",

@@ -403,7 +403,13 @@
       ]
     }
   ],
-  "open_pull_requests": [],
+  "open_pull_requests": [
+    {
+      "number": 1077,
+      "title": "refactor(S3-C2b): split 13 spyres-star monoliths and flatten controls/mod.rs",
+      "draft": false
+    }
+  ],
   "deferred_169": [
     {
       "number": 175,

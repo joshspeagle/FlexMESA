@@ -140,17 +140,20 @@ fn eval_spectro_obs(
     model: &StarModel,
     ctrl: &AsteroSearchControls,
     constraint_values: &[f64; MAX_CONSTRAINTS],
-) -> (
-    Vec<f64>,
-    Vec<f64>,
-    Vec<f64>,
-    Vec<String>,
-    f64,
-    f64,
-    f64,
-    f64,
-) {
-    let hr = extract_history_row(model);
+) -> Result<
+    (
+        Vec<f64>,
+        Vec<f64>,
+        Vec<f64>,
+        Vec<String>,
+        f64,
+        f64,
+        f64,
+        f64,
+    ),
+    StarError,
+> {
+    let hr = extract_history_row(model)?;
     let teff = model.teff.max(1.0);
     let (mut obs, mut sig, mut mval, mut names) =
         (Vec::new(), Vec::new(), Vec::new(), Vec::new());
@@ -173,7 +176,7 @@ fn eval_spectro_obs(
             });
         }
     }
-    (obs, sig, mval, names, teff, hr.log_g, hr.log_l, hr.log_r)
+    Ok((obs, sig, mval, names, teff, hr.log_g, hr.log_l, hr.log_r))
 }
 
 fn eval_model_delta_nu_and_nu_max(
@@ -192,14 +195,16 @@ fn eval_model_delta_nu_and_nu_max(
 /// Fast pre-screen returning `(chi2_spectro, chi2_delta_nu, delta_nu_uhz)` without mode solving.
 ///
 /// # Errors
-/// Returns [`StarError`] if `model.photosphere` has not been populated by `set_phot_info`.
+/// Returns [`StarError`] if `model.photosphere` has not been populated by
+/// `set_phot_info`, or propagates short-array failures from
+/// [`extract_history_row`].
 pub fn eval_spectro_and_delta_nu_chi2(
     model: &StarModel,
     ctrl: &AsteroSearchControls,
     constraint_values: &[f64; MAX_CONSTRAINTS],
 ) -> Result<(f64, f64, f64), StarError> {
     let (sp_obs, sp_sig, sp_mod, _, _, _, _, _) =
-        eval_spectro_obs(model, ctrl, constraint_values);
+        eval_spectro_obs(model, ctrl, constraint_values)?;
     let mut sum_sp = 0.0_f64;
     let cnt_sp = sp_obs.len();
     for i in 0..cnt_sp {
@@ -366,7 +371,7 @@ pub(crate) fn eval_model_astero_sample_with_output_root(
     output_root: &Path,
 ) -> Result<AsteroSampleResult, StarError> {
     let (sp_obs, sp_sig, sp_mod, sp_names, teff, logg, log_l, log_r) =
-        eval_spectro_obs(model, ctrl, constraint_values);
+        eval_spectro_obs(model, ctrl, constraint_values)?;
     let (mut delta_nu_uhz, nu_max_uhz) = eval_model_delta_nu_and_nu_max(model)?;
     let dnu_obs = if ctrl.delta_nu > 0.0 {
         ctrl.delta_nu

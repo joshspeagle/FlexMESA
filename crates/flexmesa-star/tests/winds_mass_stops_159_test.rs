@@ -606,7 +606,8 @@ fn test_get_xa_for_accretion_modes_power_categories_and_eps_mdot() {
         p_model.eps_nuc[k] = 100.0;
     }
     p_model.controls.eps_nuc_factor = 0.0;
-    let p_zero = compute_power_categories(&p_model);
+    let p_zero =
+        compute_power_categories(&p_model).expect("compute_power_categories");
     let m_tot_g: f64 = p_model.dm.iter().sum();
     let expected_h = 30.0 * m_tot_g / L_SUN;
     let expected_he = 70.0 * m_tot_g / L_SUN;
@@ -621,7 +622,8 @@ fn test_get_xa_for_accretion_modes_power_categories_and_eps_mdot() {
     assert_eq!(p_zero.power_h_burn, 0.0);
 
     p_model.controls.eps_nuc_factor = 1.0;
-    let p_one = compute_power_categories(&p_model);
+    let p_one =
+        compute_power_categories(&p_model).expect("compute_power_categories");
     assert!(rel_err(p_one.power_h_burn, expected_h) < 1.0e-13);
     assert!(rel_err(p_one.power_he_burn, expected_he) < 1.0e-13);
     assert!(rel_err(p_one.power_nuc_burn, 100.0 * m_tot_g / L_SUN) < 1.0e-13);
@@ -840,7 +842,8 @@ fn test_set_phase_of_evolution_all_13_stop_phases_and_history_column() {
     let row = evaluate_star_history_row(&m_wd, &specs).expect("history row");
     assert_eq!(row.len(), 1);
     assert_eq!(row[0].1, MesaCellValue::Int(i64::from(PHASE_WDCS)));
-    let ctx = StepReportContext::compute(&m_wd);
+    let ctx =
+        StepReportContext::compute(&m_wd).expect("StepReportContext::compute");
     assert_eq!(eval_phase_of_evolution(&m_wd, &ctx, false), PHASE_WDCS);
 }
 
@@ -927,7 +930,8 @@ fn test_do_check_limits_all_categories_and_deferred_bugs_264_265() {
     let mut m_265 = base.clone();
     m_265.controls.v_flag = true;
     m_265.v[0] = 1.0e5;
-    let ctx_265 = StepReportContext::compute(&m_265);
+    let ctx_265 =
+        StepReportContext::compute(&m_265).expect("StepReportContext::compute");
     let mixed_ratio = m_265.v[0]
         / (ctx_265.phot.r_rsun / ctx_265.kh_timescale_yr.max(1.0e-99));
     m_265.controls.v_surf_div_v_kh_upper_limit = Some(0.5 * mixed_ratio);
@@ -1061,7 +1065,8 @@ fn test_do_check_limits_all_categories_and_deferred_bugs_264_265() {
     for k in (k_core + 1)..m_inf.nz {
         m_inf.v[k] = -2.5e8;
     }
-    let ctx_inf = StepReportContext::compute(&m_inf);
+    let ctx_inf =
+        StepReportContext::compute(&m_inf).expect("StepReportContext::compute");
     assert!(ctx_inf.cores.he_core_mass > 0.0);
     let (fe_inf, non_fe_inf, non_fe_reb) =
         eval_core_infall_and_rebound_cms(&m_inf, &ctx_inf.cores);
@@ -1459,7 +1464,8 @@ fn test_log_l_limits_use_surface_l_while_lnuc_div_l_uses_photosphere_l() {
     m.controls.ts_stop.when_to_stop_atol = 1.0e99;
 
     // 1. Explicit `StepReportContext` where `photosphere_L != L(1)/Lsun`.
-    let mut ctx = StepReportContext::compute(&m);
+    let mut ctx =
+        StepReportContext::compute(&m).expect("StepReportContext::compute");
     m.lum[0] = 4.0 * L_SUN;
     ctx.phot.l_lsun = 1.0;
 

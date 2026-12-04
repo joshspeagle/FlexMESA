@@ -552,7 +552,15 @@ impl AsteroTrackExtras<'_, '_> {
             eval_astero_report_scalars(model, &phot);
         self.current_delta_nu_model = report_delta_nu;
 
-        let powers = compute_power_categories(model);
+        let powers = match compute_power_categories(model) {
+            Ok(p) => p,
+            Err(e) => {
+                self.eval_error = Some(e);
+                return ExtrasDirective::Terminate(String::from(
+                    "AsteroPowerCategoriesError",
+                ));
+            }
+        };
         if powers.power_nuc_burn < phot.l_lsun * self.ctrl.lnuc_div_l_limit
             || model.star_age < self.ctrl.min_age_limit
         {
@@ -979,9 +987,9 @@ pub(crate) fn failed_sample_result(
     model: &StarModel,
     params: AsteroParamSet,
     sample_number: usize,
-) -> AsteroSampleResult {
-    let hr = extract_history_row(model);
-    AsteroSampleResult {
+) -> Result<AsteroSampleResult, StarError> {
+    let hr = extract_history_row(model)?;
+    Ok(AsteroSampleResult {
         sample_number,
         params,
         model_number: model.model_number,
@@ -1029,7 +1037,7 @@ pub(crate) fn failed_sample_result(
         model_orders_alt_down: Default::default(),
         op_code: None,
         freq_corr_applied: false,
-    }
+    })
 }
 
 /// Evolves one stellar track for `params`, optionally streaming `LOGS/history.data` (`#143`).
@@ -1201,9 +1209,10 @@ fn run_track(
             ))
         })?;
     }
-    let best = extras
-        .best_sample
-        .unwrap_or_else(|| failed_sample_result(&model, params, sample_number));
+    let best = extras.best_sample.map_or_else(
+        || failed_sample_result(&model, params, sample_number),
+        Ok,
+    )?;
     Ok((best, stage, model))
 }
 
@@ -2306,11 +2315,22 @@ mod tests {
             avg_age_sigma_limit: -1.0,
             ..AsteroSearchControls::default()
         };
-        let avg = SampleAverages {
-            age: -1.0,
-            age_sigma: 1.0,
-            ..SampleAverages::NONE
+        let dir_ok = StarExtras::extras_check_model(&mut extras, &mut model);
+        assert!(matches!(dir_ok, ExtrasDirective::KeepGoing));
+    }
+
+    #[test]
+    fn test_astero_extras_check_model_propagates_short_power_array_error() {
+        let root = std::env::temp_dir().join("flexmesa_astero_956_err");
+        fs::create_dir_all(&root).expect("create scratch root");
+        let ctrl = AsteroSearchControls {
+            min_age_limit: 0.0,
+            ..AsteroSearchControls::default()
         };
+        let mut model = zams_model();
+        model.star_age = 1.0e8;
+        model.aux.eps_nuc_categories.truncate(model.nz - 1);
+
         let mut extras = AsteroTrackExtras {
             ctrl: &ctrl,
             hooks: None,
@@ -2321,7 +2341,7 @@ mod tests {
             output_root: &root,
             best_sample: None,
             best_model: None,
-            averages: avg,
+            averages: SampleAverages::NONE,
             bad_count: 0,
             astero_using_revised_max_yr_dt: false,
             astero_revised_max_yr_dt: 1.0e8,
@@ -2336,31 +2356,17 @@ mod tests {
             current_surf_coef2: 0.0,
             module_ratios: None,
         };
-
-        let dir_err = StarExtras::extras_check_model(&mut extras, &mut model);
-        assert!(matches!(
-            dir_err,
-            ExtrasDirective::Error(ref m) if m.contains("photosphere cache is empty")
-        ));
+        let dir = StarExtras::extras_check_model(&mut extras, &mut model);
+        assert!(matches!(dir, ExtrasDirective::Terminate(_)));
         assert!(matches!(
             extras.eval_error,
             Some(StarError::InvalidInput(_))
         ));
-        extras.eval_error = None;
+        assert!(matches!(
+            super::failed_sample_result(&model, ctrl.first_params(), 1),
+            Err(StarError::InvalidInput(_))
+        ));
 
-        // `extras_support.f90:172`: `L_nuc < L_phot * Lnuc_div_L_limit` keeps going.
-        model.controls.tau_factor = 0.5;
-        model.tau_base = 1.0e99;
-        model.l_center = 1.0e6 * flexmesa_const::L_SUN;
-        flexmesa_star::report_utils::set_phot_info(&mut model);
-        let cached =
-            flexmesa_star::report_utils::cached_photosphere_info(&model)
-                .expect("cached");
-        model.l_center = 1.0e-3 * flexmesa_const::L_SUN;
-        let live = flexmesa_star::report_utils::eval_photosphere_info(&model);
-        assert_ne!(live.l_lsun.to_bits(), cached.l_lsun.to_bits());
-
-        let dir_ok = StarExtras::extras_check_model(&mut extras, &mut model);
-        assert!(matches!(dir_ok, ExtrasDirective::KeepGoing));
+        fs::remove_dir_all(&root).expect("remove scratch root");
     }
 }

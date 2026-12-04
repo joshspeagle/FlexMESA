@@ -1001,7 +1001,7 @@ fn set_star_report_scalars(
     let (fe_core_infall, _, _) =
         eval_core_infall_and_rebound_cms(model, &cores);
     let powers =
-        flexmesa_star::core_boundaries::compute_power_categories_checked(model)
+        flexmesa_star::core_boundaries::compute_power_categories(model)
             .map_err(|e| PyValueError::new_err(e.to_string()))?;
     // During `finish_load_model`'s initial `set_vars` (`doing_finish_load_model`),
     // `do_report` -> `set_phot_info` (`read_model.f90:198`) has not run yet, so
@@ -4002,7 +4002,7 @@ fn set_binary_star_scalars(
     star: &StarModel,
 ) -> PyResult<()> {
     let powers =
-        flexmesa_star::core_boundaries::compute_power_categories_checked(star)
+        flexmesa_star::core_boundaries::compute_power_categories(star)
             .map_err(|e| PyValueError::new_err(e.to_string()))?;
     let cores = compute_core_masses(star);
     d.set_item(format!("{prefix}_star_age"), star.star_age)?;

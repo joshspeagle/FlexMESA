@@ -1063,7 +1063,7 @@ impl<'a> StageStepper<'a> {
             };
             50_000_usize.max(min_job_cap)
         });
-        let init_hr = extract_history_row(model);
+        let init_hr = extract_history_row(model)?;
         let mut stepper = Self {
             bundle,
             _net_dir_guard: net_dir_guard,
@@ -1262,7 +1262,7 @@ impl<'a> StageStepper<'a> {
         if !model.controls.rsp_flag {
             model.sync_mesh_and_pack()?;
         }
-        let hr = extract_history_row(model);
+        let hr = extract_history_row(model)?;
         self.history_rows.push(hr);
 
         let mut will_terminate = false;
@@ -1984,10 +1984,13 @@ pub fn run_test_suite_case_with_extras(
         || last_stage_model
             .as_ref()
             .is_some_and(|m| m.nz >= 2 && m.teff.is_finite() && m.teff > 0.0);
-    let final_hr = stage_reports
-        .last()
-        .map(|s| s.final_history)
-        .or_else(|| last_stage_model.as_ref().map(extract_history_row));
+    let final_hr = match stage_reports.last().map(|s| s.final_history) {
+        Some(hr) => Some(hr),
+        None => last_stage_model
+            .as_ref()
+            .map(extract_history_row)
+            .transpose()?,
+    };
     let termination_code = stage_reports.last().map_or_else(
         || String::from("no_stages_executed"),
         |s| s.termination_code.clone(),

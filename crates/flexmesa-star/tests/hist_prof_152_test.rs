@@ -339,7 +339,7 @@ fn test_history_rotation_solver_steps_and_photosphere_roundtrip() {
         17.0
     );
 
-    let hrow = extract_history_row(&model);
+    let hrow = extract_history_row(&model).expect("extract_history_row");
     assert_eq!(hrow.num_zones, model.nz);
     assert!(rel_err(hrow.star_mass, model.mstar / M_SUN) <= 1.0e-15);
 

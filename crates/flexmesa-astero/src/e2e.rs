@@ -309,7 +309,7 @@ fn run_astero_search_case(
         photo_restart_verified = c1 == c2;
     }
     let runtime_sec = t0.elapsed().as_secs_f64();
-    Ok(finalize_astero_case_report(
+    finalize_astero_case_report(
         case_name,
         &search_rep,
         last_mod,
@@ -317,7 +317,7 @@ fn run_astero_search_case(
         max_steps_per_stage,
         verify_restart,
         photo_restart_verified,
-    ))
+    )
 }
 
 /// Evaluates whether an asteroseismic search run completed cleanly.
@@ -391,7 +391,7 @@ fn finalize_astero_case_report(
     max_steps_per_stage: Option<usize>,
     verify_restart: bool,
     photo_restart_verified: bool,
-) -> CaseRunReport {
+) -> Result<CaseRunReport, StarError> {
     let best = search_rep
         .best_sample_idx
         .and_then(|i| search_rep.samples.get(i));
@@ -402,7 +402,7 @@ fn finalize_astero_case_report(
             && (max_steps_per_stage.is_some() || b.chi2 < 1.0e90)
     });
 
-    let mut hr = extract_history_row(last_mod);
+    let mut hr = extract_history_row(last_mod)?;
     let end_model_number = hr.model_number;
     if let Some(b) = best {
         hr.model_number = b.model_number;
@@ -445,7 +445,7 @@ fn finalize_astero_case_report(
         max_steps_per_stage.is_none(),
         !verify_restart || photo_restart_verified,
     );
-    build_case_report(
+    Ok(build_case_report(
         case_name,
         passed,
         case_termination,
@@ -454,7 +454,7 @@ fn finalize_astero_case_report(
         hr,
         photo_restart_verified,
         assertions_passed,
-    )
+    ))
 }
 
 #[cfg(test)]
@@ -587,7 +587,8 @@ mod tests {
             StarControls::default(),
         );
         last_mod.model_number = 737;
-        let mut stage_hr = extract_history_row(&last_mod);
+        let mut stage_hr =
+            extract_history_row(&last_mod).expect("extract_history_row");
         stage_hr.model_number = 737;
 
         let track_stage = StageRunReport {
@@ -622,7 +623,8 @@ mod tests {
             None,
             false,
             false,
-        );
+        )
+        .expect("finalize_astero_case_report");
         assert!(case_rep.passed);
         assert_eq!(case_rep.total_steps, 737);
         assert_eq!(case_rep.stages.len(), 1);
@@ -640,9 +642,11 @@ mod tests {
             StarControls::default(),
         );
         last_mod.model_number = 508;
-        let mut hr0 = extract_history_row(&last_mod);
+        let mut hr0 =
+            extract_history_row(&last_mod).expect("extract_history_row");
         hr0.model_number = 508;
-        let mut hr1 = extract_history_row(&last_mod);
+        let mut hr1 =
+            extract_history_row(&last_mod).expect("extract_history_row");
         hr1.model_number = 508;
 
         let stages = vec![
@@ -693,7 +697,8 @@ mod tests {
             None,
             false,
             false,
-        );
+        )
+        .expect("finalize_astero_case_report");
         assert!(case_rep.passed);
         assert_eq!(case_rep.stages.len(), 2);
         assert_eq!(case_rep.stages[0].final_history.model_number, 508);

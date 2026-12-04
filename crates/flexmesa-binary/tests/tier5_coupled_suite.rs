@@ -471,6 +471,7 @@ impl BinaryExtras for DoubleBhExtras {
         if bin.ignore_rlof_flag {
             let zams_settled = bin.star_ref(1).map(|s1| {
                 let lnuc = flexmesa_star::compute_power_categories(s1)
+                    .expect("compute_power_categories")
                     .power_nuc_burn
                     .abs()
                     * LSUN;

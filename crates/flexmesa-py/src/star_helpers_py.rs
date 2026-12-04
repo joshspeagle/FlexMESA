@@ -365,9 +365,9 @@ impl PyStarModel {
     }
 
     /// Helper for `PyStarModel::history_tuple`.
-    pub(crate) fn do_history_tuple(&self) -> HistoryTuple {
-        let h = extract_history_row(&self.inner);
-        (
+    pub(crate) fn do_history_tuple(&self) -> PyResult<HistoryTuple> {
+        let h = extract_history_row(&self.inner).map_err(to_py_err)?;
+        Ok((
             (
                 h.model_number,
                 h.num_zones,
@@ -389,6 +389,6 @@ impl PyStarModel {
                 h.center_he4,
                 h.he_core_mass,
             ],
-        )
+        ))
     }
 }

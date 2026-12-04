@@ -72,7 +72,7 @@ fn old_powers(model: &StarModel) -> [f64; 5] {
 }
 
 fn computed_powers(model: &StarModel) -> [f64; 5] {
-    let c = compute_power_categories(model);
+    let c = compute_power_categories(model).expect("compute_power_categories");
     [
         c.power_h_burn,
         c.power_he_burn,

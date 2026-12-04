@@ -507,7 +507,8 @@ fn test_colors_rejects_missing_net_and_bad_photosphere_cell() {
     });
     let specs = resolve_star_history_columns(&valid, Some(dir.path()))
         .expect("resolve colors columns");
-    let valid_ctx = StepReportContext::compute(&valid);
+    let valid_ctx =
+        StepReportContext::compute(&valid).expect("StepReportContext::compute");
 
     // (a) Netless model (`species == 0`, `xa` empty) errors explicitly
     // (`star/private/history.f90:285`).
@@ -558,7 +559,8 @@ fn test_colors_passes_nonpositive_grav_to_log10_and_rejects_bad_color_band() {
     });
     let specs = resolve_star_history_columns(&valid, Some(dir.path()))
         .expect("resolve colors columns");
-    let valid_ctx = StepReportContext::compute(&valid);
+    let valid_ctx =
+        StepReportContext::compute(&valid).expect("StepReportContext::compute");
     let c_ctx = load_builtin_colors_context(&valid.controls.colors);
 
     // `grav(1) <= 0` is NOT intercepted: `g_surf` passes straight to
@@ -569,7 +571,8 @@ fn test_colors_passes_nonpositive_grav_to_log10_and_rejects_bad_color_band() {
     for bad_g in [0.0_f64, -1.0_f64] {
         let mut m_bad_g = valid.clone();
         m_bad_g.grav = vec![bad_g, valid.grav[1]];
-        let ctx_bad_g = StepReportContext::compute(&m_bad_g);
+        let ctx_bad_g = StepReportContext::compute(&m_bad_g)
+            .expect("StepReportContext::compute");
         let row_res =
             evaluate_star_history_row_with_ctx(&m_bad_g, &specs, &ctx_bad_g);
         let direct_res = c_ctx.eval_and_maybe_write_csv(

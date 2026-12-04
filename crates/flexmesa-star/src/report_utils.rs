@@ -1923,36 +1923,44 @@ pub struct StepReportContext {
 
 impl StepReportContext {
     /// Computes all per-step report diagnostics from `model`, propagating
-    /// explicit `DECISIONS #43` errors from [`eval_epsnuc_zones_checked`].
+    /// explicit `DECISIONS #43` errors from [`eval_epsnuc_zones_checked`] and
+    /// array-length errors from [`compute_power_categories`].
     ///
     /// # Errors
     /// Returns [`StarError`] when [`eval_epsnuc_zones_checked`] rejects an
-    /// unmeasured `RSP` `burn_zone_mass` path.
+    /// unmeasured `RSP` `burn_zone_mass` path or when [`compute_power_categories`]
+    /// / `center_value_by` rejects short zone arrays.
     pub fn compute_checked(model: &StarModel) -> Result<Self, StarError> {
         let epsnuc_out = eval_epsnuc_zones_checked(model)?;
-        Ok(Self::compute_with_epsnuc(model, epsnuc_out))
+        Self::compute_with_epsnuc(model, epsnuc_out)
     }
 
-    /// Computes all per-step report diagnostics from `model`.
-    #[must_use]
-    pub fn compute(model: &StarModel) -> Self {
+    /// Computes all per-step report diagnostics from `model`, propagating
+    /// short-array errors from [`compute_power_categories`] and `dq`.
+    ///
+    /// # Errors
+    /// Returns [`StarError`] when [`compute_power_categories`] or
+    /// `center_value_by` rejects short zone arrays.
+    pub fn compute(model: &StarModel) -> Result<Self, StarError> {
         let epsnuc_out = eval_epsnuc_zones(model);
         Self::compute_with_epsnuc(model, epsnuc_out)
     }
 
-    fn compute_with_epsnuc(model: &StarModel, epsnuc_out: [f64; 12]) -> Self {
+    fn compute_with_epsnuc(
+        model: &StarModel,
+        epsnuc_out: [f64; 12],
+    ) -> Result<Self, StarError> {
         let nz = model.nz;
         let cores = compute_core_masses(model);
-        let powers = compute_power_categories(model);
+        let powers = compute_power_categories(model)?;
 
         let cat_lum_lsun = powers.l_by_category_lsun;
         let mut center_eps_burn = [0.0; NUM_CATEGORIES];
         if nz > 0 {
             for (c, dst) in center_eps_burn.iter_mut().enumerate() {
                 *dst = center_value_by(model, nz, |k| {
-                    model.aux.eps_nuc_categories.get(k).map_or(0.0, |v| v[c])
-                })
-                .expect("StepReportContext::compute: dq length must equal nz");
+                    model.aux.eps_nuc_categories[k][c]
+                })?;
             }
         }
 
@@ -2022,7 +2030,7 @@ impl StepReportContext {
         };
         let d_mix_non_rotation = eval_d_mix_non_rotation_vec(model);
 
-        Self {
+        Ok(Self {
             cores,
             powers,
             cat_lum_lsun,
@@ -2037,7 +2045,7 @@ impl StepReportContext {
             nuc_timescale_yr,
             dynamic_timescale_s,
             d_mix_non_rotation,
-        }
+        })
     }
 
     /// Central specific entropy in $k_{\mathrm{B}}$ per baryon (`center_entropy`
@@ -3179,6 +3187,40 @@ mod tests {
         eval_henyey_equations_into(&mut m1, false, &mut sys)
             .expect("iter 0 equ nonzero mdot");
         assert!(m1.entropy[k1] > 1.0e6);
+    }
+
+    #[test]
+    fn test_step_report_context_compute_propagates_short_array_errors() {
+        let mut model = StarModel::new(
+            2,
+            vec![2, 7],
+            StarJobControls::default(),
+            StarControls::default(),
+        );
+        model.dq = vec![0.5, 0.5];
+        model.r = vec![2.0, 1.0];
+        model.lum = vec![1.0, 1.0];
+        model.m = vec![1.0, 0.5];
+        assert!(StepReportContext::compute(&model).is_ok());
+        assert!(StepReportContext::compute_checked(&model).is_ok());
+
+        let mut short_cat = model.clone();
+        short_cat.aux.eps_nuc_categories.truncate(1);
+        assert!(matches!(
+            StepReportContext::compute(&short_cat),
+            Err(StarError::InvalidInput(_))
+        ));
+        assert!(matches!(
+            StepReportContext::compute_checked(&short_cat),
+            Err(StarError::InvalidInput(_))
+        ));
+
+        let mut short_dq = model;
+        short_dq.dq.truncate(1);
+        assert!(matches!(
+            StepReportContext::compute(&short_dq),
+            Err(StarError::InvalidInput(_))
+        ));
     }
 
     #[test]

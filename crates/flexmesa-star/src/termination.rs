@@ -1989,7 +1989,8 @@ mod tests {
     fn test_log_teff_non_positive_or_non_finite_uses_safe_log10_without_black_body_fallback(
     ) {
         let base = make_solar_test_model();
-        let ctx = StepReportContext::compute(&base);
+        let ctx = StepReportContext::compute(&base)
+            .expect("StepReportContext::compute");
         assert!(ctx.phot.black_body_t > 3000.0);
         assert!(safe_log10(ctx.phot.black_body_t) > 3.4);
 
@@ -2075,7 +2076,8 @@ mod tests {
     #[test]
     fn test_log_teff_positive_and_teff_limits_match_upstream() {
         let base = make_solar_test_model();
-        let ctx = StepReportContext::compute(&base);
+        let ctx = StepReportContext::compute(&base)
+            .expect("StepReportContext::compute");
         assert!(ctx.phot.black_body_t > 3000.0);
 
         let expected_log_teff = safe_log10(5777.0);

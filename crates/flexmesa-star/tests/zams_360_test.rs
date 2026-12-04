@@ -336,7 +336,7 @@ fn loaded_1msun_zams_model() -> StarModel {
 fn test_zams_360_1msun_matches_mesa_26_4_1_reference_first_model_nz_and_state()
 {
     let model = loaded_1msun_zams_model();
-    let row0 = extract_history_row(&model);
+    let row0 = extract_history_row(&model).expect("extract_history_row");
     assert_eq!(row0.num_zones, 3813);
 
     // MESA 26.4.1 full reference histories (`mesa_histories` v4) for
@@ -422,7 +422,7 @@ fn test_zams_360_1msun_matches_mesa_26_4_1_reference_first_model_nz_and_state()
     let step_rep = star_evolve_step(&mut step1_model, true, true, true)
         .expect("step 1 on 1.0 Msun ZAMS");
     assert!(step_rep.converged);
-    let row1 = extract_history_row(&step1_model);
+    let row1 = extract_history_row(&step1_model).expect("extract_history_row");
     assert_eq!(row1.model_number, 1);
     assert_eq!(row1.num_zones, 3813);
 

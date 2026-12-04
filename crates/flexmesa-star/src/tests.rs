@@ -818,6 +818,21 @@ fn test_do_set_mdot_with_extras_requires_cache_and_reads_cached_photosphere() {
             .expect("cached mdot ignores mutated lum[0]");
     assert_eq!(mdot_after.to_bits(), mdot_before.to_bits());
     assert_eq!(extras.0.get().map(f64::to_bits), Some(expected_l.to_bits()));
+
+    // `winds.f90:81-84` uses `s% mstar` and `s% Teff` without synthetic
+    // fallbacks: setting `mstar = 0.0` or `teff = 0.0` fails loudly.
+    let mut bad_m = model.clone();
+    bad_m.mstar = 0.0;
+    assert!(matches!(
+        crate::winds_driver::do_set_mdot_with_extras(&mut bad_m, &extras),
+        Err(StarError::InvalidInput(_))
+    ));
+    let mut bad_t = model;
+    bad_t.teff = 0.0;
+    assert!(matches!(
+        crate::winds_driver::do_set_mdot_with_extras(&mut bad_t, &extras),
+        Err(StarError::InvalidInput(_))
+    ));
 }
 
 #[test]

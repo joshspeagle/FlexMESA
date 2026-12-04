@@ -505,8 +505,11 @@ pub(crate) fn apply_tidal_spin_sync_step(
     {
         return Ok(0.0);
     }
-    // `binary/private/binary_tides.f90:148,151,409,413,429` reads cached
-    // `b% r` (`Rsun * s% photosphere_r`) and `s% L_phot`.
+    // `binary/private/binary_tides.f90:148,151,409,413,429` reads stored
+    // `b% r` and `b% rl` together with cached `s% L_phot`. Coupled evolution
+    // runs via `BinarySpinOrbitTorqueHook` using `star_b_r_cm` and `rlr`; this
+    // standalone single-star helper takes no `BinarySystem` so it uses cached
+    // `phot.r_rsun * RSUN` for both `r_phot_cm` and `rl_cm`.
     let phot = cached_photosphere_info(star)?;
     let r_phot_cm = RSUN * phot.r_rsun;
     let omega_avg_surf = eval_surf_avg_rotation_info(star).omega;
@@ -760,8 +763,8 @@ fn eval_star_k_div_t(
     separation: f64,
     period: f64,
 ) -> Result<f64, StarError> {
-    // `binary/private/binary_tides.f90:148,151,409,413,429` reads cached
-    // `b% r` (`Rsun * s% photosphere_r`) and `s% L_phot`.
+    // `binary/private/binary_tides.f90:409,413,429` reads `b% r`
+    // (`Rsun * s% photosphere_r`) and cached `s% L_phot`.
     let phot = cached_photosphere_info(star)?;
     let r_phot_cm = RSUN * phot.r_rsun;
     let omega_surf = eval_surf_avg_rotation_info(star).omega;

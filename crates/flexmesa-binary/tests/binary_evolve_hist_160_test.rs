@@ -717,53 +717,59 @@ fn test_evaluate_binary_history_row_requires_and_reads_cached_photosphere() {
         parse_binary_history_columns("star_1_radius\nstar_2_radius\n", None)
             .expect("specs");
 
-    // Donor and two-star companion both fail loudly when `photosphere` is unset.
+    // Construction fails loudly when donor or accretor `photosphere` cache is unset
+    // (`binary_evolve.f90:92,97` populating `b% r(1..2)` = `star_b_r_cm`).
+    let err_pm = BinarySystem::from_controls_point_mass(
+        s1.clone(),
+        flexmesa_binary::BinaryInlistControls::default(),
+    );
+    assert!(matches!(err_pm, Err(StarError::InvalidInput(_))));
+
     flexmesa_star::report_utils::set_phot_info(&mut s1);
-    let mut sys_pm =
-        BinarySystem::new_point_mass(s1.clone(), 1.4, 3.0, 0.0, false, 0.0);
-    sys_pm.donor.photosphere = None;
-    assert!(matches!(
-        evaluate_binary_history_row(&sys_pm, &specs),
-        Err(StarError::InvalidInput(_))
-    ));
+    let err_two = BinarySystem::from_controls_two_stars(
+        s1.clone(),
+        s2.clone(),
+        flexmesa_binary::BinaryInlistControls {
+            evolve_both_stars: true,
+            ..flexmesa_binary::BinaryInlistControls::default()
+        },
+    );
+    assert!(matches!(err_two, Err(StarError::InvalidInput(_))));
 
     flexmesa_star::report_utils::set_phot_info(&mut s2);
-    let mut sys_missing_acc =
-        BinarySystem::new_two_stars(s1.clone(), s2.clone(), 3.0, 0.0);
-    if let BinaryCompanion::Star(st2) = &mut sys_missing_acc.companion {
-        st2.photosphere = None;
-    }
-    assert!(matches!(
-        evaluate_binary_history_row(&sys_missing_acc, &specs),
-        Err(StarError::InvalidInput(_))
-    ));
     let cached1 = flexmesa_star::report_utils::cached_photosphere_info(&s1)
         .expect("cached s1");
     let cached2 = flexmesa_star::report_utils::cached_photosphere_info(&s2)
         .expect("cached s2");
-    sys_pm = BinarySystem::new_two_stars(s1, s2, 3.0, 0.0);
+    let mut sys = BinarySystem::new_two_stars(s1, s2, 3.0, 0.0);
     let row_before =
-        evaluate_binary_history_row(&sys_pm, &specs).expect("cached row");
+        evaluate_binary_history_row(&sys, &specs).expect("cached row");
 
-    // Mutate live photosphere (`tau_factor < 1`) without refreshing cache.
-    sys_pm.donor.controls.tau_factor = 0.5;
-    sys_pm.donor.tau_base = 1.0e99;
-    sys_pm.donor.l_center = 16.0 * flexmesa_const::LSUN;
+    // Mutate live photosphere AND star caches (`tau_factor < 1`) without
+    // refreshing `b% r`: `evaluate_binary_history_row` (`binary_history.f90:544-554`)
+    // reads stored `b% r(1..2)` until `binary_evolve_step` refreshes it.
+    sys.donor.controls.tau_factor = 0.5;
+    sys.donor.tau_base = 1.0e99;
+    sys.donor.l_center = 16.0 * flexmesa_const::LSUN;
+    sys.donor.r_center = 0.5 * sys.donor.r[0];
     assert_ne!(
-        eval_photosphere_info(&sys_pm.donor).r_rsun.to_bits(),
+        eval_photosphere_info(&sys.donor).r_rsun.to_bits(),
         cached1.r_rsun.to_bits()
     );
-    if let BinaryCompanion::Star(st2) = &mut sys_pm.companion {
+    flexmesa_star::report_utils::set_phot_info(&mut sys.donor);
+    if let BinaryCompanion::Star(st2) = &mut sys.companion {
         st2.controls.tau_factor = 0.5;
         st2.tau_base = 1.0e99;
         st2.l_center = 16.0 * flexmesa_const::LSUN;
+        st2.r_center = 0.5 * st2.r[0];
         assert_ne!(
             eval_photosphere_info(st2).r_rsun.to_bits(),
             cached2.r_rsun.to_bits()
         );
+        flexmesa_star::report_utils::set_phot_info(st2);
     }
 
-    let row_after = evaluate_binary_history_row(&sys_pm, &specs)
-        .expect("row reads cached photospheres");
+    let row_after = evaluate_binary_history_row(&sys, &specs)
+        .expect("row reads stored b% r");
     assert_eq!(row_after, row_before);
 }

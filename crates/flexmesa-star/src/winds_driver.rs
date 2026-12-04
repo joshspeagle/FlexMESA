@@ -324,48 +324,22 @@ fn do_set_mdot_with_phot(
         )));
     }
 
-    let (l1, r_fallback) = if use_cached_phot {
+    let l1 = if use_cached_phot {
         // Photosphere inputs matching `star/private/evolve.f90:427`
         // (`s% L_phot*Lsun, s% mstar, s% Teff`) -> `star/private/winds.f90:35-81`,
         // populated beforehand by `set_start_of_step_info`
         // (`evolve.f90:409,1774` -> `report.f90:327`) or
         // `prepare_for_new_step` (`evolve.f90:1893`).
-        let phot = cached_photosphere_info(model)?;
-        (
-            if phot.l_lsun > 0.0 {
-                phot.l_lsun * L_SUN
-            } else {
-                model.lum[0].max(1.0)
-            },
-            if phot.r_cm > 0.0 {
-                phot.r_cm
-            } else {
-                model.r[0].max(1.0)
-            },
-        )
+        cached_photosphere_info(model)?.l_lsun * L_SUN
     } else {
         // End-of-step `select_mdot_action` (`star/private/evolve.f90:800-801`)
         // calls live `get_phot_info(..., ph_L, ...)` before `set_mdot`.
-        let phot = eval_photosphere_info(model);
-        (
-            if phot.l_erg > 0.0 {
-                phot.l_erg
-            } else {
-                model.lum[0].max(1.0)
-            },
-            if phot.r_cm > 0.0 {
-                phot.r_cm
-            } else {
-                model.r[0].max(1.0)
-            },
-        )
+        eval_photosphere_info(model).l_erg
     };
-    let m1 = if model.mstar > 0.0 {
-        model.mstar
-    } else {
-        model.m_grav[0].max(1.0)
-    };
-    let t1 = surface_teff(model, l1, r_fallback);
+    // `star/private/winds.f90:81-84`: `L1 = L_phot`, `M1 = M_phot`,
+    // `T1 = T_phot`, `R1 = sqrt(L1/(pi*crad*clight*T1**4))` (no fallbacks).
+    let m1 = model.mstar;
+    let t1 = model.teff;
     let r1 = (l1 / (PI * CRAD * CLIGHT * t1 * t1 * t1 * t1)).sqrt();
     let cgrav = model.cgrav.first().copied().unwrap_or(STANDARD_CGRAV);
 

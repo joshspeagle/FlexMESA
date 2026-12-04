@@ -636,6 +636,12 @@ impl BinarySystem {
         Ok(())
     }
 
+    /// Returns stored component photospheric radii `[b% r(1), b% r(2)]` (cm).
+    #[must_use]
+    pub(crate) const fn star_b_r_cm(&self) -> [f64; 2] {
+        self.star_b_r_cm
+    }
+
     /// Attaches or updates the `use_tidal_deformation` Roche-potential hooks and
     /// `binary_other_torque` spin-orbit tidal hooks on active stellar components
     /// (`run_binary_support.f90:266-277`).

@@ -2024,6 +2024,7 @@ impl BinarySystem {
             }
             BinaryCompanion::Star(_) => None,
         };
+        let star_b_r = self.star_b_r_cm();
         let acc_opt = match &mut self.companion {
             BinaryCompanion::PointMass { .. } => None,
             BinaryCompanion::Star(s2) => Some(&mut **s2),
@@ -2035,6 +2036,7 @@ impl BinarySystem {
             pm_state,
             self.donor_i,
             self.rl,
+            Some(star_b_r),
             self.separation,
             self.eccentricity,
             trial_mdot,

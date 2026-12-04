@@ -13,7 +13,7 @@ use std::path::{Path, PathBuf};
 use flexmesa_const::{LSUN, MSUN, PI, RSUN, SECDAY, SECYER, STANDARD_CGRAV};
 use flexmesa_schema::strip_fortran_comment;
 use flexmesa_star::{
-    cached_photosphere_info, eval_surf_avg_rotation_info, format_mesa_dbl_width,
+    eval_surf_avg_rotation_info, format_mesa_dbl_width,
     format_mesa_header_str_width, parse_quoted_include_arg,
     push_mesa_6line_header, safe_log10, write_mesa_dbl_width,
     write_mesa_int_width, MesaCellValue, StarError, StarLogsWriter,
@@ -345,22 +345,18 @@ fn map_donor_acc_to_stars<T: Copy>(donor_i: usize, arr: [T; 2]) -> [T; 2] {
 /// matching `binary_history_getval` (`binary/private/binary_history.f90:507-749`).
 ///
 /// # Errors
-/// Returns [`StarError`] if a stellar component's
-/// [`flexmesa_star::StarModel::photosphere`] cache has not been populated by
-/// `set_phot_info`.
+/// Returns [`StarError`] if a downstream column evaluation fails.
 pub fn evaluate_binary_history_row(
     sys: &BinarySystem,
     specs: &[BinaryHistoryColumnSpec],
 ) -> Result<Vec<(String, MesaCellValue)>, StarError> {
     let m_by_star = sys.star_masses_g();
-    // `binary/private/binary_history.f90:544,546,552,554` reads `b% r(1..2)`,
-    // set from cached `s% photosphere_r` (`binary/private/binary_evolve.f90:92,97,286,291`).
-    let r_d_cm = cached_photosphere_info(&sys.donor)?.r_rsun * RSUN;
-    let r_a_cm = match &sys.companion {
-        BinaryCompanion::PointMass { .. } => 0.0,
-        BinaryCompanion::Star(s2) => cached_photosphere_info(s2)?.r_rsun * RSUN,
-    };
-    let r_by_star = map_donor_acc_to_stars(sys.donor_i, [r_d_cm, r_a_cm]);
+    // `binary/private/binary_history.f90:544,546,552,554` reads stored
+    // `b% r(1..2)` (`star_b_r_cm`), refreshed at `binarydata_init` and
+    // `binary_evolve_step` (`binary/private/binary_evolve.f90:92,97,286,291`).
+    let r_by_star = sys.star_b_r_cm();
+    let acc_slot = usize::from(sys.donor_i == 1);
+    let r_a_cm = r_by_star[acc_slot];
     let rl_by_star = map_donor_acc_to_stars(sys.donor_i, sys.rl);
     let comp_mdot_by_star =
         map_donor_acc_to_stars(sys.donor_i, sys.last_mdot.component_mdot);

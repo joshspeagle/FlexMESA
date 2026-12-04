@@ -360,28 +360,40 @@ def test_select_canary_keys_fails_when_empty(
 def test_select_canary_keys_accepts_pre_strict_baseline_rows(
     baseline_records: list[Record],
 ) -> None:
-    """T1 canary selection accepts pre-strict baseline rows while gating strict.
+    """T1 canary selection accepts strict pass and pre-strict baseline rows.
 
-    Rebuilt rows from a pre-``DECISIONS #103`` baseline carry verdict
-    ``unmeasured (pre-strict)``, leaving ``passing_keys()`` empty before the
-    first strict nightly rebaseline. Canary selection must still include those
-    fast candidates while continuing to exclude declared gaps and failures.
+    Committed strict baseline rows already carry ``pass``; replacing those rows
+    with ``unmeasured (pre-strict)`` leaves ``passing_keys()`` empty while
+    canary selection still includes those fast candidates and continues to
+    exclude declared gaps and failures.
     """
     manifest = case_manifest.load_case_manifest()
     projected = case_budgets.load_projected_times(case_budgets.default_path())
-    assert harness_budgets.passing_keys(baseline_records) == frozenset()
-
-    candidates = harness_budgets.canary_candidate_keys(baseline_records)
     expected_candidates = {
         (r.suite, r.case)
         for r in baseline_records
-        if r.executed and r.verdict == "unmeasured (pre-strict)"
+        if r.executed and r.verdict == "pass"
     }
+    assert expected_candidates
+    assert harness_budgets.passing_keys(baseline_records) == expected_candidates
+    assert (
+        harness_budgets.canary_candidate_keys(baseline_records)
+        == expected_candidates
+    )
+
+    pre_strict_records = [
+        dataclasses.replace(r, verdict="unmeasured (pre-strict)")
+        if (r.suite, r.case) in expected_candidates
+        else r
+        for r in baseline_records
+    ]
+    assert harness_budgets.passing_keys(pre_strict_records) == frozenset()
+
+    candidates = harness_budgets.canary_candidate_keys(pre_strict_records)
     assert candidates == expected_candidates
-    assert candidates
 
     selected = harness_budgets.select_canary_keys(
-        list(manifest.cases), baseline_records, projected, max_sec=600.0
+        list(manifest.cases), pre_strict_records, projected, max_sec=600.0
     )
     expected_selected = {
         e.key
@@ -804,8 +816,7 @@ def test_harness_merge_of_baseline_shards_reproduces_the_baseline(
     assert got == expected
     raw_base = json.loads(base_path.read_text(encoding="utf-8"))
     assert [c["verdict"] for c in got["cases"]] == [
-        "unmeasured (pre-strict)" if c["verdict"] == "pass" else c["verdict"]
-        for c in raw_base["cases"]
+        c["verdict"] for c in raw_base["cases"]
     ]
     out = json.loads(table.read_text(encoding="utf-8"))
     assert out["summary"]["regressions_vs_baseline"] == []
@@ -830,7 +841,9 @@ def test_canary_preset_is_the_passing_cases_within_the_projected_limit() -> (
     """
     manifest = case_manifest.load_case_manifest()
     _, _, base = case_report.build_manifest_inventory_records()
-    assert harness_budgets.passing_keys(base) == frozenset()
+    assert harness_budgets.passing_keys(base) == {
+        (r.suite, r.case) for r in base if r.verdict == "pass"
+    }
     projected = case_budgets.load_projected_times(case_budgets.default_path())
     fast_keys = {k for k, secs in projected.items() if secs <= 300.0}
     slow_keys = {k for k, secs in projected.items() if secs > 600.0}
@@ -838,7 +851,7 @@ def test_canary_preset_is_the_passing_cases_within_the_projected_limit() -> (
     strict_base = [
         dataclasses.replace(r, verdict="pass")
         if (r.suite, r.case) in synthetic_pass
-        else r
+        else dataclasses.replace(r, verdict="unmeasured (pre-strict)")
         for r in base
     ]
     passing = harness_budgets.passing_keys(strict_base)

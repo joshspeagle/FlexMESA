@@ -597,11 +597,11 @@
         "diagnostic_runs": 0,
         "reached_termination": 90,
         "within_numeric_tol": 89,
-        "passing": 0,
+        "passing": 90,
         "tolerance_pass": 0,
-        "unmeasured_pre_strict": 89,
-        "bit_identical": 0,
-        "declared_gaps": 1,
+        "unmeasured_pre_strict": 0,
+        "bit_identical": 90,
+        "declared_gaps": 0,
         "undeclared_failures": 0
       },
       "binary": {
@@ -612,10 +612,10 @@
         "diagnostic_runs": 0,
         "reached_termination": 8,
         "within_numeric_tol": 8,
-        "passing": 0,
+        "passing": 8,
         "tolerance_pass": 0,
-        "unmeasured_pre_strict": 8,
-        "bit_identical": 0,
+        "unmeasured_pre_strict": 0,
+        "bit_identical": 8,
         "declared_gaps": 0,
         "undeclared_failures": 0
       },
@@ -627,19 +627,17 @@
         "diagnostic_runs": 0,
         "reached_termination": 8,
         "within_numeric_tol": 8,
-        "passing": 0,
+        "passing": 8,
         "tolerance_pass": 0,
-        "unmeasured_pre_strict": 8,
-        "bit_identical": 0,
+        "unmeasured_pre_strict": 0,
+        "bit_identical": 8,
         "declared_gaps": 0,
         "undeclared_failures": 0
       }
     },
     "within_tol_non_pass": [],
     "full_history_diffs": [],
-    "gaps_by_issue": {
-      "#162": 1
-    },
+    "gaps_by_issue": {},
     "comparison_figures_count": 0
   },
   "controls": [

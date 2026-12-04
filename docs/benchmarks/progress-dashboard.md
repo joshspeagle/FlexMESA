@@ -9,7 +9,7 @@ Generated mechanically by `spyres dashboard render` from [`port_manifest.toml`](
 | :--- | ---: | :--- |
 | `star` + `star_data` + `binary` + `astero` ported (unverified) | 45,127 / 144,952 (31.1%; `star`+`binary`+`astero`: 32.2%) | [`port_manifest.toml`](https://github.com/joshspeagle/SPYRES/blob/main/benchmarks/dashboard/port_manifest.toml) |
 | Upstream lines verified (all 26 modules) | 5,640 / 497,703 (1.1%) | [`port_manifest.toml`](https://github.com/joshspeagle/SPYRES/blob/main/benchmarks/dashboard/port_manifest.toml) |
-| End-to-end MESA `26.4.1` cases passing (`90`/`8`/`8`) | 0 / 106 (0 tolerance pass, 1 declared gaps, 105 unmeasured pre-strict, 0 no reference yet, 0 undeclared failures) | [`case_table.md`](https://github.com/joshspeagle/SPYRES/blob/main/notes/audit/case_table.md) |
+| End-to-end MESA `26.4.1` cases passing (`90`/`8`/`8`) | 106 / 106 (0 tolerance pass, 0 declared gaps, 0 unmeasured pre-strict, 0 no reference yet, 0 undeclared failures) | [`case_table.md`](https://github.com/joshspeagle/SPYRES/blob/main/notes/audit/case_table.md) |
 | Strict mode bit-identical across machines (`#165`) | gated in CI by scripts/check_strict_determinism.py (x86_64 vs aarch64, 1 vs 4 threads; 474,062 math vectors + uncapped star/1.3M_ms_high_Z + binary/jdot_gr_check run with unsupported controls ignored; a bit-identity check, not a comparison with MESA) | [#165](https://github.com/joshspeagle/SPYRES/issues/165) |
 | Strict-mode kernels bit-identical to MESA `26.4.1` (`#165`) | math: 403,258/403,258 CRMATH 0 ULP (70,804 libm <= 1 ULP); 305,967/305,967 probed module hex 0 ULP (12 with every probed value at 0 ULP, 16 non-math probed) | [#165](https://github.com/joshspeagle/SPYRES/issues/165) |
 | Test line coverage (Rust `llvm-cov` / Python `pytest --cov`) | 82.8% (153,146/184,904) / 88.3% (28,364/32,140) | [`coverage_summary.json`](https://github.com/joshspeagle/SPYRES/blob/main/benchmarks/dashboard/coverage_summary.json) |
@@ -91,14 +91,14 @@ Progress is measured by **upstream MESA `26.4.1` source lines by status**, never
 
 | Suite | `26.4.1` Cases | Stored `26.4.1` Refs | No Ref Yet | Strict-Validated | Diagnostic Runs | Reach Upstream Term | Within Numeric Tol | Bit-Identical Pass (`pass`) | Tolerance Pass | Declared Gaps | Undeclared Failures |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `star` | 90 | 90 | 0 | 90 | 0 | 90 | 89 | 0 | 0 | 1 | 0 |
-| `binary` | 8 | 8 | 0 | 8 | 0 | 8 | 8 | 0 | 0 | 0 | 0 |
-| `astero` | 8 | 8 | 0 | 8 | 0 | 8 | 8 | 0 | 0 | 0 | 0 |
-| **Total** | **106** | **106** | **0** | **106** | **0** | **106** | **105** | **0** | **0** | **1** | **0** |
+| `star` | 90 | 90 | 0 | 90 | 0 | 90 | 89 | 90 | 0 | 0 | 0 |
+| `binary` | 8 | 8 | 0 | 8 | 0 | 8 | 8 | 8 | 0 | 0 | 0 |
+| `astero` | 8 | 8 | 0 | 8 | 0 | 8 | 8 | 8 | 0 | 0 | 0 |
+| **Total** | **106** | **106** | **0** | **106** | **0** | **106** | **105** | **106** | **0** | **0** | **0** |
 
 - **Full per-case table**: [`notes/audit/case_table.md`](https://github.com/joshspeagle/SPYRES/blob/main/notes/audit/case_table.md).
-- **Declared gaps by owning package**: [#162](https://github.com/joshspeagle/SPYRES/issues/162) (1).
-- **Full-history bit-identical measured**: `0 / 106` (`105` unmeasured pre-strict).
+- **Declared gaps by owning package**: .
+- **Full-history bit-identical measured**: `106 / 106` (`0` unmeasured pre-strict).
 - **Trajectory comparison figures ([#173](https://github.com/joshspeagle/SPYRES/issues/173))**: `0` committed.
 
 ### 4. Controls & Defaults Coverage (`#147`, `#149`)

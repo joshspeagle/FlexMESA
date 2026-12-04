@@ -707,13 +707,12 @@ def test_harness_json_gate_separates_tolerance_pass_from_pass(
 def test_gate_accepts_real_case_report_payload_with_ci_flags(
     tmp_path: pathlib.Path,
 ) -> None:
-    """Verify CI gate flags against real pre-strict and strict payloads.
+    """Verify CI gate flags against real strict and pre-strict payloads.
 
-    Under DECISIONS #103, committed pre-strict baseline inventory rows emit
-    ``unmeasured (pre-strict)`` and fail the gate with
-    ``[unmeasured_pre_strict]`` even without
-    ``--require-bit-identical-evidence``, whereas real ``case_report`` rows
-    carrying strict ``full_history_comparison`` evidence pass with the flag.
+    Under DECISIONS #103, committed strict baseline inventory rows pass
+    ``--require-bit-identical-evidence``, whereas stripping that evidence
+    produces ``unmeasured (pre-strict)`` rows that fail the gate with
+    ``[unmeasured_pre_strict]`` even without the flag.
     """
     manifest, gaps, records = case_report.build_manifest_inventory_records()
     payload = case_report.build_report_payload(manifest, records, gaps)
@@ -721,6 +720,45 @@ def test_gate_accepts_real_case_report_payload_with_ci_flags(
     report_path.write_text(json.dumps(payload), encoding="utf-8")
 
     root = case_manifest.repo_root()
+    live_gate_json = tmp_path / "gate_live.json"
+    assert (
+        known_gaps_gate.main(
+            [
+                "--repo-root",
+                str(root),
+                "--fail-on-imperative-skips",
+                "--require-bit-identical-evidence",
+                "--harness-json",
+                str(report_path),
+                "--json-out",
+                str(live_gate_json),
+            ]
+        )
+        == 0
+    )
+
+    pre_strict_records = [
+        dataclasses.replace(
+            rec,
+            verdict=(
+                "unmeasured (pre-strict)"
+                if rec.verdict == "pass"
+                else rec.verdict
+            ),
+            full_comparison=None,
+            artifact_comparison=None,
+        )
+        if rec.executed
+        else rec
+        for rec in records
+    ]
+    pre_strict_payload = case_report.build_report_payload(
+        manifest, pre_strict_records, gaps
+    )
+    pre_strict_report = tmp_path / "case_table_pre_strict.json"
+    pre_strict_report.write_text(
+        json.dumps(pre_strict_payload), encoding="utf-8"
+    )
     pre_strict_json = tmp_path / "gate_pre_strict.json"
     assert (
         known_gaps_gate.main(
@@ -729,7 +767,7 @@ def test_gate_accepts_real_case_report_payload_with_ci_flags(
                 str(root),
                 "--fail-on-imperative-skips",
                 "--harness-json",
-                str(report_path),
+                str(pre_strict_report),
                 "--json-out",
                 str(pre_strict_json),
             ]

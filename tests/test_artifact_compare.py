@@ -215,19 +215,27 @@ def test_verdict_is_no_reference_yet_while_status_is_unchanged(
 def test_live_manifest_uses_mesa_26_4_1_artifact_with_declared_gap(
     ref_text: str, spec: artifact_compare.ArtifactSpec
 ) -> None:
-    """Live manifest judges `rsp_check_2nd_crossing` under gap `#162`."""
+    """Live manifest judges `rsp_check_2nd_crossing` cleanly and tracks gaps."""
     manifest = case_manifest.load_case_manifest()
     gaps = case_manifest.load_known_gaps()
     entry = manifest.by_key()[KEY]
     assert entry.reference_status == "mesa_26_4_1_artifact"
     assert entry.artifact is not None
     assert entry.reference_path == entry.artifact.reference
-    assert gaps[KEY].issue == "#162"
-    assert "#606" in gaps[KEY].reason
+    assert KEY not in gaps
+
+    synth_gaps = {
+        KEY: case_manifest.KnownGapSpec(
+            suite="star",
+            case="rsp_check_2nd_crossing",
+            issue="#162",
+            reason="synthetic #162 gap for artifact verdict coverage",
+        )
+    }
 
     miss_cmp = artifact_compare.compare_artifact(spec, ref_text, None)
     miss_rec = harness_runner.evaluate_case_record(
-        entry, gaps, _outcome(), artifact_comparison=miss_cmp
+        entry, synth_gaps, _outcome(), artifact_comparison=miss_cmp
     )
     assert miss_rec.verdict == "declared gap (#162)"
     assert not miss_rec.is_undeclared_failure
@@ -235,7 +243,7 @@ def test_live_manifest_uses_mesa_26_4_1_artifact_with_declared_gap(
 
     pass_cmp = artifact_compare.compare_artifact(spec, ref_text, ref_text)
     pass_rec = harness_runner.evaluate_case_record(
-        entry, gaps, _outcome(), artifact_comparison=pass_cmp
+        entry, synth_gaps, _outcome(), artifact_comparison=pass_cmp
     )
     assert pass_rec.verdict == "pass"
     assert pass_rec.is_stale_known_gap
@@ -243,10 +251,10 @@ def test_live_manifest_uses_mesa_26_4_1_artifact_with_declared_gap(
     _, _, records = case_report.build_manifest_inventory_records()
     summary = case_report.summarize_records(manifest, records, gaps)
     assert not summary["undeclared_failures"]
-    stale = [str(item) for item in summary["stale_known_gaps"]]
-    assert not any("rsp_check_2nd_crossing" in item for item in stale)
+    assert not summary["stale_known_gaps"]
     row_rec = next(r for r in records if (r.suite, r.case) == KEY)
-    assert row_rec.verdict == "declared gap (#162)"
+    assert row_rec.verdict == "pass"
+    assert row_rec.bit_identical is True
 
 
 def test_verdict_passes_when_artifact_steps_and_termination_agree(
@@ -504,7 +512,15 @@ def test_artifact_byte_equality_separates_pass_from_tolerance_pass(
         for e in case_manifest.load_case_manifest().cases
         if e.case == "rsp_check_2nd_crossing"
     )
-    gaps = case_manifest.load_known_gaps()
+    assert KEY not in case_manifest.load_known_gaps()
+    synth_gaps = {
+        KEY: case_manifest.KnownGapSpec(
+            suite="star",
+            case="rsp_check_2nd_crossing",
+            issue="#162",
+            reason="synthetic #162 gap for tolerance pass coverage",
+        )
+    }
     outcome = harness_runner.TraceRunOutcome(
         suite="star",
         case="rsp_check_2nd_crossing",
@@ -518,7 +534,7 @@ def test_artifact_byte_equality_separates_pass_from_tolerance_pass(
         numerics_mode="strict",
     )
     tol_rec = harness_runner.evaluate_case_record(
-        entry, gaps, outcome, artifact_comparison=non_byte
+        entry, synth_gaps, outcome, artifact_comparison=non_byte
     )
     assert tol_rec.verdict == "tolerance pass (#162)"
     assert tol_rec.bit_identical is False
@@ -534,7 +550,7 @@ def test_artifact_byte_equality_separates_pass_from_tolerance_pass(
     assert fail_rec.bit_identical is False
 
     pass_rec = harness_runner.evaluate_case_record(
-        entry, gaps, outcome, artifact_comparison=exact
+        entry, synth_gaps, outcome, artifact_comparison=exact
     )
     assert pass_rec.verdict == "pass"
     assert pass_rec.bit_identical is True

@@ -181,6 +181,7 @@ def _outcome(
         wall_time_sec=1.0,
         peak_rss_gb=0.1,
         history_path=None,
+        numerics_mode="strict",
     )
 
 
@@ -386,6 +387,7 @@ def test_harness_artifact_comparison_uses_the_runs_captured_stdout(
             peak_rss_gb=0.0,
             history_path=None,
             stdout_text=text,
+            numerics_mode="strict",
         )
 
     none = trace_cli._compare_run_artifact(
@@ -447,3 +449,93 @@ def test_worker_stdout_is_captured_on_the_outcome(
     assert out.status == "error"
     assert out.stdout_text is not None
     assert "call star_do1_rsp_build model Teff L 1 2 3" in out.stdout_text
+
+
+def test_artifact_byte_equality_separates_pass_from_tolerance_pass(
+    spec: artifact_compare.ArtifactSpec, ref_text: str
+) -> None:
+    """Print-precision artifacts within tol are tolerance pass, not pass."""
+    stdout = (REPO_ROOT / spec.stdout_reference).read_text(encoding="utf-8")
+    exact = artifact_compare.compare_artifact(
+        spec,
+        ref_text,
+        ref_text,
+        reference_stdout=stdout,
+        run_stdout=stdout,
+        reference_bytes=ref_text.encode("utf-8"),
+        run_bytes=ref_text.encode("utf-8"),
+    )
+    assert exact.ok and exact.byte_identical
+    assert (
+        artifact_compare.comparison_from_dict(
+            artifact_compare.comparison_to_dict(exact)
+        ).byte_identical
+        is True
+    )
+
+    # Trailing space preserves parsed numeric identity but breaks byte-equality.
+    padded_text = ref_text + " \n"
+    non_byte = artifact_compare.compare_artifact(
+        spec,
+        ref_text,
+        padded_text,
+        reference_stdout=stdout,
+        run_stdout=stdout,
+        reference_bytes=ref_text.encode("utf-8"),
+        run_bytes=padded_text.encode("utf-8"),
+    )
+    assert non_byte.ok and not non_byte.byte_identical
+
+    # Trailing whitespace in extracted stdout blocks breaks byte-equality too.
+    ws_stdout = stdout.replace("\n", " \n", 1)
+    non_stdout_byte = artifact_compare.compare_artifact(
+        spec,
+        ref_text,
+        ref_text,
+        reference_stdout=stdout,
+        run_stdout=ws_stdout,
+        reference_bytes=ref_text.encode("utf-8"),
+        run_bytes=ref_text.encode("utf-8"),
+    )
+    assert non_stdout_byte.ok and not non_stdout_byte.byte_identical
+
+    entry = next(
+        e
+        for e in case_manifest.load_case_manifest().cases
+        if e.case == "rsp_check_2nd_crossing"
+    )
+    gaps = case_manifest.load_known_gaps()
+    outcome = harness_runner.TraceRunOutcome(
+        suite="star",
+        case="rsp_check_2nd_crossing",
+        status="ok",
+        termination_code="other_rsp_build_model",
+        steps=0,
+        retries=0,
+        wall_time_sec=0.1,
+        peak_rss_gb=0.1,
+        history_path=None,
+        numerics_mode="strict",
+    )
+    tol_rec = harness_runner.evaluate_case_record(
+        entry, gaps, outcome, artifact_comparison=non_byte
+    )
+    assert tol_rec.verdict == "tolerance pass (#162)"
+    assert tol_rec.bit_identical is False
+    assert tol_rec.is_tolerance_pass is True
+    assert tol_rec.is_stale_known_gap is False
+    assert tol_rec.is_undeclared_failure is False
+
+    fail_rec = harness_runner.evaluate_case_record(
+        entry, {}, outcome, artifact_comparison=non_byte
+    )
+    assert fail_rec.verdict == "fail (not bit-identical)"
+    assert fail_rec.is_undeclared_failure is True
+    assert fail_rec.bit_identical is False
+
+    pass_rec = harness_runner.evaluate_case_record(
+        entry, gaps, outcome, artifact_comparison=exact
+    )
+    assert pass_rec.verdict == "pass"
+    assert pass_rec.bit_identical is True
+    assert pass_rec.is_stale_known_gap is True

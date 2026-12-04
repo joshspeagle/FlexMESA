@@ -796,6 +796,20 @@ impl BinarySystem {
         }
     }
 
+    /// Returns a mutable reference to star `idx` (`1` or `2`) when that component is an evolved star.
+    pub fn star_mut(&mut self, idx: usize) -> Option<&mut StarModel> {
+        if self.point_mass_i == idx {
+            return None;
+        }
+        if self.donor_i == idx {
+            Some(&mut self.donor)
+        } else if let BinaryCompanion::Star(ref mut s2) = self.companion {
+            Some(s2)
+        } else {
+            None
+        }
+    }
+
     /// Returns a reference to star slot `idx` (`1` or `2`), including a star
     /// converted into a compact point mass via [`Self::set_point_mass_i`]
     /// (`b% s1` / `b% s2` in `binary_utils.f90:67-82`).

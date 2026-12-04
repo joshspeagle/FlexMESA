@@ -163,6 +163,8 @@ pub(crate) fn init_rsp_model_from_bundle(
             m
         };
         apply_rsp_job_overrides(&mut model, job);
+        model.controls.output.need_to_set_history_names_etc = true;
+        model.aux.step_hist.need_to_update_history_now = false;
         model.save_old_values();
         crate::inlist_runner::install_star_aux_hooks(&*extras, &mut model);
         extras.extras_startup(&mut model, false)?;
@@ -190,6 +192,8 @@ pub(crate) fn init_rsp_model_from_bundle(
             prev.eos_config = bundle.eos_config;
             prev.kap_config = bundle.kap_config.clone();
             apply_rsp_job_overrides(&mut prev, job);
+            prev.controls.output.need_to_set_history_names_etc = true;
+            prev.aux.step_hist.need_to_update_history_now = false;
             crate::inlist_runner::install_star_aux_hooks(&*extras, &mut prev);
             extras.extras_startup(&mut prev, false)?;
             return Ok(InitRspOutcome::Model(Box::new(prev)));
@@ -227,6 +231,8 @@ pub(crate) fn init_rsp_model_from_bundle(
             m.eos_config = bundle.eos_config;
             m.kap_config = bundle.kap_config.clone();
             apply_rsp_job_overrides(&mut m, job);
+            m.controls.output.need_to_set_history_names_etc = true;
+            m.aux.step_hist.need_to_update_history_now = false;
             crate::inlist_runner::install_star_aux_hooks(&*extras, &mut m);
             rsp_setup_model(&mut m, false, false)?;
             m.save_old_values();

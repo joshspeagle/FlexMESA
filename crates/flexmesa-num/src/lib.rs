@@ -94,8 +94,8 @@ pub use search::{
     two_piece_linear_coeffs, two_sum,
 };
 pub use simplex::{
-    i4_uniform, nm_simplex, perm_uniform, r8_uniform_01, SimplexConfig,
-    SimplexResult,
+    i4_uniform, nm_simplex, nm_simplex_with_op, perm_uniform, r8_uniform_01,
+    SimplexConfig, SimplexOp, SimplexResult,
 };
 
 use std::fmt;

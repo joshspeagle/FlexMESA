@@ -1287,7 +1287,7 @@ fn test_redo_latches_history_and_profile_flags_until_next_step() {
     assert!(lw_with_prof.is_profile_due(&m, false, false));
 
     lw_hist_only
-        .record_step(&m, false, false)
+        .record_step(&mut m, false, false)
         .expect("record latched row");
     let hist = read_mesa_log_file(&tmp_dir.join("LOGS").join("history.data"))
         .expect("read history");
@@ -1336,7 +1336,7 @@ fn test_redo_latches_history_and_profile_flags_until_next_step() {
     assert!(lw_nohist_prof.is_profile_due(&m_nohist, false, false));
     assert!(!lw_nohist_prof.is_history_due(&m_nohist, false, false));
     lw_nohist_prof
-        .record_step(&m_nohist, false, false)
+        .record_step(&mut m_nohist, false, false)
         .expect("record nohist prof");
     assert!(!nohist_dir.join("LOGS").join("history.data").exists());
     let nohist_idx = flexmesa_star::read_profiles_index_file(
@@ -1410,7 +1410,7 @@ fn test_redo_latches_history_and_profile_flags_until_next_step() {
         StarLogsWriter::for_stage(&m_prio, &prio_dir, &prio_dir, None, None)
             .expect("writer prio");
     lw_prio
-        .record_step(&m_prio, false, false)
+        .record_step(&mut m_prio, false, false)
         .expect("record prio 1");
     let prio_idx = flexmesa_star::read_profiles_index_file(
         &prio_dir.join("LOGS").join("profiles.index"),

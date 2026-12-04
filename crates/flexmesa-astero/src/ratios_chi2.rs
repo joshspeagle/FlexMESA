@@ -254,23 +254,26 @@ pub fn eval_frequency_ratios_r01_r10(
     let mut sig_r10 = Vec::with_capacity(n_ratios);
 
     for i in 1..(len - 1) {
+        // `astero/private/astero_support.f90:396-411`.
         let d01 = (l0_freqs[i - 1] - 4.0 * l1_freqs[i - 1] + 6.0 * l0_freqs[i]
             - 4.0 * l1_freqs[i]
             + l0_freqs[i + 1])
             / 8.0;
-        let dnu1 = (l1_freqs[i] - l1_freqs[i - 1]).max(1.0e-30);
+        let dnu1 = l1_freqs[i] - l1_freqs[i - 1];
         r01.push(d01 / dnu1);
-        let s_d01_sq = (flexmesa_math::pow2(l0_sigmas[i - 1])
-            + 16.0 * flexmesa_math::pow2(l1_sigmas[i - 1])
-            + 36.0 * flexmesa_math::pow2(l0_sigmas[i])
-            + 16.0 * flexmesa_math::pow2(l1_sigmas[i])
+        let sd01 = (flexmesa_math::pow2(l0_sigmas[i - 1])
+            + flexmesa_math::pow2(4.0 * l1_sigmas[i - 1])
+            + flexmesa_math::pow2(6.0 * l0_sigmas[i])
+            + flexmesa_math::pow2(4.0 * l1_sigmas[i])
             + flexmesa_math::pow2(l0_sigmas[i + 1]))
-            / 64.0;
-        let s_dnu1_sq = flexmesa_math::pow2(l1_sigmas[i])
-            + flexmesa_math::pow2(l1_sigmas[i - 1]);
+        .sqrt()
+            / 8.0;
+        let sdnu1 = (flexmesa_math::pow2(l1_sigmas[i])
+            + flexmesa_math::pow2(l1_sigmas[i - 1]))
+        .sqrt();
         sig_r01.push(
-            (s_d01_sq / (dnu1 * dnu1)
-                + s_dnu1_sq * (d01 * d01) / flexmesa_math::pow4(dnu1))
+            (flexmesa_math::pow2(sd01 / dnu1)
+                + flexmesa_math::pow2(sdnu1 * d01 / (dnu1 * dnu1)))
             .sqrt(),
         );
 
@@ -278,19 +281,21 @@ pub fn eval_frequency_ratios_r01_r10(
             - 4.0 * l0_freqs[i + 1]
             + l1_freqs[i + 1])
             / 8.0;
-        let dnu0 = (l0_freqs[i + 1] - l0_freqs[i]).max(1.0e-30);
+        let dnu0 = l0_freqs[i + 1] - l0_freqs[i];
         r10.push(d10 / dnu0);
-        let s_d10_sq = (flexmesa_math::pow2(l1_sigmas[i - 1])
-            + 16.0 * flexmesa_math::pow2(l0_sigmas[i])
-            + 36.0 * flexmesa_math::pow2(l1_sigmas[i])
-            + 16.0 * flexmesa_math::pow2(l0_sigmas[i + 1])
+        let sd10 = (flexmesa_math::pow2(l1_sigmas[i - 1])
+            + flexmesa_math::pow2(4.0 * l0_sigmas[i])
+            + flexmesa_math::pow2(6.0 * l1_sigmas[i])
+            + flexmesa_math::pow2(4.0 * l0_sigmas[i + 1])
             + flexmesa_math::pow2(l1_sigmas[i + 1]))
-            / 64.0;
-        let s_dnu0_sq = flexmesa_math::pow2(l0_sigmas[i + 1])
-            + flexmesa_math::pow2(l0_sigmas[i]);
+        .sqrt()
+            / 8.0;
+        let sdnu0 = (flexmesa_math::pow2(l0_sigmas[i + 1])
+            + flexmesa_math::pow2(l0_sigmas[i]))
+        .sqrt();
         sig_r10.push(
-            (s_d10_sq / (dnu0 * dnu0)
-                + s_dnu0_sq * (d10 * d10) / flexmesa_math::pow4(dnu0))
+            (flexmesa_math::pow2(sd10 / dnu0)
+                + flexmesa_math::pow2(sdnu0 * d10 / (dnu0 * dnu0)))
             .sqrt(),
         );
     }
@@ -918,5 +923,86 @@ mod tests {
             interpolate_ratio_r010(160.0, &nm_f2, &dup_v).to_bits(),
             0x4044_0000_0000_0000
         );
+    }
+
+    #[test]
+    fn eval_frequency_ratios_with_trimming_matches_v4_fast_from_file_sigmas() {
+        // Inputs verbatim from `fast_from_file/inlist_astero_search_controls:57-93`.
+        let l0_obs = [
+            3223.0092, 3373.5686, 3524.4001, 3675.2321, 3826.1363, 3977.6098,
+        ];
+        let l0_sig = [0.2; 6];
+        let l1_obs = [
+            3142.8886, 3293.3513, 3444.3341, 3595.1199, 3746.1932, 3897.3967,
+            4049.0662,
+        ];
+        let l1_sig = [0.2; 7];
+        let res = eval_frequency_ratios_with_trimming(
+            &l0_obs, &l0_sig, &l1_obs, &l1_sig, 157.0, true, 0, 0, 0,
+        )
+        .expect("fast_from_file ratios");
+        assert_eq!((res.n, res.l0_first, res.l1_first), (4, 0, 1));
+        // Expected ratio values and propagated uncertainties from both the
+        // compiled MESA 26.4.1 Fortran oracle (`astero/private/astero_support.f90:393-416`,
+        // `benchmarks/fortran_mesa/astero_surface_ratios_oracle/expected.txt`)
+        // and MESA 26.4.1 v4 `fast_from_file/outputs/from_file_results.data:7`.
+        let want_r01_bits: [u64; 4] = [
+            0x3FA0_2433_6979_A6BD,
+            0x3F9F_BC61_E99F_0F8F,
+            0x3F9F_1334_1195_A723,
+            0x3F9D_E20B_AF70_EC8F,
+        ];
+        let want_s01_bits: [u64; 4] = [
+            0x3F56_B7E2_57F5_C13C,
+            0x3F56_BF4E_18FC_6D01,
+            0x3F56_B403_5628_D622,
+            0x3F56_AEA4_1BE0_7F75,
+        ];
+        let want_r10_bits: [u64; 4] = [
+            0x3F9F_BCE5_AEE3_C44F,
+            0x3F9F_A379_53E8_1DFB,
+            0x3F9E_5D4A_94FC_1BAD,
+            0x3F9D_DE14_52DE_31C5,
+        ];
+        let want_s10_bits: [u64; 4] = [
+            0x3F56_BD8A_948A_D4B8,
+            0x3F56_BD7D_79C5_9FC0,
+            0x3F56_BA4E_025B_AD81,
+            0x3F56_A449_3DCF_A68C,
+        ];
+        let want_r01: [f64; 4] = [
+            3.1526190400496180E-02,
+            3.0992059597124529E-02,
+            3.0346692631986315E-02,
+            2.9182608206821000E-02,
+        ];
+        let want_s01: [f64; 4] = [
+            1.3866148363739913E-03,
+            1.3883841201678961E-03,
+            1.3856918891525035E-03,
+            1.3844111085816433E-03,
+        ];
+        let want_r10: [f64; 4] = [
+            3.0994023131772071E-02,
+            3.0897041078814507E-02,
+            2.9652753203688032E-02,
+            2.9167478139741982E-02,
+        ];
+        let want_s10: [f64; 4] = [
+            1.3879636118592619E-03,
+            1.3879514072758642E-03,
+            1.3871919449524874E-03,
+            1.3819422958882025E-03,
+        ];
+        for k in 0..4 {
+            assert_eq!(res.ratios_r01[k].to_bits(), want_r01_bits[k]);
+            assert_eq!(res.sigmas_r01[k].to_bits(), want_s01_bits[k]);
+            assert_eq!(res.ratios_r10[k].to_bits(), want_r10_bits[k]);
+            assert_eq!(res.sigmas_r10[k].to_bits(), want_s10_bits[k]);
+            assert_eq!(res.ratios_r01[k].to_bits(), want_r01[k].to_bits());
+            assert_eq!(res.sigmas_r01[k].to_bits(), want_s01[k].to_bits());
+            assert_eq!(res.ratios_r10[k].to_bits(), want_r10[k].to_bits());
+            assert_eq!(res.sigmas_r10[k].to_bits(), want_s10[k].to_bits());
+        }
     }
 }

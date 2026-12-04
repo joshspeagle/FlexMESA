@@ -525,7 +525,7 @@ pub fn run_binary_test_suite_case_with_extras(
                 },
             ];
             lw.record_step_with_extra(
-                &bin,
+                &mut bin,
                 star_is_first,
                 is_terminating,
                 &extra_bin_cols,

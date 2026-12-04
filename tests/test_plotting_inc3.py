@@ -19,12 +19,15 @@ import pytest
 from flexmesa import chem, cli, constants, plotting, star
 from flexmesa.data import fetch
 from flexmesa.plotting import _roche_orbit
-from flexmesa.testing import history_compare
+from flexmesa.testing import case_manifest, harness_runner, history_compare
 
 matplotlib.use("Agg")
 
-REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
-REF_DIR = REPO_ROOT / "benchmarks" / "history_harness" / "reference_histories"
+
+def _full_ref(suite: str, case: str) -> pathlib.Path:
+    path = harness_runner.resolve_full_reference_history_path(suite, case)
+    assert path is not None, f"missing full reference for {suite}/{case}"
+    return path
 
 
 def _write_mesa_log(
@@ -259,7 +262,10 @@ def test_pgbinary_orbit_recovers_keplerian_eccentricity_and_fails_loudly(
     """Orbit recovers Keplerian e from J_orb and rejects missing inputs."""
     plt.close("all")
     # 1. All stored MESA 26.4.1 binary histories render cleanly via J_orb.
-    for ref_bin in sorted((REF_DIR / "binary").glob("*.data")):
+    for entry in case_manifest.load_case_manifest().cases:
+        if entry.suite != "binary":
+            continue
+        ref_bin = _full_ref("binary", entry.case)
         fig, _ = plotting.plot_pgbinary_orbit(ref_bin)
         plt.close(fig)
 
@@ -370,8 +376,8 @@ def test_text_summary_renders_defaults_and_inlist_2d_layouts(
 ) -> None:
     """Text_Summary renders defaults, 2D inlists, and raises on empty match."""
     plt.close("all")
-    ref_star = REF_DIR / "star" / "1.3M_ms_high_Z.data"
-    ref_bin = REF_DIR / "binary" / "evolve_both_stars.data"
+    ref_star = _full_ref("star", "1.3M_ms_high_Z")
+    ref_bin = _full_ref("binary", "evolve_both_stars")
 
     fig_s, ax_s = plotting.plot_text_summary(ref_star)
     try:
@@ -428,7 +434,7 @@ def test_upstream_default_grids_and_full_pgbinary_star_embedding(
     plt.close("all")
     hist = _make_full_history(tmp_path / "history.data")
     prof = _make_full_profile(tmp_path / "profile1.data")
-    ref_bin = REF_DIR / "binary" / "evolve_both_stars.data"
+    ref_bin = _full_ref("binary", "evolve_both_stars")
 
     # 1. Built-in default layout fallback when only Grid<N>_win_flag is set.
     inl_star = tmp_path / "inlist_pgstar_defaults"
@@ -567,7 +573,7 @@ def test_dynamo_profile_and_dpg_dnu_render_and_fail_loudly(
 
     # Stored standard 1.3M_ms_high_Z.data lacks delta_Pg -> must raise KeyError.
     with pytest.raises(KeyError, match="delta_"):
-        plotting.plot_dpg_dnu(REF_DIR / "star" / "1.3M_ms_high_Z.data")
+        plotting.plot_dpg_dnu(_full_ref("star", "1.3M_ms_high_Z"))
     assert not plt.get_fignums()
 
 
@@ -746,7 +752,7 @@ def test_color_magnitude_explicit_inlist_autodetect_and_grid(
 
     # 4. Standard history lacking abs_mag_*/bc_* raises KeyError loudly.
     with pytest.raises(KeyError, match="Color_magnitude panel requires"):
-        plotting.plot_color_magnitude(REF_DIR / "star" / "1.3M_ms_high_Z.data")
+        plotting.plot_color_magnitude(_full_ref("star", "1.3M_ms_high_Z"))
     assert not plt.get_fignums()
 
 
@@ -856,7 +862,7 @@ def test_plot_cli_increment3_subcommands_render_png_files(
     plt.close("all")
     hist = _make_full_history(tmp_path / "LOGS" / "history.data")
     prof = _make_full_profile(tmp_path / "LOGS" / "profile1.data")
-    ref_bin = REF_DIR / "binary" / "evolve_both_stars.data"
+    ref_bin = _full_ref("binary", "evolve_both_stars")
 
     cmds = [
         [
@@ -1045,7 +1051,7 @@ def test_pgbinary_inlist_star_subpanels_ignore_outer_pgbinary_block(
     plt.close("all")
     hist = _make_full_history(tmp_path / "star_history.data")
     prof = _make_full_profile(tmp_path / "star_profile1.data")
-    ref_bin = REF_DIR / "binary" / "evolve_both_stars.data"
+    ref_bin = _full_ref("binary", "evolve_both_stars")
 
     inl_bin = tmp_path / "inlist_pgbinary_star"
     inl_bin.write_text(

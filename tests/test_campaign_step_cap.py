@@ -158,6 +158,7 @@ def _outcome(label: str, status: str) -> harness_runner.TraceRunOutcome:
         peak_rss_gb=0.1,
         history_path=None,
         error_message="step overrun: model 900 passed the step cap 698",
+        numerics_mode="strict",
     )
 
 
@@ -575,9 +576,27 @@ def test_harness_merge_with_a_missing_shard_gates_the_rest(
     )
     base = json.loads(base_path.read_text(encoding="utf-8"))
     merged, kept, replaced = mbc.merge(cand, base)
-    assert merged["cases"] == base["cases"]
+    manifest, gaps, records = case_report.build_manifest_inventory_records()
+    expected = case_report.build_deterministic_baseline_payload(
+        manifest, records, gaps
+    )
+    missing_set = set(missing)
+    assert [
+        c for c in merged["cases"] if f"{c['suite']}/{c['case']}" in missing_set
+    ] == [
+        c for c in base["cases"] if f"{c['suite']}/{c['case']}" in missing_set
+    ]
+    assert [
+        c
+        for c in merged["cases"]
+        if f"{c['suite']}/{c['case']}" not in missing_set
+    ] == [
+        c
+        for c in expected["cases"]
+        if f"{c['suite']}/{c['case']}" not in missing_set
+    ]
     assert set(missing) <= set(kept)
-    assert replaced == []
+    assert not (missing_set & set(replaced))
 
 
 def test_merge_baseline_keeps_the_committed_row_of_an_untested_case() -> None:

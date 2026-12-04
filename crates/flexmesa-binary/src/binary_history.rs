@@ -922,10 +922,11 @@ impl BinaryLogsWriter {
 
     /// Records a converged coupled binary step (`run_binary_support.f90:662-752`),
     /// forwarding each component star's own pre-step `doing_first_model_of_run`
-    /// flag (`star_is_first = [star_1, star_2]`).
+    /// flag (`star_is_first = [star_1, star_2]`), and clearing each written
+    /// component star's per-write history flags (`history.f90:499`).
     pub fn record_step(
         &mut self,
-        sys: &BinarySystem,
+        sys: &mut BinarySystem,
         star_is_first: [bool; 2],
         is_terminating: bool,
     ) -> Result<(), StarError> {
@@ -970,10 +971,12 @@ impl BinaryLogsWriter {
     }
 
     /// Evaluates and writes binary and component logs for the current step with
-    /// caller-supplied extra binary and component history columns (`#148`).
+    /// caller-supplied extra binary and component history columns (`#148`), and
+    /// clears each written component star's per-write history flags
+    /// (`star/private/history.f90:499`, `run_binary_support.f90:700`).
     pub fn record_step_with_extra(
         &mut self,
-        sys: &BinarySystem,
+        sys: &mut BinarySystem,
         star_is_first: [bool; 2],
         is_terminating: bool,
         extra_bin_cols: &[(String, f64)],
@@ -1012,7 +1015,7 @@ impl BinaryLogsWriter {
                 continue;
             }
             if let (Some(sw), Some(star)) =
-                (self.star_writers[idx - 1].as_mut(), sys.star_ref(idx))
+                (self.star_writers[idx - 1].as_mut(), sys.star_mut(idx))
             {
                 let extra_bin_len = if self.append_to_star_history {
                     extra_bin_cols.len()
@@ -1035,6 +1038,7 @@ impl BinaryLogsWriter {
                     is_terminating,
                     &combined_star_cols,
                 )?;
+                star.aux.step_hist.need_to_update_history_now = false;
             }
         }
         Ok(())

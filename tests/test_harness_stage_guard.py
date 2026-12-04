@@ -63,6 +63,7 @@ def _outcome(
         "peak_rss_gb": 0.2,
         "history_path": run,
         "error_message": "timeout",
+        "numerics_mode": "strict",
     }
     base.update(kwargs)
     return harness_runner.TraceRunOutcome(**base)  # type: ignore[arg-type]

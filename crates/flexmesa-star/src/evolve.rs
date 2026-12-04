@@ -516,7 +516,9 @@ pub fn star_evolve_step_part1(
     }
 
     if first_try {
-        // `prepare_for_new_step` resets `retry_cnt` once per step (`evolve.f90:1938`).
+        // `prepare_for_new_step` resets `retry_cnt` once per step (`evolve.f90:1938`);
+        // report flags (`need_to_update_history_now`, `need_to_save_profiles_now`)
+        // were already initialized at the top of `first_try`.
         model.step_retry_cnt = 0;
         // After `prepare_for_new_step` on the first try
         // (`star/private/evolve.f90:386-396`).
@@ -908,6 +910,7 @@ pub fn star_pick_next_timestep_after_step(
                 retries,
                 conv.num_splits,
                 conv.num_merges,
+                true,
             )))
         }
         TimestepAction::Retry(reason) => Ok(StarPickTimestepOutcome::Retry {
@@ -924,6 +927,12 @@ pub fn star_pick_next_timestep_after_step(
 /// Finalizes an accepted terminating step after [`star_evolve_step_part2`]
 /// without triggering timestep-controller retries
 /// (`binary/private/run_binary_support.f90:546-561`).
+///
+/// Upstream skips `star_finish_step` on `terminate`
+/// (`star/job/run_star_support.f90:740-744`), leaving
+/// `doing_first_model_of_run` intact until `terminate_normal_evolve_loop`
+/// (`star/private/timestep.f90:132`, `star/private/history.f90:313`,
+/// `star/private/evolve.f90:2366`).
 pub fn star_finalize_terminated_step(
     model: &mut StarModel,
     conv: &StarStepConverged,
@@ -942,6 +951,7 @@ pub fn star_finalize_terminated_step(
         retries,
         conv.num_splits,
         conv.num_merges,
+        false,
     )
 }
 
@@ -992,14 +1002,66 @@ pub(crate) fn star_evolve_step_outcome_with_extras(
 /// Which model checks a step runs between the solve and
 /// `pick_next_timestep`.
 pub(crate) enum StepChecks<'a> {
-    /// The evolve loop of `run_star_support.f90:207-213`: `star_check_model`
-    /// (`do_check_limits`) and then `extras_check_model`.
+    /// Standalone evolve step: `star_check_model`, `extras_check_model`, and
+    /// `finalize_accepted_step` clearing `doing_first_model_of_run`.
     Run,
-    /// The `do_internal_evolve` step loop (`star/private/relax.f90:4068-4074`):
+    /// Multi-step stage evolve loop (`star/job/run_star_support.f90:207-244, 732-744`):
+    /// defers `star_finish_step` (`doing_first_model_of_run = .false.`,
+    /// `evolve.f90:2366`) until after `extras_finish_step` and history logging.
+    RunStage,
+    /// The `do_internal_evolve` step loop (`star/private/relax.f90:4068-4126`):
     /// the relax's `adjust_model` between `do_evolve_step_part1` and
-    /// `do_evolve_step_part2`, and its `check_model` in place of
-    /// `star_check_model` and `extras_check_model`.
+    /// `do_evolve_step_part2`, and its `check_model` (`do_bare_bones_check_model`
+    /// and hook) in place of `star_check_model` and `extras_check_model`, leaving
+    /// `doing_first_model_of_run` until `finish_step` (`relax.f90:4114`).
     Relax(&'a mut dyn RelaxHooks),
+}
+
+/// Upstream `get_history_info` (`star/private/do_one_utils.f90:507-536`).
+///
+/// When `terminal_interval > 0` matches or `do_write` is true and
+/// `num_trace_history_values > 0`, `do_terminal_summary` ->
+/// `show_trace_history_values` -> `do_get_data_for_history_columns`
+/// (`do_one_utils.f90:448, 468-469`) evaluates history columns and clears
+/// `need_to_set_history_names_etc` (`history.f90:499`). When
+/// `history_interval > 0` matches or `do_write` is true, arms
+/// `*need_update_history = true` (`do_one_utils.f90:534`). Returns `logged`.
+fn eval_get_history_info(
+    model: &mut StarModel,
+    do_write: bool,
+    need_update_history: &mut bool,
+) -> bool {
+    let o = &model.controls.output;
+    let mnum = model.model_number;
+    let hist_int = crate::mesa_profile::effective_history_interval(
+        o,
+        model.aux.step_hist.history_interval_override,
+    );
+    let write_history =
+        hist_int > 0 && (do_write || mnum.is_multiple_of(hist_int));
+    let write_terminal = usize::try_from(o.terminal_interval)
+        .ok()
+        .filter(|&term_int| term_int > 0)
+        .is_some_and(|term_int| do_write || mnum.is_multiple_of(term_int));
+    let logged = write_history || write_terminal;
+    if !logged {
+        return false;
+    }
+    if write_terminal && o.num_trace_history_values > 0 {
+        model.controls.output.need_to_set_history_names_etc = false;
+    }
+    if write_history {
+        *need_update_history = true;
+    }
+    true
+}
+
+/// Evaluates `get_history_info` directly against
+/// `model.aux.step_hist.need_to_update_history_now`.
+pub(crate) fn apply_get_history_info(model: &mut StarModel, do_write: bool) {
+    let mut need_update = model.aux.step_hist.need_to_update_history_now;
+    let _ = eval_get_history_info(model, do_write, &mut need_update);
+    model.aux.step_hist.need_to_update_history_now = need_update;
 }
 
 /// Executes one step with its retry and redo cascade, running the model
@@ -1021,6 +1083,7 @@ pub(crate) fn star_evolve_step_outcome_checked(
         )));
     }
     model.aux.step_hist.termination_code = None;
+    let clear_first_model = matches!(checks, StepChecks::Run);
     // `s% rotational_mdot_boost = 0d0` at the start of every try of
     // `do_step_part1`, before `prepare_for_new_step` (`star/private/evolve.f90:316`);
     // `set_mdot` sets it again only when `rotation_enhancement` runs (`winds.f90:426-474`).
@@ -1036,7 +1099,7 @@ pub(crate) fn star_evolve_step_outcome_checked(
         )));
     }
     if model.controls.rsp_flag {
-        return do_evolve_one_step_rsp(model, extras);
+        return do_evolve_one_step_rsp(model, extras, clear_first_model);
     }
 
     let dt_prev = model.dt;
@@ -1189,8 +1252,10 @@ pub(crate) fn star_evolve_step_outcome_checked(
     }
     let mut dt_try = dt_next_in;
 
-    // After `prepare_for_new_step` on the first try
-    // (`star/private/evolve.f90:386-396`).
+    // `prepare_for_new_step` (`star/private/evolve.f90:1942`) followed by
+    // `set_step_switches_for_new_step` (`star/private/evolve.f90:386-396`).
+    model.aux.step_hist.need_to_update_history_now =
+        model.doing_first_model_of_run;
     set_step_switches_for_new_step(model);
 
     let dt_floor = model.controls.min_timestep_limit.max(0.0);
@@ -1434,8 +1499,10 @@ pub(crate) fn star_evolve_step_outcome_checked(
                 let checked = match &mut checks {
                     // Preserve `model.doing_first_model_of_run` for
                     // `set_phase_of_evolution` before `finalize_accepted_step`
-                    // clears it (`evolve.f90:723,2366`, `star_utils.f90:2920`).
-                    StepChecks::Run => do_check_limits(
+                    // / `star_finish_step` clears it (`evolve.f90:723,2366`,
+                    // `star_utils.f90:2920`), and run `do_one_check_model`
+                    // (`do_one_utils.f90:1501-1540`) after matching below.
+                    StepChecks::Run | StepChecks::RunStage => do_check_limits(
                         model,
                         None,
                         model.doing_first_model_of_run,
@@ -1466,13 +1533,19 @@ pub(crate) fn star_evolve_step_outcome_checked(
                         return Err(e);
                     }
                 };
-                if matches!(checks, StepChecks::Run) {
+                if matches!(checks, StepChecks::Run | StepChecks::RunStage) {
                     latch_report_flags_after_limit_outcome(
                         model,
                         &limit_outcome,
                         &mut need_update_history,
                         &mut need_save_profiles,
                         &mut save_profiles_priority,
+                    );
+                } else {
+                    let _ = eval_get_history_info(
+                        model,
+                        false,
+                        &mut need_update_history,
                     );
                 }
                 model.aux.step_hist.need_to_update_history_now =
@@ -1529,7 +1602,7 @@ pub(crate) fn star_evolve_step_outcome_checked(
                         // (`star/private/do_one_utils.f90:721`,
                         // `star/job/run_star_support.f90:254`).
                         let (varcontrol, picked_dt_next) = match checks {
-                            StepChecks::Run
+                            StepChecks::Run | StepChecks::RunStage
                                 if code != "exceeded max abs rel_run_E_err" =>
                             {
                                 pick_dt_next_for_terminate(model, extras)?
@@ -1547,13 +1620,16 @@ pub(crate) fn star_evolve_step_outcome_checked(
                                 retries,
                                 num_splits,
                                 num_merges,
+                                clear_first_model,
                             ),
                             Some(code),
                         ));
                     }
                     LimitCheckOutcome::KeepGoing => {
                         let directive = match checks {
-                            StepChecks::Run => extras.extras_check_model(model),
+                            StepChecks::Run | StepChecks::RunStage => {
+                                extras.extras_check_model(model)
+                            }
                             StepChecks::Relax(_) => ExtrasDirective::KeepGoing,
                         };
                         match directive {
@@ -1582,6 +1658,7 @@ pub(crate) fn star_evolve_step_outcome_checked(
                                         retries,
                                         num_splits,
                                         num_merges,
+                                        clear_first_model,
                                     ),
                                     Some(reason),
                                 ));
@@ -1650,6 +1727,7 @@ pub(crate) fn star_evolve_step_outcome_checked(
                                                 retries,
                                                 num_splits,
                                                 num_merges,
+                                                clear_first_model,
                                             ),
                                             None,
                                         ));
@@ -2053,6 +2131,7 @@ fn apply_max_timestep_hi_t_limit(model: &mut StarModel) {
 fn do_evolve_one_step_rsp(
     model: &mut StarModel,
     extras: &mut dyn StarExtras,
+    clear_first_model: bool,
 ) -> Result<(EvolveStepReport, Option<String>), StarError> {
     // `s% rotational_mdot_boost = 0d0` at entry to `do_step_part1`, before
     // `prepare_for_new_step` (`star/private/evolve.f90:316`).
@@ -2145,6 +2224,8 @@ fn do_evolve_one_step_rsp(
     model.dt_old = prev_dt_old;
     snapshot_step_start_extras(model);
     model.aux.okay_to_set_mlt_vc = true;
+    model.aux.step_hist.need_to_update_history_now =
+        model.doing_first_model_of_run;
     model.model_number += 1;
 
     set_start_of_step_info(model, StartOfStepCall::AfterPrepareForNewTry)?;
@@ -2193,6 +2274,7 @@ fn do_evolve_one_step_rsp(
         model,
         model.doing_first_model_of_run,
     )?;
+    apply_get_history_info(model, false);
 
     let check_term = match extras.extras_check_model(model) {
         ExtrasDirective::Terminate(reason) => Some(reason),
@@ -2201,7 +2283,9 @@ fn do_evolve_one_step_rsp(
         }
         _ => None,
     };
-    model.doing_first_model_of_run = false;
+    if clear_first_model {
+        model.doing_first_model_of_run = false;
+    }
 
     Ok((
         EvolveStepReport {
@@ -2477,13 +2561,12 @@ const PHASE_PROFILE_PRIORITY: i32 = 2;
 /// `save_profiles_model_priority` across step-loop `Redo`/`Retry` tries per
 /// `do_one_check_model` + `get_history_info` (`star/private/do_one_utils.f90:38-55, 507-536, 1495-1542`).
 fn latch_report_flags_after_limit_outcome(
-    model: &StarModel,
+    model: &mut StarModel,
     outcome: &LimitCheckOutcome,
     need_update_history: &mut bool,
     need_save_profiles: &mut bool,
     save_profiles_priority: &mut i32,
 ) {
-    let o = &model.controls.output;
     let mnum = model.model_number;
     let mut must_do_profile = !matches!(outcome, LimitCheckOutcome::KeepGoing);
     let mut profile_priority = if must_do_profile {
@@ -2493,23 +2576,11 @@ fn latch_report_flags_after_limit_outcome(
     };
 
     // `get_history_info(s, must_do_profile)` (`do_one_utils.f90:507-536`).
-    let hist_int = crate::mesa_profile::effective_history_interval(
-        o,
-        model.aux.step_hist.history_interval_override,
-    );
-    let write_history =
-        hist_int > 0 && (must_do_profile || mnum.is_multiple_of(hist_int));
-    let write_terminal = o.terminal_interval > 0
-        && (must_do_profile
-            || mnum.is_multiple_of(o.terminal_interval as usize));
-    let logged = write_history || write_terminal;
-    if !logged {
+    if !eval_get_history_info(model, must_do_profile, need_update_history) {
         return;
     }
-    if write_history {
-        *need_update_history = true;
-    }
 
+    let o = &model.controls.output;
     if o.write_profiles_flag {
         let match_prof_model =
             o.profile_model >= 0 && (mnum as isize) == o.profile_model;
@@ -2545,6 +2616,7 @@ fn finalize_accepted_step(
     retries: usize,
     num_splits: usize,
     num_merges: usize,
+    clear_first_model: bool,
 ) -> EvolveStepReport {
     let dt_next = if let Some(mut dt_next) = picked_dt_next {
         // `timestep_controller` (`star/private/timestep.f90:49-53`) returns
@@ -2585,7 +2657,9 @@ fn finalize_accepted_step(
 
     model.dt_old = dt_try;
     model.aux.step_hist.mstar_dot_old = model.mstar_dot;
-    model.doing_first_model_of_run = false;
+    if clear_first_model {
+        model.doing_first_model_of_run = false;
+    }
     model.aux.burn_zone_mass_non_rsp_computed = true;
 
     EvolveStepReport {

@@ -737,3 +737,10 @@ def test_snapshot_run_failure_flags_runs_that_did_not_finish() -> None:
     assert rsd.snapshot_run_failure(
         "rc=0", stopped, [*reqs, (5, 1)], killed
     ) == ("requested snapshot(s) not written: 5/1")
+
+
+def test_committed_windows_e2e_manifest_is_valid() -> None:
+    """Verify committed benchmarks/history_harness/windows_e2e.toml passes."""
+    checked, skipped = pw.check_committed_toml(pw.DEFAULT_OUT_TOML)
+    assert checked > 0
+    assert skipped >= 0

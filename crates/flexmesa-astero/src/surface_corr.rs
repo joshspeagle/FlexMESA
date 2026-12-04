@@ -12,6 +12,7 @@
 
 use flexmesa_autodiff::DualOrder1;
 use flexmesa_math::{pow, pow3, powm1};
+use flexmesa_star::controls::StarError;
 
 use crate::scaling::{DELTA_NU_SUN, NU_MAX_SUN};
 
@@ -133,6 +134,200 @@ pub fn eval_surf_coefs(
     }
 }
 
+/// Computes Kjeldsen surface-correction metadata `(dnu_mod, a_div_r, correction_r)`
+/// matching `get_one_el_info(0)` (`astero_support.f90:182-215`) and the `-1`
+/// initial sentinels in `do_astero_extras_check_model` (`extras_support.f90:78-79`).
+///
+/// # Errors
+///
+/// Returns `StarError::InvalidInput` when `norders < nl(0)` leaves
+/// `l0_n_obs(norders+1..nl(0))` unset in `astero_support.f90:660-663`
+/// (`DECISIONS #43`, `#169`).
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn eval_kjeldsen_params_with_solar(
+    l0_obs_freqs: &[f64],
+    l0_model_freqs: &[f64],
+    l0_orders: &[f64],
+    delta_nu_obs: f64,
+    nu_max: f64,
+    b_power: f64,
+    correction_factor: f64,
+    delta_nu_sun: f64,
+    nu_max_sun: f64,
+) -> Result<(Option<f64>, f64, f64), StarError> {
+    let n0 = l0_obs_freqs.len().min(l0_model_freqs.len());
+    if n0 == 0
+        || correction_factor <= 0.0
+        || delta_nu_obs <= 0.0
+        || nu_max <= 0.0
+    {
+        return Ok((None, -1.0, -1.0));
+    }
+    let est_orders;
+    let orders_slice = if l0_orders.len() >= n0 && l0_orders[0] > 0.0 {
+        &l0_orders[..n0]
+    } else {
+        est_orders = estimate_l0_n_obs_with_numax(
+            &l0_obs_freqs[..n0],
+            delta_nu_obs,
+            nu_max,
+            delta_nu_sun,
+            nu_max_sun,
+        );
+        &est_orders
+    };
+    if orders_slice.len() < n0 {
+        return Err(StarError::InvalidInput(format!(
+            "kjeldsen radial order estimation yielded {} orders for nl(0)={n0} \
+             (norders < nl(0) leaves l0_n_obs(norders+1..nl(0)) unset in \
+             astero/private/astero_support.f90:660-663; DECISIONS #43, #169)",
+            orders_slice.len()
+        )));
+    }
+    let (mut cnt, mut sum_obs, mut sum_mod, mut sum_n) =
+        (0usize, 0.0_f64, 0.0_f64, 0.0_f64);
+    for i in 0..n0 {
+        if l0_obs_freqs[i] < 0.0 {
+            continue;
+        }
+        cnt += 1;
+        sum_obs += l0_obs_freqs[i];
+        sum_mod += l0_model_freqs[i];
+        sum_n += orders_slice[i];
+    }
+    if cnt == 0 {
+        return Ok((None, -1.0, -1.0));
+    }
+    let avg_obs = sum_obs / (cnt as f64);
+    if avg_obs <= 0.0 || avg_obs.is_nan() {
+        return Ok((None, -1.0, -1.0));
+    }
+    let avg_mod = sum_mod / (cnt as f64);
+    let avg_n = sum_n / (cnt as f64);
+    let (mut sum_1, mut sum_2, mut sum_nu_b) = (0.0_f64, 0.0_f64, 0.0_f64);
+    for i in 0..n0 {
+        if l0_obs_freqs[i] < 0.0 {
+            continue;
+        }
+        let dn = orders_slice[i] - avg_n;
+        sum_1 += (l0_model_freqs[i] - avg_mod) * dn;
+        sum_2 += dn * dn;
+        sum_nu_b += pow(l0_obs_freqs[i] / nu_max, b_power);
+    }
+    if sum_2 == 0.0 || sum_nu_b == 0.0 {
+        return Ok((None, -1.0, -1.0));
+    }
+    let dnu_mod = sum_1 / sum_2;
+    let denom_r = b_power * avg_mod / avg_obs - dnu_mod / delta_nu_obs;
+    let r_scale = (b_power - 1.0) / denom_r;
+    if r_scale <= 0.0 {
+        return Ok((Some(dnu_mod), -1.0, r_scale));
+    }
+    let a_val = (avg_obs - r_scale * avg_mod).min(0.0) * (n0 as f64) / sum_nu_b;
+    let a_div_r = a_val / r_scale;
+    Ok((Some(dnu_mod), a_div_r, r_scale))
+}
+
+/// Evaluates the Kjeldsen (2008) parameters `(dnu_mod, a_div_r, correction_r)`
+/// and shifted frequencies (`astero_support.f90:182-215, 727-777`).
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn eval_kjeldsen_corr_with_solar(
+    l0_obs_freqs: &[f64],
+    l0_model_freqs: &[f64],
+    l0_inertias: &[f64],
+    l0_orders: &[f64],
+    delta_nu_obs: f64,
+    all_model_freqs: &[f64],
+    all_inertias: &[f64],
+    nu_max: f64,
+    b_power: f64,
+    correction_factor: f64,
+    delta_nu_sun: f64,
+    nu_max_sun: f64,
+) -> Result<(Vec<f64>, Option<f64>, f64, f64), StarError> {
+    let n0 = l0_obs_freqs.len().min(l0_model_freqs.len());
+    let (dnu_mod, a_div_r, r_scale) = eval_kjeldsen_params_with_solar(
+        l0_obs_freqs,
+        l0_model_freqs,
+        l0_orders,
+        delta_nu_obs,
+        nu_max,
+        b_power,
+        correction_factor,
+        delta_nu_sun,
+        nu_max_sun,
+    )?;
+    let corr = all_model_freqs
+        .iter()
+        .enumerate()
+        .map(|(idx, &f_mod)| {
+            // `get_kjeldsen_radial_freq_corr` / `get_kjeldsen_nonradial_freq_corr`
+            // (`astero_support.f90:739-747, 764-775`) test only
+            // `b > 0 .and. correction_factor > 0 .and. freq > 0` (plus
+            // `l0_obs(i) < 0` when `check_obs`, and `nl(0) > 0` for non-radial).
+            if correction_factor <= 0.0
+                || b_power <= 0.0
+                || f_mod <= 0.0
+                || (idx < l0_obs_freqs.len() && l0_obs_freqs[idx] < 0.0)
+            {
+                return f_mod;
+            }
+            let is_l0 =
+                idx < n0 && (f_mod - l0_model_freqs[idx]).abs() <= 1e-12;
+            if !is_l0 && n0 == 0 {
+                return f_mod;
+            }
+            let q_nl = if is_l0 {
+                1.0
+            } else if idx < all_inertias.len() && !l0_model_freqs.is_empty() {
+                let e0 =
+                    interpolate_l0_inertia(f_mod, l0_model_freqs, l0_inertias);
+                (all_inertias[idx] / e0.max(1.0e-30)).max(1.0e-30)
+            } else {
+                1.0
+            };
+            f_mod
+                + correction_factor
+                    * (a_div_r / q_nl)
+                    * pow(f_mod / nu_max, b_power)
+        })
+        .collect();
+    Ok((corr, dnu_mod, a_div_r, r_scale))
+}
+
+/// Evaluates the Kjeldsen, Bedding & Christensen-Dalsgaard (2008) radial
+/// surface-effect parameters `(a_div_r, r_scale)` and corrected frequencies
+/// (`astero_support.f90:182-215, 727-777`).
+#[allow(clippy::too_many_arguments)]
+pub fn try_eval_kjeldsen_corr(
+    l0_obs_freqs: &[f64],
+    l0_model_freqs: &[f64],
+    l0_inertias: &[f64],
+    l0_orders: &[f64],
+    delta_nu_obs: f64,
+    all_model_freqs: &[f64],
+    all_inertias: &[f64],
+    nu_max: f64,
+    b_power: f64,
+    correction_factor: f64,
+) -> Result<(Vec<f64>, f64, f64), StarError> {
+    let (corr, _, a_div_r, r_scale) = eval_kjeldsen_corr_with_solar(
+        l0_obs_freqs,
+        l0_model_freqs,
+        l0_inertias,
+        l0_orders,
+        delta_nu_obs,
+        all_model_freqs,
+        all_inertias,
+        nu_max,
+        b_power,
+        correction_factor,
+        DELTA_NU_SUN,
+        NU_MAX_SUN,
+    )?;
+    Ok((corr, a_div_r, r_scale))
+}
+
 /// Evaluates the Kjeldsen, Bedding & Christensen-Dalsgaard (2008) radial
 /// surface-effect parameters `(a_div_r, r_scale)` and corrected frequencies
 /// (`astero_support.f90:182-215, 727-777`).
@@ -150,95 +345,19 @@ pub fn eval_kjeldsen_corr(
     b_power: f64,
     correction_factor: f64,
 ) -> (Vec<f64>, f64, f64) {
-    let n0 = l0_obs_freqs.len().min(l0_model_freqs.len());
-    if n0 == 0
-        || correction_factor <= 0.0
-        || delta_nu_obs <= 0.0
-        || nu_max <= 0.0
-    {
-        return (all_model_freqs.to_vec(), 0.0, 1.0);
-    }
-    let est_orders;
-    let orders_slice = if l0_orders.len() >= n0 && l0_orders[0] > 0.0 {
-        &l0_orders[..n0]
-    } else {
-        est_orders = estimate_l0_n_obs_with_numax(
-            &l0_obs_freqs[..n0],
-            delta_nu_obs,
-            nu_max,
-            DELTA_NU_SUN,
-            NU_MAX_SUN,
-        );
-        &est_orders
-    };
-    let (mut cnt, mut sum_obs, mut sum_mod, mut sum_n) =
-        (0usize, 0.0_f64, 0.0_f64, 0.0_f64);
-    for i in 0..n0 {
-        if l0_obs_freqs[i] < 0.0 {
-            continue;
-        }
-        cnt += 1;
-        sum_obs += l0_obs_freqs[i];
-        sum_mod += l0_model_freqs[i];
-        sum_n += orders_slice.get(i).copied().unwrap_or(i as f64);
-    }
-    if cnt == 0 {
-        return (all_model_freqs.to_vec(), 0.0, 1.0);
-    }
-    let avg_obs = sum_obs / (cnt as f64);
-    let avg_mod = sum_mod / (cnt as f64);
-    let avg_n = sum_n / (cnt as f64);
-    let (mut sum_1, mut sum_2, mut sum_nu_b) = (0.0_f64, 0.0_f64, 0.0_f64);
-    for i in 0..n0 {
-        if l0_obs_freqs[i] < 0.0 {
-            continue;
-        }
-        let n_i = orders_slice.get(i).copied().unwrap_or(i as f64);
-        let dn = n_i - avg_n;
-        sum_1 += (l0_model_freqs[i] - avg_mod) * dn;
-        sum_2 += dn * dn;
-        sum_nu_b += pow(l0_obs_freqs[i] / nu_max, b_power);
-    }
-    if sum_2 == 0.0 || sum_nu_b == 0.0 {
-        return (all_model_freqs.to_vec(), 0.0, 1.0);
-    }
-    let dnu_mod = sum_1 / sum_2;
-    let denom_r = b_power * (avg_mod / avg_obs) - dnu_mod / delta_nu_obs;
-    let r_scale = (b_power - 1.0) / denom_r;
-    if r_scale <= 0.0 || !r_scale.is_finite() {
-        return (all_model_freqs.to_vec(), 0.0, 1.0);
-    }
-    let a_val = (avg_obs - r_scale * avg_mod).min(0.0) * (n0 as f64) / sum_nu_b;
-    let a_div_r = a_val / r_scale;
-
-    let corr = all_model_freqs
-        .iter()
-        .enumerate()
-        .map(|(idx, &f_mod)| {
-            if idx < l0_obs_freqs.len() && l0_obs_freqs[idx] < 0.0 {
-                return f_mod;
-            }
-            if b_power <= 0.0 || f_mod <= 0.0 {
-                return f_mod;
-            }
-            let is_l0 =
-                idx < n0 && (f_mod - l0_model_freqs[idx]).abs() <= 1e-12;
-            let q_nl = if is_l0 {
-                1.0
-            } else if idx < all_inertias.len() && !l0_model_freqs.is_empty() {
-                let e0 =
-                    interpolate_l0_inertia(f_mod, l0_model_freqs, l0_inertias);
-                (all_inertias[idx] / e0.max(1.0e-30)).max(1.0e-30)
-            } else {
-                1.0
-            };
-            f_mod
-                + correction_factor
-                    * (a_div_r / q_nl)
-                    * pow(f_mod / nu_max, b_power)
-        })
-        .collect();
-    (corr, a_div_r, r_scale)
+    try_eval_kjeldsen_corr(
+        l0_obs_freqs,
+        l0_model_freqs,
+        l0_inertias,
+        l0_orders,
+        delta_nu_obs,
+        all_model_freqs,
+        all_inertias,
+        nu_max,
+        b_power,
+        correction_factor,
+    )
+    .expect("eval_kjeldsen_corr: valid radial order inputs")
 }
 
 /// Evaluates the Ball & Gizon (2014) 1-term cubic surface correction (`astero_support.f90:865-927`).
@@ -660,5 +779,136 @@ mod tests {
         );
         assert!(!z_a3.is_finite() || !z_a1.is_finite());
         assert!(z_corr.iter().any(|v| !v.is_finite()));
+    }
+
+    #[test]
+    fn eval_kjeldsen_corr_matches_mesa_oracle_and_left_assoc_order() {
+        // Observed l=0 targets from `example_astero/inlist_astero_search_controls:72-86`
+        // and `correction_b = 4.25` (`:326`), with uniform -1.75 uHz shift so both
+        // `correction_r` and negative `a_div_r` are exercised and `(b * avg_mod) / avg_obs`
+        // differs from `b * (avg_mod / avg_obs)` by 1 ULP (`astero/private/astero_support.f90:209`).
+        // Expected hex bits are pinned from `benchmarks/fortran_mesa/astero_surface_ratios_oracle/expected.txt`.
+        const ORACLE_DNU_MOD: u64 = 0x404C_23BB_BBBB_BBBA;
+        const ORACLE_KJELDSEN_R: u64 = 0x3FF0_0929_C5B7_6712;
+        const ORACLE_KJELDSEN_A_DIV_R: u64 = 0xBFDC_5824_E586_E9D8;
+        let l0_obs = [
+            799.70, 855.30, 909.92, 965.16, 1021.81, 1078.97, 1135.32, 1192.12,
+            1250.12,
+        ];
+        let l0_mod: Vec<f64> = l0_obs.iter().map(|&f| f - 1.75).collect();
+        let l0_in = [1.0e-7; 9];
+        let b = 4.25;
+        let delta_nu = 56.28;
+        let nu_max = 1010.0;
+        let (_, a_div_r, r_scale) = eval_kjeldsen_corr(
+            &l0_obs,
+            &l0_mod,
+            &l0_in,
+            &[],
+            delta_nu,
+            &l0_mod,
+            &l0_in,
+            nu_max,
+            b,
+            1.0,
+        );
+        assert_eq!(r_scale.to_bits(), ORACLE_KJELDSEN_R);
+        assert_eq!(a_div_r.to_bits(), ORACLE_KJELDSEN_A_DIV_R);
+
+        // Verify alternative parenthesization `b * (avg_mod / avg_obs)` differs from upstream.
+        let avg_obs = l0_obs.iter().fold(0.0, |acc, &x| acc + x) / 9.0;
+        let avg_mod = l0_mod.iter().fold(0.0, |acc, &x| acc + x) / 9.0;
+        let dnu_mod = f64::from_bits(ORACLE_DNU_MOD);
+        let alt_r_grouped =
+            (b - 1.0) / (b * (avg_mod / avg_obs) - dnu_mod / delta_nu);
+        assert_ne!(r_scale.to_bits(), alt_r_grouped.to_bits());
+    }
+
+    #[test]
+    fn kjeldsen_minus_one_sentinels_and_nonpos_r_regression_snapshot() {
+        // Self-derived regression snapshot (`DECISIONS #17`): verifies upstream
+        // `-1.0` sentinel returns (`extras_support.f90:78-79`,
+        // `astero_support.f90:182-183,193,206`), preserved `r <= 0` (`:210`),
+        // unclamped `nu_max <= 0` shift (`:744`), and explicit error when
+        // `norders < nl(0)` (`:660-663`, `DECISIONS #43`, `#169`).
+        let obs = [1000.0, 1100.0];
+        let mod_f = [1001.0, 1102.0];
+        let ine = [1.0e-7, 1.0e-7];
+        let ord = [10.0, 11.0];
+
+        for (o, m, dnu, nmax, cf) in [
+            (&[][..], &[][..], 100.0, 1050.0, 1.0),
+            (&obs[..], &mod_f[..], 100.0, 1050.0, 0.0),
+            (&obs[..], &mod_f[..], 0.0, 1050.0, 1.0),
+            (&obs[..], &mod_f[..], 100.0, 0.0, 1.0),
+            (&[-1.0, -2.0][..], &mod_f[..], 100.0, 1050.0, 1.0),
+            (&obs[..1], &mod_f[..1], 100.0, 1050.0, 1.0),
+        ] {
+            let (corr, adr, cr) = eval_kjeldsen_corr(
+                o,
+                m,
+                &ine[..m.len()],
+                &ord[..m.len()],
+                dnu,
+                m,
+                &ine[..m.len()],
+                nmax,
+                4.25,
+                cf,
+            );
+            assert_eq!(adr, -1.0);
+            assert_eq!(cr, -1.0);
+            if nmax == 0.0 && cf > 0.0 && !m.is_empty() {
+                // `astero_support.f90:744` does not guard `nu_max <= 0`.
+                assert_eq!(corr[0], f64::NEG_INFINITY);
+            }
+        }
+
+        // Tightly clustered `obs` yields `norders < nl(0)` -> explicit error.
+        let err_short = eval_kjeldsen_params_with_solar(
+            &[1000.0, 1010.0, 1020.0],
+            &[1001.0, 1011.0, 1021.0],
+            &[],
+            100.0,
+            1050.0,
+            4.25,
+            1.0,
+            DELTA_NU_SUN,
+            NU_MAX_SUN,
+        )
+        .expect_err("norders < nl(0) must error");
+        assert!(
+            matches!(err_short, StarError::InvalidInput(ref m) if m.contains("#169"))
+        );
+
+        let neg_r_mod = [100.0, 700.0];
+        let (corr_neg, adr_neg, cr_neg) = eval_kjeldsen_corr(
+            &obs, &neg_r_mod, &ine, &ord, 100.0, &neg_r_mod, &ine, 1050.0,
+            4.25, 1.0,
+        );
+        let dnu_m = 600.0_f64;
+        let avg_obs = 1050.0_f64;
+        let avg_mod = 400.0_f64;
+        let want_r = (4.25 - 1.0) / (4.25 * avg_mod / avg_obs - dnu_m / 100.0);
+        assert!(want_r < 0.0);
+        assert_eq!(adr_neg, -1.0);
+        assert_eq!(cr_neg.to_bits(), want_r.to_bits());
+        assert_eq!(
+            corr_neg[0].to_bits(),
+            (100.0 - pow(100.0 / 1050.0, 4.25)).to_bits()
+        );
+        let (dnu_opt, _, _) = eval_kjeldsen_params_with_solar(
+            &obs,
+            &neg_r_mod,
+            &ord,
+            100.0,
+            1050.0,
+            4.25,
+            1.0,
+            DELTA_NU_SUN,
+            NU_MAX_SUN,
+        )
+        .expect("neg r params");
+        assert_eq!(dnu_opt, Some(dnu_m));
     }
 }

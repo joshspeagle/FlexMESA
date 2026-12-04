@@ -231,7 +231,9 @@ def render_coverage_map_markdown(repo_root: pathlib.Path) -> str:
             f"| End-to-end `test_suite` cases | {hh_tot['total']} cases | "
             f"{hh_tot['total']} in manifest | "
             f"**{hh_tot['passing']} / {hh_tot['total']}** passing | "
+            f"{hh_tot['tolerance_pass']} tolerance pass, "
             f"{hh_tot['declared_gaps']} declared gaps, "
+            f"{hh_tot['unmeasured_pre_strict']} unmeasured pre-strict, "
             f"{hh_tot['no_reference_yet']} `no_reference_yet` |"
         ),
         "",
@@ -302,8 +304,9 @@ def render_coverage_map_markdown(repo_root: pathlib.Path) -> str:
     lines.extend(
         [
             "",
-            "## Key Structural & Physics Gaps Behind "
-            f"`{hh_tot['passing']} / {hh_tot['total']}` Acceptance Passes",
+            "## Key Structural & Physics Gaps "
+            f"(`{hh_tot['passing']} / {hh_tot['total']}` Strict Passes, "
+            f"`{hh_tot['declared_gaps']}` Declared Gaps)",
             "",
             "- **Model Construction & Relaxation (`#154`, `#150`)**: "
             "Multi-step `relax.f90` and `create_initial_model.f90` operations "

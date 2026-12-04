@@ -73,11 +73,14 @@ def _summarize_harness(hh_suites: dict[str, Any]) -> dict[str, int]:
         "reached_termination",
         "within_numeric_tol",
         "passing",
+        "tolerance_pass",
+        "unmeasured_pre_strict",
+        "bit_identical",
         "declared_gaps",
         "undeclared_failures",
     )
     return {
-        k: sum(int(hh_suites[s][k]) for s in case_manifest.VALID_SUITES)
+        k: sum(int(hh_suites[s].get(k, 0)) for s in case_manifest.VALID_SUITES)
         for k in keys
     }
 
@@ -189,8 +192,10 @@ def _render_headline_and_modules(data: dict[str, Any]) -> list[str]:
         f"{all_tot['verified_total']:,} / {all_tot['upstream_lines']:,} "
         f"({all_tot['pct_verified']:.1f}%) | {pm_link} |",
         f"| End-to-end MESA `26.4.1` cases passing ({suite_split}) | "
-        f"{hh_tot['passing']} / {hh_tot['total']} ({hh_tot['declared_gaps']} "
-        f"declared gaps, {hh_tot['no_reference_yet']} no reference yet, "
+        f"{hh_tot['passing']} / {hh_tot['total']} ({hh_tot['tolerance_pass']} "
+        f"tolerance pass, {hh_tot['declared_gaps']} declared gaps, "
+        f"{hh_tot['unmeasured_pre_strict']} unmeasured pre-strict, "
+        f"{hh_tot['no_reference_yet']} no reference yet, "
         f"{hh_tot['undeclared_failures']} undeclared failures) | {ct_link} |",
         f"| Strict mode bit-identical across machines (`#165`) | "
         f"{num['strict_cross_machine_identical']} | {_issue_link(165)} |",
@@ -309,10 +314,10 @@ def _render_numerics_and_harness(
             "",
             "| Suite | `26.4.1` Cases | Stored `26.4.1` Refs | No Ref Yet | "
             "Strict-Validated | Diagnostic Runs | Reach Upstream Term | "
-            "Within Numeric Tol | Acceptance Pass (`pass`) | Declared Gaps | "
-            "Undeclared Failures |",
-            "| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: "
-            "| ---: | ---: |",
+            "Within Numeric Tol | Bit-Identical Pass (`pass`) | "
+            "Tolerance Pass | Declared Gaps | Undeclared Failures |",
+            "| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | "
+            "---: | ---: | ---: |",
         ]
     )
     for s in case_manifest.VALID_SUITES:
@@ -322,7 +327,8 @@ def _render_numerics_and_harness(
             f"{sr['no_reference_yet']} | {sr['strict_validated']} | "
             f"{sr['diagnostic_runs']} | {sr['reached_termination']} | "
             f"{sr['within_numeric_tol']} | {sr['passing']} | "
-            f"{sr['declared_gaps']} | {sr['undeclared_failures']} |"
+            f"{sr.get('tolerance_pass', 0)} | {sr['declared_gaps']} | "
+            f"{sr['undeclared_failures']} |"
         )
     lines.append(
         f"| **Total** | **{hh_tot['total']}** | "
@@ -331,7 +337,7 @@ def _render_numerics_and_harness(
         f"**{hh_tot['diagnostic_runs']}** | "
         f"**{hh_tot['reached_termination']}** | "
         f"**{hh_tot['within_numeric_tol']}** | **{hh_tot['passing']}** | "
-        f"**{hh_tot['declared_gaps']}** | "
+        f"**{hh_tot['tolerance_pass']}** | **{hh_tot['declared_gaps']}** | "
         f"**{hh_tot['undeclared_failures']}** |"
     )
     gap_parts = [
@@ -358,15 +364,62 @@ def _render_numerics_and_harness(
             f"({case_names}) remain governed as declared gaps under "
             f"{iss_links}."
         )
+    full_diffs = hh.get("full_history_diffs", [])
     lines.extend(
         [
             "",
             case_table_bullet,
             f"- **Declared gaps by owning package**: {', '.join(gap_parts)}.",
+            f"- **Full-history bit-identical measured**: "
+            f"`{hh_tot['bit_identical']} / {hh_tot['total']}` "
+            f"(`{hh_tot['unmeasured_pre_strict']}` unmeasured pre-strict).",
             f"- **Trajectory comparison figures ({_issue_link(173)})**: "
             f"`{hh['comparison_figures_count']}` committed.",
         ]
     )
+    if detailed and full_diffs:
+        lines.extend(
+            [
+                "",
+                "| Suite | Case | Verdict | First Diff | Cols Identical | "
+                "Top Max Rel Diff |",
+                "| :--- | :--- | :--- | :--- | ---: | :--- |",
+            ]
+        )
+        for fd_row in full_diffs:
+            fd = fd_row.get("first_diff")
+            if isinstance(fd, dict):
+                if fd.get("model_number") is not None:
+                    loc = f"m{fd['model_number']}"
+                elif fd.get("kind") == "header_mismatch":
+                    loc = "header"
+                else:
+                    loc = ""
+                col = str(fd.get("column") or fd.get("kind", ""))
+                detail = f"{loc} {col}".strip()
+                fd_str = f"`{detail}`" if detail else "-"
+            else:
+                fd_str = "-"
+            rels = fd_row.get("max_rel_diff_per_col", {})
+            top_items = sorted(
+                (
+                    (k, v)
+                    for k, v in rels.items()
+                    if isinstance(v, (int, float))
+                ),
+                key=lambda kv: (-float(kv[1]), str(kv[0])),
+            )
+            top_str = (
+                f"`{top_items[0][0]}` ({top_items[0][1]:.3e})"
+                if top_items
+                else "-"
+            )
+            lines.append(
+                f"| `{fd_row['suite']}` | `{fd_row['case']}` | "
+                f"{fd_row['verdict']} | {fd_str} | "
+                f"{fd_row['identical_cols']}/{fd_row['total_ref_cols']} | "
+                f"{top_str} |"
+            )
     return lines
 
 
@@ -617,8 +670,11 @@ def render_docs_index_summary(data: dict[str, Any]) -> str:
         "`port_manifest.toml`; routine-level evidence is in "
         "`notes/audit/routine_table.md`), "
         f"**{hh_tot['passing']} / {hh_tot['total']}** end-to-end test-suite "
-        "cases passing acceptance (`pass` in `notes/audit/case_table.md`; "
+        "cases passing acceptance (`pass`, bit-identical in "
+        "`notes/audit/case_table.md`; "
+        f"`{hh_tot['tolerance_pass']}` tolerance pass, "
         f"`{hh_tot['declared_gaps']}` declared gaps, "
+        f"`{hh_tot['unmeasured_pre_strict']}` unmeasured pre-strict, "
         f"`{hh_tot['undeclared_failures']}` undeclared failures), "
         f"**{rs_pct:.1f}%** Rust / **{py_pct:.1f}%** Python line coverage, "
         f"and **{head['closed_140']} / {head['total_140']}** `#140` packages "

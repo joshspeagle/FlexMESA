@@ -23,7 +23,10 @@ pub struct OutputControls {
     pub history_interval: usize,
     /// History filename inside `log_directory` (`star_history_name`, `'history.data'` default, `controls.defaults:253`).
     pub star_history_name: String,
-    /// Runtime flag signaling the history writer to re-open `star_history_name` with a fresh header (`need_to_set_history_names_etc`, `star_data.inc`, mutated by `rsp.f90:534` and cleared by `history.f90:499`).
+    /// Number of trace history columns evaluated on terminal summaries (`num_trace_history_values`, `0` default, `controls.defaults:172`, `star/private/do_one_utils.f90:448,468-469`).
+    #[serde(default)]
+    pub num_trace_history_values: isize,
+    /// Runtime flag signaling the history writer to re-open `star_history_name` with a fresh header (`need_to_set_history_names_etc`, `star_data.inc`, set `.true.` on non-restart init in `init.f90:583`, mutated by `rsp.f90:534`, cleared by `history.f90:499`).
     #[serde(default)]
     pub need_to_set_history_names_etc: bool,
     /// Optional separate filename for the history header (`star_history_header_name`, `''` default, `controls.defaults:265`).
@@ -131,6 +134,7 @@ impl Default for OutputControls {
             do_history_file: true,
             history_interval: 5,
             star_history_name: String::from("history.data"),
+            num_trace_history_values: 0,
             need_to_set_history_names_etc: false,
             star_history_header_name: String::new(),
             write_profiles_flag: true,

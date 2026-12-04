@@ -7,6 +7,7 @@ import copy
 import dataclasses
 import json
 import pathlib
+import re
 from typing import Any
 
 import pytest
@@ -16,6 +17,7 @@ from flexmesa.testing import (
     case_budgets,
     case_manifest,
     case_report,
+    full_history_compare,
     harness_budgets,
     harness_runner,
     harness_shards,
@@ -182,6 +184,297 @@ def test_short_budget_case_with_terminating_baseline_uses_default_rules(
     assert reg.kind == "lost upstream termination"
 
 
+def _sample_full_comparison(
+    suite: str,
+    case: str,
+    *,
+    bit_identical: bool,
+    column: str = "envelope_fraction_left",
+) -> full_history_compare.FullHistoryComparison:
+    """Build a valid ``FullHistoryComparison`` for regression tests."""
+    first_diff = (
+        None
+        if bit_identical
+        else full_history_compare.FirstDiff(
+            part="LOGS/history.data",
+            kind="value",
+            model_number=1,
+            row_index=0,
+            run_row_index=0,
+            column=column,
+            ref_value=1.0,
+            run_value=1.0001,
+            abs_diff=1.0e-4,
+            rel_diff=1.0e-4,
+            ulp_diff=1000,
+        )
+    )
+    part = full_history_compare.PartComparison(
+        part="LOGS/history.data",
+        ref_path=None,
+        run_path=None,
+        reference_kind="full",
+        status="bit_identical" if bit_identical else "diverged",
+        bit_identical=bit_identical,
+        byte_identical=bit_identical,
+        ref_rows=10,
+        run_rows=10,
+        compared_rows=10,
+        identical_rows=10 if bit_identical else 0,
+        ref_columns=("model_number", column),
+        run_columns=("model_number", column),
+        columns_only_in_ref=(),
+        columns_only_in_run=(),
+        shared_cols=2,
+        identical_cols=2 if bit_identical else 1,
+        first_diff=first_diff,
+        max_abs_diff_per_col={column: 0.0 if bit_identical else 1.0e-4},
+        max_rel_diff_per_col={column: 0.0 if bit_identical else 1.0e-4},
+        max_ulp_diff_per_col={column: 0 if bit_identical else 1000},
+        differing_columns=() if bit_identical else (column,),
+    )
+    return full_history_compare.FullHistoryComparison(
+        suite=suite,
+        case=case,
+        status=part.status,
+        bit_identical=bit_identical,
+        byte_identical=bit_identical,
+        judged_part="LOGS/history.data",
+        identical_rows=part.identical_rows,
+        total_ref_rows=10,
+        total_run_rows=10,
+        compared_rows=10,
+        identical_cols=part.identical_cols,
+        total_ref_cols=2,
+        total_run_cols=2,
+        columns_only_in_ref=(),
+        columns_only_in_run=(),
+        first_diff=first_diff,
+        max_abs_diff_per_col=part.max_abs_diff_per_col,
+        max_rel_diff_per_col=part.max_rel_diff_per_col,
+        max_ulp_diff_per_col=part.max_ulp_diff_per_col,
+        differing_columns=part.differing_columns,
+        parts=(part,),
+    )
+
+
+def test_find_baseline_regressions_detects_lost_bit_identity(
+    baseline_records: list[Record],
+) -> None:
+    """Fail bit-identical baselines when a rerun degrades to tolerance pass."""
+    find = baseline_regression.find_baseline_regressions
+    base_raw = next(
+        r
+        for r in baseline_records
+        if r.executed and r.is_within_tolerances and r.steps > 0
+    )
+
+    # Pre-#979 unmeasured baseline rows (bit_identical is None) do not report
+    # lost bit-identity when a rerun evaluates as tolerance pass (#NNN).
+    unmeasured_base = dataclasses.replace(
+        base_raw,
+        verdict="unmeasured (pre-strict)",
+        full_comparison=None,
+        artifact_comparison=None,
+    )
+    tol_run = dataclasses.replace(
+        base_raw,
+        verdict="tolerance pass (#966)",
+        full_comparison=None,
+        artifact_comparison=None,
+    )
+    assert find([tol_run], [unmeasured_base]) == []
+
+    # When CaseHarnessRecord exposes bit_identical (#979), degrading to
+    # tolerance pass (#NNN) must fail as "lost bit-identity" with details.
+    fc_pass = _sample_full_comparison(
+        base_raw.suite, base_raw.case, bit_identical=True
+    )
+    fc_diff = _sample_full_comparison(
+        base_raw.suite, base_raw.case, bit_identical=False
+    )
+    bit_base = dataclasses.replace(
+        base_raw,
+        verdict="pass",
+        full_comparison=fc_pass,
+        artifact_comparison=None,
+    )
+    assert bit_base.bit_identical is True
+
+    regressed = dataclasses.replace(
+        base_raw,
+        verdict="tolerance pass (#966)",
+        full_comparison=fc_diff,
+        artifact_comparison=None,
+    )
+    (reg,) = find([regressed], [bit_base])
+    assert reg.kind == "lost bit-identity"
+    assert "model 1" in reg.detail
+    assert "envelope_fraction_left" in reg.detail
+
+    # Verdict-only tolerance pass (#NNN) fallback also detects regression.
+    tol_verdict_only = dataclasses.replace(
+        base_raw,
+        verdict="tolerance pass (#966)",
+        full_comparison=None,
+        artifact_comparison=None,
+    )
+    (reg_verdict,) = find([tol_verdict_only], [bit_base])
+    assert reg_verdict.kind == "lost bit-identity"
+
+    # Bit-identical baseline matched by bit-identical pass stays clean.
+    still_ok = dataclasses.replace(
+        base_raw,
+        verdict="pass",
+        full_comparison=fc_pass,
+        artifact_comparison=None,
+    )
+    assert find([still_ok], [bit_base]) == []
+
+
+def test_select_canary_keys_fails_when_empty(
+    baseline_records: list[Record],
+) -> None:
+    """T1 canary selection must fail loudly if zero baseline passes qualify."""
+    manifest = case_manifest.load_case_manifest()
+    projected = case_budgets.load_projected_times(case_budgets.default_path())
+    non_passing = [
+        dataclasses.replace(r, verdict="declared gap (#162)")
+        for r in baseline_records
+    ]
+    pattern = r"zero baseline 'pass' or 'unmeasured \(pre-strict\)' cases"
+    with pytest.raises(ValueError, match=pattern):
+        harness_budgets.select_canary_keys(
+            list(manifest.cases), non_passing, projected, max_sec=600.0
+        )
+
+    with pytest.raises(ValueError, match=pattern):
+        harness_budgets.select_canary_keys(
+            list(manifest.cases),
+            baseline_records,
+            projected,
+            max_sec=0.0,
+        )
+
+
+def test_select_canary_keys_accepts_pre_strict_baseline_rows(
+    baseline_records: list[Record],
+) -> None:
+    """T1 canary selection accepts pre-strict baseline rows while gating strict.
+
+    Rebuilt rows from a pre-``DECISIONS #103`` baseline carry verdict
+    ``unmeasured (pre-strict)``, leaving ``passing_keys()`` empty before the
+    first strict nightly rebaseline. Canary selection must still include those
+    fast candidates while continuing to exclude declared gaps and failures.
+    """
+    manifest = case_manifest.load_case_manifest()
+    projected = case_budgets.load_projected_times(case_budgets.default_path())
+    assert harness_budgets.passing_keys(baseline_records) == frozenset()
+
+    candidates = harness_budgets.canary_candidate_keys(baseline_records)
+    expected_candidates = {
+        (r.suite, r.case)
+        for r in baseline_records
+        if r.executed and r.verdict == "unmeasured (pre-strict)"
+    }
+    assert candidates == expected_candidates
+    assert candidates
+
+    selected = harness_budgets.select_canary_keys(
+        list(manifest.cases), baseline_records, projected, max_sec=600.0
+    )
+    expected_selected = {
+        e.key
+        for e in manifest.cases
+        if e.key in candidates and projected.get(e.key, float("inf")) <= 600.0
+    }
+    assert selected
+    assert selected == expected_selected
+    assert all(projected[k] <= 600.0 for k in selected)
+
+    # Mixed verdicts: only strict pass and pre-strict unmeasured qualify.
+    base_map = {(r.suite, r.case): r for r in baseline_records if r.executed}
+    keys = sorted(base_map)
+    mixed = [
+        dataclasses.replace(base_map[keys[0]], verdict="pass"),
+        dataclasses.replace(
+            base_map[keys[1]], verdict="unmeasured (pre-strict)"
+        ),
+        dataclasses.replace(base_map[keys[2]], verdict="declared gap (#162)"),
+        dataclasses.replace(
+            base_map[keys[3]], verdict="fail (not bit-identical)"
+        ),
+    ]
+    assert harness_budgets.canary_candidate_keys(mixed) == frozenset(
+        {keys[0], keys[1]}
+    )
+    assert harness_budgets.passing_keys(mixed) == frozenset({keys[0]})
+
+    # End-to-end CLI canary selection on the committed pre-strict baseline.
+    rc = trace_cli.harness_main(
+        [
+            "run",
+            "--preset",
+            "canary",
+            "--canary-max-sec",
+            "600",
+            "--shard",
+            "1/8",
+            "--list-bundles",
+        ]
+    )
+    assert rc == 0
+
+
+def test_ci_tiers_enforce_bit_identity_and_non_empty_canary() -> None:
+    """T0/T1/T2 workflows enforce gates, bundles, and non-empty 600s T1."""
+    workflows = case_manifest.repo_root() / ".github" / "workflows"
+    ci_text = (workflows / "ci.yml").read_text(encoding="utf-8")
+    campaign_text = (workflows / "campaign.yml").read_text(encoding="utf-8")
+
+    # T0 history-harness and T2 campaign enforce --harness-json and
+    # --require-bit-identical-evidence gate checks (DECISIONS #103).
+    t0_match = re.search(
+        r"\n  history-harness:\n(.*?)(?=\n  strict-determinism:\n)",
+        ci_text,
+        re.DOTALL,
+    )
+    assert t0_match is not None
+    assert "--harness-json" in t0_match.group(1)
+    assert "--fail-on-imperative-skips" in t0_match.group(1)
+    assert "--require-bit-identical-evidence" in t0_match.group(1)
+    assert "--require-bit-identical-evidence" in campaign_text
+    assert "--harness-json" in campaign_text
+
+    # T1 canary-shard aligns 600s cap, checks non-empty, fetches bundles/RSS.
+    shard_match = re.search(
+        r"\n  train-canary-shard:\n(.*?)(?=\n  train-canary:\n)",
+        ci_text,
+        re.DOTALL,
+    )
+    assert shard_match is not None
+    shard_text = shard_match.group(1)
+    assert "--canary-max-sec 600" in shard_text
+    assert "max_sec=600.0" in shard_text
+    assert "Verify canary selection is non-empty" in shard_text
+    assert "select_canary_keys" in shard_text
+    assert "./.github/actions/fetch-case-bundles" in shard_text
+    assert "--case-rss-ceilings" in shard_text
+
+    # T1 train-canary merge passes --harness-json, strict evidence, and
+    # the non-empty selection guard.
+    merge_match = re.search(
+        r"\n  train-canary:\n(.*?)\Z",
+        ci_text,
+        re.DOTALL,
+    )
+    assert merge_match is not None
+    merge_text = merge_match.group(1)
+    assert "--harness-json" in merge_text
+    assert "--require-bit-identical-evidence" in merge_text
+    assert "--require-non-empty-harness" in merge_text
+
+
 def _completed_base(
     baseline_records: list[Record],
 ) -> tuple[Record, list[Record]]:
@@ -268,6 +561,7 @@ def test_budget_cut_run_without_a_declared_gap_is_inconclusive(
             peak_rss_gb=0.2,
             history_path=run,
             error_message=status,
+            numerics_mode="strict",
         )
 
     for status in ("timeout", "oom_killed"):
@@ -475,7 +769,7 @@ def test_merge_shard_payloads_rejects_mixed_settings() -> None:
 def test_harness_merge_of_baseline_shards_reproduces_the_baseline(
     tmp_path: pathlib.Path,
 ) -> None:
-    """Merging shards of the committed baseline rewrites it byte for byte."""
+    """Merging baseline shards is idempotent and preserves verdicts."""
     base_path = case_report.default_baseline_json_path()
     reports = []
     for i, shard in enumerate(
@@ -502,9 +796,17 @@ def test_harness_merge_of_baseline_shards_reproduces_the_baseline(
         ]
     )
     assert rc == 0
-    assert candidate.read_text(encoding="utf-8") == base_path.read_text(
-        encoding="utf-8"
+    manifest, gaps, records = case_report.build_manifest_inventory_records()
+    expected = case_report.build_deterministic_baseline_payload(
+        manifest, records, gaps
     )
+    got = json.loads(candidate.read_text(encoding="utf-8"))
+    assert got == expected
+    raw_base = json.loads(base_path.read_text(encoding="utf-8"))
+    assert [c["verdict"] for c in got["cases"]] == [
+        "unmeasured (pre-strict)" if c["verdict"] == "pass" else c["verdict"]
+        for c in raw_base["cases"]
+    ]
     out = json.loads(table.read_text(encoding="utf-8"))
     assert out["summary"]["regressions_vs_baseline"] == []
     assert out["run"]["merged_shards"] == 4
@@ -521,14 +823,26 @@ def test_harness_merge_of_baseline_shards_reproduces_the_baseline(
 def test_canary_preset_is_the_passing_cases_within_the_projected_limit() -> (
     None
 ):
-    """'canary' selects exactly the baseline passes projected <= the limit.
+    """'canary' selects only strict ``pass`` cases projected <= the limit.
 
-    DECISIONS #81 (T1): a train PR re-runs these cases uncapped.
+    DECISIONS #81 (T1): a train PR re-runs strict passing cases uncapped, while
+    unmeasured pre-strict baseline rows are excluded.
     """
     manifest = case_manifest.load_case_manifest()
     _, _, base = case_report.build_manifest_inventory_records()
-    passing = harness_budgets.passing_keys(base)
+    assert harness_budgets.passing_keys(base) == frozenset()
     projected = case_budgets.load_projected_times(case_budgets.default_path())
+    fast_keys = {k for k, secs in projected.items() if secs <= 300.0}
+    slow_keys = {k for k, secs in projected.items() if secs > 600.0}
+    synthetic_pass = fast_keys | slow_keys
+    strict_base = [
+        dataclasses.replace(r, verdict="pass")
+        if (r.suite, r.case) in synthetic_pass
+        else r
+        for r in base
+    ]
+    passing = harness_budgets.passing_keys(strict_base)
+    assert passing == synthetic_pass
     for limit in (300.0, 600.0):
         selected = trace_cli._select_entries(
             manifest, "canary", None, passing, projected, limit
@@ -537,3 +851,4 @@ def test_canary_preset_is_the_passing_cases_within_the_projected_limit() -> (
         expected = {k for k in passing if projected.get(k, 1e300) <= limit}
         assert keys == expected
         assert keys, "the canary must not be empty"
+        assert not (keys & slow_keys)

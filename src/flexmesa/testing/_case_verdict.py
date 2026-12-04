@@ -20,6 +20,7 @@ from flexmesa.data import fetch
 from flexmesa.testing import (
     artifact_compare,
     case_manifest,
+    full_history_compare,
     history_compare,
     photo_restart,
     testhub_counters,
@@ -88,6 +89,8 @@ class TraceRunOutcome:
         stdout_text: The worker's standard output, compared with a declared
             artifact ``stdout_reference`` (``#925``); ``None`` when the run
             did not capture it.
+        numerics_mode: Arithmetic mode used for the run (``"strict"`` or
+            ``"fast"``). Only ``"strict"`` runs can qualify as ``pass``.
     """
 
     suite: str
@@ -113,6 +116,7 @@ class TraceRunOutcome:
     star1_retries: int | None = None
     stage_counters: tuple[testhub_counters.StageCounters, ...] = ()
     stdout_text: str | None = None
+    numerics_mode: str = "unknown"
 
     @property
     def final_stage_reached(self) -> bool:
@@ -209,7 +213,10 @@ class CaseHarnessRecord:
     iters: int | None = None
     mean_iters: float | None = None
     mesa_steps: int | None = None
+    final_stage_steps: int | None = None
     mesa_retries: int | None = None
+    mesa_total_steps: int | None = None
+    mesa_total_retries: int | None = None
     mesa_iters: int | None = None
     mesa_mean_iters: float | None = None
     mesa_iters_rows: int = 0
@@ -224,6 +231,47 @@ class CaseHarnessRecord:
     # Effective resident-memory ceiling (GB) the case ran with; None when
     # unknown (a record rebuilt from a report or a normalized baseline).
     max_rss_gb: float | None = None
+    full_comparison: full_history_compare.FullHistoryComparison | None = None
+    numerics_mode: str = "unknown"
+
+    @property
+    def bit_identical(self) -> bool | None:
+        """Return bit-identity verdict when measured, else ``None``."""
+        if (
+            not self.executed
+            or self.numerics_mode != "strict"
+            or self.reference_status == "no_reference_yet"
+            or self.verdict == "unmeasured (pre-strict)"
+        ):
+            return None
+        if self.reference_status == "mesa_26_4_1_artifact":
+            if self.artifact_comparison is None:
+                return None
+            return bool(
+                self.artifact_comparison.ok
+                and self.artifact_comparison.byte_identical
+            )
+        if self.full_comparison is None:
+            return None
+        return bool(
+            self.full_comparison.bit_identical
+            and all(
+                p.reference_kind != "thinned_track"
+                for p in self.full_comparison.parts
+            )
+        )
+
+    @property
+    def first_diff(self) -> full_history_compare.FirstDiff | None:
+        """Return the earliest full-history mismatch, if measured."""
+        if self.full_comparison is None:
+            return None
+        return self.full_comparison.first_diff
+
+    @property
+    def is_tolerance_pass(self) -> bool:
+        """Return whether the record is a non-identical tolerance pass."""
+        return self.verdict.startswith("tolerance pass")
 
     @property
     def stage_counter_pairs(
@@ -272,11 +320,16 @@ class CaseHarnessRecord:
         """Return whether the run did not do what upstream's case does.
 
         A run is diagnostic when it continued past unsupported controls
-        (``DECISIONS #26``) or ran without its upstream extras logic
-        (``extras_status = "unported"``, ``DECISIONS #32``). A diagnostic
-        run is never counted as strict and never passes.
+        (``DECISIONS #26``), ran without its upstream extras logic
+        (``extras_status = "unported"``, ``DECISIONS #32``), or ran outside
+        ``strict`` numerics mode (``DECISIONS #103``). A diagnostic run is
+        never counted as strict and never passes.
         """
-        return self.controls_ignored or bool(self.extras_unported_issue)
+        return (
+            self.controls_ignored
+            or bool(self.extras_unported_issue)
+            or (self.executed and self.numerics_mode != "strict")
+        )
 
     @property
     def run_mode(self) -> str:
@@ -293,6 +346,8 @@ class CaseHarnessRecord:
         if not self.executed:
             return "-"
         reasons: list[str] = []
+        if self.numerics_mode != "strict":
+            reasons.append(f"numerics_mode={self.numerics_mode}")
         if self.controls_ignored:
             reasons.append(
                 f"{self.n_controls_ignored} controls ignored"
@@ -327,6 +382,25 @@ def resolve_reference_history_path(
     )
 
 
+def resolve_full_reference_case_dir(
+    suite: str,
+    case: str,
+    root_dir: pathlib.Path | None = None,
+) -> pathlib.Path | None:
+    """Return ``runs/<suite>/<case>`` directory when present, else ``None``."""
+    roots: list[pathlib.Path] = []
+    if root_dir is not None:
+        roots.append(root_dir)
+    roots.extend(
+        [case_manifest.repo_root(), fetch.resolve_mesa_histories_dir()]
+    )
+    for rroot in roots:
+        cand = rroot / "runs" / suite / case
+        if cand.is_dir():
+            return cand
+    return None
+
+
 def resolve_binary_component_reference_paths(
     case: str,
     root_dir: pathlib.Path | None = None,
@@ -344,19 +418,9 @@ def resolve_binary_component_reference_paths(
     found: dict[str, pathlib.Path] = {}
     for comp_name in ("LOGS1", "LOGS2"):
         for sroot in search_roots:
-            for prefix in ("runs", "thinned"):
-                cand = (
-                    sroot
-                    / prefix
-                    / "binary"
-                    / case
-                    / comp_name
-                    / "history.data"
-                )
-                if cand.is_file():
-                    found[comp_name] = cand
-                    break
-            if comp_name in found:
+            cand = sroot / "runs" / "binary" / case / comp_name / "history.data"
+            if cand.is_file():
+                found[comp_name] = cand
                 break
     return found
 
@@ -520,14 +584,15 @@ def resolve_track_reference_paths(
 ) -> tuple[pathlib.Path, ...]:
     """Resolve the per-track MESA references of an ``astero`` search case.
 
-    The references ship in the ``mesa-astero-tracks-v1`` data bundle
-    (``flexmesa data fetch --include-test-inputs``, ``#430``). A missing
-    bundle is an error: the caller fails the case loudly instead of skipping
-    the comparison.
+    Manifest ``runs/astero/<case>/tracks`` entries resolve against the full
+    ``mesa-histories-v4`` bundle (``flexmesa data fetch --include-test-inputs``,
+    ``#430``, ``DECISIONS #103``) so all 53 history columns are compared. A
+    missing bundle is an error: the caller fails the case loudly instead of
+    skipping the comparison or falling back to thinned tracks.
 
     Args:
-        track_reference_dir: Manifest ``track_reference_dir`` value, relative
-            to the bundle root (``astero/<case>``).
+        track_reference_dir: Manifest ``track_reference_dir`` value (typically
+            ``"runs/astero/<case>/tracks"``).
         root_dir: Optional root directory tried before the bundle when it is
             not the repository root (hermetic tests).
 
@@ -540,11 +605,14 @@ def resolve_track_reference_paths(
     """
     candidates: list[pathlib.Path] = []
     repo = case_manifest.repo_root()
+    norm = track_reference_dir.replace("\\", "/")
     if root_dir is not None and root_dir.resolve() != repo.resolve():
         candidates.append(root_dir / track_reference_dir)
-    candidates.append(
-        fetch.resolve_mesa_astero_tracks_dir() / track_reference_dir
-    )
+    candidates.append(repo / track_reference_dir)
+    if norm.startswith("runs/"):
+        candidates.append(
+            fetch.resolve_mesa_histories_dir() / track_reference_dir
+        )
     for cand in candidates:
         if cand.is_dir():
             paths = numbered_track_files(cand, TRACK_REFERENCE_RE)
@@ -764,6 +832,83 @@ def extract_reference_run_stats(
     return stats
 
 
+def _opt_nonneg_int(val: object) -> int | None:
+    if isinstance(val, bool) or val is None:
+        return None
+    if isinstance(val, int) and val >= 0:
+        return val
+    return None
+
+
+def extract_reference_total_counts(
+    spec: case_manifest.CaseManifestEntry,
+    *,
+    root_dir: pathlib.Path | None = None,
+    ref_file: pathlib.Path | None = None,
+    mesa_stats: history_compare.HistoryRunStats | None = None,
+    mesa_stages: tuple[int, ...] | None = None,
+) -> tuple[int | None, int | None]:
+    """Return ``(mesa_total_steps, mesa_total_retries)`` across all stages.
+
+    For multi-stage cases, MESA's ``LOGS/history.data`` spans only the final
+    stage, whereas ``case_result.json`` records ``total_steps_all_stages`` and
+    ``total_retries_all_stages``. When ``case_result.json`` is unavailable, a
+    multi-stage case never substitutes final-stage steps for total steps.
+    """
+    if not has_history_reference(spec):
+        return None, None
+    repo = case_manifest.repo_root()
+    base = repo if root_dir is None else root_dir
+    stages = _mesa_stage_steps(spec.key) if mesa_stages is None else mesa_stages
+
+    cand_case_dir: pathlib.Path | None = None
+    if ref_file is not None:
+        inferred = _infer_ref_case_dir(ref_file, spec.suite, spec.case)
+        if (inferred / "case_result.json").is_file():
+            cand_case_dir = inferred
+    elif (
+        base / "runs" / spec.suite / spec.case / "case_result.json"
+    ).is_file():
+        cand_case_dir = base / "runs" / spec.suite / spec.case
+    elif base.resolve() == repo.resolve():
+        cand_case_dir = resolve_full_reference_case_dir(
+            spec.suite, spec.case, root_dir=base
+        )
+
+    cr_steps: int | None = None
+    cr_retries: int | None = None
+    if cand_case_dir is not None:
+        cr_path = cand_case_dir / "case_result.json"
+        if cr_path.is_file():
+            try:
+                raw_cr = json.loads(cr_path.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                raw_cr = None
+            if isinstance(raw_cr, dict):
+                cr_steps = _opt_nonneg_int(raw_cr.get("total_steps_all_stages"))
+                cr_retries = _opt_nonneg_int(
+                    raw_cr.get("total_retries_all_stages")
+                )
+
+    stats = mesa_stats
+    if cr_steps is None and len(stages) <= 1:
+        if stats is None:
+            stats = extract_reference_run_stats(spec, root_dir=base)
+        cr_steps = stats.steps
+
+    if cr_retries is None:
+        if len(stages) > 1 and base.resolve() == repo.resolve():
+            per_stage = stage_steps_mod.load_mesa_stage_retries().get(spec.key)
+            if per_stage is not None:
+                cr_retries = sum(per_stage)
+        elif len(stages) <= 1:
+            if stats is None:
+                stats = extract_reference_run_stats(spec, root_dir=base)
+            cr_retries = stats.retries
+
+    return cr_steps, cr_retries
+
+
 def _sanitize_error_message(msg: str) -> str:
     if not msg:
         return ""
@@ -885,6 +1030,298 @@ def has_history_reference(spec: case_manifest.CaseManifestEntry) -> bool:
     )
 
 
+def _infer_run_case_dir(history_path: pathlib.Path) -> pathlib.Path:
+    if history_path.parent.name.startswith("LOGS"):
+        return history_path.parent.parent
+    return history_path.parent
+
+
+def _infer_ref_case_dir(
+    ref_file: pathlib.Path, suite: str, case: str
+) -> pathlib.Path:
+    for parent in (ref_file.parent, *ref_file.parents):
+        if parent.name == case and parent.parent.name == suite:
+            return parent
+    if ref_file.parent.name.startswith("LOGS"):
+        return ref_file.parent.parent
+    return ref_file.parent
+
+
+def _resolve_astero_tracks_dir(
+    spec: case_manifest.CaseManifestEntry,
+    ref_case_dir: pathlib.Path,
+    base: pathlib.Path,
+) -> pathlib.Path | None:
+    if not spec.track_reference_dir:
+        return None
+    if (ref_case_dir / "tracks").is_dir():
+        return None
+    norm = spec.track_reference_dir.replace("\\", "/")
+    if norm.startswith("runs/"):
+        for cand in (
+            base / spec.track_reference_dir,
+            fetch.resolve_mesa_histories_dir() / spec.track_reference_dir,
+        ):
+            if cand.is_dir():
+                return cand
+    return None
+
+
+def _evaluate_full_history_comparison(
+    spec: case_manifest.CaseManifestEntry,
+    outcome: TraceRunOutcome,
+    base: pathlib.Path,
+    ref_file: pathlib.Path | None,
+    stage_ok: bool,
+    *,
+    max_steps: int | None,
+    exact_row_match: bool,
+    precomputed_full_comparison: (
+        full_history_compare.FullHistoryComparison | None
+    ),
+    preserve_legacy_verdict: str | None,
+) -> full_history_compare.FullHistoryComparison | None:
+    if precomputed_full_comparison is not None:
+        return precomputed_full_comparison
+    if preserve_legacy_verdict is not None:
+        return None
+    if (
+        spec.reference_status == "mesa_26_4_1_artifact"
+        or spec.artifact is not None
+        or not has_history_reference(spec)
+        or not stage_ok
+        or outcome.history_path is None
+    ):
+        return None
+
+    run_file = outcome.history_path
+    norm_ref = spec.reference_path.replace("\\", "/")
+    is_runs_ref = norm_ref.startswith("runs/")
+    is_runs_layout = (
+        run_file.name == "binary_history.data"
+        or run_file.parent.name.startswith("LOGS")
+    )
+
+    if ref_file is None:
+        ref_file = resolve_reference_history_path(
+            spec.reference_path, root_dir=base
+        )
+
+    if is_runs_ref and is_runs_layout:
+        ref_case_dir = _infer_ref_case_dir(ref_file, spec.suite, spec.case)
+        run_case_dir = _infer_run_case_dir(run_file)
+        if (
+            spec.suite == "astero"
+            and spec.track_reference_dir.replace("\\", "/").startswith("runs/")
+            and not (ref_case_dir / "tracks").is_dir()
+        ):
+            missing_dir = ref_case_dir / "tracks"
+            return full_history_compare.FullHistoryComparison(
+                suite=spec.suite,
+                case=spec.case,
+                status="error",
+                bit_identical=False,
+                byte_identical=False,
+                judged_part=None,
+                identical_rows=0,
+                total_ref_rows=0,
+                total_run_rows=0,
+                compared_rows=0,
+                identical_cols=0,
+                total_ref_cols=0,
+                total_run_cols=0,
+                columns_only_in_ref=(),
+                columns_only_in_run=(),
+                first_diff=full_history_compare.FirstDiff(
+                    part="tracks",
+                    kind="missing_ref_file",
+                    model_number=None,
+                    row_index=-1,
+                    run_row_index=None,
+                    column="",
+                    ref_value=str(missing_dir),
+                    run_value=None,
+                    abs_diff=None,
+                    rel_diff=None,
+                    ulp_diff=None,
+                ),
+                max_abs_diff_per_col={},
+                max_rel_diff_per_col={},
+                max_ulp_diff_per_col={},
+                differing_columns=(),
+                parts=(),
+                error=f"missing full astero tracks directory: {missing_dir}",
+            )
+        tdir = _resolve_astero_tracks_dir(spec, ref_case_dir, base)
+        comp = full_history_compare.compare_case_runs(
+            ref_case_dir,
+            run_case_dir,
+            suite=spec.suite,
+            case=spec.case,
+            astero_tracks_dir=tdir,
+            include_astero_tracks=True,
+            prefix_only=max_steps is not None,
+            exact_row_match=exact_row_match,
+        )
+        if spec.suite == "star" and spec.case != "twin_studies":
+            is_multi = outcome.stages_total > 1 or len(outcome.stage_steps) > 1
+            has_sl = any(
+                p.part == "stage_logs" or p.part.startswith("stage_logs/")
+                for p in comp.parts
+            )
+            distinct_logs = (
+                sum(
+                    1
+                    for p in comp.parts
+                    if p.part.startswith("LOGS")
+                    and p.part.endswith("/history.data")
+                )
+                > 1
+            )
+            if is_multi and not has_sl and not distinct_logs:
+                err_msg = (
+                    "stage_logs directory missing on both ref and run sides "
+                    "for multi-part shared-LOGS star case"
+                )
+                sl_diff = full_history_compare.FirstDiff(
+                    part="stage_logs",
+                    kind="missing_ref_file",
+                    model_number=None,
+                    row_index=-1,
+                    run_row_index=None,
+                    column="",
+                    ref_value=str(ref_case_dir / "stage_logs"),
+                    run_value=None,
+                    abs_diff=None,
+                    rel_diff=None,
+                    ulp_diff=None,
+                )
+                sl_part = full_history_compare.PartComparison(
+                    part="stage_logs",
+                    ref_path=str(ref_case_dir / "stage_logs"),
+                    run_path=str(run_case_dir / "stage_logs"),
+                    reference_kind="full",
+                    status="error",
+                    bit_identical=False,
+                    byte_identical=False,
+                    ref_rows=0,
+                    run_rows=0,
+                    compared_rows=0,
+                    identical_rows=0,
+                    ref_columns=(),
+                    run_columns=(),
+                    columns_only_in_ref=(),
+                    columns_only_in_run=(),
+                    shared_cols=0,
+                    identical_cols=0,
+                    first_diff=sl_diff,
+                    max_abs_diff_per_col={},
+                    max_rel_diff_per_col={},
+                    max_ulp_diff_per_col={},
+                    error=err_msg,
+                )
+                return dataclasses.replace(
+                    comp,
+                    status="error",
+                    bit_identical=False,
+                    first_diff=comp.first_diff or sl_diff,
+                    parts=(*comp.parts, sl_part),
+                    error="; ".join(filter(None, [comp.error, err_msg])),
+                )
+        return comp
+
+    if is_runs_ref:
+        err_msg = (
+            f"runs/ reference {norm_ref!r} requires a runs-layout output "
+            f"(LOGS*/history.data or binary_history.data), "
+            f"got {run_file.name!r}"
+        )
+        return full_history_compare.FullHistoryComparison(
+            suite=spec.suite,
+            case=spec.case,
+            status="error",
+            bit_identical=False,
+            byte_identical=False,
+            judged_part=None,
+            identical_rows=0,
+            total_ref_rows=0,
+            total_run_rows=0,
+            compared_rows=0,
+            identical_cols=0,
+            total_ref_cols=0,
+            total_run_cols=0,
+            columns_only_in_ref=(),
+            columns_only_in_run=(),
+            first_diff=full_history_compare.FirstDiff(
+                part=run_file.name,
+                kind="missing_run_dir",
+                model_number=None,
+                row_index=-1,
+                run_row_index=None,
+                column="",
+                ref_value=norm_ref,
+                run_value=str(run_file),
+                abs_diff=None,
+                rel_diff=None,
+                ulp_diff=None,
+            ),
+            max_abs_diff_per_col={},
+            max_rel_diff_per_col={},
+            max_ulp_diff_per_col={},
+            differing_columns=(),
+            parts=(),
+            error=err_msg,
+        )
+
+    part_pairs: list[tuple[str, pathlib.Path, pathlib.Path]] = []
+    if spec.track_reference_dir:
+        try:
+            ref_tracks = resolve_track_reference_paths(
+                spec.track_reference_dir, root_dir=base
+            )
+        except (FileNotFoundError, ValueError):
+            ref_tracks = ()
+        run_tracks = outcome.track_history_paths
+        run_dir_fallback = run_file.parent
+        for idx, ref_tp in enumerate(ref_tracks, start=1):
+            label = track_key(idx)
+            run_tp = (
+                run_tracks[idx - 1]
+                if idx - 1 < len(run_tracks)
+                else run_dir_fallback / f"sample_{idx:04d}_history.data"
+            )
+            part_pairs.append((label, ref_tp, run_tp))
+    else:
+        primary_part = (
+            "binary_history.data" if spec.suite == "binary" else ref_file.name
+        )
+        part_pairs.append((primary_part, ref_file, run_file))
+        if spec.suite == "binary":
+            comp_refs = resolve_binary_component_reference_paths(
+                spec.case, root_dir=base
+            )
+            for cname in sorted(comp_refs):
+                run_cpath = run_file.parent / cname / "history.data"
+                if (
+                    run_cpath.is_file()
+                    or run_file.name == "binary_history.data"
+                ):
+                    part_pairs.append(
+                        (f"{cname}/history.data", comp_refs[cname], run_cpath)
+                    )
+
+    return full_history_compare.compare_case_runs(
+        None,
+        run_file.parent,
+        suite=spec.suite,
+        case=spec.case,
+        part_pairs=part_pairs,
+        include_astero_tracks=True,
+        prefix_only=max_steps is not None,
+        exact_row_match=exact_row_match,
+    )
+
+
 def evaluate_case_record(
     spec: case_manifest.CaseManifestEntry,
     known_gaps: dict[tuple[str, str], case_manifest.KnownGapSpec],
@@ -900,6 +1337,11 @@ def evaluate_case_record(
     precomputed_mesa_stats: history_compare.HistoryRunStats | None = None,
     enforce_step_counts: bool = False,
     artifact_comparison: artifact_compare.ArtifactComparison | None = None,
+    precomputed_full_comparison: (
+        full_history_compare.FullHistoryComparison | None
+    ) = None,
+    preserve_legacy_verdict: str | None = None,
+    respect_intervals: bool = True,
 ) -> CaseHarnessRecord:
     """Combine manifest metadata, run outcome, and comparison into a verdict.
 
@@ -932,12 +1374,19 @@ def evaluate_case_record(
     if outcome is None:
         if mesa_stats is None:
             mesa_stats = extract_reference_run_stats(spec, root_dir=base)
+        mesa_total_steps, mesa_total_retries = extract_reference_total_counts(
+            spec,
+            root_dir=base,
+            mesa_stats=mesa_stats,
+            mesa_stages=_mesa_stage_steps(spec.key),
+        )
         if spec.reference_status == "no_reference_yet":
             verdict = "no reference yet"
         elif spec.reference_status == "interim_0b2e6bb":
             verdict = "interim reference (not run)"
         else:
             verdict = "not run"
+
         return CaseHarnessRecord(
             suite=spec.suite,
             case=spec.case,
@@ -958,6 +1407,8 @@ def evaluate_case_record(
             comparison=None,
             mesa_steps=mesa_stats.steps,
             mesa_retries=mesa_stats.retries,
+            mesa_total_steps=mesa_total_steps,
+            mesa_total_retries=mesa_total_retries,
             mesa_iters=mesa_stats.iters_sum,
             mesa_mean_iters=mesa_stats.mean_iters,
             mesa_iters_rows=mesa_stats.iters_rows,
@@ -990,12 +1441,14 @@ def evaluate_case_record(
             comp_err = "; ".join(filter(None, [comp_err, note]))
     run_iters = outcome.iters
     run_mean_iters = outcome.mean_iters
+    run_final_steps: int | None = None
+    ref_file: pathlib.Path | None = None
 
     if comp is None and has_history_reference(spec) and stage_ok:
         ref_file = resolve_reference_history_path(
             spec.reference_path, root_dir=base
         )
-        ref_tbl = history_compare.load_history_file(ref_file)
+        ref_tbl = history_compare.load_run_history(ref_file)
         expected_ver = fetch.load_upstream_reference().version_number
         if (
             spec.reference_status == "mesa_26_4_1"
@@ -1022,12 +1475,15 @@ def evaluate_case_record(
         if outcome.history_path is not None and not spec.track_reference_dir:
             try:
                 run_tbl = history_compare.load_run_history(outcome.history_path)
-                if run_iters is None:
+                if run_iters is None or run_final_steps is None:
                     r_stats = history_compare.extract_history_run_stats(
                         run_tbl, spec.suite
                     )
-                    run_iters = r_stats.iters_sum
-                    run_mean_iters = r_stats.mean_iters
+                    if run_iters is None:
+                        run_iters = r_stats.iters_sum
+                        run_mean_iters = r_stats.mean_iters
+                    if run_final_steps is None:
+                        run_final_steps = r_stats.steps
                 comp = history_compare.compare_histories(ref_tbl, run_tbl, spec)
             except (OSError, ValueError, KeyError) as err:
                 err_s = _sanitize_error_message(str(err))
@@ -1035,7 +1491,7 @@ def evaluate_case_record(
     elif mesa_stats is None:
         mesa_stats = extract_reference_run_stats(spec, root_dir=base)
     if (
-        run_iters is None
+        (run_iters is None or (run_final_steps is None and stage_ok))
         and outcome.history_path is not None
         and outcome.history_path.is_file()
     ):
@@ -1044,8 +1500,11 @@ def evaluate_case_record(
             r_stats = history_compare.extract_history_run_stats(
                 r_tbl, spec.suite
             )
-            run_iters = r_stats.iters_sum
-            run_mean_iters = r_stats.mean_iters
+            if run_iters is None:
+                run_iters = r_stats.iters_sum
+                run_mean_iters = r_stats.mean_iters
+            if stage_ok and run_final_steps is None:
+                run_final_steps = r_stats.steps
         except (OSError, ValueError):
             pass
 
@@ -1212,17 +1671,38 @@ def evaluate_case_record(
     is_undeclared = False
     is_stale_gap = False
 
+    full_comp = _evaluate_full_history_comparison(
+        spec,
+        outcome,
+        base,
+        ref_file,
+        stage_ok,
+        max_steps=max_steps,
+        exact_row_match=respect_intervals,
+        precomputed_full_comparison=precomputed_full_comparison,
+        preserve_legacy_verdict=preserve_legacy_verdict,
+    )
+
     if max_steps is not None:
+        mode_note = (
+            f" (numerics_mode={outcome.numerics_mode})"
+            if outcome.numerics_mode != "strict"
+            else ""
+        )
         if outcome.status == "ok":
-            verdict = f"smoke: {outcome.steps} steps{smoke_note}"
+            verdict = f"smoke: {outcome.steps} steps{mode_note}{smoke_note}"
         else:
             verdict = (
-                f"smoke: {outcome.status} ({outcome.steps} steps){smoke_note}"
+                f"smoke: {outcome.status} ({outcome.steps} steps)"
+                f"{mode_note}{smoke_note}"
             )
     elif spec.reference_status == "no_reference_yet":
         verdict = "no reference yet"
     elif spec.reference_status == "interim_0b2e6bb":
-        if outcome.status in ("timeout", "oom_killed"):
+        if outcome.numerics_mode != "strict":
+            verdict = f"diagnostic (numerics_mode={outcome.numerics_mode})"
+            is_undeclared = True
+        elif outcome.status in ("timeout", "oom_killed"):
             verdict = f"interim reference ({outcome.status})"
         elif outcome.status != "ok" or comp is None:
             verdict = "interim reference (run failed)"
@@ -1232,11 +1712,32 @@ def evaluate_case_record(
             verdict = "interim reference (within tol)"
         else:
             verdict = "interim reference (outside tol)"
-        if verdict == "interim reference (within tol)":
+        if outcome.numerics_mode != "strict":
+            pass
+        elif verdict == "interim reference (within tol)":
             is_stale_gap = gap is not None
         else:
             is_undeclared = gap is None
+    elif outcome.numerics_mode != "strict":
+        # DECISIONS #103: non-strict runs can never pass and are recorded as
+        # diagnostic.
+        verdict = f"diagnostic (numerics_mode={outcome.numerics_mode})"
+        is_undeclared = True
     else:
+        has_missing_stage_logs = full_comp is not None and (
+            (
+                full_comp.first_diff is not None
+                and full_comp.first_diff.kind == "asymmetric_stage_logs"
+            )
+            or any(
+                p.part == "stage_logs"
+                or (
+                    p.first_diff is not None
+                    and p.first_diff.kind == "asymmetric_stage_logs"
+                )
+                for p in full_comp.parts
+            )
+        )
         if outcome.status == "ok" and term_ok and tol_ok:
             if spec.uses_pulsation_scaffolding:
                 verdict = f"scaffolding ({spec.scaffolding_issue})"
@@ -1259,9 +1760,127 @@ def evaluate_case_record(
                 else:
                     verdict = "fail (step count)"
                     is_undeclared = True
+            elif preserve_legacy_verdict in (
+                "pass",
+                "unmeasured (pre-strict)",
+            ):
+                # Stored pre-DECISIONS-#103 baseline rows lacking bit-identity
+                # evidence cannot count as passes (DECISIONS #103).
+                verdict = "unmeasured (pre-strict)"
+                is_stale_gap = False
             else:
-                verdict = "pass"
-                is_stale_gap = gap is not None
+                if (
+                    spec.reference_status == "mesa_26_4_1_artifact"
+                    and spec.artifact
+                ):
+                    strict_identical = (
+                        artifact_comparison is not None
+                        and artifact_comparison.ok
+                        and artifact_comparison.byte_identical
+                    )
+                    full_io_error = False
+                else:
+                    strict_identical = (
+                        full_comp is not None
+                        and full_comp.status == "bit_identical"
+                        and full_comp.bit_identical
+                        and all(
+                            p.reference_kind != "thinned_track"
+                            for p in full_comp.parts
+                        )
+                    )
+                    full_io_error = full_comp is not None and (
+                        full_comp.status in ("error", "no_history")
+                        or has_missing_stage_logs
+                    )
+
+                strict_step_diff = (
+                    enforced_step_difference(run_stages, mesa_stages)
+                    if (
+                        strict_identical
+                        and not has_missing_stage_logs
+                        and max_steps is None
+                        and spec.reference_status == "mesa_26_4_1"
+                    )
+                    else ""
+                )
+                if strict_step_diff:
+                    if strict_step_diff not in comp_err:
+                        comp_err = "; ".join(
+                            filter(None, [comp_err, strict_step_diff])
+                        )
+                    if gap is not None:
+                        verdict = f"declared gap ({gap.issue})"
+                    else:
+                        verdict = "fail (step count)"
+                        is_undeclared = True
+                elif strict_identical and not has_missing_stage_logs:
+                    verdict = "pass"
+                    is_stale_gap = gap is not None
+                elif full_io_error:
+                    if full_comp is not None and full_comp.error:
+                        err_s = _sanitize_error_message(full_comp.error)
+                        if err_s and err_s not in comp_err:
+                            comp_err = "; ".join(
+                                filter(None, [comp_err, err_s])
+                            )
+                    elif (
+                        full_comp is not None
+                        and full_comp.status == "no_history"
+                        and "no history comparison rows" not in comp_err
+                    ):
+                        comp_err = "; ".join(
+                            filter(
+                                None, [comp_err, "no history comparison rows"]
+                            )
+                        )
+                    if has_missing_stage_logs:
+                        # A multi-part shared-LOGS case lacking stage_logs/ on
+                        # either side must fail explicitly (never 'diverged' or
+                        # pass).
+                        verdict = "fail (missing stage_logs)"
+                        is_undeclared = True
+                    elif gap is not None:
+                        verdict = f"declared gap ({gap.issue})"
+                    else:
+                        verdict = "fail (undeclared)"
+                        is_undeclared = True
+                else:
+                    if (
+                        full_comp is not None
+                        and full_comp.error
+                        and spec.reference_status != "mesa_26_4_1_artifact"
+                    ):
+                        err_s = _sanitize_error_message(full_comp.error)
+                        if err_s and err_s not in comp_err:
+                            comp_err = "; ".join(
+                                filter(None, [comp_err, err_s])
+                            )
+                    if (
+                        spec.reference_status == "mesa_26_4_1_artifact"
+                        and artifact_comparison is not None
+                        and not artifact_comparison.byte_identical
+                        and artifact_comparison.message
+                        and artifact_comparison.message not in comp_err
+                    ):
+                        comp_err = "; ".join(
+                            filter(
+                                None, [comp_err, artifact_comparison.message]
+                            )
+                        )
+                    if gap is not None:
+                        verdict = f"tolerance pass ({gap.issue})"
+                        is_stale_gap = False
+                    else:
+                        verdict = "fail (not bit-identical)"
+                        is_undeclared = True
+        elif has_missing_stage_logs:
+            if full_comp is not None and full_comp.error:
+                err_s = _sanitize_error_message(full_comp.error)
+                if err_s and err_s not in comp_err:
+                    comp_err = "; ".join(filter(None, [comp_err, err_s]))
+            verdict = "fail (missing stage_logs)"
+            is_undeclared = True
         elif gap is not None:
             verdict = f"declared gap ({gap.issue})"
         elif outcome.status in ("timeout", "oom_killed"):
@@ -1284,6 +1903,15 @@ def evaluate_case_record(
         else:
             verdict = "fail (undeclared)"
             is_undeclared = True
+
+    mesa_total_steps, mesa_total_retries = extract_reference_total_counts(
+        spec,
+        root_dir=base,
+        ref_file=ref_file,
+        mesa_stats=mesa_stats,
+        mesa_stages=mesa_stages,
+    )
+    total_counts = (mesa_total_steps, mesa_total_retries)
 
     return CaseHarnessRecord(
         suite=spec.suite,
@@ -1328,7 +1956,10 @@ def evaluate_case_record(
         artifact_comparison=artifact_comparison,
         stage_counters=outcome.stage_counters,
         mesa_steps=mesa_stats.steps if mesa_stats is not None else None,
+        final_stage_steps=run_final_steps,
         mesa_retries=mesa_stats.retries if mesa_stats is not None else None,
+        mesa_total_steps=total_counts[0],
+        mesa_total_retries=total_counts[1],
         mesa_iters=mesa_stats.iters_sum if mesa_stats is not None else None,
         mesa_mean_iters=(
             mesa_stats.mean_iters if mesa_stats is not None else None
@@ -1336,4 +1967,6 @@ def evaluate_case_record(
         mesa_iters_rows=(
             mesa_stats.iters_rows if mesa_stats is not None else 0
         ),
+        full_comparison=full_comp,
+        numerics_mode=outcome.numerics_mode,
     )

@@ -8,11 +8,12 @@
 //! `exp(exponent)` verbatim to `binary/private/binary_mdot.f90` without the
 //! artificial `-100.0` sub-threshold cutoff or `+60.0`/`+80.0` upper caps,
 //! and compares orbital/gravitational-wave/Roche-lobe primitives against row
-//! `100` of the committed MESA `26.4.1` `star_plus_point_mass.data` history.
+//! `100` of the MESA `26.4.1` `mesa_histories`
+//! `runs/binary/star_plus_point_mass/binary_history.data` reference.
 
 #![forbid(unsafe_code)]
 
-use std::path::Path;
+use std::path::PathBuf;
 
 use flexmesa_binary::{
     binary_pick_next_timestep, eval_arras_mdot_thin, eval_j_orb, eval_jdot_gr,
@@ -25,6 +26,51 @@ use flexmesa_const::{
 };
 use flexmesa_math::{exp, log10, pow, with_numerics_mode, NumericsMode};
 use flexmesa_star::{read_mesa_log_file, MesaHeaderValue};
+use flexmesa_utils::{require_zero_skips_enabled, resolve_flexmesa_data_dir};
+
+fn resolve_mesa_histories_dir() -> PathBuf {
+    if let Some(val) = std::env::var_os("FLEXMESA_HISTORIES_DIR") {
+        if !val.is_empty() {
+            return PathBuf::from(val);
+        }
+    }
+    let data_dir = resolve_flexmesa_data_dir();
+    if let Some(parent) = data_dir.parent() {
+        let cand = parent.join("mesa_histories");
+        if cand.is_dir() {
+            return cand;
+        }
+    }
+    if let Some(xdg) = std::env::var_os("XDG_CACHE_HOME") {
+        if !xdg.is_empty() {
+            return PathBuf::from(xdg).join("flexmesa").join("mesa_histories");
+        }
+    }
+    if let Some(home) = std::env::var_os("HOME") {
+        if !home.is_empty() {
+            return PathBuf::from(home)
+                .join(".cache")
+                .join("flexmesa")
+                .join("mesa_histories");
+        }
+    }
+    PathBuf::from(".flexmesa_histories")
+}
+
+fn require_mesa_history_path(rel_path: &str) -> Option<PathBuf> {
+    let path = resolve_mesa_histories_dir().join(rel_path);
+    if path.exists() {
+        return Some(path);
+    }
+    assert!(
+        !require_zero_skips_enabled(),
+        "missing required MESA 26.4.1 reference history `{}` (run \
+         `flexmesa data fetch --include-test-inputs` or set \
+         FLEXMESA_REQUIRE_ZERO_SKIPS=0)",
+        path.display()
+    );
+    None
+}
 
 #[test]
 fn eval_ritter_mdot_thin_evaluates_deep_sub_rlof_and_overflow_without_clamps() {
@@ -214,11 +260,10 @@ fn eval_arras_mdot_thin_matches_upstream_without_exponent_cap() {
     });
 }
 
-fn load_star_plus_point_mass_model_100() -> ([f64; 5], [f64; 4]) {
-    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join(
-        "../../benchmarks/history_harness/reference_histories/binary/\
-         star_plus_point_mass.data",
-    );
+fn load_star_plus_point_mass_model_100() -> Option<([f64; 5], [f64; 4])> {
+    let path = require_mesa_history_path(
+        "runs/binary/star_plus_point_mass/binary_history.data",
+    )?;
     let tbl = read_mesa_log_file(&path)
         .expect("read MESA 26.4.1 star_plus_point_mass reference history");
     assert_eq!(
@@ -243,7 +288,7 @@ fn load_star_plus_point_mass_model_100() -> ([f64; 5], [f64; 4]) {
         tbl.column(name)
             .unwrap_or_else(|| panic!("missing column {name}"))[idx]
     };
-    (
+    Some((
         [
             col("star_1_mass") * MSUN,
             col("star_2_mass") * MSUN,
@@ -257,13 +302,17 @@ fn load_star_plus_point_mass_model_100() -> ([f64; 5], [f64; 4]) {
             col("jdot_gr"),
             col("rl_relative_overflow_1"),
         ],
-    )
+    ))
 }
 
 #[test]
 fn star_plus_point_mass_model_100_binary_primitives_match_mesa_26_4_1() {
     with_numerics_mode(NumericsMode::Strict, || {
-        let (masses_orb, rl_and_j) = load_star_plus_point_mass_model_100();
+        let Some((masses_orb, rl_and_j)) =
+            load_star_plus_point_mass_model_100()
+        else {
+            return;
+        };
         let [m1, m2, period_sec, sep_ref, rl1_ref] = masses_orb;
         let [rl2_ref, j_orb_ref, jdot_gr_ref, gap1_ref] = rl_and_j;
 

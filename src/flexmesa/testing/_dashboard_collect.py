@@ -395,12 +395,16 @@ def collect_harness_summary(repo_root: pathlib.Path) -> dict[str, Any]:
             "reached_termination": 0,
             "within_numeric_tol": 0,
             "passing": 0,
+            "tolerance_pass": 0,
+            "unmeasured_pre_strict": 0,
+            "bit_identical": 0,
             "declared_gaps": 0,
             "undeclared_failures": 0,
         }
         for s in case_manifest.VALID_SUITES
     }
     within_tol_non_pass: list[dict[str, str]] = []
+    full_history_diffs: list[dict[str, Any]] = []
     for rec in records:
         sr = by_suite[rec.suite]
         sr["total"] += 1
@@ -419,8 +423,23 @@ def collect_harness_summary(repo_root: pathlib.Path) -> dict[str, Any]:
             if rec.is_within_tolerances:
                 sr["within_numeric_tol"] += 1
                 within_tol = True
+        if rec.bit_identical is True:
+            sr["bit_identical"] += 1
         if rec.verdict == "pass":
             sr["passing"] += 1
+        elif rec.is_tolerance_pass:
+            sr["tolerance_pass"] += 1
+            if rec.known_gap_issue:
+                sr["declared_gaps"] += 1
+            within_tol_non_pass.append(
+                {
+                    "suite": rec.suite,
+                    "case": rec.case,
+                    "issue": rec.known_gap_issue or "",
+                }
+            )
+        elif rec.verdict == "unmeasured (pre-strict)":
+            sr["unmeasured_pre_strict"] += 1
         elif rec.verdict.startswith("declared gap"):
             sr["declared_gaps"] += 1
             if within_tol:
@@ -434,6 +453,39 @@ def collect_harness_summary(repo_root: pathlib.Path) -> dict[str, Any]:
         elif rec.is_undeclared_failure:
             sr["undeclared_failures"] += 1
 
+        fc = rec.full_comparison
+        if fc is not None and (
+            fc.differing_columns or fc.first_diff is not None
+        ):
+            fd = fc.first_diff
+            first_diff_info: dict[str, Any] | None = None
+            if fd is not None:
+                first_diff_info = {
+                    "part": fd.part,
+                    "kind": fd.kind,
+                    "model_number": fd.model_number,
+                    "column": fd.column,
+                    "ulp_diff": fd.ulp_diff,
+                }
+            full_history_diffs.append(
+                {
+                    "suite": rec.suite,
+                    "case": rec.case,
+                    "verdict": rec.verdict,
+                    "identical_cols": fc.identical_cols,
+                    "total_ref_cols": fc.total_ref_cols,
+                    "first_diff": first_diff_info,
+                    "max_rel_diff_per_col": {
+                        c: fc.max_rel_diff_per_col.get(c)
+                        for c in fc.differing_columns
+                    },
+                    "max_abs_diff_per_col": {
+                        c: fc.max_abs_diff_per_col.get(c)
+                        for c in fc.differing_columns
+                    },
+                }
+            )
+
     gaps_by_issue: dict[str, int] = {}
     for gspec in gaps_by_key.values():
         gaps_by_issue[gspec.issue] = gaps_by_issue.get(gspec.issue, 0) + 1
@@ -443,6 +495,7 @@ def collect_harness_summary(repo_root: pathlib.Path) -> dict[str, Any]:
     return {
         "by_suite": by_suite,
         "within_tol_non_pass": within_tol_non_pass,
+        "full_history_diffs": full_history_diffs,
         "gaps_by_issue": dict(
             sorted(
                 gaps_by_issue.items(), key=lambda kv: (-kv[1], int(kv[0][1:]))

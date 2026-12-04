@@ -9,7 +9,7 @@ use std::time::Instant;
 
 use crate::case_staging::TempCaseStaging;
 use crate::controls::StarError;
-use crate::evolve::{star_evolve_step, star_evolve_step_outcome_with_extras};
+use crate::evolve::star_evolve_step;
 use crate::evolve_support::snapshot_step_start_extras;
 use crate::history::{extract_history_row, HistoryRow};
 use crate::inlist::{InlistBundle, InlistLoadOptions};
@@ -879,8 +879,18 @@ fn record_logs_step_with_extras(
     extras: &dyn StarExtras,
     is_first_step: bool,
     is_terminating: bool,
+    is_normal_result: bool,
 ) -> Result<(), StarError> {
-    let hist_due = lw.is_history_due(model, is_first_step, is_terminating);
+    if is_terminating && !is_normal_result {
+        return Ok(());
+    }
+    let hist_due = if lw.has_history_interval_override() {
+        lw.is_history_due(model, is_first_step, is_terminating)
+    } else {
+        lw.has_history_writer()
+            && model.controls.output.do_history_file
+            && model.aux.step_hist.need_to_update_history_now
+    };
     let prof_due = lw.is_profile_due(model, is_first_step, is_terminating);
     if !hist_due && !prof_due {
         return Ok(());
@@ -888,11 +898,12 @@ fn record_logs_step_with_extras(
     if hist_due {
         lw.sync_history_target(model);
     }
-    let hist_hdr = if hist_due && lw.needs_history_header() {
-        extras.extra_history_header_items(model)?
-    } else {
-        Vec::new()
-    };
+    let hist_hdr =
+        if hist_due && lw.needs_history_header_for(model, is_first_step) {
+            extras.extra_history_header_items(model)?
+        } else {
+            Vec::new()
+        };
     let hist_cols = if hist_due {
         extras.extra_history_columns(model)
     } else {
@@ -908,17 +919,22 @@ fn record_logs_step_with_extras(
     } else {
         Vec::new()
     };
-    lw.record_step_with_extras(
+    lw.record_step_with_extras_inner(
         model,
         is_first_step,
         is_terminating,
+        Some(hist_due),
         StarStepLogExtras {
             history_header_items: &hist_hdr,
             history_columns: &hist_cols,
             profile_header_items: &prof_hdr,
             profile_columns: &prof_cols,
         },
-    )
+    )?;
+    if hist_due {
+        model.aux.step_hist.need_to_update_history_now = false;
+    }
+    Ok(())
 }
 
 /// Executes a single `inlist` stage on `model`, stepping until either a
@@ -970,6 +986,10 @@ pub(crate) fn is_abnormal_termination(code: &str) -> bool {
             | "varcontrol_target < min_allowed_varcontrol_target"
             | "invalid dt_next in timestep_controller"
     )
+}
+
+fn is_normal_evolve_result(code: &str) -> bool {
+    !is_abnormal_termination(code) && code != "exceeded max abs rel_run_E_err"
 }
 
 /// One star's evolve loop, split as upstream's `run1_star` drives it
@@ -1064,10 +1084,16 @@ impl<'a> StageStepper<'a> {
         };
         if cap == 0 {
             let was_first_model = model.doing_first_model_of_run;
+            let mut is_normal_term = true;
             if let LimitCheckOutcome::Terminate { code, .. } =
                 do_check_limits(model, None, was_first_model)?
             {
+                crate::evolve::apply_get_history_info(model, true);
+                is_normal_term = is_normal_evolve_result(&code);
                 stepper.termination_code = code;
+            }
+            if is_normal_term {
+                model.aux.step_hist.need_to_update_history_now = true;
             }
             if let Some(lw) = logs_writer {
                 record_logs_step_with_extras(
@@ -1076,8 +1102,10 @@ impl<'a> StageStepper<'a> {
                     extras,
                     was_first_model,
                     true,
+                    is_normal_term,
                 )?;
             }
+            model.doing_first_model_of_run = false;
             stepper.done = true;
         }
         Ok(stepper)
@@ -1184,17 +1212,17 @@ impl<'a> StageStepper<'a> {
         // clears it so `do_check_limits` (`phase_of_evolution`) and history/
         // profile cadence (`need_to_save_history_now`) match MESA
         // (`evolve.f90:723,2318-2366`, `history.f90:65-80`).
-        let was_first_model = model.doing_first_model_of_run;
         model.aux.step_hist.history_interval_override = logs_writer
             .as_deref()
             .and_then(StarLogsWriter::history_interval_override);
         let (step_rep, check_term_opt) =
-            match star_evolve_step_outcome_with_extras(
+            match crate::evolve::star_evolve_step_outcome_checked(
                 model,
                 do_remesh,
                 op_split_burn,
                 true,
                 extras,
+                crate::evolve::StepChecks::RunStage,
             ) {
                 Ok(pair) => pair,
                 Err(StarError::Terminated { reason, .. }) => {
@@ -1220,10 +1248,11 @@ impl<'a> StageStepper<'a> {
         let in_step_termination = model.aux.step_hist.termination_code.clone();
         // Upstream `after_step_loop` invokes `extras_finish_step` before
         // `star_finish_step` clears `s% doing_first_model_of_run`
-        // (`star/job/run_star_support.f90:733-744`, `star/private/evolve.f90:2366`).
-        model.doing_first_model_of_run = was_first_model;
+        // (`star/job/run_star_support.f90:733-744`, `star/private/evolve.f90:2366`),
+        // and `record_logs_step_with_extras` runs before `star_finish_step` clears
+        // it below (unless an internal relax/cut inside `extras_finish_step`
+        // already cleared it).
         let finish_dir = extras.extras_finish_step(model);
-        model.doing_first_model_of_run = false;
         model.mstar_start = model.mstar;
         // History and profiles are written from the variables the step
         // left (`set_final_vars`, `star/private/hydro_vars.f90:91-164`):
@@ -1265,8 +1294,9 @@ impl<'a> StageStepper<'a> {
         }
         if !will_terminate {
             if let LimitCheckOutcome::Terminate { code, .. } =
-                do_check_limits(model, None, was_first_model)?
+                do_check_limits(model, None, model.doing_first_model_of_run)?
             {
+                crate::evolve::apply_get_history_info(model, true);
                 self.termination_code = code;
                 will_terminate = true;
             }
@@ -1285,15 +1315,32 @@ impl<'a> StageStepper<'a> {
                 extras,
             )?;
         }
+        let is_normal_step_end =
+            !is_terminating || is_normal_evolve_result(&self.termination_code);
+        if is_terminating && is_normal_step_end {
+            // `terminate_normal_evolve_loop` sets
+            // `need_to_update_history_now = .true.` before `star_finish_step`
+            // (`star/job/run_star_support.f90:254-258, 785-788`).
+            model.aux.step_hist.need_to_update_history_now = true;
+        }
         if let Some(lw) = logs_writer {
+            // `extras_finish_step` runs before `star_finish_step` in upstream
+            // MESA (`star/job/run_star_support.f90:733-744`): `doing_first_model_of_run`,
+            // `need_to_update_history_now`, and `need_to_set_history_names_etc`
+            // already reflect any in-hook relax, `do_relax_to_star_cut`, or
+            // trace-history evaluation (`evolve.f90:1942, 2325-2366`,
+            // `history.f90:312-313, 499`, `remove_shells.f90:1384`).
             record_logs_step_with_extras(
                 lw,
                 model,
                 extras,
-                was_first_model,
+                model.doing_first_model_of_run,
                 is_terminating,
+                is_normal_step_end,
             )?;
         }
+        // `star_finish_step` (`star/private/evolve.f90:2366`).
+        model.doing_first_model_of_run = false;
         if !model.controls.rsp_flag {
             model.save_start_values()?;
             snapshot_step_start_extras(model);
@@ -1698,7 +1745,8 @@ pub fn run_test_suite_case_with_extras(
     let case_dir = staging.staged_dir.as_path();
     let _net_dir_guard = crate::micro::NetSearchDirGuard::new(case_dir);
     extras.set_staged_case_dir(case_dir);
-    extras.set_profile_output(logs_opts.write_profiles_override.unwrap_or(true));
+    extras
+        .set_profile_output(logs_opts.write_profiles_override.unwrap_or(true));
     let output_dir = logs_opts.output_root.or_else(|| {
         logs_opts
             .explicit_history_file

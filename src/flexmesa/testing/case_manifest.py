@@ -94,21 +94,32 @@ class DepartureSpec:
     rationale: str
 
 
+_VALID_GAP_KINDS: frozenset[str] = frozenset({"", "tolerance_pass", "diverged"})
+
+
 @dataclasses.dataclass(frozen=True)
 class KnownGapSpec:
-    """Declared known gap for a failing or incomplete upstream case.
+    """Declared known gap for a failing or non-bit-identical upstream case.
 
     Attributes:
         suite: Upstream test suite (``"star"``, ``"binary"``, or ``"astero"``).
         case: Upstream test-case directory name.
         issue: Linked open GitHub issue formatted as ``#<number>``.
         reason: Concise statement of missing physics or divergence mechanism.
+        cluster: Optional root-cause cluster slug from Stream S/T triage.
+        cluster_issue: Optional parent cluster issue tag formatted as
+            ``#<number>``.
+        gap_kind: Optional classification (``"tolerance_pass"``,
+            ``"diverged"``, or empty string).
     """
 
     suite: SuiteName
     case: str
     issue: str
     reason: str
+    cluster: str = ""
+    cluster_issue: str = ""
+    gap_kind: str = ""
 
 
 @dataclasses.dataclass(frozen=True)
@@ -122,8 +133,9 @@ class CaseManifestEntry:
             (``"no_reference_yet"``, ``"interim_0b2e6bb"``, or
             ``"mesa_26_4_1"``, or ``"mesa_26_4_1_artifact"`` for a case that
             takes zero steps and is judged by its ``artifact`` table, ``#606``).
-        reference_path: Repository-relative path to the stored reference file
-            (empty string when ``reference_status == "no_reference_yet"``).
+        reference_path: Path relative to the fetched ``mesa_histories`` cache or
+            repository root to the stored reference file (empty string when
+            ``reference_status == "no_reference_yet"``).
         required_termination: Expected upstream termination code string (may
             contain ``|``-separated accepted alternatives when upstream sets
             ``required_termination_code_string(1..N)``).
@@ -156,12 +168,11 @@ class CaseManifestEntry:
         extras_factory: Optional ``"module:callable"`` path returning test-side
             extras handlers for the case.
         departures: Tuple of documented ``DepartureSpec`` items.
-        track_reference_dir: Directory of the ``mesa-astero-tracks-v1`` data
-            bundle holding one MESA ``26.4.1`` history per search track
-            (``track_0001.data``, ``track_0002.data``, ...) for ``astero``
-            search cases, whose ``LOGS/history.data`` keeps only the last
-            track (``#430``). Empty when the case is compared against
-            ``reference_path`` alone.
+        track_reference_dir: Path to the per-track ``astero`` search references
+            (``runs/astero/<case>/tracks`` in ``mesa-histories-v4``, holding
+            full 53-column ``track_0001.data``, ``track_0002.data``, ...),
+            because ``LOGS/history.data`` keeps only the last track (``#430``).
+            Empty when the case is compared against ``reference_path`` alone.
         artifact: Optional ``[cases.artifact]`` declaration for a case with
             no history (``#606``). It is judged in place of the history
             comparison when ``reference_status`` is
@@ -629,11 +640,27 @@ def load_known_gaps(
         reason = str(raw.get("reason", "")).strip()
         if not reason:
             raise ValueError(f"{ctx}: reason cannot be empty")
+        cluster = str(raw.get("cluster", "")).strip()
+        raw_cluster_issue = str(raw.get("cluster_issue", "")).strip()
+        cluster_issue = (
+            _validate_issue_ref(raw_cluster_issue, f"{ctx}.cluster_issue")
+            if raw_cluster_issue
+            else ""
+        )
+        gap_kind = str(raw.get("gap_kind", "")).strip()
+        if gap_kind not in _VALID_GAP_KINDS:
+            raise ValueError(
+                f"{ctx}: invalid gap_kind {gap_kind!r}; expected one of "
+                "('tolerance_pass', 'diverged')"
+            )
         out[(suite, case)] = KnownGapSpec(
             suite=suite,  # type: ignore[arg-type]
             case=case,
             issue=issue,
             reason=reason,
+            cluster=cluster,
+            cluster_issue=cluster_issue,
+            gap_kind=gap_kind,
         )
     return out
 

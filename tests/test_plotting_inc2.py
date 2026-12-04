@@ -13,11 +13,15 @@ import pytest
 
 from flexmesa import cli, plotting
 from flexmesa.plotting import _plot_support, _roche_orbit, pgstar_grid
+from flexmesa.testing import harness_runner
 
 matplotlib.use("Agg")
 
-REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
-REF_DIR = REPO_ROOT / "benchmarks" / "history_harness" / "reference_histories"
+
+def _full_ref(suite: str, case: str) -> pathlib.Path:
+    path = harness_runner.resolve_full_reference_history_path(suite, case)
+    assert path is not None, f"missing full reference for {suite}/{case}"
+    return path
 
 
 def _write_mesa_log(
@@ -252,7 +256,7 @@ def test_plot_history_kippenhahn_renders_mixing_burning_boundaries_and_lums(
         plt.close(fig_r)
 
     # Fractional mass coordinate q on stored real-MESA 26.4.1 reference history
-    ref_star = REF_DIR / "star" / "1.3M_ms_high_Z.data"
+    ref_star = _full_ref("star", "1.3M_ms_high_Z")
     fig_q, ax_q = plotting.plot_history_kippenhahn(
         ref_star, xaxis="star_age", yaxis="q", log_xaxis=True
     )
@@ -311,7 +315,7 @@ def test_roche_l1_symmetry_and_pgbinary_orbit_geometry(
             1.0 / q_val
         ) == pytest.approx(1.0, abs=1.0e-12)
 
-    raw_both = REF_DIR / "binary" / "evolve_both_stars.data"
+    raw_both = _full_ref("binary", "evolve_both_stars")
     # Default MESA binary_history.data omits 'eccentricity' but writes 'J_orb',
     # allowing exact Keplerian eccentricity recovery (binary_utils.f90:190-191).
     raw_tbl, _raw_hdr = _plot_support.load_history_with_header(raw_both)
@@ -369,7 +373,7 @@ def test_roche_l1_symmetry_and_pgbinary_orbit_geometry(
 
     # Point-mass X-ray binary reference
     ref_hmxb = _with_eccentricity(
-        REF_DIR / "binary" / "wind_fed_bhhmxb.data",
+        _full_ref("binary", "wind_fed_bhhmxb"),
         tmp_path / "hmxb_ecc.data",
         0.0,
     )
@@ -383,7 +387,7 @@ def test_plot_pgbinary_panels_and_summary_history_with_component_hrs(
 ) -> None:
     """pgbinary 6-panel grid renders RLOF, mdot, component HR, & provenance."""
     plt.close("all")
-    ref_both = REF_DIR / "binary" / "evolve_both_stars.data"
+    ref_both = _full_ref("binary", "evolve_both_stars")
     run_dir = tmp_path / "bin_run"
     (run_dir / "LOGS1").mkdir(parents=True)
     (run_dir / "LOGS2").mkdir(parents=True)
@@ -528,7 +532,7 @@ def test_pgstar_history_tracks_panels_and_inlist_grid_composer(
     plt.close("all")
     hist = _make_kipp_history(tmp_path / "history.data")
     prof = _make_rich_profile(tmp_path / "profile1.data")
-    ref_bin = REF_DIR / "binary" / "evolve_both_stars.data"
+    ref_bin = _full_ref("binary", "evolve_both_stars")
 
     for preset_name, preset_spec in pgstar_grid.TRACK_PRESETS.items():
         fig_t, ax_t = plotting.plot_history_track(
@@ -641,7 +645,7 @@ def test_flexmesa_plot_cli_increment2_subcommands_write_figures_cleanly(
     plt.close("all")
     hist = _make_kipp_history(tmp_path / "history.data")
     prof = _make_rich_profile(tmp_path / "profile1.data")
-    ref_bin = REF_DIR / "binary" / "evolve_both_stars.data"
+    ref_bin = _full_ref("binary", "evolve_both_stars")
 
     for p_mode in (
         "trho",
@@ -878,8 +882,8 @@ def test_reference_provenance_subtitles_and_summary_burn_neutrino_overlay(
     plt.close("all")
     prof = _make_rich_profile(tmp_path / "cand_prof.data")
     ref_prof = _make_rich_profile(tmp_path / "ref_prof.data")
-    ref_star = REF_DIR / "star" / "1.3M_ms_high_Z.data"
-    ref_bin = REF_DIR / "binary" / "evolve_both_stars.data"
+    ref_star = _full_ref("star", "1.3M_ms_high_Z")
+    ref_bin = _full_ref("binary", "evolve_both_stars")
 
     for fn in (
         plotting.plot_trho_profile,

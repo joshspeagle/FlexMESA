@@ -162,6 +162,7 @@ def _record(counters: tuple[testhub_counters.StageCounters, ...]) -> Any:
         peak_rss_gb=1.0,
         history_path=None,
         stage_counters=counters,
+        numerics_mode="strict",
     )
     return harness_runner.evaluate_case_record(entry, gaps, outcome)
 

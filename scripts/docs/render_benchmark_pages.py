@@ -10,12 +10,12 @@ from __future__ import annotations
 
 import argparse
 import difflib
-import json
 import pathlib
 import sys
-import tomllib
 from collections.abc import Callable
 from typing import cast
+
+from flexmesa.testing import case_report
 
 try:
     import _common
@@ -542,41 +542,44 @@ def _render_kernel_scorecards(
     return "\n".join(lines)
 
 
-def _baseline_counts(repo_root: pathlib.Path) -> tuple[int, int, int]:
-    cases_toml = tomllib.loads(
-        (
-            repo_root / "benchmarks" / "history_harness" / "case_manifest.toml"
-        ).read_text("utf-8")
+def _baseline_counts(
+    repo_root: pathlib.Path,
+) -> tuple[int, int, int, int, int, int]:
+    hh_dir = repo_root / "benchmarks" / "history_harness"
+    manifest, gaps, records = case_report.build_manifest_inventory_records(
+        manifest_path=hh_dir / "case_manifest.toml",
+        known_gaps_path=hh_dir / "known_gaps.toml",
+        baseline_json_path=hh_dir / "baseline_run_26_4_1.json",
     )
-    gaps_toml = tomllib.loads(
-        (
-            repo_root / "benchmarks" / "history_harness" / "known_gaps.toml"
-        ).read_text("utf-8")
+    summary = case_report.summarize_records(manifest, records, gaps)
+    total_cases = int(summary["total_cases"])
+    declared_gaps = int(summary["declared_known_gaps"])
+    passing = int(summary["passing_mesa_26_4_1"])
+    tolerance_passing = int(summary.get("tolerance_passing_mesa_26_4_1", 0))
+    unmeasured = int(summary.get("unmeasured_pre_strict", 0))
+    awaiting = int(summary["reference_none_yet"])
+    return (
+        passing,
+        tolerance_passing,
+        declared_gaps,
+        unmeasured,
+        awaiting,
+        total_cases,
     )
-    base_json = json.loads(
-        (
-            repo_root
-            / "benchmarks"
-            / "history_harness"
-            / "baseline_run_26_4_1.json"
-        ).read_text("utf-8")
-    )
-    total_cases = len(cast(list[object], cases_toml["cases"]))
-    declared_gaps = len(cast(list[object], gaps_toml["gaps"]))
-    passing = sum(
-        1
-        for row in cast(list[dict[str, object]], base_json.get("cases", []))
-        if row.get("verdict") == "pass"
-    )
-    return passing, total_cases, declared_gaps
 
 
 def _render_overview(
     suite: raw_benchmarks.RawBenchmarkSuite,
     repo_root: pathlib.Path,
 ) -> str:
-    passing, total_cases, declared_gaps = _baseline_counts(repo_root)
-    awaiting = total_cases - passing - declared_gaps
+    (
+        passing,
+        tolerance_passing,
+        declared_gaps,
+        unmeasured,
+        awaiting,
+        total_cases,
+    ) = _baseline_counts(repo_root)
 
     rep_rows: list[tuple[str, str, int, str]] = [
         (
@@ -714,8 +717,10 @@ def _render_overview(
         (
             f"The acceptance pass rate against MESA `26.4.1` references "
             f"currently stands at **{passing} / {total_cases} passing cases** "
-            f"(`{declared_gaps}` declared gaps, `{awaiting}` awaiting "
-            "reference runs; see [Declared Known Gaps](known-gaps.md) and "
+            f"(`{tolerance_passing}` tolerance passes, `{declared_gaps}` "
+            f"declared gaps, `{unmeasured}` unmeasured pre-strict, "
+            f"`{awaiting}` awaiting reference runs; see "
+            "[Declared Known Gaps](known-gaps.md) and "
             "[Port Coverage Map](coverage-map.md))."
         ),
         "",

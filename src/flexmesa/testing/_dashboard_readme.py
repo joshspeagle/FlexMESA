@@ -278,7 +278,9 @@ def render_readme_dashboard(
         f"ported** ({engine_ported / 1000.0:.1f}k of "
         f"{engine_up / 1000.0:.0f}k upstream MESA `26.4.1` lines in `star`, "
         "`star_data`, `binary` and `astero`). Upstream test-suite cases "
-        f"passing: **{hh['passing']} / {hh['total']}**; "
+        f"passing: **{hh['passing']} / {hh['total']}** "
+        f"({hh.get('tolerance_pass', 0)} tolerance pass, "
+        f"{hh.get('unmeasured_pre_strict', 0)} unmeasured pre-strict); "
         f"{hh['reached_termination']} reach upstream's stopping condition "
         f"and {hh['within_numeric_tol']} are within tolerance of the MESA "
         "history.",
@@ -310,8 +312,9 @@ def render_readme_dashboard(
             "### Upstream test-suite cases",
             "",
             "| Suite | Cases | Run to upstream's stop | Within tolerance | "
-            "Passing | Undeclared failures |",
-            "| :--- | ---: | ---: | ---: | ---: | ---: |",
+            "Bit-identical pass | Tolerance pass | Unmeasured | "
+            "Undeclared failures |",
+            "| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
         ]
     )
     for suite in case_manifest.VALID_SUITES:
@@ -319,6 +322,8 @@ def render_readme_dashboard(
         lines.append(
             f"| `{suite}` | {s['total']} | {s['reached_termination']} | "
             f"{s['within_numeric_tol']} | {s['passing']} | "
+            f"{s.get('tolerance_pass', 0)} | "
+            f"{s.get('unmeasured_pre_strict', 0)} | "
             f"{s['undeclared_failures']} |"
         )
     lines.extend(
@@ -326,11 +331,16 @@ def render_readme_dashboard(
             f"| **Total** | **{hh['total']}** | "
             f"**{hh['reached_termination']}** | "
             f"**{hh['within_numeric_tol']}** | **{hh['passing']}** | "
+            f"**{hh.get('tolerance_pass', 0)}** | "
+            f"**{hh.get('unmeasured_pre_strict', 0)}** | "
             f"**{hh['undeclared_failures']}** |",
             "",
-            "A case passes only when upstream's unmodified inlists run to "
-            "upstream's stopping condition and the history matches MESA "
-            "`26.4.1` within the declared tolerances.",
+            "A case passes only when upstream's unmodified inlists run in "
+            "strict mode with MESA's step counts to upstream's stopping "
+            "condition, every full-history column, row, and part is "
+            "bit-identical to MESA `26.4.1`, and any declared artifact matches "
+            "byte-for-byte (`tolerance pass` tracks cases within numeric "
+            "tolerances that differ at the bit level).",
             "",
             "### Work in flight",
             "",

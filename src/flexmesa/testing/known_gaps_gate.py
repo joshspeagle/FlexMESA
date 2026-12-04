@@ -21,7 +21,7 @@ import re
 import sys
 import tomllib
 import warnings
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from typing import Any, Literal
 
 from flexmesa.testing import _dashboard_github, case_manifest
@@ -58,6 +58,7 @@ _RUST_FN_RE = re.compile(
     r"([A-Za-z_][A-Za-z0-9_]*)\s*\("
 )
 _ISSUE_RE = re.compile(r"#([1-9][0-9]*)\b")
+_VERDICT_ISSUE_RE = re.compile(r"\((#[1-9][0-9]*)\)\s*$")
 _CARGO_OUTCOME_RE = re.compile(
     r"^test\s+([A-Za-z0-9_:<>]+)(?:\s+-\s+should panic)?\s+\.\.\.\s+"
     r"(ok|FAILED|ignored)\s*$"
@@ -145,22 +146,33 @@ class KnownGapsAuditResult:
     history_gap_issue_violations: tuple[str, ...]
     imperative_python_skips: tuple[str, ...]
     fail_on_imperative_skips: bool = False
+    harness_reports_checked: int = 0
+    history_passes: tuple[str, ...] = ()
+    history_tolerance_passes: tuple[str, ...] = ()
+    history_declared_gaps: tuple[str, ...] = ()
+    inconclusive_harness_cases: tuple[str, ...] = ()
+    undeclared_non_identical_cases: tuple[str, ...] = ()
+    stale_history_gaps: tuple[str, ...] = ()
+    require_bit_identical_evidence: bool = False
+    require_non_empty_harness: bool = False
 
     @property
     def only_unexpected_passes(self) -> bool:
-        """Whether the gate's only finding is ignored tests that now pass.
+        """Whether the gate's only finding is gaps that now pass cleanly.
 
         The nightly campaign reports this improvement with its own exit
         status so that it asks for the ledger to be updated instead of
         raising the regression alert (DECISIONS #81).
         """
-        if self.ok or not self.unexpected_passes:
+        if self.ok or not (self.unexpected_passes or self.stale_history_gaps):
             return False
-        return dataclasses.replace(self, unexpected_passes=()).ok
+        return dataclasses.replace(
+            self, unexpected_passes=(), stale_history_gaps=()
+        ).ok
 
     @property
     def ok(self) -> bool:
-        """Whether all bijective, issue, and execution checks pass."""
+        """Whether all bijective, issue, execution, and harness checks pass."""
         if self.fail_on_imperative_skips and self.imperative_python_skips:
             return False
         return not any(
@@ -177,6 +189,9 @@ class KnownGapsAuditResult:
                 self.undeclared_ignored_runs,
                 self.missing_ignored_runs,
                 self.history_gap_issue_violations,
+                self.inconclusive_harness_cases,
+                self.undeclared_non_identical_cases,
+                self.stale_history_gaps,
             )
         )
 
@@ -202,6 +217,19 @@ class KnownGapsAuditResult:
             ),
             "imperative_python_skips": list(self.imperative_python_skips),
             "fail_on_imperative_skips": self.fail_on_imperative_skips,
+            "harness_reports_checked": self.harness_reports_checked,
+            "history_passes": list(self.history_passes),
+            "history_tolerance_passes": list(self.history_tolerance_passes),
+            "history_declared_gaps": list(self.history_declared_gaps),
+            "inconclusive_harness_cases": list(self.inconclusive_harness_cases),
+            "undeclared_non_identical_cases": list(
+                self.undeclared_non_identical_cases
+            ),
+            "stale_history_gaps": list(self.stale_history_gaps),
+            "require_bit_identical_evidence": (
+                self.require_bit_identical_evidence
+            ),
+            "require_non_empty_harness": self.require_non_empty_harness,
         }
 
 
@@ -576,6 +604,8 @@ def load_issue_states(
                 states[int(item["number"])] = str(item["state"]).lower()
         for item in snap.get("deferred_169", []):
             states[int(item["number"])] = str(item["state"]).lower()
+        for item in snap.get("parity_726", []):
+            states[int(item["number"])] = str(item["state"]).lower()
 
     if fetch_github_api:
         del extra_issue_numbers
@@ -649,9 +679,10 @@ def _check_issue_states(
     referenced_nums: list[int] = [int(g.issue[1:]) for g in declared]
     if history_gaps_path.is_file():
         history_gaps = case_manifest.load_known_gaps(history_gaps_path)
-        referenced_nums.extend(
-            int(hg.issue[1:]) for hg in history_gaps.values()
-        )
+        for hg in history_gaps.values():
+            referenced_nums.append(int(hg.issue[1:]))
+            if hg.cluster_issue:
+                referenced_nums.append(int(hg.cluster_issue[1:]))
 
     issue_states = load_issue_states(
         root,
@@ -670,15 +701,18 @@ def _check_issue_states(
 
     history_violations: list[str] = []
     for (suite, case), hg in sorted(history_gaps.items()):
-        state = issue_states.get(int(hg.issue[1:]))
-        if state is None:
-            history_violations.append(
-                f"{suite}/{case} ({hg.issue}): issue missing from snapshot"
-            )
-        elif state != "open":
-            history_violations.append(
-                f"{suite}/{case} ({hg.issue}): issue is {state}"
-            )
+        for role, tag in (("issue", hg.issue), ("cluster", hg.cluster_issue)):
+            if not tag:
+                continue
+            state = issue_states.get(int(tag[1:]))
+            prefix = f"{suite}/{case} ({tag})"
+            suffix = "" if role == "issue" else f" [{role}]"
+            if state is None:
+                history_violations.append(
+                    f"{prefix}: issue missing from snapshot{suffix}"
+                )
+            elif state != "open":
+                history_violations.append(f"{prefix}: issue is {state}{suffix}")
     return sorted(closed), sorted(unknown), sorted(history_violations)
 
 
@@ -733,17 +767,212 @@ def _evaluate_cargo_ignored_logs(
     )
 
 
+def _row_bit_identical(row: Mapping[str, Any]) -> bool | None:
+    """Resolve tri-state bit-identity from a harness JSON case row."""
+    raw = row.get("bit_identical")
+    full_cmp = row.get("full_history_comparison")
+    art_cmp = row.get("artifact_comparison")
+    if isinstance(raw, bool):
+        hist_ok: bool | None = raw
+    elif (
+        isinstance(full_cmp, Mapping)
+        and full_cmp.get("status") != "no_history"
+        and isinstance(full_cmp.get("bit_identical"), bool)
+    ):
+        hist_ok = bool(full_cmp["bit_identical"])
+    else:
+        hist_ok = None
+
+    if isinstance(art_cmp, Mapping) and isinstance(
+        art_cmp.get("byte_identical"), bool
+    ):
+        art_ok = bool(art_cmp["byte_identical"])
+        return art_ok if hist_ok is None else (hist_ok and art_ok)
+    return hist_ok
+
+
+def _is_non_acceptance_verdict(verdict: str) -> bool:
+    return (
+        verdict.startswith("smoke:")
+        or verdict.startswith("scaffolding (")
+        or verdict
+        in (
+            "no reference yet",
+            "untested",
+            "interim reference (within tol)",
+        )
+    )
+
+
+def _extract_verdict_issue(verdict: str) -> str | None:
+    """Return trailing ``#<issue>`` from a verdict such as ``... (#1)``."""
+    match = _VERDICT_ISSUE_RE.search(verdict)
+    return match.group(1) if match is not None else None
+
+
+@dataclasses.dataclass
+class _HarnessReportBuckets:
+    passes: dict[tuple[str, str], str] = dataclasses.field(default_factory=dict)
+    tol_passes: dict[tuple[str, str], str] = dataclasses.field(
+        default_factory=dict
+    )
+    declared_gaps: dict[tuple[str, str], str] = dataclasses.field(
+        default_factory=dict
+    )
+    inconclusive: dict[tuple[str, str], str] = dataclasses.field(
+        default_factory=dict
+    )
+    undeclared: dict[tuple[str, str], str] = dataclasses.field(
+        default_factory=dict
+    )
+    stale: dict[tuple[str, str], str] = dataclasses.field(default_factory=dict)
+
+
+def _evaluate_harness_reports(
+    history_gaps_path: pathlib.Path,
+    harness_report_paths: Sequence[pathlib.Path],
+    *,
+    require_bit_identical_evidence: bool = False,
+    require_non_empty_harness: bool = False,
+) -> _HarnessReportBuckets:
+    """Enforce zero undeclared non-identical cases on harness JSON reports.
+
+    Separates bit-identical ``pass`` rows from ``tolerance pass`` /
+    ``tolerance pass (#N)`` rows, keeps ``untested`` rows out of gap
+    declarations (``DECISIONS #90``), fails unverified ``inconclusive`` rows,
+    and rejects ``unmeasured (pre-strict)`` rows.
+    """
+    buckets = _HarnessReportBuckets()
+    if not harness_report_paths:
+        return buckets
+    history_gaps = (
+        case_manifest.load_known_gaps(history_gaps_path)
+        if history_gaps_path.is_file()
+        else {}
+    )
+    executed_count = 0
+
+    for report_path in harness_report_paths:
+        payload = json.loads(report_path.read_text(encoding="utf-8"))
+        rows = payload.get("cases", ())
+        if not isinstance(rows, list):
+            raise ValueError(
+                f"Harness report has no 'cases' list: {report_path}"
+            )
+        for row in rows:
+            if not isinstance(row, Mapping) or not row.get("executed"):
+                continue
+            executed_count += 1
+            suite = str(row.get("suite", "")).strip()
+            case = str(row.get("case", "")).strip()
+            verdict = str(row.get("verdict", "")).strip()
+            key = (suite, case)
+            label = f"{suite}/{case}"
+            gap = history_gaps.get(key)
+            is_undec_flag = bool(row.get("is_undeclared_failure"))
+            if _is_non_acceptance_verdict(verdict) and not is_undec_flag:
+                continue
+
+            if verdict.startswith("inconclusive"):
+                if gap is not None and not is_undec_flag:
+                    buckets.declared_gaps[key] = f"{label} ({verdict})"
+                else:
+                    buckets.inconclusive[key] = (
+                        f"{label} ({verdict} [inconclusive_unverified])"
+                    )
+                continue
+
+            bit_id = _row_bit_identical(row)
+            if verdict == "pass":
+                if is_undec_flag or bit_id is False:
+                    buckets.undeclared[key] = (
+                        f"{label} (verdict=pass with bit_identical=false "
+                        "[invalid_non_identical_pass])"
+                    )
+                elif require_bit_identical_evidence and bit_id is not True:
+                    buckets.undeclared[key] = (
+                        f"{label} (verdict=pass missing bit_identical "
+                        "evidence [unverified_pass])"
+                    )
+                else:
+                    buckets.passes[key] = label
+                    if gap is not None:
+                        buckets.stale[key] = (
+                            f"{label} ({gap.issue}) passes bit-identically "
+                            "[stale_known_gap]"
+                        )
+            elif verdict == "unmeasured (pre-strict)":
+                buckets.undeclared[key] = (
+                    f"{label} (verdict=unmeasured (pre-strict) missing strict "
+                    "comparison [unmeasured_pre_strict])"
+                )
+            elif verdict == "tolerance pass" or verdict.startswith(
+                "tolerance pass ("
+            ):
+                verdict_issue = _extract_verdict_issue(verdict)
+                if gap is None or is_undec_flag:
+                    buckets.undeclared[key] = (
+                        f"{label} ({verdict} without known_gaps.toml "
+                        "entry [undeclared_non_identical])"
+                    )
+                elif verdict_issue is not None and verdict_issue != gap.issue:
+                    buckets.undeclared[key] = (
+                        f"{label} ({verdict} != known_gaps.toml "
+                        f"{gap.issue} [issue_mismatch])"
+                    )
+                elif bit_id is True:
+                    buckets.undeclared[key] = (
+                        f"{label} (verdict={verdict} with bit_identical=true "
+                        "[inconsistent_tolerance_pass])"
+                    )
+                elif require_bit_identical_evidence and bit_id is None:
+                    buckets.undeclared[key] = (
+                        f"{label} (verdict={verdict} missing bit_identical "
+                        "evidence [unverified_tolerance_pass])"
+                    )
+                else:
+                    buckets.tol_passes[key] = f"{label} ({gap.issue})"
+            elif verdict.startswith("declared gap ("):
+                verdict_issue = _extract_verdict_issue(verdict)
+                if gap is None or is_undec_flag:
+                    buckets.undeclared[key] = (
+                        f"{label} ({verdict} [undeclared_non_identical])"
+                    )
+                elif verdict_issue is not None and verdict_issue != gap.issue:
+                    buckets.undeclared[key] = (
+                        f"{label} ({verdict} != known_gaps.toml "
+                        f"{gap.issue} [issue_mismatch])"
+                    )
+                else:
+                    buckets.declared_gaps[key] = f"{label} ({verdict})"
+            elif gap is None or is_undec_flag:
+                buckets.undeclared[key] = (
+                    f"{label} ({verdict} [undeclared_non_identical])"
+                )
+            else:
+                buckets.declared_gaps[key] = f"{label} ({verdict})"
+
+    if require_non_empty_harness and executed_count == 0:
+        buckets.undeclared[("", "__empty__")] = (
+            "harness executed zero cases [empty_harness_selection]"
+        )
+    return buckets
+
+
 def verify_known_gaps_gate(
     root: pathlib.Path,
     *,
     test_gaps_path: pathlib.Path | None = None,
     history_gaps_path: pathlib.Path | None = None,
     cargo_ignored_logs: Sequence[pathlib.Path] = (),
+    harness_report_paths: Sequence[pathlib.Path] = (),
     require_all_rust_ignores_executed: bool = False,
     fail_on_imperative_skips: bool = False,
     fetch_github_api: bool = False,
+    require_bit_identical_evidence: bool = False,
+    require_non_empty_harness: bool = False,
 ) -> KnownGapsAuditResult:
-    """Run bijective, issue-status, and ignored-outcome verification gates.
+    """Run bijective, issue-status, ignored-run, and harness verification gates.
 
     Args:
         root: Repository root directory.
@@ -751,12 +980,20 @@ def verify_known_gaps_gate(
         history_gaps_path: Override path to ``known_gaps.toml``.
         cargo_ignored_logs: Optional Cargo ``--ignored`` output files to enforce
             ``unexpected_passes``, ``unexpected_failures``, and undeclared runs.
+        harness_report_paths: Optional harness JSON reports to enforce zero
+            undeclared non-identical cases while keeping ``tolerance pass``
+            separate from ``pass``.
         require_all_rust_ignores_executed: Require every ``rust_ignore``
             entry to appear with a non-ignored outcome in the Cargo logs.
         fail_on_imperative_skips: Include runtime ``pytest.skip()`` sites in
             the pass/fail evaluation of :attr:`KnownGapsAuditResult.ok`.
         fetch_github_api: Whether to query GitHub's REST API for live open/
             closed verification of every cited issue.
+        require_bit_identical_evidence: Require explicit ``bit_identical=true``
+            evidence on every ``verdict == "pass"`` row in
+            ``harness_report_paths``.
+        require_non_empty_harness: Fail if checked ``--harness-json`` reports
+            executed zero cases (used by T1 canary).
 
     Returns:
         Structured :class:`KnownGapsAuditResult`.
@@ -776,6 +1013,12 @@ def verify_known_gaps_gate(
         cargo_ignored_logs,
         require_all_executed=require_all_rust_ignores_executed,
     )
+    hb = _evaluate_harness_reports(
+        h_path,
+        harness_report_paths,
+        require_bit_identical_evidence=require_bit_identical_evidence,
+        require_non_empty_harness=require_non_empty_harness,
+    )
     return KnownGapsAuditResult(
         declared_count=len(declared),
         discovered_count=len(discovered),
@@ -793,6 +1036,23 @@ def verify_known_gaps_gate(
         history_gap_issue_violations=tuple(history_violations),
         imperative_python_skips=tuple(imp_skips),
         fail_on_imperative_skips=fail_on_imperative_skips,
+        harness_reports_checked=len(harness_report_paths),
+        history_passes=tuple(hb.passes[k] for k in sorted(hb.passes)),
+        history_tolerance_passes=tuple(
+            hb.tol_passes[k] for k in sorted(hb.tol_passes)
+        ),
+        history_declared_gaps=tuple(
+            hb.declared_gaps[k] for k in sorted(hb.declared_gaps)
+        ),
+        inconclusive_harness_cases=tuple(
+            hb.inconclusive[k] for k in sorted(hb.inconclusive)
+        ),
+        undeclared_non_identical_cases=tuple(
+            hb.undeclared[k] for k in sorted(hb.undeclared)
+        ),
+        stale_history_gaps=tuple(hb.stale[k] for k in sorted(hb.stale)),
+        require_bit_identical_evidence=require_bit_identical_evidence,
+        require_non_empty_harness=require_non_empty_harness,
     )
 
 
@@ -818,6 +1078,25 @@ def render_markdown_summary(result: KnownGapsAuditResult) -> str:
         f"- **History-gap issue violations**: "
         f"`{len(result.history_gap_issue_violations)}`",
     ]
+    if result.harness_reports_checked > 0:
+        lines.extend(
+            [
+                f"- **Harness reports checked**: "
+                f"`{result.harness_reports_checked}`",
+                f"- **Bit-identical passes (`pass`)**: "
+                f"`{len(result.history_passes)}`",
+                "- **Tolerance passes (declared non-identical)**: "
+                f"`{len(result.history_tolerance_passes)}`",
+                "- **Declared failing/interim gaps**: "
+                f"`{len(result.history_declared_gaps)}`",
+                "- **Inconclusive harness cases**: "
+                f"`{len(result.inconclusive_harness_cases)}`",
+                "- **Undeclared non-identical harness cases**: "
+                f"`{len(result.undeclared_non_identical_cases)}`",
+                "- **Stale history gaps (now bit-identical)**: "
+                f"`{len(result.stale_history_gaps)}`",
+            ]
+        )
     if result.imperative_python_skips:
         lines.append(
             "- **Imperative `pytest.skip` call sites**: "
@@ -836,6 +1115,12 @@ def render_markdown_summary(result: KnownGapsAuditResult) -> str:
         ("Undeclared --ignored executions", result.undeclared_ignored_runs),
         ("Missing --ignored executions", result.missing_ignored_runs),
         ("History gap issue violations", result.history_gap_issue_violations),
+        ("Inconclusive harness cases", result.inconclusive_harness_cases),
+        (
+            "Undeclared non-identical harness cases",
+            result.undeclared_non_identical_cases,
+        ),
+        ("Stale history gaps (now bit-identical)", result.stale_history_gaps),
     ]
     if result.fail_on_imperative_skips:
         sections.append(
@@ -873,6 +1158,31 @@ def _build_arg_parser() -> argparse.ArgumentParser:
         action="append",
         default=[],
         help="Path to 'cargo test -- --ignored' output log (repeatable).",
+    )
+    parser.add_argument(
+        "--harness-json",
+        action="append",
+        default=[],
+        help=(
+            "Path to harness JSON report to enforce zero undeclared "
+            "non-identical cases (repeatable)."
+        ),
+    )
+    parser.add_argument(
+        "--require-bit-identical-evidence",
+        action="store_true",
+        help=(
+            "Require explicit bit_identical evidence on 'pass' and "
+            "'tolerance pass' rows in --harness-json reports."
+        ),
+    )
+    parser.add_argument(
+        "--require-non-empty-harness",
+        action="store_true",
+        help=(
+            "Fail if checked --harness-json reports executed zero cases "
+            "(used by T1 canary)."
+        ),
     )
     parser.add_argument(
         "--require-all-rust-ignores-executed",
@@ -922,11 +1232,16 @@ def main(argv: Sequence[str] | None = None) -> int:
         cargo_ignored_logs=[
             pathlib.Path(p).resolve() for p in ns.cargo_ignored_log
         ],
+        harness_report_paths=[
+            pathlib.Path(p).resolve() for p in ns.harness_json
+        ],
         require_all_rust_ignores_executed=bool(
             ns.require_all_rust_ignores_executed
         ),
         fail_on_imperative_skips=bool(ns.fail_on_imperative_skips),
         fetch_github_api=bool(ns.live_github),
+        require_bit_identical_evidence=bool(ns.require_bit_identical_evidence),
+        require_non_empty_harness=bool(ns.require_non_empty_harness),
     )
     md = render_markdown_summary(result)
     print(md, end="")

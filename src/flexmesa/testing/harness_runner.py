@@ -15,6 +15,7 @@ import json
 import os
 import pathlib
 import re
+import shutil
 import signal
 import subprocess
 import sys
@@ -22,7 +23,7 @@ import tempfile
 import time
 from typing import Any
 
-from flexmesa import _dispatch, _rust
+from flexmesa import _dispatch, _rust, _stage_logs_runner
 from flexmesa.data import fetch
 from flexmesa.testing import (
     baseline_regression,
@@ -43,6 +44,7 @@ from flexmesa.testing._case_verdict import (
     load_full_reference_history,
     numbered_track_files,
     resolve_binary_component_reference_paths,
+    resolve_full_reference_case_dir,
     resolve_full_reference_history_path,
     resolve_full_reference_history_paths,
     resolve_reference_history_path,
@@ -66,6 +68,7 @@ __all__ = [
     "resolve_binary_component_reference_paths",
     "resolve_case_dir",
     "resolve_effective_numerics_mode",
+    "resolve_full_reference_case_dir",
     "resolve_full_reference_history_path",
     "resolve_full_reference_history_paths",
     "resolve_mesa_test_root",
@@ -321,7 +324,14 @@ def _sole_history(out_target: pathlib.Path) -> bool:
     """
     if not out_target.is_dir():
         return False
-    return sum(1 for _ in out_target.rglob("history.data")) == 1
+    return (
+        sum(
+            1
+            for p in out_target.rglob("history.data")
+            if "stage_logs" not in p.relative_to(out_target).parts
+        )
+        == 1
+    )
 
 
 #: Bytes read from the end of a history file to find its last row.
@@ -407,6 +417,9 @@ def _clear_stale_history_outputs(
         return
     if not out_target.is_dir():
         return
+    stage_logs_dir = out_target / "stage_logs"
+    if stage_logs_dir.is_dir():
+        shutil.rmtree(stage_logs_dir)
     for name in (
         "history.data",
         history_compare.MAP_HISTORY_NAME,
@@ -491,6 +504,7 @@ def locate_written_history(
         if p.is_file()
         and p.stat().st_size > 0
         and not p.name.startswith("sample_")
+        and "stage_logs" not in p.relative_to(out_target).parts
     ]
     if not candidates:
         return None
@@ -610,29 +624,33 @@ def run_trace_inprocess(
     else:
         out_target.parent.mkdir(parents=True, exist_ok=True)
 
-    resolved_extras = extras
-    if resolved_extras is None and extras_factory:
+    factory: Any = None
+    if extras is None and extras_factory:
         factory = load_extras_factory(extras_factory)
-        if factory is not None:
-            resolved_extras = factory(suite, case_dir)
 
     c_str = str(case_dir)
     o_str = str(out_target)
     if suite == "star":
-        return dict(
-            _rust.trace_star_case(
-                c_str,
-                o_str,
-                max_steps_per_stage=max_steps,
-                skip_optional=skip_optional,
-                respect_intervals=respect_intervals,
-                write_profiles=write_profiles,
-                is_logs_dir=is_logs_dir,
-                numerics_mode=eff_mode,
-                allow_unsupported_controls=allow_unsupported_controls,
-                extras=resolved_extras,
-            )
+        return _stage_logs_runner.run_star_case_with_stage_logs(
+            case_dir,
+            out_target,
+            max_steps=max_steps,
+            skip_optional=skip_optional,
+            respect_intervals=respect_intervals,
+            write_profiles=write_profiles,
+            is_logs_dir=is_logs_dir,
+            numerics_mode=eff_mode,
+            allow_unsupported_controls=allow_unsupported_controls,
+            extras=extras,
+            extras_resolver=(
+                (lambda cdir: factory(suite, cdir))
+                if factory is not None
+                else None
+            ),
         )
+    resolved_extras = extras
+    if resolved_extras is None and factory is not None:
+        resolved_extras = factory(suite, case_dir)
     if suite == "binary":
         return dict(
             _rust.trace_binary_case(
@@ -667,7 +685,7 @@ def run_trace_inprocess(
 _RUST_WORKER_BOOTSTRAP = "\n".join(
     [
         "import argparse, json, os, pathlib",
-        "from flexmesa import _rust",
+        "from flexmesa import _rust, _stage_logs_runner",
         "p = argparse.ArgumentParser(prog='flexmesa-trace-worker')",
         "p.add_argument('_tag')",
         "p.add_argument('suite')",
@@ -692,9 +710,9 @@ _RUST_WORKER_BOOTSTRAP = "\n".join(
         "    parents=True, exist_ok=True",
         ")",
         "if ns.suite == 'star':",
-        "    rep = dict(_rust.trace_star_case(",
-        "        ns.case_dir, ns.out_target,",
-        "        max_steps_per_stage=ns.max_steps,",
+        "    rep = _stage_logs_runner.run_star_case_with_stage_logs(",
+        "        pathlib.Path(ns.case_dir), out,",
+        "        max_steps=ns.max_steps,",
         "        skip_optional=not ns.full_stages,",
         "        respect_intervals=ns.respect_intervals,",
         "        write_profiles=ns.write_profiles,",
@@ -703,8 +721,7 @@ _RUST_WORKER_BOOTSTRAP = "\n".join(
         "        allow_unsupported_controls=bool(",
         "            ns.allow_unsupported_controls",
         "        ),",
-        "        extras=None,",
-        "    ))",
+        "    )",
         "elif ns.suite == 'binary':",
         "    rep = dict(_rust.trace_binary_case(",
         "        ns.case_dir, ns.out_target,",
@@ -766,6 +783,9 @@ _RUST_WORKER_BOOTSTRAP = "\n".join(
         "    ),",
         "    'rss_gb': rss_kb / 1.0e6,",
         "}",
+        "for key in ('status', 'error', 'error_message'):",
+        "    if rep.get(key) is not None:",
+        "        payload[key] = str(rep[key])",
         "for key in ('star1_final_model_number', 'star1_retries'):",
         "    if rep.get(key) is not None:",
         "        payload[key] = int(rep[key])",
@@ -1038,6 +1058,7 @@ def _run_traced_worker(
                 stages_total=n_stages,
                 stage_reached=reached,
                 stdout_text=stdout_text,
+                numerics_mode=numerics_mode,
             )
 
         if payload_ok:
@@ -1051,7 +1072,7 @@ def _run_traced_worker(
             return TraceRunOutcome(
                 suite=suite,
                 case=case_name,
-                status="ok",
+                status=str(payload.get("status") or "ok"),
                 termination_code=str(payload.get("termination_code", "")),
                 steps=int(payload.get("total_steps", 0)),
                 stage_steps=tuple(
@@ -1063,6 +1084,9 @@ def _run_traced_worker(
                     peak_kb / 1.0e6, float(payload.get("rss_gb", 0.0))
                 ),
                 history_path=hist,
+                error_message=str(
+                    payload.get("error_message") or payload.get("error") or ""
+                ),
                 iters=hist_iters,
                 mean_iters=hist_mean_iters,
                 stages_total=n_stages,
@@ -1075,6 +1099,7 @@ def _run_traced_worker(
                 stage_counters=testhub_counters.counters_from_report(
                     {"stages": payload.get("stage_counters", ())}
                 ),
+                numerics_mode=numerics_mode,
             )
 
         return TraceRunOutcome(
@@ -1102,6 +1127,7 @@ def _run_traced_worker(
             ),
             iters=hist_iters,
             mean_iters=hist_mean_iters,
+            numerics_mode=numerics_mode,
         )
 
 
@@ -1284,7 +1310,7 @@ def _run_traced_case_once(
         return TraceRunOutcome(
             suite=suite,
             case=case_name,
-            status="ok",
+            status=str(rep.get("status") or "ok"),
             termination_code=str(rep.get("termination_code", "")),
             steps=int(rep.get("total_steps", 0)),
             stage_steps=stage_model_numbers(rep),
@@ -1303,8 +1329,12 @@ def _run_traced_case_once(
             wall_time_sec=wall,
             peak_rss_gb=proc_rss_gb(os.getpid()),
             history_path=hist,
+            error_message=str(
+                rep.get("error_message") or rep.get("error") or ""
+            ),
             iters=hist_iters,
             mean_iters=hist_mean_iters,
+            numerics_mode=eff_mode,
         )
     except BaseException as err:
         if isinstance(err, (KeyboardInterrupt, SystemExit, GeneratorExit)):
@@ -1337,6 +1367,7 @@ def _run_traced_case_once(
             ),
             iters=hist_iters,
             mean_iters=hist_mean_iters,
+            numerics_mode=eff_mode,
         )
 
 
@@ -1370,6 +1401,7 @@ def run_case_with_diagnostic(
     out_target: pathlib.Path,
     *,
     max_steps: int | None = None,
+    respect_intervals: bool = True,
     numerics_mode: str | None = None,
     allow_unsupported_controls: bool = False,
     extras_factory: str | None = None,
@@ -1394,6 +1426,8 @@ def run_case_with_diagnostic(
         case_dir: Path to the upstream case directory.
         out_target: Output root directory for the run.
         max_steps: Optional non-negative per-stage step cap.
+        respect_intervals: Honor ``history_interval`` instead of writing every
+            step (default True so strict harness runs match MESA row cadence).
         numerics_mode: Arithmetic mode (``"strict"`` or ``"fast"``).
         allow_unsupported_controls: Skip the strict run and go straight to
             the diagnostic run when True.
@@ -1425,6 +1459,7 @@ def run_case_with_diagnostic(
             case_dir,
             out_target,
             max_steps=max_steps,
+            respect_intervals=respect_intervals,
             numerics_mode=numerics_mode,
             allow_unsupported_controls=False,
             extras_factory=extras_factory,
@@ -1464,6 +1499,7 @@ def run_case_with_diagnostic(
         case_dir,
         out_target,
         max_steps=max_steps,
+        respect_intervals=respect_intervals,
         numerics_mode=numerics_mode,
         allow_unsupported_controls=True,
         extras_factory=extras_factory,

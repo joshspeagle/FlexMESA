@@ -23,6 +23,7 @@ from flexmesa.testing import (
     case_manifest,
     case_report,
     early_stop,
+    full_history_compare,
     harness_budgets,
     harness_runner,
     harness_shards,
@@ -228,14 +229,24 @@ def test_budget_from_baseline_sets_case_timeouts(
 def test_passes_preset_selects_the_baseline_pass_cases(
     manifest: case_manifest.HarnessManifest, baseline_records: list[Record]
 ) -> None:
-    passing = harness_budgets.passing_keys(baseline_records)
-    assert passing
+    assert harness_budgets.passing_keys(baseline_records) == frozenset()
+    strict_keys = {
+        (r.suite, r.case)
+        for r in baseline_records
+        if r.verdict == "unmeasured (pre-strict)"
+    }
+    strict_base = [
+        dataclasses.replace(r, verdict="pass")
+        if (r.suite, r.case) in strict_keys
+        else r
+        for r in baseline_records
+    ]
+    passing = harness_budgets.passing_keys(strict_base)
+    assert passing == strict_keys
     chosen = trace_cli._select_entries(manifest, "passes", None, passing)
     assert {e.key for e in chosen} == passing
     assert all(
-        r.verdict == "pass"
-        for r in baseline_records
-        if (r.suite, r.case) in passing
+        r.verdict == "pass" for r in strict_base if (r.suite, r.case) in passing
     )
     # Explicit --cases still wins over the preset.
     one = trace_cli._select_entries(
@@ -326,6 +337,7 @@ def test_early_stopped_case_without_gap_is_an_undeclared_fail(
         peak_rss_gb=0.1,
         history_path=None,
         error_message="early stop: log_L left tolerance 0.005 at star_age = 1",
+        numerics_mode="strict",
     )
     rec = _case_verdict.evaluate_case_record(spec, {}, outcome)
     assert rec.verdict == "fail (early stop)"
@@ -341,7 +353,9 @@ def test_early_stopped_case_without_gap_is_an_undeclared_fail(
 def test_early_stop_of_a_passing_baseline_case_is_a_regression(
     baseline_records: list[Record],
 ) -> None:
-    base = next(r for r in baseline_records if r.verdict == "pass")
+    base = next(
+        r for r in baseline_records if r.executed and r.is_within_tolerances
+    )
     stopped = dataclasses.replace(
         base,
         run_status="diverged",
@@ -425,7 +439,7 @@ def _load_reference(
     spec: case_manifest.CaseManifestEntry,
 ) -> Table:
     ref = history_compare.load_history_file(
-        case_manifest.repo_root() / spec.reference_path
+        _case_verdict.resolve_reference_history_path(spec.reference_path)
     )
     return _case_verdict._augment_ref_columns(
         ref, spec, "r26.4.1", case_manifest.repo_root()
@@ -736,6 +750,7 @@ def test_row_keeps_mesa_stage_steps_when_the_run_has_none(
         history_path=None,
         error_message=message,
         strict_rejection=rejection,
+        numerics_mode="strict",
     )
     rec = _case_verdict.evaluate_case_record(spec, {}, outcome)
     assert rec.stage_steps == ()
@@ -761,7 +776,10 @@ def test_step_bound_adds_the_larger_margin() -> None:
 
 
 def _executed_pass(baseline_records: list[Record]) -> Record:
-    return next(r for r in baseline_records if r.verdict == "pass")
+    rec = next(
+        r for r in baseline_records if r.executed and r.is_within_tolerances
+    )
+    return dataclasses.replace(rec, verdict="pass")
 
 
 def test_pass_with_other_step_count_is_a_warning_not_a_verdict_change(
@@ -833,7 +851,7 @@ def test_stop_on_excess_steps_is_refused_for_baseline_updates() -> None:
 def _stored_pass_rows(
     key: tuple[str, str], stages: tuple[int, ...]
 ) -> dict[tuple[str, str], dict[str, object]]:
-    """Return the committed baseline row of ``key`` with run stage counts."""
+    """Return the committed baseline row of ``key`` with strict evidence."""
     root = case_manifest.repo_root()
     raw = json.loads(
         (
@@ -846,7 +864,40 @@ def _stored_pass_rows(
         if (r["suite"], r["case"]) == key and r["executed"]
     )
     assert row["verdict"] == "pass"
-    return {key: {**row, "stage_steps": list(stages)}}
+    strict_fc = full_history_compare.comparison_to_dict(
+        full_history_compare.FullHistoryComparison(
+            suite=key[0],
+            case=key[1],
+            status="bit_identical",
+            bit_identical=True,
+            byte_identical=True,
+            judged_part="LOGS/history.data",
+            identical_rows=10,
+            total_ref_rows=10,
+            total_run_rows=10,
+            compared_rows=10,
+            identical_cols=5,
+            total_ref_cols=5,
+            total_run_cols=5,
+            columns_only_in_ref=(),
+            columns_only_in_run=(),
+            first_diff=None,
+            max_abs_diff_per_col={},
+            max_rel_diff_per_col={},
+            max_ulp_diff_per_col={},
+            differing_columns=(),
+            parts=(),
+        )
+    )
+    return {
+        key: {
+            **row,
+            "numerics_mode": "strict",
+            "stage_steps": list(stages),
+            "bit_identical": True,
+            "full_history_comparison": strict_fc,
+        }
+    }
 
 
 def _verdict(
@@ -879,13 +930,15 @@ def test_enforced_step_counts_relabel_a_pass_with_another_stage_count() -> None:
     )
 
 
-def test_unenforced_step_count_difference_keeps_the_pass_verdict() -> None:
+def test_strict_pass_enforces_step_count_difference_even_when_flag_is_off() -> (
+    None
+):
     key = ("star", "high_mass")
     mesa = stage_steps.load_mesa_stage_steps()[key]
     off = _verdict(key, (mesa[-1] + 2,), enforce=False)
-    assert off.verdict == "pass"
+    assert off.verdict == "fail (step count)"
     assert off.step_count_differs
-    assert not off.is_undeclared_failure
+    assert off.is_undeclared_failure
 
 
 def test_enforced_step_counts_check_every_stage_of_a_multi_stage_case() -> None:
@@ -976,7 +1029,8 @@ def test_enforced_case_without_mesa_stage_counts_cannot_pass(
     assert rec.verdict == "fail (step count)"
     assert "no MESA stage step count" in rec.error_message
     unenforced = _verdict(key, mesa, enforce=False)
-    assert unenforced.verdict == "pass"
+    assert unenforced.verdict == "fail (step count)"
+    assert "no MESA stage step count" in unenforced.error_message
 
 
 def test_enforced_step_difference_is_empty_only_for_equal_stage_lists() -> None:

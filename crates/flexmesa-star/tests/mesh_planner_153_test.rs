@@ -28,6 +28,51 @@ use flexmesa_star::{
     OtherMeshFunctionsHandle, OtherMeshFunctionsHook, StarControls, StarError,
     StarExtras, StarJobControls, StarModel,
 };
+use flexmesa_utils::{require_zero_skips_enabled, resolve_flexmesa_data_dir};
+
+fn resolve_mesa_histories_dir() -> PathBuf {
+    if let Some(val) = std::env::var_os("FLEXMESA_HISTORIES_DIR") {
+        if !val.is_empty() {
+            return PathBuf::from(val);
+        }
+    }
+    let data_dir = resolve_flexmesa_data_dir();
+    if let Some(parent) = data_dir.parent() {
+        let cand = parent.join("mesa_histories");
+        if cand.is_dir() {
+            return cand;
+        }
+    }
+    if let Some(xdg) = std::env::var_os("XDG_CACHE_HOME") {
+        if !xdg.is_empty() {
+            return PathBuf::from(xdg).join("flexmesa").join("mesa_histories");
+        }
+    }
+    if let Some(home) = std::env::var_os("HOME") {
+        if !home.is_empty() {
+            return PathBuf::from(home)
+                .join(".cache")
+                .join("flexmesa")
+                .join("mesa_histories");
+        }
+    }
+    PathBuf::from(".flexmesa_histories")
+}
+
+fn require_mesa_history_path(rel_path: &str) -> Option<PathBuf> {
+    let path = resolve_mesa_histories_dir().join(rel_path);
+    if path.exists() {
+        return Some(path);
+    }
+    assert!(
+        !require_zero_skips_enabled(),
+        "missing required MESA 26.4.1 reference history `{}` (run \
+         `flexmesa data fetch --include-test-inputs` or set \
+         FLEXMESA_REQUIRE_ZERO_SKIPS=0)",
+        path.display()
+    );
+    None
+}
 
 fn star_suite_dir() -> PathBuf {
     let base = std::env::var("MESA_DIR").map_or_else(
@@ -679,18 +724,15 @@ fn assert_mesh_invariants(model: &StarModel, label: &str) {
 
 #[test]
 fn test_1p3m_high_z_steps_1_to_63_exact_num_zones_parity() {
-    let root = repo_root();
-    let highz_ref = read_reference_num_zones(
-        &root
-            .join("benchmarks")
-            .join("history_harness")
-            .join("reference_histories")
-            .join("star")
-            .join("1.3M_ms_high_Z.data"),
-    );
+    let Some(highz_path) =
+        require_mesa_history_path("runs/star/1.3M_ms_high_Z/LOGS/history.data")
+    else {
+        return;
+    };
+    let highz_ref = read_reference_num_zones(&highz_path);
     assert!(
         highz_ref.len() >= 63,
-        "expected >= 63 rows in 1.3M_ms_high_Z.data"
+        "expected >= 63 rows in 1.3M_ms_high_Z LOGS/history.data"
     );
     assert_eq!(highz_ref[62], (63, 887));
 
@@ -768,15 +810,12 @@ fn test_1p3m_high_z_steps_1_to_63_exact_num_zones_parity() {
 
 #[test]
 fn test_make_brown_dwarf_pre_evol_controls_and_remesh_invariants() {
-    let root = repo_root();
-    let mbd_ref = read_reference_num_zones(
-        &root
-            .join("benchmarks")
-            .join("history_harness")
-            .join("reference_histories")
-            .join("star")
-            .join("make_brown_dwarf.data"),
-    );
+    let Some(mbd_path) = require_mesa_history_path(
+        "runs/star/make_brown_dwarf/LOGS/history.data",
+    ) else {
+        return;
+    };
+    let mbd_ref = read_reference_num_zones(&mbd_path);
     assert_eq!(mbd_ref[0], (1, 525));
 
     let mbd_dir = star_suite_dir().join("make_brown_dwarf");
@@ -865,129 +904,123 @@ fn test_make_brown_dwarf_pre_evol_controls_and_remesh_invariants() {
 /// agreement.
 #[test]
 fn test_diagnostic_remesh_num_zones_hb_2m_and_1p3m_high_z() {
-    let root = repo_root();
+    let suite = star_suite_dir();
 
     // 1. Diagnostic `hb_2M` (`standard_2.0_ZACHeB.mod`, `mesh_delta_coeff = 0.5`,
     //    `allow_unsupported_controls = true`, 8 controls ignored):
-    //    Committed `benchmarks/history_harness/reference_histories/star/hb_2M.data`
+    //    MESA 26.4.1 `runs/star/hb_2M/LOGS/history.data`
     //    records `num_zones` at models 1..4 as `1346, 2629, 2569, 2566`.
-    let hb_ref = read_reference_num_zones(
-        &root
-            .join("benchmarks")
-            .join("history_harness")
-            .join("reference_histories")
-            .join("star")
-            .join("hb_2M.data"),
-    );
-    assert_eq!(hb_ref[0], (1, 1346));
-    assert_eq!(hb_ref[1], (2, 2629));
+    if let Some(hb_path) =
+        require_mesa_history_path("runs/star/hb_2M/LOGS/history.data")
+    {
+        let hb_ref = read_reference_num_zones(&hb_path);
+        assert_eq!(hb_ref[0], (1, 1346));
+        assert_eq!(hb_ref[1], (2, 2629));
 
-    let suite = star_suite_dir();
-    let hb_dir = suite.join("hb_2M");
-    assert!(
-        hb_dir.is_dir(),
-        "missing hb_2M test_suite inputs at {}",
-        hb_dir.display()
-    );
-    let hb_bundle = InlistBundle::from_file_with_options(
-        &hb_dir.join("inlist_hb_2M_header"),
-        InlistLoadOptions {
-            allow_unsupported_controls: true,
-        },
-    )
-    .expect("parse hb_2M inlist (diagnostic)");
-    let hb_mod_text =
-        std::fs::read_to_string(hb_dir.join("standard_2.0_ZACHeB.mod"))
-            .expect("read standard_2.0_ZACHeB.mod");
-    let mut m_hb = read_mod_str(
-        &hb_mod_text,
-        hb_bundle.controls.clone(),
-        hb_bundle.job.clone(),
-    )
-    .expect("parse hb_2M starting mod");
-    m_hb.eos_config = hb_bundle.eos_config;
-    m_hb.kap_config = hb_bundle.kap_config;
-    set_hydro_vars(&mut m_hb, false, false).expect("set_hydro_vars hb_2M");
-    assert_eq!(m_hb.nz, 1346);
+        let hb_dir = suite.join("hb_2M");
+        assert!(
+            hb_dir.is_dir(),
+            "missing hb_2M test_suite inputs at {}",
+            hb_dir.display()
+        );
+        let hb_bundle = InlistBundle::from_file_with_options(
+            &hb_dir.join("inlist_hb_2M_header"),
+            InlistLoadOptions {
+                allow_unsupported_controls: true,
+            },
+        )
+        .expect("parse hb_2M inlist (diagnostic)");
+        let hb_mod_text =
+            std::fs::read_to_string(hb_dir.join("standard_2.0_ZACHeB.mod"))
+                .expect("read standard_2.0_ZACHeB.mod");
+        let mut m_hb = read_mod_str(
+            &hb_mod_text,
+            hb_bundle.controls.clone(),
+            hb_bundle.job.clone(),
+        )
+        .expect("parse hb_2M starting mod");
+        m_hb.eos_config = hb_bundle.eos_config;
+        m_hb.kap_config = hb_bundle.kap_config;
+        set_hydro_vars(&mut m_hb, false, false).expect("set_hydro_vars hb_2M");
+        assert_eq!(m_hb.nz, 1346);
 
-    let cfg_hb = MeshFunctionConfig::from_controls(&m_hb.controls);
-    let (hb_splits, hb_merges) =
-        do_adjust_mesh(&mut m_hb, &cfg_hb).expect("remesh hb_2M step 2");
-    println!(
-        "diagnostic hb_2M step-2 remesh (allow_unsupported_controls=true): 1346 -> {} (splits={hb_splits}, merges={hb_merges}; reference hb_2M.data model 2: 2629)",
-        m_hb.nz
-    );
-    assert!(hb_splits > 1000, "hb_2M must refine from 1346 toward ~2629");
-    let rel_hb = (m_hb.nz as f64 - 2629.0).abs() / 2629.0;
-    assert!(
-        rel_hb < 0.01,
-        "diagnostic hb_2M step-2 num_zones={} differs from hb_2M.data model 2 (2629; rel={rel_hb:.4})",
-        m_hb.nz
-    );
+        let cfg_hb = MeshFunctionConfig::from_controls(&m_hb.controls);
+        let (hb_splits, hb_merges) =
+            do_adjust_mesh(&mut m_hb, &cfg_hb).expect("remesh hb_2M step 2");
+        println!(
+            "diagnostic hb_2M step-2 remesh (allow_unsupported_controls=true): 1346 -> {} (splits={hb_splits}, merges={hb_merges}; reference hb_2M LOGS/history.data model 2: 2629)",
+            m_hb.nz
+        );
+        assert!(hb_splits > 1000, "hb_2M must refine from 1346 toward ~2629");
+        let rel_hb = (m_hb.nz as f64 - 2629.0).abs() / 2629.0;
+        assert!(
+            rel_hb < 0.01,
+            "diagnostic hb_2M step-2 num_zones={} differs from hb_2M LOGS/history.data model 2 (2629; rel={rel_hb:.4})",
+            m_hb.nz
+        );
+    }
 
     // 2. Diagnostic `1.3M_ms_high_Z` (`standard_zams_0.040_1.30.mod`,
     //    `allow_unsupported_controls = true`, 2 controls ignored):
-    //    Committed `benchmarks/history_harness/reference_histories/star/1.3M_ms_high_Z.data`
+    //    MESA 26.4.1 `runs/star/1.3M_ms_high_Z/LOGS/history.data`
     //    records `num_zones` at models 1..5 as `[807, 811, 809, 810, 805]`.
-    let highz_ref = read_reference_num_zones(
-        &root
-            .join("benchmarks")
-            .join("history_harness")
-            .join("reference_histories")
-            .join("star")
-            .join("1.3M_ms_high_Z.data"),
-    );
-    assert_eq!(highz_ref[0], (1, 807));
-    assert_eq!(highz_ref[1], (2, 811));
-
-    let highz_dir = suite.join("1.3M_ms_high_Z");
-    assert!(
-        highz_dir.is_dir(),
-        "missing 1.3M_ms_high_Z test_suite inputs at {}",
-        highz_dir.display()
-    );
-    let highz_bundle = InlistBundle::from_file_with_options(
-        &highz_dir.join("inlist_1.3M_ms_high_Z_header"),
-        InlistLoadOptions {
-            allow_unsupported_controls: true,
-        },
-    )
-    .expect("parse 1.3M_ms_high_Z inlist (diagnostic)");
-    let highz_mod_text =
-        std::fs::read_to_string(highz_dir.join("standard_zams_0.040_1.30.mod"))
-            .expect("read standard_zams_0.040_1.30.mod");
-    let mut m_highz = read_mod_str(
-        &highz_mod_text,
-        highz_bundle.controls.clone(),
-        highz_bundle.job.clone(),
-    )
-    .expect("parse 1.3M_ms_high_Z starting mod");
-    m_highz.eos_config = highz_bundle.eos_config;
-    m_highz.kap_config = highz_bundle.kap_config;
-    set_hydro_vars(&mut m_highz, false, false)
-        .expect("set_hydro_vars 1.3M_ms_high_Z");
-    assert_eq!(m_highz.nz, 807);
-
-    let mut highz_seq = vec![m_highz.nz];
-    for (step_idx, &(_, expected_zones)) in
-        highz_ref.iter().enumerate().take(5).skip(1)
+    if let Some(highz_path) =
+        require_mesa_history_path("runs/star/1.3M_ms_high_Z/LOGS/history.data")
     {
-        let rep = star_evolve_step(&mut m_highz, true, false, true)
-            .expect("evolve 1.3M_ms_high_Z step with remesh");
-        assert!(rep.converged);
-        highz_seq.push(m_highz.nz);
-        let rel_diff = (m_highz.nz as f64 - expected_zones as f64).abs()
-            / (expected_zones as f64);
+        let highz_ref = read_reference_num_zones(&highz_path);
+        assert_eq!(highz_ref[0], (1, 807));
+        assert_eq!(highz_ref[1], (2, 811));
+
+        let highz_dir = suite.join("1.3M_ms_high_Z");
         assert!(
-            rel_diff < 0.01,
-            "diagnostic 1.3M_ms_high_Z step {} num_zones={} vs 1.3M_ms_high_Z.data {expected_zones} (rel={rel_diff:.4})",
-            step_idx + 1,
-            m_highz.nz
+            highz_dir.is_dir(),
+            "missing 1.3M_ms_high_Z test_suite inputs at {}",
+            highz_dir.display()
+        );
+        let highz_bundle = InlistBundle::from_file_with_options(
+            &highz_dir.join("inlist_1.3M_ms_high_Z_header"),
+            InlistLoadOptions {
+                allow_unsupported_controls: true,
+            },
+        )
+        .expect("parse 1.3M_ms_high_Z inlist (diagnostic)");
+        let highz_mod_text = std::fs::read_to_string(
+            highz_dir.join("standard_zams_0.040_1.30.mod"),
+        )
+        .expect("read standard_zams_0.040_1.30.mod");
+        let mut m_highz = read_mod_str(
+            &highz_mod_text,
+            highz_bundle.controls.clone(),
+            highz_bundle.job.clone(),
+        )
+        .expect("parse 1.3M_ms_high_Z starting mod");
+        m_highz.eos_config = highz_bundle.eos_config;
+        m_highz.kap_config = highz_bundle.kap_config;
+        set_hydro_vars(&mut m_highz, false, false)
+            .expect("set_hydro_vars 1.3M_ms_high_Z");
+        assert_eq!(m_highz.nz, 807);
+
+        let mut highz_seq = vec![m_highz.nz];
+        for (step_idx, &(_, expected_zones)) in
+            highz_ref.iter().enumerate().take(5).skip(1)
+        {
+            let rep = star_evolve_step(&mut m_highz, true, false, true)
+                .expect("evolve 1.3M_ms_high_Z step with remesh");
+            assert!(rep.converged);
+            highz_seq.push(m_highz.nz);
+            let rel_diff = (m_highz.nz as f64 - expected_zones as f64).abs()
+                / (expected_zones as f64);
+            assert!(
+                rel_diff < 0.01,
+                "diagnostic 1.3M_ms_high_Z step {} num_zones={} vs 1.3M_ms_high_Z LOGS/history.data {expected_zones} (rel={rel_diff:.4})",
+                step_idx + 1,
+                m_highz.nz
+            );
+        }
+        println!(
+            "diagnostic 1.3M_ms_high_Z steps 1..5 num_zones (allow_unsupported_controls=true): {highz_seq:?} (reference 1.3M_ms_high_Z LOGS/history.data: [807, 811, 809, 810, 805])"
         );
     }
-    println!(
-        "diagnostic 1.3M_ms_high_Z steps 1..5 num_zones (allow_unsupported_controls=true): {highz_seq:?} (reference 1.3M_ms_high_Z.data: [807, 811, 809, 810, 805])"
-    );
 }
 
 #[test]

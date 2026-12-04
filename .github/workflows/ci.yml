@@ -253,11 +253,12 @@ jobs:
           ruff check src tests scripts/docs scripts/audit/diff_mesa_defaults.py scripts/audit/mesa_terminations.py scripts/audit/case_budgets.py scripts/audit/case_timings.py scripts/audit/pgstar_inventory.py scripts/data/build_physics_bundles.py scripts/check_strict_determinism.py scripts/mesa_reference/measure_mesa_spread.py scripts/mesa_reference/extract_testhub.py
           mypy --strict src tests scripts/docs scripts/audit/diff_mesa_defaults.py scripts/audit/mesa_terminations.py scripts/audit/case_budgets.py scripts/audit/case_timings.py scripts/audit/pgstar_inventory.py scripts/data/build_physics_bundles.py scripts/check_strict_determinism.py scripts/mesa_reference/measure_mesa_spread.py scripts/mesa_reference/extract_testhub.py
 
-      - name: Verify bijective known-gaps and Level-2 module hex gates
+      - name: Verify bijective known-gaps, Level-2 module hex, and T0 window manifest gates
         run: |
           python -m flexmesa.testing.known_gaps_gate --fail-on-imperative-skips
           python -m flexmesa.testing.module_hex_gate --check-summary
           python scripts/audit/diff_mesa_defaults.py --check --enforce
+          python scripts/windows/plan_windows.py --check
 
       - name: Verify generated documentation pages and port manifest dashboard
         run: |
@@ -323,7 +324,7 @@ jobs:
           pip-spec: '-e ".[test]"'
           release: "true"
 
-      - name: Run PR uncapped trajectory subset
+      - name: Run PR uncapped trajectory subset and strict gap gate
         run: |
           OUT_DIR="${{ runner.temp }}/flexmesa-pr-harness"
           mkdir -p "$OUT_DIR"
@@ -336,13 +337,54 @@ jobs:
             --work-dir "$OUT_DIR/logs" \
             --markdown-out "$OUT_DIR/case_table.md" \
             --json-out "$OUT_DIR/case_table.json" \
-            --gate
+            --gate || pr_rc=$?
+          python -m flexmesa.testing.known_gaps_gate \
+            --fail-on-imperative-skips \
+            --require-bit-identical-evidence \
+            --harness-json "$OUT_DIR/case_table.json" \
+            --markdown-out "$OUT_DIR/known_gaps_gate.md" \
+            --json-out "$OUT_DIR/known_gaps_gate.json" || gate_rc=$?
+          {
+            cat "$OUT_DIR/case_table.md"
+            echo ""
+            cat "$OUT_DIR/known_gaps_gate.md"
+          } >> "$GITHUB_STEP_SUMMARY" || true
+          if [ "${pr_rc:-0}" -ne 0 ] || [ "${gate_rc:-0}" -ne 0 ]; then
+            exit 1
+          fi
 
-      - name: Upload PR trajectory table and histories
+      - name: Verify T0 bit-identical stepdump windows against MESA 26.4.1
+        run: |
+          OUT_DIR="${{ runner.temp }}/flexmesa-pr-harness/stepdumps"
+          mkdir -p "$OUT_DIR"
+          STEPDUMP_ROOT="$(python -c 'from flexmesa.data import fetch; print(fetch.resolve_data_dir() / "mesa_stepdumps")')"
+          for spec in \
+            "star/timing" \
+            "star/1.3M_ms_high_Z" \
+            "star/semiconvection" \
+            "binary/jdot_gr_check"
+          do
+            suite="${spec%%/*}"
+            case_name="${spec#*/}"
+            dump_path="$STEPDUMP_ROOT/${suite}/${case_name}.stepdump"
+            if [ ! -f "$dump_path" ]; then
+              echo "missing required T0 stepdump fixture: $dump_path" >&2
+              exit 1
+            fi
+            flexmesa trace "$suite" "$case_name" \
+              --numerics-mode strict \
+              --compare "$dump_path" \
+              --out "$OUT_DIR/${suite}/${case_name}" \
+              --timeout-sec 180 \
+              --max-rss-gb 6.0
+          done
+
+      - name: Upload PR trajectory table, histories, and stepdumps
         if: always()
         uses: actions/upload-artifact@v7
         with:
           name: pr-history-harness-artifacts
+          retention-days: 30
           if-no-files-found: ignore
           path: ${{ runner.temp }}/flexmesa-pr-harness/
 
@@ -428,6 +470,15 @@ jobs:
       fail-fast: false
       matrix:
         shard: [1, 2, 3, 4, 5, 6, 7, 8]
+    env:
+      HARNESS_SELECT: >-
+        --preset canary
+        --numerics-mode strict
+        --enforce-step-counts
+        --canary-max-sec 600
+        --shard ${{ matrix.shard }}/8
+        --timeout-sec 1200
+        --case-budgets benchmarks/history_harness/case_budgets.toml
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
@@ -439,27 +490,77 @@ jobs:
           pip-spec: '-e ".[test]"'
           release: "true"
 
+      - name: Verify canary selection is non-empty
+        run: |
+          python3 - <<'PY'
+          from flexmesa.testing import (
+              case_budgets,
+              case_manifest,
+              case_report,
+              harness_budgets,
+          )
+
+          manifest = case_manifest.load_case_manifest()
+          _, _, base = case_report.build_manifest_inventory_records()
+          projected = case_budgets.load_projected_times(
+              case_budgets.default_path()
+          )
+          selected = harness_budgets.select_canary_keys(
+              list(manifest.cases),
+              base,
+              projected,
+              max_sec=600.0,
+          )
+          print(f"T1 canary selected {len(selected)} cases")
+          PY
+
+      - name: Fetch on-demand data bundles for this canary shard
+        uses: ./.github/actions/fetch-case-bundles
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          harness-args: ${{ env.HARNESS_SELECT }}
+
       - name: Run one canary shard
         run: |
           OUT_DIR="${{ runner.temp }}/canary-shard"
           mkdir -p "$OUT_DIR"
+          # shellcheck disable=SC2086
           flexmesa harness run \
-            --preset canary \
-            --numerics-mode strict \
-            --enforce-step-counts \
-            --shard "${{ matrix.shard }}/8" \
+            $HARNESS_SELECT \
             --jobs 2 \
-            --timeout-sec 1200 \
-            --case-budgets benchmarks/history_harness/case_budgets.toml \
             --max-rss-gb 5.5 \
+            --case-rss-ceilings \
             --work-dir "$OUT_DIR/logs" \
             --json-out "$OUT_DIR/shard_${{ matrix.shard }}.json"
 
-      - name: Upload canary shard report
+      - name: Index preserved canary shard LOGS artifacts
+        if: always()
+        run: |
+          OUT_DIR="${{ runner.temp }}/canary-shard"
+          mkdir -p "$OUT_DIR"
+          python3 - "$OUT_DIR" <<'PY'
+          import pathlib, sys
+          out_dir = pathlib.Path(sys.argv[1])
+          logs_dir = out_dir / "logs"
+          lines = []
+          if logs_dir.is_dir():
+              for p in sorted(logs_dir.rglob("*")):
+                  if p.is_file() and (
+                      p.name.endswith(".data") or p.name.endswith(".stepdump")
+                  ):
+                      rel = p.relative_to(logs_dir)
+                      lines.append(f"{p.stat().st_size}\t{rel.as_posix()}")
+          (out_dir / "logs_manifest.txt").write_text(
+              "\n".join(lines) + ("\n" if lines else ""), encoding="utf-8"
+          )
+          PY
+
+      - name: Upload canary shard report and LOGS
         if: always()
         uses: actions/upload-artifact@v7
         with:
           name: train-canary-shard-${{ matrix.shard }}
+          retention-days: 30
           if-no-files-found: ignore
           path: ${{ runner.temp }}/canary-shard/
 
@@ -486,7 +587,7 @@ jobs:
           pattern: train-canary-shard-*
           path: ${{ runner.temp }}/canary-shards
 
-      - name: Merge canary shards and gate against the baseline
+      - name: Merge canary shards and gate against bit-identity and baseline
         run: |
           OUT_DIR="${{ runner.temp }}/canary"
           mkdir -p "$OUT_DIR"
@@ -499,13 +600,28 @@ jobs:
           flexmesa harness merge "${REPORTS[@]}" \
             --markdown-out "$OUT_DIR/case_table.md" \
             --json-out "$OUT_DIR/case_table.json" \
-            --gate
-          cat "$OUT_DIR/case_table.md" >> "$GITHUB_STEP_SUMMARY"
+            --gate || merge_rc=$?
+          python -m flexmesa.testing.known_gaps_gate \
+            --fail-on-imperative-skips \
+            --require-bit-identical-evidence \
+            --require-non-empty-harness \
+            --harness-json "$OUT_DIR/case_table.json" \
+            --markdown-out "$OUT_DIR/known_gaps_gate.md" \
+            --json-out "$OUT_DIR/known_gaps_gate.json" || gate_rc=$?
+          {
+            cat "$OUT_DIR/case_table.md"
+            echo ""
+            cat "$OUT_DIR/known_gaps_gate.md"
+          } >> "$GITHUB_STEP_SUMMARY" || true
+          if [ "${merge_rc:-0}" -ne 0 ] || [ "${gate_rc:-0}" -ne 0 ]; then
+            exit 1
+          fi
 
       - name: Upload canary case table
         if: always()
         uses: actions/upload-artifact@v7
         with:
           name: train-canary-artifacts
+          retention-days: 30
           if-no-files-found: ignore
           path: ${{ runner.temp }}/canary/

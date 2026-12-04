@@ -30,14 +30,17 @@ impl std::fmt::Display for PulseWriteError {
 
 impl std::error::Error for PulseWriteError {}
 
-/// gfortran output of `v` with the edit descriptor `1PEw.d` (`e = None`)
-/// or `1PEw.dEe` (`e = Some(e)`): one digit before the decimal point, `d`
-/// after it, and a signed exponent. Without `Ee` an exponent up to 99 is
-/// written `E±dd` and one up to 999 as `±ddd`. A field that does not fit
-/// in `w` characters is `w` asterisks. Digits are the correctly rounded
-/// decimal expansion of the binary value, as gfortran writes them.
-#[must_use]
-pub fn fortran_1pe(v: f64, w: usize, d: usize, e: Option<usize>) -> String {
+/// Formats `v` using gfortran exponent descriptor `0PEw.d` (`shift_0p = true`,
+/// e.g., `0.5539728335E+01` or `0.0000000000E+00` for zero) or `1PEw.d`
+/// (`shift_0p = false`, e.g., `5.5397283352E+00`), matching `E±dd` / `±ddd`
+/// rules and optional `Ee` exponent width (`w` asterisks on overflow).
+fn format_fortran_exp(
+    v: f64,
+    w: usize,
+    d: usize,
+    e: Option<usize>,
+    shift_0p: bool,
+) -> String {
     let body = if v.is_nan() {
         String::from("NaN")
     } else if v.is_infinite() {
@@ -50,9 +53,32 @@ pub fn fortran_1pe(v: f64, w: usize, d: usize, e: Option<usize>) -> String {
             String::from("-Inf")
         }
     } else {
-        let s = format!("{v:.d$e}");
-        let (mant, exp) = s.split_once('e').unwrap_or((s.as_str(), "0"));
-        let exp: i64 = exp.parse().unwrap_or(0);
+        // MESA compiles with `-fno-sign-zero` (`utils/makefile_header:132`), so
+        // IEEE `-0.0` formats without a minus sign across both `0PE` and `1PE`.
+        let v = if v == 0.0 { 0.0 } else { v };
+        let (mant, exp): (String, i64) = if shift_0p {
+            let neg = v.is_sign_negative();
+            let prefix = if neg { "-0." } else { "0." };
+            if v == 0.0 {
+                (format!("{prefix}{}", "0".repeat(d)), 0)
+            } else if d == 0 {
+                let s = format!("{:.0e}", v.abs());
+                let (m, ep) = s.split_once('e').unwrap_or((s.as_str(), "0"));
+                let exp_raw: i64 = ep.parse().unwrap_or(0);
+                let _ = m;
+                (String::from(prefix), exp_raw + 1)
+            } else {
+                let s = format!("{:.prec$e}", v.abs(), prec = d - 1);
+                let (m, ep) = s.split_once('e').unwrap_or((s.as_str(), "0"));
+                let exp_raw: i64 = ep.parse().unwrap_or(0);
+                let digits = m.replace('.', "");
+                (format!("{prefix}{digits}"), exp_raw + 1)
+            }
+        } else {
+            let s = format!("{v:.d$e}");
+            let (m, ep) = s.split_once('e').unwrap_or((s.as_str(), "0"));
+            (String::from(m), ep.parse().unwrap_or(0))
+        };
         let mag = exp.unsigned_abs();
         let sign = if exp < 0 { '-' } else { '+' };
         let exp_field = match e {
@@ -74,6 +100,24 @@ pub fn fortran_1pe(v: f64, w: usize, d: usize, e: Option<usize>) -> String {
     } else {
         format!("{body:>w$}")
     }
+}
+
+/// gfortran output of `v` with the edit descriptor `1PEw.d` (`e = None`)
+/// or `1PEw.dEe` (`e = Some(e)`): one digit before the decimal point, `d`
+/// after it, and a signed exponent. Without `Ee` an exponent up to 99 is
+/// written `E±dd` and one up to 999 as `±ddd`. A field that does not fit
+/// in `w` characters is `w` asterisks. Digits are the correctly rounded
+/// decimal expansion of the binary value, as gfortran writes them.
+#[must_use]
+pub fn fortran_1pe(v: f64, w: usize, d: usize, e: Option<usize>) -> String {
+    format_fortran_exp(v, w, d, e, false)
+}
+
+/// gfortran output of `v` with the edit descriptor `Ew.d` (`0P` default scale:
+/// `0.<d digits>E±dd` for nonzero values and `0.<zeros>E+00` for zero).
+#[must_use]
+pub fn fortran_0pe(v: f64, w: usize, d: usize, e: Option<usize>) -> String {
+    format_fortran_exp(v, w, d, e, true)
 }
 
 /// gfortran list-directed `write(unit, *) str`: a leading blank, then the
@@ -255,4 +299,33 @@ pub fn write_osc_data(
         write_records(&mut out, row, "", fmt);
     }
     Ok(out)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{fortran_0pe, fortran_1pe};
+
+    #[test]
+    fn fortran_0pe_and_1pe_match_gfortran_oracle_across_edge_values() {
+        let cases = [
+            (0.0_f64, "    0.0000000000E+00"),
+            // MESA compiles with `-fno-sign-zero` (`utils/makefile_header:132`).
+            (-0.0_f64, "    0.0000000000E+00"),
+            (5.539_728_335_2, "    0.5539728335E+01"),
+            (0.313_866_296_7, "    0.3138662967E+00"),
+            (9.999_999_999_99, "    0.1000000000E+02"),
+            (-123.456_789_012_3, "   -0.1234567890E+03"),
+            (1.234_567_890_123e6, "    0.1234567890E+07"),
+            (1.0e-100, "    0.1000000000E-99"),
+            (f64::NAN, "                 NaN"),
+        ];
+        for (v, expected) in cases {
+            assert_eq!(fortran_0pe(v, 20, 10, None), expected, "v={v:?}");
+        }
+        assert_eq!(fortran_1pe(-0.0_f64, 20, 10, None), "    0.0000000000E+00");
+        assert_eq!(
+            fortran_1pe(-0.0_f64, 26, 16, None),
+            "    0.0000000000000000E+00"
+        );
+    }
 }

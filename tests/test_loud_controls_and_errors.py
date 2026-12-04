@@ -67,6 +67,7 @@ def test_cli_allow_unsupported_controls_defaults_false_and_forwards(
                 wall_time_sec=0.01,
                 peak_rss_gb=0.1,
                 history_path=None,
+                numerics_mode="strict",
             )
 
         monkeypatch.setattr(harness_runner, "run_traced_case", _fake_run)

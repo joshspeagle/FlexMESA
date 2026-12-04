@@ -542,9 +542,21 @@ def verify_port_manifest_impl(
             baseline_harness_json.read_text(encoding="utf-8")
         )
         for rec in payload.get("cases", payload.get("results", [])):
-            if rec.get("verdict") == "pass" and rec.get("reference_status") in (
-                "mesa_26_4_1",
-                "mesa_26_4_1_artifact",
+            has_strict_evidence = isinstance(
+                rec.get("full_history_comparison"), dict
+            ) or (
+                isinstance(rec.get("artifact_comparison"), dict)
+                and rec["artifact_comparison"].get("byte_identical") is True
+            )
+            if (
+                rec.get("verdict") == "pass"
+                and has_strict_evidence
+                and rec.get("bit_identical") is not False
+                and rec.get("reference_status")
+                in (
+                    "mesa_26_4_1",
+                    "mesa_26_4_1_artifact",
+                )
             ):
                 passing_cases.add(f"{rec.get('suite')}/{rec.get('case')}")
 

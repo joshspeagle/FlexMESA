@@ -169,9 +169,10 @@ pub struct StepHistoryScalars {
     /// (`star/job/run_star_support.f90:211-233`).
     #[serde(skip)]
     pub termination_code: Option<String>,
-    /// Upstream `need_to_update_history_now` (`star/private/evolve.f90:1942,2325`,
-    /// latched by `get_history_info` `star/private/do_one_utils.f90:534` across
-    /// `Redo`/`Retry` tries inside `step_loop`).
+    /// Upstream `need_to_update_history_now` (`star/private/evolve.f90:1942, 2325-2335`,
+    /// `star/private/do_one_utils.f90:534`, `star/job/run_star_support.f90:785`),
+    /// latched across `Redo`/`Retry` tries inside `step_loop` and cleared on
+    /// write. Skipped in `FMPHOTO2` checkpoints because `photo_out.f90` omits it.
     #[serde(skip)]
     pub need_to_update_history_now: bool,
     /// Upstream `need_to_save_profiles_now` (`star/private/evolve.f90:1941,2318`,

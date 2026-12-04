@@ -62,12 +62,12 @@ Headline totals: **702** public Python items (**236** pure-python mirror, **211*
 | `src/spyres/math/trig.py:155` | `str_to_vector` | `crates/spyres-math/src/io.rs:109` | `JAX kernel` | `2026-11-05T14:52Z` (`3663d87f`) | `2026-11-17T01:19Z` (`2a594542`) |
 | `src/spyres/math/intrinsics.py:115` | `log` | `crates/spyres-math/src/glibc.rs:117` | `JAX kernel` | `2026-11-05T14:52Z` (`3663d87f`) | `2026-11-28T16:23Z` (`796ed3fb`) |
 | `src/spyres/math/intrinsics.py:127` | `log10` | `crates/spyres-math/src/glibc.rs:226` | `JAX kernel` | `2026-11-05T14:52Z` (`3663d87f`) | `2026-11-28T16:23Z` (`796ed3fb`) |
-| `src/spyres/math/intrinsics.py:163` | `exp` | `crates/spyres-math/src/lib.rs:211` | `JAX kernel` | `2026-11-05T14:52Z` (`3663d87f`) | `2026-12-04T04:09Z` (`092da1d2`) |
-| `src/spyres/math/intrinsics.py:187` | `exp10` | `crates/spyres-math/src/lib.rs:236` | `JAX kernel` | `2026-11-05T14:52Z` (`3663d87f`) | `2026-12-04T04:09Z` (`092da1d2`) |
-| `src/spyres/math/trig.py:103` | `atanh` | `crates/spyres-math/src/trig.rs:333` | `JAX kernel` | `2026-11-05T14:52Z` (`3663d87f`) | `2026-12-04T04:09Z` (`092da1d2`) |
-| `src/spyres/math/trig.py:18` | `cos` | `crates/spyres-math/src/trig.rs:35` | `JAX kernel` | `2026-11-05T14:52Z` (`3663d87f`) | `2026-12-04T04:09Z` (`092da1d2`) |
-| `src/spyres/math/trig.py:23` | `sin` | `crates/spyres-math/src/trig.rs:47` | `JAX kernel` | `2026-11-05T14:52Z` (`3663d87f`) | `2026-12-04T04:09Z` (`092da1d2`) |
-| `src/spyres/math/trig.py:28` | `tan` | `crates/spyres-math/src/trig.rs:73` | `JAX kernel` | `2026-11-05T14:52Z` (`3663d87f`) | `2026-12-04T04:09Z` (`092da1d2`) |
+| `src/spyres/math/intrinsics.py:163` | `exp` | `crates/spyres-math/src/lib.rs:211` | `JAX kernel` | `2026-11-05T14:52Z` (`3663d87f`) | `2026-12-04T06:15Z` (`98da2863`) |
+| `src/spyres/math/intrinsics.py:187` | `exp10` | `crates/spyres-math/src/lib.rs:236` | `JAX kernel` | `2026-11-05T14:52Z` (`3663d87f`) | `2026-12-04T06:15Z` (`98da2863`) |
+| `src/spyres/math/trig.py:103` | `atanh` | `crates/spyres-math/src/trig.rs:333` | `JAX kernel` | `2026-11-05T14:52Z` (`3663d87f`) | `2026-12-04T06:15Z` (`98da2863`) |
+| `src/spyres/math/trig.py:18` | `cos` | `crates/spyres-math/src/trig.rs:35` | `JAX kernel` | `2026-11-05T14:52Z` (`3663d87f`) | `2026-12-04T06:15Z` (`98da2863`) |
+| `src/spyres/math/trig.py:23` | `sin` | `crates/spyres-math/src/trig.rs:47` | `JAX kernel` | `2026-11-05T14:52Z` (`3663d87f`) | `2026-12-04T06:15Z` (`98da2863`) |
+| `src/spyres/math/trig.py:28` | `tan` | `crates/spyres-math/src/trig.rs:73` | `JAX kernel` | `2026-11-05T14:52Z` (`3663d87f`) | `2026-12-04T06:15Z` (`98da2863`) |
 
 ## `#295` JAX `xfail` Tests (21)
 
@@ -352,9 +352,9 @@ Headline totals: **702** public Python items (**236** pure-python mirror, **211*
 | `src/spyres/data/fetch.py:583` (`clean_runtime_cache`) | - | `pure-python mirror` | `python-only` | - |
 | `src/spyres/data/fetch.py:694` (`is_bundle_ready`) | - | `pure-python mirror` | `python-only` | - |
 | `src/spyres/data/fetch.py:709` (`verify_bundles`) | - | `pure-python mirror` | `python-only` | - |
-| `src/spyres/data/fetch.py:910` (`fetch_bundles`) | - | `pure-python mirror` | `python-only` | - |
-| `src/spyres/data/fetch.py:1036` (`build_parser`) | - | `pure-python mirror` | `python-only` | - |
-| `src/spyres/data/fetch.py:1154` (`main`) | - | `pure-python mirror` | `python-only` | - |
+| `src/spyres/data/fetch.py:909` (`fetch_bundles`) | - | `pure-python mirror` | `python-only` | - |
+| `src/spyres/data/fetch.py:1034` (`build_parser`) | - | `pure-python mirror` | `python-only` | - |
+| `src/spyres/data/fetch.py:1152` (`main`) | - | `pure-python mirror` | `python-only` | - |
 | `src/spyres/data/loader.py:28` (`LoadedTableBundle`) | `crates/spyres-data/src/safetensors.rs:124` | `pure-python mirror` | `mirror-current` | - |
 | `src/spyres/data/loader.py:72` (`encode_safetensors_bytes`) | `crates/spyres-data/src/safetensors.rs:200` | `pure-python mirror` | `mirror-stale` | - |
 | `src/spyres/data/loader.py:136` (`save_safetensors_bundle`) | `crates/spyres-data/src/safetensors.rs:354` | `pure-python mirror` | `mirror-stale` | - |

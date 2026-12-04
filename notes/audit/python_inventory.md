@@ -234,10 +234,10 @@ Headline totals: **702** public Python items (**236** pure-python mirror, **211*
 | `src/spyres/bench/kernels_wave4.py:460` (`bench_star_remesh`) | `crates/spyres-bench/src/kernels_star.rs:345` | `JAX kernel` | `mirror-stale` | - |
 | `src/spyres/bench/kernels_wave4.py:506` (`bench_star_evolve_step`) | `crates/spyres-bench/src/kernels_star.rs:405` | `JAX kernel` | `mirror-stale` | - |
 | `src/spyres/bench/kernels_wave4.py:589` (`run_all_wave4_benchmarks`) | - | `pure-python mirror` | `python-only` | - |
-| `src/spyres/bench/kernels_wave5.py:326` (`bench_w5_riemann_rsp2`) | `crates/spyres-bench/src/kernels_pulse_binary_astero.rs:65` | `PyO3 wrapper` | `mirror-current` | - |
-| `src/spyres/bench/kernels_wave5.py:342` (`bench_w5_binary_rlof`) | `crates/spyres-bench/src/kernels_pulse_binary_astero.rs:221` | `PyO3 wrapper` | `mirror-current` | - |
-| `src/spyres/bench/kernels_wave5.py:358` (`bench_w5_astero_seism`) | `crates/spyres-bench/src/kernels_pulse_binary_astero.rs:270` | `PyO3 wrapper` | `mirror-current` | - |
-| `src/spyres/bench/kernels_wave5.py:399` (`run_all_wave5_benchmarks`) | - | `pure-python mirror` | `python-only` | - |
+| `src/spyres/bench/kernels_wave5.py:336` (`bench_w5_riemann_rsp2`) | `crates/spyres-bench/src/kernels_pulse_binary_astero.rs:65` | `PyO3 wrapper` | `mirror-current` | - |
+| `src/spyres/bench/kernels_wave5.py:353` (`bench_w5_binary_rlof`) | `crates/spyres-bench/src/kernels_pulse_binary_astero.rs:221` | `PyO3 wrapper` | `mirror-current` | - |
+| `src/spyres/bench/kernels_wave5.py:370` (`bench_w5_astero_seism`) | `crates/spyres-bench/src/kernels_pulse_binary_astero.rs:270` | `PyO3 wrapper` | `mirror-current` | - |
+| `src/spyres/bench/kernels_wave5.py:412` (`run_all_wave5_benchmarks`) | - | `pure-python mirror` | `python-only` | - |
 | `src/spyres/bench/tdc_fast.py:76` (`eval_tdc_point_jax`) | `crates/spyres-bench/src/kernels_solver.rs:210` | `JAX kernel` | `mirror-current` | - |
 | `src/spyres/bench/tridiag_fast.py:32` (`bench_mtx_block_tridiag`) | `crates/spyres-mtx/src/block_tridiag.rs:472` | `PyO3 wrapper` | `mirror-current` | - |
 | `src/spyres/binary/jax_jdot_tides.py:18` (`eval_bh_spin_and_edd_jax`) | `crates/spyres-binary/src/edd_wind.rs:188` | `JAX engine twin (frozen)` | `mirror-stale` | - |

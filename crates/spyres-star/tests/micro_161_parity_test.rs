@@ -33,10 +33,10 @@ use spyres_rates::{
     eval_fl_epsnuc_3alf, eval_fl_epsnuc_3alf_with_derivs, eval_reaction_raw,
     screen_pair, RatesCatalog, ScreeningMode, TFactors,
 };
-use spyres_star::controls::{AtmOption, AtmTTauOpacity};
-use spyres_star::hydro_brunt_surf::eval_surf_bc;
-use spyres_star::job_controls::AtmTTauRelation;
-use spyres_star::micro::{
+use spyres_star::controls::controls::{AtmOption, AtmTTauOpacity};
+use spyres_star::hydro::brunt_surf::eval_surf_bc;
+use spyres_star::controls::job_controls::AtmTTauRelation;
+use spyres_star::micro::micro::{
     do_eos, do_kap, do_net, do_neu, resolve_model_net, set_basic_vars,
 };
 use spyres_star::{StarControls, StarJobControls, StarModel};

@@ -22,12 +22,12 @@ use spyres_adipls::{
 };
 use spyres_const::{RSUN, STANDARD_CGRAV};
 use spyres_star::cached_photosphere_info;
-use spyres_star::controls::StarError;
-use spyres_star::model::StarModel;
-use spyres_star::pulse::default_fgong_header;
-use spyres_star::pulse_fgong::{get_fgong_data, PulseDataInput};
-use spyres_star::pulse_gyre_data::GyreDataError;
-use spyres_star::pulse_write::{fortran_1pe, write_fgong_data, FGONG_IVAR};
+use spyres_star::controls::controls::StarError;
+use spyres_star::state::model::StarModel;
+use spyres_star::pulse::pulse::default_fgong_header;
+use spyres_star::pulse::fgong::{get_fgong_data, PulseDataInput};
+use spyres_star::pulse::gyre_data::GyreDataError;
+use spyres_star::pulse::write::{fortran_1pe, write_fgong_data, FGONG_IVAR};
 
 use crate::gyre_support::OscResult;
 use crate::inlist_astero::AsteroSearchControls;

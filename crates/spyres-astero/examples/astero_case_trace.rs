@@ -11,7 +11,7 @@
 use std::path::Path;
 
 use spyres_astero::run_astero_test_suite_case_with_logs;
-use spyres_star::inlist_runner::StarLogsOptions;
+use spyres_star::inlist::runner::StarLogsOptions;
 
 fn main() {
     let args: Vec<String> = std::env::args().collect();

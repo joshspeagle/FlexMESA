@@ -39,7 +39,7 @@ use spyres_net::{
     eval_net_with_work, net_get, with_thread_local_work, Approx21Indices,
     NetEvalResult, NetGeneralInfo, Quad, NUM_RVS,
 };
-use spyres_star::micro::{do_eos, do_net, resolve_model_net, set_basic_vars};
+use spyres_star::micro::micro::{do_eos, do_net, resolve_model_net, set_basic_vars};
 use spyres_star::{StarControls, StarJobControls, StarModel};
 
 const APPROX21_NET: &str = "approx21_cr60_plus_co56.net";

@@ -14,7 +14,7 @@ pub use crate::mdot_implicit::{
     ImplicitStepAction,
 };
 use crate::orbit::{build_anomaly_grid, eval_rlobe};
-use spyres_star::controls::StarError;
+use spyres_star::controls::controls::StarError;
 
 /// Evaluates the Ritter (1988, A&A 202, 93) optically thin Roche-lobe overflow
 /// mass transfer rate $\dot{M}_{\mathrm{thin}} \le 0$ ($\mathrm{g\,s^{-1}}$).

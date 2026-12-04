@@ -262,7 +262,7 @@ fn test_binary_extras_custom_other_wind_and_finish_step_termination() {
     };
     let mut s1 =
         load_zams_model(c1, StarJobControls::default()).expect("2 Msun ZAMS");
-    spyres_star::report_utils::set_phot_info(&mut s1);
+    spyres_star::io::report_utils::set_phot_info(&mut s1);
     let bctrl = BinaryInlistControls {
         evolve_both_stars: false,
         m1_msun: 2.0,

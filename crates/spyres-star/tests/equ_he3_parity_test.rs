@@ -29,7 +29,7 @@ use spyres_const::LN10;
 use spyres_eos::I_ETA;
 use spyres_math::{with_numerics_mode, NumericsMode};
 use spyres_net::net_get;
-use spyres_star::micro::{do_eos, do_net, resolve_model_net, set_basic_vars};
+use spyres_star::micro::micro::{do_eos, do_net, resolve_model_net, set_basic_vars};
 use spyres_star::{
     compute_x_scale, do1_chem_eqns, HenyeySystem, StarControls,
     StarJobControls, StarModel,

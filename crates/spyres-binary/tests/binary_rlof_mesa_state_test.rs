@@ -15,7 +15,7 @@ mod common;
 use std::path::PathBuf;
 
 use spyres_star::StarModel;
-use spyres_star::star_utils::set_rho_to_dm_div_dv_for_new_step;
+use spyres_star::state::star_utils::set_rho_to_dm_div_dv_for_new_step;
 
 /// Reads a reference table: rows of `k` followed by hex bit patterns.
 fn read_hex_table(name: &str) -> Vec<Vec<u64>> {

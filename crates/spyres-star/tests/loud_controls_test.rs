@@ -7,15 +7,15 @@ use std::fs;
 use std::path::PathBuf;
 
 use spyres_schema::upstream_section_keys;
-use spyres_star::evolve::star_evolve_step;
-use spyres_star::inlist::{InlistBundle, InlistLoadOptions};
-use spyres_star::inlist_inventory::{
+use spyres_star::evolve::evolve::star_evolve_step;
+use spyres_star::inlist::parser::{InlistBundle, InlistLoadOptions};
+use spyres_star::inlist::inventory::{
     CONTROLS_SUPPORTED, CONTROLS_TERMINAL_OUTPUT, CONTROLS_UNUSED,
     EOS_SUPPORTED, KAP_SUPPORTED, STAR_JOB_HEADLESS_GUI, STAR_JOB_SUPPORTED,
     STAR_JOB_TERMINAL_OUTPUT, STAR_JOB_UNUSED,
 };
-use spyres_star::pulse_exporters::export_pulse_by_format;
-use spyres_star::rn_parser::parse_rn_stages;
+use spyres_star::pulse::exporters::export_pulse_by_format;
+use spyres_star::init::rn_parser::parse_rn_stages;
 use spyres_star::{
     load_zams_model, StarControls, StarError, StarJobControls,
 };
@@ -379,7 +379,7 @@ fn test_missing_files_stages_and_removed_clamps_behave_strictly() {
     )
     .expect("write missing mod");
     let bundle = InlistBundle::from_file(&missing_mod).expect("parse ok");
-    let mut extras = spyres_star::inlist_runner::DefaultStarExtras;
+    let mut extras = spyres_star::inlist::runner::DefaultStarExtras;
     assert!(spyres_star::init_or_update_model_from_bundle(
         &bundle,
         None,

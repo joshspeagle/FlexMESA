@@ -9,9 +9,9 @@
 
 use spyres_const::{M_SUN, PI, R_SUN, STANDARD_CGRAV};
 use spyres_math::{exp, log, pow, pow3};
-use spyres_star::rsp_def::RspDerivedConsts;
-use spyres_star::rsp_eos_kap::RspChemCache;
-use spyres_star::rsp_grid::{set_star_vars_rsp, RspEnvGrid};
+use spyres_star::rsp::def::RspDerivedConsts;
+use spyres_star::rsp::eos_kap::RspChemCache;
+use spyres_star::rsp::grid::{set_star_vars_rsp, RspEnvGrid};
 use spyres_star::{
     copy_results, finish_build_rsp_model, StarControls, StarError,
     StarJobControls, StarModel, VarLayout,

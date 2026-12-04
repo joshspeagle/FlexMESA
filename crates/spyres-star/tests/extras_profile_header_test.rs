@@ -14,8 +14,8 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 
 use spyres_const::SECYER;
-use spyres_star::mesa_history::format_star_history_file_header_with_extras;
-use spyres_star::mesa_profile::{
+use spyres_star::io::mesa_history::format_star_history_file_header_with_extras;
+use spyres_star::io::mesa_profile::{
     default_star_profile_specs, format_star_profile_text_with_extras,
 };
 use spyres_star::{

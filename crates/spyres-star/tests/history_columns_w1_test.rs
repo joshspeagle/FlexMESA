@@ -17,8 +17,8 @@ use std::fs;
 use spyres_const::{
     MixingType, AVO, FOUR_PI, KERG, LN10, L_SUN, M_SUN, PI, R_SUN, SECYER,
 };
-use spyres_star::pulse_utils::build_pulse_points;
-use spyres_star::report_utils::{
+use spyres_star::pulse::utils::build_pulse_points;
+use spyres_star::io::report_utils::{
     do_report_entropy, eval_cell_entropy_kerg, eval_shock_info,
     eval_surface_w_div_w_kep, gravity_darkening_l_coeff,
     gravity_darkening_table, gravity_darkening_teff_coeff,

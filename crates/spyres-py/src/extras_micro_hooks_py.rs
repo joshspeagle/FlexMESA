@@ -13,7 +13,7 @@ use std::sync::Arc;
 
 use spyres_kap::KapConfig;
 use spyres_rates::{OtherScreening, RatesError, ScreenEval, ScreenInfo};
-use spyres_star::other_micro_hooks::{
+use spyres_star::micro::other_hooks::{
     OtherKapGetArgs, OtherKapGetHook, OtherKapGetResult, SetOpMonoFactorsArgs,
     SetOpMonoFactorsHook,
 };

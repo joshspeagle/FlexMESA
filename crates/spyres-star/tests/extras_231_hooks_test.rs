@@ -18,16 +18,16 @@ use std::sync::Arc;
 
 use spyres_const::{FOUR_THIRDS_PI, PI, SECYER};
 use spyres_math::{exp, log, pow};
-use spyres_star::adjust_mesh_support::{
+use spyres_star::mesh::support::{
     set_delta_gval_max_with_controls, OtherMeshDeltaCoeffFactorHandle,
     OtherMeshDeltaCoeffFactorHook,
 };
-use spyres_star::inlist::InlistBundle;
-use spyres_star::inlist_runner::{
+use spyres_star::inlist::parser::InlistBundle;
+use spyres_star::inlist::runner::{
     install_star_aux_hooks, termination_code_string_okay, ExtrasDirective,
     StarExtras,
 };
-use spyres_star::mesh_functions::{
+use spyres_star::mesh::functions::{
     num_mesh_functions, OtherMeshFunctionColumn, OtherMeshFunctionsHandle,
     OtherMeshFunctionsHook,
 };

@@ -5,8 +5,8 @@
 
 #![forbid(unsafe_code)]
 
-use spyres_star::micro::{change_model_network, get_or_load_net};
-use spyres_star::model::StarModel;
+use spyres_star::micro::micro::{change_model_network, get_or_load_net};
+use spyres_star::state::model::StarModel;
 use spyres_star::{StarControls, StarJobControls};
 
 type ZoneInput<'a> = (f64, f64, &'a [(&'a str, f64)]);

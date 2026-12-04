@@ -21,8 +21,8 @@ use std::sync::Arc;
 use spyres_const::{
     MixingType, M_SUN, R_SUN, SECYER, STANDARD_CGRAV, TWO_THIRDS,
 };
-use spyres_star::controls::{StarControls, StarError, StarJobControls};
-use spyres_star::hydro_rotation::{
+use spyres_star::controls::controls::{StarControls, StarError, StarJobControls};
+use spyres_star::hydro::rotation::{
     eval_fp_ft, eval_fp_ft_single, eval_fp_ft_single_dual, eval_i_rot,
     eval_i_rot_dual, get1_am_sig, get_rotation_sigmas, re_from_rpsi_factor,
     roche_a, roche_b, roche_c, roche_sigmoid, rpsi_from_re_factor, set_i_rot,
@@ -31,16 +31,16 @@ use spyres_star::hydro_rotation::{
     use_xh_to_update_i_rot_and_j_rot, w_div_w_roche_jrot, w_div_w_roche_omega,
     DEFAULT_W_DIV_WCRIT_MAX2, LOG_TERM_POWER,
 };
-use spyres_star::hydro_state::{
+use spyres_star::state::hydro_state::{
     BinaryOtherTorqueHandle, BinaryOtherTorqueHook, TidalDeformationHandle,
     TidalDeformationHook, TidalShellDeformation,
 };
-use spyres_star::inlist_runner::{DefaultStarExtras, StarExtras};
-use spyres_star::mix_info::set_mixing_info;
-use spyres_star::omega_mix::{
+use spyres_star::inlist::runner::{DefaultStarExtras, StarExtras};
+use spyres_star::mix::mix_info::set_mixing_info;
+use spyres_star::rotation::omega_mix::{
     do_solve_omega_mix_with_extras, solve_omega_mix, OmegaMixOutcome,
 };
-use spyres_star::rotation::{
+use spyres_star::rotation::rotation::{
     augment_d_mix_with_rotation, conserve_shell_j_rot_and_distortion,
     sync_post_henyey_rotation,
 };

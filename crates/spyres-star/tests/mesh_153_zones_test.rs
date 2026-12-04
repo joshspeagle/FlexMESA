@@ -15,8 +15,8 @@
 use spyres_chem::{category_id, NUM_CATEGORIES};
 use spyres_const::{MixingType, CLIGHT, LN10, M_SUN, R_SUN, STANDARD_CGRAV};
 use spyres_math::{exp, log, log10};
-use spyres_star::adjust_mesh_support::set_delta_gval_max_with_controls;
-use spyres_star::controls_mix_wind::MixWindControls;
+use spyres_star::mesh::support::set_delta_gval_max_with_controls;
+use spyres_star::controls::mix_wind::MixWindControls;
 use spyres_star::{
     classify_new_cells, do_adjust_mesh, do_mesh_plan, do_prune_mesh_surface,
     get_gval_info_with_controls, load_zams_model, num_mesh_functions,

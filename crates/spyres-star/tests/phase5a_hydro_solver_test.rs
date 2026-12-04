@@ -2,9 +2,9 @@
 //! Phase 5a analytical vs. finite-difference Jacobian verification (`Issue #112`).
 
 use spyres_const::SECYER;
-use spyres_star::hydro_eqns::{assemble_henyey_system, HenyeySystem};
-use spyres_star::riemann_ad::do_uface_and_pface;
-use spyres_star::star_ad::StarAdOrder1;
+use spyres_star::hydro::eqns::{assemble_henyey_system, HenyeySystem};
+use spyres_star::hydro::riemann_ad::do_uface_and_pface;
+use spyres_star::state::star_ad::StarAdOrder1;
 use spyres_star::{
     eval_henyey_equations, load_zams_model, set_hydro_vars, EnergyEqnOption,
     StarControls, StarJobControls, StarModel,
@@ -248,7 +248,7 @@ fn sync_solver_dxh_lnr(m: &mut StarModel) {
 fn eval_iterate(
     m: &mut StarModel,
     include_chem: bool,
-) -> Result<HenyeySystem, spyres_star::controls::StarError> {
+) -> Result<HenyeySystem, spyres_star::controls::controls::StarError> {
     sync_solver_dxh_lnr(m);
     eval_henyey_equations(m, include_chem)
 }
@@ -531,7 +531,7 @@ fn assert_tridiagonal_jacobian_matches_fd(
                             let fd_de = (energy_plus[k_equ]
                                 - energy_minus[k_equ])
                                 / (2.0 * eps_scaled);
-                            an_dir += -spyres_star::hydro_energy::set_energy_eqn_scal(
+                            an_dir += -spyres_star::hydro::energy::set_energy_eqn_scal(
                                 &m0, k_equ,
                             )
                             .expect("energy scal") / m0.dt

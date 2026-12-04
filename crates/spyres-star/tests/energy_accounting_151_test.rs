@@ -15,8 +15,8 @@
 
 use spyres_const::{M_SUN, SECYER};
 use spyres_eos::I_DE_DRHO;
-use spyres_star::inlist::InlistBundle;
-use spyres_star::inlist_runner::DefaultStarExtras;
+use spyres_star::inlist::parser::InlistBundle;
+use spyres_star::inlist::runner::DefaultStarExtras;
 use spyres_star::{
     cell_specific_ke, cell_specific_pe, cell_specific_rotational_energy,
     cell_specific_total_energy, do_adjust_mass_step, do_struct_burn_mix,

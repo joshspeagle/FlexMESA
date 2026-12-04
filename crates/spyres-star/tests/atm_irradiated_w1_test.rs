@@ -22,16 +22,16 @@ use spyres_eos::{
     eos_dt_get_rho, EosConfig, HelmTable, I_ETA, I_LN_FREE_E, I_LN_PGAS,
 };
 use spyres_kap::{get_kap_results, KapConfig, KapLowTOption};
-use spyres_star::controls::{
+use spyres_star::controls::controls::{
     AtmIrradiatedOpacity, AtmOption, StarControls, StarError, StarJobControls,
 };
-use spyres_star::evolve::star_evolve_step;
-use spyres_star::hydro_vars::{eval_surf_bc, set_hydro_vars};
-use spyres_star::inlist::InlistBundle;
-use spyres_star::star_ad::{
+use spyres_star::evolve::evolve::star_evolve_step;
+use spyres_star::hydro::vars::{eval_surf_bc, set_hydro_vars};
+use spyres_star::inlist::parser::InlistBundle;
+use spyres_star::state::star_ad::{
     I_LND_00, I_LNR_00, I_LNT_00, I_L_00, NUM_STAR_AD_VARS,
 };
-use spyres_star::zams::load_zams_model;
+use spyres_star::init::zams::load_zams_model;
 
 struct TempDirGuard {
     root: PathBuf,

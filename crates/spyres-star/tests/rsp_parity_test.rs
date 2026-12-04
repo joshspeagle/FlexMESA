@@ -23,20 +23,20 @@ use std::path::{Path, PathBuf};
 use spyres_const::{CRAD, PI};
 use spyres_eos::EosConfig;
 use spyres_kap::{KapCoOption, KapConfig, KapLowTOption, KapOption};
-use spyres_star::rsp_def::RspDerivedConsts;
-use spyres_star::rsp_eos_kap::{
+use spyres_star::rsp::def::RspDerivedConsts;
+use spyres_star::rsp::eos_kap::{
     compute_standard_metals_xa, eval1_mesa_eos_and_kap, RspChemCache,
 };
-use spyres_star::rsp_grid::{
+use spyres_star::rsp::grid::{
     cleanup_for_lina, finish_after_build_model, set_star_vars_rsp, RspEnvGrid,
 };
-use spyres_star::rsp_hyd_turb::calc_chi;
-use spyres_star::rsp_hyd_work::RspHydWork;
-use spyres_star::rsp_lina::do_lina;
-use spyres_star::rsp_relax_env::relax_env;
-use spyres_star::rsp_stah::{stah, znvar};
-use spyres_star::rsp_turb_partials::RspTurbPartials;
-use spyres_star::rsp_zone_micro::{LcFilterMode, RspZoneMicro};
+use spyres_star::rsp::hyd_turb::calc_chi;
+use spyres_star::rsp::hyd_work::RspHydWork;
+use spyres_star::rsp::lina::do_lina;
+use spyres_star::rsp::relax_env::relax_env;
+use spyres_star::rsp::stah::{stah, znvar};
+use spyres_star::rsp::turb_partials::RspTurbPartials;
+use spyres_star::rsp::zone_micro::{LcFilterMode, RspZoneMicro};
 use spyres_star::{
     do_rsp_build_model, get_or_load_net, read_mod_str, rsp_setup_model,
     star_evolve_step, StarControls, StarJobControls, StarModel,
@@ -697,7 +697,7 @@ impl Drop for RspTempDir {
 
 #[test]
 fn test_rsp_13_controls_defaults_and_inventory() {
-    use spyres_star::inlist_inventory::{
+    use spyres_star::inlist::inventory::{
         CONTROLS_SUPPORTED, CONTROLS_TERMINAL_OUTPUT, CONTROLS_UNUSED,
     };
     use spyres_star::RspConfig;
@@ -819,11 +819,11 @@ fn test_rsp_13_controls_strict_parsing_and_validation() {
 
 #[test]
 fn test_rsp_profile_scalars_uq_photo_and_qvisc_invariance() {
-    use spyres_star::mesa_profile::{
+    use spyres_star::io::mesa_profile::{
         format_star_profile_text, parse_star_profile_columns,
     };
-    use spyres_star::photo_io::{load_photo_bytes, write_photo_bytes};
-    use spyres_star::rsp_driver::rsp_total_energy_integrals;
+    use spyres_star::io::photo_io::{load_photo_bytes, write_photo_bytes};
+    use spyres_star::rsp::driver::rsp_total_energy_integrals;
 
     let mod_text =
         fs::read_to_string(golden_rsp_dir().join("rsp_Delta_Scuti_cycle0.mod"))
@@ -969,7 +969,7 @@ fn verify_map_data_output(map_text: &str) {
 
 #[test]
 fn test_rsp_write_map_emits_pm3d_map_and_rotates_history_file() {
-    use spyres_star::mesa_log_reader::read_mesa_log_file;
+    use spyres_star::io::log_reader::read_mesa_log_file;
     use spyres_star::{run_test_suite_case_with_logs, StarLogsOptions};
 
     let tmp = RspTempDir::new("map_rotate");
@@ -1394,7 +1394,7 @@ fn quad_ke_pe_oracle(m: &StarModel) -> (f64, f64) {
 #[test]
 fn test_rsp_calculate_energies_uses_quad_ke_pe_and_mass_correction() {
     use spyres_const::STANDARD_CGRAV;
-    use spyres_star::rsp_hyd::calculate_energies;
+    use spyres_star::rsp::hyd::calculate_energies;
     use spyres_star::RspConfig;
 
     let mut ctrl = StarControls {
@@ -1469,7 +1469,7 @@ fn test_rsp_calculate_energies_uses_quad_ke_pe_and_mass_correction() {
 #[test]
 #[allow(clippy::manual_midpoint)]
 fn test_rsp_copy_results_updates_gradt_and_p_face_ad_mesa_26_4_1() {
-    use spyres_star::rsp_grid::copy_results;
+    use spyres_star::rsp::grid::copy_results;
     use spyres_star::{RspConfig, StarAdOrder1};
 
     let ctrl = StarControls {
@@ -1588,7 +1588,7 @@ fn test_rsp_eos_inv_degas_and_de_use_lnt_guess_and_fallback() {
 
 #[test]
 fn test_rsp_delta_scuti_map_rotation_period8_boundaries_mesa_26_4_1() {
-    use spyres_star::rsp_driver::rsp_after_step_map;
+    use spyres_star::rsp::driver::rsp_after_step_map;
     use spyres_star::DefaultStarExtras;
 
     let tmp = RspTempDir::new("ds_map_boundary");

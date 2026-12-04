@@ -13,14 +13,14 @@ use std::path::PathBuf;
 
 use spyres_const::TWO_THIRDS;
 use spyres_math::{log, pow, pow2, pow3, pow4, pow5, pow6};
-use spyres_star::controls::{StarControls, StarJobControls, VarLayout};
-use spyres_star::hydro_eqns::HenyeySystem;
-use spyres_star::hydro_rotation::{
+use spyres_star::controls::controls::{StarControls, StarJobControls, VarLayout};
+use spyres_star::hydro::eqns::HenyeySystem;
+use spyres_star::hydro::rotation::{
     roche_sigmoid, set_rotation_info, use_xh_to_update_i_rot_and_j_rot,
     w_div_w_roche_jrot, w_div_wc_residual, LOG_TERM_POWER,
 };
-use spyres_star::inlist::InlistBundle;
-use spyres_star::inlist_runner::DefaultStarExtras;
+use spyres_star::inlist::parser::InlistBundle;
+use spyres_star::inlist::runner::DefaultStarExtras;
 use spyres_star::{
     eval_henyey_equations, init_or_update_model_from_bundle, load_zams_model,
     StarAdExt, StarAdOrder1, StarModel, I_LNR_00, I_W_DIV_WC_00,

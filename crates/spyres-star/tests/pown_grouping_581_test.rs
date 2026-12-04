@@ -12,12 +12,12 @@
 
 use spyres_const::FOUR_PI;
 use spyres_math::pow2;
-use spyres_star::hydro_momentum::eval_mlt_pturb_cell_ad;
-use spyres_star::hydro_work::{
+use spyres_star::hydro::momentum::eval_mlt_pturb_cell_ad;
+use spyres_star::hydro::work::{
     eval1_a_times_v_face_v_flag_ad, eval1_work_v_flag_ad,
 };
-use spyres_star::riemann_eqns::eval_u_flag_total_energy_rates_ad;
-use spyres_star::star_ad::{
+use spyres_star::hydro::riemann_eqns::eval_u_flag_total_energy_rates_ad;
+use spyres_star::state::star_ad::{
     StarAdExt, StarAdOrder1, I_LND_00, I_LNR_00, NUM_STAR_AD_VARS,
 };
 use spyres_star::{

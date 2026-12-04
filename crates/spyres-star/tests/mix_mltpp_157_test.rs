@@ -8,18 +8,18 @@
 
 use spyres_chem::NuclideCatalog;
 use spyres_const::{CRAD, FOUR_PI, LN10, M_SUN, STANDARD_CGRAV};
-use spyres_star::controls::{StarControls, StarJobControls};
-use spyres_star::hydro_vars::set_hydro_vars;
-use spyres_star::mix_info::{
+use spyres_star::controls::controls::{StarControls, StarJobControls};
+use spyres_star::hydro::vars::set_hydro_vars;
+use spyres_star::mix::mix_info::{
     adjust_gradt_excess, adjust_gradt_fraction, eval_lrad_div_ledd,
     set_gradt_excess_alpha,
 };
-use spyres_star::mixing_state::{threshold_smoothing, weighted_smoothing};
-use spyres_star::model::StarModel;
-use spyres_star::overshoot::add_overshooting;
-use spyres_star::predictive_mix::add_predictive_mixing;
-use spyres_star::star_ad::{StarAdExt, StarAdOrder1, I_LND_00, I_LNT_00};
-use spyres_star::zams::load_zams_model;
+use spyres_star::mix::mixing_state::{threshold_smoothing, weighted_smoothing};
+use spyres_star::state::model::StarModel;
+use spyres_star::mix::overshoot::add_overshooting;
+use spyres_star::mix::predictive_mix::add_predictive_mixing;
+use spyres_star::state::star_ad::{StarAdExt, StarAdOrder1, I_LND_00, I_LNT_00};
+use spyres_star::init::zams::load_zams_model;
 
 fn chem_ids(names: &[&str]) -> Vec<usize> {
     let catalog = NuclideCatalog::builtin_ref();

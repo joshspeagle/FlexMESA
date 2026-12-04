@@ -17,25 +17,25 @@ use spyres_const::{
     STANDARD_CGRAV,
 };
 use spyres_eos::I_GAMMA1;
-use spyres_star::controls::{
+use spyres_star::controls::controls::{
     AtmIrradiatedOpacity, AtmOption, StarControls, StarJobControls,
 };
-use spyres_star::hydro_brunt_surf::{do_brunt_b, do_brunt_n2, eval_surf_bc};
-use spyres_star::hydro_eqns::{compute_x_scale, HenyeySystem};
-use spyres_star::hydro_momentum::{
+use spyres_star::hydro::brunt_surf::{do_brunt_b, do_brunt_n2, eval_surf_bc};
+use spyres_star::hydro::eqns::{compute_x_scale, HenyeySystem};
+use spyres_star::hydro::momentum::{
     do1_radius_eqn, expected_non_hse_term, get_area_info_opt_time_center,
 };
-use spyres_star::hydro_temperature::{do1_temperature_eqn, set_rsp_lsurf_bc};
-use spyres_star::hydro_vars::set_hydro_vars;
-use spyres_star::riemann_ad::{
+use spyres_star::hydro::temperature::{do1_temperature_eqn, set_rsp_lsurf_bc};
+use spyres_star::hydro::vars::set_hydro_vars;
+use spyres_star::hydro::riemann_ad::{
     calc_ptot_cell_ad, do1_riemann_momentum_eqn, do_uface_and_pface,
 };
-use spyres_star::rsp2::X_ALFAP;
-use spyres_star::star_ad::{
+use spyres_star::rsp::rsp2::X_ALFAP;
+use spyres_star::state::star_ad::{
     StarAdExt, StarAdOrder1, I_LND_00, I_LND_M1, I_LNR_00, I_LNT_00, I_LNT_M1,
     I_V_00, I_V_M1, I_V_P1, I_W_00, NUM_STAR_AD_VARS,
 };
-use spyres_star::zams::load_zams_model;
+use spyres_star::init::zams::load_zams_model;
 use spyres_star::StarModel;
 
 const IDEAL_GAS_C: f64 = 1.0e8;

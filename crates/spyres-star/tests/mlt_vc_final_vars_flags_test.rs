@@ -10,7 +10,7 @@
 
 #![forbid(unsafe_code)]
 
-use spyres_star::evolve::star_evolve_step;
+use spyres_star::evolve::evolve::star_evolve_step;
 use spyres_star::{
     load_zams_model, set_hydro_vars, StarControls, StarJobControls, StarModel,
 };

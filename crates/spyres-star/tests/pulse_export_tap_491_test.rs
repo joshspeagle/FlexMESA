@@ -17,12 +17,12 @@ use std::path::{Path, PathBuf};
 use spyres_chem::NuclideCatalog;
 use spyres_const::MixingType;
 use spyres_eos::EosConfig;
-use spyres_star::pulse_fgong::{
+use spyres_star::pulse::fgong::{
     get_fgong_data, PulseDataInput, PulseIsoIndices,
 };
-use spyres_star::pulse_gyre_data::{get_gyre_data, GyreDataInput};
-use spyres_star::pulse_osc::get_osc_data;
-use spyres_star::pulse_write::{
+use spyres_star::pulse::gyre_data::{get_gyre_data, GyreDataInput};
+use spyres_star::pulse::osc::get_osc_data;
+use spyres_star::pulse::write::{
     write_fgong_data, write_gyre_data, write_osc_data,
     DEFAULT_FORMAT_FOR_OSC_DATA,
 };

@@ -1,0 +1,1368 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! OP monochromatic opacities in the star module (`#286`).
+//!
+//! Ported for `op_mono_method = 'mombarg'` (package P2):
+//!
+//! - the Mombarg grid setup of `set_micro_vars`
+//!   (`star/private/micro.f90:104-149`), with its process-global
+//!   `initialize_kap_grid` and `fk_pcg_old` (`micro.f90:38-39`):
+//!   [`prepare_op_mono`];
+//! - `frac_op_mono` with its `auto_diff` partials
+//!   (`star/private/kap_support.f90:138-201`): [`frac_op_mono`];
+//! - the OP mono part of `get_kap` (`star/private/kap_support.f90:204-524`):
+//!   the `k < 2` rule (`:309-313`), the `'mombarg'` branch (`:413-441`), the
+//!   `ierr` fallback (`:446-466`) and the blend in $\ln\kappa$ (`:503-523`):
+//!   [`get_kap_op_mono`] and [`blend_op_mono`].
+//!
+//! The opacity itself is `spyres_kap::op_mono::mombarg`, with `kap_lib`'s
+//! process-global state.
+//!
+//! Where upstream reads values it never set, SPYRES returns an explicit
+//! error instead (`DECISIONS #43`), citing the deferred issue:
+//!
+//! - `kap_op` when $\log T \le 3.5$ or $\ge 8$ with a positive fraction
+//!   (`star/private/kap_support.f90:414`, read at `:451-466`): `#904`;
+//! - `kap_op` after `call_compute_kappa_mombarg` returns an `ierr` without
+//!   setting it (`kap_lib.f90:818-826, 843`, read at `star/private/kap_support.f90:458`):
+//!   `#906`;
+//! - cell `k > 3000` in the per-cell cache (`kap_lib.f90:36-39, 807-830`):
+//!   `#905`; no `ii_min`/`jj_min` branch (`op_eval_mombarg.f90:713-731,
+//!   1009-1026`): `#903` (both raised in `spyres_kap`);
+//! - `kap_fracs` when the fraction is 1 (`star/private/kap_support.f90:451-456`,
+//!   `micro.f90:569, 605-608`): stored as [`KAP_FRAC_UNSET_BITS`], and any
+//!   output column that reads them errors ([`check_kap_frac_column`],
+//!   `#907`).
+//!
+//! Ported for `op_mono_method = 'hu'` (package P3): the OP4STARS load of
+//! `prepare_kap` (`star/private/micro.f90:104-109`,
+//! `star/private/kap_support.f90:37-117`) and of element diffusion
+//! (`star/private/diffusion.f90:192-201`), and the `'hu'` branch of `get_kap`
+//! (`star/private/kap_support.f90:319-411`, with the fallback of `:446-466`).
+//! The opacity is `spyres_kap::op_mono::hu`.
+//!
+//! Where `kap_get_op_mono` returns an `ierr` without setting `kap`, `get_kap`
+//! reads the unset `kap_op` (`:459`). MESA's build initialises it to a
+//! signalling NaN (`-finit-real=snan`), so `is_bad(kap_op)` returns
+//! `ierr = 1`, a retry; SPYRES reproduces that for `'hu'` (`DECISIONS #100`,
+//! deferred `#918`; the `findne` failures of `star/radiative_levitation` take
+//! this path; see [`get_kap_op_mono`]). `'mombarg'` stays an explicit error
+//! (`#906`).
+//!
+//! The `'hu'` radiative accelerations of element diffusion are
+//! `crate::diffusion::procs::calc_g_rad_hu` (package P4).
+//!
+//! Not ported: the `'mombarg'` radiative accelerations
+//! (`calc_g_rad_mombarg`, `star/private/diffusion_procs.f90:1141-1150`),
+//! `use_op_mono_alt_get_kap` (`op_mono_alt_get_kap`),
+//! `other_kap_get_op_mono`, and the `'hu'` opacity of the atmosphere
+//! (`get_kap` with `k = 0`, `star/private/atm_support.f90:1263`), which
+//! return
+//! [`StarError::InvalidInput`] containing [`OP_MONO_NOT_PORTED`].
+
+use std::path::Path;
+use std::sync::{Mutex, PoisonError};
+
+use spyres_chem::NuclideCatalog;
+use spyres_const::LN10;
+use spyres_kap::op_mono::mombarg::{maxval_masked, mixture_fk};
+use spyres_kap::op_mono::{
+    call_load_op_master, get_op_mono_args, kap_get_op_mono, loaded_master_grid,
+    loaded_op4stars, mombarg_state, Op4Stars, OpMonoError, NEL,
+};
+use spyres_kap::KapConfig;
+use spyres_utils::is_bad;
+
+use crate::controls::controls::StarError;
+use crate::controls::op_mono::{
+    OpMonoControls, OpMonoMethod, ENV_OP_MONO_DATA_CACHE_FILENAME,
+    ENV_OP_MONO_DATA_PATH, ENV_OP_MONO_MASTER_GRID,
+};
+use crate::state::model::StarModel;
+
+/// Marker carried by every "not ported" error of this module.
+pub const OP_MONO_NOT_PORTED: &str = "OP mono opacity not ported yet (#286)";
+
+/// Data bundle with the OP4STARS 1.3 `mono` directory (`'hu'`).
+pub const OP4STARS_BUNDLE: &str = "op_mono_op4stars";
+/// Data bundle with the Mombarg master grid (`'mombarg'`).
+pub const MASTER_GRID_BUNDLE: &str = "op_mono_master_grid";
+
+/// The subset of `auto_diff_real_2var_order1` that `frac_op_mono` and the
+/// `get_kap` blend use, with var1 $= \ln\rho$ and var2 $= \ln T$
+/// (`auto_diff/private/auto_diff_real_2var_order1_module.f90`).
+///
+/// Each operation evaluates its value and partials with the operands in the
+/// order the Fortran operator functions use, so results are bit-identical.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Ad2 {
+    /// `val`.
+    pub val: f64,
+    /// `d1val1`: derivative with respect to $\ln\rho$.
+    pub d1val1: f64,
+    /// `d1val2`: derivative with respect to $\ln T$.
+    pub d1val2: f64,
+}
+
+impl Ad2 {
+    /// `assign_from_real_dp` (`:397-403`).
+    #[must_use]
+    pub const fn constant(x: f64) -> Self {
+        Self {
+            val: x,
+            d1val1: 0.0,
+            d1val2: 0.0,
+        }
+    }
+
+    /// `x - y` with `y` real, `sub_self_real` (`:1125-1132`).
+    #[must_use]
+    pub fn sub_real(self, y: f64) -> Self {
+        Self {
+            val: self.val - y,
+            d1val1: self.d1val1,
+            d1val2: self.d1val2,
+        }
+    }
+
+    /// `z - x` with `z` real, `sub_real_self` (`:1134-1141`):
+    /// `val = -x%val + z`.
+    #[must_use]
+    pub fn real_sub(z: f64, x: Self) -> Self {
+        Self {
+            val: -x.val + z,
+            d1val1: -x.d1val1,
+            d1val2: -x.d1val2,
+        }
+    }
+
+    /// `x + z` or `z + x` with `z` real, `add_self_real` / `add_real_self`
+    /// (`:1076-1092`): `val = x%val + z`.
+    #[must_use]
+    pub fn add_real(self, z: f64) -> Self {
+        Self {
+            val: self.val + z,
+            d1val1: self.d1val1,
+            d1val2: self.d1val2,
+        }
+    }
+
+    /// `x + y`, `add_self` (`:1067-1074`).
+    #[must_use]
+    pub fn plus(self, y: Self) -> Self {
+        Self {
+            val: self.val + y.val,
+            d1val1: self.d1val1 + y.d1val1,
+            d1val2: self.d1val2 + y.d1val2,
+        }
+    }
+
+    /// `x * y`, `mul_self` (`:1165-1172`):
+    /// `d = x%d*y%val + x%val*y%d`.
+    #[must_use]
+    pub fn times(self, y: Self) -> Self {
+        Self {
+            val: self.val * y.val,
+            d1val1: self.d1val1 * y.val + self.val * y.d1val1,
+            d1val2: self.d1val2 * y.val + self.val * y.d1val2,
+        }
+    }
+
+    /// `z * x` with `z` real, `mul_real_self` (`:1183-1190`):
+    /// `val = x%val*z`.
+    #[must_use]
+    pub fn real_mul(z: f64, x: Self) -> Self {
+        Self {
+            val: x.val * z,
+            d1val1: x.d1val1 * z,
+            d1val2: x.d1val2 * z,
+        }
+    }
+
+    /// `x / y` with `y` real, `div_self_real` (`:1225-1234`):
+    /// `q0 = powm1(y) = 1/y`, `val = q0*x%val`.
+    #[must_use]
+    pub fn div_real(self, y: f64) -> Self {
+        let q0 = 1.0 / y;
+        Self {
+            val: q0 * self.val,
+            d1val1: q0 * self.d1val1,
+            d1val2: q0 * self.d1val2,
+        }
+    }
+
+    /// `-x`, `unary_minus_self` (`:665-671`).
+    #[must_use]
+    pub fn negated(self) -> Self {
+        Self {
+            val: -self.val,
+            d1val1: -self.d1val1,
+            d1val2: -self.d1val2,
+        }
+    }
+}
+
+/// The OP mono blend fraction $\beta(\log_{10} T)$ with its partials
+/// (`frac_op_mono`, `star/private/kap_support.f90:138-201`).
+///
+/// $\beta = 1$ where OP mono is fully on and $0$ where it is fully off, with a
+/// quintic blend of the linear ramp between the `full_on` and `full_off`
+/// limits. `d1val2` is $\partial\beta/\partial\ln T$ (`log10_T% d1val2 =
+/// 1d0/ln10`); `d1val1` is zero.
+///
+/// # Errors
+/// [`StarError::InvalidInput`] when the four `*_logT_op_mono_full_*`
+/// controls are out of order, where upstream calls `mesa_error`
+/// (`star/private/kap_support.f90:157-165`).
+pub fn frac_op_mono(c: &OpMonoControls, log_t: f64) -> Result<Ad2, StarError> {
+    let high_full_off = c.high_logt_op_mono_full_off;
+    let high_full_on = c.high_logt_op_mono_full_on;
+    let low_full_off = c.low_logt_op_mono_full_off;
+    let low_full_on = c.low_logt_op_mono_full_on;
+
+    if high_full_off < high_full_on
+        || high_full_on < low_full_on
+        || low_full_on < low_full_off
+    {
+        return Err(StarError::InvalidInput(format!(
+            "OP mono controls must satisfy high_logT_op_mono_full_off >= \
+             high_logT_op_mono_full_on >= low_logT_op_mono_full_on >= \
+             low_logT_op_mono_full_off; got {high_full_off}, {high_full_on}, \
+             {low_full_on}, {low_full_off} (fraction_of_op_mono, \
+             star/private/kap_support.f90:157-165)"
+        )));
+    }
+
+    // `:167-170`: OP mono is ignored if either high limit is not positive.
+    if high_full_off <= 0.0 || high_full_on <= 0.0 {
+        return Ok(Ad2::constant(0.0));
+    }
+
+    // `:172-174`.
+    let log10_t = Ad2 {
+        val: log_t,
+        d1val1: 0.0,
+        d1val2: 1.0 / LN10,
+    };
+
+    // `alfa` is the fraction of standard opacity
+    // (`star/private/kap_support.f90:176-194`). `log10_T` is an auto_diff
+    // value upstream, so each division is `div_self_real`, `q0*x` with
+    // `q0 = powm1(y) = 1/y` (`auto_diff_real_2var_order1_module.f90:1225-1234`;
+    // [`Ad2::div_real`]); its value is bit-identical to `x * (1/y)`.
+    let alfa = if log10_t.val >= high_full_off || log10_t.val <= low_full_off {
+        Ad2::constant(1.0)
+    } else if log10_t.val <= high_full_on && log10_t.val >= low_full_on {
+        Ad2::constant(0.0)
+    } else if log10_t.val > high_full_on {
+        if high_full_off - high_full_on > 1.0e-10 {
+            log10_t
+                .sub_real(high_full_on)
+                .div_real(high_full_off - high_full_on)
+        } else {
+            Ad2::constant(1.0)
+        }
+    } else if low_full_on - low_full_off > 1.0e-10 {
+        log10_t
+            .sub_real(low_full_on)
+            .div_real(low_full_off - low_full_on)
+    } else {
+        Ad2::constant(1.0)
+    };
+
+    // `:196-199`: `alfa = -alfa*alfa*alfa*(-10d0 + alfa*(15d0 - 6d0*alfa))`,
+    // i.e. `-(((alfa*alfa)*alfa)*(...))`, then `beta = 1d0 - alfa`.
+    let inner = alfa
+        .times(Ad2::real_sub(15.0, Ad2::real_mul(6.0, alfa)))
+        .add_real(-10.0);
+    let alfa = alfa.times(alfa).times(alfa).times(inner).negated();
+    Ok(Ad2::real_sub(1.0, alfa))
+}
+
+/// Blend fraction `get_kap` uses for cell `k` (1-based, `0` for the
+/// atmosphere) at $\log_{10} T$ (`star/private/kap_support.f90:309-313`):
+/// `'mombarg'` is never used for `k < 2`.
+///
+/// # Errors
+/// As [`frac_op_mono`].
+pub fn op_mono_beta_for_cell(
+    c: &OpMonoControls,
+    k: usize,
+    log_t: f64,
+) -> Result<Ad2, StarError> {
+    if c.op_mono_method == OpMonoMethod::Mombarg && k < 2 {
+        return Ok(Ad2::constant(0.0));
+    }
+    frac_op_mono(c, log_t)
+}
+
+/// The OP mono branch of `get_kap` for a caller that has no composition at
+/// hand, the atmosphere (`k = 0`, `star/private/atm_support.f90:1263`)
+/// (`star/private/kap_support.f90:309-444`).
+///
+/// Returns `Ok(())` when the blend fraction is zero, so the standard opacity
+/// applies alone; this is always so for `'mombarg'` at `k < 2`.
+///
+/// # Errors
+/// [`StarError::InvalidInput`] when the fraction is positive: `'hu'` is not
+/// ported, and a `'mombarg'` cell `k >= 2` must go through
+/// [`get_kap_op_mono`].
+pub fn check_get_kap_op_mono(
+    c: &OpMonoControls,
+    k: usize,
+    log_t: f64,
+) -> Result<(), StarError> {
+    let beta = op_mono_beta_for_cell(c, k, log_t)?.val;
+    if beta > 0.0 {
+        let call = match c.op_mono_method {
+            OpMonoMethod::Hu => {
+                "kap_get_op_mono (star/private/kap_support.f90:319-411), which \
+                 needs the cell composition (s% xa(:,1), atm_support.f90:1263)"
+            }
+            OpMonoMethod::Mombarg => {
+                "call_compute_kappa_mombarg (star/private/kap_support.f90:413-441), \
+                 which needs the cell composition"
+            }
+        };
+        return Err(not_ported(&format!(
+            "get_kap at cell {k}, logT = {log_t}: op_mono_method = '{}' \
+             blends OP mono with fraction {beta} through {call}",
+            c.op_mono_method.as_str()
+        )));
+    }
+    Ok(())
+}
+
+/// One cell's inputs to the OP mono part of `get_kap`.
+#[derive(Debug, Clone, Copy)]
+pub struct OpMonoCell<'a> {
+    /// Cell `k`, 1-based (`0` for the atmosphere).
+    pub k: usize,
+    /// $\log_{10}\rho$.
+    pub log_rho: f64,
+    /// $\log_{10} T$.
+    pub log_t: f64,
+    /// Mean ionic charge, for electron conduction.
+    pub zbar: f64,
+    /// Mass fractions `xa(1:species)` of the cell.
+    pub xa: &'a [f64],
+    /// `(chem_isos% name, chem_isos% W)` of each species.
+    pub species: &'a [(&'a str, f64)],
+    /// `(chem_isos% Z, chem_isos% Z_plus_N)` of each species (`'hu'`).
+    pub z_and_a: &'a [(i32, i32)],
+    /// `s% op_mono_factors(1:species)` (`'hu'`).
+    pub factors: &'a [f64],
+    /// `use_other_kap`, which makes `'hu'` call `other_kap_get_op_mono`
+    /// (`star/private/kap_support.f90:392-397`).
+    pub use_other_kap: bool,
+}
+
+/// What the OP mono part of `get_kap` leaves for the rest of it
+/// (`star/private/kap_support.f90:309-466`).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum OpMonoKap {
+    /// $\beta = 0$, or the `ierr` fallback (`:446-450`): the standard
+    /// opacity alone.
+    Standard,
+    /// $\beta = 1$: the OP mono opacity alone; `get_kap` returns before the
+    /// standard opacity and leaves `kap_fracs` unset (`:451-456`).
+    OpMono {
+        /// $\kappa$.
+        kap: f64,
+        /// $\partial\ln\kappa/\partial\ln\rho$.
+        dlnkap_dlnd: f64,
+        /// $\partial\ln\kappa/\partial\ln T$.
+        dlnkap_dlnt: f64,
+    },
+    /// $0 < \beta < 1$: blend with the standard opacity in $\ln\kappa$
+    /// ([`blend_op_mono`]).
+    Blend {
+        /// $\beta$ with its partials.
+        beta: Ad2,
+        /// `lnkap_op`: $\ln\kappa_{\mathrm{OP}}$ with its partials.
+        lnkap_op: Ad2,
+    },
+}
+
+/// The OP mono part of `get_kap` for one cell, after the
+/// `use_simple_es_for_kap` return (`star/private/kap_support.f90:309-466`).
+///
+/// # Errors
+/// - [`StarError::InvalidInput`] for out-of-order controls, for `'hu'`
+///   (not ported), and wherever upstream reads values it never set
+///   (`DECISIONS #43`): `kap_op` when $\log T \le 3.5$ or $\ge 8$ with
+///   $\beta > 0$ (`:414`, `#904`), and `kap_op` after
+///   `call_compute_kappa_mombarg` returns an `ierr` without setting it
+///   (`:458`, `#906`); also cell `k > 3000` (`#905`) and an unset
+///   `ii_min`/`jj_min` (`#903`).
+/// - [`StarError::MicrophysicsError`] where upstream returns `ierr = 1`
+///   for a bad or non-positive `kap_op` (`:458-466`), which leads to a retry.
+pub fn get_kap_op_mono(
+    c: &OpMonoControls,
+    kap_cfg: &KapConfig,
+    cell: &OpMonoCell<'_>,
+) -> Result<OpMonoKap, StarError> {
+    let k = cell.k;
+    let log_t = cell.log_t;
+    let beta = op_mono_beta_for_cell(c, k, log_t)?;
+    if beta.val.is_nan() || beta.val <= 0.0 {
+        return Ok(OpMonoKap::Standard);
+    }
+    match c.op_mono_method {
+        OpMonoMethod::Hu => get_kap_op_mono_hu(c, kap_cfg, cell, beta),
+        OpMonoMethod::Mombarg => {
+            // `:414`: only `3.5 < logT < 8` sets `kap_op`; outside it
+            // upstream reads `kap_op` unset (DECISIONS #43, #904).
+            if !(log_t > 3.5 && log_t < 8.0) {
+                return Err(StarError::InvalidInput(format!(
+                    "get_kap at cell {k}: op_mono_method = 'mombarg' with \
+                     OP mono fraction {} at logT = {log_t}, outside 3.5 < logT \
+                     < 8, where upstream leaves kap_op unset and then reads it \
+                     (star/private/kap_support.f90:414-466, DECISIONS #43, \
+                     #904)",
+                    beta.val
+                )));
+            }
+            // `:415-434`.
+            let fk = mixture_fk(
+                cell.species
+                    .iter()
+                    .zip(cell.xa)
+                    .map(|(&(name, w), &x)| (name, w, x)),
+            );
+            // DECISIONS #43, #910: upstream would read the unassociated
+            // `sig` pointer.
+            let grid = loaded_master_grid().ok_or_else(|| {
+                StarError::InvalidInput(format!(
+                    "get_kap at cell {k}: call_compute_kappa_mombarg \
+                     (star/private/kap_support.f90:435-438) before the \
+                     Mombarg master grid was loaded (DECISIONS #43, #910)"
+                ))
+            })?;
+            let res = mombarg_state()
+                .call_compute_kappa_mombarg(
+                    &grid,
+                    kap_cfg,
+                    k,
+                    &fk,
+                    log_t,
+                    cell.log_rho,
+                    cell.zbar,
+                )
+                .map_err(|e| mombarg_error(k, &e))?;
+            op_mono_tail(
+                k,
+                log_t,
+                cell.log_rho,
+                beta,
+                res.ierr,
+                res.kap,
+                res.dlnkap_dlnrho,
+                res.dlnkap_dlnt,
+            )
+        }
+    }
+}
+
+/// The `'hu'` branch of `get_kap` (`star/private/kap_support.f90:319-411`)
+/// and its fallback (`:446-473`), for a cell with blend fraction `beta > 0`.
+///
+/// `ierr` handling, as upstream:
+/// - `get_op_mono_args` failing returns its `ierr` from `get_kap` (`:323-326`)
+///   after printing "error in get_op_mono_args": a
+///   [`StarError::MicrophysicsError`], so a retry.
+/// - `kap_get_op_mono` failing sets `beta = 0` (`:447-451`), but `get_kap`
+///   still tests `kap_op` (`:459-467`). When `combine_rad_with_conduction`
+///   failed, `kap_op` holds its bad value or a good one (only a partial was
+///   bad), and the test passes or fails on it. When the OP evaluation itself
+///   failed (`findne`'s density range, `ierr = 101`, and the other
+///   `eval_op_ev` codes), `kap_op` is the local upstream never set. MESA's
+///   build (`-finit-real=snan`, `utils/makefile_header`) makes it a
+///   signalling NaN on every call, so `is_bad(kap_op)` gives `ierr = 1`.
+///   SPYRES returns that `ierr = 1` (a retry), the value the reference
+///   build reads (measured by the `get_kap` oracle in
+///   `benchmarks/fortran_mesa/op_mono_hu_kap/`); this is an exception to
+///   `DECISIONS #43` for the `'hu'` path (`DECISIONS #100`, deferred `#918`).
+///   `star/radiative_levitation` reaches it 51 times in MESA's run.
+///   The `'mombarg'` failures (`#906`) go through the same upstream block
+///   (`:447-461`); `DECISIONS #100` covers `'hu'` only, so they still return
+///   the explicit error.
+fn get_kap_op_mono_hu(
+    c: &OpMonoControls,
+    kap_cfg: &KapConfig,
+    cell: &OpMonoCell<'_>,
+    beta: Ad2,
+) -> Result<OpMonoKap, StarError> {
+    let k = cell.k;
+    let log_t = cell.log_t;
+    let (z, a): (Vec<i32>, Vec<i32>) = cell.z_and_a.iter().copied().unzip();
+    // `:320-326`.
+    let args = get_op_mono_args(
+        cell.xa,
+        c.op_mono_min_x_to_include,
+        &z,
+        &a,
+        cell.factors,
+    )
+    .map_err(|e| match e {
+        OpMonoError::Ierr(ierr, msg) => {
+            println!(
+                " error in get_op_mono_args, ierr = {}",
+                spyres_kap::op_mono::fortran_write::int(ierr)
+            );
+            StarError::MicrophysicsError(format!(
+                "get_kap at cell {k}: get_op_mono_args returned ierr = {ierr} \
+                 ({msg}; star/private/kap_support.f90:320-326)"
+            ))
+        }
+        other => {
+            StarError::InvalidInput(format!("get_kap at cell {k}: {other}"))
+        }
+    })?;
+    // `:328-383`: the per-thread work arrays, or a local allocation after
+    // loading the data; either way the OP4STARS data are loaded.
+    let data = match loaded_op4stars() {
+        Some(d) => d,
+        None => load_op_mono_data(
+            c,
+            "get_kap (star/private/kap_support.f90:364-370)",
+        )?,
+    };
+    if c.use_op_mono_alt_get_kap {
+        return Err(not_ported(&format!(
+            "get_kap at cell {k}: use_op_mono_alt_get_kap = .true. calls \
+             op_mono_alt_get_kap (eval_alt_op, kap/public/kap_lib.f90:580-608)"
+        )));
+    }
+    if cell.use_other_kap {
+        return Err(not_ported(&format!(
+            "get_kap at cell {k}: use_other_kap = .true. calls \
+             s% other_kap_get_op_mono (star/private/kap_support.f90:392-397)"
+        )));
+    }
+    // `:391, 399-403`.
+    let res = kap_get_op_mono(
+        &data,
+        kap_cfg,
+        cell.zbar,
+        cell.log_rho,
+        log_t,
+        &args,
+        true,
+    );
+    let (kap_op, dlnkap_op_dlnrho, dlnkap_op_dlnt, ierr) = match res {
+        Ok(r) => (r.kap, r.dlnkap_dlnrho, r.dlnkap_dlnt, r.ierr),
+        Err(OpMonoError::Ierr(ierr, msg)) => {
+            // `:447-461`: `kap_op` unset, a NaN in MESA's build, so
+            // `is_bad(kap_op)` returns `ierr = 1` (see the function docs).
+            return Err(StarError::MicrophysicsError(format!(
+                "get_kap: OP mono opacity at cell {k} (logT = {log_t}, \
+                 logRho = {}): kap_get_op_mono returned ierr = {ierr} ({msg}) \
+                 without setting kap_op, which MESA's -finit-real=snan build \
+                 leaves a NaN, so is_bad(kap_op) gives ierr = 1 \
+                 (star/private/kap_support.f90:446-461; DECISIONS #100, #918)",
+                cell.log_rho
+            )));
+        }
+        Err(e) => {
+            return Err(StarError::InvalidInput(format!(
+                "get_kap at cell {k}: kap_get_op_mono: {e}"
+            )));
+        }
+    };
+    op_mono_tail(
+        k,
+        log_t,
+        cell.log_rho,
+        beta,
+        ierr,
+        kap_op,
+        dlnkap_op_dlnrho,
+        dlnkap_op_dlnt,
+    )
+}
+
+/// `star/private/kap_support.f90:446-473`, after the OP mono call returned
+/// with `kap_op` set: the `ierr` fallback, the `beta = 1` return, the
+/// `kap_op` tests and the packing of `lnkap_op`.
+#[allow(clippy::too_many_arguments)]
+fn op_mono_tail(
+    k: usize,
+    log_t: f64,
+    log_rho: f64,
+    mut beta: Ad2,
+    ierr: i32,
+    kap_op: f64,
+    dlnkap_op_dlnrho: f64,
+    dlnkap_op_dlnt: f64,
+) -> Result<OpMonoKap, StarError> {
+    if ierr != 0 {
+        // `:447-451`: fall back to the standard opacity.
+        beta = Ad2::constant(0.0);
+    } else if beta.val == 1.0 {
+        return Ok(OpMonoKap::OpMono {
+            kap: kap_op,
+            dlnkap_dlnd: dlnkap_op_dlnrho,
+            dlnkap_dlnt: dlnkap_op_dlnt,
+        });
+    }
+    // `:459-467`.
+    if is_bad(kap_op) || kap_op <= 0.0 {
+        return Err(StarError::MicrophysicsError(format!(
+            "get_kap: OP mono opacity kap_op = {kap_op} at cell {k} \
+             (logT = {log_t}, logRho = {log_rho}), ierr = 1 \
+             (star/private/kap_support.f90:458-466)"
+        )));
+    }
+    if beta.val == 0.0 {
+        return Ok(OpMonoKap::Standard);
+    }
+    // `:469-471`.
+    let lnkap_op = Ad2 {
+        val: spyres_math::log(kap_op),
+        d1val1: dlnkap_op_dlnrho,
+        d1val2: dlnkap_op_dlnt,
+    };
+    Ok(OpMonoKap::Blend { beta, lnkap_op })
+}
+
+/// The blend of the standard opacity with OP mono in $\ln\kappa$
+/// (`star/private/kap_support.f90:503-523`):
+/// `lnkap = (1d0-beta)*lnkap + beta*lnkap_op`, `kap = exp(lnkap% val)`.
+///
+/// Returns `(kap, dlnkap_dlnd, dlnkap_dlnT)`.
+#[must_use]
+pub fn blend_op_mono(
+    beta: Ad2,
+    lnkap_op: Ad2,
+    kap: f64,
+    dlnkap_dlnd: f64,
+    dlnkap_dlnt: f64,
+) -> (f64, f64, f64) {
+    let lnkap = Ad2 {
+        val: spyres_math::log(kap),
+        d1val1: dlnkap_dlnd,
+        d1val2: dlnkap_dlnt,
+    };
+    let lnkap = Ad2::real_sub(1.0, beta)
+        .times(lnkap)
+        .plus(beta.times(lnkap_op));
+    (spyres_math::exp(lnkap.val), lnkap.d1val1, lnkap.d1val2)
+}
+
+/// A Mombarg failure as `get_kap` meets it.
+fn mombarg_error(k: usize, e: &OpMonoError) -> StarError {
+    match e {
+        // DECISIONS #43, #906: `kap_op` is unset when `is_bad(kap_op)` reads
+        // it (star/private/kap_support.f90:458).
+        OpMonoError::Ierr(ierr, msg) => StarError::InvalidInput(format!(
+            "get_kap at cell {k}: call_compute_kappa_mombarg returned ierr = \
+             {ierr} without setting kap ({msg}); get_kap then reads kap_op \
+             unset (star/private/kap_support.f90:446-466, DECISIONS #43, \
+             #906)"
+        )),
+        // The kap-level message names its issue (#903, #905) or #286.
+        other => {
+            StarError::InvalidInput(format!("get_kap at cell {k}: {other}"))
+        }
+    }
+}
+
+/// Bit pattern SPYRES stores in a cell's `kap_fracs` when `get_kap` leaves
+/// them unset because the OP mono fraction is 1
+/// (`star/private/kap_support.f90:451-456`; the local `kap_fracs` of
+/// `do_kap_for_cell`, `micro.f90:569`, is then copied to `s% kap_frac_*` at
+/// `:605-608`). A quiet NaN whose payload names `#907`, so no computed value
+/// can be mistaken for it; reading it for output is an explicit error
+/// ([`check_kap_frac_column`]).
+pub const KAP_FRAC_UNSET_BITS: u64 = 0x7FF8_0000_0000_0907;
+
+/// The `kap_fracs` of a cell that `get_kap` left unset (`#907`).
+#[must_use]
+pub const fn kap_fracs_unset() -> [f64; 4] {
+    [f64::from_bits(KAP_FRAC_UNSET_BITS); 4]
+}
+
+/// Whether `x` is the unset marker [`KAP_FRAC_UNSET_BITS`].
+#[must_use]
+pub const fn is_kap_frac_unset(x: f64) -> bool {
+    x.to_bits() == KAP_FRAC_UNSET_BITS
+}
+
+/// The output columns that read `kap_fracs`
+/// (`star/private/profile_getval.f90:846-853`).
+const KAP_FRAC_COLUMNS: [&str; 4] = [
+    "kap_frac_lowT",
+    "kap_frac_highT",
+    "kap_frac_Type2",
+    "kap_frac_Compton",
+];
+
+/// Check that output column `name` at 0-based cell `k` does not read
+/// `kap_fracs` that `get_kap` left unset.
+///
+/// # Errors
+/// [`StarError::InvalidInput`] when `name` is a `kap_frac_*` column and the
+/// cell's fractions are unset: upstream writes whatever the unset local
+/// held (`DECISIONS #43`, `#907`).
+pub fn check_kap_frac_column(
+    name: &str,
+    model: &StarModel,
+    k: usize,
+) -> Result<(), StarError> {
+    let Some(i) = KAP_FRAC_COLUMNS.iter().position(|&c| c == name) else {
+        return Ok(());
+    };
+    match model.aux.kap_frac.get(k) {
+        Some(f) if is_kap_frac_unset(f[i]) => {
+            // DECISIONS #43, #907.
+            Err(StarError::InvalidInput(format!(
+                "output column {name} at cell {} reads kap_fracs, which \
+                 get_kap leaves unset where the OP mono fraction is 1 \
+                 (star/private/kap_support.f90:451-456, micro.f90:569, \
+                 605-608; DECISIONS #43, #907)",
+                k + 1
+            )))
+        }
+        _ => Ok(()),
+    }
+}
+
+/// `(name, W)` of each species of `chem_id`, from the nuclide catalog.
+///
+/// # Errors
+/// [`StarError::InvalidInput`] for an unknown `chem_id`.
+pub fn species_names_and_weights(
+    chem_id: &[usize],
+) -> Result<Vec<(&'static str, f64)>, StarError> {
+    let catalog = NuclideCatalog::builtin_ref();
+    chem_id
+        .iter()
+        .map(|&cid| {
+            catalog
+                .get_by_id(cid)
+                .map(|e| (e.name.as_str(), e.w))
+                .ok_or_else(|| {
+                    StarError::InvalidInput(format!("unknown chem_id {cid}"))
+                })
+        })
+        .collect()
+}
+
+/// `(chem_isos% Z, chem_isos% Z_plus_N)` of each species of `chem_id`, from
+/// the nuclide catalog (`kap/public/kap_lib.f90:642, 663`).
+///
+/// # Errors
+/// [`StarError::InvalidInput`] for an unknown `chem_id`.
+pub fn species_z_and_a(
+    chem_id: &[usize],
+) -> Result<Vec<(i32, i32)>, StarError> {
+    let catalog = NuclideCatalog::builtin_ref();
+    chem_id
+        .iter()
+        .map(|&cid| {
+            let e = catalog.get_by_id(cid).ok_or_else(|| {
+                StarError::InvalidInput(format!("unknown chem_id {cid}"))
+            })?;
+            let z = i32::try_from(e.z).map_err(|_| {
+                StarError::InvalidInput(format!("chem_id {cid}: Z = {}", e.z))
+            })?;
+            let a = i32::try_from(e.z_plus_n).map_err(|_| {
+                StarError::InvalidInput(format!(
+                    "chem_id {cid}: Z_plus_N = {}",
+                    e.z_plus_n
+                ))
+            })?;
+            Ok((z, a))
+        })
+        .collect()
+}
+
+/// Whether OP mono can take part in the opacities: a `'mombarg'` grid setup
+/// in `set_micro_vars`, or a blend fraction that can be positive. Upstream
+/// evaluates these with side effects on process-global state (the kappa grid
+/// and the per-cell cache), so SPYRES's microphysics cache must not stand
+/// in for an evaluation.
+#[must_use]
+pub fn op_mono_may_be_active(c: &OpMonoControls) -> bool {
+    (c.op_mono_method == OpMonoMethod::Mombarg
+        && c.high_logt_op_mono_full_on - c.low_logt_op_mono_full_on > 0.0)
+        // The negation of frac_op_mono's early return
+        // (`star/private/kap_support.f90:167-170`), so a NaN limit, which
+        // passes that return upstream, also counts as possibly active.
+        || !(c.high_logt_op_mono_full_off <= 0.0
+            || c.high_logt_op_mono_full_on <= 0.0)
+}
+
+/// `initialize_kap_grid` and `fk_pcg_old` of `star/private/micro.f90:38-39`,
+/// process-global as upstream.
+#[derive(Debug)]
+struct MicroGridState {
+    initialize_kap_grid: bool,
+    fk_pcg_old: [f64; NEL],
+}
+
+static MICRO_GRID: Mutex<MicroGridState> = Mutex::new(MicroGridState {
+    initialize_kap_grid: true,
+    fk_pcg_old: [0.0; NEL],
+});
+
+/// OP mono setup of `set_micro_vars` before the opacities
+/// (`star/private/micro.f90:104-149`).
+///
+/// - `'hu'`: `prepare_kap` → `setup_for_op_mono(check_if_need = .true.)`
+///   (`star/private/kap_support.f90:37-117`) loads the OP4STARS data when the
+///   controls enable OP mono and some cell has a positive blend fraction.
+/// - `'mombarg'`: when `high_logT_op_mono_full_on - low_logT_op_mono_full_on
+///   > 0`, the first call loads the master grid and computes the kappa grid
+///   for the centre composition (`micro.f90:110-149`).
+///
+/// The per-thread work arrays `setup_for_op_mono` allocates
+/// (`star/private/kap_support.f90:91-115`) have no counterpart: SPYRES's
+/// `'hu'` opacity uses per-call arrays, and every call writes all it reads
+/// (`spyres_kap::op_mono::hu`).
+///
+/// # Errors
+/// [`StarError::InvalidInput`] when upstream would load OP mono data here and
+/// they are absent (naming the missing control, environment variable and
+/// bundle) or fail to load.
+pub fn prepare_op_mono(model: &StarModel) -> Result<(), StarError> {
+    let c = &model.controls.op_mono;
+    match c.op_mono_method {
+        OpMonoMethod::Hu => {
+            // `star/private/kap_support.f90:68-80`.
+            if c.high_logt_op_mono_full_off < 0.0
+                || c.low_logt_op_mono_full_off > 99.0
+            {
+                return Ok(());
+            }
+            let mut need_op = false;
+            for k in 0..model.nz {
+                // `fraction_of_op_mono(s, k)` with
+                // `frac_op_mono(s, s% lnd(k)/ln10, s% lnT(k)/ln10)`
+                // (`star/private/kap_support.f90:120-135`).
+                if frac_op_mono(c, model.ln_t[k] / LN10)?.val > 0.0 {
+                    need_op = true;
+                    break;
+                }
+            }
+            if !need_op {
+                return Ok(());
+            }
+            load_op_mono_data(c, "prepare_kap (star/private/micro.f90:106-109)")
+                .map(|_| ())
+        }
+        OpMonoMethod::Mombarg => {
+            if c.high_logt_op_mono_full_on - c.low_logt_op_mono_full_on > 0.0 {
+                prepare_mombarg_grid(model)
+            } else {
+                Ok(())
+            }
+        }
+    }
+}
+
+/// The Mombarg grid setup of `set_micro_vars`
+/// (`star/private/micro.f90:110-148`): `fk(17)` from the centre composition
+/// `xa(:, nz)`, then on the first call the master-grid load and the kappa
+/// grid for the initial mixture, and later a new grid whenever
+/// `delta = MAXVAL(ABS(fk - fk_pcg_old)/fk_pcg_old) > 1d-4`.
+///
+/// `MAXVAL` skips the `NaN` of absent species (`0/0`) and is `NaN` only when
+/// every entry is; `NaN > 1d-4` is false.
+fn prepare_mombarg_grid(model: &StarModel) -> Result<(), StarError> {
+    let c = &model.controls.op_mono;
+    let nz = model.nz;
+    let species = model.species;
+    if nz == 0 {
+        return Ok(());
+    }
+    let names = species_names_and_weights(&model.chem_id)?;
+    let xa_c = &model.xa[(nz - 1) * species..nz * species];
+    let fk =
+        mixture_fk(names.iter().zip(xa_c).map(|(&(name, w), &x)| (name, w, x)));
+    let mut st = MICRO_GRID.lock().unwrap_or_else(PoisonError::into_inner);
+    let mut ratios = [0.0_f64; NEL];
+    for (r, (&f, &old)) in ratios.iter_mut().zip(fk.iter().zip(&st.fk_pcg_old))
+    {
+        *r = (f - old).abs() / old;
+    }
+    let delta = maxval_masked(&ratios, &[true; NEL]);
+
+    if st.initialize_kap_grid {
+        let grid = load_op_master(
+            c,
+            "the kappa grid setup (star/private/micro.f90:136-141)",
+        )?;
+        println!(" Computing kappa grid for initial mixture.");
+        mombarg_state()
+            .call_compute_kappa_grid_mombarg(&grid, &fk)
+            .map_err(|e| grid_error(&e))?;
+        st.fk_pcg_old = fk;
+        st.initialize_kap_grid = false;
+    } else if delta > 1.0e-4 {
+        println!(" Computing kappa grid for core mixture.");
+        println!("   {delta:.16E}");
+        let grid = loaded_master_grid().ok_or_else(|| {
+            StarError::InvalidInput(String::from(
+                "Mombarg kappa grid recompute (star/private/micro.f90:142-148) \
+                 without a loaded master grid (#286)",
+            ))
+        })?;
+        mombarg_state()
+            .call_compute_kappa_grid_mombarg(&grid, &fk)
+            .map_err(|e| grid_error(&e))?;
+        st.fk_pcg_old = fk;
+    }
+    Ok(())
+}
+
+fn grid_error(e: &OpMonoError) -> StarError {
+    StarError::InvalidInput(format!(
+        "call_compute_kappa_grid_mombarg (kap/public/kap_lib.f90:854-866): \
+         {e} (#286)"
+    ))
+}
+
+/// The OP4STARS load of element diffusion
+/// (`star/private/diffusion.f90:192-201`): `'hu'` loads the data when the
+/// surface cell is at or below `diffusion_max_T_for_radaccel`.
+///
+/// # Errors
+/// [`StarError::InvalidInput`] when the condition holds and the data are
+/// absent (naming the missing control, environment variable and bundle) or
+/// fail to load.
+pub fn check_diffusion_op_mono_load(
+    c: &OpMonoControls,
+    t_surface: f64,
+    max_t_for_radaccel: f64,
+) -> Result<(), StarError> {
+    if t_surface <= max_t_for_radaccel && c.op_mono_method == OpMonoMethod::Hu {
+        return load_op_mono_data(
+            c,
+            "do_solve_diffusion (star/private/diffusion.f90:192-201)",
+        )
+        .map(|_| ());
+    }
+    Ok(())
+}
+
+/// The radiative-acceleration dispatch of `setup_struct_info`
+/// (`star/private/diffusion_procs.f90:1141-1163`), reached with
+/// `kmax_rad_accel` cells below `diffusion_max_T_for_radaccel`.
+///
+/// # Errors
+/// Always [`StarError::InvalidInput`] with [`OP_MONO_NOT_PORTED`]; used for
+/// `calc_g_rad_mombarg`, which is not ported (`calc_g_rad_hu` is
+/// `crate::diffusion::procs::calc_g_rad_hu`).
+pub fn calc_g_rad_not_ported(
+    c: &OpMonoControls,
+    kmax_rad_accel: usize,
+) -> StarError {
+    let routine = match c.op_mono_method {
+        OpMonoMethod::Mombarg => "calc_g_rad_mombarg",
+        OpMonoMethod::Hu => "calc_g_rad_hu",
+    };
+    not_ported(&format!(
+        "radiative accelerations for diffusion through {routine} \
+         (star/private/diffusion_procs.f90:1141-1163, kmax_rad_accel = \
+         {kmax_rad_accel}); set diffusion_max_T_for_radaccel = 0 to disable \
+         radiative levitation"
+    ))
+}
+
+/// `load_op_mono_data` → `op_dload` (`kap/public/kap_lib.f90:420-430`,
+/// `kap/private/op_load.f:33-394`), through the load-once guard of
+/// [`spyres_kap::op_mono::load_op_mono_data`].
+///
+/// Upstream reads `op_mono_data_cache_filename` when it can open it, and
+/// otherwise opens `<op_mono_data_path>/m01.index` first, failing with
+/// `ierr = -1` when it cannot (`kap/private/op_load.f:94-141`). SPYRES
+/// always loads the data files and never reads or writes the cache (the cache
+/// holds the same values; module docs of `spyres_kap::op_mono::op4stars`),
+/// so it needs `op_mono_data_path` even where a cache would do upstream.
+/// Prints `op_dload`'s "loading OP mono data..." lines (`op_load.f:130`) to
+/// standard output when it loads, as upstream.
+///
+/// The `kap_is_initialized` test of `load_op_mono_data` (`:425-428`) always
+/// passes in a star run (`star_init` calls `kap_init`) and is not mirrored.
+///
+/// # Errors
+/// [`StarError::InvalidInput`] naming the control, environment variable and
+/// bundle when the data are missing, or with the loader's error.
+fn load_op_mono_data(
+    c: &OpMonoControls,
+    site: &str,
+) -> Result<std::sync::Arc<Op4Stars>, StarError> {
+    if let Some(d) = loaded_op4stars() {
+        return Ok(d);
+    }
+    let cache = c.op_mono_data_cache_filename.trim_end();
+    let path = c.op_mono_data_path.trim_end();
+    let index = format!("{path}/m01.index");
+    if path.is_empty() || std::fs::File::open(&index).is_err() {
+        let what = if path.is_empty() {
+            format!(
+                "op_mono_data_path is blank and ${ENV_OP_MONO_DATA_PATH} \
+                 is unset"
+            )
+        } else {
+            format!("cannot open '{index}'")
+        };
+        return Err(StarError::InvalidInput(format!(
+            "{site}: OP mono data for op_mono_method = 'hu' is missing: \
+             {what} (op_dload, kap/private/op_load.f:136-141; SPYRES does \
+             not read the cache op_mono_data_cache_filename = '{cache}'). Set \
+             &controls::op_mono_data_path, or leave it blank and set \
+             ${ENV_OP_MONO_DATA_PATH} (and optionally \
+             ${ENV_OP_MONO_DATA_CACHE_FILENAME}), to the OP4STARS_1.3/mono \
+             directory of the '{OP4STARS_BUNDLE}' data bundle \
+             (spyres data fetch --bundle {OP4STARS_BUNDLE})"
+        )));
+    }
+    println!(" loading OP mono data...");
+    let d = spyres_kap::op_mono::load_op_mono_data(Path::new(path)).map_err(
+        |e| {
+            println!(" error while loading OP data, ierr = {}", ierr_of(&e));
+            StarError::InvalidInput(format!(
+                "{site}: load_op_mono_data (kap/public/kap_lib.f90:420-430) \
+                 failed for '{path}': {e}"
+            ))
+        },
+    )?;
+    println!(" done loading OP mono data");
+    Ok(d)
+}
+
+/// The list-directed `ierr` upstream prints for a loader failure
+/// (`star/private/kap_support.f90:84-86`).
+fn ierr_of(e: &OpMonoError) -> String {
+    let code = match e {
+        OpMonoError::Ierr(code, _) => *code,
+        _ => -1,
+    };
+    spyres_kap::op_mono::fortran_write::int(code)
+}
+
+/// `call_load_op_master` → `load_op_master`
+/// (`kap/public/kap_lib.f90:432-440`,
+/// `kap/private/op_load_master.f90:33-78`), which opens
+/// `emesh_data_for_op_mono_path` for reading. The first load in the process
+/// is kept and returned to every later call (`op_load_master.f90:30,50`).
+fn load_op_master(
+    c: &OpMonoControls,
+    site: &str,
+) -> Result<std::sync::Arc<spyres_kap::op_mono::MasterGrid>, StarError> {
+    if let Some(grid) = loaded_master_grid() {
+        return Ok(grid);
+    }
+    let grid = c.emesh_data_for_op_mono_path.trim_end();
+    if grid.is_empty() || !is_readable_file(Path::new(grid)) {
+        let what = if grid.is_empty() {
+            format!(
+                "emesh_data_for_op_mono_path is blank and \
+                 ${ENV_OP_MONO_MASTER_GRID} is unset"
+            )
+        } else {
+            format!("cannot open '{grid}'")
+        };
+        return Err(StarError::InvalidInput(format!(
+            "{site}: OP mono master grid for op_mono_method = 'mombarg' is \
+             missing: {what} (load_op_master, \
+             kap/private/op_load_master.f90:58). Set \
+             &controls::emesh_data_for_op_mono_path, or leave it blank and set \
+             ${ENV_OP_MONO_MASTER_GRID}, to OP_mono_master_grid_MESA_emesh.txt \
+             from the '{MASTER_GRID_BUNDLE}' data bundle \
+             (spyres data fetch --bundle {MASTER_GRID_BUNDLE})"
+        )));
+    }
+    call_load_op_master(Path::new(grid)).map_err(|e| {
+        StarError::InvalidInput(format!(
+            "{site}: call_load_op_master (kap/public/kap_lib.f90:432-440) \
+             failed for '{grid}': {e}"
+        ))
+    })
+}
+
+fn is_readable_file(path: &Path) -> bool {
+    path.is_file() && std::fs::File::open(path).is_ok()
+}
+
+fn not_ported(detail: &str) -> StarError {
+    StarError::InvalidInput(format!("{OP_MONO_NOT_PORTED}: {detail}"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn controls(off: f64, on: f64) -> OpMonoControls {
+        OpMonoControls {
+            high_logt_op_mono_full_off: off,
+            high_logt_op_mono_full_on: on,
+            ..OpMonoControls::default()
+        }
+    }
+
+    #[test]
+    fn default_controls_leave_op_mono_off_everywhere() {
+        let c = OpMonoControls::default();
+        for log_t in [-1.0, 3.5, 5.0, 6.0, 9.0] {
+            assert_eq!(frac_op_mono(&c, log_t).unwrap().val, 0.0);
+            check_get_kap_op_mono(&c, 5, log_t).unwrap();
+        }
+    }
+
+    #[test]
+    fn blend_is_one_inside_and_zero_above_full_off() {
+        let c = controls(6.3, 5.8);
+        assert_eq!(frac_op_mono(&c, 5.0).unwrap().val, 1.0);
+        assert_eq!(frac_op_mono(&c, 5.8).unwrap().val, 1.0);
+        assert_eq!(frac_op_mono(&c, 6.3).unwrap().val, 0.0);
+        assert_eq!(frac_op_mono(&c, 7.0).unwrap().val, 0.0);
+        // Low limits at their `-99` defaults: `log_t <= low_full_off` turns
+        // OP mono off.
+        assert_eq!(frac_op_mono(&c, -99.0).unwrap().val, 0.0);
+    }
+
+    #[test]
+    fn blend_midpoint_and_quarter_point_follow_the_quintic() {
+        // Exact binary inputs: off - on = 0.5, so alfa = (logT - 5.5) / 0.5.
+        let c = controls(6.0, 5.5);
+        // alfa = 0.5: quintic 0.5^3 (10 - 15/2 + 6/4) = 0.5 exactly.
+        assert_eq!(frac_op_mono(&c, 5.75).unwrap().val, 0.5);
+        // alfa = 0.25: 1 - 0.25^3 (10 - 3.75 + 0.375) = 1 - 0.103515625.
+        assert_eq!(frac_op_mono(&c, 5.625).unwrap().val, 0.896_484_375);
+        // Low ramp: alfa = (logT - low_on) / (low_off - low_on).
+        let c = OpMonoControls {
+            low_logt_op_mono_full_on: 4.0,
+            low_logt_op_mono_full_off: 3.5,
+            ..controls(6.0, 5.5)
+        };
+        assert_eq!(frac_op_mono(&c, 3.75).unwrap().val, 0.5);
+        assert_eq!(frac_op_mono(&c, 3.5).unwrap().val, 0.0);
+    }
+
+    #[test]
+    fn negative_high_limit_disables_op_mono() {
+        let c = OpMonoControls {
+            high_logt_op_mono_full_off: 6.0,
+            high_logt_op_mono_full_on: -1.0,
+            ..OpMonoControls::default()
+        };
+        assert_eq!(frac_op_mono(&c, 5.0).unwrap().val, 0.0);
+    }
+
+    #[test]
+    fn out_of_order_controls_are_an_explicit_error() {
+        let c = controls(5.8, 6.3);
+        let msg = frac_op_mono(&c, 5.0).unwrap_err().to_string();
+        assert!(
+            msg.contains("star/private/kap_support.f90:157-165"),
+            "{msg}"
+        );
+    }
+
+    #[test]
+    fn frac_partials_follow_the_auto_diff_operators() {
+        // Inside the high ramp: alfa = (1/(off - on))*(logT - on) with
+        // d alfa/d lnT = (1/(off - on))*(1/ln10), then the quintic.
+        let c = controls(6.3, 5.8);
+        let log_t = 6.1;
+        let b = frac_op_mono(&c, log_t).unwrap();
+        let q0 = 1.0 / (6.3 - 5.8);
+        let a = q0 * (log_t - 5.8);
+        let da = q0 * (1.0 / LN10);
+        let v6 = a * 6.0;
+        let w = -v6 + 15.0;
+        let y = a * w;
+        let dy = da * w + a * (-(da * 6.0));
+        let x = y + -10.0;
+        let p1 = a * a;
+        let dp1 = da * a + a * da;
+        let p2 = p1 * a;
+        let dp2 = dp1 * a + p1 * da;
+        let p3 = p2 * x;
+        let dp3 = dp2 * x + p2 * dy;
+        assert_eq!(b.val.to_bits(), (-(-p3) + 1.0).to_bits());
+        assert_eq!(b.d1val2.to_bits(), (-(-dp3)).to_bits());
+        assert_eq!(b.d1val1, 0.0);
+        // Fully on: beta = 1 with zero partials.
+        let on = frac_op_mono(&c, 5.0).unwrap();
+        assert_eq!((on.val, on.d1val2), (1.0, 0.0));
+    }
+
+    #[test]
+    fn blend_follows_the_auto_diff_operators() {
+        let beta = Ad2 {
+            val: 0.25,
+            d1val1: 0.0,
+            d1val2: -0.5,
+        };
+        let lnkap_op = Ad2 {
+            val: 1.5,
+            d1val1: 0.75,
+            d1val2: -2.0,
+        };
+        let (kap, d_rho, d_t) = blend_op_mono(beta, lnkap_op, 2.0, 0.5, -1.0);
+        let lnk = spyres_math::log(2.0);
+        let a = -0.25 + 1.0;
+        let val = a * lnk + 0.25 * 1.5;
+        assert_eq!(kap.to_bits(), spyres_math::exp(val).to_bits());
+        assert_eq!(d_rho, -0.0 * lnk + a * 0.5 + (0.0 * 1.5 + 0.25 * 0.75));
+        assert_eq!(d_t, 0.5 * lnk + -a + (-0.5 * 1.5 + 0.25 * -2.0));
+    }
+
+    #[test]
+    fn mombarg_outside_3p5_to_8_is_an_explicit_error() {
+        let c = OpMonoControls {
+            op_mono_method: OpMonoMethod::Mombarg,
+            ..controls(6.3, 5.8)
+        };
+        let species = [("h1", 1.0), ("he4", 4.0)];
+        let cell = OpMonoCell {
+            k: 5,
+            log_rho: -8.0,
+            log_t: 3.4,
+            zbar: 1.0,
+            xa: &[0.7, 0.3],
+            species: &species,
+            z_and_a: &[(1, 1), (2, 4)],
+            factors: &[1.0, 1.0],
+            use_other_kap: false,
+        };
+        let err = get_kap_op_mono(&c, &KapConfig::default(), &cell)
+            .unwrap_err()
+            .to_string();
+        assert!(err.contains("DECISIONS #43, #904"), "{err}");
+        // Cells 0 and 1 never use 'mombarg'.
+        let surface = OpMonoCell { k: 1, ..cell };
+        assert_eq!(
+            get_kap_op_mono(&c, &KapConfig::default(), &surface).unwrap(),
+            OpMonoKap::Standard
+        );
+        // Above high_full_off the fraction is zero.
+        let hot = OpMonoCell { log_t: 7.0, ..cell };
+        assert_eq!(
+            get_kap_op_mono(&c, &KapConfig::default(), &hot).unwrap(),
+            OpMonoKap::Standard
+        );
+    }
+
+    /// `kap_fracs` that `get_kap` left unset at beta = 1 make any
+    /// `kap_frac_*` output column an explicit error (#907); other columns and
+    /// cells with set fractions are unaffected.
+    #[test]
+    fn unset_kap_fracs_error_only_where_an_output_column_reads_them() {
+        let mut model = StarModel::new(
+            3,
+            vec![1],
+            crate::StarJobControls::default(),
+            crate::StarControls::default(),
+        );
+        model.aux.kap_frac[0] = [0.0, 1.0, 0.0, 0.0];
+        model.aux.kap_frac[1] = kap_fracs_unset();
+        for name in KAP_FRAC_COLUMNS {
+            check_kap_frac_column(name, &model, 0).unwrap();
+            let err = check_kap_frac_column(name, &model, 1)
+                .unwrap_err()
+                .to_string();
+            assert!(err.contains("#907"), "{err}");
+            assert!(err.contains(name), "{err}");
+        }
+        check_kap_frac_column("opacity", &model, 1).unwrap();
+        check_kap_frac_column("logT", &model, 1).unwrap();
+        // A NaN that is not the marker is not taken for it.
+        assert!(!is_kap_frac_unset(f64::NAN));
+        assert!(kap_fracs_unset().iter().all(|&x| is_kap_frac_unset(x)));
+    }
+
+    #[test]
+    fn get_kap_errors_only_where_the_blend_is_positive() {
+        let c = controls(6.3, 5.8);
+        check_get_kap_op_mono(&c, 10, 6.5).unwrap();
+        let msg = check_get_kap_op_mono(&c, 10, 5.0).unwrap_err().to_string();
+        assert!(msg.contains(OP_MONO_NOT_PORTED), "{msg}");
+        // `'mombarg'` skips the atmosphere and the surface cell.
+        let m = OpMonoControls {
+            op_mono_method: OpMonoMethod::Mombarg,
+            ..controls(6.3, 5.8)
+        };
+        check_get_kap_op_mono(&m, 0, 5.0).unwrap();
+        check_get_kap_op_mono(&m, 1, 5.0).unwrap();
+        assert!(check_get_kap_op_mono(&m, 2, 5.0).is_err());
+    }
+
+    #[test]
+    fn diffusion_load_applies_only_to_hu_below_max_t() {
+        let hu = OpMonoControls::default();
+        // `diffusion_max_T_for_radaccel = 0` default: never loads.
+        check_diffusion_op_mono_load(&hu, 1.0e4, 0.0).unwrap();
+        let msg = check_diffusion_op_mono_load(&hu, 1.0e4, 1.0e7)
+            .unwrap_err()
+            .to_string();
+        assert!(msg.contains(ENV_OP_MONO_DATA_PATH), "{msg}");
+        assert!(msg.contains(OP4STARS_BUNDLE), "{msg}");
+        let m = OpMonoControls {
+            op_mono_method: OpMonoMethod::Mombarg,
+            ..OpMonoControls::default()
+        };
+        check_diffusion_op_mono_load(&m, 1.0e4, 1.0e7).unwrap();
+    }
+
+    #[test]
+    fn missing_data_names_control_environment_and_bundle() {
+        let c = OpMonoControls {
+            op_mono_data_path: String::from("/nonexistent/op_mono"),
+            ..OpMonoControls::default()
+        };
+        let msg = load_op_mono_data(&c, "site")
+            .map(|_| ())
+            .unwrap_err()
+            .to_string();
+        assert!(msg.contains("op_mono_data_path"), "{msg}");
+        assert!(msg.contains("/nonexistent/op_mono/m01.index"), "{msg}");
+        assert!(!msg.contains(OP_MONO_NOT_PORTED), "{msg}");
+        let m = OpMonoControls {
+            op_mono_method: OpMonoMethod::Mombarg,
+            ..OpMonoControls::default()
+        };
+        let msg = load_op_master(&m, "site")
+            .map(|_| ())
+            .unwrap_err()
+            .to_string();
+        assert!(msg.contains("emesh_data_for_op_mono_path"), "{msg}");
+        assert!(msg.contains(ENV_OP_MONO_MASTER_GRID), "{msg}");
+        assert!(msg.contains(MASTER_GRID_BUNDLE), "{msg}");
+    }
+
+    #[test]
+    fn present_data_reaches_the_loaders() {
+        let dir = std::env::temp_dir()
+            .join(format!("spyres_op_mono_test_{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("m01.index"), b"1 1.0\n").unwrap();
+        let grid = dir.join("grid.txt");
+        std::fs::write(&grid, b"").unwrap();
+        let c = OpMonoControls {
+            op_mono_data_path: dir.to_string_lossy().into_owned(),
+            emesh_data_for_op_mono_path: grid.to_string_lossy().into_owned(),
+            ..OpMonoControls::default()
+        };
+        let hu = load_op_mono_data(&c, "site")
+            .map(|_| ())
+            .unwrap_err()
+            .to_string();
+        // An empty master grid reaches the loader, which rejects it
+        // (unless a grid is already loaded in this process).
+        let mb = load_op_master(&c, "site").map(|_| ()).unwrap_err();
+        std::fs::remove_file(dir.join("m01.index")).unwrap();
+        std::fs::remove_file(&grid).unwrap();
+        std::fs::remove_dir(&dir).unwrap();
+        // An unreadable index reaches the OP4STARS loader, which rejects it
+        // (unless data are already loaded in this process).
+        assert!(hu.contains("load_op_mono_data"), "{hu}");
+        assert!(!hu.contains(OP_MONO_NOT_PORTED), "{hu}");
+        let mb = mb.to_string();
+        assert!(mb.contains("call_load_op_master"), "{mb}");
+    }
+}

@@ -9,14 +9,14 @@ use std::fs;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use spyres_star::controls::{
+use spyres_star::controls::controls::{
     AtmOption, AtmTTauOpacity, AtmTTauRelation, StarControls, StarError,
     StarJobControls,
 };
-use spyres_star::inlist::{InlistBundle, InlistLoadOptions};
-use spyres_star::inlist_runner::StarLogsOptions;
-use spyres_star::model::StarModel;
-use spyres_star::star_lib::star_write_model;
+use spyres_star::inlist::parser::{InlistBundle, InlistLoadOptions};
+use spyres_star::inlist::runner::StarLogsOptions;
+use spyres_star::state::model::StarModel;
+use spyres_star::state::star_lib::star_write_model;
 use spyres_star::{load_zams_model, set_hydro_vars};
 
 use spyres_astero::adipls_support::AsteroAdipls;
@@ -132,7 +132,7 @@ fn hydrated_solar_zams() -> StarModel {
     let mut model =
         load_zams_model(controls, StarJobControls::default()).expect("zams");
     set_hydro_vars(&mut model, false, true).expect("set_hydro_vars");
-    spyres_star::report_utils::set_phot_info(&mut model);
+    spyres_star::io::report_utils::set_phot_info(&mut model);
     model
 }
 

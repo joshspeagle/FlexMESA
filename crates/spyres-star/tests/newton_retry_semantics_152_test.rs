@@ -7,16 +7,16 @@
 
 use spyres_chem::NuclideCatalog;
 use spyres_const::{FOUR_THIRDS_PI, M_SUN, SECYER};
-use spyres_star::evolve::{
+use spyres_star::evolve::evolve::{
     restore_from_old, snapshot_step_old_extras, star_evolve_step_with_extras,
 };
-use spyres_star::hydro_eqns::HenyeySystem;
-use spyres_star::inlist_runner::{ExtrasDirective, StarExtras};
-use spyres_star::solver_norms::{
+use spyres_star::hydro::eqns::HenyeySystem;
+use spyres_star::inlist::runner::{ExtrasDirective, StarExtras};
+use spyres_star::solver::norms::{
     active_correction_tolerances, active_max_tries,
     compute_model_correction_norms, compute_residual_norms,
 };
-use spyres_star::solver_support::{apply_bdomain, set_vars_for_solver};
+use spyres_star::solver::support::{apply_bdomain, set_vars_for_solver};
 use spyres_star::{
     load_zams_model, set_hydro_vars, solve_henyey_step, star_evolve_step,
     timestep_controller, StarControls, StarError, StarJobControls, StarModel,
@@ -502,7 +502,7 @@ fn test_select_mdot_action_solver_failure_retries_without_force_accept_139() {
     spyres_star::use_xh_to_update_i_rot_and_j_rot(&mut m);
     spyres_star::set_rotation_info(&mut m, false);
     set_hydro_vars(&mut m, false, false).expect("hydro");
-    spyres_star::report_utils::set_phot_info(&mut m);
+    spyres_star::io::report_utils::set_phot_info(&mut m);
     spyres_star::sync_post_henyey_rotation(&mut m, 1.0)
         .expect("sync_post_henyey_rotation");
     m.save_start_values().expect("start");
@@ -584,7 +584,7 @@ fn test_redo_limit_terminates_and_delta_mdot_hard_limit_retries() {
     .expect("zams");
     // `finish_load_model` -> `do_report` -> `set_phot_info` (`init.f90:1046`,
     // `read_model.f90:198`, `report.f90:327`).
-    spyres_star::report_utils::set_phot_info(&mut mdot_model);
+    spyres_star::io::report_utils::set_phot_info(&mut mdot_model);
     mdot_model.doing_first_model_of_run = false;
     mdot_model.aux.step_hist.mstar_dot_old = -1.0e-8 * M_SUN / SECYER;
     mdot_model.mstar_dot = -1.0e-6 * M_SUN / SECYER;
@@ -613,7 +613,7 @@ fn test_timestep_checks_match_177_and_253() {
     .expect("zams");
     // `finish_load_model` -> `do_report` -> `set_phot_info` (`init.f90:1046`,
     // `read_model.f90:198`, `report.f90:327`).
-    spyres_star::report_utils::set_phot_info(&mut ts_model);
+    spyres_star::io::report_utils::set_phot_info(&mut ts_model);
     ts_model.doing_first_model_of_run = false;
     ts_model.d_mix.fill(0.0);
     ts_model
@@ -699,7 +699,7 @@ fn test_timestep_checks_match_177_and_253() {
 
 #[test]
 fn test_sizeb_flailing_check_reproduces_upstream_260_never_fires() {
-    let mut tracker = spyres_star::solver_norms::FlailingTracker::default();
+    let mut tracker = spyres_star::solver::norms::FlailingTracker::default();
     let r1 = tracker.observe(1, 1.0e-3, 1.0e-2, Some((4, 1)));
     let r2 = tracker.observe(2, 1.0e-3, 1.0e-1, Some((4, 1)));
     let r3 = tracker.observe(3, 1.0e-3, 1.0, Some((4, 1)));
@@ -971,7 +971,7 @@ fn test_check_dx_hard_limit_retries_without_positivity_guard() {
     .expect("1 Msun ZAMS");
     // `finish_load_model` -> `do_report` -> `set_phot_info` (`init.f90:1046`,
     // `read_model.f90:198`, `report.f90:327`).
-    spyres_star::report_utils::set_phot_info(&mut m);
+    spyres_star::io::report_utils::set_phot_info(&mut m);
     m.doing_first_model_of_run = false;
     m.d_mix.fill(0.0);
     m.mixing_type.fill(spyres_const::MixingType::NoMixing);
@@ -1020,7 +1020,7 @@ fn test_gold_solver_iters_timestep_limit_overrides_relax_limit() {
     .expect("1 Msun ZAMS");
     // `finish_load_model` -> `do_report` -> `set_phot_info` (`init.f90:1046`,
     // `read_model.f90:198`, `report.f90:327`).
-    spyres_star::report_utils::set_phot_info(&mut m);
+    spyres_star::io::report_utils::set_phot_info(&mut m);
     m.doing_first_model_of_run = false;
     m.save_old_values();
     m.dt = 100.0;

@@ -11,11 +11,11 @@ use std::path::PathBuf;
 use spyres_const::{
     AVO, CRAD, FOUR_THIRDS_PI, KERG, LN10, ONE_THIRD, QE, SECYER,
 };
-use spyres_star::inlist::InlistBundle;
-use spyres_star::mesa_profile::{
+use spyres_star::inlist::parser::InlistBundle;
+use spyres_star::io::mesa_profile::{
     format_star_profile_text, parse_star_profile_columns,
 };
-use spyres_star::micro::{
+use spyres_star::micro::micro::{
     change_model_network, do_eos, do_kap, do_net, do_neu, resolve_model_net,
     set_basic_vars,
 };

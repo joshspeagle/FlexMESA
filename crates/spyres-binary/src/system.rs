@@ -481,7 +481,7 @@ impl BinarySystem {
                 // `star_relax_uniform_omega(b% s2% id, ..)`
                 // (`run_binary_support.f90:330-334`): the relax runs as star
                 // 2, whose step-dump records carry id 2.
-                spyres_star::stepdump::with_star_id(2, || {
+                spyres_star::io::stepdump::with_star_id(2, || {
                     apply_initial_orbit_sync(s2, period)
                 })?;
             }
@@ -1516,7 +1516,7 @@ mod tests {
             StarJobControls::default(),
         )
         .expect("1 Msun ZAMS");
-        spyres_star::report_utils::set_phot_info(&mut s1);
+        spyres_star::io::report_utils::set_phot_info(&mut s1);
         let mut sys =
             BinarySystem::new_point_mass(s1, 1.4, 2.0, 0.0, false, 0.0);
         sys.init_rl_relative_gap_old = [-0.25, -0.50];

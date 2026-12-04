@@ -10,11 +10,11 @@
 use std::fs;
 use std::path::PathBuf;
 
-use spyres_star::inlist::InlistBundle;
-use spyres_star::inlist_runner::{
+use spyres_star::inlist::parser::InlistBundle;
+use spyres_star::inlist::runner::{
     run_inlist_stage, DefaultStarExtras, StageRunReport,
 };
-use spyres_star::winds::get_xa_for_accretion;
+use spyres_star::winds::winds::get_xa_for_accretion;
 use spyres_star::{init_or_update_model_from_bundle, StarError, StarModel};
 
 struct TempCaseGuard {
@@ -294,7 +294,7 @@ fn test_147_trim_end_and_num_accretion_species_bound() {
         let b = InlistBundle::from_file(&p).expect("loads unchecked");
         let name = &b.controls.diffusion.diffusion_isolve_solver;
         assert!(
-            spyres_star::diffusion::IsolveSolver::from_name(name).is_err(),
+            spyres_star::diffusion::diffusion::IsolveSolver::from_name(name).is_err(),
             "leading blank or wrong case must fail at use"
         );
     }

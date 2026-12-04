@@ -19,11 +19,11 @@
 // `f64::midpoint`.
 #![allow(clippy::manual_midpoint)]
 
-use spyres_star::evolve::{
+use spyres_star::evolve::evolve::{
     restore_prev_mesh_dq_on_retry, star_evolve_step,
     star_evolve_step_with_extras,
 };
-use spyres_star::inlist_runner::{ExtrasDirective, StarExtras};
+use spyres_star::inlist::runner::{ExtrasDirective, StarExtras};
 use spyres_star::{
     load_zams_model, remesh_star_before_step, set_hydro_vars, StarControls,
     StarJobControls, StarModel,

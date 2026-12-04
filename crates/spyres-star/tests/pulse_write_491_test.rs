@@ -9,7 +9,7 @@
 // The literals are copied from the Fortran oracle as written there.
 #![allow(clippy::excessive_precision, clippy::unreadable_literal)]
 
-use spyres_star::pulse_write::{
+use spyres_star::pulse::write::{
     fortran_1pe, write_fgong_data, write_gyre_data, write_osc_data,
     DEFAULT_FORMAT_FOR_OSC_DATA,
 };

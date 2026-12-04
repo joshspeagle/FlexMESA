@@ -13,8 +13,8 @@
 use std::fs;
 use std::path::PathBuf;
 
-use spyres_star::inlist::InlistBundle;
-use spyres_star::inlist_inventory::STAR_JOB_SUPPORTED;
+use spyres_star::inlist::parser::InlistBundle;
+use spyres_star::inlist::inventory::STAR_JOB_SUPPORTED;
 use spyres_star::{
     load_zams_model, resolve_star_history_columns, StarControls, StarError,
     StarJobControls,

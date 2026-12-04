@@ -25,10 +25,10 @@
 use std::path::Path;
 
 use spyres_astero::{AsteroCaseHooks, AsteroSearchControls};
-use spyres_star::controls::StarError;
-use spyres_star::inlist::InlistBundle;
-use spyres_star::model::StarModel;
-use spyres_star::report_utils::{surface_avg_x_by_name, surface_avg_x_slot};
+use spyres_star::controls::controls::StarError;
+use spyres_star::inlist::parser::InlistBundle;
+use spyres_star::state::model::StarModel;
+use spyres_star::io::report_utils::{surface_avg_x_by_name, surface_avg_x_slot};
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 use pyo3::types::PyDict;

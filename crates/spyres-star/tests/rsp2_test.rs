@@ -7,7 +7,7 @@
 use std::path::Path;
 
 use spyres_const::{BOLTZ_SIGMA, PI, PI4};
-use spyres_star::zams::load_zams_model;
+use spyres_star::init::zams::load_zams_model;
 use spyres_star::{
     compute_rsp2_uq_face, eval_henyey_equations, eval_rsp2_face,
     eval_rsp2_hp_face_zone, eval_rsp2_profile_equations, eval_rsp2_zone,

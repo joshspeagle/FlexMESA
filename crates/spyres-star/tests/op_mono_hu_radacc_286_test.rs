@@ -25,8 +25,8 @@
 use std::path::{Path, PathBuf};
 
 use spyres_kap::op_mono::load_op_mono_data;
-use spyres_star::controls_op_mono::OpMonoControls;
-use spyres_star::diffusion_procs::{
+use spyres_star::controls::op_mono::OpMonoControls;
+use spyres_star::diffusion::procs::{
     setup_struct_info, update_rad_accel_face, RadAccelHu,
 };
 

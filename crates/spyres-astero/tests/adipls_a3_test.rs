@@ -14,8 +14,8 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use spyres_adipls::AdiplsError;
 use spyres_const::{MSUN, RSUN, STANDARD_CGRAV};
-use spyres_star::job_controls::{AtmOption, AtmTTauOpacity, AtmTTauRelation};
-use spyres_star::model_io::read_mod_str_with_dir;
+use spyres_star::controls::job_controls::{AtmOption, AtmTTauOpacity, AtmTTauRelation};
+use spyres_star::io::model_io::read_mod_str_with_dir;
 use spyres_star::{
     eval_photosphere_info, load_zams_model, set_hydro_vars, InlistBundle,
     InlistLoadOptions, StarControls, StarError, StarJobControls, StarModel,
@@ -100,7 +100,7 @@ fn hydrated_solar_zams() -> StarModel {
     let mut model =
         load_zams_model(controls, StarJobControls::default()).expect("zams");
     set_hydro_vars(&mut model, false, true).expect("set_hydro_vars");
-    spyres_star::report_utils::set_phot_info(&mut model);
+    spyres_star::io::report_utils::set_phot_info(&mut model);
     model
 }
 
@@ -597,8 +597,8 @@ fn test_adipls_get_one_el_info_requires_cache_and_reads_cached_r_rsun() {
     assert!(matches!(err, StarError::InvalidInput(_)));
 
     // `astero/private/astero_support.f90:109`: reads cached `photosphere_r`.
-    spyres_star::report_utils::set_phot_info(&mut model);
-    let cached = spyres_star::report_utils::cached_photosphere_info(&model)
+    spyres_star::io::report_utils::set_phot_info(&mut model);
+    let cached = spyres_star::io::report_utils::cached_photosphere_info(&model)
         .expect("cached");
     let modes_before = driver
         .get_one_el_info(&model, 0, 1000.0, 3500.0, 120, 135.0, true)

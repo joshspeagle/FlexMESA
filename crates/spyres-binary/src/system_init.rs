@@ -30,7 +30,7 @@ pub(crate) fn prep_and_settle_binary_star(
     star.mstar_old = star.mstar;
     // So the variables are refreshed without `set_rotation_info`: with a
     // tidal deformation hook it would move `i_rot` and `omega`.
-    spyres_star::hydro_vars::set_hydro_vars_keep_rotation_info(star)?;
+    spyres_star::hydro::vars::set_hydro_vars_keep_rotation_info(star)?;
 
     let etot = eval_total_energy_integrals(star).5;
     star.aux.total_energy = etot;

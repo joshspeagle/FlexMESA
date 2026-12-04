@@ -18,10 +18,10 @@
 #![allow(clippy::manual_midpoint)]
 
 use spyres_const::SECYER;
-use spyres_star::evolve::{
+use spyres_star::evolve::evolve::{
     do_step_part1_set_qs_m_and_dm, star_evolve_step, star_evolve_step_part1,
 };
-use spyres_star::inlist_runner::DefaultStarExtras;
+use spyres_star::inlist::runner::DefaultStarExtras;
 use spyres_star::{
     load_zams_model, set_hydro_vars, StarControls, StarJobControls, StarModel,
 };

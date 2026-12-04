@@ -10,7 +10,7 @@ use spyres_eos::EosConfig;
 use spyres_kap::{KapCoOption, KapConfig, KapLowTOption, KapOption};
 use spyres_math::{with_numerics_mode, NumericsMode};
 use spyres_rates::ScreeningMode;
-use spyres_star::micro::{
+use spyres_star::micro::micro::{
     do_eos, do_kap, do_net, resolve_model_net, set_basic_vars,
 };
 use spyres_star::{StarControls, StarJobControls, StarModel};

@@ -8,16 +8,16 @@ use std::fs;
 use std::path::Path;
 
 use spyres_num::SimplexOp;
-use spyres_star::mesa_profile::{
+use spyres_star::io::mesa_profile::{
     format_star_profile_text_checked, resolve_star_profile_columns,
 };
-use spyres_star::pulse::default_fgong_header;
-use spyres_star::pulse_fgong::{get_fgong_data, PulseDataInput};
-use spyres_star::pulse_gyre_data::star_get_pulse_data_gyre;
-use spyres_star::pulse_write::{
+use spyres_star::pulse::pulse::default_fgong_header;
+use spyres_star::pulse::fgong::{get_fgong_data, PulseDataInput};
+use spyres_star::pulse::gyre_data::star_get_pulse_data_gyre;
+use spyres_star::pulse::write::{
     fortran_0pe, fortran_1pe, write_fgong_data, write_gyre_data,
 };
-use spyres_star::star_lib::star_write_model;
+use spyres_star::state::star_lib::star_write_model;
 use spyres_star::{StarError, StarModel};
 
 use crate::inlist_astero::{

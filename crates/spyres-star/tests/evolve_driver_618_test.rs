@@ -22,13 +22,13 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 
 use spyres_const::{M_SUN, SECYER};
-use spyres_star::evolve::{
+use spyres_star::evolve::evolve::{
     star_evolve, star_evolve_step, star_evolve_step_part1,
     star_evolve_step_part2, star_evolve_step_with_extras,
     star_finalize_terminated_step, StarStepAttemptOutcome,
 };
-use spyres_star::inlist::InlistBundle;
-use spyres_star::inlist_runner::{
+use spyres_star::inlist::parser::InlistBundle;
+use spyres_star::inlist::runner::{
     run_inlist_stage, run_inlist_stage_with_logs, DefaultStarExtras,
     ExtrasDirective, StarExtras,
 };

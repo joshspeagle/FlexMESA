@@ -10,7 +10,7 @@
 
 use std::path::{Path, PathBuf};
 
-use spyres_star::read_controls::{star_read_controls, ControlsNamelist};
+use spyres_star::controls::read_controls::{star_read_controls, ControlsNamelist};
 use spyres_star::{InlistBundle, StarControls, StarError, StarModel};
 
 const INLIST_A: &str = "&star_job

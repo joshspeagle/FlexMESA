@@ -12,10 +12,10 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use spyres_const::{M_SUN, SECYER};
 use spyres_math::log;
-use spyres_star::mesa_profile::{
+use spyres_star::io::mesa_profile::{
     default_star_profile_specs, format_star_profile_text_with_extras,
 };
-use spyres_star::rotation_mix_info::StStartInfo;
+use spyres_star::rotation::mix_info::StStartInfo;
 use spyres_star::{
     build_pre_ms_model, compute_photo_checksum, evaluate_star_history_row,
     init_or_update_model_from_bundle, interp_q, load_photo_bytes,

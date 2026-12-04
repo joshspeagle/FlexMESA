@@ -19,25 +19,25 @@ use spyres_eos::{
     I_FRAC_OPAL_SCVH, I_FRAC_PC, I_FRAC_SKYE, I_LN_PGAS, eos_dt_get,
     HelmTable,
 };
-use spyres_star::hydro_state::{
+use spyres_star::state::hydro_state::{
     OtherAdjustMltGradtFractionHandle, OtherAdjustMltGradtFractionHook,
     OtherBeforeStructBurnMix, OtherBeforeStructBurnMixHandle,
     OtherOvershootingSchemeHandle, OtherOvershootingSchemeHook,
     OtherSurfacePtHandle, OtherSurfacePtHook, StarModelHook,
     StarModelHookHandle,
 };
-use spyres_star::inlist_runner::{
+use spyres_star::inlist::runner::{
     DefaultStarExtras, ExtrasDirective, RspBuildOutcome, StarExtras,
     install_star_aux_hooks,
 };
-use spyres_star::overshoot::{
+use spyres_star::mix::overshoot::{
     OverBdyAnchorCache, eval_conv_bdy_hp, eval_over_bdy_params,
 };
-use spyres_star::other_micro_hooks::{
+use spyres_star::micro::other_hooks::{
     OtherKapGetHandle, OtherScreeningHandle, SetOpMonoFactorsHandle,
 };
-use spyres_star::remove_surface_cut::remove_surface_at_cell_k;
-use spyres_star::report_utils::{eval_shock_info, surface_avg_x_slot};
+use spyres_star::mesh::remove_surface_cut::remove_surface_at_cell_k;
+use spyres_star::io::report_utils::{eval_shock_info, surface_avg_x_slot};
 use spyres_star::{
     cached_photosphere_info, center_avg_x_by_name, center_value,
     compute_core_masses, do_rsp_build_model_with_rng, eval_conv_and_mx_summary,
@@ -682,7 +682,7 @@ const CATEGORY_3ALF: usize = 2;
 const CATEGORY_ICC: usize = 16;
 
 /// Signed $\log_{10}$ matching `star/private/profile_getval.f90:475-477`
-/// (`p_net_nuclear_energy`) and `spyres_star::mesa_profile::signed_log`.
+/// (`p_net_nuclear_energy`) and `spyres_star::io::mesa_profile::signed_log`.
 #[inline]
 fn signed_log(val: f64) -> f64 {
     let sgn = if val.is_sign_negative() { -1.0 } else { 1.0 };
@@ -1001,7 +1001,7 @@ fn set_star_report_scalars(
     let (fe_core_infall, _, _) =
         eval_core_infall_and_rebound_cms(model, &cores);
     let powers =
-        spyres_star::core_boundaries::compute_power_categories(model)
+        spyres_star::state::core_boundaries::compute_power_categories(model)
             .map_err(|e| PyValueError::new_err(e.to_string()))?;
     // During `finish_load_model`'s initial `set_vars` (`doing_finish_load_model`),
     // `do_report` -> `set_phot_info` (`read_model.f90:198`) has not run yet, so
@@ -4002,7 +4002,7 @@ fn set_binary_star_scalars(
     star: &StarModel,
 ) -> PyResult<()> {
     let powers =
-        spyres_star::core_boundaries::compute_power_categories(star)
+        spyres_star::state::core_boundaries::compute_power_categories(star)
             .map_err(|e| PyValueError::new_err(e.to_string()))?;
     let cores = compute_core_masses(star);
     d.set_item(format!("{prefix}_star_age"), star.star_age)?;

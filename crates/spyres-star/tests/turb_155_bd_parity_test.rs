@@ -15,9 +15,9 @@ use spyres_autodiff::DualOrder1;
 use spyres_const::{MixingType, CRAD, STANDARD_CGRAV};
 use spyres_kap::{KapCoOption, KapConfig, KapLowTOption, KapOption};
 use spyres_math::{exp, with_numerics_mode, NumericsMode};
-use spyres_star::hydro_vars::set_mlt_vars;
-use spyres_star::micro::{do_eos, do_kap, global_basic_net, set_basic_vars};
-use spyres_star::star_ad::StarAdOrder1;
+use spyres_star::hydro::vars::set_mlt_vars;
+use spyres_star::micro::micro::{do_eos, do_kap, global_basic_net, set_basic_vars};
+use spyres_star::state::star_ad::StarAdOrder1;
 use spyres_star::{StarControls, StarJobControls, StarModel};
 use spyres_turb::{
     set_mlt, set_semiconvection, set_thermohaline, DrivingSpecies, MltInputs,

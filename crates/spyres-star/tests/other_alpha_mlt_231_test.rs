@@ -5,9 +5,9 @@
 #![forbid(unsafe_code)]
 
 use spyres_math::log;
-use spyres_star::hydro_state::{StarModelHook, StarModelHookHandle};
-use spyres_star::micro::{do_eos, set_basic_vars};
-use spyres_star::mix_info::set_mixing_info;
+use spyres_star::state::hydro_state::{StarModelHook, StarModelHookHandle};
+use spyres_star::micro::micro::{do_eos, set_basic_vars};
+use spyres_star::mix::mix_info::set_mixing_info;
 use spyres_star::{
     do_struct_burn_mix, load_zams_model, op_split_burn_zones,
     record_start_of_step_energy_integrals, set_hydro_vars, PrimaryStateBuffer,

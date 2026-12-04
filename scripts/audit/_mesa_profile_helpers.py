@@ -389,13 +389,13 @@ def compare_trajectories_by_age(
 _BENCH_150_EXAMPLE_RS = """// SPDX-License-Identifier: GPL-3.0-or-later
 use std::path::Path;
 use std::time::Instant;
-use spyres_star::controls::{StarControls, StarJobControls};
-use spyres_star::hydro_vars::set_hydro_vars;
-use spyres_star::inlist::InlistLoadOptions;
-use spyres_star::inlist_runner::{
+use spyres_star::controls::controls::{StarControls, StarJobControls};
+use spyres_star::hydro::vars::set_hydro_vars;
+use spyres_star::inlist::parser::InlistLoadOptions;
+use spyres_star::inlist::runner::{
     run_test_suite_case_with_options, StarLogsOptions,
 };
-use spyres_star::zams::load_zams_model;
+use spyres_star::init::zams::load_zams_model;
 
 fn main() {
     let args: Vec<String> = std::env::args().collect();

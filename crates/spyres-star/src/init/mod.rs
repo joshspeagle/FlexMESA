@@ -1,0 +1,13 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! Initial model creation (pre-MS, ZAMS), &star_job loaders, and structural relaxations.
+
+pub mod create_initial_model;
+pub mod job_init;
+pub mod pre_ms;
+pub mod relax;
+pub mod relax_comp;
+pub(crate) mod relax_driver;
+pub mod relax_entropy;
+pub(crate) mod relax_mass_comp;
+pub mod rn_parser;
+pub mod zams;

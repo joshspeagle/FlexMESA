@@ -17,7 +17,7 @@ use spyres_eos::{
     NUM_EOS_BASIC_RESULTS,
 };
 use spyres_math::{exp10, with_numerics_mode, NumericsMode};
-use spyres_star::micro::{do_eos, set_basic_vars};
+use spyres_star::micro::micro::{do_eos, set_basic_vars};
 use spyres_star::{StarControls, StarJobControls, StarModel};
 
 const WD_SPECIES: [&str; 11] = [

@@ -8,7 +8,7 @@ use std::path::Path;
 
 use spyres_astero::gyre_support::AsteroGyre;
 use spyres_astero::parse_astero_search_controls;
-use spyres_star::model::StarModel;
+use spyres_star::state::model::StarModel;
 use pyo3::exceptions::PyRuntimeError;
 use pyo3::prelude::*;
 
@@ -29,7 +29,7 @@ impl PyStarModelHandle {
         keep_surface_point: bool,
         add_atmosphere: bool,
     ) -> PyResult<(Vec<f64>, Vec<Vec<f64>>)> {
-        spyres_star::pulse_gyre_data::star_get_pulse_data_gyre(
+        spyres_star::pulse::gyre_data::star_get_pulse_data_gyre(
             &self.model,
             add_center_point,
             keep_surface_point,

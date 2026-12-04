@@ -12,7 +12,7 @@
 
 use std::path::Path;
 
-use spyres_star::inlist_runner::{
+use spyres_star::inlist::runner::{
     run_test_suite_case_with_logs, StarLogsOptions,
 };
 

@@ -37,7 +37,7 @@ use spyres_net::{
     eval_net_with_work, with_thread_local_work, Quad, NUM_RVS, RATTAB_TEMP_LO,
     RATTAB_TLO,
 };
-use spyres_star::micro::{do_eos, do_net, resolve_model_net, set_basic_vars};
+use spyres_star::micro::micro::{do_eos, do_net, resolve_model_net, set_basic_vars};
 use spyres_star::{StarControls, StarJobControls, StarModel};
 
 fn hex(bits: u64) -> f64 {

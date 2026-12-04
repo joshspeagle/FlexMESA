@@ -8,13 +8,13 @@ use std::path::Path;
 use std::time::Instant;
 
 use spyres_math::numerics_mode;
-use spyres_star::inlist::{InlistBundle, InlistLoadOptions};
-use spyres_star::inlist_runner::{
+use spyres_star::inlist::parser::{InlistBundle, InlistLoadOptions};
+use spyres_star::inlist::runner::{
     run_inlist_stage_with_logs, DefaultStarExtras, ExtrasDirective, StarExtras,
 };
-use spyres_star::model::StarModel;
-use spyres_star::rn_parser::{parse_rn_stages, RnStage};
-use spyres_star::star_job_init::init_or_update_model_from_bundle;
+use spyres_star::state::model::StarModel;
+use spyres_star::init::rn_parser::{parse_rn_stages, RnStage};
+use spyres_star::init::job_init::init_or_update_model_from_bundle;
 use rayon::prelude::*;
 
 use crate::json_fmt::{

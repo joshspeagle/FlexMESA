@@ -12,45 +12,45 @@ use spyres_const::{LN10, L_SUN, M_SUN, SECDAY, SECYER};
 use spyres_net::{
     NetError, NetGeneralInfo, MAX_SAFE_LOGT_FOR_RATES, RATTAB_THI,
 };
-use spyres_star::adjust_mesh_support::{
+use spyres_star::mesh::support::{
     get_gval_info, set_delta_gval_max_with_controls,
     OtherMeshDeltaCoeffFactorHandle, OtherMeshDeltaCoeffFactorHook,
 };
-use spyres_star::controls::{
+use spyres_star::controls::controls::{
     AtmOption, StarControls, StarError, StarJobControls, VarLayout,
 };
-use spyres_star::controls_output::OutputControls;
-use spyres_star::hydro_eqns::HenyeySystem;
-use spyres_star::hydro_momentum::do1_radius_eqn;
-use spyres_star::inlist::InlistBundle;
-use spyres_star::inlist_inventory::{
+use spyres_star::controls::output::OutputControls;
+use spyres_star::hydro::eqns::HenyeySystem;
+use spyres_star::hydro::momentum::do1_radius_eqn;
+use spyres_star::inlist::parser::InlistBundle;
+use spyres_star::inlist::inventory::{
     CONTROLS_SUPPORTED, CONTROLS_UNUSED, STAR_JOB_SUPPORTED, STAR_JOB_UNUSED,
 };
-use spyres_star::inlist_runner::{
+use spyres_star::inlist::runner::{
     install_star_aux_hooks, run_inlist_stage_with_logs,
     virial_thm_rel_err_exceeds_warn_limit, write_pulse_data_to_case_dir,
     DefaultStarExtras, StarExtras,
 };
-use spyres_star::mesa_profile::{
+use spyres_star::io::mesa_profile::{
     default_star_profile_specs, ProfilesIndex, StarLogsWriter,
 };
-use spyres_star::mesh_functions::{
+use spyres_star::mesh::functions::{
     num_mesh_functions, set_mesh_function_data, OtherMeshFunctionColumn,
     OtherMeshFunctionsHandle, OtherMeshFunctionsHook,
 };
-use spyres_star::micro::{
+use spyres_star::micro::micro::{
     check_tau_with_report_ierr, do_net, resolve_model_net,
 };
-use spyres_star::micro_net::high_temp_rate_warning_zone;
-use spyres_star::model_io::{read_mod_str, write_mod_string};
-use spyres_star::photo_io::{load_photo_bytes, write_photo_bytes};
-use spyres_star::pulse::export_fgong;
-use spyres_star::pulse::export_gyre;
-use spyres_star::pulse_exporters::{
+use spyres_star::micro::net::high_temp_rate_warning_zone;
+use spyres_star::io::model_io::{read_mod_str, write_mod_string};
+use spyres_star::io::photo_io::{load_photo_bytes, write_photo_bytes};
+use spyres_star::pulse::pulse::export_fgong;
+use spyres_star::pulse::pulse::export_gyre;
+use spyres_star::pulse::exporters::{
     export_pulse_by_format, export_pulse_with_controls,
 };
-use spyres_star::rn_parser::{parse_rn_stages, RnStage};
-use spyres_star::star_job_init::init_or_update_model_from_bundle;
+use spyres_star::init::rn_parser::{parse_rn_stages, RnStage};
+use spyres_star::init::job_init::init_or_update_model_from_bundle;
 use spyres_star::{
     apply_step_pre_physics, eval_surf_bc, load_zams_model,
     record_start_of_step_energy_integrals, set_hydro_vars, star_evolve_step,
@@ -533,7 +533,7 @@ fn test_147_add_atmosphere_to_pulse_data_fgong_and_roundtrip() {
             .expect("zams");
     // `finish_load_model` ends in `do_report` -> `set_phot_info`
     // (`star/private/init.f90:1046`, `read_model.f90:198`, `report.f90:327`).
-    spyres_star::report_utils::set_phot_info(&mut model);
+    spyres_star::io::report_utils::set_phot_info(&mut model);
     let with_atm =
         export_pulse_by_format(&model, "FGONG", true).expect("fgong via ctrl");
     let direct_atm =
@@ -1044,7 +1044,7 @@ fn test_147_pulse_center_profile_sidecar_and_terminate_save() {
             .expect("zams");
     // `finish_load_model` ends in `do_report` -> `set_phot_info`
     // (`star/private/init.f90:1046`, `read_model.f90:198`, `report.f90:327`).
-    spyres_star::report_utils::set_phot_info(&mut model);
+    spyres_star::io::report_utils::set_phot_info(&mut model);
     // 1. `add_center_point_to_pulse_data`: exact center-point omission vs direct `export_gyre`.
     let no_center =
         export_pulse_with_controls(&model).expect("gyre without center");

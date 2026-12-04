@@ -33,19 +33,19 @@ detail = "IONIZATION_POTENTIALS"
 check = "fn_item"
 upstream_path = "star/private/rsp_def.f90"
 routine = "init_free"
-target = "crates/spyres-star/src/rsp_def.rs::RspState"
+target = "crates/spyres-star/src/rsp/def.rs::RspState"
 detail = "RspState"
 
 [[allow]]
 check = "fn_item"
 upstream_path = "star/private/rsp_def.f90"
 routine = "rsp_dump_for_debug"
-target = "crates/spyres-star/src/rsp_def.rs::RspState"
+target = "crates/spyres-star/src/rsp/def.rs::RspState"
 detail = "RspState"
 
 [[allow]]
 check = "fn_item"
 upstream_path = "star/private/rsp_def.f90"
 routine = "rsp_phase_time0"
-target = "crates/spyres-star/src/rsp_def.rs::RspState"
+target = "crates/spyres-star/src/rsp/def.rs::RspState"
 detail = "RspState"

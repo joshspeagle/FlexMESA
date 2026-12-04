@@ -7,22 +7,22 @@
 #![allow(clippy::float_cmp, clippy::similar_names)]
 
 use spyres_const::{CGAS, CLIGHT, CRAD, PI4, R_SUN, SQRT_2_DIV_3};
-use spyres_star::hydro_energy::set_energy_eqn_scal;
-use spyres_star::pulse_exporters::{
+use spyres_star::hydro::energy::set_energy_eqn_scal;
+use spyres_star::pulse::exporters::{
     export_cafein, export_gr1d, export_gr1d_strict, export_saio,
     export_saio_strict, fortran_e_no_1p, get_cafein_data, get_gr1d_data_strict,
     get_saio_data_strict, try_export_gsm_data,
 };
-use spyres_star::pulse_gyre_data::{get_gyre_data, GyreDataInput};
-use spyres_star::rsp2::{rsp2_flux_limiter, X_ALFAS};
-use spyres_star::rsp2_ad::{
+use spyres_star::pulse::gyre_data::{get_gyre_data, GyreDataInput};
+use spyres_star::rsp::rsp2::{rsp2_flux_limiter, X_ALFAS};
+use spyres_star::rsp::rsp2_ad::{
     eval_rsp2_hp_face_ad, eval_rsp2_ptrb_cell_ad, update_rsp2_vars_ad,
 };
-use spyres_star::rsp2_eqns::{
+use spyres_star::rsp::rsp2_eqns::{
     eval_rsp2_hp_face_zone, eval_rsp2_profile_equations,
 };
-use spyres_star::rsp2_remesh::remesh_for_rsp2;
-use spyres_star::zams::load_zams_model;
+use spyres_star::rsp::rsp2_remesh::remesh_for_rsp2;
+use spyres_star::init::zams::load_zams_model;
 use spyres_star::{
     eval_center_rho, eval_face, eval_henyey_equations, eval_photosphere_info,
     export_gyre, export_pulse_by_format, export_pulse_data_text,
@@ -41,7 +41,7 @@ fn hydrated_solar_zams() -> StarModel {
     )
     .expect("zams");
     set_hydro_vars(&mut model, false, false).expect("hydro_vars");
-    spyres_star::report_utils::set_phot_info(&mut model);
+    spyres_star::io::report_utils::set_phot_info(&mut model);
     model
 }
 
@@ -69,7 +69,7 @@ fn remeshed_rsp2_zams(customize: impl FnOnce(&mut StarControls)) -> StarModel {
         load_zams_model(controls, StarJobControls::default()).expect("zams");
     remesh_for_rsp2(&mut model).expect("remesh_for_rsp2");
     set_hydro_vars(&mut model, false, false).expect("hydro_vars");
-    spyres_star::report_utils::set_phot_info(&mut model);
+    spyres_star::io::report_utils::set_phot_info(&mut model);
     model.dt = 25.0;
     model.save_start_values().expect("save_start_values");
     record_start_of_step_energy_integrals(&mut model);

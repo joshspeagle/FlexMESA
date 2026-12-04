@@ -13,7 +13,7 @@ use spyres_binary::{
     BinaryCaseRunReport, BinaryLogsOptions,
     run_binary_test_suite_case_with_extras,
 };
-use spyres_star::inlist_runner::{
+use spyres_star::inlist::runner::{
     StarLogsOptions, run_test_suite_case_with_extras,
 };
 use spyres_star::{

@@ -9,10 +9,10 @@
 
 use spyres_const::{LN10, M_SUN, SECYER};
 use spyres_star::{
-    conv_premix::do_conv_premix as run_conv_premix, do_adjust_mesh,
+    mix::conv_premix::do_conv_premix as run_conv_premix, do_adjust_mesh,
     get_gval_info, load_zams_model, locate_convection_boundaries,
-    mixing_state::set_grads, num_mesh_functions,
-    premix::do_conv_premix as run_premix_wrapper, set_hydro_vars,
+    mix::mixing_state::set_grads, num_mesh_functions,
+    mix::premix::do_conv_premix as run_premix_wrapper, set_hydro_vars,
     try_plan_standard_mesh, MeshFunctionConfig, StarControls, StarJobControls,
     StarModel,
 };

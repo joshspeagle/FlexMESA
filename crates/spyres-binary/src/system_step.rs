@@ -7,8 +7,8 @@
 //! `binary/private/binary_irradiation.f90:33-60`).
 
 use spyres_const::{LSUN, MSUN, PI, SECYER};
-use spyres_star::inlist_runner::DefaultStarExtras;
-use spyres_star::star_utils::set_rho_to_dm_div_dv_for_new_step;
+use spyres_star::inlist::runner::DefaultStarExtras;
+use spyres_star::state::star_utils::set_rho_to_dm_div_dv_for_new_step;
 use spyres_star::{
     cached_photosphere_info, compute_core_masses_msun, do_check_limits,
     remesh_star_before_step, star_finalize_terminated_step,
@@ -120,7 +120,7 @@ fn emit_outer_retry_trace(
     dt_try: f64,
     implicit_mode: bool,
 ) {
-    let mut jl = spyres_star::step_trace::JsonLine::new("binary_outer_retry");
+    let mut jl = spyres_star::io::step_trace::JsonLine::new("binary_outer_retry");
     jl.field_usize("model", sys.model_number + 1);
     jl.field_usize("outer_retry", outer_retry);
     jl.field_f64("dt_try", dt_try);
@@ -139,7 +139,7 @@ fn emit_dt_cut_trace(
     dt_try: f64,
     next_dt: f64,
 ) {
-    let mut jl = spyres_star::step_trace::JsonLine::new("binary_dt_cut");
+    let mut jl = spyres_star::io::step_trace::JsonLine::new("binary_dt_cut");
     jl.field_usize("model", model);
     jl.field_usize("outer_retry", outer_retry);
     jl.field_usize("try_idx", try_idx);
@@ -160,7 +160,7 @@ fn emit_implicit_trial_trace(
     detail: Option<&str>,
 ) {
     let mut jl =
-        spyres_star::step_trace::JsonLine::new("binary_implicit_trial");
+        spyres_star::io::step_trace::JsonLine::new("binary_implicit_trial");
     jl.field_usize("model", model);
     jl.field_usize("outer_retry", outer_retry);
     jl.field_usize("try_idx", try_idx);
@@ -186,7 +186,7 @@ fn emit_hard_limit_retry_trace(
     dmdot_hard: bool,
 ) {
     let mut jl =
-        spyres_star::step_trace::JsonLine::new("binary_hard_limit_retry");
+        spyres_star::io::step_trace::JsonLine::new("binary_hard_limit_retry");
     jl.field_usize("model", model);
     jl.field_usize("outer_retry", outer_retry);
     jl.field_f64("dt_used", dt_used);
@@ -343,7 +343,7 @@ impl BinarySystem {
             self.star_ref(1).is_some_and(|s| s.doing_first_model_of_run),
             self.star_ref(2).is_some_and(|s| s.doing_first_model_of_run),
         ];
-        let tracing = spyres_star::step_trace::enabled(target_model);
+        let tracing = spyres_star::io::step_trace::enabled(target_model);
         let mut outer_retry = 0_usize;
         let mut first_try = true;
         let mut redo_cnts = [0_usize; 2];
@@ -399,7 +399,7 @@ impl BinarySystem {
                     if self.donor.controls.mix_wind.restore_mesh_on_retry
                         && !self.donor.controls.rsp_flag
                     {
-                        spyres_star::evolve::restore_prev_mesh_dq_on_retry(
+                        spyres_star::evolve::evolve::restore_prev_mesh_dq_on_retry(
                             &mut self.donor,
                         )?;
                     }
@@ -407,7 +407,7 @@ impl BinarySystem {
                         if s2.controls.mix_wind.restore_mesh_on_retry
                             && !s2.controls.rsp_flag
                         {
-                            spyres_star::evolve::restore_prev_mesh_dq_on_retry(
+                            spyres_star::evolve::evolve::restore_prev_mesh_dq_on_retry(
                                 s2,
                             )?;
                         }
@@ -465,13 +465,13 @@ impl BinarySystem {
                 // (`binary/private/run_binary_support.f90:455-456`);
                 // `star_evolve_step_part1` skips them on this first try and
                 // runs them on every later one.
-                spyres_star::evolve::do_step_part1_set_qs_m_and_dm(
+                spyres_star::evolve::evolve::do_step_part1_set_qs_m_and_dm(
                     &mut self.donor,
                 );
-                spyres_star::evolve::do_step_part1_rotation(&mut self.donor);
+                spyres_star::evolve::evolve::do_step_part1_rotation(&mut self.donor);
                 if let BinaryCompanion::Star(ref mut s2) = self.companion {
-                    spyres_star::evolve::do_step_part1_set_qs_m_and_dm(s2);
-                    spyres_star::evolve::do_step_part1_rotation(s2);
+                    spyres_star::evolve::evolve::do_step_part1_set_qs_m_and_dm(s2);
+                    spyres_star::evolve::evolve::do_step_part1_rotation(s2);
                 }
                 let reset = set_rho_to_dm_div_dv_for_new_step(&mut self.donor)
                     .and_then(|()| match self.companion {
@@ -486,11 +486,11 @@ impl BinarySystem {
                 }
                 // Store mesh info for the ST time smoothing
                 // (`star/private/evolve.f90:1859-1879`).
-                spyres_star::rotation_mix_info::store_prev_mesh_st_info(
+                spyres_star::rotation::mix_info::store_prev_mesh_st_info(
                     &mut self.donor,
                 );
                 if let BinaryCompanion::Star(ref mut s2) = self.companion {
-                    spyres_star::rotation_mix_info::store_prev_mesh_st_info(
+                    spyres_star::rotation::mix_info::store_prev_mesh_st_info(
                         s2,
                     );
                 }
@@ -1938,7 +1938,7 @@ impl BinarySystem {
         let donor_id = self.donor_i;
         let ignore_rlof = self.ignore_rlof_flag;
         let donor_part1 =
-            spyres_star::stepdump::with_star_id(donor_id, || {
+            spyres_star::io::stepdump::with_star_id(donor_id, || {
                 begin_single_star_attempt_with_extras(
                     &mut self.donor,
                     dt_try,
@@ -1956,7 +1956,7 @@ impl BinarySystem {
             match &mut self.companion {
                 BinaryCompanion::PointMass { .. } => None,
                 BinaryCompanion::Star(s2) => {
-                    match spyres_star::stepdump::with_star_id(
+                    match spyres_star::io::stepdump::with_star_id(
                         3 - donor_id,
                         || {
                             begin_single_star_attempt_with_extras(
@@ -2117,7 +2117,7 @@ impl BinarySystem {
             } else if let (Some(p1_a), BinaryCompanion::Star(ref mut s2)) =
                 (acc_part1.take(), &mut self.companion)
             {
-                let res_a = spyres_star::stepdump::with_star_id(
+                let res_a = spyres_star::io::stepdump::with_star_id(
                     3 - donor_id,
                     || {
                         finish_single_star_attempt_with_extras(
@@ -2164,7 +2164,7 @@ impl BinarySystem {
                     return Err(e);
                 }
             }
-            let conv_d = match spyres_star::stepdump::with_star_id(
+            let conv_d = match spyres_star::io::stepdump::with_star_id(
                 donor_id,
                 || {
                     finish_single_star_attempt_with_extras(
@@ -2190,7 +2190,7 @@ impl BinarySystem {
             }
             (conv_d, Some(conv_a))
         } else {
-            let conv_d = match spyres_star::stepdump::with_star_id(
+            let conv_d = match spyres_star::io::stepdump::with_star_id(
                 donor_id,
                 || {
                     finish_single_star_attempt_with_extras(
@@ -2235,7 +2235,7 @@ impl BinarySystem {
                     p1_a.restore_guards(s2);
                     return Err(e);
                 }
-                match spyres_star::stepdump::with_star_id(3 - donor_id, || {
+                match spyres_star::io::stepdump::with_star_id(3 - donor_id, || {
                     finish_single_star_attempt_with_extras(
                         s2,
                         p1_a,
@@ -2681,7 +2681,7 @@ impl BinarySystem {
         let redo = |s: &mut spyres_star::StarModel, om_end: &[f64]| {
             if s.controls.rotation_flag && om_end.len() >= s.nz {
                 s.omega[..s.nz].copy_from_slice(&om_end[..s.nz]);
-                spyres_star::hydro_rotation::use_xh_to_update_i_rot(s);
+                spyres_star::hydro::rotation::use_xh_to_update_i_rot(s);
                 for k in 0..s.nz {
                     s.omega[k] = s.j_rot[k] / s.aux.i_rot[k];
                 }
@@ -2689,7 +2689,7 @@ impl BinarySystem {
                 // stored here: `set_start_of_step_info` sets it again before
                 // it is read (`star/private/evolve.f90:1773`), and storing it
                 // would reach `total_angular_momentum_old` on a retry (see
-                // `spyres_star::evolve::do_step_part1_rotation`).
+                // `spyres_star::evolve::evolve::do_step_part1_rotation`).
             }
         };
         redo(&mut self.donor, &end.omega_donor);
@@ -2809,7 +2809,7 @@ mod tests {
             StarJobControls::default(),
         )
         .expect("1.0 Msun ZAMS");
-        spyres_star::report_utils::set_phot_info(&mut donor);
+        spyres_star::io::report_utils::set_phot_info(&mut donor);
         let bctrl = BinaryInlistControls {
             m1_msun: 1.0,
             m2_msun: 0.8,
@@ -2854,7 +2854,7 @@ mod tests {
             StarJobControls::default(),
         )
         .expect("1.5 Msun donor");
-        spyres_star::report_utils::set_phot_info(&mut donor);
+        spyres_star::io::report_utils::set_phot_info(&mut donor);
         donor.dt = 1.0e3 * SECYER;
         donor.dt_next = donor.dt;
         let bctrl = BinaryInlistControls {
@@ -2929,7 +2929,7 @@ mod tests {
             StarJobControls::default(),
         )
         .expect("1.0 Msun ZAMS");
-        spyres_star::report_utils::set_phot_info(&mut donor);
+        spyres_star::io::report_utils::set_phot_info(&mut donor);
         let bctrl = BinaryInlistControls {
             m1_msun: 1.0,
             m2_msun: 0.8,
@@ -3068,7 +3068,7 @@ mod tests {
             StarJobControls::default(),
         )
         .expect("1.0 Msun ZAMS");
-        spyres_star::report_utils::set_phot_info(&mut donor);
+        spyres_star::io::report_utils::set_phot_info(&mut donor);
         let bctrl = BinaryInlistControls {
             m1_msun: 1.0,
             m2_msun: 0.8,
@@ -3091,7 +3091,7 @@ mod tests {
             sys.donor.xmstar *= 1.0 + 1.0e-4;
             sys.donor.mstar = sys.donor.m_center + sys.donor.xmstar;
         }
-        spyres_star::evolve::do_step_part1_set_qs_m_and_dm(
+        spyres_star::evolve::evolve::do_step_part1_set_qs_m_and_dm(
             &mut refreshed.donor,
         );
         let bits =
@@ -3126,7 +3126,7 @@ mod tests {
             StarJobControls::default(),
         )
         .expect("1 Msun donor");
-        spyres_star::hydro_vars::set_hydro_vars(&mut s1, false, false)
+        spyres_star::hydro::vars::set_hydro_vars(&mut s1, false, false)
             .expect("hydro s1");
         let err_mdot = eval_scheme_explicit_mdot_with_steps(
             "Ritter",
@@ -3140,9 +3140,9 @@ mod tests {
         .expect_err("explicit mdot requires cached photosphere");
         assert!(matches!(err_mdot, StarError::InvalidInput(_)));
 
-        spyres_star::report_utils::set_phot_info(&mut s1);
+        spyres_star::io::report_utils::set_phot_info(&mut s1);
         let cached_s1 =
-            spyres_star::report_utils::cached_photosphere_info(&s1)
+            spyres_star::io::report_utils::cached_photosphere_info(&s1)
                 .expect("cached s1");
         let mdot_before = eval_scheme_explicit_mdot_with_steps(
             "Ritter",
@@ -3158,7 +3158,7 @@ mod tests {
         s1.controls.tau_factor = 0.5;
         s1.tau_base = 1.0e99;
         s1.l_center = 16.0 * spyres_const::L_SUN;
-        let live_s1 = spyres_star::report_utils::eval_photosphere_info(&s1);
+        let live_s1 = spyres_star::io::report_utils::eval_photosphere_info(&s1);
         assert_ne!(live_s1.r_rsun.to_bits(), cached_s1.r_rsun.to_bits());
         let mdot_after = eval_scheme_explicit_mdot_with_steps(
             "Ritter",
@@ -3185,7 +3185,7 @@ mod tests {
             StarJobControls::default(),
         )
         .expect("1 Msun donor");
-        spyres_star::report_utils::set_phot_info(&mut s1);
+        spyres_star::io::report_utils::set_phot_info(&mut s1);
         let s2 = s1.clone();
         let bctrl = BinaryInlistControls {
             evolve_both_stars: true,
@@ -3212,15 +3212,15 @@ mod tests {
             BinaryCompanion::Star(st) => &mut **st,
             BinaryCompanion::PointMass { .. } => unreachable!(),
         };
-        spyres_star::report_utils::set_phot_info(s2_mut);
+        spyres_star::io::report_utils::set_phot_info(s2_mut);
         let cached_s2 =
-            spyres_star::report_utils::cached_photosphere_info(s2_mut)
+            spyres_star::io::report_utils::cached_photosphere_info(s2_mut)
                 .expect("cached s2");
         s2_mut.controls.tau_factor = 0.5;
         s2_mut.tau_base = 1.0e99;
         s2_mut.l_center = 16.0 * spyres_const::L_SUN;
         let live_s2 =
-            spyres_star::report_utils::eval_photosphere_info(s2_mut);
+            spyres_star::io::report_utils::eval_photosphere_info(s2_mut);
         assert_ne!(live_s2.l_lsun.to_bits(), cached_s2.l_lsun.to_bits());
 
         sys.adjust_irradiation().expect("adjust_irradiation");

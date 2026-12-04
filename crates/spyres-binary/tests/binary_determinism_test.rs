@@ -43,7 +43,7 @@ fn run_two_star_coupled_in_pool(n_threads: usize) -> Vec<u8> {
                 StarJobControls::default(),
             )
             .expect("1.4 Msun donor ZAMS");
-            spyres_star::report_utils::set_phot_info(&mut donor);
+            spyres_star::io::report_utils::set_phot_info(&mut donor);
             let mut accretor = load_zams_model(
                 StarControls {
                     initial_mass: 1.1,
@@ -53,7 +53,7 @@ fn run_two_star_coupled_in_pool(n_threads: usize) -> Vec<u8> {
                 StarJobControls::default(),
             )
             .expect("1.1 Msun accretor ZAMS");
-            spyres_star::report_utils::set_phot_info(&mut accretor);
+            spyres_star::io::report_utils::set_phot_info(&mut accretor);
 
             let mut bctrl = BinaryInlistControls {
                 evolve_both_stars: true,

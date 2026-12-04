@@ -12,8 +12,8 @@
 
 use spyres_chem::NuclideCatalog;
 use spyres_const::{CLIGHT, LN10, M_SUN, R_SUN, SECDAY, SECYER};
-use spyres_star::core_boundaries::compute_core_masses;
-use spyres_star::report_utils::eval_astero_report_scalars;
+use spyres_star::state::core_boundaries::compute_core_masses;
+use spyres_star::io::report_utils::eval_astero_report_scalars;
 use spyres_star::{
     do_check_limits, eval_core_infall_and_rebound_cms, eval_h211_factor,
     eval_varcontrol, filter_limit, load_zams_model, pick_next_timestep,
@@ -32,7 +32,7 @@ fn zams_model(mass_msun: f64) -> StarModel {
     let mut model =
         load_zams_model(controls, StarJobControls::default()).expect("zams");
     set_hydro_vars(&mut model, false, false).expect("set_hydro_vars");
-    spyres_star::report_utils::set_phot_info(&mut model);
+    spyres_star::io::report_utils::set_phot_info(&mut model);
     model.save_start_values().expect("save_start_values");
     model.save_old_values();
     model

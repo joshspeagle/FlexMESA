@@ -135,7 +135,7 @@ def test_ci_job_selection_skips_python_for_rust_source_except_on_trains() -> (
     """Rust library source alone skips Python, except on train PRs (#81)."""
     sel = _load_select_module()
     everything = {"rust": True, "python": True, "engine_runs": True}
-    rust_only = ["crates/spyres-star/src/hydro_vars.rs", "README.md"]
+    rust_only = ["crates/spyres-star/src/hydro/vars.rs", "README.md"]
     assert sel.select(rust_only, "pull_request") == {
         "rust": True,
         "python": False,

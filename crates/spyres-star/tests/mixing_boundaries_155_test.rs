@@ -6,13 +6,13 @@
 #![forbid(unsafe_code)]
 
 use spyres_const::{MixingType, M_SUN};
-use spyres_star::conv_premix;
-use spyres_star::mix_info::{
+use spyres_star::mix::conv_premix;
+use spyres_star::mix::mix_info::{
     clean_mixing_glitches, compute_convection_sigmas, set_mixing_info,
     set_mixing_info_with_skip,
 };
-use spyres_star::overshoot::add_overshooting;
-use spyres_star::predictive_mix;
+use spyres_star::mix::overshoot::add_overshooting;
+use spyres_star::mix::predictive_mix;
 use spyres_star::{
     do_brunt_b, do_brunt_n2, load_photo_bytes, load_zams_model,
     locate_convection_boundaries, set_hydro_vars, set_mlt_vars,

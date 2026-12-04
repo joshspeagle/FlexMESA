@@ -20,14 +20,14 @@ use spyres_const::SECYER;
 use spyres_eos::EosConfig;
 use spyres_kap::{KapConfig, KapLowTOption};
 use spyres_math::exp;
-use spyres_star::create_initial_model::{
+use spyres_star::init::create_initial_model::{
     build_initial_model, build_initial_model_with_configs,
 };
-use spyres_star::evolve::star_evolve_step;
-use spyres_star::inlist_runner::DefaultStarExtras;
-use spyres_star::model::StarModel;
-use spyres_star::pre_ms::build_pre_ms_model_with_configs;
-use spyres_star::relax::{
+use spyres_star::evolve::evolve::star_evolve_step;
+use spyres_star::inlist::runner::DefaultStarExtras;
+use spyres_star::state::model::StarModel;
+use spyres_star::init::pre_ms::build_pre_ms_model_with_configs;
+use spyres_star::init::relax::{
     apply_uniform_rotation, cell_center_xq, do_relax_angular_momentum,
     parse_angular_momentum_profile_str, parse_entropy_profile_str,
     parse_entropy_profile_with_eos_str, EntropyProfileSource,

@@ -7,15 +7,15 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Instant;
 
-use spyres_star::controls::StarError;
-use spyres_star::history::{extract_history_row, HistoryRow};
-use spyres_star::inlist::{InlistBundle, InlistLoadOptions};
-use spyres_star::inlist_runner::{
+use spyres_star::controls::controls::StarError;
+use spyres_star::io::history_cols_legacy::{extract_history_row, HistoryRow};
+use spyres_star::inlist::parser::{InlistBundle, InlistLoadOptions};
+use spyres_star::inlist::runner::{
     run_test_suite_case_with_extras, run_test_suite_case_with_options,
     verify_photo_restart_parity, CaseRunReport, StageRunReport, StarExtras,
     StarLogsOptions,
 };
-use spyres_star::rn_parser::{parse_rn_stages, RnStage};
+use spyres_star::init::rn_parser::{parse_rn_stages, RnStage};
 
 use crate::inlist_astero::parse_astero_search_controls_with_options;
 use crate::search_driver::{run_star_astero_with_case_hooks, AsteroCaseHooks};
@@ -386,7 +386,7 @@ fn build_case_report(
 fn finalize_astero_case_report(
     case_name: &str,
     search_rep: &crate::search_driver::AsteroSearchReport,
-    last_mod: &spyres_star::model::StarModel,
+    last_mod: &spyres_star::state::model::StarModel,
     runtime_sec: f64,
     max_steps_per_stage: Option<usize>,
     verify_restart: bool,
@@ -463,10 +463,10 @@ mod tests {
     use crate::inlist_astero::{AsteroSearchControls, MAX_CONSTRAINTS};
     use crate::sample_eval::AsteroSampleResult;
     use crate::search_driver::AsteroSearchReport;
-    use spyres_star::controls::{StarControls, StarJobControls};
-    use spyres_star::history::extract_history_row;
-    use spyres_star::inlist_runner::StageRunReport;
-    use spyres_star::model::StarModel;
+    use spyres_star::controls::controls::{StarControls, StarJobControls};
+    use spyres_star::io::history_cols_legacy::extract_history_row;
+    use spyres_star::inlist::runner::StageRunReport;
+    use spyres_star::state::model::StarModel;
 
     fn sample_with_model(
         sample_number: usize,

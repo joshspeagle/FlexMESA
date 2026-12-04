@@ -25,11 +25,16 @@ from flexmesa.testing import _case_verdict, baseline_regression, case_manifest
 
 __all__ = [
     "CaseBudget",
+    "canary_candidate_keys",
     "derive_budgets",
     "load_wall_times",
     "passing_keys",
     "select_canary_keys",
 ]
+
+_CANARY_BASELINE_VERDICTS: frozenset[str] = frozenset(
+    {"pass", "unmeasured (pre-strict)"}
+)
 
 
 @dataclasses.dataclass(frozen=True)
@@ -100,6 +105,30 @@ def passing_keys(
     )
 
 
+def canary_candidate_keys(
+    baseline_records: list[_case_verdict.CaseHarnessRecord],
+) -> frozenset[tuple[str, str]]:
+    """Return cases eligible for T1 canary selection.
+
+    Includes strict ``pass`` rows as well as legacy
+    ``unmeasured (pre-strict)`` rows from a pre-``DECISIONS #103``
+    baseline so the transition train still selects fast canary cases
+    before the first strict nightly rebaseline. Every selected canary
+    run is still judged fresh under strict ``DECISIONS #103`` rules.
+
+    Args:
+        baseline_records: Records rebuilt from the committed baseline run.
+
+    Returns:
+        ``(suite, case)`` keys eligible for the ``canary`` preset.
+    """
+    return frozenset(
+        (b.suite, b.case)
+        for b in baseline_records
+        if b.executed and b.verdict in _CANARY_BASELINE_VERDICTS
+    )
+
+
 def select_canary_keys(
     entries: list[case_manifest.CaseManifestEntry],
     baseline_records: list[_case_verdict.CaseHarnessRecord],
@@ -111,7 +140,7 @@ def select_canary_keys(
 
     Args:
         entries: Manifest cases eligible for selection.
-        baseline_records: Baseline records defining strict passing cases.
+        baseline_records: Baseline records defining canary-eligible cases.
         projected: Mapping of ``(suite, case)`` to projected seconds.
         max_sec: Maximum projected runtime allowed in the canary tier.
 
@@ -119,18 +148,20 @@ def select_canary_keys(
         Non-empty set of selected ``(suite, case)`` keys.
 
     Raises:
-        ValueError: If zero baseline ``pass`` cases satisfy ``max_sec``.
+        ValueError: If zero baseline ``pass`` or
+            ``unmeasured (pre-strict)`` cases satisfy ``max_sec``.
     """
-    passing = passing_keys(baseline_records)
+    candidates = canary_candidate_keys(baseline_records)
     selected = frozenset(
         e.key
         for e in entries
-        if e.key in passing and projected.get(e.key, float("inf")) <= max_sec
+        if e.key in candidates and projected.get(e.key, float("inf")) <= max_sec
     )
     if not selected:
         msg = (
-            "T1 canary selected zero baseline 'pass' cases projected <= "
-            f"{max_sec:g} s (passing_keys={len(passing)})"
+            "T1 canary selected zero baseline 'pass' or "
+            "'unmeasured (pre-strict)' cases projected <= "
+            f"{max_sec:g} s (candidates={len(candidates)})"
         )
         raise ValueError(msg)
     return selected

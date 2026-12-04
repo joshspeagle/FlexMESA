@@ -339,21 +339,91 @@ def test_select_canary_keys_fails_when_empty(
     manifest = case_manifest.load_case_manifest()
     projected = case_budgets.load_projected_times(case_budgets.default_path())
     non_passing = [
-        dataclasses.replace(r, verdict="unmeasured (pre-strict)")
+        dataclasses.replace(r, verdict="declared gap (#162)")
         for r in baseline_records
     ]
-    with pytest.raises(ValueError, match="zero baseline 'pass' cases"):
+    pattern = r"zero baseline 'pass' or 'unmeasured \(pre-strict\)' cases"
+    with pytest.raises(ValueError, match=pattern):
         harness_budgets.select_canary_keys(
             list(manifest.cases), non_passing, projected, max_sec=600.0
         )
 
-    with pytest.raises(ValueError, match="zero baseline 'pass' cases"):
+    with pytest.raises(ValueError, match=pattern):
         harness_budgets.select_canary_keys(
             list(manifest.cases),
             baseline_records,
             projected,
             max_sec=0.0,
         )
+
+
+def test_select_canary_keys_accepts_pre_strict_baseline_rows(
+    baseline_records: list[Record],
+) -> None:
+    """T1 canary selection accepts pre-strict baseline rows while gating strict.
+
+    Rebuilt rows from a pre-``DECISIONS #103`` baseline carry verdict
+    ``unmeasured (pre-strict)``, leaving ``passing_keys()`` empty before the
+    first strict nightly rebaseline. Canary selection must still include those
+    fast candidates while continuing to exclude declared gaps and failures.
+    """
+    manifest = case_manifest.load_case_manifest()
+    projected = case_budgets.load_projected_times(case_budgets.default_path())
+    assert harness_budgets.passing_keys(baseline_records) == frozenset()
+
+    candidates = harness_budgets.canary_candidate_keys(baseline_records)
+    expected_candidates = {
+        (r.suite, r.case)
+        for r in baseline_records
+        if r.executed and r.verdict == "unmeasured (pre-strict)"
+    }
+    assert candidates == expected_candidates
+    assert candidates
+
+    selected = harness_budgets.select_canary_keys(
+        list(manifest.cases), baseline_records, projected, max_sec=600.0
+    )
+    expected_selected = {
+        e.key
+        for e in manifest.cases
+        if e.key in candidates and projected.get(e.key, float("inf")) <= 600.0
+    }
+    assert selected
+    assert selected == expected_selected
+    assert all(projected[k] <= 600.0 for k in selected)
+
+    # Mixed verdicts: only strict pass and pre-strict unmeasured qualify.
+    base_map = {(r.suite, r.case): r for r in baseline_records if r.executed}
+    keys = sorted(base_map)
+    mixed = [
+        dataclasses.replace(base_map[keys[0]], verdict="pass"),
+        dataclasses.replace(
+            base_map[keys[1]], verdict="unmeasured (pre-strict)"
+        ),
+        dataclasses.replace(base_map[keys[2]], verdict="declared gap (#162)"),
+        dataclasses.replace(
+            base_map[keys[3]], verdict="fail (not bit-identical)"
+        ),
+    ]
+    assert harness_budgets.canary_candidate_keys(mixed) == frozenset(
+        {keys[0], keys[1]}
+    )
+    assert harness_budgets.passing_keys(mixed) == frozenset({keys[0]})
+
+    # End-to-end CLI canary selection on the committed pre-strict baseline.
+    rc = trace_cli.harness_main(
+        [
+            "run",
+            "--preset",
+            "canary",
+            "--canary-max-sec",
+            "600",
+            "--shard",
+            "1/8",
+            "--list-bundles",
+        ]
+    )
+    assert rc == 0
 
 
 def test_ci_tiers_enforce_bit_identity_and_non_empty_canary() -> None:

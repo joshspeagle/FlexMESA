@@ -13,7 +13,7 @@ The `spyres.astero` subpackage implements upstream MESA's `astero/` diagnostic, 
 - **Frequency-Separation Ratios & Seismic Likelihoods**: Roxburgh & Vorontsov (2003) 5-point small-to-large frequency separation ratios $(r_{01}, r_{10}, r_{02})$ insensitive to outer surface layers, mode-by-mode $\chi^2_{\mathrm{seism}}$, spectroscopic $\chi^2_{\mathrm{spec}}$, and weighted total $\chi^2_{\mathrm{tot}}$.
 - **Derivative-Free & Gradient-Based Optimization**: Standalone Nelder-Mead simplex (`nelder_mead_minimize`), Powell quadratic direction-set (`powell_quadratic_minimize`), Cartesian grid-search drivers (`scan_cartesian_grid`), and multi-stage `astero/test_suite` runner (`run_astero_test_suite_case`), alongside end-to-end differentiable JAX seismic loss functions (`jax.grad`, `jax.hessian`).
 
-For theoretical background and tutorials, see [Asteroseismology & Pulsation Exports](../concepts/asteroseismology.md) and [Tutorial 5: Asteroseismology & Pulsations](../tutorials/05-asteroseismology-and-pulsations.md).
+For theoretical background, see [Asteroseismology & Pulsation Exports](../concepts/asteroseismology.md).
 
 ---
 

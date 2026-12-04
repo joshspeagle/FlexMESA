@@ -51,12 +51,10 @@ def _iter_user_facing_doc_files() -> list[pathlib.Path]:
     """
     files: list[pathlib.Path] = [
         DOCS_DIR / "index.md",
-        DOCS_DIR / "design" / "index.md",
     ]
     for subdir in (
         "getting-started",
         "concepts",
-        "tutorials",
         "guides",
         "api",
         "benchmarks",
@@ -75,7 +73,7 @@ def test_mkdocs_nav_files_and_internal_links_resolve() -> None:
     nav_entries = re.findall(
         r":\s+([a-zA-Z0-9_./-]+\.md)\s*$", nav_section, flags=re.MULTILINE
     )
-    assert len(nav_entries) >= 50
+    assert len(nav_entries) >= 39
 
     for rel_md in nav_entries:
         target_md = DOCS_DIR / rel_md
@@ -232,7 +230,7 @@ def test_executable_python_snippets_in_docs() -> None:
             plt.close("all")
             executed_count += 1
 
-    assert executed_count >= 60
+    assert executed_count >= 52
 
 
 def test_upstream_mesa_26_4_1_citations_and_defaults_diff_resolve() -> None:

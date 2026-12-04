@@ -2,12 +2,11 @@
 
 # Verification & Benchmarks Overview
 
-`SPYRES` compares its numerical kernels, microphysics evaluators, linear solvers, and stellar evolution drivers against upstream Fortran MESA (release `26.4.1`, commit `c8c2026`, Zenodo record `19722306`) across four execution paths:
+`SPYRES` compares its numerical kernels, microphysics evaluators, linear solvers, and stellar evolution drivers against upstream Fortran MESA (release `26.4.1`, commit `c8c2026`, Zenodo record `19722306`) across three CPU execution paths:
 
-1. **Fortran Comparator (`gfortran -O2 -fopenmp`)**: Compiled against MESA `r26.4.1` static archives in `benchmarks/fortran_mesa/`. Across the `28` benchmark workloads, `21` call MESA subroutines in all stages, `3` call MESA in Stages 0-1 and Reference Fortran in Stages 2-3 (`auto_diff`, `mtx_tridiag`, `chem_comp`), `3` combine MESA utilities with local loops (`w5_diff_rot`, `w5_binary_rlof`, `w5_astero_seism`), and `1` is standalone non-MESA Reference Fortran (`w5_riemann_rsp2`).
+1. **Fortran Comparator (`gfortran -O2 -fopenmp`)**: Compiled against MESA `r26.4.1` static archives in `benchmarks/fortran_mesa/`. Across the `24` MESA-anchored workloads shown here, `21` call MESA subroutines in all stages and `3` call MESA in Stages 0-1 and Reference Fortran in Stages 2-3 (`auto_diff`, `mtx_tridiag`, `chem_comp`). (`4` supplementary standalone Reference-Fortran captures live in `benchmarks/raw/26.4.1/`.)
 2. **Safe Rust (`crates/spyres-*`)**: Canonical implementation in `NumericsMode::Strict` (`crlibm`, no FMA contraction, 4-thread `rayon` pool).
 3. **Python / PyO3 (`spyres._rust`)**: Zero-copy C-contiguous `numpy.float64` bindings releasing the Python GIL.
-4. **Python / JAX (`@jax.jit` & `jax.vmap` in `float64`)**: Derived XLA GPU kernels validated against Safe Rust `strict` mode (`#166`, `DECISIONS #17`, `#23`).
 
 The acceptance pass rate against MESA `26.4.1` references currently stands at **106 / 106 passing cases** (`0` tolerance passes, `0` declared gaps, `0` unmeasured pre-strict, `0` awaiting reference runs; see [Declared Known Gaps](known-gaps.md) and [Port Coverage Map](coverage-map.md)).
 
@@ -17,64 +16,35 @@ The acceptance pass rate against MESA `26.4.1` references currently stands at **
 
 - **Raw archive**: `benchmarks/raw/26.4.1/` (`provenance.json`, `fortran_wave*.txt`, `rust_waves_1_to_5.txt`, `python_waves_1_to_5.json`).
 - **Capture timestamp (UTC)**: `2026-11-17T22:46:37Z` (with clean `fortran_wave3b.txt` and `fortran_wave4.txt` rerun from a relative `MESA_DIR` layout at `2026-11-17T23:25:34Z` on base commit `b5b6abd`).
-- **Continuous verification**: `ci_continuous_verification = false` (CI builds and tests Safe Rust, PyO3, and JAX without a MESA installation, so the Fortran comparators run offline on a workstation).
-- **Host hardware**: `AMD Ryzen 7 9800X3D 8-Core Processor` (16 logical cores, `OMP_NUM_THREADS=4`, `RAYON_NUM_THREADS=4`), `NVIDIA GeForce RTX 5080`, `Linux x86_64`.
-- **Toolchains**: MESA `r26.4.1`, SDK `x86_64-linux-26.6.1`, `GNU Fortran (GCC) 15.2.0` (`-O2 -fopenmp -cpp -ffree-form -ffree-line-length-none`), `rustc 1.100.0 (0ef1bc386 2026-11-09)`, `Python 3.14.0`, JAX `0.11.0` (`gpu`, `jax_enable_x64=True`).
-- **Workload taxonomy (`28` workloads, `84` `(workload, N_zones)` points)**: `21` full MESA `r26.4.1` workloads, `3` mixed MESA `0-1` / Ref. Fortran `2-3` workloads (`auto_diff`, `mtx_tridiag`, `chem_comp`), `3` hybrid Reference Fortran workloads (`w5_diff_rot`, `w5_binary_rlof`, `w5_astero_seism`), and `1` standalone non-MESA Reference Fortran workload (`w5_riemann_rsp2`).
+- **Continuous verification**: `ci_continuous_verification = false` (CI builds and tests Safe Rust and PyO3 without a MESA installation, so the Fortran comparators run offline on a workstation).
+- **Host hardware**: `AMD Ryzen 7 9800X3D 8-Core Processor` (16 logical cores, `OMP_NUM_THREADS=4`, `RAYON_NUM_THREADS=4`), `Linux x86_64`.
+- **Toolchains**: MESA `r26.4.1`, SDK `x86_64-linux-26.6.1`, `GNU Fortran (GCC) 15.2.0` (`-O2 -fopenmp -cpp -ffree-form -ffree-line-length-none`), `rustc 1.100.0 (0ef1bc386 2026-11-09)`, `Python 3.14.0`.
+- **Workload taxonomy (`28` archived captures; `24` MESA-anchored workloads surfaced below)**: `21` full MESA `r26.4.1` workloads, `3` mixed MESA `0-1` / Ref. Fortran `2-3` workloads (`auto_diff`, `mtx_tridiag`, `chem_comp`), and `4` supplementary Reference-Fortran captures in `benchmarks/raw/26.4.1/` excluded from these CPU scorecards.
 
-- **Checksum accounting**: Across all `57` `(workload, N_zones)` operating points in Waves 1-3b, Safe Rust and Fortran match across all 9 printed significant digits. The full `float64` Python checksums differ from the printed Fortran values by at most `4.84e-09`, within the `5e-09` rounding of a 9-digit print. The 1D stellar-structure workloads diverge on all five cases: across all sizes the Rust and Fortran checksums differ by between `2.10e-06` and a factor of `12.6` (the `star_remesh` stages also time different work). Wave 5 `w5_diff_rot` diverges by `99.17%` (`#158`).
-- **Cases where Fortran is faster**: At 4 threads, Fortran is faster than Safe Rust on `interp_2d`, `mtx_tridiag` (batch Thomas), `ion_fe56`, `star_hydro_eqns`, `star_newton_step`, `w5_diff_rot`, `w5_binary_rlof`, and `w5_astero_seism`. `star_remesh` is not listed either way: its Fortran stage times only `set_mesh_function_data`, while the Rust stage times the whole `do_adjust_mesh`.
+- **Checksum accounting**: Across all `57` `(workload, N_zones)` operating points spanning numerics, convection, composition, photometry, EOS, opacity, reaction networks, and atmospheres, Safe Rust and Fortran agree across all 9 printed significant digits (maximum relative difference `0.00e+00`, within `5e-09` 9-digit print formatting). The five 1D stellar-structure workloads diverge across all three sizes (`2.10e-06` to a factor of `12.6`; `star_remesh` stages also time different work).
+- **Cases where Fortran is faster**: At 4 threads, Fortran is faster than Safe Rust on `interp_2d`, `mtx_tridiag` (batch Thomas), `ion_fe56`, `star_hydro_eqns`, and `star_newton_step`. `star_remesh` is not listed either way: its Fortran stage times only `set_mesh_function_data`, while the Rust stage times the whole `do_adjust_mesh`.
 
-| Physics Domain | Workload ($N_{\mathrm{zones}}$) | Comparator | Comparator 4t ($\mu\mathrm{s}$) | Safe Rust 4t ($\mu\mathrm{s}$) | JAX `vmap` Batch/4 ($\mu\mathrm{s}$) | Scope & Result Notes |
-| :--- | :--- | :--- | ---: | ---: | ---: | :--- |
-| **Turbulent Convection** | `turb_tdc` (`4096`) | MESA `r26.4.1` (all stages) | `49494.47` | `2566.56` (`19.28x`) | `391.66` (`126.37x`) | MESA `set_TDC`; scalar `f64` root + IFT (`DualOrder1<6>`) |
-| **Mixing Length Theory** | `turb_mlt` (`4096`) | MESA `r26.4.1` (all stages) | `1797.47` | `300.97` (`5.97x`) | `68.38` (`26.29x`) | MESA `set_MLT`; closed-form cubic root + IFT tangents |
-| **Synthetic Photometry** | `colors_sed` (`1024`) | MESA `r26.4.1` (all stages) | `25299.86` | `1619.97` (`15.62x`) | `689.47` (`36.69x`) | MESA `colors`; 32-gather stencil + precomputed Simpson weights |
-| **Model Atmospheres** | `atm_table` (`4096`) | MESA `r26.4.1` (all stages) | `1954.16` | `255.46` (`7.65x`) | `367.99` (`5.31x`) | MESA `atm_eval_table`; pre-validated bicubic spline lookup |
-| **4D Tabulated EOS** | `eos_4d` (`4096`) | MESA `r26.4.1` (all stages) | `2697.28` | `839.76` (`3.21x`) | `333.70` (`8.08x`) | MESA `eosDT_get`; sorted `patch_lut` + stack 16-channel blend |
-| **Analytical `Skye` EOS** | `eos_skye` (`4096`) | MESA `r26.4.1` (all stages) | `16540.28` | `9525.61` (`1.74x`) | `4202.59` (`3.94x`) | MESA `eosDT_get_component`; `OnceLock<NuclideCatalog>` + AD |
-| **Nuclear Networks** | `net_eval` (`4096`) | MESA `r26.4.1` (all stages) | `26085.18` | `5411.82` (`4.82x`) | `5210.01` (`5.01x`) | MESA `net_get`; `real(qp)` sums + thread-local buffers |
-| **2D Bicubic Spline** | `interp_2d` (`4096`) | MESA `r26.4.1` (all stages) | `41.69` | `70.69` (`0.59x`) | `318.67` (`0.13x`) | MESA `interp_evbicub_db`; Fortran 4t faster; printed checksums identical |
-| **1D Hydro Equations** | `star_hydro_eqns` (`1024`) | MESA `r26.4.1` (all stages) | `2962.80` | `13814.92` (`0.21x`) | `541.21` (`5.47x`) | MESA `eval_equ`; Fortran 4t faster; `1.60e-5` checksum diff |
-| **1D Stellar Evolution** | `star_evolve_step` (`1024`) | MESA `r26.4.1` (all stages) | `235422.09` | `59578.93` (`3.95x`) | `66017.92` (`3.57x`) | Unequal `dt = 100 s` vs `base.dt`; checksum diff `7.48e-6` |
-| **Riemann Hydro & `RSP2`** | `w5_riemann_rsp2` (`1024`) | Ref. Fortran (non-MESA) | `45.71` | `12.16` (`3.76x`) | `323.75` (`0.14x`) | Non-MESA Reference Fortran (`bench_kernels_wave5.f90`) |
-
----
-
-## Visual Benchmark Gallery (MESA `r26.4.1`, `benchmarks/raw/26.4.1/`)
-
-### 1. Foundational Numerics, Splines, Neutrinos & Convection
-
-![MESA 26.4.1 Wave 1 four-way runtime staircase for foundational numerics, splines, neutrinos, and convection](../assets/figures/wave1_benchmark_staircase.png)
-
-### 2. Composition Moments, Partial Ionization & Kurucz SED Photometry
-
-![MESA 26.4.1 Wave 2 four-way runtime staircase for composition moments, Fe56 ionization, and Kurucz SED synthesis](../assets/figures/wave2_benchmark_staircase.png)
-
-### 3. Analytical & Single-Table Equations of State (`Ideal`, `HELM`, `PC`, `Skye`)
-
-![MESA 26.4.1 Wave 3a four-way runtime staircase for Ideal, HELM, PC, and Skye equations of state](../assets/figures/wave3a_benchmark_staircase.png)
-
-### 4. 4D Tabulated EOS, Opacities, Reaction Networks & Model Atmospheres
-
-![MESA 26.4.1 Wave 3b four-way runtime staircase for 4D EOS, opacity, reaction rates, networks, and atmospheres](../assets/figures/wave3b_benchmark_staircase.png)
-
-### 5. 1D Stellar Structure, Henyey Solver & Coupled Evolution Step
-
-![MESA 26.4.1 four-way runtime staircase for 1D stellar structure, Henyey Newton step, remeshing, and coupled evolution](../assets/figures/wave4_benchmark_staircase.png)
-
-### 6. Reference Fortran Comparator vs. SPYRES (`w5_*`, Hybrid & Non-MESA)
-
-![Wave 5 four-way runtime comparison against Reference Fortran hybrid and non-MESA comparators](../assets/figures/wave5_benchmark_speedup.png)
+| Physics Domain | Workload ($N_{\mathrm{zones}}$) | Comparator | Comparator 4t ($\mu\mathrm{s}$) | Safe Rust 4t ($\mu\mathrm{s}$) | Scope & Result Notes |
+| :--- | :--- | :--- | ---: | ---: | :--- |
+| **Turbulent Convection** | `turb_tdc` (`4096`) | MESA `r26.4.1` (all stages) | `49494.47` | `2566.56` (`19.28x`) | MESA `set_TDC`; scalar `f64` root + IFT (`DualOrder1<6>`) |
+| **Mixing Length Theory** | `turb_mlt` (`4096`) | MESA `r26.4.1` (all stages) | `1797.47` | `300.97` (`5.97x`) | MESA `set_MLT`; closed-form cubic root + IFT tangents |
+| **Synthetic Photometry** | `colors_sed` (`1024`) | MESA `r26.4.1` (all stages) | `25299.86` | `1619.97` (`15.62x`) | MESA `colors`; 32-gather stencil + precomputed Simpson weights |
+| **Model Atmospheres** | `atm_table` (`4096`) | MESA `r26.4.1` (all stages) | `1954.16` | `255.46` (`7.65x`) | MESA `atm_eval_table`; pre-validated bicubic spline lookup |
+| **4D Tabulated EOS** | `eos_4d` (`4096`) | MESA `r26.4.1` (all stages) | `2697.28` | `839.76` (`3.21x`) | MESA `eosDT_get`; sorted `patch_lut` + stack 16-channel blend |
+| **Analytical `Skye` EOS** | `eos_skye` (`4096`) | MESA `r26.4.1` (all stages) | `16540.28` | `9525.61` (`1.74x`) | MESA `eosDT_get_component`; `OnceLock<NuclideCatalog>` + AD |
+| **Nuclear Networks** | `net_eval` (`4096`) | MESA `r26.4.1` (all stages) | `26085.18` | `5411.82` (`4.82x`) | MESA `net_get`; `real(qp)` sums + thread-local buffers |
+| **2D Bicubic Spline** | `interp_2d` (`4096`) | MESA `r26.4.1` (all stages) | `41.69` | `70.69` (`0.59x`) | MESA `interp_evbicub_db`; Fortran 4t faster; printed checksums identical |
+| **1D Hydro Equations** | `star_hydro_eqns` (`1024`) | MESA `r26.4.1` (all stages) | `2962.80` | `13814.92` (`0.21x`) | MESA `eval_equ`; Fortran 4t faster; `1.60e-5` checksum diff |
+| **1D Stellar Evolution** | `star_evolve_step` (`1024`) | MESA `r26.4.1` (all stages) | `235422.09` | `59578.93` (`3.95x`) | Unequal `dt = 100 s` vs `base.dt`; checksum diff `7.48e-6` |
 
 ---
 
 ## Reproducing the Benchmarks Locally
 
-Run the standalone Rust benchmark binary, Python/JAX suite, or (when a local MESA `26.4.1` build is installed) the Fortran comparator drivers:
+Run the standalone Rust benchmark binary or (when a local MESA `26.4.1` build is installed) the Fortran comparator drivers:
 
 ```bash
-# 1. Safe Rust Waves 1-5 CLI table (`--quick` runs N_zones=8 smoke pass)
+# 1. Safe Rust CPU benchmark CLI table (`--quick` runs N_zones=8 smoke pass)
 cargo run --release -p spyres-bench --bin run_rust_benchmarks -- --quick
 
 # 2. Fortran comparator against a local MESA 26.4.1 checkout
@@ -82,18 +52,35 @@ make -C benchmarks/fortran_mesa MESA_DIR=/path/to/mesa run
 ```
 
 ```python
-from spyres import bench
+import json
+import pathlib
+import numpy as np
+import spyres
+from spyres import eos
 
-# Quick 128-zone Wave 1 PyO3 / JAX timing pass
-records = bench.run_all_wave1_benchmarks(
-    zone_counts=(128,), n_warmup=1, n_repeats=2
+repo_root = pathlib.Path(spyres.__file__).resolve().parents[2]
+prov_path = (
+    repo_root / "benchmarks" / "raw" / "26.4.1" / "provenance.json"
 )
-for rec in records[:3]:
-    print(
-        f"{rec.workload:12s} n_zones={rec.n_zones:4d} "
-        f"stage0={rec.stage0.median_us:8.2f} us "
-        f"checksum={rec.checksum:.8e}"
-    )
+prov = json.loads(prov_path.read_text(encoding="utf-8"))
+assert prov["comparators"]["total_workloads"] == 28
+
+# Quick 128-zone Skye EOS pass on CPU via Safe Rust rayon threads
+nz = 128
+skye_cpu = eos.eval_skye_eos_zones(
+    np.geomspace(1.0e4, 1.0e7, nz, dtype=np.float64),
+    np.full(nz, 1.0e7, dtype=np.float64),
+    np.full(nz, 13.714285714285714, dtype=np.float64),
+    np.full(nz, 6.857142857142857, dtype=np.float64),
+    np.tile(np.array([0.50, 0.50], dtype=np.float64), (nz, 1)),
+    z=(6, 8),
+    acmi=np.array([12.0, 15.99491461957], dtype=np.float64),
+    a=np.array([12.0, 16.0], dtype=np.float64),
+    backend="rust",
+)
+assert skye_cpu.res.shape[0] == nz
+gamma1_mean = float(np.mean(skye_cpu.res[:, eos.I_GAMMA1]))
+print(f"Skye 128-zone mean Gamma_1 = {gamma1_mean:.6f}")
 ```
 
-For all 28 benchmark workload tables, see **[Kernel Performance Scorecards](kernel-scorecards.md)**. For tolerance rules and documented discrepancies, see **[Tolerance & Discrepancy Ledger](tolerance-and-discrepancy-ledger.md)**.
+For all 24 MESA-anchored workload tables, see **[Kernel Performance Scorecards](kernel-scorecards.md)**. For tolerance rules and documented discrepancies, see **[Tolerance & Discrepancy Ledger](tolerance-and-discrepancy-ledger.md)**.

@@ -2,14 +2,14 @@
 
 This report is rendered deterministically by `scripts/audit/render_evolution_profile_report.py` from raw JSON and CSV captures in `benchmarks/evolution_profile/26.4.1/`. Section 3 compares with compiled Fortran MESA `r26.4.1` (`commit c8c2026`, Zenodo `19722306`) under a matched timing protocol; Sections 2, 4, 5, and 6 compare SPYRES with itself.
 
-**Every SPYRES run in this report is a diagnostic run.** `4` of the `4` `strict` records carry `allow_unsupported_controls = true` (`1.3M_ms_high_Z`: `diagnostic (2 controls ignored)`, `semiconvection`: `diagnostic (2 controls ignored)`, `low_z`: `diagnostic (3 controls ignored)`, `make_metals`: `diagnostic (2 controls ignored)`), so the runs continued past upstream controls SPYRES does not implement and did not execute every control requested by the inlists (`DECISIONS #26`). All four cases are declared known gaps in `benchmarks/history_harness/known_gaps.toml` and none counts as passing under `#143`. Although `1.3M_ms_high_Z` and `semiconvection` match MESA's step counts identically at `e0e987fc`, track differences in Section 1 remain non-zero; these timings profile SPYRES at `e0e987fc` rather than a passing `#143` acceptance run.
+**Every SPYRES run in this report is a diagnostic run.** `4` of the `4` `strict` records carry `allow_unsupported_controls = true` (`1.3M_ms_high_Z`: `diagnostic (2 controls ignored)`, `semiconvection`: `diagnostic (2 controls ignored)`, `low_z`: `diagnostic (3 controls ignored)`, `make_metals`: `diagnostic (2 controls ignored)`), so the runs continued past upstream controls SPYRES does not implement and did not execute every control requested by the inlists. All four cases are declared known gaps in `benchmarks/history_harness/known_gaps.toml` and none counts as passing under `#143`. Although `1.3M_ms_high_Z` and `semiconvection` match MESA's step counts identically at `e0e987fc`, track differences in Section 1 remain non-zero; these timings profile SPYRES at `e0e987fc` rather than a passing `#143` acceptance run.
 
 ## 1. Measurement Provenance & Selected Cases
 
 - **Capture Timestamp (UTC)**: `2026-11-20T20:23:14Z` (1-minute host load average `2.80` at start; `6.32` at completion immediately after the `8`-thread `N = 32` worker-pool burst; serialized with an exclusive host timing lock)
-- **Host Hardware**: `AMD Ryzen 7 9800X3D 8-Core Processor` (`8` physical / `16` logical cores, `30.15 GiB` RAM, `Linux x86_64`, GPU `NVIDIA GeForce RTX 5080`)
+- **Host Hardware**: `AMD Ryzen 7 9800X3D 8-Core Processor` (`8` physical / `16` logical cores, `30.15 GiB` RAM, `Linux x86_64`)
 - **Upstream MESA Toolchain**: `r26.4.1` (`commit c8c2026`, Zenodo `19722306`), MESA SDK `x86_64-linux-26.6.1`, `GNU Fortran (GCC) 15.2.0`, `CRMATH`, flags `-O2 -ftree-vectorize -fopenmp -fprotect-parens -fno-sign-zero -finit-real=snan`
-- **SPYRES Toolchain**: `rustc 1.100.0 (0ef1bc386 2026-11-09)`, `Python 3.14.0`, `JAX 0.11.0`, `origin/main` `e0e987fc` (driver commit `e0e987fc`), profile `release (opt-level=3, lto=fat, codegen-units=1)`
+- **SPYRES Toolchain**: `rustc 1.100.0 (0ef1bc386 2026-11-09)`, `Python 3.14.0`, `origin/main` `e0e987fc` (driver commit `e0e987fc`), profile `release (opt-level=3, lto=fat, codegen-units=1)`
 - **Matched Timing Protocol**: `3` repeats per case on both MESA `26.4.1` and SPYRES (`strict` and `fast`), reporting median and `[min, max]` spread, with normal history output written on every timed repeat and matched thread caps `OMP_NUM_THREADS=2`, `RAYON_NUM_THREADS=2`, `OPENBLAS_NUM_THREADS=2`, `MKL_NUM_THREADS=2`
 
 Four `star/test_suite` cases whose diagnostic runs reach upstream's termination code on `origin/main` (`e0e987fc`), with stock `run_star_extras.f90` evolutionary loops, were selected to span fixed and Type-2 CO opacities, 8-species and 25-species nuclear networks, Cox and Henyey MLT, Ledoux semiconvection with predictive mixing, and zero-metallicity pre-MS-through-core-He evolution (including the two exact step-matching cases `1.3M_ms_high_Z` and `semiconvection`):
@@ -107,7 +107,7 @@ In the table below, the cache counters (`Hits / Step`, `Hit Rate`) and heap foot
 
 ## 5. What `fast` Math Buys Over `strict` (`#165`) & Trajectory Drift
 
-Per `DECISIONS #23` and `#165`, `NumericsMode::Fast` (platform `std` `f64` intrinsics and hardware `mul_add`) is compared **exclusively** against `NumericsMode::Strict` (`crlibm 1.0beta4` without FMA contraction) over `3` matched repeats per mode and is never compared against MESA:
+For `#165`, `NumericsMode::Fast` (platform `std` `f64` intrinsics and hardware `mul_add`) is compared **exclusively** against `NumericsMode::Strict` (`crlibm 1.0beta4` without FMA contraction) over `3` matched repeats per mode and is never compared against MESA:
 
 | Case | Run Mode | Steps (`s` / `f`) | Newton Iters (`s` / `f`) | Wall Median `[min, max]` (`s` ; `f`, `s`) | `us / zone-step` (`s` / `f`) | `ms / Newton-iter` (`s` / `f`) | Speedup (`us/zs` ; `ms/iter`) | `d_age / age` | Max Track `|d log L|` | Max Track `|d log Teff|` | Max Track `|d log rho_c|` |
 | :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -118,7 +118,7 @@ Per `DECISIONS #23` and `#165`, `NumericsMode::Fast` (platform `std` `f64` intri
 
 Switching from `strict` (`crlibm`) to `fast` (`std` + hardware FMA) on `e0e987fc` yields `1.14x` to `1.35x` per zone-step (`1.16x` to `1.44x` per Newton iteration, and `1.14x` to `1.55x` wall speedup, reducing evolution runtime by `12.1%` to `35.7%`) while keeping relative lifetime differences within `|d_age / age| <= 5.72e-05`. The measured speedup reflects `crlibm` transcendental calls (`exp`, `ln`, `log10`, `pow`) in reaction screening, nuclear rates, and MLT/opacity log conversions operating alongside FMA-insensitive spline lookups and block-tridiagonal linear solves.
 
-## 6. `N`-Star Worker-Pool Batching (`smoke: 60 steps`) vs Stateless Accelerator Model (`#166` Input)
+## 6. `N`-Star Worker-Pool Batch Scaling (`smoke: 60 steps`)
 
 ### 6.1 Safe Rust `rayon::ThreadPool` Multi-Star Batch Scaling (`smoke: 60 steps`)
 
@@ -140,52 +140,16 @@ This experiment is a **`smoke: 60 steps`** scaling benchmark (capped at `60` ste
 
 In this `smoke: 60 steps` scaling benchmark, at `N = 1` an `8`-thread pool (`8.098 s`) is slower than a `2`-thread pool (`6.917 s`) because intra-star `rayon` loops partition `~773` zones into sub-`100`-zone chunks. Once `N >= 8` independent tracks run concurrently, `rayon` work-stealing assigns whole stars to threads without per-zone synchronization, reaching `47.1` `stars / min` (`35938` `zone-steps / s`, `6.35x` vs `8t` `N = 1` and `5.42x` vs `2t` `N = 1`), while `32` concurrent models hold peak RSS at `3008.7 MiB` via shared `OnceLock` EOS and opacity tables.
 
-### 6.2 Kernel Anchors (`benchmarks/raw/26.4.1/`) & Grid-Scale Accelerator Model
-
-Single-kernel timings from `benchmarks/raw/26.4.1/` anchor what an accelerator (`NVIDIA GeForce RTX 5080`, `jax.vmap` `float64`) achieves relative to `4`-thread Safe Rust CPU per zone:
-
-| Kernel (`benchmarks/raw/26.4.1/`) | Ref Zones | Safe Rust `4t` (`us / zone`) | JAX `vmap` (`us / zone`) | JAX / Rust `4t` Speedup | Execution Notes |
-| :--- | ---: | ---: | ---: | ---: | :--- |
-| `eos_helm` | `4096` | `0.1348` | `0.0828` | `1.63x` | GPU `@jax.jit` poly eval on pre-fetched cells (public API does `N1-25` host lookup) |
-| `eos_skye` | `4096` | `2.3256` | `1.0260` | `2.27x` | GPU `@jax.jit` 3rd-order AD on pre-fetched cells (public API does `N1-25` host lookup) |
-| `eos_4d` | `4096` | `0.2050` | `0.0815` | `2.52x` | GPU `@jax.jit` bicubic eval on pre-fetched cells (public API does `N1-25` host lookup) |
-| `kap_fixed` | `4096` | `0.1894` | `0.2717` | `0.70x` | `pure_callback` into `_rust.kap_get_results_zones_rust` (`N1-25`) |
-| `rates_screen` | `4096` | `0.1494` | `0.0780` | `1.92x` | Pure `@jax.jit` analytical screening kernel |
-| `net_eval_host_cb` | `4096` | `1.3212` | `1.2720` | `1.04x` | `pure_callback` into `_rust.net_eval` (`N1-24`) |
-| `turb_mlt` | `4096` | `0.0735` | `0.0167` | `4.40x` | Pure `@jax.jit` local cubic/quartic MLT solver |
-| `turb_tdc` | `4096` | `0.6266` | `0.0956` | `6.55x` | Pure `@jax.jit` unrolled Newton/dual TDC vs Rust IFT |
-| `colors_sed` | `1024` | `1.5820` | `0.6733` | `2.35x` | Pure `@jax.jit` 3D SED + filter integration |
-| `mtx_tridiag` | `4096` | `0.0790` | `0.6825` | `0.12x` | `O(N log N)` GPU `vmap` PCR vs 4-system amortized `O(N)` CPU block-Thomas |
-
-Combining the modelled `70.0%` stateless microphysics share (Section 2) with Amdahl's law fixes an upper bound of `3.34x` for any hybrid CPU-Henyey + GPU-microphysics step, even before finite device speedup and host-device overheads. The analytical grid table below explicitly assumes a hypothetical **`6.0x` device speedup** for pure-GPU stateless microphysics over `2`-thread Safe Rust (assuming `N1-24`/`N1-25` host callbacks were removed), together with PCIe transfers (`24 GB/s`), XLA dispatch latency (`80 us` per Newton iteration), and heterogeneous adaptive-timestep lockstep efficiency (`0.72`). By contrast, standalone stateless grid evaluations (`SED` photometry, screening, analytical EOS, MLT surrogates) avoid the Henyey solver loop entirely:
-
-| Grid Stars `N` | Total Zones | `8t` Rust Pool Step (`s`) | Hybrid GPU-Micro Step (`s`) | Hybrid / `8t` Rust Speedup | Stateless-Only `8t` Rust (`s`) | Stateless-Only GPU (`s`) | Stateless GPU Speedup |
-| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `1` | `963` | `0.0502` | `0.0480` | `1.05x` | `0.0351` | `0.03185` | `1.10x` |
-| `8` | `7703` | `0.4014` | `0.4781` | `0.84x` | `0.2811` | `0.25427` | `1.11x` |
-| `64` | `61622` | `3.2112` | `3.8165` | `0.84x` | `2.2488` | `2.03357` | `1.11x` |
-| `256` | `246489` | `12.8447` | `15.2623` | `0.84x` | `8.9953` | `8.13404` | `1.11x` |
-| `1024` | `985958` | `51.3789` | `61.0458` | `0.84x` | `35.9812` | `32.53593` | `1.11x` |
-
-*Model footnote: Both GPU columns assume a hypothetical `6.0x` device kernel speedup over `2`-thread Safe Rust (`run_evolution_profile_26_4_1.py`, `accelerator_grid_estimate.json` `hypothetical_device_micro_speedup_vs_2t_rust`), `24 GB/s` effective PCIe bandwidth, `80 us` per Newton iteration, and `0.72` lockstep utilization for `N > 1`, anchored to the Section 2 rescaled subsystem shares and the Section 6.1 `smoke: 60 steps` `8`-thread Rust pool throughput.*
-
-### 6.3 Concrete Recommendations for `#166`
-
-1. **Population & Grid Stellar Evolution (`N >= 8` tracks)**: Run independent `StarModel` trajectories across a Safe Rust `rayon` worker pool rather than padding heterogeneous meshes (`nz`) and adaptive timesteps (`dt`) into lockstep GPU batches. Shared `OnceLock` physics tables keep memory overhead small across dozens of concurrent stars, and each worker runs asynchronously with zero host-device synchronization.
-2. **Differentiable Stellar Structure & Evolution (Post-`#143`)**: Keep forward evolution in Safe Rust and expose Implicit Function Theorem (`@jax.custom_vjp` / `@jax.custom_jvp`) step wrappers solved on CPU (`bcyclic` via `mtx` `solver_mode="rust_ffi"` or `fast_block_thomas_solve`) plus `#150` `.photo` binomial checkpointing. At `N = 4096`, GPU `PCR` (`7.45 ms` single-profile, `2.80 ms` `vmap` amortized) is slower than CPU solvers (`1.38 ms` 1-thread `PyO3` `bcyclic`, `1.29 ms` 1-thread Rust block-Thomas, `0.32 ms` 4-system amortized Rust block-Thomas) because `PCR` performs `O(N log2 N)` dense block multiplications in `float64`.
-3. **Where Native Pure-XLA JAX Kernels Pay (`#166`)**: Prioritize pure `@jax.jit` / `jax.vmap` kernels on stateless, fixed-shape batch workloads that run outside the Henyey iteration loop, specifically bolometric and filter photometry (`spyres.colors`), analytical screening and neutrino emission (`spyres.rates`, `spyres.neu`), local `set_mlt_jax` / `T(tau)` boundary evaluations (`spyres.turb`, `spyres.atm`), and batch inference likelihoods over `>= 10^4` evaluation points. Porting stateful 4D `eos` / `kap` bicubic tables or stiff `net` Rosenbrock solvers to pure GPU solely to accelerate 1D Henyey steps is bounded by the `<= 3.34x` modelled Amdahl ceiling.
-
 ## 7. What Was Not Verified
 
 - **Agreement with MESA (`#143`)**: None of the four cases passes the upstream-history harness. Every SPYRES run here is a diagnostic run (`allow_unsupported_controls = true`, exact counts in Section 1), and track differences remain non-zero even on the step-matched cases. No timing in this report represents a passing `#143` acceptance run.
 - **Remaining I/O, timer, and build-flag differences**: Both engines ran `3` timed repeats with history output on every repeat at `2` threads, but MESA's stock `./rn` also writes `LOGS/profile*.data`, `photos/`, and terminal summaries whereas `profile_evolution` writes `history.data` on every step and `final.mod` (radial profiles are omitted because `semiconvection`'s `profile_columns.list` requests unported `grad_temperature`). MESA's internal evolve timer rounds to `0.01 min` (`0.6 s`), MESA zone-steps are estimated via trapezoidal integration of `num_zones` in `history.data`, and compiler defaults differ (`gfortran -O2` vs Cargo `opt-level=3, lto=fat`).
-- **Subsystem shares**: The per-subsystem shares are a rescaled bottom-up model (Section 2), not instrumented wall timings, and the stateless share and Amdahl ceiling in Section 6 inherit that model overshoot.
+- **Subsystem shares**: The per-subsystem shares are a rescaled bottom-up model (Section 2), not instrumented wall timings.
 - **Engine version**: SPYRES measurements were taken at `origin/main` `e0e987fc` and have not been repeated on later commits.
 - **Batching step cap**: Section 6.1 is a `smoke: 60 steps` benchmark on `low_z` (`diagnostic (3 controls ignored)`), not an uncapped evolution to physical termination.
 - **Case breadth**: Measurements cover four `star/test_suite` cases (`1.3M_ms_high_Z`, `semiconvection`, `low_z`, `make_metals`) on a single `x86_64` workstation; late burning with `approx21.net`, hydrodynamic `rsp2` pulsations, `binary` evolutions, and `astero` simplex runs were not profiled in this campaign.
 - **`aarch64` & multi-socket scaling**: `strict` vs `fast` ratios and `rayon` worker-pool curves were measured on one `8`-core / `16`-thread `x86_64` CPU under WSL2; Apple Silicon (`aarch64`) and high-core-count server NUMA scaling were not measured.
 - **`#150` git A/B scope**: Historical pre-`#150` (`af9747e1`) vs post-`#150` (`3f7fa734`) binary timing covers one case (`1.3M_ms_high_Z`) with sample spread comparable to the saving; Section 4.2 separates direct `e0e987fc` cache/memory measurements from un-rescaled probe estimates.
-- **Grid-scale GPU evolution**: Because `src/spyres/star/` JAX helpers are frozen (`JAX_ENGINE_STATUS = "frozen-unverified-until-#143"`), the `N = 1..1024` hybrid GPU numbers in Section 6.2 come from an analytical model assuming a `6.0x` device speedup, `24 GB/s` PCIe, `80 us` XLA launch overhead, and `0.72` lockstep efficiency rather than an executed GPU Henyey engine.
 
 ## 8. Inspecting the Raw Artifacts from Python
 

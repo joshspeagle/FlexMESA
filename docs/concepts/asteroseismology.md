@@ -4,7 +4,7 @@ Asteroseismology probes the interior sound speed $c_s(r)$ and buoyancy frequency
 
 ![Asteroseismic echelle diagram with surface-effect corrections and 5-point separation ratios](../assets/figures/wave5_astero_echelle_surface_corr.png)
 
-*Figure 1: This schematic illustrates asteroseismic surface-effect fits and separation ratios (`wave5_astero_echelle_surface_corr.png`). The left panel shows an echelle diagram ($\nu \bmod \Delta\nu$ vs. $\nu$) for synthetic radial ($l = 0$, $n = 14\dots 25$) modes ($\Delta\nu = 135.0\,\mu\mathrm{Hz}$, $\nu_{\max} = 3090.0\,\mu\mathrm{Hz}$), comparing uncorrected model frequencies, synthetic observed frequencies, and Ball & Gizon (2014) cubic/combined and Sonoi (2015) fits. The right panel plots Roxburgh & Vorontsov (2003) separation ratios $r_{01}$, $r_{10}$, and $r_{02}$ across Safe Rust and JAX (`#162`, `#170`, `#171`).*
+*Figure 1: This schematic illustrates asteroseismic surface-effect fits and separation ratios (`wave5_astero_echelle_surface_corr.png`). The left panel shows an echelle diagram ($\nu \bmod \Delta\nu$ vs. $\nu$) for synthetic radial ($l = 0$, $n = 14\dots 25$) modes ($\Delta\nu = 135.0\,\mu\mathrm{Hz}$, $\nu_{\max} = 3090.0\,\mu\mathrm{Hz}$), comparing uncorrected model frequencies, synthetic observed frequencies, and Ball & Gizon (2014) cubic/combined and Sonoi (2015) fits. The right panel plots Roxburgh & Vorontsov (2003) separation ratios $r_{01}$, $r_{10}$, and $r_{02}$.*
 
 ---
 
@@ -57,7 +57,7 @@ $$r_{02}(n) = \frac{\nu_{n,0} - \nu_{n-1,2}}{\nu_{n,1} - \nu_{n-1,1}}.$$
 
 ## 4. Dziembowski Variables & Pulsation Exporters (`GYRE`, `FGONG`, `OSC`)
 
-To compute full non-radial adiabatic or non-adiabatic oscillation eigenfrequencies with external pulsation solvers such as [`GYRE`](https://gyre.readthedocs.io) or `ADIPLS`, `spyres.star` evaluates the five dimensionless Dziembowski (1971) pulsation structure variables (`eval_dziembowski_variables_jax`, `build_pulse_points`):
+To compute full non-radial adiabatic or non-adiabatic oscillation eigenfrequencies with external pulsation solvers such as [`GYRE`](https://gyre.readthedocs.io) or `ADIPLS`, `spyres.star` evaluates the five dimensionless Dziembowski (1971) pulsation structure variables (`build_pulse_points`):
 
 $$V = \frac{G m \rho}{P r}, \qquad V_g = \frac{V}{\Gamma_1}, \qquad A^* = \frac{r N^2}{g}, \qquad U = \frac{4\pi r^3 \rho}{m}, \qquad c_1 = \frac{(r/R_\star)^3}{m/M_\star},$$
 
@@ -81,9 +81,9 @@ The pure-Rust `ADIPLS` solver lives in `crates/spyres-adipls`, licensed `GPL-3.0
 
 $$\chi^2_{\mathrm{total}} = f_{\mathrm{seismo}}\,\chi^2_{\mathrm{seismo}} + \left(1 - f_{\mathrm{seismo}}\right)\,\chi^2_{\mathrm{spectro}}.$$
 
-For model calibration and parameter estimation over $(M_\star, Y_0, Z_0, \alpha_{\mathrm{MLT}}, f_{\mathrm{ov}})$, `spyres.astero` provides three built-in derivative-free drivers (`nelder_mead_minimize`, `powell_quadratic_minimize`, and `scan_cartesian_grid`) alongside full reverse-mode `jax.grad` differentiation of the JAX seismic kernels (`spyres.astero.jax_kernels`).
+For model calibration and parameter estimation over $(M_\star, Y_0, Z_0, \alpha_{\mathrm{MLT}}, f_{\mathrm{ov}})$, `spyres.astero` provides three built-in derivative-free optimization drivers (`nelder_mead_minimize`, `powell_quadratic_minimize`, and `scan_cartesian_grid`).
 
-=== "Python & JAX (`spyres.astero`, `spyres.star`)"
+=== "Python (Safe Rust CPU)"
 
     ```python
     import numpy as np

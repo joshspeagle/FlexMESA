@@ -1,8 +1,8 @@
 # SPYRES: Stellar Physics in pYthon and Rust for Evolution Simulations
 
-**SPYRES** (*Stellar Physics in pYthon and Rust for Evolution Simulations*) is a modular, memory-safe, and end-to-end differentiable library for stellar structure, interacting binary evolution, and asteroseismology. It ports the physical equations, numerical solvers, and microphysical data tables of the [Modules for Experiments in Stellar Astrophysics (MESA)](https://docs.mesastar.org) codebase into a canonical **Safe Rust** engine (`crates/`, enforcing `#![forbid(unsafe_code)]` across all crates except the sole vendored `crlibm` FFI wrapper `spyres-crlibm-sys`), zero-copy **Python (`PyO3` / `spyres._rust`)** bindings, and a derived **JAX (`float64` `@jax.jit` + `jax.vmap`)** layer.
+**SPYRES** (*Stellar Physics in pYthon and Rust for Evolution Simulations*) is a port of MESA release `26.4.1` (Zenodo record `19722306`) to **Safe Rust** (`crates/`, enforcing `#![forbid(unsafe_code)]` across all crates except the sole vendored `crlibm` FFI wrapper `spyres-crlibm-sys`) with a **Python** front end exposed through zero-copy `PyO3` (`spyres._rust`) bindings, checked against stored [Modules for Experiments in Stellar Astrophysics (MESA)](https://docs.mesastar.org) `26.4.1` runs.
 
-Stellar evolution connects microphysical processes in dense plasma interiors (equations of state, radiative and conductive opacities, screened thermonuclear reaction networks, thermal neutrino emission, and turbulent convective mixing) to macroscopic observables across the Hertzsprung-Russell diagram, binary orbital histories, and stellar oscillation spectra. Because traditional procedural stellar evolution codes rely on mutable global state and non-differentiable control loops, calibrating mixing parameters or inferring stellar masses and ages from spectroscopy and asteroseismology typically requires finite-difference grid searches that scale poorly with parameter dimension. `SPYRES` provides analytical Jacobians and reverse-mode automatic differentiation (`jax.grad`) across individual microphysics kernels and coupled Henyey structure steps because it pairs monomorphized forward-mode dual numbers (`DualOrder1<N>`) and Implicit Function Theorem adjoints (`@jax.custom_vjp`) with IEEE-754 double-precision (`f64` / `jnp.float64`) solvers, while its hardware-independent Rust `"strict"` mode (default) is evaluated against MESA `26.4.1` across the three numerical fidelity levels defined in [`notes/SCOPE.md`](https://github.com/joshspeagle/SPYRES/blob/main/notes/SCOPE.md).
+Stellar evolution couples microphysical processes in dense plasma interiors (equations of state, radiative and conductive opacities, screened thermonuclear reaction networks, thermal neutrino emission, and turbulent convective mixing) to macroscopic evolutionary tracks across the Hertzsprung-Russell diagram, binary orbital histories, and stellar oscillation spectra. Inside the Rust solver, `SPYRES` evaluates analytical microphysics and structure Jacobians using forward-mode dual numbers (`DualOrder1<N>`) in IEEE-754 double precision (`f64`), while its hardware-independent Rust `"strict"` mode (default) is evaluated against stored MESA `26.4.1` outputs across the three numerical fidelity levels defined in [`notes/SCOPE.md`](https://github.com/joshspeagle/SPYRES/blob/main/notes/SCOPE.md).
 
 <!-- BEGIN GENERATED DASHBOARD SUMMARY -->
 !!! info "Development Status Toward MESA `26.4.1` Targets (`v0.1.0`)"
@@ -14,22 +14,22 @@ Stellar evolution connects microphysical processes in dense plasma interiors (eq
 ## Core Scientific Workflows
 
 ### 1. Single & Binary Stellar Evolution
-Initialize Zero-Age Main Sequence (`ZAMS`) stars, convective pre-main-sequence (`pre-MS`) polytropes, or upstream MESA `.mod` models in [`spyres.star`](concepts/stellar-structure-and-hydro.md) (baseline `0 / 106` test-suite cases passing against MESA `26.4.1`; advanced transport modules including overshooting, element diffusion, phase separation, shellular rotation, and Spruit-Tayler dynamos remain partial or unverified under `#155`, `#156`, `#158`), and prototype coupled donor-accretor binary evolution in [`spyres.binary`](concepts/binaries.md) (`#160`).
+Initialize Zero-Age Main Sequence (`ZAMS`) stars, convective pre-main-sequence (`pre-MS`) polytropes, or upstream MESA `.mod` models in [`spyres.star`](concepts/stellar-structure-and-hydro.md), and run coupled donor-accretor binary evolution in [`spyres.binary`](concepts/binaries.md). See the generated status summary above and the [Port Coverage Map](benchmarks/coverage-map.md) for current MESA `26.4.1` parity and declared gaps.
 
 - **Getting Started**: [5-Minute Quickstart](getting-started/quickstart.md) | [Coming from Fortran MESA](getting-started/coming-from-mesa.md)
-- **Tutorials & Guides**: [Single-Star Evolution](tutorials/01-single-star-evolution.md) | [Massive Stars & Hydro](tutorials/02-massive-stars-and-hydro.md) | [White Dwarfs & Diffusion](tutorials/03-white-dwarfs-and-diffusion.md) | [Interacting Binaries](tutorials/04-interacting-binaries.md) | [Inlists & Models](guides/inlists-and-models.md) | [Custom Physics Hooks](guides/custom-physics-hooks.md) | [Which Instrument for Which Symptom](guides/divergence-and-oracle-instruments.md)
+- **User Guides**: [Inlists & Models](guides/inlists-and-models.md) | [Custom Physics Hooks](guides/custom-physics-hooks.md) | [Which Instrument for Which Symptom](guides/divergence-and-oracle-instruments.md)
 - **Domain Physics**: [Stellar Structure & Hydrodynamics](concepts/stellar-structure-and-hydro.md) | [Convection, Mixing & Rotation](concepts/convection-mixing-rotation.md) | [Interacting Binaries](concepts/binaries.md)
 
-### 2. Differentiable Microphysics & Inverse Problems
-Evaluate the 7-component equation of state ([`spyres.eos`](concepts/eos.md)), radiative and conductive Rosseland mean opacities ([`spyres.kap`](concepts/opacity-and-atmospheres.md)), 5-channel thermal neutrino losses ([`spyres.neu`](concepts/nuclear-and-neutrinos.md)), Mixing-Length Theory and Time-Dependent Convection ([`spyres.turb`](concepts/convection-mixing-rotation.md)), and stiff thermonuclear reaction networks ([`spyres.net`](concepts/nuclear-and-neutrinos.md)) on multi-core CPU (`backend="rust"`) or GPU (`backend="jax"`). Propagate derivatives with `jax.grad`, `jax.jacfwd`, and `jax.vmap` for gradient-based calibration and sensitivity analysis (subject to JAX-versus-Rust validation under `#166`).
+### 2. Microphysics Kernels & Analytical Jacobians
+Evaluate the 7-component equation of state ([`spyres.eos`](concepts/eos.md)), radiative and conductive Rosseland mean opacities ([`spyres.kap`](concepts/opacity-and-atmospheres.md)), 5-channel thermal neutrino losses ([`spyres.neu`](concepts/nuclear-and-neutrinos.md)), Mixing-Length Theory and Time-Dependent Convection ([`spyres.turb`](concepts/convection-mixing-rotation.md)), and stiff thermonuclear reaction networks ([`spyres.net`](concepts/nuclear-and-neutrinos.md)) on CPU through Safe Rust (`backend="rust"`) in reproducible `"strict"` or platform `"fast"` numerics modes, alongside analytic thermodynamic and reaction derivatives.
 
-- **Tutorials & Guides**: [Differentiable JAX Workflows](tutorials/06-differentiable-jax-workflows.md) | [Backends & CPU/GPU Performance](guides/backends-and-performance.md)
-- **Background & Numerics**: [Hybrid Architecture & Autodiff](concepts/architecture.md) | [Equations of State](concepts/eos.md) | [Nuclear Networks & Neutrinos](concepts/nuclear-and-neutrinos.md)
+- **User Guides**: [Numerics Modes & CPU Backends](guides/backends-and-performance.md)
+- **Background & Numerics**: [Architecture & Solvers](concepts/architecture.md) | [Equations of State](concepts/eos.md) | [Nuclear Networks & Neutrinos](concepts/nuclear-and-neutrinos.md)
 
 ### 3. Asteroseismology & Pulsation Modeling
-Compute cumulative acoustic transit integrals, asymptotic and solar-scaled global oscillation parameters ($\Delta\nu$, $\nu_{\max}$, $\nu_{\mathrm{ac}}$, and dipole gravity-mode period spacing $\Delta\Pi_1$), base-of-convection-zone and $\mathrm{He\,II}$ acoustic glitch depths, five empirical surface-effect frequency correction laws (`kjeldsen`, `cubic`, `combined`, `power_law`, `sonoi`), and Roxburgh & Vorontsov (2003) 5-point frequency separation ratios ($r_{01}, r_{10}, r_{02}$) in [`spyres.astero`](concepts/asteroseismology.md). Export interior profiles directly to `GYRE`, `FGONG`, and `OSC` formats and generate `matplotlib` diagnostic figures (`7` builders currently implemented vs. `46` upstream `PGSTAR`/`PGBINARY` panel modules, `#173`; full `GYRE`/`ADIPLS` integration tracked in `#170`/`#171`).
+Compute cumulative acoustic transit integrals, asymptotic and solar-scaled global oscillation parameters ($\Delta\nu$, $\nu_{\max}$, $\nu_{\mathrm{ac}}$, and dipole gravity-mode period spacing $\Delta\Pi_1$), base-of-convection-zone and $\mathrm{He\,II}$ acoustic glitch depths, five empirical surface-effect frequency correction laws (`kjeldsen`, `cubic`, `combined`, `power_law`, `sonoi`), and Roxburgh & Vorontsov (2003) 5-point frequency separation ratios ($r_{01}, r_{10}, r_{02}$) in [`spyres.astero`](concepts/asteroseismology.md). Export interior profiles directly to `GYRE`, `FGONG`, and `OSC` formats and generate `matplotlib` diagnostic figures (`42` catalogued `PGSTAR`/`PGBINARY` panel families spanning `123` upstream windows: `31` approximate, `11` partial, `0` absent; see [PGSTAR & PGBINARY Coverage](benchmarks/pgstar-coverage.md)).
 
-- **Tutorials & Guides**: [Asteroseismology & Pulsations](tutorials/05-asteroseismology-and-pulsations.md) | [Diagnostic Plotting](guides/diagnostic-plotting.md)
+- **User Guides**: [Diagnostic Plotting](guides/diagnostic-plotting.md)
 - **Domain Physics**: [Asteroseismology & Pulsation](concepts/asteroseismology.md) | [Opacity, Atmospheres & Synthetic Photometry](concepts/opacity-and-atmospheres.md)
 
 ---
@@ -38,26 +38,24 @@ Compute cumulative acoustic transit integrals, asymptotic and solar-scaled globa
 
 ```mermaid
 flowchart LR
-    Step1["1. Configure or Load Model (StarModel, BinarySystem, schema, data)"] --> Step2["2. Evaluate Differentiable Microphysics (eos, kap, net, neu, turb, atm)"]
-    Step2 --> Step3["3. Solve Coupled Structure & Evolution (Henyey bcyclic / JAX PCR, H211 dt)"]
-    Step3 --> Step4["4. Analyze, Plot & Differentiate (astero, colors, plotting, jax.grad)"]
+    Step1["1. Configure or Load Model (StarModel, BinarySystem, schema, data)"] --> Step2["2. Evaluate Microphysics Kernels (eos, kap, net, neu, turb, atm)"]
+    Step2 --> Step3["3. Solve Coupled Structure & Evolution (Henyey Thomas / bcyclic, H211 dt)"]
+    Step3 --> Step4["4. Analyze, Plot & Verify (astero, colors, plotting, harness)"]
 ```
 
 1. **Configure or Load Model**: Initialize a 1D Lagrangian stellar model (`StarModel.from_zams`, `from_pre_ms`, or `from_mod_file`) or validate Fortran namelists (`&star_job`, `&controls`, `&binary_controls`) against typed schemas (`spyres.schema`) backed by SHA-256 verified, zero-copy `.safetensors` physics tables (`spyres.data`).
-2. **Evaluate Differentiable Microphysics**: Compute thermodynamic states (`eos`), Rosseland opacities (`kap`), screened reaction rates and networks (`rates`, `net`), thermal neutrino losses (`neu`), and convective transport (`turb`) across all radial shells. When `backend="auto"` (the default), NumPy arrays route zero-copy to parallel Safe Rust (`rayon`) while `jax.Array` inputs compile into branchless `@jax.jit` GPU kernels.
-3. **Solve Coupled Structure & Evolution**: Assemble the coupled 1D Lagrangian hydrostatic or hydrodynamic residuals and block-tridiagonal Henyey Jacobian, and solve the Newton-Raphson correction step using Hirshman et al. (2010) parallel odd-even cyclic reduction (`bcyclic`) on CPU or $\lceil \log_2 N_{\mathrm{zones}} \rceil$ vectorized Parallel Cyclic Reduction (`solver_mode="pcr"`) and Implicit Function Theorem adjoints (`solver_mode="rust_ffi"`) in JAX.
-4. **Analyze, Plot & Differentiate**: Extract evolutionary tracks (`HistoryRow`), synthetic Kurucz filter magnitudes (`spyres.colors`), pulsation structure files (`to_gyre_str`, `to_fgong_str`), asteroseismic surface corrections (`spyres.astero`), and publication-quality diagnostic plots (`spyres.plotting`), or differentiate scalar observables with respect to model parameters via `jax.grad`.
+2. **Evaluate Microphysics Kernels**: Compute thermodynamic states (`eos`), Rosseland opacities (`kap`), screened reaction rates and networks (`rates`, `net`), thermal neutrino losses (`neu`), and convective transport (`turb`) across radial shells using the Safe Rust CPU engine (`rayon` multi-threading, analytical dual-number derivatives).
+3. **Solve Coupled Structure & Evolution**: Assemble the coupled 1D Lagrangian hydrostatic or hydrodynamic residuals and block-tridiagonal Henyey Jacobian, and solve the Newton-Raphson correction step using sequential block-Thomas or Hirshman et al. (2010) parallel odd-even cyclic reduction (`bcyclic`) on CPU.
+4. **Analyze, Plot & Verify**: Extract evolutionary tracks (`HistoryRow`), synthetic Kurucz filter magnitudes (`spyres.colors`), pulsation structure files (`to_gyre_str`, `to_fgong_str`), asteroseismic surface corrections (`spyres.astero`), and `matplotlib` diagnostic plots (`spyres.plotting`), or compare trajectories against stored MESA `26.4.1` runs (`spyres harness` / `spyres trace`).
 
 ---
 
 ## 12-Line Python Quickstart
 
-The self-contained example below loads a $1\,M_\odot$, $Z = 0.02$ Zero-Age Main Sequence star, advances its coupled structure and nuclear burning across 10 evolutionary steps using the parallel `bcyclic` Henyey solver, inspects its central thermodynamic state, and differentiates the photospheric radiative gradient with respect to temperature via `jax.grad`:
+The self-contained CPU example below loads a $1\,M_\odot$, $Z = 0.02$ Zero-Age Main Sequence star, advances its coupled structure and nuclear burning across 10 evolutionary steps using the parallel `bcyclic` Henyey solver, inspects its central thermodynamic state, and solves one coupled Henyey linear step via `spyres.mtx`:
 
 ```python
-import jax
-import jax.numpy as jnp
-from spyres import star, turb
+from spyres import mtx, star
 
 model = star.StarModel.from_zams(initial_mass=1.0, initial_z=0.02)
 model.evolve(max_steps=10, use_bcyclic=True)
@@ -66,17 +64,18 @@ print(
     f"Age={row.star_age:.2e} yr, log10(L/Lsun)={row.log_l:.4f}, "
     f"log10(Tc)={row.log_center_t:.4f}, X_c={row.center_h1:.6f}"
 )
-grad_t_sens = jax.grad(
-    lambda gradr: turb.set_mlt_jax(
-        1.0, 1.0, 2.0e8, 2.7e4, 1.5e9, 1.0e-5, 1.0e8, 1.0e5, 1.0, gradr, 0.40, 0.40
-    )[1]
-)(jnp.float64(0.45))
-print(f"Convective d(grad_T)/d(grad_r) = {float(grad_t_sens):.6f}")
+sys_eq = model.eval_equations(include_chem=False)
+dx = mtx.solve_block_tridiagonal(
+    sys_eq.lblk, sys_eq.dblk, sys_eq.ublk, sys_eq.equ, method="bcyclic"
+)
+print(
+    f"Henyey residual norm = {float((sys_eq.equ**2).sum() ** 0.5):.3e}, step shape = {dx.shape}"
+)
 ```
 
 ![Internal convective structure of a 4 Msun ZAMS star and 8-mass ZAMS Hertzsprung-Russell diagram](assets/figures/wave4_star_structure_evolution.png)
 
-*Figure 1: The left panel displays the radiative ($\nabla_{\mathrm{rad}}$, green dashed), adiabatic ($\nabla_{\mathrm{ad}}$, orange dotted), and Mixing-Length Theory temperature gradients ($\nabla_T$, solid blue Safe Rust curve with red JAX `@jit` scatter samples) across enclosed mass fraction $q = m/M_\star$ for a $4\,M_\odot$, $Z = 0.02$ Zero-Age Main Sequence model, highlighting the shaded convective core where $\nabla_{\mathrm{rad}} > \nabla_{\mathrm{ad}}$. The right panel shows `SPYRES`'s 8-mass $Z = 0.02$ Zero-Age Main Sequence locus ($M_\star \in [0.51, 15.0]\,M_\odot$) in the Hertzsprung-Russell diagram.*
+*Figure 1: The left panel displays the radiative ($\nabla_{\mathrm{rad}}$, green dashed), adiabatic ($\nabla_{\mathrm{ad}}$, orange dotted), and Mixing-Length Theory temperature gradients ($\nabla_T$, solid blue curve with red comparison markers in the pre-generated plot) across enclosed mass fraction $q = m/M_\star$ for a $4\,M_\odot$, $Z = 0.02$ Zero-Age Main Sequence model, highlighting the shaded convective core where $\nabla_{\mathrm{rad}} > \nabla_{\mathrm{ad}}$. The right panel shows `SPYRES`'s 8-mass $Z = 0.02$ Zero-Age Main Sequence locus ($M_\star \in [0.51, 15.0]\,M_\odot$) in the Hertzsprung-Russell diagram.*
 
 ---
 
@@ -95,13 +94,13 @@ print(f"Convective d(grad_T)/d(grad_r) = {float(grad_t_sens):.6f}")
 | | `spyres.ionization` | `spyres-ionization` | 2D bicubic $\mathrm{Fe}^{56}$ charge in $\mathrm{He}^4$, 4D $(X, Z, \log_{10} Q, \log_{10} T)$ partial ionization tables, and Paquette/Dupuis continuum depression |
 | **Nuclear Physics, Neutrinos & Convection** | `spyres.chem` | `spyres-chem` | 347 built-in reference nuclides (plus full `isotopes.data` parser), 286 solar isotopes, 10 solar abundance scales (`AG89` through `AAG21`), composition moments ($\bar{A}, \bar{Z}, Y_e$), and reaction $Q$-values |
 | | `spyres.rates` | `spyres-rates` | 316 built-in REACLIB thermonuclear rates, detailed-balance reverse rates, Salpeter/Chugunov/extended plasma screening, and weak/electron-capture tables (`LMP`, `Oda`, `FFN`, `Suzuki`) |
-| | `spyres.net` | `spyres-net` | Arbitrary nuclear reaction networks (`basic.net`, `approx21.net`, `cno_extras.net`), SIMD dual-number analytical Jacobians, `@jax.custom_vjp` bindings, and stiff `RODAS4`/Bader-Deuflhard 1-zone burners |
+| | `spyres.net` | `spyres-net` | Arbitrary nuclear reaction networks (`basic.net`, `approx21.net`, `cno_extras.net`), dual-number analytical Jacobians, and stiff `RODAS4`/Bader-Deuflhard 1-zone burners |
 | | `spyres.neu` | `spyres-neu` | Itoh et al. (1996) 5-channel thermal neutrino losses (`pair`, `plas`, `phot`, `brem`, `reco`) with exact $(T, \rho, \bar{A}, \bar{Z})$ Jacobians |
 | | `spyres.turb` | `spyres-turb` | Local Mixing-Length Theory (`Cox`, `Henyey`, `ML1`, `ML2`, `Mihalas`), Kuhfuss (1986) Time-Dependent Convection (`TDC`) with analytic sensitivities, semiconvection, and thermohaline mixing |
-| **Linear Solvers, Splines & Autodiff** | `spyres.mtx` | `spyres-mtx` | Dense, banded, CSR sparse, sequential block-Thomas, parallel Hirshman `bcyclic`, and GPU $\lceil \log_2 N_{\mathrm{zones}} \rceil$ Parallel Cyclic Reduction (`pcr`) and `@jax.custom_vjp` (`rust_ffi`) block-tridiagonal solvers |
+| **Linear Solvers, Splines & Autodiff** | `spyres.mtx` | `spyres-mtx` | Dense, banded, CSR sparse, sequential block-Thomas, and parallel Hirshman `bcyclic` block-tridiagonal solvers on CPU |
 | | `spyres.num` | `spyres-num` | Bracketed/unbracketed scalar root-finders, Brent/Nelder-Mead optimizers, adaptive Simpson quadrature, explicit Runge-Kutta, and stiff L-stable Rosenbrock and damped Newton solvers |
 | | `spyres.interp_1d`, `spyres.interp_2d` | `spyres-interp1d`, `spyres-interp2d` | 1D Steffen (1990) monotonic (`interp_pm`) and quartic-slope (`m3a`, `m3b`, `m3q`) piecewise cubics, conservative cell-average remapping, and 2D bicubic Hermite and Akima splines |
-| | `spyres.auto_diff` | `spyres-autodiff` | Const-generic first-order (`DualOrder1<N>`) and multi-variable second/third-order hyperdual numbers (`AutoDiffReal2VarOrder2`, `AutoDiffReal2VarOrder3`) registered as JAX PyTrees |
+| | `spyres.auto_diff` | `spyres-autodiff` | Const-generic first-order (`DualOrder1<N>`) and multi-variable second/third-order hyperdual numbers (`AutoDiffReal2VarOrder2`, `AutoDiffReal2VarOrder3`) in Safe Rust and Python |
 | **Configuration, Data & Verification** | `spyres.constants`, `spyres.math`, `spyres.utils` | `spyres-const`, `spyres-crlibm-sys`, `spyres-math`, `spyres-utils` | CODATA/IAU CGS physical constants, `strict` (`crlibm` `CRMATH`) and `fast` (`std` `f64`) elementary math intrinsics, string tokenizers, and persistent `rayon` worker pools |
 | | `spyres.schema`, `spyres.data`, `spyres.testing` | `spyres-schema`, `spyres-data`, `spyres-testing` | Typed `.defaults` and Fortran `inlist` namelist parsers/validators, SHA-256 verified zero-copy `.safetensors` table loaders, and upstream `<pkg>/test/test_output` reference comparators |
 

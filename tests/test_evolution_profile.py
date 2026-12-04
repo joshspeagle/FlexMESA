@@ -207,10 +207,11 @@ def test_rendered_evolution_profile_reports_are_up_to_date() -> None:
     expected_audit, expected_docs = mod.render_reports(_PROF_DIR)
     assert _AUDIT_MD.read_text("utf-8") == expected_audit
     assert _DOCS_MD.read_text("utf-8") == expected_docs
+    assert "6.0x" in expected_audit
+    assert "6.0x" not in expected_docs
     for text in (expected_audit, expected_docs):
         assert "diagnostic (2 controls ignored)" in text
         assert "diagnostic (3 controls ignored)" in text
         assert "smoke: 60 steps" in text
-        assert "6.0x" in text
         assert "ms / Newton-iter" in text
         assert "What Was Not Verified" in text

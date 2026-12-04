@@ -1,15 +1,14 @@
 # 5-Minute Quickstart
 
-This walkthrough introduces the five core workflows in `SPYRES`: evaluating equations of state and nuclear reaction networks across CPU (`backend="rust"`) and GPU (`backend="jax"`), differentiating microphysics with `jax.grad`, evolving a $1\,M_\odot$ Zero-Age Main Sequence (`ZAMS`) star, evolving a mass-transferring binary system, and computing asteroseismic surface corrections and publication-styled diagnostic figures.
+This walkthrough introduces the five core workflows in `SPYRES` on CPU (`backend="rust"`): evaluating equations of state and nuclear reaction networks, inspecting analytical thermodynamic and nuclear partial derivatives, evolving a $1\,M_\odot$ Zero-Age Main Sequence (`ZAMS`) star, evolving a mass-transferring binary system, and computing asteroseismic surface corrections and `matplotlib` diagnostic figures.
 
 ---
 
-## 1. Evaluating Equations of State & Nuclear Networks (`rust` vs. `jax`)
+## 1. Evaluating Equations of State & Nuclear Networks
 
-Every shell-local microphysics kernel in `SPYRES` exposes a unified dispatcher controlled by `backend="auto" | "rust" | "jax"`. When `backend="auto"` (the default), standard Python floats and `numpy.ndarray` inputs route zero-copy to the parallel Safe Rust engine (`spyres._rust`), whereas `jax.Array` inputs compile into branchless `@jax.jit` kernels in IEEE-754 double precision (`jnp.float64`).
+Microphysics kernels accept standard Python floats and C-contiguous `numpy.float64` arrays, passing data zero-copy into the Safe Rust extension (`spyres._rust`):
 
 ```python
-import jax.numpy as jnp
 import numpy as np
 from spyres import chem, eos, net
 
@@ -17,11 +16,11 @@ from spyres import chem, eos, net
 cids = (chem.get_nuclide_index("c12"), chem.get_nuclide_index("o16"))
 xa_co = np.array([0.50, 0.50], dtype=np.float64)
 dt_out = eos.eos_dt_get(
-    rho=1.0e6, temp=1.0e7, chem_id=cids, xa=xa_co, use_skye=True
+    rho=1.0e6, temp=1.0e7, chem_id=cids, xa=xa_co, use_skye=True, backend="rust"
 )
 pgas = float(np.exp(dt_out.res[eos.I_LN_PGAS]))
 pt_out = eos.eos_pt_get(
-    pgas=pgas, temp=1.0e7, chem_id=cids, xa=xa_co, use_skye=True
+    pgas=pgas, temp=1.0e7, chem_id=cids, xa=xa_co, use_skye=True, backend="rust"
 )
 print(
     f"Skye EOS: ln(P_gas)={dt_out.res[eos.I_LN_PGAS]:.6f}, "
@@ -29,22 +28,25 @@ print(
     f"recovered log10(rho)={pt_out.log10_rho:.10f}"
 )
 
-# 2. Vectorized 1024-zone Skye EOS evaluation on JAX (@jax.jit + vmap)
-rho_grid = jnp.logspace(4.0, 7.0, 1024, dtype=jnp.float64)
-t_grid = jnp.full(1024, 1.0e7, dtype=jnp.float64)
-abar_grid = jnp.full(1024, 13.714285714285714, dtype=jnp.float64)
-zbar_grid = jnp.full(1024, 6.857142857142857, dtype=jnp.float64)
-xa_grid = jnp.tile(jnp.asarray(xa_co), (1024, 1))
-skye_jax = eos.eval_skye_eos_zones(
+# 2. Parallel 1024-zone Skye EOS evaluation across Safe Rust rayon threads
+rho_grid = np.geomspace(1.0e4, 1.0e7, 1024, dtype=np.float64)
+t_grid = np.full(1024, 1.0e7, dtype=np.float64)
+abar_grid = np.full(1024, 13.714285714285714, dtype=np.float64)
+zbar_grid = np.full(1024, 6.857142857142857, dtype=np.float64)
+xa_grid = np.tile(xa_co, (1024, 1))
+skye_cpu = eos.eval_skye_eos_zones(
     rho_grid,
     t_grid,
     abar_grid,
     zbar_grid,
     xa_grid,
     z=(6, 8),
-    acmi=jnp.array([12.0, 15.99491461957], dtype=jnp.float64),
-    a=jnp.array([12.0, 16.0], dtype=jnp.float64),
-    backend="jax",
+    acmi=np.array([12.0, 15.99491461957], dtype=np.float64),
+    a=np.array([12.0, 16.0], dtype=np.float64),
+    backend="rust",
+)
+print(
+    f"Skye 1024-zone mean Gamma_1 = {float(np.mean(skye_cpu.res[:, eos.I_GAMMA1])):.6f}"
 )
 
 # 3. Evaluate the 8-isotope basic.net nuclear reaction network
@@ -73,54 +75,52 @@ print(
 
 ---
 
-## 2. Differentiating Microphysics with `jax.grad`
+## 2. Inspecting Analytical Microphysics Derivatives
 
-Because `SPYRES` implements branchless `@jax.jit` kernels alongside `@jax.custom_jvp` and `@jax.custom_vjp` analytical Jacobian rules for tabulated opacities (`spyres.kap`), nuclear reaction networks (`spyres.net`), and block-tridiagonal solvers (`spyres.mtx`), you can compose any microphysics evaluator directly with `jax.grad`, `jax.jacfwd`, or `jax.hessian`:
+Safe Rust microphysics kernels return exact analytical partial derivatives computed via forward-mode dual numbers and exact chain rules without finite differences:
 
 ```python
-import jax
-import jax.numpy as jnp
 import numpy as np
 from spyres import chem, kap, net, neu
 
-# 1. Exact temperature and density gradients of Rosseland mean opacity
-kap_fn = kap.make_differentiable_kap(z=0.02, x=0.70, zbase=0.02, zbar=1.28)
-dlogkap_dlogrho, dlogkap_dlogt = jax.grad(kap_fn, argnums=(0, 1))(
-    jnp.float64(-5.0), jnp.float64(6.0)
+# 1. Analytical temperature and density gradients of Rosseland mean opacity
+info = net.get_net_info("basic.net")
+xa_solar = np.array(
+    [0.70, 3.0e-5, 0.28, 0.0034, 0.001, 0.0096, 0.002, 0.0039702],
+    dtype=np.float64,
+)
+kap_res = kap.kap_get(
+    np.asarray(info.chem_id), xa_solar, log_rho=-5.0, log_t=6.0, zbase=0.02
 )
 print(
-    f"Opacity derivatives: dln(kap)/dln(rho)={float(dlogkap_dlogrho):.6f}, "
-    f"dln(kap)/dln(T)={float(dlogkap_dlogt):.6f}"
+    f"Opacity={kap_res.kap:.4e} cm^2/g, "
+    f"dln(kap)/dln(rho)={kap_res.dlnkap_dln_rho:.6f}, "
+    f"dln(kap)/dln(T)={kap_res.dlnkap_dln_t:.6f}"
 )
 
-# 2. Reverse-mode gradient of nuclear energy generation w.r.t. composition X_i
-info = net.get_net_info("basic.net")
-xa_j = jnp.array(
-    [0.70, 3.0e-5, 0.28, 0.0034, 0.001, 0.0096, 0.002, 0.0039702],
-    dtype=jnp.float64,
+# 2. Analytical composition and temperature derivatives of basic.net energy generation
+comp = chem.get_composition_info(info.chem_id, xa_solar)
+net_res = net.eval_net(
+    "basic.net",
+    x=xa_solar,
+    temp=8.0e7,
+    rho=100.0,
+    abar=float(comp.abar),
+    zbar=float(comp.zbar),
+    z2bar=float(comp.z2bar),
+    ye=float(comp.ye),
 )
-comp = chem.get_composition_info(info.chem_id, np.asarray(xa_j))
-deps_dxa = jax.grad(
-    lambda x: net.eval_net_jax(
-        "basic.net",
-        x,
-        jnp.float64(8.0e7),
-        jnp.float64(100.0),
-        float(comp.abar),
-        float(comp.zbar),
-        float(comp.z2bar),
-        float(comp.ye),
-    )[0]
-)(xa_j)
-print(f"d(eps_nuc)/dX(h1) = {float(deps_dxa[0]):.6e} erg/g/s")
+print(
+    f"d(eps_nuc)/dX(h1) = {float(net_res.d_eps_nuc_dx[0]):.6e} erg/g/s, "
+    f"d(eps_nuc)/dT = {net_res.d_eps_nuc_dt:.6e}"
+)
 
-# 3. Second derivative (curvature) of pair + plasmon neutrino losses w.r.t. T
-d2eps_dt2 = jax.grad(
-    jax.grad(
-        lambda t: neu.neu_pair_plas_jax(t, jnp.float64(1.0e6), 12.0, 6.0)
-    )
-)(jnp.float64(1.0e9))
-print(f"d^2(eps_neu)/dT^2 = {float(d2eps_dt2):.6e} erg/g/s/K^2")
+# 3. Five-channel thermal neutrino emission and temperature partial derivative
+neu_res = neu.neu_get(t=1.0e9, rho=1.0e6, abar=12.0, zbar=6.0, backend="rust")
+print(
+    f"eps_neu = {neu_res.total.val:.6e} erg/g/s, "
+    f"d(eps_neu)/dT = {neu_res.total.d_t:.6e}"
+)
 ```
 
 ---
@@ -166,8 +166,6 @@ print(
 `BinarySystem` couples a donor `StarModel` to either a compact point-mass companion (`from_point_mass`, supporting Kerr black-hole ISCO spin and Eddington-limited accretion) or an evolved secondary star (`from_two_stars`). Each call to `binary.step(dt)` updates the Keplerian orbit, evaluates Eggleton (1983) Roche-lobe radii and implicit Ritter (1988) / Kolb & Ritter (1990) Roche-lobe overflow (`RLOF`) mass-transfer rates, and integrates gravitational-wave, magnetic-braking, and tidal torques:
 
 ```python
-import jax
-import jax.numpy as jnp
 from spyres import binary, constants, star
 
 # 1. Construct a 2.0 Msun donor orbiting a 1.4 Msun compact accretor
@@ -187,21 +185,19 @@ print(
     f"relative gap = {gap_d:.4f}, dM/dt = {sys.mtransfer_rate:.3e} g/s"
 )
 
-# 2. Differentiate the optically thin Ritter (1988) RLOF rate w.r.t. donor radius
-dmdot_dr = jax.grad(
-    lambda r_d: binary.eval_ritter_mdot_thin_jax(
-        2.0 * constants.MSUN,
-        1.4 * constants.MSUN,
-        r_d,
-        rl_d,
-        2.0e-7,
-        2.5e5,
-        6500.0,
-        0.61,
-        False,
-    )
-)(jnp.float64(1.001 * rl_d))
-print(f"Ritter RLOF sensitivity d(mdot)/dR_1 = {float(dmdot_dr):.4e} g/s/cm")
+# 2. Evaluate the optically thin Ritter (1988) RLOF rate on CPU
+mdot_thin = binary.eval_ritter_mdot_thin(
+    2.0 * constants.MSUN,
+    1.4 * constants.MSUN,
+    1.001 * rl_d,
+    rl_d,
+    2.0e-7,
+    2.5e5,
+    6500.0,
+    0.61,
+    backend="rust",
+)
+print(f"Ritter RLOF rate at slight overflow = {mdot_thin:.4e} g/s")
 ```
 
 ---

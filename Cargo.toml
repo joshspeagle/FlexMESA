@@ -1,4 +1,4 @@
-# SPYRES: Stellar Physics in pYthon and Rust for Evolving Stars
+# SPYRES: Stellar Physics in pYthon and Rust for Evolution Simulations
 [workspace]
 resolver = "2"
 members = [

@@ -5,7 +5,7 @@ All notable changes to `SPYRES` (formerly `FlexMESA`) are documented in this fil
 ## [Unreleased]
 
 ### Project Rename (`S0`)
-- Renamed the repository, all `30` Cargo crates (`crates/spyres-*`), the Python package (`src/spyres`, `spyres._rust`), CLI (`spyres`), `SPYRES_*` environment variables, and CI workflows from `FlexMESA` to `SPYRES` (*Stellar Physics in pYthon and Rust for Evolving Stars*, `spyres`), while preserving MESA `26.4.1` reference artifacts, `data-v1` archives, `FM*` binary magic headers, and historical provenance records.
+- Renamed the repository, all `30` Cargo crates (`crates/spyres-*`), the Python package (`src/spyres`, `spyres._rust`), CLI (`spyres`), `SPYRES_*` environment variables, and CI workflows from `FlexMESA` to `SPYRES` (*Stellar Physics in pYthon and Rust for Evolution Simulations*, `spyres`), while preserving MESA `26.4.1` reference artifacts, `data-v1` archives, `FM*` binary magic headers, and historical provenance records.
 
 ### Post-Audit Re-Baselining & Governance (`#140`-`#174`)
 - Pinned upstream reference exclusively to **MESA release `26.4.1`** (`c8c2026`, Zenodo `19722306`), replacing pre-audit `0b2e6bb` bundles (`mesa-test-inputs-v2`, `mesa-histories-v1`, `mesa-module-hex-v1`) (`#141`, `DECISIONS #22`).

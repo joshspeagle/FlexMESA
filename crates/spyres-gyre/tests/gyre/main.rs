@@ -1,0 +1,11 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! Integration test suite `gyre` for `spyres-gyre`.
+
+#![forbid(unsafe_code)]
+
+mod g1_vectors;
+mod g2_vectors;
+mod g4_zlapack_vectors;
+mod g5_eig_vectors;
+mod g5_gyre_in_mesa;
+mod gyre_core_170;

@@ -1,0 +1,165 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! Tests for the mid-run `star_read_controls` (`star/public/star_lib.f90:
+//! 663-669`, `star/private/ctrls_io.f90:616-711`). The oracle is a fresh
+//! read: upstream's namelist variables keep every earlier read, so reading
+//! `inlist_b` after `inlist_a` stores what one read of `inlist_a` followed by
+//! the extra controls inlist `inlist_b` stores.
+
+#![forbid(unsafe_code)]
+#![allow(clippy::float_cmp)]
+
+use std::path::{Path, PathBuf};
+
+use spyres_star::controls::read_controls::{
+    star_read_controls, ControlsNamelist,
+};
+use spyres_star::{InlistBundle, StarControls, StarError, StarModel};
+
+const INLIST_A: &str = "&star_job
+/
+&controls
+   max_years_for_timestep = 5d0
+   mesh_delta_coeff = 1.5d0
+   MLT_option = 'TDC'
+   use_other_wind = .false.
+   x_ctrl(3) = 7d0
+   x_integer_ctrl(1) = 4
+/
+";
+
+const INLIST_B: &str = "&star_job
+   pgstar_flag = .true.
+/
+&controls
+   use_other_wind = .true.
+   MLT_option = 'none'
+   x_ctrl(3) = 9d0
+/
+";
+
+const INLIST_AB: &str = "&star_job
+/
+&controls
+   max_years_for_timestep = 5d0
+   mesh_delta_coeff = 1.5d0
+   MLT_option = 'TDC'
+   use_other_wind = .false.
+   x_ctrl(3) = 7d0
+   x_integer_ctrl(1) = 4
+   read_extra_controls_inlist(1) = .true.
+   extra_controls_inlist_name(1) = 'inlist_b'
+/
+";
+
+const INLIST_BAD: &str = "&controls
+   not_a_mesa_control = 1
+/
+";
+
+fn case_dir(tag: &str) -> PathBuf {
+    let dir = std::env::temp_dir()
+        .join(format!("spyres_read_controls_{tag}_{}", std::process::id()));
+    std::fs::create_dir_all(&dir).expect("create case dir");
+    for (name, text) in [
+        ("inlist_a", INLIST_A),
+        ("inlist_b", INLIST_B),
+        ("inlist_ab", INLIST_AB),
+        ("inlist_bad", INLIST_BAD),
+    ] {
+        std::fs::write(dir.join(name), text).expect("write inlist");
+    }
+    dir
+}
+
+fn model_from(dir: &Path, inlist: &str) -> StarModel {
+    let bundle =
+        InlistBundle::from_file_in_case_dir(dir, inlist).expect("read inlist");
+    let mut model =
+        StarModel::new(0, Vec::new(), bundle.job.clone(), bundle.controls);
+    model.controls_namelist = Some(ControlsNamelist {
+        section: bundle.sections["controls"].clone(),
+        allow_unsupported_controls: false,
+    });
+    model
+}
+
+fn fresh_controls(dir: &Path, inlist: &str) -> StarControls {
+    InlistBundle::from_file_in_case_dir(dir, inlist)
+        .expect("read inlist")
+        .controls
+}
+
+#[test]
+fn test_read_controls_after_inlist_stores_what_one_read_of_both_stores() {
+    let dir = case_dir("both");
+    let mut model = model_from(&dir, "inlist_a");
+    star_read_controls(&mut model, &dir, "inlist_b").expect("re-read");
+    let fresh = fresh_controls(&dir, "inlist_ab");
+    assert_eq!(format!("{:?}", model.controls), format!("{fresh:?}"));
+    assert!(model.controls.use_other_wind);
+    assert_eq!(model.controls.max_years_for_timestep, 5.0);
+    // `&star_job` in the re-read file is not read.
+    assert!(!model.job.pgstar_flag);
+}
+
+#[test]
+fn test_read_controls_of_same_inlist_undoes_changes_made_since_the_read() {
+    let dir = case_dir("same");
+    let mut model = model_from(&dir, "inlist_a");
+    // Code changes a control set in the inlist and one left at its default.
+    model.controls.max_years_for_timestep = 1.0;
+    model.controls.ts_stop.max_timestep = 123.0;
+    model.controls.use_other_wind = true;
+    star_read_controls(&mut model, &dir, "inlist_a").expect("re-read");
+    let fresh = fresh_controls(&dir, "inlist_a");
+    assert_eq!(format!("{:?}", model.controls), format!("{fresh:?}"));
+    assert_eq!(
+        model.controls.ts_stop.max_timestep,
+        StarControls::default().ts_stop.max_timestep
+    );
+}
+
+#[test]
+fn test_read_controls_keeps_star_state_that_is_not_a_namelist_variable() {
+    let dir = case_dir("state");
+    let mut model = model_from(&dir, "inlist_a");
+    model.controls.u_flag = true;
+    model.controls.using_velocity_time_centering = true;
+    model.controls.do_burn = false;
+    star_read_controls(&mut model, &dir, "inlist_b").expect("re-read");
+    assert!(model.controls.u_flag);
+    assert!(model.controls.using_velocity_time_centering);
+    assert!(!model.controls.do_burn);
+}
+
+#[test]
+fn test_read_controls_rejects_unknown_control_and_leaves_model_unchanged() {
+    let dir = case_dir("bad");
+    let mut model = model_from(&dir, "inlist_a");
+    let before = format!("{:?}", model.controls);
+    let err = star_read_controls(&mut model, &dir, "inlist_bad")
+        .expect_err("unknown control");
+    assert!(matches!(err, StarError::InvalidInput(_)), "{err:?}");
+    assert_eq!(format!("{:?}", model.controls), before);
+    // The rejected read did not reach the namelist state either.
+    star_read_controls(&mut model, &dir, "inlist_b").expect("re-read");
+    let fresh = fresh_controls(&dir, "inlist_ab");
+    assert_eq!(format!("{:?}", model.controls), format!("{fresh:?}"));
+}
+
+#[test]
+fn test_read_controls_missing_file_is_an_io_error() {
+    let dir = case_dir("missing");
+    let mut model = model_from(&dir, "inlist_a");
+    let err = star_read_controls(&mut model, &dir, "no_such_inlist")
+        .expect_err("missing file");
+    assert!(matches!(err, StarError::IoError(_)), "{err:?}");
+}
+
+#[test]
+fn test_read_controls_without_namelist_state_is_an_error() {
+    let dir = case_dir("nostate");
+    let mut model = model_from(&dir, "inlist_a");
+    model.controls_namelist = None;
+    assert!(star_read_controls(&mut model, &dir, "inlist_b").is_err());
+}

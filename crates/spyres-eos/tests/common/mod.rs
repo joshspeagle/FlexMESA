@@ -47,7 +47,10 @@ pub fn load_indexed_rows<const R: usize, const C: usize>(
 }
 
 /// Loads a fixed-width scalar row (`DFERMI`, `ALFA`, `INV`) by `prefix` and `case_id`.
-pub fn load_scalar_row<const C: usize>(prefix: &str, case_id: &str) -> [f64; C] {
+pub fn load_scalar_row<const C: usize>(
+    prefix: &str,
+    case_id: &str,
+) -> [f64; C] {
     for line in EOS_ORACLES_TSV.lines() {
         if line.is_empty() || line.starts_with('#') {
             continue;

@@ -8277,7 +8277,7 @@ status = "kernel_reference_vectors"
 spyres_files = ["crates/spyres-star/src/diffusion/diffusion.rs"]
 routine_map_partial = ["do_solve_diffusion::BE_solve", "do_solve_diffusion::do_step_loop", "do_solve_diffusion::solve_with_isolve", "do_solve_diffusion::update_coeffs", "factor_and_solve_matrix"]
 evidence_artifacts = ["benchmarks/fortran_mesa/diffusion_oracles/mesa_26_4_1_diffusion_oracles.tsv"]
-evidence_tests = ["crates/spyres-star/tests/diffusion_phase_sep_156_test.rs"]
+evidence_tests = ["crates/spyres-star/tests/mix_diffusion/diffusion_phase_sep_156.rs"]
 notes = "updated for #156: do_solve_diffusion tested against MESA 26.4.1 hex oracles for BE_solve (be_thoul_solar, be_cgs_caplan_wd) and all 7 Rosenbrock isolve solvers (ros2, rose2, ros3p, ros3pl, rodas3, rodas4, rodasp on the 12-zone solar profile): exact steps_used, X_final rtol=1e-12 (atol=1e-14), v_total/E_field/g_field rtol=1e-11 (atol=1e-25)"
 [files.routine_map]
 "adjust_timestep" = "crates/spyres-star/src/diffusion/diffusion.rs::adjust_timestep"
@@ -8331,7 +8331,7 @@ status = "kernel_reference_vectors"
 spyres_files = ["crates/spyres-star/src/diffusion/support.rs"]
 routine_map_partial = ["do1_solve_thoul_hu", "get1_burgers_coeffs", "get1_gradient_coeffs", "solve_burgers_cgs_no_thermal", "solve_burgers_cgs_with_thermal"]
 evidence_artifacts = ["benchmarks/fortran_mesa/diffusion_oracles/mesa_26_4_1_diffusion_oracles.tsv"]
-evidence_tests = ["crates/spyres-star/tests/diffusion_phase_sep_156_test.rs"]
+evidence_tests = ["crates/spyres-star/tests/mix_diffusion/diffusion_phase_sep_156.rs"]
 notes = "updated for #156: get_matrix_coeffs tested across all 8 transport/Burgers regimes (pure_coulomb, paquette, sm thoul/cgs low/blend/high eta, caplan blend/pure) against MESA 26.4.1 hex oracles (AD_face rtol=1e-12; E/g_field, v_*, GT_face, D_self, SIG_face, sigma_lnC rtol=1e-11, atol=1e-25..1e-30); get_Dstar_OCP tested at rtol=1e-14 on 3 (Gamma, kappa) points"
 [files.routine_map]
 "bitsafe_erf_fit" = "crates/spyres-star/src/diffusion/support.rs::bitsafe_erf_fit"
@@ -9142,7 +9142,7 @@ upstream_sha256 = "47b3db29cce213cf21166a93f9ada8febc8d3905607ea9130ad3d05a38f08
 status = "kernel_reference_vectors"
 spyres_files = ["crates/spyres-star/src/diffusion/paquette_coeffs.rs"]
 evidence_artifacts = ["benchmarks/fortran_mesa/diffusion_oracles/mesa_26_4_1_diffusion_oracles.tsv"]
-evidence_tests = ["crates/spyres-star/tests/diffusion_phase_sep_156_test.rs"]
+evidence_tests = ["crates/spyres-star/tests/mix_diffusion/diffusion_phase_sep_156.rs"]
 notes = "raised under DECISIONS #80 with exact (0-ULP) MESA 26.4.1 oracles for paquette_coefficients and initialise_collision_integrals (free_collision_integrals only deallocates and has no numerical output); updated for #156: full Paquette et al. (1986) 1,600-coefficient spline tables tested against MESA 26.4.1 hex oracles across 4 psi regimes (Ddiff, Kdiff, Zdiff, Zdiff1, Zdiff2, Ath at rtol=1e-13, atol=1e-30)"
 [files.routine_map]
 "free_collision_integrals" = "crates/spyres-star/src/diffusion/paquette_coeffs.rs::paquette_coefficients"
@@ -9462,7 +9462,7 @@ status = "kernel_reference_vectors"
 spyres_files = ["crates/spyres-star/src/diffusion/phase_separation.rs"]
 routine_map_partial = ["update_model_"]
 evidence_artifacts = ["benchmarks/fortran_mesa/diffusion_oracles/mesa_26_4_1_diffusion_oracles.tsv"]
-evidence_tests = ["crates/spyres-star/tests/diffusion_phase_sep_156_test.rs"]
+evidence_tests = ["crates/spyres-star/tests/mix_diffusion/diffusion_phase_sep_156.rs"]
 notes = "updated for #156: blouin_delta_xo/xne tested at rtol=1e-14 (atol=1e-16) on 5 X_in points; 8-zone WD do_phase_separation_step (blouin_co, blouin_one, blouin_co_brunt via set_mlt_vars_range) tested against MESA 26.4.1 hex oracles: crystal/mixing masses and lnd/lnPgas/X_* rtol=1e-12, eps_phase_sep rtol=1e-8, grada_face rtol=1e-7, phase_init rtol=1e-5, gradr rtol=1e-11 after factoring out hydro_vars::do1_mlt_2 Prad_face discrepancy (#291); #271 OOB guards (Medin-Cumming 3-component tables absent from 26.4.1)"
 [files.routine_map]
 "blouin_delta_xne" = "crates/spyres-star/src/diffusion/phase_separation.rs::blouin_delta_xne"
@@ -10095,7 +10095,7 @@ status = "kernel_reference_vectors"
 spyres_files = ["crates/spyres-star/src/rotation/omega_mix.rs"]
 routine_map_partial = ["do_solve_omega_mix::solve_tridiag"]
 evidence_artifacts = ["benchmarks/fortran_mesa/omega_mix_oracles/mesa_26_4_1_omega_mix_oracles.tsv"]
-evidence_tests = ["crates/spyres-star/tests/omega_mix_158_test.rs"]
+evidence_tests = ["crates/spyres-star/tests/rotation_winds_extras/omega_mix_158.rs"]
 notes = "updated for #158: Quad (binary128) port of do_solve_omega_mix, solve_tridiag, min_mixing_timescale, create_matrix_and_rhs (am_sig_j/d2irot), adaptive substepping (4..20), other_torque/other_torque_implicit hooks, and angular_momentum_error_retry/warn verified at 0 ULP (bit-exact) across 12 MESA 26.4.1 hex oracle regimes (diffusive shear, pure-j, mixed omega+j, 1e13 stiffness, explicit extra_jdot/extra_omegadot, 3-point nonlinear implicit torque with all 6 derivatives, adaptive substepping, max_iters retry, conservation retry triggered/passed, and simple_i_rot_flag); recalc_mixing_info_each_substep and binary_other_torque/binary_other_torque_implicit are ported in omega_mix.rs but disabled in the current oracle generator (gen_omega_mix_oracles.f90:503,514-515)"
 [files.routine_map]
 "do_solve_omega_mix" = "crates/spyres-star/src/rotation/omega_mix.rs::do_solve_omega_mix_with_extras"

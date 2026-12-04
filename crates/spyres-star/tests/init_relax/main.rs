@@ -1,0 +1,15 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! Integration test suite `init_relax` for `spyres-star`.
+
+#![forbid(unsafe_code)]
+
+mod model_load_burn_powers;
+mod multi_stars_job;
+mod pre_ms_build_422;
+mod relax_154_parity;
+mod relax_comp_parity;
+mod relax_inlist_integration;
+mod relax_quick_passes;
+mod relax_z_y;
+mod zams_360;
+mod zams_io_154;

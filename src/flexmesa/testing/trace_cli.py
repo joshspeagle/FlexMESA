@@ -1961,11 +1961,16 @@ def harness_main(argv: list[str] | None = None) -> int:
             if ns.case_budgets is None
             else ns.case_budgets
         )
+    eligible_keys = (
+        harness_budgets.canary_candidate_keys(base_records)
+        if ns.preset == "canary"
+        else harness_budgets.passing_keys(base_records)
+    )
     selected = _select_entries(
         manifest,
         ns.preset,
         ns.cases,
-        harness_budgets.passing_keys(base_records),
+        eligible_keys,
         projected,
         float(ns.canary_max_sec),
     )

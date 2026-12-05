@@ -11992,7 +11992,7 @@ module = "utils"
 upstream_lines = 525
 upstream_sha256 = "ef39ea643fdf4368c0f716d99ea5593aa85456f5b7024619c0727c276a023b71"
 status = "partial"
-spyres_files = ["crates/spyres-utils/src/lib.rs"]
+spyres_files = ["crates/spyres-utils/src/dict.rs"]
 notes = "seeded from coverage-map.md section 7: partial / uncompared"
 
 [[files]]
@@ -12001,7 +12001,7 @@ module = "utils"
 upstream_lines = 32
 upstream_sha256 = "8a3f7f8ff2989745b787c58c1f91b69276f901d32bd2fd6f9cc54f0662e97a78"
 status = "partial"
-spyres_files = ["crates/spyres-utils/src/lib.rs"]
+spyres_files = ["crates/spyres-utils/src/array_utils.rs"]
 notes = "seeded from coverage-map.md section 7: partial / uncompared"
 
 [[files]]
@@ -12010,7 +12010,7 @@ module = "utils"
 upstream_lines = 270
 upstream_sha256 = "c0935511aba0c5c52aef9a154241b7e72097ccd90084492bc929fbde58a1f6f9"
 status = "partial"
-spyres_files = ["crates/spyres-utils/src/lib.rs"]
+spyres_files = ["crates/spyres-utils/src/array_utils.rs"]
 notes = "seeded from coverage-map.md section 7: partial / uncompared"
 
 [[files]]
@@ -12059,7 +12059,7 @@ module = "utils"
 upstream_lines = 62
 upstream_sha256 = "9f93abfb120af18429e3d6cbe2ba0d38caa16839a1bca96692f33ebb71edd5cd"
 status = "partial"
-spyres_files = ["crates/spyres-utils/src/lib.rs"]
+spyres_files = ["crates/spyres-utils/src/dict.rs", "crates/spyres-utils/src/tokenize.rs"]
 notes = "seeded from coverage-map.md section 7: partial / uncompared"
 
 [[files]]
@@ -12068,5 +12068,5 @@ module = "utils"
 upstream_lines = 1189
 upstream_sha256 = "9742046fd3b90c4dfc0ba7828837b2251e04378ead77b1da56a79dee7d2235e6"
 status = "partial"
-spyres_files = ["crates/spyres-utils/src/lib.rs"]
+spyres_files = ["crates/spyres-utils/src/array_utils.rs", "crates/spyres-utils/src/dict.rs", "crates/spyres-utils/src/tokenize.rs"]
 notes = "seeded from coverage-map.md section 7: partial / uncompared"

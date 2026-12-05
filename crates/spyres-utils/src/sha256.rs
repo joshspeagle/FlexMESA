@@ -252,14 +252,14 @@ pub fn compute_sha256_reader<R: Read>(
 
 /// Compute the raw 32-byte FIPS 180-4 `SHA-256` digest of `data`.
 #[must_use]
-pub fn compute_sha256_raw(data: &[u8]) -> [u8; 32] {
+pub(crate) fn compute_sha256_raw(data: &[u8]) -> [u8; 32] {
     let hex = compute_sha256_bytes(data);
     decode_sha256_hex(&hex).unwrap_or([0_u8; 32])
 }
 
 /// Decode a 64-character ASCII hex `SHA-256` digest into raw `[u8; 32]` bytes.
 #[must_use]
-pub fn decode_sha256_hex(hex: &str) -> Option<[u8; 32]> {
+pub(crate) fn decode_sha256_hex(hex: &str) -> Option<[u8; 32]> {
     let trimmed = hex.trim();
     if !is_valid_sha256_hex(trimmed) {
         return None;
@@ -276,7 +276,7 @@ pub fn decode_sha256_hex(hex: &str) -> Option<[u8; 32]> {
 
 /// Format a raw 32-byte `SHA-256` digest as a 64-character lowercase hex string.
 #[must_use]
-pub fn encode_sha256_hex(bytes: &[u8; 32]) -> String {
+pub(crate) fn encode_sha256_hex(bytes: &[u8; 32]) -> String {
     let mut hex = String::with_capacity(64);
     for b in bytes {
         let _ = write!(hex, "{b:02x}");

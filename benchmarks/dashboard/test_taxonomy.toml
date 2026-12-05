@@ -2132,7 +2132,13 @@ routines = [
 ]
 
 [[tests]]
-path = "crates/spyres-utils/tests/utils/main.rs"
+path = "crates/spyres-utils/tests/utils/cache_envelope.rs"
+language = "rust"
+module = "utils"
+kind = "invariant"
+
+[[tests]]
+path = "crates/spyres-utils/tests/utils/utils_core.rs"
 language = "rust"
 module = "utils"
 kind = "invariant"

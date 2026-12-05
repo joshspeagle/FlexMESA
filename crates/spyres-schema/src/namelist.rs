@@ -9,10 +9,12 @@
 use std::collections::HashMap;
 use std::path::Path;
 
+use crate::defaults::{
+    find_unquoted_char, is_valid_identifier, read_file_text, split_assignment,
+};
 use crate::{
-    find_unquoted_char, is_valid_identifier, parse_control_value,
-    read_file_text, split_assignment, strip_fortran_comment, ControlDefault,
-    ControlType, ControlValue, SchemaError,
+    parse_control_value, strip_fortran_comment, ControlDefault, ControlType,
+    ControlValue, SchemaError,
 };
 
 /// Single `name[(subscript)] = value` assignment inside a Fortran namelist.

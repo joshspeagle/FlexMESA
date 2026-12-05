@@ -1,0 +1,18 @@
+# Written by scripts/docs/brand.py; edit the tokens there.
+figure.dpi: 144
+figure.facecolor: FAF8F5
+axes.facecolor: FAF8F5
+savefig.facecolor: FAF8F5
+axes.prop_cycle: cycler('color', ['A24A0C', '3A5BA0', '0E7C86', '8F2E74', '5E8A1C'])
+text.color: 1A1B2E
+axes.labelcolor: 1A1B2E
+axes.edgecolor: 5A5C72
+xtick.color: 5A5C72
+ytick.color: 5A5C72
+grid.color: E4DDD3
+axes.spines.top: False
+axes.spines.right: False
+legend.frameon: False
+axes.formatter.useoffset: False
+savefig.dpi: 300
+savefig.bbox: tight

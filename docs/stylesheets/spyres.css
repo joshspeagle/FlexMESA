@@ -1,0 +1,262 @@
+/* SPYRES MkDocs Material theme stylesheet.
+ * Colours, font families, type scale, and spacing tokens live in
+ * docs/assets/brand/tokens.css and docs/assets/brand/fonts/fonts.css,
+ * generated and checked by scripts/docs/brand.py.
+ */
+
+@import "../assets/brand/fonts/fonts.css";
+@import "../assets/brand/tokens.css";
+
+:root {
+  --s-measure: 46rem;
+}
+
+/* Base body, typography, links, and focus ring */
+body {
+  background-color: var(--s-bg);
+  color: var(--s-ink);
+  font: var(--s-type-text);
+  text-rendering: optimizeLegibility;
+}
+
+.md-main {
+  background-color: var(--s-bg);
+}
+
+.md-typeset {
+  font: var(--s-type-text);
+  color: var(--s-ink);
+}
+
+.md-typeset h1 {
+  font: var(--s-type-title);
+  color: var(--s-ink);
+  letter-spacing: -0.015em;
+  margin-bottom: 0.6rem;
+  text-wrap: balance;
+}
+
+.md-typeset h2 {
+  font: var(--s-type-section);
+  color: var(--s-ink);
+  margin-top: 2.2rem;
+  text-wrap: balance;
+}
+
+.md-typeset h3 {
+  font: var(--s-type-subsection);
+  color: var(--s-ink);
+}
+
+.md-typeset a {
+  color: var(--s-link);
+  text-underline-offset: 2px;
+  text-decoration-thickness: 1px;
+}
+
+.md-typeset a:hover {
+  text-decoration-thickness: 2px;
+}
+
+:focus-visible {
+  outline: var(--s-focus) solid var(--s-link);
+  outline-offset: 2px;
+}
+
+/* Top bar, navigation tabs, and footer */
+.md-header,
+.md-tabs {
+  background-color: var(--s-bar);
+  color: var(--s-bar-text);
+  box-shadow: none;
+  border-bottom: 1px solid color-mix(in srgb, var(--s-bar-text) 12%, transparent);
+}
+
+.md-tabs__link {
+  color: var(--s-bar-text);
+  opacity: 0.78;
+}
+
+.md-tabs__link--active,
+.md-tabs__link:hover {
+  color: var(--s-bar-text);
+  opacity: 1;
+}
+
+.md-tabs__item--active .md-tabs__link {
+  border-bottom: 2px solid var(--s-brand);
+}
+
+.md-footer,
+.md-footer-meta {
+  background-color: var(--s-bar);
+  color: var(--s-bar-text);
+}
+
+.md-footer a {
+  color: var(--s-bar-text);
+}
+
+/* Sidebar current page rule and TOC outline */
+.md-nav__title {
+  font: var(--s-type-label);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--s-ink-2);
+}
+
+.md-nav--primary .md-nav__link {
+  border-left: var(--s-accent-rule) solid transparent;
+  padding-left: 0.55rem;
+  color: var(--s-ink-2);
+}
+
+.md-nav--primary .md-nav__link--active,
+.md-nav__item--active > .md-nav__link {
+  border-left-color: var(--s-brand);
+  color: var(--s-ink);
+  font-weight: 600;
+}
+
+.md-nav--secondary .md-nav__link--active {
+  color: var(--s-link);
+}
+
+/* Code blocks, inline code, and tabular numerals */
+.md-typeset code,
+.md-typeset kbd {
+  font-family: var(--s-font-mono);
+  font-size: 0.88em;
+}
+
+.md-typeset :not(pre) > code {
+  background-color: var(--s-surface);
+  color: var(--s-ink);
+  border-radius: var(--s-radius);
+  box-shadow: none;
+}
+
+.md-typeset pre > code {
+  font: var(--s-type-code);
+  background-color: var(--s-surface);
+  color: var(--s-ink);
+  border: 1px solid var(--s-rule);
+  border-radius: var(--s-radius);
+}
+
+/* Flat tables with numeric alignment and hairline rules */
+.md-typeset table:not([class]) {
+  background-color: var(--s-bg);
+  border: 1px solid var(--s-rule);
+  border-radius: var(--s-radius);
+  box-shadow: none;
+  font-size: 0.9rem;
+}
+
+.md-typeset table:not([class]) th {
+  font: var(--s-type-label);
+  color: var(--s-ink-2);
+  background-color: var(--s-surface);
+  border-bottom: 1px solid var(--s-rule);
+}
+
+.md-typeset table:not([class]) td {
+  border-top: 1px solid var(--s-rule);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Flat admonitions (with tip / "In plain words" support) */
+.md-typeset .admonition,
+.md-typeset details {
+  background-color: var(--s-surface);
+  color: var(--s-ink);
+  border: 0;
+  border-left: var(--s-accent-rule) solid var(--s-brand);
+  border-radius: var(--s-radius);
+  box-shadow: none;
+}
+
+.md-typeset .admonition-title,
+.md-typeset summary {
+  background-color: transparent;
+  font: var(--s-type-label);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--s-brand);
+}
+
+.md-typeset .admonition.tip,
+.md-typeset .admonition.plain-words {
+  border-left-color: var(--s-tip);
+}
+
+.md-typeset .admonition.tip > .admonition-title,
+.md-typeset .admonition.plain-words > .admonition-title {
+  color: var(--s-tip);
+}
+
+.md-typeset .admonition.warning,
+.md-typeset .admonition.caution {
+  border-left-color: var(--s-warn);
+}
+
+.md-typeset .admonition.warning > .admonition-title,
+.md-typeset .admonition.caution > .admonition-title {
+  color: var(--s-warn);
+}
+
+.md-typeset .admonition.danger,
+.md-typeset .admonition.error {
+  border-left-color: var(--s-danger);
+}
+
+.md-typeset .admonition.danger > .admonition-title,
+.md-typeset .admonition.error > .admonition-title {
+  color: var(--s-danger);
+}
+
+/* Figures sit on light page ground in both themes */
+.md-typeset figure img,
+.md-typeset .spyres-figure {
+  display: block;
+  margin-inline: auto;
+  padding: 0.5rem;
+  background-color: var(--s-figure-ground);
+  border: 1px solid var(--s-rule);
+  border-radius: var(--s-radius);
+  max-width: min(100%, var(--s-figure-max));
+}
+
+.md-typeset figcaption {
+  font: var(--s-type-caption);
+  color: var(--s-ink-2);
+  border-top: 1px solid var(--s-rule);
+  margin-top: 0.5rem;
+  padding-top: 0.35rem;
+}
+
+/* Cards and call-to-action controls */
+.spyres-card {
+  background-color: var(--s-surface);
+  border: 1px solid var(--s-rule);
+  border-top: var(--s-accent-rule) solid var(--s-brand);
+  border-radius: var(--s-radius);
+  padding: 1rem 1.15rem;
+}
+
+@media (max-width: 900px) {
+  .md-typeset h1 {
+    font: var(--s-type-title-phone);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

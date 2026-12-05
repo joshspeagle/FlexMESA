@@ -1,25 +1,21 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Generates publication-styled diagnostic figures for the SPYRES docs.
 
-Produces 300 dpi PNG figures in `docs/assets/figures/` following the AASTeX
-publication plot style (Computer Modern typography, inward ticks on all four
-sides, frameless legends, and journal-derived widths) across Wave 1 (`neu`,
-`interp_1d`, `interp_2d`, `turb`) and Wave 2 (`chem`, `ionization`, `colors`).
+Produces 300 dpi PNG figures in `docs/assets/figures/` styled from
+`docs/assets/brand/spyres.mplstyle` (`#FAF8F5` ground, semantic ember/ink
+palette, Computer Modern math typography, and journal-derived widths) across
+Wave 1 (`neu`, `interp_1d`, `interp_2d`, `turb`) and Waves 2-5.
 """
 
 from __future__ import annotations
 
 import pathlib
-import shutil
-import subprocess
 import sys
 
-import matplotlib as mpl
-import matplotlib.pyplot as plt
 import numpy as np
-from matplotlib import figure, font_manager
 
 try:
+    import _brand_style as _style
     import raw_benchmarks as _raw_bench
     import wave2 as _w2_figs
     import wave3a as _w3a_figs
@@ -29,6 +25,7 @@ try:
 except ModuleNotFoundError:  # pragma: no cover
     sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
     sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
+    import _brand_style as _style
     import raw_benchmarks as _raw_bench
     import wave2 as _w2_figs
     import wave3a as _w3a_figs
@@ -43,45 +40,11 @@ from spyres import interp_2d as _i2d
 from spyres import neu as _neu
 from spyres import turb as _turb
 
-PT_PER_INCH = 72.27
-COLUMN_WIDTH = 242.26653 / PT_PER_INCH
-TEXT_WIDTH = 513.11743 / PT_PER_INCH
-SMALL_SIZE = 9
-NORMAL_SIZE = 10
-BIG_SIZE = 12
-
-RC_PARAMS = {
-    "font.family": "serif",
-    "font.serif": ["CMU Serif", "Latin Modern Roman", "cmr10"],
-    "font.size": 10,
-    "axes.titlesize": 10,
-    "axes.labelsize": 10,
-    "xtick.labelsize": 9,
-    "ytick.labelsize": 9,
-    "xtick.top": True,
-    "ytick.right": True,
-    "xtick.direction": "in",
-    "ytick.direction": "in",
-    "legend.fontsize": 10,
-    "legend.title_fontsize": 10,
-    "legend.frameon": False,
-    "figure.titlesize": 12,
-    "figure.facecolor": "w",
-    "figure.dpi": 300,
-    "mathtext.fontset": "cm",
-    "axes.formatter.use_mathtext": True,
-    "savefig.dpi": 300,
-    "savefig.bbox": "tight",
-    "savefig.format": "png",
-}
-
 
 def main() -> None:
     """Generates all publication-styled documentation figures."""
-    _register_latin_modern()
-    mpl.rcParams.update(RC_PARAMS)  # type: ignore[arg-type,unused-ignore]
-    root = pathlib.Path(__file__).resolve().parents[3]
-    out_dir = root / "docs" / "assets" / "figures"
+    _style.configure_brand_style(legend_fontsize=9.0)
+    out_dir = _style.OUT_DIR
     out_dir.mkdir(parents=True, exist_ok=True)
     plot_neu_regimes(out_dir)
     plot_interp_stencil_accuracy(out_dir)
@@ -98,40 +61,6 @@ def main() -> None:
     _w5_figs.plot_wave5_benchmark_speedup(out_dir)
     _w5_figs.plot_wave5_astero_echelle_surface_corr(out_dir)
     _w5_figs.plot_wave5_binary_rlof_evolution(out_dir)
-
-
-def _register_latin_modern() -> None:
-    """Registers TeX Live Latin Modern Roman fonts with matplotlib."""
-    known = {entry.name for entry in font_manager.fontManager.ttflist}
-    if known & {"CMU Serif", "Latin Modern Roman"}:
-        return
-    kpsewhich = shutil.which("kpsewhich")
-    if kpsewhich is None:
-        return
-    for name in (
-        "lmroman10-regular.otf",
-        "lmroman10-italic.otf",
-        "lmroman10-bold.otf",
-        "lmroman10-bolditalic.otf",
-    ):
-        found = subprocess.run(
-            [kpsewhich, name], capture_output=True, text=True, check=False
-        ).stdout.strip()
-        if found:
-            font_manager.fontManager.addfont(found)
-
-
-def _two_panel_fig() -> tuple[figure.Figure, np.ndarray]:
-    """Creates a two-panel text-width publication figure."""
-    fig, ax = plt.subplots(1, 2, figsize=(TEXT_WIDTH, 0.38 * TEXT_WIDTH))
-    fig.subplots_adjust(wspace=0.25)
-    return fig, ax
-
-
-def _save_fig(fig: figure.Figure, path: pathlib.Path) -> None:
-    """Saves `fig` as a tight 300 dpi PNG and closes it."""
-    fig.savefig(str(path), bbox_inches="tight", dpi=300)
-    plt.close(fig)
 
 
 def plot_neu_regimes(out_dir: pathlib.Path) -> None:
@@ -161,19 +90,39 @@ def plot_neu_regimes(out_dir: pathlib.Path) -> None:
         dln_eps_dln_t[i] = t_val * res.loss[1] / total[i]
 
     log10_total = np.log10(total)
-    fig, ax = _two_panel_fig()
-    ax[0].plot(log10_t, log10_total, color="C0", lw=2.0, label="Total")
+    fig, ax = _style.two_panel_fig(wspace=0.25)
+    ax[0].plot(log10_t, log10_total, color=_style.BRAND, lw=2.0, label="Total")
     ax[0].plot(
-        log10_t, np.log10(pair), color="C1", lw=1.3, ls="--", label="Pair"
+        log10_t,
+        np.log10(pair),
+        color=_style.COOL,
+        lw=1.3,
+        ls="--",
+        label="Pair",
     )
     ax[0].plot(
-        log10_t, np.log10(plas), color="C2", lw=1.3, ls="-.", label="Plasmon"
+        log10_t,
+        np.log10(plas),
+        color=_style.TIP,
+        lw=1.3,
+        ls="-.",
+        label="Plasmon",
     )
     ax[0].plot(
-        log10_t, np.log10(phot), color="C3", lw=1.3, ls=":", label="Photo"
+        log10_t,
+        np.log10(phot),
+        color=_style.CAT[3],
+        lw=1.3,
+        ls=":",
+        label="Photo",
     )
     ax[0].plot(
-        log10_t, np.log10(brem), color="C4", lw=1.2, alpha=0.85, label="Bremss."
+        log10_t,
+        np.log10(brem),
+        color=_style.CAT[4],
+        lw=1.2,
+        alpha=0.85,
+        label="Bremss.",
     )
     ax[0].set_xlim(7.55, 9.60)
     ax[0].set_ylim(-6.0, 14.0)
@@ -182,12 +131,12 @@ def plot_neu_regimes(out_dir: pathlib.Path) -> None:
         r"Neutrino Loss "
         r"[$\log_{10}(\epsilon_\nu/\mathrm{erg\,g^{-1}\,s^{-1}})$]"
     )
-    ax[0].legend(frameon=False, loc="upper left")
+    ax[0].legend(loc="upper left")
 
     ax[1].plot(
         log10_t,
         dln_eps_dln_t,
-        color="C0",
+        color=_style.BRAND,
         lw=1.8,
         label=r"Analytic AD ($\mathrm{DualOrder1}$)",
     )
@@ -195,9 +144,9 @@ def plot_neu_regimes(out_dir: pathlib.Path) -> None:
     ax[1].scatter(
         log10_t[::6],
         fd_slope[::6],
-        color="C1",
+        color=_style.INK,
         s=14,
-        alpha=0.8,
+        alpha=0.85,
         label="Centered Finite Diff.",
     )
     ax[1].set_xlim(7.55, 9.60)
@@ -205,8 +154,8 @@ def plot_neu_regimes(out_dir: pathlib.Path) -> None:
     ax[1].set_ylabel(
         r"Sensitivity [$\partial \ln \epsilon_\nu / \partial \ln T$]"
     )
-    ax[1].legend(frameon=False, loc="upper right")
-    _save_fig(fig, out_dir / "neu_regimes.png")
+    ax[1].legend(loc="upper right")
+    _style.save_fig(fig, out_dir / "neu_regimes.png")
 
 
 def plot_interp_stencil_accuracy(out_dir: pathlib.Path) -> None:
@@ -225,18 +174,33 @@ def plot_interp_stencil_accuracy(out_dir: pathlib.Path) -> None:
     y_pm, _ = _i1d.interp_values_and_slopes(x_knots, f_pm, x_fine)
     y_m3, _ = _i1d.interp_values_and_slopes(x_knots, f_m3, x_fine)
 
-    fig, ax = _two_panel_fig()
-    ax[0].plot(x_fine, y_exact, color="C3", ls="--", lw=1.0, label="Exact Step")
-    ax[0].plot(x_fine, y_pm, color="C0", lw=1.9, label="Steffen Monotonic (pm)")
+    fig, ax = _style.two_panel_fig(wspace=0.25)
     ax[0].plot(
-        x_fine, y_m3, color="C1", lw=1.5, ls="-.", label="Quartic Slope (m3b)"
+        x_fine, y_exact, color=_style.INK, ls="--", lw=1.0, label="Exact Step"
     )
-    ax[0].scatter(x_knots, y_knots, color="C2", s=18, zorder=5, label="Knots")
+    ax[0].plot(
+        x_fine,
+        y_pm,
+        color=_style.BRAND,
+        lw=1.9,
+        label="Steffen Monotonic (pm)",
+    )
+    ax[0].plot(
+        x_fine,
+        y_m3,
+        color=_style.COOL,
+        lw=1.5,
+        ls="-.",
+        label="Quartic Slope (m3b)",
+    )
+    ax[0].scatter(
+        x_knots, y_knots, color=_style.TIP, s=18, zorder=5, label="Knots"
+    )
     ax[0].set_xlim(0.2, 0.8)
     ax[0].set_ylim(-0.15, 1.15)
     ax[0].set_xlabel(r"Normalized Mass Coordinate [$m/M_\star$]")
     ax[0].set_ylabel(r"Helium Mass Fraction [$Y$]")
-    ax[0].legend(frameon=False, loc="upper left")
+    ax[0].legend(loc="upper left")
 
     # Measure empirical 2D bicubic spline error on f(x, y) = sin(x) cos(y).
     n_grids = np.array([16, 32, 64, 128], dtype=np.float64)
@@ -264,11 +228,18 @@ def plot_interp_stencil_accuracy(out_dir: pathlib.Path) -> None:
     lg_n = np.log10(n_grids)
     lbl_v = r"Value Error ($\mathcal{O}(h^4)$)"
     lbl_g = r"Gradient Error ($\mathcal{O}(h^3)$)"
-    ax[1].plot(lg_n, np.log10(err_val), c="C0", marker="o", lw=1.8, label=lbl_v)
+    ax[1].plot(
+        lg_n,
+        np.log10(err_val),
+        c=_style.BRAND,
+        marker="o",
+        lw=1.8,
+        label=lbl_v,
+    )
     ax[1].plot(
         lg_n,
         np.log10(err_grad),
-        c="C1",
+        c=_style.COOL,
         marker="s",
         lw=1.5,
         ls="--",
@@ -276,8 +247,8 @@ def plot_interp_stencil_accuracy(out_dir: pathlib.Path) -> None:
     )
     ax[1].set_xlabel(r"Grid Resolution [$\log_{10}(N_{\mathrm{grid}})$]")
     ax[1].set_ylabel(r"Max Absolute Error [$\log_{10}(\varepsilon_{\max})$]")
-    ax[1].legend(frameon=False, loc="lower left")
-    _save_fig(fig, out_dir / "interp_stencil_accuracy.png")
+    ax[1].legend(loc="lower left")
+    _style.save_fig(fig, out_dir / "interp_stencil_accuracy.png")
 
 
 def plot_turb_mlt_tdc(out_dir: pathlib.Path) -> None:
@@ -338,13 +309,15 @@ def plot_turb_mlt_tdc(out_dir: pathlib.Path) -> None:
         gt_tdc[i] = t_out.output.grad_t.val
         dgt_tdc[i] = float(t_out.output.grad_t.d1[0])
 
-    fig, ax = _two_panel_fig()
-    ax[0].axvline(grad_l, c="k", ls="--", lw=0.9, alpha=0.7)
-    ax[0].plot(gradr, gt_mlt, color="C0", lw=1.9, label="Steady Cox MLT")
+    fig, ax = _style.two_panel_fig(wspace=0.25)
+    ax[0].axvline(grad_l, c=_style.INK_2, ls="--", lw=0.9, alpha=0.7)
+    ax[0].plot(
+        gradr, gt_mlt, color=_style.BRAND, lw=1.9, label="Steady Cox MLT"
+    )
     ax[0].plot(
         gradr,
         gt_tdc,
-        color="C1",
+        color=_style.COOL,
         lw=1.7,
         ls="-.",
         label=r"Transient TDC ($\Delta t = 15\,\mathrm{s}$)",
@@ -352,12 +325,19 @@ def plot_turb_mlt_tdc(out_dir: pathlib.Path) -> None:
     ax[0].set_xlim(0.39, 0.54)
     ax[0].set_xlabel(r"Radiative Gradient [$\nabla_r$]")
     ax[0].set_ylabel(r"Actual Temperature Gradient [$\nabla_T$]")
-    ax[0].legend(frameon=False, loc="upper left")
+    ax[0].legend(loc="upper left")
 
-    ax[1].axvline(grad_l, c="k", ls="--", lw=0.9, alpha=0.7)
-    ax[1].plot(gradr, dgt_mlt, color="C0", lw=1.9, label="Steady Cox MLT")
+    ax[1].axvline(grad_l, c=_style.INK_2, ls="--", lw=0.9, alpha=0.7)
     ax[1].plot(
-        gradr, dgt_tdc, color="C1", lw=1.7, ls="-.", label="Transient TDC (IFT)"
+        gradr, dgt_mlt, color=_style.BRAND, lw=1.9, label="Steady Cox MLT"
+    )
+    ax[1].plot(
+        gradr,
+        dgt_tdc,
+        color=_style.COOL,
+        lw=1.7,
+        ls="-.",
+        label="Transient TDC (IFT)",
     )
     ax[1].set_xlim(0.39, 0.54)
     ax[1].set_ylim(-0.02, 1.05)
@@ -365,8 +345,8 @@ def plot_turb_mlt_tdc(out_dir: pathlib.Path) -> None:
     ax[1].set_ylabel(
         r"Implicit Sensitivity [$\partial \nabla_T / \partial \nabla_r$]"
     )
-    ax[1].legend(frameon=False, loc="upper right")
-    _save_fig(fig, out_dir / "turb_mlt_tdc_comparison.png")
+    ax[1].legend(loc="upper right")
+    _style.save_fig(fig, out_dir / "turb_mlt_tdc_comparison.png")
 
 
 def plot_wave1_benchmark_staircase(out_dir: pathlib.Path) -> None:
@@ -403,12 +383,17 @@ def plot_wave1_benchmark_staircase(out_dir: pathlib.Path) -> None:
         [raw.get("python", w, 4096).stage3.median_us for w in workloads]
     )
 
-    fig, ax = plt.subplots(1, 1, figsize=(TEXT_WIDTH, 0.44 * TEXT_WIDTH))
+    import matplotlib.pyplot as plt
+
+    _style.configure_brand_style(legend_fontsize=9.0)
+    fig, ax = plt.subplots(
+        1, 1, figsize=(_style.TEXT_WIDTH, 0.44 * _style.TEXT_WIDTH)
+    )
     bars = (
-        (-1.5, fortran_4t, "C2", 0.85, "MESA 26.4.1 / Ref. F90 (4t)"),
-        (-0.5, rust_4t, "C0", 0.95, "Safe Rust (4t rayon)"),
-        (0.5, pyo3_best, "C1", 0.90, "Python PyO3 (4t rayon)"),
-        (1.5, jax_batch, "C3", 0.85, "Python JAX (jit + vmap / 4)"),
+        (-1.5, fortran_4t, _style.INK, 0.85, "MESA 26.4.1 / Ref. F90 (4t)"),
+        (-0.5, rust_4t, _style.BRAND, 0.95, "Safe Rust (4t rayon)"),
+        (0.5, pyo3_best, _style.COOL, 0.90, "Python PyO3 (4t rayon)"),
+        (1.5, jax_batch, _style.TIP, 0.85, "Python JAX (jit + vmap / 4)"),
     )
     for mult, arr, col, alp, lbl in bars:
         ax.bar(
@@ -424,8 +409,8 @@ def plot_wave1_benchmark_staircase(out_dir: pathlib.Path) -> None:
     ax.set_ylim(0.0, 5.75)
     ax.set_xlabel(r"Wave 1 Workload ($N_{\mathrm{zones}} = 4096$)")
     ax.set_ylabel(r"Latency per Star [$\log_{10}(t / \mu\mathrm{s})$]")
-    ax.legend(frameon=False, loc="upper left", ncol=2)
-    _save_fig(fig, out_dir / "wave1_benchmark_staircase.png")
+    ax.legend(loc="upper left", ncol=2)
+    _style.save_fig(fig, out_dir / "wave1_benchmark_staircase.png")
 
 
 if __name__ == "__main__":

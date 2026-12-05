@@ -89,8 +89,11 @@ jobs:
       - name: Install documentation and build dependencies
         run: |
           python -m pip install --upgrade pip
-          python -m pip install "maturin==1.16.0" "ruff==0.16.2" matplotlib mkdocs-material "mkdocstrings[python]"
+          python -m pip install "maturin==1.16.0" "ruff==0.16.2" fonttools matplotlib mkdocs-material "mkdocstrings[python]"
           python -m pip install --no-build-isolation -e ".[docs]"
+
+      - name: Verify SPYRES brand assets and design spec
+        run: python scripts/docs/brand.py --check
 
       - name: Generate publication-styled diagnostic figures
         run: python scripts/docs/figures/build_docs_figures.py

@@ -8,6 +8,9 @@ pub(crate) struct RodasTableau {
     pub(crate) ns: usize,
     pub(crate) gamma: f64,
     pub(crate) elo: f64,
+    // Upstream `coeffs` flag (`num/private/mod_rosenbrock.f:729`, set at
+    // `:1222/1278/1352/1413` and `:1501/1576/1693`); currently unread because
+    // `burn_const_p` sets `iwork = 0` (`burn_const_p.rs:289`).
     #[allow(dead_code)]
     pub(crate) no_aux_in_error: bool,
     pub(crate) newf: [bool; 6],

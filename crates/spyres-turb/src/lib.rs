@@ -409,3 +409,6 @@ impl<const N: usize> TurbScalar for DualOrder1<N> {
         Self::atan(self)
     }
 }
+
+#[cfg(test)]
+mod unit_tests;

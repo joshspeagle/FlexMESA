@@ -4,8 +4,8 @@
 //! This module ports `eos/private/eos_helm_eval.f90` (`get_helm_for_eosdt` and
 //! `do_convert_helm_results`).
 
-use spyres_const::AVO;
 use rayon::prelude::*;
+use spyres_const::AVO;
 
 use crate::helm::eval::{helmeos2, HelmConfig};
 use crate::helm::table::HelmTable;

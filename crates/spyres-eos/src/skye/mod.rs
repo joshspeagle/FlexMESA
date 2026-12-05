@@ -14,10 +14,10 @@ pub use coulomb::{
 };
 pub use coulomb_solid::SkyeSolidMixingRule;
 
+use rayon::prelude::*;
 use spyres_autodiff::{AutoDiffReal2VarOrder1, AutoDiffReal2VarOrder3};
 use spyres_chem::NuclideCatalog;
 use spyres_const::{CRAD, KERG, MP};
-use rayon::prelude::*;
 
 use crate::blend::{is_contained, min_distance_to_polygon};
 use crate::free_energy::{

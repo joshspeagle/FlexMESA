@@ -306,31 +306,12 @@ fn eval_screen_triple(
     let a3 = e3.z_plus_n as f64;
     let z3 = e3.z as f64;
 
-    let sc2 = eval_screening_pair(
-        g,
-        jscr,
-        i2,
-        a2,
-        z2,
-        i3,
-        a3,
-        z3,
-        ctx,
-    )?;
+    let sc2 = eval_screening_pair(g, jscr, i2, a2, z2, i3, a3, z3, ctx)?;
     if z1 == 0.0 {
         return Ok(sc2);
     }
-    let sc1 = eval_screening_pair(
-        g,
-        jscr,
-        i1,
-        a1,
-        z1,
-        0,
-        a2 + a3,
-        z2 + z3,
-        ctx,
-    )?;
+    let sc1 =
+        eval_screening_pair(g, jscr, i1, a1, z1, 0, a2 + a3, z2 + z3, ctx)?;
     Ok(ScreenEval {
         scor: sc1.scor * sc2.scor,
         dscor_dt: sc1.scor * sc2.dscor_dt + sc1.dscor_dt * sc2.scor,

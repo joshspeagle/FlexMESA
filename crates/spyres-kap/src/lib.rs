@@ -52,8 +52,10 @@ pub mod conduction;
 pub(crate) mod deflate;
 pub mod eval;
 pub mod fixed;
+pub(crate) mod h5;
 pub mod loader;
 pub mod loader_ascii;
+pub(crate) mod loader_cache;
 pub(crate) mod loader_parse;
 pub mod low_t;
 pub mod op_mono;
@@ -80,3 +82,6 @@ pub use types::{
     KapCoOption, KapConfig, KapError, KapEvalOutput, KapLowTOption, KapOption,
     I_FRAC_COMPTON, I_FRAC_HIGH_T, I_FRAC_LOW_T, I_FRAC_TYPE2, NUM_KAP_FRACS,
 };
+
+#[cfg(test)]
+mod unit_tests;

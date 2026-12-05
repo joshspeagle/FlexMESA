@@ -239,9 +239,9 @@ struct AbundRad {
     kzz: Vec<usize>,
     /// `am1(1:kk)`: atomic mass of each selected element.
     am1: Vec<f32>,
-    /// `fmu1(1:kk)`; not used by the radiative accelerations.
-    #[allow(dead_code)]
-    fmu1: Vec<f32>,
+    /// `fmu1(1:kk)`, computed for Fortran parity (`abund`, `op_radacc.f90:82-87`);
+    /// not used by radiative accelerations.
+    _fmu1: Vec<f32>,
     /// `nkz(1:nel)`: 1-based OP element index of each mixture element.
     nkz: [usize; IPE],
 }
@@ -319,7 +319,7 @@ fn abund(
         flmu,
         kzz,
         am1,
-        fmu1,
+        _fmu1: fmu1,
         nkz,
     })
 }

@@ -75,7 +75,8 @@ fn winding_number_around(coords: &[[f64; 2]], origin: [f64; 2]) -> i32 {
 
 /// Computes the topological winding number of a closed polygon around the
 /// origin `(0, 0)` using the quadrant-transition algorithm of Moscato, Titolo,
-/// Feliu, and Munoz (2019), matching `winding_number` in `eos_blend.f90`.
+/// Feliu, and Munoz (2019), matching `winding_number` in
+/// `eos/private/eos_blend.f90:59-97`.
 #[must_use]
 pub fn winding_number(coords: &[[f64; 2]]) -> i32 {
     winding_number_around(coords, [0.0, 0.0])

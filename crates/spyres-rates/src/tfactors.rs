@@ -483,10 +483,9 @@ pub fn compute_rev_ratio_coeff1(
     w_out: &[f64],
     spin_out: &[f64],
 ) -> f64 {
-    let fac = spyres_math::pow(
-        1.0e9 * BOLTZM / (2.0 * PI * HBAR * HBAR * AVO),
-        1.5,
-    ) / AVO;
+    let fac =
+        spyres_math::pow(1.0e9 * BOLTZM / (2.0 * PI * HBAR * HBAR * AVO), 1.5)
+            / AVO;
     let g_in: f64 = spin_in.iter().map(|&s| 2.0 * s + 1.0).product();
     let g_out: f64 = spin_out.iter().map(|&s| 2.0 * s + 1.0).product();
     let m_in: f64 = w_in.iter().copied().product();

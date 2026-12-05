@@ -462,8 +462,9 @@ impl KapTables {
                 .last()
                 .ok_or(KapError::MissingTable("empty kapCN logT grid"))?,
             KapLowTOption::Aesopus => {
-                let ka =
-                    crate::aesopus_h5::resolve_aesopus_data(&cfg.aesopus_filename)?;
+                let ka = crate::aesopus_h5::resolve_aesopus_data(
+                    &cfg.aesopus_filename,
+                )?;
                 *ka.log_ts
                     .last()
                     .ok_or(KapError::MissingTable("empty AESOPUS logT grid"))?

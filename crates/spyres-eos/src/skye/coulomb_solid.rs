@@ -179,9 +179,8 @@ pub fn ocp_solid_screening_free_energy_correction(
     let f_sol = -f_inf * g * (1.0 + a * (q / g).powf(s));
 
     let gr = (1.0 + xr2).sqrt();
-    let alpha = (3.0 * spyres_math::pow(4.0 / (9.0 * PI), 2.0 / 3.0))
-        * (rs / ge)
-        * gr;
+    let alpha =
+        (3.0 * spyres_math::pow(4.0 / (9.0 * PI), 2.0 / 3.0)) * (rs / ge) * gr;
     let f_liq = ocp_liquid_screening_free_energy_correction(z_in, mi, ge, rs);
     let switch = safe_tanh(2.0 * alpha).pow3();
     switch * f_liq + (1.0 - switch) * f_sol

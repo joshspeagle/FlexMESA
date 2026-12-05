@@ -30,8 +30,8 @@ fn eval_irradiated_data(
 
     let (e2, de2_dx) = eval_e2(x)?;
 
-    let f_1 = 2.0 * (1.0 + (x / 2.0 - 1.0) * spyres_math::exp(-x)) * tau
-        / (3.0 * x);
+    let f_1 =
+        2.0 * (1.0 + (x / 2.0 - 1.0) * spyres_math::exp(-x)) * tau / (3.0 * x);
     let f_2 = 2.0 * x * (1.0 - tau * tau / 2.0) * e2 / (3.0 * tau);
 
     let t4_int = t_int * t_int * t_int * t_int;

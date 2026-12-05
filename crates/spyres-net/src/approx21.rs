@@ -1,156 +1,297 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Hardwired `approx21` and `approx21_plus_co56` reaction indices, `(p,a)/(p,g)`
-//! branching fractions, and weak rates (`net/private/net_approx21.f90`
-//! lines 163–348 and 2788–3159).
+//! Hardwired `approx21` and `approx21_plus_co56` species and reaction indices
+//! (`set_approx21` in `net/private/net_approx21.f90` lines 163–221).
 
 use spyres_chem::NuclideCatalog;
-use spyres_rates::{eval_ecapnuc_rate, WeakRateEval};
 
-use crate::derivs_support::eval_weak_blended_no_special;
 use crate::types::NetGeneralInfo;
+
+pub use crate::approx21_rates::{
+    approx21_pa_pg_fractions, approx21_weak_rates,
+};
 
 /// Cached 0-based species and reaction indices for an `approx21` network.
 #[derive(Debug, Clone, Copy)]
 pub struct Approx21Indices {
+    /// Whether Co-56 and its reactions are active (`approx21_plus_co56`).
     pub plus_co56: bool,
+    /// 0-based species index for `h1`.
     pub ih1: usize,
+    /// 0-based species index for `he3`.
     pub ihe3: usize,
+    /// 0-based species index for `he4`.
     pub ihe4: usize,
+    /// 0-based species index for `c12`.
     pub ic12: usize,
+    /// 0-based species index for `n14`.
     pub in14: usize,
+    /// 0-based species index for `o16`.
     pub io16: usize,
+    /// 0-based species index for `ne20`.
     pub ine20: usize,
+    /// 0-based species index for `mg24`.
     pub img24: usize,
+    /// 0-based species index for `si28`.
     pub isi28: usize,
+    /// 0-based species index for `s32`.
     pub is32: usize,
+    /// 0-based species index for `ar36`.
     pub iar36: usize,
+    /// 0-based species index for `ca40`.
     pub ica40: usize,
+    /// 0-based species index for `ti44`.
     pub iti44: usize,
+    /// 0-based species index for `cr48`.
     pub icr48: usize,
+    /// 0-based species index for `fe52`.
     pub ife52: usize,
+    /// 0-based species index for `fe54`.
     pub ife54: usize,
+    /// 0-based species index for `fe56`.
     pub ife56: usize,
+    /// 0-based species index for `co56`.
     pub ico56: usize,
+    /// 0-based species index for `ni56`.
     pub ini56: usize,
+    /// 0-based species index for `neut`.
     pub ineut: usize,
+    /// 0-based species index for `prot`.
     pub iprot: usize,
+    /// 0-based species index for the `approx21_ye_iso` neutron-rich sink isotope.
     pub icrx: usize,
+    /// 0-based reaction index for `r_he4_he4_he4_to_c12`.
     pub ir3a: usize,
+    /// 0-based reaction index for `r_c12_to_he4_he4_he4`.
     pub irg3a: usize,
+    /// 0-based reaction index for `r_c12_ag_o16`.
     pub ircag: usize,
+    /// 0-based reaction index for `r1212`.
     pub ir1212: usize,
+    /// 0-based reaction index for `r1216`.
     pub ir1216: usize,
+    /// 0-based reaction index for `r1616`.
     pub ir1616: usize,
+    /// 0-based reaction index for `r_o16_ga_c12`.
     pub iroga: usize,
+    /// 0-based reaction index for `r_o16_ag_ne20`.
     pub iroag: usize,
+    /// 0-based reaction index for `r_ne20_ga_o16`.
     pub irnega: usize,
+    /// 0-based reaction index for `r_ne20_ag_mg24`.
     pub irneag: usize,
+    /// 0-based reaction index for `r_mg24_ga_ne20`.
     pub irmgga: usize,
+    /// 0-based reaction index for `r_mg24_ag_si28`.
     pub irmgag: usize,
+    /// 0-based reaction index for `r_si28_ga_mg24`.
     pub irsiga: usize,
+    /// 0-based reaction index for `r_mg24_ap_al27`.
     pub irmgap: usize,
+    /// 0-based reaction index for `r_al27_pa_mg24`.
     pub iralpa: usize,
+    /// 0-based reaction index for `r_al27_pg_si28`.
     pub iralpg: usize,
+    /// 0-based reaction index for `r_si28_gp_al27`.
     pub irsigp: usize,
+    /// 0-based reaction index for `r_si28_ag_s32`.
     pub irsiag: usize,
+    /// 0-based reaction index for `r_s32_ga_si28`.
     pub irsga: usize,
+    /// 0-based reaction index for `r_si28_ap_p31`.
     pub irsiap: usize,
+    /// 0-based reaction index for `r_p31_pa_si28`.
     pub irppa: usize,
+    /// 0-based reaction index for `r_p31_pg_s32`.
     pub irppg: usize,
+    /// 0-based reaction index for `r_s32_gp_p31`.
     pub irsgp: usize,
+    /// 0-based reaction index for `r_s32_ag_ar36`.
     pub irsag: usize,
+    /// 0-based reaction index for `r_ar36_ga_s32`.
     pub irarga: usize,
+    /// 0-based reaction index for `r_s32_ap_cl35`.
     pub irsap: usize,
+    /// 0-based reaction index for `r_cl35_pa_s32`.
     pub irclpa: usize,
+    /// 0-based reaction index for `r_cl35_pg_ar36`.
     pub irclpg: usize,
+    /// 0-based reaction index for `r_ar36_gp_cl35`.
     pub irargp: usize,
+    /// 0-based reaction index for `r_ar36_ag_ca40`.
     pub irarag: usize,
+    /// 0-based reaction index for `r_ca40_ga_ar36`.
     pub ircaga: usize,
+    /// 0-based reaction index for `r_ar36_ap_k39`.
     pub irarap: usize,
+    /// 0-based reaction index for `r_k39_pa_ar36`.
     pub irkpa: usize,
+    /// 0-based reaction index for `r_k39_pg_ca40`.
     pub irkpg: usize,
+    /// 0-based reaction index for `r_ca40_gp_k39`.
     pub ircagp: usize,
+    /// 0-based reaction index for `r_ca40_ag_ti44`.
     pub ircaag: usize,
+    /// 0-based reaction index for `r_ti44_ga_ca40`.
     pub irtiga: usize,
+    /// 0-based reaction index for `r_ca40_ap_sc43`.
     pub ircaap: usize,
+    /// 0-based reaction index for `r_sc43_pa_ca40`.
     pub irscpa: usize,
+    /// 0-based reaction index for `r_sc43_pg_ti44`.
     pub irscpg: usize,
+    /// 0-based reaction index for `r_ti44_gp_sc43`.
     pub irtigp: usize,
+    /// 0-based reaction index for `r_ti44_ag_cr48`.
     pub irtiag: usize,
+    /// 0-based reaction index for `r_cr48_ga_ti44`.
     pub ircrga: usize,
+    /// 0-based reaction index for `r_ti44_ap_v47`.
     pub irtiap: usize,
+    /// 0-based reaction index for `r_v47_pa_ti44`.
     pub irvpa: usize,
+    /// 0-based reaction index for `r_v47_pg_cr48`.
     pub irvpg: usize,
+    /// 0-based reaction index for `r_cr48_gp_v47`.
     pub ircrgp: usize,
+    /// 0-based reaction index for `r_cr48_ag_fe52`.
     pub ircrag: usize,
+    /// 0-based reaction index for `r_fe52_ga_cr48`.
     pub irfega: usize,
+    /// 0-based reaction index for `r_cr48_ap_mn51`.
     pub ircrap: usize,
+    /// 0-based reaction index for `r_mn51_pa_cr48`.
     pub irmnpa: usize,
+    /// 0-based reaction index for `r_mn51_pg_fe52`.
     pub irmnpg: usize,
+    /// 0-based reaction index for `r_fe52_gp_mn51`.
     pub irfegp: usize,
+    /// 0-based reaction index for `r_fe52_ag_ni56`.
     pub irfeag: usize,
+    /// 0-based reaction index for `r_ni56_ga_fe52`.
     pub irniga: usize,
+    /// 0-based reaction index for `r_fe52_ap_co55`.
     pub irfeap: usize,
+    /// 0-based reaction index for `r_co55_pa_fe52`.
     pub ircopa: usize,
+    /// 0-based reaction index for `r_co55_pg_ni56`.
     pub ircopg: usize,
+    /// 0-based reaction index for `r_ni56_gp_co55`.
     pub irnigp: usize,
+    /// 0-based reaction index for `r_fe52_ng_fe53`.
     pub ir52ng: usize,
+    /// 0-based reaction index for `r_fe53_gn_fe52`.
     pub ir53gn: usize,
+    /// 0-based reaction index for `r_fe53_ng_fe54`.
     pub ir53ng: usize,
+    /// 0-based reaction index for `r_fe54_gn_fe53`.
     pub ir54gn: usize,
+    /// 0-based reaction index for `r_fe54_pg_co55`.
     pub irfepg: usize,
+    /// 0-based reaction index for `r_co55_gp_fe54`.
     pub ircogp: usize,
+    /// 0-based reaction index for `r_he3_ng_he4`.
     pub irheng: usize,
+    /// 0-based reaction index for `r_he4_gn_he3`.
     pub irhegn: usize,
+    /// 0-based reaction index for `r_h1_ng_h2`.
     pub irhng: usize,
+    /// 0-based reaction index for `r_h2_gn_h1`.
     pub irdgn: usize,
+    /// 0-based reaction index for `r_h2_pg_he3`.
     pub irdpg: usize,
+    /// 0-based reaction index for `r_he3_gp_h2`.
     pub irhegp: usize,
+    /// 0-based reaction index for `rprot_to_neut`.
     pub irpen: usize,
+    /// 0-based reaction index for `rneut_to_prot`.
     pub irnep: usize,
+    /// 0-based reaction index for Ni-56 electron capture (`rni56ec_to_co56` or `rni56ec_to_fe56`).
     pub irn56ec: usize,
+    /// 0-based reaction index for Co-56 electron capture (`rco56ec_to_fe56`), or `0` if inactive.
     pub irco56ec: usize,
+    /// 0-based reaction index for `rpp_to_he3`.
     pub irpp: usize,
+    /// 0-based reaction index for `r_he3_he3_to_h1_h1_he4`.
     pub ir33: usize,
+    /// 0-based reaction index for `r_he3_ag_be7`.
     pub irhe3ag: usize,
+    /// 0-based reaction index for `r_be7_wk_li7`.
     pub ir_be7_wk_li7: usize,
+    /// 0-based reaction index for `r_be7_pg_b8`.
     pub ir_be7_pg_b8: usize,
+    /// 0-based reaction index for `r_c12_pg_n13`.
     pub ircpg: usize,
+    /// 0-based reaction index for `r_n14_pg_o15`.
     pub irnpg: usize,
+    /// 0-based reaction index for `r_o16_pg_f17`.
     pub iropg: usize,
+    /// 0-based reaction index for `r_n15_pg_o16`.
     pub irn15pg: usize,
+    /// 0-based reaction index for `r_n15_pa_c12`.
     pub irn15pa: usize,
+    /// 0-based reaction index for `r_n14_ag_f18`.
     pub irnag: usize,
+    /// 0-based reaction index for `r_fe54_ng_fe55`.
     pub ir54ng: usize,
+    /// 0-based reaction index for `r_fe55_gn_fe54`.
     pub ir55gn: usize,
+    /// 0-based reaction index for `r_fe55_ng_fe56`.
     pub ir55ng: usize,
+    /// 0-based reaction index for `r_fe56_gn_fe55`.
     pub ir56gn: usize,
+    /// 0-based reaction index for `r_fe54_ap_co57`.
     pub irfe54ap: usize,
+    /// 0-based reaction index for `r_co57_pa_fe54`.
     pub irco57pa: usize,
+    /// 0-based reaction index for `r_fe56_pg_co57`.
     pub irfe56pg: usize,
+    /// 0-based reaction index for `r_co57_gp_fe56`.
     pub irco57gp: usize,
+    /// 0-based synthetic reaction slot for the CNO $(p,\alpha)$ branching fraction.
     pub ifa: usize,
+    /// 0-based synthetic reaction slot for the CNO $(p,\gamma)$ branching fraction.
     pub ifg: usize,
+    /// 0-based synthetic reaction slot for the Mg-24/Al-27 $(p,\alpha)/(p,\gamma)$ fraction.
     pub irr1: usize,
+    /// 0-based synthetic reaction slot for the Si-28/P-31 $(p,\alpha)/(p,\gamma)$ fraction.
     pub irs1: usize,
+    /// 0-based synthetic reaction slot for the S-32/Cl-35 $(p,\alpha)/(p,\gamma)$ fraction.
     pub irt1: usize,
+    /// 0-based synthetic reaction slot for the Ar-36/K-39 $(p,\alpha)/(p,\gamma)$ fraction.
     pub iru1: usize,
+    /// 0-based synthetic reaction slot for the Ca-40/Sc-43 $(p,\alpha)/(p,\gamma)$ fraction.
     pub irv1: usize,
+    /// 0-based synthetic reaction slot for the Ti-44/V-47 $(p,\alpha)/(p,\gamma)$ fraction.
     pub irw1: usize,
+    /// 0-based synthetic reaction slot for the Cr-48/Mn-51 $(p,\alpha)/(p,\gamma)$ fraction.
     pub irx1: usize,
+    /// 0-based derived slot 1 for Fe-54 equilibrium link rates (`ir1f54`).
     pub ir1f54: usize,
+    /// 0-based derived slot 2 for Fe-54 equilibrium link rates (`ir2f54`).
     pub ir2f54: usize,
+    /// 0-based derived slot 3 for Fe-54 equilibrium link rates (`ir3f54`).
     pub ir3f54: usize,
+    /// 0-based derived slot 4 for Fe-54 equilibrium link rates (`ir4f54`).
     pub ir4f54: usize,
+    /// 0-based derived slot 5 for Fe-54 equilibrium link rates (`ir5f54`).
     pub ir5f54: usize,
+    /// 0-based derived slot 6 for Fe-54 equilibrium link rates (`ir6f54`).
     pub ir6f54: usize,
+    /// 0-based derived slot 7 for Fe-54 equilibrium link rates (`ir7f54`).
     pub ir7f54: usize,
+    /// 0-based derived slot 8 for Fe-54 equilibrium link rates (`ir8f54`).
     pub ir8f54: usize,
+    /// 0-based derived slot 1 for effective Fe-56 photodisintegration ($lpha$-chain link).
     pub iralf1: usize,
+    /// 0-based derived slot 2 for effective Ni-56/Fe-54 $(\alpha,\mathrm{p})/(\gamma,\alpha)$ equilibrium link.
     pub iralf2: usize,
+    /// 0-based auxiliary slot 1 for `approx21` Fe-56 network rates.
     pub irfe56_aux1: usize,
+    /// 0-based auxiliary slot 2 for `approx21` Fe-56 network rates.
     pub irfe56_aux2: usize,
+    /// 0-based auxiliary slot 3 for `approx21` Fe-56 network rates.
     pub irfe56_aux3: usize,
+    /// 0-based auxiliary slot 4 for `approx21` Fe-56 network rates.
     pub irfe56_aux4: usize,
 }
 
@@ -318,168 +459,4 @@ impl Approx21Indices {
             irfe56_aux4: m + 22,
         }
     }
-}
-
-/// Evaluates `(p,a)/(p,g)` branching fractions in `ratraw`, `dratrawdt`, and
-/// `dratrawdd` (`approx21_pa_pg_fractions` in `net/private/net_approx21.f90`
-/// lines 225–280).
-pub fn approx21_pa_pg_fractions(
-    idx: &Approx21Indices,
-    ratraw: &mut [f64],
-    dratrawdt: &mut [f64],
-    dratrawdd: &mut [f64],
-) {
-    // `net/private/net_approx21.f90:233-237`: `ifg` is set after `set1`, so on
-    // the `tot <= 1d-30` branch `dratrawdt(ifg) = -dratrawdt(ifa)` is `-0.0`.
-    set1(
-        ratraw,
-        dratrawdt,
-        dratrawdd,
-        idx.ifa,
-        idx.irn15pg,
-        idx.irn15pa,
-    );
-    ratraw[idx.ifg] = 1.0 - ratraw[idx.ifa];
-    dratrawdt[idx.ifg] = -dratrawdt[idx.ifa];
-    dratrawdd[idx.ifg] = -dratrawdd[idx.ifa];
-
-    // `net/private/net_approx21.f90:239-245`
-    for (ifa, irpg, irpa) in [
-        (idx.irr1, idx.iralpg, idx.iralpa),
-        (idx.irs1, idx.irppg, idx.irppa),
-        (idx.irt1, idx.irclpg, idx.irclpa),
-        (idx.iru1, idx.irkpg, idx.irkpa),
-        (idx.irv1, idx.irscpg, idx.irscpa),
-        (idx.irw1, idx.irvpg, idx.irvpa),
-        (idx.irx1, idx.irmnpg, idx.irmnpa),
-    ] {
-        set1(ratraw, dratrawdt, dratrawdd, ifa, irpg, irpa);
-    }
-}
-
-/// Contained `set1` of `approx21_pa_pg_fractions`
-/// (`net/private/net_approx21.f90:250-278`): the `(p,a)` fraction of the
-/// `(p,g) + (p,a)` total and its `T` and `Rho` derivatives.
-fn set1(
-    ratraw: &mut [f64],
-    dratrawdt: &mut [f64],
-    dratrawdd: &mut [f64],
-    ifa: usize,
-    irpg: usize,
-    irpa: usize,
-) {
-    let ff1 = ratraw[irpg];
-    let dff1dt = dratrawdt[irpg];
-    let dff1dd = dratrawdd[irpg];
-    let ff2 = ratraw[irpa];
-    let dff2dt = dratrawdt[irpa];
-    let dff2dd = dratrawdd[irpa];
-    let tot = ff1 + ff2;
-    let dtotdt = dff1dt + dff2dt;
-    let dtotdd = dff1dd + dff2dd;
-    if tot > 1.0e-30 {
-        let invtot = 1.0 / tot;
-        ratraw[ifa] = ff2 * invtot;
-        dratrawdt[ifa] = dff2dt * invtot - ff2 * invtot * invtot * dtotdt;
-        dratrawdd[ifa] = dff2dd * invtot - ff2 * invtot * invtot * dtotdd;
-    } else {
-        ratraw[ifa] = 0.0;
-        dratrawdt[ifa] = 0.0;
-        dratrawdd[ifa] = 0.0;
-    }
-}
-
-/// Evaluates `approx21_weak_rates` (`net/private/net_approx21.f90` lines 284–348).
-#[allow(clippy::too_many_arguments)]
-pub fn approx21_weak_rates<'a>(
-    idx: &Approx21Indices,
-    ratraw: &mut [f64],
-    dratrawdt: &mut [f64],
-    dratrawdd: &mut [f64],
-    temp: f64,
-    den: f64,
-    ye: f64,
-    eta: f64,
-    weak_rate_factor: f64,
-    special_weak: Option<&spyres_rates::SpecialWeakRates>,
-    user_weak_table: impl Fn([u16; 2]) -> Option<&'a spyres_rates::WeakTable>,
-) -> Result<(), crate::types::NetError> {
-    let (rpen, rnep, _, _) = eval_ecapnuc_rate(eta, temp, den);
-    ratraw[idx.irpen] = rpen;
-    dratrawdt[idx.irpen] = 0.0;
-    dratrawdd[idx.irpen] = 0.0;
-    ratraw[idx.irnep] = rnep;
-    dratrawdt[idx.irnep] = 0.0;
-    dratrawdd[idx.irnep] = 0.0;
-
-    let t9 = temp * 1.0e-9;
-    let ye_rho = ye * den;
-    let cat = NuclideCatalog::builtin_ref();
-    let cid_ni56 = cat.get_nuclide_index("ni56").unwrap_or(0) as u16;
-    let cid_co56 = cat.get_nuclide_index("co56").unwrap_or(0) as u16;
-    let cid_fe56 = cat.get_nuclide_index("fe56").unwrap_or(0) as u16;
-
-    let ni_rxn = if idx.plus_co56 {
-        "rni56ec_to_co56"
-    } else {
-        "rni56ec_to_fe56"
-    };
-    // Upstream `eval1_weak_rate` (`net/private/net_derivs.f90:1582-1667`)
-    // calls `eval_weak_reaction_info` (`rates_lib.f90:729-767`): the weaklib
-    // value, then, with `do_ecapture`, the ecapture override, with
-    // `d_eta_dlnT = d_eta_dlnRho = 0` (`net_derivs.f90:1636-1637`) and a
-    // `Coulomb_Info` it never fills (`:1597`, `:1641`). The override reads
-    // that context only past its gate, for a listed pair, with a Coulomb
-    // option other than `None`; that path is an error
-    // (`SpecialWeakRates::eval_reaction_unset_coulomb`, `DECISIONS #43`,
-    // deferred `#894`).
-    let override_special = |ev: &mut WeakRateEval,
-                            lhs: &str,
-                            rhs: &str,
-                            rxn: &str|
-     -> Result<(), crate::types::NetError> {
-        if let Some(sw) = special_weak {
-            let ec = sw
-                .eval_reaction_unset_coulomb(lhs, rhs, t9, eta, 0.0, 0.0)
-                .map_err(|e| {
-                    crate::types::NetError::IntegrationError(format!(
-                        "special weak rate '{rxn}' ({lhs} -> {rhs}): {e}"
-                    ))
-                })?;
-            if let Some(ec) = ec {
-                *ev = ec;
-            }
-        }
-        Ok(())
-    };
-    let mut ni_ev = eval_weak_blended_no_special(
-        ni_rxn,
-        [cid_ni56, cid_co56],
-        true,
-        user_weak_table([cid_ni56, cid_co56]),
-        t9,
-        ye_rho,
-        false,
-    );
-    override_special(&mut ni_ev, "ni56", "co56", ni_rxn)?;
-    ratraw[idx.irn56ec] = ni_ev.lambda * weak_rate_factor;
-    dratrawdt[idx.irn56ec] = 0.0;
-    dratrawdd[idx.irn56ec] = 0.0;
-
-    if idx.plus_co56 {
-        let mut co_ev = eval_weak_blended_no_special(
-            "rco56ec_to_fe56",
-            [cid_co56, cid_fe56],
-            true,
-            user_weak_table([cid_co56, cid_fe56]),
-            t9,
-            ye_rho,
-            false,
-        );
-        override_special(&mut co_ev, "co56", "fe56", "rco56ec_to_fe56")?;
-        ratraw[idx.irco56ec] = co_ev.lambda * weak_rate_factor;
-        dratrawdt[idx.irco56ec] = 0.0;
-        dratrawdd[idx.irco56ec] = 0.0;
-    }
-    Ok(())
 }

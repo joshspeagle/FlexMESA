@@ -10,7 +10,6 @@
 
 #![forbid(unsafe_code)]
 #![allow(
-    missing_docs,
     clippy::approx_constant,
     clippy::cast_lossless,
     clippy::cast_possible_truncation,
@@ -45,6 +44,8 @@ pub(crate) mod approx21_dfdy_heavy;
 pub mod approx21_dydt;
 pub mod approx21_eps;
 pub mod approx21_eval;
+pub mod approx21_qs;
+pub mod approx21_rates;
 pub mod approx21_special;
 pub mod burn;
 pub mod burn_const_density;
@@ -54,12 +55,21 @@ pub mod derivs;
 pub mod derivs_paired;
 pub mod derivs_support;
 pub mod initialize;
+mod net_bundle;
+mod net_tokens;
 pub mod parser;
+mod parser_approx21;
+pub mod rate_cache;
 pub mod reaction_synth;
+mod reverse_pairs;
 pub(crate) mod rosenbrock_tableau;
 pub mod screen;
 pub mod screen_combo;
 pub mod types;
+#[cfg(test)]
+mod unit_tests;
+pub mod weak_eval;
+pub mod work_state;
 
 pub use approx21::{
     approx21_pa_pg_fractions, approx21_weak_rates, Approx21Indices,
@@ -81,11 +91,11 @@ pub use derivs::{
     eval_net, eval_net_with_work, get_derivs, with_thread_local_work,
 };
 pub use derivs_support::{NetWorkOutputs, NetWorkState};
-pub use spyres_math::Quad;
 pub use initialize::{global_logttab, global_ttab};
 pub use parser::{builtin_net_files, ParsedNetDef};
 pub use reaction_synth::synthesize_reaction_info;
 pub use screen::{init_screening_tables, screen_net};
+pub use spyres_math::Quad;
 pub use types::{
     NetError, NetEvalResult, NetGeneralInfo, ReaclibKind, ReactionKind,
     ScreenPairParams, APPROX21_CO56_NUM_MESA_REACTIONS,

@@ -43,6 +43,7 @@ pub mod t_tau_relations;
 pub mod t_tau_uniform;
 pub mod t_tau_varying;
 pub mod table;
+pub(crate) mod table_parse;
 pub mod types;
 pub mod utils;
 

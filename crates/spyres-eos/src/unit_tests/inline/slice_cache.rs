@@ -1,0 +1,454 @@
+use super::*;
+use crate::cms::table::CMS_RAW_BIN_MAGIC;
+use crate::tables_4d::table_io::DT_RAW_BIN_MAGIC;
+
+fn reload_verified_dt_slice_streaming(
+    cache_file: &Path,
+) -> Result<EosDtXzTable, EosError> {
+    reload_verified_dt_slice_streaming_with_buf(cache_file, None)
+}
+
+fn make_temp_dir(tag: &str) -> PathBuf {
+    let dir = std::env::temp_dir()
+        .join(format!("spyres_eos_{tag}_{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).expect("create temp dir");
+    dir
+}
+
+fn build_synthetic_dt_raw_bytes(inject_nan: bool) -> Vec<u8> {
+    let n_q = 4_usize;
+    let n_t = 4_usize;
+    let mut out = Vec::with_capacity(84 + n_q * n_t * 16 * 8);
+    out.extend_from_slice(DT_RAW_BIN_MAGIC);
+    out.extend_from_slice(&51_i32.to_le_bytes());
+    out.extend_from_slice(&0.70_f64.to_le_bytes());
+    out.extend_from_slice(&0.02_f64.to_le_bytes());
+    out.extend_from_slice(&(n_t as u32).to_le_bytes());
+    out.extend_from_slice(&4.0_f64.to_le_bytes());
+    out.extend_from_slice(&4.3_f64.to_le_bytes());
+    out.extend_from_slice(&0.1_f64.to_le_bytes());
+    out.extend_from_slice(&(n_q as u32).to_le_bytes());
+    out.extend_from_slice(&(-5.0_f64).to_le_bytes());
+    out.extend_from_slice(&(-4.4_f64).to_le_bytes());
+    out.extend_from_slice(&0.2_f64.to_le_bytes());
+    for iq in 0..n_q {
+        for jt in 0..n_t {
+            for k in 0..16 {
+                let val = if inject_nan && iq == 2 && jt == 1 && k == 3 {
+                    f64::NAN
+                } else {
+                    10.0 + 0.05 * (iq as f64)
+                        + 0.1 * (jt as f64)
+                        + 0.01 * (k as f64)
+                };
+                out.extend_from_slice(&val.to_le_bytes());
+            }
+        }
+    }
+    out
+}
+
+fn build_synthetic_cms_raw_bytes(inject_inf: bool) -> Vec<u8> {
+    let n_t = 4_usize;
+    let n_rho = 4_usize;
+    let mut out = Vec::with_capacity(76 + n_t * n_rho * 16 * 8);
+    out.extend_from_slice(CMS_RAW_BIN_MAGIC);
+    out.extend_from_slice(&1_i32.to_le_bytes());
+    out.extend_from_slice(&0.70_f64.to_le_bytes());
+    out.extend_from_slice(&(n_t as u32).to_le_bytes());
+    out.extend_from_slice(&3.0_f64.to_le_bytes());
+    out.extend_from_slice(&3.3_f64.to_le_bytes());
+    out.extend_from_slice(&0.1_f64.to_le_bytes());
+    out.extend_from_slice(&(n_rho as u32).to_le_bytes());
+    out.extend_from_slice(&(-4.0_f64).to_le_bytes());
+    out.extend_from_slice(&(-3.7_f64).to_le_bytes());
+    out.extend_from_slice(&0.1_f64.to_le_bytes());
+    for it in 0..n_t {
+        for jrho in 0..n_rho {
+            for k in 0..16 {
+                let val = if inject_inf && it == 1 && jrho == 2 && k == 4 {
+                    f64::INFINITY
+                } else {
+                    5.0 + 0.03 * (it as f64)
+                        + 0.07 * (jrho as f64)
+                        + 0.01 * (k as f64)
+                };
+                out.extend_from_slice(&val.to_le_bytes());
+            }
+        }
+    }
+    out
+}
+
+#[test]
+fn test_raw_table_non_finite_entries_return_named_error() {
+    let dir = make_temp_dir("nonfinite");
+    let dt_bad = dir.join("bad_dt.raw");
+    std::fs::write(&dt_bad, build_synthetic_dt_raw_bytes(true))
+        .expect("write bad dt raw");
+    let err = EosDtXzTable::from_raw_bin(&dt_bad)
+        .expect_err("NaN raw input must fail");
+    let msg = err.to_string();
+    assert!(msg.contains("bad_dt.raw"), "unexpected err: {msg}");
+    assert!(msg.contains("(2, 1)"), "missing cell in err: {msg}");
+
+    let cms_bad = dir.join("bad_cms.raw");
+    std::fs::write(&cms_bad, build_synthetic_cms_raw_bytes(true))
+        .expect("write bad cms raw");
+    let err_cms = CmsXTable::from_raw_bin(&cms_bad)
+        .expect_err("Inf CMS raw input must fail");
+    let msg_cms = err_cms.to_string();
+    assert!(msg_cms.contains("bad_cms.raw"), "unexpected err: {msg_cms}");
+    assert!(msg_cms.contains("(1, 2)"), "missing cell in err: {msg_cms}");
+
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn test_slice_cache_path_separates_numerics_modes() {
+    let root = Path::new("cache_root");
+    let sha = "0123456789abcdef0123456789abcdef";
+    let strict =
+        slice_cache_path(root, "mesa-CMS_000x", sha, NumericsMode::Strict);
+    let fast = slice_cache_path(root, "mesa-CMS_000x", sha, NumericsMode::Fast);
+    assert_ne!(strict, fast);
+    assert_eq!(
+        strict,
+        root.join("eos_4d_slices")
+            .join("mesa-CMS_000x.0123456789abcdef.v2.strict.bin")
+    );
+    assert_eq!(
+        fast,
+        root.join("eos_4d_slices")
+            .join("mesa-CMS_000x.0123456789abcdef.v2.fast.bin")
+    );
+}
+
+#[test]
+fn test_slice_cache_isolates_from_data_dir_and_detects_corruption() {
+    let dir = make_temp_dir("cache_iso");
+    let data_dir = dir.join("data");
+    let cache_dir = dir.join("cache");
+    let cache_v1 = cache_dir.join("v1");
+    let raw_dir = data_dir.join("eos_4d_raw");
+    std::fs::create_dir_all(&raw_dir).expect("mkdir raw");
+
+    let stem = "mesa-eosDT_synthetic";
+    let raw_path = raw_dir.join(format!("{stem}.raw"));
+    std::fs::write(&raw_path, build_synthetic_dt_raw_bytes(false))
+        .expect("write raw");
+    let cms_stem = "mesa-CMS_synthetic";
+    let cms_raw_path = raw_dir.join(format!("{cms_stem}.raw"));
+    std::fs::write(&cms_raw_path, build_synthetic_cms_raw_bytes(false))
+        .expect("write cms raw");
+
+    // 1. Disabled mode (cache_root = None) builds cleanly with zero cache files written
+    let _ = load_or_build_dt_slice_with_cache_path_in(
+        &data_dir,
+        None,
+        None,
+        EosDtTableKind::OpalScvh,
+        stem,
+    )
+    .expect("load dt with cache disabled");
+    assert!(!cache_dir.exists());
+    assert!(!data_dir.join("eos_4d_slices").exists());
+
+    // 2. Enabled mode populates v1/eos_4d_slices/*.bin without touching data_dir
+    let (dt1, _) = load_or_build_dt_slice_with_cache_path_in(
+        &data_dir,
+        None,
+        Some(&cache_v1),
+        EosDtTableKind::OpalScvh,
+        stem,
+    )
+    .expect("populate dt cache");
+    let cms1 = load_or_populate_slice_cache_in(
+        "test_slice_cache",
+        cms_stem,
+        &cms_raw_path,
+        *CMS_SLICE_BIN_MAGIC,
+        Some(&cache_v1),
+        || CmsXTable::from_raw_bin(&cms_raw_path),
+        encode_cms_slice_bytes,
+        decode_cms_slice_bytes,
+    )
+    .expect("populate cms cache");
+    assert!(!data_dir.join("eos_4d_slices").exists());
+    let cached_slices_dir = cache_v1.join("eos_4d_slices");
+    let cached_files: Vec<PathBuf> = std::fs::read_dir(&cached_slices_dir)
+        .expect("read cache dir")
+        .filter_map(|e| e.ok().map(|x| x.path()))
+        .collect();
+    assert_eq!(cached_files.len(), 2);
+
+    // Reload from verified cache
+    let (dt2, _) = load_or_build_dt_slice_with_cache_path_in(
+        &data_dir,
+        None,
+        Some(&cache_v1),
+        EosDtTableKind::OpalScvh,
+        stem,
+    )
+    .expect("reload dt cache");
+    assert_eq!(dt1.dense, dt2.dense);
+    let cms2 = load_or_populate_slice_cache_in(
+        "test_slice_cache",
+        cms_stem,
+        &cms_raw_path,
+        *CMS_SLICE_BIN_MAGIC,
+        Some(&cache_v1),
+        || CmsXTable::from_raw_bin(&cms_raw_path),
+        encode_cms_slice_bytes,
+        decode_cms_slice_bytes,
+    )
+    .expect("reload cms cache");
+    assert_eq!(cms1.dense, cms2.dense);
+
+    // 3. Corrupting 1 byte in cached file must fail loudly (not fall back)
+    let dt_cache = cached_files
+        .iter()
+        .find(|p| {
+            p.file_name()
+                .is_some_and(|n| n.to_string_lossy().contains("eosDT"))
+        })
+        .expect("find dt cache file");
+    let mut bytes = std::fs::read(dt_cache).expect("read cached dt");
+    let tail = bytes.len() - 1;
+    bytes[tail] ^= 0x01;
+    std::fs::write(dt_cache, &bytes).expect("write corrupt cache");
+    let err = load_or_build_dt_slice_with_cache_path_in(
+        &data_dir,
+        None,
+        Some(&cache_v1),
+        EosDtTableKind::OpalScvh,
+        stem,
+    )
+    .expect_err("corrupt cache must fail loudly");
+    assert!(
+        err.to_string().contains("SHA-256 mismatch"),
+        "unexpected err: {err}"
+    );
+
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn test_reload_verified_dt_slice_streaming_matches_full_decode() {
+    let dir = make_temp_dir("streaming_reload");
+    let data_dir = dir.join("data");
+    let cache_v1 = dir.join("cache").join("v1");
+    let raw_dir = data_dir.join("eos_4d_raw");
+    std::fs::create_dir_all(&raw_dir).expect("mkdir raw");
+
+    let stem = "mesa-eosDT_stream_test";
+    let raw_path = raw_dir.join(format!("{stem}.raw"));
+    std::fs::write(&raw_path, build_synthetic_dt_raw_bytes(false))
+        .expect("write raw");
+
+    let (full_tbl, maybe_cache) = load_or_build_dt_slice_with_cache_path_in(
+        &data_dir,
+        None,
+        Some(&cache_v1),
+        EosDtTableKind::OpalScvh,
+        stem,
+    )
+    .expect("build and cache dt slice");
+    let cache_file = maybe_cache.expect("expected cache path");
+    assert!(cache_file.is_file());
+
+    let streamed = reload_verified_dt_slice_streaming(&cache_file)
+        .expect("streaming reload");
+    assert_eq!(streamed.version, full_tbl.version);
+    assert_eq!(streamed.x, full_tbl.x);
+    assert_eq!(streamed.z, full_tbl.z);
+    assert_eq!(streamed.num_log_ts, full_tbl.num_log_ts);
+    assert_eq!(streamed.num_log_qs, full_tbl.num_log_qs);
+    assert_eq!(streamed.dense, full_tbl.dense);
+
+    let orig = std::fs::read(&cache_file).expect("read cache bytes");
+    // Bad magic rejected.
+    let mut bad_magic = orig.clone();
+    bad_magic[0] = b'X';
+    std::fs::write(&cache_file, &bad_magic).expect("write bad magic");
+    let err = reload_verified_dt_slice_streaming(&cache_file)
+        .expect_err("bad magic must fail");
+    assert!(err.to_string().contains("magic"), "unexpected err: {err}");
+
+    // Truncated file rejected.
+    std::fs::write(&cache_file, &orig[..orig.len() - 16])
+        .expect("write truncated");
+    let err = reload_verified_dt_slice_streaming(&cache_file)
+        .expect_err("truncated cache must fail");
+    assert!(
+        err.to_string().contains("length mismatch"),
+        "unexpected err: {err}"
+    );
+
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn test_slice_cache_v2_path_ignores_stale_v1_and_rejects_v2_builder_mismatch() {
+    let dir = make_temp_dir("v2_builder_invalidation");
+    let data_dir = dir.join("data");
+    let cache_v1 = dir.join("cache").join("v1");
+    let raw_dir = data_dir.join("eos_4d_raw");
+    std::fs::create_dir_all(&raw_dir).expect("mkdir raw");
+
+    let stem = "mesa-eosDT_v2_invalidation_test";
+    let raw_path = raw_dir.join(format!("{stem}.raw"));
+    std::fs::write(&raw_path, build_synthetic_dt_raw_bytes(false))
+        .expect("write raw");
+    let sha = compute_sha256_file(&raw_path).expect("hash dt raw");
+
+    // Plant a legacy v1 filename (without `.v2.`); v2 loader must ignore it
+    // and rebuild cleanly at `.v2.<mode>.bin`.
+    let slices_dir = cache_v1.join("eos_4d_slices");
+    std::fs::create_dir_all(&slices_dir).expect("mkdir eos_4d_slices");
+    let mode_str = numerics_mode().as_str();
+    let stale_v1_path =
+        slices_dir.join(format!("{stem}.{}.{mode_str}.bin", &sha[..16]));
+    std::fs::write(&stale_v1_path, b"stale_v1_spline_payload")
+        .expect("write stale v1");
+
+    let (built, maybe_cache) = load_or_build_dt_slice_with_cache_path_in(
+        &data_dir,
+        None,
+        Some(&cache_v1),
+        EosDtTableKind::OpalScvh,
+        stem,
+    )
+    .expect("build v2 slice ignoring stale v1");
+    assert!(
+        stale_v1_path.is_file(),
+        "stale v1 file should remain intact"
+    );
+    let v2_path = maybe_cache.expect("expected v2 cache path");
+    assert!(v2_path.is_file(), "expected v2 cache file at {v2_path:?}");
+    assert!(
+        v2_path.file_name().is_some_and(|n| {
+            let s = n.to_string_lossy();
+            s.contains(".v2.") && s.ends_with(&format!(".{mode_str}.bin"))
+        }),
+        "unexpected v2 filename: {v2_path:?}"
+    );
+
+    // Overwrite the `.v2.` path with builder_version = 1 inside a valid
+    // envelope -> verified reader must still fail loudly on version mismatch.
+    write_verified_cache_atomic(
+        &v2_path,
+        1,
+        DT_SLICE_BIN_MAGIC,
+        &sha,
+        &encode_dt_slice_bytes(&built).expect("encode dt payload"),
+    )
+    .expect("overwrite v2 slice with builder_version=1");
+    let err = load_or_build_dt_slice_with_cache_path_in(
+        &data_dir,
+        None,
+        Some(&cache_v1),
+        EosDtTableKind::OpalScvh,
+        stem,
+    )
+    .expect_err("v2 slice path with builder_version=1 must fail loudly");
+    assert!(
+        err.to_string().contains("builder version mismatch"),
+        "unexpected err: {err}"
+    );
+
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn test_load_or_build_dt_slice_streams_and_detects_corruption() {
+    let dir = make_temp_dir("dt_streaming_hit");
+    let data_dir = dir.join("data");
+    let cache_v1 = dir.join("cache").join("v1");
+    let raw_dir = data_dir.join("eos_4d_raw");
+    std::fs::create_dir_all(&raw_dir).expect("mkdir raw");
+
+    let stem = "mesa-eosDT_stream_hit_test";
+    let raw_path = raw_dir.join(format!("{stem}.raw"));
+    std::fs::write(&raw_path, build_synthetic_dt_raw_bytes(false))
+        .expect("write raw");
+
+    let (built, maybe_cache) = load_or_build_dt_slice_with_cache_path_in(
+        &data_dir,
+        None,
+        Some(&cache_v1),
+        EosDtTableKind::OpalScvh,
+        stem,
+    )
+    .expect("cold build and cache");
+    let cache_file = maybe_cache.expect("expected cache path");
+
+    let (loaded, _same_path) = load_or_build_dt_slice_with_cache_path_in(
+        &data_dir,
+        None,
+        Some(&cache_v1),
+        EosDtTableKind::OpalScvh,
+        stem,
+    )
+    .expect("streaming verified hit");
+    assert_eq!(loaded.dense, built.dense);
+
+    let mut corrupt = std::fs::read(&cache_file).expect("read cache");
+    let tail = corrupt.len() - 1;
+    corrupt[tail] ^= 0x01;
+    std::fs::write(&cache_file, &corrupt).expect("write corrupt");
+    let err = load_or_build_dt_slice_with_cache_path_in(
+        &data_dir,
+        None,
+        Some(&cache_v1),
+        EosDtTableKind::OpalScvh,
+        stem,
+    )
+    .expect_err("corrupt first streaming hit must fail");
+    assert!(
+        err.to_string().contains("SHA-256 mismatch"),
+        "unexpected err: {err}"
+    );
+
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn test_cms_slice_cache_uses_cms2_suffix_and_ignores_stale_v1() {
+    let dir = make_temp_dir("cms2_suffix");
+    let data_dir = dir.join("data");
+    let cache_v1 = dir.join("cache").join("v1");
+    let raw_dir = data_dir.join("eos_4d_raw");
+    std::fs::create_dir_all(&raw_dir).expect("mkdir raw");
+
+    let cms_stem = "mesa-CMS_suffix_test";
+    let cms_raw_path = raw_dir.join(format!("{cms_stem}.raw"));
+    std::fs::write(&cms_raw_path, build_synthetic_cms_raw_bytes(false))
+        .expect("write cms raw");
+    let sha = compute_sha256_file(&cms_raw_path).expect("hash cms raw");
+    let stale_file =
+        slice_cache_path(&cache_v1, cms_stem, &sha, numerics_mode());
+    std::fs::create_dir_all(stale_file.parent().expect("parent"))
+        .expect("mkdir cache slices");
+    std::fs::write(&stale_file, b"stale_v1_axis_grid_payload")
+        .expect("write stale v1");
+
+    let built =
+        load_or_build_cms_slice_in(&data_dir, None, Some(&cache_v1), cms_stem)
+            .expect("build cms2 slice ignoring stale v1");
+    let reloaded =
+        load_or_build_cms_slice_in(&data_dir, None, Some(&cache_v1), cms_stem)
+            .expect("reload cms2 slice");
+    assert_eq!(built.dense, reloaded.dense);
+
+    let cms2_stem = format!("{cms_stem}{CMS_CACHE_STEM_SUFFIX}");
+    let cms2_file =
+        slice_cache_path(&cache_v1, &cms2_stem, &sha, numerics_mode());
+    assert!(
+        cms2_file.is_file(),
+        "expected cms2 cache file at {cms2_file:?}"
+    );
+
+    let _ = std::fs::remove_dir_all(&dir);
+}

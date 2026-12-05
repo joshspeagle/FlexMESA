@@ -27,9 +27,9 @@ use crate::tables_4d::{
 use crate::types::{
     EosError, EosEvalOutput, I_LN_E, I_LN_PGAS, NUM_EOS_D_DXA_RESULTS,
 };
+use rayon::prelude::*;
 use spyres_autodiff::AutoDiffReal2VarOrder1;
 use spyres_chem::{get_composition_info, NuclideCatalog};
-use rayon::prelude::*;
 
 /// Unified configuration for the hierarchical 7-level `eosDT_get` evaluator.
 #[allow(clippy::struct_excessive_bools)]
@@ -683,29 +683,4 @@ pub fn eos_dt_get_zones_with_logs(
             )
         })
         .collect()
-}
-
-/// Evaluates `eosDT_get` in parallel across `N` stellar zones using `rayon`.
-pub fn eos_dt_get_zones(
-    ht: &HelmTable,
-    rho_zones: &[f64],
-    t_zones: &[f64],
-    chem_id: &[usize],
-    xa_zones: &[f64],
-    cfg: &EosConfig,
-) -> Result<Vec<EosEvalOutput>, EosError> {
-    let log_rho_zones: Vec<f64> =
-        rho_zones.iter().map(|&r| spyres_math::log10(r)).collect();
-    let log_t_zones: Vec<f64> =
-        t_zones.iter().map(|&t| spyres_math::log10(t)).collect();
-    eos_dt_get_zones_with_logs(
-        ht,
-        rho_zones,
-        &log_rho_zones,
-        t_zones,
-        &log_t_zones,
-        chem_id,
-        xa_zones,
-        cfg,
-    )
 }

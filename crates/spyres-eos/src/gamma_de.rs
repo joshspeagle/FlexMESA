@@ -52,8 +52,7 @@ pub fn eos_gamma_de_get(
 
     let cv = avo_k_div_abar / (gamma - 1.0);
 
-    let raw_s =
-        cv * spyres_math::log(p / spyres_math::pow(rho, gamma)) + 1.0e9;
+    let raw_s = cv * spyres_math::log(p / spyres_math::pow(rho, gamma)) + 1.0e9;
     let entropy = if is_bad(raw_s) || raw_s <= 0.0 {
         1.0e-99
     } else {

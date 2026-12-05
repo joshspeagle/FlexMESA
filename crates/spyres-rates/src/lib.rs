@@ -32,30 +32,40 @@
     clippy::unreadable_literal
 )]
 
+pub mod coulomb;
+pub mod ecapnuc;
 pub mod ecapture;
+pub(crate) mod ecapture_psi;
 mod hdf5_min;
 pub mod loader;
 pub mod other_screening;
+pub mod pycno;
 pub mod ratelib;
 pub mod raw_rates;
 pub mod screen;
 pub mod screen_chugunov;
+mod special_rates;
 pub mod tfactors;
 pub mod types;
+#[cfg(test)]
+mod unit_tests;
 pub mod user_tables;
 pub mod weak;
 
+pub use coulomb::{
+    coulomb_set_context, eval_mui_coulomb, eval_mui_coulomb_with_derivs,
+    eval_vs_coulomb, eval_vs_coulomb_with_derivs, CoulombInfo,
+};
+pub use ecapnuc::eval_ecapnuc_rate;
 pub use ecapture::{
-    coulomb_set_context, eval_ecapnuc_rate, eval_ecapture_pair,
-    eval_ecapture_pair_with_derivs, eval_ecapture_pair_with_tables,
-    eval_mui_coulomb, eval_mui_coulomb_with_derivs, eval_vs_coulomb,
-    eval_vs_coulomb_with_derivs, CoulombInfo, SpecialWeakRates,
+    eval_ecapture_pair, eval_ecapture_pair_with_derivs,
+    eval_ecapture_pair_with_tables, SpecialWeakRates,
 };
 pub use loader::{EcaptureTables, RatesCatalog, SuzukiTable, WeakTable};
 pub use other_screening::{OtherScreening, ScreenInfo, Screening};
+pub use pycno::{eval_fl_epsnuc_3alf, eval_fl_epsnuc_3alf_with_derivs};
 pub use ratelib::eval_analytic_rate;
 pub use raw_rates::{
-    eval_fl_epsnuc_3alf, eval_fl_epsnuc_3alf_with_derivs,
     eval_interp_rate_table, eval_reaclib_handle, eval_reaction_raw,
     eval_reaction_raw_with_overrides, set_raw_rate, set_raw_rates, RateTable1D,
 };
@@ -75,21 +85,3 @@ pub use weak::{
     bilinear_interp_2d, eval_suzuki_one, eval_weak_reaction_pair,
     eval_weak_reaction_with_table, eval_weaklib_one,
 };
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn test_screen_chugunov_returns_unscreened_for_neutral_or_low_zbar() {
-        let s_z0 =
-            screen_chugunov(1.0e8, 1.0e5, 6.0, 12.0, 1.0, 0.0, 12.0, 6.0);
-        assert_eq!(s_z0, ScreenEval::UNSCREENED);
-        let s_zbar1 =
-            screen_chugunov(1.0e8, 1.0e5, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0);
-        assert_eq!(s_zbar1, ScreenEval::UNSCREENED);
-        let s_c12 =
-            screen_chugunov(1.0e8, 1.0e5, 6.0, 12.0, 12.0, 6.0, 12.0, 6.0);
-        assert!(s_c12.scor > 1.0);
-    }
-}

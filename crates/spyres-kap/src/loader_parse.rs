@@ -343,8 +343,7 @@ pub fn parse_kap_tables(bytes: &[u8]) -> Result<KapTables, KapError> {
     let log_rs = cur.f64_vec(num_lr, "aesopus.log_rs")?;
     let log_ts = cur.f64_vec(num_lt, "aesopus.log_ts")?;
     let zs = cur.f64_vec(num_zs, "aesopus.zs")?;
-    let log_zs: Vec<f64> =
-        zs.iter().map(|&z| spyres_math::log10(z)).collect();
+    let log_zs: Vec<f64> = zs.iter().map(|&z| spyres_math::log10(z)).collect();
     let aes_grid_len = num_lr.checked_mul(num_lt).ok_or_else(|| {
         KapError::TableIo("AESOPUS grid size overflow".to_string())
     })?;
@@ -466,73 +465,5 @@ pub fn parse_kap_tables(bytes: &[u8]) -> Result<KapTables, KapError> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::parse_kap_tables;
-    use crate::types::KapError;
-
-    fn minimal_valid_fmkap001() -> Vec<u8> {
-        let mut buf = Vec::new();
-        buf.extend_from_slice(b"FMKAP001");
-        buf.extend_from_slice(&0_u32.to_le_bytes()); // num_fixed
-        buf.extend_from_slice(&0_u32.to_le_bytes()); // num_co
-                                                     // AESOPUS scalars (zsun, fco_ref, fc_ref, fn_ref) + grid (0, 0, 0)
-        for v in [0.0134_f64, 0.0, 0.0, 0.0] {
-            buf.extend_from_slice(&v.to_le_bytes());
-        }
-        buf.extend_from_slice(&0_u32.to_le_bytes());
-        buf.extend_from_slice(&0_u32.to_le_bytes());
-        buf.extend_from_slice(&0_u32.to_le_bytes());
-        // kapCN grid (0, 0, 0)
-        buf.extend_from_slice(&0_u32.to_le_bytes());
-        buf.extend_from_slice(&0_u32.to_le_bytes());
-        buf.extend_from_slice(&0_u32.to_le_bytes());
-        buf
-    }
-
-    #[test]
-    fn test_parse_kap_tables_rejects_truncation_trailing_and_nan_without_panic()
-    {
-        let valid = minimal_valid_fmkap001();
-        assert!(parse_kap_tables(&valid).is_ok());
-
-        // Bad magic
-        let mut bad_magic = valid.clone();
-        bad_magic[0] = b'X';
-        assert!(matches!(
-            parse_kap_tables(&bad_magic),
-            Err(KapError::TableIo(_))
-        ));
-
-        // Truncated payload
-        for cut in [0_usize, 4, 8, valid.len() - 1] {
-            assert!(matches!(
-                parse_kap_tables(&valid[..cut]),
-                Err(KapError::TableIo(_))
-            ));
-        }
-
-        // Trailing bytes rejected
-        let mut trailing = valid.clone();
-        trailing.push(0xFF);
-        let err = parse_kap_tables(&trailing)
-            .err()
-            .expect("trailing byte must fail");
-        assert!(err.to_string().contains("trailing"), "got: {err}");
-
-        // Non-finite AESOPUS scalar rejected cleanly
-        let mut bad_f64 = valid.clone();
-        bad_f64[16..24].copy_from_slice(&f64::NAN.to_le_bytes());
-        let err = parse_kap_tables(&bad_f64)
-            .err()
-            .expect("NaN scalar must fail");
-        assert!(err.to_string().contains("non-finite f64"), "got: {err}");
-
-        // Corrupted huge length prefix rejected without OOM panic
-        let mut huge_len = b"FMKAP001".to_vec();
-        huge_len.extend_from_slice(&u32::MAX.to_le_bytes());
-        assert!(matches!(
-            parse_kap_tables(&huge_len),
-            Err(KapError::TableIo(_))
-        ));
-    }
-}
+#[path = "unit_tests/inline/loader_parse.rs"]
+mod tests;

@@ -41,8 +41,7 @@ fn rnacre(
         .max(0.0);
     let cc = c0 * tf.t9i32 * spyres_math::exp(-c1 * tf.t9i);
     let dd = d0 * tf.t9i32 * spyres_math::exp(-d1 * tf.t9i);
-    let ee =
-        e0 * spyres_math::pow(tf.t9, e1) * spyres_math::exp(-e2 * tf.t9i);
+    let ee = e0 * spyres_math::pow(tf.t9, e1) * spyres_math::exp(-e2 * tf.t9i);
     aa * bb + cc + dd + ee
 }
 

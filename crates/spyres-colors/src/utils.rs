@@ -241,8 +241,8 @@ pub fn find_interval<T: RealScalar>(x: &[f64], val: T) -> (usize, T) {
     }
 }
 
-/// Locates the bracketing index `idx` (`0 <= idx < grid.len() - 1`) in sorted
-/// `grid` (`colors_utils.f90:find_bracket_index`).
+/// Locates the 0-based bracketing index `idx` (`0 <= idx < grid.len() - 1`)
+/// in sorted `grid` (`colors/private/colors_utils.f90:868-899`).
 #[must_use]
 pub fn find_bracket_index(grid: &[f64], val: f64) -> usize {
     find_interval(grid, val).0

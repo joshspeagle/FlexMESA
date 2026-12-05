@@ -5777,7 +5777,7 @@ module = "math"
 upstream_lines = 143
 upstream_sha256 = "4308473cdc8fc41a06b2900495ef46dcd55949fd88c5d305591ddad364ace361"
 status = "partial"
-spyres_files = ["crates/spyres-math/src/lib.rs"]
+spyres_files = ["crates/spyres-math/src/scalar_ops.rs"]
 notes = "seeded from coverage-map.md section 7: partial / uncompared"
 
 [[files]]
@@ -5786,7 +5786,7 @@ module = "math"
 upstream_lines = 49
 upstream_sha256 = "d2ab428855ea730f86719cd8fce9a1ed760b2623bfc456df91113c994f170452"
 status = "partial"
-spyres_files = ["crates/spyres-math/src/lib.rs"]
+spyres_files = ["crates/spyres-math/src/pre_z.rs"]
 notes = "seeded from coverage-map.md section 7: partial / uncompared"
 
 [[files]]
@@ -5803,7 +5803,7 @@ module = "math"
 upstream_lines = 324
 upstream_sha256 = "8270bfc533e01cd051dc64260392c1b31dc9b97faf7bfc27f3d72ca65594b2d8"
 status = "partial"
-spyres_files = ["crates/spyres-math/src/lib.rs"]
+spyres_files = ["crates/spyres-math/src/scalar_ops.rs"]
 notes = "seeded from coverage-map.md section 7: partial / uncompared"
 
 [[files]]
@@ -5812,7 +5812,7 @@ module = "math"
 upstream_lines = 52
 upstream_sha256 = "c0bd4e24452e1ce9a53496c1fbfa8eae9908765463f8959226b57f6dc84772ce"
 status = "partial"
-spyres_files = ["crates/spyres-math/src/lib.rs"]
+spyres_files = ["crates/spyres-math/src/pre_z.rs"]
 notes = "seeded from coverage-map.md section 7: partial / uncompared"
 
 [[files]]

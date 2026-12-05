@@ -365,6 +365,9 @@ fn test_function_mapping_toml_covers_all_math_lib_crmath_public_symbols() {
             .expect("function_mapping.toml");
     let lib_rs = fs::read_to_string(manifest_dir.join("src/lib.rs"))
         .expect("src/lib.rs");
+    let scalar_ops_rs =
+        fs::read_to_string(manifest_dir.join("src/scalar_ops.rs"))
+            .expect("src/scalar_ops.rs");
     let trig_rs = fs::read_to_string(manifest_dir.join("src/trig.rs"))
         .expect("src/trig.rs");
     let sys_rs = fs::read_to_string(
@@ -466,7 +469,7 @@ fn test_function_mapping_toml_covers_all_math_lib_crmath_public_symbols() {
     }
 
     // Verify ruling extensions are present in both mapping and Rust source.
-    let combined_src = format!("{lib_rs}\n{trig_rs}");
+    let combined_src = format!("{lib_rs}\n{scalar_ops_rs}\n{trig_rs}");
     for ext in [
         "atan2",
         "intrinsic_log",
@@ -496,7 +499,13 @@ fn test_function_mapping_toml_covers_all_math_lib_crmath_public_symbols() {
         "sgn",
         "heaviside",
     ];
-    for src_file in ["src/lib.rs", "src/trig.rs", "src/io.rs", "src/pre_z.rs"] {
+    for src_file in [
+        "src/lib.rs",
+        "src/scalar_ops.rs",
+        "src/trig.rs",
+        "src/io.rs",
+        "src/pre_z.rs",
+    ] {
         let src_txt =
             fs::read_to_string(manifest_dir.join(src_file)).expect(src_file);
         for line in src_txt.lines() {

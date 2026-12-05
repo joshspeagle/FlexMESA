@@ -28,7 +28,7 @@ use crate::parser::{
     AdiFileUnit, AdiplsDsnControls, AdiplsInput, AdiplsOutControls,
 };
 use crate::rhs::{sp_radial_eps, Cprcns, RhsDat};
-use crate::solve::{
+use crate::tap::{
     AdiplsTapEvent, AdiplsTapObserver, NoopTapObserver, SigoutArgs,
     SigoutHandler,
 };

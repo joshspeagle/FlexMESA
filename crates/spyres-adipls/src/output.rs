@@ -108,16 +108,6 @@ impl Csummm {
         Self { words }
     }
 
-    /// Construct from 50 `f64` values preserving exact bit representations.
-    #[must_use]
-    pub fn from_f64_array(vals: [f64; 50]) -> Self {
-        let mut words = [0_u64; 50];
-        for (dst, src) in words.iter_mut().zip(vals) {
-            *dst = src.to_bits();
-        }
-        Self { words }
-    }
-
     /// Borrow the 50 raw 64-bit words.
     #[must_use]
     pub const fn as_bits(&self) -> &[u64; 50] {

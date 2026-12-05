@@ -88,6 +88,9 @@ pub mod scalar;
 pub mod search;
 pub mod sysmtx;
 
+#[cfg(test)]
+mod unit_tests;
+
 /// Errors raised where upstream has no defined result.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum GyreNumError {

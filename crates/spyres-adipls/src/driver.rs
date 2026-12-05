@@ -17,10 +17,10 @@ use crate::rhs::{
     res_adimod, setups_adi, sp_radial_eps, AdiplsSetupState, BcsDat, Cincnt,
     Cnrkbc, Cprcns, Csexpc, RhsDat, RotDat, XlmultCache,
 };
-use crate::solve::{
-    signew, sigscn, sigsol, AdiStatusLogEntry, AdiplsTapEvent,
-    AdiplsTapObserver, NoopTapObserver, SignwPgState, SigoutArgs,
-    SigoutHandler, SolverContext,
+use crate::solve::{signew, sigscn, sigsol};
+use crate::tap::{
+    AdiStatusLogEntry, AdiplsTapEvent, AdiplsTapObserver, NoopTapObserver,
+    SignwPgState, SigoutArgs, SigoutHandler, SolverContext,
 };
 
 /// Result returned by a single per-model [`AdiplsSolver::run_call`] invocation.

@@ -260,7 +260,7 @@ def test_look_for_brackets_and_tanh_match_rust_667() -> None:
     )
     assert abs(r2_root - 5.000_000_000_000_001e-1) <= 1e-14
 
-    # Mirrors crates/spyres-num/src/root.rs::tests::
+    # Mirrors crates/spyres-num/src/unit_tests/root.rs::
     # look_for_brackets_errors_at_i_31_where_upstream_overflows (#669).
     calls = 0
 
@@ -283,7 +283,7 @@ def test_look_for_brackets_and_tanh_match_rust_667() -> None:
 
 def test_safe_root_with_guess_and_without_brackets_match_rust_663() -> None:
     """Verifies #663 safe_root_with_guess and safe_root_without_brackets."""
-    # Mirrors crates/spyres-num/src/root.rs::tests::
+    # Mirrors crates/spyres-num/src/unit_tests/root.rs::
     # safe_root_with_guess_reevaluates_newton_brackets.
     calls: list[float] = []
 

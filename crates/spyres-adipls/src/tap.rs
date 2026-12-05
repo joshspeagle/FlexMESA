@@ -1,0 +1,334 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! ADIPLS oracle tap events, observers, diagnostic log records, and mutable
+//! solver context structs (`"infrastructure, no upstream counterpart"`).
+
+use crate::model::AmdlAa;
+use crate::output::Csummm;
+use crate::rhs::{
+    BcsDat, Cincnt, Cnrkbc, Cprcns, Csexpc, RhsDat, RotDat, XlmultCache,
+};
+use crate::AdiplsError;
+
+/// Intermediate oracle event matching `apply_adipls_taps.py` (`#171`).
+#[derive(Debug, Clone, PartialEq)]
+pub enum AdiplsTapEvent {
+    /// Start of a per-model `adipls` call (`adipls.c.d.f`, label `10000`).
+    Enter,
+    /// Exit of `sigint` (`sigint.n.d.f:92`).
+    Det {
+        /// Squared dimensionless frequency $\sigma^2$.
+        sig: f64,
+        /// Matching determinant.
+        det: f64,
+        /// Scaled determinant residual `|det| / detnrm`.
+        ddsol: f64,
+        /// Radial order `iord`.
+        iord: i32,
+        /// Integration return code `icry`.
+        icry: i32,
+        /// 1-based fitting point index `nfit`.
+        nfit: usize,
+    },
+    /// Normal exit of `mchsol` (`mchsol.n.d.f:146-148`).
+    Match {
+        /// Matching determinant / residual returned by `mchcff` or shooting.
+        det: f64,
+        /// Matched solution vector `y(1:ii, nfit)` at the fitting point.
+        y_nfit: Vec<f64>,
+    },
+    /// Exit of `sigitc` (`adipls/adipack.c/adipls/sigitc.c.d.f:108`).
+    Itc {
+        /// Converged (or final) $\sigma^2$.
+        sig: f64,
+        /// Last relative step `|dsig / sig|`.
+        ddsig: f64,
+        /// Last normalized continuity residual `ddsol`.
+        ddsol: f64,
+        /// Fractional fitting radius `x(nfit)`.
+        xfit1: f64,
+        /// 1-based fitting point index `nfit`.
+        nfit: usize,
+        /// Mode radial order `iord`.
+        iord: i32,
+        /// Status code `icry`.
+        icry: i32,
+        /// Solution convergence flag `isolcv` (`1` converged, `-1` failed).
+        isolcv: i32,
+        /// Frequency convergence flag `isigcv` (`1` converged, `< 0` failed).
+        isigcv: i32,
+        /// Log status indicator `istatus`.
+        istatus: i32,
+    },
+    /// Exit of `kiner` (`adipls/adipack.c/adipls/kiner.n.d.f:84`).
+    Kiner {
+        /// Spherical harmonic degree `el`.
+        el: f64,
+        /// Normalization squared displacement `ynorm`.
+        ynorm: f64,
+        /// Dimensionless kinetic energy integral `ekin`.
+        ekin: f64,
+    },
+    /// Exit of `varfrq` (`adipls/adipack.c/adipls/varfrq.n.d.f:401`).
+    Varfrq {
+        /// Eigenvalue $\sigma^2$ passed into `varfrq`.
+        sig: f64,
+        /// Variational squared dimensionless frequency `sigv`.
+        sigv: f64,
+    },
+}
+
+impl AdiplsTapEvent {
+    /// Return the upstream tag name (`ENTER`, `DET`, `MATCH`, `ITC`, `KINER`,
+    /// `VARFRQ`).
+    #[must_use]
+    pub const fn tag(&self) -> &'static str {
+        match self {
+            Self::Enter => "ENTER",
+            Self::Det { .. } => "DET",
+            Self::Match { .. } => "MATCH",
+            Self::Itc { .. } => "ITC",
+            Self::Kiner { .. } => "KINER",
+            Self::Varfrq { .. } => "VARFRQ",
+        }
+    }
+
+    /// Convert payload to the exact `f64` sequence written by `a0trec`.
+    #[must_use]
+    pub fn to_values(&self) -> Vec<f64> {
+        match self {
+            Self::Enter => Vec::new(),
+            Self::Det {
+                sig,
+                det,
+                ddsol,
+                iord,
+                icry,
+                nfit,
+            } => vec![
+                *sig,
+                *det,
+                *ddsol,
+                f64::from(*iord),
+                f64::from(*icry),
+                f64::from(i32::try_from(*nfit).unwrap_or(i32::MAX)),
+            ],
+            Self::Match { det, y_nfit } => {
+                let mut out = Vec::with_capacity(1 + y_nfit.len());
+                out.push(*det);
+                out.extend_from_slice(y_nfit);
+                out
+            }
+            Self::Itc {
+                sig,
+                ddsig,
+                ddsol,
+                xfit1,
+                nfit,
+                iord,
+                icry,
+                isolcv,
+                isigcv,
+                istatus,
+            } => vec![
+                *sig,
+                *ddsig,
+                *ddsol,
+                *xfit1,
+                f64::from(i32::try_from(*nfit).unwrap_or(i32::MAX)),
+                f64::from(*iord),
+                f64::from(*icry),
+                f64::from(*isolcv),
+                f64::from(*isigcv),
+                f64::from(*istatus),
+            ],
+            Self::Kiner { el, ynorm, ekin } => vec![*el, *ynorm, *ekin],
+            Self::Varfrq { sig, sigv } => vec![*sig, *sigv],
+        }
+    }
+}
+
+/// Sink notified at intermediate ADIPLS tap points (`ENTER`, `DET`, `MATCH`,
+/// `ITC`).
+pub trait AdiplsTapObserver {
+    /// Record one intermediate tap event.
+    fn on_tap(&mut self, event: AdiplsTapEvent);
+}
+
+/// Zero-overhead no-op observer for production runs.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct NoopTapObserver;
+
+impl AdiplsTapObserver for NoopTapObserver {
+    #[inline]
+    fn on_tap(&mut self, _event: AdiplsTapEvent) {}
+}
+
+/// In-memory tap collector for parity and regression testing.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct TapRecorder {
+    /// Captured events in exact execution order.
+    pub events: Vec<AdiplsTapEvent>,
+}
+
+impl TapRecorder {
+    /// Create an empty tap recorder.
+    #[must_use]
+    pub const fn new() -> Self {
+        Self { events: Vec::new() }
+    }
+}
+
+impl AdiplsTapObserver for TapRecorder {
+    #[inline]
+    fn on_tap(&mut self, event: AdiplsTapEvent) {
+        self.events.push(event);
+    }
+}
+
+/// Diagnostic log entry emitted by [`setlog`](crate::solve::setlog)
+/// (`adipls/adipack.c/adipls/adipls.c.d.f:2095-2205`).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct AdiStatusLogEntry {
+    /// Convergence/diagnostic status code (`1..=9`).
+    pub istatus: i32,
+    /// Spherical harmonic degree `el`.
+    pub el: f64,
+    /// Radial order `iord`.
+    pub iord: i32,
+    /// Period in minutes (`per`).
+    pub per_min: f64,
+    /// Cyclic frequency in $\mu\mathrm{Hz}$ (`anu`).
+    pub nu_uhz: f64,
+    /// Dimensionless squared frequency `sig`.
+    pub sig: f64,
+    /// Relative change in `sig` (`ddsig`).
+    pub ddsig: f64,
+    /// Normalized eigenfunction discontinuity (`ddsol`).
+    pub ddsol: f64,
+    /// Active fitting radius `xfit1`.
+    pub xfit1: f64,
+    /// Original fitting radius `xfitst`.
+    pub xfitst: f64,
+}
+
+/// Persistent state for [`signw_pg`](crate::solve::signw_pg) (`nsig == 4`
+/// mixed p/g-mode scan in `adipls/adipack.c/adipls/sigscn.c.d.f:443-480`).
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct SignwPgState {
+    pub(crate) beta: f64,
+    pub(crate) gamma: f64,
+    pub(crate) bsigc: f64,
+}
+
+/// Mode post-processing arguments passed across the Package A2a -> A2b
+/// `sigout` boundary (`adipls/adipack.c/adipls/sigout.c.d.f:1-2`).
+pub struct SigoutArgs<'a> {
+    /// Dimensionless squared frequency $\sigma^2$.
+    pub sig: f64,
+    /// Fractional radius grid `x(1:nn)`.
+    pub x: &'a [f64],
+    /// Solution buffer `y(1:iy, 1:nn+1)`.
+    pub y: &'a mut [f64],
+    /// First dimension of `y` (`8`).
+    pub iy: usize,
+    /// Active ODE system order `ii` (`2` or `4`, `common/sysord/`).
+    pub ii: usize,
+    /// 1-based inner solution start index `nw1`.
+    pub nw1: usize,
+    /// 1-based inner boundary index `nibc`.
+    pub nibc: usize,
+    /// Number of mesh points `nn`.
+    pub nn: usize,
+    /// Number of solution points `nnw = nn - nw1 + 1`.
+    pub nnw: usize,
+    /// Integration method `mdintg`.
+    pub mdintg: i32,
+    /// 1-based evanescent transition index `nev1`.
+    pub nev1: usize,
+    /// 1-based fitting point index `nfit`.
+    pub nfit: usize,
+    /// Active surface boundary condition flag `istsb1`.
+    pub istsb1: i32,
+    /// Radial order `iord`.
+    pub iord: i32,
+    /// Eigenfunction convergence flag `isolcv`.
+    pub isolcv: i32,
+    /// Eigenfrequency convergence flag `isigcv`.
+    pub isigcv: i32,
+    /// Model structure matrix `aa`.
+    pub aa: &'a AmdlAa,
+    /// Equation parameters `rhs`.
+    pub rhs: &'a RhsDat,
+    /// Rotational state `rot`.
+    pub rot: &'a RotDat,
+    /// Boundary-condition parameters `bcs`.
+    pub bcs: &'a BcsDat,
+    /// Integration controls `cincnt`.
+    pub cincnt: &'a Cincnt,
+    /// Precision parameters `cprcns`.
+    pub cprcns: &'a Cprcns,
+    /// Grand summary buffer `csummm`.
+    pub csummm: &'a mut Csummm,
+    /// Tap observer for `KINER` / `VARFRQ` instrumentation.
+    pub observer: &'a mut dyn AdiplsTapObserver,
+}
+
+/// Callback boundary invoked whenever [`sigscn`](crate::solve::sigscn) or
+/// `adipls` finishes a mode and upstream calls `sigout` (Package A2b).
+pub trait SigoutHandler {
+    /// Process one solved (or scanned) mode.
+    ///
+    /// # Errors
+    /// Propagates any post-processing error.
+    fn on_sigout(
+        &mut self,
+        args: &mut SigoutArgs<'_>,
+    ) -> Result<(), AdiplsError>;
+}
+
+/// Default no-op `sigout` handler used by Package A2a scan/solve tests.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct NoopSigoutHandler;
+
+impl SigoutHandler for NoopSigoutHandler {
+    #[inline]
+    fn on_sigout(
+        &mut self,
+        _args: &mut SigoutArgs<'_>,
+    ) -> Result<(), AdiplsError> {
+        Ok(())
+    }
+}
+
+/// Mutable per-call ADIPLS solver context bundled for passing across solve
+/// routines without global common blocks.
+pub struct SolverContext<'a> {
+    /// Equation parameters (`common/rhsdat/`).
+    pub rhs: &'a mut RhsDat,
+    /// Rotational parameters (`common/rotdat/`).
+    pub rot: &'a mut RotDat,
+    /// Boundary condition parameters (`common/bcsdat/`).
+    pub bcs: &'a mut BcsDat,
+    /// Integration controls (`common/cincnt/`).
+    pub cincnt: &'a mut Cincnt,
+    /// Singular-surface expansion terms (`common/csexpc/`).
+    pub csexpc: &'a mut Csexpc,
+    /// NRKM boundary coefficients (`common/cnrkbc/`).
+    pub cnrkbc: &'a mut Cnrkbc,
+    /// Precision thresholds (`common/cprcns/`).
+    pub cprcns: &'a Cprcns,
+    /// Diagnostic boundary flag (`common/cdgsbr/`).
+    pub kdgbcs: &'a mut i32,
+    /// Gravitational constant `cgrav` (`common/ccgrav/`).
+    pub cgrav: f64,
+    /// Cached `xlmult` state.
+    pub xlmult_cache: &'a mut XlmultCache,
+    /// `signw_pg` state (`nsig == 4`).
+    pub signw_pg_state: &'a mut SignwPgState,
+    /// Grand summary buffer (`common/csumma/`).
+    pub csummm: &'a mut Csummm,
+    /// Target trial radial order `iordtr` (`common/cmdtst/`).
+    pub iordtr: i32,
+    /// Status log entries collected via [`setlog`](crate::solve::setlog).
+    pub status_log: &'a mut Vec<AdiStatusLogEntry>,
+}

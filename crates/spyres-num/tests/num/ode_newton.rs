@@ -48,7 +48,7 @@ use spyres_mtx::dense_to_band;
 use spyres_num::{
     dop853, dopri5, newton_solve_banded, newton_solve_block_tridiagonal,
     newton_solve_dense, rk2, rk4, rosenbrock_banded, rosenbrock_dense,
-    NewtonConfig, NumError, RosenbrockVariant,
+    rosenbrock_dense_autonomous, NewtonConfig, NumError, RosenbrockVariant,
 };
 
 /// Verifies that single-step [`rk2`] and [`rk4`] integrators exhibit their
@@ -326,4 +326,48 @@ fn test_newton_solve_block_tridiagonal_matches_upstream_diffusion_benchmark() {
     // Verify exact parity with upstream MESA LAPACK/block-Thomas golden output
     let c_mid = y[500 * nvar];
     assert!((c_mid - 2.934_711_812_056_671e-2).abs() <= 1e-13);
+}
+
+/// Verifies `rosenbrock_dense_autonomous` (`ifcn = 0` mode in `mod_rosenbrock.f`)
+/// solves stiff autonomous relaxation accurately while skipping temporal
+/// Jacobian finite differences.
+#[test]
+fn test_rosenbrock_dense_autonomous_matches_exact_decay_without_df_dt() {
+    let f = |_t: f64, y: &[f64]| -> Result<Vec<f64>, NumError> {
+        Ok(vec![-50.0 * y[0], y[0] - y[1]])
+    };
+    let jac = |_t: f64, _y: &[f64]| -> Result<Vec<f64>, NumError> {
+        Ok(vec![-50.0, 0.0, 1.0, -1.0])
+    };
+    let y0 = [1.0_f64, 0.0_f64];
+    let t_end = 1.0_f64;
+    let exact0 = spyres_math::exp(-50.0 * t_end);
+    let exact1 = (spyres_math::exp(-t_end) - exact0) / 49.0;
+
+    for (variant, rtol, atol, tol) in [
+        (RosenbrockVariant::Ros2, 1e-6, 1e-8, 5e-5),
+        (RosenbrockVariant::Rodas3, 1e-10, 1e-10, 1e-8),
+        (RosenbrockVariant::Rodas4, 1e-10, 1e-10, 1e-9),
+    ] {
+        let res_auto = rosenbrock_dense_autonomous(
+            variant, 0.0, t_end, &y0, 1e-4, 0.1, rtol, atol, 10_000, f, jac,
+        )
+        .expect("autonomous dense Rosenbrock completes");
+        let res_nonauto = rosenbrock_dense(
+            variant, 0.0, t_end, &y0, 1e-4, 0.1, rtol, atol, 10_000, f, jac,
+        )
+        .expect("non-autonomous dense Rosenbrock completes");
+
+        assert!(
+            (res_auto.y[0] - exact0).abs() <= tol
+                && (res_auto.y[1] - exact1).abs() <= tol,
+            "variant {variant:?}: got {:?}, expected ({exact0}, {exact1})",
+            res_auto.y
+        );
+        // Skipping temporal finite differences saves one fcn eval per Jacobian step
+        // while matching the non-autonomous result bit-for-bit.
+        assert_eq!(res_auto.nfcn + res_auto.njac, res_nonauto.nfcn);
+        assert_eq!(res_auto.y[0].to_bits(), res_nonauto.y[0].to_bits());
+        assert_eq!(res_auto.y[1].to_bits(), res_nonauto.y[1].to_bits());
+    }
 }

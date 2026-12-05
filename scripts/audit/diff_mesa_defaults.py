@@ -155,7 +155,7 @@ NAMELIST_SPECS: tuple[tuple[str, tuple[str, ...], tuple[str, ...]], ...] = (
             "binary/defaults/binary_job.defaults",
         ),
         (
-            "crates/spyres-binary/src/inlist/inlist.rs",
+            "crates/spyres-binary/src/inlist/controls.rs",
             "crates/spyres-binary/src/step/timestep.rs",
             "crates/spyres-binary/src/physics/mdot_implicit.rs",
         ),
@@ -164,7 +164,7 @@ NAMELIST_SPECS: tuple[tuple[str, tuple[str, ...], tuple[str, ...]], ...] = (
         "astero &astero_search_controls",
         ("astero/defaults/astero_search.defaults",),
         (
-            "crates/spyres-astero/src/inlist/astero.rs",
+            "crates/spyres-astero/src/inlist/controls.rs",
             "crates/spyres-astero/src/eval/ratios_chi2.rs",
         ),
     ),

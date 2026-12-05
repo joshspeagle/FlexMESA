@@ -9,14 +9,16 @@ use std::time::Instant;
 
 use spyres_const::{MSUN, RSUN, SECDAY, SECYER};
 use spyres_star::{
-    DefaultStarExtras, InlistBundle, InlistLoadOptions, StarError, StarModel,
-    ZamsCatalog, init_model_from_zams_seed, init_or_update_model_from_bundle,
-    load_zams_model_from_catalog,
+    init_model_from_zams_seed, init_or_update_model_from_bundle,
+    load_zams_model_from_catalog, DefaultStarExtras, InlistBundle,
+    InlistLoadOptions, StarError, StarModel, ZamsCatalog,
 };
 
-use crate::history::binary_history::BinaryLogsWriter;
-use crate::step::extras::{BinaryExtras, BinaryExtrasAction, DefaultBinaryExtras};
-pub use crate::inlist::inlist::BinaryInlistControls;
+use crate::history::writer::BinaryLogsWriter;
+use crate::inlist::controls::BinaryInlistControls;
+use crate::step::extras::{
+    BinaryExtras, BinaryExtrasAction, DefaultBinaryExtras,
+};
 use crate::system::system::{BinaryCompanion, BinarySystem};
 
 static ZAMS_CATALOG_CACHE: OnceLock<Mutex<BTreeMap<String, Arc<ZamsCatalog>>>> =

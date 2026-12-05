@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Binary history columns, evaluation, and log writing.
 
-pub mod binary_history;
+pub mod columns;
+pub mod eval;
+pub mod writer;

@@ -43,18 +43,22 @@ pub mod physics;
 pub mod step;
 pub mod system;
 
-pub use history::binary_history::{
-    BINARY_LOG_COL_WIDTH, BinaryHistoryColumnSpec, BinaryLogsWriter,
-    DEFAULT_BINARY_HISTORY_COLUMNS_TEXT, IncrementalBinaryHistoryWriter,
-    binary_history_row_as_f64_pairs, default_binary_history_specs,
-    evaluate_binary_history_row, format_binary_history_data_line,
-    format_binary_history_file_header, parse_binary_history_columns,
-    resolve_binary_history_columns,
+pub use history::columns::{
+    BINARY_LOG_COL_WIDTH, BinaryHistoryColumnSpec,
+    DEFAULT_BINARY_HISTORY_COLUMNS_TEXT, default_binary_history_specs,
+    parse_binary_history_columns, resolve_binary_history_columns,
+};
+pub use history::eval::{
+    binary_history_row_as_f64_pairs, evaluate_binary_history_row,
+};
+pub use history::writer::{
+    BinaryLogsWriter, IncrementalBinaryHistoryWriter,
+    format_binary_history_data_line, format_binary_history_file_header,
 };
 pub use physics::disk::eval_l2_mass_loss_fraction;
 pub use step::e2e::{
-    BinaryCaseRunReport, BinaryInlistControls, BinaryLogsOptions,
-    run_binary_test_suite_case, run_binary_test_suite_case_with_extras,
+    BinaryCaseRunReport, BinaryLogsOptions, run_binary_test_suite_case,
+    run_binary_test_suite_case_with_extras,
     run_binary_test_suite_case_with_logs,
     run_binary_test_suite_case_with_options,
 };
@@ -66,7 +70,9 @@ pub use physics::edd_wind::{
     eval_point_mass_edd_and_retention, eval_tout_wind_enhancement,
     eval_tout_wind_enhancement_orbit_averaged,
 };
-pub use inlist::inlist::ensure_no_unported_binary_driver_controls;
+pub use inlist::controls::{
+    BinaryInlistControls, ensure_no_unported_binary_driver_controls,
+};
 pub use inlist::inventory::{
     BINARY_CONTROLS_SUPPORTED, BINARY_CONTROLS_TERMINAL_OUTPUT,
     BINARY_JOB_HEADLESS_GUI, BINARY_JOB_SUPPORTED, BINARY_JOB_TERMINAL_OUTPUT,
@@ -97,19 +103,21 @@ pub use physics::roche_deformation::{
     BinaryTidalDeformationHook, ROCHE_NUDGE, RocheDeformationTables,
     RocheTable2D, eval_synchronicity_switch,
 };
-pub use system::system::{BinaryCompanion, BinaryStepCounters, BinarySystem};
-pub use system::jdot::{
-    EdotBreakdown, JdotBreakdown, eval_coupled_edot,
-    eval_coupled_edot_breakdown, eval_gated_jdot,
+pub use system::edot::{
+    EdotBreakdown, eval_coupled_edot, eval_coupled_edot_breakdown,
 };
+pub use system::jdot::{JdotBreakdown, eval_gated_jdot};
 pub use system::rlof::{
-    BinaryStepSnapshot, CoupledMdotAccounting, MAX_NUM_ACCRETION_SPECIES,
-    blend_explicit_mdot, eval_scheme_explicit_mdot,
-    eval_scheme_explicit_mdot_with_steps,
+    CoupledMdotAccounting, MAX_NUM_ACCRETION_SPECIES, blend_explicit_mdot,
+    eval_scheme_explicit_mdot, eval_scheme_explicit_mdot_with_steps,
+    prepare_coupled_mdots, prepare_coupled_mdots_with_extras,
+    set_accretion_composition, star_skips_hard_limits,
+};
+pub use system::snapshot::BinaryStepSnapshot;
+pub use system::system::{BinaryCompanion, BinaryStepCounters, BinarySystem};
+pub use system::wind::{
     eval_star_intrinsic_wind_cgs_eccentric,
-    eval_star_intrinsic_wind_cgs_with_extras, prepare_coupled_mdots,
-    prepare_coupled_mdots_with_extras, set_accretion_composition,
-    star_skips_hard_limits,
+    eval_star_intrinsic_wind_cgs_with_extras,
 };
 pub use step::timestep::{
     B_NUM_TLIM, B_TLIM_COMP, B_TLIM_DM, B_TLIM_ECC, B_TLIM_ENV, B_TLIM_JORB,

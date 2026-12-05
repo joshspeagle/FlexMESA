@@ -46,21 +46,27 @@ pub use search::e2e::{
     run_astero_test_suite_case_with_logs,
     run_astero_test_suite_case_with_options, TempCaseStaging,
 };
-pub use inlist::astero::{
-    parse_astero_search_controls, parse_astero_search_controls_with_options,
-    supported_astero_control_inventory, validate_astero_sections,
-    AsteroControlInventory, AsteroParamSet, AsteroSearchControls,
-    AsteroSearchParam, SpectroConstraint, ASTERO_SEARCH_CONTROLS_SUPPORTED,
-    ASTERO_SEARCH_CONTROLS_UNUSED, MAX_CONSTRAINTS,
+pub use inlist::controls::{
+    AsteroParamSet, AsteroSearchControls, AsteroSearchParam,
+    SpectroConstraint, MAX_CONSTRAINTS,
+};
+pub use inlist::inventory::{
+    copy_cleaned_astero_case, supported_astero_control_inventory,
+    validate_astero_sections, validate_astero_sections_with_pgstar,
+    AsteroControlInventory, ASTERO_SEARCH_CONTROLS_SUPPORTED,
+    ASTERO_SEARCH_CONTROLS_UNUSED,
 };
 pub use inlist::parser::{
-    copy_cleaned_astero_case, validate_astero_sections_with_pgstar,
+    parse_astero_search_controls, parse_astero_search_controls_with_options,
 };
-pub use search::optimize::{
-    bobyqa_minimize, map_bobyqa_param, nelder_mead_minimize, newuoa_minimize,
-    powell_quadratic_minimize, scan_cartesian_grid,
-    simplex_minimize_with_options, try_bobyqa_minimize, try_newuoa_minimize,
-    try_simplex_minimize_with_options, unmap_bobyqa_param,
+pub use search::powell_grid::{
+    bobyqa_minimize, map_bobyqa_param, newuoa_minimize,
+    powell_quadratic_minimize, scan_cartesian_grid, try_bobyqa_minimize,
+    try_newuoa_minimize, unmap_bobyqa_param,
+};
+pub use search::simplex::{
+    nelder_mead_minimize, simplex_minimize_with_options,
+    try_simplex_minimize_with_options,
 };
 pub use eval::ratios_chi2::{
     eval_astero_chi2, eval_frequency_ratios_r01_r10, eval_frequency_ratios_r02,
@@ -94,7 +100,7 @@ pub use eval::surface_corr::{
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::search::{driver as search_driver, e2e, optimize};
+    use crate::search::{driver as search_driver, e2e, simplex, track_extras};
     use spyres_math::pow;
 
     #[test]
@@ -290,7 +296,7 @@ mod tests {
     fn test_simplex_budget_preserves_unclamped_first_param_and_itermax() {
         let mut pts: Vec<(f64, f64)> = Vec::new();
         let (x_best, f_best, evals) =
-            optimize::try_simplex_minimize_with_budget(
+            simplex::try_simplex_minimize_with_budget(
                 &[1.00, 1.70],
                 &[1.24, 1.50],
                 &[1.32, 1.90],
@@ -308,7 +314,7 @@ mod tests {
                     // Mirrors upstream 7-eval simplex trajectory where expand
                     // fails with 1e99 and inside contraction succeeds.
                     let val = if x[0] < 0.97 {
-                        search_driver::FAILED_TRACK_CHI2
+                        track_extras::FAILED_TRACK_CHI2
                     } else {
                         spyres_math::pow2(x[0] - 0.98)
                             + spyres_math::pow2(x[1] - 1.80)

@@ -6,9 +6,9 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use spyres_binary::inlist::inlist::{
-    BinaryInlistControls, BINARY_CONTROLS_SUPPORTED, BINARY_JOB_HEADLESS_GUI,
-    BINARY_JOB_SUPPORTED,
+use spyres_binary::inlist::controls::BinaryInlistControls;
+use spyres_binary::inlist::inventory::{
+    BINARY_CONTROLS_SUPPORTED, BINARY_JOB_HEADLESS_GUI, BINARY_JOB_SUPPORTED,
 };
 use spyres_binary::physics::mdot_implicit::ImplicitMdotSolver;
 use spyres_binary::physics::roche_deformation::RocheDeformationTables;

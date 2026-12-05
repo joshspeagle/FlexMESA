@@ -300,7 +300,12 @@ def load_inventories() -> InventorySets:
         / "inventory.rs"
     )
     ast_inv = _extract_rust_const_arrays(
-        REPO_ROOT / "crates" / "spyres-astero" / "src" / "inlist" / "parser.rs"
+        REPO_ROOT
+        / "crates"
+        / "spyres-astero"
+        / "src"
+        / "inlist"
+        / "inventory.rs"
     )
 
     supported = {

@@ -368,9 +368,12 @@ def _parse_rust_expr(expr: str) -> tuple[bool | float | str | None, bool]:
     arr_rep_m = re.match(r"^\[([^;\[\]]+);\s*[^;\[\]]+\]$", tok)
     if arr_rep_m is not None:
         return _parse_rust_expr(arr_rep_m.group(1))
-    from_fn_m = re.match(r"^std::array::from_fn\(\|_\|(.+)\)$", tok)
+    from_fn_m = re.match(r"^std::array::from_fn\(\|_\|(.+)\)$", tok, re.DOTALL)
     if from_fn_m is not None:
-        return _parse_rust_expr(from_fn_m.group(1))
+        inner = from_fn_m.group(1).strip()
+        if inner.startswith("{") and inner.endswith("}"):
+            inner = inner[1:-1].strip()
+        return _parse_rust_expr(inner)
     if tok in ("true", "false"):
         return (tok == "true"), False
     if tok == "String::new()":

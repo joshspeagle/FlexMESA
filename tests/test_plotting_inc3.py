@@ -18,7 +18,7 @@ import pytest
 
 from spyres import chem, cli, constants, plotting, star
 from spyres.data import fetch
-from spyres.plotting import _roche_orbit
+from spyres.plotting.pgbinary import _roche_orbit
 from spyres.testing.compare import history_types
 from spyres.testing.harness import _reference_paths, case_manifest
 

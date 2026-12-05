@@ -23,14 +23,10 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 from spyres import constants
-from spyres.plotting import (
-    _compare_panels,
-    _plot_support,
-    compare,
-    pgstar_grid,
-    pgstar_panels,
-    style,
-)
+from spyres.plotting import _plot_support, compare, style
+from spyres.plotting.compare import _panels as _compare_panels
+from spyres.plotting.pgstar import grid as pgstar_grid
+from spyres.plotting.pgstar import panels as pgstar_panels
 from spyres.testing.compare import history_types
 
 _RTI_INDEX_RE = re.compile(r"^rti_type_(\d+)$")

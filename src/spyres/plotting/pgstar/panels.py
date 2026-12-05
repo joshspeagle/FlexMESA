@@ -20,7 +20,8 @@ import matplotlib.axes as mpl_axes
 import matplotlib.figure as mpl_figure
 import numpy as np
 
-from spyres.plotting import _compare_panels, _plot_support, compare, style
+from spyres.plotting import _plot_support, compare, style
+from spyres.plotting.compare import _panels as _compare_panels
 
 REACTION_CATEGORIES: tuple[str, ...] = (
     "pp",

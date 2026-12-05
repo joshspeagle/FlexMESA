@@ -91,11 +91,13 @@ def _collect_plotting_panel_counts(
     plot_fns: list[str] = []
     plot_dir = repo_root / "src" / "spyres" / "plotting"
     if plot_dir.is_dir():
-        for py_fp in sorted(plot_dir.glob("*.py")):
+        for py_fp in sorted(plot_dir.rglob("*.py")):
+            rel_parts = py_fp.relative_to(plot_dir).parts
             if (
                 py_fp.name == "__init__.py"
                 or py_fp.name == "cli.py"
                 or py_fp.name.startswith("_")
+                or any(p.startswith("_") or p == "cli" for p in rel_parts[:-1])
             ):
                 continue
             plot_fns.extend(

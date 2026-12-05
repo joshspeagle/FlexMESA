@@ -22,13 +22,9 @@ import matplotlib.patches as mpl_patches
 import numpy as np
 
 from spyres import chem
-from spyres.plotting import (
-    _compare_panels,
-    _plot_support,
-    compare,
-    pgstar_panels,
-    style,
-)
+from spyres.plotting import _plot_support, compare, style
+from spyres.plotting.compare import _panels as _compare_panels
+from spyres.plotting.pgstar import panels as pgstar_panels
 
 
 def _zone_mass_weights(

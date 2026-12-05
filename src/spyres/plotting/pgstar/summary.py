@@ -19,13 +19,9 @@ import matplotlib.figure as mpl_figure
 import matplotlib.pyplot as plt
 import numpy as np
 
-from spyres.plotting import (
-    _compare_panels,
-    _plot_support,
-    compare,
-    pgstar_panels,
-    style,
-)
+from spyres.plotting import _plot_support, compare, style
+from spyres.plotting.compare import _panels as _compare_panels
+from spyres.plotting.pgstar import panels as pgstar_panels
 
 # Default Summary_Profile lines from star/defaults/pgstar.defaults:985-1042.
 _SUMMARY_PROFILE_SPECS: tuple[tuple[str, str, str], ...] = (

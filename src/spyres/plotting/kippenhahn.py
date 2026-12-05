@@ -20,13 +20,8 @@ import matplotlib.colors as mpl_colors
 import matplotlib.figure as mpl_figure
 import numpy as np
 
-from spyres.plotting import (
-    _compare_panels,
-    _kipp_regions,
-    _plot_support,
-    compare,
-    style,
-)
+from spyres.plotting import _kipp_regions, _plot_support, compare, style
+from spyres.plotting.compare import _panels as _compare_panels
 from spyres.testing.compare import history_types
 
 _CORE_BOUNDARY_SPECS: tuple[tuple[str, str, str, str], ...] = (

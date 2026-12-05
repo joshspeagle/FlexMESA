@@ -204,31 +204,37 @@ The full-history bit-identity comparator compares parsed IEEE-754 `float64` valu
 
 ::: spyres.plotting.astero_binary_plots
 
-::: spyres.plotting.compare
-
 ::: spyres.plotting.kippenhahn
-
-::: spyres.plotting.pgstar_panels
-
-::: spyres.plotting.pgstar_summary
-
-::: spyres.plotting.pgstar_text
-
-::: spyres.plotting.pgstar_extra
-
-::: spyres.plotting.pgstar_nucleosyn
-
-::: spyres.plotting.pgbinary_panels
-
-::: spyres.plotting.pgstar_grid
 
 ::: spyres.plotting.live
 
-::: spyres.plotting.pgstar_case
-
-::: spyres.plotting.pgstar_coverage
-
 ::: spyres.plotting.cli
+
+::: spyres.plotting.compare
+
+::: spyres.plotting.compare.case
+
+::: spyres.plotting.pgstar
+
+::: spyres.plotting.pgstar.panels
+
+::: spyres.plotting.pgstar.summary
+
+::: spyres.plotting.pgstar.text
+
+::: spyres.plotting.pgstar.extra
+
+::: spyres.plotting.pgstar.nucleosyn
+
+::: spyres.plotting.pgstar.grid
+
+::: spyres.plotting.pgstar.case
+
+::: spyres.plotting.pgstar.coverage
+
+::: spyres.plotting.pgbinary
+
+::: spyres.plotting.pgbinary.panels
 
 ---
 

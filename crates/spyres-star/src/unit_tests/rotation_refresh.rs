@@ -110,8 +110,8 @@ fn rotation_bits(model: &StarModel) -> Vec<[u64; 4]> {
 /// -> `set_surf_avg_rotation_info` (`report.f90:211`,
 /// `hydro_rotation.f90:617`), and only `do_report`'s otherwise.
 #[test]
-fn test_set_start_of_step_info_makes_set_vars_and_do_report_rotation_refreshes(
-) {
+fn test_set_start_of_step_info_makes_set_vars_and_do_report_rotation_refreshes()
+{
     let base = rotating_model();
     let (per_sri, _) = unit_counts(&base);
     for call in [
@@ -218,9 +218,12 @@ fn test_expected_hse_grav_lnr_partial_includes_fp_rot_partial() {
     attach(&mut base, 1.0);
     crate::hydro::rotation::set_rotation_info(&mut base, true);
     let k = base.nz / 2;
-    let (grav, _) = crate::hydro::momentum::expected_hse_grav_and_area(&base, k);
+    let (grav, _) =
+        crate::hydro::momentum::expected_hse_grav_and_area(&base, k);
     let fd = central_difference_dlnr(&base, k, |m| {
-        crate::hydro::momentum::expected_hse_grav_and_area(m, k).0.val
+        crate::hydro::momentum::expected_hse_grav_and_area(m, k)
+            .0
+            .val
     });
     let ad = grav.d1[I_LNR_00];
     assert!(
@@ -323,7 +326,8 @@ fn test_gradr_factor_is_div_self_of_ft_and_fp_to_the_bit() {
             assert_eq!(gf.d1[i].to_bits(), want.to_bits(), "partial {i}");
             let inv = 1.0 / fp;
             let product_rule = (dft * inv + (-dfp * inv * inv) * ft) * base_fac;
-            differs_from_product_rule |= product_rule.to_bits() != want.to_bits();
+            differs_from_product_rule |=
+                product_rule.to_bits() != want.to_bits();
         }
     }
     assert!(differs_from_product_rule, "test values do not discriminate");
@@ -346,15 +350,23 @@ fn test_equatorial_and_polar_r_use_pow4_and_pow6_of_w() {
             break;
         }
         m.aux.w_div_wc[k] = w;
-        let (w2, w4, w6) =
-            (w * w, w * w * w * w, w * w * w * w * w * w);
+        let (w2, w4, w6) = (w * w, w * w * w * w, w * w * w * w * w * w);
         let re = (r * crate::hydro::rotation::re_from_rpsi_factor(w2, w4, w6))
             .max(r);
         let rp = (re / (1.0 + 0.5 * w2)).min(r);
-        let (re_got, rp_got) = crate::io::report::equatorial_and_polar_r_cm(&m, k);
-        assert_eq!((re_got.to_bits(), rp_got.to_bits()), (re.to_bits(), rp.to_bits()), "w {w}");
+        let (re_got, rp_got) =
+            crate::io::report::equatorial_and_polar_r_cm(&m, k);
+        assert_eq!(
+            (re_got.to_bits(), rp_got.to_bits()),
+            (re.to_bits(), rp.to_bits()),
+            "w {w}"
+        );
         let (_, _, rp_fp, re_fp) = crate::hydro::rotation::eval_fp_ft(r, w);
-        assert_eq!((re_fp.to_bits(), rp_fp.to_bits()), (re.to_bits(), rp.to_bits()), "w {w}");
+        assert_eq!(
+            (re_fp.to_bits(), rp_fp.to_bits()),
+            (re.to_bits(), rp.to_bits()),
+            "w {w}"
+        );
         let (s4, s6) = (w2 * w2, w2 * w2 * w2);
         differs_from_squares |= s4.to_bits() != w4.to_bits()
             || (w2 * s4).to_bits() != w6.to_bits()
@@ -373,8 +385,14 @@ fn test_tidal_hook_sets_equatorial_and_polar_radii_to_r() {
     let mut m = rotating_model();
     m.aux.w_div_wc[0] = 0.5;
     let (re, rp) = crate::io::report::equatorial_and_polar_r_cm(&m, 0);
-    assert!(re > m.r[0] && rp < m.r[0], "single-star distortion expected");
+    assert!(
+        re > m.r[0] && rp < m.r[0],
+        "single-star distortion expected"
+    );
     attach(&mut m, 0.5);
     let (re, rp) = crate::io::report::equatorial_and_polar_r_cm(&m, 0);
-    assert_eq!((re.to_bits(), rp.to_bits()), (m.r[0].to_bits(), m.r[0].to_bits()));
+    assert_eq!(
+        (re.to_bits(), rp.to_bits()),
+        (m.r[0].to_bits(), m.r[0].to_bits())
+    );
 }

@@ -8,9 +8,9 @@
 use spyres_const::M_SUN;
 
 use crate::controls::{StarControls, StarJobControls};
-use crate::io::model_io::{read_mod_str, write_mod_string};
 use crate::init::relax::apply_uniform_rotation;
 use crate::init::zams::load_zams_model;
+use crate::io::model_io::{read_mod_str, write_mod_string};
 
 #[test]
 fn test_mod_io_extended_headers_and_columns_roundtrip() {
@@ -127,12 +127,12 @@ fn test_uniform_rotation_sets_rotation_flag_and_w_div_wc() {
 #[test]
 fn test_mod_load_resets_num_retries_by_default_and_initializes_dt_limit_ratio_old_zero(
 ) {
-    use crate::inlist::parser::InlistBundle;
-    use crate::inlist::runner::DefaultStarExtras;
+    use crate::evolve::timestep::eval_h211_factor;
     use crate::init::job_init::{
         init_or_update_model_from_bundle_outcome, InitModelOutcome,
     };
-    use crate::evolve::timestep::eval_h211_factor;
+    use crate::inlist::parser::InlistBundle;
+    use crate::inlist::runner::DefaultStarExtras;
 
     let controls = StarControls {
         initial_mass: 1.0,

@@ -1,0 +1,342 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! Extracted unit tests from `evolve/timestep_checks.rs`.
+
+use crate::controls::star_job::StarJobControls;
+use crate::controls::StarControls;
+use crate::controls::StarError;
+use crate::evolve::timestep_checks::*;
+use crate::state::model::StarModel;
+use spyres_chem::NuclideCatalog;
+use spyres_const::{MixingType, LN10 as LN_10, L_SUN, M_SUN, SECYER};
+
+fn delta_mdot_model(
+    mdot: f64,
+    mdot_old: f64,
+    atol: f64,
+    rtol: f64,
+    lim: f64,
+    hard_lim: f64,
+) -> StarModel {
+    let mut controls = StarControls::default();
+    controls.ts_stop.time_delta_coeff = 1.0;
+    controls.mix_wind.delta_mdot_atol = atol;
+    controls.mix_wind.delta_mdot_rtol = rtol;
+    controls.mix_wind.delta_mdot_limit = lim;
+    controls.mix_wind.delta_mdot_hard_limit = hard_lim;
+    let mut model =
+        StarModel::new(0, vec![1], StarJobControls::default(), controls);
+    model.mstar_dot = mdot;
+    model.aux.step_hist.mstar_dot_old = mdot_old;
+    model
+}
+
+/// Eight-zone, h1-only model with one convective shell at `k = 5`
+/// (0-based), whose mixing boundaries `locate_mixing_boundaries` stores
+/// as `mix_bdy_q = [0.30, 0.42]`. Zone `k = 3` (`q = 0.45`, `D_mix = 0`)
+/// carries the only abundance change, `dX/X = 0.4/0.3`.
+fn mix_bdy_dx_model() -> StarModel {
+    let nz = 8;
+    let ih1 = NuclideCatalog::builtin_ref()
+        .get_nuclide_index("h1")
+        .expect("h1");
+    let mut controls = StarControls::default();
+    controls.ts_stop.time_delta_coeff = 1.0;
+    controls.ts_stop.dx_mix_dist_limit = 0.05;
+    let mut model =
+        StarModel::new(nz, vec![ih1], StarJobControls::default(), controls);
+    model.nz = nz;
+    model.xmstar = M_SUN;
+    model.q = vec![1.0, 0.9, 0.7, 0.45, 0.42, 0.3, 0.2, 0.1];
+    model.ln_t = vec![15.0; nz];
+    model.xh_mass = vec![0.7; nz];
+    model.yhe_mass = vec![0.28; nz];
+    model.ye = vec![0.85; nz];
+    model.aux.mixing.cz_bdy_dq = vec![0.0; nz];
+    model.mixing_type = vec![MixingType::NoMixing; nz];
+    model.mixing_type[5] = MixingType::ConvectiveMixing;
+    model.d_mix = vec![0.0; nz];
+    model.d_mix[5] = 1.0e10;
+    model.xa_old = vec![0.7; nz];
+    model.xa = vec![0.7; nz];
+    model.xa[3] = 0.3;
+    model
+}
+
+#[test]
+fn test_check_dx_uses_stored_pre_overshoot_mix_bdy_not_final_mixing_type() {
+    let mut model = mix_bdy_dx_model();
+    // `mix_info.f90:220-223`: boundaries are located, then a later step
+    // (here a detached overshoot zone at `k = 1`) changes `mixing_type`
+    // without touching `s% mix_bdy_q`.
+    crate::mix::mix_info::locate_mixing_boundaries_in_place(&mut model);
+    assert_eq!(model.aux.mixing.mix_bdy_q, vec![0.3, 0.42]);
+    assert_eq!(model.aux.mixing.mix_bdy_loc, vec![6, 4]);
+    model.mixing_type[1] = MixingType::OvershootMixing;
+    model.d_mix[1] = 1.0e8;
+
+    let ctx = LimitCtx::new(&model, false).expect("LimitCtx::new");
+    assert_eq!(ctx.num_mix_boundaries, 2);
+    assert_eq!(ctx.mix_bdy_q, [0.3, 0.42]);
+    assert_eq!(ctx.mix_bdy_loc, [6, 4]);
+
+    // Upstream loop (`timestep.f90:540-559`) with `n_mix_bdy = 2`:
+    // `q = 0.45 >= mix_bdy_q(2)` gives `bdy = 2 = n_mix_bdy`, so zone 3 is
+    // not tested against any boundary and is checked. Zones 0-2 and 6-7
+    // have `delta_X = 0`; zones 1, 4, 5 are skipped by `D_mix`.
+    // `dX_div_X_limit(1) = 0.9` (h1, `controls.defaults`), `dX_limit = 1d99`.
+    let (dx, dx_div_x) = check_dx_limits(
+        &model,
+        false,
+        ctx.num_mix_boundaries,
+        ctx.mix_bdy_loc,
+        ctx.mix_bdy_q,
+        7.0,
+    )
+    .expect("check_dX");
+    assert_eq!(dx, 0.0);
+    assert_eq!(dx_div_x, ((0.7 - 0.3) / 0.3) / 0.9);
+
+    // The list rebuilt from the final `mixing_type` would add boundaries
+    // `0.9` and `1.0`; then zone 3 has `bdy = 2 < 4` at distance
+    // `0.03 Msun < dX_mix_dist_limit = 0.05 Msun` and is skipped, so the
+    // fixture distinguishes the two lists.
+    let rebuilt_q = [0.3, 0.42, 0.9, 1.0];
+    let rebuilt_loc = [6, 4, 1, 0];
+    let (_, dx_div_x_rebuilt) =
+        check_dx_limits(&model, false, 4, &rebuilt_loc, &rebuilt_q, 7.0)
+            .expect("check_dX rebuilt list");
+    assert_eq!(dx_div_x_rebuilt, 0.0);
+}
+
+#[test]
+fn test_check_dx_reads_only_first_num_mix_boundaries_entries() {
+    let model = mix_bdy_dx_model();
+    // `binary_search(n_mix_bdy, mix_bdy_q, ...)` reads `mix_bdy_q(1:n)`
+    // only; a trailing entry beyond `n_mix_bdy` must not move zone 3 off
+    // the outermost boundary.
+    let q = [0.3, 0.42, 0.9];
+    let loc = [6, 4, 1];
+    let (_, dx_div_x) =
+        check_dx_limits(&model, false, 2, &loc, &q, 7.0).expect("check_dX");
+    assert_eq!(dx_div_x, ((0.7 - 0.3) / 0.3) / 0.9);
+    let err = check_dx_limits(&model, false, 4, &loc, &q, 7.0)
+        .expect_err("num_mix_boundaries beyond the stored entries");
+    assert!(matches!(err, CheckFailure::Fatal(_)));
+}
+
+#[test]
+fn test_check_change_non_finite_delta_is_fatal_not_retry() {
+    let mut slot = 0.0;
+    let r = check_change(f64::NAN, 1.0, 2.0, 1.0, "x", false, &mut slot);
+    assert!(matches!(r, Err(CheckFailure::Fatal(_))));
+}
+
+#[test]
+fn test_check_change_overflowed_ratio_is_fatal() {
+    let mut slot = 0.0;
+    let r = check_change(1.0e300, 1.0e-300, 0.0, 1.0, "x", false, &mut slot);
+    assert!(matches!(r, Err(CheckFailure::Fatal(_))));
+}
+
+#[test]
+fn test_check_change_hard_limit_retries_and_soft_ratio_is_zeroed_below_one() {
+    let mut slot = 7.0;
+    let r = check_change(3.0, 1.0, 2.0, 1.0, "x", false, &mut slot);
+    assert!(matches!(r, Err(CheckFailure::Retry(_))));
+    let r = check_change(0.5, 1.0, 2.0, 1.0, "x", false, &mut slot);
+    assert!(r.is_ok());
+    assert_eq!(slot, 0.0);
+    let r = check_change(1.5, 1.0, 2.0, 1.0, "x", false, &mut slot);
+    assert!(r.is_ok());
+    assert_eq!(slot, 1.5);
+}
+
+#[test]
+fn test_check_delta_mdot_zero_over_zero_leaves_nan_in_slot() {
+    let model = delta_mdot_model(0.0, 0.0, 0.0, 0.0, 0.1, 0.2);
+    let ctx = LimitCtx::new(&model, false).expect("LimitCtx::new");
+    let mut slot = 0.0;
+    assert!(check_delta_mdot(&ctx, &mut slot).is_ok());
+    assert!(slot.is_nan());
+}
+
+#[test]
+fn test_check_delta_mdot_nonzero_over_zero_retries_or_writes_infinity() {
+    let mdot = -1.0e-5 * M_SUN / SECYER;
+    let m_retry = delta_mdot_model(mdot, 0.0, 0.0, 0.0, 0.1, 0.2);
+    let ctx_retry = LimitCtx::new(&m_retry, false).expect("LimitCtx::new");
+    let mut slot = 0.0;
+    let err = check_delta_mdot(&ctx_retry, &mut slot).unwrap_err();
+    assert!(matches!(
+        err,
+        CheckFailure::Retry(ref msg) if msg == "delta_mdot_hard_limit"
+    ));
+
+    let ctx_skip = LimitCtx::new(&m_retry, true).expect("LimitCtx::new");
+    let mut slot_skip = 0.0;
+    assert!(check_delta_mdot(&ctx_skip, &mut slot_skip).is_ok());
+    assert_eq!(slot_skip, f64::INFINITY);
+
+    let m_nohard = delta_mdot_model(mdot, 0.0, 0.0, 0.0, 0.1, -1.0);
+    let ctx_nohard = LimitCtx::new(&m_nohard, false).expect("LimitCtx::new");
+    let mut slot_nohard = 0.0;
+    assert!(check_delta_mdot(&ctx_nohard, &mut slot_nohard).is_ok());
+    assert_eq!(slot_nohard, f64::INFINITY);
+}
+
+#[test]
+fn test_check_delta_mdot_negative_denom_clamps_ratio_to_zero() {
+    let mdot = -2.0e-3 * M_SUN / SECYER;
+    let model = delta_mdot_model(mdot, 0.0, -1.0e-3, 0.0, 0.5, 0.2);
+    let ctx = LimitCtx::new(&model, false).expect("LimitCtx::new");
+    let mut slot = 7.0;
+    assert!(check_delta_mdot(&ctx, &mut slot).is_ok());
+    assert_eq!(slot, 0.0);
+}
+
+#[test]
+fn test_check_delta_mdot_equal_mdot_positive_denom_preserves_slot() {
+    let mdot = -1.0e-5 * M_SUN / SECYER;
+    let model = delta_mdot_model(mdot, mdot, 1.0e-3, 0.5, 0.1, 0.2);
+    let ctx = LimitCtx::new(&model, false).expect("LimitCtx::new");
+    let mut slot = 7.0;
+    assert!(check_delta_mdot(&ctx, &mut slot).is_ok());
+    assert_eq!(slot, 7.0);
+}
+
+#[test]
+fn test_check_delta_mdot_positive_denom_soft_and_hard_limits() {
+    let atol = 1.0e-3;
+    let rtol = 0.5;
+    let mdot_old = -1.0e-3 * M_SUN / SECYER;
+    let mdot = -2.0e-3 * M_SUN / SECYER;
+    let expected_denom =
+        (atol * M_SUN) / SECYER + rtol * mdot.abs().max(mdot_old.abs());
+    let expected_delta = (mdot - mdot_old).abs() / expected_denom;
+
+    // Soft ratio <= 1.0 clamps to 0.0.
+    let m_low = delta_mdot_model(mdot, mdot_old, atol, rtol, 1.0, -1.0);
+    let ctx_low = LimitCtx::new(&m_low, false).expect("LimitCtx::new");
+    let mut slot_low = 7.0;
+    assert!(check_delta_mdot(&ctx_low, &mut slot_low).is_ok());
+    assert_eq!(slot_low, 0.0);
+
+    // Soft ratio > 1.0 reports `delta_mdot / lim`.
+    let m_soft = delta_mdot_model(mdot, mdot_old, atol, rtol, 0.25, -1.0);
+    let ctx_soft = LimitCtx::new(&m_soft, false).expect("LimitCtx::new");
+    let mut slot_soft = 0.0;
+    assert!(check_delta_mdot(&ctx_soft, &mut slot_soft).is_ok());
+    assert_eq!(slot_soft, expected_delta / 0.25);
+
+    // Hard limit exceeded triggers retry unless skipped.
+    let m_hard = delta_mdot_model(mdot, mdot_old, atol, rtol, 0.25, 0.4);
+    let ctx_hard = LimitCtx::new(&m_hard, false).expect("LimitCtx::new");
+    let mut slot_hard = 0.0;
+    let err = check_delta_mdot(&ctx_hard, &mut slot_hard).unwrap_err();
+    assert!(matches!(
+        err,
+        CheckFailure::Retry(ref msg) if msg == "delta_mdot_hard_limit"
+    ));
+
+    let ctx_skip = LimitCtx::new(&m_hard, true).expect("LimitCtx::new");
+    assert!(check_delta_mdot(&ctx_skip, &mut slot_hard).is_ok());
+    assert_eq!(slot_hard, expected_delta / 0.25);
+}
+
+#[test]
+fn test_before_near_zams_and_check_delta_hr_require_and_read_cached_photosphere(
+) {
+    let mut model = crate::init::zams::load_zams_model(
+        StarControls {
+            initial_mass: 1.0,
+            zbase: 0.02,
+            ..StarControls::default()
+        },
+        StarJobControls::default(),
+    )
+    .expect("1 Msun ZAMS");
+    crate::hydro::vars::set_hydro_vars(&mut model, false, false)
+        .expect("set_hydro_vars");
+    model.save_start_values().expect("save_start_values");
+    model.save_old_values();
+
+    let nz = model.nz;
+    model.controls.ts_stop.time_delta_coeff = 1.0;
+    model
+        .controls
+        .ts_stop
+        .delta_lgt_cntr_limit_only_after_near_zams = true;
+    model.controls.ts_stop.delta_lgt_cntr_hard_limit = 0.05;
+    model.controls.lnuc_div_l_zams_limit = 0.8;
+    model.ln_t[nz - 1] = model.ln_t_start[nz - 1] + 0.5 * LN_10;
+
+    let mut slot = 0.0;
+    let ctx_no_phot = LimitCtx::new(&model, false).expect("LimitCtx::new");
+    assert!(matches!(
+        check_dlg_t_cntr_change(&ctx_no_phot, &mut slot),
+        Err(CheckFailure::Fatal(StarError::InvalidInput(_)))
+    ));
+
+    model.controls.ts_stop.delta_hr_hard_limit = 0.05;
+    model.aux.step_hist.l_surf_old = 1.0;
+    model.aux.step_hist.teff_old = model.teff;
+    let ctx_no_phot_hr = LimitCtx::new(&model, false).expect("LimitCtx::new");
+    assert!(matches!(
+        check_delta_hr(&ctx_no_phot_hr, &mut slot),
+        Err(CheckFailure::Fatal(StarError::InvalidInput(_)))
+    ));
+
+    // Populate cached `L_phot = 10 Lsun`, then shift live `eval_photosphere_info`
+    // to `1e-3 Lsun` via `lum[0]` without updating the cache (`timestep.f90:1324,1997`).
+    model.controls.tau_factor = 1.0;
+    model.lum[0] = 10.0 * L_SUN;
+    crate::io::report::set_phot_info(&mut model);
+    let cached = crate::io::report::cached_photosphere_info(&model)
+        .expect("cached photosphere");
+
+    model.lum[0] = 1.0e-3 * L_SUN;
+    let live = crate::io::report::eval_photosphere_info(&model);
+    assert_ne!(live.l_lsun.to_bits(), cached.l_lsun.to_bits());
+
+    // `before_near_zams` reads cached `L_phot = 10` -> skips hard limit.
+    let ctx_cached = LimitCtx::new(&model, false).expect("LimitCtx::new");
+    assert!(check_dlg_t_cntr_change(&ctx_cached, &mut slot).is_ok());
+    // With `l_surf_old = cached.l_lsun` & `teff_old = model.teff`, `delta_HR = 0`
+    // from cached `L_phot` (whereas live `1e-3` would trigger `Retry`).
+    model.aux.step_hist.l_surf_old = cached.l_lsun;
+    model.aux.step_hist.teff_old = model.teff;
+    let ctx_cached_hr = LimitCtx::new(&model, false).expect("LimitCtx::new");
+    assert!(check_delta_hr(&ctx_cached_hr, &mut slot).is_ok());
+}
+
+#[test]
+fn test_limit_ctx_and_timestep_controller_reject_short_power_arrays() {
+    let mut model = crate::load_zams_model(
+        StarControls {
+            zbase: 0.02,
+            ..StarControls::default()
+        },
+        StarJobControls::default(),
+    )
+    .expect("load 1 Msun ZAMS");
+    model.doing_first_model_of_run = false;
+    model.save_old_values();
+    assert!(LimitCtx::new(&model, false).is_ok());
+
+    model.aux.eps_nuc_categories.truncate(model.nz - 1);
+    let ctx_err = LimitCtx::new(&model, false)
+        .err()
+        .expect("short eps_nuc_categories must fail LimitCtx::new");
+    assert!(ctx_err.to_string().contains("eps_nuc_categories"));
+    let mut extras = crate::inlist::runner::DefaultStarExtras;
+    let dt_err =
+        crate::evolve::timestep_limits::timestep_controller_with_extras(
+            &mut model,
+            &mut extras,
+        )
+        .expect_err("short eps_nuc_categories must fail timestep_controller");
+    assert!(matches!(
+        dt_err,
+        StarError::InvalidInput(ref msg) if msg.contains("eps_nuc_categories")
+    ));
+}

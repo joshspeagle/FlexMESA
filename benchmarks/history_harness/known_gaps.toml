@@ -13,7 +13,7 @@
 [[test_gaps]]
 kind = "rust_ignore"
 crate = "spyres-star"
-file = "crates/spyres-star/src/unit_tests/core.rs"
+file = "crates/spyres-star/src/unit_tests/core_hydro_evolve.rs"
 test_name = "test_solve_henyey_step_converges_on_perturbed_model"
 issue = "#154"
 role = "physics_gap"

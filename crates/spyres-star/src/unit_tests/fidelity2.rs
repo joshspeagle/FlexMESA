@@ -17,19 +17,21 @@ use spyres_const::{MixingType, L_SUN, M_SUN};
 use spyres_turb::{MltOption, SemiconvectionOption, ThermohalineOption};
 
 use crate::controls::{AtmOption, StarControls, StarJobControls};
+use crate::evolve::struct_burn_mix::solve_omega_mix;
 use crate::hydro::rotation::{
     set_rotation_info, use_xh_to_update_i_rot_and_j_rot,
 };
 use crate::hydro::vars::{
     do_brunt_b, do_brunt_n2, eval_surf_bc, set_hydro_vars, set_mlt_vars,
 };
+use crate::init::zams::load_zams_model;
 use crate::micro::micro::{change_model_network, do_kap, set_basic_vars};
 use crate::mix::premix::do_phase_separation;
 use crate::rotation::mix_info::set_rotation_mixing_info;
 use crate::state::star_ad::{I_LND_00, I_LNR_00, I_LNT_00, I_L_00};
-use crate::evolve::struct_burn_mix::solve_omega_mix;
-use crate::winds::winds::{eval_dutch_wind, eval_nugis_lamers_wind, DutchLowTScheme};
-use crate::init::zams::load_zams_model;
+use crate::winds::winds::{
+    eval_dutch_wind, eval_nugis_lamers_wind, DutchLowTScheme,
+};
 
 fn solar_zams_controls() -> StarControls {
     StarControls {

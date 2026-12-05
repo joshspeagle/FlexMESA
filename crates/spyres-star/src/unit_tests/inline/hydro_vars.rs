@@ -1,0 +1,857 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! Private unit tests for `hydro/vars.rs` (`#[cfg(test)] #[path]`).
+
+use super::*;
+use crate::controls::{StarControls, StarJobControls};
+
+fn cid(name: &str) -> usize {
+    spyres_chem::NuclideCatalog::builtin_ref()
+        .get_by_name(name)
+        .expect("isotope in the catalog")
+        .chem_id
+}
+
+fn model(names: &[&str], xa: &[f64]) -> StarModel {
+    let mut m = StarModel::new(
+        2,
+        names.iter().map(|n| cid(n)).collect(),
+        StarJobControls::default(),
+        StarControls::default(),
+    );
+    m.xa = xa.to_vec();
+    m
+}
+
+/// `turb_support.f90:174`: `XH1 = xa(h1,k)`, not `X = h1 + h2` (#556).
+#[test]
+fn thermohaline_xh1_is_the_h1_mass_fraction_not_summed_hydrogen() {
+    // Zone 1 (0-based) has h1 = 0.25, h2 = 0.125, he4 = 0.625.
+    let m = model(&["h1", "h2", "he4"], &[0.5, 0.25, 0.25, 0.25, 0.125, 0.625]);
+    let x = thermohaline_xh1(&m, 1, ThermohalineOption::BrownGaraudStellmach13)
+        .unwrap();
+    assert_eq!(x.to_bits(), 0.25_f64.to_bits());
+}
+
+/// #557: no `h1` in the network is an explicit error for the options
+/// that read `XH1`, and an unread `NaN` for `Kippenhahn`.
+/// A case `other_cgrav` hook that scales `cgrav` by a constant.
+struct HalfCgrav;
+
+impl crate::state::aux_hooks::StarModelHook for HalfCgrav {
+    fn apply(&self, model: &mut StarModel) -> Result<(), StarError> {
+        let nz = model.nz;
+        model.cgrav[..nz].fill(0.5 * spyres_const::STANDARD_CGRAV);
+        Ok(())
+    }
+}
+
+#[test]
+fn other_cgrav_hook_with_rotation_or_rsp_is_an_explicit_error() {
+    let mut m = model(&["h1", "he4"], &[0.7, 0.3, 0.7, 0.3]);
+    m.controls.use_other_cgrav = true;
+    m.aux.other_cgrav =
+        Some(crate::state::aux_hooks::StarModelHookHandle::new(HalfCgrav));
+    assert!(check_other_cgrav_step_call_points(&m).is_ok());
+    m.controls.rotation_flag = true;
+    let err = check_other_cgrav_step_call_points(&m).unwrap_err();
+    assert!(format!("{err}").contains("evolve.f90:339-341"), "{err}");
+    m.controls.rotation_flag = false;
+    m.controls.rsp_flag = true;
+    let err = check_other_cgrav_step_call_points(&m).unwrap_err();
+    assert!(format!("{err}").contains("evolve.f90:583-586"), "{err}");
+    m.controls.use_other_cgrav = false;
+    assert!(check_other_cgrav_step_call_points(&m).is_ok());
+}
+
+/// With no hook installed upstream calls `default_other_cgrav`
+/// (`star/other/other_cgrav.f90:33-43`), which rewrites
+/// `standard_cgrav` at the rotation and RSP call points too, so neither
+/// is an error.
+#[test]
+fn use_other_cgrav_without_hook_passes_rotation_and_rsp_call_points() {
+    let mut m = model(&["h1", "he4"], &[0.7, 0.3, 0.7, 0.3]);
+    m.controls.use_other_cgrav = true;
+    m.controls.rotation_flag = true;
+    assert!(check_other_cgrav_step_call_points(&m).is_ok());
+    m.controls.rotation_flag = false;
+    m.controls.rsp_flag = true;
+    assert!(check_other_cgrav_step_call_points(&m).is_ok());
+}
+
+/// `default_other_cgrav` sets `cgrav(:) = standard_cgrav`
+/// (`star/other/other_cgrav.f90:42`); an installed hook replaces it.
+#[test]
+fn set_cgrav_without_hook_runs_default_and_with_hook_runs_the_hook() {
+    let mut m = model(&["h1", "he4"], &[0.7, 0.3, 0.7, 0.3]);
+    m.controls.use_other_cgrav = true;
+    m.cgrav.fill(-1.0);
+    set_cgrav(&mut m).expect("default other_cgrav");
+    assert_eq!(m.cgrav.len(), m.nz);
+    for (k, g) in m.cgrav.iter().enumerate() {
+        assert_eq!(
+            g.to_bits(),
+            spyres_const::STANDARD_CGRAV.to_bits(),
+            "k={k}"
+        );
+    }
+    m.aux.other_cgrav =
+        Some(crate::state::aux_hooks::StarModelHookHandle::new(HalfCgrav));
+    set_cgrav(&mut m).expect("hooked other_cgrav");
+    for (k, g) in m.cgrav.iter().enumerate() {
+        assert_eq!(
+            g.to_bits(),
+            (0.5 * spyres_const::STANDARD_CGRAV).to_bits(),
+            "k={k}"
+        );
+    }
+}
+
+#[test]
+fn thermohaline_xh1_without_h1_errors_only_for_options_that_read_it() {
+    let m = model(&["he4", "c12"], &[0.5, 0.5, 0.5, 0.5]);
+    for opt in [
+        ThermohalineOption::BrownGaraudStellmach13,
+        ThermohalineOption::TraxlerGaraudStellmach11,
+    ] {
+        let err = thermohaline_xh1(&m, 0, opt).unwrap_err();
+        assert!(format!("{err}").contains("#557"), "{err}");
+    }
+    assert!(thermohaline_xh1(&m, 0, ThermohalineOption::Kippenhahn)
+        .unwrap()
+        .is_nan());
+}
+
+/// `turb_info.f90:291-332`: `set_no_mixing` never writes `s% sig(k)`, so
+/// crystallized and phase-separation faces keep their `sig` (#161).
+#[test]
+fn set_no_mixing_face_leaves_sig_unchanged_for_solid_and_mixed_faces() {
+    for mix_type in
+        [MixingType::Crystallized, MixingType::PhaseSeparationMixing]
+    {
+        let mut m = model(&["h1", "he4"], &[0.5, 0.5, 0.5, 0.5]);
+        m.sig = vec![3.5e-7; m.nz];
+        let ad = StarAdOrder1::ZERO;
+        set_no_mixing_face(&mut m, 1, ad, ad, ad, 1.0, mix_type);
+        assert_eq!(m.sig[1].to_bits(), 3.5e-7_f64.to_bits(), "{mix_type:?}");
+        assert_eq!(m.mlt_d[1], 0.0);
+        assert_eq!(m.aux.mixing.mlt_mixing_type[1], mix_type);
+    }
+}
+
+/// `turb_info.f90:291-332, 389-399`: neither `set_no_mixing` nor
+/// `switch_to_radiative` writes `gradT_sub_grada`; `set_no_mixing` does not
+/// write `mlt_gradT` either.
+#[test]
+fn no_mixing_paths_leave_gradt_sub_grada_and_mlt_gradt_unchanged() {
+    let mut m = model(&["h1", "he4"], &[0.5, 0.5, 0.5, 0.5]);
+    m.aux.mixing.gradt_sub_grada = vec![0.125; m.nz];
+    m.aux.mixing.mlt_gradt = vec![0.25; m.nz];
+    let mut gr = StarAdOrder1::ZERO;
+    gr.val = 0.4;
+    let mut ga = StarAdOrder1::ZERO;
+    ga.val = 0.3;
+    set_no_mixing_face(
+        &mut m,
+        1,
+        ga,
+        gr,
+        StarAdOrder1::ZERO,
+        1.0,
+        MixingType::NoMixing,
+    );
+    assert_eq!(m.aux.mixing.gradt_sub_grada[1], 0.125);
+    assert_eq!(m.aux.mixing.mlt_gradt[1], 0.25);
+    assert_eq!(m.gradt[1], 0.4);
+    m.gradr_ad[0] = gr;
+    switch_to_radiative(&mut m, 0);
+    assert_eq!(m.aux.mixing.gradt_sub_grada[0], 0.125);
+    assert_eq!(m.gradt[0], 0.4);
+}
+
+/// A 1 Msun ZAMS model with an empty microphysics cache and zeroed cache
+/// counters, and the zone index whose `xa` the xa-fix tests perturb.
+fn zams_with_cold_cache() -> (StarModel, usize) {
+    let ctrl = StarControls {
+        initial_mass: 1.0,
+        zbase: 0.02,
+        ..StarControls::default()
+    };
+    let mut m = crate::load_zams_model(ctrl, StarJobControls::default())
+        .expect("1 Msun ZAMS");
+    m.aux.micro_cache.clear();
+    m.micro_cache_hits = 0;
+    m.micro_cache_misses = 0;
+    let k = m.nz / 2;
+    (m, k)
+}
+
+/// Gives zone `k` an `xa` that `set_basic_vars` would change: the least
+/// abundant species becomes `-1e-20` and `h1` gains `1e-9`, so the cell
+/// has a negative entry and `|sum(xa) - 1| > 1e-12`. Returns the bits of
+/// the perturbed cell.
+fn perturb_cell_xa(m: &mut StarModel, k: usize) -> Vec<u64> {
+    let species = m.species;
+    let h1 = m.chem_id.iter().position(|&c| c == cid("h1")).unwrap();
+    let cell = &mut m.xa[k * species..(k + 1) * species];
+    let j_min = (0..species)
+        .filter(|&j| j != h1)
+        .min_by(|&a, &b| cell[a].total_cmp(&cell[b]))
+        .unwrap();
+    cell[j_min] = -1.0e-20;
+    cell[h1] += 1.0e-9;
+    let sum: f64 = cell.iter().sum();
+    assert!((sum - 1.0).abs() > 1.0e-12, "sum {sum}");
+    cell.iter().map(|x| x.to_bits()).collect()
+}
+
+/// The clamp and renormalization of one cell written out from
+/// `star/private/hydro_vars.f90:746-754`: `max(0d0, min(1d0, x))`, the
+/// sequential sum, and the division when `abs(sum_xa - 1d0) > 1d-12`.
+fn upstream_fixed_xa(cell_bits: &[u64]) -> Vec<f64> {
+    // `min`/`max` as the Fortran intrinsics, not `clamp`.
+    #[allow(clippy::manual_clamp)]
+    let mut x: Vec<f64> = cell_bits
+        .iter()
+        .map(|&b| f64::from_bits(b).min(1.0).max(0.0))
+        .collect();
+    let mut sum_xa = 0.0;
+    for &v in &x {
+        sum_xa += v;
+    }
+    if (sum_xa - 1.0).abs() > 1.0e-12 {
+        for v in &mut x {
+            *v /= sum_xa;
+        }
+    }
+    x
+}
+
+/// Asserts that zone `k` holds `xa == want` and that its `abar`, `zbar`,
+/// `z2bar` and `ye` are `get_composition_info` of that `xa`, all to the
+/// bit.
+fn assert_cell_xa_and_moments(
+    m: &StarModel,
+    k: usize,
+    want: &[f64],
+    label: &str,
+) {
+    let species = m.species;
+    let cell = &m.xa[k * species..(k + 1) * species];
+    for (j, (&got, &w)) in cell.iter().zip(want).enumerate() {
+        assert_eq!(got.to_bits(), w.to_bits(), "{label}: xa[{j}]");
+    }
+    let comp = spyres_chem::get_composition_info(
+        spyres_chem::NuclideCatalog::builtin_ref(),
+        &m.chem_id,
+        want,
+        true,
+    )
+    .unwrap();
+    assert_eq!(m.abar[k].to_bits(), comp.abar.to_bits(), "{label}: abar");
+    assert_eq!(m.zbar[k].to_bits(), comp.zbar.to_bits(), "{label}: zbar");
+    assert_eq!(m.z2bar[k].to_bits(), comp.z2bar.to_bits(), "{label}: z2bar");
+    assert_eq!(m.ye[k].to_bits(), comp.ye.to_bits(), "{label}: ye");
+}
+
+/// The solver's evaluation, as `eval_henyey_equations_into` makes it:
+/// `set_hydro_vars` while `doing_struct_burn_mix`.
+fn solver_set_hydro_vars(m: &mut StarModel) {
+    m.aux.doing_struct_burn_mix = true;
+    let res = set_hydro_vars(m, false, false);
+    m.aux.doing_struct_burn_mix = false;
+    res.expect("solver set_hydro_vars");
+}
+
+/// `set_vars_for_solver` passes `skip_basic_vars = .true.`
+/// (`star/private/solver_support.f90:824`), so the clamp and
+/// renormalization of `xa` in `set_basic_vars`
+/// (`star/private/hydro_vars.f90:746-754`) does not run inside the
+/// solver, while `do_eos_for_cell` still takes the composition moments
+/// from the `xa` as it stands (`star/private/micro.f90:321-324`).
+#[test]
+fn solver_evaluation_leaves_unnormalized_negative_xa_unchanged_and_uses_it_for_moments(
+) {
+    let (mut m, k) = zams_with_cold_cache();
+    let bits = perturb_cell_xa(&mut m, k);
+    solver_set_hydro_vars(&mut m);
+    let want: Vec<f64> = bits.iter().map(|&b| f64::from_bits(b)).collect();
+    assert_cell_xa_and_moments(&m, k, &want, "solver");
+}
+
+/// `set_vars` runs `set_basic_vars` (`star/private/hydro_vars.f90:60-85`),
+/// which clamps each `xa` to `[0, 1]` and renormalizes the cell when its
+/// sum is off by more than `1e-12` (`hydro_vars.f90:746-754`).
+#[test]
+fn set_vars_clamps_and_renormalizes_unnormalized_negative_xa() {
+    let (mut m, k) = zams_with_cold_cache();
+    let bits = perturb_cell_xa(&mut m, k);
+    set_vars(&mut m).expect("set_vars");
+    let want = upstream_fixed_xa(&bits);
+    assert!(want.iter().zip(&bits).any(|(w, &b)| w.to_bits() != b));
+    assert_cell_xa_and_moments(&m, k, &want, "set_vars");
+}
+
+/// A cache entry from a solver evaluation holds an `xa` that
+/// `set_basic_vars` did not fix (`star/private/solver_support.f90:824`),
+/// so it serves a repeat solver evaluation but not `set_vars` at the same
+/// state, which must evaluate and run the fix
+/// (`star/private/hydro_vars.f90:746-754`).
+#[test]
+fn solver_cache_entry_hits_for_solver_and_misses_for_set_vars_which_fixes_xa() {
+    let (mut m, k) = zams_with_cold_cache();
+    let bits = perturb_cell_xa(&mut m, k);
+    let raw: Vec<f64> = bits.iter().map(|&b| f64::from_bits(b)).collect();
+
+    solver_set_hydro_vars(&mut m);
+    assert_eq!((m.micro_cache_hits, m.micro_cache_misses), (0, 1));
+    assert_cell_xa_and_moments(&m, k, &raw, "solver, cold");
+
+    solver_set_hydro_vars(&mut m);
+    assert_eq!((m.micro_cache_hits, m.micro_cache_misses), (1, 1));
+    assert_cell_xa_and_moments(&m, k, &raw, "solver, cached");
+
+    set_vars(&mut m).expect("set_vars");
+    assert_eq!((m.micro_cache_hits, m.micro_cache_misses), (1, 2));
+    let fixed = upstream_fixed_xa(&bits);
+    assert_cell_xa_and_moments(&m, k, &fixed, "set_vars");
+}
+
+/// Simulates `adjust_mesh_split_merge::revise_star_radius` followed by
+/// `pack_xh` and `need_to_setvars = true`: `set_vars_for_new_step` must
+/// unpack `r = exp(ln_r)` (`hydro_vars.f90:226, 311`) and update `rmid`
+/// (`hydro_vars.f90:758`).
+#[test]
+#[allow(clippy::manual_midpoint)]
+fn set_vars_for_new_step_unpacks_r_and_sets_rmid_after_revise_radius() {
+    let (mut m, _) = zams_with_cold_cache();
+    let nz = m.nz;
+    let frac = 1.0 + 1.0e-5;
+    for k in 0..nz {
+        m.r[k] *= frac;
+        m.ln_r[k] = spyres_math::log(m.r[k]);
+    }
+    m.pack_xh();
+    m.aux.need_to_setvars = true;
+    crate::evolve::support::set_vars_for_new_step(&mut m)
+        .expect("set_vars_for_new_step");
+
+    for k in 0..nz {
+        let want_r = spyres_math::exp(m.ln_r[k]);
+        assert_eq!(m.r[k].to_bits(), want_r.to_bits());
+        let r_in = if k + 1 < nz { m.r[k + 1] } else { m.r_center };
+        let want_rmid = spyres_math::pow(
+            0.5 * (spyres_math::pow3(m.r[k]) + spyres_math::pow3(r_in)),
+            1.0 / 3.0,
+        );
+        assert_eq!(m.rmid[k].to_bits(), want_rmid.to_bits());
+    }
+}
+
+#[test]
+fn set_vars_errors_on_short_xh_instead_of_skipping() {
+    let (mut m, _) = zams_with_cold_cache();
+    m.xh.pop();
+    let err = set_vars(&mut m).expect_err("short xh must fail set_vars");
+    assert!(matches!(err, StarError::InvalidInput(_)), "{err}");
+}
+
+#[test]
+fn set_basic_vars_preserves_r_and_set_rmid_skips_when_micro_skipped() {
+    let (mut m, _) = zams_with_cold_cache();
+    let sentinel_r0 = m.r[0] * (1.0 + 1.0e-7);
+    m.r[0] = sentinel_r0;
+    m.aux.rmid_start[0] = -1.0e99;
+
+    crate::micro::micro::set_basic_vars(&mut m).expect("set_basic_vars");
+    assert_eq!(
+        m.r[0].to_bits(),
+        sentinel_r0.to_bits(),
+        "set_basic_vars must not overwrite r = exp(ln_r)"
+    );
+    let want_rmid0 = spyres_math::pow(
+        0.5 * (spyres_math::pow3(sentinel_r0) + spyres_math::pow3(m.r[1])),
+        1.0 / 3.0,
+    );
+    assert_eq!(m.rmid[0].to_bits(), want_rmid0.to_bits());
+    assert_eq!(m.aux.rmid_start[0].to_bits(), want_rmid0.to_bits());
+
+    // Warm the cache cleanly, then force a cache hit with `set_vars`
+    // (`skips.micro = false`, `fix_xa = true`): `rmid` must still update.
+    m.unpack_xh();
+    set_vars(&mut m).expect("warm cache");
+    m.r[0] = sentinel_r0;
+    m.aux.rmid_start[0] = -1.0e99;
+    set_hydro_vars_with_skips(
+        &mut m,
+        false,
+        false,
+        SetHydroVarsSkips {
+            reset_starting_vectors: false,
+            ..SetHydroVarsSkips::default()
+        },
+    )
+    .expect("cache hit must still run set_rmid");
+    assert_eq!(m.micro_cache_hits, 1);
+    assert_eq!(m.rmid[0].to_bits(), want_rmid0.to_bits());
+    assert_eq!(m.aux.rmid_start[0].to_bits(), want_rmid0.to_bits());
+
+    // `set_final_vars` (`skips.micro = true`) must leave `rmid` alone.
+    let rmid0_before_skip = m.rmid[0];
+    m.r[0] = sentinel_r0 * 1.01;
+    set_hydro_vars_with_skips(
+        &mut m,
+        true,
+        true,
+        SetHydroVarsSkips {
+            micro: true,
+            mlt: true,
+            solver: false,
+            reset_starting_vectors: false,
+            ..SetHydroVarsSkips::default()
+        },
+    )
+    .expect("skips.micro = true");
+    assert_eq!(m.rmid[0].to_bits(), rmid0_before_skip.to_bits());
+}
+
+#[test]
+fn set_scale_height_matches_upstream_formula_and_skips_mlt_path() {
+    // Hand-derivable cases from `star/private/star_utils.f90:1716-1747`:
+    // 1. Surface face (k=0) uses rho[0], peos[0] directly (`alfa = 1`).
+    // 2. Interior face interpolates `rho_face`, `peos_face`, computes
+    //    `peos_face / (rho_face * grav)` (distinct from `grav * rho_face`),
+    //    and applies `min(Hp, alt_Hp)` even with `alt_scale_height_flag = false`.
+    let mut m = StarModel::new(
+        4,
+        vec![cid("h1")],
+        StarJobControls::default(),
+        StarControls::default(),
+    );
+    m.controls.mix_wind.alt_scale_height_flag = false;
+    m.dq = vec![0.25, 0.25, 0.25, 0.25];
+    m.cgrav = vec![1.0, 1.0, 0.0, 1.0];
+    m.rho = vec![2.0, 4.0, 1.0, 1.0];
+    m.peos = vec![8.0, 16.0, 1.0, 1.0];
+    m.grav = vec![2.0, 1.0, 1.0, 1.0e-4];
+    m.r = vec![1.0, 1.0, 1.0, 100.0];
+
+    set_scale_height(&mut m);
+    // k=0: Hp = 8 / (2 * 2) = 2, alt_Hp = sqrt(8 / 1) / 2 = sqrt(2) -> min = sqrt(2).
+    let want_k0 = (8.0_f64 / 1.0).sqrt() / 2.0;
+    assert_eq!(m.scale_height[0].to_bits(), want_k0.to_bits());
+    // k=1: alfa = 0.5, rho_face = 3.0, peos_face = 12.0,
+    // Hp = 12 / (3 * 1) = 4, alt_Hp = sqrt(12) / 3 ~ 1.1547 -> alt_Hp wins.
+    let want_k1 = (12.0_f64 / 1.0).sqrt() / 3.0;
+    assert_eq!(m.scale_height[1].to_bits(), want_k1.to_bits());
+    // k=2: cgrav == 0 -> 0.0.
+    assert_eq!(m.scale_height[2].to_bits(), 0.0_f64.to_bits());
+    // k=3: peos_face = 1, rho_face = 1, grav = 1e-4 -> Hp = 1e4, alt_Hp = 1 -> 1.0.
+    assert_eq!(m.scale_height[3].to_bits(), 1.0_f64.to_bits());
+
+    // Under `set_final_vars` cadence (`skips.micro = true, skips.mlt = true,
+    // skips.solver = false`), `set_hydro_vars_with_skips` must still refresh
+    // `scale_height` via `set_scale_height` (leaving `scale_height_ad` alone)
+    // and update `conv_vel = 3 * D_mix / (alpha_mlt * scale_height)` in `set_mixing_info`.
+    let (mut zams, kz) = zams_with_cold_cache();
+    set_vars(&mut zams).expect("warm ZAMS state");
+    let stale_hp = zams.scale_height[kz] * 2.0;
+    zams.scale_height[kz] = stale_hp;
+    let expected_ad_val = zams.scale_height_ad[kz].val;
+    zams.aux.mixing.okay_to_set_mixing_info = true;
+    zams.d_mix[kz] = 1.0e12;
+    zams.mlt_d[kz] = 1.0e12;
+    set_hydro_vars_with_skips(
+        &mut zams,
+        true,
+        true,
+        SetHydroVarsSkips {
+            micro: true,
+            mlt: true,
+            solver: false,
+            reset_starting_vectors: false,
+            ..SetHydroVarsSkips::default()
+        },
+    )
+    .expect("set_final_vars skips.mlt path");
+
+    let (alfa, beta) = zams.get_face_weights(kz);
+    let rho_f = alfa * zams.rho[kz] + beta * zams.rho[kz - 1];
+    let peos_f = alfa * zams.peos[kz] + beta * zams.peos[kz - 1];
+    let hp = peos_f / (rho_f * zams.grav[kz]);
+    let alt_hp = (peos_f / zams.cgrav[kz]).sqrt() / rho_f;
+    let want_hp = hp.min(alt_hp);
+    assert_eq!(zams.scale_height[kz].to_bits(), want_hp.to_bits());
+    assert_ne!(zams.scale_height[kz].to_bits(), stale_hp.to_bits());
+    assert_eq!(
+        zams.scale_height_ad[kz].val.to_bits(),
+        expected_ad_val.to_bits()
+    );
+    let want_cv =
+        3.0 * zams.d_mix[kz] / (zams.aux.mixing.alpha_mlt[kz] * want_hp);
+    assert_eq!(zams.conv_vel[kz].to_bits(), want_cv.to_bits());
+}
+
+/// Upstream `remesh_for_RSP2` internal `setvars`
+/// (`star/private/hydro_rsp2_support.f90:96-123`) passes explicit skip flags
+/// (`skip_net`, `skip_neu`, `skip_grads`, `skip_rotation`, `skip_brunt`,
+/// `skip_other_cgrav`, `skip_mixing_info`, `skip_set_cz_bdy_mass`, `skip_mlt`
+/// all `.true.`, while `basic_vars`, `eos`, `kap`, `m_grav_and_grav`, and
+/// `set_RSP2_vars` remain `.false.`). When `rotation_flag .and.
+/// w_div_wc_flag` holds, `set_rotation_info` still runs
+/// (`star/private/hydro_vars.f90:539`).
+#[test]
+fn remesh_for_rsp2_skips_match_upstream_hydro_rsp2_support_setvars() {
+    let mut ctrl = StarControls {
+        initial_mass: 1.0,
+        zbase: 0.02,
+        v_flag: true,
+        rsp2_flag: true,
+        ..StarControls::default()
+    };
+    let mut m =
+        crate::load_zams_model(ctrl.clone(), StarJobControls::default())
+            .expect("1 Msun ZAMS");
+    m.dt = 100.0;
+    let nz = m.nz;
+    m.aux.rsp.resize(nz);
+    m.save_start_values().expect("save_start_values");
+    set_hydro_vars(&mut m, false, false).expect("warmup set_hydro_vars");
+    m.aux.micro_cache.clear();
+    m.micro_cache_hits = 0;
+    m.micro_cache_misses = 0;
+
+    // Enable options and hooks that would clobber state or fail if the
+    // skipped routines were executed during `remesh_for_RSP2` `setvars`.
+    m.controls.use_other_cgrav = true;
+    m.controls.use_other_neu = true;
+    m.controls.use_other_alpha_mlt = true;
+    m.controls.use_other_momentum = true;
+    m.controls.irradiation_flux = 1.0e11;
+    m.controls.column_depth_for_irradiation = 1.0e3;
+    m.controls.rotation_flag = true;
+    m.controls.w_div_wc_flag = false;
+    m.controls.calculate_brunt_b = true;
+    m.controls.use_ledoux_criterion = true;
+    m.controls.calculate_brunt_n2 = true;
+    m.controls.mix_wind.use_t_tau_gradr_factor = true;
+    m.controls.mix_wind.make_gradr_sticky_in_solver_iters = true;
+    m.aux.mixing.okay_to_set_mixing_info = true;
+    m.aux.mixing.have_new_generation = true;
+
+    let k = nz / 2;
+    let half_cgrav = 0.5 * spyres_const::STANDARD_CGRAV;
+    m.cgrav[..nz].fill(half_cgrav);
+    m.eps_nuc[k] = 1234.5;
+    m.non_nuc_neu[k] = 7.75e-3;
+    m.aux.irradiation_heat[k] = 42.25;
+    m.omega[k] = 1.25e-4;
+    m.aux.i_rot[k] = 3.5e18;
+    m.aux.fp_rot[k] = 0.9125;
+    m.aux.ft_rot[k] = 0.9625;
+    m.brunt_b[k] = 0.03125;
+    m.aux.mixing.gradl_composition_term[k] = 0.015625;
+    m.brunt_n2[k] = 2.5e-5;
+    m.conv_vel[k] = 9876.5;
+    m.d_mix[k] = 1.25e12;
+    m.mixing_type[k] = MixingType::OvershootMixing;
+    m.aux.mixing.mlt_mixing_type[k] = MixingType::ThermohalineMixing;
+    m.gradt[k] = 0.4321;
+    m.aux.mixing.gradt_sub_grada[k] = 0.1234;
+    m.aux.mixing.alpha_mlt[k] = 2.75;
+    m.aux.mixing.gradr_factor[k] = 1.375;
+    m.aux.fixed_gradr_sticky[k] = true;
+    m.mlt_vc[k] = 5432.1;
+    m.aux.abs_du_div_cs[k] = 0.42;
+    m.aux.mixing.cz_bot_mass = vec![1.1e32];
+    m.aux.mixing.cz_top_mass = vec![2.2e32];
+
+    // Sentinels for active evaluations (`eos`, `kap`, `m_grav_and_grav`,
+    // `set_RSP2_vars`).
+    m.peos[k] = -1.0;
+    m.opacity[k] = -1.0;
+    m.m_grav[k] = -1.0;
+    m.grav[k] = -1.0;
+    m.aux.rsp.y_face_rsp[k] = -999.0;
+
+    let want_eps_nuc = m.eps_nuc[k].to_bits();
+    let want_neu = m.non_nuc_neu[k].to_bits();
+    let want_irrad = m.aux.irradiation_heat[k].to_bits();
+    let want_omega = m.omega[k].to_bits();
+    let want_irot = m.aux.i_rot[k].to_bits();
+    let want_fprot = m.aux.fp_rot[k].to_bits();
+    let want_ftrot = m.aux.ft_rot[k].to_bits();
+    let want_brunt_b = m.brunt_b[k].to_bits();
+    let want_gradl_comp = m.aux.mixing.gradl_composition_term[k].to_bits();
+    let want_brunt_n2 = m.brunt_n2[k].to_bits();
+    let want_conv_vel = m.conv_vel[k].to_bits();
+    let want_d_mix = m.d_mix[k].to_bits();
+    let want_gradt = m.gradt[k].to_bits();
+    let want_gradt_sub = m.aux.mixing.gradt_sub_grada[k].to_bits();
+    let want_alpha_mlt = m.aux.mixing.alpha_mlt[k].to_bits();
+    let want_gradr_fac = m.aux.mixing.gradr_factor[k].to_bits();
+    let want_mlt_vc = m.mlt_vc[k].to_bits();
+    let want_abs_du = m.aux.abs_du_div_cs[k].to_bits();
+
+    set_hydro_vars_with_skips(
+        &mut m,
+        true,
+        true,
+        SetHydroVarsSkips::remesh_for_rsp2(),
+    )
+    .expect("remesh_for_rsp2 skips");
+
+    // All explicitly skipped arrays remain bit-identical.
+    assert_eq!(m.eps_nuc[k].to_bits(), want_eps_nuc);
+    assert_eq!(m.non_nuc_neu[k].to_bits(), want_neu);
+    assert_eq!(m.cgrav[k].to_bits(), half_cgrav.to_bits());
+    assert_eq!(m.aux.irradiation_heat[k].to_bits(), want_irrad);
+    assert_eq!(m.omega[k].to_bits(), want_omega);
+    assert_eq!(m.aux.i_rot[k].to_bits(), want_irot);
+    assert_eq!(m.aux.fp_rot[k].to_bits(), want_fprot);
+    assert_eq!(m.aux.ft_rot[k].to_bits(), want_ftrot);
+    assert_eq!(m.brunt_b[k].to_bits(), want_brunt_b);
+    assert_eq!(
+        m.aux.mixing.gradl_composition_term[k].to_bits(),
+        want_gradl_comp
+    );
+    assert_eq!(m.brunt_n2[k].to_bits(), want_brunt_n2);
+    assert_eq!(m.conv_vel[k].to_bits(), want_conv_vel);
+    assert_eq!(m.d_mix[k].to_bits(), want_d_mix);
+    assert_eq!(m.mixing_type[k], MixingType::OvershootMixing);
+    assert_eq!(
+        m.aux.mixing.mlt_mixing_type[k],
+        MixingType::ThermohalineMixing
+    );
+    assert_eq!(m.gradt[k].to_bits(), want_gradt);
+    assert_eq!(m.aux.mixing.gradt_sub_grada[k].to_bits(), want_gradt_sub);
+    assert_eq!(m.aux.mixing.alpha_mlt[k].to_bits(), want_alpha_mlt);
+    assert_eq!(m.aux.mixing.gradr_factor[k].to_bits(), want_gradr_fac);
+    assert!(m.aux.fixed_gradr_sticky[k]);
+    assert_eq!(m.mlt_vc[k].to_bits(), want_mlt_vc);
+    assert_eq!(m.aux.abs_du_div_cs[k].to_bits(), want_abs_du);
+    assert_eq!(m.aux.mixing.cz_bot_mass, vec![1.1e32]);
+    assert_eq!(m.aux.mixing.cz_top_mass, vec![2.2e32]);
+
+    // Active parts still ran: `eos`, `kap`, `set_m_grav_and_grav` (using
+    // the un-overwritten `cgrav`), and `set_RSP2_vars`.
+    assert!(m.peos[k] > 0.0);
+    assert!(m.opacity[k] > 0.0);
+    assert!(m.m_grav[k] > 0.0);
+    assert!(m.grav[k] > 0.0);
+    assert_ne!(m.aux.rsp.y_face_rsp[k].to_bits(), (-999.0_f64).to_bits());
+
+    // Upstream `hydro_vars.f90:539`: with `w_div_wc_flag = .true.`,
+    // `set_rotation_info` still executes even when `skip_rotation = .true.`.
+    m.controls.w_div_wc_flag = true;
+    set_hydro_vars_with_skips(
+        &mut m,
+        true,
+        true,
+        SetHydroVarsSkips::remesh_for_rsp2(),
+    )
+    .expect("remesh_for_rsp2 skips with w_div_wc_flag");
+    assert_ne!(m.aux.fp_rot[k].to_bits(), want_fprot);
+    assert_eq!(m.non_nuc_neu[k].to_bits(), want_neu);
+    assert_eq!(m.cgrav[k].to_bits(), half_cgrav.to_bits());
+
+    // Also check the non-`RSP2_flag` `set_mlt_vars` / `set_mixing_info`
+    // skip gates and verify `skip_neu` did not poison the micro cache.
+    ctrl.rsp2_flag = false;
+    let mut m2 = crate::load_zams_model(ctrl, StarJobControls::default())
+        .expect("1 Msun ZAMS non-rsp2");
+    m2.controls.calculate_brunt_n2 = true;
+    m2.controls.mix_wind.use_t_tau_gradr_factor = true;
+    m2.aux.mixing.okay_to_set_mixing_info = true;
+    m2.aux.mixing.have_new_generation = true;
+    let k2 = m2.nz / 2;
+    m2.non_nuc_neu[k2] = -77.5;
+    m2.brunt_n2[k2] = 0.0125;
+    m2.gradt[k2] = 0.4321;
+    m2.mlt_vc[k2] = 5432.1;
+    m2.mixing_type[k2] = MixingType::OvershootMixing;
+    m2.aux.mixing.cz_bot_mass = vec![3.3e32];
+    set_hydro_vars_with_skips(
+        &mut m2,
+        true,
+        true,
+        SetHydroVarsSkips::remesh_for_rsp2(),
+    )
+    .expect("non-rsp2 remesh skips");
+    assert_eq!(m2.non_nuc_neu[k2].to_bits(), (-77.5_f64).to_bits());
+    assert_eq!(m2.brunt_n2[k2].to_bits(), 0.0125_f64.to_bits());
+    assert_eq!(m2.gradt[k2].to_bits(), 0.4321_f64.to_bits());
+    assert_eq!(m2.mlt_vc[k2].to_bits(), 5432.1_f64.to_bits());
+    assert_eq!(m2.mixing_type[k2], MixingType::OvershootMixing);
+    assert_eq!(m2.aux.mixing.cz_bot_mass, vec![3.3e32]);
+
+    // Un-skipped `set_vars` must now compute `non_nuc_neu` cleanly rather
+    // than restoring a `skip_neu` cache entry.
+    set_vars(&mut m2).expect("set_vars after skip_neu");
+    assert_ne!(m2.non_nuc_neu[k2].to_bits(), (-77.5_f64).to_bits());
+    assert!(m2.non_nuc_neu[k2] >= 0.0);
+}
+
+/// Upstream `update_vars` clears `mixing_type` to `no_mixing` and
+/// `adjust_mlt_gradT_fraction` to `-1` (`star/private/hydro_vars.f90:225-236`)
+/// before calling `set_hydro_vars` and `other_adjust_mlt_gradT_fraction`,
+/// so faces left untouched by the hook do not inherit stale blend
+/// fractions from an earlier evaluation (#971).
+#[test]
+fn update_vars_resets_stale_adjust_mlt_gradt_fraction_and_mixing_type_before_mlt(
+) {
+    use std::sync::{
+        atomic::{AtomicBool, Ordering},
+        Arc,
+    };
+
+    struct SelectiveGradtHook {
+        k_keep: usize,
+        fraction: f64,
+        saw_reset_state: Arc<AtomicBool>,
+    }
+
+    impl crate::state::aux_hooks::OtherAdjustMltGradtFractionHook
+        for SelectiveGradtHook
+    {
+        fn apply(&self, model: &mut StarModel) -> Result<(), StarError> {
+            let nz = model.nz;
+            let all_reset = model.mixing_type[..nz]
+                .iter()
+                .all(|&mt| mt == MixingType::NoMixing)
+                && model.aux.mixing.adjust_mlt_gradt_fraction[..nz]
+                    .iter()
+                    .all(|&f| f.to_bits() == (-1.0_f64).to_bits());
+            self.saw_reset_state.store(all_reset, Ordering::Relaxed);
+            model.aux.mixing.adjust_mlt_gradt_fraction[self.k_keep] =
+                self.fraction;
+            Ok(())
+        }
+    }
+
+    let (mut m, k_keep) = zams_with_cold_cache();
+    let k_other = (k_keep + 1).min(m.nz - 1);
+    assert_ne!(k_keep, k_other);
+    let saw_reset_state = Arc::new(AtomicBool::new(false));
+    m.aux.other_adjust_mlt_gradt_fraction = Some(
+        crate::state::aux_hooks::OtherAdjustMltGradtFractionHandle::new(
+            SelectiveGradtHook {
+                k_keep,
+                fraction: 0.25,
+                saw_reset_state: Arc::clone(&saw_reset_state),
+            },
+        ),
+    );
+
+    m.aux.mixing.adjust_mlt_gradt_fraction.fill(0.42);
+    m.mixing_type.fill(MixingType::MinimumMixing);
+    set_vars(&mut m).expect("set_vars resets stale gradT fraction");
+    assert!(
+        saw_reset_state.load(Ordering::Relaxed),
+        "hook must observe mixing_type == NoMixing and adjust_mlt_gradt_fraction == -1"
+    );
+    assert_eq!(
+        m.aux.mixing.adjust_mlt_gradt_fraction[k_keep].to_bits(),
+        0.25_f64.to_bits()
+    );
+    assert_eq!(
+        m.aux.mixing.adjust_mlt_gradt_fraction[k_other].to_bits(),
+        (-1.0_f64).to_bits()
+    );
+
+    // `set_hydro_vars_keep_rotation_info` also acts as `update_vars`.
+    m.aux.mixing.adjust_mlt_gradt_fraction[k_other] = 0.77;
+    set_hydro_vars_keep_rotation_info(&mut m)
+        .expect("set_hydro_vars_keep_rotation_info");
+    assert_eq!(
+        m.aux.mixing.adjust_mlt_gradt_fraction[k_other].to_bits(),
+        (-1.0_f64).to_bits()
+    );
+
+    // With `rsp_flag` set, the reset runs only while `doing_finish_load_model`
+    // (`star/private/hydro_vars.f90:225`).
+    m.aux.other_adjust_mlt_gradt_fraction = None;
+    m.controls.rsp_flag = true;
+    m.aux.doing_finish_load_model = true;
+    m.aux.mixing.adjust_mlt_gradt_fraction.fill(0.55);
+    m.mixing_type.fill(MixingType::MinimumMixing);
+    set_hydro_vars(&mut m, false, false)
+        .expect("RSP finish_load_model still resets");
+    assert_eq!(
+        m.aux.mixing.adjust_mlt_gradt_fraction[k_other].to_bits(),
+        (-1.0_f64).to_bits()
+    );
+}
+
+/// Upstream skips the `update_vars` reset when `skip_mixing_info` holds
+/// (solver evaluations and `!okay_to_set_mixing_info`,
+/// `star/private/hydro_vars.f90:82,232`; `solver_support.f90:834-835`), when
+/// `RSP_flag && !doing_finish_load_model` (`hydro_vars.f90:225`), and in
+/// direct `set_hydro_vars` callers such as `set_final_vars`
+/// (`hydro_vars.f90:91-164`).
+#[test]
+fn solver_rsp_locked_and_set_final_vars_preserve_adjust_mlt_gradt_fraction() {
+    let (mut m, k) = zams_with_cold_cache();
+    let sentinel = 0.37_f64;
+
+    // Solver (`doing_struct_burn_mix`) skips mixing info.
+    m.aux.mixing.adjust_mlt_gradt_fraction.fill(sentinel);
+    solver_set_hydro_vars(&mut m);
+    assert_eq!(
+        m.aux.mixing.adjust_mlt_gradt_fraction[k].to_bits(),
+        sentinel.to_bits()
+    );
+
+    // `!okay_to_set_mixing_info` sets `skip_mixing_info = .true.`.
+    m.aux.mixing.okay_to_set_mixing_info = false;
+    set_vars(&mut m).expect("locked mixing info");
+    assert_eq!(
+        m.aux.mixing.adjust_mlt_gradt_fraction[k].to_bits(),
+        sentinel.to_bits()
+    );
+    m.aux.mixing.okay_to_set_mixing_info = true;
+
+    // `RSP_flag` outside `finish_load_model`.
+    m.controls.rsp_flag = true;
+    m.aux.doing_finish_load_model = false;
+    set_hydro_vars(&mut m, false, false).expect("RSP step preserves");
+    assert_eq!(
+        m.aux.mixing.adjust_mlt_gradt_fraction[k].to_bits(),
+        sentinel.to_bits()
+    );
+    m.controls.rsp_flag = false;
+
+    // Direct `set_hydro_vars` callers such as `set_final_vars`.
+    set_hydro_vars_with_skips(
+        &mut m,
+        false,
+        false,
+        SetHydroVarsSkips {
+            micro: true,
+            mlt: true,
+            keep_rotation_info: true,
+            skip_update_vars_mixing_reset: true,
+            ..SetHydroVarsSkips::default()
+        },
+    )
+    .expect("set_final_vars skip path preserves");
+    assert_eq!(
+        m.aux.mixing.adjust_mlt_gradt_fraction[k].to_bits(),
+        sentinel.to_bits()
+    );
+
+    // `remesh_for_RSP2` sets `skip_mixing_info = .true.` and
+    // `skip_update_vars_mixing_reset = true`, preserving both arrays.
+    m.mixing_type[k] = MixingType::OvershootMixing;
+    set_hydro_vars_with_skips(
+        &mut m,
+        true,
+        true,
+        SetHydroVarsSkips::remesh_for_rsp2(),
+    )
+    .expect("remesh_for_rsp2 skip path preserves");
+    assert_eq!(m.mixing_type[k], MixingType::OvershootMixing);
+    assert_eq!(
+        m.aux.mixing.adjust_mlt_gradt_fraction[k].to_bits(),
+        sentinel.to_bits()
+    );
+}

@@ -422,11 +422,29 @@ def compare_histories(
 def re_evaluate_comparison(
     comp: _hist_types.HistoryComparison,
     spec: case_manifest.CaseManifestEntry,
+    *,
+    component: str | None = None,
 ) -> _hist_types.HistoryComparison:
-    """Re-evaluate ``comp`` against ``spec``'s current tolerances."""
+    """Re-evaluate ``comp`` against ``spec``'s current tolerances.
+
+    Args:
+        comp: Precomputed ``HistoryComparison`` (possibly slimmed).
+        spec: Current manifest entry (or component tolerance spec).
+        component: Optional component key (for binary or astero tracks) used to
+            qualify missing-column errors when ``comp.slimmed`` is ``True``.
+
+    Returns:
+        Updated ``HistoryComparison`` reflecting ``spec`` tolerances.
+
+    Raises:
+        ValueError: When ``comp.slimmed`` is ``True`` and ``spec`` requires a
+            final or track tolerance column that was stripped from ``comp``.
+    """
+    missing_final: list[str] = []
     failed_final: list[str] = []
     for col, tol in spec.final_tolerances.items():
         if col not in comp.final_diffs:
+            missing_final.append(col)
             failed_final.append(col)
             continue
         diff_val = comp.final_diffs[col]
@@ -488,13 +506,18 @@ def re_evaluate_comparison(
                 max_rel_diff=d.max_rel_diff,
             )
         )
+    missing_track: list[str] = []
     if has_overlap:
         for tol_key in spec.track_tolerances:
             raw_col = tol_key[4:] if tol_key.startswith("rel_") else tol_key
-            if raw_col not in seen_cols and tol_key not in failed_track:
-                failed_track.append(tol_key)
+            if raw_col not in seen_cols:
+                missing_track.append(tol_key)
+                if tol_key not in failed_track:
+                    failed_track.append(tol_key)
     elif comp.ref_span == 0.0 and span_ok:
         for tol_key, tol in spec.track_tolerances.items():
+            if tol_key not in comp.final_diffs:
+                missing_track.append(tol_key)
             d_val = comp.final_diffs.get(tol_key, float("inf"))
             if (
                 not math.isfinite(d_val)
@@ -506,6 +529,20 @@ def re_evaluate_comparison(
         for col in spec.track_tolerances:
             if col not in failed_track:
                 failed_track.append(col)
+    if comp.slimmed and (missing_final or missing_track):
+        label = f"{spec.suite}/{spec.case}"
+        if component:
+            label = f"{label} (component {component!r})"
+        parts: list[str] = []
+        if missing_final:
+            parts.append(f"final_tolerances={missing_final}")
+        if missing_track:
+            parts.append(f"track_tolerances={missing_track}")
+        raise ValueError(
+            f"{label}: slimmed baseline comparison lacks tolerance column(s) "
+            + ", ".join(parts)
+            + "; regenerate benchmarks/history_harness/baseline_run_26_4_1.json"
+        )
     if not span_ok:
         for col in spec.track_tolerances:
             if col not in failed_track:

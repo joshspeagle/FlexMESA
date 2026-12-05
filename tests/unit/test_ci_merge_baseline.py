@@ -4,10 +4,20 @@
 from __future__ import annotations
 
 import importlib.util
+import json
 import pathlib
 from types import ModuleType
 
 import pytest
+
+from spyres.testing.compare import history_types
+from spyres.testing.compare.history import types as fhc_types
+from spyres.testing.harness import (
+    _step_gate,
+    _verdict_types,
+    case_manifest,
+    report_json,
+)
 
 _SCRIPT = (
     pathlib.Path(__file__).resolve().parents[2]
@@ -70,3 +80,266 @@ def test_merge_rejects_files_with_different_cases() -> None:
     candidate = {"summary": {}, "cases": [_row("b", "ok", "max_age", 1)]}
     with pytest.raises(ValueError, match="different cases"):
         mod.merge(candidate, baseline)
+
+
+def test_merge_baseline_candidate_main_mixes_slim_and_full_rows(
+    tmp_path: pathlib.Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Candidate merge emits slim qualifying rows and un-slimmed failures."""
+    monkeypatch.setattr(
+        _step_gate,
+        "_mesa_stage_table",
+        lambda: {
+            ("star", "cand_replaces"): (5,),
+            ("star", "kept_slim"): (5,),
+            ("star", "non_identical"): (5,),
+        },
+    )
+    mod = _load()
+    hh_dir = tmp_path / "hh"
+    hh_dir.mkdir()
+    (hh_dir / "known_gaps.toml").write_text("gaps = []\n", encoding="utf-8")
+    (hh_dir / "case_manifest.toml").write_text(
+        "[metadata]\n"
+        'mesa_release = "26.4.1"\n'
+        'zenodo_record = "19722306"\n\n'
+        "[[cases]]\n"
+        'suite = "star"\n'
+        'case = "cand_replaces"\n'
+        'reference_status = "mesa_26_4_1"\n'
+        'reference_path = "a.tsv"\n'
+        'required_termination = "max_age"\n'
+        'independent_var = "star_age"\n'
+        "final_tolerances = { rel_star_age = 1.0e-3 }\n"
+        "track_tolerances = { log_L = 1.0e-3 }\n\n"
+        "[[cases]]\n"
+        'suite = "star"\n'
+        'case = "kept_slim"\n'
+        'reference_status = "mesa_26_4_1"\n'
+        'reference_path = "b.tsv"\n'
+        'required_termination = "max_age"\n'
+        'independent_var = "star_age"\n'
+        "final_tolerances = { rel_star_age = 1.0e-3 }\n"
+        "track_tolerances = { log_L = 1.0e-3 }\n\n"
+        "[[cases]]\n"
+        'suite = "star"\n'
+        'case = "non_identical"\n'
+        'reference_status = "mesa_26_4_1"\n'
+        'reference_path = "c.tsv"\n'
+        'required_termination = "max_age"\n'
+        'independent_var = "star_age"\n'
+        "final_tolerances = { rel_star_age = 1.0e-3 }\n"
+        "track_tolerances = { log_L = 1.0e-3 }\n",
+        encoding="utf-8",
+    )
+    manifest = case_manifest.load_case_manifest(hh_dir / "case_manifest.toml")
+
+    def _comp(*, diff_unused: float = 0.0) -> history_types.HistoryComparison:
+        devs = (
+            history_types.TrackDeviation(
+                column="log_L",
+                max_abs_diff=0.0,
+                median_abs_diff=0.0,
+                x_at_max=0.0,
+                tolerance=1.0e-3,
+                within_tolerance=True,
+                max_rel_diff=0.0,
+            ),
+            history_types.TrackDeviation(
+                column="unused_extra",
+                max_abs_diff=diff_unused,
+                median_abs_diff=diff_unused,
+                x_at_max=0.0,
+                tolerance=None,
+                within_tolerance=True,
+                max_rel_diff=diff_unused,
+            ),
+        )
+        return history_types.HistoryComparison(
+            independent_var="star_age",
+            ref_rows=5,
+            run_rows=5,
+            overlap_min=0.0,
+            overlap_max=10.0,
+            final_diffs={
+                "star_age": 0.0,
+                "rel_star_age": 0.0,
+                "unused_extra": diff_unused,
+            },
+            within_final_tolerances=True,
+            failed_final_columns=(),
+            track_deviations=devs,
+            within_track_tolerances=True,
+            failed_track_columns=(),
+            first_diverging_step=None,
+            first_diverging_x=None,
+            ref_span=10.0,
+        )
+
+    def _full(
+        case_name: str, *, bit_identical: bool
+    ) -> fhc_types.FullHistoryComparison:
+        cols = ("model_number", "star_age", "log_L", "unused_extra")
+        diff_cols = () if bit_identical else ("unused_extra",)
+        part = fhc_types.PartComparison(
+            part="LOGS/history.data",
+            ref_path="LOGS/history.data",
+            run_path="LOGS/history.data",
+            reference_kind="full",
+            status="bit_identical" if bit_identical else "diverged",
+            bit_identical=bit_identical,
+            byte_identical=bit_identical,
+            ref_rows=5,
+            run_rows=5,
+            compared_rows=5,
+            identical_rows=5 if bit_identical else 4,
+            ref_columns=cols,
+            run_columns=cols,
+            columns_only_in_ref=(),
+            columns_only_in_run=(),
+            shared_cols=len(cols),
+            identical_cols=len(cols) if bit_identical else len(cols) - 1,
+            first_diff=None,
+            max_abs_diff_per_col={
+                c: (0.0 if bit_identical or c != "unused_extra" else 1.0e-4)
+                for c in cols
+            },
+            max_rel_diff_per_col={
+                c: (0.0 if bit_identical or c != "unused_extra" else 1.0e-4)
+                for c in cols
+            },
+            max_ulp_diff_per_col={
+                c: (0 if bit_identical or c != "unused_extra" else 9)
+                for c in cols
+            },
+            differing_columns=diff_cols,
+        )
+        return fhc_types.FullHistoryComparison(
+            suite="star",
+            case=case_name,
+            status=part.status,
+            bit_identical=bit_identical,
+            byte_identical=bit_identical,
+            judged_part=part.part,
+            identical_rows=part.identical_rows,
+            total_ref_rows=5,
+            total_run_rows=5,
+            compared_rows=5,
+            identical_cols=part.identical_cols,
+            total_ref_cols=len(cols),
+            total_run_cols=len(cols),
+            columns_only_in_ref=(),
+            columns_only_in_run=(),
+            first_diff=None,
+            max_abs_diff_per_col=dict(part.max_abs_diff_per_col),
+            max_rel_diff_per_col=dict(part.max_rel_diff_per_col),
+            max_ulp_diff_per_col=dict(part.max_ulp_diff_per_col),
+            differing_columns=diff_cols,
+            parts=(part,),
+        )
+
+    def _rec(
+        case_name: str,
+        *,
+        bit_identical: bool,
+        run_status: str = "ok",
+        term: str = "max_age",
+    ) -> _verdict_types.CaseHarnessRecord:
+        verdict = (
+            "pass"
+            if bit_identical and run_status == "ok"
+            else "fail (not bit-identical)"
+        )
+        return _verdict_types.CaseHarnessRecord(
+            suite="star",
+            case=case_name,
+            reference_status="mesa_26_4_1",
+            reference_path=f"{case_name}.tsv",
+            required_termination="max_age",
+            verdict=verdict,
+            numerics_mode="strict",
+            executed=True,
+            run_status=run_status,
+            observed_termination=term,
+            termination_matches=term == "max_age",
+            steps=5,
+            retries=0,
+            iters=5,
+            mean_iters=1.0,
+            mesa_steps=5,
+            mesa_retries=0,
+            mesa_iters=5,
+            mesa_mean_iters=1.0,
+            mesa_iters_rows=5,
+            stage_steps=(5,),
+            mesa_stage_steps=(5,),
+            wall_time_sec=0.0,
+            peak_rss_gb=0.0,
+            known_gap_issue="",
+            known_gap_reason="",
+            comparison=_comp(diff_unused=0.0 if bit_identical else 1.0e-4),
+            full_comparison=_full(case_name, bit_identical=bit_identical),
+        )
+
+    base_payload = report_json.build_deterministic_baseline_payload(
+        manifest,
+        [
+            _rec("cand_replaces", bit_identical=True),
+            _rec("kept_slim", bit_identical=True),
+            _rec("non_identical", bit_identical=False),
+        ],
+        {},
+    )
+    base_path = hh_dir / "baseline_run_26_4_1.json"
+    base_path.write_text(
+        json.dumps(base_payload, indent=2, allow_nan=False) + "\n",
+        encoding="utf-8",
+    )
+
+    cand_recs = [
+        _rec("cand_replaces", bit_identical=True),
+        _rec(
+            "kept_slim",
+            bit_identical=False,
+            run_status="timeout",
+            term="timeout",
+        ),
+        _rec("non_identical", bit_identical=False),
+    ]
+    cand_payload = report_json.build_report_payload(
+        manifest, cand_recs, {}, slim_bit_identical=False
+    )
+    cand_path = tmp_path / "baseline_candidate.json"
+    cand_path.write_text(
+        json.dumps(cand_payload, indent=2, allow_nan=False) + "\n",
+        encoding="utf-8",
+    )
+
+    assert (
+        mod.main(
+            ["merge_baseline_candidate.py", str(cand_path), str(base_path)]
+        )
+        == 0
+    )
+    out = json.loads(base_path.read_text(encoding="utf-8"))
+    by_case = {r["case"]: r for r in out["cases"]}
+
+    for name in ("cand_replaces", "kept_slim"):
+        row = by_case[name]
+        assert row["verdict"] == "pass"
+        assert row["comparison"]["slimmed"] is True
+        assert "unused_extra" not in row["comparison"]["final_diffs"]
+        assert all(
+            d["column"] != "unused_extra"
+            for d in row["comparison"]["track_deviations"]
+        )
+        assert "max_abs_diff_per_col" not in row["full_history_comparison"]
+        assert "ref_columns" not in row["full_history_comparison"]["parts"][0]
+        assert row["full_history_comparison"]["parts"][0]["total_ref_cols"] == 4
+
+    bad = by_case["non_identical"]
+    assert "slimmed" not in bad["comparison"]
+    assert "unused_extra" in bad["comparison"]["final_diffs"]
+    assert "max_abs_diff_per_col" in bad["full_history_comparison"]
+    assert "ref_columns" in bad["full_history_comparison"]["parts"][0]

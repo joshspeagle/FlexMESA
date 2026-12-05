@@ -290,15 +290,25 @@ class PartComparison:
     ignored_header_keys: tuple[str, ...] = tuple(
         sorted(DEFAULT_IGNORED_HEADER_KEYS)
     )
+    _stored_total_ref_cols: int | None = dataclasses.field(
+        default=None, repr=False, compare=False
+    )
+    _stored_total_run_cols: int | None = dataclasses.field(
+        default=None, repr=False, compare=False
+    )
 
     @property
     def total_ref_cols(self) -> int:
         """Total column count in the reference table."""
+        if not self.ref_columns and self._stored_total_ref_cols is not None:
+            return self._stored_total_ref_cols
         return len(self.ref_columns)
 
     @property
     def total_run_cols(self) -> int:
         """Total column count in the candidate run table."""
+        if not self.run_columns and self._stored_total_run_cols is not None:
+            return self._stored_total_run_cols
         return len(self.run_columns)
 
 
@@ -553,8 +563,77 @@ def _header_diff_from_dict(raw: dict[str, Any]) -> HeaderDiff:
     )
 
 
-def part_comparison_to_dict(part: PartComparison) -> dict[str, Any]:
-    """Serialize a ``PartComparison`` into a strict JSON-safe dictionary."""
+_DEFAULT_IGNORED_HEADER_TUPLE: tuple[str, ...] = tuple(
+    sorted(DEFAULT_IGNORED_HEADER_KEYS)
+)
+
+
+def _can_slim_part(part: PartComparison) -> bool:
+    """Return True when ``part`` is bit-identical with no extra diagnostics."""
+    return (
+        part.bit_identical is True
+        and not part.columns_only_in_ref
+        and not part.columns_only_in_run
+        and not part.differing_columns
+        and not part.header_diffs
+        and part.error == ""
+    )
+
+
+def _can_slim_full(comp: FullHistoryComparison) -> bool:
+    """Return True when ``comp`` and all parts are purely bit-identical."""
+    return (
+        comp.bit_identical is True
+        and not comp.columns_only_in_ref
+        and not comp.columns_only_in_run
+        and not comp.differing_columns
+        and not comp.extra_run_files
+        and not comp.header_diffs
+        and comp.error == ""
+        and all(_can_slim_part(part) for part in comp.parts)
+    )
+
+
+def part_comparison_to_dict(
+    part: PartComparison,
+    *,
+    slim_bit_identical: bool = False,
+) -> dict[str, Any]:
+    """Serialize a ``PartComparison`` into a strict JSON-safe dictionary.
+
+    Args:
+        part: ``PartComparison`` instance to serialize.
+        slim_bit_identical: When ``True`` and ``part`` is purely bit-identical
+            with zero column/header/error diagnostics, omit redundant column
+            name lists and all-zero per-column diff maps.
+
+    Returns:
+        Strict JSON-safe dictionary representation of ``part``.
+    """
+    if slim_bit_identical and _can_slim_part(part):
+        out: dict[str, Any] = {
+            "part": part.part,
+            "ref_path": part.ref_path,
+            "run_path": part.run_path,
+            "reference_kind": part.reference_kind,
+            "status": part.status,
+            "bit_identical": part.bit_identical,
+            "byte_identical": part.byte_identical,
+            "ref_rows": part.ref_rows,
+            "run_rows": part.run_rows,
+            "compared_rows": part.compared_rows,
+            "identical_rows": part.identical_rows,
+            "total_ref_rows": part.ref_rows,
+            "total_run_rows": part.run_rows,
+            "total_ref_cols": part.total_ref_cols,
+            "total_run_cols": part.total_run_cols,
+            "shared_cols": part.shared_cols,
+            "identical_cols": part.identical_cols,
+            "first_diff": _first_diff_to_dict(part.first_diff),
+        }
+        if tuple(part.ignored_header_keys) != _DEFAULT_IGNORED_HEADER_TUPLE:
+            out["ignored_header_keys"] = list(part.ignored_header_keys)
+        return out
     return {
         "part": part.part,
         "ref_path": part.ref_path,
@@ -610,6 +689,20 @@ def _parse_ref_kind(value: Any) -> ReferenceKind:
 
 def part_comparison_from_dict(raw: dict[str, Any]) -> PartComparison:
     """Deserialize a ``PartComparison`` from ``part_comparison_to_dict``."""
+    ref_columns = tuple(str(c) for c in raw.get("ref_columns", ()))
+    run_columns = tuple(str(c) for c in raw.get("run_columns", ()))
+    raw_ref_total = raw.get("total_ref_cols")
+    raw_run_total = raw.get("total_run_cols")
+    stored_ref_cols = (
+        int(raw_ref_total)
+        if not ref_columns and raw_ref_total is not None
+        else None
+    )
+    stored_run_cols = (
+        int(raw_run_total)
+        if not run_columns and raw_run_total is not None
+        else None
+    )
     return PartComparison(
         part=str(raw["part"]),
         ref_path=(
@@ -626,8 +719,8 @@ def part_comparison_from_dict(raw: dict[str, Any]) -> PartComparison:
         run_rows=int(raw["run_rows"]),
         compared_rows=int(raw["compared_rows"]),
         identical_rows=int(raw["identical_rows"]),
-        ref_columns=tuple(str(c) for c in raw.get("ref_columns", ())),
-        run_columns=tuple(str(c) for c in raw.get("run_columns", ())),
+        ref_columns=ref_columns,
+        run_columns=run_columns,
         columns_only_in_ref=tuple(
             str(c) for c in raw.get("columns_only_in_ref", ())
         ),
@@ -662,11 +755,55 @@ def part_comparison_from_dict(raw: dict[str, Any]) -> PartComparison:
                 "ignored_header_keys", sorted(DEFAULT_IGNORED_HEADER_KEYS)
             )
         ),
+        _stored_total_ref_cols=stored_ref_cols,
+        _stored_total_run_cols=stored_run_cols,
     )
 
 
-def comparison_to_dict(comp: FullHistoryComparison) -> dict[str, Any]:
-    """Serialize a ``FullHistoryComparison`` into a strict JSON-safe dict."""
+def comparison_to_dict(
+    comp: FullHistoryComparison,
+    *,
+    slim_bit_identical: bool = False,
+) -> dict[str, Any]:
+    """Serialize a ``FullHistoryComparison`` into a strict JSON-safe dict.
+
+    Args:
+        comp: ``FullHistoryComparison`` instance to serialize.
+        slim_bit_identical: When ``True`` and ``comp`` is purely bit-identical
+            with zero column/file/header/error diagnostics across all parts,
+            omit redundant per-column diff maps, part column-name lists, and
+            empty diagnostic fields.
+
+    Returns:
+        Strict JSON-safe dictionary representation of ``comp``.
+    """
+    if slim_bit_identical and _can_slim_full(comp):
+        out: dict[str, Any] = {
+            "suite": comp.suite,
+            "case": comp.case,
+            "status": comp.status,
+            "bit_identical": comp.bit_identical,
+            "byte_identical": comp.byte_identical,
+            "prefix_only": comp.prefix_only,
+            "exact_row_match": comp.exact_row_match,
+            "include_astero_tracks": comp.include_astero_tracks,
+            "judged_part": comp.judged_part,
+            "identical_rows": comp.identical_rows,
+            "total_ref_rows": comp.total_ref_rows,
+            "total_run_rows": comp.total_run_rows,
+            "compared_rows": comp.compared_rows,
+            "identical_cols": comp.identical_cols,
+            "total_ref_cols": comp.total_ref_cols,
+            "total_run_cols": comp.total_run_cols,
+            "first_diff": _first_diff_to_dict(comp.first_diff),
+            "parts": [
+                part_comparison_to_dict(p, slim_bit_identical=True)
+                for p in comp.parts
+            ],
+        }
+        if tuple(comp.ignored_header_keys) != _DEFAULT_IGNORED_HEADER_TUPLE:
+            out["ignored_header_keys"] = list(comp.ignored_header_keys)
+        return out
     return {
         "suite": comp.suite,
         "case": comp.case,

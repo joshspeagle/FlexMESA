@@ -1174,3 +1174,177 @@ def test_self_comparison_against_cached_mesa_26_4_1_runs(
             )
             == 2
         )
+
+
+def _sample_part(
+    *,
+    bit_identical: bool = True,
+    columns_only_in_ref: tuple[str, ...] = (),
+    differing_columns: tuple[str, ...] = (),
+    header_diffs: tuple[fhc_types.HeaderDiff, ...] = (),
+    error: str = "",
+) -> fhc_types.PartComparison:
+    """Build a synthetic ``PartComparison`` fixture for slim-codec tests."""
+    cols = ("model_number", "log_L", "log_Teff")
+    abs_map = {c: (1.0e-5 if c in differing_columns else 0.0) for c in cols}
+    rel_map: dict[str, float | None] = {
+        c: (1.0e-5 if c in differing_columns else 0.0) for c in cols
+    }
+    ulp_map: dict[str, int | None] = {
+        c: (16 if c in differing_columns else 0) for c in cols
+    }
+    return fhc_types.PartComparison(
+        part="LOGS/history.data",
+        ref_path="LOGS/history.data",
+        run_path="LOGS/history.data",
+        reference_kind="full",
+        status="bit_identical" if bit_identical else "diverged",
+        bit_identical=bit_identical,
+        byte_identical=bit_identical,
+        ref_rows=4,
+        run_rows=4,
+        compared_rows=4,
+        identical_rows=4 if bit_identical else 3,
+        ref_columns=cols,
+        run_columns=cols,
+        columns_only_in_ref=columns_only_in_ref,
+        columns_only_in_run=(),
+        shared_cols=len(cols),
+        identical_cols=len(cols) - len(differing_columns),
+        first_diff=None,
+        max_abs_diff_per_col=abs_map,
+        max_rel_diff_per_col=rel_map,
+        max_ulp_diff_per_col=ulp_map,
+        differing_columns=differing_columns,
+        error=error,
+        header_diffs=header_diffs,
+    )
+
+
+def _wrap_full_from_part(
+    part: fhc_types.PartComparison,
+    *,
+    extra_run_files: tuple[str, ...] = (),
+) -> fhc_types.FullHistoryComparison:
+    """Wrap one ``PartComparison`` into a ``FullHistoryComparison``."""
+    return fhc_types.FullHistoryComparison(
+        suite="star",
+        case="demo",
+        status=part.status,
+        bit_identical=part.bit_identical,
+        byte_identical=part.byte_identical,
+        judged_part=part.part,
+        identical_rows=part.identical_rows,
+        total_ref_rows=part.ref_rows,
+        total_run_rows=part.run_rows,
+        compared_rows=part.compared_rows,
+        identical_cols=part.identical_cols,
+        total_ref_cols=part.total_ref_cols,
+        total_run_cols=part.total_run_cols,
+        columns_only_in_ref=part.columns_only_in_ref,
+        columns_only_in_run=part.columns_only_in_run,
+        first_diff=part.first_diff,
+        max_abs_diff_per_col=dict(part.max_abs_diff_per_col),
+        max_rel_diff_per_col=dict(part.max_rel_diff_per_col),
+        max_ulp_diff_per_col=dict(part.max_ulp_diff_per_col),
+        differing_columns=part.differing_columns,
+        parts=(part,),
+        error=part.error,
+        extra_run_files=extra_run_files,
+        header_diffs=part.header_diffs,
+    )
+
+
+def test_part_comparison_total_col_counts_survive_slim_round_trip() -> None:
+    """Slimmed parts preserve total column counts across JSON round-trip."""
+    part = _sample_part(bit_identical=True)
+    full = _wrap_full_from_part(part)
+
+    raw_part = fhc_types.part_comparison_to_dict(part, slim_bit_identical=True)
+    for omitted in (
+        "ref_columns",
+        "run_columns",
+        "columns_only_in_ref",
+        "columns_only_in_run",
+        "header_diffs",
+        "max_abs_diff_per_col",
+        "max_rel_diff_per_col",
+        "max_ulp_diff_per_col",
+        "differing_columns",
+        "ignored_header_keys",
+        "error",
+    ):
+        assert omitted not in raw_part
+    assert raw_part["total_ref_cols"] == 3
+    assert raw_part["total_run_cols"] == 3
+
+    restored_part = fhc_types.part_comparison_from_dict(raw_part)
+    assert restored_part.ref_columns == ()
+    assert restored_part.run_columns == ()
+    assert restored_part.total_ref_cols == 3
+    assert restored_part.total_run_cols == 3
+    assert restored_part.ignored_header_keys == tuple(
+        sorted(fhc_types.DEFAULT_IGNORED_HEADER_KEYS)
+    )
+
+    raw_full = fhc_types.comparison_to_dict(full, slim_bit_identical=True)
+    assert "max_abs_diff_per_col" not in raw_full
+    assert "ignored_header_keys" not in raw_full
+    restored_full = fhc_types.comparison_from_dict(raw_full)
+    assert restored_full.total_ref_cols == 3
+    assert restored_full.total_run_cols == 3
+    assert restored_full.parts[0].total_ref_cols == 3
+    assert restored_full.parts[0].total_run_cols == 3
+    assert "cols=3/3 (run=3)" in fhc_report.format_report(restored_full)
+
+
+def test_slim_bit_identical_preserves_non_qualifying_cases_byte_for_byte() -> (
+    None
+):
+    """Non-bit-identical or diagnostic cases stay byte-for-byte identical."""
+    hdr = fhc_types.HeaderDiff(
+        part="LOGS/history.data",
+        key="version_number",
+        kind="value",
+        ref_value="26.4.1",
+        run_value="26.4.0",
+    )
+    non_qualifying = [
+        _wrap_full_from_part(
+            _sample_part(bit_identical=False, differing_columns=("log_L",))
+        ),
+        _wrap_full_from_part(
+            _sample_part(
+                bit_identical=True, columns_only_in_ref=("missing_col",)
+            )
+        ),
+        _wrap_full_from_part(
+            _sample_part(bit_identical=True, differing_columns=("log_L",))
+        ),
+        _wrap_full_from_part(
+            _sample_part(bit_identical=True, header_diffs=(hdr,))
+        ),
+        _wrap_full_from_part(_sample_part(bit_identical=True, error="boom")),
+        _wrap_full_from_part(
+            _sample_part(bit_identical=True),
+            extra_run_files=("LOGS/unexpected.data",),
+        ),
+    ]
+    for fc in non_qualifying:
+        full_json = json.dumps(
+            fhc_types.comparison_to_dict(fc), allow_nan=False
+        )
+        slim_json = json.dumps(
+            fhc_types.comparison_to_dict(fc, slim_bit_identical=True),
+            allow_nan=False,
+        )
+        assert slim_json == full_json
+        for part in fc.parts:
+            assert json.dumps(
+                fhc_types.part_comparison_to_dict(
+                    part, slim_bit_identical=not bool(fc.extra_run_files)
+                ),
+                allow_nan=False,
+            ) == json.dumps(
+                fhc_types.part_comparison_to_dict(part), allow_nan=False
+            ) or bool(fc.extra_run_files)

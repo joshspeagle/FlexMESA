@@ -3809,3 +3809,475 @@ def test_stage_logs_runner_preserves_history_across_stages_for_append(
     assert _models(slogs / "part_02_inlist_p2" / "history.data") == [1, 2]
     assert _models(slogs / "part_03_inlist_p3" / "history.data") == [3]
     assert _models(out_dir / "LOGS" / "history.data") == [3]
+
+
+def _make_slim_test_fixtures() -> tuple[
+    case_manifest.CaseManifestEntry,
+    history_types.HistoryComparison,
+    fhc_types.FullHistoryComparison,
+]:
+    """Create a synthetic manifest entry, history diff, and FHC bundle."""
+    spec = case_manifest.CaseManifestEntry(
+        suite="star",
+        case="demo_slim",
+        reference_status="mesa_26_4_1",
+        reference_path="runs/star/demo_slim/LOGS/history.data",
+        required_termination="max_age",
+        independent_var="star_age",
+        final_tolerances={"rel_star_age": 1.0e-3, "log_L": 1.0e-3},
+        track_tolerances={"log_L": 1.0e-3},
+    )
+    comp = history_types.HistoryComparison(
+        independent_var="star_age",
+        ref_rows=4,
+        run_rows=4,
+        overlap_min=0.0,
+        overlap_max=10.0,
+        final_diffs={
+            "star_age": 0.0,
+            "rel_star_age": 0.0,
+            "log_L": 0.0,
+            "unused_col": 0.0,
+        },
+        within_final_tolerances=True,
+        failed_final_columns=(),
+        track_deviations=(
+            history_types.TrackDeviation(
+                column="log_L",
+                max_abs_diff=0.0,
+                median_abs_diff=0.0,
+                x_at_max=0.0,
+                tolerance=1.0e-3,
+                within_tolerance=True,
+                max_rel_diff=0.0,
+            ),
+            history_types.TrackDeviation(
+                column="unused_col",
+                max_abs_diff=0.0,
+                median_abs_diff=0.0,
+                x_at_max=0.0,
+                tolerance=None,
+                within_tolerance=True,
+                max_rel_diff=0.0,
+            ),
+        ),
+        within_track_tolerances=True,
+        failed_track_columns=(),
+        first_diverging_step=None,
+        first_diverging_x=None,
+        ref_span=10.0,
+        final_run_values={"log_rel_run_E_err": -9.5},
+        final_ref_values={"log_rel_run_E_err": -9.5},
+    )
+    cols = ("model_number", "star_age", "log_L", "unused_col")
+    part = fhc_types.PartComparison(
+        part="LOGS/history.data",
+        ref_path="LOGS/history.data",
+        run_path="LOGS/history.data",
+        reference_kind="full",
+        status="bit_identical",
+        bit_identical=True,
+        byte_identical=True,
+        ref_rows=4,
+        run_rows=4,
+        compared_rows=4,
+        identical_rows=4,
+        ref_columns=cols,
+        run_columns=cols,
+        columns_only_in_ref=(),
+        columns_only_in_run=(),
+        shared_cols=len(cols),
+        identical_cols=len(cols),
+        first_diff=None,
+        max_abs_diff_per_col={c: 0.0 for c in cols},
+        max_rel_diff_per_col={c: 0.0 for c in cols},
+        max_ulp_diff_per_col={c: 0 for c in cols},
+        differing_columns=(),
+    )
+    full = fhc_types.FullHistoryComparison(
+        suite="star",
+        case="demo_slim",
+        status="bit_identical",
+        bit_identical=True,
+        byte_identical=True,
+        judged_part=part.part,
+        identical_rows=4,
+        total_ref_rows=4,
+        total_run_rows=4,
+        compared_rows=4,
+        identical_cols=len(cols),
+        total_ref_cols=len(cols),
+        total_run_cols=len(cols),
+        columns_only_in_ref=(),
+        columns_only_in_run=(),
+        first_diff=None,
+        max_abs_diff_per_col=dict(part.max_abs_diff_per_col),
+        max_rel_diff_per_col=dict(part.max_rel_diff_per_col),
+        max_ulp_diff_per_col=dict(part.max_ulp_diff_per_col),
+        differing_columns=(),
+        parts=(part,),
+    )
+    return spec, comp, full
+
+
+def _make_record_from_parts(
+    spec: case_manifest.CaseManifestEntry,
+    comp: history_types.HistoryComparison,
+    full: fhc_types.FullHistoryComparison,
+    *,
+    verdict: str = "pass",
+) -> _verdict_types.CaseHarnessRecord:
+    return _verdict_types.CaseHarnessRecord(
+        suite=spec.suite,
+        case=spec.case,
+        reference_status=spec.reference_status,
+        reference_path=spec.reference_path,
+        required_termination=spec.required_termination,
+        verdict=verdict,
+        numerics_mode="strict",
+        executed=True,
+        run_status="ok",
+        observed_termination=spec.required_termination,
+        termination_matches=True,
+        steps=4,
+        retries=0,
+        iters=4,
+        mean_iters=1.0,
+        mesa_steps=4,
+        mesa_retries=0,
+        mesa_iters=4,
+        mesa_mean_iters=1.0,
+        mesa_iters_rows=4,
+        stage_steps=(4,),
+        mesa_stage_steps=(4,),
+        wall_time_sec=1.2,
+        peak_rss_gb=0.5,
+        known_gap_issue="",
+        known_gap_reason="",
+        comparison=comp,
+        full_comparison=full,
+    )
+
+
+def test_build_deterministic_baseline_payload_preserves_non_qualifying() -> (
+    None
+):
+    """Non-bit-identical or diagnostic rows stay byte-for-byte identical."""
+    spec_ok, comp_ok, full_ok = _make_slim_test_fixtures()
+    spec_div = dataclasses.replace(spec_ok, case="demo_div")
+    part_div = dataclasses.replace(
+        full_ok.parts[0],
+        status="diverged",
+        bit_identical=False,
+        byte_identical=False,
+        identical_rows=3,
+        identical_cols=3,
+        differing_columns=("unused_col",),
+        max_abs_diff_per_col={
+            **full_ok.max_abs_diff_per_col,
+            "unused_col": 1.0e-5,
+        },
+    )
+    full_div = dataclasses.replace(
+        full_ok,
+        case="demo_div",
+        status="diverged",
+        bit_identical=False,
+        byte_identical=False,
+        identical_rows=3,
+        identical_cols=3,
+        differing_columns=("unused_col",),
+        max_abs_diff_per_col=dict(part_div.max_abs_diff_per_col),
+        parts=(part_div,),
+    )
+    spec_miss = dataclasses.replace(spec_ok, case="demo_missing_col")
+    part_miss = dataclasses.replace(
+        full_ok.parts[0],
+        columns_only_in_ref=("missing_col",),
+    )
+    full_miss = dataclasses.replace(
+        full_ok,
+        case="demo_missing_col",
+        columns_only_in_ref=("missing_col",),
+        parts=(part_miss,),
+    )
+
+    rec_ok = _make_record_from_parts(spec_ok, comp_ok, full_ok, verdict="pass")
+    rec_div = _make_record_from_parts(
+        spec_div, comp_ok, full_div, verdict="fail (not bit-identical)"
+    )
+    rec_miss = _make_record_from_parts(
+        spec_miss, comp_ok, full_miss, verdict="fail (not bit-identical)"
+    )
+
+    manifest = case_manifest.HarnessManifest(
+        mesa_release="26.4.1",
+        zenodo_record="19722306",
+        cases=(spec_ok, spec_div, spec_miss),
+    )
+    det = report_json.build_deterministic_baseline_payload(
+        manifest, [rec_ok, rec_div, rec_miss], {}
+    )
+    rows = {r["case"]: r for r in det["cases"]}
+
+    row_ok = rows["demo_slim"]
+    assert row_ok["comparison"]["slimmed"] is True
+    assert "unused_col" not in row_ok["comparison"]["final_diffs"]
+    assert all(
+        d["column"] != "unused_col"
+        for d in row_ok["comparison"]["track_deviations"]
+    )
+    assert row_ok["comparison"]["final_run_values"] == {
+        "log_rel_run_E_err": -9.5
+    }
+    assert "max_abs_diff_per_col" not in row_ok["full_history_comparison"]
+    assert "ref_columns" not in row_ok["full_history_comparison"]["parts"][0]
+    assert row_ok["full_history_comparison"]["parts"][0]["total_ref_cols"] == 4
+
+    for non_q_case, non_q_rec in (
+        ("demo_div", rec_div),
+        ("demo_missing_col", rec_miss),
+    ):
+        expected = report_json.record_to_dict(
+            dataclasses.replace(
+                non_q_rec, wall_time_sec=0.0, peak_rss_gb=0.0, max_rss_gb=None
+            )
+        )
+        assert "slimmed" not in rows[non_q_case]["comparison"]
+        assert json.dumps(rows[non_q_case], allow_nan=False) == json.dumps(
+            expected, allow_nan=False
+        )
+
+
+def test_slimmed_baseline_raises_loudly_on_new_tolerance_column(
+    tmp_path: pathlib.Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Adding tolerances on a stripped column raises ValueError loudly."""
+    monkeypatch.setattr(
+        _step_gate,
+        "_mesa_stage_table",
+        lambda: {
+            ("star", "demo_slim"): (4,),
+            ("binary", "demo_bin_slim"): (4,),
+        },
+    )
+    spec_star, comp_star, full_star = _make_slim_test_fixtures()
+    spec_bin = case_manifest.CaseManifestEntry(
+        suite="binary",
+        case="demo_bin_slim",
+        reference_status="mesa_26_4_1",
+        reference_path="runs/binary/demo_bin_slim/binary_history.data",
+        required_termination="max_age",
+        independent_var="age",
+        final_tolerances={"rel_age": 1.0e-3},
+        track_tolerances={},
+        component_independent_var="star_age",
+        component_final_tolerances={"rel_star_age": 1.0e-3},
+        component_track_tolerances={"log_L": 1.0e-3},
+    )
+    comp_bin = dataclasses.replace(
+        comp_star,
+        independent_var="age",
+        final_diffs={**comp_star.final_diffs, "age": 0.0, "rel_age": 0.0},
+    )
+    full_bin = dataclasses.replace(
+        full_star, suite="binary", case="demo_bin_slim"
+    )
+    rec_star = _make_record_from_parts(spec_star, comp_star, full_star)
+    rec_bin = dataclasses.replace(
+        _make_record_from_parts(spec_bin, comp_bin, full_bin),
+        component_comparisons={"LOGS1": comp_star},
+    )
+
+    manifest = case_manifest.HarnessManifest(
+        mesa_release="26.4.1",
+        zenodo_record="19722306",
+        cases=(spec_star, spec_bin),
+    )
+    det = report_json.build_deterministic_baseline_payload(
+        manifest, [rec_star, rec_bin], {}
+    )
+    stored = {(r["suite"], r["case"]): r for r in det["cases"]}
+
+    # Unmodified manifest reloads cleanly.
+    reloaded = report_inventory.records_from_stored_rows(
+        manifest, {}, stored, base_dir=tmp_path
+    )
+    assert [r.verdict for r in reloaded] == ["pass", "pass"]
+
+    # Adding a final tolerance column on main star case fails loudly.
+    tight_star_final = dataclasses.replace(
+        spec_star,
+        final_tolerances={**spec_star.final_tolerances, "unused_col": 1.0e-4},
+    )
+    with pytest.raises(
+        ValueError,
+        match=(
+            r"star/demo_slim.*final_tolerances=\['unused_col'\].*"
+            r"regenerate benchmarks/history_harness/baseline_run_26_4_1\.json"
+        ),
+    ):
+        report_inventory.records_from_stored_rows(
+            dataclasses.replace(manifest, cases=(tight_star_final, spec_bin)),
+            {},
+            stored,
+            base_dir=tmp_path,
+        )
+
+    # Adding a track tolerance column on main star case fails loudly.
+    tight_star_track = dataclasses.replace(
+        spec_star,
+        track_tolerances={
+            **spec_star.track_tolerances,
+            "rel_unused_col": 1.0e-4,
+        },
+    )
+    with pytest.raises(
+        ValueError,
+        match=(
+            r"star/demo_slim.*track_tolerances=\['rel_unused_col'\].*"
+            r"regenerate benchmarks/history_harness/baseline_run_26_4_1\.json"
+        ),
+    ):
+        report_inventory.records_from_stored_rows(
+            dataclasses.replace(manifest, cases=(tight_star_track, spec_bin)),
+            {},
+            stored,
+            base_dir=tmp_path,
+        )
+
+    # Adding a zero-span track tolerance column also raises ValueError loudly.
+    zero_span_comp = dataclasses.replace(
+        history_types.comparison_from_dict(
+            stored[("star", "demo_slim")]["comparison"]
+        ),
+        ref_span=0.0,
+        overlap_min=0.0,
+        overlap_max=0.0,
+    )
+    with pytest.raises(
+        ValueError,
+        match=(
+            r"star/demo_slim.*track_tolerances=\['unused_col'\].*"
+            r"regenerate benchmarks/history_harness/baseline_run_26_4_1\.json"
+        ),
+    ):
+        history_compare.re_evaluate_comparison(
+            zero_span_comp,
+            dataclasses.replace(
+                spec_star, track_tolerances={"unused_col": 1.0e-4}
+            ),
+        )
+
+    # Adding a binary component tolerance fails loudly with the component tag.
+    tight_bin = dataclasses.replace(
+        spec_bin,
+        component_track_tolerances={
+            **spec_bin.component_track_tolerances,
+            "unused_col": 1.0e-4,
+        },
+    )
+    with pytest.raises(
+        ValueError,
+        match=(
+            r"star/demo_bin_slim/LOGS1 \(component 'LOGS1'\).*"
+            r"track_tolerances=\['unused_col'\].*"
+            r"regenerate benchmarks/history_harness/baseline_run_26_4_1\.json"
+        ),
+    ):
+        report_inventory.records_from_stored_rows(
+            dataclasses.replace(manifest, cases=(spec_star, tight_bin)),
+            {},
+            stored,
+            base_dir=tmp_path,
+        )
+
+
+def test_harness_merge_save_baseline_emits_slim_without_reinflating(
+    tmp_path: pathlib.Path,
+) -> None:
+    """`harness merge --save-baseline` writes slim rows without re-inflating."""
+    spec, comp, full = _make_slim_test_fixtures()
+    rec = _make_record_from_parts(spec, comp, full)
+    manifest = case_manifest.HarnessManifest(
+        mesa_release="26.4.1",
+        zenodo_record="19722306",
+        cases=(spec,),
+    )
+    manifest_path = tmp_path / "case_manifest.toml"
+    manifest_path.write_text(
+        "[metadata]\n"
+        'mesa_release = "26.4.1"\n'
+        'zenodo_record = "19722306"\n\n'
+        "[[cases]]\n"
+        f'suite = "{spec.suite}"\n'
+        f'case = "{spec.case}"\n'
+        f'reference_status = "{spec.reference_status}"\n'
+        f'reference_path = "{spec.reference_path}"\n'
+        f'required_termination = "{spec.required_termination}"\n'
+        f'independent_var = "{spec.independent_var}"\n'
+        "final_tolerances = { rel_star_age = 1.0e-3, log_L = 1.0e-3 }\n"
+        "track_tolerances = { log_L = 1.0e-3 }\n",
+        encoding="utf-8",
+    )
+    gaps_path = tmp_path / "known_gaps.toml"
+    gaps_path.write_text("gaps = []\n", encoding="utf-8")
+
+    # Shard report carries un-slimmed diagnostics (slim_bit_identical=False).
+    shard_payload = report_json.build_report_payload(
+        manifest, [rec], {}, slim_bit_identical=False
+    )
+    shard_payload["run"] = {
+        "numerics_mode": "strict",
+        "max_steps": None,
+        "allow_unsupported_controls": False,
+        "timeout_sec": 600.0,
+        "short_budget_sec": None,
+        "max_rss_gb": 5.5,
+        "shard": [1, 1],
+        "short_budget_cases": [],
+        "selected_cases": [f"{spec.suite}/{spec.case}"],
+    }
+    shard_file = tmp_path / "shard_1.json"
+    shard_file.write_text(
+        json.dumps(shard_payload, indent=2, allow_nan=False) + "\n",
+        encoding="utf-8",
+    )
+    saved_baseline = tmp_path / "baseline_candidate.json"
+    rc = cli.main(
+        [
+            "harness",
+            "merge",
+            str(shard_file),
+            "--manifest",
+            str(manifest_path),
+            "--known-gaps",
+            str(gaps_path),
+            "--json-out",
+            str(tmp_path / "case_table.json"),
+            "--markdown-out",
+            str(tmp_path / "case_table.md"),
+            "--save-baseline",
+            str(saved_baseline),
+        ]
+    )
+    assert rc == 0
+
+    saved_text = saved_baseline.read_text(encoding="utf-8")
+    saved = json.loads(saved_text)
+    row = saved["cases"][0]
+    assert row["comparison"]["slimmed"] is True
+    assert "unused_col" not in row["comparison"]["final_diffs"]
+    assert "max_abs_diff_per_col" not in row["full_history_comparison"]
+    assert "ref_columns" not in row["full_history_comparison"]["parts"][0]
+    assert row["full_history_comparison"]["parts"][0]["total_ref_cols"] == 4
+
+    # Reloading and rebuilding must be idempotent without re-inflating.
+    _, _, reloaded = report_inventory.build_manifest_inventory_records(
+        manifest_path, gaps_path, saved_baseline
+    )
+    rebuilt = report_json.build_deterministic_baseline_payload(
+        manifest, reloaded, {}, numerics_mode="strict"
+    )
+    assert json.dumps(rebuilt, indent=2, allow_nan=False) + "\n" == saved_text

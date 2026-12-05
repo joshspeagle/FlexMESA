@@ -17,15 +17,15 @@ use spyres_star::{
     eval_surf_avg_rotation_info, BinaryOtherTorqueHook, StarError, StarModel,
 };
 
-use crate::inlist::BinaryInlistControls;
-use crate::jdot_tides::{
+use crate::inlist::inlist::BinaryInlistControls;
+use crate::physics::jdot_tides::{
     check_jdot_mb_conditions, eval_edot_tidal_hut_q, eval_jdot_gr,
     eval_jdot_ls_with_am_removed, eval_jdot_mb_with_scale_mass,
     eval_jdot_missing_wind, eval_jdot_ml, eval_k_div_t_convective, eval_tsync,
     hut_f2, hut_f5, upstream_tidal_qratio,
 };
-use crate::mdot::eval_edot_enhancement_isotropic;
-use crate::orbit::eval_rlobe;
+use crate::physics::mdot::eval_edot_enhancement_isotropic;
+use crate::physics::orbit::eval_rlobe;
 
 /// Returns photospheric radius `b% r(i) = Rsun * s% photosphere_r` in cm
 /// (`binary/private/binary_evolve.f90:92,97,286,291`).
@@ -725,7 +725,7 @@ fn eval_star_k_div_t_with_state(
     period: f64,
 ) -> Result<f64, StarError> {
     if prescription.eq_ignore_ascii_case("Hut_rad") {
-        Ok(crate::jdot_tides::eval_k_div_t_radiative_q(
+        Ok(crate::physics::jdot_tides::eval_k_div_t_radiative_q(
             m_star, qratio, r_phot_cm, separation,
         ))
     } else if prescription.eq_ignore_ascii_case("Hut_conv") {
@@ -1222,7 +1222,7 @@ pub fn eval_coupled_edot_breakdown(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::jdot_tides::{
+    use crate::physics::jdot_tides::{
         eval_k_div_t_convective, eval_k_div_t_radiative, eval_tsync, hut_f2,
         hut_f5,
     };
@@ -1522,12 +1522,12 @@ mod tests {
             let m_a = MSUN * (17.0 + 0.071 * f64::from(i));
             let q = m_a / m_d;
             assert_eq!(
-                crate::jdot_tides::upstream_tidal_qratio(m_d, m_a, true)
+                crate::physics::jdot_tides::upstream_tidal_qratio(m_d, m_a, true)
                     .to_bits(),
                 q.to_bits()
             );
             let q_acc =
-                crate::jdot_tides::upstream_tidal_qratio(m_d, m_a, false);
+                crate::physics::jdot_tides::upstream_tidal_qratio(m_d, m_a, false);
             assert_eq!(q_acc.to_bits(), (1.0 / q).to_bits());
             found |= q_acc.to_bits() != (m_d / m_a).to_bits();
         }
@@ -1545,12 +1545,12 @@ mod tests {
             * pow(one_m_e2, -6.5)
             * ft)
             * kt
-            * (crate::jdot_tides::hut_f3(e)
+            * (crate::physics::jdot_tides::hut_f3(e)
                 - 11.0 / 18.0 * om / (2.0 * PI / p)
-                    * crate::jdot_tides::hut_f4(e)
+                    * crate::physics::jdot_tides::hut_f4(e)
                     * pow(one_m_e2, 1.5));
         let got =
-            crate::jdot_tides::eval_edot_tidal_hut_q(kt, q, r, a, e, om, p, ft);
+            crate::physics::jdot_tides::eval_edot_tidal_hut_q(kt, q, r, a, e, om, p, ft);
         assert_eq!(got.to_bits(), want.to_bits());
     }
 
@@ -1563,7 +1563,7 @@ mod tests {
     fn test_init_rl_relative_gap_old_uses_radii_before_initial_orbit_sync() {
         let d = rotating_zams_star(2.0, 0.0);
         let a = rotating_zams_star(1.5, 0.0);
-        let bctrl = crate::inlist::BinaryInlistControls {
+        let bctrl = crate::inlist::inlist::BinaryInlistControls {
             evolve_both_stars: true,
             m1_msun: 2.0,
             m2_msun: 1.5,
@@ -1571,12 +1571,12 @@ mod tests {
             terminate_if_initial_overflow: false,
             do_initial_orbit_sync_1: true,
             do_initial_orbit_sync_2: true,
-            ..crate::inlist::BinaryInlistControls::default()
+            ..crate::inlist::inlist::BinaryInlistControls::default()
         };
         let (m_d, m_a) = (d.mstar, a.mstar);
         let period = 2.0 * SECDAY;
-        let sep = crate::orbit::separation_from_period(m_d, m_a, period);
-        let want = crate::system::compute_rl_and_gaps(
+        let sep = crate::physics::orbit::separation_from_period(m_d, m_a, period);
+        let want = crate::system::system::compute_rl_and_gaps(
             m_d,
             m_a,
             star_photosphere_radius_cm(&d).expect("d r_phot"),
@@ -1586,7 +1586,7 @@ mod tests {
         )
         .1;
         let bin =
-            crate::system::BinarySystem::from_controls_two_stars(d, a, bctrl)
+            crate::system::system::BinarySystem::from_controls_two_stars(d, a, bctrl)
                 .expect("two-star binary");
         assert_eq!(
             [
@@ -1618,19 +1618,19 @@ mod tests {
         )
         .expect("ZAMS donor");
         spyres_star::io::report::set_phot_info(&mut donor);
-        let bctrl = crate::inlist::BinaryInlistControls {
+        let bctrl = crate::inlist::inlist::BinaryInlistControls {
             m1_msun: 1.5,
             m2_msun: 1.4,
             initial_period_in_days: 3.0,
             terminate_if_initial_overflow: false,
-            ..crate::inlist::BinaryInlistControls::default()
+            ..crate::inlist::inlist::BinaryInlistControls::default()
         };
         let mut bin =
-            crate::system::BinarySystem::from_controls_point_mass(donor, bctrl)
+            crate::system::system::BinarySystem::from_controls_point_mass(donor, bctrl)
                 .expect("point-mass binary");
         bin.init_rl_relative_gap_old = [-0.123_456_789, 0.987_654_321];
         let bytes = bin.to_checkpoint_bytes().expect("encode");
-        let back = crate::system::BinarySystem::from_checkpoint_bytes(&bytes)
+        let back = crate::system::system::BinarySystem::from_checkpoint_bytes(&bytes)
             .expect("decode");
         assert_eq!(
             back.init_rl_relative_gap_old.map(f64::to_bits),
@@ -1648,16 +1648,16 @@ mod tests {
         let make = || {
             let d = rotating_zams_star(2.0, 0.0);
             let a = rotating_zams_star(1.5, 0.0);
-            let bctrl = crate::inlist::BinaryInlistControls {
+            let bctrl = crate::inlist::inlist::BinaryInlistControls {
                 evolve_both_stars: true,
                 m1_msun: 2.0,
                 m2_msun: 1.5,
                 initial_period_in_days: 5.0,
                 terminate_if_initial_overflow: false,
                 mdot_scheme: String::from("roche_lobe"),
-                ..crate::inlist::BinaryInlistControls::default()
+                ..crate::inlist::inlist::BinaryInlistControls::default()
             };
-            let mut bin = crate::system::BinarySystem::from_controls_two_stars(
+            let mut bin = crate::system::system::BinarySystem::from_controls_two_stars(
                 d, a, bctrl,
             )
             .expect("two-star binary");
@@ -1707,7 +1707,7 @@ mod tests {
     }
 
     fn call_jdot_for_phot_test(
-        ctrl: &crate::inlist::BinaryInlistControls,
+        ctrl: &crate::inlist::inlist::BinaryInlistControls,
         star: &StarModel,
         sep: f64,
         period: f64,
@@ -1748,7 +1748,7 @@ mod tests {
     fn test_jdot_and_edot_fail_loudly_when_photosphere_cache_is_empty() {
         let mut star = rotating_zams_star(1.0, 1.0e-5);
         star.photosphere = None;
-        let mut ctrl = crate::inlist::BinaryInlistControls {
+        let mut ctrl = crate::inlist::inlist::BinaryInlistControls {
             do_jdot_mb: true,
             keep_mb_on: true,
             do_tidal_circ: true,
@@ -1758,7 +1758,7 @@ mod tests {
             m2_msun: 0.8,
             initial_period_in_days: 2.0,
             terminate_if_initial_overflow: false,
-            ..crate::inlist::BinaryInlistControls::default()
+            ..crate::inlist::inlist::BinaryInlistControls::default()
         };
         let sep = 6.0 * RSUN;
         let period = 2.0 * SECDAY;
@@ -1834,7 +1834,7 @@ mod tests {
         ));
         ctrl.do_jdot_mb = false;
         assert!(matches!(
-            crate::system::BinarySystem::from_controls_point_mass(star, ctrl),
+            crate::system::system::BinarySystem::from_controls_point_mass(star, ctrl),
             Err(StarError::InvalidInput(_))
         ));
     }
@@ -1844,7 +1844,7 @@ mod tests {
         let mut star = rotating_zams_star(1.0, 1.0e-5);
         let cached = spyres_star::cached_photosphere_info(&star)
             .expect("cached photosphere");
-        let ctrl = crate::inlist::BinaryInlistControls {
+        let ctrl = crate::inlist::inlist::BinaryInlistControls {
             do_jdot_mb: true,
             keep_mb_on: true,
             do_jdot_gr: false,
@@ -1854,7 +1854,7 @@ mod tests {
             do_tidal_circ: true,
             circ_type_1: String::from("Hut_rad"),
             circ_type_2: String::from("Hut_rad"),
-            ..crate::inlist::BinaryInlistControls::default()
+            ..crate::inlist::inlist::BinaryInlistControls::default()
         };
         let sep = 6.0 * RSUN;
         let period = 2.0 * SECDAY;

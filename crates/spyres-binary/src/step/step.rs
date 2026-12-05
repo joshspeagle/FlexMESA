@@ -17,28 +17,28 @@ use spyres_star::{
     StarStepConverged,
 };
 
-use crate::extras::{BinaryExtras, BinaryExtrasAction, DefaultBinaryExtras};
-use crate::inlist::ensure_no_unported_binary_driver_controls;
-use crate::mdot_implicit::{
+use crate::step::extras::{BinaryExtras, BinaryExtrasAction, DefaultBinaryExtras};
+use crate::inlist::inlist::ensure_no_unported_binary_driver_controls;
+use crate::physics::mdot_implicit::{
     update_change_factor_after_step, ImplicitMdotSolver, ImplicitStepAction,
     RloIterReportContext,
 };
-use crate::orbit::{
+use crate::physics::orbit::{
     eval_l2_overflow_limit, period_from_separation, separation_from_j_orb,
 };
-use crate::system::{compute_rl_and_gaps, BinaryCompanion, BinarySystem};
-use crate::system_jdot::{
+use crate::system::system::{compute_rl_and_gaps, BinaryCompanion, BinarySystem};
+use crate::system::jdot::{
     eval_coupled_edot_breakdown, eval_gated_jdot_step,
     eval_star_am_removed_post_step, eval_star_spin_j,
     star_photosphere_radius_cm, total_angular_momentum_old, EdotBreakdown,
 };
-use crate::system_rlof::{
+use crate::system::rlof::{
     begin_single_star_attempt_with_extras, blend_explicit_mdot,
     eval_scheme_explicit_mdot_with_steps,
     finish_single_star_attempt_with_extras, prepare_coupled_mdots_for_trial,
     set_accretion_composition, sync_vars_for_new_step_star,
 };
-use crate::timestep::{
+use crate::step::timestep::{
     binary_dt_why_str, binary_pick_next_timestep, check_binary_hard_limits,
     BinaryTimestepControls, B_TLIM_COMP,
 };
@@ -364,13 +364,13 @@ impl BinarySystem {
         // (`evolve.f90:401`). A retry therefore starts from the remeshed
         // model, never from the mesh of the previous step, unless
         // `restore_mesh_on_retry` is enabled (`evolve.f90:2192-2209`).
-        let mut post_mesh_snap: Option<crate::system_rlof::BinaryStepSnapshot> =
+        let mut post_mesh_snap: Option<crate::system::rlof::BinaryStepSnapshot> =
             None;
         // `prepare_for_new_step` stores `prev_mesh_xh` right after the
         // `rho = dm/dV` reset and before the remesh (`evolve.f90:1854-1872`),
         // and `restore_mesh_on_retry` restores that model
         // (`evolve.f90:2192-2209`), so it carries the reset density.
-        let mut pre_mesh_snap: Option<crate::system_rlof::BinaryStepSnapshot> =
+        let mut pre_mesh_snap: Option<crate::system::rlof::BinaryStepSnapshot> =
             None;
         let restore_pre_mesh =
             (self.donor.controls.mix_wind.restore_mesh_on_retry
@@ -1469,7 +1469,7 @@ impl BinarySystem {
         retry_holds: &mut [(Option<usize>, usize); 2],
         star_target_mods: [usize; 2],
         target_model: usize,
-        pre_step_snap: &crate::system_rlof::BinaryStepSnapshot,
+        pre_step_snap: &crate::system::rlof::BinaryStepSnapshot,
         cause: Option<StarError>,
     ) -> Result<f64, StarError> {
         let next_retries = *outer_retry + 1;
@@ -2654,7 +2654,7 @@ impl BinarySystem {
         let c = &self.controls;
         if c.use_tidal_deformation {
             self.donor.aux.tidal_deformation =
-                Some(crate::roche_deformation::BinaryTidalDeformationHook::new_handle(
+                Some(crate::physics::roche_deformation::BinaryTidalDeformationHook::new_handle(
                     end.m_donor,
                     end.m_accretor,
                     end.separation,
@@ -2666,7 +2666,7 @@ impl BinarySystem {
                 )?);
             if let BinaryCompanion::Star(ref mut s2) = self.companion {
                 s2.aux.tidal_deformation =
-                    Some(crate::roche_deformation::BinaryTidalDeformationHook::new_handle(
+                    Some(crate::physics::roche_deformation::BinaryTidalDeformationHook::new_handle(
                         end.m_accretor,
                         end.m_donor,
                         end.separation,
@@ -2707,7 +2707,7 @@ impl BinarySystem {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::inlist::BinaryInlistControls;
+    use crate::inlist::inlist::BinaryInlistControls;
     use spyres_star::{load_zams_model, StarControls, StarJobControls};
 
     #[test]
@@ -3035,11 +3035,11 @@ mod tests {
         sys.donor.dt_next = 100.0;
         sys.donor.why_tlim_neg_x = true;
         sys.max_timestep_sec = 40.0;
-        sys.dt_why_reason = crate::timestep::B_TLIM_ROCHE;
+        sys.dt_why_reason = crate::step::timestep::B_TLIM_ROCHE;
         sys.set_star_timesteps();
         assert_eq!(sys.donor.dt_next, 40.0);
         assert!(!sys.donor.why_tlim_neg_x);
-        assert_eq!(sys.dt_why_reason, crate::timestep::B_TLIM_ROCHE);
+        assert_eq!(sys.dt_why_reason, crate::step::timestep::B_TLIM_ROCHE);
 
         sys.donor.why_tlim_neg_x = true;
         sys.max_timestep_sec = 50.0;

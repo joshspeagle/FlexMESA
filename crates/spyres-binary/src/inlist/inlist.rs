@@ -13,7 +13,7 @@ use spyres_star::{
     InlistBundle, InlistLoadOptions, SectionControls, StarError,
 };
 
-pub use crate::inlist_inventory::{
+pub use crate::inlist::inventory::{
     copy_cleaned_binary_case, supported_binary_control_inventory,
     validate_binary_sections, BinaryControlInventory,
     BINARY_CONTROLS_SUPPORTED, BINARY_CONTROLS_TERMINAL_OUTPUT,
@@ -752,12 +752,12 @@ impl BinaryInlistControls {
                 self.solver_type
             )));
         }
-        crate::system_jdot::validate_sync_type(&self.sync_type_1)?;
-        crate::system_jdot::validate_sync_type(&self.sync_type_2)?;
-        crate::system_jdot::validate_sync_mode(&self.sync_mode_1)?;
-        crate::system_jdot::validate_sync_mode(&self.sync_mode_2)?;
-        crate::system_jdot::validate_circ_type(&self.circ_type_1)?;
-        crate::system_jdot::validate_circ_type(&self.circ_type_2)?;
+        crate::system::jdot::validate_sync_type(&self.sync_type_1)?;
+        crate::system::jdot::validate_sync_type(&self.sync_type_2)?;
+        crate::system::jdot::validate_sync_mode(&self.sync_mode_1)?;
+        crate::system::jdot::validate_sync_mode(&self.sync_mode_2)?;
+        crate::system::jdot::validate_circ_type(&self.circ_type_1)?;
+        crate::system::jdot::validate_circ_type(&self.circ_type_2)?;
         Ok(())
     }
 

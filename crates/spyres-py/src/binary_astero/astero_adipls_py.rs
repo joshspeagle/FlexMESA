@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Python access to astero's ADIPLS interface (`astero/private/adipls_support.f90`,
-//! ported in `spyres_astero::adipls_support`; `#171`, A3b) for test-side
+//! ported in `spyres_astero::pulse::adipls_support`; `#171`, A3b) for test-side
 //! extras: `AsteroAdipls` owns the ADIPLS state of a run, reusing
 //! `StarModelHandle` from `astero_gyre_py`.
 
@@ -8,9 +8,9 @@ use std::path::Path;
 
 use pyo3::exceptions::{PyRuntimeError, PyValueError};
 use pyo3::prelude::*;
-use spyres_astero::adipls_support::AsteroAdipls;
-use spyres_astero::gyre_support::OscResult;
 use spyres_astero::parse_astero_search_controls;
+use spyres_astero::pulse::adipls_support::AsteroAdipls;
+use spyres_astero::pulse::gyre_support::OscResult;
 
 use crate::binary_astero::astero_gyre_py::PyStarModelHandle;
 

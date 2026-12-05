@@ -19,7 +19,7 @@ use spyres_star::{
     StarError,
 };
 
-use crate::inlist_astero::AsteroSearchControls;
+use crate::inlist::astero::AsteroSearchControls;
 
 /// Supported `&astero_search_controls` keys in MESA `26.4.1`.
 pub const ASTERO_SEARCH_CONTROLS_SUPPORTED: &[&str] = &[

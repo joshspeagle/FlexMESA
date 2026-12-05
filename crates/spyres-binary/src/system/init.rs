@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Initial hydrodynamic, rotational-distortion, and energy-accounting setup and
 //! evolutionary stage `varcontrol` selector for coupled
-//! [`crate::system::BinarySystem`] star models (`run_binary_support.f90` and
+//! [`crate::system::system::BinarySystem`] star models (`run_binary_support.f90` and
 //! `binary/private/binary_timestep.f90:290-318`).
 
 use spyres_const::{MSUN, SECYER};
@@ -10,7 +10,7 @@ use spyres_star::{
     snapshot_step_history_old, StarError, StarModel,
 };
 
-use crate::system::{BinaryCompanion, BinarySystem};
+use crate::system::system::{BinaryCompanion, BinarySystem};
 
 /// Synchronizes initial hydrodynamic, rotational, and step-history state of a
 /// component [`StarModel`] at `model_number = 0, star_age = 0` before coupled

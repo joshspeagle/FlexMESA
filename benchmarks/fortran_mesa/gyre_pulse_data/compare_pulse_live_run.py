@@ -28,7 +28,7 @@ The astero search cases (`SearchAsteroExtras` subclasses, such as
 their ADIPLS or GYRE calls inside the Rust search driver, which the extras do
 not see. For them the script sets `SPYRES_PULSE_TAP`, so the engine writes
 every mode the oscillation code returns to `<work>/pulse_tap/modes.tsv` in the
-column layout of MESA's tap (`crates/spyres-astero/src/adipls_support.rs`,
+column layout of MESA's tap (`crates/spyres-astero/src/pulse/adipls_support.rs`,
 `pulse_tap_write`), one call per model stored for the code, and compares that
 file with MESA's.
 """

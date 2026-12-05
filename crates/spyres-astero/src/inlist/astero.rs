@@ -9,13 +9,13 @@ use std::path::Path;
 
 use spyres_star::StarError;
 
-pub use crate::inlist_parser::{
+pub use crate::inlist::parser::{
     parse_astero_search_controls, parse_astero_search_controls_with_options,
     supported_astero_control_inventory, validate_astero_sections,
     AsteroControlInventory, ASTERO_SEARCH_CONTROLS_SUPPORTED,
     ASTERO_SEARCH_CONTROLS_UNUSED,
 };
-use crate::ratios_chi2::AsteroChi2Weights;
+use crate::eval::ratios_chi2::AsteroChi2Weights;
 
 /// Searchable stellar model parameter specification (`first_*`, `min_*`, `max_*`, `delta_*`).
 #[derive(Debug, Clone, Copy)]

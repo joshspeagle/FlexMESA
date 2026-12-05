@@ -14,20 +14,20 @@ use spyres_star::pulse::modes::scan_bounds_from_targets;
 use spyres_star::pulse::write::fortran_1pe;
 use spyres_star::io::report::eval_astero_report_scalars;
 
-use crate::adipls_support::AsteroAdipls;
-use crate::gyre_support::{AsteroGyre, OscResult};
-use crate::inlist_astero::{
+use crate::pulse::adipls_support::AsteroAdipls;
+use crate::pulse::gyre_support::{AsteroGyre, OscResult};
+use crate::inlist::astero::{
     AsteroParamSet, AsteroSearchControls, MAX_CONSTRAINTS,
 };
-use crate::ratios_chi2::{
+use crate::eval::ratios_chi2::{
     eval_astero_chi2, eval_frequency_ratios_with_trimming,
     eval_r02_model_with_indices, eval_r02_obs_with_indices,
     interpolate_ratio_r010, interpolate_ratio_r02,
 };
-use crate::search_methods::{
+use crate::search::methods::{
     apply_surface_corr, eval_radial_chi2, SurfaceCorrOutput,
 };
-use crate::surface_corr::eval_kjeldsen_params_with_solar;
+use crate::eval::surface_corr::eval_kjeldsen_params_with_solar;
 
 /// Best-fitting stellar model summary for a single evolutionary track sample.
 #[derive(Debug, Clone)]
@@ -1261,7 +1261,7 @@ mod tests {
         eval_model_astero_sample, eval_spectro_and_delta_nu_chi2,
         scan_and_save_mode_at_number,
     };
-    use crate::inlist_astero::{AsteroSearchControls, MAX_CONSTRAINTS};
+    use crate::inlist::astero::{AsteroSearchControls, MAX_CONSTRAINTS};
 
     static TEST_DIR_SEQ: AtomicUsize = AtomicUsize::new(1);
 
@@ -1546,7 +1546,7 @@ mod tests {
 
     #[test]
     fn chi2_spectro_reproduces_upstream_zero_neg_sigma_and_empty_cnt() {
-        use crate::ratios_chi2::eval_astero_chi2;
+        use crate::eval::ratios_chi2::eval_astero_chi2;
 
         let model = hydrated_solar_zams();
         let values = [0.0_f64; MAX_CONSTRAINTS];

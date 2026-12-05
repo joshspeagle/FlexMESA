@@ -29,8 +29,8 @@ use spyres_star::pulse::fgong::{get_fgong_data, PulseDataInput};
 use spyres_star::pulse::gyre_data::GyreDataError;
 use spyres_star::pulse::write::{fortran_1pe, write_fgong_data, FGONG_IVAR};
 
-use crate::gyre_support::OscResult;
-use crate::inlist_astero::AsteroSearchControls;
+use crate::pulse::gyre_support::OscResult;
+use crate::inlist::astero::AsteroSearchControls;
 
 /// Stateful ADIPLS asteroseismic solver driver matching MESA's
 /// `adipls_support` lifecycle (`init`, `store_model_for_adipls`,

@@ -14,10 +14,10 @@ use spyres_star::{
     load_zams_model_from_catalog,
 };
 
-use crate::binary_history::BinaryLogsWriter;
-use crate::extras::{BinaryExtras, BinaryExtrasAction, DefaultBinaryExtras};
-pub use crate::inlist::BinaryInlistControls;
-use crate::system::{BinaryCompanion, BinarySystem};
+use crate::history::binary_history::BinaryLogsWriter;
+use crate::step::extras::{BinaryExtras, BinaryExtrasAction, DefaultBinaryExtras};
+pub use crate::inlist::inlist::BinaryInlistControls;
+use crate::system::system::{BinaryCompanion, BinarySystem};
 
 static ZAMS_CATALOG_CACHE: OnceLock<Mutex<BTreeMap<String, Arc<ZamsCatalog>>>> =
     OnceLock::new();

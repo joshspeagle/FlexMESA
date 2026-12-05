@@ -17,8 +17,8 @@ use spyres_star::inlist::runner::{
 };
 use spyres_star::init::rn_parser::{parse_rn_stages, RnStage};
 
-use crate::inlist_astero::parse_astero_search_controls_with_options;
-use crate::search_driver::{run_star_astero_with_case_hooks, AsteroCaseHooks};
+use crate::inlist::astero::parse_astero_search_controls_with_options;
+use crate::search::driver::{run_star_astero_with_case_hooks, AsteroCaseHooks};
 
 static ASTERO_STAGING_SEQ: AtomicU64 = AtomicU64::new(0);
 
@@ -385,7 +385,7 @@ fn build_case_report(
 
 fn finalize_astero_case_report(
     case_name: &str,
-    search_rep: &crate::search_driver::AsteroSearchReport,
+    search_rep: &crate::search::driver::AsteroSearchReport,
     last_mod: &spyres_star::state::model::StarModel,
     runtime_sec: f64,
     max_steps_per_stage: Option<usize>,
@@ -460,9 +460,9 @@ fn finalize_astero_case_report(
 #[cfg(test)]
 mod tests {
     use super::{finalize_astero_case_report, is_astero_search_passed};
-    use crate::inlist_astero::{AsteroSearchControls, MAX_CONSTRAINTS};
-    use crate::sample_eval::AsteroSampleResult;
-    use crate::search_driver::AsteroSearchReport;
+    use crate::inlist::astero::{AsteroSearchControls, MAX_CONSTRAINTS};
+    use crate::eval::sample::AsteroSampleResult;
+    use crate::search::driver::AsteroSearchReport;
     use spyres_star::controls::{StarControls, StarJobControls};
     use spyres_star::io::history_cols_legacy::extract_history_row;
     use spyres_star::inlist::runner::StageRunReport;

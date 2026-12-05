@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Coupled RLOF/wind mass-transfer accounting (`adjust_mdots`), `.photo` +
 //! orbital snapshot/redo state management, and single-star Henyey step wrapper
-//! for [`crate::system::BinarySystem`].
+//! for [`crate::system::system::BinarySystem`].
 //!
 //! Corresponds to `binary/private/binary_mdot.f90:428-986`,
 //! `binary/private/binary_wind.f90:33-170`, and
@@ -19,20 +19,20 @@ use spyres_star::{
     StarStepPart1State,
 };
 
-use crate::edd_wind::{
+use crate::physics::edd_wind::{
     eval_accreted_material_j, eval_bondi_hoyle_wind_fraction,
     eval_point_mass_edd_and_retention,
     eval_tout_wind_enhancement_orbit_averaged,
 };
-use crate::extras::{BinaryExtras, DefaultBinaryExtras};
-use crate::inlist::{
+use crate::step::extras::{BinaryExtras, DefaultBinaryExtras};
+use crate::inlist::inlist::{
     ensure_no_unported_binary_driver_controls, BinaryInlistControls,
 };
-use crate::mdot::{
+use crate::physics::mdot::{
     eval_arras_mdot_thin, eval_kolb_mdot_eccentric_photosphere,
     eval_kolb_mdot_thick_photosphere, eval_ritter_mdot_eccentric,
 };
-use crate::system_jdot::{
+use crate::system::jdot::{
     star_photosphere_radius_cm, EdotBreakdown, JdotBreakdown,
 };
 
@@ -1579,7 +1579,7 @@ mod tests {
             ret: f64,
             seen_surface: Option<(f64, f64, f64, f64)>,
         }
-        impl crate::extras::BinaryExtras for SignedWind {
+        impl crate::step::extras::BinaryExtras for SignedWind {
             fn other_wind_msun_yr_with_surface(
                 &mut self,
                 _star: &StarModel,

@@ -133,8 +133,8 @@ def test_previously_truncated_repo_rust_symbols_visible() -> None:
         "crates/spyres-star/src/inlist/populate.rs": (
             "populate_controls_output"
         ),
-        "crates/spyres-astero/src/sample_eval.rs": "scan_degree",
-        "crates/spyres-binary/src/binary_history.rs": (
+        "crates/spyres-astero/src/eval/sample.rs": "scan_degree",
+        "crates/spyres-binary/src/history/binary_history.rs": (
             "evaluate_binary_history_row"
         ),
     }

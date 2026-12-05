@@ -14,7 +14,7 @@ use spyres_autodiff::DualOrder1;
 use spyres_math::{pow, pow3, powm1};
 use spyres_star::controls::StarError;
 
-use crate::scaling::{DELTA_NU_SUN, NU_MAX_SUN};
+use crate::eval::scaling::{DELTA_NU_SUN, NU_MAX_SUN};
 
 /// Linearly interpolates radial ($l=0$) mode inertia $\mathcal{I}_0(\nu)$ at
 /// arbitrary frequency `freq` ($\mu\mathrm{Hz}$), clamping to endpoint values

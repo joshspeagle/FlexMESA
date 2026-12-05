@@ -98,11 +98,11 @@ EXPLICIT_PY_TO_RUST: dict[tuple[str, str], tuple[str, str]] = {
         "src/spyres/astero/jax_kernels.py",
         "eval_ratios_r01_r10_jax",
     ): (
-        "crates/spyres-astero/src/ratios_chi2.rs",
+        "crates/spyres-astero/src/eval/ratios_chi2.rs",
         "eval_frequency_ratios_r01_r10",
     ),
     ("src/spyres/astero/jax_kernels.py", "eval_ratios_r02_jax"): (
-        "crates/spyres-astero/src/ratios_chi2.rs",
+        "crates/spyres-astero/src/eval/ratios_chi2.rs",
         "eval_frequency_ratios_r02",
     ),
     ("src/spyres/bench/bicub_fast.py", "locate_uniform_cell_jax"): (
@@ -118,14 +118,14 @@ EXPLICIT_PY_TO_RUST: dict[tuple[str, str], tuple[str, str]] = {
         "eval_tdc_zone",
     ),
     ("src/spyres/binary/jax_jdot_tides.py", "eval_bh_spin_and_edd_jax"): (
-        "crates/spyres-binary/src/edd_wind.rs",
+        "crates/spyres-binary/src/physics/edd_wind.rs",
         "eval_point_mass_edd_and_retention",
     ),
     (
         "src/spyres/binary/jax_orbit_mdot.py",
         "solve_roche_lobe_mdot_jax",
     ): (
-        "crates/spyres-binary/src/mdot_implicit.rs",
+        "crates/spyres-binary/src/physics/mdot_implicit.rs",
         "ImplicitRlofSolver::solve_roche_lobe_mdot",
     ),
     ("src/spyres/chem/catalog.py", "NuclideInfo"): (

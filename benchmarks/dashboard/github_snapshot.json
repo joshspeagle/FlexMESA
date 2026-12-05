@@ -405,8 +405,8 @@
   ],
   "open_pull_requests": [
     {
-      "number": 1081,
-      "title": "refactor(neu): delete uncalled pure-Python channel mirrors (S6-2)",
+      "number": 1082,
+      "title": "refactor(star): extract inline unit tests and split unit_tests monoliths (S3-C2c)",
       "draft": false
     }
   ],

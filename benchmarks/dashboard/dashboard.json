@@ -158,7 +158,7 @@
         "pct_ported": 83.9,
         "pct_verified": 0.0,
         "rust_lines": 1972,
-        "python_jax_lines": 2673
+        "python_jax_lines": 1236
       },
       {
         "module": "atm",
@@ -2135,8 +2135,8 @@
     ],
     "open_pull_requests": [
       {
-        "number": 1081,
-        "title": "refactor(neu): delete uncalled pure-Python channel mirrors (S6-2)",
+        "number": 1082,
+        "title": "refactor(star): extract inline unit tests and split unit_tests monoliths (S3-C2c)",
         "draft": false
       }
     ],
@@ -7400,6 +7400,19 @@
     {
       "date_utc": "2026-12-05",
       "commit": "924668b7",
+      "event": "main merge",
+      "engine_ported_pct": "31.1",
+      "all_verified_pct": "1.1",
+      "cases_passing": "106",
+      "rust_cov_pct": "82.8",
+      "python_cov_pct": "88.3",
+      "closed_140": "36",
+      "total_140": "69",
+      "deferred_169": "140"
+    },
+    {
+      "date_utc": "2026-12-05",
+      "commit": "d89be541",
       "event": "main merge",
       "engine_ported_pct": "31.1",
       "all_verified_pct": "1.1",

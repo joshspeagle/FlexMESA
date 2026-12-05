@@ -16,8 +16,8 @@ use crate::mesh::functions::{
 };
 use crate::mesh::plan::do_mesh_plan_with_xa;
 pub use crate::mesh::remap::{
-    classify_new_cells, compute_monotone_xa_slopes, do_prune_mesh_surface,
-    remap_onto_dq, solve_cell_lnt_for_energy, CellType, StandardMeshPlan,
+    classify_new_cells, do_prune_mesh_surface, remap_onto_dq,
+    solve_cell_lnt_for_energy, CellType, StandardMeshPlan,
 };
 use crate::mesh::remap::{
     clean_up_fractions_remesh, compute_xqs, count_plan_splits_and_merges,

@@ -19,9 +19,8 @@ use crate::controls::{StarError, StepFailureInfo};
 use crate::hydro::eqns::{eval_henyey_equations_into, HenyeySystem};
 pub use crate::solver::norms::{
     active_correction_tolerances, active_gold_level, active_max_tries,
-    active_solver_tolerances, compute_correction_norms,
-    compute_model_correction_norms, compute_residual_norms,
-    compute_vector_norms, FlailingTracker,
+    active_solver_tolerances, compute_model_correction_norms,
+    compute_residual_norms, FlailingTracker,
 };
 use crate::solver::norms::{
     active_residual_tolerances_with_gold,

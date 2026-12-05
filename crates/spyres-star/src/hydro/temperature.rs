@@ -25,7 +25,6 @@ use spyres_const::{MixingType, CLIGHT, CRAD, FOUR_PI, LN10, L_SUN};
 
 use crate::hydro::eqns::HenyeySystem;
 use crate::hydro::momentum::{
-    eval_cell_peos_time_centered_ad, eval_mlt_pturb_cell_ad,
     expected_hse_grav_and_area, get_area_info_opt_time_center, wrap_peos_00,
     wrap_peos_m1,
 };
@@ -33,21 +32,6 @@ use crate::state::model::StarModel;
 use crate::state::star_ad::{
     StarAdExt, StarAdOrder1, I_LNR_00, I_LNT_00, I_LNT_M1, I_L_00,
 };
-
-/// Evaluates face-interpolated total pressure $P_{\mathrm{point},k}$ at
-/// interior face `k >= 1` including optional $\theta_P$ velocity time-centering
-/// and MLT turbulent pressure $P_{\mathrm{turb,MLT}}$.
-#[must_use]
-pub fn interp_p_point_ad(model: &StarModel, k: usize) -> StarAdOrder1 {
-    let (alfa, beta) = model.get_face_weights(k);
-    let (mut p_00, _) = eval_cell_peos_time_centered_ad(model, k, false);
-    let (mut p_m1, _) = eval_cell_peos_time_centered_ad(model, k - 1, true);
-    if model.controls.mlt_pturb_factor > 0.0 {
-        p_00 = p_00 + eval_mlt_pturb_cell_ad(model, k, false);
-        p_m1 = p_m1 + eval_mlt_pturb_cell_ad(model, k - 1, true);
-    }
-    p_00 * alfa + p_m1 * beta
-}
 
 /// Evaluates the RSP outer Stefan-Boltzmann luminosity boundary condition at
 /// `k = 0` (`set_RSP_Lsurf_BC` in `star/private/hydro_temperature.f90:318-388`).

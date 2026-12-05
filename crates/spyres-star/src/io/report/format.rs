@@ -85,20 +85,6 @@ pub fn write_mesa_txt_width(out: &mut String, s: &str, width: usize) {
     let _ = write!(out, "{:>width$} ", s.trim());
 }
 
-/// Formats an unquoted identifier/label using Fortran `(a<width>, 1x)`.
-#[must_use]
-#[inline]
-pub fn format_mesa_txt_width(s: &str, width: usize) -> String {
-    format!("{:>width$} ", s.trim())
-}
-
-/// Formats an unquoted identifier/label in 40-character `star` log width.
-#[must_use]
-#[inline]
-pub fn format_mesa_txt(s: &str) -> String {
-    format_mesa_txt_width(s, STAR_LOG_COL_WIDTH)
-}
-
 /// Formats a double-quoted header string value using Fortran `(a<width>, 1x)`
 /// (`write_string` in `star/private/history.f90:1189` and `binary_history.f90:492`).
 #[must_use]

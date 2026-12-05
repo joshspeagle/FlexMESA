@@ -111,14 +111,6 @@ pub fn format_star_history_file_header_with_extras(
     out
 }
 
-/// Formats one evaluated `history.data` row line (`do_col_pass3` in `history.f90:1073-1155`).
-#[must_use]
-pub fn format_star_history_data_line(
-    row: &[(String, MesaCellValue)],
-) -> String {
-    format_star_history_data_line_with_extra(row, &[])
-}
-
 /// Formats one evaluated `history.data` row line plus optional appended `f64`
 /// columns (`do_binary_col` in `star/private/history.f90:548-557`).
 #[must_use]
@@ -221,12 +213,6 @@ impl IncrementalHistoryWriter {
     #[must_use]
     pub const fn rows_written(&self) -> usize {
         self.rows_written
-    }
-
-    /// Returns whether the initial `history.data` header has already been emitted.
-    #[must_use]
-    pub fn header_written(&self) -> bool {
-        self.writer.is_some()
     }
 
     fn files_exist_for_append(&self) -> bool {

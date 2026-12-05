@@ -403,13 +403,7 @@
       ]
     }
   ],
-  "open_pull_requests": [
-    {
-      "number": 1082,
-      "title": "refactor(star): extract inline unit tests and split unit_tests monoliths (S3-C2c)",
-      "draft": false
-    }
-  ],
+  "open_pull_requests": [],
   "deferred_169": [
     {
       "number": 175,

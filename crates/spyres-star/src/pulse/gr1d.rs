@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! `GR1D` 7-column pulsation exporter (`star/private/pulse_gr1d.f90`).
 
-#![allow(missing_docs)]
-
 use std::fmt::Write as _;
 
 use super::saio::write_saio_data;

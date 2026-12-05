@@ -9,7 +9,6 @@ use crate::inlist::parser::{InlistBundle, SectionControls, NUM_XA_LIMITS};
 use crate::inlist::populate::{map_bools, map_f64s, map_opt_f64s, map_strs};
 
 impl InlistBundle {
-    #[rustfmt::skip]
     pub(crate) fn populate_controls_solver(&mut self) -> Result<(), StarError> {
         let Some(ctrl) = self.sections.get("controls") else {
             return Ok(());
@@ -141,7 +140,6 @@ impl InlistBundle {
         Ok(())
     }
 
-    #[rustfmt::skip]
     pub(crate) fn populate_controls_limits(&mut self) -> Result<(), StarError> {
         let Some(ctrl) = self.sections.get("controls") else {
             return Ok(());

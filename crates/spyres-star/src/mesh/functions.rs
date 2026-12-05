@@ -67,12 +67,6 @@ impl MeshFunctionData {
     pub fn column(&self, j: usize, nz: usize) -> &[f64] {
         &self.vals[j * nz..(j + 1) * nz]
     }
-
-    /// Returns the mutable `nz`-element slice for 0-based function index `j`.
-    #[inline]
-    pub fn column_mut(&mut self, j: usize, nz: usize) -> &mut [f64] {
-        &mut self.vals[j * nz..(j + 1) * nz]
-    }
 }
 
 /// Resolves `species` to its 0-based net species index in `model` (`get_net_iso`

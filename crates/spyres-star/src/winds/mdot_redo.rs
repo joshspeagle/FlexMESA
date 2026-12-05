@@ -137,12 +137,6 @@ impl MdotRedoState {
         }
     }
 
-    /// Returns the most recently evaluated surface-averaged $\Omega / \Omega_{\mathrm{crit}}$.
-    #[must_use]
-    pub fn last_w_div_w_crit(&self) -> f64 {
-        self.w_div_w_crit
-    }
-
     /// Evaluates `select_mdot_action` (`evolve.f90:788-1057`) on a converged
     /// post-Henyey trial at `dt` (s) using [`crate::inlist::runner::DefaultStarExtras`].
     pub fn select_action(

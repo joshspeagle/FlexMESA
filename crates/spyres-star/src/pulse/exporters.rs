@@ -2,8 +2,6 @@
 //! Unified pulsation export dispatch (`star/private/pulse.f90`, Issue #4)
 //! and shared Fortran `Ew.dEe` formatting helpers.
 
-#![allow(missing_docs)]
-
 use super::cafein::{get_cafein_data, write_cafein_data};
 use super::gr1d::export_gr1d;
 use super::gsm::export_gsm;

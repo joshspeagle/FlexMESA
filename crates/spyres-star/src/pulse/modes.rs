@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Native linearized adiabatic and non-adiabatic radial ($\ell = 0$) and
-//! non-radial ($\ell = 1, 2, 3$) stellar oscillation mode solver on
+//! Non-radial ($\ell = 1, 2, 3$) and radial ($\ell = 0$) stellar oscillation mode solver on
 //! [`PulsePoint`], `GYRE`, and `FGONG` grids (`star/private/pulse_gyre.f90`,
 //! `astero/private/gyre_support.f90`, and `astero/private/adipls_support.f90`,
 //! resolving Issue #4).
-
-#![allow(missing_docs)]
+//!
+//! Post-`v0.1.0` in-house scaffolding (retained unconditionally without a
+//! Cargo feature flag alongside `GYRE`/`ADIPLS` integration).
 
 use spyres_const::{L_SUN, M_SUN, PI, R_SUN, STANDARD_CGRAV};
 
@@ -48,13 +48,21 @@ pub fn scan_bounds_from_targets(
 /// Linearized adiabatic and non-adiabatic oscillation eigenmode returned by [`eval_linear_oscillation_modes`].
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct LinearOscillationMode {
+    /// Spherical harmonic degree $\ell$.
     pub l: usize,
+    /// Takata / Eckart-Scuflaire-Osaki mode radial order $n_{pg}$.
     pub n_pg: i32,
+    /// Cyclic eigenfrequency $\nu = \omega / (2\pi)$ ($\mathrm{Hz}$).
     pub freq_hz: f64,
+    /// Cyclic eigenfrequency $\nu$ ($\mu\mathrm{Hz}$).
     pub freq_uhz: f64,
+    /// Oscillation period $1 / \nu$ ($\mathrm{d}$).
     pub period_days: f64,
+    /// Non-adiabatic growth rate $\sigma_{\mathrm{im}}$ ($\mathrm{s^{-1}}$; positive grows).
     pub growth_rate_s: f64,
+    /// Growth e-folding timescale $1 / \sigma_{\mathrm{im}}$ ($\mathrm{d}$, or signed large value when marginal).
     pub growth_timescale_days: f64,
+    /// Dimensionless normalized mode inertia $E_{\mathrm{norm}}$.
     pub inertia: f64,
 }
 

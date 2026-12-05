@@ -3,8 +3,11 @@
 //! 40-group radiation-hydrodynamics + $^{56}\mathrm{Ni}\to{}^{56}\mathrm{Co}\to{}^{56}\mathrm{Fe}$
 //! homologous expansion light-curve solver, and Sobolev $\mathrm{Fe\,II}\ \lambda 5169.02\,\text{\AA}$
 //! line-velocity post-processor (`stella/res/stella_extras.f90`, resolving Issue #4).
+//!
+//! Post-`v0.1.0` scaffolding module (retained unconditionally without a Cargo
+//! feature flag pending `#172`).
 
-#![allow(missing_docs, clippy::format_push_string, clippy::needless_for_each)]
+#![allow(clippy::format_push_string, clippy::needless_for_each)]
 
 use spyres_const::{
     AVO, BOLTZM, BOLTZ_SIGMA, CLIGHT, ME, M_SUN, PI, QE, SECDAY,
@@ -16,15 +19,25 @@ use crate::pulse::bvp_recon::parse_fortran_float;
 /// Configuration options for MESA-to-STELLA `.hyd` and `.abn` model export.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct StellaExportOptions {
+    /// Number of target Lagrangian mass zones in exported `.hyd`/`.abn`.
     pub num_points: usize,
+    /// Number of extra homologous CSM/wind zones appended above the stellar surface.
     pub nz_extra: usize,
+    /// Inner core mass cutoff ($\mathrm{M_\odot}$) excised before export.
     pub skip_inner_dm_msun: f64,
+    /// Maximum inner cell velocity cutoff ($\mathrm{cm\,s^{-1}}$).
     pub skip_inner_v_limit: f64,
+    /// Minimum surface $\log_{10}(\rho / \mathrm{g\,cm^{-3}})$ retained in export.
     pub min_surf_log_rho: f64,
+    /// Floor expansion velocity ($\mathrm{cm\,s^{-1}}$) enforced in homologous layers.
     pub min_velocity_cm_s: f64,
+    /// Pre-supernova CSM wind mass-loss rate ($\mathrm{M_\odot\,yr^{-1}}$).
     pub csm_mdot_msun_yr: f64,
+    /// Pre-supernova CSM wind velocity ($\mathrm{cm\,s^{-1}}$).
     pub csm_v_wind_cm_s: f64,
+    /// Outer CSM boundary radius ($\mathrm{cm}$).
     pub csm_r_out_cm: f64,
+    /// Emit STELLA column header lines when `true`.
     pub show_headers: bool,
 }
 
@@ -48,57 +61,94 @@ impl Default for StellaExportOptions {
 /// Single zone row of a STELLA `.hyd` hydrodynamics input file.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct StellaHydZone {
+    /// 1-based zone index ordered center-to-surface.
     pub zone: usize,
+    /// Enclosed mass $m$ ($\mathrm{M_\odot}$).
     pub m_msun: f64,
+    /// Outer zone radius $r$ ($\mathrm{cm}$).
     pub r_cm: f64,
+    /// Mass density $\rho$ ($\mathrm{g\,cm^{-3}}$).
     pub rho: f64,
+    /// Temperature $T$ ($\mathrm{K}$).
     pub t_k: f64,
+    /// Radial velocity $v$ ($\mathrm{cm\,s^{-1}}$).
     pub v_cm_s: f64,
+    /// Total pressure $P$ ($\mathrm{dyn\,cm^{-2}}$).
     pub p_dyn_cm2: f64,
+    /// Specific internal energy $e$ ($\mathrm{erg\,g^{-1}}$).
     pub energy_erg_g: f64,
+    /// Specific entropy $s$ ($\mathrm{erg\,g^{-1}\,K^{-1}}$).
     pub entropy_erg_g_k: f64,
+    /// Rosseland mean opacity $\kappa$ ($\mathrm{cm^2\,g^{-1}}$).
     pub kap_cm2_g: f64,
+    /// Radial optical depth $\tau$.
     pub tau: f64,
+    /// Local Mach number $v / c_s$.
     pub v_div_csound: f64,
 }
 
 /// Parsed STELLA `.hyd` hydrodynamics model (`mesa.hyd`).
 #[derive(Debug, Clone, PartialEq)]
 pub struct StellaHydModel {
+    /// Start time post-explosion / post-shock-breakout ($\mathrm{s}$).
     pub t_start: f64,
+    /// Total zone count in `zones`.
     pub n_zones: usize,
+    /// Excised central mass coordinate ($\mathrm{M_\odot}$).
     pub m_center_msun: f64,
+    /// Inner boundary radius ($\mathrm{cm}$).
     pub r_center_cm: f64,
+    /// Central boundary density ($\mathrm{g\,cm^{-3}}$).
     pub rho_center: f64,
+    /// Center-to-surface hydrodynamic zones.
     pub zones: Vec<StellaHydZone>,
 }
 
 /// Single zone row of a STELLA `.abn` 16-species abundance file (`mesa.abn`).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct StellaAbnZone {
+    /// 1-based zone index ordered center-to-surface.
     pub zone: usize,
+    /// Enclosed mass $m$ ($\mathrm{M_\odot}$).
     pub m_msun: f64,
+    /// Zone mass $\Delta m$ ($\mathrm{M_\odot}$).
     pub dm_msun: f64,
+    /// Outer zone radius $r$ ($\mathrm{cm}$).
     pub r_cm: f64,
+    /// Mass fractions for the 16 canonical STELLA species.
     pub xa: [f64; 16],
 }
 
 /// Single row of `mesa.vel_feII` Sobolev $\mathrm{Fe\,II}\ \lambda 5169.02\,\text{\AA}$ velocity output.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct StellaVelFeIIRow {
+    /// Epoch row index (`1..`).
     pub zone: usize,
+    /// Time post-bolometric-maximum ($\mathrm{d}$).
     pub t_post_max_days: f64,
+    /// Lower optical-depth velocity bracket ($\mathrm{km\,s^{-1}}$).
     pub v_tau_lo_km_s: f64,
+    /// Median Sobolev velocity ($\mathrm{km\,s^{-1}}$).
     pub v_tau_med_km_s: f64,
+    /// Upper optical-depth velocity bracket ($\mathrm{km\,s^{-1}}$).
     pub v_tau_hi_km_s: f64,
+    /// Density at median Sobolev surface ($\mathrm{g\,cm^{-3}}$).
     pub rho: f64,
+    /// Temperature at median Sobolev surface ($\mathrm{K}$).
     pub t_k: f64,
+    /// Tabulated Sobolev excitation factor $\eta(\rho, T)$.
     pub eta: f64,
+    /// Enclosed mass at lower optical-depth surface ($\mathrm{M_\odot}$).
     pub m_tau_lo_msun: f64,
+    /// Radius at lower optical-depth surface ($\mathrm{cm}$).
     pub r_tau_lo_cm: f64,
+    /// Enclosed mass at median optical-depth surface ($\mathrm{M_\odot}$).
     pub m_tau_med_msun: f64,
+    /// Radius at median optical-depth surface ($\mathrm{cm}$).
     pub r_tau_med_cm: f64,
+    /// Enclosed mass at upper optical-depth surface ($\mathrm{M_\odot}$).
     pub m_tau_hi_msun: f64,
+    /// Radius at upper optical-depth surface ($\mathrm{cm}$).
     pub r_tau_hi_cm: f64,
 }
 
@@ -106,8 +156,11 @@ pub struct StellaVelFeIIRow {
 /// (`stella/res/FeII_5169_eta.dat`, $41\;\log_{10}\rho \times 117\;\log_{10}T$).
 #[derive(Debug, Clone)]
 pub struct FeII5169EtaTable {
+    /// Grid values of $\log_{10}(\rho / \mathrm{g\,cm^{-3}})$ (length `41`).
     pub log_rhos: Vec<f64>,
+    /// Grid values of $\log_{10}(T / \mathrm{K})$ (length `117`).
     pub log_ts: Vec<f64>,
+    /// Flattened row-major $\eta$ values ($41 \times 117$).
     pub eta_grid: Vec<f64>,
 }
 

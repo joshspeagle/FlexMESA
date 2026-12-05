@@ -412,14 +412,6 @@ impl StarLogsWriter {
         prof_due || term_prof_due
     }
 
-    /// Returns whether the stage `history.data` writer still needs its header row.
-    #[must_use]
-    pub fn needs_history_header(&self) -> bool {
-        self.history_writer
-            .as_ref()
-            .is_some_and(|hw| !hw.header_written())
-    }
-
     /// Returns whether the next write for `model` and `is_first_step` will
     /// emit a fresh 6-line header rather than appending to an existing file
     /// (`star/private/history.f90:311-322`).

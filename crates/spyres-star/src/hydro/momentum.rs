@@ -33,7 +33,7 @@
 use spyres_const::{FOUR_PI, LN10, SECYER};
 
 use crate::controls::StarError;
-use crate::hydro::energy::{eval_face_area_time_centered_ad, eval_pvsc_cell_ad};
+use crate::hydro::energy::eval_pvsc_cell_ad;
 use crate::hydro::eqns::HenyeySystem;
 use crate::state::model::StarModel;
 use crate::state::star_ad::{
@@ -84,31 +84,6 @@ pub fn eval_mlt_pturb_cell_ad(
     // `* get_rho_face(s, k) / 3d0`.
     (model.controls.mlt_pturb_factor * spyres_math::pow2(vc_old) * rho_ad)
         / 3.0
-}
-
-/// Evaluates time-centered face geometry `(r2, area)` at face `k` for HSE
-/// momentum and temperature-gradient equations (`hydro_momentum.f90:167-182`
-/// and `hydro_temperature.f90:157-194`).
-#[must_use]
-pub fn eval_time_centered_hse_geom_ad(
-    model: &StarModel,
-    k: usize,
-) -> (StarAdOrder1, StarAdOrder1) {
-    let lnr_k = StarAdOrder1::variable(model.ln_r[k], I_LNR_00);
-    let r_k = lnr_k.exp();
-    let using_v_tc = model.controls.using_velocity_time_centering
-        && (model.controls.v_flag || model.controls.u_flag)
-        && model.dt > 0.0;
-    let lnr_start_k = model.ln_r_start[k];
-    let r2 = if using_v_tc {
-        let r_start = spyres_math::exp(lnr_start_k).max(1.0);
-        (r_k * r_start).max(StarAdOrder1::ONE)
-    } else {
-        (r_k * r_k).max(StarAdOrder1::ONE)
-    };
-    let area = eval_face_area_time_centered_ad(lnr_k, lnr_start_k, using_v_tc)
-        .max(StarAdOrder1::ONE);
-    (r2, area)
 }
 
 /// Returns `true` when an explicit outer-boundary momentum equation is active

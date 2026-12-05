@@ -158,17 +158,6 @@ impl HenyeySystem {
             }
         }
     }
-    /// Copies `other` into `self`, reusing allocated capacities across Newton
-    /// backtracking evaluations.
-    pub fn copy_from(&mut self, other: &Self) {
-        self.nvar = other.nvar;
-        self.nz = other.nz;
-        self.x_scale.clone_from(&other.x_scale);
-        self.equ.clone_from(&other.equ);
-        self.lblk.clone_from(&other.lblk);
-        self.dblk.clone_from(&other.dblk);
-        self.ublk.clone_from(&other.ublk);
-    }
 }
 
 /// Populates the per-zone variable scaling vector `x_scale` in place

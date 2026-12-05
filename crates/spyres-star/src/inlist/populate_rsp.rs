@@ -5,7 +5,6 @@ use crate::controls::{StarControls, StarError, StarJobControls};
 use crate::inlist::parser::SectionControls;
 
 /// Populates [`RspConfig`] and [`Rsp2Controls`] from `&star_job` and `&controls`.
-#[rustfmt::skip]
 pub(crate) fn populate_rsp_inlist(
     sj: Option<&SectionControls>,
     ctrl: Option<&SectionControls>,

@@ -254,7 +254,6 @@ impl InlistBundle {
         Ok((b.controls, b.job))
     }
 
-    #[rustfmt::skip]
     fn populate_star_job(&mut self) -> Result<(), StarError> {
         let Some(sj) = self.sections.get("star_job") else {
             return Ok(());
@@ -567,7 +566,6 @@ impl InlistBundle {
         self.populate_eos_and_kap_configs(allow_unsupported_controls)
     }
 
-    #[rustfmt::skip]
     fn populate_controls_physics(&mut self) -> Result<(), StarError> {
         let Some(ctrl) = self.sections.get("controls") else {
             return Ok(());

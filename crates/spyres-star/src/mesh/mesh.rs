@@ -3,7 +3,7 @@
 //! state vector packing/snapshot operations on [`StarModel`]
 //! (`star/private/star_utils.f90` and `star/private/hydro_vars.f90`).
 
-use spyres_eos::{I_DE_DRHO, I_LN_E, I_LN_S, NUM_EOS_BASIC_RESULTS};
+use spyres_eos::{I_DE_DRHO, NUM_EOS_BASIC_RESULTS};
 
 use crate::controls::StarError;
 use crate::state::model::StarModel;
@@ -768,36 +768,6 @@ impl StarModel {
         self.aux.alpha_rti_xh_old.clone_from(&self.aux.alpha_rti_xh);
         self.aux.mlt_vc_old.clone_from(&self.mlt_vc);
         crate::state::core_boundaries::snapshot_step_history_old(self);
-    }
-
-    /// Updates `ln_peos_ad`, `ln_e_ad`, and `ln_s_ad` from EOS values and partials.
-    pub fn refresh_cell_eos_ad(&mut self) {
-        for k in 0..self.nz {
-            let pgas = self.pgas[k];
-            let prad = self.prad[k];
-            let peos = self.peos[k].max(1.0e-30);
-            let beta = pgas / peos;
-            let alfa = prad / peos;
-            let d_lnpeos_dlnd =
-                beta * self.eos_d_dlnd[k][spyres_eos::I_LN_PGAS];
-            let d_lnpeos_dlnt =
-                beta * self.eos_d_dlnt[k][spyres_eos::I_LN_PGAS] + 4.0 * alfa;
-            self.ln_peos_ad[k] = StarAdOrder1::from_dlnd_dlnt_00(
-                self.ln_peos[k],
-                d_lnpeos_dlnd,
-                d_lnpeos_dlnt,
-            );
-            self.ln_e_ad[k] = StarAdOrder1::from_dlnd_dlnt_00(
-                self.ln_e[k],
-                self.eos_d_dlnd[k][I_LN_E],
-                self.eos_d_dlnt[k][I_LN_E],
-            );
-            self.ln_s_ad[k] = StarAdOrder1::from_dlnd_dlnt_00(
-                self.ln_s[k],
-                self.eos_d_dlnd[k][I_LN_S],
-                self.eos_d_dlnt[k][I_LN_S],
-            );
-        }
     }
 
     /// Resizes all zone-indexed vectors on [`StarModel`] to `nz` zones.

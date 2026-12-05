@@ -4,8 +4,9 @@
 //! quasi-non-adiabatic work integral $\mathrm{d}W/\mathrm{d}x$, Eckart-Scuflaire-Osaki-Takata
 //! phase-plane classifier, and `GYRE`/`FGONG` BVP model parsers (`gyre/src/mode/wave_m.fypp`,
 //! `gyre/src/mode/mode_m.fypp`, `adipls/adipack.c/adipls/takata.d.f`, resolving Issue #4).
-
-#![allow(missing_docs)]
+//!
+//! Post-`v0.1.0` in-house scaffolding (retained unconditionally without a
+//! Cargo feature flag alongside the BVP solver pipeline).
 
 use spyres_const::{CLIGHT, CRAD, L_SUN, M_SUN, PI, R_SUN, STANDARD_CGRAV};
 

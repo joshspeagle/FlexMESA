@@ -3,8 +3,9 @@
 //! (`MAGNUS_GL2`) oscillation boundary-value problem (BVP) structures and
 //! 2nd-compound-matrix (Plücker) shooting determinant (`gyre/src/diff/magnus_gl2_diff_m.fypp`,
 //! `adipls/adipack.c/adipls/adirhs.c.d.f`, and `setbcs.n.d.f`, resolving Issue #4).
-
-#![allow(missing_docs)]
+//!
+//! Post-`v0.1.0` in-house scaffolding (retained unconditionally without a
+//! Cargo feature flag alongside `GYRE`/`ADIPLS` integration).
 
 /// Outer mechanical boundary condition at $x = x_{\mathrm{surf}}$ (`gyre` & `adipls`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -27,52 +28,89 @@ pub enum InertiaNormKind {
 /// Dimensionless pulsation structure point at fractional radius $x = r / R_\star \in [0, 1]$.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct BvpPoint {
+    /// Dimensionless fractional radius $x = r / R_*$.
     pub x: f64,
+    /// Dimensionless homology variable $V_2 = V / x^2$.
     pub v_2: f64,
+    /// Dimensionless Schwarzschild discriminant $A_* = r N^2 / g$.
     pub a_star: f64,
+    /// Dimensionless homology variable $U = 4\pi r^3 \rho / m$.
     pub u: f64,
+    /// Dimensionless dynamical frequency squared ratio $c_1$.
     pub c_1: f64,
+    /// First adiabatic exponent $\Gamma_1$.
     pub gamma_1: f64,
+    /// Adiabatic temperature gradient $\nabla_{\mathrm{ad}}$.
     pub nabla_ad: f64,
+    /// Thermal expansion coefficient $\delta = \upsilon_T$.
     pub ups_t: f64,
+    /// Actual temperature gradient $\nabla_T$.
     pub nabla: f64,
+    /// Radiative luminosity fraction $c_{\mathrm{rad}} = L_{\mathrm{rad}} / L_*$.
     pub c_rad: f64,
+    /// Dimensionless thermal inertia coefficient $c_{\mathrm{thn}}$.
     pub c_thn: f64,
+    /// Dimensionless thermal diffusion coefficient $c_{\mathrm{thk}}$.
     pub c_thk: f64,
+    /// Dimensionless nuclear energy coefficient $c_{\mathrm{eps}}$.
     pub c_eps: f64,
+    /// Logarithmic density sensitivity $\epsilon_\rho = \partial\ln\epsilon_{\mathrm{nuc}}/\partial\ln\rho$.
     pub eps_rho: f64,
+    /// Logarithmic temperature sensitivity $\epsilon_T = \partial\ln\epsilon_{\mathrm{nuc}}/\partial\ln T$.
     pub eps_t: f64,
+    /// Logarithmic density opacity derivative $\kappa_\rho$.
     pub kap_rho: f64,
+    /// Logarithmic temperature opacity derivative $\kappa_T$.
     pub kap_t: f64,
 }
 
 /// Stellar oscillation BVP model with precomputed midpoint structure coefficients.
 #[derive(Debug, Clone)]
 pub struct BvpModel {
+    /// Total stellar mass $M_*$ ($\mathrm{g}$).
     pub m_star: f64,
+    /// Outer photospheric/model radius $R_*$ ($\mathrm{cm}$).
     pub r_star: f64,
+    /// Surface luminosity $L_*$ ($\mathrm{erg\,s^{-1}}$).
     pub l_star: f64,
+    /// Gravitational constant $G$ ($\mathrm{cm^3\,g^{-1}\,s^{-2}}$).
     pub cgrav: f64,
+    /// Node points ordered center-to-surface.
     pub pts: Vec<BvpPoint>,
+    /// Precomputed Steffen midpoint points between consecutive [`BvpModel::pts`].
     pub mids: Vec<BvpPoint>,
 }
 
 /// Solved adiabatic and non-adiabatic oscillation eigenmode on a [`BvpModel`].
 #[derive(Debug, Clone, PartialEq)]
 pub struct BvpEigenmode {
+    /// Spherical harmonic degree $\ell$.
     pub l: usize,
+    /// Acoustic radial node count $n_p$.
     pub n_p: i32,
+    /// Gravity radial node count $n_g$.
     pub n_g: i32,
+    /// Takata / Eckart-Scuflaire-Osaki mixed order $n_{pg} = n_p - n_g$.
     pub n_pg: i32,
+    /// Dimensionless eigenfrequency $\omega / \omega_{\mathrm{dyn}}$.
     pub omega: f64,
+    /// Variational dimensionless eigenfrequency $\omega_{\mathrm{int}} / \omega_{\mathrm{dyn}}$.
     pub omega_int: f64,
+    /// Cyclic eigenfrequency $\nu$ ($\mu\mathrm{Hz}$).
     pub freq_uhz: f64,
+    /// Variational cyclic eigenfrequency $\nu_{\mathrm{var}}$ ($\mu\mathrm{Hz}$).
     pub freq_var_uhz: f64,
+    /// GYRE-convention normalized mode inertia $E_{\mathrm{norm}}$.
     pub e_norm: f64,
+    /// ADIPLS-convention normalized mode inertia $E_{\mathrm{ADIPLS}}$.
     pub e_adipls: f64,
+    /// Imaginary part of dimensionless eigenfrequency $\omega_{\mathrm{im}}$.
     pub omega_imag: f64,
+    /// Physical non-adiabatic growth rate $\sigma_{\mathrm{im}}$ ($\mathrm{s^{-1}}$).
     pub growth_rate_s: f64,
+    /// Normalized Stellingwerf growth stability integral $\eta \in [-1, 1]$.
     pub stellingwerf_eta: f64,
+    /// Reconstructed 4-component eigenfunction vector `[y_1, y_2, y_3, y_4]` on [`BvpModel::pts`].
     pub y: Vec<[f64; 4]>,
 }
 

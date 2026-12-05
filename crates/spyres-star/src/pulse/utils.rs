@@ -4,8 +4,6 @@
 //! $r \to 0$ parabolic extrapolation (`star/private/pulse_utils.f90` and
 //! `star_utils.f90`, resolving Issue #4).
 
-#![allow(missing_docs)]
-
 use spyres_const::{FOUR_THIRDS_PI, PI, PI4};
 use spyres_eos::{I_GAMMA1, NUM_EOS_BASIC_RESULTS};
 use spyres_interp1d::interp_4_to_1;
@@ -21,12 +19,19 @@ pub const PULSE_ISO_NAMES: [&str; 16] = [
 /// Configuration options for constructing a [`PulsePoint`] sequence (`pulse_utils.f90`).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct PulseExportOptions {
+    /// Prepend central point ($r = 0$) via parabolic extrapolation.
     pub add_center_point: bool,
+    /// Retain outermost photospheric/surface point in exported grid.
     pub keep_surface_point: bool,
+    /// Attach integrated $T(\tau)$ atmosphere grid above $k = 0$.
     pub add_atmosphere: bool,
+    /// Insert composition-discontinuity double points where $|\nabla_\mu| > \text{grad\_mu\_threshold}$.
     pub add_double_points: bool,
+    /// Minimum $|\nabla_\mu|$ threshold triggering composition double points.
     pub grad_mu_threshold: f64,
+    /// Maximum number of composition double points (`0` for unlimited).
     pub max_double_points: usize,
+    /// Interpolate $\rho$ at double points rather than reconstructing via EOS.
     pub interpolate_rho: bool,
 }
 
@@ -48,48 +53,91 @@ impl Default for PulseExportOptions {
 /// dimensionless Dziembowski variables $(V, V_g, A_*, U, c_1)$.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct PulsePoint {
+    /// Radius $r$ ($\mathrm{cm}$).
     pub r: f64,
+    /// Interior mass $m(r)$ ($\mathrm{g}$).
     pub m: f64,
+    /// Luminosity $L(r)$ ($\mathrm{erg\,s^{-1}}$).
     pub lum: f64,
+    /// Total pressure $P$ ($\mathrm{dyn\,cm^{-2}}$).
     pub p: f64,
+    /// Gas pressure $P_{\mathrm{gas}}$ ($\mathrm{dyn\,cm^{-2}}$).
     pub pgas: f64,
+    /// Temperature $T$ ($\mathrm{K}$).
     pub t: f64,
+    /// Mass density $\rho$ ($\mathrm{g\,cm^{-3}}$).
     pub rho: f64,
+    /// Actual temperature gradient $\nabla_T$.
     pub grad_t: f64,
+    /// Radiative temperature gradient $\nabla_{\mathrm{rad}}$.
     pub grad_r: f64,
+    /// Squared Brunt-Vaisala buoyancy frequency $N^2$ ($\mathrm{s^{-2}}$).
     pub n2: f64,
+    /// First adiabatic exponent $\Gamma_1$.
     pub gamma1: f64,
+    /// Adiabatic temperature gradient $\nabla_{\mathrm{ad}}$.
     pub grad_ad: f64,
+    /// Thermal expansion coefficient $\delta = -(\partial\ln\rho/\partial\ln T)_P$.
     pub delta: f64,
+    /// Specific heat at constant volume $c_V$ ($\mathrm{erg\,g^{-1}\,K^{-1}}$).
     pub cv: f64,
+    /// Specific heat at constant pressure $c_P$ ($\mathrm{erg\,g^{-1}\,K^{-1}}$).
     pub cp: f64,
+    /// Density logarithmic pressure derivative $\chi_\rho = (\partial\ln P/\partial\ln\rho)_T$.
     pub chi_rho: f64,
+    /// Temperature logarithmic pressure derivative $\chi_T = (\partial\ln P/\partial\ln T)_\rho$.
     pub chi_t: f64,
+    /// Reciprocal mean molecular weight per free electron $1/\mu_e$.
     pub rec_mu_e: f64,
+    /// Specific entropy $s$ ($\mathrm{erg\,g^{-1}\,K^{-1}}$).
     pub entropy: f64,
+    /// Rosseland mean opacity $\kappa$ ($\mathrm{cm^2\,g^{-1}}$).
     pub kap: f64,
+    /// Temperature opacity derivative $\kappa_T = (\partial\ln\kappa/\partial\ln T)_\rho$.
     pub kap_t: f64,
+    /// Density opacity derivative $\kappa_\rho = (\partial\ln\kappa/\partial\ln\rho)_T$.
     pub kap_rho: f64,
+    /// Nuclear energy generation rate $\epsilon_{\mathrm{nuc}}$ ($\mathrm{erg\,g^{-1}\,s^{-1}}$).
     pub eps_nuc: f64,
+    /// Total energy generation rate $\epsilon_{\mathrm{nuc}} + \epsilon_{\mathrm{grav}}$ ($\mathrm{erg\,g^{-1}\,s^{-1}}$).
     pub eps: f64,
+    /// Temperature derivative of nuclear heating $(\partial\epsilon_{\mathrm{nuc}}/\partial\ln T)_\rho$ ($\mathrm{erg\,g^{-1}\,s^{-1}}$).
     pub eps_t: f64,
+    /// Density derivative of nuclear heating $(\partial\epsilon_{\mathrm{nuc}}/\partial\ln\rho)_T$ ($\mathrm{erg\,g^{-1}\,s^{-1}}$).
     pub eps_rho: f64,
+    /// Gravothermal energy generation rate $\epsilon_{\mathrm{grav}}$ ($\mathrm{erg\,g^{-1}\,s^{-1}}$).
     pub eps_grav: f64,
+    /// Angular rotation frequency $\Omega$ ($\mathrm{rad\,s^{-1}}$).
     pub omega: f64,
+    /// Optical depth $\tau$.
     pub tau: f64,
+    /// Pressure scale height $H_P$ ($\mathrm{cm}$).
     pub scale_height: f64,
+    /// Hydrogen mass fraction $X$.
     pub x_h1: f64,
+    /// Helium-4 mass fraction $Y$.
     pub x_he4: f64,
+    /// Metal mass fraction $Z$.
     pub z_metal: f64,
+    /// Radius times hydrogen mass fraction $r X$ ($\mathrm{cm}$).
     pub r_x_h1: f64,
+    /// Composition derivative $(\partial\ln\Gamma_1/\partial\ln\rho)_P$.
     pub dln_gamma1_dlnrho: f64,
+    /// Pressure derivative $(\partial\ln\Gamma_1/\partial\ln P)_\rho$.
     pub dln_gamma1_dlnp: f64,
+    /// Helium derivative $(\partial\ln\Gamma_1/\partial Y)_P$.
     pub dln_gamma1_dy: f64,
+    /// Mass fractions for the 16 canonical [`PULSE_ISO_NAMES`] species.
     pub x_iso: [f64; 16],
+    /// Dimensionless homology variable $V = G m \rho / (r P)$.
     pub v_dziem: f64,
+    /// Dimensionless homology variable $V_g = V / \Gamma_1$.
     pub v_g: f64,
+    /// Dimensionless Schwarzschild discriminant $A_* = r N^2 / g$.
     pub a_star: f64,
+    /// Dimensionless homology variable $U = 4\pi r^3 \rho / m$.
     pub u_dziem: f64,
+    /// Dimensionless dynamical frequency squared ratio $c_1 = (r/R_*)^3 (M_*/m)$.
     pub c_1: f64,
 }
 

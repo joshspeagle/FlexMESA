@@ -124,7 +124,6 @@ fn try_isize_into(
 }
 
 impl InlistBundle {
-    #[rustfmt::skip]
     pub(crate) fn populate_controls_phase5b(&mut self) -> Result<(), StarError> {
         let Some(ctrl) = self.sections.get("controls") else {
             return Ok(());

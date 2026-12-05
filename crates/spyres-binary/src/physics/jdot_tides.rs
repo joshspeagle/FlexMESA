@@ -8,7 +8,7 @@
 //! `binary_edot.f90`.
 
 use spyres_const::{
-    CLIGHT, MSUN, MixingType, ONE_THIRD, PI, RSUN, SECYER, STANDARD_CGRAV,
+    MixingType, CLIGHT, MSUN, ONE_THIRD, PI, RSUN, SECYER, STANDARD_CGRAV,
 };
 use spyres_math::{exp, pow, pow2, pow3, pow4, pow5, pow6, pow8};
 use spyres_star::StarModel;
@@ -392,7 +392,11 @@ pub fn eval_k_div_t_radiative(
 /// `binary/private/binary_edot.f90:160-168`). For the accretor this is
 /// `1/(m_a/m_d)`, which can differ from `m_d/m_a` in the last bit.
 #[must_use]
-pub fn upstream_tidal_qratio(m_donor: f64, m_accretor: f64, is_donor: bool) -> f64 {
+pub fn upstream_tidal_qratio(
+    m_donor: f64,
+    m_accretor: f64,
+    is_donor: bool,
+) -> f64 {
     let q = m_accretor / m_donor;
     if is_donor {
         q

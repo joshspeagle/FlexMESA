@@ -1,0 +1,251 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! Inline unit tests for `system/tides.rs`.
+
+use super::*;
+use crate::physics::jdot_tides::{
+    eval_k_div_t_convective, eval_k_div_t_radiative, eval_tsync,
+};
+use crate::system::jdot::star_photosphere_radius_cm;
+use spyres_const::{MSUN, SECDAY};
+use spyres_star::{
+    eval_photosphere_info, load_zams_model, StarControls, StarJobControls,
+};
+
+pub(crate) fn rotating_zams_star(mass_msun: f64, omega: f64) -> StarModel {
+    let mut star = load_zams_model(
+        StarControls {
+            initial_mass: mass_msun,
+            zbase: 0.02,
+            ..StarControls::default()
+        },
+        StarJobControls::default(),
+    )
+    .expect("ZAMS model");
+    star.controls.rotation_flag = true;
+    apply_uniform_rotation(&mut star, omega);
+    star.dt = 10.0 * SECDAY;
+    star.aux.extra_jdot = vec![0.0; star.nz];
+    spyres_star::io::report::set_phot_info(&mut star);
+    star
+}
+
+#[test]
+fn test_sync_spin_orbit_torque_first_model_records_tsync_with_zero_torque() {
+    let period = 1.2 * SECDAY;
+    let omega_orb = 2.0 * PI / period;
+    let mut star = rotating_zams_star(5.0, 1.25 * omega_orb);
+    let r_phot = star_photosphere_radius_cm(&star).expect("r_phot");
+    let m_comp = 4.0 * MSUN;
+    let osep = 12.0 * RSUN;
+    let scratch = Arc::new([AtomicU64::new(0), AtomicU64::new(0)]);
+    let hook = BinarySpinOrbitTorqueHook {
+        do_tidal_sync: true,
+        doing_first_model_of_run: true,
+        is_star_1: true,
+        is_donor: true,
+        model_twins_flag: false,
+        separation: osep,
+        period,
+        eccentricity: 0.0,
+        rlr: 0.4 * osep,
+        m_star: star.mstar,
+        m_companion: m_comp,
+        r_phot,
+        omega_avg_surf: eval_surf_avg_rotation_info(&star).omega,
+        f_tid: 1.0,
+        sync_type: String::from("Hut_rad"),
+        sync_mode: String::from("Uniform"),
+        tidal_reduction: 2.0,
+        t_sync_cells: scratch.clone(),
+    };
+
+    hook.apply(&mut star).expect("first-model hook succeeds");
+    let ts_recorded = f64::from_bits(scratch[0].load(Ordering::Relaxed));
+    let k_div_t = eval_k_div_t_radiative(star.mstar, m_comp, r_phot, osep);
+    let r_gyr_sq = eval_star_r_gyr_sq_with_mr(&star, star.mstar, r_phot);
+    let ts_expected =
+        eval_tsync(k_div_t, m_comp / star.mstar, r_gyr_sq, r_phot, osep, 1.0);
+    assert!(
+        (ts_recorded - ts_expected).abs() / ts_expected < 1.0e-14,
+        "expected t_sync={ts_expected:.16e}, got {ts_recorded:.16e}"
+    );
+    assert!(star.aux.extra_jdot.iter().all(|&ej| ej == 0.0));
+}
+
+#[test]
+fn test_sync_spin_orbit_torque_uses_model_dt_and_start_baselines() {
+    let period = 1.0 * SECDAY;
+    let omega_orb = 2.0 * PI / period;
+    let mut star = rotating_zams_star(1.0, 0.8 * omega_orb);
+    let m_start = star.mstar;
+    let r_start = star_photosphere_radius_cm(&star).expect("r_start");
+    let om_surf_start = eval_surf_avg_rotation_info(&star).omega;
+    let m_comp = 0.8 * MSUN;
+    let osep = 5.1 * RSUN;
+    let ecc = 0.2;
+    let scratch = Arc::new([AtomicU64::new(0), AtomicU64::new(0)]);
+    let hook = BinarySpinOrbitTorqueHook {
+        do_tidal_sync: true,
+        doing_first_model_of_run: false,
+        is_star_1: false,
+        is_donor: true,
+        model_twins_flag: false,
+        separation: osep,
+        period,
+        eccentricity: ecc,
+        rlr: 0.4 * osep,
+        m_star: m_start,
+        m_companion: m_comp,
+        r_phot: r_start,
+        omega_avg_surf: om_surf_start,
+        f_tid: 1.5,
+        sync_type: String::from("Hut_conv"),
+        sync_mode: String::from("Uniform"),
+        tidal_reduction: 2.0,
+        t_sync_cells: scratch.clone(),
+    };
+
+    // Mutate star.mstar and star.omega to simulate mid-step adjust_mass / Henyey
+    // changes; upstream binary_tides reads start-of-step b% m, b% r, and
+    // prior report omega_avg_surf rather than mutating star-side baselines.
+    star.mstar *= 0.92;
+    for om in &mut star.omega {
+        *om *= 1.3;
+    }
+    let dt_next = 2.0e6;
+    star.dt = dt_next;
+
+    hook.apply(&mut star).expect("convective hook succeeds");
+    let ts_recorded = f64::from_bits(scratch[1].load(Ordering::Relaxed));
+    let (m_env, r_env) =
+        eval_convective_envelope_mass_and_size_with_rphot(&star, r_start);
+    let l_phot = eval_photosphere_info(&star).l_lsun;
+    let k_div_t = eval_k_div_t_convective(
+        m_start / MSUN,
+        m_env,
+        r_start / RSUN,
+        r_env,
+        l_phot,
+        period,
+        om_surf_start,
+        2.0,
+    );
+    let r_gyr_sq = eval_star_r_gyr_sq_with_mr(&star, m_start, r_start);
+    let ts_expected =
+        eval_tsync(k_div_t, m_comp / m_start, r_gyr_sq, r_start, osep, 1.5);
+    assert!(
+        (ts_recorded - ts_expected).abs() / ts_expected < 1.0e-14,
+        "expected t_sync={ts_expected:.16e}, got {ts_recorded:.16e}"
+    );
+
+    let a1 = hut_f2(ecc);
+    let a2 = pow(1.0 - ecc * ecc, 1.5) * hut_f5(ecc);
+    let factor = 1.0 - exp(-a2 * dt_next / ts_expected);
+    for k in [0, star.nz / 2, star.nz - 1] {
+        let j_sync = omega_orb * star.aux.i_rot[k];
+        let dj = factor * (star.j_rot[k] - a1 / a2 * j_sync);
+        let expected_ej = -dj / dt_next;
+        let actual_ej = star.aux.extra_jdot[k];
+        assert!(
+            (actual_ej - expected_ej).abs()
+                <= 1.0e-14 * expected_ej.abs().max(1.0),
+            "zone {k}: actual={actual_ej:.16e}, expected={expected_ej:.16e}"
+        );
+    }
+}
+
+#[test]
+fn test_eval_tdyn_div_tkh_delta_j_uses_pow2_grouping() {
+    let mut star = spyres_star::load_zams_model(
+        spyres_star::StarControls::default(),
+        spyres_star::StarJobControls::default(),
+    )
+    .expect("load ZAMS");
+    let nz = star.nz;
+    for k in 0..nz {
+        star.j_rot[k] = 1.0e16 * (1.0 + 0.01 * (k as f64));
+    }
+    let j_sync = vec![0.0_f64; nz];
+    let t_sync = 1.0e10_f64;
+    let dt_next = 1.0e8_f64;
+
+    let actual = eval_tdyn_div_tkh_delta_j(&star, &j_sync, t_sync, dt_next);
+
+    let mut tdyn_div_tkh = vec![0.0_f64; nz];
+    let mut delta_total_j = 0.0_f64;
+    for k in 0..nz {
+        let rho_f = interp_val_to_face(&star.rho, &star.dq, k);
+        let cv_f = interp_val_to_face(&star.cv, &star.dq, k);
+        let t_f = interp_val_to_face(&star.t, &star.dq, k);
+        let cs_f = interp_val_to_face(&star.csound, &star.dq, k).max(1.0e-30);
+        let lum_k = if star.lum[k] == 0.0 {
+            1.0e-30
+        } else {
+            star.lum[k]
+        };
+        let tkh = 4.0 * PI * star.r[k] * star.r[k] * rho_f * cv_f * t_f / lum_k;
+        tdyn_div_tkh[k] = if tkh == 0.0 { 0.0 } else { (1.0 / cs_f) / tkh };
+        let dm_k = star.dm_bar.get(k).copied().unwrap_or(star.dm[k]);
+        delta_total_j += (star.j_rot[k] - j_sync[k]).abs() * dm_k;
+    }
+    delta_total_j *= 1.0 - exp(-dt_next / t_sync);
+    let mut layers_in_sync = vec![false; nz];
+    let mut expected = vec![0.0_f64; nz];
+    let mut num_sync_layers = 0_usize;
+    loop {
+        let (mut sum_j_sync, mut sum_j_non_sync) = (0.0_f64, 0.0_f64);
+        for k in 0..nz {
+            let dj = star.j_rot[k] - j_sync[k];
+            expected[k] = dj;
+            let dm_k = star.dm_bar.get(k).copied().unwrap_or(star.dm[k]);
+            if layers_in_sync[k] {
+                sum_j_sync += dm_k * dj.abs();
+            } else {
+                sum_j_non_sync += dm_k * dj.abs() * pow2(tdyn_div_tkh[k]);
+            }
+        }
+        if sum_j_non_sync <= 0.0 || delta_total_j <= sum_j_sync {
+            for k in 0..nz {
+                if !layers_in_sync[k] {
+                    expected[k] = 0.0;
+                }
+            }
+            break;
+        }
+        let ff = (delta_total_j - sum_j_sync) / sum_j_non_sync;
+        for k in 0..nz {
+            if layers_in_sync[k] {
+                continue;
+            }
+            let dj_full = star.j_rot[k] - j_sync[k];
+            let scaled = dj_full * pow2(tdyn_div_tkh[k]) * ff;
+            if (dj_full >= 0.0 && scaled >= dj_full)
+                || (dj_full < 0.0 && scaled <= dj_full)
+            {
+                expected[k] = dj_full;
+                layers_in_sync[k] = true;
+            } else {
+                expected[k] = scaled;
+            }
+        }
+        let new_sync_count = layers_in_sync.iter().filter(|&&b| b).count();
+        if new_sync_count == num_sync_layers {
+            break;
+        }
+        num_sync_layers = new_sync_count;
+    }
+
+    assert_eq!(actual.len(), expected.len());
+    let witness_x = 1.234e-5_f64;
+    assert_ne!(
+        (1.3e29_f64 * pow2(witness_x)).to_bits(),
+        (1.3e29_f64 * witness_x * witness_x).to_bits()
+    );
+    for (k, (&a, &e)) in actual.iter().zip(&expected).enumerate() {
+        assert_eq!(
+            a.to_bits(),
+            e.to_bits(),
+            "zone {k}: bit mismatch {a:.16e} vs {e:.16e}"
+        );
+    }
+}

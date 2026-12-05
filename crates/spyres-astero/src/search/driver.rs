@@ -190,26 +190,6 @@ fn apply_params_to_bundle(
     Ok(())
 }
 
-/// Evolves one stellar track for `params` and returns its best [`AsteroSampleResult`].
-pub fn run_single_astero_track(
-    base_bundle: &InlistBundle,
-    ctrl: &AsteroSearchControls,
-    params: AsteroParamSet,
-    sample_number: usize,
-    max_steps_cap: Option<usize>,
-    case_dir: &Path,
-) -> Result<(AsteroSampleResult, StageRunReport, StarModel), StarError> {
-    run_single_astero_track_with_logs(
-        base_bundle,
-        ctrl,
-        params,
-        sample_number,
-        max_steps_cap,
-        case_dir,
-        StarLogsOptions::default(),
-    )
-}
-
 /// Builds a zeroed failed-track sample sentinel with `chi2 = 1.0e99`
 /// matching upstream `zero_best_info` and `simplex_f = 1d99` when a track
 /// finishes without accepting any model (`astero_run_support.f90:241-246,749-753`).
@@ -270,30 +250,9 @@ pub(crate) fn failed_sample_result(
     })
 }
 
-/// Evolves one stellar track for `params`, optionally streaming `LOGS/history.data` (`#143`).
-pub fn run_single_astero_track_with_logs(
-    base_bundle: &InlistBundle,
-    ctrl: &AsteroSearchControls,
-    params: AsteroParamSet,
-    sample_number: usize,
-    max_steps_cap: Option<usize>,
-    case_dir: &Path,
-    logs_opts: StarLogsOptions<'_>,
-) -> Result<(AsteroSampleResult, StageRunReport, StarModel), StarError> {
-    run_single_astero_track_with_case_hooks(
-        base_bundle,
-        ctrl,
-        params,
-        sample_number,
-        max_steps_cap,
-        case_dir,
-        logs_opts,
-        None,
-    )
-}
-
-/// [`run_single_astero_track_with_logs`] with the case's `set_param` hook
-/// ([`AsteroCaseHooks`]).
+/// Evolves one stellar track for `params`, optionally streaming `LOGS/history.data`,
+/// with the case's `set_param` hook ([`AsteroCaseHooks`]) (`eval1`,
+/// `astero/private/astero_run_support.f90:230-256`).
 ///
 /// # Errors
 /// Returns [`StarError`] when a named search parameter has no hook, the hook
@@ -446,7 +405,9 @@ fn run_track(
     Ok((best, stage, model))
 }
 
-/// Runs the multi-track asteroseismic search driver (`astero_run_support.f90:36-191`).
+/// Runs the multi-track asteroseismic search driver (`run_star_astero` in
+/// `astero/public/astero_lib.f90:41-57`, `do_run_star_astero` in
+/// `astero/private/astero_run_support.f90:36-191`).
 pub fn run_star_astero(
     case_dir: &Path,
     entry_inlist: &str,

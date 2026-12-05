@@ -25,27 +25,9 @@ pub fn map_bobyqa_param(
     }
 }
 
-/// Inverse of [`map_bobyqa_param`], mapping physical parameter $p_i$ to
-/// normalized trust-region coordinate $u_i \in [-1, 1]$.
-#[inline]
-#[must_use]
-pub fn unmap_bobyqa_param(
-    p: f64,
-    p_first: f64,
-    p_lower: f64,
-    p_upper: f64,
-) -> f64 {
-    if p >= p_first {
-        let span = (p_upper - p_first).max(1.0e-30);
-        ((p - p_first) / span).clamp(-1.0, 1.0)
-    } else {
-        let span = (p_first - p_lower).max(1.0e-30);
-        ((p - p_first) / span).clamp(-1.0, 1.0)
-    }
-}
-
 /// Minimizes `eval_fn(x)` using `spyres_num::newuoa` in normalized unit-cube
-/// coordinates (`do_bobyqa_or_newuoa`, `astero_run_support.f90:534-707`).
+/// coordinates (`do_bobyqa_or_newuoa`,
+/// `astero/private/astero_run_support.f90:641-707`).
 pub fn newuoa_minimize<F>(
     x_first: &[f64],
     x_lower: &[f64],

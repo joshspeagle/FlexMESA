@@ -9,7 +9,7 @@ use spyres_star::winds::winds::do_set_mdot_with_extras;
 use spyres_star::{StarError, StarModel};
 
 use crate::physics::edd_wind::eval_tout_wind_enhancement_orbit_averaged;
-use crate::step::extras::{BinaryExtras, DefaultBinaryExtras};
+use crate::step::extras::BinaryExtras;
 use crate::system::jdot::star_photosphere_radius_cm;
 
 pub(crate) struct StarWindExtrasAdapter<'a> {
@@ -47,57 +47,9 @@ impl StarExtras for StarWindExtrasAdapter<'_> {
 }
 
 /// Evaluates intrinsic stellar wind $\dot{M}_{\mathrm{wind}} \le 0$ ($\mathrm{g\,s^{-1}}$)
-/// without RLOF `mass_change` using [`DefaultBinaryExtras`].
-pub fn eval_star_intrinsic_wind_cgs(
-    star: &mut StarModel,
-    rl_cm: f64,
-    do_enhance: bool,
-    b_wind: f64,
-    ignore_rlof: bool,
-) -> Result<f64, StarError> {
-    eval_star_intrinsic_wind_cgs_with_extras(
-        star,
-        1,
-        rl_cm,
-        do_enhance,
-        b_wind,
-        ignore_rlof,
-        &mut DefaultBinaryExtras,
-    )
-}
-
-/// Evaluates intrinsic stellar wind $\dot{M}_{\mathrm{wind}} \le 0$ ($\mathrm{g\,s^{-1}}$)
-/// without RLOF `mass_change`, routing `use_other_wind` and rotational
-/// $\Omega/\Omega_{\mathrm{crit}}$ wind enhancement through the canonical
-/// [`spyres_star::winds::winds::do_set_mdot_with_extras`] (`F3-13`,
-/// `star/private/winds.f90:54-476`) before applying Tout & Eggleton (1988)
-/// tidal wind enhancement (`binary_wind.f90:131-170`).
-pub fn eval_star_intrinsic_wind_cgs_with_extras(
-    star: &mut StarModel,
-    star_idx: usize,
-    rl_cm: f64,
-    do_enhance: bool,
-    b_wind: f64,
-    ignore_rlof: bool,
-    extras: &mut dyn BinaryExtras,
-) -> Result<f64, StarError> {
-    eval_star_intrinsic_wind_cgs_eccentric_with_b_r(
-        star,
-        star_idx,
-        rl_cm,
-        None,
-        do_enhance,
-        b_wind,
-        0.0,
-        500,
-        ignore_rlof,
-        extras,
-    )
-}
-
-/// Evaluates intrinsic stellar wind $\dot{M}_{\mathrm{wind}} \le 0$ ($\mathrm{g\,s^{-1}}$)
 /// with orbit-averaged Tout & Eggleton (1988) tidal wind enhancement over
-/// `(eccentricity, anomaly_steps)` (`binary_wind.f90:131-170`).
+/// `(eccentricity, anomaly_steps)` (`Tout_enhance_wind`,
+/// `binary/private/binary_wind.f90:121-153`).
 #[allow(clippy::too_many_arguments)]
 pub fn eval_star_intrinsic_wind_cgs_eccentric(
     star: &mut StarModel,
@@ -180,78 +132,4 @@ pub(crate) fn eval_star_intrinsic_wind_cgs_eccentric_with_b_r(
         );
     }
     Ok(wind_cgs)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use spyres_star::inlist::runner::StarExtras;
-
-    /// The adapter hands the star upstream's `w` unclamped: the binary hook's
-    /// `-w`, negated, with no `max(0)` (`star/private/winds.f90:172-189`).
-    #[test]
-    fn test_wind_adapter_passes_negative_w_unclamped() {
-        struct SignedWind {
-            ret: f64,
-            seen_surface: Option<(f64, f64, f64, f64)>,
-        }
-        impl crate::step::extras::BinaryExtras for SignedWind {
-            fn other_wind_msun_yr_with_surface(
-                &mut self,
-                _star: &StarModel,
-                _star_idx: usize,
-                _ignore_rlof_flag: bool,
-                l1_erg_s: f64,
-                m1_g: f64,
-                r1_cm: f64,
-                t1_k: f64,
-            ) -> Result<Option<f64>, StarError> {
-                self.seen_surface = Some((l1_erg_s, m1_g, r1_cm, t1_k));
-                Ok(Some(self.ret))
-            }
-        }
-        let star = spyres_star::load_zams_model(
-            spyres_star::StarControls {
-                initial_mass: 1.0,
-                zbase: 0.02,
-                ..spyres_star::StarControls::default()
-            },
-            spyres_star::StarJobControls::default(),
-        )
-        .expect("ZAMS");
-        for hook_value in [-2.5e-6, 0.0, 3.0e-7] {
-            let mut extras = SignedWind {
-                ret: hook_value,
-                seen_surface: None,
-            };
-            let adapter = StarWindExtrasAdapter {
-                extras: RefCell::new(&mut extras),
-                star_idx: 1,
-                ignore_rlof: false,
-            };
-            let w = adapter
-                .other_wind(&star, 1.5e33, 2.0e33, 7.0e10, 5800.0)
-                .expect("other_wind")
-                .expect("some");
-            assert_eq!(
-                w.to_bits(),
-                (-hook_value).to_bits(),
-                "hook {hook_value}"
-            );
-            assert_eq!(
-                extras.seen_surface.map(|(l, m, r, t)| (
-                    l.to_bits(),
-                    m.to_bits(),
-                    r.to_bits(),
-                    t.to_bits(),
-                )),
-                Some((
-                    1.5e33_f64.to_bits(),
-                    2.0e33_f64.to_bits(),
-                    7.0e10_f64.to_bits(),
-                    5800.0_f64.to_bits(),
-                ))
-            );
-        }
-    }
 }

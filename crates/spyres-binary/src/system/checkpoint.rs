@@ -160,17 +160,6 @@ impl BinarySystem {
         Ok(())
     }
 
-    /// Returns the recorded `NumericsMode` from serialized `BinarySystem`
-    /// checkpoint bytes without decoding the payload.
-    ///
-    /// # Errors
-    /// Returns [`StarError::IoError`] if the header is invalid or truncated.
-    pub fn checkpoint_numerics_mode(
-        bytes: &[u8],
-    ) -> Result<spyres_math::NumericsMode, StarError> {
-        decode_binary_checkpoint_frame(bytes).map(|(mode, _)| mode)
-    }
-
     /// Serializes the full coupled [`BinarySystem`] (both stars, controls,
     /// orbit, and retry-proof counters) into deterministic binary checkpoint bytes.
     ///

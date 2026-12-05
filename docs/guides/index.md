@@ -1,0 +1,21 @@
+# Guides
+
+These guides show how to translate common MESA `26.4.1` workflows into Python and `spyres` CLI commands. Each guide covers practical CPU execution, data formats, plotting, or discrepancy isolation.
+
+For initial setup, start with [Install](../start/install.md) and [Quickstart](../start/quickstart.md). For background equations and code organization, see [Concepts](../concepts/index.md) and [Architecture](../how-it-works/architecture.md).
+
+## Choose a Guide
+
+| Task | Guide | Primary Tools |
+| :--- | :--- | :--- |
+| Load `inlist` chains, run `./rn` stages, and manage outputs | [Inlists, Models, and Data](inlists-and-models.md) | `parse_inlist_bundle`, `run_test_suite_case`, `spyres trace`, `spyres data` |
+| Replace `run_star_extras.f90` or call microphysics kernels | [Custom Physics Hooks](custom-physics-hooks.md) | `evolve_step`, `step_struct_burn_mix`, `BinarySystem`, `eos`, `net`, `turb` |
+| Render HR, Kippenhahn, asteroseismic, and `PGSTAR` figures | [Plotting and Diagnostics](plotting.md) | `spyres.plotting`, `spyres.colors`, `spyres plot` |
+| Switch `"strict"`/`"fast"` arithmetic and tune CPU threads | [Performance and Numerics](performance-and-numerics.md) | `numerics_mode_context`, `*_zones`, `solve_block_tridiagonal`, `RAYON_NUM_THREADS` |
+| Localize trajectory drift, solver shifts, or kernel bit diffs | [Troubleshooting](troubleshooting.md) | `spyres trace --compare`, `spyres trace bisect`, `spyres-replay`, oracles |
+
+## Related References
+
+- **Parameters and conventions:** [Defaults](../reference/defaults.md), [Warnings](../reference/warnings.md), [Notation](../reference/notation.md), and [Glossary](../reference/glossary.md).
+- **Acceptance criteria and benchmarks:** [Validation](../how-it-works/validation.md), [Benchmarks Overview](../benchmarks/overview.md), [Known Gaps](../benchmarks/known-gaps.md), and [Case Status History](../benchmarks/case-status-history.md).
+- **Module signatures:** [API Reference](../api/index.md).

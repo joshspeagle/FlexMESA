@@ -214,4 +214,5 @@ def test_rendered_evolution_profile_reports_are_up_to_date() -> None:
         assert "diagnostic (3 controls ignored)" in text
         assert "smoke: 60 steps" in text
         assert "ms / Newton-iter" in text
-        assert "What Was Not Verified" in text
+    assert "## 7. What Was Not Verified" in expected_audit
+    assert "## 7. What Was Not Measured" in expected_docs

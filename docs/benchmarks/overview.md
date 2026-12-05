@@ -6,7 +6,7 @@
 
 1. **Fortran Comparator (`gfortran -O2 -fopenmp`)**: Compiled against MESA `r26.4.1` static archives in `benchmarks/fortran_mesa/`. Across the `24` MESA-anchored workloads shown here, `21` call MESA subroutines in all stages and `3` call MESA in Stages 0-1 and Reference Fortran in Stages 2-3 (`auto_diff`, `mtx_tridiag`, `chem_comp`). (`4` supplementary standalone Reference-Fortran captures live in `benchmarks/raw/26.4.1/`.)
 2. **Safe Rust (`crates/spyres-*`)**: Canonical implementation in `NumericsMode::Strict` (`crlibm`, no FMA contraction, 4-thread `rayon` pool).
-3. **Python / PyO3 (`spyres._rust`)**: Zero-copy C-contiguous `numpy.float64` bindings releasing the Python GIL.
+3. **Python / PyO3 (`spyres._rust`)**: C-contiguous `numpy.float64` bindings releasing the Python GIL.
 
 The acceptance pass rate against MESA `26.4.1` references currently stands at **106 / 106 passing cases** (`0` tolerance passes, `0` declared gaps, `0` unmeasured pre-strict, `0` awaiting reference runs; see [Declared Known Gaps](known-gaps.md) and [Port Coverage Map](coverage-map.md)).
 

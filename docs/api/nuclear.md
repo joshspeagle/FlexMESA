@@ -2,7 +2,7 @@
 
 This reference page documents the five nuclear and microphysical reaction subpackages: nuclide catalogs and solar abundance scales (`spyres.chem`), partial ionization and effective ionic charges (`spyres.ionization`), thermal neutrino cooling (`spyres.neu`), thermonuclear REACLIB rates and plasma screening (`spyres.rates`), and nuclear reaction networks and stiff 1-zone burners (`spyres.net`).
 
-For governing equations and diagnostic plots, see [Nuclear Networks, Rates & Neutrinos](../concepts/nuclear-and-neutrinos.md).
+For governing equations and diagnostic plots, see [Nuclear Burning](../concepts/nuclear-burning.md).
 
 ---
 

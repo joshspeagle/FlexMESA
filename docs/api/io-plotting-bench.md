@@ -2,7 +2,7 @@
 
 This reference page documents the configuration schema and Fortran `&namelist` parser (`spyres.schema`), the `.safetensors` memory-mapped data loader and `SHA-256` manifest verifier (`spyres.data`), the upstream `test_output` reference and MESA `26.4.1` trajectory comparators (`spyres.testing`), the publication-styled diagnostic plotting suite (`spyres.plotting`), and the 4-stage benchmark harness (`spyres.bench`).
 
-For hands-on guides, see [Inlists, Models & Data Caches](../guides/inlists-and-models.md), [Diagnostic Plotting](../guides/diagnostic-plotting.md), [Backends & CPU/GPU Performance](../guides/backends-and-performance.md), and [Which Instrument for Which Symptom](../guides/divergence-and-oracle-instruments.md).
+For hands-on guides, see [Inlists & Models](../guides/inlists-and-models.md), [Plotting](../guides/plotting.md), [Performance & Numerics](../guides/performance-and-numerics.md), and [Troubleshooting](../guides/troubleshooting.md).
 
 ---
 

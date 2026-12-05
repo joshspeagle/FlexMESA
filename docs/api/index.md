@@ -69,14 +69,14 @@ To keep each reference page fast to load and easy to navigate, the Python and JA
 
 ## Backend Dispatch & Numerics Modes (`spyres._dispatch`)
 
-Functions with both Safe Rust and derived JAX backends accept `backend="auto" | "rust" | "jax"`, while Rust arithmetic defaults to hardware-independent `"strict"` mode (`get_numerics_mode`, `set_numerics_mode`, `numerics_mode_context`). Under `backend="auto"` (the default), `resolve_backend` inspects all scalar, array, and nested tuple/list/dict numeric inputs: calls without JAX leaves route to canonical `spyres._rust`, whereas calls carrying any `jax.Array` or JAX tracer (`jax.grad`, `jax.vmap`, `jax.jit`) route to the derived `float64` JAX kernel (validated against Rust `"strict"` mode, `#166`; see the [Backends, JAX Contract & Custom Gradients guide](../guides/backends-and-performance.md) for per-module AD mode and device caveats).
+Functions with both Safe Rust and derived JAX backends accept `backend="auto" | "rust" | "jax"`, while Rust arithmetic defaults to hardware-independent `"strict"` mode (`get_numerics_mode`, `set_numerics_mode`, `numerics_mode_context`). Under `backend="auto"` (the default), `resolve_backend` inspects all scalar, array, and nested tuple/list/dict numeric inputs: calls without JAX leaves route to canonical `spyres._rust`, whereas calls carrying any `jax.Array` or JAX tracer (`jax.grad`, `jax.vmap`, `jax.jit`) route to the derived `float64` JAX kernel (validated against Rust `"strict"` mode, `#166`; see the [Performance & Numerics guide](../guides/performance-and-numerics.md) for per-module AD mode and device caveats).
 
 ```python
 import jax.numpy as jnp
 import numpy as np
 import spyres
 
-# NumPy inputs resolve to the zero-copy Safe Rust backend
+# NumPy inputs resolve to the Safe Rust backend
 print("NumPy dispatch:", spyres.resolve_backend("auto", np.array([1.0, 2.0])))
 
 # JAX arrays resolve to the XLA-compiled JAX backend

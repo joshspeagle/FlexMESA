@@ -1,0 +1,29 @@
+cff-version: 1.2.0
+title: "SPYRES: Stellar Physics in pYthon and Rust for Evolution Simulations"
+message: "If you use SPYRES, please cite both this software and the upstream MESA release listed under references."
+type: software
+version: 0.1.0
+license: GPL-3.0-or-later
+repository-code: "https://github.com/joshspeagle/SPYRES"
+url: "https://joshspeagle.github.io/SPYRES/"
+authors:
+  - family-names: Speagle
+    given-names: Josh
+    email: j.speagle@utoronto.ca
+    affiliation: "David A. Dunlap Department of Astronomy & Astrophysics and Department of Statistical Sciences, University of Toronto"
+keywords:
+  - stellar-astrophysics
+  - stellar-evolution
+  - asteroseismology
+  - mesa
+  - rust
+  - python
+references:
+  - type: software
+    title: "MESA: Modules for Experiments in Stellar Astrophysics"
+    version: "26.4.1"
+    doi: 10.5281/zenodo.19722306
+    repository-code: "https://github.com/MESAHub/mesa/releases/tag/26.4.1"
+    url: "https://docs.mesastar.org"
+    authors:
+      - name: "MESA Developers"

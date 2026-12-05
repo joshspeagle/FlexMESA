@@ -55,6 +55,7 @@ plugins:
 
 markdown_extensions:
   - admonition
+  - md_in_html
   - pymdownx.details
   - pymdownx.superfences:
       custom_fences:
@@ -82,37 +83,34 @@ extra_css:
   - stylesheets/spyres.css
 
 nav:
-  - Getting Started:
-      - Overview: index.md
-      - Installation & Setup: getting-started/installation.md
-      - 5-Minute Quickstart: getting-started/quickstart.md
-      - Coming from Fortran MESA: getting-started/coming-from-mesa.md
-  - Background & Physics:
-      - Hybrid Architecture, Autodiff & Solvers: concepts/architecture.md
-      - Equations of State (eos): concepts/eos.md
-      - Opacity, Atmospheres & Photometry (kap, atm, colors): concepts/opacity-and-atmospheres.md
-      - Nuclear Networks, Rates & Neutrinos (chem, ionization, neu, rates, net): concepts/nuclear-and-neutrinos.md
-      - Convection, Diffusion, Rotation & Dynamos (turb, star): concepts/convection-mixing-rotation.md
-      - 1D Stellar Structure, Henyey & Hydrodynamics (star): concepts/stellar-structure-and-hydro.md
-      - Interacting Binaries & Accretors (binary): concepts/binaries.md
-      - Asteroseismology & Pulsation Exports (astero, star): concepts/asteroseismology.md
-  - User Guides:
+  - Home: index.md
+  - Start:
+      - What SPYRES Does: start/what-it-does.md
+      - Is SPYRES Right for You: start/is-it-right.md
+      - Installation & Data Setup: start/install.md
+      - 5-Minute Quickstart: start/quickstart.md
+      - Core Principles: start/principles.md
+  - Concepts:
+      - Overview: concepts/index.md
+      - 1D Stellar Structure & Evolution: concepts/stellar-structure.md
+      - Equations of State: concepts/equations-of-state.md
+      - Opacities, Atmospheres & Photometry: concepts/opacities-and-atmospheres.md
+      - Nuclear Networks, Rates & Neutrinos: concepts/nuclear-burning.md
+      - Convection, Mixing & Rotation: concepts/mixing-and-rotation.md
+      - Interacting Binaries: concepts/binaries.md
+      - Asteroseismology: concepts/asteroseismology.md
+  - Guides:
+      - Overview: guides/index.md
       - Inlists, Models & Data Caches: guides/inlists-and-models.md
       - Custom Physics Hooks: guides/custom-physics-hooks.md
-      - Numerics Modes & CPU Backends: guides/backends-and-performance.md
-      - Diagnostic Plotting: guides/diagnostic-plotting.md
-      - Which Instrument for Which Symptom: guides/divergence-and-oracle-instruments.md
-  - Verification & Benchmarks:
-      - Live Progress Dashboard: benchmarks/progress-dashboard.md
-      - Overview & Speedup Synthesis: benchmarks/overview.md
-      - Declared Known Gaps (106 Cases): benchmarks/known-gaps.md
-      - Per-Case Status History: benchmarks/case-status-history.md
-      - Port Coverage Map (26 Modules): benchmarks/coverage-map.md
-      - PGSTAR & PGBINARY Coverage: benchmarks/pgstar-coverage.md
-      - MESA I-VI Comparison Roadmap: benchmarks/mesa_paper_figures.md
-      - Kernel Performance Scorecards: benchmarks/kernel-scorecards.md
-      - Stellar Evolution Profiling (#168): benchmarks/evolution-profiling.md
-      - Tolerance & Discrepancy Ledger: benchmarks/tolerance-and-discrepancy-ledger.md
+      - Diagnostic Plotting: guides/plotting.md
+      - Numerics Modes & Threading: guides/performance-and-numerics.md
+      - Troubleshooting & Oracle Checks: guides/troubleshooting.md
+  - How It Works:
+      - Overview: how-it-works/index.md
+      - Architecture & Bindings: how-it-works/architecture.md
+      - Solvers, Timestepping & Remeshing: how-it-works/solvers-and-remeshing.md
+      - MESA 26.4.1 Validation: how-it-works/validation.md
   - Reference:
       - API Reference:
           - Package Overview & Dispatch: api/index.md
@@ -124,7 +122,22 @@ nav:
           - Nuclear Networks, Rates & Neutrinos (chem, ionization, neu, rates, net): api/nuclear.md
           - Foundational Numerics & Convection (constants, math, interp, mtx, num, turb): api/numerics.md
           - I/O, Schemas, Plotting & Benchmarks (schema, data, testing, plotting, bench): api/io-plotting-bench.md
-      - Glossary, Physical Units & Indexing: reference/glossary-and-units.md
-      - Bibliography & Primary Literature: reference/references.md
-      - FAQ & Troubleshooting: reference/faq.md
+      - Validation Ledgers:
+          - Live Progress Dashboard: benchmarks/progress-dashboard.md
+          - Overview & Speedup Synthesis: benchmarks/overview.md
+          - Declared Known Gaps (106 Cases): benchmarks/known-gaps.md
+          - Per-Case Status History: benchmarks/case-status-history.md
+          - Port Coverage Map (26 Modules): benchmarks/coverage-map.md
+          - PGSTAR & PGBINARY Coverage: benchmarks/pgstar-coverage.md
+          - MESA I-VI Comparison Roadmap: benchmarks/mesa_paper_figures.md
+          - Kernel Performance Scorecards: benchmarks/kernel-scorecards.md
+          - Stellar Evolution Profiling (#168): benchmarks/evolution-profiling.md
+          - Tolerance & Discrepancy Ledger: benchmarks/tolerance-and-discrepancy-ledger.md
+      - Glossary: reference/glossary.md
+      - Notation & Units: reference/notation.md
+      - Controls & Defaults: reference/defaults.md
+      - Warnings, Errors & Gaps: reference/warnings.md
+      - Bibliography: reference/bibliography.md
+      - Citing SPYRES: reference/citing.md
+      - Writing the Docs: writing.md
       - Design & Brand: design/brand.md

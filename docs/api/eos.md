@@ -9,7 +9,7 @@ The `spyres.eos` subpackage ports MESA's 7-component thermodynamic Equation of S
 5. **`FreeEOS`, `OPAL/SCVH` & `CMS` (`eval_free_eos`, `eval_opal_scvh_eos`, `eval_cms_eos`)**: 4D $(X, Z, \log_{10} Q, \log_{10} T)$ tabulated bicubic spline evaluators covering partially ionized stellar envelopes, solar-like interiors, and giant-planet hydrogen-helium mixtures.
 6. **Polygonal $C^2$ Blending & Root-Finding Inversions (`eos_dt_get`, `eos_pt_get`)**: Smooth quintic smootherstep blending ($S_5(u) = 6u^5 - 15u^4 + 10u^3$) across component boundaries in the $(\log_{10}\rho, \log_{10}T)$ plane, and damped Newton-Raphson inversions from $(P_{\mathrm{gas}}, T)$ or $(s, T)$ to $\ln\rho$.
 
-For physical derivations and phase diagrams, see [Equations of State (eos)](../concepts/eos.md).
+For physical derivations and phase diagrams, see [Equations of State](../concepts/equations-of-state.md).
 
 ---
 

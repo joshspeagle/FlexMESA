@@ -3,7 +3,7 @@
 
 Generated mechanically from MESA `26.4.1` `star/defaults/pgstar.defaults`, `binary/defaults/pgbinary.defaults`, and `astero/defaults/astero_pgstar.defaults` paired with `spyres.plotting.pgstar.coverage` (`#173`). All plots read strictly from saved `history.data`, `binary_history.data`, `profileN.data`, and MESA `26.4.1` `plot_info` files (`spyres plot compare` / `profile` / `kipp` / `rti` / `binary` / `track` / `cmd` / `text-summary` / `grid` / `watch`).
 
-The status of each family is assigned by hand in `spyres.plotting.pgstar.coverage` from a reading of the upstream window source. The generator checks only that every upstream window family has a row and that each named builder exists. No figure has been compared with a PGSTAR or PGBINARY rendering, and no family has been compared control by control against its `pgstar_*.f90` or `pgbinary_*.f90` definition. `approximate` means the builder is intended to draw the same quantities with unverified control handling, and `partial` rows say what is known to be missing.
+The status of each family is assigned by hand in `spyres.plotting.pgstar.coverage` from a reading of the upstream window source. The generator checks only that every upstream window family has a row and that each named builder exists. No figure has been compared with a PGSTAR or PGBINARY rendering, and no family has been compared control by control against its `pgstar_*.f90` or `pgbinary_*.f90` definition. `approximate` means the builder is intended to draw the same quantities with controls not yet compared against PGSTAR, and `partial` rows say what is known to be missing.
 
 ## Headline Summary
 

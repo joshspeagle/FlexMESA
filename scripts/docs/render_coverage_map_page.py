@@ -180,7 +180,7 @@ def render_coverage_map_markdown(repo_root: pathlib.Path) -> str:
         "Progress is tracked by **upstream MESA `26.4.1` lines by manifest "
         "status** and by routine-level evidence (`notes/audit/"
         "routine_table.md`), never by written Rust or Python lines "
-        "(`DECISIONS #24`, `#174`). A file's status is raised above "
+        "(`#174`). A file's status is raised above "
         "`ported_unverified` only with committed MESA `26.4.1` vector or "
         "history evidence in a pull request.",
         "",
@@ -207,7 +207,7 @@ def render_coverage_map_markdown(repo_root: pathlib.Path) -> str:
             f"({_pct_rounded(pre['PORTED'], pre_den)}%) / "
             f"{pre['PARTIAL']:,} `PARTIAL` "
             f"({_pct_rounded(pre['PARTIAL'], pre_den)}%) | "
-            "unverified pre-audit | "
+            "not compared pre-audit | "
             f"`{_pct_rounded(pre['STUB'], pre_den)}%` `STUB` "
             f"({pre['STUB']:,} LOC), "
             f"`{_pct_rounded(pre['ABSENT'], pre_den)}%` `ABSENT` "
@@ -220,7 +220,7 @@ def render_coverage_map_markdown(repo_root: pathlib.Path) -> str:
             "None against MESA: "
             f"{numerics['strict_cross_machine_identical']} | "
             f"{other_suites_verified} / {other_suites_total} remaining module "
-            "suites at `verified` status in `port_manifest.toml` |"
+            "suites with MESA reference evidence in `port_manifest.toml` |"
         ),
         (
             f"| End-to-end `test_suite` cases | {hh_tot['total']} cases | "
@@ -235,8 +235,8 @@ def render_coverage_map_markdown(repo_root: pathlib.Path) -> str:
         f"## Per-Module Port Status (`{len(modules)}` MESA `26.4.1` Modules)",
         "",
         "| Module | Upstream LOC | Absent | Stub | Partial | "
-        "Ported (Unverified) | LOC at `verified` Status | % Ported | "
-        "% at `verified` Status |",
+        "Ported (Unverified) | LOC With MESA Evidence | % Ported | "
+        "% With MESA Evidence |",
         "| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
     ]
 
@@ -322,7 +322,7 @@ def render_coverage_map_markdown(repo_root: pathlib.Path) -> str:
             "`mesh_adjust.f90` zoning, convective premixing, predictive "
             "mixing, Burgers diffusion, monochromatic radiative levitation "
             "(`op_radacc`), shellular rotation variables, and coupled binary "
-            "stepping remain partial or unverified.",
+            "stepping remain partial or without reference evidence.",
             "- **Bundled Codes & Plotting (`#170`-`#173`)**: Upstream `GYRE`, "
             f"`ADIPLS`, and `STELLA` (`{bundled_loc:,}` combined upstream LOC) "
             "are the bundled codes: `GYRE` and `ADIPLS` are partly ported to "

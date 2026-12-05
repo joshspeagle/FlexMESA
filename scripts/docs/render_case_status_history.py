@@ -31,7 +31,7 @@ except ModuleNotFoundError:  # pragma: no cover
     import _common
 
 GENERATED_COMMENT = _common.generated_comment(
-    "scripts/docs/render_case_status_history.py", "DECISIONS #94"
+    "scripts/docs/render_case_status_history.py", "#143"
 )
 DEFAULT_OUTPUT = pathlib.Path("docs") / "benchmarks" / "case-status-history.md"
 REGEN_CMD = "python scripts/docs/render_case_status_history.py"

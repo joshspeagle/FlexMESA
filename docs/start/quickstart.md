@@ -1,12 +1,10 @@
 # 5-Minute Quickstart
 
-This walkthrough introduces the five core workflows in `SPYRES` on CPU (`backend="rust"`): evaluating equations of state and nuclear reaction networks, inspecting analytical thermodynamic and nuclear partial derivatives, evolving a $1\,M_\odot$ Zero-Age Main Sequence (`ZAMS`) star, evolving a mass-transferring binary system, and computing asteroseismic surface corrections and `matplotlib` diagnostic figures.
+These five CPU examples cover `SPYRES` microphysics, analytical derivatives, 1D single-star evolution, binary mass transfer, and asteroseismic diagnostics.
 
----
+## 1. Evaluate Equations of State and Nuclear Networks
 
-## 1. Evaluating Equations of State & Nuclear Networks
-
-Microphysics kernels accept standard Python floats and C-contiguous `numpy.float64` arrays, passing data zero-copy into the Safe Rust extension (`spyres._rust`):
+Microphysics kernels accept Python floats and C-contiguous `numpy.float64` arrays on CPU (`backend="rust"`):
 
 ```python
 import numpy as np
@@ -73,11 +71,11 @@ print(
 )
 ```
 
----
+Read [Equations of State](../concepts/equations-of-state.md) and [Nuclear Burning](../concepts/nuclear-burning.md) for the underlying thermodynamic and reaction physics.
 
-## 2. Inspecting Analytical Microphysics Derivatives
+## 2. Inspect Analytical Microphysics Derivatives
 
-Safe Rust microphysics kernels return exact analytical partial derivatives computed via forward-mode dual numbers and exact chain rules without finite differences:
+Safe Rust microphysics kernels compute analytical partial derivatives via forward-mode dual numbers without finite-difference steps:
 
 ```python
 import numpy as np
@@ -123,11 +121,9 @@ print(
 )
 ```
 
----
+## 3. Evolve a $1\,M_\odot$ ZAMS Star (`spyres.star`)
 
-## 3. Building & Evolving a $1\,M_\odot$ ZAMS Stellar Model (`spyres.star`)
-
-`StarModel` manages a 1D spherical star discretized into $\mathrm{nz}$ Lagrangian shells ordered from the outer photosphere ($k = 0$) to the stellar center ($k = \mathrm{nz} - 1$). Calling `model.evolve()` advances the coupled hydrostatic structure, nuclear reaction network, and convective mixing equations using the parallel Hirshman et al. (2010) `bcyclic` block-tridiagonal Henyey solver and the Söderlind & Wang (2006) H211 digital timestep controller:
+`StarModel` stores $\mathrm{nz}$ shells ordered from surface (`k = 0`) to center (`k = nz - 1`). Calling `evolve_step()` solves coupled structure, burning, and mixing on CPU:
 
 ```python
 import numpy as np
@@ -159,11 +155,11 @@ print(
 )
 ```
 
----
+See [Stellar Structure](../concepts/stellar-structure.md) and [Inlists & Models](../guides/inlists-and-models.md) for namelists and `.mod` file handling.
 
-## 4. Evolving a Mass-Transferring Binary (`spyres.binary`)
+## 4. Evolve a Mass-Transferring Binary (`spyres.binary`)
 
-`BinarySystem` couples a donor `StarModel` to either a compact point-mass companion (`from_point_mass`, supporting Kerr black-hole ISCO spin and Eddington-limited accretion) or an evolved secondary star (`from_two_stars`). Each call to `binary.step(dt)` updates the Keplerian orbit, evaluates Eggleton (1983) Roche-lobe radii and implicit Ritter (1988) / Kolb & Ritter (1990) Roche-lobe overflow (`RLOF`) mass-transfer rates, and integrates gravitational-wave, magnetic-braking, and tidal torques:
+`BinarySystem` couples a donor star to a point-mass accretor or a second `StarModel`:
 
 ```python
 from spyres import binary, constants, star
@@ -200,11 +196,11 @@ mdot_thin = binary.eval_ritter_mdot_thin(
 print(f"Ritter RLOF rate at slight overflow = {mdot_thin:.4e} g/s")
 ```
 
----
+Read [Binaries](../concepts/binaries.md) for orbital torques, Roche geometry, and mass-transfer schemes.
 
-## 5. Asteroseismology (`spyres.astero`) & Diagnostic Plots (`spyres.plotting`)
+## 5. Run Asteroseismology and Diagnostic Plots (`spyres.astero`, `spyres.plotting`)
 
-`spyres.astero` computes cumulative acoustic transit integrals, global scaling relations ($\Delta\nu$, $\nu_{\max}$, $\nu_{\mathrm{ac}}$, $\Delta\Pi_1$), five empirical surface-effect frequency corrections, and Roxburgh & Vorontsov (2003) 5-point frequency separation ratios. `spyres.plotting` (commonly aliased as `plot`) generates publication-ready `matplotlib` figures that replace Fortran MESA's interactive X11 `PGSTAR` windows:
+Compute solar-scaled seismic quantities, fit surface corrections, and generate styled `matplotlib` diagnostic plots:
 
 ```python
 import matplotlib.pyplot as plt
@@ -251,3 +247,5 @@ fig, ax = plot.plot_echelle_diagram(
 )
 plt.close(fig)
 ```
+
+Continue to [Asteroseismology](../concepts/asteroseismology.md) and [Plotting](../guides/plotting.md).

@@ -140,7 +140,7 @@ This experiment is a **`smoke: 60 steps`** scaling benchmark (capped at `60` ste
 
 In this `smoke: 60 steps` scaling benchmark, at `N = 1` an `8`-thread pool (`8.098 s`) is slower than a `2`-thread pool (`6.917 s`) because intra-star `rayon` loops partition `~773` zones into sub-`100`-zone chunks. Once `N >= 8` independent tracks run concurrently, `rayon` work-stealing assigns whole stars to threads without per-zone synchronization, reaching `47.1` `stars / min` (`35938` `zone-steps / s`, `6.35x` vs `8t` `N = 1` and `5.42x` vs `2t` `N = 1`), while `32` concurrent models hold peak RSS at `3008.7 MiB` via shared `OnceLock` EOS and opacity tables.
 
-## 7. What Was Not Verified
+## 7. What Was Not Measured
 
 - **Agreement with MESA (`#143`)**: None of the four cases passes the upstream-history harness. Every SPYRES run here is a diagnostic run (`allow_unsupported_controls = true`, exact counts in Section 1), and track differences remain non-zero even on the step-matched cases. No timing in this report represents a passing `#143` acceptance run.
 - **Remaining I/O, timer, and build-flag differences**: Both engines ran `3` timed repeats with history output on every repeat at `2` threads, but MESA's stock `./rn` also writes `LOGS/profile*.data`, `photos/`, and terminal summaries whereas `profile_evolution` writes `history.data` on every step and `final.mod` (radial profiles are omitted because `semiconvection`'s `profile_columns.list` requests unported `grad_temperature`). MESA's internal evolve timer rounds to `0.01 min` (`0.6 s`), MESA zone-steps are estimated via trapezoidal integration of `num_zones` in `history.data`, and compiler defaults differ (`gfortran -O2` vs Cargo `opt-level=3, lto=fat`).

@@ -1,6 +1,6 @@
-# Glossary, Physical Units & Indexing Contract
+# Physical Notation & Units
 
-`SPYRES` adopts standard centimeter-gram-second (`CGS`) physical units with temperatures in kelvin ($\mathrm{K}$) and nuclear energies in mega-electronvolts ($\mathrm{MeV}$) or ergs ($\mathrm{erg}$) across all internal microphysics kernels, matching upstream Fortran MESA (`const/public/const_def.f90`), while exposing convenient solar-unit and calendar-unit attributes (`star_age`, `binary_age_yr`, `HistoryRow.star_mass`, `initial_period_days`) on high-level stellar and binary driver classes.
+`SPYRES` uses centimeter-gram-second (`CGS`) physical units across all internal microphysics kernels, matching MESA (`const/public/const_def.f90`). Temperatures are in kelvin ($\mathrm{K}$) and nuclear energies are in mega-electronvolts ($\mathrm{MeV}$) or ergs ($\mathrm{erg}$). High-level stellar and binary drivers also expose solar and calendar attributes (`star_age`, `binary_age_yr`, `HistoryRow.star_mass`, `initial_period_days`).
 
 ---
 
@@ -35,6 +35,8 @@ print(
 ---
 
 ## 2. Stellar Structure, Microphysics & Seismic Symbols
+
+See [Glossary & Conventions](glossary.md) for the zone-index (`k = 0` photosphere to `k = nz - 1` center) and staggered cell/face layout contract.
 
 | Symbol | Code Identifier | Units | Definition & Staggered Grid Location |
 | :---: | :--- | :--- | :--- |
@@ -71,28 +73,3 @@ print(
 | $\Delta\nu$ | `delta_nu` | $\mu\mathrm{Hz}$ | Large asteroseismic frequency separation $\langle \nu_{n,\ell} - \nu_{n-1,\ell} \rangle$ |
 | $\nu_{\max}$ | `nu_max` | $\mu\mathrm{Hz}$ | Frequency of maximum acoustic oscillation power |
 | $\Delta\Pi_1$ | `delta_pi1` | $\mathrm{s}$ | Asymptotic dipole ($\ell = 1$) gravity-mode period spacing |
-
----
-
-## 3. Index and Memory-Order Contract
-
-Every module in `SPYRES` adheres to a single, explicit indexing and memory-layout contract bridging Fortran MESA (`1`-based, column-major) and Safe Rust / NumPy (`0`-based, C-contiguous row-major):
-
-1. **Radial Direction (`k = 0` Photosphere to `k = nz - 1` Center)**:
-   - Index `k = 0` is the **outermost surface (photospheric) zone** (`q[0] = 1.0`, matching Fortran MESA's `k = 1`).
-   - Index `k = nz - 1` is the **innermost central core zone** (`q[nz - 1] = dq[nz - 1]`, matching Fortran MESA's `k = s% nz`).
-2. **Staggered Cell vs. Face Alignment**:
-   - Outer face `k` bounds the outer surface of cell `k`.
-   - Intensive thermodynamic and composition quantities ($\rho_k, T_k, P_k, \kappa_k, \epsilon_{\mathrm{nuc},k}, X_{k,i}, dq_k$) live at the mass center of cell `k`.
-   - Extensive and flux quantities ($m_k, q_k, r_k, L_k, \nabla_{\mathrm{rad},k}, \nabla_{T,k}, v_{\mathrm{conv},k}, N^2_k, \Omega_k$) live on outer face `k`.
-3. **2D Array Memory Order (`C`-Contiguous Row-Major)**:
-   - Multi-zone species and block-tridiagonal arrays have leading radial dimension `nz`: `xa` has shape `(nz, n_species)` (`xa[k, i]` is mass fraction of species `i` in zone `k`), and Henyey block-tridiagonal Jacobians $(L, D, U)$ have shape `(nz, n_var, n_var)`.
-
----
-
-## 4. Three-Level Numerics Contract (`strict` vs. `fast`)
-
-All Rust physics crates route elementary functions and `fma` through `spyres-math` (`#165`) with two run-level modes (`NumericsMode`):
-
-- **`"strict"` (default)**: Vendored `crlibm 1.0beta4` (`CRMATH 1.2`) with no fused multiply-add contraction and upstream operation order. `"strict"` is the sole mode compared against MESA `26.4.1` across **Level 1** (bit-identical across `x86_64`/`aarch64` machines and `1`/`4` threads), **Level 2** (bit-identical kernel outputs against exact hexadecimal MESA `26.4.1` vectors where operation order matches), and **Level 3** (uncapped evolutions bit-identical across every column, row, part, and non-provenance header scalar of MESA `26.4.1`'s full histories with byte-equal declared artifacts, while `"tolerance pass"` tracks manifest bounds separately).
-- **`"fast"`**: Platform `std` `f64` intrinsics and `mul_add` from the same Rust physics source, validated exclusively against `"strict"`.

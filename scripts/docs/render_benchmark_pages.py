@@ -597,7 +597,7 @@ def _render_overview(
             "4-thread `rayon` pool)."
         ),
         (
-            "3. **Python / PyO3 (`spyres._rust`)**: Zero-copy C-contiguous "
+            "3. **Python / PyO3 (`spyres._rust`)**: C-contiguous "
             "`numpy.float64` bindings releasing the Python GIL."
         ),
         "",

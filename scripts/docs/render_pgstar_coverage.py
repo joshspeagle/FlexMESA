@@ -70,8 +70,9 @@ def render_pgstar_coverage_markdown(repo_root: pathlib.Path) -> str:
         "been compared with a PGSTAR or PGBINARY rendering, and no family has "
         "been compared control by control against its `pgstar_*.f90` or "
         "`pgbinary_*.f90` definition. `approximate` means the builder is "
-        "intended to draw the same quantities with unverified control "
-        "handling, and `partial` rows say what is known to be missing.",
+        "intended to draw the same quantities with controls not yet "
+        "compared against PGSTAR, and `partial` rows say what is known "
+        "to be missing.",
         "",
         "## Headline Summary",
         "",

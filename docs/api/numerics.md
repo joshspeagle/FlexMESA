@@ -2,7 +2,7 @@
 
 This reference page covers the nine foundational numerical, spline interpolation, linear algebra, nonlinear solver, and convective mixing subpackages in `SPYRES`.
 
-For architectural details on hybrid dispatch, dual-number automatic differentiation, and block-tridiagonal solvers (`bcyclic` vs. `PCR`), see [Hybrid Architecture, Autodiff & Solvers](../concepts/architecture.md) and [Convection, Diffusion, Rotation & Dynamos](../concepts/convection-mixing-rotation.md).
+For architectural details on hybrid dispatch, dual-number automatic differentiation, and block-tridiagonal solvers (`bcyclic` vs. `PCR`), see [Architecture & Solvers](../how-it-works/architecture.md) and [Mixing & Rotation](../concepts/mixing-and-rotation.md).
 
 ---
 

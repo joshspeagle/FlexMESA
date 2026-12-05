@@ -913,8 +913,12 @@ def _build_shared_sections(
         )
         lines.append("")
 
-    # Section 7: Plain Disclosure (What Was Not Verified)
-    lines.append("## 7. What Was Not Verified")
+    # Section 7: Plain Disclosure (audit keeps Verified; docs uses Measured)
+    lines.append(
+        "## 7. What Was Not Measured"
+        if for_docs
+        else "## 7. What Was Not Verified"
+    )
     lines.append("")
     lines.append(
         "- **Agreement with MESA (`#143`)**: None of the four cases passes "

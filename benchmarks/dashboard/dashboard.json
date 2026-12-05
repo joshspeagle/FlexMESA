@@ -456,7 +456,7 @@
     },
     "infrastructure_lines": {
       "rust_bridge_testing_bench": 25374,
-      "python_testing_bench": 40803
+      "python_testing_bench": 41090
     }
   },
   "numerics": {
@@ -1316,7 +1316,7 @@
   },
   "test_taxonomy": {
     "total_files": 396,
-    "total_tests": 2591,
+    "total_tests": 2597,
     "by_kind": {
       "oracle": {
         "files": 146
@@ -1335,7 +1335,7 @@
       },
       "python": {
         "files": 127,
-        "tests": 1199
+        "tests": 1205
       }
     },
     "mislabeled_count": 2,
@@ -1720,7 +1720,7 @@
         "invariant_files": 62,
         "regression_files": 1,
         "total_files": 65,
-        "total_tests": 732,
+        "total_tests": 738,
         "mislabeled_files": 0,
         "mapped_routines": 0,
         "listed_oracle_routines": 0,
@@ -7589,6 +7589,19 @@
     {
       "date_utc": "2026-12-05",
       "commit": "b1635bee",
+      "event": "main merge",
+      "engine_ported_pct": "31.1",
+      "all_verified_pct": "1.1",
+      "cases_passing": "106",
+      "rust_cov_pct": "82.8",
+      "python_cov_pct": "88.3",
+      "closed_140": "36",
+      "total_140": "69",
+      "deferred_169": "140"
+    },
+    {
+      "date_utc": "2026-12-05",
+      "commit": "bb70ca44",
       "event": "main merge",
       "engine_ported_pct": "31.1",
       "all_verified_pct": "1.1",

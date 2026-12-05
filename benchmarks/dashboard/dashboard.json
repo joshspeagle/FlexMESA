@@ -259,7 +259,7 @@
         "verified_total": 0,
         "pct_ported": 0.0,
         "pct_verified": 0.0,
-        "rust_lines": 7413,
+        "rust_lines": 7426,
         "python_jax_lines": 3744
       },
       {
@@ -276,7 +276,7 @@
         "verified_total": 0,
         "pct_ported": 0.0,
         "pct_verified": 0.0,
-        "rust_lines": 16846,
+        "rust_lines": 16872,
         "python_jax_lines": 1851
       },
       {
@@ -327,7 +327,7 @@
         "verified_total": 0,
         "pct_ported": 0.0,
         "pct_verified": 0.0,
-        "rust_lines": 5834,
+        "rust_lines": 5813,
         "python_jax_lines": 1234
       },
       {
@@ -344,7 +344,7 @@
         "verified_total": 0,
         "pct_ported": 0.0,
         "pct_verified": 0.0,
-        "rust_lines": 4125,
+        "rust_lines": 4144,
         "python_jax_lines": 577
       },
       {
@@ -1316,7 +1316,7 @@
   },
   "test_taxonomy": {
     "total_files": 394,
-    "total_tests": 2575,
+    "total_tests": 2577,
     "by_kind": {
       "oracle": {
         "files": 146
@@ -1331,7 +1331,7 @@
     "by_language": {
       "rust": {
         "files": 269,
-        "tests": 1390
+        "tests": 1392
       },
       "python": {
         "files": 125,
@@ -1588,7 +1588,7 @@
         "invariant_files": 1,
         "regression_files": 0,
         "total_files": 7,
-        "total_tests": 56,
+        "total_tests": 57,
         "mislabeled_files": 0,
         "mapped_routines": 7,
         "listed_oracle_routines": 3,
@@ -1636,7 +1636,7 @@
         "invariant_files": 2,
         "regression_files": 0,
         "total_files": 3,
-        "total_tests": 13,
+        "total_tests": 14,
         "mislabeled_files": 0,
         "mapped_routines": 0,
         "listed_oracle_routines": 0,
@@ -2133,7 +2133,13 @@
         ]
       }
     ],
-    "open_pull_requests": [],
+    "open_pull_requests": [
+      {
+        "number": 1091,
+        "title": "refactor(binary,astero): extract unit tests, S6-3 audit, and rustfmt (S3-C3c)",
+        "draft": false
+      }
+    ],
     "deferred_169": [
       {
         "number": 175,
@@ -7524,6 +7530,19 @@
     {
       "date_utc": "2026-12-05",
       "commit": "de4dfb8c",
+      "event": "main merge",
+      "engine_ported_pct": "31.1",
+      "all_verified_pct": "1.1",
+      "cases_passing": "106",
+      "rust_cov_pct": "82.8",
+      "python_cov_pct": "88.3",
+      "closed_140": "36",
+      "total_140": "69",
+      "deferred_169": "140"
+    },
+    {
+      "date_utc": "2026-12-05",
+      "commit": "58e59cdf",
       "event": "main merge",
       "engine_ported_pct": "31.1",
       "all_verified_pct": "1.1",

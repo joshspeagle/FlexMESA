@@ -3,7 +3,7 @@
 
 from __future__ import annotations
 
-from spyres.data import fetch
+from spyres.data import cli
 
 if __name__ == "__main__":
-    raise SystemExit(fetch.main())
+    raise SystemExit(cli.main())

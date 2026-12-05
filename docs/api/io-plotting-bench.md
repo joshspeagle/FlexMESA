@@ -52,6 +52,10 @@ print(
 
 ::: spyres.data.fetch
 
+::: spyres.data.verify
+
+::: spyres.data.cli
+
 ::: spyres.data.loader
 
 ::: spyres.data.converters
@@ -216,15 +220,23 @@ The full-history bit-identity comparator compares parsed IEEE-754 `float64` valu
 
 ::: spyres.plotting.pgstar
 
-::: spyres.plotting.pgstar.panels
+::: spyres.plotting.pgstar.trho_power
+
+::: spyres.plotting.pgstar.abundance_mixing
 
 ::: spyres.plotting.pgstar.summary
 
 ::: spyres.plotting.pgstar.text
 
-::: spyres.plotting.pgstar.extra
+::: spyres.plotting.pgstar.dynamo_astero
+
+::: spyres.plotting.pgstar.rti
+
+::: spyres.plotting.pgstar.cmd
 
 ::: spyres.plotting.pgstar.nucleosyn
+
+::: spyres.plotting.pgstar.tracks
 
 ::: spyres.plotting.pgstar.grid
 
@@ -233,6 +245,8 @@ The full-history bit-identity comparator compares parsed IEEE-754 `float64` valu
 ::: spyres.plotting.pgstar.coverage
 
 ::: spyres.plotting.pgbinary
+
+::: spyres.plotting.pgbinary.orbit_summary
 
 ::: spyres.plotting.pgbinary.panels
 

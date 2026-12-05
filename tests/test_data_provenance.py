@@ -20,7 +20,7 @@ import numpy as np
 import pytest
 
 from spyres import cli
-from spyres.data import fetch
+from spyres.data import fetch, verify
 from spyres.kap import tables_jax
 from spyres.testing.harness import gap_markers
 
@@ -564,7 +564,7 @@ def test_verify_bundles_rejects_unexpected_files_and_clean_cache_removes_them(
         quiet=True,
     )
     assert (
-        fetch.verify_bundles(
+        verify.verify_bundles(
             dest=data_dest,
             mesa_test_dest=test_dest,
             include_test_inputs=True,
@@ -579,7 +579,7 @@ def test_verify_bundles_rejects_unexpected_files_and_clean_cache_removes_them(
     legacy_dir.mkdir()
     (legacy_dir / "stale.bin").write_bytes(b"stale")
     assert (
-        fetch.verify_bundles(
+        verify.verify_bundles(
             dest=data_dest,
             mesa_test_dest=test_dest,
             include_test_inputs=True,
@@ -638,14 +638,14 @@ def test_verify_bundles_rejects_unexpected_files_and_clean_cache_removes_them(
         with pytest.raises(ValueError, match="overlaps physics data directory"):
             fetch.resolve_cache_dir()
         with pytest.raises(ValueError, match="overlaps physics data directory"):
-            fetch.clean_runtime_cache(
+            verify.clean_runtime_cache(
                 cache_dir=bad_cache, data_dir=bad_data, quiet=True
             )
     monkeypatch.setenv("SPYRES_DATA_DIR", str(data_dest))
     monkeypatch.setenv("SPYRES_CACHE_DIR", str(cache_root))
 
     assert (
-        fetch.verify_bundles(
+        verify.verify_bundles(
             dest=data_dest,
             mesa_test_dest=test_dest,
             include_test_inputs=True,

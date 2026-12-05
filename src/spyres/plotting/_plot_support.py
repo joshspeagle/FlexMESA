@@ -241,7 +241,7 @@ def draw_xaxis_mixing_bar(
     """
     if "mixing_type" not in prof.columns or x_vals.size < 2:
         return
-    valid = _compare_panels.finite_mask(x_vals) & _compare_panels.finite_mask(
+    valid = style.finite_mask(x_vals) & style.finite_mask(
         prof.columns["mixing_type"]
     )
     if int(np.sum(valid)) < 2:

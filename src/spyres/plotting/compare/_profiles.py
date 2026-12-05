@@ -42,7 +42,7 @@ def profile_coord(prof: _compare_mod.ProfileTable) -> tuple[np.ndarray, str]:
 
 def _signed_log_eps(arr: np.ndarray) -> np.ndarray:
     """Compute ``sgn(x)*log10(1+|x|)`` after masking MESA sentinel values."""
-    valid = _compare_panels.finite_mask(arr)
+    valid = style.finite_mask(arr)
     safe = np.where(valid, arr, 0.0)
     return np.where(valid, np.sign(safe) * np.log10(1.0 + np.abs(safe)), np.nan)
 
@@ -170,9 +170,7 @@ def render_profile_panels(
         color=style.OKABE_ITO["blue"],
     )
     ax_r.set_ylabel("$\\log_{10}(\\rho / \\mathrm{g\\,cm^{-3}})$")
-    _compare_panels.merge_twinx_legend(
-        ax, ax_r, loc="best", fontsize=7.0, ncol=2
-    )
+    style.merge_twinx_legend(ax, ax_r, loc="best", fontsize=7.0, ncol=2)
 
     # (1, 0) Luminosity or Nuclear Burning Categories
     ax = axes[1, 0]
@@ -269,9 +267,7 @@ def render_profile_panels(
 
     if y_mix is not None and "mixing_type" in prof.columns:
         mtypes = np.rint(prof.columns["mixing_type"]).astype(np.int64)
-        finite_xy = _compare_panels.finite_mask(
-            x_run
-        ) & _compare_panels.finite_mask(y_mix)
+        finite_xy = style.finite_mask(x_run) & style.finite_mask(y_mix)
         for mcode, (mname, mcolor) in _MIXING_STYLE.items():
             mask = (mtypes == mcode) & finite_xy
             if np.any(mask):
@@ -307,7 +303,7 @@ def render_profile_panels(
         f"({meta_str})",
         fontsize=9.5,
     )
-    _compare_panels.save_figure(fig, save_path)
+    style.save_figure(fig, save_path)
     return fig, axes
 
 
@@ -356,7 +352,7 @@ def render_profile_kippenhahn(
         )
         if eps_grid is not None:
             e_raw = pt.columns["eps_nuc"][order]
-            e_clean = np.where(_compare_panels.finite_mask(e_raw), e_raw, 1.0)
+            e_clean = np.where(style.finite_mask(e_raw), e_raw, 1.0)
             e_sorted = np.log10(np.maximum(e_clean, 1.0))
             eps_grid[:, col_i] = np.interp(
                 mass_grid, m_sorted, e_sorted, left=0.0, right=0.0

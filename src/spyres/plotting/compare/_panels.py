@@ -4,11 +4,8 @@
 from __future__ import annotations
 
 import math
-import pathlib
-import typing
 
 import matplotlib.axes as mpl_axes
-import matplotlib.figure as mpl_figure
 import numpy as np
 
 from spyres.plotting import style
@@ -22,84 +19,6 @@ _RESID_COLORS: tuple[str, ...] = (
     style.OKABE_ITO["orange"],
     style.OKABE_ITO["reddish_purple"],
 )
-
-
-def finite_mask(arr: np.ndarray) -> np.ndarray:
-    """Return boolean mask filtering non-finite and MESA sentinel values."""
-    thresh = history_types.SENTINEL_ABS_THRESHOLD
-    return np.isfinite(arr) & (np.abs(arr) < thresh)
-
-
-def age_scale_and_label(x_col: str, max_abs_x: float) -> tuple[float, str]:
-    """Choose yr or Myr scaling and axis label for an independent coordinate."""
-    if x_col in {"star_age", "age"}:
-        if max_abs_x >= 1.0e5:
-            return 1.0e-6, "Age [$\\mathrm{Myr}$]"
-        return 1.0, "Age [$\\mathrm{yr}$]"
-    return 1.0, x_col
-
-
-def max_finite_abs(arr: np.ndarray) -> float:
-    """Return maximum absolute finite value in ``arr`` or ``1.0`` if none."""
-    mask = finite_mask(arr)
-    return float(np.max(np.abs(arr[mask]))) if np.any(mask) else 1.0
-
-
-def scaled_coord_pair(
-    ref_tbl: history_types.HistoryTable,
-    run_tbl: history_types.HistoryTable,
-    spec: case_manifest.CaseManifestEntry,
-) -> tuple[np.ndarray, np.ndarray, str]:
-    """Return scaled independent coordinate arrays and shared axis label."""
-    x_col = (
-        spec.independent_var
-        if spec.independent_var in ref_tbl.columns
-        and spec.independent_var in run_tbl.columns
-        else "model_number"
-    )
-    ref_raw = ref_tbl.columns.get(
-        x_col, np.arange(1, ref_tbl.num_rows + 1, dtype=np.float64)
-    )
-    run_raw = run_tbl.columns.get(
-        x_col, np.arange(1, run_tbl.num_rows + 1, dtype=np.float64)
-    )
-    scale, x_label = age_scale_and_label(
-        x_col, max(max_finite_abs(ref_raw), max_finite_abs(run_raw))
-    )
-    return ref_raw * scale, run_raw * scale, x_label
-
-
-def merge_twinx_legend(
-    ax_left: mpl_axes.Axes,
-    ax_right: mpl_axes.Axes,
-    *,
-    loc: typing.Literal["best", "upper left"] = "best",
-    fontsize: float = 7.0,
-    ncol: int = 2,
-) -> None:
-    """Merge handles and labels from paired twin axes into one legend."""
-    h1, l1 = ax_left.get_legend_handles_labels()
-    h2, l2 = ax_right.get_legend_handles_labels()
-    if h1 or h2:
-        ax_left.legend(
-            h1 + h2,
-            l1 + l2,
-            loc=loc,
-            frameon=False,
-            fontsize=fontsize,
-            ncol=ncol,
-        )
-
-
-def save_figure(
-    fig: mpl_figure.Figure, save_path: pathlib.Path | str | None
-) -> None:
-    """Save ``fig`` to ``save_path`` at ``300 dpi`` when requested."""
-    if save_path is None:
-        return
-    out_p = pathlib.Path(save_path)
-    out_p.parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(out_p, dpi=300, bbox_inches="tight")
 
 
 def _plot_series(
@@ -116,8 +35,8 @@ def _plot_series(
     x_mask: np.ndarray | None = None,
 ) -> bool:
     """Plot a finite trajectory line or single-point scatter marker."""
-    valid_x = finite_mask(x_vals) if x_mask is None else x_mask
-    mask = valid_x & finite_mask(y_vals)
+    valid_x = style.finite_mask(x_vals) if x_mask is None else x_mask
+    mask = valid_x & style.finite_mask(y_vals)
     if not np.any(mask):
         return False
     xv = x_vals[mask]
@@ -161,8 +80,8 @@ def _plot_paired_series(
 ) -> bool:
     """Overplot reference/candidate column groups using shared styling."""
     drawn = False
-    ref_xmask = finite_mask(ref_x)
-    run_xmask = finite_mask(run_x)
+    ref_xmask = style.finite_mask(ref_x)
+    run_xmask = style.finite_mask(run_x)
     for col, tag, c_hex in series_specs:
         if col in ref_tbl.columns:
             drawn |= _plot_series(
@@ -291,15 +210,15 @@ def _plot_residual_panel(
 
     lo, hi = comp.overlap_min, comp.overlap_max
     grid = np.linspace(lo, hi, 300, dtype=np.float64)
-    scale, xlabel = age_scale_and_label(x_col, max(abs(lo), abs(hi)))
+    scale, xlabel = style.age_scale_and_label(x_col, max(abs(lo), abs(hi)))
     ref_x = ref_tbl.columns[x_col]
     run_x = run_tbl.columns[x_col]
     ref_order = np.argsort(ref_x, kind="mergesort")
     run_order = np.argsort(run_x, kind="mergesort")
     rx_s = ref_x[ref_order]
     fx_s = run_x[run_order]
-    rx_xmask = finite_mask(rx_s)
-    fx_xmask = finite_mask(fx_s)
+    rx_xmask = style.finite_mask(rx_s)
+    fx_xmask = style.finite_mask(fx_s)
     rx_coord = rx_s[rx_xmask]
     fx_coord = fx_s[fx_xmask]
 
@@ -324,8 +243,8 @@ def _plot_residual_panel(
             continue
         r_col = ref_tbl.columns[col][ref_order]
         f_col = run_tbl.columns[col][run_order]
-        r_mask = rx_xmask & finite_mask(r_col)
-        f_mask = fx_xmask & finite_mask(f_col)
+        r_mask = rx_xmask & style.finite_mask(r_col)
+        f_mask = fx_xmask & style.finite_mask(f_col)
         if np.sum(r_mask) < 2 or np.sum(f_mask) < 2:
             continue
         ref_i = np.interp(
@@ -413,68 +332,6 @@ def _plot_residual_panel(
         )
 
 
-def format_provenance_title(
-    spec: case_manifest.CaseManifestEntry,
-    ref_tbl: history_types.HistoryTable,
-    run_tbl: history_types.HistoryTable,
-    comp: history_types.HistoryComparison | None,
-    *,
-    termination_code: str,
-    numerics_mode: str,
-    controls_ignored: bool,
-    max_steps: int | None,
-    n_controls_ignored: int = 0,
-) -> str:
-    """Build multi-line provenance header identifying MESA ref and run.
-
-    A run that ignored unsupported controls is labelled ``diagnostic`` and a
-    step-capped run ``smoke``; neither is described as a pass even when its
-    history lies inside the tolerances (``DECISIONS #26``). When no
-    comparison was made the header says so instead of reporting a tolerance
-    outcome.
-    """
-    ref_ver = (
-        f"MESA {ref_tbl.mesa_version_number}"
-        if ref_tbl.mesa_version_number
-        else f"MESA {spec.reference_status}"
-    )
-    run_parts = [f"{run_tbl.num_rows} rows"]
-    if numerics_mode:
-        run_parts.append(f"mode={numerics_mode}")
-    if controls_ignored:
-        run_parts.append(
-            f"diagnostic ({n_controls_ignored} controls ignored)"
-            if n_controls_ignored > 0
-            else "diagnostic (controls ignored)"
-        )
-    if max_steps is not None:
-        run_parts.append(f"smoke: cap={max_steps} steps")
-    if termination_code:
-        run_parts.append(f"term={termination_code}")
-
-    div_str = (
-        f"1st div step={comp.first_diverging_step}"
-        if comp is not None and comp.first_diverging_step is not None
-        else "no div step"
-    )
-    if comp is None:
-        tol_str = "not compared"
-    elif comp.within_final_tolerances and comp.within_track_tolerances:
-        tol_str = "within tol"
-        if controls_ignored:
-            tol_str += " (diagnostic, not a pass)"
-        elif max_steps is not None:
-            tol_str += " (smoke, not a pass)"
-    else:
-        tol_str = "outside tol"
-    line1 = f"{spec.suite}/{spec.case} ({spec.reference_path or 'local ref'})"
-    line2 = (
-        f"Ref: {ref_ver} ({ref_tbl.num_rows} rows) | "
-        f"SPYRES: {', '.join(run_parts)} | {div_str}, {tol_str}"
-    )
-    return f"{line1}\n{line2}"
-
-
 def _plot_star_comparison_panels(
     axes: np.ndarray,
     ref_tbl: history_types.HistoryTable,
@@ -513,7 +370,7 @@ def _plot_star_comparison_panels(
     ax.set_title("Core Trajectory")
     ax.legend(loc="best", frameon=False, fontsize=7.5)
 
-    ref_x, run_x, x_label = scaled_coord_pair(ref_tbl, run_tbl, spec)
+    ref_x, run_x, x_label = style.scaled_coord_pair(ref_tbl, run_tbl, spec)
 
     # (1, 0) Nuclear luminosities
     ax = axes[1, 0]
@@ -608,9 +465,9 @@ def _plot_star_comparison_panels(
             else n_ret
         )
         ret_m = (
-            finite_mask(m_run)
-            & finite_mask(n_ret)
-            & finite_mask(y_ret)
+            style.finite_mask(m_run)
+            & style.finite_mask(n_ret)
+            & style.finite_mask(y_ret)
             & (n_ret > 0)
         )
         if np.any(ret_m):
@@ -627,7 +484,7 @@ def _plot_star_comparison_panels(
     for sub_ax in (ax, ax_r):
         y0, y1 = sub_ax.get_ylim()
         sub_ax.set_ylim(y0, y0 + 1.18 * (y1 - y0))
-    merge_twinx_legend(ax, ax_r, loc="upper left", fontsize=6.5, ncol=2)
+    style.merge_twinx_legend(ax, ax_r, loc="upper left", fontsize=6.5, ncol=2)
 
     _plot_residual_panel(axes[2, 1], ref_tbl, run_tbl, spec, comp)
 
@@ -641,7 +498,7 @@ def _plot_binary_comparison_panels(
 ) -> None:
     """Populate the 3x2 grid for ``binary`` evolution comparisons."""
     col_run = style.OKABE_ITO["blue"]
-    ref_x, run_x, x_label = scaled_coord_pair(ref_tbl, run_tbl, spec)
+    ref_x, run_x, x_label = style.scaled_coord_pair(ref_tbl, run_tbl, spec)
 
     single_panels = (
         (

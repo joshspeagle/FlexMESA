@@ -14,7 +14,7 @@ import pytest
 from spyres import cli, plotting
 from spyres.plotting import _plot_support
 from spyres.plotting.pgbinary import _roche_orbit
-from spyres.plotting.pgstar import grid as pgstar_grid
+from spyres.plotting.pgstar import tracks as pgstar_tracks
 from spyres.testing.harness import _reference_paths
 
 matplotlib.use("Agg")
@@ -536,7 +536,7 @@ def test_pgstar_history_tracks_panels_and_inlist_grid_composer(
     prof = _make_rich_profile(tmp_path / "profile1.data")
     ref_bin = _full_ref("binary", "evolve_both_stars")
 
-    for preset_name, preset_spec in pgstar_grid.TRACK_PRESETS.items():
+    for preset_name, preset_spec in pgstar_tracks.TRACK_PRESETS.items():
         fig_t, ax_t = plotting.plot_history_track(
             hist, preset=preset_name, ref_history_path=hist
         )

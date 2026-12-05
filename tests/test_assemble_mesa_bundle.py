@@ -387,7 +387,7 @@ def test_assemble_complete_bundle_writes_valid_archive_manifest_and_toml(
     tmp_path: pathlib.Path,
 ) -> None:
     """Complete bundle assembly packs parts, tracks, provenance, and TOML."""
-    from spyres.data.fetch import _open_zstd_reader
+    from spyres.data._archive import _open_zstd_reader
 
     repo = _write_mini_repo(tmp_path / "repo")
     runs_root = tmp_path / "runs"

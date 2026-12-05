@@ -18,8 +18,7 @@ import matplotlib.figure as mpl_figure
 import matplotlib.patches as mpl_patches
 import numpy as np
 
-from spyres.plotting import _plot_support
-from spyres.plotting.compare import _panels as _compare_panels
+from spyres.plotting import _plot_support, style
 from spyres.testing.compare import history_types
 
 
@@ -51,8 +50,7 @@ def resolve_kipp_xaxis(
         label = "Model Number"
     elif xaxis in ("star_age", "age"):
         if age_units == "Myr" or (
-            age_units == "auto"
-            and _compare_panels.max_finite_abs(vals) >= 1.0e5
+            age_units == "auto" and style.max_finite_abs(vals) >= 1.0e5
         ):
             vals = vals * 1.0e-6
             unit_lbl = r"\mathrm{Myr}"

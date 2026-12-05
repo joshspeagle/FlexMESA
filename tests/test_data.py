@@ -23,7 +23,7 @@ import safetensors.numpy
 from hypothesis import strategies as st
 
 from spyres import cli
-from spyres.data import converters, fetch, loader, manifest
+from spyres.data import _archive, converters, fetch, loader, manifest, verify
 
 _SAMPLE_LODDERS03 = """\
 ! Table 6 of Lodders (2003), ApJ, 591: 1220
@@ -316,8 +316,8 @@ def test_bundles_manifest_and_directory_resolution(
             row_count += 1
         assert row_count >= 1
         assert total_sz == b.unpacked_size_bytes
-        assert b.kind in fetch.SINGLE_FILE_KINDS | fetch.TAR_KINDS
-        if b.kind in fetch.SINGLE_FILE_KINDS:
+        assert b.kind in _archive.SINGLE_FILE_KINDS | _archive.TAR_KINDS
+        if b.kind in _archive.SINGLE_FILE_KINDS:
             assert manifest.is_valid_sha256_hex(b.unpacked_sha256)
 
     ion_asset = fetch.load_embedded_ionization_asset()
@@ -502,7 +502,7 @@ def test_fetch_and_cli_verify_unpack_and_reject_corrupted_archives(
         == 0
     )
     assert (
-        fetch.verify_bundles(
+        verify.verify_bundles(
             dest=data_dest,
             mesa_test_dest=test_dest,
             include_test_inputs=True,
@@ -515,7 +515,7 @@ def test_fetch_and_cli_verify_unpack_and_reject_corrupted_archives(
     unpacked_file = test_dest / "neu" / "test" / "test_output"
     unpacked_file.write_bytes(b"golden_row 2.0\n")
     assert (
-        fetch.verify_bundles(
+        verify.verify_bundles(
             dest=data_dest,
             mesa_test_dest=test_dest,
             include_test_inputs=True,
@@ -791,7 +791,7 @@ def test_open_decompressed_rejects_unknown_kind(tmp_path: pathlib.Path) -> None:
     arc = tmp_path / "x.bin"
     arc.write_bytes(b"")
     with pytest.raises(ValueError, match="Unsupported bundle kind"):
-        with fetch._open_decompressed(arc, "single_gz"):
+        with _archive._open_decompressed(arc, "single_gz"):
             pass
 
 

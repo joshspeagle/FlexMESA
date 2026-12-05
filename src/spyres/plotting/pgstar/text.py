@@ -21,7 +21,6 @@ import matplotlib.figure as mpl_figure
 import matplotlib.patches as mpl_patches
 
 from spyres.plotting import _plot_support, style
-from spyres.plotting.compare import _panels as _compare_panels
 from spyres.testing.compare import history_types
 
 # Default star Text_Summary1 layout (8 rows x 4 cols) from
@@ -404,7 +403,7 @@ def plot_text_summary(
             ref_hdr=ref_hdr,
             standalone=standalone,
         )
-    _compare_panels.save_figure(fig, save_path)
+    style.save_figure(fig, save_path)
     return fig, ax
 
 

@@ -271,7 +271,7 @@ def plot_case_comparison(
         )
 
     fig.suptitle(
-        _compare_panels.format_provenance_title(
+        style.format_provenance_title(
             spec,
             ref_tbl,
             run_tbl,
@@ -284,7 +284,7 @@ def plot_case_comparison(
         ),
         fontsize=9.0,
     )
-    _compare_panels.save_figure(fig, save_path)
+    style.save_figure(fig, save_path)
     return fig, axes
 
 

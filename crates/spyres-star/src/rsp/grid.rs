@@ -8,12 +8,12 @@ use spyres_const::{MixingType, CRAD, PI};
 use spyres_math::Quad;
 
 use crate::controls::StarError;
-use crate::state::model::StarModel;
 use crate::rsp::def::{RspDerivedConsts, F_EDD_ISOTROPIC};
 use crate::rsp::eos_kap::{
     eval1_gamma_pt_get_rho, eval1_mesa_rho_given_pt, eval_mesa_eos_and_kap,
     RspChemCache,
 };
+use crate::state::model::StarModel;
 
 /// Marsaglia & Zaman (1987) `RANMAR` uniform generator matching `init_random`
 /// and `rand(s)` in `star/private/star_utils.f90:3487-3535` (`ijkl = 54217137`).
@@ -395,8 +395,7 @@ pub fn cleanup_for_lina(
         model.dq[k] = grid.dm[i] / model.xmstar;
         model.r[k] = grid.r[i];
         model.t[k] = grid.t[i];
-        model.aux.rsp.et_rsp[k] =
-            spyres_math::pow2(grid.et[i].max(0.0).sqrt());
+        model.aux.rsp.et_rsp[k] = spyres_math::pow2(grid.et[i].max(0.0).sqrt());
         model.peos[k] = grid.p[i];
         model.prad[k] = CRAD * spyres_math::powi_f90(model.t[k], 4) / 3.0;
         model.pgas[k] = model.peos[k] - model.prad[k];
@@ -473,12 +472,10 @@ pub fn copy_results(model: &mut StarModel, dc: &RspDerivedConsts) {
         model.rho[k] = spyres_math::exp(model.lnd[k]);
         let vol_rev = 1.0 / model.rho[k];
         model.aux.rsp.vol_rsp[k] = vol_rev;
-        model.lum[k] = 4.0
-            * PI
-            * spyres_math::pow2(model.r[k])
-            * model.aux.rsp.fr_rsp[k]
-            + model.aux.rsp.lc_rsp[k]
-            + model.aux.rsp.lt_rsp[k];
+        model.lum[k] =
+            4.0 * PI * spyres_math::pow2(model.r[k]) * model.aux.rsp.fr_rsp[k]
+                + model.aux.rsp.lc_rsp[k]
+                + model.aux.rsp.lt_rsp[k];
         model.mixing_type[k] = if model.aux.rsp.et_rsp[k].sqrt() > 1.0e4 {
             MixingType::ConvectiveMixing
         } else {
@@ -486,8 +483,7 @@ pub fn copy_results(model: &mut StarModel, dc: &RspDerivedConsts) {
         };
         if i == 1 {
             model.r_center = spyres_math::pow(
-                spyres_math::pow3(model.r[k])
-                    - vol_rev * model.dm[k] / dc.p43,
+                spyres_math::pow3(model.r[k]) - vol_rev * model.dm[k] / dc.p43,
                 1.0 / 3.0,
             );
         }

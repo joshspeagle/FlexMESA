@@ -9,8 +9,6 @@
 
 use spyres_const::{L_SUN, M_SUN, PI, R_SUN, STANDARD_CGRAV};
 
-use crate::state::model::StarModel;
-use crate::pulse::pulse::{build_pulse_points, PulsePoint};
 use crate::pulse::bvp::{
     shoot_determinant, BvpEigenmode, BvpModel, InertiaNormKind, OuterBoundKind,
 };
@@ -19,6 +17,8 @@ pub use crate::pulse::bvp_recon::{
     parse_fgong_model, parse_fortran_float, parse_gyre_mesa_model,
     reconstruct_and_analyze_mode,
 };
+use crate::pulse::pulse::{build_pulse_points, PulsePoint};
+use crate::state::model::StarModel;
 
 /// Computes `[nu_lower_factor * freq_target(l,1), nu_upper_factor * freq_target(l,nl(l))]` scan bounds in $\mu\mathrm{Hz}$.
 #[must_use]
@@ -392,8 +392,7 @@ pub fn eval_linear_oscillation_modes(
         let om_lo = (2.0 * PI * f_lo / omega_dyn * 0.45).clamp(0.005, 0.40);
         let om_hi =
             (2.0 * PI * f_hi / omega_dyn * 2.20).clamp(om_lo * 1.5, 2.0);
-        let (ln_lo, ln_hi) =
-            (spyres_math::log(om_lo), spyres_math::log(om_hi));
+        let (ln_lo, ln_hi) = (spyres_math::log(om_lo), spyres_math::log(om_hi));
         grid.extend((0..96).map(|i| {
             spyres_math::exp(ln_lo + (i as f64) / 95.0 * (ln_hi - ln_lo))
         }));

@@ -15,14 +15,14 @@ use std::path::Path;
 use spyres_const::{AVO, KERG, M_SUN};
 
 use crate::controls::StarError;
-use crate::inlist::runner::StarExtras;
-use crate::micro::micro::change_model_network_with_adjust;
-use crate::state::model::StarModel;
+use crate::init::load_model::prepare_new_model_for_relax;
 use crate::init::relax_comp::CompositionProfile;
 use crate::init::relax_entropy::{do_relax_entropy, RelaxEntropyTarget};
 use crate::init::relax_mass_comp::do_relax_composition;
-use crate::init::load_model::prepare_new_model_for_relax;
 use crate::init::zams::{load_zams_model_from_catalog, ZamsCatalog};
+use crate::inlist::runner::StarExtras;
+use crate::micro::micro::change_model_network_with_adjust;
+use crate::state::model::StarModel;
 
 /// Net that the ZAMS model is loaded on (`remove_shells.f90:1303`).
 const ZAMS_NET: &str = "basic.net";
@@ -333,12 +333,20 @@ pub fn do_relax_to_star_cut(
         crate::init::relax_mass_comp::do_relax_angular_momentum(
             model, max_steps, &j_rot, &xq, config, extras,
         )?;
-        crate::io::phase_tap::relax_sub_kind("star_cut", "cut_post_jrot", model);
+        crate::io::phase_tap::relax_sub_kind(
+            "star_cut",
+            "cut_post_jrot",
+            model,
+        );
     }
     if let Some(target) = entropy_target {
         let max_steps = model.job.max_steps_to_relax_entropy;
         do_relax_entropy(model, max_steps, target, extras)?;
-        crate::io::phase_tap::relax_sub_kind("star_cut", "cut_post_entropy", model);
+        crate::io::phase_tap::relax_sub_kind(
+            "star_cut",
+            "cut_post_entropy",
+            model,
+        );
     }
 
     // `s% generations = 1`, then the velocity flags come back with zero

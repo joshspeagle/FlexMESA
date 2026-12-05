@@ -18,9 +18,11 @@ use spyres_kap::{get_kap_results, KapConfig};
 use crate::controls::{
     AtmIrradiatedOpacity, AtmOption, AtmTTauOpacity, StarControls, StarError,
 };
-use crate::state::model::{StarModel, SurfPt};
 use crate::rsp::eos_kap::RspChemCache;
-use crate::state::star_ad::{StarAdOrder1, I_LND_00, I_LNR_00, I_LNT_00, I_L_00};
+use crate::state::model::{StarModel, SurfPt};
+use crate::state::star_ad::{
+    StarAdOrder1, I_LND_00, I_LNR_00, I_LNT_00, I_L_00,
+};
 
 /// Evaluates the face-centered composition gradient term $B_k$ (`do_brunt_B`
 /// in `star/private/brunt.f90:37-106,184-333`), stores `unsmoothed_brunt_B`,
@@ -708,7 +710,11 @@ fn atm_kap_proc(
         } else if let Err(e) =
             // `get_kap` with `k = 0` (`star/private/atm_support.f90:1263`,
             // `star/private/kap_support.f90:309-444`).
-            crate::micro::op_mono::check_get_kap_op_mono(&controls.op_mono, 0, log_t)
+            crate::micro::op_mono::check_get_kap_op_mono(
+                &controls.op_mono,
+                0,
+                log_t,
+            )
         {
             return Err(AtmError::CallbackError {
                 context,

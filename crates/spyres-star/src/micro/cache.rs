@@ -846,7 +846,9 @@ impl MicrophysicsCache {
             || model.controls.use_other_kap
             || model.controls.use_other_neu
             || model.controls.use_other_screening
-            || crate::micro::op_mono::op_mono_may_be_active(&model.controls.op_mono)
+            || crate::micro::op_mono::op_mono_may_be_active(
+                &model.controls.op_mono,
+            )
         {
             model.micro_cache_misses += 1;
             return eval_raw_microphysics(

@@ -5,8 +5,8 @@
 use spyres_chem::NuclideCatalog;
 use spyres_const::{MixingType, LN10, M_SUN, R_SUN, SECYER};
 
-use crate::controls::StarError;
 use crate::controls::mix_wind::{MixWindControls, NUM_XA_FUNCTION};
+use crate::controls::StarError;
 use crate::state::model::StarModel;
 
 /// Maximum number of simultaneous mesh spacing functions (`max_allowed_gvals`
@@ -406,9 +406,7 @@ pub(crate) fn set_mesh_function_data_with_controls_and_xa(
                 for k in 0..nz {
                     let tk = model.t[k];
                     col[k] = mw.t_function2_weight
-                        * spyres_math::log10(
-                            tk / (tk + mw.t_function2_param),
-                        );
+                        * spyres_math::log10(tk / (tk + mw.t_function2_param));
                 }
             }
             "R_function" => {

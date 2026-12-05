@@ -72,11 +72,11 @@ use spyres_kap::op_mono::{
 use spyres_kap::KapConfig;
 use spyres_utils::is_bad;
 
-use crate::controls::StarError;
 use crate::controls::op_mono::{
     OpMonoControls, OpMonoMethod, ENV_OP_MONO_DATA_CACHE_FILENAME,
     ENV_OP_MONO_DATA_PATH, ENV_OP_MONO_MASTER_GRID,
 };
+use crate::controls::StarError;
 use crate::state::model::StarModel;
 
 /// Marker carried by every "not ported" error of this module.

@@ -206,8 +206,7 @@ fn test_do_set_mdot_bjorklund_dutch_and_rotational_boost_match_analytic_laws() {
     let omega_crit = eval_upstream_omega_crit(&model, 0);
     model.controls.mix_wind.mdot_omega_power = 0.43;
     model.omega.fill(0.5 * omega_crit);
-    let surf_rot =
-        spyres_star::io::report::eval_surf_avg_rotation_info(&model);
+    let surf_rot = spyres_star::io::report::eval_surf_avg_rotation_info(&model);
     let expected_boost =
         spyres_math::pow((1.0 - surf_rot.v_div_v_crit).max(1.0e-22), -0.43);
     let mdot_rot = do_set_mdot(&mut model).expect("rotational mdot");

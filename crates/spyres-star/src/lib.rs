@@ -79,25 +79,6 @@ pub mod winds;
 
 #[cfg(test)]
 mod unit_tests;
-pub use mesh::adjust_mass::{
-    build_accreted_xa, compute_delta_m, do_adjust_mass, do_adjust_mass_step,
-    do_adjust_mass_with_dt, get_xa_for_accretion,
-};
-pub use mesh::split_merge::{
-    get1_grad, minmod3, preview_split_merge_amr, remesh_split_merge,
-};
-pub use mesh::support::{
-    check_validity, get_gval_info, get_gval_info_with_controls, GvalInfo,
-    OtherMeshDeltaCoeffFactorHandle, OtherMeshDeltaCoeffFactorHook,
-};
-pub use hydro::cell_energy::{
-    cell_specific_ke, cell_specific_pe, cell_specific_rotational_energy,
-    cell_specific_total_energy, get_dke_dt_dpe_dt, DkeDpeDt,
-};
-pub use controls::{
-    AtmOption, AtmTTauOpacity, AtmTTauRelation, EnergyEqnOption, StarControls,
-    StarError, StarJobControls, StepFailureInfo, VarLayout,
-};
 pub use controls::diffusion::{DiffusionControls, MAX_NUM_DIFFUSION_CLASSES};
 pub use controls::mix_wind::{
     MixWindControls, OvershootParamSet, PredictiveParamSet,
@@ -105,10 +86,9 @@ pub use controls::mix_wind::{
 };
 pub use controls::output::OutputControls;
 pub use controls::timestep_stop::{TimestepStopControls, MAX_DX_LIMIT_CTRLS};
-pub use state::core_boundaries::{
-    compute_core_masses, compute_power_categories, get_info_at_q,
-    k_for_q_1based, snapshot_step_history_old, CoreBoundaryInfo, CoreMasses,
-    PowerCategories,
+pub use controls::{
+    AtmOption, AtmTTauOpacity, AtmTTauRelation, EnergyEqnOption, StarControls,
+    StarError, StarJobControls, StepFailureInfo, VarLayout,
 };
 pub use diffusion::diffusion::{
     do_element_diffusion, do_solve_diffusion, eval_burgers_velocities,
@@ -120,14 +100,20 @@ pub use diffusion::diffusion::{
 pub use diffusion::element::{
     do_element_diffusion_step, finish_element_diffusion,
 };
-pub use hydro::eps_grav::{
-    eval_eps_grav, eval_eps_grav_lns_cell, eval_eps_grav_std_cell,
+pub use diffusion::paquette_coeffs::paquette_coefficients;
+pub use diffusion::phase_separation::{
+    apply_phase_sep_mixing_types, blouin_delta_xne, blouin_delta_xo,
+    do_phase_separation, do_phase_separation_step, eval_phase_separation_shift,
+    EOS_PHASE_BOUNDARY,
 };
-pub use mesh::eps_mdot::{
-    calculate_eps_mdot, eval_cell_specific_total_energy,
-    eval_specific_total_energy_profile, eval_total_energy_profile,
-    find_mass_flux, total_energy_profile_before_adjust_mass, AdjustMassRecord,
-    EpsMdotSurface,
+pub use evolve::core_masses::{
+    compute_core_masses_msun, eval_core_infall_and_rebound_cms,
+    eval_min_gamma1, eval_phase_of_evolution, get_ejecta_mass,
+    get_remnant_mass, get_shock_mass_msun, set_phase_of_evolution,
+    set_phase_of_evolution_checked, PHASE_C_BURN, PHASE_HE_BURN, PHASE_IAMS,
+    PHASE_NE_BURN, PHASE_O_BURN, PHASE_PREMS, PHASE_RELAX, PHASE_SI_BURN,
+    PHASE_STARTING, PHASE_TACHEB, PHASE_TAMS, PHASE_TP_AGB, PHASE_WDCS,
+    PHASE_ZACHEB, PHASE_ZAMS,
 };
 pub use evolve::evolve::{
     restore_from_old, star_evolve, star_evolve_step, star_evolve_step_part1,
@@ -136,20 +122,37 @@ pub use evolve::evolve::{
     EvolveStepReport, StarPickTimestepOutcome, StarStepAttemptOutcome,
     StarStepConverged, StarStepPart1State,
 };
+pub use evolve::struct_burn_mix::{
+    do_struct_burn_mix, op_split_burn_zones, solve_composition_diffusion,
+    solve_omega_mix,
+};
 pub use evolve::support::{
     apply_step_pre_physics, apply_step_pre_physics_with_extras,
     eval_delta_m_total_energy_integrals, eval_total_energy_integrals,
     record_start_of_step_energy_integrals, relax_uniform_omega,
     remesh_star_before_step, update_step_energy_conservation,
 };
-pub use io::history_cols_legacy::{
-    extract_history_row, format_history_header, format_history_row,
-    format_profile_string, format_profile_string_checked, HistoryRow,
+pub use evolve::termination::{
+    check_termination_limits, check_termination_limits_with_history,
+    do_check_limits, LimitCheckOutcome,
+};
+pub use evolve::timestep::{
+    eval_h211_factor, eval_varcontrol, filter_limit, pick_next_timestep,
+    TimestepAction, TimestepLimitReason, TimestepReport, TLIM_BINARY,
+    TLIM_NEG_X,
+};
+pub use evolve::timestep_limits::timestep_controller;
+pub use hydro::cell_energy::{
+    cell_specific_ke, cell_specific_pe, cell_specific_rotational_energy,
+    cell_specific_total_energy, get_dke_dt_dpe_dt, DkeDpeDt,
 };
 pub use hydro::energy::{
     eval_cell_pressure_for_work_ad, eval_face_area_time_centered_ad,
     eval_pvsc_cell_ad, eval_surface_and_center_work,
     setup_d_turbulent_energy_dt, setup_dl_dm, setup_sources_and_others,
+};
+pub use hydro::eps_grav::{
+    eval_eps_grav, eval_eps_grav_lns_cell, eval_eps_grav_std_cell,
 };
 pub use hydro::eqns::{
     compute_x_scale, do1_chem_eqns, do1_density_eqn, do1_energy_eqn,
@@ -159,6 +162,13 @@ pub use hydro::eqns::{
 pub use hydro::momentum::{
     calc_ptot_ad_tw, eval_cell_peos_time_centered_ad, eval_face_dm_bar,
     expected_hse_grav_term, expected_non_hse_term,
+};
+pub use hydro::riemann::{
+    eval_hllc_face, eval_hllc_surface_face, eval_riemann_momentum_residual,
+    eval_riemann_profile, HllcFaceState,
+};
+pub use hydro::riemann_ad::{
+    calc_ptot_cell_ad, do1_riemann_momentum_eqn, do_uface_and_pface,
 };
 pub use hydro::rotation::{
     eval_fp_ft_single, eval_i_rot, get1_am_sig, get_rotation_sigmas,
@@ -170,31 +180,38 @@ pub use hydro::rti::{
     do1_dalpha_rti_dt_eqn, reset_dpdr_drhodr_info, set_dpdr_drhodr_info,
     set_rti_mixing_info, DPDR_DRHODR_INFO_UNSET,
 };
-pub use state::aux_hooks::{
-    BinaryOtherTorqueHandle, BinaryOtherTorqueHook,
-    TidalDeformationHandle, TidalDeformationHook, TidalShellDeformation,
-};
-pub use state::hydro_state::HydroAuxState;
 pub use hydro::temperature::{interp_p_point_ad, set_rsp_lsurf_bc};
 pub use hydro::vars::{
     check_for_redo_mlt, do_brunt_b, do_brunt_n2, eval_surf_bc,
     set_gradt_excess_alpha, set_hydro_vars, set_mlt_vars,
     update_sig_from_d_mix,
 };
-pub use inlist::parser::{InlistBundle, InlistLoadOptions, SectionControls};
+pub use init::job_init::{
+    init_model_from_zams_seed, init_or_update_model_from_bundle,
+};
+pub use init::pre_ms::{build_pre_ms_model, build_pre_ms_model_with_configs};
+pub use init::relax::{
+    apply_uniform_rotation, set_uniform_initial_composition,
+};
+pub use init::rn_parser::{
+    parse_rn_stages, parse_rn_stages_with_multi_stars, read_multi_stars_job,
+    MultiStarsJob, RnStage, MAX_NUM_STARS,
+};
+pub use init::zams::{
+    interp_q, load_zams_model, load_zams_model_from_catalog,
+    yrs_for_init_timestep, ZamsCatalog, ZamsEntry,
+};
 pub use inlist::inventory::{
     copy_cleaned_star_case, supported_star_control_inventory,
     StarControlInventory,
 };
+pub use inlist::parser::{InlistBundle, InlistLoadOptions, SectionControls};
 pub use inlist::runner::{
     run_inlist_stage, run_inlist_stage_with_logs, run_test_suite_case,
     run_test_suite_case_with_extras, run_test_suite_case_with_logs,
     run_test_suite_case_with_options, verify_photo_restart_parity,
     CaseRunReport, DefaultStarExtras, ExtrasDirective, RspBuildOutcome,
     StageCounters, StageRunReport, StarExtras, StarLogsOptions,
-};
-pub use winds::mdot_redo::{
-    eval_surf_avg_w_div_w_crit, MdotRedoState, SelectMdotAction,
 };
 pub use io::history::{
     default_star_history_specs, evaluate_star_history_row,
@@ -205,103 +222,26 @@ pub use io::history::{
     HistoryIsoQuery, IncrementalHistoryWriter, MesaCellValue,
     DEFAULT_STAR_HISTORY_COLUMNS_TEXT,
 };
+pub use io::history_cols_legacy::{
+    extract_history_row, format_history_header, format_history_row,
+    format_profile_string, format_profile_string_checked, HistoryRow,
+};
 pub use io::log_reader::{
     read_mesa_log_file, read_mesa_log_str, read_profiles_index_file,
     read_profiles_index_str, MesaHeaderValue, MesaLogTable,
 };
-pub use io::profile::{
-    default_star_profile_specs, format_star_profile_text,
-    format_star_profile_text_checked, parse_star_profile_columns,
-    resolve_star_profile_columns, ProfileColumnSpec, ProfilesIndex,
-    ProfilesIndexEntry, DEFAULT_STAR_PROFILE_COLUMNS_TEXT,
-};
 pub use io::logs_writer::StarLogsWriter;
-pub use mesh::adjust::{
-    classify_new_cells, compute_monotone_xa_slopes, do_adjust_mesh,
-    do_prune_mesh_surface, eval_effective_mesh_delta_coeff, eval_mesh_gval,
-    plan_mesh, remap_onto_dq, solve_cell_lnt_for_energy,
-    try_plan_standard_mesh, CellType, MeshFunctionConfig, StandardMeshPlan,
-};
-pub use mesh::functions::{
-    num_mesh_functions, set_mesh_function_data, MeshFunctionData,
-    OtherMeshFunctionColumn, OtherMeshFunctionsHandle, OtherMeshFunctionsHook,
-    MAX_ALLOWED_GVALS,
-};
-pub use mesh::plan::{do_mesh_plan, MeshPlanOutput};
-pub use micro::micro::{
-    change_model_network, do_eos, do_kap, do_net, do_neu, get_or_load_net,
-    get_tau, global_basic_net, set_basic_vars,
-};
-pub use micro::cache::MicrophysicsCache;
-pub use mix::mix_info::{
-    cdc_factor, clean_mixing_glitches, compute_convection_sigmas,
-    do_mix_envelope, eval_dxdt_mix, face_density, locate_convection_boundaries,
-    set_cz_bdy_mass, set_cz_boundary_info, set_mixing_info,
-    set_mixing_info_with_skip,
-};
-pub use mix::mixing_state::{
-    set_grads, threshold_smoothing, weighted_smoothing, MixingAuxState,
-};
-pub use state::model::{StarModel, SurfPt};
 pub use io::model_io::{
     compute_photo_checksum, load_photo_bytes, photo_numerics_mode,
     read_mod_str, read_mod_str_with_dir, read_photo_bytes,
     try_write_photo_bytes, write_mod_string, write_photo_bytes,
     PHOTO_FORMAT_VERSION, STAR_DEF_VERSION,
 };
-pub use rotation::omega_mix::{
-    do_solve_omega_mix, do_solve_omega_mix_with_extras, OmegaMixOutcome,
-};
-pub use mix::overshoot::{
-    add_overshooting, apply_overshoot_configs, eval_conv_bdy_hp,
-    eval_conv_bdy_k, eval_conv_bdy_r, eval_over_bdy_params, OvershootConfig,
-    OvershootScheme,
-};
-pub use diffusion::paquette_coeffs::paquette_coefficients;
-pub use diffusion::phase_separation::{
-    apply_phase_sep_mixing_types, blouin_delta_xne, blouin_delta_xo,
-    do_phase_separation, do_phase_separation_step, eval_phase_separation_shift,
-    EOS_PHASE_BOUNDARY,
-};
-pub use init::pre_ms::{build_pre_ms_model, build_pre_ms_model_with_configs};
-pub use mix::premix::{
-    add_predictive_mixing, apply_predictive_mixing_from_controls,
-    do_conv_premix,
-};
-pub use state::primary_state::PrimaryStateBuffer;
-pub use pulse::pulse::{
-    build_pulse_points, build_pulse_points_with_options, default_fgong_header,
-    eval_center_d2, eval_center_parabolic, eval_center_rho, eval_face,
-    export_fgong, export_gyre, export_osc, export_pulse_data_text,
-    set_segment_indices, PulseExportOptions, PulsePoint, MESA_VERSION_NUMBER,
-    PULSE_ISO_NAMES,
-};
-pub use pulse::bvp::{
-    shoot_determinant, steffen_slopes, BvpEigenmode, BvpModel, BvpPoint,
-    InertiaNormKind, OuterBoundKind,
-};
-pub use pulse::bvp_recon::{
-    classify_mode_orders, parse_fgong_model, parse_fortran_float,
-    parse_gyre_mesa_model, reconstruct_and_analyze_mode,
-};
-pub use pulse::cafein::export_cafein;
-pub use pulse::exporters::export_pulse_by_format;
-pub use pulse::gr1d::export_gr1d;
-pub use pulse::gsm::{export_gsm, export_gsm_data, GsmData};
-pub use pulse::saio::export_saio;
-pub use pulse::modes::{
-    build_bvp_model_from_pulse_points, eval_acoustic_large_separation_hz,
-    eval_astero_scaling_dnu_numax_uhz, eval_buoyancy_period_spacing_s,
-    eval_kappa_mechanism_growth, eval_linear_oscillation_modes,
-    eval_target_mode_frequency_and_growth, scan_bounds_from_targets,
-    solve_adipls_fgong_modes, solve_bvp_eigenmodes, solve_gyre_mesa_modes,
-    LinearOscillationMode,
-};
-pub use init::relax::{apply_uniform_rotation, set_uniform_initial_composition};
-pub use mesh::remove_center::{
-    do_remove_center, do_remove_center_by_entropy,
-    do_remove_center_by_temperature, do_remove_fallback,
-    do_remove_inner_fraction_q,
+pub use io::profile::{
+    default_star_profile_specs, format_star_profile_text,
+    format_star_profile_text_checked, parse_star_profile_columns,
+    resolve_star_profile_columns, ProfileColumnSpec, ProfilesIndex,
+    ProfilesIndexEntry, DEFAULT_STAR_PROFILE_COLUMNS_TEXT,
 };
 pub use io::report::{
     cached_photosphere_info, center_avg_x_by_name, center_value,
@@ -318,34 +258,103 @@ pub use io::report::{
     ConvAndMixSummary, PhotosphereInfo, StepReportContext, SurfAvgRotationInfo,
     MESA_REF_VERSION_NUMBER, STAR_LOG_COL_WIDTH,
 };
-pub use hydro::riemann::{
-    eval_hllc_face, eval_hllc_surface_face, eval_riemann_momentum_residual,
-    eval_riemann_profile, HllcFaceState,
+pub use mesh::adjust::{
+    classify_new_cells, compute_monotone_xa_slopes, do_adjust_mesh,
+    do_prune_mesh_surface, eval_effective_mesh_delta_coeff, eval_mesh_gval,
+    plan_mesh, remap_onto_dq, solve_cell_lnt_for_energy,
+    try_plan_standard_mesh, CellType, MeshFunctionConfig, StandardMeshPlan,
 };
-pub use hydro::riemann_ad::{
-    calc_ptot_cell_ad, do1_riemann_momentum_eqn, do_uface_and_pface,
+pub use mesh::adjust_mass::{
+    build_accreted_xa, compute_delta_m, do_adjust_mass, do_adjust_mass_step,
+    do_adjust_mass_with_dt, get_xa_for_accretion,
 };
-pub use init::rn_parser::{
-    parse_rn_stages, parse_rn_stages_with_multi_stars, read_multi_stars_job,
-    MultiStarsJob, RnStage, MAX_NUM_STARS,
+pub use mesh::eps_mdot::{
+    calculate_eps_mdot, eval_cell_specific_total_energy,
+    eval_specific_total_energy_profile, eval_total_energy_profile,
+    find_mass_flux, total_energy_profile_before_adjust_mass, AdjustMassRecord,
+    EpsMdotSurface,
 };
-pub use rotation::rotation::sync_post_henyey_rotation;
+pub use mesh::functions::{
+    num_mesh_functions, set_mesh_function_data, MeshFunctionData,
+    OtherMeshFunctionColumn, OtherMeshFunctionsHandle, OtherMeshFunctionsHook,
+    MAX_ALLOWED_GVALS,
+};
+pub use mesh::plan::{do_mesh_plan, MeshPlanOutput};
+pub use mesh::remove_center::{
+    do_remove_center, do_remove_center_by_entropy,
+    do_remove_center_by_temperature, do_remove_fallback,
+    do_remove_inner_fraction_q,
+};
+pub use mesh::split_merge::{
+    get1_grad, minmod3, preview_split_merge_amr, remesh_split_merge,
+};
+pub use mesh::support::{
+    check_validity, get_gval_info, get_gval_info_with_controls, GvalInfo,
+    OtherMeshDeltaCoeffFactorHandle, OtherMeshDeltaCoeffFactorHook,
+};
+pub use micro::cache::MicrophysicsCache;
+pub use micro::micro::{
+    change_model_network, do_eos, do_kap, do_net, do_neu, get_or_load_net,
+    get_tau, global_basic_net, set_basic_vars,
+};
+pub use mix::mix_info::{
+    cdc_factor, clean_mixing_glitches, compute_convection_sigmas,
+    do_mix_envelope, eval_dxdt_mix, face_density, locate_convection_boundaries,
+    set_cz_bdy_mass, set_cz_boundary_info, set_mixing_info,
+    set_mixing_info_with_skip,
+};
+pub use mix::mixing_state::{
+    set_grads, threshold_smoothing, weighted_smoothing, MixingAuxState,
+};
+pub use mix::overshoot::{
+    add_overshooting, apply_overshoot_configs, eval_conv_bdy_hp,
+    eval_conv_bdy_k, eval_conv_bdy_r, eval_over_bdy_params, OvershootConfig,
+    OvershootScheme,
+};
+pub use mix::premix::{
+    add_predictive_mixing, apply_predictive_mixing_from_controls,
+    do_conv_premix,
+};
+pub use pulse::bvp::{
+    shoot_determinant, steffen_slopes, BvpEigenmode, BvpModel, BvpPoint,
+    InertiaNormKind, OuterBoundKind,
+};
+pub use pulse::bvp_recon::{
+    classify_mode_orders, parse_fgong_model, parse_fortran_float,
+    parse_gyre_mesa_model, reconstruct_and_analyze_mode,
+};
+pub use pulse::cafein::export_cafein;
+pub use pulse::exporters::export_pulse_by_format;
+pub use pulse::gr1d::export_gr1d;
+pub use pulse::gsm::{export_gsm, export_gsm_data, GsmData};
+pub use pulse::modes::{
+    build_bvp_model_from_pulse_points, eval_acoustic_large_separation_hz,
+    eval_astero_scaling_dnu_numax_uhz, eval_buoyancy_period_spacing_s,
+    eval_kappa_mechanism_growth, eval_linear_oscillation_modes,
+    eval_target_mode_frequency_and_growth, scan_bounds_from_targets,
+    solve_adipls_fgong_modes, solve_bvp_eigenmodes, solve_gyre_mesa_modes,
+    LinearOscillationMode,
+};
+pub use pulse::pulse::{
+    build_pulse_points, build_pulse_points_with_options, default_fgong_header,
+    eval_center_d2, eval_center_parabolic, eval_center_rho, eval_face,
+    export_fgong, export_gyre, export_osc, export_pulse_data_text,
+    set_segment_indices, PulseExportOptions, PulsePoint, MESA_VERSION_NUMBER,
+    PULSE_ISO_NAMES,
+};
+pub use pulse::saio::export_saio;
+pub use pulse::stella::{
+    eval_sobolev_feii_5169_snapshot, export_stella_pair, parse_stella_abn,
+    parse_stella_hyd, parse_stella_lbol, run_stella_from_hyd_abn,
+    FeII5169EtaTable, StellaAbnZone, StellaExportOptions, StellaHydModel,
+    StellaHydZone, StellaVelFeIIRow,
+};
 pub use rotation::mix::update_rotation_mixing_info;
 pub use rotation::mix_info::set_rotation_mixing_info;
-pub use rsp::rsp2::{
-    compute_rsp2_uq_face, eval_rsp2_face, eval_rsp2_zone, rsp2_flux_limiter,
-    solve_stationary_rsp2_w, Rsp2Config, Rsp2FaceResult, Rsp2ZoneResult,
-    X_ALFAC, X_ALFAP, X_ALFAS, X_CEDE, X_GAMMAR,
+pub use rotation::omega_mix::{
+    do_solve_omega_mix, do_solve_omega_mix_with_extras, OmegaMixOutcome,
 };
-pub use rsp::rsp2_ad::{
-    eval_and_save_rsp2_eqns, eval_rsp2_hp_face_ad, eval_rsp2_ptrb_cell_ad,
-    update_rsp2_vars_ad,
-};
-pub use rsp::rsp2_eqns::{
-    eval_rsp2_hp_face_zone, eval_rsp2_profile_equations,
-    rsp2_adjust_vars_before_call_solver, Rsp2ProfileResiduals,
-};
-pub use rsp::rsp2_remesh::{remesh_for_rsp2, seed_rsp2_w_from_mlt_vc_if_needed};
+pub use rotation::rotation::sync_post_henyey_rotation;
 pub use rsp::build::{
     build_rsp_envelope_model, do_rsp_build_model, do_rsp_build_model_with_rng,
     eval_rsp_lina_modes, RspLinaMode,
@@ -371,58 +380,53 @@ pub use rsp::grid::{
 };
 pub use rsp::lina::{do_lina, RspLinaOutput};
 pub use rsp::relax_env::relax_env;
+pub use rsp::rsp2::{
+    compute_rsp2_uq_face, eval_rsp2_face, eval_rsp2_zone, rsp2_flux_limiter,
+    solve_stationary_rsp2_w, Rsp2Config, Rsp2FaceResult, Rsp2ZoneResult,
+    X_ALFAC, X_ALFAP, X_ALFAS, X_CEDE, X_GAMMAR,
+};
+pub use rsp::rsp2_ad::{
+    eval_and_save_rsp2_eqns, eval_rsp2_hp_face_ad, eval_rsp2_ptrb_cell_ad,
+    update_rsp2_vars_ad,
+};
+pub use rsp::rsp2_eqns::{
+    eval_rsp2_hp_face_zone, eval_rsp2_profile_equations,
+    rsp2_adjust_vars_before_call_solver, Rsp2ProfileResiduals,
+};
+pub use rsp::rsp2_remesh::{
+    remesh_for_rsp2, seed_rsp2_w_from_mlt_vc_if_needed,
+};
 pub use rsp::stah::stah;
 pub use solver::henyey::{
     active_solver_tolerances, compute_corr_coeff, compute_correction_norms,
     compute_model_correction_norms, compute_residual_norms,
     compute_vector_norms, solve_henyey_step, HenyeySolverReport,
 };
+pub use state::aux_hooks::{
+    BinaryOtherTorqueHandle, BinaryOtherTorqueHook, TidalDeformationHandle,
+    TidalDeformationHook, TidalShellDeformation,
+};
+pub use state::core_boundaries::{
+    compute_core_masses, compute_power_categories, get_info_at_q,
+    k_for_q_1based, snapshot_step_history_old, CoreBoundaryInfo, CoreMasses,
+    PowerCategories,
+};
+pub use state::hydro_state::HydroAuxState;
+pub use state::model::{StarModel, SurfPt};
+pub use state::primary_state::PrimaryStateBuffer;
 pub use state::star_ad::{
     StarAdExt, StarAdOrder1, I_HP_00, I_HP_M1, I_HP_P1, I_LND_00, I_LND_M1,
     I_LND_P1, I_LNR_00, I_LNR_M1, I_LNR_P1, I_LNT_00, I_LNT_M1, I_LNT_P1,
     I_L_00, I_L_M1, I_L_P1, I_V_00, I_V_M1, I_V_P1, I_W_00, I_W_DIV_WC_00,
     I_W_DIV_WC_M1, I_W_DIV_WC_P1, I_W_M1, I_W_P1, NUM_STAR_AD_VARS,
 };
-pub use init::job_init::{
-    init_model_from_zams_seed, init_or_update_model_from_bundle,
+pub use winds::mdot_redo::{
+    eval_surf_avg_w_div_w_crit, MdotRedoState, SelectMdotAction,
 };
-pub use pulse::stella::{
-    eval_sobolev_feii_5169_snapshot, export_stella_pair, parse_stella_abn,
-    parse_stella_hyd, parse_stella_lbol, run_stella_from_hyd_abn,
-    FeII5169EtaTable, StellaAbnZone, StellaExportOptions, StellaHydModel,
-    StellaHydZone, StellaVelFeIIRow,
-};
-pub use evolve::struct_burn_mix::{
-    do_struct_burn_mix, op_split_burn_zones, solve_composition_diffusion,
-    solve_omega_mix,
-};
-pub use evolve::core_masses::{
-    compute_core_masses_msun, eval_core_infall_and_rebound_cms,
-    eval_min_gamma1, eval_phase_of_evolution, get_ejecta_mass,
-    get_remnant_mass, get_shock_mass_msun, set_phase_of_evolution,
-    set_phase_of_evolution_checked, PHASE_C_BURN, PHASE_HE_BURN, PHASE_IAMS,
-    PHASE_NE_BURN, PHASE_O_BURN, PHASE_PREMS, PHASE_RELAX, PHASE_SI_BURN,
-    PHASE_STARTING, PHASE_TACHEB, PHASE_TAMS, PHASE_TP_AGB, PHASE_WDCS,
-    PHASE_ZACHEB, PHASE_ZAMS,
-};
-pub use evolve::termination::{
-    check_termination_limits, check_termination_limits_with_history,
-    do_check_limits, LimitCheckOutcome,
-};
-pub use evolve::timestep::{
-    eval_h211_factor, eval_varcontrol, filter_limit, pick_next_timestep,
-    TimestepAction, TimestepLimitReason, TimestepReport, TLIM_BINARY,
-    TLIM_NEG_X,
-};
-pub use evolve::timestep_limits::timestep_controller;
 pub use winds::winds::{
     do_set_mdot, do_set_mdot_with_extras, eval_bjorklund_wind,
     eval_blocker_wind, eval_de_jager_wind, eval_dutch_wind,
     eval_nieuwenhuijzen_wind, eval_nugis_lamers_wind, eval_reimers_wind,
     eval_rlo_wind, eval_super_eddington_wind, eval_van_loon_wind,
     eval_vink_wind, set_mdot, DutchLowTScheme, WindScheme,
-};
-pub use init::zams::{
-    interp_q, load_zams_model, load_zams_model_from_catalog,
-    yrs_for_init_timestep, ZamsCatalog, ZamsEntry,
 };

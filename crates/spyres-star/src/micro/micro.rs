@@ -10,6 +10,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock};
 
+use rayon::prelude::*;
 use spyres_chem::{
     get_composition_info, get_composition_info_from_props, NuclideCatalog,
     SpeciesProps,
@@ -33,7 +34,6 @@ use spyres_rates::{
     SpecialWeakRates,
 };
 use spyres_utils::is_bad;
-use rayon::prelude::*;
 
 use crate::controls::{StarError, VarLayout};
 pub use crate::micro::net::{build_rate_factors, do_net};
@@ -1962,11 +1962,12 @@ pub(crate) fn eval_kap_for_range(
     // `(chem_isos% name, chem_isos% W)` per species for the OP mono mixture
     // (`star/private/kap_support.f90:415-434`), built only when OP mono can
     // be reached, so runs without it neither pay for it nor fail on it.
-    let op_mono_species = if crate::micro::op_mono::op_mono_may_be_active(op_mono) {
-        crate::micro::op_mono::species_names_and_weights(chem_id)?
-    } else {
-        Vec::new()
-    };
+    let op_mono_species =
+        if crate::micro::op_mono::op_mono_may_be_active(op_mono) {
+            crate::micro::op_mono::species_names_and_weights(chem_id)?
+        } else {
+            Vec::new()
+        };
     // `(chem_isos% Z, chem_isos% Z_plus_N)` per species for `'hu'`
     // (`kap/public/kap_lib.f90:641-663`).
     let op_mono_z_a = if crate::micro::op_mono::op_mono_may_be_active(op_mono) {

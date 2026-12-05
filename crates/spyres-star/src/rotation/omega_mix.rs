@@ -466,7 +466,8 @@ fn run_solve_omega_mix_quad(
                 } else {
                     err_j.to_f64()
                 };
-                let mut jl = crate::io::step_trace::JsonLine::new("omega_mix_warn");
+                let mut jl =
+                    crate::io::step_trace::JsonLine::new("omega_mix_warn");
                 jl.field_usize("model", model.model_number);
                 jl.field_f64("rel_j_err", rel_err);
                 jl.emit();

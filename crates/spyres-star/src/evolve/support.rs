@@ -10,18 +10,18 @@ use spyres_const::{M_SUN, SECDAY, SECYER};
 use spyres_turb::MltOption;
 use spyres_utils::is_bad;
 
+use crate::controls::StarError;
+use crate::diffusion::element::{
+    do_element_diffusion_step, finish_element_diffusion,
+};
+use crate::diffusion::phase_separation::do_phase_separation_step;
 use crate::hydro::cell_energy::{
     cell_rsp2_eturb, cell_specific_ke, cell_specific_pe,
     cell_specific_rotational_energy, cell_specific_total_energy,
 };
-use crate::controls::StarError;
-use crate::mix::conv_premix::do_conv_premix;
-use crate::diffusion::element::{
-    do_element_diffusion_step, finish_element_diffusion,
-};
 use crate::mesh::adjust::{do_adjust_mesh_for_step, MeshFunctionConfig};
+use crate::mix::conv_premix::do_conv_premix;
 use crate::state::model::StarModel;
-use crate::diffusion::phase_separation::do_phase_separation_step;
 use crate::state::primary_state::PrimaryStateBuffer;
 
 /// Evaluates domain-integrated `(e_int, e_grav, e_kin, e_rot, e_turb, e_tot)`

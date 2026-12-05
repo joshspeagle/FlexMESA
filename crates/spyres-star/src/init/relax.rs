@@ -5,7 +5,6 @@
 //! `crate::relax_driver` and `crate::relax_mass_comp`.
 
 use crate::controls::{StarError, StarJobControls};
-use crate::state::model::StarModel;
 pub use crate::init::relax_comp::{
     cell_center_xq, parse_angular_momentum_profile_str,
     parse_entropy_profile_str, parse_entropy_profile_with_eos_str,
@@ -14,6 +13,7 @@ pub use crate::init::relax_comp::{
 pub use crate::init::relax_mass_comp::{
     do_relax_angular_momentum, RelaxAngularMomentumConfig,
 };
+use crate::state::model::StarModel;
 
 /// `set_uniform_initial_composition` (`star/job/run_star_support.f90:2198-2234`):
 /// replaces every zone's mass fractions with the uniform mixture that

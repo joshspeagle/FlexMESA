@@ -10,9 +10,9 @@ use spyres_chem::nuclides::NuclideCatalog;
 use spyres_const::LN10;
 
 use crate::controls::StarError;
+use crate::io::report::center_value;
 use crate::micro::micro::change_model_network_with_adjust;
 use crate::state::model::StarModel;
-use crate::io::report::center_value;
 
 /// `current_abundance_at_point(id, iso, k, ierr)`
 /// (`star/public/star_lib.f90:1917-1943`) through `eval_current_abundance`

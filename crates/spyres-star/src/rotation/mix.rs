@@ -7,8 +7,8 @@
 use spyres_const::MixingType;
 
 use crate::controls::StarError;
-use crate::state::model::StarModel;
 use crate::rotation::rotation::conserve_shell_j_rot_and_distortion;
+use crate::state::model::StarModel;
 
 pub(crate) fn eval_d_mix_non_rotation_vec(model: &StarModel) -> Vec<f64> {
     let nz = model.nz;

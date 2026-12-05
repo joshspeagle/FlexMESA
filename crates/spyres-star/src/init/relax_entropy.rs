@@ -15,12 +15,12 @@ use spyres_const::SECYER;
 use spyres_interp1d::{interp_pm, interp_values, CubicCoeffs};
 
 use crate::controls::StarError;
-use crate::inlist::runner::StarExtras;
-use crate::state::model::StarModel;
 use crate::init::relax_driver::{
     do_internal_evolve, setup_before_relax, RelaxHookResult, RelaxHooks,
     RELAX_FINISHED_OKAY,
 };
+use crate::inlist::runner::StarExtras;
+use crate::state::model::StarModel;
 
 /// Termination code of a failed target interpolation. Upstream sets
 /// `terminate` without a `termination_code` (`relax.f90:864`).

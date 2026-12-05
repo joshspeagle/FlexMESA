@@ -8,11 +8,11 @@ use spyres_const::{BOLTZ_SIGMA, CLIGHT, CRAD, PI, PI4, SQRT_2_DIV_3};
 use spyres_eos::{I_CHI_RHO, I_CHI_T, I_CP, I_GRAD_AD, I_LN_E};
 
 use crate::hydro::eqns::HenyeySystem;
-use crate::state::model::StarModel;
 use crate::rsp::rsp2::{
     rsp2_flux_limiter, X_ALFAC, X_ALFAP, X_ALFAS, X_CEDE, X_GAMMAR,
 };
 use crate::rsp::rsp2_eqns::{is_nonturbulent_cell, rsp2_face_weights};
+use crate::state::model::StarModel;
 use crate::state::star_ad::{
     StarAdExt, StarAdOrder1, I_HP_00, I_HP_P1, I_LND_00, I_LND_M1, I_LNR_00,
     I_LNR_P1, I_LNT_00, I_LNT_M1, I_L_00, I_V_00, I_V_P1, I_W_00, I_W_M1,
@@ -170,7 +170,8 @@ pub(crate) fn build_rsp2_ad_work(model: &mut StarModel) -> Rsp2AdWork {
 
     for k in 0..nz {
         if model.aux.rsp.hp_face[k] <= 0.0 {
-            let hp_init = crate::rsp::rsp2_eqns::get_scale_height_face_val(model, k);
+            let hp_init =
+                crate::rsp::rsp2_eqns::get_scale_height_face_val(model, k);
             model.aux.rsp.hp_face[k] = hp_init;
             if let Some(i_hp) = model.layout.i_hp {
                 let idx = k * model.layout.nvar_hydro + i_hp;
@@ -336,8 +337,7 @@ pub(crate) fn build_rsp2_ad_work(model: &mut StarModel) -> Rsp2AdWork {
             && model.controls.v_flag
         {
             let v_tc_00 = (v_00 + model.v_start[k]) * 0.5;
-            let r_tc_00 =
-                (r_00 + spyres_math::exp(model.ln_r_start[k])) * 0.5;
+            let r_tc_00 = (r_00 + spyres_math::exp(model.ln_r_start[k])) * 0.5;
             let (v_tc_p1, r_tc_p1) = if k + 1 < nz {
                 let v_s1 = model.v_start[k + 1];
                 let r_s1 = spyres_math::exp(model.ln_r_start[k + 1]);

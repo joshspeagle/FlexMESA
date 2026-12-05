@@ -15,10 +15,10 @@ use spyres_star::pulse::gr1d::{
     export_gr1d, export_gr1d_strict, get_gr1d_data_strict,
 };
 use spyres_star::pulse::gsm::try_export_gsm_data;
+use spyres_star::pulse::gyre_data::{get_gyre_data, GyreDataInput};
 use spyres_star::pulse::saio::{
     export_saio, export_saio_strict, get_saio_data_strict,
 };
-use spyres_star::pulse::gyre_data::{get_gyre_data, GyreDataInput};
 use spyres_star::rsp::rsp2::{rsp2_flux_limiter, X_ALFAS};
 use spyres_star::rsp::rsp2_ad::{
     eval_rsp2_hp_face_ad, eval_rsp2_ptrb_cell_ad, update_rsp2_vars_ad,

@@ -10,8 +10,8 @@ use crate::controls::StarError;
 use crate::hydro::vars::{
     set_hydro_vars, set_hydro_vars_with_skips, SetHydroVarsSkips,
 };
-use crate::state::model::StarModel;
 use crate::rsp::rsp2_eqns::eval_rsp2_hp_face_zone;
+use crate::state::model::StarModel;
 
 /// Seeds `RSP2` turbulent energy $e_t = w^2$ from face `mlt_vc` when enabling
 /// `RSP2_flag` on a model without existing turbulent energy (`set_flags.f90:361-370`).

@@ -6,13 +6,13 @@
 use spyres_mtx::{dgbtrf, dgbtrs};
 
 use crate::controls::StarError;
-use crate::state::model::StarModel;
 use crate::rsp::def::RspDerivedConsts;
 use crate::rsp::eqns_cell::{
     t_form_of_erad_eqn, total_energy_eqn, turbulent_energy_eqn,
 };
 use crate::rsp::hyd_flux::{calc_lt, rsp_calc_xp, t_form_of_calc_fr};
 use crate::rsp::hyd_work::RspHydWork;
+use crate::state::model::StarModel;
 
 /// Unknowns per `RSP` shell (`T, w, erad, Fr, R`).
 pub const NV: usize = 5;

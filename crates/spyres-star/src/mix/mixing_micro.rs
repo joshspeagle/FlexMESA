@@ -4,6 +4,7 @@
 //! verbatim MESA `26.4.1` predictive mixing (`predictive_mix.f90`) and
 //! convective premixing (`conv_premix.f90`).
 
+use rayon::prelude::*;
 use spyres_chem::{get_composition_info, NuclideCatalog};
 use spyres_const::LN10;
 use spyres_eos::{
@@ -11,7 +12,6 @@ use spyres_eos::{
     I_CHI_T, I_CP, I_CV, I_GAMMA1, I_GRAD_AD, I_LN_FREE_E, I_LN_PGAS,
     NUM_EOS_BASIC_RESULTS,
 };
-use rayon::prelude::*;
 
 use crate::controls::StarError;
 use crate::micro::micro::{

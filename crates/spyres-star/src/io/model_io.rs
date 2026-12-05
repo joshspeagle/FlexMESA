@@ -9,8 +9,8 @@ use spyres_chem::NuclideCatalog;
 use spyres_const::{M_SUN, SECYER};
 
 use crate::controls::{StarControls, StarError, StarJobControls};
-use crate::state::model::StarModel;
 use crate::init::zams::parse_fortran_f64;
+use crate::state::model::StarModel;
 
 /// Binary `.photo` schema version matching `star_def_version = 19` in
 /// `star_data/public/star_data_def.f90`.
@@ -532,7 +532,8 @@ pub fn read_mod_str_with_dir(
     {
         (col_chem_id.clone(), (0..species).collect())
     } else {
-        let net = crate::micro::micro::get_or_load_net(&job.net_name, search_dir)?;
+        let net =
+            crate::micro::micro::get_or_load_net(&job.net_name, search_dir)?;
         let net_chem_id = net.chem_id.clone();
         let mut perm = Vec::with_capacity(species);
         for (n, cid) in iso_names.iter().zip(&col_chem_id) {

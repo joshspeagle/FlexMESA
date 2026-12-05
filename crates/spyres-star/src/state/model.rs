@@ -499,7 +499,8 @@ pub struct StarModel {
     /// (`star/private/ctrls_io.f90:600-711`). `None` for a model not built
     /// from an inlist. Not part of a saved model or photo.
     #[serde(skip)]
-    pub controls_namelist: Option<crate::controls::read_controls::ControlsNamelist>,
+    pub controls_namelist:
+        Option<crate::controls::read_controls::ControlsNamelist>,
 }
 
 impl StarModel {

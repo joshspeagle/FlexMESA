@@ -217,8 +217,8 @@ impl InlistBundle {
             controls: StarControls::default(),
             eos_config: spyres_eos::EosConfig::default(),
             kap_config: spyres_kap::KapConfig::default(),
-            validation_report:
-                spyres_schema::ControlValidationReport::default(),
+            validation_report: spyres_schema::ControlValidationReport::default(
+            ),
             sections: std::collections::HashMap::from([(
                 String::from("controls"),
                 namelist.clone(),
@@ -259,15 +259,26 @@ impl InlistBundle {
             return Ok(());
         };
         let j = &mut self.job;
-        sj.try_bool_into("star_job", &mut j.create_pre_ms_model, "create_pre_main_sequence_model")?;
-        sj.try_isize_into("star_job", &mut j.pre_ms_relax_num_steps, "pre_ms_relax_num_steps")?;
+        sj.try_bool_into(
+            "star_job",
+            &mut j.create_pre_ms_model,
+            "create_pre_main_sequence_model",
+        )?;
+        sj.try_isize_into(
+            "star_job",
+            &mut j.pre_ms_relax_num_steps,
+            "pre_ms_relax_num_steps",
+        )?;
         sj.try_isize_into(
             "star_job",
             &mut j.num_steps_to_relax_rotation,
             "num_steps_to_relax_rotation",
         )?;
         for (dst, name) in [
-            (&mut j.set_near_zams_omega_steps, "set_near_zams_omega_steps"),
+            (
+                &mut j.set_near_zams_omega_steps,
+                "set_near_zams_omega_steps",
+            ),
             (
                 &mut j.set_near_zams_omega_div_omega_crit_steps,
                 "set_near_zams_omega_div_omega_crit_steps",
@@ -309,80 +320,210 @@ impl InlistBundle {
         ] {
             sj.try_f64_into("star_job", dst, name)?;
         }
-        sj.try_bool_into("star_job", &mut j.pre_ms_relax_to_start_radiative_core, "pre_ms_relax_to_start_radiative_core")?;
-        sj.try_isize_into("star_job", &mut j.pre_ms_min_steps_before_check_radiative_core, "pre_ms_min_steps_before_check_radiative_core")?;
-        sj.try_f64_into("star_job", &mut j.pre_ms_check_radiative_core_start, "pre_ms_check_radiative_core_start")?;
-        sj.try_f64_into("star_job", &mut j.pre_ms_check_radiative_core_stop, "pre_ms_check_radiative_core_stop")?;
-        sj.try_f64_into("star_job", &mut j.pre_ms_check_radiative_core_lnuc_div_l_limit, "pre_ms_check_radiative_core_Lnuc_div_L_limit")?;
-        sj.try_f64_into("star_job", &mut j.pre_ms_check_radiative_core_min_mass, "pre_ms_check_radiative_core_min_mass")?;
-        sj.try_bool_into("star_job", &mut j.set_cumulative_energy_error_each_relax, "set_cumulative_energy_error_each_relax")?;
-        sj.try_i64_into("star_job", &mut j.set_cumulative_energy_error_at_step, "set_cumulative_energy_error_at_step")?;
-        sj.try_f64_into("star_job", &mut j.center_log_p_1st_try_for_create_initial_model, "center_logP_1st_try_for_create_initial_model")?;
-        map_f64s!("star_job", sj, j, [
-            entropy_1st_try_for_create_initial_model,
-            abs_e01_tolerance_for_create_initial_model,
-            abs_e02_tolerance_for_create_initial_model,
-            initial_model_eps,
-        ]);
-        sj.try_isize_into("star_job", &mut j.max_tries_for_create_initial_model, "max_tries_for_create_initial_model")?;
-        sj.try_isize_into("star_job", &mut j.initial_model_relax_num_steps, "initial_model_relax_num_steps")?;
-        sj.try_bool_into("star_job", &mut j.dump_missing_metals_into_heaviest, "dump_missing_metals_into_heaviest")?;
-        map_bools!("star_job", sj, j, [
-            create_initial_model, create_rsp_model,
-            load_saved_model, save_model_when_terminate, save_photo_when_terminate,
-            save_pulse_data_when_terminate,
-            auto_extend_net, set_initial_age, set_initial_model_number,
-            set_initial_number_retries, set_initial_dt, limit_initial_dt,
-            set_initial_cumulative_energy_error, set_cumulative_energy_error,
-            set_uniform_initial_composition,
-            relax_initial_to_xaccrete, set_initial_v_center, set_initial_l_center,
-            set_v_center, set_l_center, set_irradiation, set_initial_irradiation,
-            relax_initial_angular_momentum, relax_initial_entropy,
-            new_rti_flag, pgstar_flag,
-            change_w_div_wc_flag, change_initial_w_div_wc_flag,
-            new_w_div_wc_flag,
-            write_profile_when_terminate, profile_starting_model,
-            set_omega, set_initial_omega,
-            set_omega_div_omega_crit, set_initial_omega_div_omega_crit,
-            set_surface_rotation_v, set_initial_surface_rotation_v,
-            relax_omega, relax_initial_omega,
-            relax_omega_div_omega_crit, relax_initial_omega_div_omega_crit,
-            relax_surface_rotation_v, relax_initial_surface_rotation_v,
-            near_zams_relax_omega, near_zams_relax_omega_div_omega_crit,
-            near_zams_relax_initial_surface_rotation_v,
-            adjust_tau_factor_to_surf_density,
-            astero_just_call_my_extras_check_model,
-            enable_adaptive_network, adjust_abundances_for_new_isos,
-        ]);
-        map_f64s!("star_job", sj, j, [
-            min_x_for_keep, min_x_for_n, min_x_for_add,
-        ]);
+        sj.try_bool_into(
+            "star_job",
+            &mut j.pre_ms_relax_to_start_radiative_core,
+            "pre_ms_relax_to_start_radiative_core",
+        )?;
+        sj.try_isize_into(
+            "star_job",
+            &mut j.pre_ms_min_steps_before_check_radiative_core,
+            "pre_ms_min_steps_before_check_radiative_core",
+        )?;
+        sj.try_f64_into(
+            "star_job",
+            &mut j.pre_ms_check_radiative_core_start,
+            "pre_ms_check_radiative_core_start",
+        )?;
+        sj.try_f64_into(
+            "star_job",
+            &mut j.pre_ms_check_radiative_core_stop,
+            "pre_ms_check_radiative_core_stop",
+        )?;
+        sj.try_f64_into(
+            "star_job",
+            &mut j.pre_ms_check_radiative_core_lnuc_div_l_limit,
+            "pre_ms_check_radiative_core_Lnuc_div_L_limit",
+        )?;
+        sj.try_f64_into(
+            "star_job",
+            &mut j.pre_ms_check_radiative_core_min_mass,
+            "pre_ms_check_radiative_core_min_mass",
+        )?;
+        sj.try_bool_into(
+            "star_job",
+            &mut j.set_cumulative_energy_error_each_relax,
+            "set_cumulative_energy_error_each_relax",
+        )?;
+        sj.try_i64_into(
+            "star_job",
+            &mut j.set_cumulative_energy_error_at_step,
+            "set_cumulative_energy_error_at_step",
+        )?;
+        sj.try_f64_into(
+            "star_job",
+            &mut j.center_log_p_1st_try_for_create_initial_model,
+            "center_logP_1st_try_for_create_initial_model",
+        )?;
+        map_f64s!(
+            "star_job",
+            sj,
+            j,
+            [
+                entropy_1st_try_for_create_initial_model,
+                abs_e01_tolerance_for_create_initial_model,
+                abs_e02_tolerance_for_create_initial_model,
+                initial_model_eps,
+            ]
+        );
+        sj.try_isize_into(
+            "star_job",
+            &mut j.max_tries_for_create_initial_model,
+            "max_tries_for_create_initial_model",
+        )?;
+        sj.try_isize_into(
+            "star_job",
+            &mut j.initial_model_relax_num_steps,
+            "initial_model_relax_num_steps",
+        )?;
+        sj.try_bool_into(
+            "star_job",
+            &mut j.dump_missing_metals_into_heaviest,
+            "dump_missing_metals_into_heaviest",
+        )?;
+        map_bools!(
+            "star_job",
+            sj,
+            j,
+            [
+                create_initial_model,
+                create_rsp_model,
+                load_saved_model,
+                save_model_when_terminate,
+                save_photo_when_terminate,
+                save_pulse_data_when_terminate,
+                auto_extend_net,
+                set_initial_age,
+                set_initial_model_number,
+                set_initial_number_retries,
+                set_initial_dt,
+                limit_initial_dt,
+                set_initial_cumulative_energy_error,
+                set_cumulative_energy_error,
+                set_uniform_initial_composition,
+                relax_initial_to_xaccrete,
+                set_initial_v_center,
+                set_initial_l_center,
+                set_v_center,
+                set_l_center,
+                set_irradiation,
+                set_initial_irradiation,
+                relax_initial_angular_momentum,
+                relax_initial_entropy,
+                new_rti_flag,
+                pgstar_flag,
+                change_w_div_wc_flag,
+                change_initial_w_div_wc_flag,
+                new_w_div_wc_flag,
+                write_profile_when_terminate,
+                profile_starting_model,
+                set_omega,
+                set_initial_omega,
+                set_omega_div_omega_crit,
+                set_initial_omega_div_omega_crit,
+                set_surface_rotation_v,
+                set_initial_surface_rotation_v,
+                relax_omega,
+                relax_initial_omega,
+                relax_omega_div_omega_crit,
+                relax_initial_omega_div_omega_crit,
+                relax_surface_rotation_v,
+                relax_initial_surface_rotation_v,
+                near_zams_relax_omega,
+                near_zams_relax_omega_div_omega_crit,
+                near_zams_relax_initial_surface_rotation_v,
+                adjust_tau_factor_to_surf_density,
+                astero_just_call_my_extras_check_model,
+                enable_adaptive_network,
+                adjust_abundances_for_new_isos,
+            ]
+        );
+        map_f64s!(
+            "star_job",
+            sj,
+            j,
+            [min_x_for_keep, min_x_for_n, min_x_for_add,]
+        );
         sj.try_f64_into("star_job", &mut j.max_z_for_add, "max_Z_for_add")?;
         sj.try_f64_into("star_job", &mut j.max_n_for_add, "max_N_for_add")?;
         sj.try_f64_into("star_job", &mut j.max_a_for_add, "max_A_for_add")?;
-        map_f64s!("star_job", sj, j, [
-            pre_ms_t_c, pre_ms_guess_rho_c, pre_ms_d_log10_p,
-            radius_in_cm_for_create_initial_model, mass_in_gm_for_create_initial_model,
-            initial_age, years_for_initial_dt, seconds_for_initial_dt,
-            new_cumulative_energy_error,
-            set_cumulative_energy_error_each_step_if_age_less_than,
-            initial_h1, initial_h2, initial_he3, initial_he4,
-            new_mass, new_z, new_y, core_avg_rho, core_avg_eps, new_r_center, new_l_center,
-            new_omega, new_omega_div_omega_crit, new_surface_rotation_v,
-            relax_omega_max_yrs_dt, base_for_adjust_tau_factor_to_surf_density,
-            remove_initial_center_by_temperature,
-            remove_initial_center_by_entropy, remove_center_by_entropy,
-            new_v_center, set_to_this_irrad_flux, remove_fallback_speed_limit,
-        ]);
-        map_bools!("star_job", sj, j, [
-            remove_center_set_zero_v_center, remove_center_adjust_l_center,
-            remove_fallback_at_each_step, fallback_check_total_energy,
-        ]);
-        map_strs!("star_job", sj, j, [
-            save_model_filename, save_photo_filename, save_pulse_data_filename,
-            h_he_net, co_net, adv_net, mesa_dir,
-            history_columns_file, profile_columns_file, filename_for_profile_when_terminate,
-        ]);
+        map_f64s!(
+            "star_job",
+            sj,
+            j,
+            [
+                pre_ms_t_c,
+                pre_ms_guess_rho_c,
+                pre_ms_d_log10_p,
+                radius_in_cm_for_create_initial_model,
+                mass_in_gm_for_create_initial_model,
+                initial_age,
+                years_for_initial_dt,
+                seconds_for_initial_dt,
+                new_cumulative_energy_error,
+                set_cumulative_energy_error_each_step_if_age_less_than,
+                initial_h1,
+                initial_h2,
+                initial_he3,
+                initial_he4,
+                new_mass,
+                new_z,
+                new_y,
+                core_avg_rho,
+                core_avg_eps,
+                new_r_center,
+                new_l_center,
+                new_omega,
+                new_omega_div_omega_crit,
+                new_surface_rotation_v,
+                relax_omega_max_yrs_dt,
+                base_for_adjust_tau_factor_to_surf_density,
+                remove_initial_center_by_temperature,
+                remove_initial_center_by_entropy,
+                remove_center_by_entropy,
+                new_v_center,
+                set_to_this_irrad_flux,
+                remove_fallback_speed_limit,
+            ]
+        );
+        map_bools!(
+            "star_job",
+            sj,
+            j,
+            [
+                remove_center_set_zero_v_center,
+                remove_center_adjust_l_center,
+                remove_fallback_at_each_step,
+                fallback_check_total_energy,
+            ]
+        );
+        map_strs!(
+            "star_job",
+            sj,
+            j,
+            [
+                save_model_filename,
+                save_photo_filename,
+                save_pulse_data_filename,
+                h_he_net,
+                co_net,
+                adv_net,
+                mesa_dir,
+                history_columns_file,
+                profile_columns_file,
+                filename_for_profile_when_terminate,
+            ]
+        );
         if let Some(list) = sj.indexed.get("required_termination_code_string") {
             for (sub, _) in list {
                 let idx = sub.trim().parse::<usize>().map_err(|_| {
@@ -407,15 +548,25 @@ impl InlistBundle {
         if let Some(s) = sj.try_get_str("star_job", "load_model_filename")? {
             j.saved_model_name = s.to_string();
         }
-        sj.try_isize_into("star_job", &mut j.save_model_number, "save_model_number")?;
-        sj.try_isize_into("star_job", &mut j.save_photo_number, "save_photo_number")?;
+        sj.try_isize_into(
+            "star_job",
+            &mut j.save_model_number,
+            "save_model_number",
+        )?;
+        sj.try_isize_into(
+            "star_job",
+            &mut j.save_photo_number,
+            "save_photo_number",
+        )?;
         // Type-check `&star_job` terminal/timing keys accepted under `DECISIONS #26`
         // (`star/job/run_star_support.f90:527-538,875-878`,
         // `star/job/other_extras.f90:38-204`).
         let _ = sj.try_get_bool("star_job", "pause_before_terminate")?;
         let _ = sj.try_get_i64("star_job", "first_model_for_timing")?;
         let _ = sj.try_get_bool("star_job", "warn_run_star_extras")?;
-        if let Some(b) = sj.try_any_bool("star_job", &["change_net", "change_initial_net"])? {
+        if let Some(b) =
+            sj.try_any_bool("star_job", &["change_net", "change_initial_net"])?
+        {
             j.change_net = b;
         }
         if let Some(s) = sj.try_get_str("star_job", "new_net_name")? {
@@ -424,7 +575,10 @@ impl InlistBundle {
                 j.net_name = s.to_string();
             }
         }
-        if let Some(b) = sj.try_any_bool("star_job", &["change_v_flag", "change_initial_v_flag"])? {
+        if let Some(b) = sj.try_any_bool(
+            "star_job",
+            &["change_v_flag", "change_initial_v_flag"],
+        )? {
             j.change_v_flag = b;
         }
         if let Some(b) = sj.try_get_bool("star_job", "new_v_flag")? {
@@ -433,7 +587,10 @@ impl InlistBundle {
                 self.controls.v_flag = b;
             }
         }
-        if let Some(b) = sj.try_any_bool("star_job", &["change_u_flag", "change_initial_u_flag"])? {
+        if let Some(b) = sj.try_any_bool(
+            "star_job",
+            &["change_u_flag", "change_initial_u_flag"],
+        )? {
             j.change_u_flag = b;
         }
         if let Some(b) = sj.try_get_bool("star_job", "new_u_flag")? {
@@ -442,7 +599,10 @@ impl InlistBundle {
                 self.controls.u_flag = b;
             }
         }
-        if let Some(b) = sj.try_any_bool("star_job", &["change_rotation_flag", "change_initial_rotation_flag"])? {
+        if let Some(b) = sj.try_any_bool(
+            "star_job",
+            &["change_rotation_flag", "change_initial_rotation_flag"],
+        )? {
             j.change_rotation_flag = b;
         }
         if let Some(b) = sj.try_get_bool("star_job", "new_rotation_flag")? {
@@ -455,7 +615,10 @@ impl InlistBundle {
         // (`star/job/run_star_support.f90:2119-2129`); as for
         // `change_rotation_flag`, the `change_initial_*` forms are taken
         // together with the `change_*` forms (no photo restart here).
-        if let Some(b) = sj.try_any_bool("star_job", &["change_D_omega_flag", "change_initial_D_omega_flag"])? {
+        if let Some(b) = sj.try_any_bool(
+            "star_job",
+            &["change_D_omega_flag", "change_initial_D_omega_flag"],
+        )? {
             j.change_d_omega_flag = b;
         }
         if let Some(b) = sj.try_get_bool("star_job", "new_D_omega_flag")? {
@@ -464,7 +627,10 @@ impl InlistBundle {
         if j.change_d_omega_flag {
             self.controls.d_omega_flag = j.new_d_omega_flag;
         }
-        if let Some(b) = sj.try_any_bool("star_job", &["change_am_nu_rot_flag", "change_initial_am_nu_rot_flag"])? {
+        if let Some(b) = sj.try_any_bool(
+            "star_job",
+            &["change_am_nu_rot_flag", "change_initial_am_nu_rot_flag"],
+        )? {
             j.change_am_nu_rot_flag = b;
         }
         if let Some(b) = sj.try_get_bool("star_job", "new_am_nu_rot_flag")? {
@@ -473,11 +639,23 @@ impl InlistBundle {
         if j.change_am_nu_rot_flag {
             self.controls.am_nu_rot_flag = j.new_am_nu_rot_flag;
         }
-        if let Some(b) = sj.try_get_bool("star_job", "use_D_omega_for_am_nu_rot")? {
+        if let Some(b) =
+            sj.try_get_bool("star_job", "use_D_omega_for_am_nu_rot")?
+        {
             j.use_d_omega_for_am_nu_rot = b;
         }
-        sj.try_usize_into("star_job", &mut j.initial_model_number, "initial_model_number", 0)?;
-        sj.try_usize_into("star_job", &mut j.initial_number_retries, "initial_number_retries", 0)?;
+        sj.try_usize_into(
+            "star_job",
+            &mut j.initial_model_number,
+            "initial_model_number",
+            0,
+        )?;
+        sj.try_usize_into(
+            "star_job",
+            &mut j.initial_number_retries,
+            "initial_number_retries",
+            0,
+        )?;
         if let Some(v) = sj.try_get_i64("star_job", "initial_zfracs")? {
             if !(1..=10).contains(&v) {
                 return Err(StarError::InvalidInput(format!(
@@ -486,69 +664,188 @@ impl InlistBundle {
             }
             j.initial_zfracs = v as i32;
         }
-        map_bools!("star_job", sj, j, [
-            relax_mass, relax_initial_mass, relax_mass_scale, relax_initial_mass_scale,
-            relax_z, relax_initial_z, change_z, change_initial_z,
-            relax_y, relax_initial_y, change_y, change_initial_y,
-            relax_initial_composition,
-        ]);
-        map_f64s!("star_job", sj, j, [
-            lg_max_abs_mdot, dlgm_per_step, change_mass_years_for_dt,
-            relax_z_minq, relax_z_maxq, relax_y_minq, relax_y_maxq,
-            timescale_for_relax_composition,
-        ]);
-        sj.try_usize_into("star_job", &mut j.num_steps_to_relax_composition, "num_steps_to_relax_composition", 0)?;
-        map_strs!("star_job", sj, j, [
-            relax_composition_filename, relax_entropy_filename,
-            get_entropy_for_relax_from_eos,
-        ]);
-        map_f64s!("star_job", sj, j, [
-            timescale_for_relax_entropy, max_dt_for_relax_entropy,
-            num_timescales_for_relax_entropy,
-        ]);
-        sj.try_usize_into("star_job", &mut j.max_steps_to_relax_entropy, "max_steps_to_relax_entropy", 0)?;
-        map_f64s!("star_job", sj, j, [
-            timescale_for_relax_angular_momentum, max_dt_for_relax_angular_momentum,
-            num_timescales_for_relax_angular_momentum,
-        ]);
-        sj.try_usize_into("star_job", &mut j.max_steps_to_relax_angular_momentum, "max_steps_to_relax_angular_momentum", 0)?;
-        map_bools!("star_job", sj, j, [relax_angular_momentum_constant_omega_center]);
-        map_bools!("star_job", sj, j, [
-            set_tau_factor, set_initial_tau_factor, relax_tau_factor, relax_initial_tau_factor,
-            relax_core, relax_initial_core, relax_m_center, relax_initial_m_center,
-            relax_irradiation, relax_initial_irradiation,
-        ]);
-        map_f64s!("star_job", sj, j, [
-            set_to_this_tau_factor, relax_to_this_tau_factor, dlogtau_factor,
-            new_core_mass, dlg_core_mass_per_step, relax_core_years_for_dt,
-            relax_irradiation_max_yrs_dt,
-        ]);
-        sj.try_f64_into("star_job", &mut j.relax_m_center_dt, "relax_M_center_dt")?;
-        if let Some(v) = sj.try_get_i64("star_job", "relax_irradiation_min_steps")? {
+        map_bools!(
+            "star_job",
+            sj,
+            j,
+            [
+                relax_mass,
+                relax_initial_mass,
+                relax_mass_scale,
+                relax_initial_mass_scale,
+                relax_z,
+                relax_initial_z,
+                change_z,
+                change_initial_z,
+                relax_y,
+                relax_initial_y,
+                change_y,
+                change_initial_y,
+                relax_initial_composition,
+            ]
+        );
+        map_f64s!(
+            "star_job",
+            sj,
+            j,
+            [
+                lg_max_abs_mdot,
+                dlgm_per_step,
+                change_mass_years_for_dt,
+                relax_z_minq,
+                relax_z_maxq,
+                relax_y_minq,
+                relax_y_maxq,
+                timescale_for_relax_composition,
+            ]
+        );
+        sj.try_usize_into(
+            "star_job",
+            &mut j.num_steps_to_relax_composition,
+            "num_steps_to_relax_composition",
+            0,
+        )?;
+        map_strs!(
+            "star_job",
+            sj,
+            j,
+            [
+                relax_composition_filename,
+                relax_entropy_filename,
+                get_entropy_for_relax_from_eos,
+            ]
+        );
+        map_f64s!(
+            "star_job",
+            sj,
+            j,
+            [
+                timescale_for_relax_entropy,
+                max_dt_for_relax_entropy,
+                num_timescales_for_relax_entropy,
+            ]
+        );
+        sj.try_usize_into(
+            "star_job",
+            &mut j.max_steps_to_relax_entropy,
+            "max_steps_to_relax_entropy",
+            0,
+        )?;
+        map_f64s!(
+            "star_job",
+            sj,
+            j,
+            [
+                timescale_for_relax_angular_momentum,
+                max_dt_for_relax_angular_momentum,
+                num_timescales_for_relax_angular_momentum,
+            ]
+        );
+        sj.try_usize_into(
+            "star_job",
+            &mut j.max_steps_to_relax_angular_momentum,
+            "max_steps_to_relax_angular_momentum",
+            0,
+        )?;
+        map_bools!(
+            "star_job",
+            sj,
+            j,
+            [relax_angular_momentum_constant_omega_center]
+        );
+        map_bools!(
+            "star_job",
+            sj,
+            j,
+            [
+                set_tau_factor,
+                set_initial_tau_factor,
+                relax_tau_factor,
+                relax_initial_tau_factor,
+                relax_core,
+                relax_initial_core,
+                relax_m_center,
+                relax_initial_m_center,
+                relax_irradiation,
+                relax_initial_irradiation,
+            ]
+        );
+        map_f64s!(
+            "star_job",
+            sj,
+            j,
+            [
+                set_to_this_tau_factor,
+                relax_to_this_tau_factor,
+                dlogtau_factor,
+                new_core_mass,
+                dlg_core_mass_per_step,
+                relax_core_years_for_dt,
+                relax_irradiation_max_yrs_dt,
+            ]
+        );
+        sj.try_f64_into(
+            "star_job",
+            &mut j.relax_m_center_dt,
+            "relax_M_center_dt",
+        )?;
+        if let Some(v) =
+            sj.try_get_i64("star_job", "relax_irradiation_min_steps")?
+        {
             j.relax_irradiation_min_steps = v;
         }
-        if let Some(b) = sj.try_any_bool("star_job", &["relax_r_center", "relax_initial_r_center"])? {
+        if let Some(b) = sj.try_any_bool(
+            "star_job",
+            &["relax_r_center", "relax_initial_r_center"],
+        )? {
             j.relax_r_center = b;
         }
-        if let Some(b) = sj.try_any_bool("star_job", &["relax_l_center", "relax_initial_l_center"])? {
+        if let Some(b) = sj.try_any_bool(
+            "star_job",
+            &["relax_l_center", "relax_initial_l_center"],
+        )? {
             j.relax_l_center = b;
         }
-        sj.try_f64_into("star_job", &mut j.new_irradiation_flux, "relax_to_this_irrad_flux")?;
-        sj.try_f64_into("star_job", &mut j.column_depth_for_irradiation, "irrad_col_depth")?;
-        map_bools!("star_job", sj, j, [
-            relax_initial_mass_to_remove_h_env, relax_mass_to_remove_h_env,
-            remove_surface_by_relax_to_star_cut, remove_surface_do_jrot,
-            remove_surface_do_entropy,
-            remove_surface_turn_off_energy_sources_and_sinks,
-        ]);
-        sj.try_f64_into("star_job", &mut j.extra_mass_retained_by_remove_h_env, "extra_mass_retained_by_remove_H_env")?;
-        if let Some(b) = sj.try_any_bool("star_job", &["change_initial_rti_flag", "change_rti_flag"])? {
+        sj.try_f64_into(
+            "star_job",
+            &mut j.new_irradiation_flux,
+            "relax_to_this_irrad_flux",
+        )?;
+        sj.try_f64_into(
+            "star_job",
+            &mut j.column_depth_for_irradiation,
+            "irrad_col_depth",
+        )?;
+        map_bools!(
+            "star_job",
+            sj,
+            j,
+            [
+                relax_initial_mass_to_remove_h_env,
+                relax_mass_to_remove_h_env,
+                remove_surface_by_relax_to_star_cut,
+                remove_surface_do_jrot,
+                remove_surface_do_entropy,
+                remove_surface_turn_off_energy_sources_and_sinks,
+            ]
+        );
+        sj.try_f64_into(
+            "star_job",
+            &mut j.extra_mass_retained_by_remove_h_env,
+            "extra_mass_retained_by_remove_H_env",
+        )?;
+        if let Some(b) = sj.try_any_bool(
+            "star_job",
+            &["change_initial_rti_flag", "change_rti_flag"],
+        )? {
             j.change_initial_rti_flag = b;
         }
         if j.change_initial_rti_flag {
             self.controls.rti_flag = j.new_rti_flag;
         }
-        if let Some(v) = sj.try_get_i64("star_job", "steps_to_take_before_terminate")? {
+        if let Some(v) =
+            sj.try_get_i64("star_job", "steps_to_take_before_terminate")?
+        {
             if v < -1 {
                 return Err(StarError::InvalidInput(format!(
                     "'&star_job::steps_to_take_before_terminate' must be >= -1, got {v}"
@@ -571,42 +868,115 @@ impl InlistBundle {
             return Ok(());
         };
         let c = &mut self.controls;
-        map_f64s!("controls", ctrl, c, [
-            initial_mass, initial_z, initial_y, initial_he3, min_timestep_limit, mixing_length_alpha,
-            alpha_semiconvection, thermohaline_coeff, min_d_mix,
-            opacity_factor, non_nuc_neu_factor,
-            max_logt_for_net, max_abar_for_burning,
-            eps_nuc_factor, dxdt_nuc_factor,
-            mesh_delta_coeff, varcontrol_target, mass_change, accretion_h1, accretion_he4,
-            super_eddington_scaling_factor, hot_wind_full_on_t, cool_wind_full_on_t,
-            reimers_scaling_factor, blocker_scaling_factor, vink_scaling_factor,
-            dutch_scaling_factor, irradiation_flux, column_depth_for_irradiation,
-            rsp_mass, rsp_teff, rsp_l, rsp_x, rsp_z,
-            l_theta_for_velocity_time_centering, p_theta_for_velocity_time_centering,
-            max_logt_for_include_p_and_l_in_velocity_time_centering,
-            op_split_burn_min_t, op_split_burn_eps, op_split_burn_odescal,
-            op_split_burn_eps_nuc_infall_limit, op_split_burn_min_t_for_variable_t_solver,
-            sig_term_limit, fe56ec_fake_factor, min_t_for_fe56ec_fake_factor,
-            max_conv_vel_div_csound, henyey_mlt_y_param, henyey_mlt_nu_param,
-            tdc_alpha_d, tdc_alpha_r, tdc_alpha_pt, tdc_alpha_c, tdc_alpha_s, tdc_alpha_m,
-            alpha_rti_diffusion_factor, dedt_rti_diffusion_factor,
-            dudt_rti_diffusion_factor, dlnddt_rti_diffusion_factor,
-            composition_rti_diffusion_factor, alpha_rti_src_min_v_div_cs,
-            alpha_rti_src_min_q, alpha_rti_src_max_q,
-            rti_a, rti_b, rti_c, rti_d, rti_max_alpha,
-            rti_smooth_mass, rti_smooth_fraction,
-            rti_min_dm_behind_shock_for_full_on, rti_m_no_boost, rti_m_full_boost,
-            rti_log_max_boost, rti_dm_for_center_eta_nondecreasing, rti_d_mix_floor,
-            rti_c_x_factor, rti_c_x0_frac,
-            drag_coefficient, min_q_for_drag, mlt_pturb_factor, pvsc_cq,
-            eps_grav_factor,
-            velocity_q_upper_bound, velocity_tau_lower_bound, velocity_logt_lower_bound,
-            max_dt_yrs_for_velocity_logt_lower_bound,
-            mix_factor, pextra_factor, fspot, xspot, min_kap_for_dprad_dm_eqn,
-            fixed_psurf, fixed_vsurf,
-        ]);
-        ctrl.try_usize_into("controls", &mut c.burn_steps_hard_limit, "burn_steps_hard_limit", 0)?;
-        if let Some(v) = ctrl.try_get_i64("controls", "rti_smooth_iterations")? {
+        map_f64s!(
+            "controls",
+            ctrl,
+            c,
+            [
+                initial_mass,
+                initial_z,
+                initial_y,
+                initial_he3,
+                min_timestep_limit,
+                mixing_length_alpha,
+                alpha_semiconvection,
+                thermohaline_coeff,
+                min_d_mix,
+                opacity_factor,
+                non_nuc_neu_factor,
+                max_logt_for_net,
+                max_abar_for_burning,
+                eps_nuc_factor,
+                dxdt_nuc_factor,
+                mesh_delta_coeff,
+                varcontrol_target,
+                mass_change,
+                accretion_h1,
+                accretion_he4,
+                super_eddington_scaling_factor,
+                hot_wind_full_on_t,
+                cool_wind_full_on_t,
+                reimers_scaling_factor,
+                blocker_scaling_factor,
+                vink_scaling_factor,
+                dutch_scaling_factor,
+                irradiation_flux,
+                column_depth_for_irradiation,
+                rsp_mass,
+                rsp_teff,
+                rsp_l,
+                rsp_x,
+                rsp_z,
+                l_theta_for_velocity_time_centering,
+                p_theta_for_velocity_time_centering,
+                max_logt_for_include_p_and_l_in_velocity_time_centering,
+                op_split_burn_min_t,
+                op_split_burn_eps,
+                op_split_burn_odescal,
+                op_split_burn_eps_nuc_infall_limit,
+                op_split_burn_min_t_for_variable_t_solver,
+                sig_term_limit,
+                fe56ec_fake_factor,
+                min_t_for_fe56ec_fake_factor,
+                max_conv_vel_div_csound,
+                henyey_mlt_y_param,
+                henyey_mlt_nu_param,
+                tdc_alpha_d,
+                tdc_alpha_r,
+                tdc_alpha_pt,
+                tdc_alpha_c,
+                tdc_alpha_s,
+                tdc_alpha_m,
+                alpha_rti_diffusion_factor,
+                dedt_rti_diffusion_factor,
+                dudt_rti_diffusion_factor,
+                dlnddt_rti_diffusion_factor,
+                composition_rti_diffusion_factor,
+                alpha_rti_src_min_v_div_cs,
+                alpha_rti_src_min_q,
+                alpha_rti_src_max_q,
+                rti_a,
+                rti_b,
+                rti_c,
+                rti_d,
+                rti_max_alpha,
+                rti_smooth_mass,
+                rti_smooth_fraction,
+                rti_min_dm_behind_shock_for_full_on,
+                rti_m_no_boost,
+                rti_m_full_boost,
+                rti_log_max_boost,
+                rti_dm_for_center_eta_nondecreasing,
+                rti_d_mix_floor,
+                rti_c_x_factor,
+                rti_c_x0_frac,
+                drag_coefficient,
+                min_q_for_drag,
+                mlt_pturb_factor,
+                pvsc_cq,
+                eps_grav_factor,
+                velocity_q_upper_bound,
+                velocity_tau_lower_bound,
+                velocity_logt_lower_bound,
+                max_dt_yrs_for_velocity_logt_lower_bound,
+                mix_factor,
+                pextra_factor,
+                fspot,
+                xspot,
+                min_kap_for_dprad_dm_eqn,
+                fixed_psurf,
+                fixed_vsurf,
+            ]
+        );
+        ctrl.try_usize_into(
+            "controls",
+            &mut c.burn_steps_hard_limit,
+            "burn_steps_hard_limit",
+            0,
+        )?;
+        if let Some(v) =
+            ctrl.try_get_i64("controls", "rti_smooth_iterations")?
+        {
             c.rti_smooth_iterations = v;
         }
         ctrl.try_f64_into(
@@ -615,85 +985,175 @@ impl InlistBundle {
             "threshold_grad_mu_for_double_point",
         )?;
         for (dst, key) in [
-            (&mut c.max_number_of_double_points, "max_number_of_double_points"),
+            (
+                &mut c.max_number_of_double_points,
+                "max_number_of_double_points",
+            ),
             (&mut c.gyre_data_schema, "gyre_data_schema"),
             (&mut c.fgong_ivers, "fgong_ivers"),
         ] {
             let mut v = isize::try_from(*dst).unwrap_or(0);
             ctrl.try_isize_into("controls", &mut v, key)?;
             *dst = i32::try_from(v).map_err(|_| {
-                StarError::InvalidInput(format!("'&controls::{key}' out of range: {v}"))
+                StarError::InvalidInput(format!(
+                    "'&controls::{key}' out of range: {v}"
+                ))
             })?;
         }
-        ctrl.try_str_into("controls", &mut c.format_for_osc_data, "format_for_osc_data")?;
-        ctrl.try_f64_into("controls", &mut c.fgong_zero_a_inside_r, "fgong_zero_a_inside_r")?;
-        map_strs!("controls", ctrl, c, [
-            zams_filename, cool_wind_rgb_scheme, cool_wind_agb_scheme, phase_separation_option,
-        ]);
-        map_bools!("controls", ctrl, c, [
-            use_ledoux_criterion, calculate_brunt_b, calculate_brunt_n2, do_starspots,
-            add_atmosphere_to_pulse_data, write_pulse_data_with_profile,
-            add_center_point_to_pulse_data, add_double_points_to_pulse_data,
-            interpolate_rho_for_pulse_data,
-            op_split_burn, accrete_same_as_surface, set_rho_to_dm_div_dv,
-            accrete_given_mass_fractions, do_element_diffusion, do_conv_premix,
-            do_phase_separation, do_phase_separation_heating, use_other_cgrav,
-            use_other_alpha_mlt, use_other_before_struct_burn_mix, use_other_wind,
-            use_other_adjust_mdot, use_other_torque,
-            use_other_torque_implicit,
-            use_other_energy, use_other_eps_grav, use_other_neu, use_other_kap,
-            use_other_screening,
-            use_other_surface_pt, use_other_momentum,
-            use_other_momentum_implicit,
-            include_l_in_velocity_time_centering,
-            include_p_in_velocity_time_centering,
-            use_p_d_1_div_rho_form_of_work_when_time_centering_velocity,
-            nonlocal_nico_decay_heat, do_premix_heating,
-            include_mlt_corr_to_tdc, tdc_include_eturb_in_energy_equation,
-            use_drag_energy, use_pvsc_art_visc, use_time_centered_eps_grav,
-            include_composition_in_eps_grav, use_gravity_rotation_correction,
-            include_rotation_in_total_energy, absolute_cumulative_energy_err,
-            use_mass_corrections, use_gradt_actual_vs_gradt_mlt_for_t_gradient_eqn,
-            use_dprad_dm_form_of_t_gradient_eqn, use_flux_limiting_with_dprad_dm_form,
-            use_rsp_l_eqn_outer_bc, use_momentum_outer_bc, use_zero_pgas_outer_bc,
-            use_compression_outer_bc, use_fixed_psurf_outer_bc, use_fixed_vsurf_outer_bc,
-            okay_to_remesh, remove_mixing_glitches,
-            redo_conv_for_dr_lt_mixing_length,
-        ]);
+        ctrl.try_str_into(
+            "controls",
+            &mut c.format_for_osc_data,
+            "format_for_osc_data",
+        )?;
+        ctrl.try_f64_into(
+            "controls",
+            &mut c.fgong_zero_a_inside_r,
+            "fgong_zero_a_inside_r",
+        )?;
+        map_strs!(
+            "controls",
+            ctrl,
+            c,
+            [
+                zams_filename,
+                cool_wind_rgb_scheme,
+                cool_wind_agb_scheme,
+                phase_separation_option,
+            ]
+        );
+        map_bools!(
+            "controls",
+            ctrl,
+            c,
+            [
+                use_ledoux_criterion,
+                calculate_brunt_b,
+                calculate_brunt_n2,
+                do_starspots,
+                add_atmosphere_to_pulse_data,
+                write_pulse_data_with_profile,
+                add_center_point_to_pulse_data,
+                add_double_points_to_pulse_data,
+                interpolate_rho_for_pulse_data,
+                op_split_burn,
+                accrete_same_as_surface,
+                set_rho_to_dm_div_dv,
+                accrete_given_mass_fractions,
+                do_element_diffusion,
+                do_conv_premix,
+                do_phase_separation,
+                do_phase_separation_heating,
+                use_other_cgrav,
+                use_other_alpha_mlt,
+                use_other_before_struct_burn_mix,
+                use_other_wind,
+                use_other_adjust_mdot,
+                use_other_torque,
+                use_other_torque_implicit,
+                use_other_energy,
+                use_other_eps_grav,
+                use_other_neu,
+                use_other_kap,
+                use_other_screening,
+                use_other_surface_pt,
+                use_other_momentum,
+                use_other_momentum_implicit,
+                include_l_in_velocity_time_centering,
+                include_p_in_velocity_time_centering,
+                use_p_d_1_div_rho_form_of_work_when_time_centering_velocity,
+                nonlocal_nico_decay_heat,
+                do_premix_heating,
+                include_mlt_corr_to_tdc,
+                tdc_include_eturb_in_energy_equation,
+                use_drag_energy,
+                use_pvsc_art_visc,
+                use_time_centered_eps_grav,
+                include_composition_in_eps_grav,
+                use_gravity_rotation_correction,
+                include_rotation_in_total_energy,
+                absolute_cumulative_energy_err,
+                use_mass_corrections,
+                use_gradt_actual_vs_gradt_mlt_for_t_gradient_eqn,
+                use_dprad_dm_form_of_t_gradient_eqn,
+                use_flux_limiting_with_dprad_dm_form,
+                use_rsp_l_eqn_outer_bc,
+                use_momentum_outer_bc,
+                use_zero_pgas_outer_bc,
+                use_compression_outer_bc,
+                use_fixed_psurf_outer_bc,
+                use_fixed_vsurf_outer_bc,
+                okay_to_remesh,
+                remove_mixing_glitches,
+                redo_conv_for_dr_lt_mixing_length,
+            ]
+        );
         if let Some(v) = ctrl.try_get_f64("controls", "pvsc_zsh")? {
             c.pvsc_zshock = v;
         }
-        ctrl.try_f64_into("controls", &mut c.gamma_ln_s_eps_grav_full_on, "gamma_lns_eps_grav_full_on")?;
-        ctrl.try_f64_into("controls", &mut c.gamma_ln_s_eps_grav_full_off, "gamma_lns_eps_grav_full_off")?;
-        ctrl.try_isize_into("controls", &mut c.steps_before_use_tdc, "steps_before_use_tdc")?;
+        ctrl.try_f64_into(
+            "controls",
+            &mut c.gamma_ln_s_eps_grav_full_on,
+            "gamma_lns_eps_grav_full_on",
+        )?;
+        ctrl.try_f64_into(
+            "controls",
+            &mut c.gamma_ln_s_eps_grav_full_off,
+            "gamma_lns_eps_grav_full_off",
+        )?;
+        ctrl.try_isize_into(
+            "controls",
+            &mut c.steps_before_use_tdc,
+            "steps_before_use_tdc",
+        )?;
         ctrl.try_isize_into(
             "controls",
             &mut c.steps_before_use_velocity_time_centering,
             "steps_before_use_velocity_time_centering",
         )?;
-        ctrl.try_bool_into("controls", &mut self.job.use_other_build_initial_model, "use_other_build_initial_model")?;
-        c.accretion_species_id = ctrl.try_get_indexed_strings("controls", "accretion_species_id")?;
-        c.accretion_species_xa = ctrl.try_get_indexed_f64s("controls", "accretion_species_xa")?;
+        ctrl.try_bool_into(
+            "controls",
+            &mut self.job.use_other_build_initial_model,
+            "use_other_build_initial_model",
+        )?;
+        c.accretion_species_id =
+            ctrl.try_get_indexed_strings("controls", "accretion_species_id")?;
+        c.accretion_species_xa =
+            ctrl.try_get_indexed_f64s("controls", "accretion_species_xa")?;
 
-        if ctrl.try_get_str("controls", "cool_wind_rgb_scheme")?.is_some()
-            && crate::winds::winds::WindScheme::parse_name(&c.cool_wind_rgb_scheme).is_none()
+        if ctrl
+            .try_get_str("controls", "cool_wind_rgb_scheme")?
+            .is_some()
+            && crate::winds::winds::WindScheme::parse_name(
+                &c.cool_wind_rgb_scheme,
+            )
+            .is_none()
         {
             return Err(StarError::InvalidInput(format!(
                 "unrecognized '&controls::cool_wind_rgb_scheme' option '{}'",
                 c.cool_wind_rgb_scheme
             )));
         }
-        if ctrl.try_get_str("controls", "cool_wind_agb_scheme")?.is_some()
-            && crate::winds::winds::WindScheme::parse_name(&c.cool_wind_agb_scheme).is_none()
+        if ctrl
+            .try_get_str("controls", "cool_wind_agb_scheme")?
+            .is_some()
+            && crate::winds::winds::WindScheme::parse_name(
+                &c.cool_wind_agb_scheme,
+            )
+            .is_none()
         {
             return Err(StarError::InvalidInput(format!(
                 "unrecognized '&controls::cool_wind_agb_scheme' option '{}'",
                 c.cool_wind_agb_scheme
             )));
         }
-        if ctrl.try_get_str("controls", "phase_separation_option")?.is_some()
+        if ctrl
+            .try_get_str("controls", "phase_separation_option")?
+            .is_some()
             && !matches!(
-                c.phase_separation_option.trim().to_ascii_lowercase().as_str(),
+                c.phase_separation_option
+                    .trim()
+                    .to_ascii_lowercase()
+                    .as_str(),
                 "co" | "one"
             )
         {
@@ -736,7 +1196,10 @@ impl InlistBundle {
             };
         }
         if let Some(s) = ctrl.try_get_str("controls", "atm_table")? {
-            c.atm_table = s.trim_matches(|ch: char| ch.is_whitespace() || ch == '\'' || ch == '"')
+            c.atm_table = s
+                .trim_matches(|ch: char| {
+                    ch.is_whitespace() || ch == '\'' || ch == '"'
+                })
                 .to_ascii_lowercase();
             if (c.atm_option == AtmOption::Table || !c.atm_table.is_empty())
                 && atm_table_id(&c.atm_table).is_none()
@@ -765,7 +1228,8 @@ impl InlistBundle {
             };
         }
         if let Some(s) = ctrl.try_get_str("controls", "atm_t_tau_relation")? {
-            c.atm_t_tau_relation = match s.trim().to_ascii_lowercase().as_str() {
+            c.atm_t_tau_relation = match s.trim().to_ascii_lowercase().as_str()
+            {
                 "eddington" => AtmTTauRelation::Eddington,
                 "solar_hopf" => AtmTTauRelation::SolarHopf,
                 "krishna_swamy" => AtmTTauRelation::KrishnaSwamy,
@@ -789,11 +1253,31 @@ impl InlistBundle {
                 }
             };
         }
-        ctrl.try_f64_into("controls", &mut c.atm_t_tau_errtol, "atm_t_tau_errtol")?;
-        ctrl.try_usize_into("controls", &mut c.atm_t_tau_max_iters, "atm_t_tau_max_iters", 0)?;
-        ctrl.try_usize_into("controls", &mut c.atm_t_tau_max_steps, "atm_t_tau_max_steps", 0)?;
-        if let Some(s) = ctrl.try_get_str("controls", "atm_irradiated_opacity")? {
-            c.atm_irradiated_opacity = match s.trim().to_ascii_lowercase().as_str() {
+        ctrl.try_f64_into(
+            "controls",
+            &mut c.atm_t_tau_errtol,
+            "atm_t_tau_errtol",
+        )?;
+        ctrl.try_usize_into(
+            "controls",
+            &mut c.atm_t_tau_max_iters,
+            "atm_t_tau_max_iters",
+            0,
+        )?;
+        ctrl.try_usize_into(
+            "controls",
+            &mut c.atm_t_tau_max_steps,
+            "atm_t_tau_max_steps",
+            0,
+        )?;
+        if let Some(s) =
+            ctrl.try_get_str("controls", "atm_irradiated_opacity")?
+        {
+            c.atm_irradiated_opacity = match s
+                .trim()
+                .to_ascii_lowercase()
+                .as_str()
+            {
                 "fixed" => AtmIrradiatedOpacity::Fixed,
                 "iterated" => AtmIrradiatedOpacity::Iterated,
                 other => {
@@ -803,17 +1287,40 @@ impl InlistBundle {
                 }
             };
         }
-        ctrl.try_f64_into("controls", &mut c.atm_irradiated_errtol, "atm_irradiated_errtol")?;
-        ctrl.try_usize_into("controls", &mut c.atm_irradiated_max_iters, "atm_irradiated_max_iters", 0)?;
-        ctrl.try_f64_into("controls", &mut c.atm_irradiated_t_eq, "atm_irradiated_t_eq")?;
+        ctrl.try_f64_into(
+            "controls",
+            &mut c.atm_irradiated_errtol,
+            "atm_irradiated_errtol",
+        )?;
+        ctrl.try_usize_into(
+            "controls",
+            &mut c.atm_irradiated_max_iters,
+            "atm_irradiated_max_iters",
+            0,
+        )?;
+        ctrl.try_f64_into(
+            "controls",
+            &mut c.atm_irradiated_t_eq,
+            "atm_irradiated_t_eq",
+        )?;
         ctrl.try_f64_into(
             "controls",
             &mut c.atm_irradiated_kap_v_div_kap_th,
             "atm_irradiated_kap_v_div_kap_th",
         )?;
-        ctrl.try_f64_into("controls", &mut c.atm_irradiated_kap_v, "atm_irradiated_kap_v")?;
-        ctrl.try_f64_into("controls", &mut c.atm_irradiated_p_surf, "atm_irradiated_p_surf")?;
-        if !c.atm_irradiated_errtol.is_finite() || c.atm_irradiated_errtol <= 0.0 {
+        ctrl.try_f64_into(
+            "controls",
+            &mut c.atm_irradiated_kap_v,
+            "atm_irradiated_kap_v",
+        )?;
+        ctrl.try_f64_into(
+            "controls",
+            &mut c.atm_irradiated_p_surf,
+            "atm_irradiated_p_surf",
+        )?;
+        if !c.atm_irradiated_errtol.is_finite()
+            || c.atm_irradiated_errtol <= 0.0
+        {
             return Err(StarError::InvalidInput(format!(
                 "'&controls::atm_irradiated_errtol' must be > 0, got {}",
                 c.atm_irradiated_errtol
@@ -825,7 +1332,9 @@ impl InlistBundle {
                 c.atm_irradiated_t_eq
             )));
         }
-        if !c.atm_irradiated_kap_v_div_kap_th.is_finite() || c.atm_irradiated_kap_v_div_kap_th < 0.0 {
+        if !c.atm_irradiated_kap_v_div_kap_th.is_finite()
+            || c.atm_irradiated_kap_v_div_kap_th < 0.0
+        {
             return Err(StarError::InvalidInput(format!(
                 "'&controls::atm_irradiated_kap_v_div_kap_th' must be >= 0, got {}",
                 c.atm_irradiated_kap_v_div_kap_th
@@ -837,14 +1346,18 @@ impl InlistBundle {
                 c.atm_irradiated_kap_v
             )));
         }
-        if !c.atm_irradiated_p_surf.is_finite() || c.atm_irradiated_p_surf <= 0.0 {
+        if !c.atm_irradiated_p_surf.is_finite()
+            || c.atm_irradiated_p_surf <= 0.0
+        {
             return Err(StarError::InvalidInput(format!(
                 "'&controls::atm_irradiated_p_surf' must be > 0, got {}",
                 c.atm_irradiated_p_surf
             )));
         }
         if c.atm_option == AtmOption::IrradiatedGrey {
-            if c.atm_irradiated_kap_v_div_kap_th == 0.0 && c.atm_irradiated_kap_v <= 0.0 {
+            if c.atm_irradiated_kap_v_div_kap_th == 0.0
+                && c.atm_irradiated_kap_v <= 0.0
+            {
                 return Err(StarError::InvalidInput(format!(
                     "'&controls::atm_irradiated_kap_v' must be > 0 when atm_irradiated_kap_v_div_kap_th == 0, got {}",
                     c.atm_irradiated_kap_v
@@ -871,7 +1384,11 @@ impl InlistBundle {
                 }
             };
         }
-        ctrl.try_bool_into("controls", &mut c.no_dedt_form_during_relax, "no_dedt_form_during_relax")?;
+        ctrl.try_bool_into(
+            "controls",
+            &mut c.no_dedt_form_during_relax,
+            "no_dedt_form_during_relax",
+        )?;
         if let Some(s) = ctrl.try_get_str("controls", "energy_eqn_option")? {
             c.energy_eqn_option = match s.trim().to_ascii_lowercase().as_str() {
                 "dedt" => EnergyEqnOption::Dedt,
@@ -883,8 +1400,14 @@ impl InlistBundle {
                 }
             };
         }
-        if let Some(s) = ctrl.try_get_str("controls", "semiconvection_option")? {
-            c.semiconvection_option = match s.trim().to_ascii_lowercase().as_str() {
+        if let Some(s) =
+            ctrl.try_get_str("controls", "semiconvection_option")?
+        {
+            c.semiconvection_option = match s
+                .trim()
+                .to_ascii_lowercase()
+                .as_str()
+            {
                 "langer_85 mixing; gradt = gradr" => {
                     SemiconvectionOption::Langer85GradTIsGradr
                 }
@@ -897,7 +1420,8 @@ impl InlistBundle {
             };
         }
         if let Some(s) = ctrl.try_get_str("controls", "thermohaline_option")? {
-            c.thermohaline_option = match s.trim().to_ascii_lowercase().as_str() {
+            c.thermohaline_option = match s.trim().to_ascii_lowercase().as_str()
+            {
                 "kippenhahn" => ThermohalineOption::Kippenhahn,
                 "traxler_garaud_stellmach_11" => {
                     ThermohalineOption::TraxlerGaraudStellmach11
@@ -912,8 +1436,14 @@ impl InlistBundle {
                 }
             };
         }
-        ctrl.try_isize_into("controls", &mut c.rsp_max_num_periods, "rsp_max_num_periods")?;
-        if let Some(v) = ctrl.try_get_i64("controls", "rsp_target_steps_per_cycle")? {
+        ctrl.try_isize_into(
+            "controls",
+            &mut c.rsp_max_num_periods,
+            "rsp_max_num_periods",
+        )?;
+        if let Some(v) =
+            ctrl.try_get_i64("controls", "rsp_target_steps_per_cycle")?
+        {
             if v <= 0 {
                 return Err(StarError::InvalidInput(format!(
                     "'&controls::rsp_target_steps_per_cycle' must be > 0, got {v}"

@@ -4,8 +4,8 @@
 
 use spyres_const::LN10;
 
-use crate::controls::StarError;
 use crate::controls::mix_wind::{MixWindControls, NUM_MESH_LOGX};
+use crate::controls::StarError;
 use crate::mesh::functions::{
     get_net_iso_0based, set_mesh_function_data_with_controls_and_xa,
     MeshFunctionData,
@@ -291,8 +291,7 @@ pub fn set_delta_gval_max_with_controls(
         }
     }
 
-    let eps_min_for_delta =
-        spyres_math::exp10(mw.mesh_dlog_eps_min_for_extra);
+    let eps_min_for_delta = spyres_math::exp10(mw.mesh_dlog_eps_min_for_extra);
     let full_off = mw.mesh_dlog_eps_dlogp_full_off;
     let full_on = mw.mesh_dlog_eps_dlogp_full_on;
 

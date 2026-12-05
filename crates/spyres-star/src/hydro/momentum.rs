@@ -82,8 +82,7 @@ pub fn eval_mlt_pturb_cell_ad(
     // `star/private/star_utils.f90:3426`:
     // `s% mlt_Pturb_factor * pow2(s% mlt_vc_old(k))`
     // `* get_rho_face(s, k) / 3d0`.
-    (model.controls.mlt_pturb_factor * spyres_math::pow2(vc_old) * rho_ad)
-        / 3.0
+    (model.controls.mlt_pturb_factor * spyres_math::pow2(vc_old) * rho_ad) / 3.0
 }
 
 /// Returns `true` when an explicit outer-boundary momentum equation is active
@@ -392,7 +391,8 @@ pub fn expected_non_hse_term(model: &StarModel, k: usize) -> StarAdOrder1 {
         {
             // `Uq_ad = compute_tdc_Uq_face(s, k, ierr)`
             // (`star/private/hydro_momentum.f90:433-436`).
-            non_hse = non_hse + crate::hydro::tdc_hydro::compute_tdc_uq_face(model, k);
+            non_hse = non_hse
+                + crate::hydro::tdc_hydro::compute_tdc_uq_face(model, k);
         }
     }
 
@@ -419,7 +419,8 @@ pub fn calc_ptot_ad_tw(
     }
     let mut ptrb_ad = StarAdOrder1::ZERO;
     if model.controls.rsp2_flag {
-        ptrb_ad = crate::rsp::rsp2_ad::eval_rsp2_ptrb_cell_ad(model, cell, shift_m1);
+        ptrb_ad =
+            crate::rsp::rsp2_ad::eval_rsp2_ptrb_cell_ad(model, cell, shift_m1);
     }
     peos_ad + pvsc_ad + ptrb_ad
 }

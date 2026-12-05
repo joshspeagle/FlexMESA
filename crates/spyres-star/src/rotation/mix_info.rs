@@ -695,8 +695,8 @@ fn set_d_sh(model: &mut StarModel, su: &Setup) {
         let instability_height = r[ktop] - r[kbot];
         for k in ktop..=kbot {
             let height = instability_height.min(su.scale_height[k]);
-            let dd = spyres_math::pow2(height * d[k] * r[k] / grav[k])
-                / su.t_dyn[k];
+            let dd =
+                spyres_math::pow2(height * d[k] * r[k] / grav[k]) / su.t_dyn[k];
             d[k] = dd.min(su.scale_height[k] * su.csound[k]);
         }
     });
@@ -879,8 +879,7 @@ fn sige1(z: f64, t: f64, xgamma: f64) -> f64 {
     let mut etan =
         3.0e11 * z * spyres_math::log(xlambda) * spyres_math::pow(t, -1.5);
     etan /= 1.0
-        - 1.20487
-            * spyres_math::exp(-1.0576 * spyres_math::pow(z, 0.347044));
+        - 1.20487 * spyres_math::exp(-1.0576 * spyres_math::pow(z, 0.347044));
     CLIGHT * CLIGHT / (PI4 * etan)
 }
 

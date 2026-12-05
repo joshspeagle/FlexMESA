@@ -13,8 +13,8 @@ use spyres_const::{
     AVO, BOLTZM, BOLTZ_SIGMA, CLIGHT, ME, M_SUN, PI, QE, SECDAY,
 };
 
-use crate::state::model::StarModel;
 use crate::pulse::bvp_recon::parse_fortran_float;
+use crate::state::model::StarModel;
 
 /// Configuration options for MESA-to-STELLA `.hyd` and `.abn` model export.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -342,8 +342,7 @@ pub fn export_stella_pair(
     let n_ej = n_tot - nz_extra;
     let (m_center, r_center) =
         (model.m_center.max(0.0), model.r_center.max(1.0e6));
-    let rho_center =
-        model.lnd.last().map_or(1.0e-8, |&d| spyres_math::exp(d));
+    let rho_center = model.lnd.last().map_or(1.0e-8, |&d| spyres_math::exp(d));
     let m_surf = model.mstar.max(m_center + 0.1 * M_SUN);
     let r_surf = model
         .r
@@ -455,10 +454,7 @@ pub fn export_stella_pair(
     for j in 1..=nz_extra {
         let i = n_ej + j;
         let r_i = r_surf
-            * spyres_math::pow(
-                r_out / r_surf,
-                (j as f64) / (nz_extra as f64),
-            );
+            * spyres_math::pow(r_out / r_surf, (j as f64) / (nz_extra as f64));
         let r_prev = r_surf
             * spyres_math::pow(
                 r_out / r_surf,
@@ -631,8 +627,7 @@ pub fn run_stella_from_hyd_abn(
         if t_d < t0_max {
             continue;
         }
-        let (t_s, l_bol) =
-            (t_d.max(0.01) * SECDAY, spyres_math::exp10(log_l));
+        let (t_s, l_bol) = (t_d.max(0.01) * SECDAY, spyres_math::exp10(log_l));
         let (mut r_cm, mut v_1e8, mut xm_ext, mut temp_k, mut den) = (
             vec![0.0; nz],
             vec![0.0; nz],

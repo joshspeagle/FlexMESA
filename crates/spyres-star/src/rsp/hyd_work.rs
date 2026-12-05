@@ -3,8 +3,8 @@
 //! helper for the nonlinear `RSP` `HYD` solver (`star/private/rsp_def.f90:118-137`,
 //! `star/private/rsp_step.f90:2063-2134`).
 
-use crate::state::model::StarModel;
 use crate::rsp::def::RspDerivedConsts;
+use crate::state::model::StarModel;
 
 /// Workspace holding turbulent speed `w` (`k0 = 0..nzn`) and 1-based Smolec
 /// (`i = 1..=nzn`) partial derivatives for `HYD` (`rsp_def.f90:118-137`).

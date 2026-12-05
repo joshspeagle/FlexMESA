@@ -11,11 +11,13 @@ use spyres_chem::NuclideCatalog;
 use spyres_const::{MixingType, LN10 as LN_10, L_SUN, M_SUN, SECYER};
 use spyres_num::binary_search_1based;
 
-use crate::controls::StarError;
 use crate::controls::timestep_stop::MAX_DX_LIMIT_CTRLS;
-use crate::state::core_boundaries::{compute_power_categories, PowerCategories};
+use crate::controls::StarError;
 use crate::evolve::support::eval_lum_by_category_erg_s;
 use crate::io::history::{eval_min_cell_collapse_time, eval_min_dr_div_cs};
+use crate::state::core_boundaries::{
+    compute_power_categories, PowerCategories,
+};
 use crate::state::model::StarModel;
 
 #[derive(Debug)]

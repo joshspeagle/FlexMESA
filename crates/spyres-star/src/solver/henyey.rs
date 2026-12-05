@@ -17,7 +17,6 @@ use spyres_mtx::{
 
 use crate::controls::{StarError, StepFailureInfo};
 use crate::hydro::eqns::{eval_henyey_equations_into, HenyeySystem};
-use crate::state::model::StarModel;
 pub use crate::solver::norms::{
     active_correction_tolerances, active_gold_level, active_max_tries,
     active_solver_tolerances, compute_correction_norms,
@@ -33,6 +32,7 @@ use crate::solver::support::{
     apply_bdomain, check_after_converge, force_another_iteration,
     rti_check_after_converge, set_vars_for_solver,
 };
+use crate::state::model::StarModel;
 
 /// Convergence and diagnostic summary returned by [`solve_henyey_step`].
 #[derive(Debug, Clone, Copy, PartialEq)]

@@ -22,6 +22,7 @@
 //!    system when `(do_burn || do_mix) && species > 0`, or `nvar_hydro` when
 //!    neither burning nor mixing is active.
 
+use rayon::prelude::*;
 use spyres_chem::NUM_CATEGORIES;
 use spyres_const::LN10;
 use spyres_eos::I_ETA;
@@ -29,7 +30,6 @@ use spyres_net::{
     burn_1_zone, burn_1_zone_const_density, Burn1ZoneInput,
     BurnConstDensityInput,
 };
-use rayon::prelude::*;
 
 use crate::controls::StarError;
 use crate::micro::micro::resolve_model_net;
@@ -38,10 +38,10 @@ use crate::mix::mix_info::{
     apply_min_d_mix_floor, compute_convection_sigmas,
     locate_convection_boundaries,
 };
-use crate::state::model::StarModel;
-pub use crate::rotation::omega_mix::solve_omega_mix;
 use crate::mix::overshoot::{apply_overshoot_configs, OvershootConfig};
+pub use crate::rotation::omega_mix::solve_omega_mix;
 use crate::solver::henyey::{solve_henyey_step, HenyeySolverReport};
+use crate::state::model::StarModel;
 
 struct SplitZoneOutcome {
     k: usize,
@@ -154,7 +154,8 @@ pub fn op_split_burn_zones(
     }
 
     let ht = crate::micro::micro::builtin_helm_table()?;
-    let rate_factors = crate::micro::micro::build_rate_factors(&model.job, &net_info)?;
+    let rate_factors =
+        crate::micro::micro::build_rate_factors(&model.job, &net_info)?;
     let weak_rate_factor = model.controls.weak_rate_factor;
     let eos_cfg = &model.eos_config;
 

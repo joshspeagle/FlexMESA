@@ -8,6 +8,7 @@
 use spyres_const::{AMU, BOLTZM, CLIGHT, KERG, ME, PI, QE};
 use spyres_mtx::solve_block_tridiag_bcyclic;
 
+use crate::controls::error_layout::StarError;
 use crate::diffusion::procs::{
     fixup, get_limit_coeffs, set_new_xa, setup_struct_info,
     update_rad_accel_face,
@@ -17,7 +18,6 @@ use crate::diffusion::support::{
     get_dstar_ocp, get_matrix_coeffs, MatrixCoeffsInput, MatrixCoeffsOutput,
     SMALL_X, TINY_X,
 };
-use crate::controls::error_layout::StarError;
 
 pub use crate::diffusion::element::do_element_diffusion;
 

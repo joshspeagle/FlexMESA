@@ -23,8 +23,8 @@ use spyres_eos::{eos_pt_get_t, EosConfig, HelmTable, I_LN_S};
 use spyres_kap::{kap_get, KapConfig};
 use spyres_math::{exp10, log, log10, pow2, pow4};
 
-use crate::mesh::accretion_xa::standard_metals_xa;
 use crate::controls::{StarControls, StarError, StarJobControls, VarLayout};
+use crate::mesh::accretion_xa::standard_metals_xa;
 use crate::micro::micro::get_or_load_net;
 use crate::state::model::StarModel;
 

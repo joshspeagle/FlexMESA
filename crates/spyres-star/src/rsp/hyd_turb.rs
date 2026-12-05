@@ -5,9 +5,9 @@
 
 use spyres_const::PI;
 
-use crate::state::model::StarModel;
 use crate::rsp::def::RspDerivedConsts;
 use crate::rsp::hyd_work::RspHydWork;
+use crate::state::model::StarModel;
 
 /// Evaluates Kuhfuss (1986) eddy viscosity `Chi(k)` and partials
 /// (`calc_Chi` in `rsp_step.f90:1613-1737`).

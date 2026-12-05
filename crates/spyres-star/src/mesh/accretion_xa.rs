@@ -8,8 +8,8 @@ use spyres_chem::{
     SolarScale, NUM_CHEM_ELEMENTS,
 };
 
-use crate::controls::StarError;
 use crate::controls::mix_wind::MixWindControls;
+use crate::controls::StarError;
 use crate::state::model::StarModel;
 
 /// Builds the accreted mass-fraction vector (`len = model.species`) matching

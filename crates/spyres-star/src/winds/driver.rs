@@ -8,13 +8,13 @@ use spyres_const::{
 };
 
 use crate::controls::StarError;
-use crate::state::core_boundaries::compute_core_masses;
 use crate::inlist::runner::{DefaultStarExtras, StarExtras};
-use crate::state::model::StarModel;
 use crate::io::report::{
     cached_photosphere_info, eval_ledd_erg_s, eval_photosphere_info,
     eval_surf_avg_rotation_info,
 };
+use crate::state::core_boundaries::compute_core_masses;
+use crate::state::model::StarModel;
 use crate::winds::winds::{eval_scheme_rate, DutchLowTScheme, WindScheme};
 
 /// Evaluates a single wind scheme as a standalone helper (distinct from

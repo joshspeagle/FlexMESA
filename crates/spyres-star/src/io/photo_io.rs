@@ -34,12 +34,13 @@ fn decode_photo_frame(
         "photo",
     )
     .map_err(StarError::IoError)?;
-    let mode = spyres_math::NumericsMode::from_wire_tag(mode_tag)
-        .ok_or_else(|| {
+    let mode = spyres_math::NumericsMode::from_wire_tag(mode_tag).ok_or_else(
+        || {
             StarError::IoError(format!(
                 "invalid photo numerics_mode tag {mode_tag}"
             ))
-        })?;
+        },
+    )?;
     Ok((mode, payload))
 }
 

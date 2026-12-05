@@ -11,13 +11,13 @@ use spyres_kap::{KapCoOption, KapConfig, KapLowTOption, KapOption};
 
 use crate::controls::{StarControls, StarError, StarJobControls};
 use crate::micro::micro::get_or_load_net;
-use crate::state::model::StarModel;
 use crate::rsp::def::{RspDerivedConsts, MAX_RSP_NZN};
 use crate::rsp::eos_kap::RspChemCache;
 use crate::rsp::grid::{cleanup_for_lina, finish_build_rsp_model, MesaRanmar};
 use crate::rsp::lina::{do_lina, RspLinaOutput};
 use crate::rsp::relax_env::relax_env;
 use crate::rsp::stah::stah;
+use crate::state::model::StarModel;
 
 /// Linear non-adiabatic (`LINA`) radial pulsation eigenmode returned by
 /// [`eval_rsp_lina_modes`] (`star/private/rsp_lina.f90`).

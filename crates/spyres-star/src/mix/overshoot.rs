@@ -5,8 +5,8 @@
 
 use spyres_const::{MixingType, FOUR_PI, M_SUN};
 
-use crate::controls::StarError;
 use crate::controls::mix_wind::{OvershootParamSet, NUM_OVERSHOOT_PARAM_SETS};
+use crate::controls::StarError;
 use crate::state::model::StarModel;
 
 /// Functional form of convective overshooting (`overshoot_scheme` in MESA

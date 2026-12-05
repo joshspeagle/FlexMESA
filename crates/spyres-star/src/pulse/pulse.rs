@@ -9,7 +9,6 @@
 
 use spyres_const::PI4;
 
-use crate::state::model::StarModel;
 use crate::pulse::fgong::{get_fgong_data, PulseDataInput};
 use crate::pulse::gyre_data::{star_get_pulse_data_gyre, GyreDataError};
 use crate::pulse::osc::get_osc_data;
@@ -22,6 +21,7 @@ pub use crate::pulse::utils::{
 use crate::pulse::write::{
     write_fgong_data, write_gyre_data, write_osc_data, PulseWriteError,
 };
+use crate::state::model::StarModel;
 
 /// Builds an optically thin $T(\tau)$ atmosphere above `model`'s surface (`build_atm`).
 #[must_use]
@@ -58,8 +58,7 @@ pub fn build_pulse_atmosphere_points(
         let tau = spyres_math::exp(
             spyres_math::log(tau_top)
                 + frac
-                    * (spyres_math::log(tau_base)
-                        - spyres_math::log(tau_top)),
+                    * (spyres_math::log(tau_base) - spyres_math::log(tau_top)),
         );
         let t_tau = teff * spyres_math::pow(0.75 * (tau + 2.0 / 3.0), 0.25);
         let p_ratio = (tau / tau_base).max(1.0e-8);

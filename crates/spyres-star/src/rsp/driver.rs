@@ -10,14 +10,14 @@ use std::path::{Path, PathBuf};
 use spyres_const::{CLIGHT, CRAD, PI, SECYER};
 
 use crate::controls::{StarControls, StarError, StarJobControls};
+use crate::init::load_model::resolve_model_path;
 use crate::inlist::parser::InlistBundle;
 use crate::inlist::runner::{DefaultStarExtras, RspBuildOutcome, StarExtras};
+use crate::io::model_io::read_mod_str_with_dir;
 use crate::io::rsp_map::{
     format_rsp_map_header, format_rsp_map_rows, parse_rsp_map_columns,
     resolve_rsp_map_column_names,
 };
-use crate::state::model::StarModel;
-use crate::io::model_io::read_mod_str_with_dir;
 use crate::rsp::build::do_rsp_build_model;
 use crate::rsp::def::RspDerivedConsts;
 use crate::rsp::eos_kap::{get_surf_p_t_kap, RspChemCache};
@@ -32,7 +32,7 @@ use crate::rsp::lina::do_lina;
 use crate::rsp::stats::{
     calculate_work_integrals, gather_pulse_statistics, get_grpdv,
 };
-use crate::init::load_model::resolve_model_path;
+use crate::state::model::StarModel;
 
 fn effective_max_timestep_factor(controls: &StarControls) -> f64 {
     if controls.rsp.max_timestep_factor == 1.2 {

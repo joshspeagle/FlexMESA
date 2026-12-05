@@ -27,14 +27,16 @@ use spyres_eos::{
 };
 use spyres_kap::{get_kap_results, KapConfig};
 
+use crate::controls::error_layout::{
+    AtmOption, AtmTTauOpacity, AtmTTauRelation,
+};
 use crate::controls::StarControls;
-use crate::controls::error_layout::{AtmOption, AtmTTauOpacity, AtmTTauRelation};
-use crate::state::model::StarModel;
 use crate::pulse::gyre_data::{
     eval_center, eval_center_rho, eval_face, eval_face_a_ast, eval_face_rho,
     set_segment_indices, GyreDataError, GyreDataInput,
 };
 use crate::pulse::write::{FGONG_ICONST, FGONG_IVAR};
+use crate::state::model::StarModel;
 
 /// The star state the FGONG and OSC producers read beyond
 /// [`GyreDataInput`], as MESA's `star_info` fields. Cell and face arrays

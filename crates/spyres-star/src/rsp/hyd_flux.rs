@@ -6,9 +6,9 @@
 
 use spyres_const::{CRAD, PI};
 
-use crate::state::model::StarModel;
 use crate::rsp::def::RspDerivedConsts;
 use crate::rsp::hyd_work::RspHydWork;
+use crate::state::model::StarModel;
 
 /// Face turbulent kinetic-energy luminosity $L_t$ and analytical partials.
 #[derive(Debug, Clone, Copy, Default)]
@@ -232,8 +232,8 @@ pub(crate) fn t_form_of_calc_fr(
     if (1.0 - bk / bw).abs() < 1.0e-15 || (bw - bk).abs() < 1.0e-15 {
         return RspFrTOut::default();
     }
-    let t1 = -dc.cl * spyres_math::pow2(model.r[k0])
-        / (4.0 * PI * model.dm_bar[k0]);
+    let t1 =
+        -dc.cl * spyres_math::pow2(model.r[k0]) / (4.0 * PI * model.dm_bar[k0]);
     let t2 = (wp / opo - w / op0) / (1.0 - bk / bw);
     let fr_00 = t1 * t2;
     let t3 = t1 / (bw - bk);
@@ -269,8 +269,7 @@ pub(crate) fn rsp_calc_xp(
         let xp = if model.controls.rsp.use_atm_grey_with_kap_for_psurf {
             p_surf
         } else if model.controls.rsp.use_prad_for_psurf {
-            CRAD * spyres_math::powi_f90(model.aux.rsp.t_start_rsp[0], 4)
-                / 3.0
+            CRAD * spyres_math::powi_f90(model.aux.rsp.t_start_rsp[0], 4) / 3.0
         } else {
             0.0
         };

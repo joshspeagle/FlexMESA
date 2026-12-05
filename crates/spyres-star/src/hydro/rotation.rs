@@ -576,9 +576,7 @@ fn dimless_jrot_of_w(wwc: f64) -> f64 {
     let wwc6 = spyres_math::pow6(wwc);
     let wwc_log_term =
         spyres_math::log(1.0 - spyres_math::pow(wwc, LOG_TERM_POWER));
-    TWO_THIRDS
-        * wwc
-        * roche_c(spyres_math::pow2(wwc), wwc4, wwc6, wwc_log_term)
+    TWO_THIRDS * wwc * roche_c(spyres_math::pow2(wwc), wwc4, wwc6, wwc_log_term)
         / roche_a(wwc4, wwc6, wwc_log_term)
 }
 

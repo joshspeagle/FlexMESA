@@ -1889,10 +1889,8 @@ pub fn lam_sm(
 
     let mut lam_sum = 1.0 / spyres_math::pow2(lam_e);
     for i in 0..nc {
-        let ai = spyres_math::pow(
-            z[i] * QE / (FOUR_THIRDS_PI * rhotot),
-            ONE_THIRD,
-        );
+        let ai =
+            spyres_math::pow(z[i] * QE / (FOUR_THIRDS_PI * rhotot), ONE_THIRD);
         let gam_is = z[i] * z[i] * QE * QE / (ai * BOLTZM * t);
         let lam_i = if nd[i] < tiny_n {
             1.0e99

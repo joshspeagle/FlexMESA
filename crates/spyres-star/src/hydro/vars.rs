@@ -190,10 +190,8 @@ fn starspot_tweak_gradr(
         let c = &model.controls;
         let mu_ideal_gas = model.mu[0];
         let r2 = spyres_math::pow2(model.r[0]);
-        let teff_local = spyres_math::pow(
-            model.lum[0] / (FOUR_PI * BOLTZ_SIGMA * r2),
-            0.25,
-        );
+        let teff_local =
+            spyres_math::pow(model.lum[0] / (FOUR_PI * BOLTZ_SIGMA * r2), 0.25);
         let pb_i =
             (CGAS * model.rho[0] / mu_ideal_gas) * (1.0 - c.xspot) * teff_local;
         let xspot_of_r = (p - pb_i) / p;
@@ -218,7 +216,10 @@ fn starspot_tweak_gradr(
 /// `ft * powm1(fp) = ft * (1.0 / fp)` and partials
 /// `(dft*fp - ft*dfp)*powm1(pow2(fp))`, not the product rule of
 /// `ft * powm1(fp)`, which rounds differently.
-pub(crate) fn eval_gradr_factor_ad(model: &StarModel, k: usize) -> StarAdOrder1 {
+pub(crate) fn eval_gradr_factor_ad(
+    model: &StarModel,
+    k: usize,
+) -> StarAdOrder1 {
     let base_gradr_fac = model.aux.mixing.gradr_factor[k];
     if model.controls.rotation_flag
         && model.controls.mix_wind.mlt_use_rotation_correction
@@ -604,7 +605,9 @@ pub(crate) fn do1_mlt_2(
                 && model.controls.tdc_alpha_m > 0.0
             {
                 let (eq_face, eq_out) =
-                    crate::hydro::tdc_hydro::compute_tdc_eq_div_w_face(model, k);
+                    crate::hydro::tdc_hydro::compute_tdc_eq_div_w_face(
+                        model, k,
+                    );
                 store_tdc_eq(model, k, eq_out);
                 eq_face
             } else {
@@ -769,7 +772,14 @@ pub(crate) fn do1_mlt_2(
                 ))
             })?;
             if tap_on {
-                crate::io::replay_tap::mlt(model, k, 3, &mlt_params, &mlt_in, &out);
+                crate::io::replay_tap::mlt(
+                    model,
+                    k,
+                    3,
+                    &mlt_params,
+                    &mlt_in,
+                    &out,
+                );
             }
             mix_type = out.mixing_type;
             grad_t_f = out.grad_t;
@@ -1901,13 +1911,12 @@ pub(crate) fn set_hydro_vars_with_skips(
         if model.controls.mix_wind.use_t_tau_gradr_factor {
             let t_tau_id = model.controls.atm_t_tau_relation.id();
             for k in 0..nz {
-                let dq =
-                    spyres_atm::eval_t_tau_dq_dtau(t_tau_id, model.tau[k])
-                        .map_err(|e| {
-                            StarError::MicrophysicsError(format!(
-                                "eval_t_tau_dq_dtau failed at face {k}: {e}"
-                            ))
-                        })?;
+                let dq = spyres_atm::eval_t_tau_dq_dtau(t_tau_id, model.tau[k])
+                    .map_err(|e| {
+                        StarError::MicrophysicsError(format!(
+                            "eval_t_tau_dq_dtau failed at face {k}: {e}"
+                        ))
+                    })?;
                 model.aux.mixing.gradr_factor[k] = 1.0 + dq;
             }
         } else {
@@ -1949,7 +1958,9 @@ pub(crate) fn set_hydro_vars_with_skips(
         if update_mixing || update_gradt {
             let alpha = model.controls.mixing_length_alpha;
             for k in 0..nz {
-                if k == 0 || crate::rsp::rsp2_eqns::is_nonturbulent_cell(model, k) {
+                if k == 0
+                    || crate::rsp::rsp2_eqns::is_nonturbulent_cell(model, k)
+                {
                     if update_mixing {
                         model.conv_vel[k] = 0.0;
                         model.d_mix[k] = 0.0;

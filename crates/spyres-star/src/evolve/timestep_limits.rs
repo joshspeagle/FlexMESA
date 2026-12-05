@@ -5,8 +5,6 @@
 use spyres_const::SECYER;
 
 use crate::controls::StarError;
-use crate::inlist::runner::{DefaultStarExtras, ExtrasDirective, StarExtras};
-use crate::state::model::StarModel;
 use crate::evolve::timestep::{
     eval_varcontrol, h211_limtr, reason_for_tlim, tlim, DtLimitRatios,
     TimestepAction, TimestepLimitReason, TimestepReport,
@@ -28,6 +26,8 @@ use crate::evolve::timestep_checks::{
     check_rel_error_in_energy, check_xc_cntr, check_xh_cntr, check_xhe_cntr,
     check_xne_cntr, check_xo_cntr, check_xsi_cntr, CheckFailure, LimitCtx,
 };
+use crate::inlist::runner::{DefaultStarExtras, ExtrasDirective, StarExtras};
+use crate::state::model::StarModel;
 
 /// Evaluates all soft and hard timestep limits (`timestep_controller` and
 /// `do_timestep_limits` in `star/private/timestep.f90:39-381`), updating

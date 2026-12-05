@@ -16,11 +16,11 @@ use spyres_eos::{
 use spyres_kap::get_kap_results;
 
 use crate::controls::StarError;
-use crate::state::model::StarModel;
 use crate::rsp::eos_kap::{
     effective_opacity_factor, eval1_mesa_eos_and_kap, RspChemCache,
     RspEosKapOut,
 };
+use crate::state::model::StarModel;
 
 /// Ideal $\gamma$-law initial density estimate
 /// $\rho = (P / T)\bar{A} / (N_{\mathrm{A}} k_{\mathrm{B}})$

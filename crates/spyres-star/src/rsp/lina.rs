@@ -8,13 +8,13 @@ use spyres_const::PI;
 use spyres_mtx::lapack::eig::dgeev;
 
 use crate::controls::StarError;
-use crate::state::model::StarModel;
 use crate::rsp::def::{RspDerivedConsts, MAX_RSP_NZN};
 use crate::rsp::eos_kap::RspChemCache;
 use crate::rsp::grid::{mesa_eos_kap, RspEnvGrid};
 use crate::rsp::lina_io::{write_lina_mode_logs, write_lina_summary, Cpx};
 use crate::rsp::turb_partials::RspTurbPartials;
 use crate::rsp::zone_micro::{LcFilterMode, RspZoneMicro};
+use crate::state::model::StarModel;
 
 /// Output of [`do_lina`] across the lowest `nmodes` acoustic radial overtones.
 #[derive(Debug, Clone)]

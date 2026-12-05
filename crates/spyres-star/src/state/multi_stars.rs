@@ -20,6 +20,10 @@
 use std::path::Path;
 
 use crate::controls::StarError;
+use crate::init::job_init::{
+    init_or_update_model_from_bundle_outcome, InitModelOutcome,
+};
+use crate::init::rn_parser::MultiStarsJob;
 use crate::inlist::parser::{InlistBundle, InlistLoadOptions};
 use crate::inlist::runner::{
     is_abnormal_termination, StageRunReport, StageStepper, StarExtras,
@@ -27,10 +31,6 @@ use crate::inlist::runner::{
 };
 use crate::io::logs_writer::StarLogsWriter;
 use crate::state::model::StarModel;
-use crate::init::rn_parser::MultiStarsJob;
-use crate::init::job_init::{
-    init_or_update_model_from_bundle_outcome, InitModelOutcome,
-};
 
 /// One star's result of [`run_multi_stars`].
 pub(crate) struct MultiStarOutcome {

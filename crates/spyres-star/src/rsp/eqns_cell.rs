@@ -5,11 +5,11 @@
 
 use spyres_const::{CRAD, PI};
 
-use crate::state::model::StarModel;
 use crate::rsp::def::{RspDerivedConsts, F_EDD_ISOTROPIC};
 use crate::rsp::eqns::{RspHydBand, LD_HD, NV};
 use crate::rsp::hyd_flux::{calc_lc, rsp_calc_xp, RspLtOut};
 use crate::rsp::hyd_work::RspHydWork;
+use crate::state::model::StarModel;
 
 const I_T_DR_IN2: usize = 5;
 const I_T_DT_IN: usize = 1 + NV;

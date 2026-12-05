@@ -513,8 +513,7 @@ impl RspTurbPartials {
                 self.dltx0[i] = 4.0 * self.lt[i] / grid.r[i]
                     + self.lt[i] / pt2
                         * grid.hp_face[i]
-                        * (-(1.0 / spyres_math::pow3(grid.vol[i])
-                            * mc.dvr[i])
+                        * (-(1.0 / spyres_math::pow3(grid.vol[i]) * mc.dvr[i])
                             - 1.0 / spyres_math::pow3(grid.vol[i + 1])
                                 * mc.dvrm[i + 1])
                     + self.lt[i] / grid.hp_face[i] * hp.dr_00[i];

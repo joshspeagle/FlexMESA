@@ -5,11 +5,13 @@
 use spyres_const::{LN10, M_SUN, SECYER};
 
 use crate::controls::StarError;
-use crate::state::core_boundaries::{compute_core_masses, compute_power_categories};
-use crate::state::model::StarModel;
 use crate::io::report::{
     center_avg_x_by_name, center_value, eval_conv_and_mx_summary, safe_log10,
 };
+use crate::state::core_boundaries::{
+    compute_core_masses, compute_power_categories,
+};
+use crate::state::model::StarModel;
 
 /// Scalar evolutionary summary row corresponding to a single line of MESA's
 /// `LOGS/history.data` (`star/private/history.f90`).

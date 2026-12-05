@@ -6,12 +6,12 @@
 use spyres_const::PI;
 
 use crate::controls::StarError;
-use crate::state::model::StarModel;
 use crate::rsp::def::RspDerivedConsts;
 use crate::rsp::eos_kap::{eval_mesa_eos_and_kap, RspChemCache};
 use crate::rsp::grid::vol_shell_qp;
 use crate::rsp::hyd_turb::{calc_chi, calc_eq, calc_source_sink};
 pub use crate::rsp::hyd_work::{zero_boundaries, RspHydWork};
+use crate::state::model::StarModel;
 
 /// Evaluates all zone and face microphysics, pressures, eddy viscosity, and
 /// turbulent source/sink partials (`eval_vars` in `rsp_step.f90:698-741`).
@@ -242,8 +242,7 @@ fn calc_y_face(
         let hp = model.aux.rsp.hp_face[k0];
         let r_k = model.r[k0];
         let pom_v = 2.0 / v_sum;
-        let pom2_v =
-            8.0 * PI * spyres_math::pow2(r_k) / model.dm_bar[k0] * hp;
+        let pom2_v = 8.0 * PI * spyres_math::pow2(r_k) / model.dm_bar[k0] * hp;
         let y2 =
             4.0 * PI * spyres_math::pow2(r_k) * hp * pom_v / model.dm_bar[k0];
         let v_sum2 = v_sum * v_sum;

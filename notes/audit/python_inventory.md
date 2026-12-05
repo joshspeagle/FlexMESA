@@ -11,7 +11,7 @@ Scope: `src/spyres/<pkg>/` (excluding `testing/` and `plotting/`) and externally
 
 ## Per-Subpackage Summary
 
-Headline totals: **702** public Python items (**236** pure-python mirror, **211** PyO3 wrapper, **200** JAX kernel, **55** frozen JAX twin; **469** `mirror-current`, **190** `mirror-stale`, **43** `python-only`), plus **1636** `rust-only` public items and **21** `#295` JAX `xfail` tests.
+Headline totals: **691** public Python items (**225** pure-python mirror, **211** PyO3 wrapper, **200** JAX kernel, **55** frozen JAX twin; **459** `mirror-current`, **189** `mirror-stale`, **43** `python-only`), plus **1643** `rust-only` public items and **21** `#295` JAX `xfail` tests.
 
 | Subpackage | Python | `pure-python mirror` | `PyO3 wrapper` | `JAX kernel` | `JAX engine twin (frozen)` | `mirror-current` | `mirror-stale` | `python-only` | `rust-only` | `#295` xfails |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -34,7 +34,7 @@ Headline totals: **702** public Python items (**236** pure-python mirror, **211*
 | `math` | 44 | 1 | 0 | 43 | 0 | 11 | 32 | 1 | 20 | 0 |
 | `mtx` | 34 | 27 | 3 | 4 | 0 | 20 | 13 | 1 | 67 | 0 |
 | `net` | 12 | 5 | 6 | 1 | 0 | 11 | 1 | 0 | 36 | 0 |
-| `neu` | 17 | 15 | 1 | 1 | 0 | 16 | 1 | 0 | 1 | 0 |
+| `neu` | 6 | 4 | 1 | 1 | 0 | 6 | 0 | 0 | 8 | 0 |
 | `num` | 50 | 48 | 0 | 2 | 0 | 30 | 20 | 0 | 11 | 0 |
 | `rates` | 25 | 3 | 16 | 6 | 0 | 19 | 6 | 0 | 26 | 0 |
 | `replay` | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 29 | 0 |
@@ -42,7 +42,7 @@ Headline totals: **702** public Python items (**236** pure-python mirror, **211*
 | `star` | 46 | 0 | 15 | 0 | 31 | 25 | 18 | 3 | 725 | 8 |
 | `turb` | 47 | 44 | 1 | 2 | 0 | 36 | 11 | 0 | 2 | 0 |
 | `utils` | 11 | 5 | 5 | 1 | 0 | 5 | 6 | 0 | 16 | 0 |
-| **TOTAL** | **702** | **236** | **211** | **200** | **55** | **469** | **190** | **43** | **1636** | **21** |
+| **TOTAL** | **691** | **225** | **211** | **200** | **55** | **459** | **189** | **43** | **1643** | **21** |
 
 ## Oldest `mirror-stale` Rows
 
@@ -95,7 +95,7 @@ Headline totals: **702** public Python items (**236** pure-python mirror, **211*
 | `tests/test_star_wave5_1.py:155` | `test_burgers_velocities_jax_match_rust` | `star` | `eval_burgers_velocities_jax` | #295: Rust eval_burgers_velocities follows MESA 26.4.1 element diffusion (#156); the frozen JAX twin keeps its earlier expressions. |
 | `tests/test_star_wave5_1.py:196` | `test_phase_separation_shift_jax_matches_rust` | `star` | `eval_phase_separation_shift_jax` | #295: Rust eval_phase_separation_shift follows the MESA 26.4.1 Blouin fits (#156); the frozen JAX twin keeps its earlier expression. |
 
-## Python & JAX Items (702)
+## Python & JAX Items (691)
 
 | Python path:line | Rust path:line | Kind | State | `#295` xfail |
 | :--- | :--- | :--- | :--- | :--- |
@@ -589,23 +589,12 @@ Headline totals: **702** public Python items (**236** pure-python mirror, **211*
 | `src/spyres/net/_core.py:368` (`burn_1_zone_const_density`) | `crates/spyres-net/src/burn_const_density.rs:90` | `PyO3 wrapper` | `mirror-current` | - |
 | `src/spyres/net/_core.py:442` (`burn_1_zone_const_p`) | `crates/spyres-net/src/burn_const_p.rs:96` | `PyO3 wrapper` | `mirror-current` | - |
 | `src/spyres/net/_jax.py:19` (`eval_net_jax`) | `crates/spyres-net/src/burn.rs:171` | `JAX kernel` | `mirror-current` | - |
-| `src/spyres/neu/brem.py:56` (`brem_neu_weak_degen`) | `crates/spyres-neu/src/brem.rs:43` | `pure-python mirror` | `mirror-current` | - |
-| `src/spyres/neu/brem.py:209` (`brem_neu_liquid_metal`) | `crates/spyres-neu/src/brem.rs:207` | `pure-python mirror` | `mirror-current` | - |
-| `src/spyres/neu/brem.py:339` (`brem_neu`) | `crates/spyres-neu/src/brem.rs:350` | `pure-python mirror` | `mirror-stale` | - |
 | `src/spyres/neu/driver.py:34` (`NeuChannel`) | `crates/spyres-neu/src/lib.rs:88` | `pure-python mirror` | `mirror-current` | - |
 | `src/spyres/neu/driver.py:57` (`NeuFlags`) | `crates/spyres-neu/src/lib.rs:110` | `pure-python mirror` | `mirror-current` | - |
 | `src/spyres/neu/driver.py:107` (`NeuResult`) | `crates/spyres-neu/src/lib.rs:231` | `pure-python mirror` | `mirror-current` | - |
 | `src/spyres/neu/driver.py:312` (`neu_get`) | `crates/spyres-neu/src/lib.rs:274` | `PyO3 wrapper` | `mirror-current` | - |
 | `src/spyres/neu/driver.py:398` (`neu_pair_plas_jax`) | `crates/spyres-neu/src/pair_plas.rs:48` | `JAX kernel` | `mirror-current` | - |
-| `src/spyres/neu/inputs.py:79` (`NeuRate`) | `crates/spyres-neu/src/lib.rs:170` | `pure-python mirror` | `mirror-current` | - |
-| `src/spyres/neu/inputs.py:150` (`NeuInputs`) | `crates/spyres-neu/src/inputs.rs:70` | `pure-python mirror` | `mirror-current` | - |
-| `src/spyres/neu/pair_plas.py:26` (`pair_neu`) | `crates/spyres-neu/src/pair_plas.rs:48` | `pure-python mirror` | `mirror-current` | - |
-| `src/spyres/neu/pair_plas.py:146` (`plas_neu`) | `crates/spyres-neu/src/pair_plas.rs:175` | `pure-python mirror` | `mirror-current` | - |
-| `src/spyres/neu/phot.py:33` (`PhotBandCoeffs`) | `crates/spyres-neu/src/phot.rs:41` | `pure-python mirror` | `mirror-current` | - |
-| `src/spyres/neu/phot.py:157` (`phot_neu`) | `crates/spyres-neu/src/phot.rs:161` | `pure-python mirror` | `mirror-current` | - |
-| `src/spyres/neu/reco.py:72` (`ifermi12`) | `crates/spyres-neu/src/reco.rs:48` | `pure-python mirror` | `mirror-current` | - |
-| `src/spyres/neu/reco.py:96` (`zfermim12`) | `crates/spyres-neu/src/reco.rs:107` | `pure-python mirror` | `mirror-current` | - |
-| `src/spyres/neu/reco.py:177` (`reco_neu`) | `crates/spyres-neu/src/reco.rs:196` | `pure-python mirror` | `mirror-current` | - |
+| `src/spyres/neu/inputs.py:69` (`NeuRate`) | `crates/spyres-neu/src/lib.rs:170` | `pure-python mirror` | `mirror-current` | - |
 | `src/spyres/num/bobyqa.py:21` (`BobyqaResult`) | `crates/spyres-num/src/bobyqa.rs:13` | `pure-python mirror` | `mirror-current` | - |
 | `src/spyres/num/bobyqa.py:35` (`bobyqa`) | `crates/spyres-num/src/bobyqa.rs:48` | `pure-python mirror` | `mirror-stale` | - |
 | `src/spyres/num/brent.py:17` (`brent_safe_zero`) | `crates/spyres-num/src/brent.rs:42` | `pure-python mirror` | `mirror-current` | - |
@@ -802,7 +791,7 @@ Headline totals: **702** public Python items (**236** pure-python mirror, **211*
 | `src/spyres/utils/__init__.py:282` (`tokenize`) | `crates/spyres-utils/src/tokenize.rs:220` | `PyO3 wrapper` | `mirror-current` | - |
 | `src/spyres/utils/__init__.py:302` (`Tokenizer`) | `crates/spyres-utils/src/tokenize.rs:84` | `pure-python mirror` | `mirror-stale` | - |
 
-## Public Rust Items With No Python Access (1636)
+## Public Rust Items With No Python Access (1643)
 
 | Crate | Rust path:line | Item kind | Name | State |
 | :--- | :--- | :--- | :--- | :--- |
@@ -1624,7 +1613,14 @@ Headline totals: **702** public Python items (**236** pure-python mirror, **211*
 | `spyres-net` | `crates/spyres-net/src/types.rs:106` | `enum` | `ReaclibKind` | `rust-only` |
 | `spyres-net` | `crates/spyres-net/src/types.rs:132` | `enum` | `ReactionKind` | `rust-only` |
 | `spyres-net` | `crates/spyres-net/src/types.rs:145` | `struct` | `ScreenPairParams` | `rust-only` |
+| `spyres-neu` | `crates/spyres-neu/src/brem.rs:350` | `fn` | `brem_neu` | `rust-only` |
+| `spyres-neu` | `crates/spyres-neu/src/inputs.rs:70` | `struct` | `NeuInputs` | `rust-only` |
 | `spyres-neu` | `crates/spyres-neu/src/lib.rs:59` | `enum` | `NeuError` | `rust-only` |
+| `spyres-neu` | `crates/spyres-neu/src/pair_plas.rs:175` | `fn` | `plas_neu` | `rust-only` |
+| `spyres-neu` | `crates/spyres-neu/src/phot.rs:161` | `fn` | `phot_neu` | `rust-only` |
+| `spyres-neu` | `crates/spyres-neu/src/reco.rs:48` | `fn` | `ifermi12` | `rust-only` |
+| `spyres-neu` | `crates/spyres-neu/src/reco.rs:107` | `fn` | `zfermim12` | `rust-only` |
+| `spyres-neu` | `crates/spyres-neu/src/reco.rs:196` | `fn` | `reco_neu` | `rust-only` |
 | `spyres-num` | `crates/spyres-num/src/accurate_sum.rs:23` | `struct` | `AccurateReal` | `rust-only` |
 | `spyres-num` | `crates/spyres-num/src/accurate_sum.rs:33` | `fn` | `neumaier_sum_qp` | `rust-only` |
 | `spyres-num` | `crates/spyres-num/src/lib.rs:105` | `enum` | `NumError` | `rust-only` |

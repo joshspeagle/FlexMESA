@@ -9,14 +9,104 @@ Implements differentiable pure-JAX ``float64`` kernels for all five Itoh et al.
 
 from __future__ import annotations
 
+import dataclasses
+
 import jax
 import jax.numpy as jnp
 
 from spyres import constants as _const
-from spyres.neu import brem as _brem
 from spyres.neu import inputs as _inputs
-from spyres.neu import phot as _phot
-from spyres.neu import reco as _reco
+
+# Angular frequency omega_1 = 5 * pi / 3 (`fac1` in `mod_neu.f90`).
+_FAC1: float = 5.0 * _const.PI / 3.0
+
+# Angular frequency omega_2 = 10 * pi (`fac2` in `mod_neu.f90`).
+_FAC2: float = 10.0 * _const.PI
+
+# Angular scale pi / 5 (`fac3` in `mod_neu.f90`).
+_FAC3: float = _const.PI / 5.0
+
+_IFERMI12_A1: tuple[float, ...] = (
+    1.999266880833e4,
+    5.702479099336e3,
+    6.610132843877e2,
+    3.818838129486e1,
+    1.0,
+)
+_IFERMI12_B1: tuple[float, ...] = (
+    1.771804140488e4,
+    -2.014785161019e3,
+    9.130355392717e1,
+    -1.670718177489,
+)
+_IFERMI12_A2: tuple[float, ...] = (
+    -1.277060388085e-2,
+    7.187946804945e-2,
+    -4.262314235106e-1,
+    4.997559426872e-1,
+    -1.285579118012,
+    -3.930805454272e-1,
+    1.0,
+)
+_IFERMI12_B2: tuple[float, ...] = (
+    -9.745794806288e-3,
+    5.485432756838e-2,
+    -3.299466243260e-1,
+    4.077841975923e-1,
+    -1.145531476975,
+    -6.067091689181e-2,
+)
+
+
+@dataclasses.dataclass(frozen=True)
+class _PhotBandCoeffs:
+    """Table 2 Fourier coefficients `(c_j[0..7], d_j[0..5])` ($j = 0, 1, 2$)."""
+
+    c0: tuple[float, ...]
+    d0: tuple[float, ...]
+    c1: tuple[float, ...]
+    d1: tuple[float, ...]
+    c2: tuple[float, ...]
+    d2: tuple[float, ...]
+
+
+# Table 2 coefficients for 10^7 <= T < 10^8 K (Itoh et al. 1996).
+_BAND_7_8 = _PhotBandCoeffs(
+    c0=(1.008e11, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0),
+    d0=(0.0, 0.0, 0.0, 0.0, 0.0),
+    c1=(8.156e10, 9.728e8, -3.806e9, -4.384e9, -5.774e9, -5.249e9, -5.153e9),
+    d1=(-1.879e10, -9.667e9, -5.602e9, -3.370e9, -1.825e9),
+    c2=(1.067e11, -9.782e9, -7.193e9, -6.936e9, -6.893e9, -7.041e9, -7.193e9),
+    d2=(-2.919e10, -1.185e10, -7.270e9, -4.222e9, -1.560e9),
+)
+
+# Table 2 coefficients for 10^8 <= T < 10^9 K (Itoh et al. 1996).
+_BAND_8_9 = _PhotBandCoeffs(
+    c0=(9.889e10, -4.524e8, -6.088e6, 4.269e7, 5.172e7, 4.910e7, 4.388e7),
+    d0=(-1.135e8, 1.256e8, 5.149e7, 3.436e7, 1.005e7),
+    c1=(1.813e11, -7.556e9, -3.304e9, -1.031e9, -1.764e9, -1.851e9, -1.928e9),
+    d1=(1.652e9, -3.119e9, -1.839e9, -1.458e9, -8.956e8),
+    c2=(9.750e10, 3.484e10, 5.199e9, -1.695e9, -2.865e9, -3.395e9, -3.418e9),
+    d2=(-1.548e10, -9.338e9, -5.899e9, -3.035e9, -1.598e9),
+)
+
+# Table 2 coefficients for T >= 10^9 K (Itoh et al. 1996).
+_BAND_9_UP = _PhotBandCoeffs(
+    c0=(9.581e10, 4.107e8, 2.305e8, 2.236e8, 1.580e8, 2.165e8, 1.721e8),
+    d0=(4.724e8, 2.976e8, 2.242e8, 7.937e7, 4.859e7),
+    c1=(
+        1.459e12,
+        1.314e11,
+        -1.169e11,
+        -1.765e11,
+        -1.867e11,
+        -1.983e11,
+        -1.896e11,
+    ),
+    d1=(-7.094e11, -3.697e11, -2.189e11, -1.273e11, -5.705e10),
+    c2=(2.424e11, -3.669e9, -8.691e9, -7.967e9, -7.932e9, -7.987e9, -8.333e9),
+    d2=(-2.254e10, -1.551e10, -7.793e9, -4.489e9, -2.185e9),
+)
 
 
 def _horner_jax(coeffs: tuple[float, ...], z: jax.Array) -> jax.Array:
@@ -111,14 +201,14 @@ def ifermi12_jax(f: jax.Array) -> jax.Array:
     """
     f = jnp.asarray(f, dtype=jnp.float64)
     f_lo = jnp.clip(f, 1.0e-300, 4.0)
-    rn_lo = _horner_jax(_reco._IFERMI12_A1, f_lo)
-    den_lo = _horner_jax(_reco._IFERMI12_B1, f_lo)
+    rn_lo = _horner_jax(_IFERMI12_A1, f_lo)
+    den_lo = _horner_jax(_IFERMI12_B1, f_lo)
     val_lo = jnp.log(f_lo * rn_lo / den_lo)
 
     f_hi = jnp.maximum(f, 4.0)
     ff = 1.0 / jnp.power(f_hi, 1.0 / 1.5)
-    rn_hi = _horner_jax(_reco._IFERMI12_A2, ff)
-    den_hi = _horner_jax(_reco._IFERMI12_B2, ff)
+    rn_hi = _horner_jax(_IFERMI12_A2, ff)
+    den_hi = _horner_jax(_IFERMI12_B2, ff)
     val_hi = rn_hi / (den_hi * ff)
     return jnp.where(f < 4.0, val_lo, val_hi)
 
@@ -259,8 +349,8 @@ def _phot_vol_jax(
     )
     cc = jnp.where(t < 1.0e8, 0.5654 + tau, 1.5654)
 
-    cos1 = jnp.cos(_phot.FAC1 * tau)
-    sin1 = jnp.sin(_phot.FAC1 * tau)
+    cos1 = jnp.cos(_FAC1 * tau)
+    sin1 = jnp.sin(_FAC1 * tau)
     sin2 = 2.0 * sin1 * cos1
     cos2 = 2.0 * cos1 * cos1 - 1.0
     sin3 = sin1 * (3.0 - 4.0 * sin1 * sin1)
@@ -269,7 +359,7 @@ def _phot_vol_jax(
     cos4 = 2.0 * cos2 * cos2 - 1.0
     sin5 = sin1 * (5.0 - sin1 * sin1 * (20.0 - 16.0 * sin1 * sin1))
     cos5 = cos1 * (cos1 * cos1 * (16.0 * cos1 * cos1 - 20.0) + 5.0)
-    last = jnp.cos(_phot.FAC2 * tau)
+    last = jnp.cos(_FAC2 * tau)
     cos_k = (cos1, cos2, cos3, cos4, cos5)
     sin_k = (sin1, sin2, sin3, sin4, sin5)
 
@@ -294,7 +384,7 @@ def _phot_vol_jax(
             acc = acc + c[k + 1] * cos_k[k] + d[k] * sin_k[k]
         return acc
 
-    b78, b89, b9u = _phot.BAND_7_8, _phot.BAND_8_9, _phot.BAND_9_UP
+    b78, b89, b9u = _BAND_7_8, _BAND_8_9, _BAND_9_UP
     a0 = _row(b78.c0, b78.d0, b89.c0, b89.d0, b9u.c0, b9u.d0)
     a1 = _row(b78.c1, b78.d1, b89.c1, b89.d1, b9u.c1, b9u.d1)
     a2 = _row(b78.c2, b78.d2, b89.c2, b89.d2, b9u.c2, b9u.d2)
@@ -341,7 +431,7 @@ def _brem_vol_jax(
     pref = 0.5738 * zbar * ye * t86 * rho
     weak = pref * (_inputs.TFAC4 * f_wk - _inputs.TFAC5 * g_wk)
 
-    u_ang = _brem.FAC3 * (jnp.log10(rho) - 3.0)
+    u_ang = _FAC3 * (jnp.log10(rho) - 3.0)
     c1, s1 = jnp.cos(u_ang), jnp.sin(u_ang)
     s2, c2 = 2.0 * s1 * c1, 2.0 * c1 * c1 - 1.0
     s3, c3 = s1 * (3.0 - 4.0 * s1 * s1), c1 * (4.0 * c1 * c1 - 3.0)

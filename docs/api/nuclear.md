@@ -79,14 +79,6 @@ print(
 
 ::: spyres.neu.inputs
 
-::: spyres.neu.pair_plas
-
-::: spyres.neu.phot
-
-::: spyres.neu.brem
-
-::: spyres.neu.reco
-
 ---
 
 ## Thermonuclear Rates, Weak Reactions & Screening (`spyres.rates`)

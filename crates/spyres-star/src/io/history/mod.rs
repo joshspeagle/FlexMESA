@@ -1,0 +1,33 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! Upstream MESA `26.4.1` `LOGS/history.data` column parser, evaluator, and
+//! incremental flushing file writer (`star/private/history_specs.f90`,
+//! `star/private/history.f90`, and `star/defaults/history_columns.list`).
+
+pub mod eval;
+pub mod parser;
+pub mod specs;
+pub mod writer;
+
+pub(crate) use self::eval::{
+    eval_min_cell_collapse_time, eval_min_dr_div_cs, set_abs_du_div_cs,
+};
+pub use self::eval::{
+    evaluate_star_history_row, evaluate_star_history_row_with_ctx,
+    star_get_history_output,
+};
+pub use self::parser::{
+    default_star_history_column_names, default_star_history_specs,
+    load_star_colors_context, parse_star_history_columns,
+    resolve_star_history_columns,
+};
+pub use self::specs::{
+    HistoryColumnSpec, HistoryIsoQuery, MesaCellValue,
+    DEFAULT_STAR_HISTORY_COLUMNS_TEXT,
+};
+pub(crate) use self::writer::validate_extra_header_items;
+pub use self::writer::{
+    format_star_history_data_line, format_star_history_data_line_with_extra,
+    format_star_history_file_header,
+    format_star_history_file_header_with_extra,
+    format_star_history_file_header_with_extras, IncrementalHistoryWriter,
+};

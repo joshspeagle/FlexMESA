@@ -4,7 +4,7 @@
 
 use spyres_schema::ControlValue;
 
-use crate::controls::controls::StarError;
+use crate::controls::StarError;
 use crate::inlist::parser::{InlistBundle, SectionControls, NUM_XA_LIMITS};
 use crate::inlist::populate::{map_bools, map_f64s, map_opt_f64s, map_strs};
 

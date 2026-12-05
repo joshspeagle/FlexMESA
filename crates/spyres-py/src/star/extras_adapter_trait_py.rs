@@ -13,7 +13,7 @@ use spyres_star::mesh::remove_surface_cut::remove_surface_at_cell_k;
 use spyres_star::micro::other_hooks::{
     OtherKapGetHandle, OtherScreeningHandle, SetOpMonoFactorsHandle,
 };
-use spyres_star::state::hydro_state::{
+use spyres_star::state::aux_hooks::{
     OtherAdjustMltGradtFractionHandle, OtherBeforeStructBurnMixHandle,
     OtherOvershootingSchemeHandle, OtherSurfacePtHandle, StarModelHookHandle,
 };

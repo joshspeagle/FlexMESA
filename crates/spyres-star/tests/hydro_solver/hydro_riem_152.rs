@@ -17,7 +17,7 @@ use spyres_const::{
     STANDARD_CGRAV,
 };
 use spyres_eos::I_GAMMA1;
-use spyres_star::controls::controls::{
+use spyres_star::controls::{
     AtmIrradiatedOpacity, AtmOption, StarControls, StarJobControls,
 };
 use spyres_star::hydro::brunt_surf::{do_brunt_b, do_brunt_n2, eval_surf_bc};

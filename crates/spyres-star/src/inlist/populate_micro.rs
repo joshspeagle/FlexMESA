@@ -9,7 +9,7 @@ use spyres_eos::SkyeSolidMixingRule;
 use spyres_kap::{KapCoOption, KapLowTOption, KapOption};
 use spyres_schema::ControlValue;
 
-use crate::controls::controls::StarError;
+use crate::controls::StarError;
 use crate::inlist::parser::{InlistBundle, SectionControls};
 
 const KAP_MAX_DIM: usize = 50;

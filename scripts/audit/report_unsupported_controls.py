@@ -285,9 +285,12 @@ def load_inventories() -> InventorySets:
         / "data"
         / "mesa_26_4_1_namelist_keys.txt"
     )
-    star_inv = _extract_rust_const_arrays(
-        REPO_ROOT / "crates" / "spyres-star" / "src" / "inlist" / "inventory.rs"
+    star_inv_dir = (
+        REPO_ROOT / "crates" / "spyres-star" / "src" / "inlist" / "inventory"
     )
+    star_inv: dict[str, frozenset[str]] = {}
+    for inv_file in ("star_job.rs", "micro_colors.rs", "star_controls.rs"):
+        star_inv.update(_extract_rust_const_arrays(star_inv_dir / inv_file))
     bin_inv = _extract_rust_const_arrays(
         REPO_ROOT / "crates" / "spyres-binary" / "src" / "inlist_inventory.rs"
     )

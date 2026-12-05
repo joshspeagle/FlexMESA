@@ -1245,7 +1245,7 @@ mod tests {
         apply_uniform_rotation(&mut star, omega);
         star.dt = 10.0 * SECDAY;
         star.aux.extra_jdot = vec![0.0; star.nz];
-        spyres_star::io::report_utils::set_phot_info(&mut star);
+        spyres_star::io::report::set_phot_info(&mut star);
         star
     }
 
@@ -1617,7 +1617,7 @@ mod tests {
             StarJobControls::default(),
         )
         .expect("ZAMS donor");
-        spyres_star::io::report_utils::set_phot_info(&mut donor);
+        spyres_star::io::report::set_phot_info(&mut donor);
         let bctrl = crate::inlist::BinaryInlistControls {
             m1_msun: 1.5,
             m2_msun: 1.4,

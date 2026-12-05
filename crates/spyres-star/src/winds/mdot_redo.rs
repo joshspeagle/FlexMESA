@@ -50,7 +50,7 @@ pub fn eval_surf_avg_w_div_w_crit(model: &mut StarModel) -> f64 {
         model.controls.output.surf_avg_tau = mw_taus.1;
     }
     let w_div_w_crit =
-        crate::io::report_utils::eval_surf_avg_rotation_info(model).w_div_w_crit;
+        crate::io::report::eval_surf_avg_rotation_info(model).w_div_w_crit;
     if forward_mw_override {
         model.controls.output.surf_avg_tau_min = out_taus.0;
         model.controls.output.surf_avg_tau = out_taus.1;
@@ -159,14 +159,14 @@ impl MdotRedoState {
     /// post-Henyey trial at `dt` (s) with explicit [`crate::inlist::runner::StarExtras`].
     ///
     /// # Errors
-    /// Returns [`crate::controls::controls::StarError`] if a custom `other_wind` hook fails
+    /// Returns [`crate::controls::StarError`] if a custom `other_wind` hook fails
     /// with a non-retriable configuration error during `iwind` evaluation.
     pub fn select_action_with_extras(
         &mut self,
         model: &mut StarModel,
         dt: f64,
         extras: &mut dyn crate::inlist::runner::StarExtras,
-    ) -> Result<SelectMdotAction, crate::controls::controls::StarError> {
+    ) -> Result<SelectMdotAction, crate::controls::StarError> {
         if model.mstar_dot == 0.0 || self.max_mdot_redo_cnt == 0 {
             return Ok(SelectMdotAction::Accept);
         }

@@ -5,7 +5,7 @@
 //! `star/private/relax.f90:316-548`). The evolve loops are in
 //! `crate::relax_mass_comp`.
 
-use crate::controls::controls::StarError;
+use crate::controls::StarError;
 use crate::state::model::StarModel;
 
 /// Validates a 0-based inclusive zone range `[nzlo, nzhi]` and backing arrays

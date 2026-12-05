@@ -527,7 +527,7 @@ fn test_default_star_controls_zbase_sentinel_and_wind_surface_z_fallback() {
     set_hydro_vars(&mut m_lowz, true, true).expect("Type 1 hydro_vars");
     // `finish_load_model` ends in `do_report`, whose `set_phot_info` sets
     // `Teff` (`star/private/report.f90:327`); `set_vars` does not.
-    crate::io::report_utils::set_phot_info(&mut m_lowz);
+    crate::io::report::set_phot_info(&mut m_lowz);
     let mut m_solarz = m_lowz.clone();
     m_solarz.kap_config.zbase = 0.02;
 
@@ -684,7 +684,7 @@ fn test_teff_old_is_the_prepare_for_new_step_photosphere_teff() {
     // remesh, and `tau_factor = 1` puts the photosphere at the surface.
     assert!(model.controls.tau_factor >= 1.0);
     let expected =
-        crate::io::report_utils::eval_photosphere_info(&model).black_body_t;
+        crate::io::report::eval_photosphere_info(&model).black_body_t;
     model.teff = -1.0;
     let rep =
         star_evolve_step(&mut model, false, false, true).expect("second step");
@@ -717,12 +717,12 @@ fn test_cached_photosphere_info_tracks_last_set_phot_info_and_buffer() {
     set_hydro_vars(&mut model, false, false).expect("init hydro");
     assert!(model.photosphere.is_none());
     assert!(matches!(
-        crate::io::report_utils::cached_photosphere_info(&model),
-        Err(crate::controls::controls::StarError::InvalidInput(_))
+        crate::io::report::cached_photosphere_info(&model),
+        Err(crate::controls::StarError::InvalidInput(_))
     ));
 
-    let teff = crate::io::report_utils::set_phot_info(&mut model);
-    let snap = crate::io::report_utils::cached_photosphere_info(&model)
+    let teff = crate::io::report::set_phot_info(&mut model);
+    let snap = crate::io::report::cached_photosphere_info(&model)
         .expect("cached photosphere after set_phot_info");
     assert_eq!(model.teff.to_bits(), teff.to_bits());
     assert_eq!(snap.black_body_t.to_bits(), teff.to_bits());
@@ -730,21 +730,21 @@ fn test_cached_photosphere_info_tracks_last_set_phot_info_and_buffer() {
     let buf = PrimaryStateBuffer::from_model(&model);
     model.r[0] *= 0.99;
     model.ln_r[0] = spyres_math::log(model.r[0]);
-    let cached_after = crate::io::report_utils::cached_photosphere_info(&model)
+    let cached_after = crate::io::report::cached_photosphere_info(&model)
         .expect("cached photosphere stays at snapshot");
-    let live_after = crate::io::report_utils::eval_photosphere_info(&model);
+    let live_after = crate::io::report::eval_photosphere_info(&model);
     assert_eq!(cached_after.r_rsun.to_bits(), snap.r_rsun.to_bits());
     assert_ne!(cached_after.r_rsun.to_bits(), live_after.r_rsun.to_bits());
 
     // Simulate a subsequent `set_phot_info` before retry rollback:
     // `PrimaryStateBuffer` restores `teff` (`evolve_support.f90:167`), while
     // `photosphere` remains at the last `set_phot_info` snapshot.
-    let updated_teff = crate::io::report_utils::set_phot_info(&mut model);
+    let updated_teff = crate::io::report::set_phot_info(&mut model);
     assert_ne!(updated_teff.to_bits(), teff.to_bits());
     buf.restore_into(&mut model).expect("restore_into");
     assert_eq!(model.teff.to_bits(), teff.to_bits());
     assert_eq!(
-        crate::io::report_utils::cached_photosphere_info(&model)
+        crate::io::report::cached_photosphere_info(&model)
             .expect("photosphere survives PrimaryStateBuffer restore")
             .r_rsun
             .to_bits(),
@@ -755,8 +755,8 @@ fn test_cached_photosphere_info_tracks_last_set_phot_info_and_buffer() {
     buf.restore_into(&mut model)
         .expect("restore_into when None");
     assert!(matches!(
-        crate::io::report_utils::cached_photosphere_info(&model),
-        Err(crate::controls::controls::StarError::InvalidInput(_))
+        crate::io::report::cached_photosphere_info(&model),
+        Err(crate::controls::StarError::InvalidInput(_))
     ));
 }
 
@@ -796,8 +796,8 @@ fn test_do_set_mdot_with_extras_requires_cache_and_reads_cached_photosphere() {
     );
 
     // `star/private/winds.f90:81-84,345` + `report.f90:327`: reads cached `L_phot`.
-    crate::io::report_utils::set_phot_info(&mut model);
-    let cached = crate::io::report_utils::cached_photosphere_info(&model)
+    crate::io::report::set_phot_info(&mut model);
+    let cached = crate::io::report::cached_photosphere_info(&model)
         .expect("cached photosphere");
     model.controls.use_other_wind = true;
     model.controls.mix_wind.hot_wind_scheme = String::from("other");
@@ -810,7 +810,7 @@ fn test_do_set_mdot_with_extras_requires_cache_and_reads_cached_photosphere() {
     assert_eq!(extras.0.get().map(f64::to_bits), Some(expected_l.to_bits()));
 
     model.lum[0] *= 4.0;
-    let live = crate::io::report_utils::eval_photosphere_info(&model);
+    let live = crate::io::report::eval_photosphere_info(&model);
     assert_ne!(live.l_lsun.to_bits(), cached.l_lsun.to_bits());
     extras.0.set(None);
     let mdot_after =
@@ -876,7 +876,7 @@ fn test_mdot_redo_iwind_uses_live_get_phot_info_l() {
     // With empty cache, `select_mdot_action` (`evolve.f90:800-801`) still runs
     // and passes live `get_phot_info(..., ph_L, ...)`.
     let mut extras = CaptureWindExtras(std::cell::Cell::new(None));
-    let live0 = crate::io::report_utils::eval_photosphere_info(&model);
+    let live0 = crate::io::report::eval_photosphere_info(&model);
     let mut st0 = crate::winds::mdot_redo::MdotRedoState::setup(&mut model);
     assert!(matches!(
         st0.select_action_with_extras(&mut model, SECYER, &mut extras)
@@ -889,9 +889,9 @@ fn test_mdot_redo_iwind_uses_live_get_phot_info_l() {
     );
 
     // With stale cached `photosphere`, end-of-step `iwind` still reads live `lum[0]`.
-    crate::io::report_utils::set_phot_info(&mut model);
+    crate::io::report::set_phot_info(&mut model);
     model.lum[0] *= 4.0;
-    let live_shifted = crate::io::report_utils::eval_photosphere_info(&model);
+    let live_shifted = crate::io::report::eval_photosphere_info(&model);
     assert_ne!(live_shifted.l_erg.to_bits(), live0.l_erg.to_bits());
     extras.0.set(None);
     model.mstar_dot = -2.0e-7 * M_SUN / SECYER;
@@ -925,7 +925,7 @@ fn test_pulse_gyre_saio_and_step_report_photosphere_paths() {
     strict_model.nz = 1;
     strict_model.controls.tau_factor = 1.0;
     assert!(matches!(
-        crate::pulse::exporters::get_saio_data_strict(
+        crate::pulse::saio::get_saio_data_strict(
             &strict_model,
             false,
             false,
@@ -934,7 +934,7 @@ fn test_pulse_gyre_saio_and_step_report_photosphere_paths() {
             if msg.contains("photosphere")
     ));
     assert!(matches!(
-        crate::pulse::exporters::export_saio(&model, true, false),
+        crate::pulse::saio::export_saio(&model, true, false),
         Err(StarError::InvalidInput(_))
     ));
     assert!(matches!(
@@ -943,24 +943,24 @@ fn test_pulse_gyre_saio_and_step_report_photosphere_paths() {
     ));
 
     model.controls.tau_factor = 1.0;
-    crate::io::report_utils::set_phot_info(&mut model);
-    crate::io::report_utils::set_phot_info(&mut strict_model);
-    let cached = crate::io::report_utils::cached_photosphere_info(&model)
+    crate::io::report::set_phot_info(&mut model);
+    crate::io::report::set_phot_info(&mut strict_model);
+    let cached = crate::io::report::cached_photosphere_info(&model)
         .expect("cached photosphere");
-    let saio_before = crate::pulse::exporters::export_saio(&model, true, false)
+    let saio_before = crate::pulse::saio::export_saio(&model, true, false)
         .expect("export_saio");
 
     // Shift live photospheric radius via `tau_factor < 1` without mutating interior
     // mesh arrays read by `export_saio` (on `nz == 1`, shift `strict_model.r[0]`).
     model.controls.tau_factor = 0.01;
     strict_model.r[0] *= 2.0;
-    let live = crate::io::report_utils::eval_photosphere_info(&model);
+    let live = crate::io::report::eval_photosphere_info(&model);
     assert_ne!(live.r_rsun.to_bits(), cached.r_rsun.to_bits());
 
     let gyre_in = crate::pulse::gyre_data::GyreDataInput::from_model(&model)
         .expect("GyreDataInput");
     assert_eq!(gyre_in.photosphere_r.to_bits(), cached.r_rsun.to_bits());
-    let (saio_global, _) = crate::pulse::exporters::get_saio_data_strict(
+    let (saio_global, _) = crate::pulse::saio::get_saio_data_strict(
         &strict_model,
         false,
         false,
@@ -971,12 +971,12 @@ fn test_pulse_gyre_saio_and_step_report_photosphere_paths() {
         spyres_math::log10(cached.r_rsun).to_bits()
     );
     assert_eq!(
-        crate::pulse::exporters::export_saio(&model, true, false)
+        crate::pulse::saio::export_saio(&model, true, false)
             .expect("cached export_saio"),
         saio_before
     );
     // `StepReportContext::compute` (`report.f90:327`) calls `set_phot_info` live.
-    let rep_ctx = crate::io::report_utils::StepReportContext::compute(&model)
+    let rep_ctx = crate::io::report::StepReportContext::compute(&model)
         .expect("StepReportContext::compute");
     assert_eq!(rep_ctx.phot.r_rsun.to_bits(), live.r_rsun.to_bits());
     assert_ne!(rep_ctx.phot.r_rsun.to_bits(), cached.r_rsun.to_bits());
@@ -995,10 +995,10 @@ fn test_premix_omega_other_torque_reads_cached_pre_adjust_mass_photosphere() {
     }
     impl crate::inlist::runner::StarExtras for TorqueRecorder {
         fn other_torque(&self, model: &StarModel) -> Option<Vec<f64>> {
-            let cached = crate::io::report_utils::cached_photosphere_info(model)
+            let cached = crate::io::report::cached_photosphere_info(model)
                 .expect("cached photosphere")
                 .r_rsun;
-            let live = crate::io::report_utils::eval_photosphere_info(model).r_rsun;
+            let live = crate::io::report::eval_photosphere_info(model).r_rsun;
             self.calls.borrow_mut().push((cached, live));
             Some(vec![0.0; model.nz])
         }
@@ -1020,10 +1020,10 @@ fn test_premix_omega_other_torque_reads_cached_pre_adjust_mass_photosphere() {
         .expect("15 Msun ZAMS");
     crate::init::relax::apply_uniform_rotation(&mut model, 1.0e-5);
     set_hydro_vars(&mut model, false, false).expect("init hydro");
-    let init_r = crate::io::report_utils::set_phot_info(&mut model);
+    let init_r = crate::io::report::set_phot_info(&mut model);
     assert!(init_r > 0.0);
     let expected_pre_step_r =
-        crate::io::report_utils::cached_photosphere_info(&model)
+        crate::io::report::cached_photosphere_info(&model)
             .expect("cached photosphere")
             .r_rsun;
     model.save_old_values();

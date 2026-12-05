@@ -12,7 +12,7 @@ use std::path::Path;
 
 use spyres_schema::parse_namelist_file;
 
-use crate::controls::controls::StarError;
+use crate::controls::StarError;
 use crate::inlist::parser::SectionControls;
 
 /// Single execution stage parsed from an upstream MESA `./rn` bash script.

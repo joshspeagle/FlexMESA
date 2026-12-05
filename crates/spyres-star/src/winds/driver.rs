@@ -7,11 +7,11 @@ use spyres_const::{
     CLIGHT, CRAD, LN10, L_SUN, M_SUN, PI, R_SUN, SECYER, STANDARD_CGRAV,
 };
 
-use crate::controls::controls::StarError;
+use crate::controls::StarError;
 use crate::state::core_boundaries::compute_core_masses;
 use crate::inlist::runner::{DefaultStarExtras, StarExtras};
 use crate::state::model::StarModel;
-use crate::io::report_utils::{
+use crate::io::report::{
     cached_photosphere_info, eval_ledd_erg_s, eval_photosphere_info,
     eval_surf_avg_rotation_info,
 };
@@ -286,7 +286,7 @@ fn eval_wind_for_scheme(
 ///
 /// # Errors
 /// Returns [`StarError`] if wind controls are invalid, `model.photosphere`
-/// is unset (call [`crate::io::report_utils::set_phot_info`] first), or a required
+/// is unset (call [`crate::io::report::set_phot_info`] first), or a required
 /// `other_wind` hook fails or is missing.
 pub fn do_set_mdot_with_extras(
     model: &mut StarModel,

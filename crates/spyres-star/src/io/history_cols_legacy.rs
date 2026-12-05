@@ -4,10 +4,10 @@
 
 use spyres_const::{LN10, M_SUN, SECYER};
 
-use crate::controls::controls::StarError;
+use crate::controls::StarError;
 use crate::state::core_boundaries::{compute_core_masses, compute_power_categories};
 use crate::state::model::StarModel;
-use crate::io::report_utils::{
+use crate::io::report::{
     center_avg_x_by_name, center_value, eval_conv_and_mx_summary, safe_log10,
 };
 
@@ -141,7 +141,7 @@ pub fn extract_history_row(model: &StarModel) -> Result<HistoryRow, StarError> {
 /// Formats the 17-column compact summary header paired with [`format_history_row`].
 ///
 /// For the full 60-column MESA `LOGS/history.data` 6-line ASCII header, call
-/// [`crate::io::mesa_history::format_star_history_file_header`].
+/// [`crate::io::history::format_star_history_file_header`].
 #[must_use]
 pub fn format_history_header() -> String {
     format!(
@@ -198,13 +198,13 @@ pub fn format_history_row(row: &HistoryRow) -> String {
 /// (`star/private/profile.f90`), propagating unmeasured `RSP` errors.
 ///
 /// # Errors
-/// Returns [`crate::StarError`] if [`crate::io::mesa_profile::format_star_profile_text_checked`]
+/// Returns [`crate::StarError`] if [`crate::io::profile::format_star_profile_text_checked`]
 /// rejects an unmeasured `RSP` `burn_zone_mass` read (`DECISIONS #43`, `#991`).
 pub fn format_profile_string_checked(
     model: &StarModel,
 ) -> Result<String, crate::StarError> {
-    let specs = crate::io::mesa_profile::default_star_profile_specs();
-    crate::io::mesa_profile::format_star_profile_text_checked(model, &specs)
+    let specs = crate::io::profile::default_star_profile_specs();
+    crate::io::profile::format_star_profile_text_checked(model, &specs)
 }
 
 /// Formats a complete MESA `profileN.data` radial structure snapshot from
@@ -219,7 +219,7 @@ pub fn format_profile_string(model: &StarModel) -> String {
 #[cfg(test)]
 mod tests {
     use super::extract_history_row;
-    use crate::controls::controls::{StarControls, StarError, StarJobControls};
+    use crate::controls::{StarControls, StarError, StarJobControls};
     use crate::state::model::StarModel;
 
     #[test]

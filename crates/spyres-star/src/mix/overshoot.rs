@@ -5,7 +5,7 @@
 
 use spyres_const::{MixingType, FOUR_PI, M_SUN};
 
-use crate::controls::controls::StarError;
+use crate::controls::StarError;
 use crate::controls::mix_wind::{OvershootParamSet, NUM_OVERSHOOT_PARAM_SETS};
 use crate::state::model::StarModel;
 

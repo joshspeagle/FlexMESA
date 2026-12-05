@@ -8,7 +8,7 @@ use std::fmt::Write as _;
 use spyres_chem::NuclideCatalog;
 use spyres_const::{M_SUN, SECYER};
 
-use crate::controls::controls::{StarControls, StarError, StarJobControls};
+use crate::controls::{StarControls, StarError, StarJobControls};
 use crate::state::model::StarModel;
 use crate::init::zams::parse_fortran_f64;
 

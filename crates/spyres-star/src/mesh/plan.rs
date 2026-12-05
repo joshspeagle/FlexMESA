@@ -7,7 +7,7 @@ use spyres_const::MixingType;
 use crate::mesh::support::{
     fortran_maxloc_0based, fortran_minloc_0based,
 };
-use crate::controls::controls::StarError;
+use crate::controls::StarError;
 use crate::controls::mix_wind::MixWindControls;
 use crate::mesh::functions::MeshFunctionData;
 use crate::state::model::StarModel;

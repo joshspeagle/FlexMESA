@@ -14,7 +14,7 @@ use spyres_astero::{
     AsteroCaseHooks, AsteroSearchControls,
 };
 use spyres_const::SECYER;
-use spyres_star::controls::controls::{
+use spyres_star::controls::{
     AtmOption, AtmTTauOpacity, AtmTTauRelation, StarControls, StarError,
     StarJobControls,
 };
@@ -69,7 +69,7 @@ fn hydrated_solar_zams() -> StarModel {
     let mut model =
         load_zams_model(controls, StarJobControls::default()).expect("zams");
     set_hydro_vars(&mut model, false, true).expect("set_hydro_vars");
-    spyres_star::io::report_utils::set_phot_info(&mut model);
+    spyres_star::io::report::set_phot_info(&mut model);
     model
 }
 

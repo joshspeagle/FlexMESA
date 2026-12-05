@@ -10,7 +10,7 @@ use spyres_eos::{
     I_DE_DRHO, I_FRAC_CMS, I_FRAC_FREE_EOS, I_FRAC_HELM, I_FRAC_IDEAL,
     I_FRAC_OPAL_SCVH, I_FRAC_PC, I_FRAC_SKYE,
 };
-use spyres_star::io::report_utils::eval_shock_info;
+use spyres_star::io::report::eval_shock_info;
 use spyres_star::{safe_log10, StarModel};
 
 use super::extras_snapshot_scalars_py::{

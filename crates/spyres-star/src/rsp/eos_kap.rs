@@ -15,7 +15,7 @@ use spyres_eos::{
 };
 use spyres_kap::get_kap_results;
 
-use crate::controls::controls::{StarControls, StarError, StarJobControls};
+use crate::controls::{StarControls, StarError, StarJobControls};
 use crate::state::model::StarModel;
 
 pub use crate::rsp::eos_inv::{
@@ -542,7 +542,7 @@ mod tests {
     #[test]
     fn store_eos_cell_updates_mu_entropy_and_left_to_right_prad() {
         use super::{eval_mesa_eos_and_kap, RspChemCache, CRAD};
-        use crate::controls::controls::{StarControls, StarJobControls};
+        use crate::controls::{StarControls, StarJobControls};
         use crate::micro::micro::get_or_load_net;
         use crate::state::model::StarModel;
         use spyres_eos::{I_CV, I_GAMMA3, I_LN_S, I_MU};

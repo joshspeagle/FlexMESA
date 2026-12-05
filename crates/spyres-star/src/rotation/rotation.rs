@@ -3,7 +3,7 @@
 //! `j_rot`-preserving distortion refresh, rotational mixing
 //! augmentation of `d_mix`, and the post-Henyey `omega` transport sync.
 
-use crate::controls::controls::StarError;
+use crate::controls::StarError;
 use crate::state::model::StarModel;
 
 /// Recomputes `(w_div_wc, i_rot, omega, fp_rot, ft_rot)` preserving shell
@@ -40,7 +40,7 @@ pub fn sync_post_henyey_rotation(
 #[cfg(test)]
 mod tests {
     use super::conserve_shell_j_rot_and_distortion;
-    use crate::controls::controls::{StarControls, StarJobControls};
+    use crate::controls::{StarControls, StarJobControls};
     use crate::hydro::rotation::use_xh_to_update_i_rot_and_j_rot;
     use crate::init::zams::load_zams_model;
 

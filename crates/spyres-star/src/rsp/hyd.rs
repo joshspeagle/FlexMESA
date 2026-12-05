@@ -6,7 +6,7 @@
 use spyres_atm::atm_teff;
 use spyres_const::{CRAD, PI};
 
-use crate::controls::controls::StarError;
+use crate::controls::StarError;
 use crate::state::model::StarModel;
 use crate::rsp::def::{RspDerivedConsts, F_EDD_ISOTROPIC};
 use crate::rsp::eos_kap::{get_surf_p_t_kap, RspChemCache};
@@ -739,7 +739,7 @@ mod tests {
     #[test]
     fn test_apply_corrections_track_dump_preserves_returns_and_state_bit_for_bit(
     ) {
-        use crate::controls::controls::{StarControls, StarJobControls};
+        use crate::controls::{StarControls, StarJobControls};
         use crate::rsp::config::RspConfig;
 
         let nz = 4_usize;

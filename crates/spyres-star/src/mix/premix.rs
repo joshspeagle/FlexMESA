@@ -4,7 +4,7 @@
 //! implementations, plus white-dwarf crystallization phase separation
 //! (`phase_separation.f90`).
 
-use crate::controls::controls::StarError;
+use crate::controls::StarError;
 use crate::state::model::StarModel;
 
 pub use crate::diffusion::phase_separation::{

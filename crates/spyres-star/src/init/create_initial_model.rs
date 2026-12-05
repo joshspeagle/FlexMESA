@@ -24,7 +24,7 @@ use spyres_kap::{kap_get, KapConfig};
 use spyres_math::{exp10, log, log10, pow2, pow4};
 
 use crate::mesh::accretion_xa::standard_metals_xa;
-use crate::controls::controls::{StarControls, StarError, StarJobControls, VarLayout};
+use crate::controls::{StarControls, StarError, StarJobControls, VarLayout};
 use crate::micro::micro::get_or_load_net;
 use crate::state::model::StarModel;
 

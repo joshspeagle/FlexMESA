@@ -8,7 +8,7 @@
 
 use spyres_chem::NuclideCatalog;
 use spyres_const::{CRAD, FOUR_PI, LN10, M_SUN, STANDARD_CGRAV};
-use spyres_star::controls::controls::{StarControls, StarJobControls};
+use spyres_star::controls::{StarControls, StarJobControls};
 use spyres_star::hydro::vars::set_hydro_vars;
 use spyres_star::init::zams::load_zams_model;
 use spyres_star::mix::mix_info::{

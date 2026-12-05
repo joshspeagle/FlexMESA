@@ -8,7 +8,7 @@ use spyres_chem::{
     SolarScale, NUM_CHEM_ELEMENTS,
 };
 
-use crate::controls::controls::StarError;
+use crate::controls::StarError;
 use crate::controls::mix_wind::MixWindControls;
 use crate::state::model::StarModel;
 

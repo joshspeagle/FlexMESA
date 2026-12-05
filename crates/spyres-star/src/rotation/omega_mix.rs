@@ -6,7 +6,7 @@
 use spyres_const::TWO_THIRDS;
 use spyres_math::Quad;
 
-use crate::controls::controls::StarError;
+use crate::controls::StarError;
 use crate::inlist::runner::{DefaultStarExtras, StarExtras};
 use crate::state::model::StarModel;
 

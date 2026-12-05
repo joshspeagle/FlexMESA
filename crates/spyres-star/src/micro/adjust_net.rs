@@ -14,7 +14,7 @@ use std::sync::OnceLock;
 use spyres_chem::elements::{EL_NAME, MAX_EL_Z};
 use spyres_chem::nuclides::NuclideCatalog;
 
-use crate::controls::controls::StarError;
+use crate::controls::StarError;
 use crate::micro::micro::change_model_network_with_adjust;
 use crate::state::model::StarModel;
 

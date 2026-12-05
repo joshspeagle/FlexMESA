@@ -19,7 +19,7 @@ fn chi2_delta_nu_is_computed_without_a_positive_delta_nu_target() {
         StarJobControls::default(),
     )
     .expect("1.0 Msun ZAMS should load");
-    spyres_star::io::report_utils::set_phot_info(&mut model);
+    spyres_star::io::report::set_phot_info(&mut model);
     let values = [f64::NAN; MAX_CONSTRAINTS];
 
     // Upstream computes the term whenever delta_nu_sigma > 0, also for the

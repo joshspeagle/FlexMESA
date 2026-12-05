@@ -14,9 +14,9 @@ use std::path::Path;
 
 use spyres_const::{FOUR_THIRDS_PI, M_SUN, ONE_THIRD, SECYER};
 
-use crate::controls::controls::StarError;
+use crate::controls::StarError;
 use crate::state::core_boundaries::k_for_q_1based;
-use crate::state::hydro_state::{
+use crate::state::aux_hooks::{
     OtherAdjustMltGradtFractionHandle, OtherOvershootingSchemeHandle,
 };
 use crate::inlist::parser::InlistBundle;
@@ -1447,13 +1447,13 @@ impl StarExtras for RelaxExtrasAdapter<'_> {
 
     fn other_cgrav_handle(
         &self,
-    ) -> Option<crate::state::hydro_state::StarModelHookHandle> {
+    ) -> Option<crate::state::aux_hooks::StarModelHookHandle> {
         self.inner.other_cgrav_handle()
     }
 
     fn other_alpha_mlt_handle(
         &self,
-    ) -> Option<crate::state::hydro_state::StarModelHookHandle> {
+    ) -> Option<crate::state::aux_hooks::StarModelHookHandle> {
         self.inner.other_alpha_mlt_handle()
     }
 

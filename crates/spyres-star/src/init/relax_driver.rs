@@ -12,7 +12,7 @@
 use spyres_const::{M_SUN, RSUN, SECYER};
 use spyres_turb::MltOption;
 
-use crate::controls::controls::StarError;
+use crate::controls::StarError;
 use crate::evolve::evolve::{star_evolve_step_outcome_checked, StepChecks};
 use crate::inlist::runner::StarExtras;
 use crate::state::model::StarModel;
@@ -370,7 +370,7 @@ fn refresh_after_accepted_step(model: &mut StarModel) -> Result<(), StarError> {
     crate::evolve::support::snapshot_step_start_extras(model);
     // No direct `do_report` counterpart in `star/private/relax.f90` (upstream
     // relax steps go through `do_step_part2` `evolve.f90:721`, ref `#761`).
-    crate::io::report_utils::do_report_entropy(model)?;
+    crate::io::report::do_report_entropy(model)?;
     Ok(())
 }
 
@@ -634,7 +634,7 @@ impl RelaxHooks for RelaxToRadiativeCore {
         // `set_power_info` (`star/private/relax.f90:3510`).
         crate::state::core_boundaries::set_power_info(model)?;
         let ctx =
-            crate::io::report_utils::StepReportContext::compute_checked(model)?;
+            crate::io::report::StepReportContext::compute_checked(model)?;
         let job = &model.job;
         if ctx.powers.power_nuc_burn / ctx.phot.l_lsun
             > job.pre_ms_check_radiative_core_lnuc_div_l_limit
@@ -750,11 +750,11 @@ impl RelaxHooks for RelaxOmega {
                 // `set_rotation_info(s, .true., ierr)` before averaging.
                 crate::hydro::rotation::set_rotation_info(model, true);
                 let surf =
-                    crate::io::report_utils::eval_surf_avg_rotation_info(model);
+                    crate::io::report::eval_surf_avg_rotation_info(model);
                 self.target_value * surf.omega_crit
             }
             RelaxOmegaKind::NewSurfaceRotationV => {
-                let phot = crate::io::report_utils::cached_photosphere_info(model)?;
+                let phot = crate::io::report::cached_photosphere_info(model)?;
                 self.target_value * 1.0e5 / (phot.r_rsun * RSUN)
             }
         };
@@ -863,10 +863,10 @@ mod tests {
         do_relax_uniform_omega, RelaxHookResult, RelaxHooks, RelaxOmega,
         RelaxOmegaKind, RELAX_FINISHED_OKAY,
     };
-    use crate::controls::controls::{StarControls, StarJobControls};
+    use crate::controls::{StarControls, StarJobControls};
     use crate::inlist::runner::DefaultStarExtras;
     use crate::init::relax::apply_uniform_rotation;
-    use crate::io::report_utils::star_surface_omega_crit;
+    use crate::io::report::star_surface_omega_crit;
     use crate::init::zams::load_zams_model;
 
     #[test]

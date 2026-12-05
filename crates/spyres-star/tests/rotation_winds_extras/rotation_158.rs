@@ -21,9 +21,7 @@ use std::sync::Arc;
 use spyres_const::{
     MixingType, M_SUN, R_SUN, SECYER, STANDARD_CGRAV, TWO_THIRDS,
 };
-use spyres_star::controls::controls::{
-    StarControls, StarError, StarJobControls,
-};
+use spyres_star::controls::{StarControls, StarError, StarJobControls};
 use spyres_star::hydro::rotation::{
     eval_fp_ft, eval_fp_ft_single, eval_fp_ft_single_dual, eval_i_rot,
     eval_i_rot_dual, get1_am_sig, get_rotation_sigmas, re_from_rpsi_factor,
@@ -42,7 +40,7 @@ use spyres_star::rotation::rotation::{
     augment_d_mix_with_rotation, conserve_shell_j_rot_and_distortion,
     sync_post_henyey_rotation,
 };
-use spyres_star::state::hydro_state::{
+use spyres_star::state::aux_hooks::{
     BinaryOtherTorqueHandle, BinaryOtherTorqueHook, TidalDeformationHandle,
     TidalDeformationHook, TidalShellDeformation,
 };

@@ -33,9 +33,7 @@ use spyres_math::{
     NumericsMode,
 };
 use spyres_schema::ControlValidationReport;
-use spyres_star::controls::controls::{
-    StarControls, StarError, StarJobControls,
-};
+use spyres_star::controls::{StarControls, StarError, StarJobControls};
 use spyres_star::init::job_init::init_or_update_model_from_bundle;
 use spyres_star::inlist::parser::InlistBundle;
 use spyres_star::inlist::runner::{DefaultStarExtras, StarExtras};

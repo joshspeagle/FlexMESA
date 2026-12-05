@@ -21,7 +21,7 @@
 
 use std::path::Path;
 
-use crate::controls::controls::{StarControls, StarError};
+use crate::controls::{StarControls, StarError};
 use crate::inlist::parser::{InlistBundle, SectionControls};
 use crate::state::model::StarModel;
 

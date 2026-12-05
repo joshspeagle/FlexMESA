@@ -50,7 +50,7 @@ use spyres_star::rotation::omega_mix::{
     do_solve_omega_mix, do_solve_omega_mix_with_extras, solve_omega_mix,
     OmegaMixOutcome,
 };
-use spyres_star::state::hydro_state::{
+use spyres_star::state::aux_hooks::{
     BinaryOtherTorqueHandle, BinaryOtherTorqueHook,
 };
 use spyres_star::{

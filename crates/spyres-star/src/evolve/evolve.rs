@@ -7,7 +7,7 @@
 use spyres_const::{CLIGHT, R_SUN, SECDAY, SECYER};
 
 use crate::mesh::adjust_mass::do_adjust_mass_step;
-use crate::controls::controls::{StarError, StepFailureInfo};
+use crate::controls::{StarError, StepFailureInfo};
 pub use crate::evolve::support::snapshot_step_old_extras;
 use crate::evolve::support::{
     apply_step_pre_physics_with_extras, record_start_of_step_energy_integrals,
@@ -446,7 +446,7 @@ pub fn star_evolve_step_part1(
         // `call set_phot_info(s)  ! this sets Teff and other stuff`
         // (`star/private/evolve.f90:1893`), before `new_generation` copies
         // `Teff` to `Teff_old` (`evolve_support.f90:94`).
-        crate::io::report_utils::set_phot_info(model);
+        crate::io::report::set_phot_info(model);
     }
     snapshot_step_old_extras(model);
     // `new_generation`, once per step: `gradT_excess_alpha_old =
@@ -813,8 +813,8 @@ pub fn star_evolve_step_part2(
             // `set_phot_info` (`star/private/report.f90:327`) and
             // `entropy` conversion (`star/private/report.f90:278`).
             crate::evolve::support::do_report_rotation_info(model);
-            crate::io::report_utils::set_phot_info(model);
-            crate::io::report_utils::do_report_entropy(model)?;
+            crate::io::report::set_phot_info(model);
+            crate::io::report::do_report_entropy(model)?;
             return Ok(StarStepAttemptOutcome::Converged(StarStepConverged {
                 solver_report: rep,
                 dt: dt_try,
@@ -1033,7 +1033,7 @@ fn eval_get_history_info(
 ) -> bool {
     let o = &model.controls.output;
     let mnum = model.model_number;
-    let hist_int = crate::io::mesa_profile::effective_history_interval(
+    let hist_int = crate::io::logs_writer::effective_history_interval(
         o,
         model.aux.step_hist.history_interval_override,
     );
@@ -1189,7 +1189,7 @@ pub(crate) fn star_evolve_step_outcome_checked(
     // `call set_phot_info(s)  ! this sets Teff and other stuff`
     // (`star/private/evolve.f90:1893`), before `new_generation` copies
     // `Teff` to `Teff_old` (`evolve_support.f90:94`).
-    crate::io::report_utils::set_phot_info(model);
+    crate::io::report::set_phot_info(model);
     snapshot_step_old_extras(model);
     // `new_generation`: `gradT_excess_alpha_old = gradT_excess_alpha` and
     // `crystal_core_boundary_mass_old = crystal_core_boundary_mass`
@@ -1475,8 +1475,8 @@ pub(crate) fn star_evolve_step_outcome_checked(
             // `set_phot_info` (`star/private/report.f90:327`) and
             // `entropy` conversion (`star/private/report.f90:278`).
             crate::evolve::support::do_report_rotation_info(model);
-            crate::io::report_utils::set_phot_info(model);
-            if let Err(e) = crate::io::report_utils::do_report_entropy(model) {
+            crate::io::report::set_phot_info(model);
+            if let Err(e) = crate::io::report::do_report_entropy(model) {
                 if !e.is_retriable() {
                     abandon_step(
                         model,
@@ -2199,7 +2199,7 @@ fn do_evolve_one_step_rsp(
     // `call set_phot_info(s)  ! this sets Teff and other stuff`
     // (`star/private/evolve.f90:1893`), before `new_generation` copies
     // `Teff` to `Teff_old` (`evolve_support.f90:94`).
-    crate::io::report_utils::set_phot_info(model);
+    crate::io::report::set_phot_info(model);
     snapshot_step_old_extras(model);
     model.aux.mixing.gradt_excess_alpha_old =
         model.aux.mixing.gradt_excess_alpha;
@@ -2271,9 +2271,9 @@ fn do_evolve_one_step_rsp(
         Some(crate::hydro::rotation::total_angular_momentum(model));
     crate::evolve::support::do_report_rotation_info(model);
     crate::evolve::support::do_report_age(model);
-    crate::io::report_utils::set_phot_info(model);
-    crate::io::report_utils::do_report_entropy(model)?;
-    crate::evolve::termination::set_phase_of_evolution_checked(
+    crate::io::report::set_phot_info(model);
+    crate::io::report::do_report_entropy(model)?;
+    crate::evolve::core_masses::set_phase_of_evolution_checked(
         model,
         model.doing_first_model_of_run,
     )?;
@@ -2849,11 +2849,11 @@ mod tests {
     use std::sync::atomic::{AtomicUsize, Ordering};
 
     use super::*;
-    use crate::controls::controls::{StarControls, StarError, StarJobControls};
-    use crate::state::hydro_state::StepHistoryScalars;
+    use crate::controls::{StarControls, StarError, StarJobControls};
+    use crate::state::aux_hooks::StepHistoryScalars;
     use crate::inlist::parser::InlistBundle;
-    use crate::io::mesa_history::star_get_history_output;
-    use crate::io::report_utils::eval_surf_avg_rotation_info;
+    use crate::io::history::star_get_history_output;
+    use crate::io::report::eval_surf_avg_rotation_info;
     use crate::init::job_init::init_or_update_model_from_bundle;
     use crate::init::zams::load_zams_model;
 

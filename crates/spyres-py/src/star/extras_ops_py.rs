@@ -503,14 +503,14 @@ fn write_profile(
     path: &Path,
     ex: &mut dyn StarExtras,
 ) -> Result<(), StarError> {
-    let specs = spyres_star::io::mesa_profile::resolve_star_profile_columns(
+    let specs = spyres_star::io::profile::resolve_star_profile_columns(
         model,
         Some(case_dir),
     )?;
     let hdr = ex.extra_profile_header_items(model)?;
     let cols = ex.extra_profile_columns(model)?;
     let text =
-        spyres_star::io::mesa_profile::format_star_profile_text_with_extras(
+        spyres_star::io::profile::format_star_profile_text_with_extras(
             model, &specs, &hdr, &cols,
         )?;
     std::fs::write(path, text).map_err(|e| {

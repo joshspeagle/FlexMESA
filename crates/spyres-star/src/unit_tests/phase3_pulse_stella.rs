@@ -34,7 +34,7 @@ fn test_all_seven_pulsation_exporters_and_double_point_atmosphere_options() {
     )
     .expect("zams");
     set_hydro_vars(&mut model, false, false).expect("hydro_vars");
-    crate::io::report_utils::set_phot_info(&mut model);
+    crate::io::report::set_phot_info(&mut model);
 
     // Introduce a sharp composition gradient at face k = model.nz / 2 to test double-point splitting
     let k_split = model.nz / 2;
@@ -88,13 +88,13 @@ fn test_all_seven_pulsation_exporters_and_double_point_atmosphere_options() {
         export_fgong(&model, true, false, true).expect("fgong T_tau atm");
     assert!(fg_atm.lines().count() > 5 + 3 + 8 * nn);
     for bad_opt in [
-        crate::controls::job_controls::AtmOption::Table,
-        crate::controls::job_controls::AtmOption::IrradiatedGrey,
+        crate::controls::error_layout::AtmOption::Table,
+        crate::controls::error_layout::AtmOption::IrradiatedGrey,
     ] {
         model.controls.atm_option = bad_opt;
         assert!(export_fgong(&model, true, false, true).is_err());
     }
-    model.controls.atm_option = crate::controls::job_controls::AtmOption::TTau;
+    model.controls.atm_option = crate::controls::error_layout::AtmOption::TTau;
 
     // 4. GSM v110 and v120
     let gsm_110 = export_gsm_data(&model, true, 110);
@@ -308,7 +308,7 @@ fn test_stella_export_and_feii_5169_sobolev_golden_fixture_parity() {
     )
     .expect("zams");
     set_hydro_vars(&mut model, false, false).expect("hydro_vars");
-    crate::io::report_utils::set_phot_info(&mut model);
+    crate::io::report::set_phot_info(&mut model);
     let (hyd_out, abn_out) =
         export_stella_pair(&model, &StellaExportOptions::default());
     let hyd_parsed = parse_stella_hyd(&hyd_out);

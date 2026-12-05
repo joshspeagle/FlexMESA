@@ -247,7 +247,7 @@ fn sync_solver_dxh_lnr(m: &mut StarModel) {
 fn eval_iterate(
     m: &mut StarModel,
     include_chem: bool,
-) -> Result<HenyeySystem, spyres_star::controls::controls::StarError> {
+) -> Result<HenyeySystem, spyres_star::controls::StarError> {
     sync_solver_dxh_lnr(m);
     eval_henyey_equations(m, include_chem)
 }

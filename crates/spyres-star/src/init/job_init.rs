@@ -3,394 +3,31 @@
 //! relaxation, and rotational spin-up handlers (`init_or_update_model_from_bundle`,
 //! corresponding to `star/private/init.f90` and `star/private/relax.f90`).
 
-use std::fs;
-use std::path::Path;
+use spyres_const::SECYER;
 
-use spyres_const::{M_SUN, SECYER};
-
-use crate::controls::controls::{StarControls, StarError, StarJobControls, VarLayout};
-use crate::hydro::vars::set_hydro_vars;
-use crate::inlist::parser::InlistBundle;
-use crate::inlist::runner::StarExtras;
-use crate::controls::job_controls::{AtmOption, AtmTTauOpacity, AtmTTauRelation};
-use crate::micro::micro::{resolve_model_net, NetSearchDirGuard};
-use crate::state::model::StarModel;
-use crate::io::model_io::read_mod_str_with_dir;
-use crate::init::relax::{apply_uniform_rotation, set_uniform_initial_composition};
-use crate::init::relax_comp::{parse_composition_profile_str, set_y, set_z};
-use crate::init::relax_driver::{
-    do_relax_num_steps, do_relax_to_radiative_core, do_relax_uniform_omega,
-    RelaxOmegaKind,
+use super::load_model::{
+    do_relax_initial_composition, do_relax_initial_entropy,
+    do_relax_mass_to_remove_h_env, finish_load_model, load_saved_mod,
+    prepare_new_model_for_relax, relax_after_create_pre_ms_model,
 };
-use crate::init::relax_entropy::{
-    do_relax_entropy, parse_entropy_profile_str, RelaxEntropyTarget,
+use crate::controls::{StarError, VarLayout};
+use crate::hydro::vars::set_hydro_vars;
+use crate::init::relax::{
+    apply_uniform_rotation, set_uniform_initial_composition,
+};
+use crate::init::relax_comp::{set_y, set_z};
+use crate::init::relax_driver::{
+    do_relax_num_steps, do_relax_uniform_omega, RelaxOmegaKind,
 };
 use crate::init::relax_mass_comp::{
-    do_relax_composition, do_relax_core, do_relax_irradiation,
-    do_relax_m_center, do_relax_mass, do_relax_mass_scale, do_relax_tau_factor,
-    do_relax_y, do_relax_z,
+    do_relax_core, do_relax_irradiation, do_relax_m_center, do_relax_mass,
+    do_relax_mass_scale, do_relax_tau_factor, do_relax_y, do_relax_z,
 };
 use crate::init::zams::load_zams_model;
-
-/// Resolves a `.mod` model file path against `case_dir`.
-pub(crate) fn resolve_model_path(
-    case_dir: &Path,
-    model_name: &str,
-) -> Option<std::path::PathBuf> {
-    let direct = case_dir.join(model_name);
-    if direct.exists() {
-        return Some(direct);
-    }
-    if let Some(fname) = Path::new(model_name).file_name() {
-        let local_fname = case_dir.join(fname);
-        if local_fname.exists() {
-            return Some(local_fname);
-        }
-    }
-    None
-}
-
-/// Loads `model_name` from `case_dir`, failing loudly if missing, unreadable,
-/// or malformed.
-fn load_saved_mod(
-    case_dir: &Path,
-    model_name: &str,
-    controls: StarControls,
-    job: StarJobControls,
-) -> Result<StarModel, StarError> {
-    let trimmed = model_name.trim();
-    if trimmed.is_empty() {
-        return Err(StarError::InvalidInput(String::from(
-            "load_saved_model = true requires a non-empty load_model_filename",
-        )));
-    }
-    let mod_path = resolve_model_path(case_dir, trimmed).ok_or_else(|| {
-        StarError::IoError(format!(
-            "missing saved model '{trimmed}' in '{}'",
-            case_dir.display()
-        ))
-    })?;
-    let text = fs::read_to_string(&mod_path).map_err(|e| {
-        StarError::IoError(format!(
-            "failed to read saved model {}: {e}",
-            mod_path.display()
-        ))
-    })?;
-    read_mod_str_with_dir(&text, controls, job, Some(case_dir))
-}
-
-/// `finish_load_model` (`star/private/read_model.f90:69-205`) for a model
-/// read from a `.mod` file (`restart = .false.`).
-///
-/// Mesh quantities (`set_qs`, `set_m_and_dm`, `set_m_grav_and_grav`,
-/// `set_dm_bar`) come from `sync_mesh_and_pack`, and the scratch/aux vectors
-/// at `read_model.f90:133-145, 157-159` are reset explicitly below before
-/// `set_vars` so both fresh loads and `do_remove_center` start cleanly.
-/// Upstream's `s% total_angular_momentum` (`:170`) and most of `do_report`
-/// (`:198`) are derived quantities that SPYRES evaluates on demand from the
-/// model arrays (`report_utils`); the part of `do_report` that sets stored
-/// state, `star_age = time/secyer` (`star/private/report.f90:215-223`), runs
-/// at the end ([`crate::evolve::support::do_report_age`]).
-///
-/// # Errors
-/// Returns [`StarError::InvalidInput`] on paths whose callees are not ported
-/// here (`RSP_setup_part1` / `RSP_setup_part2`), and propagates `set_vars`,
-/// `set_viscosity_vars_TDC` and brunt errors.
-pub(crate) fn finish_load_model(
-    model: &mut StarModel,
-    extras: &mut dyn StarExtras,
-) -> Result<(), StarError> {
-    // `if (.not. restart) s% have_ST_start_info = .false.` (`read_model.f90:139`).
-    model.aux.st_start.have_st_start_info = false;
-    // `RSP_setup_part1` / `RSP_setup_part2` (`read_model.f90:150-156,
-    // 175-181`): an `RSP` model is set up by `rsp_driver` instead.
-    if model.controls.rsp_flag {
-        return Err(StarError::InvalidInput(String::from(
-            "finish_load_model: RSP_setup_part1 is not ported on the load_saved_model path (star/private/read_model.f90:150-156)",
-        )));
-    }
-    model.layout = VarLayout::from_controls(model.species, &model.controls);
-    model.sync_mesh_and_pack()?;
-
-    // `read_model.f90:102-129`.
-    if model.controls.rotation_flag {
-        if model.aux.have_j_rot {
-            crate::hydro::rotation::use_xh_to_update_i_rot(model);
-            for k in 0..model.nz {
-                model.omega[k] = model.j_rot[k] / model.aux.i_rot[k];
-            }
-        } else {
-            crate::hydro::rotation::use_xh_to_update_i_rot_and_j_rot(model);
-        }
-        model.pack_xh();
-    }
-
-    // `read_model.f90:133-145, 157-159`: reset scratch/aux vectors before
-    // `set_vars` so both fresh loads and `do_remove_center` start cleanly.
-    // `okay_to_set_mlt_vc` is set from `have_mlt_vc` (`read_mod_str_with_dir`).
-    // `other_cgrav` runs inside the `set_vars` below (`set_cgrav`,
-    // `star/private/hydro_vars.f90:525,763-776`) from the installed handle.
-    model.d_mix.fill(0.0);
-    model.aux.mixing.adjust_mlt_gradt_fraction.fill(-1.0);
-    model.eps_mdot.fill(0.0);
-    model.eps_grav_ad.fill(
-        <crate::state::star_ad::StarAdOrder1 as crate::state::star_ad::StarAdExt>::ZERO,
-    );
-    model.aux.ergs_error.fill(0.0);
-    if model.controls.do_element_diffusion {
-        model.aux.edv.fill(0.0);
-    }
-    if model.controls.u_flag {
-        model.aux.u_face_ad.fill(
-            <crate::state::star_ad::StarAdOrder1 as crate::state::star_ad::StarAdExt>::ZERO,
-        );
-        model.aux.p_face_ad.fill(
-            <crate::state::star_ad::StarAdOrder1 as crate::state::star_ad::StarAdExt>::ZERO,
-        );
-    }
-    if !model.aux.have_mlt_vc {
-        model.aux.okay_to_set_mlt_vc = true;
-    }
-    crate::inlist::runner::install_star_aux_hooks(&*extras, model);
-    // `set_vars` with `doing_finish_load_model = .true.`
-    // (`read_model.f90:161-168`): refreshes starting vectors and evaluates
-    // hydro/micro vars; under `D_omega_flag` / `am_nu_rot_flag` it zeroes
-    // `D_omega` and `am_nu_rot` (`star/private/rotation_mix_info.f90:255-258`,
-    // `star/private/mix_info.f90:1810-1813`). The `RSP` `unpack_xh` branch
-    // (`star/private/hydro_vars.f90:225`) is excluded above.
-    model.aux.doing_finish_load_model = true;
-    if let Err(e) = crate::hydro::vars::set_vars(model) {
-        model.aux.doing_finish_load_model = false;
-        return Err(e);
-    }
-    if model.controls.rsp2_flag {
-        // `set_RSP2_vars` (`star/private/hydro_rsp2.f90:67-111`): fill
-        // `Hp_face(k) <= 0` from the face scale height, then the RSP2 face
-        // and cell variables.
-        for k in 0..model.nz {
-            if model.aux.rsp.hp_face[k] <= 0.0 {
-                model.aux.rsp.hp_face[k] =
-                    crate::rsp::rsp2_eqns::eval_rsp2_hp_face_zone(model, k);
-            }
-        }
-        model.pack_xh();
-        if let Err(e) = crate::hydro::eqns::check_start_of_step_arrays(model) {
-            model.aux.doing_finish_load_model = false;
-            return Err(e);
-        }
-        crate::rsp::rsp2_ad::update_rsp2_vars_ad(model);
-    }
-    // `set_viscosity_vars_TDC` after `set_vars` (`read_model.f90:164-167`).
-    if model.controls.tdc_alpha_m > 0.0
-        && model.controls.mlt_option == spyres_turb::MltOption::Tdc
-        && !(model.controls.rsp2_flag || model.controls.rsp_flag)
-    {
-        if let Err(e) = crate::hydro::tdc_hydro::set_viscosity_vars_tdc(model) {
-            model.aux.doing_finish_load_model = false;
-            return Err(e);
-        }
-    }
-    model.aux.doing_finish_load_model = false;
-
-    // `read_model.f90:184-199`, again with `doing_finish_load_model`, which
-    // nothing in the Brunt-Vaisala update reads.
-    if model.controls.calculate_brunt_b {
-        crate::hydro::brunt_surf::do_brunt_b(model)?;
-    }
-    if model.controls.calculate_brunt_n2 {
-        crate::hydro::brunt_surf::do_brunt_n2(model)?;
-    }
-    // `call do_report(s, ierr)` (`read_model.f90:198`), which sets `s% Teff`
-    // in `set_phot_info` (`star/private/report.f90:327`) and converts
-    // `s% entropy` to `k_B/baryon` (`star/private/report.f90:278`).
-    crate::evolve::support::do_report_age(model);
-    crate::io::report_utils::set_phot_info(model);
-    crate::io::report_utils::do_report_entropy(model)?;
-    Ok(())
-}
-
-/// Brings a newly built model into the state the step loop starts from, so
-/// `model_builder` can relax it (`finish_load_model` and the energy integrals,
-/// `star/private/init.f90:1031-1075`; `doing_first_model_of_run = .true.`,
-/// `star/private/init.f90:921`).
-pub(crate) fn prepare_new_model_for_relax(
-    model: &mut StarModel,
-    extras: &mut dyn StarExtras,
-) -> Result<(), StarError> {
-    model.layout = VarLayout::from_controls(model.species, &model.controls);
-    model.init_model_number = model.model_number as isize;
-    model.doing_first_model_of_run = true;
-    model.sync_mesh_and_pack()?;
-    // `other_cgrav` runs inside the `set_vars` below (`set_cgrav`,
-    // `star/private/hydro_vars.f90:525,763-776`) from the installed handle.
-    crate::inlist::runner::install_star_aux_hooks(&*extras, model);
-    // `finish_load_model` runs `set_vars` with `doing_finish_load_model`
-    // (`star/private/init.f90:1045`, `star/private/read_model.f90:161-168`).
-    model.aux.doing_finish_load_model = true;
-    let set_vars_result = set_hydro_vars(model, false, false);
-    model.aux.doing_finish_load_model = false;
-    set_vars_result?;
-    // `finish_load_model` ends in `do_report` (`read_model.f90:198`), which
-    // sets `s% Teff` in `set_phot_info` (`star/private/report.f90:327`) and
-    // converts `s% entropy` to `k_B/baryon` (`star/private/report.f90:278`).
-    crate::evolve::support::do_report_age(model);
-    crate::io::report_utils::set_phot_info(model);
-    crate::io::report_utils::do_report_entropy(model)?;
-    model.save_start_values()?;
-    model.save_old_values();
-    model.m_center_old = model.m_center;
-    model.xmstar_old = model.xmstar;
-    model.r_center_old = model.r_center;
-    model.l_center_old = model.l_center;
-    model.v_center_old = model.v_center;
-    Ok(())
-}
-
-/// `star_relax_mass_to_remove_H_env` (`star/public/star_lib.f90:1271-1287`):
-/// relaxes the mass to the He core mass (`get_mass_info`) plus
-/// `extra_mass_retained_by_remove_H_env`.
-///
-/// # Errors
-/// Returns the `do_relax_mass` error.
-fn do_relax_mass_to_remove_h_env(
-    model: &mut StarModel,
-    job: &StarJobControls,
-    extras: &mut dyn StarExtras,
-) -> Result<(), StarError> {
-    let he_core_mass =
-        crate::state::core_boundaries::compute_core_masses(model).he_core_mass;
-    do_relax_mass(
-        model,
-        he_core_mass + job.extra_mass_retained_by_remove_h_env,
-        job.lg_max_abs_mdot,
-        extras,
-    )
-}
-
-/// `do_relax_initial_composition` (`star/job/run_star_support.f90:2793-2845`):
-/// reads `relax_composition_filename` (`num_pts num_species`, then
-/// `xq xa(1:num_species)` per line) and relaxes to it with
-/// `star_relax_composition` over `num_steps_to_relax_composition` steps.
-///
-/// # Errors
-/// Returns [`StarError::IoError`] when the file cannot be read,
-/// [`StarError::InvalidInput`] when it is malformed or its species count
-/// differs from the model, and the relax error.
-fn do_relax_initial_composition(
-    model: &mut StarModel,
-    job: &StarJobControls,
-    case_dir: &Path,
-    extras: &mut dyn StarExtras,
-) -> Result<(), StarError> {
-    let path = case_dir.join(job.relax_composition_filename.trim());
-    let text = fs::read_to_string(&path).map_err(|e| {
-        StarError::IoError(format!(
-            "failed to open {} (star/job/run_star_support.f90:2803-2809): {e}",
-            path.display()
-        ))
-    })?;
-    let profile = parse_composition_profile_str(&text, Some(model.species))?;
-    do_relax_composition(
-        model,
-        job.num_steps_to_relax_composition,
-        &profile,
-        extras,
-    )
-}
-
-/// `do_relax_initial_entropy` (`star/job/run_star_support.f90:2891-3009`)
-/// for `get_entropy_for_relax_from_eos = ''`: reads the target entropy from
-/// `relax_entropy_filename` and runs `star_relax_entropy`
-/// (`star/public/star_lib.f90:1444-1459`).
-///
-/// # Errors
-/// Returns [`StarError`] when the file cannot be opened or read, when
-/// `get_entropy_for_relax_from_eos` is not `''`, or when the relax fails.
-/// The `'eosDT'`, `'eosPT'` and `'eosDE'` options are not ported (#436),
-/// and upstream runs any other value through the `'eosDE'` branch (#534).
-fn do_relax_initial_entropy(
-    model: &mut StarModel,
-    job: &StarJobControls,
-    case_dir: &Path,
-    extras: &mut dyn StarExtras,
-) -> Result<(), StarError> {
-    let path = case_dir.join(job.relax_entropy_filename.trim());
-    let text = fs::read_to_string(&path).map_err(|e| {
-        StarError::IoError(format!(
-            "failed to open {} (star/job/run_star_support.f90:2918-2923): {e}",
-            path.display()
-        ))
-    })?;
-    match job.get_entropy_for_relax_from_eos.as_str() {
-        "" => {}
-        // `'eosDT'`, `'eosPT'` and `'eosDE'` are not ported. An invalid value
-        // sets `ierr = 1` (`star/job/run_star_support.f90:2932-2939`) without
-        // returning, the read loop overwrites `ierr`, and every row takes the
-        // final `else` (`eosDE`) branch (#534), so it shares that error.
-        _ => {
-            return Err(StarError::InvalidInput(format!(
-                "get_entropy_for_relax_from_eos = '{}' \
-                 (star/job/run_star_support.f90:2941-2994) is not ported \
-                 (#436)",
-                job.get_entropy_for_relax_from_eos
-            )));
-        }
-    }
-    let (xq, entropy) = parse_entropy_profile_str(&text)?;
-    let target = RelaxEntropyTarget::new(&xq, &entropy)?;
-    do_relax_entropy(model, job.max_steps_to_relax_entropy, target, extras)
-}
-
-/// The relaxes `model_builder` applies to a new pre-main-sequence model
-/// (`star/private/init.f90:1077-1109`), with the atmosphere set by
-/// `setup_for_relax_after_create_pre_ms_model` and restored by
-/// `done_relax_after_create_pre_ms_model` (`star/private/init.f90:1126-1142`).
-fn relax_after_create_pre_ms_model(
-    model: &mut StarModel,
-    extras: &mut dyn StarExtras,
-) -> Result<(), StarError> {
-    let c = &mut model.controls;
-    let saved_atm = (
-        c.atm_option,
-        c.atm_t_tau_relation,
-        c.atm_t_tau_opacity,
-        c.pextra_factor,
-    );
-    c.atm_option = AtmOption::TTau;
-    c.atm_t_tau_relation = AtmTTauRelation::Eddington;
-    c.atm_t_tau_opacity = AtmTTauOpacity::Fixed;
-    c.pextra_factor = 2.0;
-
-    // `lg_max_abs_mdot = -1000` picks the default rate by mass
-    // (`star/private/init.f90:874`).
-    let target_mstar = model.controls.initial_mass * M_SUN;
-    if model.mstar > target_mstar {
-        let initial_mass = model.controls.initial_mass;
-        do_relax_mass(model, initial_mass, -1000.0, extras)?;
-    } else if model.mstar < target_mstar {
-        let (initial_mass, dlgm, years) = (
-            model.controls.initial_mass,
-            model.job.dlgm_per_step,
-            model.job.change_mass_years_for_dt,
-        );
-        do_relax_mass_scale(model, initial_mass, dlgm, years, extras)?;
-    }
-    let (num_steps, dt_next) =
-        (model.job.pre_ms_relax_num_steps, model.dt_next);
-    do_relax_num_steps(model, num_steps, dt_next, extras)?;
-    if model.job.pre_ms_relax_to_start_radiative_core {
-        do_relax_to_radiative_core(model, extras)?;
-    }
-
-    let c = &mut model.controls;
-    (
-        c.atm_option,
-        c.atm_t_tau_relation,
-        c.atm_t_tau_opacity,
-        c.pextra_factor,
-    ) = saved_atm;
-    Ok(())
-}
+use crate::inlist::parser::InlistBundle;
+use crate::inlist::runner::StarExtras;
+use crate::micro::micro::{resolve_model_net, NetSearchDirGuard};
+use crate::state::model::StarModel;
 
 /// Outcome of model initialization (`Terminate` stops cleanly at 0 steps).
 pub(crate) enum InitModelOutcome {
@@ -601,14 +238,15 @@ fn init_or_update_model_impl(
     // gave them, for a later `star_read_controls`
     // (`star/private/ctrls_io.f90:600-711`).
     if let InitModelOutcome::Model(m) = &mut outcome {
-        m.controls_namelist = Some(crate::controls::read_controls::ControlsNamelist {
-            section: bundle
-                .sections
-                .get("controls")
-                .cloned()
-                .unwrap_or_default(),
-            allow_unsupported_controls: bundle.allow_unsupported_controls,
-        });
+        m.controls_namelist =
+            Some(crate::controls::read_controls::ControlsNamelist {
+                section: bundle
+                    .sections
+                    .get("controls")
+                    .cloned()
+                    .unwrap_or_default(),
+                allow_unsupported_controls: bundle.allow_unsupported_controls,
+            });
     }
     Ok(outcome)
 }
@@ -638,7 +276,10 @@ fn init_or_update_model_impl_inner(
         // Blank OP mono data paths take their environment variables after
         // the inlists are read and before `extras_controls`
         // (`star/job/run_star_support.f90:407-417`).
-        shell.controls.op_mono.resolve_environment_defaults(&bundle.case_dir);
+        shell
+            .controls
+            .op_mono
+            .resolve_environment_defaults(&bundle.case_dir);
         extras.extras_controls(&mut shell)?;
         crate::inlist::runner::install_star_aux_hooks(&*extras, &mut shell);
         reject_hook_flags_without_handler(
@@ -771,9 +412,9 @@ fn init_or_update_model_impl_inner(
         model.aux.step_hist.dt_next_unclipped = -1.0;
     }
     if model.dt_next <= 0.0 {
-        model.dt_next =
-            crate::init::zams::yrs_for_init_timestep(model.controls.initial_mass)
-                * SECYER;
+        model.dt_next = crate::init::zams::yrs_for_init_timestep(
+            model.controls.initial_mass,
+        ) * SECYER;
     }
 
     // Preserve active model state across stages / `.mod` loads unless overridden
@@ -1077,7 +718,7 @@ fn init_or_update_model_impl_inner(
     for apply in set_div_crit {
         if model.controls.rotation_flag && apply {
             let omega_crit =
-                crate::io::report_utils::star_surface_omega_crit(&mut model);
+                crate::io::report::star_surface_omega_crit(&mut model);
             apply_uniform_rotation(
                 &mut model,
                 job.new_omega_div_omega_crit * omega_crit,
@@ -1360,7 +1001,9 @@ fn init_or_update_model_impl_inner(
             for k in 0..model.nz {
                 if model.aux.rsp.hp_face[k] <= 0.0 {
                     model.aux.rsp.hp_face[k] =
-                        crate::rsp::rsp2_eqns::eval_rsp2_hp_face_zone(&model, k);
+                        crate::rsp::rsp2_eqns::eval_rsp2_hp_face_zone(
+                            &model, k,
+                        );
                 }
             }
             model.pack_xh();
@@ -1376,9 +1019,10 @@ fn init_or_update_model_impl_inner(
     // `set_hydro_vars` reset above so `extras_startup` (`run_star_support.f90:
     // 479`) still sees `k_B/baryon` as `finish_load_model` (`read_model.f90:
     // 198`) left it.
-    crate::io::report_utils::do_report_entropy(&mut model)?;
+    crate::io::report::do_report_entropy(&mut model)?;
     if model.controls.rsp2_flag {
-        let (e0, _) = crate::rsp::driver::rsp_total_energy_integrals(&mut model);
+        let (e0, _) =
+            crate::rsp::driver::rsp_total_energy_integrals(&mut model);
         model.aux.total_energy = e0;
         model.aux.rsp.total_energy_old = e0;
         model.aux.rsp.time_sec = model.time_sec;
@@ -1412,7 +1056,7 @@ fn init_or_update_model_impl_inner(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::controls::controls::{StarControls, StarJobControls};
+    use crate::controls::{StarControls, StarJobControls};
 
     fn shell(controls: StarControls) -> StarModel {
         StarModel::new(0, Vec::new(), StarJobControls::default(), controls)

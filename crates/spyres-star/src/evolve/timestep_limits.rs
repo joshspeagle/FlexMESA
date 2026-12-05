@@ -4,7 +4,7 @@
 
 use spyres_const::SECYER;
 
-use crate::controls::controls::StarError;
+use crate::controls::StarError;
 use crate::inlist::runner::{DefaultStarExtras, ExtrasDirective, StarExtras};
 use crate::state::model::StarModel;
 use crate::evolve::timestep::{

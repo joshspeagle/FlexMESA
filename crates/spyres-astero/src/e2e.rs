@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Instant;
 
-use spyres_star::controls::controls::StarError;
+use spyres_star::controls::StarError;
 use spyres_star::io::history_cols_legacy::{extract_history_row, HistoryRow};
 use spyres_star::inlist::parser::{InlistBundle, InlistLoadOptions};
 use spyres_star::inlist::runner::{
@@ -463,7 +463,7 @@ mod tests {
     use crate::inlist_astero::{AsteroSearchControls, MAX_CONSTRAINTS};
     use crate::sample_eval::AsteroSampleResult;
     use crate::search_driver::AsteroSearchReport;
-    use spyres_star::controls::controls::{StarControls, StarJobControls};
+    use spyres_star::controls::{StarControls, StarJobControls};
     use spyres_star::io::history_cols_legacy::extract_history_row;
     use spyres_star::inlist::runner::StageRunReport;
     use spyres_star::state::model::StarModel;

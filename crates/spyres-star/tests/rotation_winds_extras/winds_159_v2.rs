@@ -42,7 +42,7 @@ fn zams_model(mass_msun: f64) -> StarModel {
     let mut model =
         load_zams_model(ctrl, StarJobControls::default()).expect("load zams");
     set_hydro_vars(&mut model, false, false).expect("set_hydro_vars");
-    spyres_star::io::report_utils::set_phot_info(&mut model);
+    spyres_star::io::report::set_phot_info(&mut model);
     model
 }
 

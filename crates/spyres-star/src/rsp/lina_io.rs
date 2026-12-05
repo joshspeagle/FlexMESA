@@ -6,7 +6,7 @@ use std::fmt::Write as _;
 use std::fs;
 use std::path::Path;
 
-use crate::controls::controls::StarError;
+use crate::controls::StarError;
 use crate::rsp::grid::RspEnvGrid;
 
 /// Minimal double-precision complex scalar for `LINA` eigenfunction post-processing.

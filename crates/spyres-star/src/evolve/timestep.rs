@@ -15,7 +15,7 @@
 //! $\kappa = 10$ is the smooth arctangent limiter (`limiter` in
 //! `timestep.f90:2417-2424`).
 
-use crate::controls::controls::StarError;
+use crate::controls::StarError;
 use crate::state::model::StarModel;
 
 /// Outcome of [`crate::evolve::timestep_limits::timestep_controller`] on a completed

@@ -9,7 +9,7 @@
 
 use spyres_const::FOUR_THIRDS_PI;
 
-use crate::controls::controls::StarError;
+use crate::controls::StarError;
 use crate::state::model::StarModel;
 
 /// Cell at which [`use_xh_to_set_rho_to_dm_div_dv`] found a non-positive
@@ -117,7 +117,7 @@ pub fn set_rho_to_dm_div_dv_for_new_step(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::controls::controls::{StarControls, StarJobControls};
+    use crate::controls::{StarControls, StarJobControls};
 
     /// Three shells of uniform density `rho0` around a core of radius
     /// `r_center`, with `dm = rho0 * dV` (surface first, as upstream).

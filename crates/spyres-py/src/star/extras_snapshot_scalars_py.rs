@@ -8,7 +8,7 @@ use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 use pyo3::types::{PyDict, PyList};
 use spyres_const::{LN10, SECYER};
-use spyres_star::io::report_utils::surface_avg_x_slot;
+use spyres_star::io::report::surface_avg_x_slot;
 use spyres_star::{
     cached_photosphere_info, center_avg_x_by_name, center_value,
     compute_core_masses, eval_conv_and_mx_summary,
@@ -59,7 +59,7 @@ pub(super) const CATEGORY_3ALF: usize = 2;
 const CATEGORY_ICC: usize = 16;
 
 /// Signed $\log_{10}$ matching `star/private/profile_getval.f90:475-477`
-/// (`p_net_nuclear_energy`) and `spyres_star::io::mesa_profile::signed_log`.
+/// (`p_net_nuclear_energy`) and `spyres_star::io::profile::signed_log`.
 #[inline]
 pub(super) fn signed_log(val: f64) -> f64 {
     let sgn = if val.is_sign_negative() { -1.0 } else { 1.0 };

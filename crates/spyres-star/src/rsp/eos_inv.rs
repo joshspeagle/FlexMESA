@@ -15,7 +15,7 @@ use spyres_eos::{
 };
 use spyres_kap::get_kap_results;
 
-use crate::controls::controls::StarError;
+use crate::controls::StarError;
 use crate::state::model::StarModel;
 use crate::rsp::eos_kap::{
     effective_opacity_factor, eval1_mesa_eos_and_kap, RspChemCache,
@@ -456,7 +456,7 @@ pub fn get_surf_p_t_kap(
 #[cfg(test)]
 mod tests {
     use super::get_surf_p_t_kap;
-    use crate::controls::controls::{StarControls, StarError, StarJobControls};
+    use crate::controls::{StarControls, StarError, StarJobControls};
     use crate::rsp::eos_kap::RspChemCache;
     use crate::init::zams::load_zams_model;
 

@@ -123,8 +123,8 @@ fn test_binary_history_donor_switch_mapping_and_width_32() {
     let mut s1 =
         load_zams_model(c1.clone(), StarJobControls::default()).expect("s1");
     let mut s2 = load_zams_model(c2, StarJobControls::default()).expect("s2");
-    spyres_star::io::report_utils::set_phot_info(&mut s1);
-    spyres_star::io::report_utils::set_phot_info(&mut s2);
+    spyres_star::io::report::set_phot_info(&mut s1);
+    spyres_star::io::report::set_phot_info(&mut s2);
 
     // Verify colliding component `log_directory` paths fail loudly.
     {
@@ -240,7 +240,7 @@ fn test_binary_logs_writer_coupled_stepping_intervals() {
     donor_pm.dt = 1.0e2 * SECYER;
     donor_pm.dt_next = donor_pm.dt;
     set_hydro_vars(&mut donor_pm, false, false).expect("hydro");
-    spyres_star::io::report_utils::set_phot_info(&mut donor_pm);
+    spyres_star::io::report::set_phot_info(&mut donor_pm);
     donor_pm.save_start_values().expect("save_start_values");
 
     let mut sys_pm =
@@ -328,8 +328,8 @@ fn test_binary_history_edot_columns_report_applied_terms() {
     c2.initial_mass = 1.2;
     let mut s1 = load_zams_model(c1, StarJobControls::default()).expect("s1");
     let mut s2 = load_zams_model(c2, StarJobControls::default()).expect("s2");
-    spyres_star::io::report_utils::set_phot_info(&mut s1);
-    spyres_star::io::report_utils::set_phot_info(&mut s2);
+    spyres_star::io::report::set_phot_info(&mut s1);
+    spyres_star::io::report::set_phot_info(&mut s2);
     let mut sys = BinarySystem::new_two_stars(s1, s2, 2.5, 0.3);
     sys.model_number = 7;
     // Tidal circularisation is switched on so that a recomputed value would
@@ -379,7 +379,7 @@ fn test_binary_history_header_point_mass_preserves_m2_without_msun_roundtrip() {
     };
     let mut donor =
         load_zams_model(donor_ctrl, StarJobControls::default()).expect("donor");
-    spyres_star::io::report_utils::set_phot_info(&mut donor);
+    spyres_star::io::report::set_phot_info(&mut donor);
     let sys_pm =
         BinarySystem::new_point_mass(donor.clone(), 1.4, 0.5, 0.0, false, 0.0);
     assert_eq!(sys_pm.initial_mass_msun[1].to_bits(), 1.4_f64.to_bits());
@@ -412,7 +412,7 @@ fn test_binary_point_mass_model_twins_flag_fails_explicitly() {
     };
     let mut donor =
         load_zams_model(donor_ctrl, StarJobControls::default()).expect("donor");
-    spyres_star::io::report_utils::set_phot_info(&mut donor);
+    spyres_star::io::report::set_phot_info(&mut donor);
 
     for (change_initial, change_any) in [(true, false), (false, true)] {
         let ctrl = BinaryInlistControls {
@@ -521,8 +521,8 @@ fn test_post_relax_component_logs_skip_model_1_while_companion_and_binary_keep_c
     s2.dt_next = 1.0e2 * SECYER;
     set_hydro_vars(&mut s1, false, false).expect("set_hydro_vars s1");
     set_hydro_vars(&mut s2, false, false).expect("set_hydro_vars s2");
-    spyres_star::io::report_utils::set_phot_info(&mut s1);
-    spyres_star::io::report_utils::set_phot_info(&mut s2);
+    spyres_star::io::report::set_phot_info(&mut s1);
+    spyres_star::io::report::set_phot_info(&mut s2);
 
     let bctrl = BinaryInlistControls {
         evolve_both_stars: true,
@@ -630,8 +630,8 @@ fn test_eval_star_stopping_limits_uses_per_star_doing_first_model_of_run() {
         s2.dt_next = 1.0e2 * SECYER;
         set_hydro_vars(&mut s1, false, false).expect("set_hydro_vars s1");
         set_hydro_vars(&mut s2, false, false).expect("set_hydro_vars s2");
-        spyres_star::io::report_utils::set_phot_info(&mut s1);
-        spyres_star::io::report_utils::set_phot_info(&mut s2);
+        spyres_star::io::report::set_phot_info(&mut s1);
+        spyres_star::io::report::set_phot_info(&mut s2);
         let bctrl = BinaryInlistControls {
             evolve_both_stars: true,
             m1_msun: 1.0,
@@ -687,7 +687,7 @@ fn test_binary_doing_first_model_of_run_governs_step1_and_checkpoints_independen
         apply_uniform_rotation(&mut donor, 2.0e-5);
         donor.dt_next = 1.0e2 * SECYER;
         set_hydro_vars(&mut donor, false, false).expect("set_hydro_vars");
-        spyres_star::io::report_utils::set_phot_info(&mut donor);
+        spyres_star::io::report::set_phot_info(&mut donor);
         let bctrl = BinaryInlistControls {
             m1_msun: 1.5,
             m2_msun: 1.4,
@@ -786,7 +786,7 @@ fn make_post_relax_binary_test_system() -> BinarySystem {
     donor.controls.output.need_to_set_history_names_etc = true;
     donor.doing_first_model_of_run = false;
     set_hydro_vars(&mut donor, false, false).expect("set_hydro_vars");
-    spyres_star::io::report_utils::set_phot_info(&mut donor);
+    spyres_star::io::report::set_phot_info(&mut donor);
     let bctrl = BinaryInlistControls {
         m1_msun: 1.5,
         m2_msun: 1.4,

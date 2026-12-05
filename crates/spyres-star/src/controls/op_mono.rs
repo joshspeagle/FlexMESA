@@ -10,7 +10,7 @@
 use std::ffi::OsString;
 use std::path::Path;
 
-use crate::controls::controls::StarError;
+use crate::controls::StarError;
 use crate::inlist::parser::SectionControls;
 
 /// Environment variable read when `op_mono_data_path` is blank

@@ -20,7 +20,7 @@ use spyres_const::SECYER;
 
 use crate::evolve::support::do_report_age;
 use crate::init::relax_entropy::{do_relax_entropy, RelaxEntropyTarget};
-use crate::init::job_init::finish_load_model;
+use crate::init::load_model::finish_load_model;
 use crate::{
     load_zams_model, read_mod_str, star_evolve_step, write_mod_string,
     DefaultStarExtras, ExtrasDirective, StarControls, StarExtras,

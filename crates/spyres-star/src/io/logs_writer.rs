@@ -1,0 +1,670 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! Stage-level `LOGS/` coordinator writing `history.data`, `profileN.data`, and
+//! `profiles.index` incrementally (infrastructure, no upstream counterpart;
+//! implements `do_one_check_model` / `terminate_normal_evolve_loop` cadence).
+
+use std::fs;
+use std::path::{Path, PathBuf};
+
+use crate::controls::StarError;
+use crate::io::history::{
+    resolve_star_history_columns, HistoryColumnSpec, IncrementalHistoryWriter,
+};
+use crate::io::profile::writer::{
+    format_star_profile_parts_with_extras_impl, validate_extra_profile_inputs,
+    write_pulse_data_sidecar,
+};
+use crate::io::profile::{
+    default_star_profile_specs, resolve_star_profile_columns,
+    ProfileColumnSpec, ProfilesIndex,
+};
+use crate::io::report::StepReportContext;
+use crate::state::model::StarModel;
+
+/// Caller-supplied extra log headers and columns for one converged step.
+#[derive(Debug, Default, Clone, Copy)]
+pub struct StarStepLogExtras<'a> {
+    /// Extra header scalars emitted on `history.data` header creation
+    /// (`data_for_extra_history_header_items`).
+    pub history_header_items: &'a [(String, f64)],
+    /// Extra per-step scalars appended to `history.data` rows
+    /// (`data_for_extra_history_columns`).
+    pub history_columns: &'a [(String, f64)],
+    /// Extra header scalars emitted on each `profileN.data` header
+    /// (`data_for_extra_profile_header_items`).
+    pub profile_header_items: &'a [(String, f64)],
+    /// Extra per-zone arrays appended to `profileN.data` rows
+    /// (`data_for_extra_profile_columns`).
+    pub profile_columns: &'a [(String, Vec<f64>)],
+}
+
+/// Stage-level `LOGS/` coordinator writing `history.data`, `profileN.data`, and
+/// `profiles.index` incrementally according to `do_one_check_model`
+/// (`star/private/do_one_utils.f90:507-536, 1520-1540`) and
+/// `terminate_normal_evolve_loop` (`star/job/run_star_support.f90:783-806`).
+pub struct StarLogsWriter {
+    log_dir: PathBuf,
+    output_root: PathBuf,
+    history_writer: Option<IncrementalHistoryWriter>,
+    hist_specs: Vec<HistoryColumnSpec>,
+    history_header_path: Option<PathBuf>,
+    is_explicit_history_file: bool,
+    profile_specs: Vec<ProfileColumnSpec>,
+    profiles_index: ProfilesIndex,
+    history_interval_override: Option<usize>,
+    write_profiles_override: Option<bool>,
+}
+
+/// Resolves the effective `history_interval` using `override_interval` when
+/// supplied, otherwise falling back to `&controls::history_interval`.
+#[must_use]
+pub(crate) const fn effective_history_interval(
+    o: &crate::OutputControls,
+    override_interval: Option<usize>,
+) -> usize {
+    match override_interval {
+        Some(v) => v,
+        None => o.history_interval,
+    }
+}
+
+impl StarLogsWriter {
+    /// Returns the optional `history_interval` override attached to this writer.
+    #[must_use]
+    pub(crate) const fn history_interval_override(&self) -> Option<usize> {
+        self.history_interval_override
+    }
+
+    /// Initializes a [`StarLogsWriter`] for `model` rooted at `output_root`
+    /// (writing to `<output_root>/<log_directory>/`), resolving column list
+    /// files from `case_dir`.
+    pub fn for_stage(
+        model: &StarModel,
+        case_dir: &Path,
+        output_root: &Path,
+        history_interval_override: Option<usize>,
+        write_profiles_override: Option<bool>,
+    ) -> Result<Self, StarError> {
+        Self::for_stage_with_logs_dir(
+            model,
+            case_dir,
+            output_root,
+            None,
+            history_interval_override,
+            write_profiles_override,
+        )
+    }
+
+    /// Initializes a [`StarLogsWriter`] honoring an optional `do_one` 3rd-argument
+    /// `stage_logs_dir` (`star/test_suite/test_suite_helpers:45-49`) when
+    /// `model.controls.output.log_directory` has its default `"LOGS"` value.
+    pub fn for_stage_with_logs_dir(
+        model: &StarModel,
+        case_dir: &Path,
+        output_root: &Path,
+        stage_logs_dir: Option<&str>,
+        history_interval_override: Option<usize>,
+        write_profiles_override: Option<bool>,
+    ) -> Result<Self, StarError> {
+        Self::for_stage_with_logs_dir_and_profile_extras(
+            model,
+            case_dir,
+            output_root,
+            stage_logs_dir,
+            history_interval_override,
+            write_profiles_override,
+            |_| Ok((Vec::new(), Vec::new())),
+        )
+    }
+
+    /// Initializes a [`StarLogsWriter`] honoring `stage_logs_dir` and fetching
+    /// `extra_profile_header_items` / `extra_profile_columns` only when
+    /// `profile_starting_model` triggers an initial profile snapshot.
+    pub fn for_stage_with_logs_dir_and_profile_extras<F>(
+        model: &StarModel,
+        case_dir: &Path,
+        output_root: &Path,
+        stage_logs_dir: Option<&str>,
+        history_interval_override: Option<usize>,
+        write_profiles_override: Option<bool>,
+        fetch_starting_profile_extras: F,
+    ) -> Result<Self, StarError>
+    where
+        F: FnOnce(
+            &StarModel,
+        ) -> Result<
+            (Vec<(String, f64)>, Vec<(String, Vec<f64>)>),
+            StarError,
+        >,
+    {
+        let o = &model.controls.output;
+        let ctrl_log_dir = o.log_directory.trim();
+        let eff_log_dir = match stage_logs_dir.map(str::trim) {
+            Some(s) if !s.is_empty() && ctrl_log_dir == "LOGS" => s,
+            _ => ctrl_log_dir,
+        };
+        let log_dir = output_root.join(eff_log_dir);
+        let hist_specs = resolve_star_history_columns(model, Some(case_dir))?;
+        let write_profs =
+            write_profiles_override.unwrap_or(o.write_profiles_flag);
+        let allow_term_prof = write_profiles_override != Some(false)
+            && model.job.write_profile_when_terminate;
+        let profile_specs = if write_profs || allow_term_prof {
+            resolve_star_profile_columns(model, Some(case_dir))?
+        } else {
+            default_star_profile_specs()
+        };
+        let (history_writer, history_header_path) = if o.do_history_file {
+            let hist_name = match o.star_history_name.trim() {
+                "" => "history.data",
+                s => s,
+            };
+            let hdr_name = o.star_history_header_name.trim();
+            let hdr_path =
+                (!hdr_name.is_empty()).then(|| log_dir.join(hdr_name));
+            let hw = IncrementalHistoryWriter::with_header_path(
+                log_dir.join(hist_name),
+                hdr_path.clone(),
+                hist_specs.clone(),
+            );
+            // Upstream MESA (`star/private/history.f90:311-322`) only replaces
+            // an existing `history.data` when writing a row with
+            // `doing_first_model_of_run` or `need_to_set_history_names_etc`;
+            // leaving an existing file untouched here preserves multi-stage
+            // shared-`LOGS` continuation when `doing_first_model_of_run` is
+            // cleared before the first history write.
+            (Some(hw), hdr_path)
+        } else {
+            (None, None)
+        };
+        let existing_index_path = log_dir.join(o.profiles_index_name.trim());
+        let profiles_index = if existing_index_path.is_file() {
+            if model.model_number <= 1 || stage_logs_dir.is_some() {
+                fs::remove_file(&existing_index_path).map_err(|e| {
+                    StarError::IoError(format!(
+                        "failed to clear stale {}: {e}",
+                        existing_index_path.display()
+                    ))
+                })?;
+                ProfilesIndex::default()
+            } else {
+                crate::io::log_reader::read_profiles_index_file(
+                    &existing_index_path,
+                )?
+            }
+        } else {
+            ProfilesIndex::default()
+        };
+
+        let mut out = Self {
+            log_dir,
+            output_root: output_root.to_path_buf(),
+            history_writer,
+            hist_specs,
+            history_header_path,
+            is_explicit_history_file: false,
+            profile_specs,
+            profiles_index,
+            history_interval_override,
+            write_profiles_override,
+        };
+        if model.job.profile_starting_model && write_profs {
+            let (extra_hdr, extra_cols) = fetch_starting_profile_extras(model)?;
+            let ctx = StepReportContext::compute_checked(model)?;
+            out.profiles_index.save_profile_with_ctx_and_extras(
+                model,
+                &out.profile_specs,
+                &ctx,
+                &out.log_dir,
+                3,
+                &extra_hdr,
+                &extra_cols,
+            )?;
+        }
+        Ok(out)
+    }
+
+    /// Creates a [`StarLogsWriter`] writing `history.data` directly to
+    /// `explicit_history_path` (without profiles unless requested).
+    pub fn for_explicit_history_file(
+        model: &StarModel,
+        case_dir: &Path,
+        explicit_history_path: PathBuf,
+        history_interval_override: Option<usize>,
+    ) -> Result<Self, StarError> {
+        let o = &model.controls.output;
+        let hist_specs = resolve_star_history_columns(model, Some(case_dir))?;
+        let log_dir = explicit_history_path
+            .parent()
+            .filter(|p| !p.as_os_str().is_empty())
+            .unwrap_or_else(|| Path::new("."))
+            .to_path_buf();
+        let hdr_name = o.star_history_header_name.trim();
+        let hdr_path = (!hdr_name.is_empty()).then(|| log_dir.join(hdr_name));
+        let hw = IncrementalHistoryWriter::with_header_path(
+            explicit_history_path,
+            hdr_path.clone(),
+            hist_specs.clone(),
+        );
+        Ok(Self {
+            output_root: log_dir.clone(),
+            log_dir,
+            history_writer: Some(hw),
+            hist_specs,
+            history_header_path: hdr_path,
+            is_explicit_history_file: true,
+            profile_specs: default_star_profile_specs(),
+            profiles_index: ProfilesIndex::default(),
+            history_interval_override,
+            write_profiles_override: Some(false),
+        })
+    }
+
+    /// Path to `LOGS/` directory.
+    #[must_use]
+    pub fn log_dir(&self) -> &Path {
+        &self.log_dir
+    }
+
+    /// Returns whether this writer is pinned to a single explicit history file
+    /// rather than a stage `LOGS/` directory.
+    #[must_use]
+    pub const fn is_explicit_history_file(&self) -> bool {
+        self.is_explicit_history_file
+    }
+
+    #[must_use]
+    pub(crate) const fn has_history_interval_override(&self) -> bool {
+        self.history_interval_override.is_some()
+    }
+
+    #[must_use]
+    pub(crate) const fn has_history_writer(&self) -> bool {
+        self.history_writer.is_some()
+    }
+
+    fn history_rotation_target(
+        &self,
+        o: &crate::OutputControls,
+    ) -> Option<(PathBuf, Option<PathBuf>)> {
+        if self.is_explicit_history_file {
+            return None;
+        }
+        let hw = self.history_writer.as_ref()?;
+        let hist_name = match o.star_history_name.trim() {
+            "" => "history.data",
+            s => s,
+        };
+        let target_path = self.log_dir.join(hist_name);
+        let hdr_name = o.star_history_header_name.trim();
+        let target_hdr =
+            (!hdr_name.is_empty()).then(|| self.log_dir.join(hdr_name));
+        if hw.path() != target_path || self.history_header_path != target_hdr {
+            Some((target_path, target_hdr))
+        } else {
+            None
+        }
+    }
+
+    fn rotate_history_writer_inner(
+        &mut self,
+        o: &crate::OutputControls,
+    ) -> bool {
+        let Some((target_path, target_hdr)) = self.history_rotation_target(o)
+        else {
+            return false;
+        };
+        self.history_header_path.clone_from(&target_hdr);
+        let hw = IncrementalHistoryWriter::with_header_path(
+            target_path,
+            target_hdr,
+            self.hist_specs.clone(),
+        );
+        self.history_writer = Some(hw);
+        true
+    }
+
+    /// Rotates the active incremental history file when `star_history_name` or
+    /// `star_history_header_name` targets a different file
+    /// (`star/private/history.f90:310-322`); `need_to_set_history_names_etc` is
+    /// cleared only after the history write (`star/private/history.f90:499`).
+    pub fn sync_history_target(&mut self, model: &StarModel) {
+        let _ = self.rotate_history_writer_inner(&model.controls.output);
+    }
+
+    fn due_flags(
+        &self,
+        model: &StarModel,
+        is_first_step: bool,
+        is_terminating: bool,
+    ) -> (bool, bool, bool) {
+        self.due_flags_inner(model, is_first_step, is_terminating, None)
+    }
+
+    fn due_flags_inner(
+        &self,
+        model: &StarModel,
+        is_first_step: bool,
+        is_terminating: bool,
+        hist_due_override: Option<bool>,
+    ) -> (bool, bool, bool) {
+        let o = &model.controls.output;
+        let hist_int = effective_history_interval(
+            o,
+            self.history_interval_override
+                .or(model.aux.step_hist.history_interval_override),
+        );
+        let write_profs = self
+            .write_profiles_override
+            .unwrap_or(o.write_profiles_flag);
+        let mnum = model.model_number;
+        let match_prof_model =
+            o.profile_model >= 0 && (mnum as isize) == o.profile_model;
+        let latched_prof = model.aux.step_hist.need_to_save_profiles_now;
+        let latched_hist =
+            model.aux.step_hist.need_to_update_history_now && hist_int > 0;
+        let periodic_logged = (hist_int > 0 && mnum.is_multiple_of(hist_int))
+            || (o.terminal_interval > 0
+                && mnum.is_multiple_of(o.terminal_interval as usize));
+        let periodic_prof = periodic_logged
+            && (match_prof_model
+                || (o.profile_interval > 0
+                    && (is_first_step
+                        || mnum.is_multiple_of(o.profile_interval))));
+        let prof_due =
+            write_profs && (is_terminating || latched_prof || periodic_prof);
+        let hist_due = self.history_writer.is_some()
+            && hist_due_override.unwrap_or(
+                is_first_step
+                    || is_terminating
+                    || latched_hist
+                    || (hist_int > 0
+                        && (prof_due || mnum.is_multiple_of(hist_int))),
+            );
+        (prof_due, hist_due, match_prof_model)
+    }
+
+    /// Returns whether `record_step*` will write a `history.data` row on this step.
+    #[must_use]
+    pub fn is_history_due(
+        &self,
+        model: &StarModel,
+        is_first_step: bool,
+        is_terminating: bool,
+    ) -> bool {
+        self.due_flags(model, is_first_step, is_terminating).1
+    }
+
+    /// Returns whether `record_step*` will emit a `profileN.data` or termination
+    /// profile on this step.
+    #[must_use]
+    pub fn is_profile_due(
+        &self,
+        model: &StarModel,
+        is_first_step: bool,
+        is_terminating: bool,
+    ) -> bool {
+        let (prof_due, _, _) =
+            self.due_flags(model, is_first_step, is_terminating);
+        let term_prof_due = is_terminating
+            && self.write_profiles_override != Some(false)
+            && model.job.write_profile_when_terminate;
+        prof_due || term_prof_due
+    }
+
+    /// Returns whether the stage `history.data` writer still needs its header row.
+    #[must_use]
+    pub fn needs_history_header(&self) -> bool {
+        self.history_writer
+            .as_ref()
+            .is_some_and(|hw| !hw.header_written())
+    }
+
+    /// Returns whether the next write for `model` and `is_first_step` will
+    /// emit a fresh 6-line header rather than appending to an existing file
+    /// (`star/private/history.f90:311-322`).
+    #[must_use]
+    pub fn needs_history_header_for(
+        &self,
+        model: &StarModel,
+        is_first_step: bool,
+    ) -> bool {
+        self.history_writer
+            .as_ref()
+            .is_some_and(|hw| hw.will_write_header(model, is_first_step))
+    }
+
+    /// Records a converged step (`is_first_step` corresponds to
+    /// `doing_first_model_of_run`, `is_terminating` corresponds to stage termination)
+    /// and clears `need_to_set_history_names_etc` after any history write
+    /// (`star/private/history.f90:499`).
+    pub fn record_step(
+        &mut self,
+        model: &mut StarModel,
+        is_first_step: bool,
+        is_terminating: bool,
+    ) -> Result<(), StarError> {
+        self.record_step_with_extra(model, is_first_step, is_terminating, &[])
+    }
+
+    /// Records a converged step with optional appended history columns
+    /// (`append_to_star_history` in `star/private/history.f90:475-477`) and
+    /// clears `need_to_set_history_names_etc` after any history write (`:499`).
+    pub fn record_step_with_extra(
+        &mut self,
+        model: &mut StarModel,
+        is_first_step: bool,
+        is_terminating: bool,
+        extra_history_cols: &[(String, f64)],
+    ) -> Result<(), StarError> {
+        self.record_step_with_extras(
+            model,
+            is_first_step,
+            is_terminating,
+            StarStepLogExtras {
+                history_columns: extra_history_cols,
+                ..StarStepLogExtras::default()
+            },
+        )
+    }
+
+    /// Records a converged step with caller-supplied history and profile extra
+    /// headers and columns (`history.f90:353-398, 475-477, 499` and
+    /// `profile.f90:590-592, 653-656`).
+    pub fn record_step_with_extras(
+        &mut self,
+        model: &mut StarModel,
+        is_first_step: bool,
+        is_terminating: bool,
+        extras: StarStepLogExtras<'_>,
+    ) -> Result<(), StarError> {
+        self.record_step_with_extras_inner(
+            model,
+            is_first_step,
+            is_terminating,
+            None,
+            extras,
+        )
+    }
+
+    pub(crate) fn record_step_with_extras_inner(
+        &mut self,
+        model: &mut StarModel,
+        is_first_step: bool,
+        is_terminating: bool,
+        hist_due_override: Option<bool>,
+        extras: StarStepLogExtras<'_>,
+    ) -> Result<(), StarError> {
+        let mnum = model.model_number;
+        let priority_profile_interval =
+            model.controls.output.priority_profile_interval;
+        let (prof_due, hist_due, match_prof_model) = self.due_flags_inner(
+            model,
+            is_first_step,
+            is_terminating,
+            hist_due_override,
+        );
+        let term_prof_due = is_terminating
+            && self.write_profiles_override != Some(false)
+            && model.job.write_profile_when_terminate;
+
+        if !prof_due && !hist_due && !term_prof_due {
+            return Ok(());
+        }
+
+        let ctx = StepReportContext::compute_checked(model)?;
+
+        // Upstream `finish_step` (`evolve.f90:2318-2336`) saves profiles first,
+        // then appends `history.data`.
+        if prof_due {
+            let priority = if is_terminating {
+                3
+            } else if model.aux.step_hist.need_to_save_profiles_now {
+                model.aux.step_hist.save_profiles_model_priority
+            } else if match_prof_model
+                || is_first_step
+                || (priority_profile_interval > 0
+                    && mnum.is_multiple_of(priority_profile_interval))
+            {
+                2
+            } else {
+                1
+            };
+            self.profiles_index.save_profile_with_ctx_and_extras(
+                model,
+                &self.profile_specs,
+                &ctx,
+                &self.log_dir,
+                priority,
+                extras.profile_header_items,
+                extras.profile_columns,
+            )?;
+        }
+
+        if hist_due {
+            let _ = self.rotate_history_writer_inner(&model.controls.output);
+            if let Some(ref mut hw) = self.history_writer {
+                hw.write_step_with_ctx_and_extras_for_step(
+                    model,
+                    &ctx,
+                    extras.history_header_items,
+                    extras.history_columns,
+                    is_first_step,
+                )?;
+            }
+        }
+
+        if term_prof_due {
+            let fname = model.job.filename_for_profile_when_terminate.trim();
+            if fname.is_empty() {
+                return Err(StarError::InvalidInput(String::from(
+                    "filename_for_profile_when_terminate must be non-empty when write_profile_when_terminate is true",
+                )));
+            }
+            validate_extra_profile_inputs(
+                model.nz,
+                extras.profile_header_items,
+                extras.profile_columns,
+            )?;
+            let out_path = self.output_root.join(fname);
+            if let Some(parent) =
+                out_path.parent().filter(|p| !p.as_os_str().is_empty())
+            {
+                fs::create_dir_all(parent).map_err(|e| {
+                    StarError::IoError(format!(
+                        "failed to create {}: {e}",
+                        parent.display()
+                    ))
+                })?;
+            }
+            let (hdr_t, body_t) = format_star_profile_parts_with_extras_impl(
+                model,
+                &self.profile_specs,
+                &ctx,
+                extras.profile_header_items,
+                extras.profile_columns,
+            )?;
+            let mut full = String::with_capacity(hdr_t.len() + body_t.len());
+            full.push_str(&hdr_t);
+            full.push_str(&body_t);
+            fs::write(&out_path, full).map_err(|e| {
+                StarError::IoError(format!(
+                    "failed to write {}: {e}",
+                    out_path.display()
+                ))
+            })?;
+            write_pulse_data_sidecar(model, &out_path)?;
+        }
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_star_logs_writer_record_step_clears_history_names_after_write_and_retains_rows(
+    ) {
+        struct Cleanup(std::path::PathBuf);
+        impl Drop for Cleanup {
+            fn drop(&mut self) {
+                let _ = std::fs::remove_dir_all(&self.0);
+            }
+        }
+
+        let dir = std::env::temp_dir()
+            .join(format!("spyres_star_hist_mut_{}", std::process::id()));
+        let _cleanup = Cleanup(dir.clone());
+        std::fs::create_dir_all(&dir).expect("create temp dir");
+
+        let mut model = crate::load_zams_model(
+            crate::StarControls {
+                initial_mass: 1.0,
+                initial_z: 0.02,
+                zbase: 0.02,
+                output: crate::OutputControls {
+                    history_interval: 10,
+                    write_profiles_flag: false,
+                    ..crate::OutputControls::default()
+                },
+                ..crate::StarControls::default()
+            },
+            crate::StarJobControls::default(),
+        )
+        .expect("1 Msun ZAMS");
+        model.controls.output.need_to_set_history_names_etc = true;
+
+        let mut slw =
+            StarLogsWriter::for_stage(&model, &dir, &dir, None, Some(false))
+                .expect("for_stage");
+        let hist_path = dir.join("LOGS/history.data");
+
+        model.model_number = 10;
+        slw.record_step(&mut model, false, false).expect("row 10");
+        assert!(
+            !model.controls.output.need_to_set_history_names_etc,
+            "need_to_set_history_names_etc must clear after the history write"
+        );
+        model.model_number = 20;
+        slw.record_step(&mut model, false, false).expect("row 20");
+
+        let tbl =
+            crate::read_mesa_log_file(&hist_path).expect("read retained rows");
+        assert_eq!(tbl.column("model_number"), Some(&[10.0, 20.0][..]));
+
+        // `sync_history_target` does not clear `need_to_set_history_names_etc`
+        // before the write (`history.f90:499`); `record_step` replaces and clears.
+        model.controls.output.need_to_set_history_names_etc = true;
+        slw.sync_history_target(&model);
+        assert!(model.controls.output.need_to_set_history_names_etc);
+        assert!(slw.needs_history_header_for(&model, false));
+        model.model_number = 30;
+        slw.record_step(&mut model, false, false).expect("row 30");
+        assert!(!model.controls.output.need_to_set_history_names_etc);
+
+        let tbl_reset =
+            crate::read_mesa_log_file(&hist_path).expect("read reset history");
+        assert_eq!(tbl_reset.column("model_number"), Some(&[30.0][..]));
+    }
+}

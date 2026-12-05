@@ -6,8 +6,8 @@ use std::collections::HashMap;
 use std::fs;
 use std::path::Path;
 
-use crate::controls::controls::StarError;
-use crate::io::mesa_profile::{ProfilesIndex, ProfilesIndexEntry};
+use crate::controls::StarError;
+use crate::io::profile::{ProfilesIndex, ProfilesIndexEntry};
 
 /// Parsed scalar header value on line 3 of a MESA `history.data`, `profileN.data`,
 /// or `binary_history.data` file.

@@ -4,7 +4,7 @@
 //! (`star_set_uniform_omega`). The relaxes that evolve the model are in
 //! `crate::relax_driver` and `crate::relax_mass_comp`.
 
-use crate::controls::controls::{StarError, StarJobControls};
+use crate::controls::{StarError, StarJobControls};
 use crate::state::model::StarModel;
 pub use crate::init::relax_comp::{
     cell_center_xq, parse_angular_momentum_profile_str,
@@ -124,7 +124,7 @@ pub fn apply_uniform_rotation(model: &mut StarModel, omega_0: f64) {
 #[cfg(test)]
 mod tests {
     use super::apply_uniform_rotation;
-    use crate::controls::controls::{StarControls, StarJobControls};
+    use crate::controls::{StarControls, StarJobControls};
     use crate::init::zams::load_zams_model;
 
     #[test]

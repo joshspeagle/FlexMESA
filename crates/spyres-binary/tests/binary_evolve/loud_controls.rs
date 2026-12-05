@@ -215,7 +215,7 @@ fn test_binary_option_strings_and_removed_clamps_fail_loudly() {
         StarJobControls::default(),
     )
     .expect("zams");
-    spyres_star::io::report_utils::set_phot_info(&mut donor);
+    spyres_star::io::report::set_phot_info(&mut donor);
     assert!(eval_scheme_explicit_mdot(
         "roche_lobe",
         &donor,

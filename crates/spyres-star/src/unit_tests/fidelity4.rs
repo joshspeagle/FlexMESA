@@ -7,7 +7,7 @@
 
 use spyres_const::M_SUN;
 
-use crate::controls::controls::{StarControls, StarJobControls};
+use crate::controls::{StarControls, StarJobControls};
 use crate::io::model_io::{read_mod_str, write_mod_string};
 use crate::init::relax::apply_uniform_rotation;
 use crate::init::zams::load_zams_model;

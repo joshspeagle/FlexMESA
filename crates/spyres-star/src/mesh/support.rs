@@ -4,7 +4,7 @@
 
 use spyres_const::LN10;
 
-use crate::controls::controls::StarError;
+use crate::controls::StarError;
 use crate::controls::mix_wind::{MixWindControls, NUM_MESH_LOGX};
 use crate::mesh::functions::{
     get_net_iso_0based, set_mesh_function_data_with_controls_and_xa,
@@ -525,7 +525,7 @@ mod tests {
     use spyres_const::LN10;
 
     use super::set_delta_gval_max_with_controls;
-    use crate::controls::controls::{StarControls, StarJobControls};
+    use crate::controls::{StarControls, StarJobControls};
     use crate::controls::mix_wind::MixWindControls;
     use crate::state::model::StarModel;
 

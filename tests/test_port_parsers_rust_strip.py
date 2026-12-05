@@ -123,13 +123,13 @@ def test_previously_truncated_repo_rust_symbols_visible() -> None:
     """Functions following byte-char/char quotes in crates/ remain visible."""
     cache: dict[str, routine_gate._FileFns] = {}
     expected = {
-        "crates/spyres-star/src/io/report_utils.rs": (
+        "crates/spyres-star/src/io/report/scalars.rs": (
             "eval_surf_avg_rotation_info"
         ),
-        "crates/spyres-star/src/io/mesa_history.rs": (
+        "crates/spyres-star/src/io/history/eval.rs": (
             "evaluate_star_history_row"
         ),
-        "crates/spyres-star/src/io/mesa_profile.rs": "save_profile",
+        "crates/spyres-star/src/io/profile/writer.rs": "save_profile",
         "crates/spyres-star/src/inlist/populate.rs": (
             "populate_controls_output"
         ),

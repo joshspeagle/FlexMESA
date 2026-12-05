@@ -5,7 +5,7 @@
 use spyres_rates::ScreeningMode;
 use spyres_turb::{MltOption, SemiconvectionOption, ThermohalineOption};
 
-use crate::controls::controls::{
+use crate::controls::{
     AtmIrradiatedOpacity, AtmOption, AtmTTauOpacity, AtmTTauRelation,
     EnergyEqnOption, StarControls,
 };
@@ -421,7 +421,7 @@ impl Default for StarControls {
             output: crate::controls::output::OutputControls::default(),
             diffusion: crate::controls::diffusion::DiffusionControls::default(),
             op_mono: crate::controls::op_mono::OpMonoControls::default(),
-            colors: crate::controls::controls::ColorsControls::default(),
+            colors: crate::controls::ColorsControls::default(),
         }
     }
 }

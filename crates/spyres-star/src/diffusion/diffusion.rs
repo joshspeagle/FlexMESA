@@ -17,7 +17,7 @@ use crate::diffusion::support::{
     get_dstar_ocp, get_matrix_coeffs, MatrixCoeffsInput, MatrixCoeffsOutput,
     SMALL_X, TINY_X,
 };
-use crate::controls::job_controls::StarError;
+use crate::controls::error_layout::StarError;
 
 pub use crate::diffusion::element::do_element_diffusion;
 

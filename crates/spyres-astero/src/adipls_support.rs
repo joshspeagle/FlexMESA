@@ -22,7 +22,7 @@ use spyres_adipls::{
 };
 use spyres_const::{RSUN, STANDARD_CGRAV};
 use spyres_star::cached_photosphere_info;
-use spyres_star::controls::controls::StarError;
+use spyres_star::controls::StarError;
 use spyres_star::state::model::StarModel;
 use spyres_star::pulse::pulse::default_fgong_header;
 use spyres_star::pulse::fgong::{get_fgong_data, PulseDataInput};

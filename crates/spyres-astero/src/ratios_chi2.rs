@@ -3,7 +3,7 @@
 //! ($r_{01}, r_{10}, r_{02}$), and composite asteroseismic + spectroscopic
 //! $\chi^2$ evaluation (`astero/private/astero_support.f90:148-587, 1346-1527`).
 
-use spyres_star::controls::controls::StarError;
+use spyres_star::controls::StarError;
 
 /// Matches observed target frequencies `obs_freqs` of spherical degree $l$ to
 /// ascending candidate model frequencies `cand_freqs` while enforcing strictly

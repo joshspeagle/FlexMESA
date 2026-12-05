@@ -11,7 +11,7 @@ use spyres_const::{
     MixingType, CLIGHT, CRAD, L_SUN, M_SUN, ONE_THIRD, PI, PI4, R_SUN,
 };
 
-use crate::controls::controls::StarError;
+use crate::controls::StarError;
 use crate::state::model::StarModel;
 
 /// Critical Richardson number (`Ri_crit`, `rotation_mix_info.f90:35`).

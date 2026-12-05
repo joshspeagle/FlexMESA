@@ -5,7 +5,7 @@
 
 use spyres_const::PI;
 
-use crate::controls::controls::StarError;
+use crate::controls::StarError;
 use crate::state::model::StarModel;
 use crate::rsp::def::RspDerivedConsts;
 use crate::rsp::eos_kap::{eval_mesa_eos_and_kap, RspChemCache};

@@ -9,7 +9,7 @@
 use spyres_const::{L_SUN, R_SUN};
 use spyres_math::{exp10, log10};
 
-use crate::controls::controls::StarError;
+use crate::controls::StarError;
 use crate::inlist::runner::StarExtras;
 use crate::state::model::StarModel;
 use crate::init::relax_driver::{do_relax_uniform_omega, RelaxOmegaKind};
@@ -44,7 +44,7 @@ pub(crate) fn after_step_rotation_and_tau(
 /// Central mass fraction `xa(j, nz)` of a nuclide, or `None` when it is not
 /// in the network (`net_iso(i) == 0`).
 fn center_xa(model: &StarModel, iso: &str) -> Option<f64> {
-    let (_, slot) = crate::io::report_utils::resolve_iso_slot(model, iso).ok()?;
+    let (_, slot) = crate::io::report::resolve_iso_slot(model, iso).ok()?;
     slot.map(|j| model.cell_xa(model.nz - 1)[j])
 }
 
@@ -277,12 +277,12 @@ fn do_rotation_near_zams(
 ///
 /// # Errors
 /// Returns [`StarError::InvalidInput`] if `set_surf_rotation_v_step_limit`
-/// reads [`crate::io::report_utils::cached_photosphere_info`] before
+/// reads [`crate::io::report::cached_photosphere_info`] before
 /// `set_phot_info` has run.
 fn do_rotation(model: &mut StarModel) -> Result<(), StarError> {
     let mn = isize::try_from(model.model_number).unwrap_or(isize::MAX);
     if mn <= model.job.set_surf_rotation_v_step_limit {
-        let phot = crate::io::report_utils::cached_photosphere_info(model)?;
+        let phot = crate::io::report::cached_photosphere_info(model)?;
         model.job.new_omega =
             model.job.new_surface_rotation_v * 1.0e5 / (phot.r_rsun * R_SUN);
         let w = model.job.new_omega;
@@ -293,7 +293,7 @@ fn do_rotation(model: &mut StarModel) -> Result<(), StarError> {
     } else if mn <= model.job.set_omega_div_omega_crit_step_limit {
         // `star_surface_omega_crit` (`star/public/star_lib.f90:2338-2350`,
         // `star/job/run_star_support.f90:982-983`).
-        let omega_crit = crate::io::report_utils::star_surface_omega_crit(model);
+        let omega_crit = crate::io::report::star_surface_omega_crit(model);
         model.job.new_omega = model.job.new_omega_div_omega_crit * omega_crit;
         let w = model.job.new_omega;
         crate::init::relax::apply_uniform_rotation(model, w);
@@ -304,7 +304,7 @@ fn do_rotation(model: &mut StarModel) -> Result<(), StarError> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::controls::controls::{StarControls, StarJobControls};
+    use crate::controls::{StarControls, StarJobControls};
 
     fn zams() -> StarModel {
         crate::init::zams::load_zams_model(

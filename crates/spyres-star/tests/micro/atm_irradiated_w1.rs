@@ -22,7 +22,7 @@ use spyres_eos::{
     eos_dt_get_rho, EosConfig, HelmTable, I_ETA, I_LN_FREE_E, I_LN_PGAS,
 };
 use spyres_kap::{get_kap_results, KapConfig, KapLowTOption};
-use spyres_star::controls::controls::{
+use spyres_star::controls::{
     AtmIrradiatedOpacity, AtmOption, StarControls, StarError, StarJobControls,
 };
 use spyres_star::evolve::evolve::star_evolve_step;

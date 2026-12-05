@@ -14,7 +14,7 @@ use crate::hydro::cell_energy::{
     cell_rsp2_eturb, cell_specific_ke, cell_specific_pe,
     cell_specific_rotational_energy, cell_specific_total_energy,
 };
-use crate::controls::controls::StarError;
+use crate::controls::StarError;
 use crate::mix::conv_premix::do_conv_premix;
 use crate::diffusion::element::{
     do_element_diffusion_step, finish_element_diffusion,
@@ -956,7 +956,7 @@ pub enum StartOfStepCall {
 /// `i_rot`, `omega`, `fp_rot` and `ft_rot` ([`do_report_rotation_info`],
 /// issue #782); then `star_age` is derived from `time`
 /// (`report.f90:215-223`, [`do_report_age`]); and `set_phot_info` sets
-/// `s% Teff` (`report.f90:327`, [`crate::io::report_utils::set_phot_info`]).
+/// `s% Teff` (`report.f90:327`, [`crate::io::report::set_phot_info`]).
 /// `do_report` does not set the `power_*` values
 /// that `new_generation` copies (`evolve_support.f90:94-98`): those come
 /// from `set_power_info` at the end of the previous step (`evolve.f90:715`,
@@ -994,14 +994,14 @@ pub fn set_start_of_step_info(
         do_report_age(model);
         // `call set_phot_info(s)` (`report.f90:327`) sets `s% Teff`, which
         // `set_mdot` reads next (`evolve.f90:427`).
-        crate::io::report_utils::set_phot_info(model);
-        crate::io::report_utils::do_report_entropy(model)?;
+        crate::io::report::set_phot_info(model);
+        crate::io::report::do_report_entropy(model)?;
     }
     // `evolve.f90:1784, 1787`.
     if model.nz > 0 {
         model.aux.step_hist.starting_t_center = Some(model.t[model.nz - 1]);
         model.aux.step_hist.prev_ledd =
-            Some(crate::io::report_utils::eval_ledd_erg_s(model));
+            Some(crate::io::report::eval_ledd_erg_s(model));
     }
     if !model.controls.rsp_flag {
         // `evolve.f90:1790-1793`.

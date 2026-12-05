@@ -11,7 +11,7 @@ use crate::diffusion::diffusion::{
     do_solve_diffusion, set_diffusion_classes, DiffusionScheme,
     SolveDiffusionInput, SolveDiffusionOutput,
 };
-use crate::controls::job_controls::StarError;
+use crate::controls::error_layout::StarError;
 use crate::state::model::StarModel;
 
 /// Returns the first 0-based species index achieving the maximum mass fraction

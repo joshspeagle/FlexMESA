@@ -14,7 +14,7 @@
 use spyres_const::SECYER;
 use spyres_interp1d::{interp_pm, interp_values, CubicCoeffs};
 
-use crate::controls::controls::StarError;
+use crate::controls::StarError;
 use crate::inlist::runner::StarExtras;
 use crate::state::model::StarModel;
 use crate::init::relax_driver::{
@@ -355,11 +355,11 @@ mod tests {
     /// `entropy_relax_other_energy`, `relax.f90:927-930`).
     fn zams_and_scaled_target(factor: f64) -> (StarModel, RelaxEntropyTarget) {
         let model = crate::init::zams::load_zams_model(
-            crate::controls::controls::StarControls {
+            crate::controls::StarControls {
                 zbase: 0.02,
-                ..crate::controls::controls::StarControls::default()
+                ..crate::controls::StarControls::default()
             },
-            crate::controls::controls::StarJobControls::default(),
+            crate::controls::StarJobControls::default(),
         )
         .expect("1 Msun ZAMS should load");
         let mut xq = vec![model.dq[0] / 2.0];

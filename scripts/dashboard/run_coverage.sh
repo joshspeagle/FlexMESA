@@ -79,9 +79,9 @@ case "$MODE" in
       "$PYTEST_BIN" -c "$REPO_ROOT/pyproject.toml" \
       "$REPO_ROOT/src" \
       "$REPO_ROOT/tests" \
-      --ignore="$REPO_ROOT/tests/test_docs_snippets.py" \
-      --ignore="$REPO_ROOT/tests/test_mesa_paper_figures.py" \
-      --ignore-glob="$REPO_ROOT/tests/test_e2e_*.py" \
+      --ignore="$REPO_ROOT/tests/dashboard_docs/test_docs_snippets.py" \
+      --ignore="$REPO_ROOT/tests/dashboard_docs/test_mesa_paper_figures.py" \
+      --ignore-glob="$REPO_ROOT/tests/harness/test_e2e_*.py" \
       -k "not test_dashboard_freshness_gate_matches_committed_outputs" \
       --cov="$REPO_ROOT/src/spyres" \
       --cov-report="json:$OUT_JSON" \

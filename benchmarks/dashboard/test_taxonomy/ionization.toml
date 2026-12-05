@@ -21,7 +21,7 @@ kind = "oracle"
 provenance = "Upstream MESA 26.4.1 ionization/test/src/test_ionization.f90 & ionization/data/ionization_data/z_fe56_he4.data bit-pattern oracle (#413)"
 
 [[tests]]
-path = "tests/test_ionization.py"
+path = "tests/physics/test_ionization.py"
 language = "python"
 module = "ionization"
 kind = "oracle"

@@ -3,7 +3,7 @@
 
 [[test_gaps]]
 kind = "python_xfail"
-file = "tests/test_star_wave4_1.py"
+file = "tests/physics/test_star_wave4_1.py"
 test_name = "test_star_jax_face_gradr_and_gradt_match_rust"
 issue = "#295"
 role = "physics_gap"
@@ -12,7 +12,7 @@ reason = "Rust do1_mlt_2 computes the face radiation pressure from the face temp
 
 [[test_gaps]]
 kind = "python_xfail"
-file = "tests/test_star_wave4_2.py"
+file = "tests/physics/test_star_wave4_2.py"
 test_name = "test_eval_equations_rust_jax_residual_consistency"
 issue = "#295"
 role = "physics_gap"
@@ -21,7 +21,7 @@ reason = "Rust eval_face_dm_bar at k = nz - 1 uses 0.5*(dm[k-1] + dm[k]) (MESA 2
 
 [[test_gaps]]
 kind = "python_xfail"
-file = "tests/test_star_wave4_2.py"
+file = "tests/physics/test_star_wave4_2.py"
 test_name = "test_solve_henyey_damped_newton_converges_for_all_modes"
 issue = "#154"
 role = "physics_gap"
@@ -30,7 +30,7 @@ reason = "With the upstream pre-MS builder (pre_ms_model.f90) the forced 10-yr s
 
 [[test_gaps]]
 kind = "python_xfail"
-file = "tests/test_star_wave4_3.py"
+file = "tests/physics/test_star_wave4_3.py"
 test_name = "test_step_struct_burn_mix_coupled_and_op_split"
 issue = "#154"
 role = "physics_gap"
@@ -39,7 +39,7 @@ reason = "SPYRES's pre-MS model differs from upstream build_pre_ms_model (measur
 
 [[test_gaps]]
 kind = "python_xfail"
-file = "tests/test_star_wave4_4.py"
+file = "tests/physics/test_star_wave4_4.py"
 test_name = "test_adaptive_remeshing_and_mesh_gval_jax_consistency"
 issue = "#295"
 role = "physics_gap"
@@ -48,7 +48,7 @@ reason = "The Rust pre-MS model is now upstream's build_pre_ms_model (#154); at 
 
 [[test_gaps]]
 kind = "python_xfail"
-file = "tests/test_star_wave4_4.py"
+file = "tests/physics/test_star_wave4_4.py"
 test_name = "test_varcontrol_and_h211_timestep_filter_rust_vs_jax"
 issue = "#154"
 role = "physics_gap"
@@ -57,7 +57,7 @@ reason = "SPYRES's pre-MS model differs from upstream build_pre_ms_model (measur
 
 [[test_gaps]]
 kind = "python_xfail"
-file = "tests/test_star_wave5_1.py"
+file = "tests/physics/test_star_wave5_1.py"
 test_name = "test_burgers_velocities_jax_match_rust"
 issue = "#295"
 role = "physics_gap"
@@ -66,7 +66,7 @@ reason = "Rust eval_burgers_velocities follows MESA 26.4.1 element diffusion (#1
 
 [[test_gaps]]
 kind = "python_xfail"
-file = "tests/test_star_wave5_1.py"
+file = "tests/physics/test_star_wave5_1.py"
 test_name = "test_caplan_ocp_dstar_jax_matches_rust"
 issue = "#295"
 role = "physics_gap"
@@ -75,7 +75,7 @@ reason = "Rust eval_caplan_ocp_dstar follows MESA 26.4.1 get_Dstar_OCP (diffusio
 
 [[test_gaps]]
 kind = "python_xfail"
-file = "tests/test_star_wave5_1.py"
+file = "tests/physics/test_star_wave5_1.py"
 test_name = "test_phase_separation_shift_jax_matches_rust"
 issue = "#295"
 role = "physics_gap"
@@ -84,7 +84,7 @@ reason = "Rust eval_phase_separation_shift follows the MESA 26.4.1 Blouin fits (
 
 [[test_gaps]]
 kind = "python_xfail"
-file = "tests/test_wave4_bench.py"
+file = "tests/physics/test_wave4_bench.py"
 test_name = "test_wave4_star_hydro_eqns_rust_matches_frozen_jax"
 issue = "#295"
 role = "physics_gap"
@@ -93,7 +93,7 @@ reason = "Rust eval_face_dm_bar at k = nz - 1 uses 0.5*(dm[k-1] + dm[k]) (MESA 2
 
 [[test_gaps]]
 kind = "python_xfail"
-file = "tests/test_wave4_bench.py"
+file = "tests/physics/test_wave4_bench.py"
 test_name = "test_wave4_star_micro_vars_rust_matches_frozen_jax"
 issue = "#295"
 role = "physics_gap"

@@ -2,7 +2,7 @@
 
 `adjust_mass_4msun_26_4_1.tsv` records, per zone, `q`, `dq`, `dm` and the H1 mass fraction of a 4 Msun, Z = 0.02 ZAMS model before and after one call of upstream `do_adjust_mass` (`star/private/adjust_mass.f90`). The model carries a composition step (H1 −0.10, He4 +0.10 for 0.95 < q ≤ 0.98), and the mass loss is `mstar_dot = -0x1.0640eab8de93dp+52` g/s over `dt = 0x1.cb39389b80000p+44` s. Values are IEEE-754 binary64 bit patterns in hexadecimal.
 
-The setup matches `tests/test_star_wave4_3.py::test_stellar_winds_rust_jax_consistency_and_mass_adjustment`. That test calls SPYRES's `do_adjust_mass` with explicit region limits (q ≤ 0.99 for `kA`, q ≤ 0.95 for `kB`). The MESA run reproduces them with `min_q_for_k_below_const_q = 0.99` and `min_q_for_k_const_mass = 0.95`, with the `max_logT_*` limits raised to 99 so that temperature does not end the search (`inlist_project`).
+The setup matches `tests/physics/test_star_wave4_3.py::test_stellar_winds_rust_jax_consistency_and_mass_adjustment`. That test calls SPYRES's `do_adjust_mass` with explicit region limits (q ≤ 0.99 for `kA`, q ≤ 0.95 for `kB`). The MESA run reproduces them with `min_q_for_k_below_const_q = 0.99` and `min_q_for_k_const_mass = 0.95`, with the `max_logT_*` limits raised to 99 so that temperature does not end the search (`inlist_project`).
 
 ## Recipe
 

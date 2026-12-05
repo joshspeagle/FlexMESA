@@ -9,7 +9,7 @@ paths:
 
 # Mandatory Documentation Upkeep Rule (`docs-upkeep`)
 
-Whenever you add, rename, or modify any public Rust item (`crates/spyres-*`), Python/PyO3 module (`src/spyres/*` or `src/spyres/_rust.pyi`), namelist control, benchmark kernel, or numerical tolerance, you **must** update the corresponding public documentation pages in `docs/` in the **same pull request** and verify that `pytest tests/test_docs_snippets.py` and `mkdocs build --strict` pass with zero warnings.
+Whenever you add, rename, or modify any public Rust item (`crates/spyres-*`), Python/PyO3 module (`src/spyres/*` or `src/spyres/_rust.pyi`), namelist control, benchmark kernel, or numerical tolerance, you **must** update the corresponding public documentation pages in `docs/` in the **same pull request** and verify that `pytest tests/dashboard_docs/test_docs_snippets.py` and `mkdocs build --strict` pass with zero warnings.
 
 ---
 
@@ -54,6 +54,6 @@ Before opening or merging any pull request that touches code or documentation:
 5. **Pass the Automated Snippet & Strict MkDocs Gates**:
    - Run and pass both the automated documentation test suite and the strict MkDocs site build before merging:
      ```bash
-     pytest tests/test_docs_snippets.py -v
+     pytest tests/dashboard_docs/test_docs_snippets.py -v
      mkdocs build --strict
      ```

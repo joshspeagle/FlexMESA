@@ -43,7 +43,7 @@ kind = "oracle"
 provenance = "MESA 26.4.1 rates/test exact_tested_values.tsv records 356-357 (mg24<->na24 special weak lambdas, 0 ULP) and h5py digests of star/test_suite/custom_rates HDF5 tables (#161)"
 
 [[tests]]
-path = "tests/unit/test_rates_wave3b3.py"
+path = "tests/physics/test_rates_wave3b3.py"
 language = "python"
 module = "rates"
 kind = "oracle"

@@ -3,7 +3,7 @@
 
 [[test_gaps]]
 kind = "python_xfail"
-file = "tests/test_eos_wave3a3.py"
+file = "tests/physics/test_eos_wave3a3.py"
 test_name = "test_eval_pc_eos_and_zones_match_across_rust_and_jax"
 issue = "#295"
 role = "physics_gap"
@@ -12,7 +12,7 @@ reason = "Rust PC uses the MESA 26.4.1 EXCOR7 bicubic spline table (eos/private/
 
 [[test_gaps]]
 kind = "python_xfail"
-file = "tests/test_eos_wave3a3.py"
+file = "tests/physics/test_eos_wave3a3.py"
 test_name = "test_pc_multispecies_buckets_rust_matches_frozen_jax"
 issue = "#295"
 role = "physics_gap"
@@ -21,7 +21,7 @@ reason = "Rust PC uses the MESA 26.4.1 EXCOR7 bicubic spline table (eos/private/
 
 [[test_gaps]]
 kind = "python_xfail"
-file = "tests/test_eos_wave3b1.py"
+file = "tests/physics/test_eos_wave3b1.py"
 test_name = "test_helm_ideal_edge_skip_blend_rust_and_jax_agree"
 issue = "#295"
 role = "physics_gap"

@@ -103,7 +103,7 @@ module = "num"
 kind = "invariant"
 
 [[tests]]
-path = "tests/test_num.py"
+path = "tests/physics/test_num.py"
 language = "python"
 module = "num"
 kind = "oracle"

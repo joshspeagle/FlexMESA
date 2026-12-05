@@ -40,355 +40,355 @@ module = "tooling"
 kind = "invariant"
 
 [[tests]]
-path = "tests/test_artifact_compare.py"
+path = "tests/harness/test_artifact_compare.py"
 language = "python"
 module = "tooling"
 kind = "invariant"
 
 [[tests]]
-path = "tests/test_assemble_mesa_bundle.py"
+path = "tests/harness/test_assemble_mesa_bundle.py"
 language = "python"
 module = "tooling"
 kind = "invariant"
 
 [[tests]]
-path = "tests/test_bench.py"
+path = "tests/physics/test_bench.py"
 language = "python"
 module = "tooling"
 kind = "regression"
 
 [[tests]]
-path = "tests/test_benchmark_provenance.py"
+path = "tests/dashboard_docs/test_benchmark_provenance.py"
 language = "python"
 module = "tooling"
 kind = "invariant"
 
 [[tests]]
-path = "tests/test_build_mesa_histories.py"
+path = "tests/harness/test_build_mesa_histories.py"
 language = "python"
 module = "tooling"
 kind = "invariant"
 
 [[tests]]
-path = "tests/test_campaign_step_cap.py"
+path = "tests/harness/test_campaign_step_cap.py"
 language = "python"
 module = "tooling"
 kind = "invariant"
 
 [[tests]]
-path = "tests/test_case_budgets.py"
+path = "tests/harness/test_case_budgets.py"
 language = "python"
 module = "tooling"
 kind = "invariant"
 
 [[tests]]
-path = "tests/test_case_data_bundles.py"
+path = "tests/harness/test_case_data_bundles.py"
 language = "python"
 module = "tooling"
 kind = "invariant"
 
 [[tests]]
-path = "tests/test_case_run_inputs.py"
+path = "tests/harness/test_case_run_inputs.py"
 language = "python"
 module = "tooling"
 kind = "invariant"
 
 [[tests]]
-path = "tests/test_case_status_history.py"
+path = "tests/dashboard_docs/test_case_status_history.py"
 language = "python"
 module = "tooling"
 kind = "invariant"
 
 [[tests]]
-path = "tests/test_ci_merge_baseline.py"
+path = "tests/unit/test_ci_merge_baseline.py"
 language = "python"
 module = "tooling"
 kind = "invariant"
 
 [[tests]]
-path = "tests/test_ci_shards.py"
+path = "tests/unit/test_ci_shards.py"
 language = "python"
 module = "tooling"
 kind = "invariant"
 
 [[tests]]
-path = "tests/test_dashboard.py"
+path = "tests/dashboard_docs/test_dashboard.py"
 language = "python"
 module = "tooling"
 kind = "invariant"
 
 [[tests]]
-path = "tests/test_dashboard_github.py"
+path = "tests/dashboard_docs/test_dashboard_github.py"
 language = "python"
 module = "tooling"
 kind = "invariant"
 
 [[tests]]
-path = "tests/test_docs_api_coverage.py"
+path = "tests/dashboard_docs/test_docs_api_coverage.py"
 language = "python"
 module = "tooling"
 kind = "invariant"
 
 [[tests]]
-path = "tests/test_docs_snippets.py"
+path = "tests/dashboard_docs/test_docs_snippets.py"
 language = "python"
 module = "tooling"
 kind = "invariant"
 
 [[tests]]
-path = "tests/test_evolution_profile.py"
+path = "tests/dashboard_docs/test_evolution_profile.py"
 language = "python"
 module = "tooling"
 kind = "invariant"
 
 [[tests]]
-path = "tests/test_extract_stage_steps.py"
+path = "tests/harness/test_extract_stage_steps.py"
 language = "python"
 module = "tooling"
 kind = "invariant"
 
 [[tests]]
-path = "tests/test_extract_testhub.py"
+path = "tests/harness/test_extract_testhub.py"
 language = "python"
 module = "tooling"
 kind = "invariant"
 
 [[tests]]
-path = "tests/test_first_divergence_table.py"
+path = "tests/harness/test_first_divergence_table.py"
 language = "python"
 module = "tooling"
 kind = "invariant"
 
 [[tests]]
-path = "tests/test_full_history_compare.py"
+path = "tests/harness/test_full_history_compare.py"
 language = "python"
 module = "tooling"
 kind = "invariant"
 
 [[tests]]
-path = "tests/test_golden.py"
+path = "tests/unit/test_golden.py"
 language = "python"
 module = "tooling"
 kind = "invariant"
 
 [[tests]]
-path = "tests/test_harness_budgets_early_stop.py"
+path = "tests/harness/test_harness_budgets_early_stop.py"
 language = "python"
 module = "tooling"
 kind = "invariant"
 
 [[tests]]
-path = "tests/test_harness_campaign_tiers.py"
+path = "tests/harness/test_harness_campaign_tiers.py"
 language = "python"
 module = "tooling"
 kind = "invariant"
 
 [[tests]]
-path = "tests/test_harness_stage_guard.py"
+path = "tests/harness/test_harness_stage_guard.py"
 language = "python"
 module = "tooling"
 kind = "invariant"
 
 [[tests]]
-path = "tests/test_history_harness.py"
+path = "tests/harness/test_history_harness.py"
 language = "python"
 module = "tooling"
 kind = "invariant"
 
 [[tests]]
-path = "tests/test_hybrid_bridge.py"
+path = "tests/unit/test_hybrid_bridge.py"
 language = "python"
 module = "tooling"
 kind = "invariant"
 
 [[tests]]
-path = "tests/test_known_gaps_gate.py"
+path = "tests/harness/test_known_gaps_gate.py"
 language = "python"
 module = "tooling"
 kind = "invariant"
 
 [[tests]]
-path = "tests/test_measure_mesa_spread.py"
+path = "tests/harness/test_measure_mesa_spread.py"
 language = "python"
 module = "tooling"
 kind = "invariant"
 
 [[tests]]
-path = "tests/test_mesa_paper_figures.py"
+path = "tests/dashboard_docs/test_mesa_paper_figures.py"
 language = "python"
 module = "tooling"
 kind = "invariant"
 
 [[tests]]
-path = "tests/test_mesa_terminations.py"
+path = "tests/harness/test_mesa_terminations.py"
 language = "python"
 module = "tooling"
 kind = "invariant"
 
 [[tests]]
-path = "tests/test_mod_compare.py"
+path = "tests/harness/test_mod_compare.py"
 language = "python"
 module = "tooling"
 kind = "invariant"
 
 [[tests]]
-path = "tests/test_module_hex_gate.py"
+path = "tests/harness/test_module_hex_gate.py"
 language = "python"
 module = "tooling"
 kind = "invariant"
 
 [[tests]]
-path = "tests/test_oracle_provenance.py"
+path = "tests/dashboard_docs/test_oracle_provenance.py"
 language = "python"
 module = "tooling"
 kind = "invariant"
 
 [[tests]]
-path = "tests/test_phase_tap_compare.py"
+path = "tests/harness/test_phase_tap_compare.py"
 language = "python"
 module = "tooling"
 kind = "invariant"
 
 [[tests]]
-path = "tests/test_phase_tap_patch.py"
+path = "tests/harness/test_phase_tap_patch.py"
 language = "python"
 module = "tooling"
 kind = "invariant"
 
 [[tests]]
-path = "tests/test_photo_restart.py"
+path = "tests/harness/test_photo_restart.py"
 language = "python"
 module = "tooling"
 kind = "invariant"
 
 [[tests]]
-path = "tests/test_port_parsers_rust_strip.py"
+path = "tests/dashboard_docs/test_port_parsers_rust_strip.py"
 language = "python"
 module = "tooling"
 kind = "invariant"
 
 [[tests]]
-path = "tests/test_pure_python_imports.py"
+path = "tests/unit/test_pure_python_imports.py"
 language = "python"
 module = "tooling"
 kind = "invariant"
 
 [[tests]]
-path = "tests/test_py_bindings_161.py"
+path = "tests/unit/test_py_bindings_161.py"
 language = "python"
 module = "tooling"
 kind = "invariant"
 
 [[tests]]
-path = "tests/test_python_inventory.py"
+path = "tests/dashboard_docs/test_python_inventory.py"
 language = "python"
 module = "tooling"
 kind = "invariant"
 
 [[tests]]
-path = "tests/test_regenerated_inputs.py"
+path = "tests/harness/test_regenerated_inputs.py"
 language = "python"
 module = "tooling"
 kind = "invariant"
 
 [[tests]]
-path = "tests/test_registry_fragments.py"
+path = "tests/dashboard_docs/test_registry_fragments.py"
 language = "python"
 module = "tooling"
 kind = "invariant"
 
 [[tests]]
-path = "tests/test_reviewed_map_raise.py"
+path = "tests/dashboard_docs/test_reviewed_map_raise.py"
 language = "python"
 module = "tooling"
 kind = "invariant"
 
 [[tests]]
-path = "tests/test_routine_evidence.py"
+path = "tests/dashboard_docs/test_routine_evidence.py"
 language = "python"
 module = "tooling"
 kind = "invariant"
 
 [[tests]]
-path = "tests/test_routine_inventory.py"
+path = "tests/dashboard_docs/test_routine_inventory.py"
 language = "python"
 module = "tooling"
 kind = "invariant"
 
 [[tests]]
-path = "tests/test_smoke.py"
+path = "tests/unit/test_smoke.py"
 language = "python"
 module = "tooling"
 kind = "invariant"
 
 [[tests]]
-path = "tests/test_stepdump_compare.py"
+path = "tests/harness/test_stepdump_compare.py"
 language = "python"
 module = "tooling"
 kind = "invariant"
 
 [[tests]]
-path = "tests/test_stepdump_rsp.py"
+path = "tests/harness/test_stepdump_rsp.py"
 language = "python"
 module = "tooling"
 kind = "invariant"
 
 [[tests]]
-path = "tests/test_stepdump_stage_end.py"
+path = "tests/harness/test_stepdump_stage_end.py"
 language = "python"
 module = "tooling"
 kind = "invariant"
 
 [[tests]]
-path = "tests/test_stepdump_windows.py"
+path = "tests/harness/test_stepdump_windows.py"
 language = "python"
 module = "tooling"
 kind = "invariant"
 
 [[tests]]
-path = "tests/test_stepdump_xtra.py"
+path = "tests/harness/test_stepdump_xtra.py"
 language = "python"
 module = "tooling"
 kind = "invariant"
 
 [[tests]]
-path = "tests/test_strict_determinism_script.py"
+path = "tests/unit/test_strict_determinism_script.py"
 language = "python"
 module = "tooling"
 kind = "invariant"
 
 [[tests]]
-path = "tests/test_test_taxonomy.py"
+path = "tests/dashboard_docs/test_test_taxonomy.py"
 language = "python"
 module = "tooling"
 kind = "invariant"
 
 [[tests]]
-path = "tests/test_testhub_counters.py"
+path = "tests/harness/test_testhub_counters.py"
 language = "python"
 module = "tooling"
 kind = "invariant"
 
 [[tests]]
-path = "tests/test_trace_bisect.py"
+path = "tests/harness/test_trace_bisect.py"
 language = "python"
 module = "tooling"
 kind = "invariant"
 
 [[tests]]
-path = "tests/test_trace_stage_selector.py"
+path = "tests/harness/test_trace_stage_selector.py"
 language = "python"
 module = "tooling"
 kind = "invariant"
 
 [[tests]]
-path = "tests/test_window_inlist.py"
+path = "tests/harness/test_window_inlist.py"
 language = "python"
 module = "tooling"
 kind = "invariant"
 
 [[tests]]
-path = "tests/test_window_planner.py"
+path = "tests/harness/test_window_planner.py"
 language = "python"
 module = "tooling"
 kind = "invariant"

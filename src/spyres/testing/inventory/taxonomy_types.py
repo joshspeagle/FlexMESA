@@ -40,7 +40,7 @@ RESTRICTED_ORACLE_TOKENS: tuple[str, ...] = (
 PARSER_UNIT_ALLOWLIST: frozenset[str] = frozenset(
     {
         "crates/spyres-testing/tests/golden_tests/main.rs",
-        "tests/test_golden.py",
+        "tests/unit/test_golden.py",
     }
 )
 

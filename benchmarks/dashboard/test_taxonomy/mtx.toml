@@ -43,7 +43,7 @@ kind = "oracle"
 provenance = "mesa-module-hex-v1.tar.zst bundle (MESA 26.4.1 mtx IEEE-754 hex outputs)"
 
 [[tests]]
-path = "tests/test_mtx.py"
+path = "tests/physics/test_mtx.py"
 language = "python"
 module = "mtx"
 kind = "oracle"

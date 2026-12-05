@@ -3,7 +3,7 @@
 
 [[test_gaps]]
 kind = "python_xfail"
-file = "tests/test_ionization.py"
+file = "tests/physics/test_ionization.py"
 test_name = "test_fe56_in_he4_golden_rust_vs_jax"
 issue = "#295"
 role = "physics_gap"
@@ -12,7 +12,7 @@ reason = "Rust Fe56He4Table uses MESA 26.4.1 fvbicub_db implicit f32 basis scala
 
 [[test_gaps]]
 kind = "python_xfail"
-file = "tests/test_ionization.py"
+file = "tests/physics/test_ionization.py"
 test_name = "test_fe56_in_he4_zones_rust_vs_jax_parity"
 issue = "#295"
 role = "physics_gap"

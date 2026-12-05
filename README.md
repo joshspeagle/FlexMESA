@@ -187,7 +187,7 @@ cargo test --workspace --exclude spyres-py --release
 cargo clippy --workspace --all-targets -- -D warnings
 
 # Build the MkDocs Material documentation website
-python scripts/build_docs_figures.py
+python scripts/docs/figures/build_docs_figures.py
 mkdocs build --strict
 ```
 

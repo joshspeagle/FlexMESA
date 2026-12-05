@@ -19,7 +19,7 @@
 | :--- | :--- |
 | `crates/` | Canonical Safe Rust Cargo workspace crates (`#![forbid(unsafe_code)]` across all crates except `spyres-crlibm-sys`, the sole `crlibm` FFI wrapper crate; `#165`) and `spyres-py` (`PyO3` extension bridge) |
 | `src/spyres/` | Python front end and derived `float64` JAX layer (`star`, `binary`, and `astero` JAX engine twins are frozen under `#166`) |
-| `tests/` | Python `pytest` and `hypothesis` suite (`test_docs_snippets.py` checks documentation links, API directives, snippets, and that the `.agents/rules/` entries are symlinks to the canonical rule files) |
+| `tests/` | Domain-organized Python `pytest` and `hypothesis` suite (`unit/`, `physics/`, `harness/`, `dashboard_docs/`, `plotting/`, plus `case_extras/` and `fixtures/`; `tests/dashboard_docs/test_docs_snippets.py` checks documentation links, API directives, snippets, and that `.agents/rules/` entries are symlinks to canonical rule files) |
 | `benchmarks/` | Benchmark harnesses, including Fortran MESA comparators in `benchmarks/fortran_mesa/` (`#146`) |
 | `docs/` | MkDocs Material documentation website (`mkdocs.yml`) |
 | `.claude/rules/` | Standing repository rules (`verification-and-governance.md`, `docs-upkeep.md`), linked from `.agents/rules/` by symlinks |
@@ -86,7 +86,7 @@
   ```
 - **Documentation & Executable Snippet Gate**:
   ```bash
-  pytest tests/test_docs_snippets.py -v
+  pytest tests/dashboard_docs/test_docs_snippets.py -v
   mkdocs build --strict
   ```
 - **Incremental Case Tracer, Upstream-History Harness & Progress Dashboard (`#143`, `#163`, `#165`, `#174`)**:

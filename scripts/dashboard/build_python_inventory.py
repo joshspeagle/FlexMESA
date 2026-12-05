@@ -504,49 +504,49 @@ EXPLICIT_PYTHON_ONLY: frozenset[tuple[str, str]] = frozenset(
 
 # Supplemental symbol links for indirect #295 xfail tests (fixtures/kwargs).
 XFAIL_EXTRA_TARGETS: dict[tuple[str, str], tuple[str, ...]] = {
-    ("tests/test_bench.py", "test_wave2_ion_fe56_stages_agree"): (
+    ("tests/physics/test_bench.py", "test_wave2_ion_fe56_stages_agree"): (
         "eval_charge_of_fe56_in_he4",
     ),
-    ("tests/test_bench.py", "test_wave3a_eos_pc_stages_agree"): (
+    ("tests/physics/test_bench.py", "test_wave3a_eos_pc_stages_agree"): (
         "eval_pc_eos",
         "eval_pc_eos_jax",
     ),
-    ("tests/test_bench.py", "test_wave3b_atm_table_stages_agree"): (
+    ("tests/physics/test_bench.py", "test_wave3b_atm_table_stages_agree"): (
         "eval_table_atm",
         "eval_table_jax",
     ),
     (
-        "tests/test_eos_wave3b1.py",
+        "tests/physics/test_eos_wave3b1.py",
         "test_helm_ideal_edge_skip_blend_rust_and_jax_agree",
     ): (
         "eos_dt_get",
         "eos_dt_get_jax",
     ),
     (
-        "tests/test_star_wave4_1.py",
+        "tests/physics/test_star_wave4_1.py",
         "test_star_jax_face_gradr_and_gradt_match_rust",
     ): ("eval_face_mlt_and_brunt_jax",),
     (
-        "tests/test_wave4_bench.py",
+        "tests/physics/test_wave4_bench.py",
         "test_wave4_star_micro_vars_rust_matches_frozen_jax",
     ): ("eval_face_mlt_and_brunt_jax",),
     (
-        "tests/test_wave4_bench.py",
+        "tests/physics/test_wave4_bench.py",
         "test_wave4_star_hydro_eqns_rust_matches_frozen_jax",
     ): ("eval_hydro_residuals_jax",),
     (
-        "tests/test_wave5_bench.py",
+        "tests/physics/test_wave5_bench.py",
         "test_wave5_diff_rot_rust_matches_frozen_jax",
     ): ("eval_caplan_ocp_dstar_jax",),
     (
-        "tests/unit/test_kap_wave3b2.py",
+        "tests/physics/test_kap_wave3b2.py",
         "test_rust_strict_vs_jax_backend_consistency_across_all_regimes",
     ): (
         "kap_get_results",
         "kap_get_results_jax",
     ),
     (
-        "tests/unit/test_kap_wave3b2_jax.py",
+        "tests/physics/test_kap_wave3b2_jax.py",
         "test_kapcn_knot_and_multi_zone_batch_consistency",
     ): (
         "kap_get_kapcn",

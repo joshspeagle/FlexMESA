@@ -22,7 +22,7 @@ module = "chem"
 kind = "invariant"
 
 [[tests]]
-path = "tests/test_chem.py"
+path = "tests/physics/test_chem.py"
 language = "python"
 module = "chem"
 kind = "oracle"

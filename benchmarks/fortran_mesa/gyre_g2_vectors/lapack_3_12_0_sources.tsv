@@ -2,7 +2,7 @@
 # source: https://github.com/Reference-LAPACK/lapack/archive/refs/tags/v3.12.0.tar.gz
 #   (SHA-256 eac9570f8e0ad6f30ce4b963f4f033f0f643e7c3912fc9ee6cd99120675ad48b),
 #   files from SRC/, BLAS/SRC/ and INSTALL/ (dlamch.f)
-# used by tests/test_docs_snippets.py to resolve `name.f:lines` citations
+# used by tests/dashboard_docs/test_docs_snippets.py to resolve `name.f:lines` citations
 # columns: basename, line_count, sha256
 dasum.f	131	4a315811bfdd7870f49c540b87b1040a6fa1476ab3ad02851477c7354893c275
 daxpy.f	152	6d978fe749ad22249d05a230b9c0ba07e6afccbcc59b746f198e285487811af1

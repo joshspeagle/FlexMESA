@@ -6,14 +6,14 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use spyres_binary::e2e::run_binary_test_suite_case;
-use spyres_binary::inlist::{
+use spyres_binary::inlist::inlist::{
     BinaryInlistControls, BINARY_CONTROLS_SUPPORTED, BINARY_JOB_HEADLESS_GUI,
     BINARY_JOB_SUPPORTED,
 };
-use spyres_binary::mdot_implicit::ImplicitMdotSolver;
-use spyres_binary::roche_deformation::RocheDeformationTables;
-use spyres_binary::system_rlof::eval_scheme_explicit_mdot;
+use spyres_binary::physics::mdot_implicit::ImplicitMdotSolver;
+use spyres_binary::physics::roche_deformation::RocheDeformationTables;
+use spyres_binary::step::e2e::run_binary_test_suite_case;
+use spyres_binary::system::rlof::eval_scheme_explicit_mdot;
 use spyres_schema::upstream_section_keys;
 use spyres_star::{
     load_zams_model, InlistLoadOptions, StarControls, StarError,

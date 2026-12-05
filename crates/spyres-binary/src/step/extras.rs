@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! User-extensible hooks for coupled [`crate::system::BinarySystem`] evolution
+//! User-extensible hooks for coupled [`crate::system::system::BinarySystem`] evolution
 //! (`run_binary_extras.f90` and coupled `other_wind` callbacks).
 
 use spyres_star::{StarError, StarModel};
 
-use crate::system::BinarySystem;
+use crate::system::system::BinarySystem;
 
 /// Control flow action returned by [`BinaryExtras::startup`],
 /// [`BinaryExtras::check_model`], and [`BinaryExtras::finish_step`]

@@ -12,19 +12,19 @@ use spyres_star::{
     StarError, StarModel,
 };
 
-use crate::edd_wind::bh_initial_equatorial_mass;
-use crate::inlist::BinaryInlistControls;
-use crate::orbit::{
+use crate::physics::edd_wind::bh_initial_equatorial_mass;
+use crate::inlist::inlist::BinaryInlistControls;
+use crate::physics::orbit::{
     eval_j_orb, eval_rl_relative_gap, eval_rlobe, period_from_separation,
     separation_from_period,
 };
-use crate::roche_deformation::BinaryTidalDeformationHook;
-use crate::system_init::prep_and_settle_binary_star;
-use crate::system_jdot::{
+use crate::physics::roche_deformation::BinaryTidalDeformationHook;
+use crate::system::init::prep_and_settle_binary_star;
+use crate::system::jdot::{
     apply_initial_orbit_sync, eval_star_spin_j, star_photosphere_radius_cm,
     BinarySpinOrbitTorqueHook, EdotBreakdown, JdotBreakdown,
 };
-use crate::system_rlof::{
+use crate::system::rlof::{
     BinaryStepScalars, BinaryStepSnapshot, CoupledMdotAccounting,
 };
 
@@ -1354,7 +1354,7 @@ impl BinarySystem {
         self.dt_why_str_binary = if snap.dt_why_reason == 0 {
             String::new()
         } else {
-            String::from(crate::timestep::binary_dt_why_str(snap.dt_why_reason))
+            String::from(crate::step::timestep::binary_dt_why_str(snap.dt_why_reason))
         };
         self.ce_flag = snap.ce_flag;
         self.change_factor = snap.change_factor;

@@ -19,13 +19,13 @@ use spyres_star::state::model::StarModel;
 use spyres_star::state::star_lib::star_write_model;
 use spyres_star::{load_zams_model, set_hydro_vars};
 
-use spyres_astero::adipls_support::AsteroAdipls;
-use spyres_astero::gyre_support::AsteroGyre;
-use spyres_astero::inlist_astero::{
+use spyres_astero::eval::sample::eval_spectro_and_delta_nu_chi2;
+use spyres_astero::inlist::astero::{
     AsteroSearchControls, ASTERO_SEARCH_CONTROLS_SUPPORTED,
     ASTERO_SEARCH_CONTROLS_UNUSED, MAX_CONSTRAINTS,
 };
-use spyres_astero::sample_eval::eval_spectro_and_delta_nu_chi2;
+use spyres_astero::pulse::adipls_support::AsteroAdipls;
+use spyres_astero::pulse::gyre_support::AsteroGyre;
 use spyres_astero::{
     estimate_l0_n_obs_with_numax, eval_frequency_ratios_with_trimming,
     eval_model_astero_sample, eval_r02_model_with_indices,

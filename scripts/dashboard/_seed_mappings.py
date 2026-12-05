@@ -179,94 +179,102 @@ ROUTINE_COUNTERPART_HINTS: dict[str, dict[str, str]] = {
     },
     "binary/job/run_binary.f90": {
         "do_run_binary": (
-            "crates/spyres-binary/src/e2e.rs::run_binary_test_suite_case"
+            "crates/spyres-binary/src/step/e2e.rs::run_binary_test_suite_case"
         ),
     },
     "binary/private/binary_disk.f90": {
-        "kap": "crates/spyres-binary/src/disk.rs::kap_kramers",
-        "T_the": "crates/spyres-binary/src/disk.rs::t_the_nonzero",
-        "fL2_the": "crates/spyres-binary/src/disk.rs::fl2_from_the_and_t",
+        "kap": "crates/spyres-binary/src/physics/disk.rs::kap_kramers",
+        "T_the": "crates/spyres-binary/src/physics/disk.rs::t_the_nonzero",
+        "fL2_the": (
+            "crates/spyres-binary/src/physics/disk.rs::fl2_from_the_and_t"
+        ),
     },
     "binary/private/binary_edot.f90": {
         "get_edot": (
-            "crates/spyres-binary/src/system_jdot.rs::eval_coupled_edot"
+            "crates/spyres-binary/src/system/jdot.rs::eval_coupled_edot"
         ),
         "edot_tidal": (
-            "crates/spyres-binary/src/system_jdot.rs::eval_coupled_edot"
+            "crates/spyres-binary/src/system/jdot.rs::eval_coupled_edot"
         ),
         "edot_tidal_Hut": (
-            "crates/spyres-binary/src/jdot_tides.rs::hut_f2+hut_f3"
+            "crates/spyres-binary/src/physics/jdot_tides.rs::hut_f2+hut_f3"
         ),
         "edot_enhancement_Isotropic": (
-            "crates/spyres-binary/src/mdot.rs::eval_edot_enhancement_isotropic"
+            "crates/spyres-binary/src/physics/mdot.rs::"
+            "eval_edot_enhancement_isotropic"
         ),
     },
     "binary/private/binary_jdot.f90": {
         "get_jdot": (
-            "crates/spyres-binary/src/system_jdot.rs::eval_gated_jdot"
+            "crates/spyres-binary/src/system/jdot.rs::eval_gated_jdot"
         ),
         "default_jdot_gr": (
-            "crates/spyres-binary/src/jdot_tides.rs::eval_jdot_gr"
+            "crates/spyres-binary/src/physics/jdot_tides.rs::eval_jdot_gr"
         ),
         "default_jdot_ml": (
-            "crates/spyres-binary/src/jdot_tides.rs::eval_jdot_ml"
+            "crates/spyres-binary/src/physics/jdot_tides.rs::eval_jdot_ml"
         ),
         "default_jdot_ls": (
-            "crates/spyres-binary/src/jdot_tides.rs::eval_jdot_ls"
+            "crates/spyres-binary/src/physics/jdot_tides.rs::eval_jdot_ls"
         ),
         "default_jdot_missing_wind": (
-            "crates/spyres-binary/src/jdot_tides.rs::eval_jdot_missing_wind"
+            "crates/spyres-binary/src/physics/jdot_tides.rs::"
+            "eval_jdot_missing_wind"
         ),
         "default_jdot_mb": (
-            "crates/spyres-binary/src/jdot_tides.rs::eval_jdot_mb"
+            "crates/spyres-binary/src/physics/jdot_tides.rs::eval_jdot_mb"
         ),
     },
     "binary/private/binary_mdot.f90": {
         "check_implicit_rlo": (
-            "crates/spyres-binary/src/mdot_implicit.rs::ImplicitMdotSolver"
+            "crates/spyres-binary/src/physics/mdot_implicit.rs::"
+            "ImplicitMdotSolver"
         ),
         "pick_mdot_for_implicit_rlo": (
-            "crates/spyres-binary/src/mdot_implicit.rs::record_and_propose"
+            "crates/spyres-binary/src/physics/mdot_implicit.rs::"
+            "record_and_propose"
         ),
         "adjust_mdots": (
-            "crates/spyres-binary/src/system_rlof.rs::prepare_coupled_mdots"
+            "crates/spyres-binary/src/system/rlof.rs::prepare_coupled_mdots"
         ),
         "rlo_mdot": (
-            "crates/spyres-binary/src/system_rlof.rs::eval_scheme_explicit_mdot"
+            "crates/spyres-binary/src/system/rlof.rs::eval_scheme_explicit_mdot"
         ),
         "get_info_for_ritter": (
-            "crates/spyres-binary/src/mdot.rs::eval_ritter_mdot_thin"
+            "crates/spyres-binary/src/physics/mdot.rs::eval_ritter_mdot_thin"
         ),
         "calculate_kolb_mdot_thick": (
-            "crates/spyres-binary/src/mdot.rs::eval_kolb_mdot_thick"
+            "crates/spyres-binary/src/physics/mdot.rs::eval_kolb_mdot_thick"
         ),
         "get_info_for_kolb": (
-            "crates/spyres-binary/src/mdot.rs::eval_kolb_mdot_thick"
+            "crates/spyres-binary/src/physics/mdot.rs::eval_kolb_mdot_thick"
         ),
         "get_info_for_arras": (
-            "crates/spyres-binary/src/mdot.rs::eval_arras_mdot_thin"
+            "crates/spyres-binary/src/physics/mdot.rs::eval_arras_mdot_thin"
         ),
         "get_info_for_ritter_eccentric": (
-            "crates/spyres-binary/src/mdot.rs::eval_ritter_mdot_eccentric"
+            "crates/spyres-binary/src/physics/mdot.rs::"
+            "eval_ritter_mdot_eccentric"
         ),
         "get_info_for_kolb_eccentric": (
-            "crates/spyres-binary/src/mdot.rs::eval_kolb_mdot_eccentric"
+            "crates/spyres-binary/src/physics/mdot.rs::eval_kolb_mdot_eccentric"
         ),
         "set_accretion_composition": (
-            "crates/spyres-binary/src/system_rlof.rs::surface_h1_and_he4"
+            "crates/spyres-binary/src/system/rlof.rs::surface_h1_and_he4"
         ),
     },
     "binary/private/binary_wind.f90": {
         "eval_wind_xfer_fractions": (
-            "crates/spyres-binary/src/edd_wind.rs::"
+            "crates/spyres-binary/src/physics/edd_wind.rs::"
             "eval_bondi_hoyle_wind_fraction"
         ),
         "Bondi_Hoyle_wind_transfer": (
-            "crates/spyres-binary/src/edd_wind.rs::"
+            "crates/spyres-binary/src/physics/edd_wind.rs::"
             "eval_bondi_hoyle_wind_fraction"
         ),
         "Tout_enhance_wind": (
-            "crates/spyres-binary/src/edd_wind.rs::eval_tout_wind_enhancement"
+            "crates/spyres-binary/src/physics/edd_wind.rs::"
+            "eval_tout_wind_enhancement"
         ),
     },
     "const/public/const_def.f90": {
@@ -354,14 +362,14 @@ POST_AUDIT_PARTIALS: dict[str, tuple[list[str], str]] = {
         "updated for #163: profile column evaluator (partial; #161)",
     ),
     "binary/private/binary_history.f90": (
-        ["crates/spyres-binary/src/binary_history.rs"],
+        ["crates/spyres-binary/src/history/binary_history.rs"],
         (
             "updated for #163: binary_history.data writer "
             "(partial; CE columns under #160)"
         ),
     ),
     "binary/private/binary_history_specs.f90": (
-        ["crates/spyres-binary/src/binary_history.rs"],
+        ["crates/spyres-binary/src/history/binary_history.rs"],
         (
             "updated for #163: binary_history_columns.list parser "
             "(partial; #160)"
@@ -516,13 +524,13 @@ def classify_non_coverage_map_file(
     }:
         return (
             p.PARTIAL,
-            ["crates/spyres-binary/src/inlist.rs"],
+            ["crates/spyres-binary/src/inlist/inlist.rs"],
             "seeded from coverage-map.md aggregate: binary controls subset",
         )
     if relpath == "binary/public/binary_data.inc":
         return (
             p.PARTIAL,
-            ["crates/spyres-binary/src/system.rs"],
+            ["crates/spyres-binary/src/system/system.rs"],
             "seeded from coverage-map.md aggregate: BinarySystem subset",
         )
     if relpath.startswith(

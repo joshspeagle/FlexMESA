@@ -20,9 +20,9 @@ use spyres_star::{
     MESA_REF_VERSION_NUMBER,
 };
 
-use crate::edd_wind::eval_accreted_material_j;
-use crate::system::{BinaryCompanion, BinarySystem};
-use crate::system_jdot::eval_star_spin_j;
+use crate::physics::edd_wind::eval_accreted_material_j;
+use crate::system::system::{BinaryCompanion, BinarySystem};
+use crate::system::jdot::eval_star_spin_j;
 
 /// Default column width for `binary_history.data`
 /// (`(1pes32.16e3, 1x)`, `(i32, 1x)`, `(a32, 1x)` in `binary/defaults/binary_controls.defaults:119-121`).

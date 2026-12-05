@@ -23,10 +23,10 @@ use spyres_star::{
     InlistLoadOptions, StarControls, StarError, StarJobControls, StarModel,
 };
 
-use spyres_astero::adipls_support::AsteroAdipls;
-use spyres_astero::inlist_astero::{AsteroParamSet, AsteroSearchControls};
-use spyres_astero::inlist_parser::parse_astero_search_controls_with_options;
-use spyres_astero::sample_eval::eval_model_astero_sample;
+use spyres_astero::eval::sample::eval_model_astero_sample;
+use spyres_astero::inlist::astero::{AsteroParamSet, AsteroSearchControls};
+use spyres_astero::inlist::parser::parse_astero_search_controls_with_options;
+use spyres_astero::pulse::adipls_support::AsteroAdipls;
 
 const ADIPLS_PRUNED_IN: &str = "\
 2  'amdl.mesa'

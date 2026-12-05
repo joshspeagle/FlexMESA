@@ -35,63 +35,55 @@
     clippy::unreadable_literal
 )]
 
-pub mod adipls_support;
-pub mod e2e;
-pub mod gyre_support;
-pub mod inlist_astero;
-pub mod inlist_parser;
-pub mod optimize;
-pub mod ratios_chi2;
-pub mod sample_eval;
-pub mod scaling;
-pub mod search_driver;
-mod search_methods;
-pub mod surface_corr;
+pub mod eval;
+pub mod inlist;
+pub mod pulse;
+pub mod search;
 
-pub use e2e::{
+pub use search::e2e::{
     run_astero_test_suite_case, run_astero_test_suite_case_with_case_hooks,
     run_astero_test_suite_case_with_hooks,
     run_astero_test_suite_case_with_logs,
     run_astero_test_suite_case_with_options, TempCaseStaging,
 };
-pub use inlist_astero::{
+pub use inlist::astero::{
     parse_astero_search_controls, parse_astero_search_controls_with_options,
     supported_astero_control_inventory, validate_astero_sections,
     AsteroControlInventory, AsteroParamSet, AsteroSearchControls,
     AsteroSearchParam, SpectroConstraint, ASTERO_SEARCH_CONTROLS_SUPPORTED,
     ASTERO_SEARCH_CONTROLS_UNUSED, MAX_CONSTRAINTS,
 };
-pub use inlist_parser::{
+pub use inlist::parser::{
     copy_cleaned_astero_case, validate_astero_sections_with_pgstar,
 };
-pub use optimize::{
+pub use search::optimize::{
     bobyqa_minimize, map_bobyqa_param, nelder_mead_minimize, newuoa_minimize,
     powell_quadratic_minimize, scan_cartesian_grid,
     simplex_minimize_with_options, try_bobyqa_minimize, try_newuoa_minimize,
     try_simplex_minimize_with_options, unmap_bobyqa_param,
 };
-pub use ratios_chi2::{
+pub use eval::ratios_chi2::{
     eval_astero_chi2, eval_frequency_ratios_r01_r10, eval_frequency_ratios_r02,
     eval_frequency_ratios_r02_with_dnu, eval_frequency_ratios_with_trimming,
     eval_r02_model_with_indices, eval_r02_obs_with_indices, get_max_sequence,
     interpolate_ratio_r010, interpolate_ratio_r02, match_modes_by_degree,
     AsteroChi2Weights, FrequencyRatiosR010, FrequencyRatiosR02Obs,
 };
-pub use sample_eval::{eval_model_astero_sample, AsteroSampleResult};
-pub use scaling::{
+pub use eval::sample::{eval_model_astero_sample, AsteroSampleResult};
+pub use eval::scaling::{
     eval_acoustic_profile, eval_delta_nu_asymptotic,
     eval_delta_nu_radius_scaling, eval_delta_nu_scaling,
     eval_delta_pg_bildsten2012, eval_delta_pg_traditional,
     eval_glitch_acoustic_depths, eval_nu_ac, eval_nu_max,
     eval_radial_delta_nu_ols, DELTA_NU_SUN, NU_MAX_SUN, TEFF_SUN_ASTERO,
 };
-pub use search_driver::{
+pub use search::driver::{
     run_single_astero_track, run_single_astero_track_with_case_hooks,
     run_single_astero_track_with_logs, run_star_astero,
     run_star_astero_with_case_hooks, run_star_astero_with_logs,
     run_star_astero_with_options, AsteroCaseHooks, AsteroSearchReport,
 };
-pub use surface_corr::{
+pub use eval::surface_corr::{
     estimate_l0_n_obs, estimate_l0_n_obs_with_numax, eval_combined_corr,
     eval_cubic_corr, eval_kjeldsen_corr, eval_power_law_corr,
     eval_power_law_corr_radial_only, eval_sonoi_corr,
@@ -102,6 +94,7 @@ pub use surface_corr::{
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::search::{driver as search_driver, e2e, optimize};
     use spyres_math::pow;
 
     #[test]

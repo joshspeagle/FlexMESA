@@ -22,14 +22,14 @@ use spyres_star::io::report::{
 };
 use spyres_star::init::job_init::init_or_update_model_from_bundle;
 
-use crate::inlist_astero::{
+use crate::inlist::astero::{
     AsteroParamSet, AsteroSearchControls, MAX_CONSTRAINTS,
 };
-use crate::sample_eval::{
+use crate::eval::sample::{
     eval_model_astero_sample_with_output_root, eval_spectro_and_delta_nu_chi2,
     scan_and_save_mode_at_number, AsteroSampleResult,
 };
-use crate::search_methods::{
+use crate::search::methods::{
     build_scan_grid_params, extract_simplex_restart, format_show_best_report,
     read_samples_from_file, run_powell_driver, run_simplex_driver,
     write_best_model_artifacts, write_best_sample_file,
@@ -1309,7 +1309,7 @@ pub fn run_star_astero_with_case_hooks(
         // so the bounded smoke run allows exactly the NPT = 2n+1 initial
         // interpolation points (n as `try_newuoa_minimize` pads it).
         let n_newuoa =
-            crate::search_methods::active_search_params(&smoke_ctrl).len();
+            crate::search::methods::active_search_params(&smoke_ctrl).len();
         (
             smoke_ctrl.newuoa_max_fcn_calls,
             smoke_ctrl.bobyqa_max_fcn_calls,
@@ -1594,10 +1594,10 @@ mod tests {
     use super::{
         AsteroCaseHooks, AsteroTrackExtras, SampleAverages, FAILED_TRACK_CHI2,
     };
-    use crate::inlist_astero::{
+    use crate::inlist::astero::{
         AsteroSearchControls, SpectroConstraint, MAX_CONSTRAINTS,
     };
-    use crate::sample_eval::AsteroSampleResult;
+    use crate::eval::sample::AsteroSampleResult;
 
     struct ScriptedHooks {
         rcz_result: Result<f64, &'static str>,

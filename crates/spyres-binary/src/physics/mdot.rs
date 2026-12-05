@@ -9,11 +9,11 @@
 use spyres_const::{KERG, MP, ONE_THIRD, PI, STANDARD_CGRAV};
 use spyres_math::{exp, log10, pow, pow2, pow3, pow6};
 
-pub use crate::mdot_implicit::{
+pub use crate::physics::mdot_implicit::{
     update_change_factor_after_step, ImplicitMdotSolver, ImplicitRlofSolver,
     ImplicitStepAction,
 };
-use crate::orbit::{build_anomaly_grid, eval_rlobe};
+use crate::physics::orbit::{build_anomaly_grid, eval_rlobe};
 use spyres_star::controls::StarError;
 
 /// Evaluates the Ritter (1988, A&A 202, 93) optically thin Roche-lobe overflow

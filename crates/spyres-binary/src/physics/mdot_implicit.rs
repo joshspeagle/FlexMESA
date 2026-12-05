@@ -8,7 +8,7 @@ use spyres_const::{MSUN, SECYER};
 use spyres_math::{pow, pow2};
 use spyres_star::StarError;
 
-use crate::inlist::BinaryInlistControls;
+use crate::inlist::inlist::BinaryInlistControls;
 
 /// Linear secant root finder matching `find0` in `num/public/num_lib.f90:517-534`.
 #[inline]

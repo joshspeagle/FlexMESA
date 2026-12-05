@@ -20,19 +20,19 @@ use spyres_star::pulse::write::{
 use spyres_star::state::star_lib::star_write_model;
 use spyres_star::{StarError, StarModel};
 
-use crate::inlist_astero::{
+use crate::inlist::astero::{
     AsteroParamSet, AsteroSearchControls, AsteroSearchParam, MAX_CONSTRAINTS,
 };
-use crate::optimize::{
+use crate::search::optimize::{
     try_bobyqa_minimize, try_newuoa_minimize,
     try_simplex_minimize_with_config_and_op,
 };
-use crate::ratios_chi2::{
+use crate::eval::ratios_chi2::{
     eval_frequency_ratios_with_trimming, eval_r02_obs_with_indices,
     FrequencyRatiosR010,
 };
-use crate::sample_eval::AsteroSampleResult;
-use crate::surface_corr::{
+use crate::eval::sample::AsteroSampleResult;
+use crate::eval::surface_corr::{
     eval_combined_corr, eval_cubic_corr, eval_kjeldsen_corr_with_solar,
     eval_power_law_corr, eval_sonoi_corr, eval_surf_coefs,
 };
@@ -1621,7 +1621,7 @@ pub(crate) fn apply_surface_corr(
 #[cfg(test)]
 mod tests {
     use super::build_scan_grid_params;
-    use crate::inlist_astero::{
+    use crate::inlist::astero::{
         AsteroParamSet, AsteroSearchControls, AsteroSearchParam,
     };
 
@@ -1679,8 +1679,8 @@ mod tests {
     #[test]
     fn format_show_best_report_matches_mesa_0pe_and_r02_indexing() {
         use super::format_show_best_report;
-        use crate::inlist_astero::MAX_CONSTRAINTS;
-        use crate::sample_eval::AsteroSampleResult;
+        use crate::inlist::astero::MAX_CONSTRAINTS;
+        use crate::eval::sample::AsteroSampleResult;
 
         // Inputs verbatim from MESA 26.4.1 v4
         // `astero/test_suite/fast_simplex/outputs/simplex_results.data:7`
@@ -1862,8 +1862,8 @@ mod tests {
     #[test]
     fn write_and_read_search_results_table_preserves_step_type_and_ratios() {
         use super::{read_samples_from_file, write_search_results_table};
-        use crate::inlist_astero::MAX_CONSTRAINTS;
-        use crate::sample_eval::AsteroSampleResult;
+        use crate::inlist::astero::MAX_CONSTRAINTS;
+        use crate::eval::sample::AsteroSampleResult;
         use spyres_num::SimplexOp;
         use std::sync::atomic::{AtomicUsize, Ordering};
 

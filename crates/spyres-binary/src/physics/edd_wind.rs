@@ -11,7 +11,7 @@
 use spyres_const::{CLIGHT, MSUN, ONE_THIRD, PI4, SECYER, STANDARD_CGRAV};
 use spyres_math::{cos, pow, pow2, pow6};
 
-use crate::orbit::build_anomaly_grid;
+use crate::physics::orbit::build_anomaly_grid;
 
 /// Point-mass Eddington retention and system mass-loss accounting returned by
 /// [`eval_point_mass_edd_and_retention`] (`adjust_mdots` in

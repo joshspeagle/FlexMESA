@@ -19,7 +19,7 @@ use spyres_star::{
 };
 use spyres_utils::resolve_mesa_test_inputs_dir;
 
-use crate::orbit::eval_rlobe;
+use crate::physics::orbit::eval_rlobe;
 
 /// Finite-difference step $\Delta(r / R_L) = 10^{-4}$ used for logarithmic
 /// radius derivatives (`nudge` in `binary_roche_deformation.f90:43`).

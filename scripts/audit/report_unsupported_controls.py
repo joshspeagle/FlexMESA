@@ -292,10 +292,15 @@ def load_inventories() -> InventorySets:
     for inv_file in ("star_job.rs", "micro_colors.rs", "star_controls.rs"):
         star_inv.update(_extract_rust_const_arrays(star_inv_dir / inv_file))
     bin_inv = _extract_rust_const_arrays(
-        REPO_ROOT / "crates" / "spyres-binary" / "src" / "inlist_inventory.rs"
+        REPO_ROOT
+        / "crates"
+        / "spyres-binary"
+        / "src"
+        / "inlist"
+        / "inventory.rs"
     )
     ast_inv = _extract_rust_const_arrays(
-        REPO_ROOT / "crates" / "spyres-astero" / "src" / "inlist_parser.rs"
+        REPO_ROOT / "crates" / "spyres-astero" / "src" / "inlist" / "parser.rs"
     )
 
     supported = {

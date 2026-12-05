@@ -155,17 +155,17 @@ NAMELIST_SPECS: tuple[tuple[str, tuple[str, ...], tuple[str, ...]], ...] = (
             "binary/defaults/binary_job.defaults",
         ),
         (
-            "crates/spyres-binary/src/inlist.rs",
-            "crates/spyres-binary/src/timestep.rs",
-            "crates/spyres-binary/src/mdot_implicit.rs",
+            "crates/spyres-binary/src/inlist/inlist.rs",
+            "crates/spyres-binary/src/step/timestep.rs",
+            "crates/spyres-binary/src/physics/mdot_implicit.rs",
         ),
     ),
     (
         "astero &astero_search_controls",
         ("astero/defaults/astero_search.defaults",),
         (
-            "crates/spyres-astero/src/inlist_astero.rs",
-            "crates/spyres-astero/src/ratios_chi2.rs",
+            "crates/spyres-astero/src/inlist/astero.rs",
+            "crates/spyres-astero/src/eval/ratios_chi2.rs",
         ),
     ),
     (

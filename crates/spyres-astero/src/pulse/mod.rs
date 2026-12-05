@@ -1,0 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! ADIPLS and GYRE pulsation interfaces for `spyres-astero`.
+
+pub mod adipls_support;
+pub mod gyre_support;

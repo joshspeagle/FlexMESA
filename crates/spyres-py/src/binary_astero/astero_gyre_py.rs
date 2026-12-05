@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Python access to astero's GYRE interface (`astero/private/gyre_support.f90`,
-//! ported in `spyres_astero::gyre_support`; #170, G3c) for test-side
+//! ported in `spyres_astero::pulse::gyre_support`; #170, G3c) for test-side
 //! extras: `AsteroGyre` owns the GYRE state of a run, and
 //! `StarModelHandle` carries the live star model into it.
 
@@ -8,8 +8,8 @@ use std::path::Path;
 
 use pyo3::exceptions::PyRuntimeError;
 use pyo3::prelude::*;
-use spyres_astero::gyre_support::AsteroGyre;
 use spyres_astero::parse_astero_search_controls;
+use spyres_astero::pulse::gyre_support::AsteroGyre;
 use spyres_star::state::model::StarModel;
 
 /// A copy of the star model at the hook call, handed to extras whose object

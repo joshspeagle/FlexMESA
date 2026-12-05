@@ -8,6 +8,11 @@ pub(crate) struct RodasTableau {
     pub(crate) ns: usize,
     pub(crate) gamma: f64,
     pub(crate) elo: f64,
+    // Upstream `coeffs` flag (`num/private/mod_rosenbrock.f:729`, set at
+    // `:1222/1278/1352/1413` and `:1501/1576/1693`); currently unread because
+    // `burn_const_p` sets `iwork = 0` (`burn_const_p.rs:289`).
+    #[allow(dead_code)]
+    pub(crate) no_aux_in_error: bool,
     pub(crate) newf: [bool; 6],
     pub(crate) alpha: [f64; 6],
     pub(crate) ra: [[f64; 6]; 6],
@@ -21,6 +26,7 @@ pub(crate) fn tableau_for(variant: RosenbrockVariant) -> RodasTableau {
         ns: 6,
         gamma: 0.25,
         elo: 4.0,
+        no_aux_in_error: false,
         newf: [true; 6],
         alpha: [0.0, 0.386, 0.210, 0.630, 1.0, 1.0],
         ra: [[0.0; 6]; 6],
@@ -33,6 +39,7 @@ pub(crate) fn tableau_for(variant: RosenbrockVariant) -> RodasTableau {
             tab.ns = 3;
             tab.gamma = 0.78867513459481286;
             tab.elo = 3.0;
+            tab.no_aux_in_error = true;
             tab.newf = [true, true, false, false, false, false];
             tab.alpha = [0.0, 1.0, 1.0, 0.0, 0.0, 0.0];
             tab.ra[1][0] = 1.26794919243112273;
@@ -58,6 +65,7 @@ pub(crate) fn tableau_for(variant: RosenbrockVariant) -> RodasTableau {
             tab.ns = 4;
             tab.gamma = 0.435866521508459;
             tab.elo = 3.0;
+            tab.no_aux_in_error = true;
             tab.newf = [true, true, true, false, false, false];
             tab.alpha = [0.0, 0.5, 1.0, 1.0, 0.0, 0.0];
             tab.ra[1][0] = 1.147140180139521;

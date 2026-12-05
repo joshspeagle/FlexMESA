@@ -471,4 +471,5 @@ Full scalar diff: [`notes/audit/defaults_diff_26_4_1.md`](https://github.com/jos
 | `2026-12-05` | `c5dbcaaf` | main merge | 31.1% | 1.1% | 106/106 | 82.8% | 88.3% | 36/69 | 140 |
 | `2026-12-05` | `4fa7c95a` | main merge | 31.1% | 1.1% | 106/106 | 82.8% | 88.3% | 36/69 | 140 |
 | `2026-12-05` | `2621c7be` | main merge | 31.1% | 1.1% | 106/106 | 82.8% | 88.3% | 36/69 | 140 |
+| `2026-12-05` | `b1635bee` | main merge | 31.1% | 1.1% | 106/106 | 82.8% | 88.3% | 36/69 | 140 |
 <!-- END GENERATED DASHBOARD -->

@@ -81,7 +81,7 @@ Match `RAYON_NUM_THREADS` to physical core count, typically 4 to 8 threads for o
 
 ## 5. Fetch and Verify Physics Data Bundles
 
-`SPYRES` stores full-resolution `EOS`, opacity, and MESA `26.4.1` reference bundles in content-addressed `.safetensors` and binary archives verified with `SHA-256` checksums.
+`SPYRES` stores full-resolution `EOS`, opacity, and MESA `26.4.1` reference bundles in content-addressed `.safetensors` and binary archives checked with `SHA-256` checksums.
 
 ### Required Physics Tables (`data-v1`)
 
@@ -135,5 +135,5 @@ for name, artifact in catalog.items():
     print(f"{name}: {artifact.filename} ({artifact.size_bytes} bytes, sha256={artifact.sha256[:12]}...)")
 
 repo, tag, bundles = fetch.load_bundles_manifest()
-print(f"Release {repo}@{tag}: {len(bundles)} verified archives")
+print(f"Release {repo}@{tag}: {len(bundles)} checked archives")
 ```

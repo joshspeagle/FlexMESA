@@ -143,11 +143,18 @@ def summarize_records(
     }
 
 
-def record_to_dict(rec: _verdict_types.CaseHarnessRecord) -> dict[str, Any]:
+def record_to_dict(
+    rec: _verdict_types.CaseHarnessRecord,
+    *,
+    slim_bit_identical: bool = False,
+) -> dict[str, Any]:
     """Convert a ``CaseHarnessRecord`` into a JSON-serializable dictionary.
 
     Args:
         rec: ``CaseHarnessRecord`` instance.
+        slim_bit_identical: When ``True``, emit slimmed
+            ``full_history_comparison`` dictionaries for purely bit-identical
+            cases.
 
     Returns:
         JSON-serializable dictionary.
@@ -198,7 +205,8 @@ def record_to_dict(rec: _verdict_types.CaseHarnessRecord) -> dict[str, Any]:
         out["bit_identical"] = rec.bit_identical
     if rec.full_comparison is not None:
         out["full_history_comparison"] = _hist_types.comparison_to_dict(
-            rec.full_comparison
+            rec.full_comparison,
+            slim_bit_identical=slim_bit_identical,
         )
     if rec.executed and rec.wall_time_sec > 0.0:
         # Absent from a normalized baseline, whose wall time is zeroed, so the
@@ -253,6 +261,7 @@ def build_report_payload(
     known_gaps: dict[tuple[str, str], case_manifest.KnownGapSpec] | None = None,
     *,
     numerics_mode: str = "strict",
+    slim_bit_identical: bool = False,
 ) -> dict[str, Any]:
     """Assemble the complete JSON report dictionary.
 
@@ -262,6 +271,8 @@ def build_report_payload(
         known_gaps: Optional ``known_gaps.toml`` mapping.
         numerics_mode: Arithmetic mode used for the run (``"strict"`` or
             ``"fast"``).
+        slim_bit_identical: Forwarded to :func:`record_to_dict` to slim purely
+            bit-identical full-history payloads.
 
     Returns:
         Structured dictionary with ``summary`` and ``cases`` keys.
@@ -270,7 +281,10 @@ def build_report_payload(
         "summary": summarize_records(
             manifest, records, known_gaps, numerics_mode=numerics_mode
         ),
-        "cases": [record_to_dict(r) for r in records],
+        "cases": [
+            record_to_dict(r, slim_bit_identical=slim_bit_identical)
+            for r in records
+        ],
     }
 
 
@@ -349,6 +363,64 @@ def _sanitize_full_comparison(
     )
 
 
+_REPORT_COMPARISON_COLUMNS: frozenset[str] = frozenset(
+    {
+        "model_number",
+        "num_zones",
+        "rel_num_zones",
+        "star_age",
+        "age",
+        "log_Teff",
+        "mass_conv_core",
+        "star_mass",
+        "star_1_mass",
+        "log_L",
+        "log_R",
+        *report_sections._STAR_MDOT_CANDIDATES,
+        *report_sections._BINARY_MDOT_CANDIDATES,
+        *history_types.ENERGY_ERROR_COLUMNS,
+    }
+)
+
+
+def _kept_comparison_columns(
+    entry: case_manifest.CaseManifestEntry,
+) -> set[str]:
+    keep = set(_REPORT_COMPARISON_COLUMNS)
+    keep.update(entry.final_tolerances.keys())
+    for tol_key in entry.track_tolerances:
+        keep.add(tol_key)
+        if tol_key.startswith("rel_"):
+            keep.add(tol_key[4:])
+    keep.add(entry.independent_var)
+    keep.add(f"rel_{entry.independent_var}")
+    return keep
+
+
+def _slim_history_comparison(
+    comp: history_types.HistoryComparison,
+    entry: case_manifest.CaseManifestEntry,
+) -> history_types.HistoryComparison:
+    keep = _kept_comparison_columns(entry)
+    keep.update(comp.failed_final_columns)
+    keep.update(comp.failed_track_columns)
+    return dataclasses.replace(
+        comp,
+        final_diffs={
+            k: v for k, v in comp.final_diffs.items() if k in keep or v != 0.0
+        },
+        track_deviations=tuple(
+            d
+            for d in comp.track_deviations
+            if d.column in keep
+            or d.max_abs_diff != 0.0
+            or d.median_abs_diff != 0.0
+            or (d.max_rel_diff is not None and d.max_rel_diff != 0.0)
+        ),
+        slimmed=True,
+    )
+
+
 def build_deterministic_baseline_payload(
     manifest: case_manifest.HarnessManifest,
     records: list[_verdict_types.CaseHarnessRecord],
@@ -367,23 +439,56 @@ def build_deterministic_baseline_payload(
 
     Returns:
         JSON-serializable dictionary with ``wall_time_sec`` and ``peak_rss_gb``
-        normalized to ``0.0``, and ``max_rss_gb`` omitted, for deterministic
-        git diffs.
+        normalized to ``0.0``, ``max_rss_gb`` omitted, and purely bit-identical
+        records compacted for deterministic git diffs.
     """
-    normalized = [
-        dataclasses.replace(
-            r,
-            wall_time_sec=0.0,
-            peak_rss_gb=0.0,
-            max_rss_gb=None,
-            full_comparison=(
-                _sanitize_full_comparison(r.full_comparison)
-                if r.full_comparison is not None
-                else None
-            ),
+    by_key = manifest.by_key()
+    normalized: list[_verdict_types.CaseHarnessRecord] = []
+    for r in records:
+        fc = (
+            _sanitize_full_comparison(r.full_comparison)
+            if r.full_comparison is not None
+            else None
         )
-        for r in records
-    ]
+        can_slim = (
+            fc is not None
+            and _hist_types._can_slim_full(fc)
+            and (r.suite, r.case) in by_key
+        )
+        if can_slim:
+            spec = by_key[(r.suite, r.case)]
+            comp = (
+                _slim_history_comparison(r.comparison, spec)
+                if r.comparison is not None
+                else None
+            )
+            ccomps = {
+                cname: _slim_history_comparison(
+                    ccomp,
+                    spec
+                    if spec.track_reference_dir
+                    else spec.component_spec(cname),
+                )
+                for cname, ccomp in r.component_comparisons.items()
+            }
+        else:
+            comp = r.comparison
+            ccomps = r.component_comparisons
+        normalized.append(
+            dataclasses.replace(
+                r,
+                wall_time_sec=0.0,
+                peak_rss_gb=0.0,
+                max_rss_gb=None,
+                comparison=comp,
+                component_comparisons=ccomps,
+                full_comparison=fc,
+            )
+        )
     return build_report_payload(
-        manifest, normalized, known_gaps, numerics_mode=numerics_mode
+        manifest,
+        normalized,
+        known_gaps,
+        numerics_mode=numerics_mode,
+        slim_bit_identical=True,
     )

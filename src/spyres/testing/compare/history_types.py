@@ -205,6 +205,8 @@ class HistoryComparison:
             ``log_rel_run_E_err``) captured for mechanical reporting.
         final_ref_values: Selected final reference values (such as
             ``log_rel_run_E_err``) captured alongside ``final_run_values``.
+        slimmed: True when redundant all-zero entries absent from tolerance or
+            report columns were stripped by deterministic baseline slimming.
     """
 
     independent_var: str
@@ -223,6 +225,7 @@ class HistoryComparison:
     ref_span: float = 0.0
     final_run_values: dict[str, float] = dataclasses.field(default_factory=dict)
     final_ref_values: dict[str, float] = dataclasses.field(default_factory=dict)
+    slimmed: bool = False
 
 
 def _parse_float_fast(token: str) -> float:
@@ -453,6 +456,8 @@ def comparison_to_dict(comp: HistoryComparison) -> dict[str, Any]:
         out["final_ref_values"] = {
             k: _json_safe_float(v) for k, v in comp.final_ref_values.items()
         }
+    if comp.slimmed:
+        out["slimmed"] = True
     return out
 
 
@@ -532,4 +537,5 @@ def comparison_from_dict(raw: dict[str, Any]) -> HistoryComparison:
             str(k): _restore_json_float(v)
             for k, v in dict(raw.get("final_ref_values", {})).items()
         },
+        slimmed=bool(raw.get("slimmed", False)),
     )

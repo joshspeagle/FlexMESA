@@ -503,7 +503,9 @@ def evaluate_case_record(
         track_mode = bool(spec.track_reference_dir)
         comp_map = {
             cname: history_compare.re_evaluate_comparison(
-                ccomp, spec if track_mode else spec.component_spec(cname)
+                ccomp,
+                spec if track_mode else spec.component_spec(cname),
+                component=cname,
             )
             for cname, ccomp in precomputed_component_comparisons.items()
         }

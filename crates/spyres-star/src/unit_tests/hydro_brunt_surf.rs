@@ -1,0 +1,314 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! Extracted unit tests from `hydro/brunt_surf.rs`.
+
+use crate::controls::{
+    AtmIrradiatedOpacity, AtmOption, AtmTTauOpacity, StarControls, StarError,
+    StarJobControls,
+};
+use crate::hydro::brunt_surf::eval_surf_bc;
+use crate::hydro::vars::set_hydro_vars;
+use crate::init::zams::load_zams_model;
+
+fn load_1m_zams_with_hydro() -> crate::state::model::StarModel {
+    let mut model = load_zams_model(
+        StarControls {
+            initial_mass: 1.0,
+            initial_z: 0.02,
+            zbase: 0.02,
+            ..StarControls::default()
+        },
+        StarJobControls::default(),
+    )
+    .expect("1 Msun ZAMS");
+    set_hydro_vars(&mut model, false, false).expect("set_hydro_vars");
+    model
+}
+
+/// Returns a fixed surface `(lnT, lnP)` with zero partials, as
+/// `star/test_suite/conductive_flame/src/run_star_extras.f90:152-182`.
+struct ConstantSurfacePt {
+    ln_t: f64,
+    ln_p: f64,
+}
+
+impl crate::state::aux_hooks::OtherSurfacePtHook for ConstantSurfacePt {
+    fn eval(
+        &self,
+        _model: &crate::state::model::StarModel,
+        skip_partials: bool,
+    ) -> Result<crate::state::model::SurfPt, StarError> {
+        assert!(!skip_partials, "the equations pass skip_partials = false");
+        Ok(crate::state::model::SurfPt {
+            ln_t: self.ln_t,
+            ln_p: self.ln_p,
+            ..crate::state::model::SurfPt::default()
+        })
+    }
+}
+
+#[test]
+fn eval_surf_bc_with_other_surface_pt_hook_uses_the_hook_values_exactly() {
+    let mut model = load_1m_zams_with_hydro();
+    let atm = model.surf_pt;
+    model.controls.use_other_surface_pt = true;
+    model.aux.other_surface_pt = Some(
+        crate::state::aux_hooks::OtherSurfacePtHandle::new(ConstantSurfacePt {
+            ln_t: 9.5,
+            ln_p: 40.25,
+        }),
+    );
+    eval_surf_bc(&mut model).expect("hook path");
+    assert_eq!(
+        model.surf_pt,
+        crate::state::model::SurfPt {
+            ln_t: 9.5,
+            ln_p: 40.25,
+            ..crate::state::model::SurfPt::default()
+        }
+    );
+    assert_ne!(model.surf_pt, atm, "the atmosphere result is replaced");
+    assert_eq!(model.ln_t_surf_ad.val.to_bits(), 9.5_f64.to_bits());
+    assert_eq!(model.ln_peos_surf_ad.val.to_bits(), 40.25_f64.to_bits());
+}
+
+#[test]
+fn test_eval_surf_bc_errors_loudly_on_use_other_surface_pt_without_hook() {
+    let mut model = load_1m_zams_with_hydro();
+    model.controls.use_other_surface_pt = true;
+    let err = eval_surf_bc(&mut model)
+        .expect_err("use_other_surface_pt without a hook must error");
+    assert!(matches!(err, StarError::InvalidInput(_)), "got {err}");
+    assert!(err.to_string().contains("use_other_surface_PT"), "{err}");
+
+    // `RSP_flag` returns before `use_other_surface_PT`
+    // (`hydro_vars.f90:421-435`).
+    model.controls.rsp_flag = true;
+    eval_surf_bc(&mut model).expect("RSP_flag precedes use_other_surface_pt");
+}
+
+/// `set_hydro_vars` never calls `get_surf_PT`; `PT_eqns_surf` does, on
+/// every evaluation of the equations (`star/private/hydro_eqns.f90:770,
+/// 838`). So `set_vars` leaves `Teff` and the surface P/T alone, and the
+/// assembly's surface BC uses the cell-1 opacity as it is at assembly,
+/// including a change made after the last `set_vars`.
+#[test]
+fn set_vars_leaves_surface_bc_and_assembly_reads_opacity_changed_after_it() {
+    let mut model = load_1m_zams_with_hydro();
+    model.dt = 1.0;
+    assert_eq!(model.controls.atm_t_tau_opacity, AtmTTauOpacity::Fixed);
+    model.save_start_values().expect("save_start_values");
+    crate::evolve::support::record_start_of_step_energy_integrals(&mut model);
+
+    let sentinel = crate::state::model::SurfPt {
+        ln_t: -3.0,
+        ln_p: -5.0,
+        ..crate::state::model::SurfPt::default()
+    };
+    model.teff = -1.0;
+    model.surf_pt = sentinel;
+    set_hydro_vars(&mut model, false, false).expect("set_hydro_vars");
+    assert_eq!(model.teff.to_bits(), (-1.0_f64).to_bits());
+    assert_eq!(model.surf_pt, sentinel);
+
+    // As `adjust_model` changes `xa` after `set_vars`
+    // (`star/private/relax.f90:4064-4066`), here its opacity.
+    let mut stale = model.clone();
+    eval_surf_bc(&mut stale).expect("surface BC before the change");
+    model.opacity[0] *= 1.25;
+    let mut expected = model.clone();
+    eval_surf_bc(&mut expected).expect("surface BC after the change");
+    assert_ne!(
+        expected.surf_pt.ln_p.to_bits(),
+        stale.surf_pt.ln_p.to_bits()
+    );
+
+    let mut sys = crate::hydro::eqns::HenyeySystem::new(0, 0, Vec::new());
+    crate::hydro::eqns::assemble_henyey_system(&mut model, false, &mut sys)
+        .expect("assembly");
+    assert_eq!(model.surf_pt, expected.surf_pt);
+    assert_eq!(model.teff.to_bits(), expected.teff.to_bits());
+    assert!(model.teff > 0.0);
+}
+
+/// `PT_eqns_surf` runs after the cell equations and only when all of them
+/// succeeded (`star/private/hydro_eqns.f90:279-285`): a failing cell
+/// equation returns its own error, and the atmosphere does not run, so
+/// `tau_base`, `tau_factor`, `Teff` and the surface P/T keep their values.
+#[test]
+fn failing_cell_equation_returns_its_error_before_the_atmosphere_runs() {
+    let mut model = load_1m_zams_with_hydro();
+    model.dt = 1.0;
+    model.controls.atm_option = AtmOption::IrradiatedGrey;
+    model.controls.atm_irradiated_opacity = AtmIrradiatedOpacity::Fixed;
+    model.controls.atm_irradiated_t_eq = 1000.0;
+    model.controls.atm_irradiated_kap_v = 4.0e-3;
+    model.controls.atm_irradiated_kap_v_div_kap_th = 0.0;
+    model.controls.atm_irradiated_p_surf = 1.0e6;
+    model.controls.atm_irradiated_errtol = 1.0e-9;
+    model.controls.atm_irradiated_max_iters = 50;
+    model.save_start_values().expect("save_start_values");
+    crate::evolve::support::record_start_of_step_energy_integrals(&mut model);
+    let sentinel = crate::state::model::SurfPt {
+        ln_t: -3.0,
+        ln_p: -5.0,
+        ..crate::state::model::SurfPt::default()
+    };
+    model.tau_base = 10.0;
+    model.teff = -1.0;
+    model.surf_pt = sentinel;
+    let tau_factor = model.controls.tau_factor;
+    let nz = model.nz;
+    let dm_center = model.dm[nz - 1];
+    // `rp13 + dr3 <= 0` in the innermost density equation.
+    model.dm[nz - 1] = -dm_center;
+
+    let mut sys = crate::hydro::eqns::HenyeySystem::new(0, 0, Vec::new());
+    let err =
+        crate::hydro::eqns::assemble_henyey_system(&mut model, false, &mut sys)
+            .expect_err("the innermost density equation fails");
+    assert!(
+        err.to_string()
+            .contains(&format!("non-positive inner volume at zone {}", nz - 1)),
+        "{err}"
+    );
+    assert_eq!(model.tau_base.to_bits(), 10.0_f64.to_bits());
+    assert_eq!(model.controls.tau_factor.to_bits(), tau_factor.to_bits());
+    assert_eq!(model.teff.to_bits(), (-1.0_f64).to_bits());
+    assert_eq!(model.surf_pt, sentinel);
+
+    // With the cell equations passing, the same assembly runs the
+    // atmosphere, which resets `tau_base` (`atm_support.f90:201-204`).
+    model.dm[nz - 1] = dm_center;
+    crate::hydro::eqns::assemble_henyey_system(&mut model, false, &mut sys)
+        .expect("assembly");
+    assert_eq!(model.tau_base.to_bits(), (2.0_f64 / 3.0).to_bits());
+    assert_ne!(model.surf_pt, sentinel);
+    assert!(model.teff > 0.0);
+}
+
+/// The atmosphere's density guess takes the cell value `s% abar(1)`
+/// (`star/private/atm_support.f90:1211-1213`), while its opacity takes
+/// the `zbar` of the current `xa(:,1)`, which `kap_get` recomputes
+/// (`kap/public/kap_lib.f90:207-209`) whatever `s% zbar(1)` is: with
+/// `xa` unchanged, changing the cell `abar` changes the iterated `T_tau`
+/// surface P/T and changing the cell `zbar` does not.
+#[test]
+fn iterated_t_tau_atmosphere_reads_cell_abar_and_current_xa_zbar() {
+    let mut model = load_1m_zams_with_hydro();
+    model.controls.atm_option = AtmOption::TTau;
+    model.controls.atm_t_tau_opacity = AtmTTauOpacity::Iterated;
+    let mut base = model.clone();
+    eval_surf_bc(&mut base).expect("cell abar, zbar");
+
+    let mut zbar_changed = model.clone();
+    zbar_changed.zbar[0] *= 1.5;
+    eval_surf_bc(&mut zbar_changed).expect("changed cell zbar");
+    assert_eq!(zbar_changed.surf_pt, base.surf_pt);
+
+    model.abar[0] *= 1.5;
+    eval_surf_bc(&mut model).expect("changed cell abar");
+    assert_ne!(model.surf_pt, base.surf_pt);
+}
+
+#[test]
+fn test_atm_kap_proc_errors_loudly_on_use_other_kap_across_atm_paths() {
+    let mut model = load_1m_zams_with_hydro();
+    model.controls.use_other_kap = true;
+
+    model.controls.atm_option = AtmOption::TTau;
+    model.controls.atm_t_tau_opacity = AtmTTauOpacity::Iterated;
+    let err_iter = eval_surf_bc(&mut model)
+        .expect_err("T_tau iterated must reject use_other_kap");
+    assert!(
+        matches!(err_iter, StarError::InvalidInput(_)),
+        "got {err_iter}"
+    );
+    assert!(err_iter.to_string().contains("use_other_kap"), "{err_iter}");
+
+    model.controls.atm_t_tau_opacity = AtmTTauOpacity::Varying;
+    let err_vary = eval_surf_bc(&mut model)
+        .expect_err("T_tau varying must reject use_other_kap");
+    assert!(
+        matches!(err_vary, StarError::InvalidInput(_)),
+        "got {err_vary}"
+    );
+    assert!(err_vary.to_string().contains("use_other_kap"), "{err_vary}");
+
+    model.controls.atm_option = AtmOption::IrradiatedGrey;
+    model.controls.atm_irradiated_opacity = AtmIrradiatedOpacity::Iterated;
+    model.controls.atm_irradiated_p_surf = 1.0e6;
+    model.controls.atm_irradiated_t_eq = 1000.0;
+    model.controls.atm_irradiated_kap_v = 1.0e-2;
+    model.controls.atm_irradiated_kap_v_div_kap_th = 0.0;
+    model.controls.atm_irradiated_max_iters = 50;
+    model.controls.atm_irradiated_errtol = 1.0e-4;
+    let err_irr = eval_surf_bc(&mut model)
+        .expect_err("irradiated_grey iterated must reject use_other_kap");
+    assert!(
+        matches!(err_irr, StarError::InvalidInput(_)),
+        "got {err_irr}"
+    );
+    assert!(err_irr.to_string().contains("use_other_kap"), "{err_irr}");
+
+    // `use_simple_es_for_kap` precedes `use_other_kap`
+    // (`star/private/kap_support.f90:302-307`).
+    model.controls.atm_option = AtmOption::TTau;
+    model.controls.atm_t_tau_opacity = AtmTTauOpacity::Iterated;
+    model.controls.use_simple_es_for_kap = true;
+    eval_surf_bc(&mut model)
+        .expect("use_simple_es_for_kap precedes use_other_kap");
+
+    // `fixed` never invokes `atm_kap_proc`.
+    model.controls.use_simple_es_for_kap = false;
+    model.controls.atm_t_tau_opacity = AtmTTauOpacity::Fixed;
+    eval_surf_bc(&mut model).expect("T_tau fixed skips atm_kap_proc");
+}
+
+#[test]
+fn test_eval_surf_bc_refreshes_photosphere_after_surface_pt_for_tau_below_one()
+{
+    // `star/private/hydro_vars.f90:464-467`: both `get_surf_PT` and
+    // `other_surface_PT` call `set_phot_info` after updating `T_surf`.
+    let mut model = load_1m_zams_with_hydro();
+    let dtau0 = model.dm[0] * model.opacity[0]
+        / (spyres_const::FOUR_PI * model.rmid[0] * model.rmid[0]);
+    let tau_factor = 1.0 - (0.5 * dtau0 / model.tau_base.max(1.0e-30)).min(0.5);
+    model.controls.tau_factor = tau_factor;
+    model.ln_t_surf_ad = crate::StarAdOrder1::constant(spyres_math::log(2.0));
+    crate::io::report::set_phot_info(&mut model);
+    let stale_atm = crate::io::report::cached_photosphere_info(&model)
+        .expect("stale photosphere");
+    assert_eq!(stale_atm.cell_k_1based, 1);
+
+    eval_surf_bc(&mut model).expect("get_surf_pt refresh");
+    let after_atm = crate::io::report::cached_photosphere_info(&model)
+        .expect("refreshed atm photosphere");
+    let live_atm = crate::io::report::eval_photosphere_info(&model);
+    assert_eq!(after_atm.cell_k_1based, 1);
+    assert_ne!(after_atm.t_phot.to_bits(), stale_atm.t_phot.to_bits());
+    assert_eq!(after_atm.t_phot.to_bits(), live_atm.t_phot.to_bits());
+
+    let mut other_model = load_1m_zams_with_hydro();
+    other_model.controls.tau_factor = tau_factor;
+    other_model.controls.use_other_surface_pt = true;
+    other_model.aux.other_surface_pt = Some(
+        crate::state::aux_hooks::OtherSurfacePtHandle::new(ConstantSurfacePt {
+            ln_t: 9.5,
+            ln_p: 40.25,
+        }),
+    );
+    other_model.ln_t_surf_ad =
+        crate::StarAdOrder1::constant(spyres_math::log(2.0));
+    crate::io::report::set_phot_info(&mut other_model);
+    let stale_other = crate::io::report::cached_photosphere_info(&other_model)
+        .expect("stale other photosphere");
+    assert_eq!(stale_other.cell_k_1based, 1);
+
+    eval_surf_bc(&mut other_model).expect("other_surface_PT refresh");
+    let after_other = crate::io::report::cached_photosphere_info(&other_model)
+        .expect("refreshed other photosphere");
+    let live_other = crate::io::report::eval_photosphere_info(&other_model);
+    assert_eq!(after_other.cell_k_1based, 1);
+    assert_ne!(after_other.t_phot.to_bits(), stale_other.t_phot.to_bits());
+    assert_eq!(after_other.t_phot.to_bits(), live_other.t_phot.to_bits());
+}

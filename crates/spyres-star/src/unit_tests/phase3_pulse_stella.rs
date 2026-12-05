@@ -222,9 +222,8 @@ fn test_adipls_bvp_solver_reproduces_all_46_modes_of_gemma_fgong_obs_test() {
             .abs()
             .min((bm.freq_uhz - freq_ref).abs())
             / freq_ref;
-        let rel_e = (spyres_math::log10(bm.e_adipls)
-            - spyres_math::log10(e_ref))
-        .abs();
+        let rel_e =
+            (spyres_math::log10(bm.e_adipls) - spyres_math::log10(e_ref)).abs();
         let tol_freq = if l == 0 { 1.6e-3 } else { 1.25e-2 };
         assert!(
             rel_freq <= tol_freq,

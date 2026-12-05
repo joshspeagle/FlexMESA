@@ -140,35 +140,6 @@ pub fn extract_history_row(model: &StarModel) -> Result<HistoryRow, StarError> {
     })
 }
 
-/// Formats the 17-column compact summary header paired with [`format_history_row`].
-///
-/// For the full 60-column MESA `LOGS/history.data` 6-line ASCII header, call
-/// [`crate::io::history::format_star_history_file_header`].
-#[must_use]
-pub fn format_history_header() -> String {
-    format!(
-        "{:>12} {:>20} {:>16} {:>14} {:>14} {:>14} {:>14} {:>14} {:>14} \
-         {:>14} {:>14} {:>14} {:>14} {:>14} {:>10} {:>10} {:>12}",
-        "model_number",
-        "star_age",
-        "star_mass",
-        "log_dt",
-        "log_LH",
-        "log_L",
-        "log_Teff",
-        "log_R",
-        "log_g",
-        "log_center_T",
-        "log_center_Rho",
-        "center_h1",
-        "center_he4",
-        "he_core_mass",
-        "num_zones",
-        "retries",
-        "solver_iters"
-    )
-}
-
 /// Formats a single [`HistoryRow`] as a fixed-width summary line.
 #[must_use]
 pub fn format_history_row(row: &HistoryRow) -> String {

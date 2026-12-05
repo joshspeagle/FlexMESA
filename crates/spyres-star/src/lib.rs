@@ -92,19 +92,18 @@ pub use controls::{
 };
 pub use diffusion::diffusion::{
     do_element_diffusion, do_solve_diffusion, eval_burgers_velocities,
-    eval_caplan_ocp_dstar, eval_coulomb_collision_factors,
-    eval_radiative_levitation_accel, eval_wd_sedimentation_heating,
-    BurgersZoneResult, DiffusionScheme, IsolveSolver, SolveDiffusionInput,
-    SolveDiffusionOutput, SolveDiffusionStats, DIFFUSION_MIN_NC,
+    eval_caplan_ocp_dstar, eval_radiative_levitation_accel,
+    eval_wd_sedimentation_heating, BurgersZoneResult, DiffusionScheme,
+    IsolveSolver, SolveDiffusionInput, SolveDiffusionOutput,
+    SolveDiffusionStats, DIFFUSION_MIN_NC,
 };
 pub use diffusion::element::{
     do_element_diffusion_step, finish_element_diffusion,
 };
 pub use diffusion::paquette_coeffs::paquette_coefficients;
 pub use diffusion::phase_separation::{
-    apply_phase_sep_mixing_types, blouin_delta_xne, blouin_delta_xo,
-    do_phase_separation, do_phase_separation_step, eval_phase_separation_shift,
-    EOS_PHASE_BOUNDARY,
+    blouin_delta_xne, blouin_delta_xo, do_phase_separation,
+    do_phase_separation_step, eval_phase_separation_shift, EOS_PHASE_BOUNDARY,
 };
 pub use evolve::core_masses::{
     compute_core_masses_msun, eval_core_infall_and_rebound_cms,
@@ -147,9 +146,9 @@ pub use hydro::cell_energy::{
     cell_specific_total_energy, get_dke_dt_dpe_dt, DkeDpeDt,
 };
 pub use hydro::energy::{
-    eval_cell_pressure_for_work_ad, eval_face_area_time_centered_ad,
-    eval_pvsc_cell_ad, eval_surface_and_center_work,
-    setup_d_turbulent_energy_dt, setup_dl_dm, setup_sources_and_others,
+    eval_face_area_time_centered_ad, eval_pvsc_cell_ad,
+    eval_surface_and_center_work, setup_d_turbulent_energy_dt, setup_dl_dm,
+    setup_sources_and_others,
 };
 pub use hydro::eps_grav::{
     eval_eps_grav, eval_eps_grav_lns_cell, eval_eps_grav_std_cell,
@@ -180,7 +179,7 @@ pub use hydro::rti::{
     do1_dalpha_rti_dt_eqn, reset_dpdr_drhodr_info, set_dpdr_drhodr_info,
     set_rti_mixing_info, DPDR_DRHODR_INFO_UNSET,
 };
-pub use hydro::temperature::{interp_p_point_ad, set_rsp_lsurf_bc};
+pub use hydro::temperature::set_rsp_lsurf_bc;
 pub use hydro::vars::{
     check_for_redo_mlt, do_brunt_b, do_brunt_n2, eval_surf_bc,
     set_gradt_excess_alpha, set_hydro_vars, set_mlt_vars,
@@ -215,16 +214,15 @@ pub use inlist::runner::{
 };
 pub use io::history::{
     default_star_history_specs, evaluate_star_history_row,
-    format_star_history_data_line, format_star_history_data_line_with_extra,
-    format_star_history_file_header,
+    format_star_history_data_line_with_extra, format_star_history_file_header,
     format_star_history_file_header_with_extra, parse_star_history_columns,
     resolve_star_history_columns, star_get_history_output, HistoryColumnSpec,
     HistoryIsoQuery, IncrementalHistoryWriter, MesaCellValue,
     DEFAULT_STAR_HISTORY_COLUMNS_TEXT,
 };
 pub use io::history_cols_legacy::{
-    extract_history_row, format_history_header, format_history_row,
-    format_profile_string, format_profile_string_checked, HistoryRow,
+    extract_history_row, format_history_row, format_profile_string,
+    format_profile_string_checked, HistoryRow,
 };
 pub use io::log_reader::{
     read_mesa_log_file, read_mesa_log_str, read_profiles_index_file,
@@ -252,17 +250,17 @@ pub use io::report::{
     eval_surf_avg_rotation_info, eval_upstream_omega_crit, format_mesa_dbl,
     format_mesa_dbl_width, format_mesa_header_str,
     format_mesa_header_str_width, format_mesa_int, format_mesa_int_width,
-    format_mesa_txt, format_mesa_txt_width, parse_quoted_include_arg,
-    push_mesa_6line_header, safe_log10, surface_avg_x_by_name,
-    write_mesa_dbl_width, write_mesa_int_width, write_mesa_txt_width,
-    ConvAndMixSummary, PhotosphereInfo, StepReportContext, SurfAvgRotationInfo,
-    MESA_REF_VERSION_NUMBER, STAR_LOG_COL_WIDTH,
+    parse_quoted_include_arg, push_mesa_6line_header, safe_log10,
+    surface_avg_x_by_name, write_mesa_dbl_width, write_mesa_int_width,
+    write_mesa_txt_width, ConvAndMixSummary, PhotosphereInfo,
+    StepReportContext, SurfAvgRotationInfo, MESA_REF_VERSION_NUMBER,
+    STAR_LOG_COL_WIDTH,
 };
 pub use mesh::adjust::{
-    classify_new_cells, compute_monotone_xa_slopes, do_adjust_mesh,
-    do_prune_mesh_surface, eval_effective_mesh_delta_coeff, eval_mesh_gval,
-    plan_mesh, remap_onto_dq, solve_cell_lnt_for_energy,
-    try_plan_standard_mesh, CellType, MeshFunctionConfig, StandardMeshPlan,
+    classify_new_cells, do_adjust_mesh, do_prune_mesh_surface,
+    eval_effective_mesh_delta_coeff, eval_mesh_gval, plan_mesh, remap_onto_dq,
+    solve_cell_lnt_for_energy, try_plan_standard_mesh, CellType,
+    MeshFunctionConfig, StandardMeshPlan,
 };
 pub use mesh::adjust_mass::{
     build_accreted_xa, compute_delta_m, do_adjust_mass, do_adjust_mass_step,
@@ -270,9 +268,8 @@ pub use mesh::adjust_mass::{
 };
 pub use mesh::eps_mdot::{
     calculate_eps_mdot, eval_cell_specific_total_energy,
-    eval_specific_total_energy_profile, eval_total_energy_profile,
-    find_mass_flux, total_energy_profile_before_adjust_mass, AdjustMassRecord,
-    EpsMdotSurface,
+    eval_total_energy_profile, find_mass_flux,
+    total_energy_profile_before_adjust_mass, AdjustMassRecord, EpsMdotSurface,
 };
 pub use mesh::functions::{
     num_mesh_functions, set_mesh_function_data, MeshFunctionData,
@@ -398,9 +395,9 @@ pub use rsp::rsp2_remesh::{
 };
 pub use rsp::stah::stah;
 pub use solver::henyey::{
-    active_solver_tolerances, compute_corr_coeff, compute_correction_norms,
-    compute_model_correction_norms, compute_residual_norms,
-    compute_vector_norms, solve_henyey_step, HenyeySolverReport,
+    active_solver_tolerances, compute_corr_coeff,
+    compute_model_correction_norms, compute_residual_norms, solve_henyey_step,
+    HenyeySolverReport,
 };
 pub use state::aux_hooks::{
     BinaryOtherTorqueHandle, BinaryOtherTorqueHook, TidalDeformationHandle,

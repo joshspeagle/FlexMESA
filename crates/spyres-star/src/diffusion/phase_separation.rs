@@ -10,7 +10,7 @@
 //! Medin-Cumming phase tables are absent from upstream `26.4.1`.
 
 use spyres_chem::NuclideCatalog;
-use spyres_const::{MixingType, CRAD, FOUR_PI};
+use spyres_const::{CRAD, FOUR_PI};
 use spyres_eos::{eos_dt_get, I_LN_PGAS, I_PHASE};
 use spyres_utils::is_bad;
 
@@ -585,46 +585,6 @@ fn update_model_range(
     //    which applies `gradr_factor` and the `mlt_use_rotation_correction`
     //    gate inside `do1_mlt_2` (`turb_info.f90:121-134`).
     crate::hydro::vars::set_mlt_vars_range(model, kc_t + 1, kc_hi)
-}
-
-/// Applies crystallized and phase-separation mixing classifications and zeroes
-/// convective mixing inside solidified/phase-separated shells, matching
-/// `star/private/turb_info.f90:143-159`.
-pub fn apply_phase_sep_mixing_types(model: &mut StarModel) {
-    let nz = model.nz;
-    if nz == 0 {
-        return;
-    }
-    let crystal_pad = model.controls.mix_wind.min_dq * model.m[0] * 0.5;
-    let m_cryst = model.aux.crystal_core_boundary_mass;
-    let m_mix = model.aux.phase_sep_mixing_mass;
-
-    for k in 0..nz {
-        let phase_k = model.eos_res.get(k).map_or(0.0, |r| r[I_PHASE]);
-        let is_solid = (phase_k > 0.5 && model.mu[k] > 1.7)
-            || m_cryst + crystal_pad > model.m[k];
-        let is_phase_sep = model.m[k] <= m_mix;
-
-        if is_solid || is_phase_sep {
-            model.gradt[k] = model.gradr[k];
-            model.gradt_ad[k] = model.gradr_ad[k];
-            model.mlt_vc[k] = 0.0;
-            model.mlt_vc_ad[k] = StarAdOrder1::ZERO;
-            model.mlt_d[k] = 0.0;
-            model.mlt_d_ad[k] = StarAdOrder1::ZERO;
-            model.mlt_cdc[k] = 0.0;
-            model.mlt_cdc_ad[k] = StarAdOrder1::ZERO;
-            model.mlt_gamma[k] = 0.0;
-            model.d_mix[k] = 0.0;
-            model.conv_vel[k] = 0.0;
-            model.sig[k] = 0.0;
-            model.mixing_type[k] = if is_solid {
-                MixingType::Crystallized
-            } else {
-                MixingType::PhaseSeparationMixing
-            };
-        }
-    }
 }
 
 /// Compatibility entry point executing real MESA `26.4.1` two-component phase

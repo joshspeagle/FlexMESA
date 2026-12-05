@@ -99,14 +99,6 @@ pub fn compute_vector_norms_with_argmax(
     (sum_abs / (v.len() as f64), max_abs, max_idx)
 }
 
-/// Computes `(mean_abs_norm, max_abs_norm)` across slice `v`, propagating
-/// `NaN`/`Inf` immediately (`sizequ` / `sizeB` in `solver_support.f90:185-450`).
-#[must_use]
-pub fn compute_vector_norms(v: &[f64]) -> (f64, f64) {
-    let (mean_abs, max_abs, _) = compute_vector_norms_with_argmax(v);
-    (mean_abs, max_abs)
-}
-
 /// Computes `(residual_norm, max_residual, arg_max_zone_equ)` (`sizequ` in
 /// `star/private/solver_support.f90:185-294`).
 ///
@@ -217,20 +209,6 @@ pub fn compute_residual_norms(
 ) -> (f64, f64) {
     let (rn, mr, _) = compute_residual_norms_with_argmax(model, nvar, equ);
     (rn, mr)
-}
-
-/// Computes `(correction_norm, max_correction)` across `dx_scaled` for all
-/// `nz` zones (`sizeB` fallback when a full [`StarModel`] is not provided).
-#[must_use]
-pub fn compute_correction_norms(
-    nz: usize,
-    nvar: usize,
-    dx_scaled: &[f64],
-) -> (f64, f64) {
-    if nz == 0 || nvar == 0 || dx_scaled.len() < nz * nvar {
-        return compute_vector_norms(dx_scaled);
-    }
-    compute_vector_norms(&dx_scaled[..nz * nvar])
 }
 
 /// Computes `(correction_norm, max_correction, arg_max_zone_var)` with full

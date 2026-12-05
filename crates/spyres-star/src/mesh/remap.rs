@@ -431,26 +431,6 @@ pub fn get1_lpp_zone(
     (c0, c1, c2)
 }
 
-/// Computes monotone, sum-preserving linear slopes `(xa_c0, xa_c1)` (`(nz_old, species)`)
-/// in `q - q_mid = xq_mid - xq` (`get1_lpp` + sum-zero normalization in
-/// `star/private/mesh_adjust.f90:255-288, 1720-1807`).
-///
-/// Note: `compute_monotone_xa_slopes` returns `xa_c1_xq = -xa_c1_q` in exterior
-/// mass coordinate `xq - xq_mid` for backwards compatibility with callers using
-/// `xa_c0 + xa_c1_xq * (xq - xq_mid)`.
-#[must_use]
-pub fn compute_monotone_xa_slopes(
-    dq_old: &[f64],
-    xa_old: &[f64],
-    nz_old: usize,
-    species: usize,
-) -> (Vec<f64>, Vec<f64>) {
-    let (c0, c1_q) =
-        compute_upstream_xa_lpp(dq_old, xa_old, nz_old, species, 0, nz_old);
-    let c1_xq = c1_q.into_iter().map(|s| -s).collect();
-    (c0, c1_xq)
-}
-
 fn compute_upstream_xa_lpp(
     dq_old: &[f64],
     xa_old: &[f64],

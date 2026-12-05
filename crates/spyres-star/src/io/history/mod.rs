@@ -25,8 +25,7 @@ pub use self::specs::{
 };
 pub(crate) use self::writer::validate_extra_header_items;
 pub use self::writer::{
-    format_star_history_data_line, format_star_history_data_line_with_extra,
-    format_star_history_file_header,
+    format_star_history_data_line_with_extra, format_star_history_file_header,
     format_star_history_file_header_with_extra,
     format_star_history_file_header_with_extras, IncrementalHistoryWriter,
 };

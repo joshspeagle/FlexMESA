@@ -5,7 +5,7 @@
 //! Rosenbrock integrator (`solve_with_isolve`, matching
 //! `num/private/mod_rosenbrock.f`).
 
-use spyres_const::{AMU, BOLTZM, CLIGHT, KERG, ME, PI, QE};
+use spyres_const::{AMU, BOLTZM, CLIGHT, ME, PI, QE};
 use spyres_mtx::solve_block_tridiag_bcyclic;
 
 use crate::controls::error_layout::StarError;
@@ -2316,73 +2316,6 @@ pub fn adjust_timestep(
 #[must_use]
 pub fn eval_caplan_ocp_dstar(gamma_i: f64, kappa: f64) -> f64 {
     get_dstar_ocp(gamma_i, kappa)
-}
-
-/// Evaluates collision-integral ratios `(ln_lam_or_k11, zdiff, zdiff1, zdiff2)`
-/// for a pair of charges `(z_i, z_j)` using MESA `26.4.1` Paquette / Stanton &
-/// Murillo / pure-Coulomb formulations (`paquette_coeffs.f90`,
-/// `diffusion_support.f90`).
-#[must_use]
-pub fn eval_coulomb_collision_factors(
-    scheme: DiffusionScheme,
-    z_i: f64,
-    z_j: f64,
-    t: f64,
-    n_e: f64,
-    n_ions: f64,
-    sum_n_z2: f64,
-) -> (f64, f64, f64, f64) {
-    let kt = KERG * t.max(100.0);
-    let e2 = QE * QE;
-    let z_prod = (z_i * z_j).abs().max(1.0e-6);
-
-    let lam_i2 =
-        spyres_math::pow(3.0 / (4.0 * PI * n_ions.max(1.0e-10)), 2.0 / 3.0);
-    let lam_d2 = kt / (4.0 * PI * e2 * (n_e + sum_n_z2).max(1.0e-10));
-    let lam = lam_d2.max(lam_i2).sqrt();
-
-    match scheme {
-        DiffusionScheme::IbenMacDonald => {
-            let xij = 2.3939e3 * t * lam / z_prod;
-            let cl = 0.81245
-                * spyres_math::log1p(0.18769 * spyres_math::pow(xij, 1.2));
-            (cl, 0.6, 1.3, 2.0)
-        }
-        DiffusionScheme::Paquette
-        | DiffusionScheme::StantonMurillo
-        | DiffusionScheme::CaplanOcp => {
-            // Evaluate exact 2-ion + electron pair via `get1_burgers_coeffs`.
-            let a = [1.0, 4.0, ME / AMU];
-            let z = [z_i.abs().max(1.0), z_j.abs().max(1.0), -1.0];
-            let x = [0.5, 0.5, 0.0];
-            let rho = (n_ions * 2.5 * AMU).max(1.0e-12);
-            let tmp = z[0] * x[0] / a[0] + z[1] * x[1] / a[1];
-            let c = [x[0] / (a[0] * tmp), x[1] / (a[1] * tmp), 1.0];
-            let mut kappa_st = [0.0_f64; 9];
-            let mut zdiff = [0.0_f64; 9];
-            let mut zdiff1 = [0.0_f64; 9];
-            let mut zdiff2 = [0.0_f64; 9];
-            get1_burgers_coeffs(
-                2,
-                3,
-                &a,
-                &z,
-                &x,
-                &c,
-                rho,
-                t.max(100.0),
-                false,
-                scheme == DiffusionScheme::Paquette,
-                scheme == DiffusionScheme::CaplanOcp,
-                1.0,
-                &mut kappa_st,
-                &mut zdiff,
-                &mut zdiff1,
-                &mut zdiff2,
-            );
-            (kappa_st[1], zdiff[1], zdiff1[1], zdiff2[1])
-        }
-    }
 }
 
 /// Solves the multi-species CGS Burgers equations in a single shell using MESA

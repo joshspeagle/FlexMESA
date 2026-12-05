@@ -112,32 +112,6 @@ pub(crate) fn capture_pvsc_start(model: &mut StarModel) {
     }
 }
 
-/// Evaluates effective cell pressure $P_{\mathrm{cell},k}$ including optional
-/// velocity time-centering $\theta_P$, artificial viscosity $P_{\mathrm{vsc},k}$,
-/// and MLT turbulent pressure $P_{\mathrm{turb,MLT},k}$ (`get_P_cell_for_dwork`
-/// in `star/private/hydro_energy.f90:709-747`).
-#[must_use]
-pub fn eval_cell_pressure_for_work_ad(
-    model: &StarModel,
-    k: usize,
-) -> (StarAdOrder1, f64) {
-    let (mut p_ad, p_theta) =
-        crate::hydro::momentum::eval_cell_peos_time_centered_ad(
-            model, k, false,
-        );
-
-    if model.controls.use_pvsc_art_visc && model.controls.v_flag {
-        p_ad = p_ad + eval_pvsc_cell_ad(model, k);
-    }
-    if model.controls.rsp2_flag && model.controls.rsp2.alfap != 0.0 {
-        p_ad =
-            p_ad + crate::rsp::rsp2_ad::eval_rsp2_ptrb_cell_ad(model, k, false);
-    }
-    p_ad =
-        p_ad + crate::hydro::momentum::eval_mlt_pturb_cell_ad(model, k, false);
-    (p_ad, p_theta)
-}
-
 /// Evaluates luminosity velocity time-centering weight $\theta_L$ for cell `k`
 /// (`setup_dL_dm`, `star/private/hydro_energy.f90:211-228` and
 /// `okay_energy_conservation`, `star/private/evolve.f90:1279-1285`).

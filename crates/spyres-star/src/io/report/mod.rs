@@ -22,9 +22,9 @@ pub use spyres_math::safe_log10;
 pub use self::format::{
     format_mesa_dbl, format_mesa_dbl_width, format_mesa_header_str,
     format_mesa_header_str_width, format_mesa_int, format_mesa_int_width,
-    format_mesa_txt, format_mesa_txt_width, parse_quoted_include_arg,
-    push_mesa_6line_header, write_mesa_dbl_width, write_mesa_int_width,
-    write_mesa_txt_width, MESA_REF_VERSION_NUMBER, STAR_LOG_COL_WIDTH,
+    parse_quoted_include_arg, push_mesa_6line_header, write_mesa_dbl_width,
+    write_mesa_int_width, write_mesa_txt_width, MESA_REF_VERSION_NUMBER,
+    STAR_LOG_COL_WIDTH,
 };
 pub use self::scalars::{
     cached_photosphere_info, center_avg_x_by_name, center_avg_x_slot,

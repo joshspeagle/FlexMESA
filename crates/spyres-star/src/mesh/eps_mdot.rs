@@ -26,16 +26,6 @@ pub fn eval_cell_specific_total_energy(model: &StarModel, k: usize) -> f64 {
     crate::hydro::cell_energy::cell_specific_total_energy(model, k)
 }
 
-/// Computes the specific total energy profile $e_{\mathrm{tot},k}$
-/// ($\mathrm{erg\,g^{-1}}$) across all `0..nz` zones
-/// (`cell_specific_PE` in `star_utils.f90:2245-2283`).
-#[must_use]
-pub fn eval_specific_total_energy_profile(model: &StarModel) -> Vec<f64> {
-    (0..model.nz)
-        .map(|k| eval_cell_specific_total_energy(model, k))
-        .collect()
-}
-
 /// Computes downward inter-cell mass flux $F_k$ (`len = nz + 1`, with
 /// $F_{\mathrm{nz}} = 0$ at the center and $F_0 = \Delta M$ at the surface)
 /// from $\Delta(\mathrm{d}m_k) = \mathrm{d}m_{\mathrm{new},k} -

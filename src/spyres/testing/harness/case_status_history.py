@@ -253,8 +253,8 @@ def render_markdown(
         "page after every merge to `main`. A commit appears only when it "
         "changed at least one verdict. Beside "
         "each history are the case's wall times from the runtime tracker "
-        f"[`{TIMINGS_REL.name}`]({blob_url}/{TIMINGS_REL.as_posix()}) "
-        "(`DECISIONS #92`): MESA `26.4.1` on the reference machine and "
+        f"[`{TIMINGS_REL.name}`]({blob_url}/{TIMINGS_REL.as_posix()}): "
+        "MESA `26.4.1` on the reference machine and "
         "SPYRES in strict mode on the campaign runners; `>=` marks a run "
         "that did not finish, whose time is a lower bound.",
         "",

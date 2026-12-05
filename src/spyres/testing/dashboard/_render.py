@@ -190,7 +190,8 @@ def _render_headline_and_modules(data: dict[str, Any]) -> list[str]:
         f"{eng['ported_total']:,} / {eng['upstream_lines']:,} "
         f"({eng['pct_ported']:.1f}%; `star`+`binary`+`astero`: "
         f"{non_plot['pct_ported']:.1f}%) | {pm_link} |",
-        f"| Upstream lines verified (all {len(rows)} modules) | "
+        "| Upstream lines with MESA reference evidence "
+        f"(all {len(rows)} modules) | "
         f"{all_tot['verified_total']:,} / {all_tot['upstream_lines']:,} "
         f"({all_tot['pct_verified']:.1f}%) | {pm_link} |",
         f"| End-to-end MESA `26.4.1` cases passing ({suite_split}) | "
@@ -218,15 +219,15 @@ def _render_headline_and_modules(data: dict[str, Any]) -> list[str]:
         "",
         "Progress is measured by **upstream MESA `26.4.1` source lines by "
         "status**, never by lines of Rust or Python written. No file starts "
-        "as verified; raising a status requires a pull request that supplies "
-        "the corresponding routine counterparts or generated MESA `26.4.1` "
-        "evidence. A raise from absent to partial may instead rest on a "
-        "sampled independent review of the file's routine map, recorded in "
-        "`notes/audit/routine_map_reviews/` (`DECISIONS #79`).",
+        "with MESA reference evidence; raising a status requires a pull "
+        "request that supplies the corresponding routine counterparts or "
+        "generated MESA `26.4.1` evidence. A raise from absent to partial "
+        "may instead rest on a sampled independent review of the file's "
+        "routine map, recorded in `notes/audit/routine_map_reviews/`.",
         "",
         "| Module | Upstream LOC | Absent | Stub | Partial | "
         "Ported (unverified) | Kernel ref. vectors | Case-level evidence | "
-        "Rust LOC | Python/JAX LOC | % Ported | % Verified |",
+        "Rust LOC | Python/JAX LOC | % Ported | % With Evidence |",
         "| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | "
         "---: | ---: | ---: | ---: |",
         *(_fmt_mod_row(str(r["module"]), r) for r in rows),
@@ -606,7 +607,7 @@ def _render_controls_health_and_work(
             "### 7. Headline History Across Merges",
             "",
             "| Date (UTC) | Commit | Event | Engine % Ported | "
-            "All % Verified | Passing Cases | Rust Cov | Python Cov | "
+            "All % With Evidence | Passing Cases | Rust Cov | Python Cov | "
             "`#140` Closed/Total | `#169` Backlog |",
             "| :--- | :--- | :--- | ---: | ---: | ---: | ---: | ---: | "
             "---: | ---: |",
@@ -666,7 +667,7 @@ def render_docs_index_summary(data: dict[str, Any]) -> str:
         f"({_issue_link(140)}). Current script-generated status: "
         f"**{eng['pct_ported']:.1f}%** of "
         "`star`/`star_data`/`binary`/`astero` upstream lines ported "
-        f"(`{all_tot['pct_verified']:.1f}%` at `verified` status in "
+        f"(`{all_tot['pct_verified']:.1f}%` with MESA reference evidence in "
         "`port_manifest.toml`; routine-level evidence is in "
         "`notes/audit/routine_table.md`), "
         f"**{hh_tot['passing']} / {hh_tot['total']}** end-to-end test-suite "

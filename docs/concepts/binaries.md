@@ -1,124 +1,44 @@
-# Interacting Binary Evolution, RLOF & Compact Accretors (`spyres.binary`)
+# Binary Star Evolution
 
-Most massive and intermediate-mass stars exchange mass or angular momentum with a binary companion during their lifetimes, producing X-ray binaries, stripped helium stars, Type Ia supernova progenitors, and gravitational-wave merger sources. `spyres.binary` (`crates/spyres-binary` and `src/spyres/binary/`) couples the 1D stellar evolution engine (`spyres.star`) with Keplerian orbital dynamics, Eggleton (1983) Roche-lobe geometry, implicit Ritter (1988) and Kolb & Ritter (1990) Roche-lobe overflow (`RLOF`) mass-transfer solvers, Bardeen (1972) Kerr black-hole spin evolution, and gravitational-wave, magnetic-braking, and tidal orbital torques.
+Tidal dissipation, gravitational radiation, magnetic braking, and Roche-lobe mass transfer tightly couple each star's structure to the two-body orbit. Evolving two stars concurrently requires resolving steep mass-transfer rates alongside orbital angular momentum sinks across every step.
 
-![Ritter (1988) RLOF mass-transfer curve and Kerr black-hole ISCO spin evolution](../assets/figures/wave5_binary_rlof_evolution.png)
+!!! tip "In plain words"
+    When a star expands beyond its Roche lobe, gas spills onto its companion or leaves the system. Mass exchange, winds, tides, and gravitational waves continually reshape the orbit and stellar spins.
 
-*Figure 1: The left panel plots pointwise optically thin mass-transfer rates $\log_{10}(|\dot{M}_{\mathrm{RLOF}}| / M_\odot\,\mathrm{yr^{-1}})$ (`eval_ritter_mdot_thin`, curve with overlay comparison markers in the pre-generated plot) as a function of relative Roche-lobe gap $100\times(R_1 - R_{\mathrm{RL},1}) / R_{\mathrm{RL},1}$ for a $2.0\,M_\odot + 1.4\,M_\odot$ binary. The right panel shows the Bardeen (1972) dimensionless Kerr black-hole spin $a_*$ and `ISCO` radiative efficiency $\eta_{\mathrm{ISCO}}$ as a function of accreted mass ratio $M_{\mathrm{BH}} / M_{\mathrm{BH},0}$.*
+## Keplerian orbit and Roche geometry
 
----
+Component masses $M_1, M_2$, period $P_{\mathrm{orb}}$, separation $a$, and eccentricity $e$ fix orbital angular momentum $J_{\mathrm{orb}}$:
 
-## 1. Keplerian Orbital Mechanics & Eggleton (1983) Roche-Lobe Geometry
+$$J_{\mathrm{orb}} = M_1 M_2 \sqrt{\frac{G a (1 - e^2)}{M_1 + M_2}}$$
 
-For a binary system with donor mass $M_1$, companion mass $M_2$, total mass $M_{\mathrm{tot}} = M_1 + M_2$, orbital separation $a$, and eccentricity $e \in [0, 1)$, the orbital period $P_{\mathrm{orb}}$ and orbital angular momentum $J_{\mathrm{orb}}$ (`eval_j_orb`, `separation_from_period`, `period_from_separation`, `separation_from_j_orb`) satisfy:
+Volume-equivalent Roche lobe radii $R_{\mathrm{RL}, j}$ follow Eggleton's smooth rational approximation across arbitrary mass ratios $q = M_j / M_{3-j}$.
 
-$$P_{\mathrm{orb}} = 2\pi \sqrt{\frac{a^3}{G\,(M_1 + M_2)}}, \qquad J_{\mathrm{orb}} = M_1 M_2 \sqrt{\frac{G\,a\,(1 - e^2)}{M_1 + M_2}}.$$
+## Roche-lobe overflow and mass transfer
 
-Given the mass ratio $q = M_1 / M_2$, `eval_rlobe` evaluates the Eggleton (1983, ApJ, 268, 368) volume-equivalent Roche-lobe radius $R_{\mathrm{RL},1}$ and the periastron-adjusted relative Roche-lobe gap $\delta_{\mathrm{RL},1}$ (`eval_rl_relative_gap`):
+Mass transfer turns on smoothly near $R_1 \approx R_{\mathrm{RL}, 1}$ and strengthens rapidly as stellar layers cross the inner Lagrangian nozzle $L_1$:
 
-$$\frac{R_{\mathrm{RL},1}}{a} = \frac{0.49\,q^{2/3}}{0.6\,q^{2/3} + \ln\!\left(1 + q^{1/3}\right)}, \qquad \delta_{\mathrm{RL},1} = \frac{R_1 - R_{\mathrm{RL},1}(1 - e)}{R_{\mathrm{RL},1}(1 - e)}.$$
+- **Optically thin overflow (Ritter):** Evaluates exponential atmospheric mass flux scaled by surface pressure scale height $H_P$.
+- **Optically thick overflow (Kolb & Ritter):** Integrates sub-photospheric Bernoulli flow once the stellar radius exceeds $R_{\mathrm{RL}, 1}$.
+- **Implicit RLOF solver:** Brackets and converges donor mass-loss rate $\dot{M}_{\mathrm{RLOF}}$ implicitly so the post-step donor radius matches its Roche lobe.
+- **Contact systems and role switching:** Models outer-Lagrangian $L_2$ mass loss and Marchant contact envelopes (`binary/private/binary_mdot.f90:113-147`) and supports donor-accretor role switching.
 
----
+## Compact accretors and black-hole spin
 
-## 2. Ritter (1988), Kolb & Ritter (1990) & Implicit RLOF Mass Transfer
+Point-mass companions enforce Eddington radiative capture limits and compute disk accretion luminosity (`binary/private/binary_mdot.f90:587-592`). For black-hole accretors, Bardeen thin-disk accretion evolves Kerr spin $a_*$ and radiative efficiency $\eta_{\mathrm{ISCO}}$ (`binary/private/binary_evolve.f90:151-159`).
 
-When a donor star expands toward or beyond its Roche lobe around the inner Lagrangian point $L_1$, mass transfer proceeds through two physical regimes:
+![Ritter optically thin mass-transfer rates across Roche-lobe overflow and Kerr black-hole spin evolution.](../assets/figures/wave5_binary_rlof_evolution.png)
 
-1. **Optically Thin Atmospheric Overflow (`Ritter 1988`, `eval_ritter_mdot_thin`)**:
-   Even when the photospheric radius remains slightly inside the Roche lobe ($R_1 \le R_{\mathrm{RL},1}$, so $\delta_{\mathrm{RL},1} \le 0$), the extended isothermal atmosphere above the photosphere spills across the $L_1$ saddle point at a rate that decays exponentially with the ratio of the Roche-lobe potential scale height $H_{P,\mathrm{RL}}$ to $R_{\mathrm{RL},1}$:
+*Figure: Left panel shows Safe Rust Ritter (1988) mass-transfer rate $\log_{10}|\dot{M}_{\mathrm{RLOF}}|$ across Roche-lobe excess for a $2.0 + 1.4\,M_\odot$ binary. Right panel plots Kerr spin $a_*$ and efficiency $\eta_{\mathrm{ISCO}}$ versus accreted mass ratio from $M_{\mathrm{BH},0} = 6.0\,M_\odot$, $a_* = 0.15$. Generated from Safe Rust evaluations by `scripts/docs/figures/build_docs_figures.py` (`wave5.py`) on 2026-12-05.*
 
-   $$\dot{M}_{\mathrm{thin}} = -\frac{2\pi}{\sqrt{e_{\mathrm{Eu}}}}\,F_1(q)\,R_{\mathrm{RL},1}^3\,\frac{\rho_{\mathrm{ph}}\,c_{s,\mathrm{ph}}^3}{G M_1}\,\exp\!\left(\frac{R_1 - R_{\mathrm{RL},1}}{H_{P,\mathrm{RL}}}\right), \qquad c_{s,\mathrm{ph}} = \sqrt{\frac{k_{\mathrm{B}} T_{\mathrm{eff}}}{\mu_{\mathrm{ph}} m_u}}.$$
+## Orbital angular momentum and tides
 
-2. **Optically Thick Sub-Photospheric Overflow (`Kolb & Ritter 1990`, `eval_kolb_mdot_thick`)**:
-   Once the donor photosphere overfills its Roche lobe ($R_1 > R_{\mathrm{RL},1}$), the total mass-transfer rate combines the photospheric saddle flux with a Simpson-rule integral over the sub-photospheric layers between pressure $P_{\mathrm{ph}}$ and $P_{\mathrm{RL}}$:
+Orbital angular momentum updates across each step (`binary/private/binary_evolve.f90:321`) sum four physical torque and energy channels:
 
-   $$\dot{M}_{\mathrm{RLOF}} = \dot{M}_{\mathrm{thin}}(R_1 = R_{\mathrm{RL},1}) - 2\pi\,F_1(q)\,\frac{R_{\mathrm{RL},1}^3}{G M_1}\int_{P_{\mathrm{ph}}}^{P_{\mathrm{RL}}} F_3(\Gamma_1)\,\sqrt{\frac{P}{\rho}}\,dP.$$
+| Mechanism | Physical effect | Source module |
+| :--- | :--- | :--- |
+| Gravitational radiation | Peters quadrupole decay of $a$ and $e$ | `binary/private/binary_jdot.f90:95-111` |
+| Magnetic braking | Rappaport convective-envelope spin-down torque | [`binary` API](../api/binary.md) |
+| Mass-loss carry-off | Specific angular momentum loss via donor wind and isotropic re-emission | `binary/private/binary_jdot.f90:136-199` |
+| Tidal dissipation | Equilibrium and radiative damping torques plus tidal heating | `binary/private/binary_edot.f90:93` |
 
-3. **Implicit Timestep RLOF Root-Finder (`solve_implicit_rlof_mdot`)**:
-   Because explicit evaluation of $\dot{M}_{\mathrm{RLOF}}(R_1)$ exhibits severe numerical oscillations due to the small atmospheric scale height $H_{P,\mathrm{RL}} / R_{\mathrm{RL},1} \sim 10^{-4}$ to $10^{-2}$, `SPYRES` solves the implicit consistency equation $f(\dot{M}) = \dot{M} - \dot{M}_{\mathrm{scheme}}(M_1 + \dot{M}\Delta t, a(\dot{M})) = 0$ over each timestep $\Delta t$ using a hybrid Bisection-Brent solver in Safe Rust.
-4. **Outer $L_2$ Lagrangian Disk Mass Loss & Contact Binary Equipotential Solver (`eval_l2_mass_loss_fraction`, `ImplicitRlofSolver::solve_contact_mdot`)**:
-   In overcontact binaries where both stars simultaneously approach or fill their Roche lobes (`contact_scheme` in `binary_mdot.f90:113-147` with mass ratio $q = M_a / M_d$ and Marchant et al. 2016 slope $s_c = q^{-0.52}$), `ImplicitRlofSolver::solve_contact_mdot` solves the dimensionless equipotential balance objective $f_{\mathrm{contact}}(\dot{M}) = s_c\,\delta_{\mathrm{RL},d} - \delta_{\mathrm{RL},a} = 0$ (for $q < 1$, or $\delta_{\mathrm{RL},d} - \delta_{\mathrm{RL},a} / s_c = 0$ for $q \ge 1$) over $[-\dot{M}_{\max}, 0]$, while `eval_l2_mass_loss_fraction` computes the fraction of transferred mass lost through a circumbinary $L_2$ outflow alongside its specific angular momentum. When the companion's relative Roche-lobe overflow exceeds the donor's ($\delta_{\mathrm{RL},2} > \delta_{\mathrm{RL},1}$), `BinarySystem::check_donor_switch` swaps donor and accretor indices (`do_Initial_Binary_Checks` in `binary_evolve.f90`).
-
----
-
-## 3. Kerr Black-Hole ISCO Spin & Eddington-Limited Accretion (`Bardeen 1972`)
-
-When the companion is an accreting black hole (`is_black_hole=True` in `BinarySystem.from_point_mass`), Safe Rust evolves the black hole's gravitational mass $M_{\mathrm{BH}}$ and dimensionless Kerr spin parameter $a_* \in [0, 0.998]$ following Bardeen (1972) and Paxton et al. (2015, §2.5):
-
-- **Innermost Stable Circular Orbit (`ISCO`) Radius & Radiative Efficiency**:
-   Given $Z_1(a_*)$ and $Z_2(a_*)$, the dimensionless prograde ISCO radius $r_{\mathrm{ISCO}} = R_{\mathrm{ISCO}} / (G M_{\mathrm{BH}} / c^2) = 3 + Z_2 - \sqrt{(3 - Z_1)(3 + Z_1 + 2 Z_2)}$ determines the specific binding energy and radiative efficiency $\eta_{\mathrm{ISCO}}$:
-
-  $$\eta_{\mathrm{ISCO}}(a_*) = 1 - \sqrt{1 - \frac{2}{3\,r_{\mathrm{ISCO}}(a_*)}}, \qquad \dot{M}_{\mathrm{Edd}} = \frac{4\pi G M_{\mathrm{BH}}}{c\,\kappa_{\mathrm{es}}\,\eta_{\mathrm{ISCO}}(a_*)}.$$
-
-- **Rest-Mass vs. Gravitational-Mass Growth & System Mass-Loss Bookkeeping**:
-  A rest-mass accretion step $\Delta M_0 = \min(|\dot{M}_{\mathrm{tr}}|, \dot{M}_{\mathrm{Edd}})\,\Delta t$ increases the black-hole gravitational mass by $\Delta M_{\mathrm{BH}} = (1 - \eta_{\mathrm{ISCO}})\,\Delta M_0$ (`binary/private/binary_mdot.f90:587-592`, stepped in `binary/private/binary_evolve.f90:279-283`, following initial zero-spin equivalent mass setup in `binary/private/binary_evolve.f90:151-159`), while the radiated accretion energy $\eta_{\mathrm{ISCO}}\,\Delta M_0$ is accounted for in the system mass-loss rate $\dot{M}_{\mathrm{system\_transfer}}(\text{accretor})$ (`BinarySystem::accretor_mass_and_sys_loss`).
-
----
-
-## 4. Orbital Angular Momentum Loss ($\dot{J}$) & Hut (1981) Tidal Evolution
-
-`spyres.binary` evolves orbital angular momentum $J_{\mathrm{orb}}$, eccentricity $e$, and component spin rates $\Omega_{1,2}$ under four secular torque mechanisms:
-
-1. **Peters (1964) Gravitational-Wave Radiation (`eval_jdot_gr`)**:
-   Quadrupole gravitational-wave emission extracts orbital angular momentum (`default_jdot_gr`, `binary/private/binary_jdot.f90:95-111`), integrated via upstream's single explicit Euler step (`binary/private/binary_evolve.f90:321`) while omitting gravitational-wave eccentricity decay in `get_edot` (`binary/private/binary_edot.f90:93`; [#175](https://github.com/joshspeagle/SPYRES/issues/175)):
-
-   $$\frac{\dot{J}_{\mathrm{gr}}}{J_{\mathrm{orb}}} = -\frac{32}{5}\,\frac{G^3}{c^5}\,\frac{M_1 M_2 (M_1 + M_2)}{a^4}.$$
-
-2. **Rappaport, Verbunt & Joss (1983) Magnetic Braking (`default_jdot_mb`)**:
-   Magnetized stellar winds coupled to a donor with a convective envelope and radiative core extract spin and orbital angular momentum at rate $\dot{J}_{\mathrm{mb}} = -3.8 \times 10^{-30}\,M_1 R_\odot^4\,(R_1 / R_\odot)^{\gamma_{\mathrm{mb}}}\,\Omega_{\mathrm{orb}}^3\,\mathrm{dyn\,cm}$ (default $\gamma_{\mathrm{mb}} = 3.0$).
-3. **Spin-Orbit Tidal Coupling & Missing Stellar Wind Torque (`eval_jdot_ls_with_winds`, `eval_jdot_missing_wind`)**:
-   Evaluates spin-orbit angular momentum exchange $\dot{J}_{\mathrm{ls}} = -\sum_{i=1}^2 (\Delta S_i - \dot{M}_{\mathrm{wind},i} j_{\mathrm{surf},i}\Delta t) / \Delta t$ after subtracting stellar wind spin loss (`binary/private/binary_jdot.f90:136-174`) alongside the companion's missing stellar wind angular momentum torque (`default_jdot_missing_wind`, `binary/private/binary_jdot.f90:176-199`).
-4. **Hut (1981) Weak-Friction Tidal Circularization & Synchronization (`eval_edot_tidal_hut`)**:
-   Evaluates the Hut (1981, A&A, 99, 126) fifth-order eccentricity polynomials $f_1(e^2)$ through $f_5(e^2)$ to compute the tidal circularization rate $\dot{e}_{\mathrm{tidal}}$ and spin-orbit synchronization timescales for convective and radiative envelopes, paired with monotonically wrapped $[0, 1)$ true-anomaly phase grids (`build_anomaly_grid`) for eccentric phase-dependent RLOF integration.
-5. **Custom Binary Winds, Post-Step Hooks & Composition Relaxation (`BinaryExtras`, `relax_composition_with_henyey`)**:
-   In Safe Rust, `BinarySystem::step_with_extras` and `BinarySystem::try_step_with_extras` accept custom `BinaryExtras` implementations (`other_wind_msun_yr`, `finish_step` returning `BinaryExtrasAction`, with `step` and `try_step` delegating to `DefaultBinaryExtras`), and `binary/test_suite` startup invokes `relax_composition_with_henyey` for `relax_initial_Z` or `relax_initial_Y` (see [Coverage Map](../benchmarks/coverage-map.md) and `notes/audit/case_table.md` for current binary test-suite status).
-
-=== "Python (Safe Rust CPU)"
-
-    ```python
-    from spyres import binary, constants, star
-
-    # 1. Coupled Donor + Kerr Black Hole BinarySystem step on CPU
-    donor = star.StarModel.from_zams(initial_mass=2.0, initial_z=0.02)
-    sys = binary.BinarySystem.from_point_mass(
-        donor,
-        companion_mass_msun=5.0,
-        initial_period_days=1.5,
-        eccentricity=0.05,
-        is_black_hole=True,
-        initial_bh_spin=0.2,
-    )
-    dt_next, iters = sys.step(dt=1.0e4 * constants.SECYER)
-
-    # 2. Evaluate Roche-lobe radius and optically thin Ritter (1988) RLOF rate on CPU
-    rl_d = binary.eval_rlobe(
-        2.0 * constants.MSUN, 1.4 * constants.MSUN, 6.5 * constants.RSUN, backend="rust"
-    )
-    mdot_thin = binary.eval_ritter_mdot_thin(
-        2.0 * constants.MSUN,
-        1.4 * constants.MSUN,
-        1.001 * rl_d,
-        rl_d,
-        2.0e-7,
-        2.5e5,
-        6500.0,
-        0.61,
-        backend="rust",
-    )
-    ```
-
-=== "Safe Rust (`crates/spyres-binary`)"
-
-    ```rust
-    use spyres_binary::{eval_rlobe, eval_ritter_mdot_thin};
-    use spyres_const::{MSUN, RSUN};
-
-    fn main() {
-        let rl_donor = eval_rlobe(2.0 * MSUN, 1.4 * MSUN, 6.5 * RSUN);
-        let mdot = eval_ritter_mdot_thin(
-            2.0 * MSUN, 1.4 * MSUN, 1.001 * rl_donor, rl_donor,
-            2.0e-7, 2.5e5, 6500.0, 0.61, false,
-        );
-        println!("RLOF rate = {:.6e} g/s", mdot);
-    }
-    ```
+To configure binary runs and implicit transfer schemes, inspect the [`binary` API](../api/binary.md) and [defaults reference](../reference/defaults.md).

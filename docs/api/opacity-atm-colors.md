@@ -2,7 +2,7 @@
 
 This reference page covers the radiative and conductive opacity subpackage (`spyres.kap`), the surface boundary condition and model atmosphere subpackage (`spyres.atm`), and the synthetic spectral energy distribution and filter photometry subpackage (`spyres.colors`).
 
-For physical derivations and diagnostic plots, see [Opacity, Atmospheres & Photometry](../concepts/opacity-and-atmospheres.md).
+For physical derivations and diagnostic plots, see [Opacities & Atmospheres](../concepts/opacities-and-atmospheres.md).
 
 ---
 

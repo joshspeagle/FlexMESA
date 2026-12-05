@@ -44,7 +44,7 @@ INTERNAL_REEXPORTED_HELPERS: frozenset[str] = frozenset(
 
 
 def _iter_user_facing_doc_files() -> list[pathlib.Path]:
-    """Return user-facing markdown files across the 6 navigation sections.
+    """Return user-facing markdown files across the documentation tree.
 
     Returns:
         Ordered list of user-facing markdown documentation paths.
@@ -53,9 +53,10 @@ def _iter_user_facing_doc_files() -> list[pathlib.Path]:
         DOCS_DIR / "index.md",
     ]
     for subdir in (
-        "getting-started",
+        "start",
         "concepts",
         "guides",
+        "how-it-works",
         "api",
         "benchmarks",
         "reference",
@@ -73,7 +74,7 @@ def test_mkdocs_nav_files_and_internal_links_resolve() -> None:
     nav_entries = re.findall(
         r":\s+([a-zA-Z0-9_./-]+\.md)\s*$", nav_section, flags=re.MULTILINE
     )
-    assert len(nav_entries) >= 39
+    assert len(nav_entries) >= 51
 
     for rel_md in nav_entries:
         target_md = DOCS_DIR / rel_md
@@ -209,6 +210,54 @@ def test_public_docs_prose_and_path_hygiene() -> None:
         )
 
 
+def test_docs_writing_structural_gates() -> None:
+    """Enforce zero code in concepts, zero DECISIONS tags, and zero-copy."""
+    py_fence_re = re.compile(r"^[ \t]*```python\b", flags=re.MULTILINE)
+    concepts_dir = DOCS_DIR / "concepts"
+    assert concepts_dir.is_dir()
+    for concept_path in sorted(concepts_dir.glob("*.md")):
+        text = concept_path.read_text(encoding="utf-8")
+        assert not py_fence_re.search(text), (
+            f"Concept page must stay code-free: "
+            f"{concept_path.relative_to(REPO_ROOT)}"
+        )
+
+    decisions_re = re.compile(r"DECISIONS?\s*#\d+")
+    no_decisions_paths: list[pathlib.Path] = [
+        DOCS_DIR / "index.md",
+        DOCS_DIR / "writing.md",
+        *sorted((DOCS_DIR / "start").glob("*.md")),
+        *sorted(concepts_dir.glob("*.md")),
+        *sorted((DOCS_DIR / "guides").glob("*.md")),
+        *sorted((DOCS_DIR / "how-it-works").glob("*.md")),
+        *sorted((DOCS_DIR / "reference").glob("*.md")),
+        *(
+            DOCS_DIR / "benchmarks" / name
+            for name in (
+                "tolerance-and-discrepancy-ledger.md",
+                "mesa_paper_figures.md",
+                "coverage-map.md",
+                "progress-dashboard.md",
+                "case-status-history.md",
+            )
+        ),
+    ]
+    for path in no_decisions_paths:
+        assert path.is_file(), f"Missing doc path: {path}"
+        text = path.read_text(encoding="utf-8")
+        assert not decisions_re.search(text), (
+            f"User-facing doc leaks DECISIONS reference: "
+            f"{path.relative_to(REPO_ROOT)}"
+        )
+
+    zero_copy_re = re.compile(r"zero-copy", flags=re.IGNORECASE)
+    for path in [REPO_ROOT / "README.md", *sorted(DOCS_DIR.rglob("*.md"))]:
+        text = path.read_text(encoding="utf-8")
+        assert not zero_copy_re.search(text), (
+            f"Legacy zero-copy phrasing found in {path.relative_to(REPO_ROOT)}"
+        )
+
+
 def test_executable_python_snippets_in_docs() -> None:
     """Every fenced python snippet in user-facing docs must execute cleanly."""
     code_re = re.compile(
@@ -230,7 +279,7 @@ def test_executable_python_snippets_in_docs() -> None:
             plt.close("all")
             executed_count += 1
 
-    assert executed_count >= 52
+    assert executed_count >= 48
 
 
 def test_upstream_mesa_26_4_1_citations_and_defaults_diff_resolve() -> None:

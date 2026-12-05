@@ -149,8 +149,7 @@ def render_known_gaps_markdown(repo_root: pathlib.Path) -> str:
         "full history bit-identically across every column, row, and part, "
         "and match any declared artifact byte-for-byte "
         "(profiles, photos, and final saved models are not yet compared in "
-        "the harness, `#1024`; `notes/SCOPE.md`, `DECISIONS #17`, "
-        "`DECISIONS #19`, `DECISIONS #103`).",
+        "the harness, `#1024`; `notes/SCOPE.md`).",
         "",
         "Instead of capping steps or loosening checks to force passing runs, "
         "unfinished or diverging cases are declared in "
@@ -194,7 +193,7 @@ def render_known_gaps_markdown(repo_root: pathlib.Path) -> str:
             "strict control validation (`#147`). `Diagnostic Runs` counts "
             "cases that strict validation rejects and that were rerun with "
             "the unsupported controls ignored; their numbers show where the "
-            "engine stands and can never count as a pass (`DECISIONS #26`). "
+            "engine stands and can never count as a pass. "
             "`Reach Upstream Term` counts runs of either kind.",
             "",
             f"- **Undeclared Failures**: `{hh_tot['undeclared_failures']}`",

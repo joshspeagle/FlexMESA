@@ -23,8 +23,8 @@ import numpy as np
 
 from spyres import chem
 from spyres.plotting import _plot_support, compare, style
-from spyres.plotting.compare import _panels as _compare_panels
-from spyres.plotting.pgstar import panels as pgstar_panels
+from spyres.plotting.pgstar import abundance_mixing as pgstar_abun
+from spyres.plotting.pgstar import trho_power as pgstar_trho
 
 
 def _zone_mass_weights(
@@ -87,7 +87,7 @@ def _zone_mass_weights(
             "column in profileN.data"
         )
 
-    sel_w = np.where(mask & _compare_panels.finite_mask(weights), weights, 0.0)
+    sel_w = np.where(mask & style.finite_mask(weights), weights, 0.0)
     if float(np.sum(sel_w)) <= 0.0:
         raise ValueError("selected profile zones have zero total mass weight")
     return mask, sel_w
@@ -106,13 +106,13 @@ def _extract_bulk_isotopes(
     w_tot = float(np.sum(weights))
 
     records: list[tuple[chem.NuclideInfo, float]] = []
-    for col in pgstar_panels._discover_isotope_columns(prof):
+    for col in pgstar_abun._discover_isotope_columns(prof):
         cid = chem.get_nuclide_index(col)
         if cid < 1:
             continue
         info = chem.get_nuclide_info(cid)
         xa = prof.columns[col]
-        valid = _compare_panels.finite_mask(xa) & (weights > 0.0)
+        valid = style.finite_mask(xa) & (weights > 0.0)
         if not np.any(valid):
             continue
         x_bar = float(np.dot(xa[valid], weights[valid])) / w_tot
@@ -249,7 +249,7 @@ def plot_network_chart(
         cbar = fig.colorbar(sm, ax=ax, pad=0.02, fraction=0.055)
         cbar.set_label(r"$\log_{10} \bar{X}_i$")
 
-    _compare_panels.save_figure(fig, save_path)
+    style.save_figure(fig, save_path)
     return fig, ax
 
 
@@ -444,7 +444,7 @@ def plot_production_profile(
     fig, ax = style.init_ax(ax, "single", 0.80)
     ax.axhline(0.0, color=style.OKABE_ITO["grey"], ls=":", lw=0.9, zorder=1)
 
-    palette = pgstar_panels.SERIES_COLORS
+    palette = pgstar_trho.SERIES_COLORS
     alt = -1
     for z_idx, zv in enumerate(sorted(by_z)):
         pts = [
@@ -509,5 +509,5 @@ def plot_production_profile(
     _plot_support.set_profile_panel_title(
         ax, "Isotope Production Factors", prof, ref_prof, standalone=standalone
     )
-    _compare_panels.save_figure(fig, save_path)
+    style.save_figure(fig, save_path)
     return fig, ax

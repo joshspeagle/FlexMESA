@@ -48,9 +48,9 @@ def main(argv: list[str] | None = None) -> int:
     """
     args_list = list(sys.argv[1:] if argv is None else argv)
     if args_list and args_list[0] == "data":
-        from spyres.data import fetch
+        from spyres.data import cli as data_cli
 
-        return fetch.main(args_list[1:])
+        return data_cli.main(args_list[1:])
     if args_list and args_list[0] == "trace":
         from spyres.testing.harness.cli import trace as cli_trace
 

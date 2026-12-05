@@ -21,7 +21,7 @@ import numpy as np
 
 from spyres.plotting import _plot_support, compare, style
 from spyres.plotting.compare import _panels as _compare_panels
-from spyres.plotting.pgstar import panels as pgstar_panels
+from spyres.plotting.pgstar import trho_power as pgstar_trho
 
 # Default Summary_Profile lines from star/defaults/pgstar.defaults:985-1042.
 _SUMMARY_PROFILE_SPECS: tuple[tuple[str, str, str], ...] = (
@@ -92,13 +92,13 @@ def plot_summary_profile(
 
     standalone = ax is None
     fig, ax = style.init_ax(ax, "single", 0.82)
-    colors = pgstar_panels.SERIES_COLORS
+    colors = pgstar_trho.SERIES_COLORS
     cnt = 0
     for col, lbl, do_scale in specs:
         if col == xaxis or col not in prof.columns:
             continue
         y_raw = prof.columns[col]
-        valid = _compare_panels.finite_mask(y_raw)
+        valid = style.finite_mask(y_raw)
         if int(np.sum(valid)) < 2:
             continue
         vmin, vmax = float(np.min(y_raw[valid])), float(np.max(y_raw[valid]))
@@ -111,7 +111,7 @@ def plot_summary_profile(
             hi: float = vmax,
             scaled: bool = do_scale,
         ) -> np.ndarray:
-            v_m = _compare_panels.finite_mask(arr)
+            v_m = style.finite_mask(arr)
             return (
                 np.where(v_m, (arr - lo) / (hi - lo), np.nan)
                 if scaled
@@ -145,7 +145,7 @@ def plot_summary_profile(
         ax, "Summary Profile", prof, ref_prof, standalone=standalone
     )
     ax.legend(loc="best", frameon=False, fontsize=6.4, ncol=2)
-    _compare_panels.save_figure(fig, save_path)
+    style.save_figure(fig, save_path)
     return fig, ax
 
 
@@ -208,7 +208,7 @@ def plot_summary_burn_profile(
         label=r"$\log|\epsilon_{\mathrm{nuc}}|$",
         color=style.OKABE_ITO["blue"],
         lw=1.6,
-        transform=lambda a: pgstar_panels.safe_log10_pos(np.abs(a)),
+        transform=lambda a: pgstar_trho.safe_log10_pos(np.abs(a)),
     )
     if (
         ref_prof is not None
@@ -226,7 +226,7 @@ def plot_summary_burn_profile(
         _compare_panels._plot_series(
             ax,
             x_ref,
-            pgstar_panels.safe_log10_pos(ref_neu),
+            pgstar_trho.safe_log10_pos(ref_neu),
             label=r"$\log\epsilon_\nu$ MESA",
             color=style.OKABE_ITO["bluish_green"],
             ls="--",
@@ -243,7 +243,7 @@ def plot_summary_burn_profile(
         _compare_panels._plot_series(
             ax,
             x_run,
-            pgstar_panels.safe_log10_pos(neu_tot),
+            pgstar_trho.safe_log10_pos(neu_tot),
             label=r"$\log\epsilon_\nu$",
             color=style.OKABE_ITO["bluish_green"],
             lw=1.45,
@@ -266,11 +266,11 @@ def plot_summary_burn_profile(
 
     # Annotate top 3 category peaks (pgstar_summary_burn.f90:218-285).
     cat_peaks: list[tuple[float, int, str]] = []
-    for cat in pgstar_panels.REACTION_CATEGORIES:
+    for cat in pgstar_trho.REACTION_CATEGORIES:
         if cat == "photo" or cat not in prof.columns:
             continue
         arr = prof.columns[cat]
-        valid = _compare_panels.finite_mask(arr) & (arr > 0.1)
+        valid = style.finite_mask(arr) & (arr > 0.1)
         if np.any(valid):
             k_max = int(np.argmax(np.where(valid, arr, -1.0e99)))
             cat_peaks.append((math.log10(float(arr[k_max])), k_max, cat))
@@ -295,10 +295,8 @@ def plot_summary_burn_profile(
     _plot_support.set_profile_panel_title(
         ax, "Summary Burn", prof, ref_prof, standalone=standalone
     )
-    _compare_panels.merge_twinx_legend(
-        ax, ax_t, loc="best", fontsize=6.5, ncol=2
-    )
-    _compare_panels.save_figure(fig, save_path)
+    style.merge_twinx_legend(ax, ax_t, loc="best", fontsize=6.5, ncol=2)
+    style.save_figure(fig, save_path)
     return fig, ax
 
 
@@ -380,7 +378,7 @@ def plot_profile_custom_panels(
             constrained_layout=True,
         )
         axes_arr = np.atleast_1d(raw_axes)
-    colors = pgstar_panels.SERIES_COLORS
+    colors = pgstar_trho.SERIES_COLORS
 
     for idx, item in enumerate(panels):
         y_col, y2_col = (item, None) if isinstance(item, str) else item
@@ -411,7 +409,7 @@ def plot_profile_custom_panels(
                 lw=1.45,
             )
             ax_r.set_ylabel(y2_col)
-            _compare_panels.merge_twinx_legend(
+            style.merge_twinx_legend(
                 ax_i, ax_r, loc="best", fontsize=6.6, ncol=2
             )
         else:
@@ -430,5 +428,5 @@ def plot_profile_custom_panels(
         _plot_support.set_profile_panel_title(
             axes_arr[0], "Profile Panels", prof, ref_prof, standalone=False
         )
-    _compare_panels.save_figure(fig, save_path)
+    style.save_figure(fig, save_path)
     return fig, axes_arr

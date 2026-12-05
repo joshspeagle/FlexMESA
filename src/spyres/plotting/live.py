@@ -15,23 +15,16 @@ and always closing every ``matplotlib`` figure.
 from __future__ import annotations
 
 import dataclasses
-import os
 import pathlib
-import re
-import shutil
-import tempfile
 import threading
 import time
 from collections.abc import Callable, Sequence
 from typing import Any
 
-import matplotlib.figure as mpl_figure
 import matplotlib.pyplot as plt
 
+from spyres.plotting import _live_io
 from spyres.plotting.pgstar import grid as pgstar_grid
-from spyres.testing.compare import history_types
-
-_PROFILE_FILE_RE = re.compile(r"^profile(\d+)\.data$")
 
 
 @dataclasses.dataclass(frozen=True)
@@ -51,137 +44,6 @@ class LiveFrameRecord:
     latest_path: pathlib.Path | None
     profile_path: pathlib.Path | None
     num_rows: int
-
-
-@dataclasses.dataclass(frozen=True)
-class _DiscoveredLogs:
-    """Resolved history and profile files discovered under a run directory."""
-
-    history_path: pathlib.Path | None
-    binary_history_path: pathlib.Path | None
-    star1_history_path: pathlib.Path | None
-    star2_history_path: pathlib.Path | None
-    profile_paths: tuple[pathlib.Path, ...]
-    star1_profile_paths: tuple[pathlib.Path, ...]
-    star2_profile_paths: tuple[pathlib.Path, ...]
-
-
-def _sorted_profiles(directory: pathlib.Path) -> tuple[pathlib.Path, ...]:
-    """Return ``profileN.data`` files in ``directory`` ordered by ``N``."""
-    if not directory.is_dir():
-        return ()
-    found: list[tuple[int, pathlib.Path]] = []
-    for entry in directory.iterdir():
-        if not entry.is_file():
-            continue
-        m = _PROFILE_FILE_RE.match(entry.name)
-        if m:
-            found.append((int(m.group(1)), entry))
-    found.sort(key=lambda item: item[0])
-    return tuple(path for _, path in found)
-
-
-def _discover_log_paths(
-    logs_dir: pathlib.Path, *, is_binary: bool
-) -> _DiscoveredLogs:
-    """Locate ``history.data``, ``binary_history.data``, and profiles."""
-    bin_hist: pathlib.Path | None = None
-    for cand in (
-        logs_dir / "binary_history.data",
-        logs_dir.parent / "binary_history.data",
-    ):
-        if cand.is_file():
-            bin_hist = cand
-            break
-
-    star_hist: pathlib.Path | None = None
-    star_log_dir = logs_dir
-    if not is_binary:
-        if (logs_dir / "history.data").is_file():
-            star_hist = logs_dir / "history.data"
-            star_log_dir = logs_dir
-        elif (logs_dir / "LOGS" / "history.data").is_file():
-            star_hist = logs_dir / "LOGS" / "history.data"
-            star_log_dir = logs_dir / "LOGS"
-
-    s1_dir = logs_dir / "LOGS1"
-    s2_dir = logs_dir / "LOGS2"
-    s1_hist = (
-        s1_dir / "history.data" if (s1_dir / "history.data").is_file() else None
-    )
-    s2_hist = (
-        s2_dir / "history.data" if (s2_dir / "history.data").is_file() else None
-    )
-
-    return _DiscoveredLogs(
-        history_path=star_hist,
-        binary_history_path=bin_hist if is_binary else None,
-        star1_history_path=s1_hist,
-        star2_history_path=s2_hist,
-        profile_paths=_sorted_profiles(star_log_dir) if not is_binary else (),
-        star1_profile_paths=_sorted_profiles(s1_dir),
-        star2_profile_paths=_sorted_profiles(s2_dir),
-    )
-
-
-def _inspect_history_progress(path: pathlib.Path) -> tuple[int, int]:
-    """Return ``(num_rows, latest_model_number)`` for a MESA history file."""
-    if not path.is_file() or path.stat().st_size == 0:
-        return 0, 0
-    try:
-        tbl = history_types.load_history_file(path)
-    except (OSError, ValueError):
-        return 0, 0
-    if tbl.num_rows <= 0:
-        return 0, 0
-    if "model_number" in tbl.columns:
-        latest_m = round(float(tbl.columns["model_number"][-1]))
-    else:
-        latest_m = tbl.num_rows
-    return tbl.num_rows, latest_m
-
-
-def _atomic_save_figure(
-    fig: mpl_figure.Figure,
-    target_path: pathlib.Path,
-    latest_path: pathlib.Path | None,
-    *,
-    dpi: int,
-) -> None:
-    """Save ``fig`` atomically via temporary file + ``os.replace``."""
-    target_path.parent.mkdir(parents=True, exist_ok=True)
-    suffix = target_path.suffix or ".png"
-    fd, tmp_name = tempfile.mkstemp(
-        dir=str(target_path.parent),
-        prefix=f".{target_path.stem}_",
-        suffix=suffix,
-    )
-    os.close(fd)
-    tmp_path = pathlib.Path(tmp_name)
-    try:
-        fig.savefig(tmp_path, dpi=dpi, bbox_inches="tight")
-        os.replace(tmp_path, target_path)
-    except Exception:
-        if tmp_path.exists():
-            tmp_path.unlink()
-        raise
-
-    if latest_path is not None:
-        latest_path.parent.mkdir(parents=True, exist_ok=True)
-        fd2, tmp_latest_name = tempfile.mkstemp(
-            dir=str(latest_path.parent),
-            prefix=f".{latest_path.stem}_",
-            suffix=latest_path.suffix or suffix,
-        )
-        os.close(fd2)
-        tmp_latest = pathlib.Path(tmp_latest_name)
-        try:
-            shutil.copyfile(target_path, tmp_latest)
-            os.replace(tmp_latest, latest_path)
-        except Exception:
-            if tmp_latest.exists():
-                tmp_latest.unlink()
-            raise
 
 
 class LiveEvolutionPlotter:
@@ -347,7 +209,7 @@ class LiveEvolutionPlotter:
         model_no = int(raw_model) if raw_model is not None else None
         cur_rows = 0
         if self._logs_dir is not None:
-            logs = _discover_log_paths(
+            logs = _live_io._discover_log_paths(
                 self._logs_dir, is_binary=self._is_binary
             )
             primary_hist = (
@@ -358,7 +220,7 @@ class LiveEvolutionPlotter:
             if primary_hist is None and logs.binary_history_path is not None:
                 primary_hist = logs.binary_history_path
             if primary_hist is not None:
-                cur_rows, _ = _inspect_history_progress(primary_hist)
+                cur_rows, _ = _live_io._inspect_history_progress(primary_hist)
         if (
             model_no is None
             or model_no != self._last_rendered_model
@@ -381,7 +243,9 @@ class LiveEvolutionPlotter:
         """
         if self._logs_dir is None:
             return None
-        logs = _discover_log_paths(self._logs_dir, is_binary=self._is_binary)
+        logs = _live_io._discover_log_paths(
+            self._logs_dir, is_binary=self._is_binary
+        )
         primary_hist = (
             logs.binary_history_path if self._is_binary else logs.history_path
         )
@@ -391,7 +255,9 @@ class LiveEvolutionPlotter:
         num_rows = 0
         file_model = 0
         if primary_hist is not None:
-            num_rows, file_model = _inspect_history_progress(primary_hist)
+            num_rows, file_model = _live_io._inspect_history_progress(
+                primary_hist
+            )
         has_profiles = bool(
             logs.profile_paths
             or logs.star1_profile_paths
@@ -449,7 +315,7 @@ class LiveEvolutionPlotter:
             else None
         )
         try:
-            _atomic_save_figure(fig, target, latest, dpi=self._dpi)
+            _live_io._atomic_save_figure(fig, target, latest, dpi=self._dpi)
         finally:
             plt.close(fig)
 
@@ -466,28 +332,6 @@ class LiveEvolutionPlotter:
         if self._on_frame is not None:
             self._on_frame(rec)
         return rec
-
-
-def _logs_signature(
-    logs_dir: pathlib.Path, *, is_binary: bool
-) -> tuple[int, int, str, int]:
-    """Compute a lightweight progress signature for ``watch_logs`` polling."""
-    logs = _discover_log_paths(logs_dir, is_binary=is_binary)
-    primary = logs.binary_history_path if is_binary else logs.history_path
-    num_rows, latest_m = (
-        _inspect_history_progress(primary) if primary is not None else (0, 0)
-    )
-    prof_name = ""
-    prof_mtime = 0
-    cand_profs = logs.profile_paths or logs.star1_profile_paths
-    if cand_profs:
-        newest = cand_profs[-1]
-        prof_name = newest.name
-        try:
-            prof_mtime = newest.stat().st_mtime_ns
-        except OSError:
-            prof_mtime = 0
-    return num_rows, latest_m, prof_name, prof_mtime
 
 
 def watch_logs(
@@ -589,7 +433,7 @@ def watch_logs(
         ):
             break
 
-        sig = _logs_signature(logs_path, is_binary=is_binary)
+        sig = _live_io._logs_signature(logs_path, is_binary=is_binary)
         if sig != last_sig and (sig[0] > 0 or bool(sig[2])):
             rec = plotter.render_now(model_number=sig[1] or None)
             if rec is not None:

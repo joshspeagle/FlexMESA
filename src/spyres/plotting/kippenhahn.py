@@ -21,7 +21,6 @@ import matplotlib.figure as mpl_figure
 import numpy as np
 
 from spyres.plotting import _kipp_regions, _plot_support, compare, style
-from spyres.plotting.compare import _panels as _compare_panels
 from spyres.testing.compare import history_types
 
 _CORE_BOUNDARY_SPECS: tuple[tuple[str, str, str, str], ...] = (
@@ -201,7 +200,7 @@ def plot_history_kippenhahn(
                 e_raw = pt.columns["eps_nuc"][order]
                 neu = pt.columns.get("non_nuc_neu")
                 net = e_raw - neu[order] if neu is not None else e_raw
-                valid = _compare_panels.finite_mask(net)
+                valid = style.finite_mask(net)
                 safe_net = np.where(valid, net, 0.0)
                 signed_e = np.sign(safe_net) * np.log10(1.0 + np.abs(safe_net))
                 eps_grid[:, col_i] = np.interp(
@@ -328,7 +327,7 @@ def plot_history_kippenhahn(
                         if yaxis == "q"
                         else c_arr
                     )
-                    valid_c = _compare_panels.finite_mask(y_core)
+                    valid_c = style.finite_mask(y_core)
                     if (
                         np.any(valid_c)
                         and float(np.max(y_core[valid_c])) > 1.0e-2 * ymax_ref
@@ -351,9 +350,7 @@ def plot_history_kippenhahn(
                 if l_col not in hist_tbl.columns:
                     continue
                 y_l = hist_tbl.columns[l_col]
-                valid_l = _compare_panels.finite_mask(hx_vals) & (
-                    _compare_panels.finite_mask(y_l)
-                )
+                valid_l = style.finite_mask(hx_vals) & style.finite_mask(y_l)
                 if np.any(valid_l) and float(np.max(y_l[valid_l])) > -2.0:
                     (ln_l,) = ax_lum.plot(
                         hx_vals[valid_l],
@@ -411,5 +408,5 @@ def plot_history_kippenhahn(
             fontsize=7.2,
             ncol=min(len(handles), 3),
         )
-    _compare_panels.save_figure(fig, save_path)
+    style.save_figure(fig, save_path)
     return fig, ax

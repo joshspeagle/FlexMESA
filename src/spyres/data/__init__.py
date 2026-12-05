@@ -9,11 +9,13 @@ MESA nuclear, abundance, and equation-of-state data tables (`isotopes.data`,
 
 from __future__ import annotations
 
-from spyres.data import converters, fetch, loader, manifest
+from spyres.data import cli, converters, fetch, loader, manifest, verify
 
 __all__ = (
+    "cli",
     "converters",
     "fetch",
     "loader",
     "manifest",
+    "verify",
 )

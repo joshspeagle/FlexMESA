@@ -1,0 +1,47 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Test taxonomy fragment for 'adipls' (merged by merge_registries).
+
+[[tests]]
+path = "crates/spyres-adipls/tests/adipls/captures_parity.rs"
+language = "rust"
+module = "adipls"
+kind = "oracle"
+provenance = "MESA 26.4.1 Package A0 ADIPLS captures archive (SPYRES_ADIPLS_CAPTURES; 0-ULP when present, #171)"
+
+[[tests]]
+path = "crates/spyres-adipls/tests/adipls/ci_a1.rs"
+language = "rust"
+module = "adipls"
+kind = "invariant"
+
+[[tests]]
+path = "crates/spyres-adipls/tests/adipls/ci_a2a.rs"
+language = "rust"
+module = "adipls"
+kind = "invariant"
+
+[[tests]]
+path = "crates/spyres-adipls/tests/adipls/ci_a2b.rs"
+language = "rust"
+module = "adipls"
+kind = "invariant"
+
+[[tests]]
+path = "crates/spyres-adipls/tests/adipls/core_171.rs"
+language = "rust"
+module = "adipls"
+kind = "invariant"
+
+[[tests]]
+path = "crates/spyres-adipls/tests/adipls/modes_parity.rs"
+language = "rust"
+module = "adipls"
+kind = "oracle"
+provenance = "benchmarks/fortran_mesa/adipls_oracles/data/*.taps.tsv (MESA 26.4.1 Package A2b, #171)"
+
+[[tests]]
+path = "crates/spyres-adipls/tests/adipls/taps_parity.rs"
+language = "rust"
+module = "adipls"
+kind = "oracle"
+provenance = "MESA 26.4.1 Package A0 ADIPLS boundary tap vectors (SPYRES_ADIPLS_CAPTURES; #171)"

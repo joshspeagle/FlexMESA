@@ -20,8 +20,6 @@ from collections.abc import Sequence
 import numpy as np
 import numpy.typing as npt
 
-from spyres import _rust
-
 
 @dataclasses.dataclass(frozen=True, slots=True)
 class GoldenRecord:
@@ -87,6 +85,8 @@ def is_fortran_float_token(token: str) -> bool:
         >>> golden.is_fortran_float_token("42")
         False
     """
+    from spyres import _rust
+
     return _rust.is_fortran_float_token(token)
 
 
@@ -115,6 +115,8 @@ def parse_fortran_float(token: str) -> float:
     """
     if not token.strip():
         raise ValueError("Cannot parse empty token as a Fortran float.")
+    from spyres import _rust
+
     try:
         return _rust.parse_fortran_float(token)
     except ValueError as exc:
@@ -148,6 +150,8 @@ def parse_golden_text(text: str) -> list[GoldenRecord]:
         >>> records[0].section, records[0].label
         ('test1 T', 'f(2, 1)')
     """
+    from spyres import _rust
+
     try:
         raw = _rust.parse_golden_text(text)
     except ValueError as exc:

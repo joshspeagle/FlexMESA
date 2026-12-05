@@ -1,0 +1,93 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Test taxonomy fragment for 'net' (merged by merge_registries).
+
+[[tests]]
+path = "crates/spyres-net/tests/net/approx21_735.rs"
+language = "rust"
+module = "net"
+kind = "invariant"
+
+[[tests]]
+path = "crates/spyres-net/tests/net/burn_161_parity.rs"
+language = "rust"
+module = "net"
+kind = "oracle"
+provenance = "MESA 26.4.1 net/private/net_burn.f90 & net/private/net_eval.f90 burn/net_get IEEE-754 hex oracles (#161)"
+
+[[tests]]
+path = "crates/spyres-net/tests/net/burn_simpr_161.rs"
+language = "rust"
+module = "net"
+kind = "invariant"
+
+[[tests]]
+path = "crates/spyres-net/tests/net/case_nets_w1.rs"
+language = "rust"
+module = "net"
+kind = "invariant"
+
+[[tests]]
+path = "crates/spyres-net/tests/net/ecapture_161.rs"
+language = "rust"
+module = "net"
+kind = "oracle"
+provenance = "MESA 26.4.1 rates/private/eval_ecapture.f90 & net/private/net_eval.f90 electron-capture IEEE-754 hex oracles (#161)"
+
+[[tests]]
+path = "crates/spyres-net/tests/net/hb2m_dlnd_537.rs"
+language = "rust"
+module = "net"
+kind = "oracle"
+provenance = "MESA 26.4.1 net/private/net_eval.f90 & star/test_suite/hb_2M d_eps_nuc_dlnd IEEE-754 hex oracle (#537)"
+
+[[tests]]
+path = "crates/spyres-net/tests/net/net_golden.rs"
+language = "rust"
+module = "net"
+kind = "oracle"
+provenance = "Upstream MESA 26.4.1 net/test/test_output pinned reaction & burn outputs"
+
+[[tests]]
+path = "crates/spyres-net/tests/net/net_hex_oracle.rs"
+language = "rust"
+module = "net"
+kind = "oracle"
+provenance = "benchmarks/fortran_mesa/net_oracles/mesa_26_4_1_net_oracles.tsv (#161)"
+
+[[tests]]
+path = "crates/spyres-net/tests/net/net_jacobian.rs"
+language = "rust"
+module = "net"
+kind = "invariant"
+
+[[tests]]
+path = "crates/spyres-net/tests/net/net_module_hex.rs"
+language = "rust"
+module = "net"
+kind = "oracle"
+provenance = "mesa-module-hex-v1.tar.zst bundle (MESA 26.4.1 net IEEE-754 hex outputs)"
+
+[[tests]]
+path = "crates/spyres-net/tests/net/other_screening_hook.rs"
+language = "rust"
+module = "net"
+kind = "invariant"
+
+[[tests]]
+path = "crates/spyres-net/tests/net/special_reactions.rs"
+language = "rust"
+module = "net"
+kind = "invariant"
+
+[[tests]]
+path = "crates/spyres-net/tests/net/weak_lowt_161.rs"
+language = "rust"
+module = "net"
+kind = "invariant"
+
+[[tests]]
+path = "tests/unit/test_net_atm_wave3b4.py"
+language = "python"
+module = "net"
+kind = "oracle"
+provenance = "benchmarks/fortran_mesa/atm_oracles/mesa_26_4_1_atm_oracles.tsv & atm/test/test_output & net/test/test_output"

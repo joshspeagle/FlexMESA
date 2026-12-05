@@ -18,18 +18,9 @@ import tomllib
 from collections.abc import Sequence
 from typing import Any, Literal
 
-from spyres import _rust
 from spyres.data import fetch
 from spyres.testing.harness import case_manifest, gap_markers
-from spyres.testing.probes import (
-    _const_math,
-    _eos_ionization,
-    _hex_helpers,
-    _interp_mtx,
-    _kap_atm_colors,
-    _rates_net_neu,
-    _turb_autodiff,
-)
+from spyres.testing.probes import _hex_helpers
 
 ModuleGapStatus = Literal[
     "partial_0_ulp",
@@ -54,25 +45,59 @@ _VALID_MODULE_STATUSES: frozenset[str] = frozenset(
     }
 )
 
-MODULE_PROBES: dict[str, _hex_helpers.ProbeFn] = {
-    "const": _const_math._probe_const,
-    "binary": _const_math._probe_binary,
-    "math": _const_math._probe_math,
-    "auto_diff": _turb_autodiff._probe_auto_diff,
-    "interp_1d": _interp_mtx._probe_interp_1d,
-    "chem": _eos_ionization._probe_chem,
-    "eos": _eos_ionization._probe_eos,
-    "ionization": _eos_ionization._probe_ionization,
-    "kap": _kap_atm_colors._probe_kap,
-    "mtx": _interp_mtx._probe_mtx,
-    "interp_2d": _interp_mtx._probe_interp_2d,
-    "colors": _kap_atm_colors._probe_colors,
-    "turb": _turb_autodiff._probe_turb,
-    "neu": _rates_net_neu._probe_neu,
-    "rates": _rates_net_neu._probe_rates,
-    "atm": _kap_atm_colors._probe_atm,
-    "net": _rates_net_neu._probe_net,
-}
+PROBE_MODULES: frozenset[str] = frozenset(
+    {
+        "const",
+        "binary",
+        "math",
+        "auto_diff",
+        "interp_1d",
+        "chem",
+        "eos",
+        "ionization",
+        "kap",
+        "mtx",
+        "interp_2d",
+        "colors",
+        "turb",
+        "neu",
+        "rates",
+        "atm",
+        "net",
+    }
+)
+
+
+def _get_module_probes() -> dict[str, _hex_helpers.ProbeFn]:
+    """Load compiled probe callbacks lazily for live hex evaluation."""
+    from spyres.testing.probes import (
+        _const_math,
+        _eos_ionization,
+        _interp_mtx,
+        _kap_atm_colors,
+        _rates_net_neu,
+        _turb_autodiff,
+    )
+
+    return {
+        "const": _const_math._probe_const,
+        "binary": _const_math._probe_binary,
+        "math": _const_math._probe_math,
+        "auto_diff": _turb_autodiff._probe_auto_diff,
+        "interp_1d": _interp_mtx._probe_interp_1d,
+        "chem": _eos_ionization._probe_chem,
+        "eos": _eos_ionization._probe_eos,
+        "ionization": _eos_ionization._probe_ionization,
+        "kap": _kap_atm_colors._probe_kap,
+        "mtx": _interp_mtx._probe_mtx,
+        "interp_2d": _interp_mtx._probe_interp_2d,
+        "colors": _kap_atm_colors._probe_colors,
+        "turb": _turb_autodiff._probe_turb,
+        "neu": _rates_net_neu._probe_neu,
+        "rates": _rates_net_neu._probe_rates,
+        "atm": _kap_atm_colors._probe_atm,
+        "net": _rates_net_neu._probe_net,
+    }
 
 
 @dataclasses.dataclass(frozen=True)
@@ -353,7 +378,7 @@ def _evaluate_single_module(
     mod = str(item["module"])
     up_count = int(item.get("exact_values_captured", 0))
     gap_opt = declared_gaps.get(mod)
-    probe_fn = MODULE_PROBES.get(mod)
+    probe_fn = _get_module_probes().get(mod)
     inconsistent = _validate_declaration_consistency(
         mod, up_count, probe_fn is not None, gap_opt
     )
@@ -438,6 +463,8 @@ def verify_module_hex_gate(
     )
     summary_mods = [str(m["module"]) for m in summary_raw.get("modules", [])]
     unknown_declared = sorted(set(declared_gaps) - set(summary_mods))
+
+    from spyres import _rust
 
     prev_mode = _rust.get_numerics_mode()
     results: list[ModuleProbeResult] = []

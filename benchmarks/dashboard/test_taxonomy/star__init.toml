@@ -1,0 +1,157 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Test taxonomy fragment for 'star__init' (merged by merge_registries).
+
+[[tests]]
+path = "crates/spyres-star/tests/init_relax/model_load_burn_powers.rs"
+language = "rust"
+module = "star"
+kind = "invariant"
+
+[[tests]]
+path = "crates/spyres-star/tests/init_relax/multi_stars_job.rs"
+language = "rust"
+module = "star"
+kind = "invariant"
+
+[[tests]]
+path = "crates/spyres-star/tests/init_relax/pre_ms_build_422.rs"
+language = "rust"
+module = "star"
+kind = "oracle"
+provenance = "MESA 26.4.1 star/private/pre_ms_model.f90:34-288 & star/test_suite/make_zams IEEE-754 hex zone oracle (#422)"
+
+[[tests]]
+path = "crates/spyres-star/tests/init_relax/relax_154_parity.rs"
+language = "rust"
+module = "star"
+kind = "oracle"
+provenance = "benchmarks/fortran_mesa/relax_154_oracles/samples/create_initial_model_pp_and_cno_extras.sample, benchmarks/fortran_mesa/relax_154_oracles/samples/make_brown_dwarf_basic_net.sample, benchmarks/fortran_mesa/relax_154_oracles/samples/pre_ms_15m_dynamo.sample (MESA r26.4.1, gfortran 15.2.0, SDK x86_64-linux-26.6.1; #154, #595)"
+
+[[tests]]
+path = "crates/spyres-star/tests/init_relax/relax_comp_parity.rs"
+language = "rust"
+module = "star"
+kind = "oracle"
+provenance = "MESA 26.4.1 star/private/adjust_xyz.f90:659-680 & star/private/relax.f90:500 IEEE-754 hex zone oracles (#154)"
+
+[[tests]]
+path = "crates/spyres-star/tests/init_relax/relax_inlist_integration.rs"
+language = "rust"
+module = "star"
+kind = "invariant"
+
+[[tests]]
+path = "crates/spyres-star/tests/init_relax/relax_quick_passes.rs"
+language = "rust"
+module = "star"
+kind = "invariant"
+
+[[tests]]
+path = "crates/spyres-star/tests/init_relax/relax_z_y.rs"
+language = "rust"
+module = "star"
+kind = "oracle"
+provenance = "MESA 26.4.1 star/private/relax.f90:3536-3873 relax_initial_Z / relax_initial_Y IEEE-754 hex zone oracles (#422)"
+
+[[tests]]
+path = "crates/spyres-star/tests/init_relax/zams_360.rs"
+language = "rust"
+module = "star"
+kind = "oracle"
+provenance = "benchmarks/fortran_mesa/zams_1p0_oracle/zams_model0_1p0Msun_26_4_1.tsv (#360)"
+
+[[tests.oracles]]
+reference = "benchmarks/fortran_mesa/zams_1p0_oracle/zams_model0_1p0Msun_26_4_1.tsv"
+recipe = "benchmarks/fortran_mesa/binary_rlof_fixture/instrumented/run_instrumented.py"
+precision = "exact"
+routines = ["star/private/init_model.f90::get_zams_model"]
+
+[[tests]]
+path = "crates/spyres-star/tests/init_relax/zams_io_154.rs"
+language = "rust"
+module = "star"
+kind = "invariant"
+
+[[tests]]
+path = "crates/spyres-star/tests/mesh_mass/adjust_mass_set_qs_529.rs"
+language = "rust"
+module = "star"
+kind = "invariant"
+
+[[tests]]
+path = "crates/spyres-star/tests/mesh_mass/conv_core_cpm_mesh.rs"
+language = "rust"
+module = "star"
+kind = "invariant"
+
+[[tests]]
+path = "crates/spyres-star/tests/mesh_mass/mass_mdot_153.rs"
+language = "rust"
+module = "star"
+kind = "invariant"
+
+[[tests]]
+path = "crates/spyres-star/tests/mesh_mass/mesh_153_zones.rs"
+language = "rust"
+module = "star"
+kind = "invariant"
+
+[[tests]]
+path = "crates/spyres-star/tests/mesh_mass/mesh_adjust_omega_153.rs"
+language = "rust"
+module = "star"
+kind = "invariant"
+
+[[tests]]
+path = "crates/spyres-star/tests/mesh_mass/mesh_driver_624.rs"
+language = "rust"
+module = "star"
+kind = "invariant"
+
+[[tests]]
+path = "crates/spyres-star/tests/mesh_mass/mesh_planner_153.rs"
+language = "rust"
+module = "star"
+kind = "invariant"
+
+[[tests]]
+path = "crates/spyres-star/tests/mesh_mass/mesh_qs_381.rs"
+language = "rust"
+module = "star"
+kind = "invariant"
+
+[[tests]]
+path = "crates/spyres-star/tests/mesh_mass/mesh_split_153.rs"
+language = "rust"
+module = "star"
+kind = "invariant"
+
+[[tests]]
+path = "crates/spyres-star/tests/mesh_mass/part1_set_qs_m_dm.rs"
+language = "rust"
+module = "star"
+kind = "invariant"
+
+[[tests]]
+path = "crates/spyres-star/tests/mesh_mass/remove_center.rs"
+language = "rust"
+module = "star"
+kind = "invariant"
+
+[[tests]]
+path = "crates/spyres-star/tests/mesh_mass/remove_fallback.rs"
+language = "rust"
+module = "star"
+kind = "invariant"
+
+[[tests]]
+path = "crates/spyres-star/tests/mesh_mass/retry_mesh_restore.rs"
+language = "rust"
+module = "star"
+kind = "invariant"
+
+[[tests]]
+path = "crates/spyres-star/tests/mesh_mass/unpack_xh_set_m_grav_837.rs"
+language = "rust"
+module = "star"
+kind = "invariant"

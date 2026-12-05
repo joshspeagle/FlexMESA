@@ -1,0 +1,191 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Port-status N/A fragment for 'star__init' (merged by merge_registries).
+
+[[na]]
+upstream_path = "star/job/run_star_support.f90"
+routine = "null_binary_controls"
+parent = ""
+first = 278
+last = 282
+category = "stub"
+reason = "No-op placeholder callback passed in place of binary_controls for single-star runs."
+
+[[na]]
+upstream_path = "star/job/run_star_support.f90"
+routine = "check_if_want_to_stop_warnings"
+parent = ""
+first = 1117
+last = 1134
+category = "fortran_io"
+reason = "Opens sentinel file in mesa_dir to suppress Fortran stdout energy-error warnings."
+
+[[na]]
+upstream_path = "star/job/run_star_support.f90"
+routine = "failed"
+parent = ""
+first = 1151
+last = 1156
+category = "fortran_io"
+reason = "Logs Fortran ierr error message to stdout."
+
+[[na]]
+upstream_path = "star/job/run_star_support.f90"
+routine = "show_times"
+parent = ""
+first = 1159
+last = 1257
+category = "debug"
+reason = "Formats and sorts per-module wall-clock profiling breakdowns onto Fortran stdout."
+
+[[na]]
+upstream_path = "star/job/run_star_support.f90"
+routine = "save1"
+parent = "show_times"
+first = 1244
+last = 1254
+category = "debug"
+reason = "Appends a named timer entry into show_times arrays."
+
+[[na]]
+upstream_path = "star/job/run_star_support.f90"
+routine = "write_colors_info"
+parent = ""
+first = 1301
+last = 1310
+category = "stub"
+reason = "Empty MESA 26.4.1 '!TODO: implement me' subroutine."
+
+[[na]]
+upstream_path = "star/job/run_star_support.f90"
+routine = "error"
+parent = "read_items"
+first = 1375
+last = 1379
+category = "fortran_io"
+reason = "Closes Fortran iounit and sets ierr = -1 inside read_items."
+
+[[na]]
+upstream_path = "star/job/run_star_support.f90"
+routine = "do_report_mass_not_fe56"
+parent = ""
+first = 1420
+last = 1444
+category = "fortran_io"
+reason = "Diagnostic stdout dump of non-Fe56 shell mass when report_mass_not_fe56 is set."
+
+[[na]]
+upstream_path = "star/job/run_star_support.f90"
+routine = "do_report_cell_for_xm"
+parent = ""
+first = 1447
+last = 1474
+category = "debug"
+reason = "Diagnostic stdout dump of cell thermodynamics at exterior mass report_cell_for_xm."
+
+[[na]]
+upstream_path = "star/job/run_star_support.f90"
+routine = "do_read_star_job_and_return_id"
+parent = ""
+first = 1555
+last = 1601
+category = "fortran_global"
+reason = "Allocates global star_info slot via id_from_read_star_job module global for Fortran run_star interop."
+
+[[na]]
+upstream_path = "star/job/run_star_support.f90"
+routine = "do_read_star_job"
+parent = ""
+first = 1606
+last = 1611
+category = "fortran_global"
+reason = "Global-state wrapper delegating to do_read_star_job_and_return_id."
+
+[[na]]
+upstream_path = "star/job/run_star_support.f90"
+routine = "before_evolve"
+parent = ""
+first = 1889
+last = 1893
+category = "stub"
+reason = "Empty 5-line default callback only setting ierr = 0 (distinct from RelaxHooks::before_evolve in relax.f90)."
+
+[[na]]
+upstream_path = "star/job/run_star_support.f90"
+routine = "add_fpe_checks"
+parent = ""
+first = 3612
+last = 3632
+category = "debug"
+reason = "Reads MESA_FPE_CHECKS_ON environment variable to toggle NaN-filling array checks."
+
+[[na]]
+upstream_path = "star/job/run_star_support.f90"
+routine = "pgstar_env_check"
+parent = ""
+first = 3680
+last = 3703
+category = "pgstar_plotting"
+reason = "Reads MESA_FORCE_PGSTAR_FLAG environment variable to override pgstar_flag."
+
+[[na]]
+upstream_path = "star/private/adjust_mass.f90"
+routine = "do_alloc"
+parent = "do_adjust_mass"
+first = 579
+last = 585
+category = "fortran_mem"
+reason = "Allocates Fortran `allocate_work_array` pointers, replaced by Rust local `Vec`s."
+
+[[na]]
+upstream_path = "star/private/adjust_mass.f90"
+routine = "dealloc"
+parent = "do_adjust_mass"
+first = 587
+last = 590
+category = "fortran_mem"
+reason = "Returns Fortran `return_work_array` pointers, replaced by automatic Rust RAII drops."
+
+[[na]]
+upstream_path = "star/private/adjust_mass.f90"
+routine = "do_work_arrays"
+parent = "do_adjust_mass"
+first = 592
+last = 602
+category = "fortran_mem"
+reason = "Dispatches Fortran work-array allocation and deallocation around `do_adjust_mass`, unneeded in Rust."
+
+[[na]]
+upstream_path = "star/private/adjust_xyz.f90"
+routine = "realloc"
+parent = "do_composition_fixup"
+first = 182
+last = 186
+category = "fortran_mem"
+reason = "Reallocates 1D Fortran real pointer arrays during network change, replaced by Rust `Vec::resize`."
+
+[[na]]
+upstream_path = "star/private/adjust_xyz.f90"
+routine = "realloc_reactions"
+parent = "do_composition_fixup"
+first = 188
+last = 192
+category = "fortran_mem"
+reason = "Reallocates Fortran reaction-index pointer arrays, handled automatically by Rust `Vec` reallocation."
+
+[[na]]
+upstream_path = "star/private/adjust_xyz.f90"
+routine = "realloc_integer"
+parent = "do_composition_fixup"
+first = 194
+last = 198
+category = "fortran_mem"
+reason = "Reallocates 1D Fortran integer pointer arrays, replaced by Rust `Vec::resize`."
+
+[[na]]
+upstream_path = "star/private/adjust_xyz.f90"
+routine = "cleanup"
+parent = "read_xa"
+first = 808
+last = 810
+category = "fortran_io"
+reason = "Closes Fortran unit `iounit` opened by `read_xa`, handled automatically by RAII file drop in Rust."

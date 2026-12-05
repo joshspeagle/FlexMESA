@@ -2003,12 +2003,20 @@ def test_spyres_import_respects_worker_rust_only_env(
 
     probe = (
         "import json, sys, spyres; "
-        "print(json.dumps({"
+        "before = {"
         "'jax': 'jax' in sys.modules, "
         "'mpl': 'matplotlib' in sys.modules, "
         "'scipy': 'scipy' in sys.modules, "
         "'rust': 'spyres._rust' in sys.modules"
-        "}))"
+        "}; "
+        "_ = spyres._rust; "
+        "after = {"
+        "'jax': 'jax' in sys.modules, "
+        "'mpl': 'matplotlib' in sys.modules, "
+        "'scipy': 'scipy' in sys.modules, "
+        "'rust': 'spyres._rust' in sys.modules"
+        "}; "
+        "print(json.dumps({'before': before, 'after': after}))"
     )
     proc_full = subprocess.run(
         [sys.executable, "-c", probe],
@@ -2018,8 +2026,9 @@ def test_spyres_import_respects_worker_rust_only_env(
         check=True,
     )
     full_mods = json.loads(proc_full.stdout)
-    assert full_mods["jax"] is True
-    assert full_mods["rust"] is True
+    assert full_mods["before"]["jax"] is True
+    assert full_mods["before"]["rust"] is False
+    assert full_mods["after"]["rust"] is True
 
     rust_env = dict(base_env, SPYRES_WORKER_RUST_ONLY="1")
     proc_rust = subprocess.run(
@@ -2030,10 +2039,12 @@ def test_spyres_import_respects_worker_rust_only_env(
         check=True,
     )
     rust_mods = json.loads(proc_rust.stdout)
-    assert rust_mods["jax"] is False
-    assert rust_mods["mpl"] is False
-    assert rust_mods["scipy"] is False
-    assert rust_mods["rust"] is True
+    for phase in ("before", "after"):
+        assert rust_mods[phase]["jax"] is False
+        assert rust_mods[phase]["mpl"] is False
+        assert rust_mods[phase]["scipy"] is False
+    assert rust_mods["before"]["rust"] is False
+    assert rust_mods["after"]["rust"] is True
 
     bad_env = dict(rust_env, SPYRES_NUMERICS_MODE="bogus_mode")
     proc_bad = subprocess.run(

@@ -1,0 +1,28 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Test taxonomy fragment for 'ionization' (merged by merge_registries).
+
+[[tests]]
+path = "crates/spyres-ionization/tests/ion_numerics_mode_test/ion_161_mode.rs"
+language = "rust"
+module = "ionization"
+kind = "invariant"
+
+[[tests]]
+path = "crates/spyres-ionization/tests/ion_numerics_mode_test/ion_cache_mode.rs"
+language = "rust"
+module = "ionization"
+kind = "invariant"
+
+[[tests]]
+path = "crates/spyres-ionization/tests/ionization/main.rs"
+language = "rust"
+module = "ionization"
+kind = "oracle"
+provenance = "Upstream MESA 26.4.1 ionization/test/src/test_ionization.f90 & ionization/data/ionization_data/z_fe56_he4.data bit-pattern oracle (#413)"
+
+[[tests]]
+path = "tests/test_ionization.py"
+language = "python"
+module = "ionization"
+kind = "oracle"
+provenance = "Upstream MESA 26.4.1 ionization/test/test_output pinned values"

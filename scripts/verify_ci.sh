@@ -75,6 +75,7 @@ echo "[verify_ci] 3/5 Running Ruff, Mypy (--strict), figures, gates, MkDocs (--s
 test -f "$REPO_ROOT/rust-toolchain.toml"
 "$RUFF_BIN" format --check --line-length 80 "$REPO_ROOT/src" "$REPO_ROOT/tests" \
   "$REPO_ROOT/scripts/docs" \
+  "$REPO_ROOT/scripts/dashboard" \
   "$REPO_ROOT/scripts/audit/diff_mesa_defaults.py" \
   "$REPO_ROOT/scripts/audit/mesa_terminations.py" \
   "$REPO_ROOT/scripts/audit/pgstar_inventory.py" \
@@ -85,6 +86,7 @@ test -f "$REPO_ROOT/rust-toolchain.toml"
   "$REPO_ROOT/scripts/mesa_reference/extract_testhub.py"
 "$RUFF_BIN" check "$REPO_ROOT/src" "$REPO_ROOT/tests" \
   "$REPO_ROOT/scripts/docs" \
+  "$REPO_ROOT/scripts/dashboard" \
   "$REPO_ROOT/scripts/audit/diff_mesa_defaults.py" \
   "$REPO_ROOT/scripts/audit/mesa_terminations.py" \
   "$REPO_ROOT/scripts/audit/pgstar_inventory.py" \
@@ -96,6 +98,7 @@ test -f "$REPO_ROOT/rust-toolchain.toml"
 "$MYPY_BIN" --python-executable "$PYTHON_BIN" --config-file "$REPO_ROOT/pyproject.toml" --strict \
   "$REPO_ROOT/src" "$REPO_ROOT/tests" \
   "$REPO_ROOT/scripts/docs" \
+  "$REPO_ROOT/scripts/dashboard" \
   "$REPO_ROOT/scripts/audit/diff_mesa_defaults.py" \
   "$REPO_ROOT/scripts/audit/mesa_terminations.py" \
   "$REPO_ROOT/scripts/audit/pgstar_inventory.py" \
@@ -104,6 +107,8 @@ test -f "$REPO_ROOT/rust-toolchain.toml"
   "$REPO_ROOT/scripts/mesa_reference/measure_mesa_spread.py" \
   "$REPO_ROOT/scripts/audit/case_timings.py" \
   "$REPO_ROOT/scripts/mesa_reference/extract_testhub.py"
+PYTHONPATH="$REPO_ROOT/src" "$PYTHON_BIN" -m spyres.testing.inventory.merge_registries \
+  --repo-root "$REPO_ROOT" --check
 PYTHONPATH="$REPO_ROOT/src" "$PYTHON_BIN" -m spyres.testing.harness.known_gaps_gate \
   --repo-root "$REPO_ROOT" --fail-on-imperative-skips
 PYTHONPATH="$REPO_ROOT/src" "$PYTHON_BIN" -m spyres.testing.probes.module_hex_gate \

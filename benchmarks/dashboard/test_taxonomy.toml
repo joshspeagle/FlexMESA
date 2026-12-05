@@ -2702,6 +2702,12 @@ module = "gyre"
 kind = "invariant"
 
 [[tests]]
+path = "tests/test_pure_python_imports.py"
+language = "python"
+module = "tooling"
+kind = "invariant"
+
+[[tests]]
 path = "tests/test_py_bindings_161.py"
 language = "python"
 module = "tooling"
@@ -2722,6 +2728,12 @@ provenance = "benchmarks/fortran_mesa/recycled_omega/double_bh_omega_reads_mesa_
 
 [[tests]]
 path = "tests/test_regenerated_inputs.py"
+language = "python"
+module = "tooling"
+kind = "invariant"
+
+[[tests]]
+path = "tests/test_registry_fragments.py"
 language = "python"
 module = "tooling"
 kind = "invariant"

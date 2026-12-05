@@ -1,0 +1,209 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Test taxonomy fragment for 'star__solver' (merged by merge_registries).
+
+[[tests]]
+path = "crates/spyres-star/tests/hydro_solver/hydro_riem_152.rs"
+language = "rust"
+module = "star"
+kind = "invariant"
+
+[[tests]]
+path = "crates/spyres-star/tests/hydro_solver/hydro_solver.rs"
+language = "rust"
+module = "star"
+kind = "invariant"
+
+[[tests]]
+path = "crates/spyres-star/tests/hydro_solver/rti_shock_mod_load.rs"
+language = "rust"
+module = "star"
+kind = "invariant"
+
+[[tests]]
+path = "crates/spyres-star/tests/hydro_solver/set_u_flag.rs"
+language = "rust"
+module = "star"
+kind = "invariant"
+
+[[tests]]
+path = "crates/spyres-star/tests/hydro_solver/set_v_flag_579.rs"
+language = "rust"
+module = "star"
+kind = "invariant"
+
+[[tests]]
+path = "crates/spyres-star/tests/hydro_solver/solver_norms_and_burn.rs"
+language = "rust"
+module = "star"
+kind = "invariant"
+
+[[tests]]
+path = "crates/spyres-star/tests/hydro_solver/solver_rti_152.rs"
+language = "rust"
+module = "star"
+kind = "invariant"
+
+[[tests]]
+path = "crates/spyres-star/tests/micro/approx21_516_parity.rs"
+language = "rust"
+module = "star"
+kind = "oracle"
+provenance = "MESA 26.4.1 net/private/net_approx21.f90:1113 & star/test_suite/20M_z2m2_high_rotation IEEE-754 hex captures (#516)"
+
+[[tests]]
+path = "crates/spyres-star/tests/micro/approx21_direct_export.rs"
+language = "rust"
+module = "star"
+kind = "invariant"
+
+[[tests]]
+path = "crates/spyres-star/tests/micro/atm_irradiated_w1.rs"
+language = "rust"
+module = "star"
+kind = "invariant"
+
+[[tests]]
+path = "crates/spyres-star/tests/micro/change_net_parity.rs"
+language = "rust"
+module = "star"
+kind = "oracle"
+provenance = "MESA 26.4.1 star/private/adjust_xyz.f90:51-629 & star/private/net_eval.f90:822-850 IEEE-754 hex oracle captures (#154)"
+
+[[tests]]
+path = "crates/spyres-star/tests/micro/colors_namelist.rs"
+language = "rust"
+module = "star"
+kind = "invariant"
+
+[[tests]]
+path = "crates/spyres-star/tests/micro/colors_solar_oracle.rs"
+language = "rust"
+module = "star"
+kind = "oracle"
+provenance = "MESA 26.4.1 colors/test/src/test_colors.f90:59-62,183-197 Solar Johnson IEEE-754 hex outputs (mesa-module-hex-v1 colors/exact_tested_values.tsv records 6..15; 9/10 bit-exact plus 1 pinned 1-ULP difference on J: 0x400d_3c59_0bb4_5389 vs MESA 0x400d_3c59_0bb4_538a tracked in #198)"
+
+[[tests]]
+path = "crates/spyres-star/tests/micro/eos_neu_161_parity.rs"
+language = "rust"
+module = "star"
+kind = "oracle"
+provenance = "MESA 26.4.1 eos/private/eosdt_eval.f90 & neu/private/mod_neu.f90 microphysics IEEE-754 hex oracles (#161)"
+
+[[tests]]
+path = "crates/spyres-star/tests/micro/eos_wd_aux_parity.rs"
+language = "rust"
+module = "star"
+kind = "oracle"
+provenance = "MESA 26.4.1 star/test_suite/wd_cool_0.6M & star/test_suite/wd_diffusion eos_wd IEEE-754 hex oracles (#161)"
+
+[[tests]]
+path = "crates/spyres-star/tests/micro/eps_mdot_hex_oracle.rs"
+language = "rust"
+module = "star"
+kind = "oracle"
+provenance = "benchmarks/fortran_mesa/eps_mdot_oracles/mesa_26_4_1_eps_mdot_oracles.tsv (#151)"
+
+[[tests.oracles]]
+reference = "benchmarks/fortran_mesa/eps_mdot_oracles/mesa_26_4_1_eps_mdot_oracles.tsv"
+recipe = "benchmarks/fortran_mesa/eps_mdot_oracles/gen_eps_mdot_oracles.f90"
+precision = "exact"
+routines = ["star/private/eps_mdot.f90::calculate_eps_mdot"]
+
+[[tests]]
+path = "crates/spyres-star/tests/micro/eps_nuc_aux_parity.rs"
+language = "rust"
+module = "star"
+kind = "oracle"
+provenance = "MESA 26.4.1 star/private/net_eval.f90:146-149 & rates/private/rates_initialize.f90:807-810 eps_nuc IEEE-754 hex oracles (#161)"
+
+[[tests]]
+path = "crates/spyres-star/tests/micro/equ_he3_parity.rs"
+language = "rust"
+module = "star"
+kind = "oracle"
+provenance = "MESA 26.4.1 star/private/net_eval.f90:274 & star/test_suite/1.3M_ms_high_Z equ_he3 dXdt IEEE-754 hex oracles (#161)"
+
+[[tests.oracles]]
+reference = "mesa_stepdumps:mesa_stepdumps/star/1.3M_ms_high_Z.stepdump"
+precision = "exact"
+consts = ["BASIC_SPECIES"]
+routines = ["star/private/hydro_chem_eqns.f90::do1_chem_eqns"]
+
+[[tests]]
+path = "crates/spyres-star/tests/micro/kap_161_parity.rs"
+language = "rust"
+module = "star"
+kind = "oracle"
+provenance = "MESA 26.4.1 star/private/kap_support.f90 & star/test_suite/make_brown_dwarf do_kap_for_cell IEEE-754 hex oracles (#161)"
+
+[[tests]]
+path = "crates/spyres-star/tests/micro/kap_aux_parity.rs"
+language = "rust"
+module = "star"
+kind = "oracle"
+provenance = "MESA 26.4.1 kap/private/kap_eval.f90:345-365 star kap aux IEEE-754 hex oracles (#161)"
+
+[[tests]]
+path = "crates/spyres-star/tests/micro/micro_161_parity.rs"
+language = "rust"
+module = "star"
+kind = "oracle"
+provenance = "MESA 26.4.1 star/private/star_utils.f90:1163-1206 & eos/private/eospt_eval.f90:530 microphysics IEEE-754 hex oracles (#161)"
+
+[[tests.oracles]]
+reference = "benchmarks/fortran_mesa/micro_neu_oracles/mesa_26_4_1_micro_neu_oracles.tsv"
+recipe = "benchmarks/fortran_mesa/micro_neu_oracles/gen_micro_neu_oracles.f90"
+precision = "exact"
+routines = ["star/private/neu.f90::do_neu_for_cell"]
+
+[[tests]]
+path = "crates/spyres-star/tests/micro/micro_aux_parity.rs"
+language = "rust"
+module = "star"
+kind = "oracle"
+provenance = "MESA 26.4.1 star/private/micro.f90 & star/test_suite/make_brown_dwarf Model-1 zone-level IEEE-754 hex oracles (#464)"
+
+[[tests]]
+path = "crates/spyres-star/tests/micro/micro_controls_161.rs"
+language = "rust"
+module = "star"
+kind = "invariant"
+
+[[tests]]
+path = "crates/spyres-star/tests/micro/micro_sbm_161.rs"
+language = "rust"
+module = "star"
+kind = "invariant"
+
+[[tests]]
+path = "crates/spyres-star/tests/micro/micro_wiring_161.rs"
+language = "rust"
+module = "star"
+kind = "invariant"
+
+[[tests]]
+path = "crates/spyres-star/tests/micro/op_mono_controls_286.rs"
+language = "rust"
+module = "star"
+kind = "invariant"
+
+[[tests]]
+path = "crates/spyres-star/tests/micro/op_mono_get_kap_286.rs"
+language = "rust"
+module = "star"
+kind = "oracle"
+provenance = "MESA 26.4.1 star/private/kap_support.f90 fraction_of_op_mono and get_kap ('mombarg' branch and blend) via the committed Fortran driver in benchmarks/fortran_mesa/op_mono_mombarg_kap (2,917 calls identical; needs the op_mono_master_grid bundle, #286)"
+
+[[tests]]
+path = "crates/spyres-star/tests/micro/op_mono_hu_get_kap_286.rs"
+language = "rust"
+module = "star"
+kind = "oracle"
+provenance = "MESA 26.4.1 star/private/kap_support.f90 frac_op_mono and get_kap ('hu' branch, ierr fallback and blend) via the committed Fortran driver in benchmarks/fortran_mesa/op_mono_hu_kap (2,193 calls identical; needs the op_mono_op4stars bundle, #286)"
+
+[[tests]]
+path = "crates/spyres-star/tests/micro/op_mono_hu_radacc_286.rs"
+language = "rust"
+module = "star"
+kind = "oracle"
+provenance = "MESA 26.4.1 star/private/diffusion_procs.f90 setup_struct_info, calc_g_rad_hu, set1_g_rad_hu and update_rad_accel_face via the committed Fortran driver in benchmarks/fortran_mesa/op_mono_hu_radacc (2,193 faces in 3 runs identical; needs the op_mono_op4stars bundle, #286)"

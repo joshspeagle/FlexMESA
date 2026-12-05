@@ -1,0 +1,36 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Test taxonomy fragment for 'atm' (merged by merge_registries).
+
+[[tests]]
+path = "crates/spyres-atm/tests/atm/atm_161_parity.rs"
+language = "rust"
+module = "atm"
+kind = "oracle"
+provenance = "MESA 26.4.1 atm/test/test_output and atm_get/atm_eval_T_tau hex oracle vectors (#161)"
+
+[[tests]]
+path = "crates/spyres-atm/tests/atm/atm_golden.rs"
+language = "rust"
+module = "atm"
+kind = "oracle"
+provenance = "Upstream MESA 26.4.1 atm/test/test_output pinned atmosphere tables & T(tau) values"
+
+[[tests]]
+path = "crates/spyres-atm/tests/atm/atm_module_hex.rs"
+language = "rust"
+module = "atm"
+kind = "oracle"
+provenance = "mesa-module-hex-v1.tar.zst bundle & benchmarks/module_hex atm IEEE-754 hex oracles (#144, #165)"
+
+[[tests]]
+path = "crates/spyres-atm/tests/atm/mesa_26_4_1_oracles.rs"
+language = "rust"
+module = "atm"
+kind = "oracle"
+provenance = "benchmarks/fortran_mesa/atm_oracles/mesa_26_4_1_atm_oracles.tsv (libatm.a + CRMATH, #161)"
+
+[[tests]]
+path = "crates/spyres-atm/tests/atm_numerics_mode_test/main.rs"
+language = "rust"
+module = "atm"
+kind = "invariant"

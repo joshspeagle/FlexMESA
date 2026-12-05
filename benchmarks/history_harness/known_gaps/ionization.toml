@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Known-gaps fragment for 'ionization' (merged by merge_registries).
+
+[[test_gaps]]
+kind = "python_xfail"
+file = "tests/test_ionization.py"
+test_name = "test_fe56_in_he4_golden_rust_vs_jax"
+issue = "#295"
+role = "physics_gap"
+expect_fail_when_run = true
+reason = "Rust Fe56He4Table uses MESA 26.4.1 fvbicub_db implicit f32 basis scalars (interp_2d/private/bicub_db.f:1371-1575; #413), whereas the frozen JAX twin keeps f64 basis scalars; measured max abs diff is 4.680e-9 against rtol=1e-15, atol=1e-15."
+
+[[test_gaps]]
+kind = "python_xfail"
+file = "tests/test_ionization.py"
+test_name = "test_fe56_in_he4_zones_rust_vs_jax_parity"
+issue = "#295"
+role = "physics_gap"
+expect_fail_when_run = true
+reason = "Rust Fe56He4Table uses MESA 26.4.1 fvbicub_db implicit f32 basis scalars (interp_2d/private/bicub_db.f:1371-1575; #413), whereas the frozen JAX twin keeps f64 basis scalars; measured max_rel_err is 5.969e-8 on value and 4.434e-5 on derivatives."

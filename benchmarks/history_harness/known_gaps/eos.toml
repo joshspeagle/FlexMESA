@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Known-gaps fragment for 'eos' (merged by merge_registries).
+
+[[test_gaps]]
+kind = "python_xfail"
+file = "tests/test_eos_wave3a3.py"
+test_name = "test_eval_pc_eos_and_zones_match_across_rust_and_jax"
+issue = "#295"
+role = "physics_gap"
+expect_fail_when_run = true
+reason = "Rust PC uses the MESA 26.4.1 EXCOR7 bicubic spline table (eos/private/pc_eos.f90:1895, create_EXCOR7_table.f90:136 THETA > 0.005; #161), whereas the frozen JAX twin keeps analytical EXCOR7 (THETA > 0.04), differing by up to 2.17e-6 on res and 4.35e-5 on derivatives."
+
+[[test_gaps]]
+kind = "python_xfail"
+file = "tests/test_eos_wave3a3.py"
+test_name = "test_pc_multispecies_buckets_rust_matches_frozen_jax"
+issue = "#295"
+role = "physics_gap"
+expect_fail_when_run = true
+reason = "Rust PC uses the MESA 26.4.1 EXCOR7 bicubic spline table (eos/private/pc_eos.f90:1895, create_EXCOR7_table.f90:136 THETA > 0.005; #161), whereas the frozen JAX twin keeps analytical EXCOR7 (THETA > 0.04), differing by up to 3.72e-6 on res and 9.93e-8 on derivatives across the 9- and 35-species PC mixtures."
+
+[[test_gaps]]
+kind = "python_xfail"
+file = "tests/test_eos_wave3b1.py"
+test_name = "test_helm_ideal_edge_skip_blend_rust_and_jax_agree"
+issue = "#295"
+role = "physics_gap"
+expect_fail_when_run = true
+reason = "Rust AutoDiffReal2VarOrder3 evaluates the MESA 26.4.1 auto_diff_real_2var_order3_module.f90 expressions (#349); de_dd (res[11]) of the off-table ideal-gas point cancels two terms of about 5.7e10, so Rust and the JAX twin now differ by 2.37e-5 against an absolute bound of 2.0e-5 (rtol 1.0e-12)."

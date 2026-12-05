@@ -1,0 +1,326 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Test taxonomy fragment for 'eos' (merged by merge_registries).
+
+[[tests]]
+path = "crates/spyres-eos/tests/eos/blend_helm_161.rs"
+language = "rust"
+module = "eos"
+kind = "invariant"
+
+[[tests]]
+path = "crates/spyres-eos/tests/eos/component_oracles.rs"
+language = "rust"
+module = "eos"
+kind = "oracle"
+provenance = "benchmarks/fortran_mesa/eos_oracles/mesa_26_4_1_eos_oracles.tsv (libeos.a HELM/PC/Skye/blend, #161)"
+
+[[tests.oracles]]
+reference = "benchmarks/fortran_mesa/eos_oracles/mesa_26_4_1_eos_oracles.tsv"
+recipe = "benchmarks/fortran_mesa/eos_oracles/gen_eos_oracles.f90"
+precision = "print"
+tolerance = "1e-7"
+routines = [
+  "eos/private/eosdt_eval.f90::Get_eosDT_Results",
+  "eos/private/eospc_eval.f90::get_PC_for_eosdt",
+  "eos/private/skye.f90::get_Skye_for_eosdt",
+  "eos/public/eos_lib.f90::eosDT_get",
+]
+
+[[tests]]
+path = "crates/spyres-eos/tests/eos/dt_pt_golden.rs"
+language = "rust"
+module = "eos"
+kind = "oracle"
+provenance = "benchmarks/fortran_mesa/eos_oracles/mesa_26_4_1_eos_oracles.tsv & eos/test/test_output (do_test_eos_blend, Wave 3a.1)"
+
+[[tests.oracles]]
+reference = "tests/fixtures/golden/eos/test_output.txt"
+precision = "print"
+tolerance = "1e-15"
+routines = [
+  "eos/private/eos_blend.f90::is_contained",
+  "eos/private/eos_blend.f90::min_distance_to_polygon",
+]
+
+[[tests.oracles]]
+reference = "benchmarks/fortran_mesa/eos_oracles/mesa_26_4_1_eos_oracles.tsv"
+recipe = "benchmarks/fortran_mesa/eos_oracles/gen_eos_oracles.f90"
+precision = "print"
+tolerance = "1e-14"
+routines = [
+  "eos/private/gauss_fermi.f90::dfermi",
+  "eos/private/ideal.f90::get_ideal_eos_results",
+  "eos/private/ideal.f90::get_ideal_for_eosdt",
+  "eos/public/eos_lib.f90::eos_fermi_dirac_integral",
+]
+
+[[tests.oracles]]
+reference = "benchmarks/fortran_mesa/eos_pgas_ion_oracles/mesa_26_4_1_eos_pgas_ion_oracles.tsv"
+recipe = "benchmarks/fortran_mesa/eos_pgas_ion_oracles/gen_eos_pgas_ion_oracles.f90"
+precision = "exact"
+routines = [
+  "eos/private/ideal.f90::get_ideal_eos_results",
+  "eos/private/ideal.f90::get_ideal_for_eosdt",
+  "eos/private/ion_offset.f90::compute_ion_offset",
+]
+
+[[tests]]
+path = "crates/spyres-eos/tests/eos/dxa_partials.rs"
+language = "rust"
+module = "eos"
+kind = "invariant"
+
+[[tests]]
+path = "crates/spyres-eos/tests/eos/eos_module_hex.rs"
+language = "rust"
+module = "eos"
+kind = "oracle"
+provenance = "mesa-module-hex-v1.tar.zst bundle (MESA 26.4.1 eos module IEEE-754 hex outputs)"
+
+[[tests.oracles]]
+reference = "mesa_module_hex:eos/exact_tested_values.tsv"
+precision = "exact"
+routines = [
+  "eos/private/eos_blend.f90::is_contained",
+  "eos/private/eos_blend.f90::min_distance_to_polygon",
+  "eos/private/eosdt_eval.f90::Get_eosDT_Results",
+  "eos/private/eosdt_eval.f90::get_Rho",
+  "eos/private/eosdt_eval.f90::get_T",
+  "eos/private/eospt_eval.f90::Get_PT_Results_using_DT",
+  "eos/public/eos_lib.f90::eosDT_get",
+  "eos/public/eos_lib.f90::eosDT_get_Rho",
+  "eos/public/eos_lib.f90::eosDT_get_T",
+  "eos/public/eos_lib.f90::eosPT_get",
+]
+
+[[tests]]
+path = "crates/spyres-eos/tests/eos/excor7_data_oracle.rs"
+language = "rust"
+module = "eos"
+kind = "oracle"
+provenance = "benchmarks/fortran_mesa/excor7_oracles/excor7_26_4_1_checksum.tsv (MESA 26.4.1 EXCOR7.data SHA-256 & values, #161)"
+
+[[tests]]
+path = "crates/spyres-eos/tests/eos/full_tables.rs"
+language = "rust"
+module = "eos"
+kind = "invariant"
+
+[[tests]]
+path = "crates/spyres-eos/tests/eos/full_tables_golden.rs"
+language = "rust"
+module = "eos"
+kind = "oracle"
+provenance = "tests/fixtures/golden/eos/test_output.txt (MESA 26.4.1 OPAL/SCVH/FreeEOS/CMS)"
+
+[[tests.oracles]]
+reference = "tests/fixtures/golden/eos/test_output.txt"
+precision = "print"
+tolerance = "5e-11"
+routines = [
+  "eos/private/eosdt_eval.f90::Get_eosDT_Results",
+  "eos/private/eosdt_eval.f90::get_Rho",
+  "eos/private/eosdt_eval.f90::get_T",
+  "eos/private/eospt_eval.f90::Get_PT_Results_using_DT",
+  "eos/public/eos_lib.f90::eosDT_get",
+  "eos/public/eos_lib.f90::eosDT_get_Rho",
+  "eos/public/eos_lib.f90::eosDT_get_T",
+  "eos/public/eos_lib.f90::eosPT_get",
+]
+
+[[tests.oracles]]
+reference = "benchmarks/fortran_mesa/eos_oracles/mesa_26_4_1_eos_oracles.tsv"
+recipe = "benchmarks/fortran_mesa/eos_oracles/gen_eos_oracles.f90"
+precision = "print"
+tolerance = "1e-12"
+routines = [
+  "eos/private/eoscms_eval.f90::get_CMS_for_eosdt",
+  "eos/private/eosdt_eval.f90::get1_for_eosdt",
+  "eos/private/eospt_eval.f90::get_T",
+  "eos/public/eos_lib.f90::eosPT_get_T",
+]
+
+[[tests.oracles]]
+reference = "benchmarks/fortran_mesa/eos_pgas_ion_oracles/mesa_26_4_1_eos_pgas_ion_oracles.tsv"
+recipe = "benchmarks/fortran_mesa/eos_pgas_ion_oracles/gen_eos_pgas_ion_oracles.f90"
+precision = "exact"
+routines = ["eos/private/eospt_eval.f90::get_Pgas"]
+
+[[tests]]
+path = "crates/spyres-eos/tests/eos/helm_core.rs"
+language = "rust"
+module = "eos"
+kind = "oracle"
+provenance = "benchmarks/fortran_mesa/eos_oracles/mesa_26_4_1_eos_oracles.tsv (HELM core points)"
+
+[[tests]]
+path = "crates/spyres-eos/tests/eos/helm_regimes.rs"
+language = "rust"
+module = "eos"
+kind = "oracle"
+provenance = "benchmarks/fortran_mesa/eos_oracles/mesa_26_4_1_eos_oracles.tsv (HELM T/rho regimes)"
+
+[[tests.oracles]]
+reference = "benchmarks/fortran_mesa/eos_oracles/mesa_26_4_1_eos_oracles.tsv"
+recipe = "benchmarks/fortran_mesa/eos_oracles/gen_eos_oracles.f90"
+precision = "print"
+tolerance = "1e-13"
+routines = [
+  "eos/private/eos_helm_eval.f90::get_helm_for_eosdt",
+  "eos/private/helm.f90::helmeos2",
+  "eos/public/eos_lib.f90::helmeos2_eval",
+]
+
+[[tests.oracles]]
+reference = "benchmarks/fortran_mesa/eos_pgas_ion_oracles/mesa_26_4_1_eos_pgas_ion_oracles.tsv"
+recipe = "benchmarks/fortran_mesa/eos_pgas_ion_oracles/gen_eos_pgas_ion_oracles.f90"
+precision = "exact"
+routines = [
+  "eos/private/helm.f90::helmeos2",
+  "eos/public/eos_lib.f90::helmeos2_eval",
+]
+
+[[tests]]
+path = "crates/spyres-eos/tests/eos/pc_core.rs"
+language = "rust"
+module = "eos"
+kind = "oracle"
+provenance = "benchmarks/fortran_mesa/eos_oracles/mesa_26_4_1_eos_oracles.tsv (PC liquid/mix)"
+
+[[tests.oracles]]
+reference = "benchmarks/fortran_mesa/eos_oracles/mesa_26_4_1_eos_oracles.tsv"
+recipe = "benchmarks/fortran_mesa/eos_oracles/gen_eos_oracles.f90"
+precision = "print"
+tolerance = "5e-9"
+routines = ["eos/private/eospc_eval.f90::get_PC_for_eosdt"]
+
+[[tests]]
+path = "crates/spyres-eos/tests/eos/pc_skye_161.rs"
+language = "rust"
+module = "eos"
+kind = "invariant"
+
+[[tests]]
+path = "crates/spyres-eos/tests/eos/pc_solid.rs"
+language = "rust"
+module = "eos"
+kind = "oracle"
+provenance = "benchmarks/fortran_mesa/eos_oracles/mesa_26_4_1_eos_oracles.tsv (PC solid/melting)"
+
+[[tests.oracles]]
+reference = "benchmarks/fortran_mesa/eos_oracles/mesa_26_4_1_eos_oracles.tsv"
+recipe = "benchmarks/fortran_mesa/eos_oracles/gen_eos_oracles.f90"
+precision = "print"
+tolerance = "5e-9"
+routines = [
+  "eos/private/eosdt_eval.f90::Get_eosDT_Results",
+  "eos/private/eospc_eval.f90::Get_PC_alfa",
+  "eos/private/eospc_eval.f90::get_PC_for_eosdt",
+  "eos/public/eos_lib.f90::eosDT_get",
+]
+
+[[tests.oracles]]
+reference = "benchmarks/fortran_mesa/eos_pgas_ion_oracles/mesa_26_4_1_eos_pgas_ion_oracles.tsv"
+recipe = "benchmarks/fortran_mesa/eos_pgas_ion_oracles/gen_eos_pgas_ion_oracles.f90"
+precision = "exact"
+routines = ["eos/private/eospc_eval.f90::Get_PC_alfa"]
+
+[[tests]]
+path = "crates/spyres-eos/tests/eos/raw_slices_fit_finite.rs"
+language = "rust"
+module = "eos"
+kind = "invariant"
+
+[[tests]]
+path = "crates/spyres-eos/tests/eos/skye_blend_570.rs"
+language = "rust"
+module = "eos"
+kind = "oracle"
+provenance = "MESA 26.4.1 (gfortran 15.2.0, SDK x86_64-linux-26.6.1) #552 cell EOS replay captures of eos/private/skye.f90 and eos/private/eosdt_eval.f90 (star/ns_c and star/wd_c_core_ignition; #570)"
+
+[[tests.oracles]]
+reference = "mesa_replay:mesa_replay/star/ns_c.replay"
+precision = "exact"
+consts = [
+  "NS_C_RECORDS",
+  "WD_C_RECORDS",
+]
+routines = [
+  "eos/private/eosdt_eval.f90::Get_eosDT_Results",
+  "eos/private/skye.f90::Get_Skye_alfa",
+]
+
+[[tests]]
+path = "crates/spyres-eos/tests/eos/skye_inverse.rs"
+language = "rust"
+module = "eos"
+kind = "oracle"
+provenance = "benchmarks/fortran_mesa/eos_oracles/mesa_26_4_1_eos_oracles.tsv (Skye & inverse solvers)"
+
+[[tests.oracles]]
+reference = "benchmarks/fortran_mesa/eos_oracles/mesa_26_4_1_eos_oracles.tsv"
+recipe = "benchmarks/fortran_mesa/eos_oracles/gen_eos_oracles.f90"
+precision = "print"
+tolerance = "5e-8"
+routines = [
+  "eos/private/eosde_eval.f90::Get_eos_gamma_DE_Results",
+  "eos/private/eosdt_eval.f90::Get_eosDT_Results",
+  "eos/private/eosdt_eval.f90::get_Rho",
+  "eos/private/eosdt_eval.f90::get_T",
+  "eos/private/eospt_eval.f90::Get_PT_Results_using_DT",
+  "eos/private/skye.f90::Get_Skye_alfa",
+  "eos/private/skye.f90::Get_Skye_alfa_simple",
+  "eos/private/skye.f90::get_Skye_for_eosdt",
+  "eos/public/eos_lib.f90::eosDT_get",
+  "eos/public/eos_lib.f90::eosDT_get_Rho",
+  "eos/public/eos_lib.f90::eosDT_get_T",
+  "eos/public/eos_lib.f90::eosPT_get",
+  "eos/public/eos_lib.f90::eos_gamma_DE_get",
+]
+
+[[tests.oracles]]
+reference = "benchmarks/fortran_mesa/eos_pgas_ion_oracles/mesa_26_4_1_eos_pgas_ion_oracles.tsv"
+recipe = "benchmarks/fortran_mesa/eos_pgas_ion_oracles/gen_eos_pgas_ion_oracles.f90"
+precision = "exact"
+routines = ["eos/private/skye.f90::Get_Skye_alfa_simple"]
+
+[[tests]]
+path = "crates/spyres-eos/tests/runtime_cache_numerics_mode_test/main.rs"
+language = "rust"
+module = "eos"
+kind = "invariant"
+
+[[tests]]
+path = "tests/test_eos_ierr_tap.py"
+language = "python"
+module = "eos"
+kind = "oracle"
+provenance = "benchmarks/fortran_mesa/eos_ierr_tap/other_physics_hooks_eos_ierr_tap_mesa_26_4_1.txt (MESA 26.4.1 star/other_physics_hooks with benchmarks/fortran_mesa/eos_ierr_tap/eos_ierr_tap.patch; #827)"
+
+[[tests]]
+path = "tests/test_eos_wave3a1.py"
+language = "python"
+module = "eos"
+kind = "oracle"
+provenance = "tests/fixtures/golden/eos/test_output.txt & benchmarks/fortran_mesa/eos_oracles/ (#161)"
+
+[[tests]]
+path = "tests/test_eos_wave3a2.py"
+language = "python"
+module = "eos"
+kind = "oracle"
+provenance = "benchmarks/fortran_mesa/eos_oracles/mesa_26_4_1_eos_oracles.tsv (HELM)"
+
+[[tests]]
+path = "tests/test_eos_wave3a3.py"
+language = "python"
+module = "eos"
+kind = "oracle"
+provenance = "benchmarks/fortran_mesa/eos_oracles/mesa_26_4_1_eos_oracles.tsv (PC/Skye/eosDT_get)"
+
+[[tests]]
+path = "tests/test_eos_wave3b1.py"
+language = "python"
+module = "eos"
+kind = "oracle"
+provenance = "tests/fixtures/golden/eos/test_output.txt & benchmarks/fortran_mesa/eos_oracles/ (4D EOS)"

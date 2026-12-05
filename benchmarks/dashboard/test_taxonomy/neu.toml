@@ -1,0 +1,49 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Test taxonomy fragment for 'neu' (merged by merge_registries).
+
+[[tests]]
+path = "crates/spyres-neu/tests/neu/mesa_26_4_1_oracles.rs"
+language = "rust"
+module = "neu"
+kind = "oracle"
+provenance = "benchmarks/fortran_mesa/neu_oracles/mesa_26_4_1_neu_oracles.tsv (libneu.a + CRMATH, #161)"
+
+[[tests.oracles]]
+reference = "benchmarks/fortran_mesa/neu_oracles/mesa_26_4_1_neu_oracles.tsv"
+recipe = "benchmarks/fortran_mesa/neu_oracles/gen_neu_oracles.f90"
+precision = "exact"
+routines = [
+  "neu/private/mod_neu.f90::ifermi12",
+  "neu/private/mod_neu.f90::neutrinos",
+  "neu/private/mod_neu.f90::zfermim12",
+  "neu/public/neu_lib.f90::neu_get",
+]
+
+[[tests]]
+path = "crates/spyres-neu/tests/neu/neu_161.rs"
+language = "rust"
+module = "neu"
+kind = "invariant"
+
+[[tests]]
+path = "crates/spyres-neu/tests/neu/neu_core.rs"
+language = "rust"
+module = "neu"
+kind = "oracle"
+provenance = "Upstream MESA 26.4.1 neu/test/test_output pinned neutrino cooling vectors"
+
+[[tests.oracles]]
+reference = "mesa_test_inputs:neu/test/test_output"
+precision = "print"
+tolerance = "1e-10"
+routines = [
+  "neu/private/mod_neu.f90::neutrinos",
+  "neu/public/neu_lib.f90::neu_get",
+]
+
+[[tests]]
+path = "tests/test_neu.py"
+language = "python"
+module = "neu"
+kind = "oracle"
+provenance = "Upstream MESA 26.4.1 neu/test/test_output & benchmarks/fortran_mesa/neu_oracles/"

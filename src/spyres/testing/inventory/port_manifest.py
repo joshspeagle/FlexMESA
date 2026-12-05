@@ -15,6 +15,8 @@ import enum
 import json
 import pathlib
 import tomllib
+from collections.abc import Sequence
+from typing import Any
 
 from spyres.data import fetch
 
@@ -169,29 +171,16 @@ class PortManifest:
         return {entry.upstream_path: entry for entry in self.entries}
 
 
-def parse_port_manifest_text(
-    text: str, source_name: str = "<memory>"
-) -> PortManifest:
-    """Parse ``port_manifest.toml`` TOML text into a ``PortManifest``.
-
-    Args:
-        text: UTF-8 TOML text of a port manifest.
-        source_name: Label included in validation error messages.
-
-    Returns:
-        Parsed ``PortManifest`` instance.
-
-    Raises:
-        ValueError: If required schema fields or status values are invalid.
-    """
-    raw = tomllib.loads(text)
-    meta = raw.get("metadata", {})
-    files_raw = raw.get("files", [])
-    if not isinstance(files_raw, list) or not files_raw:
-        raise ValueError(f"{source_name}: expected non-empty [[files]] array")
-
+def _parse_file_items(
+    files_raw: object, source_name: str
+) -> tuple[PortManifestEntry, ...]:
+    """Parse a ``[[files]]`` list into typed ``PortManifestEntry`` records."""
+    if not isinstance(files_raw, list):
+        raise ValueError(f"{source_name}: expected [[files]] array")
     entries: list[PortManifestEntry] = []
     for item in files_raw:
+        if not isinstance(item, dict):
+            raise ValueError(f"{source_name}: [[files]] item must be a table")
         rmap_raw = item.get("routine_map", {})
         if not isinstance(rmap_raw, dict):
             raise ValueError(
@@ -224,13 +213,58 @@ def parse_port_manifest_text(
                 notes=str(item.get("notes", "")),
             )
         )
+    return tuple(entries)
+
+
+def parse_port_manifest_entries_text(
+    text: str, source_name: str = "<memory>"
+) -> tuple[PortManifestEntry, ...]:
+    """Parse fragment TOML ``[[files]]`` entries (without ``[metadata]``).
+
+    Args:
+        text: UTF-8 TOML fragment text.
+        source_name: Label included in validation error messages.
+
+    Returns:
+        Tuple of parsed ``PortManifestEntry`` records.
+
+    Raises:
+        ValueError: If forbidden ``[metadata]`` appears or schema is invalid.
+    """
+    raw: dict[str, Any] = tomllib.loads(text)
+    if "metadata" in raw:
+        raise ValueError(f"{source_name}: fragment must not define [metadata]")
+    return _parse_file_items(raw.get("files", []), source_name)
+
+
+def parse_port_manifest_text(
+    text: str, source_name: str = "<memory>"
+) -> PortManifest:
+    """Parse ``port_manifest.toml`` TOML text into a ``PortManifest``.
+
+    Args:
+        text: UTF-8 TOML text of a port manifest.
+        source_name: Label included in validation error messages.
+
+    Returns:
+        Parsed ``PortManifest`` instance.
+
+    Raises:
+        ValueError: If required schema fields or status values are invalid.
+    """
+    raw = tomllib.loads(text)
+    meta = raw.get("metadata", {})
+    files_raw = raw.get("files", [])
+    if not isinstance(files_raw, list) or not files_raw:
+        raise ValueError(f"{source_name}: expected non-empty [[files]] array")
+    entries = _parse_file_items(files_raw, source_name)
 
     return PortManifest(
         schema_version=int(meta.get("schema_version", 1)),
         upstream_version=str(meta.get("upstream_version", "")),
         upstream_commit=str(meta.get("upstream_commit", "")),
         archive_md5=str(meta.get("archive_md5", "")),
-        entries=tuple(entries),
+        entries=entries,
     )
 
 
@@ -255,6 +289,78 @@ def _toml_str_array(items: tuple[str, ...]) -> str:
     return f"[{joined}]"
 
 
+def render_manifest_entry_lines(entry: PortManifestEntry) -> list[str]:
+    """Render one ``[[files]]`` block into canonical TOML lines."""
+    lines: list[str] = [
+        "[[files]]",
+        f"upstream_path = {_toml_str(entry.upstream_path)}",
+        f"module = {_toml_str(entry.module)}",
+        f"upstream_lines = {entry.upstream_lines}",
+        f"upstream_sha256 = {_toml_str(entry.upstream_sha256)}",
+        f"status = {_toml_str(entry.status.value)}",
+    ]
+    if entry.spyres_files:
+        lines.append(f"spyres_files = {_toml_str_array(entry.spyres_files)}")
+    if entry.routine_map_partial:
+        lines.append(
+            "routine_map_partial = "
+            f"{_toml_str_array(entry.routine_map_partial)}"
+        )
+    if entry.evidence_artifacts:
+        lines.append(
+            f"evidence_artifacts = {_toml_str_array(entry.evidence_artifacts)}"
+        )
+    if entry.evidence_tests:
+        lines.append(
+            f"evidence_tests = {_toml_str_array(entry.evidence_tests)}"
+        )
+    if entry.harness_cases:
+        lines.append(f"harness_cases = {_toml_str_array(entry.harness_cases)}")
+    if entry.notes:
+        lines.append(f"notes = {_toml_str(entry.notes)}")
+    if entry.routine_map:
+        lines.append("[files.routine_map]")
+        for k, v in entry.routine_map:
+            lines.append(f"{_toml_str(k)} = {_toml_str(v)}")
+    lines.append("")
+    return lines
+
+
+def dump_port_manifest_metadata(
+    schema_version: int,
+    upstream_version: str,
+    upstream_commit: str,
+    archive_md5: str,
+) -> str:
+    """Serialize ``[metadata]`` for ``port_manifest/_metadata.toml``."""
+    lines: list[str] = [
+        "# SPDX-License-Identifier: GPL-3.0-or-later",
+        "# Metadata for benchmarks/dashboard/port_manifest/ fragments (#174).",
+        "",
+        "[metadata]",
+        f"schema_version = {schema_version}",
+        f"upstream_version = {_toml_str(upstream_version)}",
+        f"upstream_commit = {_toml_str(upstream_commit)}",
+        f"archive_md5 = {_toml_str(archive_md5)}",
+        "",
+    ]
+    return "\n".join(lines)
+
+
+def dump_port_manifest_entries(
+    entries: Sequence[PortManifestEntry], stem: str
+) -> str:
+    """Serialize one per-module fragment file of ``[[files]]`` blocks."""
+    lines: list[str] = [
+        "# SPDX-License-Identifier: GPL-3.0-or-later",
+        f"# Port manifest fragment for '{stem}' (merged by merge_registries).",
+        "",
+    ]
+    for entry in entries:
+        lines.extend(render_manifest_entry_lines(entry))
+    return "\n".join(lines)
+
+
 def dump_port_manifest(manifest: PortManifest) -> str:
     """Serialize ``manifest`` into deterministic canonical TOML text.
 
@@ -277,41 +383,7 @@ def dump_port_manifest(manifest: PortManifest) -> str:
         "",
     ]
     for entry in manifest.entries:
-        lines.append("[[files]]")
-        lines.append(f"upstream_path = {_toml_str(entry.upstream_path)}")
-        lines.append(f"module = {_toml_str(entry.module)}")
-        lines.append(f"upstream_lines = {entry.upstream_lines}")
-        lines.append(f"upstream_sha256 = {_toml_str(entry.upstream_sha256)}")
-        lines.append(f"status = {_toml_str(entry.status.value)}")
-        if entry.spyres_files:
-            lines.append(
-                f"spyres_files = {_toml_str_array(entry.spyres_files)}"
-            )
-        if entry.routine_map_partial:
-            lines.append(
-                "routine_map_partial = "
-                f"{_toml_str_array(entry.routine_map_partial)}"
-            )
-        if entry.evidence_artifacts:
-            lines.append(
-                "evidence_artifacts = "
-                f"{_toml_str_array(entry.evidence_artifacts)}"
-            )
-        if entry.evidence_tests:
-            lines.append(
-                f"evidence_tests = {_toml_str_array(entry.evidence_tests)}"
-            )
-        if entry.harness_cases:
-            lines.append(
-                f"harness_cases = {_toml_str_array(entry.harness_cases)}"
-            )
-        if entry.notes:
-            lines.append(f"notes = {_toml_str(entry.notes)}")
-        if entry.routine_map:
-            lines.append("[files.routine_map]")
-            for k, v in entry.routine_map:
-                lines.append(f"{_toml_str(k)} = {_toml_str(v)}")
-        lines.append("")
+        lines.extend(render_manifest_entry_lines(entry))
     return "\n".join(lines)
 
 

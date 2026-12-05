@@ -1,0 +1,90 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Port manifest fragment for 'colors' (merged by merge_registries).
+
+[[files]]
+upstream_path = "colors/private/bolometric.f90"
+module = "colors"
+upstream_lines = 191
+upstream_sha256 = "b87214f999e4b4fddee369483d8bad5b2484bc59823ea6551a4b9b42dfb4804f"
+status = "partial"
+spyres_files = ["crates/spyres-colors/src/lib.rs"]
+notes = "seeded from coverage-map.md section 7: partial / uncompared"
+
+[[files]]
+upstream_path = "colors/private/colors_ctrls_io.f90"
+module = "colors"
+upstream_lines = 271
+upstream_sha256 = "71c220c1d424f9192e3477ae04f5021c7261833cd9c84430bd57da70b37eef68"
+status = "absent"
+notes = "seeded from coverage-map.md section 7: absent"
+
+[[files]]
+upstream_path = "colors/private/colors_history.f90"
+module = "colors"
+upstream_lines = 157
+upstream_sha256 = "49b10e8fe50e27634609d91d3d7c9461ffaddc09c62e2ee6e34403c7a1440b39"
+status = "absent"
+notes = "seeded from coverage-map.md section 7: absent"
+
+[[files]]
+upstream_path = "colors/private/colors_utils.f90"
+module = "colors"
+upstream_lines = 1111
+upstream_sha256 = "56caee0255ebfb68dfa03dd54ff600e0e994b9484657af963e9726f5b2d3f20a"
+status = "partial"
+spyres_files = ["crates/spyres-colors/src/lib.rs"]
+notes = "seeded from coverage-map.md section 7: partial / uncompared"
+
+[[files]]
+upstream_path = "colors/private/hermite_interp.f90"
+module = "colors"
+upstream_lines = 443
+upstream_sha256 = "8fe650e863bdcd426865bf91a91cd92af72e19bbb65050da7d3841a3c8ce8b58"
+status = "partial"
+spyres_files = ["crates/spyres-colors/src/lib.rs"]
+notes = "seeded from coverage-map.md section 7: partial / uncompared"
+
+[[files]]
+upstream_path = "colors/private/knn_interp.f90"
+module = "colors"
+upstream_lines = 438
+upstream_sha256 = "eeebc82d2d0fc362ec5fd28ad7dc165f75c5c4ef51bc9baf74030a20b7cfc0f1"
+status = "partial"
+spyres_files = ["crates/spyres-colors/src/lib.rs"]
+notes = "seeded from coverage-map.md section 7: partial / uncompared"
+
+[[files]]
+upstream_path = "colors/private/linear_interp.f90"
+module = "colors"
+upstream_lines = 342
+upstream_sha256 = "ac81c3de05eb8758e7161984537392ea9e7a85c8d65d233c3cd15a40b9ac48fe"
+status = "partial"
+spyres_files = ["crates/spyres-colors/src/lib.rs"]
+notes = "seeded from coverage-map.md section 7: partial / uncompared"
+
+[[files]]
+upstream_path = "colors/private/synthetic.f90"
+module = "colors"
+upstream_lines = 230
+upstream_sha256 = "54cac867ed00a7820d7fd36ed6293b01e8129ceb6bb35a63413d9af99829e0aa"
+status = "partial"
+spyres_files = ["crates/spyres-colors/src/lib.rs"]
+notes = "seeded from coverage-map.md section 7: partial / uncompared"
+
+[[files]]
+upstream_path = "colors/public/colors_def.f90"
+module = "colors"
+upstream_lines = 319
+upstream_sha256 = "a0145029cb0bea711e4a77e9a20300e49266c25fd51b030e8632bae04bb4dbd4"
+status = "partial"
+spyres_files = ["crates/spyres-colors/src/lib.rs"]
+notes = "seeded from coverage-map.md section 7: partial / uncompared"
+
+[[files]]
+upstream_path = "colors/public/colors_lib.f90"
+module = "colors"
+upstream_lines = 321
+upstream_sha256 = "bb89eaa7d42fe047dd55eafb4fa7ffbbea23c88a92918ff359cb6d7ceb970ba6"
+status = "partial"
+spyres_files = ["crates/spyres-colors/src/lib.rs"]
+notes = "seeded from coverage-map.md section 7: partial / uncompared"

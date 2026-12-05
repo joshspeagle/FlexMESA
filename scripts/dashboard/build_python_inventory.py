@@ -1836,28 +1836,13 @@ def main(argv: list[str] | None = None) -> int:
     )
     ns = parser.parse_args(argv)
     root = ns.repo_root.resolve()
+    src_dir = str(DEFAULT_REPO_ROOT / "src")
+    if src_dir not in sys.path:
+        sys.path.insert(0, src_dir)
+    from spyres.testing.inventory import check_generated_outputs
+
     outputs = render_outputs(root)
-
-    if ns.check:
-        bad = 0
-        for path, expected in outputs.items():
-            rel = path.relative_to(root).as_posix()
-            if (
-                not path.is_file()
-                or path.read_text(encoding="utf-8") != expected
-            ):
-                print(
-                    f"ERROR: {rel} differs from regeneration",
-                    file=sys.stderr,
-                )
-                bad += 1
-        return 1 if bad else 0
-
-    for path, content in outputs.items():
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(content, encoding="utf-8")
-        print(f"Wrote {path.relative_to(root).as_posix()}")
-    return 0
+    return check_generated_outputs(outputs, repo_root=root, check=ns.check)
 
 
 if __name__ == "__main__":

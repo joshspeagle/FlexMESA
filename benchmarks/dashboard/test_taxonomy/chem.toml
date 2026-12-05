@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Test taxonomy fragment for 'chem' (merged by merge_registries).
+
+[[tests]]
+path = "crates/spyres-chem/tests/chem/chem_161_parity.rs"
+language = "rust"
+module = "chem"
+kind = "oracle"
+provenance = "MESA 26.4.1 chem/test/test_output & nuclide table IEEE-754 hex oracles (#161)"
+
+[[tests]]
+path = "crates/spyres-chem/tests/chem/chem_module_hex.rs"
+language = "rust"
+module = "chem"
+kind = "oracle"
+provenance = "mesa-module-hex-v1.tar.zst bundle (MESA 26.4.1 chem module IEEE-754 hex outputs)"
+
+[[tests]]
+path = "crates/spyres-chem/tests/chem_numerics_mode_test/main.rs"
+language = "rust"
+module = "chem"
+kind = "invariant"
+
+[[tests]]
+path = "tests/test_chem.py"
+language = "python"
+module = "chem"
+kind = "oracle"
+provenance = "Upstream MESA 26.4.1 chem/test/test_output pinned nuclide & solar abundance tables"

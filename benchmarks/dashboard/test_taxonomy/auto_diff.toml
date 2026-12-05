@@ -1,0 +1,21 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Test taxonomy fragment for 'auto_diff' (merged by merge_registries).
+
+[[tests]]
+path = "crates/spyres-autodiff/tests/autodiff/autodiff.rs"
+language = "rust"
+module = "auto_diff"
+kind = "invariant"
+
+[[tests]]
+path = "crates/spyres-autodiff/tests/autodiff/golden_suite.rs"
+language = "rust"
+module = "auto_diff"
+kind = "oracle"
+provenance = "Upstream MESA 26.4.1 auto_diff/test/test_output scalar/multi-order dual vectors"
+
+[[tests]]
+path = "crates/spyres-autodiff/tests/autodiff/order3.rs"
+language = "rust"
+module = "auto_diff"
+kind = "invariant"

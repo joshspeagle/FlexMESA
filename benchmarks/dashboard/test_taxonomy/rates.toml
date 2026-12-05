@@ -1,0 +1,50 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Test taxonomy fragment for 'rates' (merged by merge_registries).
+
+[[tests]]
+path = "crates/spyres-rates/tests/rates/ecapture_hex.rs"
+language = "rust"
+module = "rates"
+kind = "oracle"
+provenance = "MESA 26.4.1 rates/test/src/test_ecapture.f90 & rates/test/src/test_weak.f90 IEEE-754 hex vectors (#161)"
+
+[[tests]]
+path = "crates/spyres-rates/tests/rates/mesa_26_4_1_oracles.rs"
+language = "rust"
+module = "rates"
+kind = "oracle"
+provenance = "benchmarks/fortran_mesa/rates_oracles/mesa_26_4_1_rates_oracles.tsv (librates.a, #161)"
+
+[[tests]]
+path = "crates/spyres-rates/tests/rates/rates_161_parity.rs"
+language = "rust"
+module = "rates"
+kind = "oracle"
+provenance = "MESA 26.4.1 rates/private/raw_rates.f90 screen/Suzuki/REACLIB/Coulomb IEEE-754 hex oracles (#161)"
+
+[[tests]]
+path = "crates/spyres-rates/tests/rates/rates_golden.rs"
+language = "rust"
+module = "rates"
+kind = "oracle"
+provenance = "tests/fixtures/golden/rates/test_output.txt (upstream MESA 26.4.1 rates/test/test_output)"
+
+[[tests]]
+path = "crates/spyres-rates/tests/rates/reaclib_handle_coverage.rs"
+language = "rust"
+module = "rates"
+kind = "invariant"
+
+[[tests]]
+path = "crates/spyres-rates/tests/rates/special_weak_rates.rs"
+language = "rust"
+module = "rates"
+kind = "oracle"
+provenance = "MESA 26.4.1 rates/test exact_tested_values.tsv records 356-357 (mg24<->na24 special weak lambdas, 0 ULP) and h5py digests of star/test_suite/custom_rates HDF5 tables (#161)"
+
+[[tests]]
+path = "tests/unit/test_rates_wave3b3.py"
+language = "python"
+module = "rates"
+kind = "oracle"
+provenance = "tests/fixtures/golden/rates/test_output.txt & benchmarks/fortran_mesa/rates_oracles/"

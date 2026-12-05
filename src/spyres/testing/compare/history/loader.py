@@ -10,9 +10,7 @@ from collections.abc import Sequence
 
 import numpy as np
 
-from spyres import _rust
 from spyres.data import fetch
-from spyres.testing.compare import golden
 from spyres.testing.compare.history import types as _hist_types
 
 
@@ -32,6 +30,8 @@ def _parse_float_token(token: str) -> float:
     try:
         return float(token)
     except ValueError:
+        from spyres.testing.compare import golden
+
         return golden.parse_fortran_float(token)
 
 
@@ -115,6 +115,8 @@ def load_full_history_file(
         or fpath.suffix.lower() == ".tsv"
     ):
         return _load_tsv_history_file(fpath)
+
+    from spyres import _rust
 
     parsed = _rust.mesa_read_log_file(str(fpath))
     raw_names = [str(n) for n in parsed["column_names"]]

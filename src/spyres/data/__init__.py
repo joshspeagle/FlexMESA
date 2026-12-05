@@ -9,7 +9,11 @@ MESA nuclear, abundance, and equation-of-state data tables (`isotopes.data`,
 
 from __future__ import annotations
 
-from spyres.data import cli, converters, fetch, loader, manifest, verify
+import importlib
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from spyres.data import cli, converters, fetch, loader, manifest, verify
 
 __all__ = (
     "cli",
@@ -19,3 +23,19 @@ __all__ = (
     "manifest",
     "verify",
 )
+
+_SUBMODULES: frozenset[str] = frozenset(__all__)
+
+
+def __getattr__(name: str) -> Any:
+    """Lazily import ``spyres.data`` submodules on attribute access."""
+    if name in _SUBMODULES:
+        mod = importlib.import_module(f"{__name__}.{name}")
+        globals()[name] = mod
+        return mod
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+
+
+def __dir__() -> list[str]:
+    """Return the full ``spyres.data`` module surface."""
+    return sorted(set(globals()) | set(__all__))

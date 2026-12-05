@@ -1,0 +1,102 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Test taxonomy fragment for 'star__io' (merged by merge_registries).
+
+[[tests]]
+path = "crates/spyres-star/tests/controls_io/controls_147_star.rs"
+language = "rust"
+module = "star"
+kind = "invariant"
+
+[[tests]]
+path = "crates/spyres-star/tests/controls_io/hist_prof_152.rs"
+language = "rust"
+module = "star"
+kind = "invariant"
+
+[[tests]]
+path = "crates/spyres-star/tests/controls_io/history_columns_w1.rs"
+language = "rust"
+module = "star"
+kind = "invariant"
+
+[[tests]]
+path = "crates/spyres-star/tests/controls_io/inlist_include_slots_705.rs"
+language = "rust"
+module = "star"
+kind = "invariant"
+
+[[tests]]
+path = "crates/spyres-star/tests/controls_io/io_controls_299.rs"
+language = "rust"
+module = "star"
+kind = "invariant"
+
+[[tests]]
+path = "crates/spyres-star/tests/controls_io/loud_controls.rs"
+language = "rust"
+module = "star"
+kind = "invariant"
+
+[[tests]]
+path = "crates/spyres-star/tests/controls_io/mesa_dir_548.rs"
+language = "rust"
+module = "star"
+kind = "invariant"
+
+[[tests]]
+path = "crates/spyres-star/tests/controls_io/mesa_logs_roundtrip.rs"
+language = "rust"
+module = "star"
+kind = "oracle"
+provenance = "Verbatim MESA 26.4.1 star/test/LOGS/{history.data,profile*.data,profiles.index} captures (#163)"
+
+[[tests]]
+path = "crates/spyres-star/tests/controls_io/pulse_export_tap_491.rs"
+language = "rust"
+module = "star"
+kind = "oracle"
+provenance = "SPYRES_PULSE_TAP_DIR & star/private/pulse_gyre.f90 (MESA 26.4.1 pulse_export_tap captures, #491)"
+
+[[tests]]
+path = "crates/spyres-star/tests/controls_io/pulse_fgong_atm.rs"
+language = "rust"
+module = "star"
+kind = "invariant"
+
+[[tests]]
+path = "crates/spyres-star/tests/controls_io/pulse_gyre_data_g3b.rs"
+language = "rust"
+module = "star"
+kind = "oracle"
+provenance = "benchmarks/fortran_mesa/gyre_pulse_data/data/gyre_eval_*.tsv (#170)"
+
+[[tests]]
+path = "crates/spyres-star/tests/controls_io/pulse_write_491.rs"
+language = "rust"
+module = "star"
+kind = "oracle"
+provenance = "crates/spyres-star/tests/data/pulse_fortran_format/fmt_oracle_expected.txt & star/private/pulse_gyre.f90 (#491)"
+
+[[tests]]
+path = "crates/spyres-star/tests/controls_io/read_controls.rs"
+language = "rust"
+module = "star"
+kind = "invariant"
+
+[[tests]]
+path = "crates/spyres-star/tests/controls_io/star_controls_inlist_147.rs"
+language = "rust"
+module = "star"
+kind = "invariant"
+
+[[tests]]
+path = "crates/spyres-star/tests/history_numerics_mode_test/main.rs"
+language = "rust"
+module = "star"
+kind = "invariant"
+
+[[tests]]
+path = "crates/spyres-star/tests/step_trace_env/main.rs"
+language = "rust"
+module = "star"
+kind = "invariant"

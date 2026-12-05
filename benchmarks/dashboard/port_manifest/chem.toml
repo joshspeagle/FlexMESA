@@ -1,0 +1,63 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Port manifest fragment for 'chem' (merged by merge_registries).
+
+[[files]]
+upstream_path = "chem/preprocessor/src/chem_support.f90"
+module = "chem"
+upstream_lines = 349
+upstream_sha256 = "92254aa9178e080da73e5706786aa85d14e102bee9532ee01688449b868d39d9"
+status = "absent"
+notes = "offline table builder, plotter, or hook stub"
+
+[[files]]
+upstream_path = "chem/preprocessor/src/create_table.f90"
+module = "chem"
+upstream_lines = 24
+upstream_sha256 = "8a55e575e332d8c26621a46b5dc397528423eb3ea148a24115da84f5b2ad9fe1"
+status = "absent"
+notes = "offline table builder, plotter, or hook stub"
+
+[[files]]
+upstream_path = "chem/private/chem_isos_io.f90"
+module = "chem"
+upstream_lines = 233
+upstream_sha256 = "4eddb3936ebeedf94e99a7380de2de4a9ee7d667f72b699971fc2295565096cc"
+status = "partial"
+spyres_files = ["crates/spyres-chem/src/lib.rs"]
+notes = "seeded from coverage-map.md section 7: partial / uncompared"
+
+[[files]]
+upstream_path = "chem/private/lodders_mod.f90"
+module = "chem"
+upstream_lines = 106
+upstream_sha256 = "580ecb3ff43400b6f641ce05391b4b25c8f038ed9b98994902ce80f6b392fe44"
+status = "partial"
+spyres_files = ["crates/spyres-chem/src/lib.rs"]
+notes = "seeded from coverage-map.md section 7: partial / uncompared"
+
+[[files]]
+upstream_path = "chem/private/nuclide_set_mod.f90"
+module = "chem"
+upstream_lines = 112
+upstream_sha256 = "6de1cd62ab41d39a7952e8d3c6386e600ff19d621a701621d74cadcfe23ad524"
+status = "partial"
+spyres_files = ["crates/spyres-chem/src/lib.rs"]
+notes = "seeded from coverage-map.md section 7: partial / uncompared"
+
+[[files]]
+upstream_path = "chem/public/chem_def.f90"
+module = "chem"
+upstream_lines = 2654
+upstream_sha256 = "dd029774fe5049c46c982e3389dfdfa95123fea9f4024310cda3602ebafb794a"
+status = "partial"
+spyres_files = ["crates/spyres-chem/src/lib.rs"]
+notes = "seeded from coverage-map.md section 7: partial / uncompared"
+
+[[files]]
+upstream_path = "chem/public/chem_lib.f90"
+module = "chem"
+upstream_lines = 717
+upstream_sha256 = "da9d393862a70ea7b15a292c73fad1f7cd8a2cd374d3dcbfcef7ec4433bced44"
+status = "partial"
+spyres_files = ["crates/spyres-chem/src/lib.rs"]
+notes = "seeded from coverage-map.md section 7: partial / uncompared"

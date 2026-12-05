@@ -13,8 +13,10 @@ They are never counted as mapped and never removed from the denominators.
 from __future__ import annotations
 
 import dataclasses
+import json
 import pathlib
 import tomllib
+from collections.abc import Sequence
 from typing import Any
 
 from spyres.testing.inventory import routine_gate
@@ -75,6 +77,66 @@ def load_na(path: pathlib.Path) -> list[NotApplicable]:
             )
         )
     return out
+
+
+def render_na_lines(entry: NotApplicable) -> list[str]:
+    """Render one ``[[na]]`` declaration into canonical TOML lines."""
+    up = json.dumps(entry.upstream_path, ensure_ascii=False)
+    rt = json.dumps(entry.routine, ensure_ascii=False)
+    pa = json.dumps(entry.parent, ensure_ascii=False)
+    cat = json.dumps(entry.category, ensure_ascii=False)
+    rsn = json.dumps(entry.reason, ensure_ascii=False)
+    lines = [
+        "[[na]]",
+        f"upstream_path = {up}",
+        f"routine = {rt}",
+        f"parent = {pa}",
+    ]
+    if entry.first is not None:
+        lines.append(f"first = {entry.first}")
+    if entry.last is not None:
+        lines.append(f"last = {entry.last}")
+    lines.extend(
+        [
+            f"category = {cat}",
+            f"reason = {rsn}",
+            "",
+        ]
+    )
+    return lines
+
+
+def dump_na(
+    entries: Sequence[NotApplicable],
+    *,
+    header_lines: Sequence[str] | None = None,
+) -> str:
+    """Serialize N/A entries deterministically sorted by upstream location."""
+    head = (
+        list(header_lines)
+        if header_lines is not None
+        else [
+            "# SPDX-License-Identifier: GPL-3.0-or-later",
+            "# Verified not-applicable upstream routines across audited "
+            "core-engine partial files (#610).",
+            "# Every entry's (upstream_path, routine, parent, first, last) "
+            "matches benchmarks/dashboard/routine_inventory.json.",
+            "",
+        ]
+    )
+    ordered = sorted(
+        entries,
+        key=lambda e: (
+            e.upstream_path,
+            e.first if e.first is not None else 0,
+            e.parent,
+            e.routine,
+        ),
+    )
+    lines = list(head)
+    for entry in ordered:
+        lines.extend(render_na_lines(entry))
+    return "\n".join(lines)
 
 
 def na_row_ids(

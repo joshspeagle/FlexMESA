@@ -159,7 +159,12 @@ def _load_cargo_shard_module() -> types.ModuleType:
 def test_ci_cargo_shards_partition_every_test_target() -> None:
     """Each Rust test target, or test of a split binary, is in one shard."""
     shard = _load_cargo_shard_module()
-    for package in ("spyres-star", "spyres-binary", "spyres-astero"):
+    for package in (
+        "spyres-star",
+        "spyres-binary",
+        "spyres-astero",
+        "spyres-gyre",
+    ):
         targets = shard.discover_targets(package, REPO_ROOT)
         tests_dir = REPO_ROOT / "crates" / package / "tests"
         on_disk = {p.stem for p in tests_dir.glob("*.rs")} | {
@@ -180,6 +185,23 @@ def test_ci_cargo_shards_partition_every_test_target() -> None:
             flat = [u for s in shards for u in s]
             assert len(flat) == len(set(flat))
             assert set(flat) == expected
+    # Filtering all tests out of a split binary via `--skip` produces no units.
+    empty_split: dict[str, list[str]] = {
+        t: []
+        for t in shard.discover_targets("spyres-gyre", REPO_ROOT)
+        if ("spyres-gyre", t) in shard.SPLIT_BY_TEST
+    }
+    gyre_shards = shard.plan(
+        "spyres-gyre",
+        shard.discover_targets("spyres-gyre", REPO_ROOT),
+        empty_split,
+        {},
+        2,
+    )
+    assert len(gyre_shards) == 2
+    assert {u for s in gyre_shards for u in s} == (
+        set(shard.discover_targets("spyres-gyre", REPO_ROOT)) - {"gyre"}
+    )
     # Every split binary named in the script exists.
     for package, target in shard.SPLIT_BY_TEST:
         tests_dir = REPO_ROOT / "crates" / package / "tests"

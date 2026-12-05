@@ -3,8 +3,9 @@
 # Shared Rust (`cargo llvm-cov`) and Python (`pytest --cov`) line-coverage
 # runner invoked by `.github/workflows/dashboard.yml` (#174).
 #
-# Rust coverage runs as shards (`rust-shard`), one per `Safe Rust Tests` CI
-# shard, each writing an LCOV report that `merge_lcov.py` combines (#345).
+# Rust coverage runs as shards (`rust-shard`) sized from measured runs so no
+# shard hits the 75-minute job limit; `merge_lcov.py` combines their LCOV files
+# (#345, S6-1).
 
 set -euo pipefail
 
@@ -35,10 +36,10 @@ RUST_SKIPS=(
 
 case "$MODE" in
   rust-shard)
-    # One shard of the Rust coverage run (#345). The shards are those of the
-    # `Safe Rust Tests` CI jobs: `scripts/ci/cargo_test_shard.py` for the
-    # split packages and every other package together as `rest`. Each shard
-    # writes an LCOV report; `scripts/dashboard/merge_lcov.py` merges them.
+    # One shard of the Rust coverage run (#345, S6-1). `scripts/ci/cargo_test_shard.py`
+    # splits `spyres-star`, `spyres-binary`, `spyres-gyre`, and `spyres-astero`;
+    # `rest` covers every remaining workspace crate except `spyres-py`.
+    # Each shard writes an LCOV report; `scripts/dashboard/merge_lcov.py` merges them.
     PACKAGE="${2:?package or rest}"
     INDEX="${3:?shard index}"
     TOTAL="${4:?shard total}"
@@ -60,8 +61,8 @@ case "$MODE" in
       SKIP_ARGS=()
       for name in "${RUST_SKIPS[@]}"; do SKIP_ARGS+=(--skip "$name"); done
       cargo test --workspace --exclude spyres-py --exclude spyres-star \
-        --exclude spyres-astero --exclude spyres-binary --profile ci \
-        -- "${SKIP_ARGS[@]}"
+        --exclude spyres-astero --exclude spyres-binary --exclude spyres-gyre \
+        --profile ci -- "${SKIP_ARGS[@]}"
     else
       SHARD_SKIPS=()
       for name in "${RUST_SKIPS[@]}"; do SHARD_SKIPS+=(--skip "$name"); done
@@ -80,7 +81,6 @@ case "$MODE" in
       "$REPO_ROOT/tests" \
       --ignore="$REPO_ROOT/tests/test_docs_snippets.py" \
       --ignore="$REPO_ROOT/tests/test_mesa_paper_figures.py" \
-      --ignore="$REPO_ROOT/tests/test_history_harness.py" \
       --ignore-glob="$REPO_ROOT/tests/test_e2e_*.py" \
       -k "not test_dashboard_freshness_gate_matches_committed_outputs" \
       --cov="$REPO_ROOT/src/spyres" \

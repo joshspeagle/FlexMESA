@@ -43,7 +43,9 @@ DOC = "doc"
 SPLIT_BY_TEST = frozenset(
     {
         ("spyres-astero", "astero_suite"),
+        ("spyres-binary", "binary_evolve"),
         ("spyres-binary", "tier5_coupled_suite"),
+        ("spyres-gyre", "gyre"),
         ("spyres-star", "rsp"),
     }
 )
@@ -80,6 +82,29 @@ def assign(weights: dict[str, float], total: int) -> list[list[str]]:
     return shards
 
 
+def _build_weights_and_shards(
+    package: str,
+    targets: list[str],
+    split_tests: dict[str, list[str]],
+    durations: dict[str, float],
+    total: int,
+) -> tuple[dict[str, float], list[list[str]]]:
+    """Compute per-unit weights and partitioned shard assignments."""
+    weights: dict[str, float] = {}
+    for target in targets:
+        seconds = float(durations.get(target, DEFAULT_SECONDS))
+        if (package, target) in SPLIT_BY_TEST:
+            tests = split_tests.get(target, [])
+            for test in tests:
+                unit = f"{target}::{test}"
+                weights[unit] = float(
+                    durations.get(unit, seconds / max(len(tests), 1))
+                )
+        else:
+            weights[target] = seconds
+    return weights, assign(weights, total)
+
+
 def plan(
     package: str,
     targets: list[str],
@@ -100,19 +125,10 @@ def plan(
         Shards of unit names. A unit is a target name, or
         ``<binary>::<test name>`` for a test of a split binary.
     """
-    weights: dict[str, float] = {}
-    for target in targets:
-        seconds = float(durations.get(target, DEFAULT_SECONDS))
-        if (package, target) in SPLIT_BY_TEST:
-            tests = split_tests[target]
-            for test in tests:
-                unit = f"{target}::{test}"
-                weights[unit] = float(
-                    durations.get(unit, seconds / max(len(tests), 1))
-                )
-        else:
-            weights[target] = seconds
-    return assign(weights, total)
+    _, shards = _build_weights_and_shards(
+        package, targets, split_tests, durations, total
+    )
+    return shards
 
 
 def _cargo(args: list[str], skips: list[str] | None = None) -> None:
@@ -157,7 +173,7 @@ def _list_tests(package: str, profile: list[str], target: str) -> list[str]:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--package", required=True)
-    parser.add_argument("--index", type=int, required=True, help="1-based")
+    parser.add_argument("--index", type=int, default=None, help="1-based")
     parser.add_argument("--total", type=int, required=True)
     parser.add_argument("--profile", default="ci")
     parser.add_argument(
@@ -167,8 +183,17 @@ def main(argv: list[str] | None = None) -> int:
         metavar="NAME",
         help="Test name filter passed to the harness as --skip (repeatable).",
     )
+    parser.add_argument(
+        "--print-plan",
+        action="store_true",
+        help="Print the balanced shard assignments and weights, then exit.",
+    )
     ns = parser.parse_args(argv)
-    if not 1 <= ns.index <= ns.total:
+    if ns.total < 1:
+        parser.error("--total must be at least 1")
+    if not ns.print_plan and (
+        ns.index is None or not 1 <= ns.index <= ns.total
+    ):
         parser.error("--index must be between 1 and --total")
 
     profile = ["--profile", ns.profile]
@@ -179,13 +204,30 @@ def main(argv: list[str] | None = None) -> int:
     # Build everything once, then list the tests of the split binaries.
     _cargo(["-p", ns.package, *profile, "--no-run"])
     split_tests = {
-        t: _list_tests(ns.package, profile, t)
+        t: [
+            n
+            for n in _list_tests(ns.package, profile, t)
+            if not any(k in n for k in ns.skip)
+        ]
         for t in targets
         if (ns.package, t) in SPLIT_BY_TEST
     }
-    mine = plan(ns.package, targets, split_tests, durations, ns.total)[
-        ns.index - 1
-    ]
+    weights, shards = _build_weights_and_shards(
+        ns.package, targets, split_tests, durations, ns.total
+    )
+    if ns.print_plan:
+        for idx, shard_units in enumerate(shards, start=1):
+            est = sum(weights[u] for u in shard_units)
+            print(
+                f"{ns.package} shard {idx}/{ns.total}: "
+                f"est={est:.1f}s ({len(shard_units)} units)"
+            )
+            for unit in shard_units:
+                print(f"  {weights[unit]:6.1f}s  {unit}")
+        return 0
+
+    assert ns.index is not None
+    mine = shards[ns.index - 1]
     print(f"shard {ns.index}/{ns.total}: {len(mine)} unit(s)", flush=True)
 
     whole: list[str] = []

@@ -23,7 +23,7 @@ kind = "oracle"
 provenance = "mesa-module-hex-v1.tar.zst bundle (MESA 26.4.1 interp_1d IEEE-754 hex outputs)"
 
 [[tests]]
-path = "tests/test_interp_1d.py"
+path = "tests/physics/test_interp_1d.py"
 language = "python"
 module = "interp_1d"
 kind = "oracle"

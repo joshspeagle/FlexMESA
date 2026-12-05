@@ -37,7 +37,7 @@ module = "interp_2d"
 kind = "invariant"
 
 [[tests]]
-path = "tests/test_interp_2d.py"
+path = "tests/physics/test_interp_2d.py"
 language = "python"
 module = "interp_2d"
 kind = "oracle"

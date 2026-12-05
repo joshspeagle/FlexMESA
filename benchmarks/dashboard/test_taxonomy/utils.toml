@@ -32,19 +32,19 @@ module = "utils"
 kind = "invariant"
 
 [[tests]]
-path = "tests/test_data.py"
+path = "tests/unit/test_data.py"
 language = "python"
 module = "utils"
 kind = "invariant"
 
 [[tests]]
-path = "tests/test_data_provenance.py"
+path = "tests/unit/test_data_provenance.py"
 language = "python"
 module = "utils"
 kind = "invariant"
 
 [[tests]]
-path = "tests/test_schema.py"
+path = "tests/unit/test_schema.py"
 language = "python"
 module = "utils"
 kind = "invariant"

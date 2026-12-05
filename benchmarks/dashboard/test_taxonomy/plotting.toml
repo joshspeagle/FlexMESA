@@ -2,25 +2,25 @@
 # Test taxonomy fragment for 'plotting' (merged by merge_registries).
 
 [[tests]]
-path = "tests/test_plotting_compare.py"
+path = "tests/plotting/test_plotting_compare.py"
 language = "python"
 module = "plotting"
 kind = "invariant"
 
 [[tests]]
-path = "tests/test_plotting_inc2.py"
+path = "tests/plotting/test_plotting_inc2.py"
 language = "python"
 module = "plotting"
 kind = "invariant"
 
 [[tests]]
-path = "tests/test_plotting_inc3.py"
+path = "tests/plotting/test_plotting_inc3.py"
 language = "python"
 module = "plotting"
 kind = "invariant"
 
 [[tests]]
-path = "tests/test_plotting_pgstar_case.py"
+path = "tests/plotting/test_plotting_pgstar_case.py"
 language = "python"
 module = "plotting"
 kind = "invariant"

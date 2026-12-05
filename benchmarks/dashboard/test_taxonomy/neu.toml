@@ -42,7 +42,7 @@ routines = [
 ]
 
 [[tests]]
-path = "tests/test_neu.py"
+path = "tests/physics/test_neu.py"
 language = "python"
 module = "neu"
 kind = "oracle"

@@ -143,10 +143,10 @@ jobs:
       - name: Run gate unit suites (zero skips)
         run: |
           pytest \
-            tests/test_known_gaps_gate.py \
-            tests/test_module_hex_gate.py \
-            tests/test_strict_determinism_script.py \
-            tests/test_measure_mesa_spread.py -v
+            tests/harness/test_known_gaps_gate.py \
+            tests/harness/test_module_hex_gate.py \
+            tests/unit/test_strict_determinism_script.py \
+            tests/harness/test_measure_mesa_spread.py -v
 
       - name: Upload gate reports
         if: always()

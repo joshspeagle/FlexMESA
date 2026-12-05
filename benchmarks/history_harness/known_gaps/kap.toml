@@ -3,7 +3,7 @@
 
 [[test_gaps]]
 kind = "python_xfail"
-file = "tests/unit/test_kap_wave3b2.py"
+file = "tests/physics/test_kap_wave3b2.py"
 test_name = "test_rust_strict_vs_jax_backend_consistency_across_all_regimes"
 issue = "#295"
 role = "physics_gap"
@@ -12,7 +12,7 @@ reason = "Rust kapCN and AESOPUS evaluate MESA 26.4.1 interp_2d/private/bicub_db
 
 [[test_gaps]]
 kind = "python_xfail"
-file = "tests/unit/test_kap_wave3b2_jax.py"
+file = "tests/physics/test_kap_wave3b2_jax.py"
 test_name = "test_kapcn_knot_and_multi_zone_batch_consistency"
 issue = "#295"
 role = "physics_gap"

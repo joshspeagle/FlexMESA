@@ -2144,788 +2144,788 @@ module = "utils"
 kind = "invariant"
 
 [[tests]]
-path = "tests/test_adjust_mass_385.py"
+path = "tests/dashboard_docs/test_benchmark_provenance.py"
+language = "python"
+module = "tooling"
+kind = "invariant"
+
+[[tests]]
+path = "tests/dashboard_docs/test_case_status_history.py"
+language = "python"
+module = "tooling"
+kind = "invariant"
+
+[[tests]]
+path = "tests/dashboard_docs/test_dashboard.py"
+language = "python"
+module = "tooling"
+kind = "invariant"
+
+[[tests]]
+path = "tests/dashboard_docs/test_dashboard_github.py"
+language = "python"
+module = "tooling"
+kind = "invariant"
+
+[[tests]]
+path = "tests/dashboard_docs/test_docs_api_coverage.py"
+language = "python"
+module = "tooling"
+kind = "invariant"
+
+[[tests]]
+path = "tests/dashboard_docs/test_docs_snippets.py"
+language = "python"
+module = "tooling"
+kind = "invariant"
+
+[[tests]]
+path = "tests/dashboard_docs/test_evolution_profile.py"
+language = "python"
+module = "tooling"
+kind = "invariant"
+
+[[tests]]
+path = "tests/dashboard_docs/test_mesa_paper_figures.py"
+language = "python"
+module = "tooling"
+kind = "invariant"
+
+[[tests]]
+path = "tests/dashboard_docs/test_oracle_provenance.py"
+language = "python"
+module = "tooling"
+kind = "invariant"
+
+[[tests]]
+path = "tests/dashboard_docs/test_port_parsers_rust_strip.py"
+language = "python"
+module = "tooling"
+kind = "invariant"
+
+[[tests]]
+path = "tests/dashboard_docs/test_python_inventory.py"
+language = "python"
+module = "tooling"
+kind = "invariant"
+
+[[tests]]
+path = "tests/dashboard_docs/test_registry_fragments.py"
+language = "python"
+module = "tooling"
+kind = "invariant"
+
+[[tests]]
+path = "tests/dashboard_docs/test_reviewed_map_raise.py"
+language = "python"
+module = "tooling"
+kind = "invariant"
+
+[[tests]]
+path = "tests/dashboard_docs/test_routine_evidence.py"
+language = "python"
+module = "tooling"
+kind = "invariant"
+
+[[tests]]
+path = "tests/dashboard_docs/test_routine_inventory.py"
+language = "python"
+module = "tooling"
+kind = "invariant"
+
+[[tests]]
+path = "tests/dashboard_docs/test_test_taxonomy.py"
+language = "python"
+module = "tooling"
+kind = "invariant"
+
+[[tests]]
+path = "tests/harness/test_artifact_compare.py"
+language = "python"
+module = "tooling"
+kind = "invariant"
+
+[[tests]]
+path = "tests/harness/test_assemble_mesa_bundle.py"
+language = "python"
+module = "tooling"
+kind = "invariant"
+
+[[tests]]
+path = "tests/harness/test_astero_empty_set_param.py"
+language = "python"
+module = "astero"
+kind = "invariant"
+
+[[tests]]
+path = "tests/harness/test_astero_search_tracks.py"
+language = "python"
+module = "astero"
+kind = "invariant"
+
+[[tests]]
+path = "tests/harness/test_build_mesa_histories.py"
+language = "python"
+module = "tooling"
+kind = "invariant"
+
+[[tests]]
+path = "tests/harness/test_campaign_step_cap.py"
+language = "python"
+module = "tooling"
+kind = "invariant"
+
+[[tests]]
+path = "tests/harness/test_case_budgets.py"
+language = "python"
+module = "tooling"
+kind = "invariant"
+
+[[tests]]
+path = "tests/harness/test_case_data_bundles.py"
+language = "python"
+module = "tooling"
+kind = "invariant"
+
+[[tests]]
+path = "tests/harness/test_case_extras_batch1.py"
+language = "python"
+module = "star"
+kind = "invariant"
+
+[[tests]]
+path = "tests/harness/test_case_extras_batch2.py"
+language = "python"
+module = "star"
+kind = "invariant"
+
+[[tests]]
+path = "tests/harness/test_case_extras_batch3.py"
+language = "python"
+module = "star"
+kind = "invariant"
+
+[[tests]]
+path = "tests/harness/test_case_extras_batch4.py"
+language = "python"
+module = "star"
+kind = "invariant"
+
+[[tests]]
+path = "tests/harness/test_case_extras_relocation.py"
+language = "python"
+module = "star"
+kind = "invariant"
+
+[[tests]]
+path = "tests/harness/test_case_extras_routines.py"
+language = "python"
+module = "star"
+kind = "invariant"
+
+[[tests]]
+path = "tests/harness/test_case_extras_wave3.py"
+language = "python"
+module = "star"
+kind = "invariant"
+
+[[tests]]
+path = "tests/harness/test_case_run_inputs.py"
+language = "python"
+module = "tooling"
+kind = "invariant"
+
+[[tests]]
+path = "tests/harness/test_ccsn_iip_extras.py"
+language = "python"
+module = "star"
+kind = "invariant"
+
+[[tests]]
+path = "tests/harness/test_checkpoints_and_counters.py"
+language = "python"
+module = "star"
+kind = "invariant"
+
+[[tests]]
+path = "tests/harness/test_e2e_0_runner.py"
+language = "python"
+module = "star"
+kind = "invariant"
+
+[[tests]]
+path = "tests/harness/test_e2e_1_tier1.py"
+language = "python"
+module = "star"
+kind = "invariant"
+
+[[tests]]
+path = "tests/harness/test_e2e_2_tier2.py"
+language = "python"
+module = "star"
+kind = "invariant"
+
+[[tests]]
+path = "tests/harness/test_e2e_3_tier3.py"
+language = "python"
+module = "star"
+kind = "invariant"
+
+[[tests]]
+path = "tests/harness/test_e2e_4_tier4.py"
+language = "python"
+module = "star"
+kind = "invariant"
+
+[[tests]]
+path = "tests/harness/test_e2e_5_tier5.py"
+language = "python"
+module = "binary"
+kind = "invariant"
+
+[[tests]]
+path = "tests/harness/test_e2e_fidelity4.py"
+language = "python"
+module = "star"
+kind = "invariant"
+
+[[tests]]
+path = "tests/harness/test_extract_stage_steps.py"
+language = "python"
+module = "tooling"
+kind = "invariant"
+
+[[tests]]
+path = "tests/harness/test_extract_testhub.py"
+language = "python"
+module = "tooling"
+kind = "invariant"
+
+[[tests]]
+path = "tests/harness/test_extras_ops.py"
+language = "python"
+module = "star"
+kind = "invariant"
+
+[[tests]]
+path = "tests/harness/test_extras_profile_columns.py"
+language = "python"
+module = "star"
+kind = "invariant"
+
+[[tests]]
+path = "tests/harness/test_first_divergence_table.py"
+language = "python"
+module = "tooling"
+kind = "invariant"
+
+[[tests]]
+path = "tests/harness/test_full_history_compare.py"
+language = "python"
+module = "tooling"
+kind = "invariant"
+
+[[tests]]
+path = "tests/harness/test_harness_budgets_early_stop.py"
+language = "python"
+module = "tooling"
+kind = "invariant"
+
+[[tests]]
+path = "tests/harness/test_harness_campaign_tiers.py"
+language = "python"
+module = "tooling"
+kind = "invariant"
+
+[[tests]]
+path = "tests/harness/test_harness_stage_guard.py"
+language = "python"
+module = "tooling"
+kind = "invariant"
+
+[[tests]]
+path = "tests/harness/test_history_harness.py"
+language = "python"
+module = "tooling"
+kind = "invariant"
+
+[[tests]]
+path = "tests/harness/test_known_gaps_gate.py"
+language = "python"
+module = "tooling"
+kind = "invariant"
+
+[[tests]]
+path = "tests/harness/test_loud_controls_and_errors.py"
+language = "python"
+module = "star"
+kind = "invariant"
+
+[[tests]]
+path = "tests/harness/test_measure_mesa_spread.py"
+language = "python"
+module = "tooling"
+kind = "invariant"
+
+[[tests]]
+path = "tests/harness/test_mesa_terminations.py"
+language = "python"
+module = "tooling"
+kind = "invariant"
+
+[[tests]]
+path = "tests/harness/test_mod_compare.py"
+language = "python"
+module = "tooling"
+kind = "invariant"
+
+[[tests]]
+path = "tests/harness/test_module_hex_gate.py"
+language = "python"
+module = "tooling"
+kind = "invariant"
+
+[[tests]]
+path = "tests/harness/test_other_overshoot_hook.py"
+language = "python"
+module = "star"
+kind = "invariant"
+
+[[tests]]
+path = "tests/harness/test_phase_tap_compare.py"
+language = "python"
+module = "tooling"
+kind = "invariant"
+
+[[tests]]
+path = "tests/harness/test_phase_tap_patch.py"
+language = "python"
+module = "tooling"
+kind = "invariant"
+
+[[tests]]
+path = "tests/harness/test_photo_restart.py"
+language = "python"
+module = "tooling"
+kind = "invariant"
+
+[[tests]]
+path = "tests/harness/test_regenerated_inputs.py"
+language = "python"
+module = "tooling"
+kind = "invariant"
+
+[[tests]]
+path = "tests/harness/test_stepdump_compare.py"
+language = "python"
+module = "tooling"
+kind = "invariant"
+
+[[tests]]
+path = "tests/harness/test_stepdump_rsp.py"
+language = "python"
+module = "tooling"
+kind = "invariant"
+
+[[tests]]
+path = "tests/harness/test_stepdump_stage_end.py"
+language = "python"
+module = "tooling"
+kind = "invariant"
+
+[[tests]]
+path = "tests/harness/test_stepdump_windows.py"
+language = "python"
+module = "tooling"
+kind = "invariant"
+
+[[tests]]
+path = "tests/harness/test_stepdump_xtra.py"
+language = "python"
+module = "tooling"
+kind = "invariant"
+
+[[tests]]
+path = "tests/harness/test_testhub_counters.py"
+language = "python"
+module = "tooling"
+kind = "invariant"
+
+[[tests]]
+path = "tests/harness/test_trace_bisect.py"
+language = "python"
+module = "tooling"
+kind = "invariant"
+
+[[tests]]
+path = "tests/harness/test_trace_stage_selector.py"
+language = "python"
+module = "tooling"
+kind = "invariant"
+
+[[tests]]
+path = "tests/harness/test_window_inlist.py"
+language = "python"
+module = "tooling"
+kind = "invariant"
+
+[[tests]]
+path = "tests/harness/test_window_planner.py"
+language = "python"
+module = "tooling"
+kind = "invariant"
+
+[[tests]]
+path = "tests/physics/test_adjust_mass_385.py"
 language = "python"
 module = "star"
 kind = "oracle"
 provenance = "benchmarks/fortran_mesa/adjust_mass_oracle/adjust_mass_4msun_26_4_1.tsv (#385)"
 
 [[tests]]
-path = "tests/test_artifact_compare.py"
-language = "python"
-module = "tooling"
-kind = "invariant"
-
-[[tests]]
-path = "tests/test_assemble_mesa_bundle.py"
-language = "python"
-module = "tooling"
-kind = "invariant"
-
-[[tests]]
-path = "tests/test_astero_empty_set_param.py"
+path = "tests/physics/test_astero_plotting_wave5_4.py"
 language = "python"
 module = "astero"
 kind = "invariant"
 
 [[tests]]
-path = "tests/test_astero_plotting_wave5_4.py"
-language = "python"
-module = "astero"
-kind = "invariant"
-
-[[tests]]
-path = "tests/test_astero_search_tracks.py"
-language = "python"
-module = "astero"
-kind = "invariant"
-
-[[tests]]
-path = "tests/test_bench.py"
+path = "tests/physics/test_bench.py"
 language = "python"
 module = "tooling"
 kind = "regression"
 
 [[tests]]
-path = "tests/test_benchmark_provenance.py"
-language = "python"
-module = "tooling"
-kind = "invariant"
-
-[[tests]]
-path = "tests/test_binary_wave5_3.py"
+path = "tests/physics/test_binary_wave5_3.py"
 language = "python"
 module = "binary"
 kind = "oracle"
 provenance = "Upstream MESA 26.4.1 binary/test/test_output (pick_next_timestep_rl & eval_L2_mass_loss_fraction)"
 
 [[tests]]
-path = "tests/test_build_mesa_histories.py"
-language = "python"
-module = "tooling"
-kind = "invariant"
-
-[[tests]]
-path = "tests/test_campaign_step_cap.py"
-language = "python"
-module = "tooling"
-kind = "invariant"
-
-[[tests]]
-path = "tests/test_case_budgets.py"
-language = "python"
-module = "tooling"
-kind = "invariant"
-
-[[tests]]
-path = "tests/test_case_data_bundles.py"
-language = "python"
-module = "tooling"
-kind = "invariant"
-
-[[tests]]
-path = "tests/test_case_extras_batch1.py"
-language = "python"
-module = "star"
-kind = "invariant"
-
-[[tests]]
-path = "tests/test_case_extras_batch2.py"
-language = "python"
-module = "star"
-kind = "invariant"
-
-[[tests]]
-path = "tests/test_case_extras_batch3.py"
-language = "python"
-module = "star"
-kind = "invariant"
-
-[[tests]]
-path = "tests/test_case_extras_batch4.py"
-language = "python"
-module = "star"
-kind = "invariant"
-
-[[tests]]
-path = "tests/test_case_extras_relocation.py"
-language = "python"
-module = "star"
-kind = "invariant"
-
-[[tests]]
-path = "tests/test_case_extras_routines.py"
-language = "python"
-module = "star"
-kind = "invariant"
-
-[[tests]]
-path = "tests/test_case_extras_wave3.py"
-language = "python"
-module = "star"
-kind = "invariant"
-
-[[tests]]
-path = "tests/test_case_run_inputs.py"
-language = "python"
-module = "tooling"
-kind = "invariant"
-
-[[tests]]
-path = "tests/test_case_status_history.py"
-language = "python"
-module = "tooling"
-kind = "invariant"
-
-[[tests]]
-path = "tests/test_ccsn_iip_extras.py"
-language = "python"
-module = "star"
-kind = "invariant"
-
-[[tests]]
-path = "tests/test_checkpoints_and_counters.py"
-language = "python"
-module = "star"
-kind = "invariant"
-
-[[tests]]
-path = "tests/test_chem.py"
+path = "tests/physics/test_chem.py"
 language = "python"
 module = "chem"
 kind = "oracle"
 provenance = "Upstream MESA 26.4.1 chem/test/test_output pinned nuclide & solar abundance tables"
 
 [[tests]]
-path = "tests/test_ci_merge_baseline.py"
-language = "python"
-module = "tooling"
-kind = "invariant"
-
-[[tests]]
-path = "tests/test_ci_shards.py"
-language = "python"
-module = "tooling"
-kind = "invariant"
-
-[[tests]]
-path = "tests/test_colors.py"
+path = "tests/physics/test_colors.py"
 language = "python"
 module = "colors"
 kind = "oracle"
 provenance = "Upstream MESA 26.4.1 colors/test/test_output pinned 14 SED/BC golden cases"
 
 [[tests]]
-path = "tests/test_constants_utils.py"
+path = "tests/physics/test_constants_utils.py"
 language = "python"
 module = "const"
 kind = "oracle"
 provenance = "Upstream MESA 26.4.1 const/test/test_output & utils/test/test_output pinned outputs"
 
 [[tests]]
-path = "tests/test_dashboard.py"
-language = "python"
-module = "tooling"
-kind = "invariant"
-
-[[tests]]
-path = "tests/test_dashboard_github.py"
-language = "python"
-module = "tooling"
-kind = "invariant"
-
-[[tests]]
-path = "tests/test_data.py"
-language = "python"
-module = "utils"
-kind = "invariant"
-
-[[tests]]
-path = "tests/test_data_provenance.py"
-language = "python"
-module = "utils"
-kind = "invariant"
-
-[[tests]]
-path = "tests/test_docs_api_coverage.py"
-language = "python"
-module = "tooling"
-kind = "invariant"
-
-[[tests]]
-path = "tests/test_docs_snippets.py"
-language = "python"
-module = "tooling"
-kind = "invariant"
-
-[[tests]]
-path = "tests/test_e2e_0_runner.py"
-language = "python"
-module = "star"
-kind = "invariant"
-
-[[tests]]
-path = "tests/test_e2e_1_tier1.py"
-language = "python"
-module = "star"
-kind = "invariant"
-
-[[tests]]
-path = "tests/test_e2e_2_tier2.py"
-language = "python"
-module = "star"
-kind = "invariant"
-
-[[tests]]
-path = "tests/test_e2e_3_tier3.py"
-language = "python"
-module = "star"
-kind = "invariant"
-
-[[tests]]
-path = "tests/test_e2e_4_tier4.py"
-language = "python"
-module = "star"
-kind = "invariant"
-
-[[tests]]
-path = "tests/test_e2e_5_tier5.py"
-language = "python"
-module = "binary"
-kind = "invariant"
-
-[[tests]]
-path = "tests/test_e2e_fidelity4.py"
-language = "python"
-module = "star"
-kind = "invariant"
-
-[[tests]]
-path = "tests/test_eos_ierr_tap.py"
+path = "tests/physics/test_eos_ierr_tap.py"
 language = "python"
 module = "eos"
 kind = "oracle"
 provenance = "benchmarks/fortran_mesa/eos_ierr_tap/other_physics_hooks_eos_ierr_tap_mesa_26_4_1.txt (MESA 26.4.1 star/other_physics_hooks with benchmarks/fortran_mesa/eos_ierr_tap/eos_ierr_tap.patch; #827)"
 
 [[tests]]
-path = "tests/test_eos_wave3a1.py"
+path = "tests/physics/test_eos_wave3a1.py"
 language = "python"
 module = "eos"
 kind = "oracle"
 provenance = "tests/fixtures/golden/eos/test_output.txt & benchmarks/fortran_mesa/eos_oracles/ (#161)"
 
 [[tests]]
-path = "tests/test_eos_wave3a2.py"
+path = "tests/physics/test_eos_wave3a2.py"
 language = "python"
 module = "eos"
 kind = "oracle"
 provenance = "benchmarks/fortran_mesa/eos_oracles/mesa_26_4_1_eos_oracles.tsv (HELM)"
 
 [[tests]]
-path = "tests/test_eos_wave3a3.py"
+path = "tests/physics/test_eos_wave3a3.py"
 language = "python"
 module = "eos"
 kind = "oracle"
 provenance = "benchmarks/fortran_mesa/eos_oracles/mesa_26_4_1_eos_oracles.tsv (PC/Skye/eosDT_get)"
 
 [[tests]]
-path = "tests/test_eos_wave3b1.py"
+path = "tests/physics/test_eos_wave3b1.py"
 language = "python"
 module = "eos"
 kind = "oracle"
 provenance = "tests/fixtures/golden/eos/test_output.txt & benchmarks/fortran_mesa/eos_oracles/ (4D EOS)"
 
 [[tests]]
-path = "tests/test_evolution_profile.py"
-language = "python"
-module = "tooling"
-kind = "invariant"
-
-[[tests]]
-path = "tests/test_extract_stage_steps.py"
-language = "python"
-module = "tooling"
-kind = "invariant"
-
-[[tests]]
-path = "tests/test_extract_testhub.py"
-language = "python"
-module = "tooling"
-kind = "invariant"
-
-[[tests]]
-path = "tests/test_extras_ops.py"
-language = "python"
-module = "star"
-kind = "invariant"
-
-[[tests]]
-path = "tests/test_extras_profile_columns.py"
-language = "python"
-module = "star"
-kind = "invariant"
-
-[[tests]]
-path = "tests/test_first_divergence_table.py"
-language = "python"
-module = "tooling"
-kind = "invariant"
-
-[[tests]]
-path = "tests/test_full_history_compare.py"
-language = "python"
-module = "tooling"
-kind = "invariant"
-
-[[tests]]
-path = "tests/test_golden.py"
-language = "python"
-module = "tooling"
-kind = "invariant"
-
-[[tests]]
-path = "tests/test_gyre_mesa_py.py"
+path = "tests/physics/test_gyre_mesa_py.py"
 language = "python"
 module = "gyre"
 kind = "invariant"
 
 [[tests]]
-path = "tests/test_harness_budgets_early_stop.py"
-language = "python"
-module = "tooling"
-kind = "invariant"
-
-[[tests]]
-path = "tests/test_harness_campaign_tiers.py"
-language = "python"
-module = "tooling"
-kind = "invariant"
-
-[[tests]]
-path = "tests/test_harness_stage_guard.py"
-language = "python"
-module = "tooling"
-kind = "invariant"
-
-[[tests]]
-path = "tests/test_history_harness.py"
-language = "python"
-module = "tooling"
-kind = "invariant"
-
-[[tests]]
-path = "tests/test_hybrid_bridge.py"
-language = "python"
-module = "tooling"
-kind = "invariant"
-
-[[tests]]
-path = "tests/test_interp_1d.py"
+path = "tests/physics/test_interp_1d.py"
 language = "python"
 module = "interp_1d"
 kind = "oracle"
 provenance = "Upstream MESA 26.4.1 interp_1d/test/test_output pinned values"
 
 [[tests]]
-path = "tests/test_interp_2d.py"
+path = "tests/physics/test_interp_2d.py"
 language = "python"
 module = "interp_2d"
 kind = "oracle"
 provenance = "Upstream MESA 26.4.1 interp_2d/test/test_output pinned values"
 
 [[tests]]
-path = "tests/test_ionization.py"
+path = "tests/physics/test_ionization.py"
 language = "python"
 module = "ionization"
 kind = "oracle"
 provenance = "Upstream MESA 26.4.1 ionization/test/test_output pinned values"
 
 [[tests]]
-path = "tests/test_known_gaps_gate.py"
-language = "python"
-module = "tooling"
-kind = "invariant"
-
-[[tests]]
-path = "tests/test_loud_controls_and_errors.py"
-language = "python"
-module = "star"
-kind = "invariant"
-
-[[tests]]
-path = "tests/test_math_autodiff.py"
-language = "python"
-module = "math"
-kind = "oracle"
-provenance = "Upstream MESA 26.4.1 math/test/test_output.INTRINSIC & auto_diff/test/test_output"
-
-[[tests]]
-path = "tests/test_measure_mesa_spread.py"
-language = "python"
-module = "tooling"
-kind = "invariant"
-
-[[tests]]
-path = "tests/test_mesa_defaults_parity.py"
-language = "python"
-module = "star"
-kind = "oracle"
-provenance = "Upstream MESA 26.4.1 unmodified *.defaults namelist files in mesa_test_inputs (#149)"
-
-[[tests]]
-path = "tests/test_mesa_paper_figures.py"
-language = "python"
-module = "tooling"
-kind = "invariant"
-
-[[tests]]
-path = "tests/test_mesa_terminations.py"
-language = "python"
-module = "tooling"
-kind = "invariant"
-
-[[tests]]
-path = "tests/test_mesh_planner_153.py"
-language = "python"
-module = "star"
-kind = "invariant"
-
-[[tests]]
-path = "tests/test_mod_compare.py"
-language = "python"
-module = "tooling"
-kind = "invariant"
-
-[[tests]]
-path = "tests/test_module_hex_gate.py"
-language = "python"
-module = "tooling"
-kind = "invariant"
-
-[[tests]]
-path = "tests/test_mtx.py"
-language = "python"
-module = "mtx"
-kind = "oracle"
-provenance = "Upstream MESA 26.4.1 mtx/test/test_output pinned dense/block-tridiagonal outputs"
-
-[[tests]]
-path = "tests/test_neu.py"
-language = "python"
-module = "neu"
-kind = "oracle"
-provenance = "Upstream MESA 26.4.1 neu/test/test_output & benchmarks/fortran_mesa/neu_oracles/"
-
-[[tests]]
-path = "tests/test_num.py"
-language = "python"
-module = "num"
-kind = "oracle"
-provenance = "Upstream MESA 26.4.1 num/test/test_output pinned values"
-
-[[tests]]
-path = "tests/test_numerics_mode.py"
-language = "python"
-module = "math"
-kind = "invariant"
-
-[[tests]]
-path = "tests/test_oracle_provenance.py"
-language = "python"
-module = "tooling"
-kind = "invariant"
-
-[[tests]]
-path = "tests/test_other_overshoot_hook.py"
-language = "python"
-module = "star"
-kind = "invariant"
-
-[[tests]]
-path = "tests/test_phase5a_review.py"
-language = "python"
-module = "star"
-kind = "invariant"
-
-[[tests]]
-path = "tests/test_phase_tap_compare.py"
-language = "python"
-module = "tooling"
-kind = "invariant"
-
-[[tests]]
-path = "tests/test_phase_tap_patch.py"
-language = "python"
-module = "tooling"
-kind = "invariant"
-
-[[tests]]
-path = "tests/test_photo_restart.py"
-language = "python"
-module = "tooling"
-kind = "invariant"
-
-[[tests]]
-path = "tests/test_plotting_compare.py"
-language = "python"
-module = "plotting"
-kind = "invariant"
-
-[[tests]]
-path = "tests/test_plotting_inc2.py"
-language = "python"
-module = "plotting"
-kind = "invariant"
-
-[[tests]]
-path = "tests/test_plotting_inc3.py"
-language = "python"
-module = "plotting"
-kind = "invariant"
-
-[[tests]]
-path = "tests/test_plotting_pgstar_case.py"
-language = "python"
-module = "plotting"
-kind = "invariant"
-
-[[tests]]
-path = "tests/test_port_parsers_rust_strip.py"
-language = "python"
-module = "tooling"
-kind = "invariant"
-
-[[tests]]
-path = "tests/test_pulse_live_compare.py"
-language = "python"
-module = "gyre"
-kind = "invariant"
-
-[[tests]]
-path = "tests/test_pure_python_imports.py"
-language = "python"
-module = "tooling"
-kind = "invariant"
-
-[[tests]]
-path = "tests/test_py_bindings_161.py"
-language = "python"
-module = "tooling"
-kind = "invariant"
-
-[[tests]]
-path = "tests/test_python_inventory.py"
-language = "python"
-module = "tooling"
-kind = "invariant"
-
-[[tests]]
-path = "tests/test_recycled_omega_reads.py"
-language = "python"
-module = "star"
-kind = "oracle"
-provenance = "benchmarks/fortran_mesa/recycled_omega/double_bh_omega_reads_mesa_26_4_1.txt (MESA 26.4.1 binary/double_bh with benchmarks/fortran_mesa/recycled_omega/mesa_omega_tap.patch; DECISIONS #83, #796)"
-
-[[tests]]
-path = "tests/test_regenerated_inputs.py"
-language = "python"
-module = "tooling"
-kind = "invariant"
-
-[[tests]]
-path = "tests/test_registry_fragments.py"
-language = "python"
-module = "tooling"
-kind = "invariant"
-
-[[tests]]
-path = "tests/test_reviewed_map_raise.py"
-language = "python"
-module = "tooling"
-kind = "invariant"
-
-[[tests]]
-path = "tests/test_routine_evidence.py"
-language = "python"
-module = "tooling"
-kind = "invariant"
-
-[[tests]]
-path = "tests/test_routine_inventory.py"
-language = "python"
-module = "tooling"
-kind = "invariant"
-
-[[tests]]
-path = "tests/test_schema.py"
-language = "python"
-module = "utils"
-kind = "invariant"
-
-[[tests]]
-path = "tests/test_smoke.py"
-language = "python"
-module = "tooling"
-kind = "invariant"
-
-[[tests]]
-path = "tests/test_star_wave4_1.py"
-language = "python"
-module = "star"
-kind = "invariant"
-
-[[tests]]
-path = "tests/test_star_wave4_2.py"
-language = "python"
-module = "star"
-kind = "invariant"
-
-[[tests]]
-path = "tests/test_star_wave4_3.py"
-language = "python"
-module = "star"
-kind = "invariant"
-
-[[tests]]
-path = "tests/test_star_wave4_4.py"
-language = "python"
-module = "star"
-kind = "invariant"
-
-[[tests]]
-path = "tests/test_star_wave5_1.py"
-language = "python"
-module = "star"
-kind = "oracle"
-provenance = "benchmarks/fortran_mesa/diffusion_oracles/mesa_26_4_1_diffusion_oracles.tsv (Caplan/Blouin)"
-
-[[tests]]
-path = "tests/test_star_wave5_2.py"
-language = "python"
-module = "star"
-kind = "invariant"
-
-[[tests]]
-path = "tests/test_stepdump_compare.py"
-language = "python"
-module = "tooling"
-kind = "invariant"
-
-[[tests]]
-path = "tests/test_stepdump_rsp.py"
-language = "python"
-module = "tooling"
-kind = "invariant"
-
-[[tests]]
-path = "tests/test_stepdump_stage_end.py"
-language = "python"
-module = "tooling"
-kind = "invariant"
-
-[[tests]]
-path = "tests/test_stepdump_windows.py"
-language = "python"
-module = "tooling"
-kind = "invariant"
-
-[[tests]]
-path = "tests/test_stepdump_xtra.py"
-language = "python"
-module = "tooling"
-kind = "invariant"
-
-[[tests]]
-path = "tests/test_strict_determinism_script.py"
-language = "python"
-module = "tooling"
-kind = "invariant"
-
-[[tests]]
-path = "tests/test_test_taxonomy.py"
-language = "python"
-module = "tooling"
-kind = "invariant"
-
-[[tests]]
-path = "tests/test_testhub_counters.py"
-language = "python"
-module = "tooling"
-kind = "invariant"
-
-[[tests]]
-path = "tests/test_trace_bisect.py"
-language = "python"
-module = "tooling"
-kind = "invariant"
-
-[[tests]]
-path = "tests/test_trace_stage_selector.py"
-language = "python"
-module = "tooling"
-kind = "invariant"
-
-[[tests]]
-path = "tests/test_turb.py"
-language = "python"
-module = "turb"
-kind = "oracle"
-provenance = "Upstream MESA 26.4.1 turb/test/test_output pinned MLT/TDC values"
-
-[[tests]]
-path = "tests/test_turb_autodiff.py"
-language = "python"
-module = "turb"
-kind = "invariant"
-
-[[tests]]
-path = "tests/test_wave4_bench.py"
-language = "python"
-module = "star"
-kind = "oracle"
-provenance = "tests/fixtures/golden/star_test/history.data (MESA 26.4.1 4 Msun ZAMS history) + bench snapshots"
-
-[[tests]]
-path = "tests/test_wave5_bench.py"
-language = "python"
-module = "star"
-kind = "regression"
-
-[[tests]]
-path = "tests/test_window_inlist.py"
-language = "python"
-module = "tooling"
-kind = "invariant"
-
-[[tests]]
-path = "tests/test_window_planner.py"
-language = "python"
-module = "tooling"
-kind = "invariant"
-
-[[tests]]
-path = "tests/unit/test_kap_wave3b2.py"
+path = "tests/physics/test_kap_wave3b2.py"
 language = "python"
 module = "kap"
 kind = "oracle"
 provenance = "tests/fixtures/golden/kap/test_output.txt (MESA 26.4.1 kap/test/test_output)"
 
 [[tests]]
-path = "tests/unit/test_kap_wave3b2_jax.py"
+path = "tests/physics/test_kap_wave3b2_jax.py"
 language = "python"
 module = "kap"
 kind = "invariant"
 
 [[tests]]
-path = "tests/unit/test_net_atm_wave3b4.py"
+path = "tests/physics/test_math_autodiff.py"
+language = "python"
+module = "math"
+kind = "oracle"
+provenance = "Upstream MESA 26.4.1 math/test/test_output.INTRINSIC & auto_diff/test/test_output"
+
+[[tests]]
+path = "tests/physics/test_mesa_defaults_parity.py"
+language = "python"
+module = "star"
+kind = "oracle"
+provenance = "Upstream MESA 26.4.1 unmodified *.defaults namelist files in mesa_test_inputs (#149)"
+
+[[tests]]
+path = "tests/physics/test_mesh_planner_153.py"
+language = "python"
+module = "star"
+kind = "invariant"
+
+[[tests]]
+path = "tests/physics/test_mtx.py"
+language = "python"
+module = "mtx"
+kind = "oracle"
+provenance = "Upstream MESA 26.4.1 mtx/test/test_output pinned dense/block-tridiagonal outputs"
+
+[[tests]]
+path = "tests/physics/test_net_atm_wave3b4.py"
 language = "python"
 module = "net"
 kind = "oracle"
 provenance = "benchmarks/fortran_mesa/atm_oracles/mesa_26_4_1_atm_oracles.tsv & atm/test/test_output & net/test/test_output"
 
 [[tests]]
-path = "tests/unit/test_rates_wave3b3.py"
+path = "tests/physics/test_neu.py"
+language = "python"
+module = "neu"
+kind = "oracle"
+provenance = "Upstream MESA 26.4.1 neu/test/test_output & benchmarks/fortran_mesa/neu_oracles/"
+
+[[tests]]
+path = "tests/physics/test_num.py"
+language = "python"
+module = "num"
+kind = "oracle"
+provenance = "Upstream MESA 26.4.1 num/test/test_output pinned values"
+
+[[tests]]
+path = "tests/physics/test_phase5a_review.py"
+language = "python"
+module = "star"
+kind = "invariant"
+
+[[tests]]
+path = "tests/physics/test_pulse_live_compare.py"
+language = "python"
+module = "gyre"
+kind = "invariant"
+
+[[tests]]
+path = "tests/physics/test_rates_wave3b3.py"
 language = "python"
 module = "rates"
 kind = "oracle"
 provenance = "tests/fixtures/golden/rates/test_output.txt & benchmarks/fortran_mesa/rates_oracles/"
+
+[[tests]]
+path = "tests/physics/test_recycled_omega_reads.py"
+language = "python"
+module = "star"
+kind = "oracle"
+provenance = "benchmarks/fortran_mesa/recycled_omega/double_bh_omega_reads_mesa_26_4_1.txt (MESA 26.4.1 binary/double_bh with benchmarks/fortran_mesa/recycled_omega/mesa_omega_tap.patch; DECISIONS #83, #796)"
+
+[[tests]]
+path = "tests/physics/test_star_wave4_1.py"
+language = "python"
+module = "star"
+kind = "invariant"
+
+[[tests]]
+path = "tests/physics/test_star_wave4_2.py"
+language = "python"
+module = "star"
+kind = "invariant"
+
+[[tests]]
+path = "tests/physics/test_star_wave4_3.py"
+language = "python"
+module = "star"
+kind = "invariant"
+
+[[tests]]
+path = "tests/physics/test_star_wave4_4.py"
+language = "python"
+module = "star"
+kind = "invariant"
+
+[[tests]]
+path = "tests/physics/test_star_wave5_1.py"
+language = "python"
+module = "star"
+kind = "oracle"
+provenance = "benchmarks/fortran_mesa/diffusion_oracles/mesa_26_4_1_diffusion_oracles.tsv (Caplan/Blouin)"
+
+[[tests]]
+path = "tests/physics/test_star_wave5_2.py"
+language = "python"
+module = "star"
+kind = "invariant"
+
+[[tests]]
+path = "tests/physics/test_turb.py"
+language = "python"
+module = "turb"
+kind = "oracle"
+provenance = "Upstream MESA 26.4.1 turb/test/test_output pinned MLT/TDC values"
+
+[[tests]]
+path = "tests/physics/test_turb_autodiff.py"
+language = "python"
+module = "turb"
+kind = "invariant"
+
+[[tests]]
+path = "tests/physics/test_wave4_bench.py"
+language = "python"
+module = "star"
+kind = "oracle"
+provenance = "tests/fixtures/golden/star_test/history.data (MESA 26.4.1 4 Msun ZAMS history) + bench snapshots"
+
+[[tests]]
+path = "tests/physics/test_wave5_bench.py"
+language = "python"
+module = "star"
+kind = "regression"
+
+[[tests]]
+path = "tests/plotting/test_plotting_compare.py"
+language = "python"
+module = "plotting"
+kind = "invariant"
+
+[[tests]]
+path = "tests/plotting/test_plotting_inc2.py"
+language = "python"
+module = "plotting"
+kind = "invariant"
+
+[[tests]]
+path = "tests/plotting/test_plotting_inc3.py"
+language = "python"
+module = "plotting"
+kind = "invariant"
+
+[[tests]]
+path = "tests/plotting/test_plotting_pgstar_case.py"
+language = "python"
+module = "plotting"
+kind = "invariant"
+
+[[tests]]
+path = "tests/unit/test_ci_merge_baseline.py"
+language = "python"
+module = "tooling"
+kind = "invariant"
+
+[[tests]]
+path = "tests/unit/test_ci_shards.py"
+language = "python"
+module = "tooling"
+kind = "invariant"
+
+[[tests]]
+path = "tests/unit/test_data.py"
+language = "python"
+module = "utils"
+kind = "invariant"
+
+[[tests]]
+path = "tests/unit/test_data_provenance.py"
+language = "python"
+module = "utils"
+kind = "invariant"
+
+[[tests]]
+path = "tests/unit/test_golden.py"
+language = "python"
+module = "tooling"
+kind = "invariant"
+
+[[tests]]
+path = "tests/unit/test_hybrid_bridge.py"
+language = "python"
+module = "tooling"
+kind = "invariant"
+
+[[tests]]
+path = "tests/unit/test_numerics_mode.py"
+language = "python"
+module = "math"
+kind = "invariant"
+
+[[tests]]
+path = "tests/unit/test_pure_python_imports.py"
+language = "python"
+module = "tooling"
+kind = "invariant"
+
+[[tests]]
+path = "tests/unit/test_py_bindings_161.py"
+language = "python"
+module = "tooling"
+kind = "invariant"
+
+[[tests]]
+path = "tests/unit/test_schema.py"
+language = "python"
+module = "utils"
+kind = "invariant"
+
+[[tests]]
+path = "tests/unit/test_smoke.py"
+language = "python"
+module = "tooling"
+kind = "invariant"
+
+[[tests]]
+path = "tests/unit/test_strict_determinism_script.py"
+language = "python"
+module = "tooling"
+kind = "invariant"

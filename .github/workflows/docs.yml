@@ -93,7 +93,7 @@ jobs:
           python -m pip install --no-build-isolation -e ".[docs]"
 
       - name: Generate publication-styled diagnostic figures
-        run: python scripts/build_docs_figures.py
+        run: python scripts/docs/figures/build_docs_figures.py
 
       - name: Build MkDocs Material site
         run: mkdocs build --strict --site-dir site

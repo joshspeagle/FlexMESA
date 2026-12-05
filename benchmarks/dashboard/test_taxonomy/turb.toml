@@ -57,14 +57,14 @@ routines = [
 ]
 
 [[tests]]
-path = "tests/test_turb.py"
+path = "tests/physics/test_turb.py"
 language = "python"
 module = "turb"
 kind = "oracle"
 provenance = "Upstream MESA 26.4.1 turb/test/test_output pinned MLT/TDC values"
 
 [[tests]]
-path = "tests/test_turb_autodiff.py"
+path = "tests/physics/test_turb_autodiff.py"
 language = "python"
 module = "turb"
 kind = "invariant"

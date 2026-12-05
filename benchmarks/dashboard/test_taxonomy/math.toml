@@ -52,14 +52,14 @@ module = "math"
 kind = "invariant"
 
 [[tests]]
-path = "tests/test_math_autodiff.py"
+path = "tests/physics/test_math_autodiff.py"
 language = "python"
 module = "math"
 kind = "oracle"
 provenance = "Upstream MESA 26.4.1 math/test/test_output.INTRINSIC & auto_diff/test/test_output"
 
 [[tests]]
-path = "tests/test_numerics_mode.py"
+path = "tests/unit/test_numerics_mode.py"
 language = "python"
 module = "math"
 kind = "invariant"

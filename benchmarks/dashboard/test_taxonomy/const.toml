@@ -19,7 +19,7 @@ routines = [
 ]
 
 [[tests]]
-path = "tests/test_constants_utils.py"
+path = "tests/physics/test_constants_utils.py"
 language = "python"
 module = "const"
 kind = "oracle"

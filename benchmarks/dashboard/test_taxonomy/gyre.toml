@@ -64,13 +64,13 @@ module = "gyre"
 kind = "invariant"
 
 [[tests]]
-path = "tests/test_gyre_mesa_py.py"
+path = "tests/physics/test_gyre_mesa_py.py"
 language = "python"
 module = "gyre"
 kind = "invariant"
 
 [[tests]]
-path = "tests/test_pulse_live_compare.py"
+path = "tests/physics/test_pulse_live_compare.py"
 language = "python"
 module = "gyre"
 kind = "invariant"

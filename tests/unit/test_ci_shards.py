@@ -1,0 +1,215 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Checks that the CI Python shards together run every test file once."""
+
+from __future__ import annotations
+
+import importlib.util
+import pathlib
+import types
+
+REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
+
+
+def _load_shard_module() -> types.ModuleType:
+    path = REPO_ROOT / "scripts" / "ci" / "pytest_shard.py"
+    spec = importlib.util.spec_from_file_location("pytest_shard", path)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_ci_python_shards_partition_every_collected_test_file() -> None:
+    """Every test file lands in exactly one shard for any shard count."""
+    shard = _load_shard_module()
+    files = shard.discover_test_files(REPO_ROOT)
+    assert "tests/unit/test_ci_shards.py" in files
+    assert "tests/harness/test_history_harness.py" not in files
+    assert "tests/harness/test_e2e_0_runner.py" in files
+    on_disk = {
+        p.relative_to(REPO_ROOT).as_posix()
+        for pattern in ("test_*.py", "*_test.py")
+        for p in (REPO_ROOT / "tests").rglob(pattern)
+    }
+    ignored = {
+        f
+        for f in on_disk
+        if f
+        in {
+            "tests/dashboard_docs/test_docs_snippets.py",
+            "tests/dashboard_docs/test_mesa_paper_figures.py",
+            "tests/harness/test_history_harness.py",
+        }
+    }
+    assert set(files) == on_disk - ignored
+
+    for total in (1, 2, 3, 4, 7):
+        seen: list[str] = []
+        for index in range(1, total + 1):
+            targets = shard.shard_targets(index, total)
+            assert ("src" in targets) == (index == 1)
+            seen.extend(t for t in targets if t != "src")
+        assert sorted(seen) == files
+        assert len(seen) == len(set(seen))
+
+
+def test_ci_python_shards_place_unknown_files_and_balance_known_ones() -> None:
+    """A file absent from the durations table is still assigned."""
+    shard = _load_shard_module()
+    durations = {"tests/test_a.py": 300.0, "tests/test_b.py": 100.0}
+    files = [
+        "tests/test_a.py",
+        "tests/test_b.py",
+        "tests/test_new.py",
+        "tests/test_other.py",
+    ]
+    parts = shard.assign_shards(files, durations, 2)
+    assert sorted(parts[0] + parts[1]) == files
+    assert parts[0] == ["tests/test_a.py"]
+
+
+def _load_select_module() -> types.ModuleType:
+    path = REPO_ROOT / "scripts" / "ci" / "select_jobs.py"
+    spec = importlib.util.spec_from_file_location("select_jobs", path)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_ci_job_selection_runs_everything_unless_change_is_narrow() -> None:
+    """Only documentation and test-only pull requests skip job groups."""
+    sel = _load_select_module()
+    everything = {"rust": True, "python": True, "engine_runs": True}
+    nothing = {"rust": False, "python": False, "engine_runs": False}
+
+    # A push to main or a manual run always runs every group.
+    assert sel.select(["docs/index.md"], "push") == everything
+    assert sel.select(["docs/index.md"], "workflow_dispatch") == everything
+    # An empty diff is treated as unknown.
+    assert sel.select([], "pull_request") == everything
+
+    # Anything outside the three narrow classes runs every group.
+    for path in (
+        "crates/spyres-py/src/lib.rs",
+        "crates/spyres-star/Cargo.toml",
+        "Cargo.lock",
+        "src/spyres/cli.py",
+        "pyproject.toml",
+        "benchmarks/history_harness/known_gaps.toml",
+        "scripts/ci/select_jobs.py",
+        ".github/workflows/ci.yml",
+        "tests/fixtures/zams.mod",
+        "tests/conftest.txt",
+        "crates/spyres-math/tests/data/binary128_vectors.tsv",
+    ):
+        assert sel.select([path, "docs/index.md"], "pull_request") == (
+            everything
+        ), path
+
+    assert (
+        sel.select(
+            ["docs/index.md", "notes/DECISIONS.md", "README.md", "mkdocs.yml"],
+            "pull_request",
+        )
+        == nothing
+    )
+    assert sel.select(["tests/physics/test_bench.py"], "pull_request") == {
+        "rust": False,
+        "python": True,
+        "engine_runs": False,
+    }
+    assert sel.select(
+        ["crates/spyres-star/tests/rsp/rsp2.rs", "README.md"],
+        "pull_request",
+    ) == {"rust": True, "python": False, "engine_runs": False}
+    assert sel.select(
+        ["crates/spyres-star/tests/rsp/rsp2.rs", "tests/unit/test_x.py"],
+        "pull_request",
+    ) == {"rust": True, "python": True, "engine_runs": False}
+
+
+def test_ci_job_selection_skips_python_for_rust_source_except_on_trains() -> (
+    None
+):
+    """Rust library source alone skips Python, except on train PRs (#81)."""
+    sel = _load_select_module()
+    everything = {"rust": True, "python": True, "engine_runs": True}
+    rust_only = ["crates/spyres-star/src/hydro/vars.rs", "README.md"]
+    assert sel.select(rust_only, "pull_request") == {
+        "rust": True,
+        "python": False,
+        "engine_runs": True,
+    }
+    assert sel.select(rust_only, "pull_request", train=True) == everything
+    assert sel.select(rust_only, "push") == everything
+    with_py = [*rust_only, "src/spyres/cli.py"]
+    assert sel.select(with_py, "pull_request") == everything
+
+
+def _load_cargo_shard_module() -> types.ModuleType:
+    path = REPO_ROOT / "scripts" / "ci" / "cargo_test_shard.py"
+    spec = importlib.util.spec_from_file_location("cargo_test_shard", path)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_ci_cargo_shards_partition_every_test_target() -> None:
+    """Each Rust test target, or test of a split binary, is in one shard."""
+    shard = _load_cargo_shard_module()
+    for package in (
+        "spyres-star",
+        "spyres-binary",
+        "spyres-astero",
+        "spyres-gyre",
+    ):
+        targets = shard.discover_targets(package, REPO_ROOT)
+        tests_dir = REPO_ROOT / "crates" / package / "tests"
+        on_disk = {p.stem for p in tests_dir.glob("*.rs")} | {
+            p.parent.name for p in tests_dir.glob("*/main.rs")
+        }
+        assert set(targets) == on_disk | {shard.LIB, shard.DOC}
+        split = {
+            t: [f"mod_a::case_{i}" for i in range(7)]
+            for t in targets
+            if (package, t) in shard.SPLIT_BY_TEST
+        }
+        expected = {t for t in targets if t not in split} | {
+            f"{t}::{name}" for t, names in split.items() for name in names
+        }
+        for total in (1, 2, 3, 5):
+            shards = shard.plan(package, targets, split, {}, total)
+            assert len(shards) == total
+            flat = [u for s in shards for u in s]
+            assert len(flat) == len(set(flat))
+            assert set(flat) == expected
+    # Filtering all tests out of a split binary via `--skip` produces no units.
+    empty_split: dict[str, list[str]] = {
+        t: []
+        for t in shard.discover_targets("spyres-gyre", REPO_ROOT)
+        if ("spyres-gyre", t) in shard.SPLIT_BY_TEST
+    }
+    gyre_shards = shard.plan(
+        "spyres-gyre",
+        shard.discover_targets("spyres-gyre", REPO_ROOT),
+        empty_split,
+        {},
+        2,
+    )
+    assert len(gyre_shards) == 2
+    assert {u for s in gyre_shards for u in s} == (
+        set(shard.discover_targets("spyres-gyre", REPO_ROOT)) - {"gyre"}
+    )
+    # Every split binary named in the script exists.
+    for package, target in shard.SPLIT_BY_TEST:
+        tests_dir = REPO_ROOT / "crates" / package / "tests"
+        assert (tests_dir / f"{target}.rs").is_file() or (
+            tests_dir / target / "main.rs"
+        ).is_file()
+    # The assignment does not depend on dictionary order.
+    weights = {"a": 3.0, "b": 3.0, "c": 1.0, "d": 1.0}
+    assert shard.assign(weights, 2) == shard.assign(
+        dict(reversed(list(weights.items()))), 2
+    )

@@ -80,198 +80,198 @@ module = "star"
 kind = "invariant"
 
 [[tests]]
-path = "tests/test_adjust_mass_385.py"
+path = "tests/physics/test_adjust_mass_385.py"
 language = "python"
 module = "star"
 kind = "oracle"
 provenance = "benchmarks/fortran_mesa/adjust_mass_oracle/adjust_mass_4msun_26_4_1.tsv (#385)"
 
 [[tests]]
-path = "tests/test_case_extras_batch1.py"
+path = "tests/harness/test_case_extras_batch1.py"
 language = "python"
 module = "star"
 kind = "invariant"
 
 [[tests]]
-path = "tests/test_case_extras_batch2.py"
+path = "tests/harness/test_case_extras_batch2.py"
 language = "python"
 module = "star"
 kind = "invariant"
 
 [[tests]]
-path = "tests/test_case_extras_batch3.py"
+path = "tests/harness/test_case_extras_batch3.py"
 language = "python"
 module = "star"
 kind = "invariant"
 
 [[tests]]
-path = "tests/test_case_extras_batch4.py"
+path = "tests/harness/test_case_extras_batch4.py"
 language = "python"
 module = "star"
 kind = "invariant"
 
 [[tests]]
-path = "tests/test_case_extras_relocation.py"
+path = "tests/harness/test_case_extras_relocation.py"
 language = "python"
 module = "star"
 kind = "invariant"
 
 [[tests]]
-path = "tests/test_case_extras_routines.py"
+path = "tests/harness/test_case_extras_routines.py"
 language = "python"
 module = "star"
 kind = "invariant"
 
 [[tests]]
-path = "tests/test_case_extras_wave3.py"
+path = "tests/harness/test_case_extras_wave3.py"
 language = "python"
 module = "star"
 kind = "invariant"
 
 [[tests]]
-path = "tests/test_ccsn_iip_extras.py"
+path = "tests/harness/test_ccsn_iip_extras.py"
 language = "python"
 module = "star"
 kind = "invariant"
 
 [[tests]]
-path = "tests/test_checkpoints_and_counters.py"
+path = "tests/harness/test_checkpoints_and_counters.py"
 language = "python"
 module = "star"
 kind = "invariant"
 
 [[tests]]
-path = "tests/test_e2e_0_runner.py"
+path = "tests/harness/test_e2e_0_runner.py"
 language = "python"
 module = "star"
 kind = "invariant"
 
 [[tests]]
-path = "tests/test_e2e_1_tier1.py"
+path = "tests/harness/test_e2e_1_tier1.py"
 language = "python"
 module = "star"
 kind = "invariant"
 
 [[tests]]
-path = "tests/test_e2e_2_tier2.py"
+path = "tests/harness/test_e2e_2_tier2.py"
 language = "python"
 module = "star"
 kind = "invariant"
 
 [[tests]]
-path = "tests/test_e2e_3_tier3.py"
+path = "tests/harness/test_e2e_3_tier3.py"
 language = "python"
 module = "star"
 kind = "invariant"
 
 [[tests]]
-path = "tests/test_e2e_4_tier4.py"
+path = "tests/harness/test_e2e_4_tier4.py"
 language = "python"
 module = "star"
 kind = "invariant"
 
 [[tests]]
-path = "tests/test_e2e_fidelity4.py"
+path = "tests/harness/test_e2e_fidelity4.py"
 language = "python"
 module = "star"
 kind = "invariant"
 
 [[tests]]
-path = "tests/test_extras_ops.py"
+path = "tests/harness/test_extras_ops.py"
 language = "python"
 module = "star"
 kind = "invariant"
 
 [[tests]]
-path = "tests/test_extras_profile_columns.py"
+path = "tests/harness/test_extras_profile_columns.py"
 language = "python"
 module = "star"
 kind = "invariant"
 
 [[tests]]
-path = "tests/test_loud_controls_and_errors.py"
+path = "tests/harness/test_loud_controls_and_errors.py"
 language = "python"
 module = "star"
 kind = "invariant"
 
 [[tests]]
-path = "tests/test_mesa_defaults_parity.py"
+path = "tests/physics/test_mesa_defaults_parity.py"
 language = "python"
 module = "star"
 kind = "oracle"
 provenance = "Upstream MESA 26.4.1 unmodified *.defaults namelist files in mesa_test_inputs (#149)"
 
 [[tests]]
-path = "tests/test_mesh_planner_153.py"
+path = "tests/physics/test_mesh_planner_153.py"
 language = "python"
 module = "star"
 kind = "invariant"
 
 [[tests]]
-path = "tests/test_other_overshoot_hook.py"
+path = "tests/harness/test_other_overshoot_hook.py"
 language = "python"
 module = "star"
 kind = "invariant"
 
 [[tests]]
-path = "tests/test_phase5a_review.py"
+path = "tests/physics/test_phase5a_review.py"
 language = "python"
 module = "star"
 kind = "invariant"
 
 [[tests]]
-path = "tests/test_recycled_omega_reads.py"
+path = "tests/physics/test_recycled_omega_reads.py"
 language = "python"
 module = "star"
 kind = "oracle"
 provenance = "benchmarks/fortran_mesa/recycled_omega/double_bh_omega_reads_mesa_26_4_1.txt (MESA 26.4.1 binary/double_bh with benchmarks/fortran_mesa/recycled_omega/mesa_omega_tap.patch; DECISIONS #83, #796)"
 
 [[tests]]
-path = "tests/test_star_wave4_1.py"
+path = "tests/physics/test_star_wave4_1.py"
 language = "python"
 module = "star"
 kind = "invariant"
 
 [[tests]]
-path = "tests/test_star_wave4_2.py"
+path = "tests/physics/test_star_wave4_2.py"
 language = "python"
 module = "star"
 kind = "invariant"
 
 [[tests]]
-path = "tests/test_star_wave4_3.py"
+path = "tests/physics/test_star_wave4_3.py"
 language = "python"
 module = "star"
 kind = "invariant"
 
 [[tests]]
-path = "tests/test_star_wave4_4.py"
+path = "tests/physics/test_star_wave4_4.py"
 language = "python"
 module = "star"
 kind = "invariant"
 
 [[tests]]
-path = "tests/test_star_wave5_1.py"
+path = "tests/physics/test_star_wave5_1.py"
 language = "python"
 module = "star"
 kind = "oracle"
 provenance = "benchmarks/fortran_mesa/diffusion_oracles/mesa_26_4_1_diffusion_oracles.tsv (Caplan/Blouin)"
 
 [[tests]]
-path = "tests/test_star_wave5_2.py"
+path = "tests/physics/test_star_wave5_2.py"
 language = "python"
 module = "star"
 kind = "invariant"
 
 [[tests]]
-path = "tests/test_wave4_bench.py"
+path = "tests/physics/test_wave4_bench.py"
 language = "python"
 module = "star"
 kind = "oracle"
 provenance = "tests/fixtures/golden/star_test/history.data (MESA 26.4.1 4 Msun ZAMS history) + bench snapshots"
 
 [[tests]]
-path = "tests/test_wave5_bench.py"
+path = "tests/physics/test_wave5_bench.py"
 language = "python"
 module = "star"
 kind = "regression"

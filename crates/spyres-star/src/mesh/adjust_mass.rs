@@ -688,8 +688,8 @@ fn do_adjust_mass_core(
     // (`star/private/hydro_vars.f90:359-365`). `set_qs` belongs to that later
     // `set_vars`, not to `do_adjust_mass`: MESA's `q` when `do_adjust_mass`
     // returns is `revise_q_and_dq`'s (`adjust_mass.f90:812-821`), as the
-    // zone-by-zone MESA oracle `tests/test_adjust_mass_385.py` checks. So no
-    // `set_qs` here. The step driver's `set_vars` (the `need_eps_mdot` branch
+    // zone-by-zone MESA oracle `tests/physics/test_adjust_mass_385.py` checks.
+    // So no `set_qs` here. The step driver's `set_vars` (the `need_eps_mdot` branch
     // below) runs `set_hydro_vars`, which begins with `set_qs`, so `q`, `m`,
     // `dm` and `dm_bar` leave it as upstream's `unpack_xh` builds them
     // (#529; `tests/adjust_mass_set_qs_529_test.rs`).

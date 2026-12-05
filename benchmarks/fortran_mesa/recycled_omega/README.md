@@ -19,7 +19,7 @@ SPYRES tap, and the comparison.
 | `flexmesa/double_bh_omega_reads_flexmesa_df0a589b.txt` | SPYRES measurement of the same run at commit `df0a589b` (strict numerics). It is a SPYRES output, not a MESA reference. |
 | `compare_omega_reads.py` | Matches the two taps event by event and face by face (see its docstring). |
 
-`tests/test_recycled_omega_reads.py` runs the comparison on these files and
+`tests/physics/test_recycled_omega_reads.py` runs the comparison on these files and
 checks the counts below.
 
 ## MESA tap records

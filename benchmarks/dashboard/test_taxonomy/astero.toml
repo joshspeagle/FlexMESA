@@ -57,19 +57,19 @@ module = "astero"
 kind = "invariant"
 
 [[tests]]
-path = "tests/test_astero_empty_set_param.py"
+path = "tests/harness/test_astero_empty_set_param.py"
 language = "python"
 module = "astero"
 kind = "invariant"
 
 [[tests]]
-path = "tests/test_astero_plotting_wave5_4.py"
+path = "tests/physics/test_astero_plotting_wave5_4.py"
 language = "python"
 module = "astero"
 kind = "invariant"
 
 [[tests]]
-path = "tests/test_astero_search_tracks.py"
+path = "tests/harness/test_astero_search_tracks.py"
 language = "python"
 module = "astero"
 kind = "invariant"

@@ -291,35 +291,35 @@ module = "eos"
 kind = "invariant"
 
 [[tests]]
-path = "tests/test_eos_ierr_tap.py"
+path = "tests/physics/test_eos_ierr_tap.py"
 language = "python"
 module = "eos"
 kind = "oracle"
 provenance = "benchmarks/fortran_mesa/eos_ierr_tap/other_physics_hooks_eos_ierr_tap_mesa_26_4_1.txt (MESA 26.4.1 star/other_physics_hooks with benchmarks/fortran_mesa/eos_ierr_tap/eos_ierr_tap.patch; #827)"
 
 [[tests]]
-path = "tests/test_eos_wave3a1.py"
+path = "tests/physics/test_eos_wave3a1.py"
 language = "python"
 module = "eos"
 kind = "oracle"
 provenance = "tests/fixtures/golden/eos/test_output.txt & benchmarks/fortran_mesa/eos_oracles/ (#161)"
 
 [[tests]]
-path = "tests/test_eos_wave3a2.py"
+path = "tests/physics/test_eos_wave3a2.py"
 language = "python"
 module = "eos"
 kind = "oracle"
 provenance = "benchmarks/fortran_mesa/eos_oracles/mesa_26_4_1_eos_oracles.tsv (HELM)"
 
 [[tests]]
-path = "tests/test_eos_wave3a3.py"
+path = "tests/physics/test_eos_wave3a3.py"
 language = "python"
 module = "eos"
 kind = "oracle"
 provenance = "benchmarks/fortran_mesa/eos_oracles/mesa_26_4_1_eos_oracles.tsv (PC/Skye/eosDT_get)"
 
 [[tests]]
-path = "tests/test_eos_wave3b1.py"
+path = "tests/physics/test_eos_wave3b1.py"
 language = "python"
 module = "eos"
 kind = "oracle"

@@ -854,9 +854,9 @@
   ],
   "xfail_295_tests": [
     {
-      "test_path": "tests/test_bench.py",
+      "test_path": "tests/physics/test_bench.py",
       "line": 115,
-      "test_ref": "tests/test_bench.py:115",
+      "test_ref": "tests/physics/test_bench.py:115",
       "test_name": "test_wave1_interp_2d_stages_agree",
       "subpackage": "bench",
       "targets": [
@@ -865,9 +865,9 @@
       "reason": "#295: Rust interp_evbicub_db in strict mode now reproduces MESA 26.4.1 fvbicub_db implicit-REAL (f32) basis scalars (interp_2d/private/bicub_db.f:24,1371-1698; #672, #680), whereas the frozen JAX twin keeps pure f64 basis scalars; measured cross-stage max_rel_err is 2.980e-8 (N=4) and 2.980e-8 (N=8) against 1.0e-12."
     },
     {
-      "test_path": "tests/test_bench.py",
+      "test_path": "tests/physics/test_bench.py",
       "line": 174,
-      "test_ref": "tests/test_bench.py:174",
+      "test_ref": "tests/physics/test_bench.py:174",
       "test_name": "test_wave2_ion_fe56_stages_agree",
       "subpackage": "bench",
       "targets": [
@@ -877,9 +877,9 @@
       "reason": "#295: Rust Fe56He4Table uses MESA 26.4.1 fvbicub_db implicit f32 basis scalars (interp_2d/private/bicub_db.f:1371-1575; #413), whereas the frozen JAX twin keeps f64 basis scalars; measured cross-stage max_rel_err is 3.250e-8 against 1.0e-12."
     },
     {
-      "test_path": "tests/test_bench.py",
+      "test_path": "tests/physics/test_bench.py",
       "line": 208,
-      "test_ref": "tests/test_bench.py:208",
+      "test_ref": "tests/physics/test_bench.py:208",
       "test_name": "test_wave3a_eos_pc_stages_agree",
       "subpackage": "bench",
       "targets": [
@@ -890,9 +890,9 @@
       "reason": "#295: Rust PC uses the MESA 26.4.1 EXCOR7 bicubic spline table (eos/private/pc_eos.f90:1895, create_EXCOR7_table.f90:136 THETA > 0.005; #161), whereas the frozen JAX twin keeps analytical EXCOR7 (THETA > 0.04); measured cross-stage max_rel_err is 3.716e-9 against 2.0e-9."
     },
     {
-      "test_path": "tests/test_bench.py",
+      "test_path": "tests/physics/test_bench.py",
       "line": 241,
-      "test_ref": "tests/test_bench.py:241",
+      "test_ref": "tests/physics/test_bench.py:241",
       "test_name": "test_wave3b_atm_table_stages_agree",
       "subpackage": "bench",
       "targets": [
@@ -903,9 +903,9 @@
       "reason": "#295: Rust table_atm uses MESA 26.4.1 interp_2d/private/bicub_db.f implicit f32 fvbicub_db basis scalars in strict mode (#420, #161), whereas the frozen JAX twin keeps pure f64 basis scalars per DECISIONS #43; measured cross-stage max_rel_err is 6.897e-8 (N=4) and 4.705e-6 (N=8) against 5.0e-12."
     },
     {
-      "test_path": "tests/test_wave4_bench.py",
+      "test_path": "tests/physics/test_wave4_bench.py",
       "line": 163,
-      "test_ref": "tests/test_wave4_bench.py:163",
+      "test_ref": "tests/physics/test_wave4_bench.py:163",
       "test_name": "test_wave4_star_micro_vars_rust_matches_frozen_jax",
       "subpackage": "bench",
       "targets": [
@@ -915,9 +915,9 @@
       "reason": "#295: Rust do1_mlt_2 takes the face radiation pressure from the face temperature (MESA 26.4.1 star_utils.f90:3838-3843, #291); the frozen JAX face-MLT twin still interpolates the cell values (measured max_rel_err 8.9e-3)."
     },
     {
-      "test_path": "tests/test_wave4_bench.py",
+      "test_path": "tests/physics/test_wave4_bench.py",
       "line": 178,
-      "test_ref": "tests/test_wave4_bench.py:178",
+      "test_ref": "tests/physics/test_wave4_bench.py:178",
       "test_name": "test_wave4_star_hydro_eqns_rust_matches_frozen_jax",
       "subpackage": "bench",
       "targets": [
@@ -927,9 +927,9 @@
       "reason": "#295: Rust eval_face_dm_bar at k = nz - 1 uses 0.5*(dm[k-1] + dm[k]) (MESA 26.4.1 star/private/hydro_momentum.f90:191-196, #340); frozen JAX eval_hydro_residuals_jax still uses dm_bar[nz - 1] (measured max_rel_err 9.73e-3)."
     },
     {
-      "test_path": "tests/test_eos_wave3a3.py",
+      "test_path": "tests/physics/test_eos_wave3a3.py",
       "line": 496,
-      "test_ref": "tests/test_eos_wave3a3.py:496",
+      "test_ref": "tests/physics/test_eos_wave3a3.py:496",
       "test_name": "test_eval_pc_eos_and_zones_match_across_rust_and_jax",
       "subpackage": "eos",
       "targets": [
@@ -939,9 +939,9 @@
       "reason": "#295: Rust PC uses the MESA 26.4.1 EXCOR7 bicubic spline table (pc_eos.f90:1895, create_EXCOR7_table.f90 THETA > 0.005; #161), whereas the frozen JAX twin keeps analytical EXCOR7 (THETA > 0.04), differing by up to 2.17e-6 on res and 4.35e-5 on derivatives."
     },
     {
-      "test_path": "tests/test_eos_wave3a3.py",
+      "test_path": "tests/physics/test_eos_wave3a3.py",
       "line": 1013,
-      "test_ref": "tests/test_eos_wave3a3.py:1013",
+      "test_ref": "tests/physics/test_eos_wave3a3.py:1013",
       "test_name": "test_pc_multispecies_buckets_rust_matches_frozen_jax",
       "subpackage": "eos",
       "targets": [
@@ -951,9 +951,9 @@
       "reason": "#295: Rust PC uses the MESA 26.4.1 EXCOR7 bicubic spline table (pc_eos.f90:1895, create_EXCOR7_table.f90 THETA > 0.005; #161), whereas the frozen JAX twin keeps analytical EXCOR7 (THETA > 0.04), differing by up to 3.72e-6 on res and 9.93e-8 on derivatives across the 9- and 35-species PC mixtures."
     },
     {
-      "test_path": "tests/test_eos_wave3b1.py",
+      "test_path": "tests/physics/test_eos_wave3b1.py",
       "line": 816,
-      "test_ref": "tests/test_eos_wave3b1.py:816",
+      "test_ref": "tests/physics/test_eos_wave3b1.py:816",
       "test_name": "test_helm_ideal_edge_skip_blend_rust_and_jax_agree",
       "subpackage": "eos",
       "targets": [
@@ -963,9 +963,9 @@
       "reason": "#295: AutoDiffReal2VarOrder3 evaluates MESA 26.4.1's auto_diff expressions (#349), which moves the cancellation-dominated de_dd of the Rust ideal-gas EOS by a few ULPs of its 5.7e10 terms; the JAX twin keeps its own rounding."
     },
     {
-      "test_path": "tests/test_ionization.py",
+      "test_path": "tests/physics/test_ionization.py",
       "line": 98,
-      "test_ref": "tests/test_ionization.py:98",
+      "test_ref": "tests/physics/test_ionization.py:98",
       "test_name": "test_fe56_in_he4_golden_rust_vs_jax",
       "subpackage": "ionization",
       "targets": [
@@ -974,9 +974,9 @@
       "reason": "#295: Rust Fe56He4Table uses MESA 26.4.1 fvbicub_db implicit f32 basis scalars (interp_2d/private/bicub_db.f:1371-1575; #413), whereas the frozen JAX twin keeps f64 basis scalars; measured max abs diff is 4.680e-9 against rtol=1e-15, atol=1e-15."
     },
     {
-      "test_path": "tests/test_ionization.py",
+      "test_path": "tests/physics/test_ionization.py",
       "line": 171,
-      "test_ref": "tests/test_ionization.py:171",
+      "test_ref": "tests/physics/test_ionization.py:171",
       "test_name": "test_fe56_in_he4_zones_rust_vs_jax_parity",
       "subpackage": "ionization",
       "targets": [
@@ -985,9 +985,9 @@
       "reason": "#295: Rust Fe56He4Table uses MESA 26.4.1 fvbicub_db implicit f32 basis scalars (interp_2d/private/bicub_db.f:1371-1575; #413), whereas the frozen JAX twin keeps f64 basis scalars; measured max_rel_err is 5.969e-8 on value and 4.434e-5 on derivatives."
     },
     {
-      "test_path": "tests/unit/test_kap_wave3b2.py",
+      "test_path": "tests/physics/test_kap_wave3b2.py",
       "line": 335,
-      "test_ref": "tests/unit/test_kap_wave3b2.py:335",
+      "test_ref": "tests/physics/test_kap_wave3b2.py:335",
       "test_name": "test_rust_strict_vs_jax_backend_consistency_across_all_regimes",
       "subpackage": "kap",
       "targets": [
@@ -997,9 +997,9 @@
       "reason": "#295: Rust kapCN and AESOPUS evaluate MESA 26.4.1 interp_2d/private/bicub_db.f implicit f32 fvbicub_db basis scalars in strict mode (#433, #161), whereas the frozen JAX twin keeps f64 basis scalars per DECISIONS #43; measured max rel diff is 2.103e-7 against rtol=1e-12."
     },
     {
-      "test_path": "tests/unit/test_kap_wave3b2_jax.py",
+      "test_path": "tests/physics/test_kap_wave3b2_jax.py",
       "line": 112,
-      "test_ref": "tests/unit/test_kap_wave3b2_jax.py:112",
+      "test_ref": "tests/physics/test_kap_wave3b2_jax.py:112",
       "test_name": "test_kapcn_knot_and_multi_zone_batch_consistency",
       "subpackage": "kap",
       "targets": [
@@ -1011,27 +1011,18 @@
       "reason": "#295: Rust AESOPUS evaluates MESA 26.4.1 interp_2d/private/bicub_db.f implicit f32 fvbicub_db basis scalars in strict mode (#433, #161), whereas the frozen JAX twin keeps f64 basis scalars per DECISIONS #43; measured max rel diff is 1.713e-8 against rtol=1e-12, atol=1e-12."
     },
     {
-      "test_path": "tests/test_hybrid_bridge.py",
-      "line": 231,
-      "test_ref": "tests/test_hybrid_bridge.py:231",
-      "test_name": "test_interp2d_rust_strict_and_jax_consistency_and_autodiff",
-      "subpackage": "star",
-      "targets": [],
-      "reason": "#295: Rust interp_evbicub_db in strict mode now reproduces MESA 26.4.1 fvbicub_db implicit-REAL (f32) basis scalars (interp_2d/private/bicub_db.f:24,1371-1698; #672, #680), whereas the frozen JAX twin keeps pure f64 basis scalars; measured diffs are f rel=1.800e-8 (abs=5.557e-9), df_dx rel=5.789e-10 (abs=4.896e-10), df_dy rel=2.034e-8 (abs=3.031e-9) against rtol=1e-12."
-    },
-    {
-      "test_path": "tests/test_interp_2d.py",
+      "test_path": "tests/physics/test_interp_2d.py",
       "line": 198,
-      "test_ref": "tests/test_interp_2d.py:198",
+      "test_ref": "tests/physics/test_interp_2d.py:198",
       "test_name": "test_interp2d_bicub_rust_strict_vs_jax_autodiff",
       "subpackage": "star",
       "targets": [],
       "reason": "#295: Rust interp_evbicub_db in strict mode now reproduces MESA 26.4.1 fvbicub_db implicit-REAL (f32) basis scalars (interp_2d/private/bicub_db.f:24,1371-1698; #672, #680), whereas jax.grad/jax.hessian differentiate the frozen pure-f64 JAX twin; measured diffs at (0.1, 0.2) are df_dx rel=2.112e-8 (abs=1.736e-8), df_dy rel=7.129e-9 (abs=4.157e-10), d2f_dx2 rel=3.211e-8 (abs=1.826e-8), d2f_dy2 rel=3.313e-8 (abs=4.680e-9), d2f_dxdy rel=1.844e-8 (abs=1.001e-8) against rtol=1e-13, atol=1e-14."
     },
     {
-      "test_path": "tests/test_star_wave4_1.py",
+      "test_path": "tests/physics/test_star_wave4_1.py",
       "line": 102,
-      "test_ref": "tests/test_star_wave4_1.py:102",
+      "test_ref": "tests/physics/test_star_wave4_1.py:102",
       "test_name": "test_star_jax_face_gradr_and_gradt_match_rust",
       "subpackage": "star",
       "targets": [
@@ -1041,9 +1032,9 @@
       "reason": "#295: Rust computes the face radiation pressure from the face temperature (#291); the frozen JAX twin still interpolates it from the two cell values."
     },
     {
-      "test_path": "tests/test_star_wave4_2.py",
+      "test_path": "tests/physics/test_star_wave4_2.py",
       "line": 46,
-      "test_ref": "tests/test_star_wave4_2.py:46",
+      "test_ref": "tests/physics/test_star_wave4_2.py:46",
       "test_name": "test_eval_equations_rust_jax_residual_consistency",
       "subpackage": "star",
       "targets": [
@@ -1054,9 +1045,9 @@
       "reason": "#295: Rust eval_face_dm_bar at k = nz - 1 uses 0.5*(dm[k-1] + dm[k]) (MESA 26.4.1 star/private/hydro_momentum.f90:191-196, #340); frozen JAX eval_hydro_residuals_jax still uses dm_bar[nz - 1], so zone nz - 1 momentum residual differs by 1.12e-5 against rtol=1e-13, atol=1e-13."
     },
     {
-      "test_path": "tests/test_star_wave4_4.py",
+      "test_path": "tests/physics/test_star_wave4_4.py",
       "line": 40,
-      "test_ref": "tests/test_star_wave4_4.py:40",
+      "test_ref": "tests/physics/test_star_wave4_4.py:40",
       "test_name": "test_adaptive_remeshing_and_mesh_gval_jax_consistency",
       "subpackage": "star",
       "targets": [
@@ -1065,9 +1056,9 @@
       "reason": "#295: the Rust pre-MS model is now upstream's build_pre_ms_model (#154); at its 4 Msun inputs the frozen JAX eval_mesh_gval_jax (max/abs, not smooth) fails check_grads: JVP 322.85 against numerical 227.43 at rtol=1e-5."
     },
     {
-      "test_path": "tests/test_star_wave5_1.py",
+      "test_path": "tests/physics/test_star_wave5_1.py",
       "line": 130,
-      "test_ref": "tests/test_star_wave5_1.py:130",
+      "test_ref": "tests/physics/test_star_wave5_1.py:130",
       "test_name": "test_caplan_ocp_dstar_jax_matches_rust",
       "subpackage": "star",
       "targets": [
@@ -1076,9 +1067,9 @@
       "reason": "#295: Rust eval_caplan_ocp_dstar follows MESA 26.4.1 get_Dstar_OCP (#156); the frozen JAX twin keeps its earlier expression."
     },
     {
-      "test_path": "tests/test_star_wave5_1.py",
+      "test_path": "tests/physics/test_star_wave5_1.py",
       "line": 155,
-      "test_ref": "tests/test_star_wave5_1.py:155",
+      "test_ref": "tests/physics/test_star_wave5_1.py:155",
       "test_name": "test_burgers_velocities_jax_match_rust",
       "subpackage": "star",
       "targets": [
@@ -1087,15 +1078,24 @@
       "reason": "#295: Rust eval_burgers_velocities follows MESA 26.4.1 element diffusion (#156); the frozen JAX twin keeps its earlier expressions."
     },
     {
-      "test_path": "tests/test_star_wave5_1.py",
+      "test_path": "tests/physics/test_star_wave5_1.py",
       "line": 196,
-      "test_ref": "tests/test_star_wave5_1.py:196",
+      "test_ref": "tests/physics/test_star_wave5_1.py:196",
       "test_name": "test_phase_separation_shift_jax_matches_rust",
       "subpackage": "star",
       "targets": [
         "eval_phase_separation_shift_jax"
       ],
       "reason": "#295: Rust eval_phase_separation_shift follows the MESA 26.4.1 Blouin fits (#156); the frozen JAX twin keeps its earlier expression."
+    },
+    {
+      "test_path": "tests/unit/test_hybrid_bridge.py",
+      "line": 231,
+      "test_ref": "tests/unit/test_hybrid_bridge.py:231",
+      "test_name": "test_interp2d_rust_strict_and_jax_consistency_and_autodiff",
+      "subpackage": "star",
+      "targets": [],
+      "reason": "#295: Rust interp_evbicub_db in strict mode now reproduces MESA 26.4.1 fvbicub_db implicit-REAL (f32) basis scalars (interp_2d/private/bicub_db.f:24,1371-1698; #672, #680), whereas the frozen JAX twin keeps pure f64 basis scalars; measured diffs are f rel=1.800e-8 (abs=5.557e-9), df_dx rel=5.789e-10 (abs=4.896e-10), df_dy rel=2.034e-8 (abs=3.031e-9) against rtol=1e-12."
     }
   ],
   "python_items": [
@@ -2202,7 +2202,7 @@
       "rs_last_date": "2026-11-25T23:18Z",
       "rs_last_sha": "4fd18fcc",
       "xfail_295": [
-        "tests/test_bench.py:241::test_wave3b_atm_table_stages_agree"
+        "tests/physics/test_bench.py:241::test_wave3b_atm_table_stages_agree"
       ]
     },
     {
@@ -2300,7 +2300,7 @@
       "rs_last_date": "2026-12-04T06:15Z",
       "rs_last_sha": "98da2863",
       "xfail_295": [
-        "tests/test_bench.py:241::test_wave3b_atm_table_stages_agree"
+        "tests/physics/test_bench.py:241::test_wave3b_atm_table_stages_agree"
       ]
     },
     {
@@ -3670,7 +3670,7 @@
       "rs_last_date": "2026-11-06T17:56Z",
       "rs_last_sha": "809e0544",
       "xfail_295": [
-        "tests/test_bench.py:115::test_wave1_interp_2d_stages_agree"
+        "tests/physics/test_bench.py:115::test_wave1_interp_2d_stages_agree"
       ]
     },
     {
@@ -3840,7 +3840,7 @@
       "rs_last_date": "2026-11-06T13:07Z",
       "rs_last_sha": "785481da",
       "xfail_295": [
-        "tests/test_bench.py:174::test_wave2_ion_fe56_stages_agree"
+        "tests/physics/test_bench.py:174::test_wave2_ion_fe56_stages_agree"
       ]
     },
     {
@@ -3986,7 +3986,7 @@
       "rs_last_date": "2026-11-07T01:46Z",
       "rs_last_sha": "c97ebe3b",
       "xfail_295": [
-        "tests/test_bench.py:208::test_wave3a_eos_pc_stages_agree"
+        "tests/physics/test_bench.py:208::test_wave3a_eos_pc_stages_agree"
       ]
     },
     {
@@ -4156,7 +4156,7 @@
       "rs_last_date": "2026-11-07T23:06Z",
       "rs_last_sha": "3e23d059",
       "xfail_295": [
-        "tests/test_bench.py:241::test_wave3b_atm_table_stages_agree"
+        "tests/physics/test_bench.py:241::test_wave3b_atm_table_stages_agree"
       ]
     },
     {
@@ -4230,7 +4230,7 @@
       "rs_last_date": "2026-12-04T22:11Z",
       "rs_last_sha": "706a4e4f",
       "xfail_295": [
-        "tests/test_wave4_bench.py:163::test_wave4_star_micro_vars_rust_matches_frozen_jax"
+        "tests/physics/test_wave4_bench.py:163::test_wave4_star_micro_vars_rust_matches_frozen_jax"
       ]
     },
     {
@@ -4256,7 +4256,7 @@
       "rs_last_date": "2026-12-04T22:11Z",
       "rs_last_sha": "17257d4c",
       "xfail_295": [
-        "tests/test_wave4_bench.py:178::test_wave4_star_hydro_eqns_rust_matches_frozen_jax"
+        "tests/physics/test_wave4_bench.py:178::test_wave4_star_hydro_eqns_rust_matches_frozen_jax"
       ]
     },
     {
@@ -8026,7 +8026,7 @@
       "rs_last_date": "2026-11-07T05:34Z",
       "rs_last_sha": "97265a53",
       "xfail_295": [
-        "tests/test_bench.py:208::test_wave3a_eos_pc_stages_agree"
+        "tests/physics/test_bench.py:208::test_wave3a_eos_pc_stages_agree"
       ]
     },
     {
@@ -8100,9 +8100,9 @@
       "rs_last_date": "2026-11-07T05:34Z",
       "rs_last_sha": "97265a53",
       "xfail_295": [
-        "tests/test_bench.py:208::test_wave3a_eos_pc_stages_agree",
-        "tests/test_eos_wave3a3.py:1013::test_pc_multispecies_buckets_rust_matches_frozen_jax",
-        "tests/test_eos_wave3a3.py:496::test_eval_pc_eos_and_zones_match_across_rust_and_jax"
+        "tests/physics/test_bench.py:208::test_wave3a_eos_pc_stages_agree",
+        "tests/physics/test_eos_wave3a3.py:1013::test_pc_multispecies_buckets_rust_matches_frozen_jax",
+        "tests/physics/test_eos_wave3a3.py:496::test_eval_pc_eos_and_zones_match_across_rust_and_jax"
       ]
     },
     {
@@ -8128,8 +8128,8 @@
       "rs_last_date": "2026-11-07T01:46Z",
       "rs_last_sha": "c97ebe3b",
       "xfail_295": [
-        "tests/test_eos_wave3a3.py:1013::test_pc_multispecies_buckets_rust_matches_frozen_jax",
-        "tests/test_eos_wave3a3.py:496::test_eval_pc_eos_and_zones_match_across_rust_and_jax"
+        "tests/physics/test_eos_wave3a3.py:1013::test_pc_multispecies_buckets_rust_matches_frozen_jax",
+        "tests/physics/test_eos_wave3a3.py:496::test_eval_pc_eos_and_zones_match_across_rust_and_jax"
       ]
     },
     {
@@ -8347,7 +8347,7 @@
       "rs_last_date": "2026-12-04T06:15Z",
       "rs_last_sha": "98da2863",
       "xfail_295": [
-        "tests/test_eos_wave3b1.py:816::test_helm_ideal_edge_skip_blend_rust_and_jax_agree"
+        "tests/physics/test_eos_wave3b1.py:816::test_helm_ideal_edge_skip_blend_rust_and_jax_agree"
       ]
     },
     {
@@ -8373,7 +8373,7 @@
       "rs_last_date": "2026-12-04T06:15Z",
       "rs_last_sha": "98da2863",
       "xfail_295": [
-        "tests/test_eos_wave3b1.py:816::test_helm_ideal_edge_skip_blend_rust_and_jax_agree"
+        "tests/physics/test_eos_wave3b1.py:816::test_helm_ideal_edge_skip_blend_rust_and_jax_agree"
       ]
     },
     {
@@ -9551,8 +9551,8 @@
       "rs_last_date": "2026-11-06T13:07Z",
       "rs_last_sha": "785481da",
       "xfail_295": [
-        "tests/test_bench.py:174::test_wave2_ion_fe56_stages_agree",
-        "tests/test_ionization.py:98::test_fe56_in_he4_golden_rust_vs_jax"
+        "tests/physics/test_bench.py:174::test_wave2_ion_fe56_stages_agree",
+        "tests/physics/test_ionization.py:98::test_fe56_in_he4_golden_rust_vs_jax"
       ]
     },
     {
@@ -9578,7 +9578,7 @@
       "rs_last_date": "2026-11-06T13:07Z",
       "rs_last_sha": "785481da",
       "xfail_295": [
-        "tests/test_ionization.py:171::test_fe56_in_he4_zones_rust_vs_jax_parity"
+        "tests/physics/test_ionization.py:171::test_fe56_in_he4_zones_rust_vs_jax_parity"
       ]
     },
     {
@@ -9868,8 +9868,8 @@
       "rs_last_date": "2026-11-25T23:18Z",
       "rs_last_sha": "4fd18fcc",
       "xfail_295": [
-        "tests/unit/test_kap_wave3b2.py:335::test_rust_strict_vs_jax_backend_consistency_across_all_regimes",
-        "tests/unit/test_kap_wave3b2_jax.py:112::test_kapcn_knot_and_multi_zone_batch_consistency"
+        "tests/physics/test_kap_wave3b2.py:335::test_rust_strict_vs_jax_backend_consistency_across_all_regimes",
+        "tests/physics/test_kap_wave3b2_jax.py:112::test_kapcn_knot_and_multi_zone_batch_consistency"
       ]
     },
     {
@@ -9895,7 +9895,7 @@
       "rs_last_date": "2026-11-07T14:27Z",
       "rs_last_sha": "e1acfc4c",
       "xfail_295": [
-        "tests/unit/test_kap_wave3b2_jax.py:112::test_kapcn_knot_and_multi_zone_batch_consistency"
+        "tests/physics/test_kap_wave3b2_jax.py:112::test_kapcn_knot_and_multi_zone_batch_consistency"
       ]
     },
     {
@@ -9921,7 +9921,7 @@
       "rs_last_date": "2026-11-25T23:18Z",
       "rs_last_sha": "4fd18fcc",
       "xfail_295": [
-        "tests/unit/test_kap_wave3b2_jax.py:112::test_kapcn_knot_and_multi_zone_batch_consistency"
+        "tests/physics/test_kap_wave3b2_jax.py:112::test_kapcn_knot_and_multi_zone_batch_consistency"
       ]
     },
     {
@@ -10235,7 +10235,7 @@
       "rs_last_date": "2026-11-25T23:18Z",
       "rs_last_sha": "4fd18fcc",
       "xfail_295": [
-        "tests/unit/test_kap_wave3b2.py:335::test_rust_strict_vs_jax_backend_consistency_across_all_regimes"
+        "tests/physics/test_kap_wave3b2.py:335::test_rust_strict_vs_jax_backend_consistency_across_all_regimes"
       ]
     },
     {
@@ -10405,7 +10405,7 @@
       "rs_last_date": "2026-11-07T14:27Z",
       "rs_last_sha": "e1acfc4c",
       "xfail_295": [
-        "tests/unit/test_kap_wave3b2_jax.py:112::test_kapcn_knot_and_multi_zone_batch_consistency"
+        "tests/physics/test_kap_wave3b2_jax.py:112::test_kapcn_knot_and_multi_zone_batch_consistency"
       ]
     },
     {
@@ -15543,7 +15543,7 @@
       "rs_last_date": "2026-11-20T06:23Z",
       "rs_last_sha": "e038ee07",
       "xfail_295": [
-        "tests/test_star_wave5_1.py:130::test_caplan_ocp_dstar_jax_matches_rust"
+        "tests/physics/test_star_wave5_1.py:130::test_caplan_ocp_dstar_jax_matches_rust"
       ]
     },
     {
@@ -15569,7 +15569,7 @@
       "rs_last_date": "2026-12-04T06:15Z",
       "rs_last_sha": "98da2863",
       "xfail_295": [
-        "tests/test_star_wave5_1.py:155::test_burgers_velocities_jax_match_rust"
+        "tests/physics/test_star_wave5_1.py:155::test_burgers_velocities_jax_match_rust"
       ]
     },
     {
@@ -15595,7 +15595,7 @@
       "rs_last_date": "2026-11-20T06:23Z",
       "rs_last_sha": "e038ee07",
       "xfail_295": [
-        "tests/test_star_wave5_1.py:196::test_phase_separation_shift_jax_matches_rust"
+        "tests/physics/test_star_wave5_1.py:196::test_phase_separation_shift_jax_matches_rust"
       ]
     },
     {
@@ -15621,7 +15621,7 @@
       "rs_last_date": "2026-11-19T21:28Z",
       "rs_last_sha": "1c3127e9",
       "xfail_295": [
-        "tests/test_star_wave4_4.py:40::test_adaptive_remeshing_and_mesh_gval_jax_consistency"
+        "tests/physics/test_star_wave4_4.py:40::test_adaptive_remeshing_and_mesh_gval_jax_consistency"
       ]
     },
     {
@@ -15983,8 +15983,8 @@
       "rs_last_date": "2026-11-27T01:00Z",
       "rs_last_sha": "b0a3dc24",
       "xfail_295": [
-        "tests/test_star_wave4_1.py:102::test_star_jax_face_gradr_and_gradt_match_rust",
-        "tests/test_wave4_bench.py:163::test_wave4_star_micro_vars_rust_matches_frozen_jax"
+        "tests/physics/test_star_wave4_1.py:102::test_star_jax_face_gradr_and_gradt_match_rust",
+        "tests/physics/test_wave4_bench.py:163::test_wave4_star_micro_vars_rust_matches_frozen_jax"
       ]
     },
     {
@@ -16010,8 +16010,8 @@
       "rs_last_date": "2026-11-12T21:55Z",
       "rs_last_sha": "0032d059",
       "xfail_295": [
-        "tests/test_star_wave4_2.py:46::test_eval_equations_rust_jax_residual_consistency",
-        "tests/test_wave4_bench.py:178::test_wave4_star_hydro_eqns_rust_matches_frozen_jax"
+        "tests/physics/test_star_wave4_2.py:46::test_eval_equations_rust_jax_residual_consistency",
+        "tests/physics/test_wave4_bench.py:178::test_wave4_star_hydro_eqns_rust_matches_frozen_jax"
       ]
     },
     {

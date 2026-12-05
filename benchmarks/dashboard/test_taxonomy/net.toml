@@ -86,7 +86,7 @@ module = "net"
 kind = "invariant"
 
 [[tests]]
-path = "tests/unit/test_net_atm_wave3b4.py"
+path = "tests/physics/test_net_atm_wave3b4.py"
 language = "python"
 module = "net"
 kind = "oracle"

@@ -86,7 +86,7 @@ jobs:
   # The Rust tests run as seven shards. `star`, `astero` and `binary` are
   # each split in two by `scripts/ci/cargo_test_shard.py`, which assigns
   # every test target of the package to exactly one shard
-  # (`tests/test_ci_shards.py` checks this); `rest` is every other package.
+  # (`tests/unit/test_ci_shards.py` checks this); `rest` is every other package.
   # Together the shards cover exactly `--workspace --exclude spyres-py`.
   # They build with `--profile ci` (`Cargo.toml`): the release profile
   # without link-time optimisation.
@@ -159,7 +159,7 @@ jobs:
 
   # The Python suite, including the end-to-end files, runs as six shards. `scripts/ci/pytest_shard.py`
   # assigns every collected test file to exactly one shard
-  # (`tests/test_ci_shards.py` checks this).
+  # (`tests/unit/test_ci_shards.py` checks this).
   python-jax-tests:
     name: Python, PyO3 & JAX Tests (shard ${{ matrix.shard }}/6)
     needs: changes
@@ -285,9 +285,9 @@ jobs:
 
       - name: Build diagnostic figures, MkDocs site, and verify snippets
         run: |
-          python scripts/build_docs_figures.py
+          python scripts/docs/figures/build_docs_figures.py
           mkdocs build --strict --site-dir site
-          pytest tests/test_docs_snippets.py tests/test_mesa_paper_figures.py tests/test_dashboard.py -v
+          pytest tests/dashboard_docs/test_docs_snippets.py tests/dashboard_docs/test_mesa_paper_figures.py tests/dashboard_docs/test_dashboard.py -v
 
   history-harness-unit:
     name: History Harness Unit Suite
@@ -308,7 +308,7 @@ jobs:
 
       - name: Run harness unit suite and verify generated case table
         run: |
-          pytest tests/test_history_harness.py -v --durations=15
+          pytest tests/harness/test_history_harness.py -v --durations=15
 
   history-harness:
     name: Upstream History Harness (PR Subset)

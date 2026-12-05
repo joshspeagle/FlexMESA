@@ -71,14 +71,14 @@ module = "kap"
 kind = "invariant"
 
 [[tests]]
-path = "tests/unit/test_kap_wave3b2.py"
+path = "tests/physics/test_kap_wave3b2.py"
 language = "python"
 module = "kap"
 kind = "oracle"
 provenance = "tests/fixtures/golden/kap/test_output.txt (MESA 26.4.1 kap/test/test_output)"
 
 [[tests]]
-path = "tests/unit/test_kap_wave3b2_jax.py"
+path = "tests/physics/test_kap_wave3b2_jax.py"
 language = "python"
 module = "kap"
 kind = "invariant"

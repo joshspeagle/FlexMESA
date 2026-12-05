@@ -14,4 +14,4 @@ Standalone Fortran 2008 oracle reproducing GNU Fortran list-directed `write(*,*)
 make -C benchmarks/fortran_mesa/list_directed_real MESASDK_ROOT=/path/to/mesasdk run clean
 ```
 
-`tests/test_case_extras_relocation.py` (`test_rsp_extras_list_directed_real_matches_gfortran_oracle`) parses `expected.txt` to verify `tests/case_extras/rsp_extras.py::_fmt_list_real` byte-for-byte.
+`tests/harness/test_case_extras_relocation.py` (`test_rsp_extras_list_directed_real_matches_gfortran_oracle`) parses `expected.txt` to verify `tests/case_extras/rsp_extras.py::_fmt_list_real` byte-for-byte.

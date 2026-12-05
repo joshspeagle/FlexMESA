@@ -124,7 +124,7 @@ PYTHONPATH="$REPO_ROOT/src" "$PYTHON_BIN" -m spyres.testing.probes.module_hex_ga
 "$PYTHON_BIN" "$REPO_ROOT/scripts/audit/case_timings.py" --check
 "$PYTHON_BIN" "$REPO_ROOT/scripts/mesa_reference/extract_testhub.py" --check
 "$PYTHON_BIN" "$REPO_ROOT/scripts/docs/render_benchmark_pages.py" --repo-root "$REPO_ROOT" --check
-"$PYTHON_BIN" "$REPO_ROOT/scripts/build_docs_figures.py"
+"$PYTHON_BIN" "$REPO_ROOT/scripts/docs/figures/build_docs_figures.py"
 if git -C "$REPO_ROOT" rev-parse --verify origin/main >/dev/null 2>&1; then
   "$PYTHON_BIN" -m spyres.cli dashboard check --no-outputs --repo-root "$REPO_ROOT" --base-ref origin/main
 else
@@ -134,20 +134,20 @@ SITE_OUT="$(mktemp -d)"
 "$MKDOCS_BIN" build --config-file "$REPO_ROOT/mkdocs.yml" --strict --site-dir "$SITE_OUT"
 "$PYTHON_BIN" -c 'import shutil, sys; shutil.rmtree(sys.argv[1], ignore_errors=True)' "$SITE_OUT"
 "$PYTEST_BIN" -c "$REPO_ROOT/pyproject.toml" \
-  "$REPO_ROOT/tests/test_docs_snippets.py" \
-  "$REPO_ROOT/tests/test_mesa_paper_figures.py" \
-  "$REPO_ROOT/tests/test_dashboard.py" -v
+  "$REPO_ROOT/tests/dashboard_docs/test_docs_snippets.py" \
+  "$REPO_ROOT/tests/dashboard_docs/test_mesa_paper_figures.py" \
+  "$REPO_ROOT/tests/dashboard_docs/test_dashboard.py" -v
 
 echo "[verify_ci] 4/5 Running Python, PyO3 & JAX parity suite (zero skips)..."
 "$PYTEST_BIN" -c "$REPO_ROOT/pyproject.toml" \
   "$REPO_ROOT/src" \
   "$REPO_ROOT/tests" \
-  --ignore="$REPO_ROOT/tests/test_docs_snippets.py" \
-  --ignore="$REPO_ROOT/tests/test_mesa_paper_figures.py" \
-  --ignore-glob="$REPO_ROOT/tests/test_e2e_*.py" -v
+  --ignore="$REPO_ROOT/tests/dashboard_docs/test_docs_snippets.py" \
+  --ignore="$REPO_ROOT/tests/dashboard_docs/test_mesa_paper_figures.py" \
+  --ignore-glob="$REPO_ROOT/tests/harness/test_e2e_*.py" -v
 
 echo "[verify_ci] 5/5 Running upstream MESA Tier 1-5 & dev_cases E2E suites (zero skips)..."
 "$PYTEST_BIN" -c "$REPO_ROOT/pyproject.toml" \
-  "$REPO_ROOT"/tests/test_e2e_*.py -v
+  "$REPO_ROOT"/tests/harness/test_e2e_*.py -v
 
 echo "[verify_ci] ALL CI GATES PASSED."

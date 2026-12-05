@@ -2,7 +2,7 @@
 
 This directory contains the standalone Fortran 2008 oracle generator (`gen_eos_oracles.f90`), build recipe (`Makefile`), and committed reference output table (`mesa_26_4_1_eos_oracles.tsv`) linked directly against compiled MESA release `26.4.1` (`r26.4.1`, git tag `26.4.1`, commit `c8c202662922a22b3efefa824473ad615c623afd`, MESA SDK `x86_64-linux-26.6.1`, `gfortran 15.2.0`, `CRMATH`).
 
-It provides full-provenance upstream reference values replacing all unrecorded inline literals across `crates/spyres-eos/tests/` (`T2-15`) and expanding `tests/test_eos_*.py` (`T1-11`).
+It provides full-provenance upstream reference values replacing all unrecorded inline literals across `crates/spyres-eos/tests/` (`T2-15`) and expanding `tests/physics/test_eos_*.py` (`T1-11`).
 
 ## Regenerating the Reference Table
 

@@ -1,0 +1,47 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Port-status N/A fragment for 'star' (merged by merge_registries).
+
+[[na]]
+upstream_path = "star/private/star_utils.f90"
+routine = "report_xa_bad_nums"
+parent = ""
+first = 354
+last = 367
+category = "debug"
+reason = "Diagnostic loop scanning xa and writing non-finite abundances to Fortran stdout."
+
+[[na]]
+upstream_path = "star/private/star_utils.f90"
+routine = "check_dequ"
+parent = "store_partials"
+first = 1697
+last = 1711
+category = "debug"
+reason = "OpenMP-guarded debug validation printing bad Jacobian entries inside store_partials."
+
+[[na]]
+upstream_path = "star/private/star_utils.f90"
+routine = "show_matrix"
+parent = ""
+first = 2988
+last = 3007
+category = "debug"
+reason = "Diagnostic stdout printer formatting an nvar x nvar Jacobian matrix block."
+
+[[na]]
+upstream_path = "star/private/star_utils.f90"
+routine = "write_to_extra_terminal_output_file"
+parent = ""
+first = 3525
+last = 3546
+category = "fortran_io"
+reason = "Opens extra_terminal_output_file via Fortran unit and appends diagnostic terminal strings."
+
+[[na]]
+upstream_path = "star/private/star_utils.f90"
+routine = "write_eos_call_info"
+parent = ""
+first = 3549
+last = 3608
+category = "debug"
+reason = "OpenMP-guarded diagnostic stdout dump of cell EOS variables for debugging failures."

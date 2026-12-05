@@ -5,8 +5,9 @@ from __future__ import annotations
 
 import pathlib
 import tomllib
+from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Literal, cast
+from typing import Any, Literal, cast
 
 from spyres.testing.inventory import _oracle_provenance, port_manifest
 
@@ -79,13 +80,14 @@ class TestTaxonomy:
         return {entry.path: entry for entry in self.entries}
 
 
-def load_test_taxonomy(path: pathlib.Path) -> TestTaxonomy:
-    """Parse ``test_taxonomy.toml`` into typed immutable records."""
-    raw = tomllib.loads(path.read_text(encoding="utf-8"))
-    meta = raw.get("metadata", {})
-    schema_version = int(meta.get("schema_version", 1))
+def _parse_test_items(items: object, source_name: str) -> list[TestFileRecord]:
+    """Parse ``[[tests]]`` entries into ``TestFileRecord`` records."""
+    if not isinstance(items, (list, tuple)):
+        raise ValueError(f"{source_name}: expected [[tests]] array")
     records: list[TestFileRecord] = []
-    for item in raw.get("tests", ()):
+    for item in items:
+        if not isinstance(item, dict):
+            raise ValueError(f"{source_name}: [[tests]] item must be a table")
         rel_path = str(item["path"]).replace("\\", "/")
         language = cast(TestLanguage, str(item["language"]))
         module = str(item["module"])
@@ -105,6 +107,25 @@ def load_test_taxonomy(path: pathlib.Path) -> TestTaxonomy:
                 oracles=_oracle_provenance.parse_oracles(item),
             )
         )
+    return records
+
+
+def load_test_taxonomy_entries(
+    path: pathlib.Path,
+) -> tuple[TestFileRecord, ...]:
+    """Parse one fragment file under ``benchmarks/dashboard/test_taxonomy/``."""
+    raw: dict[str, Any] = tomllib.loads(path.read_text(encoding="utf-8"))
+    if "metadata" in raw:
+        raise ValueError(f"{path}: fragment must not define [metadata]")
+    return tuple(_parse_test_items(raw.get("tests", ()), str(path)))
+
+
+def load_test_taxonomy(path: pathlib.Path) -> TestTaxonomy:
+    """Parse ``test_taxonomy.toml`` into typed immutable records."""
+    raw = tomllib.loads(path.read_text(encoding="utf-8"))
+    meta = raw.get("metadata", {})
+    schema_version = int(meta.get("schema_version", 1))
+    records = _parse_test_items(raw.get("tests", ()), str(path))
     return TestTaxonomy(schema_version=schema_version, entries=tuple(records))
 
 
@@ -118,6 +139,66 @@ def _toml_quote(value: str) -> str:
         .replace("\t", "\\t")
     )
     return f'"{escaped}"'
+
+
+def render_test_lines(entry: TestFileRecord) -> list[str]:
+    """Render one ``[[tests]]`` record into canonical TOML lines."""
+    lines: list[str] = [
+        "[[tests]]",
+        f"path = {_toml_quote(entry.path)}",
+        f"language = {_toml_quote(entry.language)}",
+        f"module = {_toml_quote(entry.module)}",
+        f"kind = {_toml_quote(entry.kind)}",
+    ]
+    if entry.provenance:
+        lines.append(f"provenance = {_toml_quote(entry.provenance)}")
+    if entry.routines:
+        if len(entry.routines) == 1:
+            lines.append(f"routines = [{_toml_quote(entry.routines[0])}]")
+        else:
+            lines.append("routines = [")
+            for routine in sorted(entry.routines):
+                lines.append(f"  {_toml_quote(routine)},")
+            lines.append("]")
+    if entry.mislabel_reason:
+        lines.append(f"mislabel_reason = {_toml_quote(entry.mislabel_reason)}")
+    for oracle in entry.oracles:
+        lines.append("")
+        lines.extend(_dump_oracle(oracle))
+    lines.append("")
+    return lines
+
+
+def dump_test_taxonomy_metadata(schema_version: int) -> str:
+    """Serialize ``[metadata]`` for ``test_taxonomy/_metadata.toml``."""
+    return "\n".join(
+        [
+            "# SPDX-License-Identifier: GPL-3.0-or-later",
+            "# Metadata for benchmarks/dashboard/test_taxonomy/ fragments.",
+            "",
+            "[metadata]",
+            f"schema_version = {schema_version}",
+            "",
+        ]
+    )
+
+
+def dump_test_taxonomy_entries(
+    entries: Sequence[TestFileRecord], stem: str
+) -> str:
+    """Serialize one per-module fragment file of ``[[tests]]`` records."""
+    lines: list[str] = [
+        "# SPDX-License-Identifier: GPL-3.0-or-later",
+        f"# Test taxonomy fragment for '{stem}' (merged by merge_registries).",
+        "",
+    ]
+    if not entries:
+        lines.append(f"# No test files classified under '{stem}' yet.")
+        lines.append("")
+        return "\n".join(lines)
+    for entry in sorted(entries, key=lambda r: r.path):
+        lines.extend(render_test_lines(entry))
+    return "\n".join(lines)
 
 
 def dump_test_taxonomy(taxonomy: TestTaxonomy) -> str:
@@ -135,33 +216,7 @@ def dump_test_taxonomy(taxonomy: TestTaxonomy) -> str:
         "",
     ]
     for entry in sorted(taxonomy.entries, key=lambda r: r.path):
-        lines.extend(
-            [
-                "[[tests]]",
-                f"path = {_toml_quote(entry.path)}",
-                f"language = {_toml_quote(entry.language)}",
-                f"module = {_toml_quote(entry.module)}",
-                f"kind = {_toml_quote(entry.kind)}",
-            ]
-        )
-        if entry.provenance:
-            lines.append(f"provenance = {_toml_quote(entry.provenance)}")
-        if entry.routines:
-            if len(entry.routines) == 1:
-                lines.append(f"routines = [{_toml_quote(entry.routines[0])}]")
-            else:
-                lines.append("routines = [")
-                for routine in sorted(entry.routines):
-                    lines.append(f"  {_toml_quote(routine)},")
-                lines.append("]")
-        if entry.mislabel_reason:
-            lines.append(
-                f"mislabel_reason = {_toml_quote(entry.mislabel_reason)}"
-            )
-        for oracle in entry.oracles:
-            lines.append("")
-            lines.extend(_dump_oracle(oracle))
-        lines.append("")
+        lines.extend(render_test_lines(entry))
     return "\n".join(lines)
 
 

@@ -1,0 +1,75 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Test taxonomy fragment for 'astero' (merged by merge_registries).
+
+[[tests]]
+path = "crates/spyres-astero/tests/astero_core/adipls_a3.rs"
+language = "rust"
+module = "astero"
+kind = "oracle"
+provenance = "MESA 26.4.1 Package A0 ADIPLS captures (SPYRES_ADIPLS_CAPTURES a0tap/modes.tsv) & AMDL oracle (#171)"
+
+[[tests]]
+path = "crates/spyres-astero/tests/astero_core/chi2_delta_nu_511.rs"
+language = "rust"
+module = "astero"
+kind = "invariant"
+
+[[tests]]
+path = "crates/spyres-astero/tests/astero_core/controls_162.rs"
+language = "rust"
+module = "astero"
+kind = "invariant"
+
+[[tests]]
+path = "crates/spyres-astero/tests/astero_core/interpolate_ratio_r02.rs"
+language = "rust"
+module = "astero"
+kind = "invariant"
+
+[[tests]]
+path = "crates/spyres-astero/tests/astero_core/loud_controls.rs"
+language = "rust"
+module = "astero"
+kind = "invariant"
+
+[[tests]]
+path = "crates/spyres-astero/tests/astero_core/pown_grouping_581c.rs"
+language = "rust"
+module = "astero"
+kind = "invariant"
+
+[[tests]]
+path = "crates/spyres-astero/tests/astero_core/search_162.rs"
+language = "rust"
+module = "astero"
+kind = "invariant"
+
+[[tests]]
+path = "crates/spyres-astero/tests/astero_core/search_columns_860.rs"
+language = "rust"
+module = "astero"
+kind = "invariant"
+
+[[tests]]
+path = "crates/spyres-astero/tests/astero_suite/main.rs"
+language = "rust"
+module = "astero"
+kind = "invariant"
+
+[[tests]]
+path = "tests/test_astero_empty_set_param.py"
+language = "python"
+module = "astero"
+kind = "invariant"
+
+[[tests]]
+path = "tests/test_astero_plotting_wave5_4.py"
+language = "python"
+module = "astero"
+kind = "invariant"
+
+[[tests]]
+path = "tests/test_astero_search_tracks.py"
+language = "python"
+module = "astero"
+kind = "invariant"

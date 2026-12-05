@@ -10,7 +10,9 @@ double precision by default.
 
 from __future__ import annotations
 
+import importlib
 import os
+from typing import TYPE_CHECKING, Any
 
 
 def _validate_env_numerics_mode() -> None:
@@ -45,17 +47,53 @@ def enable_float64() -> bool:
 __version__: str = "0.1.0"
 _RUST_ONLY_WORKER: bool = os.environ.get("SPYRES_WORKER_RUST_ONLY") == "1"
 
-if _RUST_ONLY_WORKER:
-    _validate_env_numerics_mode()
-    from spyres import _rust
+_SUBMODULES: frozenset[str] = frozenset(
+    {
+        "_dispatch",
+        "_rust",
+        "astero",
+        "atm",
+        "auto_diff",
+        "bench",
+        "binary",
+        "chem",
+        "colors",
+        "constants",
+        "data",
+        "eos",
+        "interp_1d",
+        "interp_2d",
+        "ionization",
+        "kap",
+        "math",
+        "mtx",
+        "net",
+        "neu",
+        "num",
+        "plotting",
+        "rates",
+        "schema",
+        "star",
+        "testing",
+        "turb",
+        "utils",
+    }
+)
 
-    _X64_ENABLED: bool = False
-    __all__: list[str] = ["__version__", "_rust", "enable_float64"]
-else:
-    _X64_ENABLED = enable_float64()
+_DISPATCH_EXPORTS: frozenset[str] = frozenset(
+    {
+        "Backend",
+        "NumericsMode",
+        "get_numerics_mode",
+        "numerics_mode_context",
+        "resolve_backend",
+        "set_numerics_mode",
+    }
+)
 
+if TYPE_CHECKING:
+    from spyres import _dispatch as _dispatch
     from spyres import (
-        _dispatch,
         _rust,
         astero,
         atm,
@@ -84,14 +122,22 @@ else:
         turb,
         utils,
     )
+    from spyres._dispatch import (
+        Backend,
+        NumericsMode,
+        get_numerics_mode,
+        numerics_mode_context,
+        resolve_backend,
+        set_numerics_mode,
+    )
 
-    Backend = _dispatch.Backend
-    NumericsMode = _dispatch.NumericsMode
-    get_numerics_mode = _dispatch.get_numerics_mode
-    numerics_mode_context = _dispatch.numerics_mode_context
-    resolve_backend = _dispatch.resolve_backend
-    set_numerics_mode = _dispatch.set_numerics_mode
+_validate_env_numerics_mode()
 
+if _RUST_ONLY_WORKER:
+    _X64_ENABLED: bool = False
+    __all__: list[str] = ["__version__", "_rust", "enable_float64"]
+else:
+    _X64_ENABLED = enable_float64()
     __all__ = [
         "Backend",
         "NumericsMode",
@@ -129,3 +175,26 @@ else:
         "turb",
         "utils",
     ]
+
+
+def __getattr__(name: str) -> Any:
+    """Lazily resolve ``spyres`` submodules and dispatch helpers (PEP 562)."""
+    if _RUST_ONLY_WORKER and name != "_rust":
+        raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+    if name in _SUBMODULES:
+        mod = importlib.import_module(f"{__name__}.{name}")
+        globals()[name] = mod
+        return mod
+    if name in _DISPATCH_EXPORTS:
+        dispatch = importlib.import_module(f"{__name__}._dispatch")
+        globals()["_dispatch"] = dispatch
+        val = getattr(dispatch, name)
+        globals()[name] = val
+        return val
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+
+
+def __dir__() -> list[str]:
+    """Return the full public symbol table without eager submodule loads."""
+    extra = set() if _RUST_ONLY_WORKER else {"_dispatch"}
+    return sorted(set(globals()) | set(__all__) | extra)

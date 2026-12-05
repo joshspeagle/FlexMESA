@@ -12,8 +12,6 @@ import dataclasses
 import pathlib
 import tomllib
 
-from spyres import _rust
-
 _ALLOWED_TABLE_KEYS = frozenset(
     {"name", "filename", "sha256", "size_bytes", "tensors", "description"}
 )
@@ -61,6 +59,8 @@ def is_valid_sha256_hex(digest: str) -> bool:
         >>> is_valid_sha256_hex("not-a-digest")
         False
     """
+    from spyres import _rust
+
     return _rust.is_valid_sha256_hex(digest.strip())
 
 
@@ -80,6 +80,8 @@ def compute_sha256_bytes(data: bytes) -> str:
         >>> compute_sha256_bytes(b"")
         'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855'
     """
+    from spyres import _rust
+
     return _rust.compute_sha256_bytes(data)
 
 
@@ -98,6 +100,8 @@ def compute_sha256_file(path: str | pathlib.Path) -> str:
     Raises:
         FileNotFoundError: If ``path`` does not exist.
     """
+    from spyres import _rust
+
     return _rust.compute_sha256_file(str(path))
 
 

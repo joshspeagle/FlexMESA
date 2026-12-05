@@ -45,6 +45,7 @@ import pathlib
 import re
 import sys
 import tomllib
+from collections.abc import Sequence
 from typing import Any
 
 from spyres.testing.inventory import (
@@ -287,6 +288,52 @@ def _toml_str(text: str) -> str:
     return '"' + text.replace("\\", "\\\\").replace('"', '\\"') + '"'
 
 
+def render_violation_lines(v: Violation) -> list[str]:
+    """Render one ``[[allow]]`` entry into canonical TOML lines."""
+    return [
+        "[[allow]]",
+        f"check = {_toml_str(v.check)}",
+        f"upstream_path = {_toml_str(v.upstream_path)}",
+        f"routine = {_toml_str(v.routine)}",
+        f"target = {_toml_str(v.target)}",
+        f"detail = {_toml_str(v.detail)}",
+        "",
+    ]
+
+
+def load_allowlist_fragment(path: pathlib.Path) -> list[Violation]:
+    """Load one allow-list fragment TOML file."""
+    raw: dict[str, Any] = tomllib.loads(path.read_text(encoding="utf-8"))
+    if "counts" in raw:
+        raise ValueError(
+            f"{path}: allow-list fragment must not declare [counts]"
+        )
+    return [
+        Violation(
+            str(a["check"]),
+            str(a["upstream_path"]),
+            str(a["routine"]),
+            str(a["target"]),
+            str(a["detail"]),
+        )
+        for a in raw.get("allow", [])
+    ]
+
+
+def render_allowlist_fragment(
+    violations: Sequence[Violation], stem: str
+) -> str:
+    """Render one allow-list fragment file without derived ``[counts]``."""
+    lines = [
+        "# SPDX-License-Identifier: GPL-3.0-or-later",
+        f"# Routine-map allow-list fragment for '{stem}'.",
+        "",
+    ]
+    for v in sorted(violations):
+        lines.extend(render_violation_lines(v))
+    return "\n".join(lines)
+
+
 def render_allowlist(violations: list[Violation]) -> str:
     """Render the allow-list for ``violations`` deterministically."""
     lines = [
@@ -303,16 +350,8 @@ def render_allowlist(violations: list[Violation]) -> str:
         n = sum(1 for v in violations if v.check == check)
         lines.append(f"{check} = {n}")
     lines.append("")
-    for v in violations:
-        lines += [
-            "[[allow]]",
-            f"check = {_toml_str(v.check)}",
-            f"upstream_path = {_toml_str(v.upstream_path)}",
-            f"routine = {_toml_str(v.routine)}",
-            f"target = {_toml_str(v.target)}",
-            f"detail = {_toml_str(v.detail)}",
-            "",
-        ]
+    for v in sorted(violations):
+        lines.extend(render_violation_lines(v))
     return "\n".join(lines)
 
 
@@ -418,9 +457,9 @@ def main(argv: list[str] | None = None) -> int:
         for v in found:
             print(f"  {v.check} {v.upstream_path} {v.routine} -> {v.detail}")
     if ns.write_allowlist:
-        (root / ALLOWLIST_RELPATH).write_text(
-            render_allowlist(found), encoding="utf-8"
-        )
+        from spyres.testing.inventory import merge_registries
+
+        merge_registries.write_and_merge_allowlist(root, found)
         return 0
     errors = verify_routine_map(root, manifest, ns.mesa_dir)
     for err in errors:

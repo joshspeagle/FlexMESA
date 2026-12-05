@@ -1,0 +1,207 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Port manifest fragment for 'mtx' (merged by merge_registries).
+
+[[files]]
+upstream_path = "mtx/private/DGBSVX_wrapper.f90"
+module = "mtx"
+upstream_lines = 294
+upstream_sha256 = "4e8e0884151241294563ec06c85c6cac8be38920732e68238eb095994c4baaff"
+status = "absent"
+notes = "seeded from coverage-map.md section 7: absent"
+
+[[files]]
+upstream_path = "mtx/private/bcyclic.f90"
+module = "mtx"
+upstream_lines = 603
+upstream_sha256 = "ce0347809cfc8be32756ce97ea971f27c3fa711a868c082759949201d9bb799e"
+status = "partial"
+spyres_files = ["crates/spyres-mtx/src/lib.rs"]
+notes = "seeded from coverage-map.md section 7: partial / uncompared"
+
+[[files]]
+upstream_path = "mtx/private/mtx_support.f90"
+module = "mtx"
+upstream_lines = 1099
+upstream_sha256 = "6d7789243a9782d00e9bbebddd156fa406eb7d7904ffcf13592de47ab1ddc64f"
+status = "partial"
+spyres_files = ["crates/spyres-mtx/src/lib.rs"]
+notes = "seeded from coverage-map.md section 7: partial / uncompared"
+
+[[files]]
+upstream_path = "mtx/private/my_lapack95.f90"
+module = "mtx"
+upstream_lines = 1414
+upstream_sha256 = "deef7570abb4c42e4c7d343c6afebf7ee5904a2efc2905bc096736814722f700"
+status = "partial"
+spyres_files = ["crates/spyres-mtx/src/lib.rs"]
+notes = "seeded from coverage-map.md section 7: partial / uncompared"
+
+[[files]]
+upstream_path = "mtx/private/pre_conditioners.f90"
+module = "mtx"
+upstream_lines = 136
+upstream_sha256 = "6a2158f33887b6c20340bde7920b1e1ade79b78a3d2c5650a4230b1579f123ba"
+status = "absent"
+notes = "seeded from coverage-map.md section 7: absent"
+
+[[files]]
+upstream_path = "mtx/public/mtx_bcyclic_dble_decsol.dek"
+module = "mtx"
+upstream_lines = 45
+upstream_sha256 = "427056c79261eec03034f9c11b8fd81c4bb92ca608aa34f3718d851e42382218"
+status = "partial"
+spyres_files = ["crates/spyres-mtx/src/lib.rs"]
+notes = "seeded from coverage-map.md section 7: partial / uncompared"
+
+[[files]]
+upstream_path = "mtx/public/mtx_dble_decsol.dek"
+module = "mtx"
+upstream_lines = 264
+upstream_sha256 = "8e3786e5ab32d21eb590615791e413843f873f25d13c9038c2e03921f0711e77"
+status = "partial"
+spyres_files = ["crates/spyres-mtx/src/lib.rs"]
+notes = "seeded from coverage-map.md section 7: partial / uncompared"
+
+[[files]]
+upstream_path = "mtx/public/mtx_debug_decsol.dek"
+module = "mtx"
+upstream_lines = 68
+upstream_sha256 = "ae938faf32bc77b3a0f9edb23dbc065b39497ce747597c8f16bad3da3e3163fc"
+status = "partial"
+spyres_files = ["crates/spyres-mtx/src/lib.rs"]
+notes = "seeded from coverage-map.md section 7: partial / uncompared"
+
+[[files]]
+upstream_path = "mtx/public/mtx_decsol.dek"
+module = "mtx"
+upstream_lines = 21
+upstream_sha256 = "c7b5e94a88e278771df06ee35402f05f071f5665d4cd4e765d14a872fd25fe4b"
+status = "partial"
+spyres_files = ["crates/spyres-mtx/src/lib.rs"]
+notes = "seeded from coverage-map.md section 7: partial / uncompared"
+
+[[files]]
+upstream_path = "mtx/public/mtx_decsolblk.dek"
+module = "mtx"
+upstream_lines = 1
+upstream_sha256 = "089f3b04e61730b8f678fb6fdc2088e090637f58446078e4aa37ea18dab47b64"
+status = "partial"
+spyres_files = ["crates/spyres-mtx/src/lib.rs"]
+notes = "seeded from coverage-map.md section 7: partial / uncompared"
+
+[[files]]
+upstream_path = "mtx/public/mtx_decsolblk_dble.dek"
+module = "mtx"
+upstream_lines = 12
+upstream_sha256 = "012cd008e7663c1abb02ba07e02469540dea1992e4173858a418f49aba7e2071"
+status = "partial"
+spyres_files = ["crates/spyres-mtx/src/lib.rs"]
+notes = "seeded from coverage-map.md section 7: partial / uncompared"
+
+[[files]]
+upstream_path = "mtx/public/mtx_decsolc.dek"
+module = "mtx"
+upstream_lines = 19
+upstream_sha256 = "71c0586d8d33989efc1e5744bf33a28ff4c29e6f1f9ba7fd68b137b1d5278579"
+status = "partial"
+spyres_files = ["crates/spyres-mtx/src/lib.rs"]
+notes = "seeded from coverage-map.md section 7: partial / uncompared"
+
+[[files]]
+upstream_path = "mtx/public/mtx_decsolcs.dek"
+module = "mtx"
+upstream_lines = 13
+upstream_sha256 = "0d3d2cdedaefab4a5bfd0264319512317f458a19c2574e49f9af9cab1bd39ab6"
+status = "partial"
+spyres_files = ["crates/spyres-mtx/src/lib.rs"]
+notes = "seeded from coverage-map.md section 7: partial / uncompared"
+
+[[files]]
+upstream_path = "mtx/public/mtx_decsols.dek"
+module = "mtx"
+upstream_lines = 14
+upstream_sha256 = "59072ee4644d77dce75c6d9ebe41d688413844518b81880b86de2fed1b0bf222"
+status = "partial"
+spyres_files = ["crates/spyres-mtx/src/lib.rs"]
+notes = "seeded from coverage-map.md section 7: partial / uncompared"
+
+[[files]]
+upstream_path = "mtx/public/mtx_def.f90"
+module = "mtx"
+upstream_lines = 39
+upstream_sha256 = "91832a446af5e8987133e4b2e45614139021eb030da3cade27cb9364f95312ea"
+status = "partial"
+spyres_files = ["crates/spyres-mtx/src/lib.rs"]
+notes = "seeded from coverage-map.md section 7: partial / uncompared"
+
+[[files]]
+upstream_path = "mtx/public/mtx_formats.dek"
+module = "mtx"
+upstream_lines = 429
+upstream_sha256 = "cbbaaa0e9aca1a18cb09f23a451d26ab47c6cb1e7880acc0e162a7527ed71dec"
+status = "partial"
+spyres_files = ["crates/spyres-mtx/src/lib.rs"]
+notes = "seeded from coverage-map.md section 7: partial / uncompared"
+
+[[files]]
+upstream_path = "mtx/public/mtx_jac.dek"
+module = "mtx"
+upstream_lines = 137
+upstream_sha256 = "0712a2ab71f9c63a0eea2d28261614b1508c933952ada59f473b305e732d7b5b"
+status = "partial"
+spyres_files = ["crates/spyres-mtx/src/lib.rs"]
+notes = "seeded from coverage-map.md section 7: partial / uncompared"
+
+[[files]]
+upstream_path = "mtx/public/mtx_lapack95.dek"
+module = "mtx"
+upstream_lines = 16
+upstream_sha256 = "ac0018a1a6b703f1884d30e8e409f0c674ef48808f4371f474bdc6ecea5eb471"
+status = "partial"
+spyres_files = ["crates/spyres-mtx/src/lib.rs"]
+notes = "seeded from coverage-map.md section 7: partial / uncompared"
+
+[[files]]
+upstream_path = "mtx/public/mtx_lib.f90"
+module = "mtx"
+upstream_lines = 340
+upstream_sha256 = "190e4d4bb71638225b263ba5232bff6fc3daa425138cec5d66b4a8fbb35ae769"
+status = "partial"
+spyres_files = ["crates/spyres-mtx/src/lib.rs"]
+notes = "seeded from coverage-map.md section 7: partial / uncompared"
+
+[[files]]
+upstream_path = "mtx/public/mtx_null_decsol.dek"
+module = "mtx"
+upstream_lines = 63
+upstream_sha256 = "93df3613cb7ad43849ebbb8d43861b09c8c7ade98f96654346acb14c9b8c9c33"
+status = "partial"
+spyres_files = ["crates/spyres-mtx/src/lib.rs"]
+notes = "seeded from coverage-map.md section 7: partial / uncompared"
+
+[[files]]
+upstream_path = "mtx/public/mtx_rcond.dek"
+module = "mtx"
+upstream_lines = 62
+upstream_sha256 = "71db6efd19dfdbaceab4bf79ca53b2b07ced8cf766fd38c748f106960a69832f"
+status = "partial"
+spyres_files = ["crates/spyres-mtx/src/lib.rs"]
+notes = "seeded from coverage-map.md section 7: partial / uncompared"
+
+[[files]]
+upstream_path = "mtx/public/mtx_solve_routines.inc"
+module = "mtx"
+upstream_lines = 694
+upstream_sha256 = "e359cab779a6b6e1b3af4069539d7d595f118415933be3c83e4ef90e21d049ca"
+status = "partial"
+spyres_files = ["crates/spyres-mtx/src/lib.rs"]
+notes = "seeded from coverage-map.md section 7: partial / uncompared"
+
+[[files]]
+upstream_path = "mtx/public/mtx_tridiag_decsol.dek"
+module = "mtx"
+upstream_lines = 19
+upstream_sha256 = "1f3746e43aeb881e259d82be695d3eedece8b252958d8be53dfe0b17b0744b8a"
+status = "partial"
+spyres_files = ["crates/spyres-mtx/src/lib.rs"]
+notes = "seeded from coverage-map.md section 7: partial / uncompared"

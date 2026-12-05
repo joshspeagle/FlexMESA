@@ -1,0 +1,295 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Test taxonomy fragment for 'star__step' (merged by merge_registries).
+
+[[tests]]
+path = "crates/spyres-star/tests/evolve_timestep/energy_accounting_151.rs"
+language = "rust"
+module = "star"
+kind = "invariant"
+
+[[tests]]
+path = "crates/spyres-star/tests/evolve_timestep/evolve_driver_618.rs"
+language = "rust"
+module = "star"
+kind = "invariant"
+
+[[tests]]
+path = "crates/spyres-star/tests/evolve_timestep/evolve_fidelity2.rs"
+language = "rust"
+module = "star"
+kind = "invariant"
+
+[[tests]]
+path = "crates/spyres-star/tests/evolve_timestep/newton_retry_semantics_152.rs"
+language = "rust"
+module = "star"
+kind = "invariant"
+
+[[tests]]
+path = "crates/spyres-star/tests/evolve_timestep/primary_state_and_micro_cache.rs"
+language = "rust"
+module = "star"
+kind = "invariant"
+
+[[tests]]
+path = "crates/spyres-star/tests/evolve_timestep/stage_handoff_reload.rs"
+language = "rust"
+module = "star"
+kind = "invariant"
+
+[[tests]]
+path = "crates/spyres-star/tests/evolve_timestep/stage_stepper_counters.rs"
+language = "rust"
+module = "star"
+kind = "invariant"
+
+[[tests]]
+path = "crates/spyres-star/tests/evolve_timestep/timestep_slots_616.rs"
+language = "rust"
+module = "star"
+kind = "invariant"
+
+[[tests]]
+path = "crates/spyres-star/tests/evolve_timestep/timestep_term_152.rs"
+language = "rust"
+module = "star"
+kind = "invariant"
+
+[[tests]]
+path = "crates/spyres-star/tests/mix_diffusion/diffusion_156_parity.rs"
+language = "rust"
+module = "star"
+kind = "oracle"
+provenance = "MESA 26.4.1 star/test_suite/wd_cool_0.6M & star/test_suite/wd_diffusion Skye EOS zone IEEE-754 hex oracles (#156)"
+
+[[tests]]
+path = "crates/spyres-star/tests/mix_diffusion/diffusion_phase_sep_156.rs"
+language = "rust"
+module = "star"
+kind = "oracle"
+provenance = "benchmarks/fortran_mesa/diffusion_oracles/mesa_26_4_1_diffusion_oracles.tsv (#156)"
+
+[[tests.oracles]]
+reference = "benchmarks/fortran_mesa/diffusion_oracles/mesa_26_4_1_diffusion_oracles.tsv"
+recipe = "benchmarks/fortran_mesa/diffusion_oracles/gen_diffusion_oracles.f90"
+precision = "print"
+tolerance = "1e-10"
+routines = [
+  "star/private/diffusion.f90::do_solve_diffusion",
+  "star/private/phase_separation.f90::do_phase_separation",
+]
+
+[[tests.oracles]]
+reference = "benchmarks/fortran_mesa/diffusion_oracles/mesa_26_4_1_diffusion_oracles.tsv"
+recipe = "benchmarks/fortran_mesa/diffusion_oracles/gen_diffusion_oracles.f90"
+precision = "exact"
+routines = [
+  "star/private/diffusion_support.f90::get_matrix_coeffs",
+  "star/private/paquette_coeffs.f90::free_collision_integrals",
+  "star/private/paquette_coeffs.f90::initialise_collision_integrals",
+  "star/private/paquette_coeffs.f90::paquette_coefficients",
+]
+
+[[tests]]
+path = "crates/spyres-star/tests/mix_diffusion/diffusion_xa_parity.rs"
+language = "rust"
+module = "star"
+kind = "oracle"
+provenance = "MESA 26.4.1 star/private/element_diffusion.f90:562 element_diffusion step xa IEEE-754 hex oracles (#156)"
+
+[[tests]]
+path = "crates/spyres-star/tests/mix_diffusion/elem_diff_156.rs"
+language = "rust"
+module = "star"
+kind = "invariant"
+
+[[tests]]
+path = "crates/spyres-star/tests/mix_diffusion/mix_mltpp_157.rs"
+language = "rust"
+module = "star"
+kind = "invariant"
+
+[[tests]]
+path = "crates/spyres-star/tests/mix_diffusion/mixing_boundaries_155.rs"
+language = "rust"
+module = "star"
+kind = "invariant"
+
+[[tests]]
+path = "crates/spyres-star/tests/mix_diffusion/mlt_aux_parity.rs"
+language = "rust"
+module = "star"
+kind = "oracle"
+provenance = "MESA 26.4.1 star/private/hydro_vars.f90:225,541 & star/private/hydro_rotation.f90:501-543 MLT IEEE-754 hex oracles (#161)"
+
+[[tests]]
+path = "crates/spyres-star/tests/mix_diffusion/mlt_vc_final_vars_flags.rs"
+language = "rust"
+module = "star"
+kind = "invariant"
+
+[[tests]]
+path = "crates/spyres-star/tests/mix_diffusion/overshoot_hp_cb_mesa_hex.rs"
+language = "rust"
+module = "star"
+kind = "oracle"
+provenance = "MESA 26.4.1 (gfortran 15.2.0, SDK x86_64-linux-26.6.1) IEEE-754 hex captures of star/private/overshoot_exp.f90 and star/private/overshoot_utils.f90 eval_over_bdy_params (#550)"
+
+[[tests.oracles]]
+reference = "benchmarks/fortran_mesa/overshoot_cb_oracles/mesa_26_4_1_overshoot_cb_oracles.tsv"
+recipe = "benchmarks/fortran_mesa/overshoot_cb_oracles/gen_overshoot_cb_oracles.f90"
+precision = "exact"
+routines = [
+  "star/private/overshoot_utils.f90::eval_conv_bdy_Hp",
+  "star/private/overshoot_utils.f90::eval_conv_bdy_r",
+]
+
+[[tests]]
+path = "crates/spyres-star/tests/mix_diffusion/overshoot_mix_157.rs"
+language = "rust"
+module = "star"
+kind = "invariant"
+
+[[tests]]
+path = "crates/spyres-star/tests/mix_diffusion/pown_grouping_581.rs"
+language = "rust"
+module = "star"
+kind = "invariant"
+
+[[tests]]
+path = "crates/spyres-star/tests/mix_diffusion/pown_grouping_581c.rs"
+language = "rust"
+module = "star"
+kind = "invariant"
+
+[[tests]]
+path = "crates/spyres-star/tests/mix_diffusion/star_mix_misc_157.rs"
+language = "rust"
+module = "star"
+kind = "invariant"
+
+[[tests]]
+path = "crates/spyres-star/tests/mix_diffusion/turb_155_bd_parity.rs"
+language = "rust"
+module = "star"
+kind = "oracle"
+provenance = "MESA 26.4.1 star/private/turb_support.f90:398-430 & turb/private/mlt.f90:170-179 make_brown_dwarf IEEE-754 hex oracles (#155)"
+
+[[tests.oracles]]
+reference = "benchmarks/fortran_mesa/turb_mix_oracles/mesa_26_4_1_turb_mix_oracles.tsv"
+recipe = "benchmarks/fortran_mesa/turb_mix_oracles/gen_turb_mix_oracles.f90"
+precision = "exact"
+routines = [
+  "turb/private/semiconvection.f90::calc_semiconvection",
+  "turb/public/turb.f90::set_semiconvection",
+  "turb/public/turb.f90::set_thermohaline",
+]
+
+[[tests]]
+path = "crates/spyres-star/tests/rotation_winds_extras/before_struct_burn_mix.rs"
+language = "rust"
+module = "star"
+kind = "invariant"
+
+[[tests]]
+path = "crates/spyres-star/tests/rotation_winds_extras/extras_231_hooks.rs"
+language = "rust"
+module = "star"
+kind = "invariant"
+
+[[tests]]
+path = "crates/spyres-star/tests/rotation_winds_extras/extras_profile_header.rs"
+language = "rust"
+module = "star"
+kind = "invariant"
+
+[[tests]]
+path = "crates/spyres-star/tests/rotation_winds_extras/omega_mix_158.rs"
+language = "rust"
+module = "star"
+kind = "oracle"
+provenance = "benchmarks/fortran_mesa/omega_mix_oracles/mesa_26_4_1_omega_mix_oracles.tsv (#158)"
+
+[[tests.oracles]]
+reference = "benchmarks/fortran_mesa/omega_mix_oracles/mesa_26_4_1_omega_mix_oracles.tsv"
+recipe = "benchmarks/fortran_mesa/omega_mix_oracles/gen_omega_mix_oracles.f90"
+precision = "exact"
+routines = ["star/private/solve_omega_mix.f90::do_solve_omega_mix"]
+
+[[tests]]
+path = "crates/spyres-star/tests/rotation_winds_extras/other_alpha_mlt_231.rs"
+language = "rust"
+module = "star"
+kind = "invariant"
+
+[[tests]]
+path = "crates/spyres-star/tests/rotation_winds_extras/other_micro_hooks.rs"
+language = "rust"
+module = "star"
+kind = "invariant"
+
+[[tests]]
+path = "crates/spyres-star/tests/rotation_winds_extras/other_overshoot_hook.rs"
+language = "rust"
+module = "star"
+kind = "invariant"
+
+[[tests]]
+path = "crates/spyres-star/tests/rotation_winds_extras/rotation_158.rs"
+language = "rust"
+module = "star"
+kind = "invariant"
+
+[[tests]]
+path = "crates/spyres-star/tests/rotation_winds_extras/rotmix_oracle_158.rs"
+language = "rust"
+module = "star"
+kind = "oracle"
+provenance = "benchmarks/fortran_mesa/rotmix_oracles/mesa_26_4_1_rotmix_20M_model2.txt (#158)"
+
+[[tests.oracles]]
+reference = "benchmarks/fortran_mesa/rotmix_oracles/mesa_26_4_1_rotmix_20M_model2.txt"
+recipe = "benchmarks/fortran_mesa/rotmix_oracles/make_fixture.py"
+precision = "exact"
+routines = ["star/private/mix_info.f90::update_rotation_mixing_info"]
+
+[[tests]]
+path = "crates/spyres-star/tests/rotation_winds_extras/tzo_winds_colors_cols.rs"
+language = "rust"
+module = "star"
+kind = "invariant"
+
+[[tests]]
+path = "crates/spyres-star/tests/rotation_winds_extras/w_div_wc.rs"
+language = "rust"
+module = "star"
+kind = "invariant"
+
+[[tests]]
+path = "crates/spyres-star/tests/rotation_winds_extras/winds_159_parity.rs"
+language = "rust"
+module = "star"
+kind = "oracle"
+provenance = "MESA 26.4.1 star/private/winds.f90 & star/test_suite/hot_cool_wind IEEE-754 hex oracles (#159)"
+
+[[tests.oracles]]
+reference = "benchmarks/fortran_mesa/winds_oracles/mesa_26_4_1_winds_oracles.tsv"
+recipe = "benchmarks/fortran_mesa/winds_oracles/gen_winds_oracles.f90"
+precision = "exact"
+routines = [
+  "star/private/winds.f90::do_set_mdot",
+  "star/private/winds.f90::eval_rlo_wind",
+  "star/private/winds.f90::eval_super_eddington_wind",
+]
+
+[[tests]]
+path = "crates/spyres-star/tests/rotation_winds_extras/winds_159_v2.rs"
+language = "rust"
+module = "star"
+kind = "invariant"
+
+[[tests]]
+path = "crates/spyres-star/tests/rotation_winds_extras/winds_mass_stops_159.rs"
+language = "rust"
+module = "star"
+kind = "invariant"

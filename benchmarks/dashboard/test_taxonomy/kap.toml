@@ -1,0 +1,84 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Test taxonomy fragment for 'kap' (merged by merge_registries).
+
+[[tests]]
+path = "crates/spyres-kap/tests/kap/kap_161_e2e_parity.rs"
+language = "rust"
+module = "kap"
+kind = "oracle"
+provenance = "MESA 26.4.1 kap/private/kap_eval.f90 & kap/private/condint.f90 kap_get end-to-end IEEE-754 hex oracles (#161)"
+
+[[tests]]
+path = "crates/spyres-kap/tests/kap/kap_161_parity.rs"
+language = "rust"
+module = "kap"
+kind = "oracle"
+provenance = "MESA 26.4.1 kap/private/kap_eval.f90 & kap/private/kap_eval_co.f90 radiative/conductive/compton IEEE-754 hex oracles (#161)"
+
+[[tests]]
+path = "crates/spyres-kap/tests/kap/kap_golden.rs"
+language = "rust"
+module = "kap"
+kind = "oracle"
+provenance = "Upstream MESA 26.4.1 kap/test/test_output & kap/private/kap_eval.f90 pinned opacity outputs"
+
+[[tests]]
+path = "crates/spyres-kap/tests/kap/kap_module_hex.rs"
+language = "rust"
+module = "kap"
+kind = "oracle"
+provenance = "mesa-module-hex-v1.tar.zst bundle (MESA 26.4.1 kap IEEE-754 hex outputs)"
+
+[[tests]]
+path = "crates/spyres-kap/tests/kap/op_mono_hu_kap_286.rs"
+language = "rust"
+module = "kap"
+kind = "oracle"
+provenance = "MESA 26.4.1 kap/public/kap_lib.f90 get_op_mono_args, op_mono_get_kap and kap_get_op_mono (kap/private/op_eval.f90 eval_op_ev, op_ev.f90, op_common.f, op_load.f) via the committed Fortran driver in benchmarks/fortran_mesa/op_mono_hu_kap (2,193 calls, 0 ULP; needs the op_mono_op4stars bundle, #286)"
+
+[[tests]]
+path = "crates/spyres-kap/tests/kap/op_mono_hu_radacc_286.rs"
+language = "rust"
+module = "kap"
+kind = "oracle"
+provenance = "MESA 26.4.1 kap/public/kap_lib.f90 op_mono_get_radacc (kap/private/op_eval.f90 eval_op_radacc, op_radacc.f90) via the committed Fortran driver in benchmarks/fortran_mesa/op_mono_hu_radacc (782 calls, 0 ULP; needs the op_mono_op4stars bundle, #286)"
+
+[[tests]]
+path = "crates/spyres-kap/tests/kap/op_mono_master_grid_286.rs"
+language = "rust"
+module = "kap"
+kind = "oracle"
+provenance = "MESA 26.4.1 kap/private/op_load_master.f90 via the committed Fortran driver in benchmarks/fortran_mesa/op_mono_master_grid (4,236 values and 54 digests, 0 ULP; needs the op_mono_master_grid bundle, #286)"
+
+[[tests]]
+path = "crates/spyres-kap/tests/kap/op_mono_mombarg_kap_286.rs"
+language = "rust"
+module = "kap"
+kind = "oracle"
+provenance = "MESA 26.4.1 kap/private/op_eval_mombarg.f90 (compute_kappa, compute_kappa_fast, compute_kappa_grid, interpolate_kappa), cubic_interpolator.f90 and kap/public/kap_lib.f90 call_compute_kappa_mombarg via the committed Fortran driver in benchmarks/fortran_mesa/op_mono_mombarg_kap (11,617 values, 0 ULP; needs the op_mono_master_grid bundle, #286)"
+
+[[tests]]
+path = "crates/spyres-kap/tests/kap/op_mono_op4stars_286.rs"
+language = "rust"
+module = "kap"
+kind = "oracle"
+provenance = "MESA 26.4.1 kap/private/op_load.f op_dload and msh via the committed Fortran driver in benchmarks/fortran_mesa/op_mono_op4stars (2,272 values and 53 digests, 0 ULP; needs the op_mono_op4stars bundle, #286)"
+
+[[tests]]
+path = "crates/spyres-kap/tests/kap_numerics_mode_test/main.rs"
+language = "rust"
+module = "kap"
+kind = "invariant"
+
+[[tests]]
+path = "tests/unit/test_kap_wave3b2.py"
+language = "python"
+module = "kap"
+kind = "oracle"
+provenance = "tests/fixtures/golden/kap/test_output.txt (MESA 26.4.1 kap/test/test_output)"
+
+[[tests]]
+path = "tests/unit/test_kap_wave3b2_jax.py"
+language = "python"
+module = "kap"
+kind = "invariant"

@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Port-status N/A fragment for 'star_data' (merged by merge_registries).
+
+[[na]]
+upstream_path = "star_data/public/star_data_def.f90"
+routine = "star_ptr"
+parent = ""
+first = 115
+last = 120
+category = "fortran_global"
+reason = "Looks up star_info pointer from Fortran global star_handles(:) table; replaced by owned &mut StarModel."
+
+[[na]]
+upstream_path = "star_data/public/star_data_def.f90"
+routine = "get_star_ptr"
+parent = ""
+first = 122
+last = 132
+category = "fortran_global"
+reason = "Looks up star_info pointer from Fortran global star_handles(:); replaced by owned &mut StarModel."
+
+[[na]]
+upstream_path = "star_data/public/star_data_def.f90"
+routine = "do_star_def_init"
+parent = ""
+first = 154
+last = 159
+category = "fortran_global"
+reason = "Sets ierr = 0 and calls result_reason_init to populate Fortran global result_reason_str table."

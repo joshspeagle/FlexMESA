@@ -1,0 +1,50 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Test taxonomy fragment for 'utils' (merged by merge_registries).
+
+[[tests]]
+path = "crates/spyres-data/tests/data/data_161.rs"
+language = "rust"
+module = "utils"
+kind = "invariant"
+
+[[tests]]
+path = "crates/spyres-data/tests/data/data_unit.rs"
+language = "rust"
+module = "utils"
+kind = "invariant"
+
+[[tests]]
+path = "crates/spyres-schema/tests/schema/main.rs"
+language = "rust"
+module = "utils"
+kind = "invariant"
+
+[[tests]]
+path = "crates/spyres-utils/tests/utils/cache_envelope.rs"
+language = "rust"
+module = "utils"
+kind = "invariant"
+
+[[tests]]
+path = "crates/spyres-utils/tests/utils/utils_core.rs"
+language = "rust"
+module = "utils"
+kind = "invariant"
+
+[[tests]]
+path = "tests/test_data.py"
+language = "python"
+module = "utils"
+kind = "invariant"
+
+[[tests]]
+path = "tests/test_data_provenance.py"
+language = "python"
+module = "utils"
+kind = "invariant"
+
+[[tests]]
+path = "tests/test_schema.py"
+language = "python"
+module = "utils"
+kind = "invariant"

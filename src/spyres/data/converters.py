@@ -14,7 +14,6 @@ from __future__ import annotations
 import pathlib
 from collections.abc import Callable
 
-from spyres import _rust
 from spyres.data import loader
 
 
@@ -40,6 +39,8 @@ def parse_lodders03_text(text: str) -> loader.LoadedTableBundle:
     Raises:
         ValueError: If no entries are found or any row fails to parse.
     """
+    from spyres import _rust
+
     tensors, metadata = _rust.parse_lodders03_text(text)
     return loader.LoadedTableBundle(tensors=tensors, metadata=metadata)
 
@@ -70,6 +71,8 @@ def parse_isotopes_text(text: str) -> loader.LoadedTableBundle:
         ValueError: If the non-empty line count is zero or not a multiple of 4,
             or if any record is malformed.
     """
+    from spyres import _rust
+
     tensors, metadata = _rust.parse_isotopes_text(text)
     return loader.LoadedTableBundle(tensors=tensors, metadata=metadata)
 
@@ -112,6 +115,8 @@ def parse_helm_table_text(
         ValueError: If ``imax < 2``, ``jmax < 2``, grid bounds are inverted, or
             the line count does not equal ``4 * imax * jmax``.
     """
+    from spyres import _rust
+
     tensors, metadata = _rust.parse_helm_table_text(
         text, imax, jmax, logdlo, logdhi, logtlo, logthi
     )

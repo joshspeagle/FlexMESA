@@ -1,0 +1,164 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Port manifest fragment for 'atm' (merged by merge_registries).
+
+[[files]]
+upstream_path = "atm/preprocessor/src/ckread.f90"
+module = "atm"
+upstream_lines = 164
+upstream_sha256 = "1c3b75b0cf6feeee2fcd34b994eb98265c89b4a3d25f33bbb4ac3b1005aaea62"
+status = "absent"
+notes = "offline table builder, plotter, or hook stub"
+
+[[files]]
+upstream_path = "atm/preprocessor/src/create_BT_Settl.f90"
+module = "atm"
+upstream_lines = 440
+upstream_sha256 = "48aa87c1e963de9534c64a2f42eea02460144dbfd9d17d788342ffc3673e3648"
+status = "absent"
+notes = "offline table builder, plotter, or hook stub"
+
+[[files]]
+upstream_path = "atm/preprocessor/src/create_table_atm.f90"
+module = "atm"
+upstream_lines = 298
+upstream_sha256 = "b865d4d1bad224f71f1128f990ff62c245393d66f6f236c98122d1da812386f6"
+status = "absent"
+notes = "offline table builder, plotter, or hook stub"
+
+[[files]]
+upstream_path = "atm/preprocessor/src/create_tau100.f90"
+module = "atm"
+upstream_lines = 712
+upstream_sha256 = "f49eb8fe3636ee07879c517c9bc21caa15c3504f8b8c57363eaa123dfe7b6c2a"
+status = "absent"
+notes = "offline table builder, plotter, or hook stub"
+
+[[files]]
+upstream_path = "atm/preprocessor/src/create_wd_tau25.f90"
+module = "atm"
+upstream_lines = 170
+upstream_sha256 = "721bd332995ca69712885e8d6e73739d180dc7ac7e02f0e563f6a7600a0f883b"
+status = "absent"
+notes = "offline table builder, plotter, or hook stub"
+
+[[files]]
+upstream_path = "atm/preprocessor/src/nextgen.f90"
+module = "atm"
+upstream_lines = 191
+upstream_sha256 = "706ec25d298f6daa50a8f46a28c049720c485576ba15645a19b58232c796ca28"
+status = "absent"
+notes = "offline table builder, plotter, or hook stub"
+
+[[files]]
+upstream_path = "atm/preprocessor/src/plot.f90"
+module = "atm"
+upstream_lines = 153
+upstream_sha256 = "9f357ba4c1b6954c9bab8fb90ee427ed42014920a19ccbacdc644003d01a8063"
+status = "absent"
+notes = "offline table builder, plotter, or hook stub"
+
+[[files]]
+upstream_path = "atm/preprocessor/src/table_merge.f90"
+module = "atm"
+upstream_lines = 228
+upstream_sha256 = "599c28b21101f8016078b92330dcdea6963a20c0a156b403592954b903980bc4"
+status = "absent"
+notes = "offline table builder, plotter, or hook stub"
+
+[[files]]
+upstream_path = "atm/preprocessor/src/tau100_Ts.dek"
+module = "atm"
+upstream_lines = 112
+upstream_sha256 = "fc49e4a056fb02f9551eb308dac857f7e9b0654317604408f8bb11ec15a37e04"
+status = "absent"
+notes = "offline table builder, plotter, or hook stub"
+
+[[files]]
+upstream_path = "atm/private/atm_irradiated.f90"
+module = "atm"
+upstream_lines = 334
+upstream_sha256 = "e0ae9d8196a53a178bff0f1caa154537c75502e08153ae852a62f50bcbd57918"
+status = "partial"
+spyres_files = ["crates/spyres-atm/src/lib.rs"]
+notes = "seeded from coverage-map.md section 7: partial / uncompared"
+
+[[files]]
+upstream_path = "atm/private/atm_t_tau_relations.f90"
+module = "atm"
+upstream_lines = 367
+upstream_sha256 = "83be2dd60ef4a06e57a2f86cabb5b1d44bf01ee414feb8db43bd0c41276dd57a"
+status = "partial"
+spyres_files = ["crates/spyres-atm/src/lib.rs"]
+notes = "seeded from coverage-map.md section 7: partial / uncompared"
+
+[[files]]
+upstream_path = "atm/private/atm_t_tau_uniform.f90"
+module = "atm"
+upstream_lines = 702
+upstream_sha256 = "235432ea8971cc1fd6a380e729d25585e993738d7f153d63b6e83bd5f86963c5"
+status = "partial"
+spyres_files = ["crates/spyres-atm/src/lib.rs"]
+notes = "seeded from coverage-map.md section 7: partial / uncompared"
+
+[[files]]
+upstream_path = "atm/private/atm_t_tau_varying.f90"
+module = "atm"
+upstream_lines = 824
+upstream_sha256 = "b87a6638575b10f4316b38f63d177977c0652d3b66c51f27a1f888dd985ebad5"
+status = "partial"
+spyres_files = ["crates/spyres-atm/src/lib.rs"]
+notes = "seeded from coverage-map.md section 7: partial / uncompared"
+
+[[files]]
+upstream_path = "atm/private/atm_table.f90"
+module = "atm"
+upstream_lines = 447
+upstream_sha256 = "b4942b7a4139bd1e28d32b5b63b2a22f93d2943c7fa41f8af5337e99603f1e23"
+status = "partial"
+spyres_files = ["crates/spyres-atm/src/lib.rs"]
+notes = "seeded from coverage-map.md section 7: partial / uncompared"
+
+[[files]]
+upstream_path = "atm/private/atm_utils.f90"
+module = "atm"
+upstream_lines = 207
+upstream_sha256 = "9832ae436836e08da1afa3bb9501f27746d243183bd42cdf6c857fc068a66bf6"
+status = "partial"
+spyres_files = ["crates/spyres-atm/src/lib.rs"]
+notes = "seeded from coverage-map.md section 7: partial / uncompared"
+
+[[files]]
+upstream_path = "atm/private/e2_pairs.dek"
+module = "atm"
+upstream_lines = 581
+upstream_sha256 = "0e2780b0c0c5544084c8e0f33e9b4e8859d409dbe1a4e7820dfca3113ea55100"
+status = "partial"
+spyres_files = ["crates/spyres-atm/src/lib.rs"]
+notes = "seeded from coverage-map.md section 7: partial / uncompared"
+
+[[files]]
+upstream_path = "atm/private/table_atm.f90"
+module = "atm"
+upstream_lines = 684
+upstream_sha256 = "674d7603fcb66327b13a1eae50cad1afef22a9b8d85a3c7d5bbb53e6c0f855e4"
+status = "partial"
+spyres_files = ["crates/spyres-atm/src/lib.rs"]
+notes = "seeded from coverage-map.md section 7: partial / uncompared"
+
+[[files]]
+upstream_path = "atm/public/atm_def.f90"
+module = "atm"
+upstream_lines = 146
+upstream_sha256 = "aaf6a6bcc9eeb965db156d876815184168926bcbd3df78f4f79bbe37e3fad733"
+status = "partial"
+spyres_files = ["crates/spyres-atm/src/lib.rs"]
+notes = "seeded from coverage-map.md section 7: partial / uncompared"
+
+[[files]]
+upstream_path = "atm/public/atm_lib.f90"
+module = "atm"
+upstream_lines = 93
+upstream_sha256 = "037dbd3857436d9d5249552154ac81251d61593836ff5e09153a27c85537a45e"
+status = "partial"
+spyres_files = ["crates/spyres-atm/src/lib.rs"]
+notes = "seeded from coverage-map.md section 7: partial / uncompared"

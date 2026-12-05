@@ -10,9 +10,6 @@ from typing import Any
 
 import numpy as np
 
-from spyres import _rust
-from spyres.testing.compare import golden
-
 COLUMN_ALIASES: dict[str, str] = {
     "log_cntr_T": "log_center_T",
     "log_cntr_Rho": "log_center_Rho",
@@ -232,6 +229,8 @@ def _parse_float_fast(token: str) -> float:
     try:
         return float(token)
     except ValueError:
+        from spyres.testing.compare import golden
+
         return golden.parse_fortran_float(token)
 
 
@@ -283,6 +282,8 @@ def load_history_file(path: pathlib.Path | str) -> HistoryTable:
                 f"{fpath}: column mismatch ({matrix.shape} vs {len(names)})"
             )
     else:
+        from spyres import _rust
+
         parsed = _rust.mesa_read_log_file(str(fpath))
         if int(parsed["num_rows"]) == 0:
             raise ValueError(f"{fpath}: history file contains zero data rows")

@@ -18,7 +18,10 @@ import sys
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "src"))
 
-from spyres.testing.inventory import routine_table  # noqa: E402
+from spyres.testing.inventory import (  # noqa: E402
+    check_generated_outputs,
+    routine_table,
+)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -29,20 +32,7 @@ def main(argv: list[str] | None = None) -> int:
     ns = ap.parse_args(argv)
     root: pathlib.Path = ns.repo_root
     expected = routine_table.render_outputs(root)
-    bad = 0
-    for path, text in expected.items():
-        rel = path.relative_to(root).as_posix()
-        if ns.check:
-            if not path.is_file() or path.read_text(encoding="utf-8") != text:
-                print(
-                    f"ERROR: {rel} differs from regeneration", file=sys.stderr
-                )
-                bad += 1
-        else:
-            path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text(text, encoding="utf-8")
-            print(f"Wrote {rel}")
-    return 1 if bad else 0
+    return check_generated_outputs(expected, repo_root=root, check=ns.check)
 
 
 if __name__ == "__main__":

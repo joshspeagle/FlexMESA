@@ -1,0 +1,139 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Test taxonomy fragment for 'binary' (merged by merge_registries).
+
+[[tests]]
+path = "crates/spyres-binary/tests/binary_evolve/binary_160_mesa_parity.rs"
+language = "rust"
+module = "binary"
+kind = "oracle"
+provenance = "MESA 26.4.1 binary/test/test_output & binary/private IEEE-754 hex/decimal captures (#160)"
+
+[[tests]]
+path = "crates/spyres-binary/tests/binary_evolve/binary_530.rs"
+language = "rust"
+module = "binary"
+kind = "invariant"
+
+[[tests]]
+path = "crates/spyres-binary/tests/binary_evolve/binary_burn_powers_retry.rs"
+language = "rust"
+module = "binary"
+kind = "invariant"
+
+[[tests]]
+path = "crates/spyres-binary/tests/binary_evolve/binary_core_160.rs"
+language = "rust"
+module = "binary"
+kind = "invariant"
+
+[[tests]]
+path = "crates/spyres-binary/tests/binary_evolve/binary_counters.rs"
+language = "rust"
+module = "binary"
+kind = "invariant"
+
+[[tests]]
+path = "crates/spyres-binary/tests/binary_evolve/binary_determinism.rs"
+language = "rust"
+module = "binary"
+kind = "invariant"
+
+[[tests]]
+path = "crates/spyres-binary/tests/binary_evolve/binary_driver_619.rs"
+language = "rust"
+module = "binary"
+kind = "invariant"
+
+[[tests]]
+path = "crates/spyres-binary/tests/binary_evolve/binary_evolve_hist_160.rs"
+language = "rust"
+module = "binary"
+kind = "invariant"
+
+[[tests]]
+path = "crates/spyres-binary/tests/binary_evolve/binary_logs_roundtrip.rs"
+language = "rust"
+module = "binary"
+kind = "invariant"
+
+[[tests]]
+path = "crates/spyres-binary/tests/binary_evolve/binary_retry_mesh_restore.rs"
+language = "rust"
+module = "binary"
+kind = "invariant"
+
+[[tests]]
+path = "crates/spyres-binary/tests/binary_evolve/binary_rlof_mesa_state.rs"
+language = "rust"
+module = "binary"
+kind = "oracle"
+provenance = "benchmarks/fortran_mesa/binary_rlof_fixture/instrumented/{zams_model0,first_call_state}_26_4_1.tsv (#360, #363)"
+
+[[tests]]
+path = "crates/spyres-binary/tests/binary_evolve/checkpoint_child_process_restart.rs"
+language = "rust"
+module = "binary"
+kind = "invariant"
+
+[[tests]]
+path = "crates/spyres-binary/tests/binary_evolve/lifecycle_extras.rs"
+language = "rust"
+module = "binary"
+kind = "invariant"
+
+[[tests]]
+path = "crates/spyres-binary/tests/binary_evolve/loud_controls.rs"
+language = "rust"
+module = "binary"
+kind = "invariant"
+
+[[tests]]
+path = "crates/spyres-binary/tests/binary_evolve/pown_grouping_581.rs"
+language = "rust"
+module = "binary"
+kind = "invariant"
+
+[[tests]]
+path = "crates/spyres-binary/tests/binary_evolve/star_plus_point_mass.rs"
+language = "rust"
+module = "binary"
+kind = "oracle"
+provenance = "binary/test_suite/star_plus_point_mass (`runs/binary/star_plus_point_mass/binary_history.data` in `mesa_histories`, MESA r26.4.1, gfortran 15.2.0, SDK x86_64-linux-26.6.1, date 20261115, model 100; #446, #594)"
+
+[[tests]]
+path = "crates/spyres-binary/tests/binary_history_numerics_mode_test/main.rs"
+language = "rust"
+module = "binary"
+kind = "invariant"
+
+[[tests]]
+path = "crates/spyres-binary/tests/binary_rlof_stepdump_test/main.rs"
+language = "rust"
+module = "binary"
+kind = "oracle"
+provenance = "benchmarks/fortran_mesa/binary_rlof_fixture/instrumented/{first_call_state,solver_calls}_26_4_1.tsv (#363, #372)"
+
+[[tests]]
+path = "crates/spyres-binary/tests/binary_star2_stepdump_id_test/main.rs"
+language = "rust"
+module = "binary"
+kind = "invariant"
+
+[[tests]]
+path = "crates/spyres-binary/tests/tier5_coupled_suite/main.rs"
+language = "rust"
+module = "binary"
+kind = "invariant"
+
+[[tests]]
+path = "tests/test_binary_wave5_3.py"
+language = "python"
+module = "binary"
+kind = "oracle"
+provenance = "Upstream MESA 26.4.1 binary/test/test_output (pick_next_timestep_rl & eval_L2_mass_loss_fraction)"
+
+[[tests]]
+path = "tests/test_e2e_5_tier5.py"
+language = "python"
+module = "binary"
+kind = "invariant"

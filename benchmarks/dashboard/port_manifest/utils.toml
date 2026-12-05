@@ -1,0 +1,111 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Port manifest fragment for 'utils' (merged by merge_registries).
+
+[[files]]
+upstream_path = "utils/private/utils_c_system.c"
+module = "utils"
+upstream_lines = 211
+upstream_sha256 = "139bca871c28e687aa45e050de034f9ca587d1fe57be9ccd6b847cfa57b4ae34"
+status = "absent"
+notes = "single/quad-precision or C helper not used in f64 Rust"
+
+[[files]]
+upstream_path = "utils/private/utils_c_system.h"
+module = "utils"
+upstream_lines = 24
+upstream_sha256 = "5062b8d58499bc03ff091a23e289ad6e98353a5ba2e69a42552257cc51fa3c84"
+status = "absent"
+notes = "single/quad-precision or C helper not used in f64 Rust"
+
+[[files]]
+upstream_path = "utils/private/utils_dict.f90"
+module = "utils"
+upstream_lines = 522
+upstream_sha256 = "d30984d5b15c3816fc5ef9308c048c923f0fa124d194036ac9596a9e0274b87a"
+status = "absent"
+notes = "seeded from coverage-map.md section 7: absent"
+
+[[files]]
+upstream_path = "utils/private/utils_idict.f90"
+module = "utils"
+upstream_lines = 525
+upstream_sha256 = "ef39ea643fdf4368c0f716d99ea5593aa85456f5b7024619c0727c276a023b71"
+status = "partial"
+spyres_files = ["crates/spyres-utils/src/dict.rs"]
+notes = "seeded from coverage-map.md section 7: partial / uncompared"
+
+[[files]]
+upstream_path = "utils/private/utils_nan.f90"
+module = "utils"
+upstream_lines = 32
+upstream_sha256 = "8a3f7f8ff2989745b787c58c1f91b69276f901d32bd2fd6f9cc54f0662e97a78"
+status = "partial"
+spyres_files = ["crates/spyres-utils/src/array_utils.rs"]
+notes = "seeded from coverage-map.md section 7: partial / uncompared"
+
+[[files]]
+upstream_path = "utils/private/utils_nan_dp.f90"
+module = "utils"
+upstream_lines = 270
+upstream_sha256 = "c0935511aba0c5c52aef9a154241b7e72097ccd90084492bc929fbde58a1f6f9"
+status = "partial"
+spyres_files = ["crates/spyres-utils/src/array_utils.rs"]
+notes = "seeded from coverage-map.md section 7: partial / uncompared"
+
+[[files]]
+upstream_path = "utils/private/utils_nan_qp.f90"
+module = "utils"
+upstream_lines = 292
+upstream_sha256 = "4c6ea43c3a75d83113d46f2bbde31ca6234be666e4164c8a4439dab213a27e0c"
+status = "absent"
+notes = "single/quad-precision or C helper not used in f64 Rust"
+
+[[files]]
+upstream_path = "utils/private/utils_nan_sp.f90"
+module = "utils"
+upstream_lines = 275
+upstream_sha256 = "531eca6daaf185430067f08123c69506010be807f1b3707a13d26f95b25c1f59"
+status = "absent"
+notes = "single/quad-precision or C helper not used in f64 Rust"
+
+[[files]]
+upstream_path = "utils/private/utils_openmp.f90"
+module = "utils"
+upstream_lines = 51
+upstream_sha256 = "15ccb6ec8c1f9fee3e8c0f9b6f86a0a8e083bbc518cee202152416ea22c53387"
+status = "absent"
+notes = "seeded from coverage-map.md section 7: absent"
+
+[[files]]
+upstream_path = "utils/private/utils_openmp_stub.f90"
+module = "utils"
+upstream_lines = 43
+upstream_sha256 = "41ea61f5dba1aec5fe47784242bedd880d3b645bcf652154ad44d52d65f258c5"
+status = "absent"
+notes = "seeded from coverage-map.md section 7: absent"
+
+[[files]]
+upstream_path = "utils/private/utils_system.f90"
+module = "utils"
+upstream_lines = 137
+upstream_sha256 = "1d386911bc280949905deae0afab348fb5448aaa3e3544f3f55d797a4d46c44a"
+status = "absent"
+notes = "seeded from coverage-map.md section 7: absent"
+
+[[files]]
+upstream_path = "utils/public/utils_def.f90"
+module = "utils"
+upstream_lines = 62
+upstream_sha256 = "9f93abfb120af18429e3d6cbe2ba0d38caa16839a1bca96692f33ebb71edd5cd"
+status = "partial"
+spyres_files = ["crates/spyres-utils/src/dict.rs", "crates/spyres-utils/src/tokenize.rs"]
+notes = "seeded from coverage-map.md section 7: partial / uncompared"
+
+[[files]]
+upstream_path = "utils/public/utils_lib.f90"
+module = "utils"
+upstream_lines = 1189
+upstream_sha256 = "9742046fd3b90c4dfc0ba7828837b2251e04378ead77b1da56a79dee7d2235e6"
+status = "partial"
+spyres_files = ["crates/spyres-utils/src/array_utils.rs", "crates/spyres-utils/src/dict.rs", "crates/spyres-utils/src/tokenize.rs"]
+notes = "seeded from coverage-map.md section 7: partial / uncompared"

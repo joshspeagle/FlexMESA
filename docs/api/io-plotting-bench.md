@@ -272,7 +272,9 @@ The full-history bit-identity comparator compares parsed IEEE-754 `float64` valu
 
 ::: spyres.bench.kernels_wave5
 
-`spyres.testing.inventory.routine_inventory` reads the committed list of every subroutine and function in the upstream MESA `26.4.1` Fortran files with its line span (`benchmarks/dashboard/routine_inventory.json`, generated from the MESA source by `scripts/dashboard/build_routine_inventory.py`, `#611`). `spyres.testing.inventory.routine_gate` checks that every `routine_map` key in the port manifest is a routine of that upstream file and that every mapped target is an existing Rust `fn` item. `spyres.testing.inventory.routine_table` derives the per-module and per-file counts of routines and own lines mapped in full, mapped in part (`routine_map_partial` in the port manifest), declared not applicable (`spyres.testing.inventory.routine_na`, `benchmarks/dashboard/port_status_na.toml`), and unmapped (`notes/audit/routine_table.md`). `spyres.testing.inventory.routine_backlog` attributes unmapped routines to the declared-gap cases whose reasons name them.
+`spyres.testing.inventory.routine_inventory` reads the committed list of every subroutine and function in the upstream MESA `26.4.1` Fortran files with its line span (`benchmarks/dashboard/routine_inventory.json`, generated from the MESA source by `scripts/dashboard/build_routine_inventory.py`, `#611`). `spyres.testing.inventory.routine_gate` checks that every `routine_map` key in the port manifest is a routine of that upstream file and that every mapped target is an existing Rust `fn` item. `spyres.testing.inventory.routine_table` derives the per-module and per-file counts of routines and own lines mapped in full, mapped in part (`routine_map_partial` in the port manifest), declared not applicable (`spyres.testing.inventory.routine_na`, `benchmarks/dashboard/port_status_na.toml`), and unmapped (`notes/audit/routine_table.md`). `spyres.testing.inventory.routine_backlog` attributes unmapped routines to the declared-gap cases whose reasons name them. `spyres.testing.inventory.merge_registries` splits, validates, and merges the per-module and `star__*` registry fragments back into the committed canonical TOML ledgers, sharing byte-check helpers via `spyres.testing.inventory.check_generated_outputs`.
+
+::: spyres.testing.inventory
 
 ::: spyres.testing.inventory.routine_inventory
 
@@ -283,6 +285,8 @@ The full-history bit-identity comparator compares parsed IEEE-754 `float64` valu
 ::: spyres.testing.inventory.routine_table
 
 ::: spyres.testing.inventory.routine_na
+
+::: spyres.testing.inventory.merge_registries
 
 `spyres.testing.compare.artifact_compare` judges a case that takes zero steps and writes a result file (`star/rsp_check_2nd_crossing`): it parses the file and compares every field with the committed MESA `26.4.1` copy at the precision of the upstream format statement (`DECISIONS #76`, `#606`).
 

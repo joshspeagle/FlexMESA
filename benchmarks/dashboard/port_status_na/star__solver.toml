@@ -1,0 +1,101 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Port-status N/A fragment for 'star__solver' (merged by merge_registries).
+
+[[na]]
+upstream_path = "star/private/hydro_eqns.f90"
+routine = "dump_equ"
+parent = "eval_equ_for_solver"
+first = 311
+last = 327
+category = "debug"
+reason = "Debug helper printing every cell's Henyey equation residuals when `dbg` is enabled."
+
+[[na]]
+upstream_path = "star/private/hydro_eqns.f90"
+routine = "unpack"
+parent = "eval_equ_for_solver"
+first = 329
+last = 371
+category = "fortran_mem"
+reason = "Binds local Fortran pointers and unpacks scalar fields from `star_info`, unnecessary in Rust `&StarModel` methods."
+
+[[na]]
+upstream_path = "star/private/hydro_temperature.f90"
+routine = "set_xtras"
+parent = "do1_gradT_eqn"
+first = 209
+last = 229
+category = "debug"
+reason = "Populates diagnostic `xtra1_array..xtra6_array` slots and is only called in a commented-out `!call set_xtras` line in upstream `hydro_temperature.f90:205`."
+
+[[na]]
+upstream_path = "star/private/hydro_vars.f90"
+routine = "do_alloc"
+parent = "set_grads"
+first = 1135
+last = 1138
+category = "fortran_mem"
+reason = "Fortran pointer array allocation helper inside set_grads replaced by local Vec allocation in Rust."
+
+[[na]]
+upstream_path = "star/private/hydro_vars.f90"
+routine = "dealloc"
+parent = "set_grads"
+first = 1140
+last = 1142
+category = "fortran_mem"
+reason = "Fortran pointer array deallocation helper inside set_grads handled automatically by Rust Drop."
+
+[[na]]
+upstream_path = "star/private/hydro_vars.f90"
+routine = "do_work_arrays"
+parent = "set_grads"
+first = 1144
+last = 1159
+category = "fortran_mem"
+reason = "Fortran alloc_work_array driver inside set_grads replaced by stack/Vec storage in Rust."
+
+[[na]]
+upstream_path = "star/private/micro.f90"
+routine = "debug"
+parent = "set_micro_vars"
+first = 208
+last = 219
+category = "debug"
+reason = "Hardcoded k=1469 composition debug print helper inside set_micro_vars."
+
+[[na]]
+upstream_path = "star/private/micro.f90"
+routine = "show_stuff"
+parent = "do_kap_for_cell"
+first = 680
+last = 752
+category = "debug"
+reason = "Cell-level EOS/kap stdout debug dump helper inside do_kap_for_cell."
+
+[[na]]
+upstream_path = "star/private/micro.f90"
+routine = "shutdown_microphys"
+parent = ""
+first = 757
+last = 764
+category = "fortran_global"
+reason = "Tears down Fortran global mutable module state (eos_shutdown, kap_shutdown, net_shutdown); unneeded with Rust static/RAII caches."
+
+[[na]]
+upstream_path = "star/private/net.f90"
+routine = "show_stuff"
+parent = ""
+first = 422
+last = 558
+category = "debug"
+reason = "Stdout debug printer sorting reaction rates and dumping dxdt_nuc/abundances/thermo scalars for a zone."
+
+[[na]]
+upstream_path = "star/private/tdc_hydro.f90"
+routine = "compute_d_v_div_r_opt_time_center"
+parent = ""
+first = 475
+last = 489
+category = "dead_code"
+reason = "Private function with no caller in tdc_hydro.f90; hydro_rsp2.f90 calls its own copy (hydro_rsp2.f90:653)."

@@ -1,0 +1,90 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Port manifest fragment for 'interp_2d' (merged by merge_registries).
+
+[[files]]
+upstream_path = "interp_2d/private/akima760_db.f"
+module = "interp_2d"
+upstream_lines = 1217
+upstream_sha256 = "180ee58d08a1d8d6af6836682214c22e6b7e0956cfff291c110917de1b00bbe1"
+status = "partial"
+spyres_files = ["crates/spyres-interp2d/src/lib.rs"]
+notes = "seeded from coverage-map.md section 7: partial / uncompared"
+
+[[files]]
+upstream_path = "interp_2d/private/akima760_sg.f"
+module = "interp_2d"
+upstream_lines = 1223
+upstream_sha256 = "00345c8985b7a9bc90d10041c5c054cda70b81a1105c175ea2744334c6cdb342"
+status = "absent"
+notes = "single/quad-precision or C helper not used in f64 Rust"
+
+[[files]]
+upstream_path = "interp_2d/private/bicub_db.f"
+module = "interp_2d"
+upstream_lines = 3487
+upstream_sha256 = "a0bf0b9e66ad9bad79a143861ae736b15e26805810d884247e6fb7455e1b1f73"
+status = "partial"
+spyres_files = ["crates/spyres-interp2d/src/lib.rs"]
+notes = "seeded from coverage-map.md section 7: partial / uncompared"
+
+[[files]]
+upstream_path = "interp_2d/private/bicub_sg.f"
+module = "interp_2d"
+upstream_lines = 2747
+upstream_sha256 = "5506ea3491e09213f4f451da22a9d1299f7f9d82aba5619780364fc7347480ef"
+status = "absent"
+notes = "single/quad-precision or C helper not used in f64 Rust"
+
+[[files]]
+upstream_path = "interp_2d/private/bipm_db.f90"
+module = "interp_2d"
+upstream_lines = 120
+upstream_sha256 = "3e19197248e26f05b2cf7390d3096656017cba3f44b049948f399118d872fca7"
+status = "ported_unverified"
+spyres_files = ["crates/spyres-interp2d/src/bipm.rs"]
+notes = "seeded from coverage-map.md section 7 (unverified)"
+[files.routine_map]
+"do_evbipm_db" = "crates/spyres-interp2d/src/bipm.rs::interp_evbipm_db"
+"do_mkbipm_db" = "crates/spyres-interp2d/src/bipm.rs::interp_mkbipm_db"
+
+[[files]]
+upstream_path = "interp_2d/private/bipm_sg.f90"
+module = "interp_2d"
+upstream_lines = 118
+upstream_sha256 = "b4147e7367099f0b72b44f0335077bb0b5bb06366c7c36ecb174f4d5eed86506"
+status = "absent"
+notes = "single/quad-precision or C helper not used in f64 Rust"
+
+[[files]]
+upstream_path = "interp_2d/private/renka790_db.f"
+module = "interp_2d"
+upstream_lines = 1854
+upstream_sha256 = "5166eb9b4b109e204531b35849d3ef95f3a321fed71fb4d4ce13677052ab0f54"
+status = "partial"
+spyres_files = ["crates/spyres-interp2d/src/lib.rs"]
+notes = "seeded from coverage-map.md section 7: partial / uncompared"
+
+[[files]]
+upstream_path = "interp_2d/private/renka790_sg.f"
+module = "interp_2d"
+upstream_lines = 1827
+upstream_sha256 = "a39dc57225313ccc2280cd833835d2f3e5387db3488f0d41fdc61dd242b241bb"
+status = "absent"
+notes = "single/quad-precision or C helper not used in f64 Rust"
+
+[[files]]
+upstream_path = "interp_2d/public/interp_2d_lib_db.f90"
+module = "interp_2d"
+upstream_lines = 226
+upstream_sha256 = "86a7c0a2a979ebf89ea556be8142928aeb7c5f15731b7ec805e0a26acfd822e8"
+status = "partial"
+spyres_files = ["crates/spyres-interp2d/src/lib.rs"]
+notes = "seeded from coverage-map.md section 7: partial / uncompared"
+
+[[files]]
+upstream_path = "interp_2d/public/interp_2d_lib_sg.f90"
+module = "interp_2d"
+upstream_lines = 746
+upstream_sha256 = "2227104b81bbe55782f103372276e833fb5463a2426cd6ac459fbfecf67c84f1"
+status = "absent"
+notes = "single/quad-precision or C helper not used in f64 Rust"

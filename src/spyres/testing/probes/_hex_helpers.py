@@ -9,8 +9,6 @@ import pathlib
 import struct
 from collections.abc import Callable, Sequence
 
-from spyres import _rust
-
 # Tuple: (expected_outputs, checked, zero_ulp_values, max_ulp, note).
 ProbeOutcome = tuple[int, int, int, int, str]
 
@@ -68,6 +66,8 @@ def _summarize_ulps(ulps: Sequence[int]) -> tuple[int, int, int]:
 
 
 def _require_chem_id(name: str) -> int:
+    from spyres import _rust
+
     cid = _rust.py_chem_get_nuclide_index(name)
     if cid is None:
         raise KeyError(f"nuclide {name!r} missing from built-in catalog")

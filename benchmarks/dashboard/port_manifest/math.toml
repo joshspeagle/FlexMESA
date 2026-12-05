@@ -1,0 +1,54 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Port manifest fragment for 'math' (merged by merge_registries).
+
+[[files]]
+upstream_path = "math/private/math_io.f90"
+module = "math"
+upstream_lines = 107
+upstream_sha256 = "29c81a39cd4fe4aa2770b3dcc8c47b6cc8ffb6f91e5dab7e5b1dcf4beca98691"
+status = "absent"
+notes = "seeded from coverage-map.md section 7: absent"
+
+[[files]]
+upstream_path = "math/private/math_pown.f90"
+module = "math"
+upstream_lines = 143
+upstream_sha256 = "4308473cdc8fc41a06b2900495ef46dcd55949fd88c5d305591ddad364ace361"
+status = "partial"
+spyres_files = ["crates/spyres-math/src/scalar_ops.rs"]
+notes = "seeded from coverage-map.md section 7: partial / uncompared"
+
+[[files]]
+upstream_path = "math/public/math_def.f90"
+module = "math"
+upstream_lines = 49
+upstream_sha256 = "d2ab428855ea730f86719cd8fce9a1ed760b2623bfc456df91113c994f170452"
+status = "partial"
+spyres_files = ["crates/spyres-math/src/pre_z.rs"]
+notes = "seeded from coverage-map.md section 7: partial / uncompared"
+
+[[files]]
+upstream_path = "math/public/math_lib_crmath.f90"
+module = "math"
+upstream_lines = 261
+upstream_sha256 = "bea7ce7d5bf7053f81707a653f9b14fa36687e0ffd2f7b288a5d95411d1c6a53"
+status = "absent"
+notes = "seeded from coverage-map.md section 7: absent"
+
+[[files]]
+upstream_path = "math/public/math_lib_intrinsic.f90"
+module = "math"
+upstream_lines = 324
+upstream_sha256 = "8270bfc533e01cd051dc64260392c1b31dc9b97faf7bfc27f3d72ca65594b2d8"
+status = "partial"
+spyres_files = ["crates/spyres-math/src/scalar_ops.rs"]
+notes = "seeded from coverage-map.md section 7: partial / uncompared"
+
+[[files]]
+upstream_path = "math/public/precompute_zs.inc"
+module = "math"
+upstream_lines = 52
+upstream_sha256 = "c0bd4e24452e1ce9a53496c1fbfa8eae9908765463f8959226b57f6dc84772ce"
+status = "partial"
+spyres_files = ["crates/spyres-math/src/pre_z.rs"]
+notes = "seeded from coverage-map.md section 7: partial / uncompared"

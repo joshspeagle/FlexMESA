@@ -251,12 +251,13 @@ jobs:
 
       - name: Run Ruff formatter, linter, and Mypy strict type checker
         run: |
-          ruff format --check --line-length 80 src tests scripts/docs scripts/audit/diff_mesa_defaults.py scripts/audit/mesa_terminations.py scripts/audit/case_budgets.py scripts/audit/case_timings.py scripts/audit/pgstar_inventory.py scripts/data/build_physics_bundles.py scripts/check_strict_determinism.py scripts/mesa_reference/measure_mesa_spread.py scripts/mesa_reference/extract_testhub.py
-          ruff check src tests scripts/docs scripts/audit/diff_mesa_defaults.py scripts/audit/mesa_terminations.py scripts/audit/case_budgets.py scripts/audit/case_timings.py scripts/audit/pgstar_inventory.py scripts/data/build_physics_bundles.py scripts/check_strict_determinism.py scripts/mesa_reference/measure_mesa_spread.py scripts/mesa_reference/extract_testhub.py
-          mypy --strict src tests scripts/docs scripts/audit/diff_mesa_defaults.py scripts/audit/mesa_terminations.py scripts/audit/case_budgets.py scripts/audit/case_timings.py scripts/audit/pgstar_inventory.py scripts/data/build_physics_bundles.py scripts/check_strict_determinism.py scripts/mesa_reference/measure_mesa_spread.py scripts/mesa_reference/extract_testhub.py
+          ruff format --check --line-length 80 src tests scripts/docs scripts/dashboard scripts/audit/diff_mesa_defaults.py scripts/audit/mesa_terminations.py scripts/audit/case_budgets.py scripts/audit/case_timings.py scripts/audit/pgstar_inventory.py scripts/data/build_physics_bundles.py scripts/check_strict_determinism.py scripts/mesa_reference/measure_mesa_spread.py scripts/mesa_reference/extract_testhub.py
+          ruff check src tests scripts/docs scripts/dashboard scripts/audit/diff_mesa_defaults.py scripts/audit/mesa_terminations.py scripts/audit/case_budgets.py scripts/audit/case_timings.py scripts/audit/pgstar_inventory.py scripts/data/build_physics_bundles.py scripts/check_strict_determinism.py scripts/mesa_reference/measure_mesa_spread.py scripts/mesa_reference/extract_testhub.py
+          mypy --strict src tests scripts/docs scripts/dashboard scripts/audit/diff_mesa_defaults.py scripts/audit/mesa_terminations.py scripts/audit/case_budgets.py scripts/audit/case_timings.py scripts/audit/pgstar_inventory.py scripts/data/build_physics_bundles.py scripts/check_strict_determinism.py scripts/mesa_reference/measure_mesa_spread.py scripts/mesa_reference/extract_testhub.py
 
       - name: Verify bijective known-gaps, Level-2 module hex, and T0 window manifest gates
         run: |
+          python -m spyres.testing.inventory.merge_registries --check
           python -m spyres.testing.harness.known_gaps_gate --fail-on-imperative-skips
           python -m spyres.testing.probes.module_hex_gate --check-summary
           python scripts/audit/diff_mesa_defaults.py --check --enforce

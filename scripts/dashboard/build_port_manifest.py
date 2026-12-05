@@ -32,7 +32,11 @@ for _p in (str(REPO_ROOT / "src"), str(SCRIPT_DIR)):
 
 import _seed_mappings  # noqa: E402
 
-from spyres.testing.inventory import _port_parsers, port_manifest  # noqa: E402
+from spyres.testing.inventory import (  # noqa: E402
+    _port_parsers,
+    merge_registries,
+    port_manifest,
+)
 
 
 def _md5_file(path: pathlib.Path) -> str:
@@ -315,11 +319,25 @@ def build_manifest(mesa_zip: pathlib.Path, out_path: pathlib.Path) -> None:
         archive_md5=port_manifest.EXPECTED_ARCHIVE_MD5,
         entries=tuple(entries),
     )
-    out_path.parent.mkdir(parents=True, exist_ok=True)
-    out_path.write_text(
-        port_manifest.dump_port_manifest(manifest), encoding="utf-8"
+    if (
+        out_path.name == "port_manifest.toml"
+        and out_path.parent.name == "dashboard"
+        and out_path.parents[1].name == "benchmarks"
+    ):
+        merge_registries.write_and_merge_port_manifest(
+            out_path.parents[2], manifest, quiet=True
+        )
+    else:
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        out_path.write_text(
+            port_manifest.dump_port_manifest(manifest), encoding="utf-8"
+        )
+    rel = (
+        out_path.relative_to(REPO_ROOT)
+        if out_path.is_relative_to(REPO_ROOT)
+        else out_path
     )
-    print(f"Wrote {len(entries)} entries to {out_path.relative_to(REPO_ROOT)}")
+    print(f"Wrote {len(entries)} entries to {rel}")
 
 
 def main() -> None:

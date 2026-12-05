@@ -1,0 +1,65 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Test taxonomy fragment for 'math' (merged by merge_registries).
+
+[[tests]]
+path = "crates/spyres-crlibm-sys/tests/vendored_hashes/main.rs"
+language = "rust"
+module = "math"
+kind = "invariant"
+
+[[tests]]
+path = "crates/spyres-math/tests/math/glibc_exp_pow_vectors.rs"
+language = "rust"
+module = "math"
+kind = "invariant"
+
+[[tests]]
+path = "crates/spyres-math/tests/math/glibc_hypot_vectors.rs"
+language = "rust"
+module = "math"
+kind = "invariant"
+
+[[tests]]
+path = "crates/spyres-math/tests/math/glibc_log_vectors.rs"
+language = "rust"
+module = "math"
+kind = "invariant"
+
+[[tests]]
+path = "crates/spyres-math/tests/math/math_core.rs"
+language = "rust"
+module = "math"
+kind = "oracle"
+provenance = "Upstream MESA 26.4.1 math/test/test_output.INTRINSIC pinned 33 function outputs"
+
+[[tests]]
+path = "crates/spyres-math/tests/math/mesa_26_4_1_vectors.rs"
+language = "rust"
+module = "math"
+kind = "oracle"
+provenance = "benchmarks/fortran_mesa/math_hex_vectors/mesa_26_4_1_math_vectors.txt (CRMATH IEEE-754 hex)"
+
+[[tests]]
+path = "crates/spyres-math/tests/math/quad.rs"
+language = "rust"
+module = "math"
+kind = "invariant"
+
+[[tests]]
+path = "crates/spyres-math/tests/math/routing_governance.rs"
+language = "rust"
+module = "math"
+kind = "invariant"
+
+[[tests]]
+path = "tests/test_math_autodiff.py"
+language = "python"
+module = "math"
+kind = "oracle"
+provenance = "Upstream MESA 26.4.1 math/test/test_output.INTRINSIC & auto_diff/test/test_output"
+
+[[tests]]
+path = "tests/test_numerics_mode.py"
+language = "python"
+module = "math"
+kind = "invariant"

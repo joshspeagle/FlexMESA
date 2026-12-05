@@ -25,7 +25,11 @@ import re
 import sys
 import tomllib
 
-from spyres.testing.inventory import port_manifest
+from spyres.testing.inventory import (
+    _toml_fragments,
+    merge_registries,
+    port_manifest,
+)
 
 MANIFEST = pathlib.Path("benchmarks/dashboard/port_manifest.toml")
 _BLOCK_SEP = "\n[[files]]\n"
@@ -42,6 +46,72 @@ def _render_entry(entry: port_manifest.PortManifestEntry) -> str:
     )
     text = port_manifest.dump_port_manifest(one)
     return text.split("[[files]]\n", 1)[1]
+
+
+def _build_updated_entry(
+    prev: port_manifest.PortManifestEntry,
+    item: dict[str, object],
+    record_rel: str,
+) -> port_manifest.PortManifestEntry:
+    """Construct the raised ``partial`` entry from one proposal item."""
+    up = prev.upstream_path
+    if prev.status != port_manifest.PortStatus.ABSENT:
+        raise ValueError(f"{up}: status is {prev.status.value}, not absent")
+    raw_map = item["routine_map"]
+    if not isinstance(raw_map, dict):
+        raise ValueError(f"{up}: routine_map must be a table")
+    rmap = tuple((str(k), str(v)) for k, v in raw_map.items())
+    keys = {k for k, _ in rmap}
+    raw_partial = item.get("routine_map_partial", [])
+    if not isinstance(raw_partial, list):
+        raise ValueError(f"{up}: routine_map_partial must be a list")
+    partial = tuple(sorted(str(k) for k in raw_partial))
+    missing = [k for k in partial if k not in keys]
+    if missing:
+        raise ValueError(f"{up}: partial keys not mapped: {missing}")
+    raw_files = item["spyres_files"]
+    if not isinstance(raw_files, list):
+        raise ValueError(f"{up}: spyres_files must be a list")
+    note = str(item.get("notes", "")).strip()
+    prefix = f"Routine map reviewed in {record_rel} (DECISIONS #79)."
+    return port_manifest.PortManifestEntry(
+        upstream_path=up,
+        module=prev.module,
+        upstream_lines=prev.upstream_lines,
+        upstream_sha256=prev.upstream_sha256,
+        status=port_manifest.PortStatus.PARTIAL,
+        spyres_files=tuple(sorted(str(f) for f in raw_files)),
+        routine_map=rmap,
+        routine_map_partial=partial,
+        notes=f"{prefix} {note}",
+    )
+
+
+def _patch_blocks_text(
+    text: str,
+    by_path: dict[str, port_manifest.PortManifestEntry],
+    items: list[dict[str, object]],
+    record_rel: str,
+) -> tuple[str, list[str]]:
+    head, *blocks = text.split(_BLOCK_SEP)
+    index: dict[str, int] = {}
+    for i, block in enumerate(blocks):
+        m = re.match(r'upstream_path = "([^"]+)"', block)
+        if m is None:
+            raise ValueError(f"[[files]] block {i} has no upstream_path")
+        index[m.group(1)] = i
+    raised: list[str] = []
+    for item in items:
+        up = str(item["upstream_path"])
+        prev = by_path.get(up)
+        if prev is None or up not in index:
+            raise ValueError(f"{up}: not in port_manifest.toml")
+        entry = _build_updated_entry(prev, item, record_rel)
+        old = blocks[index[up]]
+        tail = "\n" if old.endswith("\n") else ""
+        blocks[index[up]] = _render_entry(entry).rstrip("\n") + tail
+        raised.append(up)
+    return _BLOCK_SEP.join([head, *blocks]), sorted(raised)
 
 
 def apply_proposal(
@@ -62,53 +132,53 @@ def apply_proposal(
             ``absent``, or names a partial key that is not mapped.
     """
     manifest = port_manifest.parse_port_manifest_text(manifest_text)
-    by_path = manifest.by_upstream_path()
-    head, *blocks = manifest_text.split(_BLOCK_SEP)
-    index = {}
-    for i, block in enumerate(blocks):
-        m = re.match(r'upstream_path = "([^"]+)"', block)
-        if m is None:
-            raise ValueError(f"[[files]] block {i} has no upstream_path")
-        index[m.group(1)] = i
-    raised: list[str] = []
     files = proposal.get("files")
     if not isinstance(files, list):
         raise ValueError("proposal has no [[files]] list")
-    for item in files:
-        up = str(item["upstream_path"])
-        prev = by_path.get(up)
-        if prev is None or up not in index:
-            raise ValueError(f"{up}: not in port_manifest.toml")
-        if prev.status != port_manifest.PortStatus.ABSENT:
-            raise ValueError(f"{up}: status is {prev.status.value}, not absent")
-        rmap = tuple((str(k), str(v)) for k, v in item["routine_map"].items())
-        keys = {k for k, _ in rmap}
-        partial = tuple(
-            sorted(str(k) for k in item.get("routine_map_partial", []))
+    items = [dict(x) for x in files if isinstance(x, dict)]
+    if len(items) != len(files):
+        raise ValueError("proposal [[files]] entries must be tables")
+    return _patch_blocks_text(
+        manifest_text, manifest.by_upstream_path(), items, record_rel
+    )
+
+
+def apply_proposal_to_fragments(
+    repo_root: pathlib.Path,
+    proposal: dict[str, object],
+    record_rel: str,
+) -> list[str]:
+    """Patch affected ``port_manifest/`` fragments and merge monolith."""
+    files = proposal.get("files")
+    if not isinstance(files, list):
+        raise ValueError("proposal has no [[files]] list")
+    by_stem: dict[str, list[dict[str, object]]] = {}
+    for raw_item in files:
+        if not isinstance(raw_item, dict):
+            raise ValueError("proposal [[files]] entries must be tables")
+        up = str(raw_item["upstream_path"])
+        stem = _toml_fragments.upstream_fragment_stem(up)
+        by_stem.setdefault(stem, []).append(dict(raw_item))
+
+    frag_dir = repo_root / "benchmarks" / "dashboard" / "port_manifest"
+    raised: list[str] = []
+    for stem, stem_items in sorted(by_stem.items()):
+        frag_path = frag_dir / f"{stem}.toml"
+        frag_text = frag_path.read_text(encoding="utf-8")
+        entries = port_manifest.parse_port_manifest_entries_text(
+            frag_text, str(frag_path)
         )
-        missing = [k for k in partial if k not in keys]
-        if missing:
-            raise ValueError(f"{up}: partial keys not mapped: {missing}")
-        note = str(item.get("notes", "")).strip()
-        prefix = f"Routine map reviewed in {record_rel} (DECISIONS #79)."
-        entry = port_manifest.PortManifestEntry(
-            upstream_path=up,
-            module=prev.module,
-            upstream_lines=prev.upstream_lines,
-            upstream_sha256=prev.upstream_sha256,
-            status=port_manifest.PortStatus.PARTIAL,
-            spyres_files=tuple(
-                sorted(str(f) for f in item["spyres_files"])
-            ),
-            routine_map=rmap,
-            routine_map_partial=partial,
-            notes=f"{prefix} {note}",
+        by_path = {e.upstream_path: e for e in entries}
+        updated_text, stem_raised = _patch_blocks_text(
+            frag_text, by_path, stem_items, record_rel
         )
-        old = blocks[index[up]]
-        tail = "\n" if old.endswith("\n") else ""
-        blocks[index[up]] = _render_entry(entry).rstrip("\n") + tail
-        raised.append(up)
-    return _BLOCK_SEP.join([head, *blocks]), sorted(raised)
+        frag_path.write_text(updated_text, encoding="utf-8")
+        raised.extend(stem_raised)
+
+    merge_registries.merge_registry(
+        "port_manifest", repo_root, check=False, quiet=True
+    )
+    return sorted(raised)
 
 
 def set_record_files(record_text: str, files: list[str]) -> str:
@@ -136,11 +206,23 @@ def main(argv: list[str] | None = None) -> int:
     if args.record.is_absolute():
         ap.error("--record must be a path relative to the repository root")
     record_rel = args.record.as_posix()
-    text, raised = apply_proposal(
-        args.manifest.read_text(encoding="utf-8"), proposal, record_rel
-    )
-    port_manifest.parse_port_manifest_text(text)
-    args.manifest.write_text(text, encoding="utf-8")
+    resolved_manifest = args.manifest.resolve()
+    frag_dir = resolved_manifest.parent / "port_manifest"
+    if (
+        resolved_manifest.name == "port_manifest.toml"
+        and resolved_manifest.parent.name == "dashboard"
+        and resolved_manifest.parents[1].name == "benchmarks"
+        and frag_dir.is_dir()
+    ):
+        raised = apply_proposal_to_fragments(
+            resolved_manifest.parents[2], proposal, record_rel
+        )
+    else:
+        text, raised = apply_proposal(
+            args.manifest.read_text(encoding="utf-8"), proposal, record_rel
+        )
+        port_manifest.parse_port_manifest_text(text)
+        args.manifest.write_text(text, encoding="utf-8")
     args.record.write_text(
         set_record_files(args.record.read_text(encoding="utf-8"), raised),
         encoding="utf-8",

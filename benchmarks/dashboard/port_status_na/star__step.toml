@@ -1,0 +1,191 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Port-status N/A fragment for 'star__step' (merged by merge_registries).
+
+[[na]]
+upstream_path = "star/private/do_one_utils.f90"
+routine = "write_terminal_header"
+parent = ""
+first = 58
+last = 65
+category = "fortran_io"
+reason = "Guards and emits MESA formatted ASCII terminal table headers omitted by SPYRES."
+
+[[na]]
+upstream_path = "star/private/do_one_utils.f90"
+routine = "do_show_log_description"
+parent = ""
+first = 68
+last = 113
+category = "fortran_io"
+reason = "Prints explanatory terminal column descriptions to Fortran stdout."
+
+[[na]]
+upstream_path = "star/private/do_one_utils.f90"
+routine = "do_show_terminal_header"
+parent = ""
+first = 116
+last = 132
+category = "fortran_io"
+reason = "Writes terminal column headers to stdout and optional extra_terminal_output_file."
+
+[[na]]
+upstream_path = "star/private/do_one_utils.f90"
+routine = "output_terminal_header"
+parent = ""
+first = 135
+last = 227
+category = "fortran_io"
+reason = "Formats multi-line ASCII terminal header tables onto a Fortran I/O unit."
+
+[[na]]
+upstream_path = "star/private/do_one_utils.f90"
+routine = "do_terminal_summary"
+parent = ""
+first = 230
+last = 246
+category = "fortran_io"
+reason = "Writes per-step terminal summary lines to stdout and optional extra_terminal_output_file."
+
+[[na]]
+upstream_path = "star/private/do_one_utils.f90"
+routine = "output_terminal_summary"
+parent = ""
+first = 249
+last = 504
+category = "fortran_io"
+reason = "Formats 3-line ASCII terminal step summaries onto a Fortran I/O unit."
+
+[[na]]
+upstream_path = "star/private/do_one_utils.f90"
+routine = "show_trace_history_values"
+parent = "output_terminal_summary"
+first = 457
+last = 501
+category = "fortran_io"
+reason = "Prints trace_history_value_name scalars to Fortran terminal I/O units."
+
+[[na]]
+upstream_path = "star/private/evolve.f90"
+routine = "test_set_undefined"
+parent = "do_evolve_step_part1"
+first = 87
+last = 277
+category = "debug"
+reason = "Resets scalar/array step-work fields to -999 or NaN for uninitialized-memory debugging."
+
+[[na]]
+upstream_path = "star/private/evolve.f90"
+routine = "failed"
+parent = "do_step_part1"
+first = 457
+last = 467
+category = "fortran_io"
+reason = "Prints Fortran ierr diagnostic message inside do_step_part1."
+
+[[na]]
+upstream_path = "star/private/evolve.f90"
+routine = "failed"
+parent = "do_step_part2"
+first = 734
+last = 744
+category = "fortran_io"
+reason = "Prints Fortran ierr diagnostic message inside do_step_part2."
+
+[[na]]
+upstream_path = "star/private/evolve.f90"
+routine = "show_debug"
+parent = "do_step_part2"
+first = 1060
+last = 1098
+category = "debug"
+reason = "Hardcoded k=1205 thermodynamic debug printout to stdout inside do_step_part2."
+
+[[na]]
+upstream_path = "star/private/evolve.f90"
+routine = "debug"
+parent = ""
+first = 1603
+last = 1623
+category = "debug"
+reason = "Stubbed-out debug printout subroutine returning immediately on line 1610."
+
+[[na]]
+upstream_path = "star/private/evolve.f90"
+routine = "failed"
+parent = "set_start_of_step_info"
+first = 1797
+last = 1806
+category = "fortran_io"
+reason = "Prints Fortran ierr diagnostic message inside set_start_of_step_info."
+
+[[na]]
+upstream_path = "star/private/evolve.f90"
+routine = "failed"
+parent = "prepare_for_new_step"
+first = 1946
+last = 1956
+category = "fortran_io"
+reason = "Prints Fortran ierr diagnostic message inside prepare_for_new_step."
+
+[[na]]
+upstream_path = "star/private/evolve.f90"
+routine = "report_problems"
+parent = ""
+first = 2280
+last = 2284
+category = "fortran_io"
+reason = "Prints 'stopping because of problems' message to Fortran stdout."
+
+[[na]]
+upstream_path = "star/private/evolve.f90"
+routine = "check"
+parent = "finish_step"
+first = 2370
+last = 2385
+category = "debug"
+reason = "Checks number_iounits_allocated() inside finish_step to detect leaked Fortran unit handles."
+
+[[na]]
+upstream_path = "star/private/evolve_support.f90"
+routine = "copy_to_old"
+parent = "new_generation"
+first = 125
+last = 143
+category = "fortran_mem"
+reason = "Contained Fortran array copy helper inside new_generation; Rust clones vectors directly in save_old_values."
+
+[[na]]
+upstream_path = "star/private/mix_info.f90"
+routine = "realloc"
+parent = "locate_convection_boundaries"
+first = 750
+last = 786
+category = "fortran_mem"
+reason = "Fortran dynamic array reallocation helper inside locate_convection_boundaries replaced by Vec::push() in Rust."
+
+[[na]]
+upstream_path = "star/private/mix_info.f90"
+routine = "realloc"
+parent = "locate_mixing_boundaries"
+first = 927
+last = 963
+category = "fortran_mem"
+reason = "Fortran dynamic array reallocation helper inside locate_mixing_boundaries replaced by Vec::push() in Rust."
+
+[[na]]
+upstream_path = "star/private/struct_burn_mix.f90"
+routine = "test"
+parent = "do_struct_burn_mix"
+first = 213
+last = 222
+category = "debug"
+reason = "Hardcoded stdout debug print of dominant eps_nuc_categories at cell nz inside do_struct_burn_mix."
+
+[[na]]
+upstream_path = "star/private/struct_burn_mix.f90"
+routine = "burn_finish_substep"
+parent = "burn1_zone"
+first = 1178
+last = 1206
+category = "stub"
+reason = "Documented upstream no-op callback stub ('does nothing other than set ierr = 0') for net_1_zone_burn_const_density."

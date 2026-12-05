@@ -1,0 +1,50 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Test taxonomy fragment for 'mtx' (merged by merge_registries).
+
+[[tests]]
+path = "crates/spyres-mtx/tests/mtx/band_lapack.rs"
+language = "rust"
+module = "mtx"
+kind = "invariant"
+
+[[tests]]
+path = "crates/spyres-mtx/tests/mtx/block.rs"
+language = "rust"
+module = "mtx"
+kind = "oracle"
+provenance = "Upstream MESA 26.4.1 mtx/test/test_output block_tri_data golden outputs"
+
+[[tests]]
+path = "crates/spyres-mtx/tests/mtx/lina_dgeev_oracle.rs"
+language = "rust"
+module = "mtx"
+kind = "oracle"
+provenance = "benchmarks/fortran_mesa/lina_dgeev_oracle/data/ MESA 26.4.1 SDK DGEEV calls from star/rsp_Type_II_Cepheid and star/rsp_Cepheid (#815)"
+
+[[tests]]
+path = "crates/spyres-mtx/tests/mtx/mtx_161_parity.rs"
+language = "rust"
+module = "mtx"
+kind = "oracle"
+provenance = "MESA 26.4.1 mtx/test/test_output & LAPACK IEEE-754 hex oracles (#161)"
+
+[[tests]]
+path = "crates/spyres-mtx/tests/mtx/mtx_core.rs"
+language = "rust"
+module = "mtx"
+kind = "oracle"
+provenance = "Upstream MESA 26.4.1 mtx/test/test_output (test_square1, test_square2, banded)"
+
+[[tests]]
+path = "crates/spyres-mtx/tests/mtx/mtx_module_hex.rs"
+language = "rust"
+module = "mtx"
+kind = "oracle"
+provenance = "mesa-module-hex-v1.tar.zst bundle (MESA 26.4.1 mtx IEEE-754 hex outputs)"
+
+[[tests]]
+path = "tests/test_mtx.py"
+language = "python"
+module = "mtx"
+kind = "oracle"
+provenance = "Upstream MESA 26.4.1 mtx/test/test_output pinned dense/block-tridiagonal outputs"

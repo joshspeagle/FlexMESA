@@ -1,0 +1,277 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Test taxonomy fragment for 'star' (merged by merge_registries).
+
+[[tests]]
+path = "crates/spyres-star/tests/rsp/pulse_rsp2_162_parity.rs"
+language = "rust"
+module = "star"
+kind = "invariant"
+mislabel_reason = "#563: W4 audit found no real-MESA 26.4.1 oracle comparison; rename away from restricted vocabulary under W4 (#563)"
+
+[[tests]]
+path = "crates/spyres-star/tests/rsp/rsp2.rs"
+language = "rust"
+module = "star"
+kind = "invariant"
+
+[[tests]]
+path = "crates/spyres-star/tests/rsp/rsp_build_lina.rs"
+language = "rust"
+module = "star"
+kind = "oracle"
+provenance = "tests/fixtures/golden/rsp/{lina_26_4_1.tsv,rsp_*_init_26_4_1.mod,crossing_5m_26_4_1.tsv} (#5, #141)"
+
+[[tests.oracles]]
+reference = "tests/fixtures/golden/rsp/lina_26_4_1.tsv"
+recipe = "scripts/mesa_reference/gen_rsp_and_star_test_fixtures.py"
+precision = "print"
+tolerance = "5e-8"
+routines = [
+  "star/private/rsp.f90::build_rsp_model",
+  "star/private/rsp_build.f90::do_rsp_build",
+]
+
+[[tests]]
+path = "crates/spyres-star/tests/rsp/rsp_crossing.rs"
+language = "rust"
+module = "star"
+kind = "oracle"
+provenance = "tests/fixtures/golden/rsp/{crossing_5m_26_4_1.tsv,7B_2nd_crossing_26_4_1.data} (#5, #141)"
+
+[[tests]]
+path = "crates/spyres-star/tests/rsp/rsp_eqns_162_parity.rs"
+language = "rust"
+module = "star"
+kind = "invariant"
+mislabel_reason = "#563: W4 audit found no real-MESA 26.4.1 oracle comparison; rename away from restricted vocabulary under W4 (#563)"
+
+[[tests]]
+path = "crates/spyres-star/tests/rsp/rsp_hyd_step.rs"
+language = "rust"
+module = "star"
+kind = "oracle"
+provenance = "tests/fixtures/golden/rsp/rsp_*_step1_26_4_1.mod (#5, #141)"
+
+[[tests]]
+path = "crates/spyres-star/tests/rsp/rsp_io_eos.rs"
+language = "rust"
+module = "star"
+kind = "oracle"
+provenance = "tests/fixtures/golden/rsp/rsp_*_{cycle0,init_26_4_1,step1_26_4_1}.mod lossless serialization & oracle"
+
+[[tests]]
+path = "crates/spyres-star/tests/rsp/rsp_parity.rs"
+language = "rust"
+module = "star"
+kind = "oracle"
+provenance = "MESA 26.4.1 star/test_suite/rsp_Type_II_Cepheid & star/private/rsp_def.f90:440-449 IEEE-754 hex oracles (#463)"
+
+[[tests.oracles]]
+reference = "tests/fixtures/golden/rsp/lina_26_4_1.tsv"
+recipe = "scripts/mesa_reference/gen_rsp_and_star_test_fixtures.py"
+precision = "print"
+tolerance = "5e-8"
+routines = ["star/private/rsp_lina.f90::do_LINA"]
+
+[[tests]]
+path = "crates/spyres-star/tests/rsp/rsp_step_cadence.rs"
+language = "rust"
+module = "star"
+kind = "invariant"
+
+[[tests]]
+path = "tests/test_adjust_mass_385.py"
+language = "python"
+module = "star"
+kind = "oracle"
+provenance = "benchmarks/fortran_mesa/adjust_mass_oracle/adjust_mass_4msun_26_4_1.tsv (#385)"
+
+[[tests]]
+path = "tests/test_case_extras_batch1.py"
+language = "python"
+module = "star"
+kind = "invariant"
+
+[[tests]]
+path = "tests/test_case_extras_batch2.py"
+language = "python"
+module = "star"
+kind = "invariant"
+
+[[tests]]
+path = "tests/test_case_extras_batch3.py"
+language = "python"
+module = "star"
+kind = "invariant"
+
+[[tests]]
+path = "tests/test_case_extras_batch4.py"
+language = "python"
+module = "star"
+kind = "invariant"
+
+[[tests]]
+path = "tests/test_case_extras_relocation.py"
+language = "python"
+module = "star"
+kind = "invariant"
+
+[[tests]]
+path = "tests/test_case_extras_routines.py"
+language = "python"
+module = "star"
+kind = "invariant"
+
+[[tests]]
+path = "tests/test_case_extras_wave3.py"
+language = "python"
+module = "star"
+kind = "invariant"
+
+[[tests]]
+path = "tests/test_ccsn_iip_extras.py"
+language = "python"
+module = "star"
+kind = "invariant"
+
+[[tests]]
+path = "tests/test_checkpoints_and_counters.py"
+language = "python"
+module = "star"
+kind = "invariant"
+
+[[tests]]
+path = "tests/test_e2e_0_runner.py"
+language = "python"
+module = "star"
+kind = "invariant"
+
+[[tests]]
+path = "tests/test_e2e_1_tier1.py"
+language = "python"
+module = "star"
+kind = "invariant"
+
+[[tests]]
+path = "tests/test_e2e_2_tier2.py"
+language = "python"
+module = "star"
+kind = "invariant"
+
+[[tests]]
+path = "tests/test_e2e_3_tier3.py"
+language = "python"
+module = "star"
+kind = "invariant"
+
+[[tests]]
+path = "tests/test_e2e_4_tier4.py"
+language = "python"
+module = "star"
+kind = "invariant"
+
+[[tests]]
+path = "tests/test_e2e_fidelity4.py"
+language = "python"
+module = "star"
+kind = "invariant"
+
+[[tests]]
+path = "tests/test_extras_ops.py"
+language = "python"
+module = "star"
+kind = "invariant"
+
+[[tests]]
+path = "tests/test_extras_profile_columns.py"
+language = "python"
+module = "star"
+kind = "invariant"
+
+[[tests]]
+path = "tests/test_loud_controls_and_errors.py"
+language = "python"
+module = "star"
+kind = "invariant"
+
+[[tests]]
+path = "tests/test_mesa_defaults_parity.py"
+language = "python"
+module = "star"
+kind = "oracle"
+provenance = "Upstream MESA 26.4.1 unmodified *.defaults namelist files in mesa_test_inputs (#149)"
+
+[[tests]]
+path = "tests/test_mesh_planner_153.py"
+language = "python"
+module = "star"
+kind = "invariant"
+
+[[tests]]
+path = "tests/test_other_overshoot_hook.py"
+language = "python"
+module = "star"
+kind = "invariant"
+
+[[tests]]
+path = "tests/test_phase5a_review.py"
+language = "python"
+module = "star"
+kind = "invariant"
+
+[[tests]]
+path = "tests/test_recycled_omega_reads.py"
+language = "python"
+module = "star"
+kind = "oracle"
+provenance = "benchmarks/fortran_mesa/recycled_omega/double_bh_omega_reads_mesa_26_4_1.txt (MESA 26.4.1 binary/double_bh with benchmarks/fortran_mesa/recycled_omega/mesa_omega_tap.patch; DECISIONS #83, #796)"
+
+[[tests]]
+path = "tests/test_star_wave4_1.py"
+language = "python"
+module = "star"
+kind = "invariant"
+
+[[tests]]
+path = "tests/test_star_wave4_2.py"
+language = "python"
+module = "star"
+kind = "invariant"
+
+[[tests]]
+path = "tests/test_star_wave4_3.py"
+language = "python"
+module = "star"
+kind = "invariant"
+
+[[tests]]
+path = "tests/test_star_wave4_4.py"
+language = "python"
+module = "star"
+kind = "invariant"
+
+[[tests]]
+path = "tests/test_star_wave5_1.py"
+language = "python"
+module = "star"
+kind = "oracle"
+provenance = "benchmarks/fortran_mesa/diffusion_oracles/mesa_26_4_1_diffusion_oracles.tsv (Caplan/Blouin)"
+
+[[tests]]
+path = "tests/test_star_wave5_2.py"
+language = "python"
+module = "star"
+kind = "invariant"
+
+[[tests]]
+path = "tests/test_wave4_bench.py"
+language = "python"
+module = "star"
+kind = "oracle"
+provenance = "tests/fixtures/golden/star_test/history.data (MESA 26.4.1 4 Msun ZAMS history) + bench snapshots"
+
+[[tests]]
+path = "tests/test_wave5_bench.py"
+language = "python"
+module = "star"
+kind = "regression"

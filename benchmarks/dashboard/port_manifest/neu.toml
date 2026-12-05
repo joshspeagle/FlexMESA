@@ -1,0 +1,51 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Port manifest fragment for 'neu' (merged by merge_registries).
+
+[[files]]
+upstream_path = "neu/plotter/src/neu_plotter.f90"
+module = "neu"
+upstream_lines = 352
+upstream_sha256 = "c81302e2c2dcc73527c47ce4aa5e1e7f03bdbd1babcd306661830126576b0681"
+status = "absent"
+notes = "offline table builder, plotter, or hook stub"
+
+[[files]]
+upstream_path = "neu/private/mod_neu.f90"
+module = "neu"
+upstream_lines = 1715
+upstream_sha256 = "fb50de57b05940aa105f1dd5d4da0c5cf48f59beec2d744b2f33dbd335f2bf47"
+status = "ported_unverified"
+spyres_files = ["crates/spyres-neu/src/brem.rs", "crates/spyres-neu/src/inputs.rs", "crates/spyres-neu/src/lib.rs", "crates/spyres-neu/src/pair_plas.rs", "crates/spyres-neu/src/phot.rs", "crates/spyres-neu/src/reco.rs"]
+notes = "seeded from coverage-map.md section 7 (unverified)"
+[files.routine_map]
+"brem_neu" = "crates/spyres-neu/src/brem.rs::brem_neu"
+"brem_neu_liquid_metal" = "crates/spyres-neu/src/brem.rs::brem_neu_liquid_metal"
+"brem_neu_weak_degen" = "crates/spyres-neu/src/brem.rs::brem_neu_weak_degen"
+"ifermi12" = "crates/spyres-neu/src/reco.rs::ifermi12"
+"neutrinos" = "crates/spyres-neu/src/lib.rs::neu_get"
+"pair_neu" = "crates/spyres-neu/src/pair_plas.rs::pair_neu"
+"phot_neu" = "crates/spyres-neu/src/phot.rs::phot_neu"
+"plas_neu" = "crates/spyres-neu/src/pair_plas.rs::plas_neu"
+"reco_neu" = "crates/spyres-neu/src/reco.rs::reco_neu"
+"set_inputs" = "crates/spyres-neu/src/inputs.rs::new"
+"zfermim12" = "crates/spyres-neu/src/reco.rs::zfermim12"
+
+[[files]]
+upstream_path = "neu/public/neu_def.f90"
+module = "neu"
+upstream_lines = 46
+upstream_sha256 = "2c75fae860b2159783568a72f43c51661c233d1bc8afae32b8838842fbe4e506"
+status = "ported_unverified"
+spyres_files = ["crates/spyres-neu/src/lib.rs"]
+notes = "seeded from coverage-map.md section 7 (unverified)"
+
+[[files]]
+upstream_path = "neu/public/neu_lib.f90"
+module = "neu"
+upstream_lines = 71
+upstream_sha256 = "55370ec0fa797356a7accd53dfc64454a558b4c278b03816a1f29f252db3f06d"
+status = "ported_unverified"
+spyres_files = ["crates/spyres-neu/src/lib.rs"]
+notes = "seeded from coverage-map.md section 7 (unverified)"
+[files.routine_map]
+"neu_get" = "crates/spyres-neu/src/lib.rs::neu_get"

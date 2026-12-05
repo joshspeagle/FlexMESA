@@ -1,0 +1,601 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Port manifest fragment for 'num' (merged by merge_registries).
+
+[[files]]
+upstream_path = "num/private/decomc.dek"
+module = "num"
+upstream_lines = 429
+upstream_sha256 = "2ba79be3c5b29c651a7300c7fd3079b50b0b7aff0a1aee17b8615e372c61f74e"
+status = "partial"
+spyres_files = ["crates/spyres-num/src/lib.rs"]
+notes = "seeded from coverage-map.md section 7: partial / uncompared"
+
+[[files]]
+upstream_path = "num/private/decomr.dek"
+module = "num"
+upstream_lines = 349
+upstream_sha256 = "2af9ad49aa0cbf5b81332565b9f83c1c566609b1727ff45b8fa61c23fb4585d5"
+status = "partial"
+spyres_files = ["crates/spyres-num/src/lib.rs"]
+notes = "seeded from coverage-map.md section 7: partial / uncompared"
+
+[[files]]
+upstream_path = "num/private/decsol_done.dek"
+module = "num"
+upstream_lines = 138
+upstream_sha256 = "8febf0be558a4feb67dd976d180ba65140b22d4d4cb8a52ae9b59c750aa6b4ea"
+status = "partial"
+spyres_files = ["crates/spyres-num/src/lib.rs"]
+notes = "seeded from coverage-map.md section 7: partial / uncompared"
+
+[[files]]
+upstream_path = "num/private/estrad.dek"
+module = "num"
+upstream_lines = 332
+upstream_sha256 = "0adb37d95a33401f85705c16a65b9b54bf81fe0699095c640d30dac8744978db"
+status = "absent"
+notes = "seeded from coverage-map.md section 7: absent"
+
+[[files]]
+upstream_path = "num/private/mod_bobyqa.f"
+module = "num"
+upstream_lines = 2243
+upstream_sha256 = "fe535f20c8fd23d0066236359bd0cbbcda297c3270a2000a059d526f133f5c4a"
+status = "partial"
+spyres_files = ["crates/spyres-num/src/lib.rs"]
+notes = "seeded from coverage-map.md section 7: partial / uncompared"
+
+[[files]]
+upstream_path = "num/private/mod_brent.f90"
+module = "num"
+upstream_lines = 707
+upstream_sha256 = "0d840b4586e73c9522906f78c96a00d3c9a5e975fd2ae2d0f18dcb107342296f"
+status = "partial"
+spyres_files = ["crates/spyres-num/src/lib.rs"]
+notes = "seeded from coverage-map.md section 7: partial / uncompared"
+
+[[files]]
+upstream_path = "num/private/mod_dc_decsol.f"
+module = "num"
+upstream_lines = 14
+upstream_sha256 = "0ca7399c507b0a9c5fc1786a85d26bdc36cdce399a1a221d7723be85d04c4276"
+status = "partial"
+spyres_files = ["crates/spyres-num/src/lib.rs"]
+notes = "seeded from coverage-map.md section 7: partial / uncompared"
+
+[[files]]
+upstream_path = "num/private/mod_dop853.f"
+module = "num"
+upstream_lines = 836
+upstream_sha256 = "2aa4b218c8db615f34f630d9758f14a9986bee05c2dd0e70261e1f2d57605b3d"
+status = "partial"
+spyres_files = ["crates/spyres-num/src/lib.rs"]
+notes = "seeded from coverage-map.md section 7: partial / uncompared"
+
+[[files]]
+upstream_path = "num/private/mod_dopri5.f"
+module = "num"
+upstream_lines = 645
+upstream_sha256 = "1ee7c9cb42217441028fa8dbea2600d39ef3536a64c0f8f7684fd3ddcc6d99b5"
+status = "partial"
+spyres_files = ["crates/spyres-num/src/lib.rs"]
+notes = "seeded from coverage-map.md section 7: partial / uncompared"
+
+[[files]]
+upstream_path = "num/private/mod_integrate.f90"
+module = "num"
+upstream_lines = 114
+upstream_sha256 = "565d13064576bb37f64df9e4c99de969ec0fae580cf9bcbe41bfe7de1a255a27"
+status = "partial"
+spyres_files = ["crates/spyres-num/src/lib.rs"]
+notes = "seeded from coverage-map.md section 7: partial / uncompared"
+
+[[files]]
+upstream_path = "num/private/mod_newton.f90"
+module = "num"
+upstream_lines = 1536
+upstream_sha256 = "cf5de4c774368d2acb2e614767eb6dad818ebfcc3c31510ff11510e5cb2f00a7"
+status = "partial"
+spyres_files = ["crates/spyres-num/src/lib.rs"]
+notes = "seeded from coverage-map.md section 7: partial / uncompared"
+
+[[files]]
+upstream_path = "num/private/mod_newuoa.f"
+module = "num"
+upstream_lines = 1583
+upstream_sha256 = "a3058f944be98d7f4595b79f8b2b5ec9e008cc5b9271b615f364bebf655a0226"
+status = "partial"
+spyres_files = ["crates/spyres-num/src/newuoa.rs"]
+notes = "line-by-line transcription (package G2); CALFUN sequences of six MESA runs and BIGDEN unit cases match bit for bit (crates/spyres-num/tests/newuoa_oracle_test.rs, benchmarks/fortran_mesa/newuoa/)"
+[files.routine_map]
+"BIGDEN" = "crates/spyres-num/src/newuoa.rs::bigden"
+"BIGLAG" = "crates/spyres-num/src/newuoa.rs::biglag"
+"NEWUOB" = "crates/spyres-num/src/newuoa.rs::newuob"
+"TRSAPP" = "crates/spyres-num/src/newuoa.rs::trsapp"
+"UPDATE" = "crates/spyres-num/src/newuoa.rs::update"
+"do_newuoa" = "crates/spyres-num/src/newuoa.rs::newuoa_with_workspace"
+
+[[files]]
+upstream_path = "num/private/mod_qsort.f90"
+module = "num"
+upstream_lines = 160
+upstream_sha256 = "b72abf53588d0d54b038f2b5879abb7f8881dba020ab8a4fbe4d3614d3566822"
+status = "partial"
+spyres_files = ["crates/spyres-num/src/lib.rs"]
+notes = "seeded from coverage-map.md section 7: partial / uncompared"
+
+[[files]]
+upstream_path = "num/private/mod_random.f90"
+module = "num"
+upstream_lines = 376
+upstream_sha256 = "5bae0dd70ed8ea755d450f7fc4bb1130715c32be5402127b26ff67e446e32a7d"
+status = "partial"
+spyres_files = ["crates/spyres-num/src/lib.rs"]
+notes = "seeded from coverage-map.md section 7: partial / uncompared"
+
+[[files]]
+upstream_path = "num/private/mod_root.f90"
+module = "num"
+upstream_lines = 277
+upstream_sha256 = "797a6faadefd27f3d92ecc582f8fdec43e10848f382a97075cd03f5a8d6d54d1"
+status = "partial"
+spyres_files = ["crates/spyres-num/src/lib.rs"]
+notes = "seeded from coverage-map.md section 7: partial / uncompared"
+
+[[files]]
+upstream_path = "num/private/mod_rosenbrock.f"
+module = "num"
+upstream_lines = 1862
+upstream_sha256 = "a60e6ce7270ed30523b33fbdc4d627c4665d4d7f4daa6488281c0b5f3917525f"
+status = "partial"
+spyres_files = ["crates/spyres-num/src/lib.rs"]
+notes = "seeded from coverage-map.md section 7: partial / uncompared"
+
+[[files]]
+upstream_path = "num/private/mod_simplex.f90"
+module = "num"
+upstream_lines = 386
+upstream_sha256 = "4a956ff9675680096d72bf1c987b834c9583a80fcfb5286310fce4421c60a3f6"
+status = "partial"
+spyres_files = ["crates/spyres-num/src/lib.rs"]
+notes = "seeded from coverage-map.md section 7: partial / uncompared"
+
+[[files]]
+upstream_path = "num/private/mod_solout_root.f90"
+module = "num"
+upstream_lines = 248
+upstream_sha256 = "033229e299eeeedbfebc334da9e1af3839a44f59cd1279862cb0c88f5256f3e7"
+status = "partial"
+spyres_files = ["crates/spyres-num/src/lib.rs"]
+notes = "seeded from coverage-map.md section 7: partial / uncompared"
+
+[[files]]
+upstream_path = "num/private/qsort_inline.inc"
+module = "num"
+upstream_lines = 194
+upstream_sha256 = "1ee57107400057a6fcb646d49900efe550cb1ffdf19422fbe3f0e11954d364f8"
+status = "partial"
+spyres_files = ["crates/spyres-num/src/lib.rs"]
+notes = "seeded from coverage-map.md section 7: partial / uncompared"
+
+[[files]]
+upstream_path = "num/private/rodas_args.dek"
+module = "num"
+upstream_lines = 55
+upstream_sha256 = "985bbb7974e2e88bec807437c8861be3fea14e26e0c2dab243960ca85cbdd67d"
+status = "partial"
+spyres_files = ["crates/spyres-num/src/lib.rs"]
+notes = "seeded from coverage-map.md section 7: partial / uncompared"
+
+[[files]]
+upstream_path = "num/private/slvrad.dek"
+module = "num"
+upstream_lines = 335
+upstream_sha256 = "521895fa818c77ea1b4bcf36c4d21b4b85f580629c4e7b285f6ab53fc85000dd"
+status = "absent"
+notes = "seeded from coverage-map.md section 7: absent"
+
+[[files]]
+upstream_path = "num/private/slvrod.dek"
+module = "num"
+upstream_lines = 395
+upstream_sha256 = "748020257c4b6ccd44a2bc552beb9d804f1cd6a7660da1dc77f431b73462e7cf"
+status = "partial"
+spyres_files = ["crates/spyres-num/src/lib.rs"]
+notes = "seeded from coverage-map.md section 7: partial / uncompared"
+
+[[files]]
+upstream_path = "num/private/slvseu.dek"
+module = "num"
+upstream_lines = 117
+upstream_sha256 = "d1d68d2200ea4f65e0f8539e42bc8ab827513c270ae50a11a2ae7cd0781ad2cd"
+status = "absent"
+notes = "seeded from coverage-map.md section 7: absent"
+
+[[files]]
+upstream_path = "num/public/accurate_sum.f90"
+module = "num"
+upstream_lines = 285
+upstream_sha256 = "b7e88113362ad35056b9c5c0d69aef4d8f1a325da700e458245951a08e1cdb8e"
+status = "partial"
+spyres_files = ["crates/spyres-num/src/lib.rs"]
+notes = "seeded from coverage-map.md section 7: partial / uncompared"
+
+[[files]]
+upstream_path = "num/public/accurate_sum_auto_diff_star_order1.f90"
+module = "num"
+upstream_lines = 325
+upstream_sha256 = "16cceb812f4372c7fbb1e50689b1a1fed885826d3e17c9d7b5c43ba447a26c39"
+status = "partial"
+spyres_files = ["crates/spyres-num/src/lib.rs"]
+notes = "seeded from coverage-map.md section 7: partial / uncompared"
+
+[[files]]
+upstream_path = "num/public/newton_procs.dek"
+module = "num"
+upstream_lines = 260
+upstream_sha256 = "719c78203f79438acb4955b8ee4b43a311e2c2254991373a00ed1593ee1bf065"
+status = "partial"
+spyres_files = ["crates/spyres-num/src/lib.rs"]
+notes = "seeded from coverage-map.md section 7: partial / uncompared"
+
+[[files]]
+upstream_path = "num/public/num_binary_search.dek"
+module = "num"
+upstream_lines = 259
+upstream_sha256 = "aa04c7f457f5bd9d36fe9f2de62ed3d97707d86ae7a91313e9222de786644b03"
+status = "partial"
+spyres_files = ["crates/spyres-num/src/lib.rs"]
+notes = "seeded from coverage-map.md section 7: partial / uncompared"
+
+[[files]]
+upstream_path = "num/public/num_bobyqa.dek"
+module = "num"
+upstream_lines = 106
+upstream_sha256 = "e2e4b4b81f6d1321d4c5145ca94d28697d37a3b52e5e243ec717deb3c8f4a79c"
+status = "partial"
+spyres_files = ["crates/spyres-num/src/lib.rs"]
+notes = "seeded from coverage-map.md section 7: partial / uncompared"
+
+[[files]]
+upstream_path = "num/public/num_bobyqa_proc.dek"
+module = "num"
+upstream_lines = 7
+upstream_sha256 = "db290c891cf1ee52676182c0cb8576a1517746f712a887705b7a620705f17a09"
+status = "partial"
+spyres_files = ["crates/spyres-num/src/lib.rs"]
+notes = "seeded from coverage-map.md section 7: partial / uncompared"
+
+[[files]]
+upstream_path = "num/public/num_brent.dek"
+module = "num"
+upstream_lines = 225
+upstream_sha256 = "a1d39b96715ee851ef7eb8db2a38c8520cc1f488f965c1ed66ea2e2a66e51157"
+status = "partial"
+spyres_files = ["crates/spyres-num/src/lib.rs"]
+notes = "seeded from coverage-map.md section 7: partial / uncompared"
+
+[[files]]
+upstream_path = "num/public/num_def.f90"
+module = "num"
+upstream_lines = 220
+upstream_sha256 = "32e234244357ab4e9c984ed4064a7c0df3df9f01953fec1d869b54bc252f7689"
+status = "partial"
+spyres_files = ["crates/spyres-num/src/lib.rs"]
+notes = "seeded from coverage-map.md section 7: partial / uncompared"
+
+[[files]]
+upstream_path = "num/public/num_dfridr.dek"
+module = "num"
+upstream_lines = 55
+upstream_sha256 = "84bb49c36d580e72d38b2b9b6cb77a284fddc9b5f0672745044e36e36d11e0b8"
+status = "partial"
+spyres_files = ["crates/spyres-num/src/lib.rs"]
+notes = "seeded from coverage-map.md section 7: partial / uncompared"
+
+[[files]]
+upstream_path = "num/public/num_dfx.dek"
+module = "num"
+upstream_lines = 10
+upstream_sha256 = "aad675fc456b11f75ba47dbd4c8138b5e8810331d531d68f568e6aba82bfd2e5"
+status = "partial"
+spyres_files = ["crates/spyres-num/src/lib.rs"]
+notes = "seeded from coverage-map.md section 7: partial / uncompared"
+
+[[files]]
+upstream_path = "num/public/num_dop853.dek"
+module = "num"
+upstream_lines = 183
+upstream_sha256 = "3351fbcb0a451772ca3977253817f8c75acd6cad8aa42759890f1905d59c3ecd"
+status = "partial"
+spyres_files = ["crates/spyres-num/src/lib.rs"]
+notes = "seeded from coverage-map.md section 7: partial / uncompared"
+
+[[files]]
+upstream_path = "num/public/num_dopri5.dek"
+module = "num"
+upstream_lines = 183
+upstream_sha256 = "0ab3c564de0080b174cbd3fa4aa290a383fe96b831416f31bed2db7bb49d927e"
+status = "partial"
+spyres_files = ["crates/spyres-num/src/lib.rs"]
+notes = "seeded from coverage-map.md section 7: partial / uncompared"
+
+[[files]]
+upstream_path = "num/public/num_fcn.dek"
+module = "num"
+upstream_lines = 12
+upstream_sha256 = "f818cd6e5267dc8e26c0b75a8ee90c9602feff571cd5af092b9a669032c69aa1"
+status = "partial"
+spyres_files = ["crates/spyres-num/src/lib.rs"]
+notes = "seeded from coverage-map.md section 7: partial / uncompared"
+
+[[files]]
+upstream_path = "num/public/num_fcn_blk_dble.dek"
+module = "num"
+upstream_lines = 11
+upstream_sha256 = "52c52e5deaccc6244510c221061bf0c49921a4753550efd9b3282bed5434669d"
+status = "partial"
+spyres_files = ["crates/spyres-num/src/lib.rs"]
+notes = "seeded from coverage-map.md section 7: partial / uncompared"
+
+[[files]]
+upstream_path = "num/public/num_interp_y.dek"
+module = "num"
+upstream_lines = 11
+upstream_sha256 = "87c06db7fc127d432fa57ea61ee41aafe90c776db8e0fedf65048dc1d59d3ec9"
+status = "partial"
+spyres_files = ["crates/spyres-num/src/lib.rs"]
+notes = "seeded from coverage-map.md section 7: partial / uncompared"
+
+[[files]]
+upstream_path = "num/public/num_isolve.dek"
+module = "num"
+upstream_lines = 357
+upstream_sha256 = "297bdf59dc787d1bcda8b75ee39192c3e733b78de590e84b554db22d49fd0e0f"
+status = "partial"
+spyres_files = ["crates/spyres-num/src/lib.rs"]
+notes = "seeded from coverage-map.md section 7: partial / uncompared"
+
+[[files]]
+upstream_path = "num/public/num_jac.dek"
+module = "num"
+upstream_lines = 19
+upstream_sha256 = "ca72fca5ae3c4f0ad88cf8c20276ac025f8f96dde4369507f98068c0e319bd0e"
+status = "partial"
+spyres_files = ["crates/spyres-num/src/lib.rs"]
+notes = "seeded from coverage-map.md section 7: partial / uncompared"
+
+[[files]]
+upstream_path = "num/public/num_jac_blk_dble.dek"
+module = "num"
+upstream_lines = 12
+upstream_sha256 = "537c3ae893d503ca705403859cba1943923cdfd2b2fc09d4bcb30a8c56752f1d"
+status = "partial"
+spyres_files = ["crates/spyres-num/src/lib.rs"]
+notes = "seeded from coverage-map.md section 7: partial / uncompared"
+
+[[files]]
+upstream_path = "num/public/num_lib.f90"
+module = "num"
+upstream_lines = 626
+upstream_sha256 = "f64e090c1f634cdd3eaabe42bf797727dd62f5feb51d12fee473d3d05d234672"
+status = "partial"
+spyres_files = ["crates/spyres-num/src/lib.rs"]
+notes = "seeded from coverage-map.md section 7: partial / uncompared"
+
+[[files]]
+upstream_path = "num/public/num_mas.dek"
+module = "num"
+upstream_lines = 8
+upstream_sha256 = "c8ad9cdcc7de062ae2c8b9a06016a97087506c90f066523dd442d3c6a2459d32"
+status = "partial"
+spyres_files = ["crates/spyres-num/src/lib.rs"]
+notes = "seeded from coverage-map.md section 7: partial / uncompared"
+
+[[files]]
+upstream_path = "num/public/num_newton.dek"
+module = "num"
+upstream_lines = 322
+upstream_sha256 = "8d664f8a2d7278b09bfe35b8d92cbd5cacd82c294a8e14c43d355a3487f94f65"
+status = "partial"
+spyres_files = ["crates/spyres-num/src/lib.rs"]
+notes = "seeded from coverage-map.md section 7: partial / uncompared"
+
+[[files]]
+upstream_path = "num/public/num_newuoa.dek"
+module = "num"
+upstream_lines = 64
+upstream_sha256 = "6a6eea132002e97549e672457f84f82b42b12efdec97b68a634fcc125d84e32d"
+status = "partial"
+spyres_files = ["crates/spyres-num/src/newuoa.rs"]
+notes = "newuoa wrapper (package G2): newuoa allocates the documented W length, newuoa_with_workspace takes the caller's W"
+[files.routine_map]
+"newuoa" = "crates/spyres-num/src/newuoa.rs::newuoa+newuoa_with_workspace"
+
+[[files]]
+upstream_path = "num/public/num_newuoa_proc.dek"
+module = "num"
+upstream_lines = 7
+upstream_sha256 = "db290c891cf1ee52676182c0cb8576a1517746f712a887705b7a620705f17a09"
+status = "partial"
+spyres_files = ["crates/spyres-num/src/lib.rs"]
+notes = "seeded from coverage-map.md section 7: partial / uncompared"
+
+[[files]]
+upstream_path = "num/public/num_radau5_debug_routine.dek"
+module = "num"
+upstream_lines = 61
+upstream_sha256 = "ee50f101a7cff2bc65ac9df8365282e73ae92f17236b12b70e24c4b963d09504"
+status = "absent"
+notes = "seeded from coverage-map.md section 7: absent"
+
+[[files]]
+upstream_path = "num/public/num_rk2.dek"
+module = "num"
+upstream_lines = 41
+upstream_sha256 = "9d083c9aaaed49003dbb9e89389de71b246a27001e25fdfcf7f0a9ad98ea7258"
+status = "partial"
+spyres_files = ["crates/spyres-num/src/lib.rs"]
+notes = "seeded from coverage-map.md section 7: partial / uncompared"
+
+[[files]]
+upstream_path = "num/public/num_rk4.dek"
+module = "num"
+upstream_lines = 53
+upstream_sha256 = "dc1f4835ce0dc9120139c3c6e962777609adcee67898c23c9b048e45d08693b8"
+status = "partial"
+spyres_files = ["crates/spyres-num/src/lib.rs"]
+notes = "seeded from coverage-map.md section 7: partial / uncompared"
+
+[[files]]
+upstream_path = "num/public/num_rodas3.dek"
+module = "num"
+upstream_lines = 347
+upstream_sha256 = "fc7105f91451aa236a7bd99b1aaf1c1a7927ffa2135747927c61ab9247b1eaad"
+status = "partial"
+spyres_files = ["crates/spyres-num/src/lib.rs"]
+notes = "seeded from coverage-map.md section 7: partial / uncompared"
+
+[[files]]
+upstream_path = "num/public/num_rodas4.dek"
+module = "num"
+upstream_lines = 344
+upstream_sha256 = "27079a11481dfaf07d56b5e991e0b0af290924c66450d9f11baa00db65aadecb"
+status = "partial"
+spyres_files = ["crates/spyres-num/src/lib.rs"]
+notes = "seeded from coverage-map.md section 7: partial / uncompared"
+
+[[files]]
+upstream_path = "num/public/num_rodasp.dek"
+module = "num"
+upstream_lines = 347
+upstream_sha256 = "678cdb0886def6ea57ad7a766056d0548b726570f9c77c2ca67768679b634b51"
+status = "partial"
+spyres_files = ["crates/spyres-num/src/lib.rs"]
+notes = "seeded from coverage-map.md section 7: partial / uncompared"
+
+[[files]]
+upstream_path = "num/public/num_root_fcn.dek"
+module = "num"
+upstream_lines = 11
+upstream_sha256 = "f06e4e635d3e56db59a3e06196f92c7542aced9cdedd4062886ff81226b057dc"
+status = "partial"
+spyres_files = ["crates/spyres-num/src/lib.rs"]
+notes = "seeded from coverage-map.md section 7: partial / uncompared"
+
+[[files]]
+upstream_path = "num/public/num_ros2.dek"
+module = "num"
+upstream_lines = 341
+upstream_sha256 = "8ac4b284bf85e0f049d6d349b3eaa0d90e8edae6a760d06b615a47f20609a5be"
+status = "partial"
+spyres_files = ["crates/spyres-num/src/lib.rs"]
+notes = "seeded from coverage-map.md section 7: partial / uncompared"
+
+[[files]]
+upstream_path = "num/public/num_ros3p.dek"
+module = "num"
+upstream_lines = 347
+upstream_sha256 = "e4608f2086d52e1ef0fc25166c22450e082a61e051e3b32d0b209374645bd063"
+status = "partial"
+spyres_files = ["crates/spyres-num/src/lib.rs"]
+notes = "seeded from coverage-map.md section 7: partial / uncompared"
+
+[[files]]
+upstream_path = "num/public/num_ros3pl.dek"
+module = "num"
+upstream_lines = 347
+upstream_sha256 = "d462c915f715308eac90efd6dfe2ac7b7e5a6369eed8e23b78e548d1b9435f41"
+status = "partial"
+spyres_files = ["crates/spyres-num/src/lib.rs"]
+notes = "seeded from coverage-map.md section 7: partial / uncompared"
+
+[[files]]
+upstream_path = "num/public/num_rose2.dek"
+module = "num"
+upstream_lines = 344
+upstream_sha256 = "f067f72e4b4008bb3f8a6d2f359afbb8c7c08687f9f8e452dabb0af1ce9b74f8"
+status = "partial"
+spyres_files = ["crates/spyres-num/src/lib.rs"]
+notes = "seeded from coverage-map.md section 7: partial / uncompared"
+
+[[files]]
+upstream_path = "num/public/num_safe_root.dek"
+module = "num"
+upstream_lines = 144
+upstream_sha256 = "c2ba456234ab2291d34ec5f042ad0cf126bdc440a5c4659bd695e8815eb5cb6c"
+status = "partial"
+spyres_files = ["crates/spyres-num/src/lib.rs"]
+notes = "seeded from coverage-map.md section 7: partial / uncompared"
+
+[[files]]
+upstream_path = "num/public/num_safe_root_x.dek"
+module = "num"
+upstream_lines = 76
+upstream_sha256 = "4a35a0129ed0b8df967ae66cac3d2118c7d54f0b1002eba4d7ba0e50209aecdf"
+status = "partial"
+spyres_files = ["crates/spyres-num/src/lib.rs"]
+notes = "seeded from coverage-map.md section 7: partial / uncompared"
+
+[[files]]
+upstream_path = "num/public/num_simplex.dek"
+module = "num"
+upstream_lines = 146
+upstream_sha256 = "a09fc1d8d0dd38b74c17c46a170ef8b34bb4914d64a83d0cf74d54c7794cdb8e"
+status = "partial"
+spyres_files = ["crates/spyres-num/src/lib.rs"]
+notes = "seeded from coverage-map.md section 7: partial / uncompared"
+
+[[files]]
+upstream_path = "num/public/num_simplex_fcn.dek"
+module = "num"
+upstream_lines = 11
+upstream_sha256 = "4dfb23292aafb6546580cbe9b8ce85daee214d4c75a3c18d2fb4b96d85e535b8"
+status = "partial"
+spyres_files = ["crates/spyres-num/src/lib.rs"]
+notes = "seeded from coverage-map.md section 7: partial / uncompared"
+
+[[files]]
+upstream_path = "num/public/num_sjac.dek"
+module = "num"
+upstream_lines = 14
+upstream_sha256 = "4f3ce35cd8531597b601dc96a439c1182d409fc439f129b25a4e86b976299071"
+status = "partial"
+spyres_files = ["crates/spyres-num/src/lib.rs"]
+notes = "seeded from coverage-map.md section 7: partial / uncompared"
+
+[[files]]
+upstream_path = "num/public/num_solout.dek"
+module = "num"
+upstream_lines = 21
+upstream_sha256 = "3503f6a78c73244e9cab178c77168fb456bf73ef9ff5bc32b5013b5b855db673"
+status = "partial"
+spyres_files = ["crates/spyres-num/src/lib.rs"]
+notes = "seeded from coverage-map.md section 7: partial / uncompared"
+
+[[files]]
+upstream_path = "num/public/num_solout_root.dek"
+module = "num"
+upstream_lines = 85
+upstream_sha256 = "534e82219777165e35fb9cb8c3043f90df8c066ff9391635d3498477ca717ed8"
+status = "partial"
+spyres_files = ["crates/spyres-num/src/lib.rs"]
+notes = "seeded from coverage-map.md section 7: partial / uncompared"
+
+[[files]]
+upstream_path = "num/public/num_solout_root_fcn.dek"
+module = "num"
+upstream_lines = 16
+upstream_sha256 = "5e5eb82907691fa23dee269e125136830ff6719f1bf7b43de0ed4a65dae340f9"
+status = "partial"
+spyres_files = ["crates/spyres-num/src/lib.rs"]
+notes = "seeded from coverage-map.md section 7: partial / uncompared"
+
+[[files]]
+upstream_path = "num/public/num_solvers_options.dek"
+module = "num"
+upstream_lines = 51
+upstream_sha256 = "ee50699c7b6ddf0fa01645c4dec22c88d366712b5bcfe168737edef5e67d0dec"
+status = "partial"
+spyres_files = ["crates/spyres-num/src/lib.rs"]
+notes = "seeded from coverage-map.md section 7: partial / uncompared"

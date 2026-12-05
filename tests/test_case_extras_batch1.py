@@ -12,7 +12,7 @@ from typing import Any, ClassVar
 import pytest
 
 from spyres import _rust, constants
-from spyres.testing.harness import harness_runner
+from spyres.testing.harness import harness_runner, runner_paths
 from tests import case_extras
 from tests.case_extras import (
     star_burn_flame,
@@ -58,7 +58,7 @@ _PORTED_CASES_BATCH1: tuple[tuple[str, type[Any]], ...] = (
 
 def _copy_src_only(case_name: str, dst_dir: pathlib.Path) -> pathlib.Path:
     """Copy `<case_dir>/src` into `dst_dir/src` for relocation checks."""
-    orig = harness_runner.resolve_case_dir("star", case_name)
+    orig = runner_paths.resolve_case_dir("star", case_name)
     dst_dir.mkdir(parents=True, exist_ok=True)
     shutil.copytree(orig / "src", dst_dir / "src")
     return dst_dir
@@ -69,7 +69,7 @@ def test_batch1_stock_cases_classify_as_stock_under_relocation(
     tmp_path: pathlib.Path, case_name: str
 ) -> None:
     """Reviewed zero-logic templates classify as `stock` under any folder."""
-    orig = harness_runner.resolve_case_dir("star", case_name)
+    orig = runner_paths.resolve_case_dir("star", case_name)
     assert case_extras.classify_case_extras("star", orig) == "stock"
     assert case_extras.resolve_case_extras("star", orig) is None
     moved = _copy_src_only(case_name, tmp_path / "renamed_stock_case")
@@ -87,7 +87,7 @@ def test_batch1_ported_cases_resolve_by_fortran_content_only(
     `unported`.
     """
     served = expected_cls.__name__ in case_extras.ADAPTER_SERVED_STAR_HANDLERS
-    orig = harness_runner.resolve_case_dir("star", case_name)
+    orig = runner_paths.resolve_case_dir("star", case_name)
     assert case_extras.classify_case_extras("star", orig) == (
         "ported" if served else "unported"
     )
@@ -735,7 +735,7 @@ def test_adapter_runs_finish_step_surface_cut_request_through_engine(
     mesh-pruning removal and fails loudly (`#153`), which an adapter that
     ignored the key would not do.
     """
-    case_dir = harness_runner.resolve_case_dir("star", "accreted_material_j")
+    case_dir = runner_paths.resolve_case_dir("star", "accreted_material_j")
     prefix = "tests.test_case_extras_batch1:"
     for name in (
         "_cut_k1_factory",
@@ -1182,7 +1182,7 @@ def test_other_physics_hooks_kudritzki_grafener_and_invalid_scheme() -> None:
         "use_other_kap": True,
         "use_other_screening": True,
     }
-    orig_dir = harness_runner.resolve_case_dir("star", "other_physics_hooks")
+    orig_dir = runner_paths.resolve_case_dir("star", "other_physics_hooks")
     snap = {
         "case_dir": str(orig_dir),
         "model_number": 1,
@@ -1278,7 +1278,7 @@ def test_other_physics_hooks_screening_unity_and_kap_forwarding() -> None:
 def test_other_physics_hooks_stern51_wind_branches() -> None:
     """`eval_stern51_wind` matches Kudritzki scaling and WR CNO branches."""
     oph = star_extras.OtherPhysicsHooksStarExtras()
-    orig_dir = harness_runner.resolve_case_dir("star", "other_physics_hooks")
+    orig_dir = runner_paths.resolve_case_dir("star", "other_physics_hooks")
     snap = {
         "case_dir": str(orig_dir),
         "model_number": 1,
@@ -1352,7 +1352,7 @@ def test_magnetic_braking_torque_conservation_and_spindown_limit(
     mb.extras_after_evolve({**mb_snap, "v_rot_avg_surf": 5.0e4})
     assert mb.spindown_ok is True
 
-    mb_dir = harness_runner.resolve_case_dir("star", "magnetic_braking")
+    mb_dir = runner_paths.resolve_case_dir("star", "magnetic_braking")
     attached = case_extras.resolve_case_extras("star", mb_dir)
     assert isinstance(attached, star_extras.MagneticBrakingStarExtras)
     rep = harness_runner.run_trace_inprocess(
@@ -1370,7 +1370,7 @@ def test_cepheid_blue_loop_runs_live_through_py_star_extras_adapter(
     tmp_path: pathlib.Path,
 ) -> None:
     """`5M_cepheid_blue_loop` runs 4 live steps via `PyStarExtrasAdapter`."""
-    case_dir = harness_runner.resolve_case_dir("star", "5M_cepheid_blue_loop")
+    case_dir = runner_paths.resolve_case_dir("star", "5M_cepheid_blue_loop")
     rep = harness_runner.run_trace_inprocess(
         "star",
         case_dir,
@@ -1386,7 +1386,7 @@ def test_carbon_kh_runs_live_through_py_star_extras_adapter(
     tmp_path: pathlib.Path,
 ) -> None:
     """`carbon_kh` runs live steps through `PyStarExtrasAdapter` (#152/#231)."""
-    case_dir = harness_runner.resolve_case_dir("star", "carbon_kh")
+    case_dir = runner_paths.resolve_case_dir("star", "carbon_kh")
     out_dir = tmp_path / "out_carbon_kh"
     rep = harness_runner.run_trace_inprocess(
         "star",
@@ -1518,7 +1518,7 @@ def test_carbon_kh_snapshot_exposes_solver_dx_and_matches_model1_oracle(
             return super().extras_finish_step(state)
 
     extras = _CapturingCarbonKhExtras()
-    case_dir = harness_runner.resolve_case_dir("star", "carbon_kh")
+    case_dir = runner_paths.resolve_case_dir("star", "carbon_kh")
     out_dir = tmp_path / "out_carbon_kh_m1"
     rep = harness_runner.run_trace_inprocess(
         "star",
@@ -1634,7 +1634,7 @@ def test_other_physics_hooks_dbl_exp_timestep_and_xtrans_mesh() -> None:
     `xtrans` mesh hooks.
     """
     oph = star_extras.OtherPhysicsHooksStarExtras()
-    orig_dir = harness_runner.resolve_case_dir("star", "other_physics_hooks")
+    orig_dir = runner_paths.resolve_case_dir("star", "other_physics_hooks")
     oph.read_inlist_overshoot_dbl_exp(orig_dir)
     oph.read_inlist_other_timestep_limit(orig_dir)
     oph.read_inlist_xtrans_mesh_factor(orig_dir)
@@ -1829,7 +1829,7 @@ def test_231_adapter_live_initial_model_and_physics_hooks(
     # 2. Live `OtherPhysicsHooksStarExtras` hooks (`other_timestep_limit`,
     #    `other_mesh_delta_coeff_factor`, `other_mesh_functions`,
     #    `other_overshooting_scheme`, `other_wind`) + snapshot updates.
-    orig_oph = harness_runner.resolve_case_dir("star", "other_physics_hooks")
+    orig_oph = runner_paths.resolve_case_dir("star", "other_physics_hooks")
     oph_dir = tmp_path / "oph_live"
     oph_dir.mkdir()
     for fname in (
@@ -2004,7 +2004,7 @@ def test_alpha_mlt_and_fe_infall_snapshot_hooks(
             self.seen_alpha_len = n
             return [2.1] * n
 
-    adj_dir = harness_runner.resolve_case_dir("star", "adjust_net")
+    adj_dir = runner_paths.resolve_case_dir("star", "adjust_net")
     probe = _VecAlphaProbe()
     rep = harness_runner.run_trace_inprocess(
         "star",

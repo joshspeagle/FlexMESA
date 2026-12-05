@@ -8,7 +8,7 @@ union of those reports, line by line: a line is instrumented if any shard
 reports it, and covered if any shard hit it. It writes the result in the shape
 of ``cargo llvm-cov --json --summary-only`` (``data[0].files[].filename`` and
 ``.summary.lines.{count,covered}``), which is what
-``spyres.testing.dashboard._dashboard_coverage.parse_llvm_cov_summary`` reads.
+``spyres.testing.dashboard._coverage.parse_llvm_cov_summary`` reads.
 
 Usage::
 

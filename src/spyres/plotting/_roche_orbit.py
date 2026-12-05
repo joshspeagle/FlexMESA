@@ -15,7 +15,7 @@ import numpy as np
 
 from spyres import constants
 from spyres.plotting import style
-from spyres.testing.compare import history_compare
+from spyres.testing.compare import history_types
 
 
 def xl1_fit(q_ratio: float) -> float:
@@ -136,7 +136,7 @@ def equipotential_xy(
 
 
 def select_row_index(
-    tbl: history_compare.HistoryTable,
+    tbl: history_types.HistoryTable,
     model_number: int | None,
     row_index: int,
 ) -> int:
@@ -161,7 +161,7 @@ class MissingOrbitColumnsError(ValueError):
 
 
 def _resolve_eccentricity(
-    tbl: history_compare.HistoryTable,
+    tbl: history_types.HistoryTable,
     idx: int,
     *,
     m1_msun: float,
@@ -222,7 +222,7 @@ def _resolve_eccentricity(
 
 
 def extract_orbit_state(
-    tbl: history_compare.HistoryTable,
+    tbl: history_types.HistoryTable,
     idx: int,
     *,
     eccentricity: float | None = None,

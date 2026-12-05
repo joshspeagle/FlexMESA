@@ -25,7 +25,7 @@ from spyres import constants
 from spyres import math as fmath
 from spyres.data import fetch
 from spyres.testing.compare import golden
-from spyres.testing.harness import known_gaps_gate
+from spyres.testing.harness import gap_markers
 
 # Standard evaluation grid used in upstream MESA's math/test.
 XS: jax.Array = jnp.asarray([0.1, 0.2, 0.4], dtype=jnp.float64)
@@ -544,7 +544,7 @@ def test_auto_diff_complete_golden_test_output_and_order2_sweep() -> None:
         / "test"
         / "test_output"
     )
-    if known_gaps_gate.require_upstream_file(
+    if gap_markers.require_upstream_file(
         out_path, label="auto_diff/test/test_output"
     ):
         golden_nums, golden_bools = _parse_upstream_auto_diff_output(

@@ -203,7 +203,7 @@ def render_readme_dashboard(
 
     Args:
         data: Dashboard data from `dashboard.build_dashboard_data`.
-        head: Headline metrics from `_dashboard_render.summarize_headline`.
+        head: Headline metrics from `_render.summarize_headline`.
 
     Returns:
         Markdown lines.

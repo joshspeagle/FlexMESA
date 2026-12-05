@@ -17,11 +17,14 @@ import pytest
 
 from spyres.testing.compare import artifact_compare
 from spyres.testing.harness import (
+    _case_verdict,
+    _verdict_types,
     case_manifest,
-    case_report,
     harness_runner,
-    trace_cli,
+    report_inventory,
+    report_json,
 )
+from spyres.testing.harness.cli import harness as cli_harness
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[1]
 KEY = ("star", "rsp_check_2nd_crossing")
@@ -170,8 +173,8 @@ def test_comparison_round_trips_through_json_dict(
 
 def _outcome(
     *, status: str = "ok", term: str = "other_rsp_build_model", steps: int = 0
-) -> harness_runner.TraceRunOutcome:
-    return harness_runner.TraceRunOutcome(
+) -> _verdict_types.TraceRunOutcome:
+    return _verdict_types.TraceRunOutcome(
         suite="star",
         case="rsp_check_2nd_crossing",
         status=status,
@@ -205,7 +208,7 @@ def test_verdict_is_no_reference_yet_while_status_is_unchanged(
         reference_path="",
     )
     cmp = artifact_compare.compare_artifact(spec, ref_text, ref_text)
-    rec = harness_runner.evaluate_case_record(
+    rec = _case_verdict.evaluate_case_record(
         entry, {}, _outcome(), artifact_comparison=cmp
     )
     assert rec.verdict == "no reference yet"
@@ -234,7 +237,7 @@ def test_live_manifest_uses_mesa_26_4_1_artifact_with_declared_gap(
     }
 
     miss_cmp = artifact_compare.compare_artifact(spec, ref_text, None)
-    miss_rec = harness_runner.evaluate_case_record(
+    miss_rec = _case_verdict.evaluate_case_record(
         entry, synth_gaps, _outcome(), artifact_comparison=miss_cmp
     )
     assert miss_rec.verdict == "declared gap (#162)"
@@ -242,14 +245,14 @@ def test_live_manifest_uses_mesa_26_4_1_artifact_with_declared_gap(
     assert not miss_rec.is_stale_known_gap
 
     pass_cmp = artifact_compare.compare_artifact(spec, ref_text, ref_text)
-    pass_rec = harness_runner.evaluate_case_record(
+    pass_rec = _case_verdict.evaluate_case_record(
         entry, synth_gaps, _outcome(), artifact_comparison=pass_cmp
     )
     assert pass_rec.verdict == "pass"
     assert pass_rec.is_stale_known_gap
 
-    _, _, records = case_report.build_manifest_inventory_records()
-    summary = case_report.summarize_records(manifest, records, gaps)
+    _, _, records = report_inventory.build_manifest_inventory_records()
+    summary = report_json.summarize_records(manifest, records, gaps)
     assert not summary["undeclared_failures"]
     assert not summary["stale_known_gaps"]
     row_rec = next(r for r in records if (r.suite, r.case) == KEY)
@@ -262,7 +265,7 @@ def test_verdict_passes_when_artifact_steps_and_termination_agree(
 ) -> None:
     """Agreement in every field, 0 steps and the hook exit give `pass`."""
     cmp = artifact_compare.compare_artifact(spec, ref_text, ref_text)
-    rec = harness_runner.evaluate_case_record(
+    rec = _case_verdict.evaluate_case_record(
         _judged_entry(), {}, _outcome(), artifact_comparison=cmp
     )
     assert rec.verdict == "pass"
@@ -275,7 +278,7 @@ def test_verdict_fails_with_first_field_when_one_field_is_out(
     """One field out of tolerance is an undeclared failure naming it."""
     run = ref_text.replace("5046.6949595302", "5046.6949595312", 1)
     cmp = artifact_compare.compare_artifact(spec, ref_text, run)
-    rec = harness_runner.evaluate_case_record(
+    rec = _case_verdict.evaluate_case_record(
         _judged_entry(), {}, _outcome(), artifact_comparison=cmp
     )
     assert rec.verdict == "fail (undeclared)" and rec.is_undeclared_failure
@@ -287,7 +290,7 @@ def test_verdict_fails_when_artifact_is_missing(
 ) -> None:
     """No file written means no pass."""
     cmp = artifact_compare.compare_artifact(spec, ref_text, None)
-    rec = harness_runner.evaluate_case_record(
+    rec = _case_verdict.evaluate_case_record(
         _judged_entry(), {}, _outcome(), artifact_comparison=cmp
     )
     assert rec.verdict == "fail (undeclared)"
@@ -299,7 +302,7 @@ def test_verdict_fails_on_wrong_termination_even_with_matching_file(
 ) -> None:
     """The run must end as the manifest requires."""
     cmp = artifact_compare.compare_artifact(spec, ref_text, ref_text)
-    rec = harness_runner.evaluate_case_record(
+    rec = _case_verdict.evaluate_case_record(
         _judged_entry(),
         {},
         _outcome(term="max_model_number"),
@@ -314,7 +317,7 @@ def test_verdict_fails_when_the_run_takes_steps_and_says_so(
 ) -> None:
     """Both sides take 0 steps; a run with steps is reported explicitly."""
     cmp = artifact_compare.compare_artifact(spec, ref_text, ref_text)
-    rec = harness_runner.evaluate_case_record(
+    rec = _case_verdict.evaluate_case_record(
         _judged_entry(), {}, _outcome(steps=3), artifact_comparison=cmp
     )
     assert rec.verdict == "fail (undeclared)"
@@ -327,10 +330,10 @@ def test_artifact_comparison_survives_the_stored_row_round_trip(
     """`record_to_dict` keeps the comparison that shard merge re-judges."""
     run = ref_text.replace("5046.6949595302", "5046.6949595312", 1)
     cmp = artifact_compare.compare_artifact(spec, ref_text, run)
-    rec = harness_runner.evaluate_case_record(
+    rec = _case_verdict.evaluate_case_record(
         _judged_entry(), {}, _outcome(), artifact_comparison=cmp
     )
-    row = case_report.record_to_dict(rec)
+    row = report_json.record_to_dict(rec)
     assert row["artifact_comparison"]["first_failure"]["label"] == (
         "edge[Teff_red_edge]"
     )
@@ -383,8 +386,8 @@ def test_harness_artifact_comparison_uses_the_runs_captured_stdout(
     (tmp_path / spec.file).write_text(ref_text, encoding="utf-8")
     stdout = (REPO_ROOT / spec.stdout_reference).read_text(encoding="utf-8")
 
-    def outcome(text: str | None) -> harness_runner.TraceRunOutcome:
-        return harness_runner.TraceRunOutcome(
+    def outcome(text: str | None) -> _verdict_types.TraceRunOutcome:
+        return _verdict_types.TraceRunOutcome(
             suite="star",
             case=KEY[1],
             status="ok",
@@ -398,15 +401,15 @@ def test_harness_artifact_comparison_uses_the_runs_captured_stdout(
             numerics_mode="strict",
         )
 
-    none = trace_cli._compare_run_artifact(
+    none = cli_harness._compare_run_artifact(
         entry, outcome(None), [tmp_path], None
     )
     assert none is not None and none.status == "missing"
-    full = trace_cli._compare_run_artifact(
+    full = cli_harness._compare_run_artifact(
         entry, outcome("noise before\n" + stdout), [tmp_path], None
     )
     assert full is not None and full.ok and full.stdout_checked
-    empty = trace_cli._compare_run_artifact(
+    empty = cli_harness._compare_run_artifact(
         entry, outcome(""), [tmp_path], None
     )
     assert empty is not None and not empty.ok and empty.stdout_checked
@@ -521,7 +524,7 @@ def test_artifact_byte_equality_separates_pass_from_tolerance_pass(
             reason="synthetic #162 gap for tolerance pass coverage",
         )
     }
-    outcome = harness_runner.TraceRunOutcome(
+    outcome = _verdict_types.TraceRunOutcome(
         suite="star",
         case="rsp_check_2nd_crossing",
         status="ok",
@@ -533,7 +536,7 @@ def test_artifact_byte_equality_separates_pass_from_tolerance_pass(
         history_path=None,
         numerics_mode="strict",
     )
-    tol_rec = harness_runner.evaluate_case_record(
+    tol_rec = _case_verdict.evaluate_case_record(
         entry, synth_gaps, outcome, artifact_comparison=non_byte
     )
     assert tol_rec.verdict == "tolerance pass (#162)"
@@ -542,14 +545,14 @@ def test_artifact_byte_equality_separates_pass_from_tolerance_pass(
     assert tol_rec.is_stale_known_gap is False
     assert tol_rec.is_undeclared_failure is False
 
-    fail_rec = harness_runner.evaluate_case_record(
+    fail_rec = _case_verdict.evaluate_case_record(
         entry, {}, outcome, artifact_comparison=non_byte
     )
     assert fail_rec.verdict == "fail (not bit-identical)"
     assert fail_rec.is_undeclared_failure is True
     assert fail_rec.bit_identical is False
 
-    pass_rec = harness_runner.evaluate_case_record(
+    pass_rec = _case_verdict.evaluate_case_record(
         entry, synth_gaps, outcome, artifact_comparison=exact
     )
     assert pass_rec.verdict == "pass"

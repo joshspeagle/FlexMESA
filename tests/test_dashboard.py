@@ -11,18 +11,14 @@ import re
 import pytest
 
 from spyres.data import fetch
-from spyres.testing.compare import history_compare
-from spyres.testing.dashboard import (
-    _dashboard_collect,
-    _dashboard_coverage,
-    _dashboard_render,
-    dashboard,
-)
+from spyres.testing.compare import history_types
+from spyres.testing.dashboard import _collect, _coverage, _render, dashboard
 from spyres.testing.harness import (
     _case_verdict,
+    _step_gate,
+    _verdict_types,
     case_manifest,
-    case_report,
-    harness_runner,
+    report_json,
 )
 from spyres.testing.inventory import _port_parsers, port_manifest
 
@@ -325,7 +321,7 @@ def test_readme_dashboard_is_compact_and_covers_every_module() -> None:
     """The README view stays short and names each manifest module once."""
     mesa_dir = fetch.resolve_mesa_test_inputs_dir()
     data = dashboard.build_dashboard_data(REPO_ROOT, mesa_dir)
-    block = _dashboard_render.render_readme_block(data)
+    block = _render.render_readme_block(data)
     lines = block.splitlines()
     assert len(lines) <= 160
     for row in data["module_coverage"]["rows"]:
@@ -333,7 +329,7 @@ def test_readme_dashboard_is_compact_and_covers_every_module() -> None:
         assert sum(1 for ln in lines if ln.startswith(f"| `{mod}` | `")) == 1
     assert block.count("```mermaid") == 2
     assert "img.shields.io/badge/engine%20ported-" in block
-    hh = _dashboard_render.summarize_headline(data)["hh_tot"]
+    hh = _render.summarize_headline(data)["hh_tot"]
     assert f"**{hh['passing']} / {hh['total']}**" in block
 
 
@@ -426,7 +422,7 @@ def test_fortran_and_rust_parsers_handle_interfaces_fixed_form_and_macros(
     assert "fake_comment" not in syms
     assert "fake_string" not in syms
 
-    rs_skips = _dashboard_collect.extract_rust_ignores_from_text(
+    rs_skips = _collect.extract_rust_ignores_from_text(
         '/// #[ignore]\n#[test] #[ignore = "tracked in #152"]\n'
         '#[cfg_attr(unix, ignore = "tracked in #155")]\nfn t() {}\n',
         "crates/x/tests/t.rs",
@@ -435,7 +431,7 @@ def test_fortran_and_rust_parsers_handle_interfaces_fixed_form_and_macros(
     assert rs_skips[0]["issues"] == "#152"
     assert rs_skips[1]["issues"] == "#155"
 
-    py_skips = _dashboard_collect.extract_py_decorator_skips_from_text(
+    py_skips = _collect.extract_py_decorator_skips_from_text(
         "import pytest\n"
         '@pytest.mark.skipif(True, reason="pending #153")\n'
         "def test_x(): pass\n",
@@ -463,9 +459,7 @@ def test_dashboard_numerics_rows_reflect_165_ci_presence(
         "jobs:\n  rust:\n    runs-on: ubuntu-latest\n", encoding="utf-8"
     )
     (fake_root / "tests").symlink_to(REPO_ROOT / "tests")
-    pre_165 = _dashboard_collect.collect_numerics_and_module_verification(
-        fake_root
-    )
+    pre_165 = _collect.collect_numerics_and_module_verification(fake_root)
     assert pre_165["strict_cross_machine_identical"] == "not yet measured"
     assert pre_165["strict_kernels_bit_identical"] == "not yet measured"
 
@@ -488,7 +482,7 @@ def test_coverage_parsers_aggregate_crate_and_subpackage_totals() -> None:
             }
         ]
     }
-    rs_out = _dashboard_coverage.parse_llvm_cov_summary(llvm_sample)
+    rs_out = _coverage.parse_llvm_cov_summary(llvm_sample)
     assert rs_out["overall"] == {"lines": 200, "covered": 180, "percent": 90.0}
     assert len(rs_out["by_crate"]) == 2
 
@@ -502,7 +496,7 @@ def test_coverage_parsers_aggregate_crate_and_subpackage_totals() -> None:
             },
         }
     }
-    py_out = _dashboard_coverage.parse_pytest_cov_json(py_sample)
+    py_out = _coverage.parse_pytest_cov_json(py_sample)
     assert py_out["overall"] == {
         "statements": 100,
         "covered": 80,
@@ -519,10 +513,10 @@ def test_dashboard_separates_pass_and_tolerance_pass_and_surfaces_first_diff(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Dashboard summary and renderers split pass vs tolerance pass."""
-    from spyres.testing.compare import full_history_compare
-    from spyres.testing.dashboard import _dashboard_readme
+    from spyres.testing.compare.history import types as fhc_types
+    from spyres.testing.dashboard import _readme
 
-    monkeypatch.setattr(_case_verdict, "_mesa_stage_steps", lambda _key: (2,))
+    monkeypatch.setattr(_step_gate, "_mesa_stage_steps", lambda _key: (2,))
 
     hh_dir = tmp_path / "benchmarks" / "history_harness"
     hh_dir.mkdir(parents=True)
@@ -552,7 +546,7 @@ def test_dashboard_separates_pass_and_tolerance_pass_and_surfaces_first_diff(
     )
     manifest = case_manifest.load_case_manifest(hh_dir / "case_manifest.toml")
     gaps = case_manifest.load_known_gaps(hh_dir / "known_gaps.toml")
-    comp_ok = history_compare.HistoryComparison(
+    comp_ok = history_types.HistoryComparison(
         independent_var="star_age",
         ref_rows=2,
         run_rows=2,
@@ -562,7 +556,7 @@ def test_dashboard_separates_pass_and_tolerance_pass_and_surfaces_first_diff(
         within_final_tolerances=True,
         failed_final_columns=(),
         track_deviations=(
-            history_compare.TrackDeviation(
+            history_types.TrackDeviation(
                 column="log_L",
                 max_abs_diff=0.0,
                 median_abs_diff=0.0,
@@ -577,7 +571,7 @@ def test_dashboard_separates_pass_and_tolerance_pass_and_surfaces_first_diff(
         first_diverging_x=None,
         ref_span=1.0,
     )
-    fc_pass = full_history_compare.FullHistoryComparison(
+    fc_pass = fhc_types.FullHistoryComparison(
         suite="star",
         case="c_pass",
         status="bit_identical",
@@ -600,7 +594,7 @@ def test_dashboard_separates_pass_and_tolerance_pass_and_surfaces_first_diff(
         differing_columns=(),
         parts=(),
     )
-    fc_diff = full_history_compare.FullHistoryComparison(
+    fc_diff = fhc_types.FullHistoryComparison(
         suite="star",
         case="c_tol",
         status="diverged",
@@ -616,7 +610,7 @@ def test_dashboard_separates_pass_and_tolerance_pass_and_surfaces_first_diff(
         total_run_cols=2,
         columns_only_in_ref=(),
         columns_only_in_run=(),
-        first_diff=full_history_compare.FirstDiff(
+        first_diff=fhc_types.FirstDiff(
             part="LOGS/history.data",
             kind="value",
             model_number=2,
@@ -636,10 +630,10 @@ def test_dashboard_separates_pass_and_tolerance_pass_and_surfaces_first_diff(
         parts=(),
     )
     recs = [
-        harness_runner.evaluate_case_record(
+        _case_verdict.evaluate_case_record(
             manifest.cases[i],
             gaps,
-            harness_runner.TraceRunOutcome(
+            _verdict_types.TraceRunOutcome(
                 suite="star",
                 case=manifest.cases[i].case,
                 status="ok",
@@ -661,14 +655,14 @@ def test_dashboard_separates_pass_and_tolerance_pass_and_surfaces_first_diff(
         )
         for i in range(3)
     ]
-    payload = case_report.build_deterministic_baseline_payload(
+    payload = report_json.build_deterministic_baseline_payload(
         manifest, recs, gaps
     )
     (hh_dir / "baseline_run_26_4_1.json").write_text(
         json.dumps(payload), encoding="utf-8"
     )
 
-    hh = _dashboard_collect.collect_harness_summary(tmp_path)
+    hh = _collect.collect_harness_summary(tmp_path)
     st = hh["by_suite"]["star"]
     assert st["passing"] == 1
     assert st["tolerance_pass"] == 1
@@ -683,15 +677,15 @@ def test_dashboard_separates_pass_and_tolerance_pass_and_surfaces_first_diff(
         REPO_ROOT, fetch.resolve_mesa_test_inputs_dir()
     )
     real_data["harness"] = hh
-    idx_md = _dashboard_render.render_docs_index_summary(real_data)
+    idx_md = _render.render_docs_index_summary(real_data)
     assert "**1 / 3** end-to-end" in idx_md
     assert "`1` tolerance pass" in idx_md
-    readme_lines = _dashboard_readme.render_readme_dashboard(
-        real_data, _dashboard_render.summarize_headline(real_data)
+    readme_lines = _readme.render_readme_dashboard(
+        real_data, _render.summarize_headline(real_data)
     )
     readme_text = "\n".join(readme_lines)
     assert "(1 tolerance pass, 0 unmeasured pre-strict)" in readme_text
     assert "| `star` | 3 | 3 | 3 | 1 | 1 | 0 | 1 |" in readme_text
-    docs_page = _dashboard_render.render_docs_page(real_data)
+    docs_page = _render.render_docs_page(real_data)
     assert "`m2 extra_col`" in docs_page
     assert "`extra_col` (5.000e-07)" in docs_page

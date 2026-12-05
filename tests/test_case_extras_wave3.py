@@ -14,7 +14,7 @@ from typing import Any
 import pytest
 
 from spyres import _rust, constants
-from spyres.testing.harness import harness_runner
+from spyres.testing.harness import harness_runner, runner_paths
 from tests import case_extras
 from tests.case_extras import astero_extras, star_extras
 
@@ -119,7 +119,7 @@ def test_make_sdb_graduated_ported_and_runs_live(
 ) -> None:
     """`make_sdb` graduates to `ported` and runs via `PyStarExtrasAdapter`."""
     assert "MakeSdbStarExtras" in case_extras.ADAPTER_SERVED_STAR_HANDLERS
-    sdb_dir = harness_runner.resolve_case_dir("star", "make_sdb")
+    sdb_dir = runner_paths.resolve_case_dir("star", "make_sdb")
     assert case_extras.classify_case_extras("star", sdb_dir) == "ported"
     assert isinstance(
         case_extras.resolve_case_extras("star", sdb_dir),
@@ -224,7 +224,7 @@ def test_cepheid_blue_loop_edge_fallbacks_and_full_run(
     assert h.extras_check_model({**snap_base, "teff": 2.0}) == "keep_going"
     assert h.extras_check_model({**snap_base, "teff": 1.0}) == "terminate"
 
-    cep_dir = harness_runner.resolve_case_dir("star", "5M_cepheid_blue_loop")
+    cep_dir = runner_paths.resolve_case_dir("star", "5M_cepheid_blue_loop")
     rep = harness_runner.run_trace_inprocess(
         "star",
         cep_dir,
@@ -241,7 +241,7 @@ def test_accreted_material_j_multi_step_live_and_combined_branch(
     tmp_path: pathlib.Path,
 ) -> None:
     """`accreted_material_j` runs 10 live steps and handles combined stop."""
-    amj_dir = harness_runner.resolve_case_dir("star", "accreted_material_j")
+    amj_dir = runner_paths.resolve_case_dir("star", "accreted_material_j")
     rep = harness_runner.run_trace_inprocess(
         "star",
         amj_dir,
@@ -285,7 +285,7 @@ def test_relax_composition_j_entropy_surface_l_lsun_fallback_and_controls(
         "RelaxCompositionJEntropyStarExtras"
         in case_extras.ADAPTER_SERVED_STAR_HANDLERS
     )
-    case_dir = harness_runner.resolve_case_dir(
+    case_dir = runner_paths.resolve_case_dir(
         "star", "relax_composition_j_entropy"
     )
     assert case_extras.classify_case_extras("star", case_dir) == "ported"
@@ -354,7 +354,7 @@ def test_relax_composition_j_entropy_surface_l_lsun_fallback_and_controls(
 def test_wave3_ledger_counts_and_unported_audit() -> None:
     """The unported `star` case and no `astero` case match ledger/guards."""
     for case_name, expected_cls in _EXPECTED_UNPORTED_STAR.items():
-        case_dir = harness_runner.resolve_case_dir("star", case_name)
+        case_dir = runner_paths.resolve_case_dir("star", case_name)
         assert (
             expected_cls.__name__
             not in case_extras.ADAPTER_SERVED_STAR_HANDLERS
@@ -366,7 +366,7 @@ def test_wave3_ledger_counts_and_unported_audit() -> None:
         assert case_extras.classify_case_extras("star", case_dir) == "unported"
 
     for case_name, expected_cls in _EXPECTED_UNPORTED_ASTERO.items():
-        case_dir = harness_runner.resolve_case_dir("astero", case_name)
+        case_dir = runner_paths.resolve_case_dir("astero", case_name)
         matched = case_extras.match_case_extras("astero", case_dir)
         assert isinstance(matched, expected_cls)
         assert matched.unported_routines
@@ -375,7 +375,7 @@ def test_wave3_ledger_counts_and_unported_audit() -> None:
         )
 
     for case_name, expected_cls in _EXPECTED_SAMPLE_FILES_ASTERO.items():
-        case_dir = harness_runner.resolve_case_dir("astero", case_name)
+        case_dir = runner_paths.resolve_case_dir("astero", case_name)
         matched = case_extras.match_case_extras("astero", case_dir)
         assert isinstance(matched, expected_cls)
         assert matched.unported_routines == ()
@@ -385,7 +385,7 @@ def test_wave3_ledger_counts_and_unported_audit() -> None:
     # `MsOpMonoStarExtras` is served: every custom routine of
     # `star/test_suite/1.4M_ms_op_mono/src/run_star_extras.f90` is declared
     # (#286).
-    op_dir = harness_runner.resolve_case_dir("star", "1.4M_ms_op_mono")
+    op_dir = runner_paths.resolve_case_dir("star", "1.4M_ms_op_mono")
     op_handler = case_extras.resolve_case_extras("star", op_dir)
     assert isinstance(op_handler, star_extras.MsOpMonoStarExtras)
     assert case_extras.uncovered_routines("star", op_dir, op_handler) == ()
@@ -393,13 +393,13 @@ def test_wave3_ledger_counts_and_unported_audit() -> None:
 
     # `RadiativeLevitationStarExtras` is served: every custom routine of
     # `radiative_levitation/src/run_star_extras.f90` is declared (#286).
-    rl_dir = harness_runner.resolve_case_dir("star", "radiative_levitation")
+    rl_dir = runner_paths.resolve_case_dir("star", "radiative_levitation")
     rl_handler = case_extras.resolve_case_extras("star", rl_dir)
     assert isinstance(rl_handler, star_extras.RadiativeLevitationStarExtras)
     assert case_extras.uncovered_routines("star", rl_dir, rl_handler) == ()
     assert case_extras.classify_case_extras("star", rl_dir) == "ported"
 
-    ex_dir = harness_runner.resolve_case_dir("astero", "example_astero")
+    ex_dir = runner_paths.resolve_case_dir("astero", "example_astero")
     ex_matched = case_extras.match_case_extras("astero", ex_dir)
     assert isinstance(ex_matched, astero_extras.ExampleAsteroExtras)
     assert ex_matched.unported_routines == ()

@@ -17,22 +17,34 @@ import pathlib
 import numpy as np
 import pytest
 
-from spyres.testing.compare import full_history_compare, history_compare
+from spyres.testing.compare import history_compare, history_types
+from spyres.testing.compare.history import types as fhc_types
 from spyres.testing.harness import (
     _case_verdict,
+    _reference_paths,
+    _step_gate,
+    _verdict_types,
     baseline_regression,
     case_manifest,
-    case_report,
     early_stop,
     harness_budgets,
     harness_runner,
     harness_shards,
+    report_inventory,
+    report_json,
+    report_markdown,
+    runner_paths,
     stage_steps,
-    trace_cli,
+)
+from spyres.testing.harness.cli import (
+    common as cli_common,
+)
+from spyres.testing.harness.cli import (
+    harness as cli_harness,
 )
 
-Record = harness_runner.CaseHarnessRecord
-Table = history_compare.HistoryTable
+Record = _verdict_types.CaseHarnessRecord
+Table = history_types.HistoryTable
 
 
 @pytest.fixture(scope="module")
@@ -42,7 +54,7 @@ def manifest() -> case_manifest.HarnessManifest:
 
 @pytest.fixture(scope="module")
 def baseline_records() -> list[Record]:
-    _, _, records = case_report.build_manifest_inventory_records()
+    _, _, records = report_inventory.build_manifest_inventory_records()
     return records
 
 
@@ -171,11 +183,11 @@ def test_budget_from_baseline_needs_recorded_wall_times(
     manifest: case_manifest.HarnessManifest, baseline_records: list[Record]
 ) -> None:
     """The committed baseline stores zero wall times, so the option says so."""
-    ns = trace_cli._build_harness_parser().parse_args(
+    ns = cli_harness._build_harness_parser().parse_args(
         ["run", "--budget-from-baseline"]
     )
     with pytest.raises(ValueError, match="wall-times-json"):
-        trace_cli._case_budgets(ns, list(manifest.cases), baseline_records)
+        cli_common._case_budgets(ns, list(manifest.cases), baseline_records)
 
 
 def test_budget_from_baseline_sets_case_timeouts(
@@ -201,7 +213,7 @@ def test_budget_from_baseline_sets_case_timeouts(
         ),
         encoding="utf-8",
     )
-    ns = trace_cli._build_harness_parser().parse_args(
+    ns = cli_harness._build_harness_parser().parse_args(
         [
             "run",
             "--budget-from-baseline",
@@ -214,10 +226,10 @@ def test_budget_from_baseline_sets_case_timeouts(
         ]
     )
     ns.short_budget_keys = frozenset()
-    ns.budgets = trace_cli._case_budgets(ns, [entry], baseline_records)
-    assert trace_cli._case_timeout(ns, entry) == 150.0
+    ns.budgets = cli_common._case_budgets(ns, [entry], baseline_records)
+    assert cli_common._case_timeout(ns, entry) == 150.0
     other = next(e for e in manifest.cases if e.key != entry.key)
-    assert trace_cli._case_timeout(ns, other) == 600.0
+    assert cli_common._case_timeout(ns, other) == 600.0
 
 
 # ---------------------------------------------------------------------------
@@ -242,7 +254,7 @@ def test_passes_preset_selects_the_baseline_pass_cases(
     assert harness_budgets.passing_keys(pre_strict) == frozenset()
     passing = harness_budgets.passing_keys(baseline_records)
     assert passing == strict_keys
-    chosen = trace_cli._select_entries(manifest, "passes", None, passing)
+    chosen = cli_common._select_entries(manifest, "passes", None, passing)
     assert {e.key for e in chosen} == passing
     assert all(
         r.verdict == "pass"
@@ -250,14 +262,14 @@ def test_passes_preset_selects_the_baseline_pass_cases(
         if (r.suite, r.case) in passing
     )
     # Explicit --cases still wins over the preset.
-    one = trace_cli._select_entries(
+    one = cli_common._select_entries(
         manifest, "passes", [f"{chosen[0].suite}/{chosen[0].case}"], passing
     )
     assert [e.key for e in one] == [chosen[0].key]
 
 
 def test_passes_is_a_cli_preset() -> None:
-    ns = trace_cli._build_harness_parser().parse_args(
+    ns = cli_harness._build_harness_parser().parse_args(
         ["run", "--preset", "passes"]
     )
     assert ns.preset == "passes"
@@ -272,21 +284,21 @@ def test_passes_is_a_cli_preset() -> None:
     "extra", [["--update-baseline", "b.json"], ["--save-baseline", "b.json"]]
 )
 def test_early_stop_refuses_baseline_updating_runs(extra: list[str]) -> None:
-    ns = trace_cli._build_harness_parser().parse_args(
+    ns = cli_harness._build_harness_parser().parse_args(
         ["run", "--early-stop-on-divergence", *extra]
     )
-    assert "DECISIONS #69" in trace_cli._early_stop_refusal(ns)
+    assert "DECISIONS #69" in cli_common._early_stop_refusal(ns)
     assert (
-        trace_cli.harness_main(["run", "--early-stop-on-divergence", *extra])
+        cli_harness.harness_main(["run", "--early-stop-on-divergence", *extra])
         == 1
     )
 
 
 def test_early_stop_refuses_step_capped_runs() -> None:
-    ns = trace_cli._build_harness_parser().parse_args(
+    ns = cli_harness._build_harness_parser().parse_args(
         ["run", "--early-stop-on-divergence", "--max-steps", "3"]
     )
-    assert trace_cli._early_stop_refusal(ns)
+    assert cli_common._early_stop_refusal(ns)
 
 
 def test_shards_with_early_stop_cannot_update_the_baseline(
@@ -310,7 +322,7 @@ def test_shards_with_early_stop_cannot_update_the_baseline(
     )
     assert merged.settings["early_stop_on_divergence"] is True
     assert (
-        trace_cli.harness_main(
+        cli_harness.harness_main(
             ["merge", str(path), "--update-baseline", str(tmp_path / "b.json")]
         )
         == 1
@@ -327,7 +339,7 @@ def test_early_stopped_case_without_gap_is_an_undeclared_fail(
     manifest: case_manifest.HarnessManifest,
 ) -> None:
     spec = _spec(manifest, ("star", "high_z"))
-    outcome = _case_verdict.TraceRunOutcome(
+    outcome = _verdict_types.TraceRunOutcome(
         suite="star",
         case="high_z",
         status="diverged",
@@ -439,10 +451,10 @@ _REAL_CASES = [
 def _load_reference(
     spec: case_manifest.CaseManifestEntry,
 ) -> Table:
-    ref = history_compare.load_history_file(
-        _case_verdict.resolve_reference_history_path(spec.reference_path)
+    ref = history_types.load_history_file(
+        _reference_paths.resolve_reference_history_path(spec.reference_path)
     )
-    return _case_verdict._augment_ref_columns(
+    return _reference_paths._augment_ref_columns(
         ref, spec, "r26.4.1", case_manifest.repo_root()
     )
 
@@ -631,7 +643,7 @@ def test_early_stop_applies_only_to_single_stage_star_cases() -> None:
         ("1M_pre_ms_to_wd", False),
         ("make_planets", False),
     ):
-        case_dir = harness_runner.resolve_case_dir("star", case)
+        case_dir = runner_paths.resolve_case_dir("star", case)
         assert early_stop.single_stage_star_case(case_dir) is expected, case
 
 
@@ -739,7 +751,7 @@ def test_row_keeps_mesa_stage_steps_when_the_run_has_none(
     """A timed-out or rejected run still reports MESA's stage counts."""
     key = ("star", "make_planets")
     spec = _spec(manifest, key)
-    outcome = _case_verdict.TraceRunOutcome(
+    outcome = _verdict_types.TraceRunOutcome(
         suite=key[0],
         case=key[1],
         status=status,
@@ -755,7 +767,7 @@ def test_row_keeps_mesa_stage_steps_when_the_run_has_none(
     )
     rec = _case_verdict.evaluate_case_record(spec, {}, outcome)
     assert rec.stage_steps == ()
-    row = case_report.record_to_dict(rec)
+    row = report_json.record_to_dict(rec)
     assert row["mesa_stage_steps"] == [76, 22, 112]
     assert "stage_steps" not in row
     assert not rec.step_count_differs
@@ -797,22 +809,22 @@ def test_pass_with_other_step_count_is_a_warning_not_a_verdict_change(
     )
     assert off.step_count_differs
     assert off.verdict == "pass"
-    row = case_report.record_to_dict(off)
+    row = report_json.record_to_dict(off)
     assert row["stage_step_deltas"][-1] == 3
     assert row["step_count_differs"] is True
     manifest = case_manifest.load_case_manifest()
-    summary = case_report.build_report_payload(
+    summary = report_json.build_report_payload(
         manifest, [off], {}, numerics_mode="strict"
     )["summary"]
     assert summary["passes_with_step_count_differences"] == [
         f"{base.suite}/{base.case}"
     ]
-    md = case_report.render_case_table_markdown(manifest, [off])
+    md = report_markdown.render_case_table_markdown(manifest, [off])
     assert "Step counts that differ from MESA" in md
     assert "(warning)" in md
     assert (
         "Step counts that differ"
-        not in case_report.render_case_table_markdown(manifest, [same])
+        not in report_markdown.render_case_table_markdown(manifest, [same])
     )
     # The committed baseline carries the run's stage counts (it is a
     # step-count-enforced snapshot), which equal MESA's for a pass.
@@ -843,10 +855,10 @@ def test_monitor_stops_a_run_past_the_mesa_step_count(
 
 
 def test_stop_on_excess_steps_is_refused_for_baseline_updates() -> None:
-    ns = trace_cli._build_harness_parser().parse_args(
+    ns = cli_harness._build_harness_parser().parse_args(
         ["run", "--stop-on-excess-steps", "--update-baseline", "b.json"]
     )
-    assert "--stop-on-excess-steps" in trace_cli._early_stop_refusal(ns)
+    assert "--stop-on-excess-steps" in cli_common._early_stop_refusal(ns)
 
 
 def _stored_pass_rows(
@@ -865,8 +877,8 @@ def _stored_pass_rows(
         if (r["suite"], r["case"]) == key and r["executed"]
     )
     assert row["verdict"] == "pass"
-    strict_fc = full_history_compare.comparison_to_dict(
-        full_history_compare.FullHistoryComparison(
+    strict_fc = fhc_types.comparison_to_dict(
+        fhc_types.FullHistoryComparison(
             suite=key[0],
             case=key[1],
             status="bit_identical",
@@ -911,7 +923,7 @@ def _verdict(
     manifest = case_manifest.load_case_manifest()
     use = case_manifest.load_known_gaps() if gaps is None else gaps
     rows = _stored_pass_rows(key, stages)
-    records = case_report.records_from_stored_rows(
+    records = report_inventory.records_from_stored_rows(
         manifest, use, rows, enforce_step_counts=enforce
     )
     return next(r for r in records if (r.suite, r.case) == key)
@@ -969,9 +981,9 @@ def test_enforced_step_count_difference_of_a_declared_gap_stays_declared() -> (
 
 
 def test_a_missing_mesa_step_count_is_not_compared() -> None:
-    assert _case_verdict.first_step_difference((5, 6), ()) == ""
-    assert _case_verdict.first_step_difference((), (5,)) == ""
-    assert _case_verdict.first_step_difference((5,), (5,)) == ""
+    assert _step_gate.first_step_difference((5, 6), ()) == ""
+    assert _step_gate.first_step_difference((), (5,)) == ""
+    assert _step_gate.first_step_difference((5,), (5,)) == ""
 
 
 def test_enforced_wrong_single_stage_count_fails() -> None:
@@ -1025,7 +1037,7 @@ def test_enforced_case_without_mesa_stage_counts_cannot_pass(
 ) -> None:
     key = ("star", "high_mass")
     mesa = stage_steps.load_mesa_stage_steps()[key]
-    monkeypatch.setattr(_case_verdict, "_mesa_stage_table", lambda: {})
+    monkeypatch.setattr(_step_gate, "_mesa_stage_table", lambda: {})
     rec = _verdict(key, mesa, enforce=True)
     assert rec.verdict == "fail (step count)"
     assert "no MESA stage step count" in rec.error_message
@@ -1035,7 +1047,7 @@ def test_enforced_case_without_mesa_stage_counts_cannot_pass(
 
 
 def test_enforced_step_difference_is_empty_only_for_equal_stage_lists() -> None:
-    gate = _case_verdict.enforced_step_difference
+    gate = _step_gate.enforced_step_difference
     assert gate((50, 7216), (50, 7216)) == ""
     assert gate((5,), ()) != ""
     assert gate((), (5,)) != ""
@@ -1044,7 +1056,7 @@ def test_enforced_step_difference_is_empty_only_for_equal_stage_lists() -> None:
 
 
 def test_enforce_flag_is_off_by_default_and_recorded_for_shards() -> None:
-    parser = trace_cli._build_harness_parser()
+    parser = cli_harness._build_harness_parser()
     assert not parser.parse_args(["run"]).enforce_step_counts
     assert parser.parse_args(
         ["run", "--enforce-step-counts"]

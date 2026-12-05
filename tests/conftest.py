@@ -16,7 +16,7 @@ import pytest
 
 import spyres
 from spyres.data import fetch
-from spyres.testing.harness import known_gaps_gate
+from spyres.testing.harness import gap_markers
 
 # Enforce strict zero-skip verification by default unless explicitly opted out.
 os.environ.setdefault("SPYRES_REQUIRE_ZERO_SKIPS", "1")
@@ -98,7 +98,7 @@ def pytest_sessionfinish(
 ) -> None:
     """Fail the session when zero-skip CI enforcement is active."""
     del exitstatus
-    if known_gaps_gate.require_zero_skips_enabled() and _SKIPPED_NODEIDS:
+    if gap_markers.require_zero_skips_enabled() and _SKIPPED_NODEIDS:
         session.exitstatus = pytest.ExitCode.TESTS_FAILED
 
 
@@ -106,7 +106,7 @@ def pytest_terminal_summary(
     terminalreporter: pytest.TerminalReporter,
 ) -> None:
     """Report unexpected skips when zero-skip CI enforcement is active."""
-    if known_gaps_gate.require_zero_skips_enabled() and _SKIPPED_NODEIDS:
+    if gap_markers.require_zero_skips_enabled() and _SKIPPED_NODEIDS:
         terminalreporter.write_sep(
             "!",
             f"SPYRES_REQUIRE_ZERO_SKIPS=1 violated by "

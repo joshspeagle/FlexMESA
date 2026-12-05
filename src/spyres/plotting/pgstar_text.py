@@ -21,7 +21,7 @@ import matplotlib.figure as mpl_figure
 import matplotlib.patches as mpl_patches
 
 from spyres.plotting import _compare_panels, _plot_support, style
-from spyres.testing.compare import history_compare
+from spyres.testing.compare import history_types
 
 # Default star Text_Summary1 layout (8 rows x 4 cols) from
 # star/defaults/pgstar.defaults:6401-6447.
@@ -174,7 +174,7 @@ def parse_inlist_text_summary_spec(
 
 
 def _lookup_history_scalar(
-    tbl: history_compare.HistoryTable,
+    tbl: history_types.HistoryTable,
     raw_name: str,
     row_idx: int,
 ) -> tuple[str, float] | None:
@@ -217,7 +217,7 @@ def format_summary_value(name: str, value: float) -> str:
 
 
 def _select_row(
-    tbl: history_compare.HistoryTable,
+    tbl: history_types.HistoryTable,
     model_number: int | None,
     row_index: int,
 ) -> int:
@@ -276,7 +276,7 @@ def plot_text_summary(
         ValueError: If ``layout`` is empty.
     """
     tbl, _ = _plot_support.load_history_with_header(history_path)
-    ref_tbl: history_compare.HistoryTable | None = None
+    ref_tbl: history_types.HistoryTable | None = None
     ref_hdr: dict[str, Any] | None = None
     if ref_history_path is not None:
         ref_tbl, ref_hdr = _plot_support.load_history_with_header(

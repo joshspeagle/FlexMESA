@@ -34,7 +34,7 @@ import spyres
 from spyres import _rust, neu
 from spyres import constants as _const
 from spyres.data import fetch
-from spyres.testing.harness import known_gaps_gate
+from spyres.testing.harness import gap_markers
 
 
 def _exp10(x: float) -> float:
@@ -325,9 +325,7 @@ def test_golden_rows_parity_against_upstream_mesa() -> None:
 def test_all_10000_golden_rows_and_jax_consistency() -> None:
     """Verifies all 10,000 rows of `neu/test/test_output` in Rust and JAX."""
     path = _mesa_neu_test_dir() / "test_output"
-    if known_gaps_gate.require_upstream_file(
-        path, label="neu/test/test_output"
-    ):
+    if gap_markers.require_upstream_file(path, label="neu/test/test_output"):
         raw_lines = [
             line.strip()
             for line in path.read_text(encoding="utf-8").splitlines()
@@ -441,7 +439,7 @@ def test_solar_profile_test_1_0_data_all_194_zones() -> None:
             assert res_in.total.val == 0.0
 
     path = _mesa_neu_test_dir() / "test_1.0.data"
-    if not known_gaps_gate.require_upstream_file(
+    if not gap_markers.require_upstream_file(
         path, label="neu/test/test_1.0.data"
     ):
         return

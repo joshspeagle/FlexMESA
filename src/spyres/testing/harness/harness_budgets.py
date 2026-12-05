@@ -22,7 +22,7 @@ import pathlib
 from collections.abc import Mapping
 
 from spyres.testing.harness import (
-    _case_verdict,
+    _verdict_types,
     baseline_regression,
     case_manifest,
 )
@@ -92,7 +92,7 @@ def load_wall_times(path: pathlib.Path | str) -> dict[tuple[str, str], float]:
 
 
 def passing_keys(
-    baseline_records: list[_case_verdict.CaseHarnessRecord],
+    baseline_records: list[_verdict_types.CaseHarnessRecord],
 ) -> frozenset[tuple[str, str]]:
     """Return the cases whose baseline verdict is ``pass``.
 
@@ -110,7 +110,7 @@ def passing_keys(
 
 
 def canary_candidate_keys(
-    baseline_records: list[_case_verdict.CaseHarnessRecord],
+    baseline_records: list[_verdict_types.CaseHarnessRecord],
 ) -> frozenset[tuple[str, str]]:
     """Return cases eligible for T1 canary selection.
 
@@ -135,7 +135,7 @@ def canary_candidate_keys(
 
 def select_canary_keys(
     entries: list[case_manifest.CaseManifestEntry],
-    baseline_records: list[_case_verdict.CaseHarnessRecord],
+    baseline_records: list[_verdict_types.CaseHarnessRecord],
     projected: Mapping[tuple[str, str], float],
     *,
     max_sec: float = 600.0,
@@ -173,7 +173,7 @@ def select_canary_keys(
 
 def derive_budgets(
     entries: list[case_manifest.CaseManifestEntry],
-    baseline_records: list[_case_verdict.CaseHarnessRecord],
+    baseline_records: list[_verdict_types.CaseHarnessRecord],
     wall_times: dict[tuple[str, str], float],
     *,
     timeout_sec: float,

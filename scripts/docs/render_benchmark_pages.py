@@ -15,7 +15,7 @@ import sys
 from collections.abc import Callable
 from typing import cast
 
-from spyres.testing.harness import case_report
+from spyres.testing.harness import report_inventory, report_json
 
 try:
     import _common
@@ -440,12 +440,12 @@ def _baseline_counts(
     repo_root: pathlib.Path,
 ) -> tuple[int, int, int, int, int, int]:
     hh_dir = repo_root / "benchmarks" / "history_harness"
-    manifest, gaps, records = case_report.build_manifest_inventory_records(
+    manifest, gaps, records = report_inventory.build_manifest_inventory_records(
         manifest_path=hh_dir / "case_manifest.toml",
         known_gaps_path=hh_dir / "known_gaps.toml",
         baseline_json_path=hh_dir / "baseline_run_26_4_1.json",
     )
-    summary = case_report.summarize_records(manifest, records, gaps)
+    summary = report_json.summarize_records(manifest, records, gaps)
     total_cases = int(summary["total_cases"])
     declared_gaps = int(summary["declared_known_gaps"])
     passing = int(summary["passing_mesa_26_4_1"])

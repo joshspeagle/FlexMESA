@@ -10,7 +10,7 @@ from typing import Any
 
 import pytest
 
-from spyres.testing.harness import harness_runner
+from spyres.testing.harness import harness_runner, runner_paths
 from tests import case_extras
 from tests.case_extras import star_extras
 
@@ -214,7 +214,7 @@ def test_newly_graduated_profile_header_cases_status_and_attachment() -> None:
     by_case = {(c["suite"], c["case"]): c for c in ledger["cases"]}
 
     for case, expected_cls in graduated:
-        cdir = harness_runner.resolve_case_dir("star", case)
+        cdir = runner_paths.resolve_case_dir("star", case)
         attached = case_extras.resolve_case_extras("star", cdir)
         assert isinstance(attached, expected_cls)
         assert case_extras.classify_case_extras("star", cdir) == "ported"
@@ -227,7 +227,7 @@ def test_live_case_extras_emit_profile_columns_and_header_items(
     tmp_path: pathlib.Path,
 ) -> None:
     """Exercise low_z, wd_cool_0.6M, T_tau_gradr, and zbar/abar handlers."""
-    lz_dir = harness_runner.resolve_case_dir("star", "low_z")
+    lz_dir = runner_paths.resolve_case_dir("star", "low_z")
     lz_out = tmp_path / "out_low_z"
     harness_runner.run_trace_inprocess(
         "star",
@@ -246,7 +246,7 @@ def test_live_case_extras_emit_profile_columns_and_header_items(
     assert float(lz_h_hdr["mixing_length_alpha"]) == pytest.approx(1.6)
     assert float(lz_p_hdr["mixing_length_alpha"]) == pytest.approx(1.6)
 
-    wdc_dir = harness_runner.resolve_case_dir("star", "wd_cool_0.6M")
+    wdc_dir = runner_paths.resolve_case_dir("star", "wd_cool_0.6M")
     wdc_out = tmp_path / "out_wdc"
     harness_runner.run_trace_inprocess(
         "star",
@@ -262,7 +262,7 @@ def test_live_case_extras_emit_profile_columns_and_header_items(
     assert wdc_cols[-2:] == ["zbar_div_abar", "eosPC_fraction"]
     assert len(wdc_rows) > 10
 
-    tt_dir = harness_runner.resolve_case_dir("star", "T_tau_gradr")
+    tt_dir = runner_paths.resolve_case_dir("star", "T_tau_gradr")
     tt_out = tmp_path / "out_ttau"
     harness_runner.run_trace_inprocess(
         "star",
@@ -278,7 +278,7 @@ def test_live_case_extras_emit_profile_columns_and_header_items(
     assert tt_cols[-1] == "T_check"
     assert float(tt_rows[0][-1]) > 1000.0
 
-    wa_dir = harness_runner.resolve_case_dir("star", "wd_acc_small_dm")
+    wa_dir = runner_paths.resolve_case_dir("star", "wd_acc_small_dm")
     wa_out = tmp_path / "out_wd_acc"
     harness_runner.run_trace_inprocess(
         "star",

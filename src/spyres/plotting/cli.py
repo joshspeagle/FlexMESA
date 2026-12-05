@@ -23,7 +23,7 @@ from spyres.plotting import (
     pgstar_summary,
     pgstar_text,
 )
-from spyres.testing.harness import case_manifest, harness_runner
+from spyres.testing.harness import case_manifest, harness_runner, runner_paths
 
 _PROFILE_MODES: tuple[str, ...] = (
     "summary4",
@@ -688,10 +688,10 @@ def _handle_compare(ns: argparse.Namespace) -> int:
 
     out_path = pathlib.Path(ns.out or f"{entry.case}_compare.png")
     if ns.spyres_history is None and ns.spyres_dir is None:
-        eff_mode = harness_runner.resolve_effective_numerics_mode(
+        eff_mode = runner_paths.resolve_effective_numerics_mode(
             ns.numerics_mode
         )
-        case_dir = harness_runner.resolve_case_dir(
+        case_dir = runner_paths.resolve_case_dir(
             entry.suite, entry.case, mesa_dir=ns.mesa_dir
         )
         with tempfile.TemporaryDirectory(prefix="spyres_plot_") as tmp_dir:

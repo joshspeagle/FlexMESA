@@ -1,0 +1,360 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""CLI parser, stepdump selectors, and entry point for ``spyres trace``."""
+
+from __future__ import annotations
+
+import argparse
+import os
+import pathlib
+import sys
+
+from spyres import _dispatch
+from spyres.testing.compare import stepdump_compare
+from spyres.testing.harness import (
+    _reference_paths,
+    _step_gate,
+    case_manifest,
+    harness_runner,
+    report_inventory,
+    runner_paths,
+)
+from spyres.testing.harness.cli import common as _cli_common
+
+
+def _build_trace_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="spyres trace",
+        description=(
+            "Run one upstream star, binary, or astero test-suite case and "
+            "stream incremental MESA history logs."
+        ),
+        epilog=(
+            "spyres trace bisect <suite>/<case> --work-dir DIR finds the "
+            "first model whose step dump differs from MESA's, below the "
+            "harness's first diverging history row (see 'spyres trace "
+            "bisect --help')."
+        ),
+    )
+    parser.add_argument(
+        "suite",
+        choices=case_manifest.VALID_SUITES,
+        help="Upstream test suite ('star', 'binary', or 'astero').",
+    )
+    parser.add_argument(
+        "case",
+        help="Case name under $MESA_DIR/<suite>/test_suite or directory path.",
+    )
+    parser.add_argument(
+        "--out",
+        required=True,
+        help=(
+            "Output directory (writes LOGS/history.data or "
+            "binary_history.data) or explicit output file when "
+            "--explicit-file is passed."
+        ),
+    )
+    parser.add_argument(
+        "--explicit-file",
+        action="store_true",
+        help="Write history directly to --out instead of a LOGS/ directory.",
+    )
+    parser.add_argument(
+        "--mesa-dir",
+        default=None,
+        help="Optional override for $MESA_DIR test-suite root.",
+    )
+    parser.add_argument(
+        "--max-steps",
+        type=_cli_common._non_negative_int,
+        default=None,
+        help="Optional per-stage step cap (smoke mode only).",
+    )
+    parser.add_argument(
+        "--full-stages",
+        action="store_true",
+        help="Execute optional early ./rn stages instead of skipping them.",
+    )
+    parser.add_argument(
+        "--respect-intervals",
+        action="store_true",
+        help="Honor inlist history_interval instead of recording every step.",
+    )
+    parser.add_argument(
+        "--write-profiles",
+        action="store_true",
+        help="Enable radial profileN.data output when targeting a directory.",
+    )
+    parser.add_argument(
+        "--numerics-mode",
+        choices=_dispatch.VALID_NUMERICS_MODES,
+        default=None,
+        help="Arithmetic mode ('strict' default, or 'fast'; #165).",
+    )
+    parser.add_argument(
+        "--allow-unsupported-controls",
+        action="store_true",
+        help=(
+            "Opt out of strict inlist validation for unread, unused, or "
+            "unimplemented upstream controls (#147)."
+        ),
+    )
+    parser.add_argument(
+        "--extras-factory",
+        default=None,
+        help=(
+            "'module:callable' returning case extras handlers; defaults "
+            "to the case manifest's extras_factory, as the harness uses."
+        ),
+    )
+    parser.add_argument(
+        "--timeout-sec",
+        type=float,
+        default=None,
+        help="Optional wall-clock timeout in seconds.",
+    )
+    parser.add_argument(
+        "--max-rss-gb",
+        type=float,
+        default=None,
+        help="Optional resident-memory ceiling in GB.",
+    )
+    parser.add_argument(
+        "--case-rss-ceilings",
+        action="store_true",
+        help=(
+            "Raise --max-rss-gb to the case's manifest max_rss_gb when that "
+            "is higher (for hosts with the memory, such as CI runners)."
+        ),
+    )
+    parser.add_argument(
+        "--compare",
+        default=None,
+        metavar="MESA_STEPDUMP",
+        help=(
+            "MESA 26.4.1 step dump (benchmarks/fortran_mesa/stepdumps) to "
+            "compare with: runs the case with SPYRES's step dump on for "
+            "the same number of models and reports the first record that "
+            "differs (#372). Exit status: 0 when the records are "
+            "bit-identical, 2 when they differ, 1 when the run fails."
+        ),
+    )
+    parser.add_argument(
+        "--stage",
+        type=_cli_common._positive_int,
+        default=None,
+        metavar="S",
+        help=(
+            "With --compare: dump only the S-th stage of a multi-inlist case "
+            "that reaches the solver (1-based; one MESA process per ./rn "
+            "stage). Earlier stages run without dumping and the run stops "
+            "after the window. Default: the stage recorded in the MESA "
+            "dump's header, else every stage."
+        ),
+    )
+    parser.add_argument(
+        "--occurrence",
+        type=_cli_common._positive_int,
+        default=None,
+        metavar="K",
+        help=(
+            "With --compare: the window opens at the K-th crossing of the "
+            "dump's first model, a rise of the model number to it or a "
+            "restart (a relax phase restarts the numbering) that lands at "
+            "or above it. Default: the occurrence in the MESA dump's "
+            "header, else 1."
+        ),
+    )
+    parser.add_argument(
+        "--ignore",
+        nargs="*",
+        default=[],
+        metavar="NAME",
+        help=(
+            "With --compare: record types (EQU, DM, TRY, ...), column names "
+            "(h1, lnd, ...) or 'xa' (every species column) left out, so a "
+            "known difference does not hide the next one."
+        ),
+    )
+    return parser
+
+
+def _stepdump_window(mesa_dump: pathlib.Path) -> tuple[int, int | None]:
+    """Returns the models per star and the first model number of a MESA dump.
+
+    The first model number is ``None`` when the dump starts at the first
+    model of the run.
+    """
+    steps: int | None = None
+    first: int | None = None
+    with mesa_dump.open(encoding="utf-8") as fh:
+        for line in fh:
+            if not line.startswith("#"):
+                break
+            key, _, val = line[1:].partition(":")
+            if key.strip() == "steps_per_star":
+                steps = int(val)
+            elif key.strip() == "first_model" and val.strip().isdigit():
+                first = int(val)
+    if steps is None:
+        raise ValueError(f"{mesa_dump}: no steps_per_star header line")
+    return steps, first
+
+
+def _stepdump_selectors(
+    mesa_dump: pathlib.Path,
+    stage: int | None,
+    occurrence: int | None,
+) -> tuple[int | None, int]:
+    """Returns the stage and occurrence of the window to dump.
+
+    Args:
+        mesa_dump: MESA dump whose ``# stage:`` and ``# occurrence:`` header
+            lines (``all`` and ``1`` when absent) give the defaults.
+        stage: Explicit ``--stage`` or ``None``.
+        occurrence: Explicit ``--occurrence`` or ``None``.
+
+    Returns:
+        ``(stage, occurrence)``; ``stage`` is ``None`` for every stage.
+    """
+    head: dict[str, str] = {}
+    with mesa_dump.open(encoding="utf-8") as fh:
+        for line in fh:
+            if not line.startswith("#"):
+                break
+            key, _, val = line[1:].partition(":")
+            head[key.strip()] = val.strip()
+    if stage is None and head.get("stage", "all").isdigit():
+        stage = int(head["stage"])
+    if occurrence is None:
+        occ = head.get("occurrence", "1")
+        occurrence = int(occ) if occ.isdigit() and int(occ) > 0 else 1
+    return stage, occurrence
+
+
+def trace_main(argv: list[str] | None = None) -> int:
+    """Execute ``spyres trace star|binary|astero <case>``.
+
+    Args:
+        argv: CLI arguments following ``spyres trace``.
+
+    Returns:
+        Exit status (``0`` on success, ``1`` on run failure/timeout/OOM; with
+        ``--compare``, ``2`` when the step dumps differ). ``bisect`` as the
+        first argument runs :func:`spyres.testing.harness.trace_bisect.main`.
+    """
+    cli_args = list(sys.argv[1:] if argv is None else argv)
+    if cli_args and cli_args[0] == "_worker":
+        return _cli_common._run_worker(cli_args[1:])
+    if cli_args and cli_args[0] == "bisect":
+        from spyres.testing.harness import trace_bisect
+
+        return trace_bisect.main(cli_args[1:])
+
+    parser = _build_trace_parser()
+    ns = parser.parse_args(cli_args)
+    if ns.compare is None and (ns.stage or ns.occurrence):
+        parser.error("--stage and --occurrence need --compare")
+    eff_mode = runner_paths.resolve_effective_numerics_mode(ns.numerics_mode)
+    flex_dump: pathlib.Path | None = None
+    if ns.compare is not None:
+        steps, first = _stepdump_window(pathlib.Path(ns.compare))
+        flex_dump = pathlib.Path(ns.out) / "spyres.stepdump"
+        flex_dump.parent.mkdir(parents=True, exist_ok=True)
+        flex_dump.unlink(missing_ok=True)
+        os.environ["SPYRES_STEPDUMP"] = str(flex_dump)
+        os.environ["SPYRES_STEPDUMP_STEPS"] = str(steps)
+        if first is not None:
+            os.environ["SPYRES_STEPDUMP_FIRST"] = str(first)
+        else:
+            os.environ.pop("SPYRES_STEPDUMP_FIRST", None)
+        stage, occurrence = _stepdump_selectors(
+            pathlib.Path(ns.compare), ns.stage, ns.occurrence
+        )
+        os.environ["SPYRES_STEPDUMP_OCCURRENCE"] = str(occurrence)
+        if stage is None:
+            os.environ.pop("SPYRES_STEPDUMP_STAGE", None)
+        else:
+            os.environ["SPYRES_STEPDUMP_STAGE"] = str(stage)
+        if first is None and stage is None and ns.max_steps is None:
+            # A window at the start of the run needs only its own models; a
+            # later window runs up to the timeout or --max-steps. A selected
+            # stage stops itself after the window, and the earlier stages
+            # must run to their own end, so no cap applies.
+            ns.max_steps = steps
+    case_dir = runner_paths.resolve_case_dir(
+        ns.suite, ns.case, mesa_dir=ns.mesa_dir
+    )
+    # Without --extras-factory, run the case with its manifest extras, as the
+    # harness does, so a traced run matches the campaign run of the case.
+    # Under --case-rss-ceilings its memory ceiling is raised to the
+    # manifest's max_rss_gb the same way.
+    entry = case_manifest.load_case_manifest().by_key().get((ns.suite, ns.case))
+    extras_factory = ns.extras_factory
+    if extras_factory is None and entry is not None and entry.extras_factory:
+        extras_factory = entry.extras_factory
+    max_rss_gb = (
+        ns.max_rss_gb
+        if entry is None
+        else _cli_common._report_raised_ceiling(ns, entry)
+    )
+    outcome = harness_runner.run_traced_case(
+        ns.suite,
+        case_dir,
+        pathlib.Path(ns.out),
+        max_steps=ns.max_steps,
+        skip_optional=not ns.full_stages,
+        respect_intervals=ns.respect_intervals,
+        write_profiles=ns.write_profiles,
+        is_logs_dir=not ns.explicit_file,
+        numerics_mode=eff_mode,
+        allow_unsupported_controls=bool(ns.allow_unsupported_controls),
+        extras_factory=extras_factory,
+        timeout_sec=ns.timeout_sec,
+        max_rss_gb=max_rss_gb,
+    )
+    mesa_total_steps: int | None = None
+    mesa_total_retries: int | None = None
+    if (
+        entry is not None
+        and ns.max_steps is None
+        and _step_gate.has_history_reference(entry)
+    ):
+        try:
+            mesa_total_steps, mesa_total_retries = (
+                _reference_paths.extract_reference_total_counts(entry)
+            )
+        except (FileNotFoundError, OSError, ValueError):
+            pass
+    print(
+        report_inventory.format_trace_summary_line(
+            suite=outcome.suite,
+            case=outcome.case,
+            status=outcome.status,
+            termination_code=outcome.termination_code,
+            steps=outcome.steps,
+            retries=outcome.retries,
+            wall_time_sec=outcome.wall_time_sec,
+            peak_rss_gb=outcome.peak_rss_gb,
+            history_path=outcome.history_path,
+            mesa_total_steps=mesa_total_steps,
+            mesa_total_retries=mesa_total_retries,
+        )
+    )
+    if outcome.error_message and outcome.status != "ok":
+        print(f"error: {outcome.error_message}", file=sys.stderr)
+    if flex_dump is not None:
+        if not flex_dump.exists():
+            print("error: SPYRES wrote no step dump", file=sys.stderr)
+            return 1
+        report, div = stepdump_compare.compare_files(
+            pathlib.Path(ns.compare), flex_dump, frozenset(ns.ignore)
+        )
+        print(report, end="")
+        if outcome.status != "ok":
+            return 1
+        return 0 if div is None else 2
+    return 0 if outcome.status == "ok" else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(trace_main())

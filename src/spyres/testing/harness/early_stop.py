@@ -35,8 +35,8 @@ import numpy as np
 
 from spyres import _rust
 from spyres.data import fetch
-from spyres.testing.compare import history_compare
-from spyres.testing.harness import _case_verdict, case_manifest, stage_steps
+from spyres.testing.compare import history_compare, history_types
+from spyres.testing.harness import _reference_paths, case_manifest, stage_steps
 
 __all__ = [
     "EarlyDivergence",
@@ -49,7 +49,7 @@ __all__ = [
     "single_stage_star_case",
 ]
 
-_SENTINEL = history_compare.SENTINEL_ABS_THRESHOLD
+_SENTINEL = history_types.SENTINEL_ABS_THRESHOLD
 
 
 @dataclasses.dataclass(frozen=True)
@@ -117,8 +117,8 @@ def _exceeds(
 
 
 def find_early_divergence(
-    ref: history_compare.HistoryTable,
-    run: history_compare.HistoryTable,
+    ref: history_types.HistoryTable,
+    run: history_types.HistoryTable,
     spec: case_manifest.CaseManifestEntry,
 ) -> EarlyDivergence | None:
     """Return the first point of a partial run that is out of tolerance.
@@ -154,7 +154,7 @@ def find_early_divergence(
         if c in ref.columns
         and c in run.columns
         and c != xcol
-        and c not in history_compare.SKIP_ALONG_TRACK
+        and c not in history_types.SKIP_ALONG_TRACK
     )
     try:
         ref_x, ref_cols, _ = history_compare._collapse_nondecreasing(
@@ -181,7 +181,7 @@ def find_early_divergence(
         col = key[4:] if is_rel else key
         if col not in run_cols:
             continue
-        if ref_sparse or col in history_compare.DISCRETE_TRACK_COLUMNS:
+        if ref_sparse or col in history_types.DISCRETE_TRACK_COLUMNS:
             # The final comparison evaluates these columns only at the
             # reference rows. With fewer than two such rows in the partial
             # run it cannot yet tell which grid it will use, so it waits.
@@ -230,7 +230,7 @@ def find_early_divergence(
 
 def read_partial_history(
     path: pathlib.Path,
-) -> history_compare.HistoryTable | None:
+) -> history_types.HistoryTable | None:
     """Load the complete lines of a history file that is still being written.
 
     Args:
@@ -251,7 +251,7 @@ def read_partial_history(
         copy = pathlib.Path(tmp) / path.name
         copy.write_bytes(raw[: cut + 1])
         try:
-            return history_compare.load_history_file(copy)
+            return history_types.load_history_file(copy)
         except (OSError, ValueError):
             return None
 
@@ -293,7 +293,7 @@ class EarlyStopMonitor:
     """
 
     spec: case_manifest.CaseManifestEntry
-    ref: history_compare.HistoryTable | None
+    ref: history_types.HistoryTable | None
     step_limit: int | None = None
     step_message: str = ""
     excess_limit: int | None = None
@@ -387,7 +387,7 @@ def build_monitor(
     Returns:
         The monitor, or ``None`` when neither check applies to the case.
     """
-    ref: history_compare.HistoryTable | None = None
+    ref: history_types.HistoryTable | None = None
     if (
         early_stop
         and spec.suite == "star"
@@ -397,11 +397,11 @@ def build_monitor(
         and single_stage_star_case(case_dir)
     ):
         base = case_manifest.repo_root() if root_dir is None else root_dir
-        ref_file = _case_verdict.resolve_reference_history_path(
+        ref_file = _reference_paths.resolve_reference_history_path(
             spec.reference_path, root_dir=base
         )
-        ref = history_compare.load_history_file(ref_file)
-        ref = _case_verdict._augment_ref_columns(
+        ref = history_types.load_history_file(ref_file)
+        ref = _reference_paths._augment_ref_columns(
             ref, spec, fetch.load_upstream_reference().version_number, base
         )
     limit: int | None = None

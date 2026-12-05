@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Unit tests for ``spyres.testing.compare.full_history_compare``."""
+"""Unit tests for ``spyres.testing.compare.history``."""
 
 from __future__ import annotations
 
@@ -11,9 +11,26 @@ import struct
 import numpy as np
 import pytest
 
-import spyres.testing.compare.full_history_compare as fhc
 from spyres.data import fetch
-from spyres.testing.harness import known_gaps_gate
+from spyres.testing.compare.history import (
+    case_diff as fhc_case_diff,
+)
+from spyres.testing.compare.history import (
+    cli as fhc_cli,
+)
+from spyres.testing.compare.history import (
+    diff as fhc_diff,
+)
+from spyres.testing.compare.history import (
+    loader as fhc_loader,
+)
+from spyres.testing.compare.history import (
+    report as fhc_report,
+)
+from spyres.testing.compare.history import (
+    types as fhc_types,
+)
+from spyres.testing.harness import gap_markers
 
 
 def _write_mesa_log(
@@ -66,7 +83,7 @@ def test_load_full_history_file_preserves_duplicates_and_raw_names(
         ],
         rows=[],
     )
-    tbl = fhc.load_full_history_file(path)
+    tbl = fhc_loader.load_full_history_file(path)
     assert tbl.num_rows == 3
     assert tbl.column_names == (
         "model_number",
@@ -98,7 +115,7 @@ def test_load_full_history_file_supports_synthetic_tsv(
         "1\t7.6\t0.3\t0.4\n",
         encoding="utf-8",
     )
-    tbl = fhc.load_full_history_file(tsv_path)
+    tbl = fhc_loader.load_full_history_file(tsv_path)
     assert tbl.num_rows == 2
     assert tbl.column_names == (
         "model_number",
@@ -131,7 +148,7 @@ def test_compare_history_files_bit_identical_and_byte_flag(
         raw_rows=[["1", "1.50D+00"], ["2", "1.40D+00"]],
     )
 
-    same_res = fhc.compare_history_files(ref_p, run_same)
+    same_res = fhc_case_diff.compare_history_files(ref_p, run_same)
     assert same_res.status == "bit_identical"
     assert same_res.bit_identical is True
     assert same_res.byte_identical is True
@@ -139,7 +156,7 @@ def test_compare_history_files_bit_identical_and_byte_flag(
     assert same_res.identical_cols == 2
     assert same_res.first_diff is None
 
-    refmt_res = fhc.compare_history_files(ref_p, run_refmt)
+    refmt_res = fhc_case_diff.compare_history_files(ref_p, run_refmt)
     assert refmt_res.status == "bit_identical"
     assert refmt_res.bit_identical is True
     assert refmt_res.byte_identical is False
@@ -167,11 +184,11 @@ def test_compare_history_files_reports_ulp_sign_zero_and_non_finite(
         ],
     )
     # Force ref row 1 col c back to 2.0 while run has 1-ULP diff on row 0/1.
-    ref_tbl = fhc.load_full_history_file(ref_p)
-    run_tbl = fhc.load_full_history_file(run_p)
+    ref_tbl = fhc_loader.load_full_history_file(ref_p)
+    run_tbl = fhc_loader.load_full_history_file(run_p)
     ref_vals = list(ref_tbl.column_values)
     ref_vals[3] = np.array([2.0, 2.0], dtype=np.float64)
-    ref_tbl = fhc.FullHistoryTable(
+    ref_tbl = fhc_types.FullHistoryTable(
         header=ref_tbl.header,
         column_names=ref_tbl.column_names,
         column_values=tuple(ref_vals),
@@ -179,7 +196,7 @@ def test_compare_history_files_reports_ulp_sign_zero_and_non_finite(
         mesa_version_number=ref_tbl.mesa_version_number,
     )
 
-    res = fhc.compare_history_tables(ref_tbl, run_tbl)
+    res = fhc_diff.compare_history_tables(ref_tbl, run_tbl)
     assert res.status == "diverged"
     assert res.bit_identical is False
     assert res.identical_rows == 0
@@ -213,12 +230,12 @@ def test_sparse_vs_dense_alignment_and_exact_row_match(
         ["model_number", "log_L"],
         [[1.0, 0.2], [5.0, 1.0], [6.0, 1.2], [10.0, 2.0]],
     )
-    default_res = fhc.compare_history_files(ref_p, run_p)
+    default_res = fhc_case_diff.compare_history_files(ref_p, run_p)
     assert default_res.status == "diverged"
     assert default_res.bit_identical is False
     assert default_res.first_diff is not None
     assert default_res.first_diff.kind == "row_count_mismatch"
-    assert fhc.main(["--ref", str(ref_p), "--run", str(run_p)]) == 2
+    assert fhc_cli.main(["--ref", str(ref_p), "--run", str(run_p)]) == 2
 
     # Timing-style: 2 ref rows vs 50 run rows fails by default.
     timing_ref = _write_mesa_log(
@@ -231,19 +248,21 @@ def test_sparse_vs_dense_alignment_and_exact_row_match(
         ["model_number", "x"],
         [[float(i), float(i)] for i in range(1, 51)],
     )
-    timing_comp = fhc.compare_case_runs(
+    timing_comp = fhc_case_diff.compare_case_runs(
         timing_ref, timing_run, suite="star", case="timing"
     )
     assert timing_comp.status == "diverged"
     assert timing_comp.bit_identical is False
 
-    subset_res = fhc.compare_history_files(ref_p, run_p, exact_row_match=False)
+    subset_res = fhc_case_diff.compare_history_files(
+        ref_p, run_p, exact_row_match=False
+    )
     assert subset_res.status == "subset_identical"
     assert subset_res.bit_identical is False
     assert subset_res.compared_rows == 2
     assert subset_res.identical_rows == 2
     assert (
-        fhc.main(
+        fhc_cli.main(
             ["--ref", str(ref_p), "--run", str(run_p), "--no-exact-row-match"]
         )
         == 3
@@ -251,7 +270,7 @@ def test_sparse_vs_dense_alignment_and_exact_row_match(
 
     # Argparse usage errors must exit 1 (never collide with exit code 2).
     with pytest.raises(SystemExit) as exc_info:
-        fhc.main(["--unknown-invalid-flag"])
+        fhc_cli.main(["--unknown-invalid-flag"])
     assert exc_info.value.code == 1
 
     # Swapped rows (1 <-> 10) must fail under both strict and subset modes.
@@ -265,11 +284,11 @@ def test_sparse_vs_dense_alignment_and_exact_row_match(
         ["model_number", "log_L"],
         [[10.0, 2.0], [1.0, 1.0]],
     )
-    swap_strict = fhc.compare_history_files(swap_ref, swap_run)
+    swap_strict = fhc_case_diff.compare_history_files(swap_ref, swap_run)
     assert swap_strict.status == "diverged"
     assert swap_strict.first_diff is not None
     assert swap_strict.first_diff.kind == "row_order_mismatch"
-    swap_subset = fhc.compare_history_files(
+    swap_subset = fhc_case_diff.compare_history_files(
         swap_ref, swap_run, exact_row_match=False
     )
     assert swap_subset.status == "diverged"
@@ -291,19 +310,21 @@ def test_identical_and_mismatched_non_finite_values(
         ["model_number", "n", "pinf", "minf"],
         [[1.0, float("nan"), float("inf"), float("-inf")]],
     )
-    eq_comp = fhc.compare_case_runs(ref_eq, run_eq, suite="star", case="nf_eq")
+    eq_comp = fhc_case_diff.compare_case_runs(
+        ref_eq, run_eq, suite="star", case="nf_eq"
+    )
     assert eq_comp.status == "bit_identical"
     assert eq_comp.bit_identical is True
     assert eq_comp.identical_rows == 1
     assert eq_comp.identical_cols == 4
-    json.dumps(fhc.comparison_to_dict(eq_comp), allow_nan=False)
+    json.dumps(fhc_types.comparison_to_dict(eq_comp), allow_nan=False)
 
     run_bad_sign = _write_mesa_log(
         tmp_path / "nf_sign.data",
         ["model_number", "n", "pinf", "minf"],
         [[1.0, float("nan"), float("-inf"), float("-inf")]],
     )
-    bad_comp = fhc.compare_case_runs(
+    bad_comp = fhc_case_diff.compare_case_runs(
         ref_eq, run_bad_sign, suite="star", case="nf_diff"
     )
     assert bad_comp.status == "diverged"
@@ -324,14 +345,14 @@ def test_row_and_column_mismatch_kinds(tmp_path: pathlib.Path) -> None:
         ["model_number", "shared", "run_only"],
         [[1.0, 1.0, 9.0], [2.0, 2.0, 9.0], [3.0, 3.0, 9.0]],
     )
-    res_extra = fhc.compare_history_files(ref_p, run_extra)
+    res_extra = fhc_case_diff.compare_history_files(ref_p, run_extra)
     assert res_extra.status == "diverged"
     assert res_extra.columns_only_in_ref == ("ref_only",)
     assert res_extra.columns_only_in_run == ("run_only",)
     assert res_extra.identical_rows == 0
     assert res_extra.first_diff is not None
     assert res_extra.first_diff.kind == "row_count_mismatch"
-    res_extra_subset = fhc.compare_history_files(
+    res_extra_subset = fhc_case_diff.compare_history_files(
         ref_p, run_extra, exact_row_match=False
     )
     assert res_extra_subset.first_diff is not None
@@ -342,7 +363,7 @@ def test_row_and_column_mismatch_kinds(tmp_path: pathlib.Path) -> None:
         ["model_number", "ref_only", "shared"],
         [[1.0, 10.0, 1.0]],
     )
-    res_short = fhc.compare_history_files(ref_p, run_short)
+    res_short = fhc_case_diff.compare_history_files(ref_p, run_short)
     assert res_short.first_diff is not None
     assert res_short.first_diff.kind == "missing_run_row"
 
@@ -361,7 +382,7 @@ def test_twin_studies_duplicate_model_number_count_check(
         ["model_number", "star_mass"],
         [[10.0, 1.0], [10.0, 2.0], [10.0, 3.0]],
     )
-    res = fhc.compare_history_files(ref_p, run_extra)
+    res = fhc_case_diff.compare_history_files(ref_p, run_extra)
     assert res.status == "diverged"
     assert res.first_diff is not None
     assert res.first_diff.kind == "row_count_mismatch"
@@ -395,7 +416,7 @@ def test_prefix_only_window_before_sparse_ref_and_mixed_parts(
         [[1.0, 10.0], [2.0, 10.0], [3.0, 10.0]],
     )
 
-    comp = fhc.compare_case_runs(
+    comp = fhc_case_diff.compare_case_runs(
         ref_dir, run_dir, suite="binary", case="double_bh", prefix_only=True
     )
     assert comp.status == "prefix_identical"
@@ -407,7 +428,7 @@ def test_prefix_only_window_before_sparse_ref_and_mixed_parts(
     assert comp.parts[1].first_diff is not None
     assert comp.parts[1].first_diff.kind == "no_overlap"
     assert (
-        fhc.main(
+        fhc_cli.main(
             [
                 "--suite",
                 "binary",
@@ -424,7 +445,7 @@ def test_prefix_only_window_before_sparse_ref_and_mixed_parts(
     )
 
     # Vacuous single-part run before ref_min_model exits 2 (never 0).
-    rc = fhc.main(
+    rc = fhc_cli.main(
         [
             "--ref",
             str(ref_dir / "LOGS1" / "history.data"),
@@ -437,7 +458,7 @@ def test_prefix_only_window_before_sparse_ref_and_mixed_parts(
 
     # Deleting LOGS1 under --prefix-only must fail with exit 2.
     (run_dir / "LOGS1" / "history.data").unlink()
-    rc_del = fhc.main(
+    rc_del = fhc_cli.main(
         [
             "--suite",
             "binary",
@@ -451,7 +472,7 @@ def test_prefix_only_window_before_sparse_ref_and_mixed_parts(
         ]
     )
     assert rc_del == 2
-    del_comp = fhc.compare_case_runs(
+    del_comp = fhc_case_diff.compare_case_runs(
         ref_dir, run_dir, suite="binary", case="double_bh", prefix_only=True
     )
     assert del_comp.status == "diverged"
@@ -464,7 +485,7 @@ def test_prefix_only_window_before_sparse_ref_and_mixed_parts(
         ["model_number", "star_mass"],
         [[20.0, 9.0], [21.0, 9.0]],
     )
-    past_res = fhc.compare_history_files(
+    past_res = fhc_case_diff.compare_history_files(
         ref_dir / "LOGS1" / "history.data", past_p, prefix_only=True
     )
     assert past_res.status == "diverged"
@@ -510,7 +531,9 @@ def test_map_history_multipart_v4_stage_logs_and_astero_tracks(
         ),
         encoding="utf-8",
     )
-    comp = fhc.compare_case_runs(ref_star, run_star, suite="star", case="mp")
+    comp = fhc_case_diff.compare_case_runs(
+        ref_star, run_star, suite="star", case="mp"
+    )
     assert comp.status == "bit_identical"
     assert comp.bit_identical is True
     assert comp.judged_part == "LOGS_end/history.data"
@@ -538,7 +561,7 @@ def test_map_history_multipart_v4_stage_logs_and_astero_tracks(
         ["model_number", "star_mass"],
         [[1.0, 1.0]],
     )
-    asym_comp = fhc.compare_case_runs(
+    asym_comp = fhc_case_diff.compare_case_runs(
         ref_only_sl, run_no_sl, suite="star", case="asym"
     )
     assert asym_comp.status == "error"
@@ -551,7 +574,7 @@ def test_map_history_multipart_v4_stage_logs_and_astero_tracks(
         ["model_number", "star_mass"],
         [[1.0, 1.0]],
     )
-    extra_comp = fhc.compare_case_runs(
+    extra_comp = fhc_case_diff.compare_case_runs(
         run_no_sl,
         run_no_sl,
         suite="star",
@@ -577,7 +600,7 @@ def test_map_history_multipart_v4_stage_logs_and_astero_tracks(
         ["model_number", "star_mass"],
         [[1.0, 1.0]],
     )
-    ex_res = fhc.compare_case_runs(
+    ex_res = fhc_case_diff.compare_case_runs(
         ref_plain, run_extra, suite="star", case="extra"
     )
     assert ex_res.status == "diverged"
@@ -614,7 +637,7 @@ def test_map_history_multipart_v4_stage_logs_and_astero_tracks(
         ["model_number", "star_mass"],
         [[1.0, 1.0]],
     )
-    early_comp = fhc.compare_case_runs(
+    early_comp = fhc_case_diff.compare_case_runs(
         ref_no_sl, early_run, suite="star", case="mp", prefix_only=True
     )
     assert early_comp.status == "prefix_identical"
@@ -644,7 +667,7 @@ def test_map_history_multipart_v4_stage_logs_and_astero_tracks(
         ["model_number", "delta_nu"],
         [[1.0, 100.0]],
     )
-    ast_comp = fhc.compare_case_runs(
+    ast_comp = fhc_case_diff.compare_case_runs(
         ref_ast, run_ast, suite="astero", case="grid"
     )
     assert ast_comp.status == "bit_identical"
@@ -655,7 +678,7 @@ def test_map_history_multipart_v4_stage_logs_and_astero_tracks(
     assert ast_comp.parts[1].reference_kind == "full"
 
     # --no-astero-tracks must NEVER emit bit_identical; emits subset (exit 3).
-    no_trk = fhc.compare_case_runs(
+    no_trk = fhc_case_diff.compare_case_runs(
         ref_ast,
         run_ast,
         suite="astero",
@@ -666,7 +689,7 @@ def test_map_history_multipart_v4_stage_logs_and_astero_tracks(
     assert no_trk.bit_identical is False
     assert no_trk.include_astero_tracks is False
     assert (
-        fhc.main(
+        fhc_cli.main(
             [
                 "--suite",
                 "astero",
@@ -681,9 +704,11 @@ def test_map_history_multipart_v4_stage_logs_and_astero_tracks(
         )
         == 3
     )
-    no_trk_json = json.dumps(fhc.comparison_to_dict(no_trk), allow_nan=False)
-    assert fhc.comparison_from_dict(json.loads(no_trk_json)) == no_trk
-    assert "include_astero_tracks=False" in fhc.format_report(no_trk)
+    no_trk_json = json.dumps(
+        fhc_types.comparison_to_dict(no_trk), allow_nan=False
+    )
+    assert fhc_types.comparison_from_dict(json.loads(no_trk_json)) == no_trk
+    assert "include_astero_tracks=False" in fhc_report.format_report(no_trk)
 
 
 def test_header_scalar_bit_identity_and_ignored_metadata(
@@ -720,7 +745,7 @@ def test_header_scalar_bit_identity_and_ignored_metadata(
         [[1.0, 1.0]],
         header_fields=prov_hdr,
     )
-    prov_comp = fhc.compare_case_runs(
+    prov_comp = fhc_case_diff.compare_case_runs(
         ref_p.parent.parent,
         run_prov.parent.parent,
         suite="star",
@@ -729,9 +754,9 @@ def test_header_scalar_bit_identity_and_ignored_metadata(
     assert prov_comp.status == "bit_identical"
     assert prov_comp.bit_identical is True
     assert not prov_comp.header_diffs
-    assert fhc.main(["--ref", str(ref_p), "--run", str(run_prov)]) == 0
+    assert fhc_cli.main(["--ref", str(ref_p), "--run", str(run_prov)]) == 0
     assert (
-        fhc.main(
+        fhc_cli.main(
             ["--ref", str(ref_p), "--run", str(run_prov), "--strict-headers"]
         )
         == 2
@@ -749,7 +774,7 @@ def test_header_scalar_bit_identity_and_ignored_metadata(
             [[1.0, 1.0]],
             header_fields={**prov_hdr, key: bad_val},
         )
-        res = fhc.compare_case_runs(
+        res = fhc_case_diff.compare_case_runs(
             ref_p.parent.parent, bad_dir, suite="star", case=f"bad_{key}"
         )
         assert res.status == "diverged"
@@ -759,7 +784,7 @@ def test_header_scalar_bit_identity_and_ignored_metadata(
         assert res.first_diff is not None
         assert res.first_diff.kind == "header_mismatch"
         assert (
-            fhc.main(
+            fhc_cli.main(
                 [
                     "--ref",
                     str(ref_p),
@@ -769,9 +794,9 @@ def test_header_scalar_bit_identity_and_ignored_metadata(
             )
             == 2
         )
-        raw_j = json.dumps(fhc.comparison_to_dict(res), allow_nan=False)
-        assert fhc.comparison_from_dict(json.loads(raw_j)) == res
-        assert "header_diff:" in fhc.format_report(res)
+        raw_j = json.dumps(fhc_types.comparison_to_dict(res), allow_nan=False)
+        assert fhc_types.comparison_from_dict(json.loads(raw_j)) == res
+        assert "header_diff:" in fhc_report.format_report(res)
 
     miss_dir = tmp_path / "hdr_missing_key"
     less_hdr = {k: v for k, v in prov_hdr.items() if k != "msun"}
@@ -781,7 +806,7 @@ def test_header_scalar_bit_identity_and_ignored_metadata(
         [[1.0, 1.0]],
         header_fields=less_hdr,
     )
-    miss_res = fhc.compare_case_runs(
+    miss_res = fhc_case_diff.compare_case_runs(
         ref_p.parent.parent, miss_dir, suite="star", case="hdr_miss"
     )
     assert miss_res.status == "diverged"
@@ -800,14 +825,14 @@ def test_no_history_artifact_case_and_json_roundtrip_and_cli(
     (ref_dir / "case_result.json").write_text(
         json.dumps({"history_files": []}), encoding="utf-8"
     )
-    empty_comp = fhc.compare_case_runs(
+    empty_comp = fhc_case_diff.compare_case_runs(
         ref_dir, run_dir, suite="star", case="rsp_check_2nd_crossing"
     )
     assert empty_comp.status == "no_history"
     assert empty_comp.bit_identical is False
     assert empty_comp.judged_part is None
-    assert "no_history" in fhc.format_report(empty_comp)
-    assert fhc.main(["--ref", str(ref_dir), "--run", str(run_dir)]) == 2
+    assert "no_history" in fhc_report.format_report(empty_comp)
+    assert fhc_cli.main(["--ref", str(ref_dir), "--run", str(run_dir)]) == 2
 
     # Run writes history where reference had none -> diverged, exit 2.
     run_nonempty = tmp_path / "run_nonempty"
@@ -816,14 +841,16 @@ def test_no_history_artifact_case_and_json_roundtrip_and_cli(
         ["model_number", "x"],
         [[1.0, 1.0]],
     )
-    unexp_comp = fhc.compare_case_runs(
+    unexp_comp = fhc_case_diff.compare_case_runs(
         ref_dir, run_nonempty, suite="star", case="rsp_check_2nd_crossing"
     )
     assert unexp_comp.status == "diverged"
     assert unexp_comp.extra_run_files == ("LOGS/history.data",)
     assert unexp_comp.first_diff is not None
     assert unexp_comp.first_diff.kind == "extra_run_file"
-    assert fhc.main(["--ref", str(ref_dir), "--run", str(run_nonempty)]) == 2
+    assert (
+        fhc_cli.main(["--ref", str(ref_dir), "--run", str(run_nonempty)]) == 2
+    )
 
     # JSON round-trip with NaN / Inf and CLI exit codes + --batch-dir.
     ref_f = _write_mesa_log(
@@ -836,11 +863,13 @@ def test_no_history_artifact_case_and_json_roundtrip_and_cli(
         ["model_number", "x"],
         [[1.0, 1.0], [2.0, float("nan")]],
     )
-    div_comp = fhc.compare_case_runs(
+    div_comp = fhc_case_diff.compare_case_runs(
         ref_f, run_f, suite="star", case="nan_case"
     )
-    raw_json = json.dumps(fhc.comparison_to_dict(div_comp), allow_nan=False)
-    restored = fhc.comparison_from_dict(json.loads(raw_json))
+    raw_json = json.dumps(
+        fhc_types.comparison_to_dict(div_comp), allow_nan=False
+    )
+    restored = fhc_types.comparison_from_dict(json.loads(raw_json))
     assert restored.status == "diverged"
     assert restored.prefix_only is False
     assert restored.exact_row_match is True
@@ -849,7 +878,7 @@ def test_no_history_artifact_case_and_json_roundtrip_and_cli(
     assert isinstance(restored.first_diff.run_value, float)
     assert math.isnan(restored.first_diff.run_value)
     assert math.isinf(restored.max_abs_diff_per_col["x"])
-    rep = fhc.format_report(div_comp)
+    rep = fhc_report.format_report(div_comp)
     assert "exact_row_match=True" in rep
     assert "top differing columns" in rep
 
@@ -858,12 +887,16 @@ def test_no_history_artifact_case_and_json_roundtrip_and_cli(
         ["model_number", "x"],
         [[1.0, 1.0], [2.0, float("inf")]],
     )
-    inf_comp = fhc.compare_case_runs(ref_f, run_inf, suite="star", case="inf")
-    inf_json = json.dumps(fhc.comparison_to_dict(inf_comp), allow_nan=False)
-    assert fhc.comparison_from_dict(json.loads(inf_json)) == inf_comp
+    inf_comp = fhc_case_diff.compare_case_runs(
+        ref_f, run_inf, suite="star", case="inf"
+    )
+    inf_json = json.dumps(
+        fhc_types.comparison_to_dict(inf_comp), allow_nan=False
+    )
+    assert fhc_types.comparison_from_dict(json.loads(inf_json)) == inf_comp
 
     out_json = tmp_path / "out.json"
-    rc_div = fhc.main(
+    rc_div = fhc_cli.main(
         [
             "--ref",
             str(ref_f),
@@ -879,7 +912,7 @@ def test_no_history_artifact_case_and_json_roundtrip_and_cli(
     assert loaded["prefix_only"] is False
     assert loaded["exact_row_match"] is True
 
-    rc_err = fhc.main(["--ref", str(ref_f)])
+    rc_err = fhc_cli.main(["--ref", str(ref_f)])
     assert rc_err == 1
 
 
@@ -936,12 +969,12 @@ def test_load_full_run_history_and_compare_detects_map_history_header_diff(
         [[3.0, 2.0e5], [4.0, 3.0e5]],
     )
 
-    loaded_ref = fhc.load_full_run_history(ref_hist)
+    loaded_ref = fhc_loader.load_full_run_history(ref_hist)
     assert (
         dict(loaded_ref.extra_headers)["map_history.data"]["initial_mass"]
         == 1.0
     )
-    cmp_res = fhc.compare_history_files(ref_hist, run_hist)
+    cmp_res = fhc_case_diff.compare_history_files(ref_hist, run_hist)
     assert cmp_res.status == "diverged"
     assert cmp_res.bit_identical is False
     assert cmp_res.first_diff is not None
@@ -986,7 +1019,7 @@ def test_cli_batch_dir_summarizes_and_writes_json(
 
     monkeypatch.setattr(fetch, "resolve_mesa_histories_dir", lambda: cache_root)
     out_json = tmp_path / "batch.json"
-    rc = fhc.main(
+    rc = fhc_cli.main(
         [
             "--batch-dir",
             str(work_root),
@@ -1012,7 +1045,7 @@ def test_cli_batch_dir_summarizes_and_writes_json(
 
     # Missing run dir inside --batch-dir must be recorded as an error (exit 1).
     err_json = tmp_path / "batch_err.json"
-    rc_miss = fhc.main(
+    rc_miss = fhc_cli.main(
         [
             "--batch-dir",
             str(work_root),
@@ -1033,7 +1066,7 @@ def test_cli_batch_dir_summarizes_and_writes_json(
 
     # Batch exit precedence: partial-identical exits 3, diverged > 3, error > 2.
     assert (
-        fhc.main(
+        fhc_cli.main(
             [
                 "--batch-dir",
                 str(work_root),
@@ -1045,7 +1078,7 @@ def test_cli_batch_dir_summarizes_and_writes_json(
         == 3
     )
     assert (
-        fhc.main(
+        fhc_cli.main(
             [
                 "--batch-dir",
                 str(work_root),
@@ -1083,7 +1116,7 @@ def test_self_comparison_against_cached_mesa_26_4_1_runs(
         hist_dir = pathlib.Path("missing_mesa_histories")
     runs_dir = hist_dir / "runs" / suite / case
     sentinel = runs_dir / "case_result.json"
-    if not known_gaps_gate.require_upstream_file(
+    if not gap_markers.require_upstream_file(
         sentinel, label=f"mesa-histories {suite}/{case}"
     ):
         return
@@ -1091,7 +1124,7 @@ def test_self_comparison_against_cached_mesa_26_4_1_runs(
     run_target = runs_dir
     if suite == "astero":
         cand_tracks = runs_dir / "tracks"
-        if not known_gaps_gate.require_upstream_file(
+        if not gap_markers.require_upstream_file(
             cand_tracks / "track_0001.data",
             label=f"mesa-histories v4 {suite}/{case} tracks",
         ):
@@ -1109,7 +1142,7 @@ def test_self_comparison_against_cached_mesa_26_4_1_runs(
             )
         run_target = run_copy
 
-    comp = fhc.compare_case_runs(
+    comp = fhc_case_diff.compare_case_runs(
         runs_dir,
         run_target,
         suite=suite,
@@ -1127,7 +1160,7 @@ def test_self_comparison_against_cached_mesa_26_4_1_runs(
         assert comp.bit_identical is False
         assert not comp.parts
         assert (
-            fhc.main(
+            fhc_cli.main(
                 [
                     "--suite",
                     suite,

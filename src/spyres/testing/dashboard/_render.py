@@ -6,7 +6,7 @@ from __future__ import annotations
 from typing import Any
 
 from spyres.data import fetch
-from spyres.testing.dashboard import _dashboard_readme
+from spyres.testing.dashboard import _readme
 from spyres.testing.harness import case_manifest
 from spyres.testing.inventory import port_manifest
 
@@ -635,9 +635,7 @@ def _render_shared_sections(data: dict[str, Any], detailed: bool) -> list[str]:
 def render_readme_block(data: dict[str, Any]) -> str:
     """Render the marked dashboard block embedded in ``README.md``."""
     body = "\n".join(
-        _dashboard_readme.render_readme_dashboard(
-            data, summarize_headline(data)
-        )
+        _readme.render_readme_dashboard(data, summarize_headline(data))
     )
     return f"{BEGIN_MARKER}\n{body}\n{END_MARKER}"
 

@@ -13,7 +13,7 @@ from typing import Any
 import pytest
 
 from spyres import _rust, constants
-from spyres.testing.harness import harness_runner
+from spyres.testing.harness import harness_runner, runner_paths
 from tests import case_extras
 from tests.case_extras import star_atm_pulse, star_extras
 
@@ -52,7 +52,7 @@ _PORTED_CASES_BATCH2: tuple[tuple[str, type[Any]], ...] = (
 
 def _copy_src_only(case_name: str, dst_dir: pathlib.Path) -> pathlib.Path:
     """Copy `<case_dir>/src` into `dst_dir/src` for relocation checks."""
-    orig = harness_runner.resolve_case_dir("star", case_name)
+    orig = runner_paths.resolve_case_dir("star", case_name)
     dst_dir.mkdir(parents=True, exist_ok=True)
     shutil.copytree(orig / "src", dst_dir / "src")
     return dst_dir
@@ -69,7 +69,7 @@ def test_batch2_ported_cases_resolve_by_fortran_content_only(
     `unported`.
     """
     served = expected_cls.__name__ in case_extras.ADAPTER_SERVED_STAR_HANDLERS
-    orig = harness_runner.resolve_case_dir("star", case_name)
+    orig = runner_paths.resolve_case_dir("star", case_name)
     assert case_extras.classify_case_extras("star", orig) == (
         "ported" if served else "unported"
     )
@@ -150,7 +150,7 @@ def test_gyre_in_mesa_all_six_cases_attach_handler() -> None:
     attached = {
         c: isinstance(
             case_extras.resolve_case_extras(
-                "star", harness_runner.resolve_case_dir("star", c)
+                "star", runner_paths.resolve_case_dir("star", c)
             ),
             star_extras.GyreInMesaStarExtras,
         )
@@ -774,7 +774,7 @@ def test_post_evolve_wind_cpm_and_wd_diffusion(
     )
     assert wdd.within_tolerance is True
 
-    wd_dir = harness_runner.resolve_case_dir("star", "wd_diffusion")
+    wd_dir = runner_paths.resolve_case_dir("star", "wd_diffusion")
     assert isinstance(
         case_extras.resolve_case_extras("star", wd_dir),
         star_extras.WdDiffusionStarExtras,
@@ -861,7 +861,7 @@ def test_batch2_live_py_star_extras_adapter_execution_and_loud_key_error(
     tmp_path: pathlib.Path,
 ) -> None:
     """`R_CrB_star`, `hb_2M`, and `low_z` attach and step live."""
-    rcrb_dir = harness_runner.resolve_case_dir("star", "R_CrB_star")
+    rcrb_dir = runner_paths.resolve_case_dir("star", "R_CrB_star")
     rep = harness_runner.run_trace_inprocess(
         "star",
         rcrb_dir,
@@ -872,13 +872,13 @@ def test_batch2_live_py_star_extras_adapter_execution_and_loud_key_error(
     )
     assert rep["total_steps"] == 4
 
-    hb_dir = harness_runner.resolve_case_dir("star", "hb_2M")
+    hb_dir = runner_paths.resolve_case_dir("star", "hb_2M")
     assert isinstance(
         case_extras.resolve_case_extras("star", hb_dir),
         star_extras.Hb2MStarExtras,
     )
 
-    low_z_dir = harness_runner.resolve_case_dir("star", "low_z")
+    low_z_dir = runner_paths.resolve_case_dir("star", "low_z")
     assert isinstance(
         case_extras.resolve_case_extras("star", low_z_dir),
         star_extras.LowZStarExtras,
@@ -1009,7 +1009,7 @@ def test_accreted_material_j_live_and_adjust_mdot_adapter_modes(
     tmp_path: pathlib.Path,
 ) -> None:
     """`accreted_material_j` runs via `resolve_case_extras` and adapter."""
-    amj_dir = harness_runner.resolve_case_dir("star", "accreted_material_j")
+    amj_dir = runner_paths.resolve_case_dir("star", "accreted_material_j")
     assert isinstance(
         case_extras.resolve_case_extras("star", amj_dir),
         star_extras.AccretedMaterialJStarExtras,

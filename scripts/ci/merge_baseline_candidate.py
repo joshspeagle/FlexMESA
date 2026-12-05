@@ -95,15 +95,15 @@ def main(argv: list[str]) -> int:
     )
     # Rebuild the payload with the harness's own writer so that the summary
     # counts and verdicts are derived from the merged rows.
-    from spyres.testing.harness import case_report
+    from spyres.testing.harness import report_inventory, report_json
 
     harness_dir = base_path.resolve().parent
-    manifest, gaps, records = case_report.build_manifest_inventory_records(
+    manifest, gaps, records = report_inventory.build_manifest_inventory_records(
         harness_dir / "case_manifest.toml",
         harness_dir / "known_gaps.toml",
         base_path,
     )
-    payload = case_report.build_deterministic_baseline_payload(
+    payload = report_json.build_deterministic_baseline_payload(
         manifest, records, gaps, numerics_mode="strict"
     )
     base_path.write_text(

@@ -14,7 +14,7 @@ import pytest
 
 from spyres import _rust
 from spyres.testing.compare import artifact_compare
-from spyres.testing.harness import case_manifest, harness_runner
+from spyres.testing.harness import case_manifest, harness_runner, runner_paths
 from tests.case_extras import resolve_case_extras
 from tests.case_extras.astero_extras import SurfaceEffectsExtras
 from tests.case_extras.binary_extras import JdotGrCheckBinaryExtras
@@ -31,7 +31,7 @@ _EXTRAS_FACTORY = "tests.case_extras:resolve_case_extras"
 def _copy_case(
     suite: str, case_name: str, dst_dir: pathlib.Path
 ) -> pathlib.Path:
-    src_dir = harness_runner.resolve_case_dir(suite, case_name)
+    src_dir = runner_paths.resolve_case_dir(suite, case_name)
     return pathlib.Path(shutil.copytree(src_dir, dst_dir))
 
 

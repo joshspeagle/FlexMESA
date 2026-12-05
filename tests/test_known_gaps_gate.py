@@ -9,9 +9,15 @@ import pathlib
 
 import pytest
 
-from spyres.testing.compare import full_history_compare
-from spyres.testing.dashboard import _dashboard_github
-from spyres.testing.harness import case_manifest, case_report, known_gaps_gate
+from spyres.testing.compare.history import types as fhc_types
+from spyres.testing.dashboard import _github
+from spyres.testing.harness import (
+    case_manifest,
+    gap_markers,
+    known_gaps_gate,
+    report_inventory,
+    report_json,
+)
 
 
 def _write_fake_repo(
@@ -106,31 +112,31 @@ def test_require_zero_skips_defaults_on_and_respects_explicit_opt_out(
     """Verify SPYRES_REQUIRE_ZERO_SKIPS defaults to active unless disabled."""
     monkeypatch.delenv("SPYRES_REQUIRE_ZERO_SKIPS", raising=False)
     monkeypatch.delenv("MESA_DIR", raising=False)
-    assert known_gaps_gate.require_zero_skips_enabled() is True
+    assert gap_markers.require_zero_skips_enabled() is True
 
     missing = tmp_path / "does_not_exist.txt"
     with pytest.raises(AssertionError, match="SPYRES_REQUIRE_ZERO_SKIPS=0"):
-        known_gaps_gate.require_upstream_file(missing, label="golden output")
+        gap_markers.require_upstream_file(missing, label="golden output")
 
     monkeypatch.setenv("SPYRES_REQUIRE_ZERO_SKIPS", "0")
-    assert known_gaps_gate.require_zero_skips_enabled() is False
+    assert gap_markers.require_zero_skips_enabled() is False
     assert (
-        known_gaps_gate.require_upstream_file(missing, label="golden output")
+        gap_markers.require_upstream_file(missing, label="golden output")
         is False
     )
 
     monkeypatch.setenv("MESA_DIR", str(tmp_path))
     with pytest.raises(AssertionError, match="golden output"):
-        known_gaps_gate.require_upstream_file(missing, label="golden output")
+        gap_markers.require_upstream_file(missing, label="golden output")
 
     present = tmp_path / "present.txt"
     present.write_text("ok", encoding="utf-8")
-    assert known_gaps_gate.require_upstream_file(present) is True
+    assert gap_markers.require_upstream_file(present) is True
 
     monkeypatch.delenv("SPYRES_REQUIRE_ZERO_SKIPS", raising=False)
     monkeypatch.setenv("MESA_DIR", str(tmp_path / "empty_mesa"))
     with pytest.raises(AssertionError, match="SPYRES_REQUIRE_ZERO_SKIPS=0"):
-        known_gaps_gate.require_mesa_test_inputs_dir()
+        gap_markers.require_mesa_test_inputs_dir()
 
     monkeypatch.setenv("SPYRES_REQUIRE_ZERO_SKIPS", "0")
     monkeypatch.delenv("MESA_DIR", raising=False)
@@ -138,11 +144,11 @@ def test_require_zero_skips_defaults_on_and_respects_explicit_opt_out(
         "spyres.data.fetch.resolve_mesa_test_inputs_dir",
         lambda: tmp_path / "missing_cache",
     )
-    assert known_gaps_gate.require_mesa_test_inputs_dir() is None
+    assert gap_markers.require_mesa_test_inputs_dir() is None
 
     (tmp_path / "star" / "test_suite").mkdir(parents=True)
     monkeypatch.setenv("MESA_DIR", str(tmp_path))
-    assert known_gaps_gate.require_mesa_test_inputs_dir() == tmp_path
+    assert gap_markers.require_mesa_test_inputs_dir() == tmp_path
 
 
 def test_synthetic_gate_detects_undeclared_and_stale_markers(
@@ -276,10 +282,8 @@ def test_fail_on_imperative_skips_and_live_github_pagination(
             return pages[2], None
         return [], None
 
-    monkeypatch.setattr(
-        _dashboard_github, "_gh_api_json_with_next", fake_gh_api
-    )
-    states = known_gaps_gate.load_issue_states(repo, fetch_github_api=True)
+    monkeypatch.setattr(_github, "_gh_api_json_with_next", fake_gh_api)
+    states = gap_markers.load_issue_states(repo, fetch_github_api=True)
     assert states[161] == "closed"
     assert 999 not in states
 
@@ -710,8 +714,10 @@ def test_gate_accepts_real_case_report_payload_with_ci_flags(
     produces ``unmeasured (pre-strict)`` rows that fail the gate with
     ``[unmeasured_pre_strict]`` even without the flag.
     """
-    manifest, gaps, records = case_report.build_manifest_inventory_records()
-    payload = case_report.build_report_payload(manifest, records, gaps)
+    manifest, gaps, records = (
+        report_inventory.build_manifest_inventory_records()
+    )
+    payload = report_json.build_report_payload(manifest, records, gaps)
     report_path = tmp_path / "case_table.json"
     report_path.write_text(json.dumps(payload), encoding="utf-8")
 
@@ -748,7 +754,7 @@ def test_gate_accepts_real_case_report_payload_with_ci_flags(
         else rec
         for rec in records
     ]
-    pre_strict_payload = case_report.build_report_payload(
+    pre_strict_payload = report_json.build_report_payload(
         manifest, pre_strict_records, gaps
     )
     pre_strict_report = tmp_path / "case_table_pre_strict.json"
@@ -777,7 +783,7 @@ def test_gate_accepts_real_case_report_payload_with_ci_flags(
         for item in pre_strict_data["undeclared_non_identical_cases"]
     )
 
-    fc_pass_base = full_history_compare.FullHistoryComparison(
+    fc_pass_base = fhc_types.FullHistoryComparison(
         suite="star",
         case="demo",
         status="bit_identical",
@@ -807,7 +813,7 @@ def test_gate_accepts_real_case_report_payload_with_ci_flags(
         byte_identical=False,
         identical_rows=1,
         identical_cols=1,
-        first_diff=full_history_compare.FirstDiff(
+        first_diff=fhc_types.FirstDiff(
             part="LOGS/history.data",
             kind="value",
             model_number=2,
@@ -867,7 +873,7 @@ def test_gate_accepts_real_case_report_payload_with_ci_flags(
                 )
             )
 
-    strict_payload = case_report.build_report_payload(
+    strict_payload = report_json.build_report_payload(
         manifest, strict_records, gaps
     )
     strict_path = tmp_path / "case_table_strict.json"

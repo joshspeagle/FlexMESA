@@ -11,8 +11,8 @@ import pytest
 
 from spyres.testing.harness import (
     case_manifest,
-    harness_runner,
     regenerated_inputs,
+    runner_paths,
 )
 
 _SHA_A = "a" * 64
@@ -182,7 +182,7 @@ def test_case_name_without_a_manifest_fails_loudly(
         lambda: tmp_path / "absent" / "case_manifest.toml",
     )
     with pytest.raises(FileNotFoundError, match="case manifest not found"):
-        harness_runner.resolve_case_dir(
+        runner_paths.resolve_case_dir(
             "star", "make_pre_ccsn_13bvn", mesa_dir=root
         )
 
@@ -197,7 +197,7 @@ def test_case_name_with_regenerated_inputs_resolves_to_the_staged_copy(
         ("star", "make_pre_ccsn_13bvn")
     ]
     (rep,) = entry.regenerated_inputs
-    staged = harness_runner.resolve_case_dir(
+    staged = runner_paths.resolve_case_dir(
         "star", "make_pre_ccsn_13bvn", mesa_dir=root
     )
     assert staged.is_relative_to(tmp_path / "tmp")

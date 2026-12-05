@@ -58,7 +58,7 @@ from spyres.testing.inventory import (
     routine_gate,
     routine_inventory,
     routine_na,
-    test_taxonomy,
+    taxonomy_types,
 )
 
 MD_RELPATH = "notes/audit/routine_table.md"
@@ -166,8 +166,8 @@ def oracle_claims(
     repo_root: pathlib.Path, manifest: port_manifest.PortManifest
 ) -> list[_oracle_provenance.ClaimResult]:
     """Evaluate every ``[[tests.oracles]]`` claim of the test taxonomy."""
-    tax = test_taxonomy.load_test_taxonomy(
-        repo_root / test_taxonomy.DEFAULT_TAXONOMY_REL
+    tax = taxonomy_types.load_test_taxonomy(
+        repo_root / taxonomy_types.DEFAULT_TAXONOMY_REL
     )
     targets: dict[str, set[str]] = {}
     for entry in manifest.entries:

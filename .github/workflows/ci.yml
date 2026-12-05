@@ -498,12 +498,12 @@ jobs:
           from spyres.testing.harness import (
               case_budgets,
               case_manifest,
-              case_report,
               harness_budgets,
+              report_inventory,
           )
 
           manifest = case_manifest.load_case_manifest()
-          _, _, base = case_report.build_manifest_inventory_records()
+          _, _, base = report_inventory.build_manifest_inventory_records()
           projected = case_budgets.load_projected_times(
               case_budgets.default_path()
           )

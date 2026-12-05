@@ -11,7 +11,7 @@ from types import ModuleType
 
 import pytest
 
-from spyres.testing.compare import history_compare
+from spyres.testing.compare import history_types
 
 REPO = pathlib.Path(__file__).resolve().parents[1]
 EXTRACTOR = REPO / "scripts" / "mesa_reference" / "extract_stage_steps.py"
@@ -170,16 +170,16 @@ def test_extract_rejects_binary_photo_model_that_misses_history(
 
 def test_committed_binary_rows_match_reference_history_final_model() -> None:
     """Every binary row ends at its reference history's last model."""
-    from spyres.testing.harness import _case_verdict
+    from spyres.testing.harness import _reference_paths
 
     cases = json.loads(TABLE.read_text(encoding="utf-8"))["cases"]
     binaries = sorted(k for k in cases if k.startswith("binary/"))
     assert len(binaries) == 8
     for label in binaries:
         suite, case = label.split("/", 1)
-        ref = _case_verdict.resolve_full_reference_history_path(suite, case)
+        ref = _reference_paths.resolve_full_reference_history_path(suite, case)
         assert ref is not None, label
-        tbl = history_compare.load_history_file(ref)
+        tbl = history_types.load_history_file(ref)
         last = round(float(tbl.columns["model_number"][-1]))
         assert cases[label]["stage_steps"] == [last], label
 

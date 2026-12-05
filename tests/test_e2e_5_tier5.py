@@ -12,11 +12,7 @@ import shutil
 import pytest
 
 from spyres import _rust, binary, constants, star
-from spyres.testing.harness import (
-    case_manifest,
-    harness_runner,
-    known_gaps_gate,
-)
+from spyres.testing.harness import case_manifest, gap_markers, harness_runner
 from tests.case_extras import resolve_case_extras
 from tests.case_extras.binary_extras import (
     DoubleBhBinaryExtras,
@@ -186,7 +182,7 @@ def test_e2e_5_hook_cannot_choose_termination_code(
     """A hook's message never becomes the termination code, and an
     unrecognised directive string is an error.
     """
-    base = known_gaps_gate.require_mesa_test_inputs_dir()
+    base = gap_markers.require_mesa_test_inputs_dir()
     if base is None:
         return
     clean_case = tmp_path / "jdot_gr_check"
@@ -216,7 +212,7 @@ def test_e2e_5_tier5_star_and_binary_suites_execution(
     """Verify raw `star` and `binary` cases reject unsupported controls under
     `#147` and cleaned copies execute with test-side extras (`#148`).
     """
-    base = known_gaps_gate.require_mesa_test_inputs_dir()
+    base = gap_markers.require_mesa_test_inputs_dir()
     if base is None:
         return
     clean_root = tmp_path / "mesa"

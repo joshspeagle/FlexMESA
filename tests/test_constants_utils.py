@@ -24,7 +24,7 @@ from hypothesis import strategies as st
 from spyres import constants, utils
 from spyres.data import fetch
 from spyres.testing.compare import golden
-from spyres.testing.harness import known_gaps_gate
+from spyres.testing.harness import gap_markers
 
 _EXPECTED_CONST_VALUES: tuple[float, ...] = (
     3.1415926535897931,
@@ -281,12 +281,12 @@ def test_tokenize_matches_upstream_mesa_token_txt() -> None:
     mesa_root = fetch.resolve_mesa_test_inputs_dir()
     upstream_token = mesa_root / "utils" / "test" / "token.txt"
     upstream_output = mesa_root / "utils" / "test" / "test_output"
-    if known_gaps_gate.require_upstream_file(
+    if gap_markers.require_upstream_file(
         upstream_token, label="utils/test/token.txt"
     ):
         assert utils.tokenize(upstream_token.read_text()) == expected
 
-    if known_gaps_gate.require_upstream_file(
+    if gap_markers.require_upstream_file(
         upstream_output, label="utils/test/test_output"
     ):
         raw_lines = [

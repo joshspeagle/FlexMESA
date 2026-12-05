@@ -12,7 +12,7 @@ import tempfile
 import pytest
 
 from spyres import star
-from spyres.testing.harness import known_gaps_gate
+from spyres.testing.harness import gap_markers
 
 
 def test_parse_inlist_bundle_recursively_resolves_extra_inlists() -> None:
@@ -155,7 +155,7 @@ def test_optional_upstream_mesa_dir_inlists_and_mods_parse() -> None:
     unmodified upstream `inlist*` files reject unsupported controls loudly under
     default strict validation.
     """
-    base = known_gaps_gate.require_mesa_test_inputs_dir()
+    base = gap_markers.require_mesa_test_inputs_dir()
     if base is None:
         return
     # Models whose network file is not shipped with SPYRES now fail to load

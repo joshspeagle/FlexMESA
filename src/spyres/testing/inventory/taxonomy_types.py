@@ -1,0 +1,192 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Schema constants, dataclasses, and TOML codec for ``test_taxonomy.toml``."""
+
+from __future__ import annotations
+
+import pathlib
+import tomllib
+from dataclasses import dataclass
+from typing import Literal, cast
+
+from spyres.testing.inventory import _oracle_provenance, port_manifest
+
+DEFAULT_TAXONOMY_REL: str = "benchmarks/dashboard/test_taxonomy.toml"
+
+
+TestKind = Literal["oracle", "invariant", "regression"]
+
+
+TestLanguage = Literal["rust", "python"]
+
+
+VALID_KINDS: tuple[TestKind, ...] = ("oracle", "invariant", "regression")
+
+
+VALID_LANGUAGES: tuple[TestLanguage, ...] = ("rust", "python")
+
+
+VALID_MODULES: tuple[str, ...] = (*port_manifest.MODULE_ORDER, "tooling")
+
+
+RESTRICTED_ORACLE_TOKENS: tuple[str, ...] = (
+    "golden",
+    "parity",
+    "fortran",
+    "reference",
+)
+
+
+PARSER_UNIT_ALLOWLIST: frozenset[str] = frozenset(
+    {
+        "crates/spyres-testing/tests/golden_tests/main.rs",
+        "tests/test_golden.py",
+    }
+)
+
+
+@dataclass(frozen=True)
+class TestFileRecord:
+    """Single classified test file entry in `test_taxonomy.toml`."""
+
+    path: str
+    language: TestLanguage
+    module: str
+    kind: TestKind
+    provenance: str = ""
+    routines: tuple[str, ...] = ()
+    mislabel_reason: str = ""
+    oracles: tuple[_oracle_provenance.OracleEntry, ...] = ()
+
+    @property
+    def oracle_routines(self) -> tuple[str, ...]:
+        """Routine ids claimed by this record's ``[[tests.oracles]]``."""
+        seen: dict[str, None] = {}
+        for entry in self.oracles:
+            for rid in entry.routines:
+                seen.setdefault(rid, None)
+        return tuple(seen)
+
+
+@dataclass(frozen=True)
+class TestTaxonomy:
+    """Parsed `test_taxonomy.toml` catalog."""
+
+    schema_version: int
+    entries: tuple[TestFileRecord, ...]
+
+    def by_path(self) -> dict[str, TestFileRecord]:
+        """Return a mapping from repository-relative path to record."""
+        return {entry.path: entry for entry in self.entries}
+
+
+def load_test_taxonomy(path: pathlib.Path) -> TestTaxonomy:
+    """Parse ``test_taxonomy.toml`` into typed immutable records."""
+    raw = tomllib.loads(path.read_text(encoding="utf-8"))
+    meta = raw.get("metadata", {})
+    schema_version = int(meta.get("schema_version", 1))
+    records: list[TestFileRecord] = []
+    for item in raw.get("tests", ()):
+        rel_path = str(item["path"]).replace("\\", "/")
+        language = cast(TestLanguage, str(item["language"]))
+        module = str(item["module"])
+        kind = cast(TestKind, str(item["kind"]))
+        provenance = str(item.get("provenance", ""))
+        routines = tuple(str(r) for r in item.get("routines", ()))
+        mislabel_reason = str(item.get("mislabel_reason", ""))
+        records.append(
+            TestFileRecord(
+                path=rel_path,
+                language=language,
+                module=module,
+                kind=kind,
+                provenance=provenance,
+                routines=routines,
+                mislabel_reason=mislabel_reason,
+                oracles=_oracle_provenance.parse_oracles(item),
+            )
+        )
+    return TestTaxonomy(schema_version=schema_version, entries=tuple(records))
+
+
+def _toml_quote(value: str) -> str:
+    """Serialize a plain string as a basic TOML quoted literal."""
+    escaped = (
+        value.replace("\\", "\\\\")
+        .replace('"', '\\"')
+        .replace("\n", "\\n")
+        .replace("\r", "\\r")
+        .replace("\t", "\\t")
+    )
+    return f'"{escaped}"'
+
+
+def dump_test_taxonomy(taxonomy: TestTaxonomy) -> str:
+    """Render a `TestTaxonomy` in deterministic sorted TOML form."""
+    lines: list[str] = [
+        "# SPDX-License-Identifier: GPL-3.0-or-later",
+        "# W4 test-suite classification & per-routine MESA 26.4.1 oracle map.",
+        "# Schema enforced by `spyres.testing.inventory.test_taxonomy` "
+        "(#563); oracle",
+        "# claims are [[tests.oracles]] entries checked per routine by",
+        "# `spyres.testing.inventory._oracle_provenance` (DECISIONS #80).",
+        "",
+        "[metadata]",
+        f"schema_version = {taxonomy.schema_version}",
+        "",
+    ]
+    for entry in sorted(taxonomy.entries, key=lambda r: r.path):
+        lines.extend(
+            [
+                "[[tests]]",
+                f"path = {_toml_quote(entry.path)}",
+                f"language = {_toml_quote(entry.language)}",
+                f"module = {_toml_quote(entry.module)}",
+                f"kind = {_toml_quote(entry.kind)}",
+            ]
+        )
+        if entry.provenance:
+            lines.append(f"provenance = {_toml_quote(entry.provenance)}")
+        if entry.routines:
+            if len(entry.routines) == 1:
+                lines.append(f"routines = [{_toml_quote(entry.routines[0])}]")
+            else:
+                lines.append("routines = [")
+                for routine in sorted(entry.routines):
+                    lines.append(f"  {_toml_quote(routine)},")
+                lines.append("]")
+        if entry.mislabel_reason:
+            lines.append(
+                f"mislabel_reason = {_toml_quote(entry.mislabel_reason)}"
+            )
+        for oracle in entry.oracles:
+            lines.append("")
+            lines.extend(_dump_oracle(oracle))
+        lines.append("")
+    return "\n".join(lines)
+
+
+def _toml_list(key: str, values: tuple[str, ...]) -> list[str]:
+    """Render ``key = [...]`` one value per line (inline when single)."""
+    if len(values) == 1:
+        return [f"{key} = [{_toml_quote(values[0])}]"]
+    out = [f"{key} = ["]
+    out.extend(f"  {_toml_quote(v)}," for v in values)
+    out.append("]")
+    return out
+
+
+def _dump_oracle(oracle: _oracle_provenance.OracleEntry) -> list[str]:
+    """Render one ``[[tests.oracles]]`` table."""
+    lines = [
+        "[[tests.oracles]]",
+        f"reference = {_toml_quote(oracle.reference)}",
+    ]
+    if oracle.recipe:
+        lines.append(f"recipe = {_toml_quote(oracle.recipe)}")
+    lines.append(f"precision = {_toml_quote(oracle.precision)}")
+    if oracle.tolerance:
+        lines.append(f"tolerance = {_toml_quote(oracle.tolerance)}")
+    if oracle.consts:
+        lines.extend(_toml_list("consts", oracle.consts))
+    lines.extend(_toml_list("routines", tuple(sorted(oracle.routines))))
+    return lines

@@ -19,7 +19,7 @@ import matplotlib.patches as mpl_patches
 import numpy as np
 
 from spyres.plotting import _compare_panels, _plot_support
-from spyres.testing.compare import history_compare
+from spyres.testing.compare import history_types
 
 
 def step_edges(x_vals: np.ndarray) -> np.ndarray:
@@ -93,7 +93,7 @@ def contiguous_region_pairs(
 
 
 def resolve_history_scale(
-    tbl: history_compare.HistoryTable,
+    tbl: history_types.HistoryTable,
     header: dict[str, Any],
     yaxis: str,
 ) -> tuple[np.ndarray, np.ndarray, str]:
@@ -147,7 +147,7 @@ def draw_history_regions(
     x_edges: np.ndarray,
     y_center: np.ndarray,
     y_span: np.ndarray,
-    tbl: history_compare.HistoryTable,
+    tbl: history_types.HistoryTable,
     *,
     yaxis: str,
     show_mixing: bool,

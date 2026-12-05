@@ -80,15 +80,37 @@ Cases whose upstream starting model MESA `26.4.1` itself cannot complete from (`
 
 ::: spyres.testing.harness.regenerated_inputs
 
+::: spyres.testing.compare.history_types
+
 ::: spyres.testing.compare.history_compare
 
 The full-history bit-identity comparator compares parsed IEEE-754 `float64` values across every row, column, and part (`exact_row_match=True` by default, requiring identical row counts and `model_number` ordering with zero extra run files or asymmetric `stage_logs`), and checks every non-ignored MESA header scalar bit-for-bit (excluding only build/run provenance keys `date`, `compiler`, `build`, `MESA_SDK_version`, and `math_backend` unless `--strict-headers` is passed). Raw header text and column order are reported separately via `byte_identical`, and partial/subset modes (`--prefix-only`, `--no-exact-row-match`, `--no-astero-tracks`) exit with distinct code `3`:
 
-::: spyres.testing.compare.full_history_compare
+::: spyres.testing.compare.history
+
+::: spyres.testing.compare.history.types
+
+::: spyres.testing.compare.history.loader
+
+::: spyres.testing.compare.history.diff
+
+::: spyres.testing.compare.history.case_diff
+
+::: spyres.testing.compare.history.report
+
+::: spyres.testing.compare.history.cli
+
+::: spyres.testing.harness.runner_paths
 
 ::: spyres.testing.harness.harness_runner
 
-::: spyres.testing.harness.case_report
+::: spyres.testing.harness.report_sections
+
+::: spyres.testing.harness.report_json
+
+::: spyres.testing.harness.report_markdown
+
+::: spyres.testing.harness.report_inventory
 
 ::: spyres.testing.harness.baseline_regression
 
@@ -122,7 +144,15 @@ The full-history bit-identity comparator compares parsed IEEE-754 `float64` valu
 
 ::: spyres.testing.dashboard.dashboard
 
-::: spyres.testing.harness.trace_cli
+::: spyres.testing.harness.cli
+
+::: spyres.testing.harness.cli.common
+
+::: spyres.testing.harness.cli.trace
+
+::: spyres.testing.harness.cli.harness
+
+::: spyres.testing.harness.cli.merge
 
 `spyres.testing.compare.stepdump_compare` compares a SPYRES step dump with a MESA `26.4.1` step dump record by record for both the Henyey solver (`star_solver`, `#372`) and the nonlinear radial pulsation solver (`RSP` `HYD`, covering `RSPAUX`, `RSP_TRY`, `RSP_RESID`, `RSP_SOLVE`, and `RSP_CORR`, `#963`), and reports the first difference: the step, solver record, zone and variable, with its ULP distance (`spyres trace <suite> <case> --compare <dump>`).
 
@@ -136,13 +166,29 @@ The full-history bit-identity comparator compares parsed IEEE-754 `float64` valu
 
 ::: spyres.testing.harness.trace_bisect
 
-`spyres.testing.compare.mod_compare` compares two MESA or SPYRES ASCII `.mod` files at exact file-byte level (`byte_identical`, exit `0`) and IEEE-754 binary64 bit precision (`values_bit_identical`), reporting value/structural diffs, inline `!` computed core values, swapped column orders, and text/formatting differences (`text_differences`, exit `2`; usage/parse/I/O errors exit `1`) via `spyres diff mod <a.mod> <b.mod>`.
+`spyres.testing.compare.mod` compares two MESA or SPYRES ASCII `.mod` files at exact file-byte level (`byte_identical`, exit `0`) and IEEE-754 binary64 bit precision (`values_bit_identical`), reporting value/structural diffs, inline `!` computed core values, swapped column orders, and text/formatting differences (`text_differences`, exit `2`; usage/parse/I/O errors exit `1`) via `spyres diff mod <a.mod> <b.mod>`.
 
-::: spyres.testing.compare.mod_compare
+::: spyres.testing.compare.mod
+
+::: spyres.testing.compare.mod.types
+
+::: spyres.testing.compare.mod.parser
+
+::: spyres.testing.compare.mod.diff
+
+::: spyres.testing.compare.mod.report
+
+::: spyres.testing.compare.mod.cli
+
+::: spyres.testing.harness.gap_markers
 
 ::: spyres.testing.harness.known_gaps_gate
 
 ::: spyres.testing.probes.module_hex_gate
+
+::: spyres.testing.inventory.taxonomy_types
+
+::: spyres.testing.inventory.taxonomy_scan
 
 ::: spyres.testing.inventory.test_taxonomy
 

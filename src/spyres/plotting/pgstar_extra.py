@@ -31,7 +31,7 @@ from spyres.plotting import (
     pgstar_panels,
     style,
 )
-from spyres.testing.compare import history_compare
+from spyres.testing.compare import history_types
 
 _RTI_INDEX_RE = re.compile(r"^rti_type_(\d+)$")
 _MIX_INDEX_RE = re.compile(r"^mix_type_(\d+)$")
@@ -365,7 +365,7 @@ def _transform_rti_xaxis_array(
 
 
 def _rti_xaxis_values(
-    tbl: history_compare.HistoryTable,
+    tbl: history_types.HistoryTable,
     xaxis: Literal["model_number", "star_age"],
     *,
     age_units: Literal["yr", "Myr", "s"],
@@ -384,7 +384,7 @@ def _rti_xaxis_values(
 
 
 def _collect_rti_segments_from_history(
-    tbl: history_compare.HistoryTable,
+    tbl: history_types.HistoryTable,
     x_vals: np.ndarray,
     star_mass: np.ndarray,
     m_center: np.ndarray,
@@ -572,8 +572,8 @@ def plot_rti_history(
     if history_path is None and not profile_paths:
         raise ValueError("provide history_path and/or profile_paths for rti")
 
-    tbl: history_compare.HistoryTable | None = None
-    ref_tbl: history_compare.HistoryTable | None = None
+    tbl: history_types.HistoryTable | None = None
+    ref_tbl: history_types.HistoryTable | None = None
     ref_hdr: dict[str, Any] | None = None
     if history_path is not None:
         tbl, _ = _plot_support.load_history_with_header(history_path)
@@ -893,7 +893,7 @@ def parse_inlist_cmd_spec(
 
 
 def _auto_detect_cmd_columns(
-    tbl: history_compare.HistoryTable,
+    tbl: history_types.HistoryTable,
 ) -> tuple[str, str, list[tuple[str, str, str, str, bool, bool]]]:
     """Auto-detect a standard CMD color/magnitude pair from ``history.data``."""
     cols = set(tbl.columns)
@@ -919,7 +919,7 @@ def _auto_detect_cmd_columns(
 
 
 def _eval_cmd_series(
-    tbl: history_compare.HistoryTable, col1: str, col2: str
+    tbl: history_types.HistoryTable, col1: str, col2: str
 ) -> np.ndarray:
     if col1 not in tbl.columns:
         raise KeyError(
@@ -996,7 +996,7 @@ def plot_color_magnitude(
             "panels must be a sequence of column names or tuples, not bare str"
         )
     tbl, _ = _plot_support.load_history_with_header(history_path)
-    ref_tbl: history_compare.HistoryTable | None = None
+    ref_tbl: history_types.HistoryTable | None = None
     ref_hdr: dict[str, Any] | None = None
     if ref_history_path is not None:
         ref_tbl, ref_hdr = _plot_support.load_history_with_header(

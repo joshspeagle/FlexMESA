@@ -19,12 +19,7 @@ import sys
 from typing import Any
 
 from spyres.data import fetch
-from spyres.testing.dashboard import (
-    _dashboard_collect,
-    _dashboard_coverage,
-    _dashboard_github,
-    _dashboard_render,
-)
+from spyres.testing.dashboard import _collect, _coverage, _github, _render
 from spyres.testing.harness import case_manifest
 from spyres.testing.inventory import port_manifest, routine_gate, test_taxonomy
 
@@ -95,21 +90,17 @@ def build_dashboard_data(
             "commit": loaded_manifest.upstream_commit,
             "archive_md5": loaded_manifest.archive_md5,
         },
-        "module_coverage": _dashboard_collect.collect_module_coverage(
+        "module_coverage": _collect.collect_module_coverage(
             loaded_manifest, repo_root
         ),
-        "numerics": _dashboard_collect.collect_numerics_and_module_verification(
+        "numerics": _collect.collect_numerics_and_module_verification(
             repo_root
         ),
-        "harness": _dashboard_collect.collect_harness_summary(repo_root),
-        "controls": _dashboard_collect.collect_controls_summary(
-            repo_root, mesa_dir
-        ),
+        "harness": _collect.collect_harness_summary(repo_root),
+        "controls": _collect.collect_controls_summary(repo_root, mesa_dir),
         "coverage": cov_data,
-        "skips": _dashboard_collect.collect_ignored_and_skipped_tests(
-            repo_root
-        ),
-        "test_taxonomy": _dashboard_collect.collect_test_taxonomy(
+        "skips": _collect.collect_ignored_and_skipped_tests(repo_root),
+        "test_taxonomy": _collect.collect_test_taxonomy(
             repo_root, loaded_manifest
         ),
         "github": gh_data,
@@ -140,22 +131,22 @@ def render_expected_files(
     docs_page_path = repo_root / "docs" / "benchmarks" / "progress-dashboard.md"
     docs_index_path = repo_root / "docs" / "index.md"
 
-    readme_updated = _dashboard_render.replace_marked_block(
+    readme_updated = _render.replace_marked_block(
         readme_path.read_text(encoding="utf-8"),
-        _dashboard_render.render_readme_block(dash_data),
-        _dashboard_render.BEGIN_MARKER,
-        _dashboard_render.END_MARKER,
+        _render.render_readme_block(dash_data),
+        _render.BEGIN_MARKER,
+        _render.END_MARKER,
     )
-    docs_index_updated = _dashboard_render.replace_marked_block(
+    docs_index_updated = _render.replace_marked_block(
         docs_index_path.read_text(encoding="utf-8"),
-        _dashboard_render.render_docs_index_summary(dash_data),
-        _dashboard_render.BEGIN_SUMMARY_MARKER,
-        _dashboard_render.END_SUMMARY_MARKER,
+        _render.render_docs_index_summary(dash_data),
+        _render.BEGIN_SUMMARY_MARKER,
+        _render.END_SUMMARY_MARKER,
     )
     return {
         dash_json_path: json.dumps(dash_data, indent=2) + "\n",
         readme_path: readme_updated,
-        docs_page_path: _dashboard_render.render_docs_page(dash_data),
+        docs_page_path: _render.render_docs_page(dash_data),
         docs_index_path: docs_index_updated,
     }
 
@@ -287,7 +278,7 @@ def record_history_entry(
         event_label: Short merge event label (e.g. ``PR #200 (#174)``).
     """
     data = build_dashboard_data(repo_root, mesa_dir)
-    head = _dashboard_render.summarize_headline(data)
+    head = _render.summarize_headline(data)
     cov = data["coverage"]
     new_row = {
         "date_utc": date_utc,
@@ -411,13 +402,13 @@ def dashboard_main(argv: list[str] | None = None) -> int:
 
     if ns.subcommand == "sync-github":
         snap = repo_root / "benchmarks" / "dashboard" / "github_snapshot.json"
-        _dashboard_github.sync_github_snapshot(snap, repo=str(ns.repo))
+        _github.sync_github_snapshot(snap, repo=str(ns.repo))
         print(f"Updated {snap.relative_to(repo_root)}")
         return 0
 
     if ns.subcommand == "collect-coverage":
         out = repo_root / "benchmarks" / "dashboard" / "coverage_summary.json"
-        _dashboard_coverage.write_coverage_summary(
+        _coverage.write_coverage_summary(
             ns.rust_json.resolve(), ns.python_json.resolve(), out
         )
         print(f"Updated {out.relative_to(repo_root)}")

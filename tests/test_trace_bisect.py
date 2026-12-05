@@ -17,7 +17,7 @@ import pytest
 
 from spyres.testing.harness import _bisect_windows as bw
 from spyres.testing.harness import trace_bisect as tb
-from spyres.testing.harness import trace_cli
+from spyres.testing.harness.cli import trace as cli_trace
 
 CASE = "toy"
 SHIFT = 1 << 40
@@ -392,7 +392,7 @@ def test_trace_bisect_subcommand_parses_target_and_rejects_bad_one() -> None:
     )
     assert (ns.target, ns.stage, ns.max_window) == ("star/ns_h", 2, 100)
     with pytest.raises(SystemExit):
-        trace_cli.trace_main(["bisect", "ns_h", "--work-dir", "w"])
+        cli_trace.trace_main(["bisect", "ns_h", "--work-dir", "w"])
 
 
 def test_flex_restart_record_refuses_the_case_naming_it(

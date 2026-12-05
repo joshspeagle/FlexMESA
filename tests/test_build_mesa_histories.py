@@ -9,7 +9,7 @@ from types import ModuleType
 
 import pytest
 
-from spyres.testing.compare import history_compare
+from spyres.testing.compare import history_types
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[1]
 COLS = ["model_number", "num_zones", "star_age", "log_Teff"]
@@ -133,17 +133,17 @@ def _stored_run(root: pathlib.Path, with_map: bool) -> None:
 def test_full_reference_paths_list_map_history_after_history(
     tmp_path: pathlib.Path,
 ) -> None:
-    from spyres.testing.harness import _case_verdict as cv
+    from spyres.testing.harness import _reference_paths
 
     _stored_run(tmp_path, with_map=True)
-    paths = cv.resolve_full_reference_history_paths(
+    paths = _reference_paths.resolve_full_reference_history_paths(
         "star", "rsp_synth", root_dir=tmp_path
     )
     assert [p.name for p in paths] == ["history.data", "map_history.data"]
-    tbl = cv.load_full_reference_history(paths)
+    tbl = _reference_paths.load_full_reference_history(paths)
     assert tbl.num_rows == 5
     assert tbl.columns["model_number"].tolist() == [1, 10, 20, 30, 40]
-    first = cv.resolve_full_reference_history_path(
+    first = _reference_paths.resolve_full_reference_history_path(
         "star", "rsp_synth", root_dir=tmp_path
     )
     assert first == paths[0]
@@ -152,10 +152,10 @@ def test_full_reference_paths_list_map_history_after_history(
 def test_full_reference_paths_without_map_history_are_one_file(
     tmp_path: pathlib.Path,
 ) -> None:
-    from spyres.testing.harness import _case_verdict as cv
+    from spyres.testing.harness import _reference_paths
 
     _stored_run(tmp_path, with_map=False)
-    paths = cv.resolve_full_reference_history_paths(
+    paths = _reference_paths.resolve_full_reference_history_paths(
         "star", "rsp_synth", root_dir=tmp_path
     )
     assert [p.name for p in paths] == ["history.data"]
@@ -166,7 +166,7 @@ def test_run_history_with_map_history_gives_the_full_model_range(
 ) -> None:
     _write_history(tmp_path / "history.data", [1, 10, 20])
     _write_history(tmp_path / "map_history.data", [30, 40])
-    tbl = history_compare.load_run_history(tmp_path / "history.data")
+    tbl = history_types.load_run_history(tmp_path / "history.data")
     assert tbl.num_rows == 5
     assert tbl.columns["model_number"].tolist() == [1, 10, 20, 30, 40]
 
@@ -175,8 +175,8 @@ def test_run_history_without_map_history_is_unchanged(
     tmp_path: pathlib.Path,
 ) -> None:
     _write_history(tmp_path / "history.data", [1, 10, 20])
-    tbl = history_compare.load_run_history(tmp_path / "history.data")
-    plain = history_compare.load_history_file(tmp_path / "history.data")
+    tbl = history_types.load_run_history(tmp_path / "history.data")
+    plain = history_types.load_history_file(tmp_path / "history.data")
     assert tbl.num_rows == 3
     assert tbl.columns["model_number"].tolist() == [1, 10, 20]
     assert list(tbl.columns) == list(plain.columns)
@@ -192,7 +192,7 @@ def test_run_history_with_mismatched_map_history_columns_raises(
         columns=["model_number", "num_zones", "star_age", "extra"],
     )
     with pytest.raises(ValueError, match="differ in columns"):
-        history_compare.load_run_history(tmp_path / "history.data")
+        history_types.load_run_history(tmp_path / "history.data")
 
 
 def test_run_history_with_overlapping_map_history_models_raises(
@@ -201,4 +201,4 @@ def test_run_history_with_overlapping_map_history_models_raises(
     _write_history(tmp_path / "history.data", [1, 10, 20])
     _write_history(tmp_path / "map_history.data", [20, 30])
     with pytest.raises(ValueError, match="does not follow"):
-        history_compare.load_run_history(tmp_path / "history.data")
+        history_types.load_run_history(tmp_path / "history.data")

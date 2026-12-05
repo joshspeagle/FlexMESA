@@ -13,7 +13,7 @@ from typing import Any, ClassVar
 
 import pytest
 
-from spyres.testing.harness import harness_runner
+from spyres.testing.harness import harness_runner, runner_paths
 
 _PREFIX = "tests.test_extras_ops:"
 # The case's own controls inlist.
@@ -167,7 +167,7 @@ _missing_file_factory = _bad(
 def _run(
     tmp_path: pathlib.Path, factory: str, max_steps: int = 1
 ) -> dict[str, Any]:
-    case_dir = harness_runner.resolve_case_dir("star", "accreted_material_j")
+    case_dir = runner_paths.resolve_case_dir("star", "accreted_material_j")
     rep: dict[str, Any] = harness_runner.run_trace_inprocess(
         "star",
         case_dir,

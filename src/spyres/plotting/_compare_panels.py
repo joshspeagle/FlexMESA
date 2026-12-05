@@ -12,7 +12,7 @@ import matplotlib.figure as mpl_figure
 import numpy as np
 
 from spyres.plotting import style
-from spyres.testing.compare import history_compare
+from spyres.testing.compare import history_types
 from spyres.testing.harness import case_manifest
 
 _RESID_COLORS: tuple[str, ...] = (
@@ -26,7 +26,7 @@ _RESID_COLORS: tuple[str, ...] = (
 
 def finite_mask(arr: np.ndarray) -> np.ndarray:
     """Return boolean mask filtering non-finite and MESA sentinel values."""
-    thresh = history_compare.SENTINEL_ABS_THRESHOLD
+    thresh = history_types.SENTINEL_ABS_THRESHOLD
     return np.isfinite(arr) & (np.abs(arr) < thresh)
 
 
@@ -46,8 +46,8 @@ def max_finite_abs(arr: np.ndarray) -> float:
 
 
 def scaled_coord_pair(
-    ref_tbl: history_compare.HistoryTable,
-    run_tbl: history_compare.HistoryTable,
+    ref_tbl: history_types.HistoryTable,
+    run_tbl: history_types.HistoryTable,
     spec: case_manifest.CaseManifestEntry,
 ) -> tuple[np.ndarray, np.ndarray, str]:
     """Return scaled independent coordinate arrays and shared axis label."""
@@ -151,8 +151,8 @@ def _plot_paired_series(
     ax: mpl_axes.Axes,
     ref_x: np.ndarray,
     run_x: np.ndarray,
-    ref_tbl: history_compare.HistoryTable,
-    run_tbl: history_compare.HistoryTable,
+    ref_tbl: history_types.HistoryTable,
+    run_tbl: history_types.HistoryTable,
     series_specs: tuple[tuple[str, str, str], ...],
     *,
     ref_suffix: str = "MESA",
@@ -193,8 +193,8 @@ def _plot_paired_series(
 
 def _plot_table_pair(
     ax: mpl_axes.Axes,
-    ref_tbl: history_compare.HistoryTable,
-    run_tbl: history_compare.HistoryTable,
+    ref_tbl: history_types.HistoryTable,
+    run_tbl: history_types.HistoryTable,
     x_col: str,
     y_col: str,
     *,
@@ -233,10 +233,10 @@ def _plot_table_pair(
 
 def _plot_residual_panel(
     ax: mpl_axes.Axes,
-    ref_tbl: history_compare.HistoryTable,
-    run_tbl: history_compare.HistoryTable,
+    ref_tbl: history_types.HistoryTable,
+    run_tbl: history_types.HistoryTable,
     spec: case_manifest.CaseManifestEntry,
-    comp: history_compare.HistoryComparison | None,
+    comp: history_types.HistoryComparison | None,
 ) -> None:
     """Plot tolerance-normalized track residuals and final tolerance status."""
     if comp is None or not spec.track_tolerances:
@@ -415,9 +415,9 @@ def _plot_residual_panel(
 
 def format_provenance_title(
     spec: case_manifest.CaseManifestEntry,
-    ref_tbl: history_compare.HistoryTable,
-    run_tbl: history_compare.HistoryTable,
-    comp: history_compare.HistoryComparison | None,
+    ref_tbl: history_types.HistoryTable,
+    run_tbl: history_types.HistoryTable,
+    comp: history_types.HistoryComparison | None,
     *,
     termination_code: str,
     numerics_mode: str,
@@ -477,10 +477,10 @@ def format_provenance_title(
 
 def _plot_star_comparison_panels(
     axes: np.ndarray,
-    ref_tbl: history_compare.HistoryTable,
-    run_tbl: history_compare.HistoryTable,
+    ref_tbl: history_types.HistoryTable,
+    run_tbl: history_types.HistoryTable,
     spec: case_manifest.CaseManifestEntry,
-    comp: history_compare.HistoryComparison | None,
+    comp: history_types.HistoryComparison | None,
 ) -> None:
     """Populate the 3x2 grid for ``star`` and ``astero`` comparisons."""
     col_ref = style.OKABE_ITO["black"]
@@ -634,10 +634,10 @@ def _plot_star_comparison_panels(
 
 def _plot_binary_comparison_panels(
     axes: np.ndarray,
-    ref_tbl: history_compare.HistoryTable,
-    run_tbl: history_compare.HistoryTable,
+    ref_tbl: history_types.HistoryTable,
+    run_tbl: history_types.HistoryTable,
     spec: case_manifest.CaseManifestEntry,
-    comp: history_compare.HistoryComparison | None,
+    comp: history_types.HistoryComparison | None,
 ) -> None:
     """Populate the 3x2 grid for ``binary`` evolution comparisons."""
     col_run = style.OKABE_ITO["blue"]

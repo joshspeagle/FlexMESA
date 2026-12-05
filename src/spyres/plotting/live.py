@@ -29,7 +29,7 @@ import matplotlib.figure as mpl_figure
 import matplotlib.pyplot as plt
 
 from spyres.plotting import pgstar_grid
-from spyres.testing.compare import history_compare
+from spyres.testing.compare import history_types
 
 _PROFILE_FILE_RE = re.compile(r"^profile(\d+)\.data$")
 
@@ -129,7 +129,7 @@ def _inspect_history_progress(path: pathlib.Path) -> tuple[int, int]:
     if not path.is_file() or path.stat().st_size == 0:
         return 0, 0
     try:
-        tbl = history_compare.load_history_file(path)
+        tbl = history_types.load_history_file(path)
     except (OSError, ValueError):
         return 0, 0
     if tbl.num_rows <= 0:

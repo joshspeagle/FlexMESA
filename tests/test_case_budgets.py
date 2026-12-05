@@ -128,17 +128,22 @@ def test_weighted_shards_partition_cases_and_balance_budgets(
 
 def test_harness_case_timeout_prefers_the_table_over_timeout_sec() -> None:
     """``--case-budgets`` sets each case's wall budget; others keep the cap."""
-    from spyres.testing.harness import trace_cli
+    from spyres.testing.harness.cli import (
+        common as cli_common,
+    )
+    from spyres.testing.harness.cli import (
+        harness as cli_harness,
+    )
 
-    ns = trace_cli._build_harness_parser().parse_args(
+    ns = cli_harness._build_harness_parser().parse_args(
         ["run", "--case-budgets", str(TABLE), "--timeout-sec", "999"]
     )
     ns.case_budget_table = case_budgets.load_case_budgets(ns.case_budgets)
     ns.short_budget_keys = frozenset()
     entries = {e.key: e for e in case_manifest.load_case_manifest().cases}
     key = ("star", "ns_h")
-    assert trace_cli._case_timeout(ns, entries[key]) == float(
+    assert cli_common._case_timeout(ns, entries[key]) == float(
         ns.case_budget_table[key]
     )
     ns.case_budget_table = {}
-    assert trace_cli._case_timeout(ns, entries[key]) == 999.0
+    assert cli_common._case_timeout(ns, entries[key]) == 999.0

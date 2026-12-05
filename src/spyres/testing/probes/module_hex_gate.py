@@ -20,8 +20,16 @@ from typing import Any, Literal
 
 from spyres import _rust
 from spyres.data import fetch
-from spyres.testing.harness import case_manifest, known_gaps_gate
-from spyres.testing.probes import _module_hex_probes
+from spyres.testing.harness import case_manifest, gap_markers
+from spyres.testing.probes import (
+    _const_math,
+    _eos_ionization,
+    _hex_helpers,
+    _interp_mtx,
+    _kap_atm_colors,
+    _rates_net_neu,
+    _turb_autodiff,
+)
 
 ModuleGapStatus = Literal[
     "partial_0_ulp",
@@ -46,10 +54,25 @@ _VALID_MODULE_STATUSES: frozenset[str] = frozenset(
     }
 )
 
-float64_to_raw_hex = _module_hex_probes.float64_to_raw_hex
-raw_hex_to_float64 = _module_hex_probes.raw_hex_to_float64
-ulp_distance = _module_hex_probes.ulp_distance
-_load_tsv_rows = _module_hex_probes.load_tsv_rows
+MODULE_PROBES: dict[str, _hex_helpers.ProbeFn] = {
+    "const": _const_math._probe_const,
+    "binary": _const_math._probe_binary,
+    "math": _const_math._probe_math,
+    "auto_diff": _turb_autodiff._probe_auto_diff,
+    "interp_1d": _interp_mtx._probe_interp_1d,
+    "chem": _eos_ionization._probe_chem,
+    "eos": _eos_ionization._probe_eos,
+    "ionization": _eos_ionization._probe_ionization,
+    "kap": _kap_atm_colors._probe_kap,
+    "mtx": _interp_mtx._probe_mtx,
+    "interp_2d": _interp_mtx._probe_interp_2d,
+    "colors": _kap_atm_colors._probe_colors,
+    "turb": _turb_autodiff._probe_turb,
+    "neu": _rates_net_neu._probe_neu,
+    "rates": _rates_net_neu._probe_rates,
+    "atm": _kap_atm_colors._probe_atm,
+    "net": _rates_net_neu._probe_net,
+}
 
 
 @dataclasses.dataclass(frozen=True)
@@ -223,7 +246,7 @@ def _check_module_issue_states(
     issue_nums = [
         int(g.issue[1:]) for g in declared_gaps.values() if g.issue is not None
     ]
-    issue_states = known_gaps_gate.load_issue_states(
+    issue_states = gap_markers.load_issue_states(
         repo_root,
         extra_issue_numbers=issue_nums,
         fetch_github_api=fetch_github_api,
@@ -330,7 +353,7 @@ def _evaluate_single_module(
     mod = str(item["module"])
     up_count = int(item.get("exact_values_captured", 0))
     gap_opt = declared_gaps.get(mod)
-    probe_fn = _module_hex_probes.MODULE_PROBES.get(mod)
+    probe_fn = MODULE_PROBES.get(mod)
     inconsistent = _validate_declaration_consistency(
         mod, up_count, probe_fn is not None, gap_opt
     )

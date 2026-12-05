@@ -18,7 +18,7 @@ import pytest
 from spyres import _rust, constants
 from spyres import math as fm_math
 from spyres.data import fetch as fm_fetch
-from spyres.testing.harness import case_manifest, harness_runner
+from spyres.testing.harness import case_manifest, harness_runner, runner_paths
 from tests import case_extras
 from tests.case_extras import (
     binary_extras,
@@ -79,7 +79,7 @@ def _copy_src_only(
     suite: str, case_name: str, dst_dir: pathlib.Path
 ) -> pathlib.Path:
     """Copy `<case>/src` into `dst_dir/src` without inlists or folder names."""
-    orig = harness_runner.resolve_case_dir(suite, case_name)
+    orig = runner_paths.resolve_case_dir(suite, case_name)
     shutil.copytree(orig / "src", dst_dir / "src")
     return dst_dir
 
@@ -90,7 +90,7 @@ def test_batch3_star_cases_resolve_by_fortran_content_only(
 ) -> None:
     """Handlers match from Fortran text; unserved ones stay detached."""
     served = expected_cls.__name__ in case_extras.ADAPTER_SERVED_STAR_HANDLERS
-    orig = harness_runner.resolve_case_dir("star", case_name)
+    orig = runner_paths.resolve_case_dir("star", case_name)
     assert case_extras.classify_case_extras("star", orig) == (
         "ported" if served else "unported"
     )
@@ -115,7 +115,7 @@ def test_batch3_binary_cases_resolve_by_fortran_content_only(
 ) -> None:
     """Binary handlers match from Fortran text; unserved ones stay detached."""
     served = expected_cls.__name__ in case_extras.ADAPTER_SERVED_BINARY_HANDLERS
-    orig = harness_runner.resolve_case_dir("binary", case_name)
+    orig = runner_paths.resolve_case_dir("binary", case_name)
     assert case_extras.classify_case_extras("binary", orig) == (
         "ported" if served else "unported"
     )
@@ -144,7 +144,7 @@ def test_every_manifest_star_and_binary_case_is_stock_or_matched() -> None:
         if entry.suite not in ("star", "binary"):
             continue
         checked += 1
-        case_dir = harness_runner.resolve_case_dir(entry.suite, entry.case)
+        case_dir = runner_paths.resolve_case_dir(entry.suite, entry.case)
         is_stock = (
             case_extras.extras_source_digest(case_dir)
             in case_extras.STOCK_EXTRAS_DIGESTS
@@ -351,7 +351,7 @@ def test_dynamo_and_thermohaline_live_snapshots_and_adapter(
     tmp_path: pathlib.Path,
 ) -> None:
     """`extras_py.rs` exposes `d_es`/`d_st`/`nu_st` and steps 15M/1M cases."""
-    dyn_dir = harness_runner.resolve_case_dir("star", "15M_dynamo")
+    dyn_dir = runner_paths.resolve_case_dir("star", "15M_dynamo")
     assert isinstance(
         case_extras.resolve_case_extras("star", dyn_dir),
         star_rot_mix_checks.Dynamo15MStarExtras,
@@ -378,7 +378,7 @@ def test_dynamo_and_thermohaline_live_snapshots_and_adapter(
     )
     assert int(rep_dyn["total_steps"]) == 3
 
-    th_dir = harness_runner.resolve_case_dir("star", "1M_thermohaline")
+    th_dir = runner_paths.resolve_case_dir("star", "1M_thermohaline")
     assert isinstance(
         case_extras.resolve_case_extras("star", th_dir),
         star_rot_mix_checks.Thermohaline1MStarExtras,
@@ -514,7 +514,7 @@ def test_xtra_coeff_os_and_simplex_solar_helpers(
     helpers.
     """
     pm_wd = star_ns_wd_simplex.PreMs1MToWdStarExtras()
-    case_dir = harness_runner.resolve_case_dir("star", "1M_pre_ms_to_wd")
+    case_dir = runner_paths.resolve_case_dir("star", "1M_pre_ms_to_wd")
     assert isinstance(
         case_extras.resolve_case_extras("star", case_dir),
         star_ns_wd_simplex.PreMs1MToWdStarExtras,
@@ -598,7 +598,7 @@ def test_xtra_coeff_os_and_simplex_solar_helpers(
             )
             return self._inner.other_mesh_delta_coeff_factor(state, current)
 
-    adj_dir = harness_runner.resolve_case_dir("star", "adjust_net")
+    adj_dir = runner_paths.resolve_case_dir("star", "adjust_net")
     probe_rep = harness_runner.run_trace_inprocess(
         "star",
         adj_dir,
@@ -617,7 +617,7 @@ def test_xtra_coeff_os_and_simplex_solar_helpers(
     assert sim.extras_check_model({}) == "keep_going"
     assert sim.extras_finish_step({}) == "keep_going"
     sim.extras_after_evolve({})
-    simplex_dir = harness_runner.resolve_case_dir(
+    simplex_dir = runner_paths.resolve_case_dir(
         "star", "simplex_solar_calibration"
     )
     assert isinstance(
@@ -762,7 +762,7 @@ def test_ppisn_wind_roche_kap_and_columns() -> None:
 def test_ccsn_iip_wind_nico_magnetar_and_rti() -> None:
     """Verify `CcsnIIpStarExtras`, `#245` magnetar, and `#246` RTI check."""
     ccsn = star_ccsn_iip.CcsnIIpStarExtras()
-    ccsn_dir = harness_runner.resolve_case_dir("star", "ccsn_IIp")
+    ccsn_dir = runner_paths.resolve_case_dir("star", "ccsn_IIp")
     ccsn.extras_controls({"case_dir": str(ccsn_dir)})
     assert ccsn.stella_params["stella_num_points"] == 400
 
@@ -915,7 +915,7 @@ def test_batch3_binary_jdot_ls_and_wind_fed_bhhmxb(
             }
         )
 
-    jls_dir = harness_runner.resolve_case_dir("binary", "jdot_ls_check")
+    jls_dir = runner_paths.resolve_case_dir("binary", "jdot_ls_check")
     assert isinstance(
         case_extras.resolve_case_extras("binary", jls_dir),
         binary_extras.JdotLsCheckBinaryExtras,
@@ -1030,7 +1030,7 @@ def test_simplex_inlist_parser_and_nested_includes_reject_unknown_keys(
     assert cfg["extra_simplex_search_inlist1_name"] == "undefined"
 
     # Real MESA 26.4.1 simplex_solar_calibration inlist chain.
-    real_dir = harness_runner.resolve_case_dir(
+    real_dir = runner_paths.resolve_case_dir(
         "star", "simplex_solar_calibration"
     )
     real_cfg = star_ns_wd_simplex.read_simplex_search_controls(real_dir)
@@ -1106,7 +1106,7 @@ def test_simplex_extras_controls_computes_composition_mass_and_overshoot(
     assert sim.extras_check_model({}) == "keep_going"
 
     # Y_depends_on_Z = .false. with f_ov /= 0.0 (real solar calibration path).
-    real_dir = harness_runner.resolve_case_dir(
+    real_dir = runner_paths.resolve_case_dir(
         "star", "simplex_solar_calibration"
     )
     updates = sim.extras_controls(
@@ -1414,7 +1414,7 @@ def test_simplex_extras_py_roundtrip_and_strict_5step_trace(
     tmp_path: pathlib.Path,
 ) -> None:
     """Verify `star/simplex_solar_calibration` runs 5 strict steps cleanly."""
-    simplex_dir = harness_runner.resolve_case_dir(
+    simplex_dir = runner_paths.resolve_case_dir(
         "star", "simplex_solar_calibration"
     )
     captured: dict[str, Any] = {}

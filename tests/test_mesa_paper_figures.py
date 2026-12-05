@@ -26,8 +26,9 @@ from typing import Protocol, cast
 
 import pytest
 
-from spyres.testing.compare import full_history_compare, history_compare
-from spyres.testing.harness import _case_verdict
+from spyres.testing.compare import history_types
+from spyres.testing.compare.history import types as fhc_types
+from spyres.testing.harness import _step_gate
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 
@@ -324,7 +325,7 @@ def test_known_gaps_mutated_counts_and_within_tol_guard(
         in md_empty
     )
 
-    fail_comp = history_compare.HistoryComparison(
+    fail_comp = history_types.HistoryComparison(
         independent_var="star_age",
         ref_rows=10,
         run_rows=10,
@@ -334,7 +335,7 @@ def test_known_gaps_mutated_counts_and_within_tol_guard(
         within_final_tolerances=False,
         failed_final_columns=("log_L",),
         track_deviations=(
-            history_compare.TrackDeviation(
+            history_types.TrackDeviation(
                 column="log_L",
                 max_abs_diff=1.0,
                 median_abs_diff=0.5,
@@ -349,7 +350,7 @@ def test_known_gaps_mutated_counts_and_within_tol_guard(
         first_diverging_x=2.0,
         ref_span=10.0,
     )
-    comp = history_compare.HistoryComparison(
+    comp = history_types.HistoryComparison(
         independent_var="star_age",
         ref_rows=10,
         run_rows=10,
@@ -359,7 +360,7 @@ def test_known_gaps_mutated_counts_and_within_tol_guard(
         within_final_tolerances=True,
         failed_final_columns=(),
         track_deviations=(
-            history_compare.TrackDeviation(
+            history_types.TrackDeviation(
                 column="log_L",
                 max_abs_diff=0.0,
                 median_abs_diff=0.0,
@@ -399,7 +400,7 @@ def test_known_gaps_mutated_counts_and_within_tol_guard(
                 "observed_termination": "timeout",
                 "steps": 5,
                 "retries": 0,
-                "comparison": history_compare.comparison_to_dict(fail_comp),
+                "comparison": history_types.comparison_to_dict(fail_comp),
             },
             {
                 "suite": "star",
@@ -409,7 +410,7 @@ def test_known_gaps_mutated_counts_and_within_tol_guard(
                 "observed_termination": "extras_finish_step",
                 "steps": 10,
                 "retries": 0,
-                "comparison": history_compare.comparison_to_dict(comp),
+                "comparison": history_types.comparison_to_dict(comp),
             },
         ],
     )
@@ -454,7 +455,7 @@ def test_known_gaps_renderer_separates_tolerance_pass_from_pass(
 ) -> None:
     """Renderers separate `tolerance pass` from acceptance `pass`."""
     _write_minimal_coverage_tree(tmp_path)
-    monkeypatch.setattr(_case_verdict, "_mesa_stage_steps", lambda _key: (10,))
+    monkeypatch.setattr(_step_gate, "_mesa_stage_steps", lambda _key: (10,))
     gaps_mod = cast(
         _KnownGapsRenderer,
         _load_renderer_module(
@@ -462,7 +463,7 @@ def test_known_gaps_renderer_separates_tolerance_pass_from_pass(
             "render_known_gaps_page",
         ),
     )
-    comp = history_compare.HistoryComparison(
+    comp = history_types.HistoryComparison(
         independent_var="star_age",
         ref_rows=10,
         run_rows=10,
@@ -472,7 +473,7 @@ def test_known_gaps_renderer_separates_tolerance_pass_from_pass(
         within_final_tolerances=True,
         failed_final_columns=(),
         track_deviations=(
-            history_compare.TrackDeviation(
+            history_types.TrackDeviation(
                 column="log_L",
                 max_abs_diff=0.0,
                 median_abs_diff=0.0,
@@ -487,7 +488,7 @@ def test_known_gaps_renderer_separates_tolerance_pass_from_pass(
         first_diverging_x=None,
         ref_span=10.0,
     )
-    fc_pass = full_history_compare.FullHistoryComparison(
+    fc_pass = fhc_types.FullHistoryComparison(
         suite="star",
         case="c_pass",
         status="bit_identical",
@@ -510,7 +511,7 @@ def test_known_gaps_renderer_separates_tolerance_pass_from_pass(
         differing_columns=(),
         parts=(),
     )
-    fc_tol = full_history_compare.FullHistoryComparison(
+    fc_tol = fhc_types.FullHistoryComparison(
         suite="star",
         case="c_tol",
         status="diverged",
@@ -526,7 +527,7 @@ def test_known_gaps_renderer_separates_tolerance_pass_from_pass(
         total_run_cols=2,
         columns_only_in_ref=(),
         columns_only_in_run=(),
-        first_diff=full_history_compare.FirstDiff(
+        first_diff=fhc_types.FirstDiff(
             part="LOGS/history.data",
             kind="value",
             model_number=5,
@@ -576,9 +577,9 @@ def test_known_gaps_renderer_separates_tolerance_pass_from_pass(
                 "stage_steps": [10],
                 "bit_identical": False,
                 "full_history_comparison": (
-                    full_history_compare.comparison_to_dict(fc_tol)
+                    fhc_types.comparison_to_dict(fc_tol)
                 ),
-                "comparison": history_compare.comparison_to_dict(comp),
+                "comparison": history_types.comparison_to_dict(comp),
             },
             {
                 "suite": "star",
@@ -592,9 +593,9 @@ def test_known_gaps_renderer_separates_tolerance_pass_from_pass(
                 "stage_steps": [10],
                 "bit_identical": True,
                 "full_history_comparison": (
-                    full_history_compare.comparison_to_dict(fc_pass)
+                    fhc_types.comparison_to_dict(fc_pass)
                 ),
-                "comparison": history_compare.comparison_to_dict(comp),
+                "comparison": history_types.comparison_to_dict(comp),
             },
         ],
     )

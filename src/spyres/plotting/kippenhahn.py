@@ -27,7 +27,7 @@ from spyres.plotting import (
     compare,
     style,
 )
-from spyres.testing.compare import history_compare
+from spyres.testing.compare import history_types
 
 _CORE_BOUNDARY_SPECS: tuple[tuple[str, str, str, str], ...] = (
     ("he_core_mass", r"$M_{\mathrm{He}}$", style.OKABE_ITO["vermilion"], "-"),
@@ -132,7 +132,7 @@ def plot_history_kippenhahn(
         )
 
     fig, ax = style.init_ax(ax, "double", 0.58)
-    hist_tbl: history_compare.HistoryTable | None = None
+    hist_tbl: history_types.HistoryTable | None = None
     hist_hdr: dict[str, Any] = {}
     if history_path is not None:
         hist_tbl, hist_hdr = _plot_support.load_history_with_header(

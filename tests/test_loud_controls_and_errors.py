@@ -11,18 +11,29 @@ import tempfile
 import pytest
 
 from spyres import astero, binary, star
-from spyres.testing.harness import harness_runner, known_gaps_gate, trace_cli
+from spyres.testing.harness import (
+    _verdict_types,
+    gap_markers,
+    harness_runner,
+    runner_paths,
+)
+from spyres.testing.harness.cli import (
+    harness as cli_harness,
+)
+from spyres.testing.harness.cli import (
+    trace as cli_trace,
+)
 
 
 def test_cli_allow_unsupported_controls_defaults_false_and_forwards(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Verify `--allow-unsupported-controls` defaults to False and forwards."""
-    trace_ns = trace_cli._build_trace_parser().parse_args(
+    trace_ns = cli_trace._build_trace_parser().parse_args(
         ["star", "make_zams", "--out", "/unused_out"]
     )
     assert trace_ns.allow_unsupported_controls is False
-    trace_opt = trace_cli._build_trace_parser().parse_args(
+    trace_opt = cli_trace._build_trace_parser().parse_args(
         [
             "star",
             "make_zams",
@@ -33,9 +44,9 @@ def test_cli_allow_unsupported_controls_defaults_false_and_forwards(
     )
     assert trace_opt.allow_unsupported_controls is True
 
-    h_ns = trace_cli._build_harness_parser().parse_args(["run"])
+    h_ns = cli_harness._build_harness_parser().parse_args(["run"])
     assert h_ns.allow_unsupported_controls is False
-    h_opt = trace_cli._build_harness_parser().parse_args(
+    h_opt = cli_harness._build_harness_parser().parse_args(
         ["run", "--allow-unsupported-controls"]
     )
     assert h_opt.allow_unsupported_controls is True
@@ -45,7 +56,7 @@ def test_cli_allow_unsupported_controls_defaults_false_and_forwards(
         fake_case = pathlib.Path(tmp) / "fake_case"
         fake_case.mkdir()
         monkeypatch.setattr(
-            harness_runner,
+            runner_paths,
             "resolve_case_dir",
             lambda _s, _c, mesa_dir=None: fake_case,
         )
@@ -55,9 +66,9 @@ def test_cli_allow_unsupported_controls_defaults_false_and_forwards(
             case_dir: pathlib.Path,
             out_target: pathlib.Path,
             **kwargs: object,
-        ) -> harness_runner.TraceRunOutcome:
+        ) -> _verdict_types.TraceRunOutcome:
             seen_flags.append(bool(kwargs.get("allow_unsupported_controls")))
-            return harness_runner.TraceRunOutcome(
+            return _verdict_types.TraceRunOutcome(
                 suite=suite,
                 case=case_dir.name,
                 status="ok",
@@ -71,10 +82,10 @@ def test_cli_allow_unsupported_controls_defaults_false_and_forwards(
             )
 
         monkeypatch.setattr(harness_runner, "run_traced_case", _fake_run)
-        rc0 = trace_cli.trace_main(
+        rc0 = cli_trace.trace_main(
             ["star", str(fake_case), "--out", str(pathlib.Path(tmp) / "o0")]
         )
-        rc1 = trace_cli.trace_main(
+        rc1 = cli_trace.trace_main(
             [
                 "star",
                 str(fake_case),
@@ -89,7 +100,7 @@ def test_cli_allow_unsupported_controls_defaults_false_and_forwards(
 
 def test_unsupported_controls_audit_report_matches_checked_in_files() -> None:
     """Verify `report_unsupported_controls.py --check` passes when enabled."""
-    mesa_base = known_gaps_gate.require_mesa_test_inputs_dir()
+    mesa_base = gap_markers.require_mesa_test_inputs_dir()
     if mesa_base is None:
         return
     repo_root = pathlib.Path(__file__).resolve().parents[1]

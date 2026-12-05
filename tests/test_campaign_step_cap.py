@@ -22,14 +22,23 @@ from typing import Any
 import pytest
 
 from spyres.testing.harness import (
+    _case_verdict,
+    _verdict_types,
     baseline_regression,
     case_manifest,
-    case_report,
     case_timings,
     harness_runner,
     harness_shards,
+    report_inventory,
+    report_json,
+    runner_paths,
     stage_steps,
-    trace_cli,
+)
+from spyres.testing.harness.cli import (
+    common as cli_common,
+)
+from spyres.testing.harness.cli import (
+    harness as cli_harness,
 )
 
 REPO = pathlib.Path(__file__).resolve().parents[1]
@@ -129,8 +138,8 @@ def test_history_steps_count_from_the_first_row_of_a_loaded_stage(
     hist = tmp_path / "history.data"
     rows = ["3824 1.0 0.1", "3825 2.0 0.2", "3840 3.0 0.3"]
     _history(hist, rows, tail="3841 4.")
-    assert harness_runner.history_model_span(hist) == (3824, 3840)
-    assert harness_runner.history_steps(hist) == 17
+    assert runner_paths.history_model_span(hist) == (3824, 3840)
+    assert runner_paths.history_steps(hist) == 17
 
 
 def test_history_steps_is_none_without_rows_or_column(
@@ -138,16 +147,16 @@ def test_history_steps_is_none_without_rows_or_column(
 ) -> None:
     hist = tmp_path / "history.data"
     _history(hist, [])
-    assert harness_runner.history_steps(hist) is None
+    assert runner_paths.history_steps(hist) is None
     other = tmp_path / "other.data"
     other.write_text("a\nb\nc\nd\ne\nage log_L\n1.0 2.0\n", encoding="utf-8")
-    assert harness_runner.history_steps(other) is None
-    assert harness_runner.history_steps(tmp_path / "absent") is None
+    assert runner_paths.history_steps(other) is None
+    assert runner_paths.history_steps(tmp_path / "absent") is None
 
 
-def _outcome(label: str, status: str) -> harness_runner.TraceRunOutcome:
+def _outcome(label: str, status: str) -> _verdict_types.TraceRunOutcome:
     suite, _, case = label.partition("/")
-    return harness_runner.TraceRunOutcome(
+    return _verdict_types.TraceRunOutcome(
         suite=suite,
         case=case,
         status=status,
@@ -176,7 +185,7 @@ def test_step_overrun_is_a_definitive_undeclared_failure(
     manifest: case_manifest.HarnessManifest,
 ) -> None:
     label = _ungapped_reference_case(manifest)
-    rec = harness_runner.evaluate_case_record(
+    rec = _case_verdict.evaluate_case_record(
         _entry(manifest, label), {}, _outcome(label, "step_overrun")
     )
     assert rec.verdict == "fail (step overrun)"
@@ -201,7 +210,7 @@ def test_step_overrun_of_a_declared_gap_stays_a_declared_gap(
             reason="synthetic declared gap",
         )
     }
-    rec = harness_runner.evaluate_case_record(
+    rec = _case_verdict.evaluate_case_record(
         entry, gaps, _outcome(label, "step_overrun")
     )
     assert rec.verdict == "declared gap (#161)"
@@ -209,8 +218,8 @@ def test_step_overrun_of_a_declared_gap_stays_a_declared_gap(
 
 
 def _overrun(
-    base_row: harness_runner.CaseHarnessRecord, steps: int
-) -> harness_runner.CaseHarnessRecord:
+    base_row: _verdict_types.CaseHarnessRecord, steps: int
+) -> _verdict_types.CaseHarnessRecord:
     return dataclasses.replace(
         base_row,
         run_status="step_overrun",
@@ -222,8 +231,8 @@ def _overrun(
 
 
 def _diverged_copy(
-    base_row: harness_runner.CaseHarnessRecord, *, first: int
-) -> harness_runner.CaseHarnessRecord:
+    base_row: _verdict_types.CaseHarnessRecord, *, first: int
+) -> _verdict_types.CaseHarnessRecord:
     """Return an explicit out-of-tolerance copy of ``base_row``."""
     assert base_row.comparison is not None
     bad_comp = dataclasses.replace(
@@ -245,7 +254,7 @@ def test_step_overrun_of_a_terminated_out_of_tolerance_row_is_a_prefix() -> (
     baseline copy so the cap-overrun prefix rule (DECISIONS #90) stays
     isolated after baseline tolerances pass.
     """
-    _, _, base = case_report.build_manifest_inventory_records()
+    _, _, base = report_inventory.build_manifest_inventory_records()
     row = next(b for b in base if b.case == "make_pre_ccsn_13bvn")
     assert row.termination_matches and row.steps == 413
     assert row.is_within_tolerances
@@ -263,7 +272,7 @@ def test_step_overrun_of_a_terminated_out_of_tolerance_row_is_a_prefix() -> (
 
 
 def test_step_overrun_of_a_row_within_tolerance_is_a_regression() -> None:
-    _, _, base = case_report.build_manifest_inventory_records()
+    _, _, base = report_inventory.build_manifest_inventory_records()
     passing = next(b for b in base if b.executed and b.is_within_tolerances)
     rec = _overrun(passing, passing.steps + 10)
     found = baseline_regression.find_baseline_regressions([rec], base)
@@ -271,7 +280,7 @@ def test_step_overrun_of_a_row_within_tolerance_is_a_regression() -> None:
 
 
 def test_step_overrun_that_takes_no_steps_is_a_regression() -> None:
-    _, _, base = case_report.build_manifest_inventory_records()
+    _, _, base = report_inventory.build_manifest_inventory_records()
     passing = next(
         b
         for b in base
@@ -288,7 +297,7 @@ def test_diagnostic_rerun_gets_only_the_time_left_before_the_deadline(
 ) -> None:
     calls: list[float | None] = []
 
-    def fake_run(*args: Any, **kwargs: Any) -> harness_runner.TraceRunOutcome:
+    def fake_run(*args: Any, **kwargs: Any) -> _verdict_types.TraceRunOutcome:
         calls.append(kwargs["timeout_sec"])
         out = _outcome("star/x", "error")
         return dataclasses.replace(
@@ -320,7 +329,7 @@ def test_diagnostic_rerun_gets_only_the_time_left_before_the_deadline(
 
 
 def _run_ns(**over: Any) -> argparse.Namespace:
-    ns = trace_cli._build_harness_parser().parse_args(["run"])
+    ns = cli_harness._build_harness_parser().parse_args(["run"])
     ns.short_budget_keys = frozenset()
     for k, v in over.items():
         setattr(ns, k, v)
@@ -332,12 +341,12 @@ def test_capped_case_has_no_wall_limit_and_uncounted_case_keeps_fallback(
 ) -> None:
     ns = _run_ns(step_cap_factor=1.5, timeout_sec=3000.0)
     capped = _entry(manifest, "star/1M_pre_ms_to_wd")
-    assert trace_cli._step_cap(ns, capped) == 5477
-    assert trace_cli._case_timeout(ns, capped) is None
+    assert cli_common._step_cap(ns, capped) == 5477
+    assert cli_common._case_timeout(ns, capped) is None
     # A zero-step artifact case has no MESA step count and runs normally.
     artifact = _entry(manifest, "star/rsp_check_2nd_crossing")
-    assert trace_cli._step_cap(ns, artifact) is None
-    assert trace_cli._case_timeout(ns, artifact) == 3000.0
+    assert cli_common._step_cap(ns, artifact) is None
+    assert cli_common._case_timeout(ns, artifact) == 3000.0
 
 
 def test_case_without_reference_runs_as_a_short_smoke(
@@ -351,15 +360,15 @@ def test_case_without_reference_runs_as_a_short_smoke(
         reference_status="no_reference_yet",
         reference_path="",
     )
-    assert trace_cli._step_cap(ns, entry) is None
-    assert trace_cli._case_timeout(ns, entry) == 1800.0
+    assert cli_common._step_cap(ns, entry) is None
+    assert cli_common._case_timeout(ns, entry) == 1800.0
 
 
 def test_case_started_after_the_deadline_is_untested_without_running(
     manifest: case_manifest.HarnessManifest, tmp_path: pathlib.Path
 ) -> None:
     entry = _entry(manifest, "star/1M_pre_ms_to_wd")
-    rec = trace_cli._execute_one_entry(
+    rec = cli_harness._execute_one_entry(
         entry,
         {},
         tmp_path,
@@ -394,11 +403,11 @@ def test_step_cap_refuses_the_wall_time_budget_options(
     extra: list[str],
 ) -> None:
     argv = ["run", "--step-cap-factor", "1.5", *extra]
-    assert trace_cli.harness_main(argv) == 1
+    assert cli_harness.harness_main(argv) == 1
 
 
 def test_step_cap_factor_must_exceed_one() -> None:
-    assert trace_cli.harness_main(["run", "--step-cap-factor", "1.0"]) == 1
+    assert cli_harness.harness_main(["run", "--step-cap-factor", "1.0"]) == 1
 
 
 # --- shard packing --------------------------------------------------------
@@ -444,7 +453,7 @@ def test_campaign_plan_isolates_slow_reference_cases_only(
     """A case over an hour gets a shard unless it is only a smoke run."""
     ns = _run_ns(step_cap_factor=1.5, shard=(1, 16))
     ns.case_budget_table = {}
-    plan = trace_cli._shard_plan(ns, list(manifest.cases))
+    plan = cli_common._shard_plan(ns, list(manifest.cases))
     wall = case_timings.load_mesa_wall_times()
     by_key = manifest.by_key()
     slow = sorted(
@@ -464,7 +473,7 @@ def test_campaign_plan_isolates_slow_reference_cases_only(
 
 
 def _baseline_payload() -> dict[str, Any]:
-    path = case_report.default_baseline_json_path()
+    path = report_json.default_baseline_json_path()
     payload: dict[str, Any] = json.loads(path.read_text(encoding="utf-8"))
     return payload
 
@@ -523,7 +532,7 @@ def test_case_a_shard_did_not_start_is_untested() -> None:
 def test_harness_merge_with_a_missing_shard_gates_the_rest(
     tmp_path: pathlib.Path,
 ) -> None:
-    base_path = case_report.default_baseline_json_path()
+    base_path = report_json.default_baseline_json_path()
     shards = _planned_shards(4)
     reports = []
     for i, shard in enumerate(shards[:3]):
@@ -537,7 +546,7 @@ def test_harness_merge_with_a_missing_shard_gates_the_rest(
     candidate = tmp_path / "candidate.json"
     table = tmp_path / "case_table.json"
     md = tmp_path / "case_table.md"
-    rc = trace_cli.harness_main(
+    rc = cli_harness.harness_main(
         [
             "merge",
             *reports,
@@ -576,8 +585,10 @@ def test_harness_merge_with_a_missing_shard_gates_the_rest(
     )
     base = json.loads(base_path.read_text(encoding="utf-8"))
     merged, kept, replaced = mbc.merge(cand, base)
-    manifest, gaps, records = case_report.build_manifest_inventory_records()
-    expected = case_report.build_deterministic_baseline_payload(
+    manifest, gaps, records = (
+        report_inventory.build_manifest_inventory_records()
+    )
+    expected = report_json.build_deterministic_baseline_payload(
         manifest, records, gaps
     )
     missing_set = set(missing)

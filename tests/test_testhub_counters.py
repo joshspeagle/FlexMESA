@@ -8,12 +8,14 @@ import json
 import pathlib
 from typing import Any
 
-from spyres.testing.harness import case_manifest as cm
 from spyres.testing.harness import (
-    case_report,
-    harness_runner,
+    _case_verdict,
+    _verdict_types,
+    report_json,
+    report_sections,
     testhub_counters,
 )
+from spyres.testing.harness import case_manifest as cm
 
 REPO = pathlib.Path(__file__).resolve().parents[1]
 
@@ -155,7 +157,7 @@ def _record(counters: tuple[testhub_counters.StageCounters, ...]) -> Any:
     manifest = cm.load_case_manifest()
     gaps = cm.load_known_gaps()
     entry = next(e for e in manifest.cases if e.key == ("star", "timing"))
-    outcome = harness_runner.TraceRunOutcome(
+    outcome = _verdict_types.TraceRunOutcome(
         suite="star",
         case="timing",
         status="ok",
@@ -168,7 +170,7 @@ def _record(counters: tuple[testhub_counters.StageCounters, ...]) -> Any:
         stage_counters=counters,
         numerics_mode="strict",
     )
-    return harness_runner.evaluate_case_record(entry, gaps, outcome)
+    return _case_verdict.evaluate_case_record(entry, gaps, outcome)
 
 
 def test_case_row_carries_stage_counters_and_stored_row_restores_them() -> None:
@@ -176,7 +178,7 @@ def test_case_row_carries_stage_counters_and_stored_row_restores_them() -> None:
         {"stages": [_stage("inlist_timing_header", 50, 0, 355, 50)]}
     )
     rec = _record(counters)
-    row = case_report.record_to_dict(rec)
+    row = report_json.record_to_dict(rec)
     assert row["stage_counters"][0]["spyres"]["solver_iterations"] == 355
     assert row["stage_counters"][0]["mesa"]["solver_iterations"] == 354
     assert row["stage_counters"][0]["differs"] == ["solver_iterations"]
@@ -189,11 +191,11 @@ def test_case_table_shows_counters_side_by_side_and_marks_differences() -> None:
         {"stages": [_stage("inlist_timing_header", 50, 0, 355, 50)]}
     )
     rec = _record(counters)
-    md = "\n".join(case_report._render_stage_counter_section([rec]))
+    md = "\n".join(report_sections._render_stage_counter_section([rec]))
     assert "## Per-stage counters beside MESA's `testhub.yml`" in md
     assert "| 50 / 50 | 0 / 0 | 50 / 50 | 355 / 354 (differs) |" in md
 
 
 def test_case_table_has_no_counter_section_without_counters() -> None:
     rec = dataclasses.replace(_record(()), stage_counters=())
-    assert case_report._render_stage_counter_section([rec]) == []
+    assert report_sections._render_stage_counter_section([rec]) == []

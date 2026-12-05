@@ -19,7 +19,7 @@ from typing import Any
 import pytest
 
 from spyres import constants
-from spyres.testing.harness import harness_runner
+from spyres.testing.harness import harness_runner, runner_paths
 from tests import case_extras
 from tests.case_extras import star_ccsn_iip
 from tests.case_extras._helpers import fortran_sum
@@ -74,7 +74,7 @@ def _upstream_alpha_mlt(
 
 
 def _case_dir() -> pathlib.Path:
-    return pathlib.Path(harness_runner.resolve_case_dir("star", "ccsn_IIp"))
+    return pathlib.Path(runner_paths.resolve_case_dir("star", "ccsn_IIp"))
 
 
 def _inlist_common_x_ctrl() -> list[float]:

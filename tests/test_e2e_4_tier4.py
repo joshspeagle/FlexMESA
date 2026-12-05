@@ -11,7 +11,7 @@ import shutil
 import pytest
 
 from spyres import astero, star
-from spyres.testing.harness import case_manifest, known_gaps_gate
+from spyres.testing.harness import case_manifest, gap_markers
 from tests.case_extras import resolve_case_extras
 
 
@@ -197,7 +197,7 @@ def test_rsp_and_astero_raw_cases_rejected_and_cleaned_copies_smoke(
     """Run strict-valid raw `rsp_BLAP` and `rsp_Delta_Scuti`; reject raw
     `astero` cases under `#147` and run cleaned 2-step smoke checks.
     """
-    root = known_gaps_gate.require_mesa_test_inputs_dir()
+    root = gap_markers.require_mesa_test_inputs_dir()
     if root is None:
         return
 

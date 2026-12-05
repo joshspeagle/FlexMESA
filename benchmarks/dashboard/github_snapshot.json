@@ -405,8 +405,8 @@
   ],
   "open_pull_requests": [
     {
-      "number": 1086,
-      "title": "refactor(binary,astero): group src modules into domain subdirs (S3-C3a)",
+      "number": 1087,
+      "title": "refactor(star): prune 11 uncalled non-MESA pub fns (S6-3)",
       "draft": false
     }
   ],

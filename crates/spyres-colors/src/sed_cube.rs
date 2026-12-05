@@ -15,8 +15,8 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, OnceLock};
 
-use spyres_autodiff::DualOrder1;
 use rayon::prelude::*;
+use spyres_autodiff::DualOrder1;
 
 use crate::filters_data::{
     JOHNSON_FILTERS, NUM_COLORS_OUT, NUM_JOHNSON_FILTERS,

@@ -14,10 +14,10 @@ pub mod melange;
 
 pub use melange::{melange9, Melange9Output};
 
+use rayon::prelude::*;
 use spyres_autodiff::AutoDiffReal2VarOrder1;
 use spyres_chem::NuclideCatalog;
 use spyres_const::{AMU, AVO, FOUR_THIRDS_PI, KERG, ONE_THIRD, QE};
-use rayon::prelude::*;
 
 use crate::types::{
     EosError, EosEvalOutput, I_CHI_RHO, I_CHI_T, I_CP, I_CV, I_DE_DRHO,

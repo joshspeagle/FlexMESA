@@ -5,7 +5,7 @@
 use std::io::{BufRead, BufReader, Read};
 use std::path::{Path, PathBuf};
 
-use crate::helm::table::{HELM_IMAX, HELM_JMAX, HelmVertex};
+use crate::helm::table::{HelmVertex, HELM_IMAX, HELM_JMAX};
 use spyres_utils::cache_envelope::{
     read_verified_cache, write_verified_cache_atomic,
 };
@@ -59,8 +59,8 @@ pub(crate) fn resolve_mesa_data_dir() -> Option<PathBuf> {
 /// Returns an actionable error when neither `helm_table_full.bin` in the
 /// SPYRES data directory nor upstream `MESA_DIR/data/eosDT_data` is present,
 /// or if any table/cache file is corrupt or contains non-finite entries.
-pub(crate) fn load_or_build_full_helm_vertices()
--> Result<Vec<HelmVertex>, String> {
+pub(crate) fn load_or_build_full_helm_vertices(
+) -> Result<Vec<HelmVertex>, String> {
     let data_root = resolve_spyres_data_dir();
     let mesa_data = resolve_mesa_data_dir();
     let cache_root = resolve_spyres_cache_dir();
@@ -284,29 +284,6 @@ pub fn read_helm_full_bin(path: &Path) -> Result<Vec<HelmVertex>, String> {
     let bytes = std::fs::read(path)
         .map_err(|e| format!("failed to read {label}: {e}"))?;
     decode_helm_full_bytes(&bytes, &label)
-}
-
-/// Atomically writes `helm_table_full.bin` via a process-unique temporary file.
-pub fn write_helm_full_bin_atomic(
-    path: &Path,
-    vertices: &[HelmVertex],
-) -> Result<(), String> {
-    let payload = encode_helm_full_bytes(vertices)?;
-    if let Some(parent) = path.parent() {
-        std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
-    }
-    let tmp_path =
-        path.with_extension(format!("bin.tmp.{}", std::process::id()));
-    let write_res =
-        std::fs::write(&tmp_path, &payload).map_err(|e| e.to_string());
-    if let Err(err) = write_res {
-        let _ = std::fs::remove_file(&tmp_path);
-        return Err(err);
-    }
-    std::fs::rename(&tmp_path, path).map_err(|e| {
-        let _ = std::fs::remove_file(&tmp_path);
-        e.to_string()
-    })
 }
 
 /// Reads upstream MESA's unformatted Fortran binary cache (`eosDT_data/cache/helm_table.bin`).

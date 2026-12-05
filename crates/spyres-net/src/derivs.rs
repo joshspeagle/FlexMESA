@@ -35,20 +35,29 @@ fn nuclide_aion(
         .ok_or_else(|| NetError::InvalidReactionOrIso(format!("id={cid}")))
 }
 
-#[rustfmt::skip]
 #[allow(clippy::too_many_arguments)]
 fn eval_net_setup(
-    g: &NetGeneralInfo, w: &mut NetWorkState, x: &[f64],
-    temp: &mut f64, log_t: &mut f64, rho: f64,
-    abar: f64, zbar: f64, ye: f64,
-    eta: f64, d_eta_dln_t: f64, d_eta_dln_rho: f64,
-    rate_factors: &[f64], weak_rate_factor: f64,
+    g: &NetGeneralInfo,
+    w: &mut NetWorkState,
+    x: &[f64],
+    temp: &mut f64,
+    log_t: &mut f64,
+    rho: f64,
+    abar: f64,
+    zbar: f64,
+    ye: f64,
+    eta: f64,
+    d_eta_dln_t: f64,
+    d_eta_dln_rho: f64,
+    rate_factors: &[f64],
+    weak_rate_factor: f64,
     use_suzuki: bool,
 ) -> Result<(), NetError> {
     if x.len() != g.num_isos {
         return Err(NetError::IntegrationError(format!(
             "expected {} mass fractions, got {}",
-            g.num_isos, x.len()
+            g.num_isos,
+            x.len()
         )));
     }
     if *log_t < RATTAB_TLO {
@@ -62,12 +71,26 @@ fn eval_net_setup(
     }
     if g.num_wk_reactions > 0 {
         get_weaklib_rates(
-            g, w, *temp, rho, ye, abar, zbar, eta, d_eta_dln_t,
-            d_eta_dln_rho, weak_rate_factor, use_suzuki,
+            g,
+            w,
+            *temp,
+            rho,
+            ye,
+            abar,
+            zbar,
+            eta,
+            d_eta_dln_t,
+            d_eta_dln_rho,
+            weak_rate_factor,
+            use_suzuki,
         )?;
     }
     g.eval_raw_rates_from_tables(
-        ye, *log_t, *temp, rho, rate_factors,
+        ye,
+        *log_t,
+        *temp,
+        rho,
+        rate_factors,
         &mut w.rate_raw[..g.num_reactions],
         &mut w.rate_raw_dt[..g.num_reactions],
         &mut w.rate_raw_drho[..g.num_reactions],
@@ -76,74 +99,159 @@ fn eval_net_setup(
 
 /// Evaluates a nuclear reaction network at `(x, temp, log_t, rho, log_rho)`
 /// (`eval_net` in `net/private/net_eval.f90`).
-#[rustfmt::skip]
 #[allow(clippy::too_many_arguments)]
 pub fn eval_net<'s>(
-    g: &NetGeneralInfo, rates_only: bool, just_dxdt: bool, x: &[f64],
-    temp: f64, log_t: f64, rho: f64, log_rho: f64,
-    abar: f64, zbar: f64, z2bar: f64, ye: f64,
-    eta: f64, d_eta_dln_t: f64, d_eta_dln_rho: f64,
-    rate_factors: &[f64], weak_rate_factor: f64,
-    screening: impl Into<Screening<'s>>, use_3a_fl87: bool,
-    use_suzuki: bool, symbolic: bool,
+    g: &NetGeneralInfo,
+    rates_only: bool,
+    just_dxdt: bool,
+    x: &[f64],
+    temp: f64,
+    log_t: f64,
+    rho: f64,
+    log_rho: f64,
+    abar: f64,
+    zbar: f64,
+    z2bar: f64,
+    ye: f64,
+    eta: f64,
+    d_eta_dln_t: f64,
+    d_eta_dln_rho: f64,
+    rate_factors: &[f64],
+    weak_rate_factor: f64,
+    screening: impl Into<Screening<'s>>,
+    use_3a_fl87: bool,
+    use_suzuki: bool,
+    symbolic: bool,
 ) -> Result<NetEvalResult, NetError> {
     let screening: Screening<'s> = screening.into();
     let mut w = NetWorkState::new(g);
     eval_net_result_with_work(
-        g, &mut w, rates_only, just_dxdt, x, temp, log_t, rho, log_rho, abar,
-        zbar, z2bar, ye, eta, d_eta_dln_t, d_eta_dln_rho, rate_factors,
-        weak_rate_factor, screening, use_3a_fl87, use_suzuki, symbolic,
+        g,
+        &mut w,
+        rates_only,
+        just_dxdt,
+        x,
+        temp,
+        log_t,
+        rho,
+        log_rho,
+        abar,
+        zbar,
+        z2bar,
+        ye,
+        eta,
+        d_eta_dln_t,
+        d_eta_dln_rho,
+        rate_factors,
+        weak_rate_factor,
+        screening,
+        use_3a_fl87,
+        use_suzuki,
+        symbolic,
     )
 }
 
 /// Evaluates `eval_net` into a reusable [`NetWorkState`] without converting
 /// `NetEvalResult` quantities back to molar `Y`-units.
-#[rustfmt::skip]
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn eval_net_result_with_work(
-    g: &NetGeneralInfo, w: &mut NetWorkState, rates_only: bool, just_dxdt: bool,
-    x: &[f64], mut temp: f64, mut log_t: f64, rho: f64, log_rho: f64,
-    abar: f64, zbar: f64, z2bar: f64, ye: f64,
-    eta: f64, d_eta_dln_t: f64, d_eta_dln_rho: f64,
-    rate_factors: &[f64], weak_rate_factor: f64,
-    screening: Screening<'_>, use_3a_fl87: bool,
-    use_suzuki: bool, symbolic: bool,
+    g: &NetGeneralInfo,
+    w: &mut NetWorkState,
+    rates_only: bool,
+    just_dxdt: bool,
+    x: &[f64],
+    mut temp: f64,
+    mut log_t: f64,
+    rho: f64,
+    log_rho: f64,
+    abar: f64,
+    zbar: f64,
+    z2bar: f64,
+    ye: f64,
+    eta: f64,
+    d_eta_dln_t: f64,
+    d_eta_dln_rho: f64,
+    rate_factors: &[f64],
+    weak_rate_factor: f64,
+    screening: Screening<'_>,
+    use_3a_fl87: bool,
+    use_suzuki: bool,
+    symbolic: bool,
 ) -> Result<NetEvalResult, NetError> {
     w.reset(g);
     eval_net_setup(
-        g, w, x, &mut temp, &mut log_t, rho, abar, zbar, ye, eta,
-        d_eta_dln_t, d_eta_dln_rho, rate_factors, weak_rate_factor,
+        g,
+        w,
+        x,
+        &mut temp,
+        &mut log_t,
+        rho,
+        abar,
+        zbar,
+        ye,
+        eta,
+        d_eta_dln_t,
+        d_eta_dln_rho,
+        rate_factors,
+        weak_rate_factor,
         use_suzuki,
     )?;
 
     if g.doing_approx21 {
         return eval_net_approx21_procs(
-            g, w, rates_only, just_dxdt, temp, log_t, rho, log_rho, abar,
-            zbar, z2bar, ye, eta, weak_rate_factor, screening,
+            g,
+            w,
+            rates_only,
+            just_dxdt,
+            temp,
+            log_t,
+            rho,
+            log_rho,
+            abar,
+            zbar,
+            z2bar,
+            ye,
+            eta,
+            weak_rate_factor,
+            screening,
             use_3a_fl87,
         );
     }
 
     screen_net(
-        g, &w.y, temp, rho, log_t, log_rho,
+        g,
+        &w.y,
+        temp,
+        rho,
+        log_t,
+        log_rho,
         &w.rate_raw[..g.num_reactions],
         &w.rate_raw_dt[..g.num_reactions],
         &w.rate_raw_drho[..g.num_reactions],
         &mut w.rate_screened[..g.num_reactions],
         &mut w.rate_screened_dt[..g.num_reactions],
         &mut w.rate_screened_drho[..g.num_reactions],
-        screening, zbar, abar, z2bar,
+        screening,
+        zbar,
+        abar,
+        z2bar,
     )?;
 
     let ni = g.num_isos;
     let nr = g.num_reactions;
     let mut res = NetEvalResult {
-        eps_nuc: 0.0, d_eps_nuc_drho: 0.0, d_eps_nuc_dt: 0.0,
-        d_eps_nuc_dx: vec![0.0; ni], dxdt: vec![0.0; ni],
-        d_dxdt_drho: vec![0.0; ni], d_dxdt_dt: vec![0.0; ni],
+        eps_nuc: 0.0,
+        d_eps_nuc_drho: 0.0,
+        d_eps_nuc_dt: 0.0,
+        d_eps_nuc_dx: vec![0.0; ni],
+        dxdt: vec![0.0; ni],
+        d_dxdt_drho: vec![0.0; ni],
+        d_dxdt_dt: vec![0.0; ni],
         d_dxdt_dx: vec![0.0; ni * ni],
         eps_nuc_categories: [0.0; NUM_CATEGORIES],
-        eps_neu_total: 0.0, rate_raw: Vec::new(), rate_screened: Vec::new(),
+        eps_neu_total: 0.0,
+        rate_raw: Vec::new(),
+        rate_screened: Vec::new(),
     };
     if rates_only {
         res.rate_raw = w.rate_raw[..nr].to_vec();
@@ -161,8 +269,18 @@ pub(crate) fn eval_net_result_with_work(
     };
     let mut eps_nuc_mev = [Quad::ZERO; NUM_RVS];
     get_derivs(
-        g, w, dydt, &mut eps_nuc_mev, temp, rho, abar, zbar,
-        rate_factors, use_3a_fl87, symbolic, just_dxdt,
+        g,
+        w,
+        dydt,
+        &mut eps_nuc_mev,
+        temp,
+        rho,
+        abar,
+        zbar,
+        rate_factors,
+        use_3a_fl87,
+        symbolic,
+        just_dxdt,
     )?;
 
     res.rate_raw = w.rate_raw[..nr].to_vec();
@@ -246,15 +364,28 @@ pub fn with_thread_local_work<R>(
 /// (`net/private/net_eval.f90:215-238`). Returns
 /// `(eps_nuc, d_eps_nuc_dt, d_eps_nuc_drho, eps_neu_total)` in
 /// $\mathrm{erg\,g^{-1}\,s^{-1}}$.
-#[rustfmt::skip]
 #[allow(clippy::too_many_arguments)]
 pub fn eval_net_with_work<'s>(
-    g: &NetGeneralInfo, w: &mut NetWorkState, dydt: &mut [[Quad; NUM_RVS]],
-    just_dxdt: bool, x: &[f64], mut temp: f64, mut log_t: f64,
-    rho: f64, log_rho: f64, abar: f64, zbar: f64, z2bar: f64, ye: f64,
-    eta: f64, d_eta_dln_t: f64, d_eta_dln_rho: f64,
-    rate_factors: &[f64], weak_rate_factor: f64,
-    screening: impl Into<Screening<'s>>, use_3a_fl87: bool,
+    g: &NetGeneralInfo,
+    w: &mut NetWorkState,
+    dydt: &mut [[Quad; NUM_RVS]],
+    just_dxdt: bool,
+    x: &[f64],
+    mut temp: f64,
+    mut log_t: f64,
+    rho: f64,
+    log_rho: f64,
+    abar: f64,
+    zbar: f64,
+    z2bar: f64,
+    ye: f64,
+    eta: f64,
+    d_eta_dln_t: f64,
+    d_eta_dln_rho: f64,
+    rate_factors: &[f64],
+    weak_rate_factor: f64,
+    screening: impl Into<Screening<'s>>,
+    use_3a_fl87: bool,
     use_suzuki: bool,
 ) -> Result<(f64, f64, f64, f64), NetError> {
     let screening: Screening<'s> = screening.into();
@@ -266,8 +397,20 @@ pub fn eval_net_with_work<'s>(
         dydt[..ni].fill([Quad::ZERO; NUM_RVS]);
     }
     eval_net_setup(
-        g, w, x, &mut temp, &mut log_t, rho, abar, zbar, ye, eta,
-        d_eta_dln_t, d_eta_dln_rho, rate_factors, weak_rate_factor,
+        g,
+        w,
+        x,
+        &mut temp,
+        &mut log_t,
+        rho,
+        abar,
+        zbar,
+        ye,
+        eta,
+        d_eta_dln_t,
+        d_eta_dln_rho,
+        rate_factors,
+        weak_rate_factor,
         use_suzuki,
     )?;
     if g.doing_approx21 {
@@ -293,19 +436,37 @@ pub fn eval_net_with_work<'s>(
         );
     }
     screen_net(
-        g, &w.y, temp, rho, log_t, log_rho,
+        g,
+        &w.y,
+        temp,
+        rho,
+        log_t,
+        log_rho,
         &w.rate_raw[..g.num_reactions],
         &w.rate_raw_dt[..g.num_reactions],
         &w.rate_raw_drho[..g.num_reactions],
         &mut w.rate_screened[..g.num_reactions],
         &mut w.rate_screened_dt[..g.num_reactions],
         &mut w.rate_screened_drho[..g.num_reactions],
-        screening, zbar, abar, z2bar,
+        screening,
+        zbar,
+        abar,
+        z2bar,
     )?;
     let mut eps_nuc_mev = [Quad::ZERO; NUM_RVS];
     get_derivs(
-        g, w, &mut dydt[..ni], &mut eps_nuc_mev, temp, rho, abar, zbar,
-        rate_factors, use_3a_fl87, false, just_dxdt,
+        g,
+        w,
+        &mut dydt[..ni],
+        &mut eps_nuc_mev,
+        temp,
+        rho,
+        abar,
+        zbar,
+        rate_factors,
+        use_3a_fl87,
+        false,
+        just_dxdt,
     )?;
     let eps_nuc = (eps_nuc_mev[0] * QCONV).to_f64();
     let d_eps_nuc_dt = (eps_nuc_mev[1] * QCONV).to_f64();
@@ -689,102 +850,5 @@ fn get1_derivs(
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::parser::ParsedNetDef;
-
-    #[test]
-    fn test_thread_local_work_isolates_same_size_distinct_networks() {
-        let p1 = ParsedNetDef::parse_from_name("basic.net").expect("basic.net");
-        let mut p2 = p1.clone();
-        p2.net_filename = String::from("basic_distinct_variant.net");
-        let g1 = NetGeneralInfo::from_parsed(p1).expect("g1");
-        let g2 = NetGeneralInfo::from_parsed(p2).expect("g2");
-
-        assert_eq!(g1.num_isos, g2.num_isos);
-        assert_eq!(g1.num_reactions, g2.num_reactions);
-        assert_eq!(g1.num_wk_reactions, g2.num_wk_reactions);
-        assert_ne!(g1.identity_id, g2.identity_id);
-
-        with_thread_local_work(&g1, |w| {
-            w.y[0] = 42.25;
-        });
-        with_thread_local_work(&g2, |w| {
-            assert_eq!(w.y[0], 0.0);
-            w.y[0] = 99.5;
-        });
-        with_thread_local_work(&g1, |w| {
-            assert_eq!(w.y[0], 42.25);
-        });
-        with_thread_local_work(&g2, |w| {
-            assert_eq!(w.y[0], 99.5);
-        });
-    }
-
-    /// Runs `get1_derivs` on reaction `i` of `g` with unit abundances.
-    fn run_get1(g: &NetGeneralInfo, i: usize) -> Result<(), NetError> {
-        let mut w = NetWorkState::new(g);
-        w.y.fill(0.1);
-        let mut dydt = vec![[Quad::default(); NUM_RVS]; g.num_isos];
-        let mut eps = [Quad::default(); NUM_RVS];
-        get1_derivs(
-            g, &mut w, &mut dydt, &mut eps, i, 1.0e8, 1.0e2, false, false,
-            false,
-        )
-    }
-
-    /// The first two-input, one-output `other` reaction of `basic.net`.
-    fn basic_two_in_one_out() -> (NetGeneralInfo, usize) {
-        let g = NetGeneralInfo::from_name("basic.net").expect("basic.net");
-        let i = (0..g.num_reactions)
-            .find(|&i| {
-                let r = &g.reactions[i];
-                g.reaction_reaclib_kind[i] == ReaclibKind::Other
-                    && r.num_in == 2
-                    && r.num_out == 1
-                    && r.out_num[0] != 0
-                    && r.name != "rn14ag_lite"
-            })
-            .expect("a 2 -> 1 reaction");
-        (g, i)
-    }
-
-    /// Each upstream `mesa_error` stop in `get1_derivs`
-    /// (`net/private/net_derivs.f90:1185-1496`) is an explicit error naming
-    /// the reaction, not a clamp, a silent zero or an index panic (#661).
-    #[test]
-    fn get1_derivs_upstream_stops_are_errors() {
-        let (g, i) = basic_two_in_one_out();
-        assert!(run_get1(&g, i).is_ok());
-        let msg =
-            |g: &NetGeneralInfo| run_get1(g, i).expect_err("error").to_string();
-
-        let mut bad = g.clone();
-        bad.reactions[i].num_out = 4;
-        bad.reactions[i].out_iso = [bad.reactions[i].out_iso[0]; 3];
-        bad.reactions[i].out_num = [1; 3];
-        assert!(msg(&bad).contains("num_reaction_outputs >= 4"));
-
-        let mut bad = g.clone();
-        bad.reactions[i].num_in = 4;
-        assert!(msg(&bad).contains("invalid specification"));
-
-        let mut bad = g.clone();
-        bad.reactions[i].in_num = [3, 3, 0];
-        bad.reactions[i].rho_exp = 2;
-        assert!(msg(&bad).contains("invalid coefficient"));
-
-        let mut bad = g.clone();
-        bad.reactions[i].num_in = 3;
-        bad.reactions[i].in_num[2] = 1;
-        bad.reactions[i].in_iso[2] = 0;
-        assert!(msg(&bad).contains("itab(in3) = 0"));
-
-        let mut bad = g.clone();
-        bad.reactions[i].num_out = 3;
-        bad.reactions[i].out_num = [1; 3];
-        bad.reactions[i].out_iso[1] = bad.reactions[i].out_iso[0];
-        bad.reactions[i].out_iso[2] = 0;
-        assert!(msg(&bad).contains("itab(out3) = 0"));
-    }
-}
+#[path = "unit_tests/inline/derivs.rs"]
+mod tests;

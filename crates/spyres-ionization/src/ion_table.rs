@@ -22,9 +22,9 @@
 //! - `19..28`: `fneut_H..Fe` (neutral fractions for H, He, C, N, O, Ne,
 //!   Mg, Si, Fe).
 
+use rayon::prelude::*;
 use spyres_const::ONE_SIXTH;
 use spyres_utils::is_bad;
-use rayon::prelude::*;
 
 use crate::fe56_he4::PARALLEL_ZONE_THRESHOLD;
 use crate::ion_table_load::{locate_axis, resolve_pair, IonTableGrid};

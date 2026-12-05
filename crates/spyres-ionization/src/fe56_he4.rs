@@ -16,12 +16,12 @@ use std::fs;
 use std::path::Path;
 use std::sync::OnceLock;
 
+use rayon::prelude::*;
 use spyres_autodiff::DualOrder1;
 use spyres_interp2d::{
     interp_evbicub_prevalidated_db, interp_mkbicub_db, BicubicBc, BicubicEval,
 };
 use spyres_math::str_to_vector;
-use rayon::prelude::*;
 
 use crate::fe56_he4_data_a::{
     LOG_NE_FE56_HE4, LOG_T_FE56_HE4, NUM_LOG_NE_FE56_HE4, NUM_LOG_T_FE56_HE4,

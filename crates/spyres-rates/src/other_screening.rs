@@ -17,36 +17,64 @@ use crate::types::{RatesError, ScreenEval, ScreeningMode};
 /// $\mathrm{g\,cm^{-3}}$; the `d*dt` and `d*dd` fields are partials with
 /// respect to temperature and density.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
-#[allow(missing_docs)]
 pub struct ScreenInfo {
+    /// Temperature $T$ ($\mathrm{K}$).
     pub temp: f64,
+    /// Mass density $\rho$ ($\mathrm{g\,cm^{-3}}$).
     pub den: f64,
+    /// $\log_{10}(T / \mathrm{K})$.
     pub log_t: f64,
+    /// $\log_{10}(\rho / (\mathrm{g\,cm^{-3}}))$.
     pub log_rho: f64,
+    /// Mean ion charge $\bar{Z}$.
     pub zbar: f64,
+    /// Mean ion mass number $\bar{A}$.
     pub abar: f64,
+    /// Mean squared ion charge $\langle Z^2 \rangle$.
     pub z2bar: f64,
+    /// Cube root of mean ion charge $\bar{Z}^{1/3}$.
     pub zbar13: f64,
+    /// Mean $Z^{1.58}$ weighted by mass number, $\bar{A} \sum_j Y_j Z_j^{1.58}$.
     pub z1pt58bar: f64,
+    /// Total molar ion abundance $Y_{\mathrm{tot}} = 1 / \bar{A}$ ($\mathrm{mol\,g^{-1}}$).
     pub ytot: f64,
+    /// Effective molar density factor $\rho Y_{\mathrm{tot}}$ ($\mathrm{mol\,cm^{-3}}$).
     pub rr: f64,
+    /// Inverse temperature $1 / T$ ($\mathrm{K^{-1}}$).
     pub tempi: f64,
+    /// Temperature derivative $\partial(1/T)/\partial T = -1/T^2$ ($\mathrm{K^{-2}}$).
     pub dtempi: f64,
+    /// Inverse density $1 / \rho$ ($\mathrm{cm^3\,g^{-1}}$).
     pub deni: f64,
+    /// Debye-Huckel ion-electron parameter $[(\rho / \bar{A} T)(\langle Z^2 \rangle + \bar{Z})]^{1/2}$.
     pub pp: f64,
+    /// Partial derivative $\partial \mathrm{pp} / \partial T$.
     pub dppdt: f64,
+    /// Partial derivative $\partial \mathrm{pp} / \partial \rho$.
     pub dppdd: f64,
+    /// Dimensionless weak-screening parameter $q \lambda_0$.
     pub qlam0z: f64,
+    /// Partial derivative $\partial(\mathrm{qlam0z}) / \partial T$.
     pub qlam0zdt: f64,
+    /// Partial derivative $\partial(\mathrm{qlam0z}) / \partial \rho$.
     pub qlam0zdd: f64,
+    /// Salpeter temperature factor proportional to $T^{-1/3}$.
     pub taufac: f64,
+    /// Partial derivative $\partial \mathrm{taufac} / \partial T$.
     pub taufacdt: f64,
+    /// Cube root of electron number factor $(\rho \bar{Z} / \bar{A})^{1/3}$.
     pub xni: f64,
+    /// Partial derivative $\partial \mathrm{xni} / \partial \rho$.
     pub dxnidd: f64,
+    /// Electron Coulomb coupling prefactor $2.27493 \times 10^5\, \mathrm{xni} / T$.
     pub aa: f64,
+    /// Partial derivative $\partial \mathrm{aa} / \partial T$.
     pub daadt: f64,
+    /// Partial derivative $\partial \mathrm{aa} / \partial \rho$.
     pub daadd: f64,
+    /// Total ion number density $\rho / (N_{\mathrm{A}}^{-1} \bar{A})$ ($\mathrm{cm^{-3}}$).
     pub ntot: f64,
+    /// Mean inter-electron sphere radius $a_e = [3 / (4 \pi \bar{Z} n_{\mathrm{tot}})]^{1/3}$ ($\mathrm{cm}$).
     pub a_e: f64,
 }
 
@@ -226,75 +254,5 @@ impl fmt::Debug for Screening<'_> {
             .field("mode", &self.mode)
             .field("other", &self.other.map(|_| "other_screening"))
             .finish()
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn test_set_context_returns_none_for_no_screening_or_zero_zbar() {
-        let y = [0.7, 0.3 / 4.0];
-        let z158 = [1.0, spyres_math::pow(2.0, 1.58)];
-        assert!(ScreenInfo::set_context(
-            1e7, 100.0, 7.0, 2.0, 1.1, 1.3, 1.5, true, &y, &z158
-        )
-        .is_none());
-        assert!(ScreenInfo::set_context(
-            1e7, 100.0, 7.0, 2.0, 0.0, 1.3, 1.5, false, &y, &z158
-        )
-        .is_none());
-    }
-
-    #[test]
-    #[allow(clippy::float_cmp)]
-    fn test_set_context_matches_screen_f90_formulas() {
-        // Closed-form transcription of `screen.f90:57-100`.
-        let (temp, den, zbar, abar, z2bar) = (1.5e7, 150.0, 1.2, 1.4, 1.7);
-        let y = [0.7, 0.3 / 4.0];
-        let z158 = [1.0, spyres_math::pow(2.0, 1.58)];
-        let sc = ScreenInfo::set_context(
-            temp, den, 7.176, 2.176, zbar, abar, z2bar, false, &y, &z158,
-        )
-        .unwrap();
-        let rr = den * (1.0 / abar);
-        let tempi = 1.0 / temp;
-        let pp = (rr * tempi * (z2bar + zbar)).sqrt();
-        assert_eq!(sc.ytot, 1.0 / abar);
-        assert_eq!(sc.rr, rr);
-        assert_eq!(sc.pp, pp);
-        assert_eq!(sc.qlam0z, 1.88e8 * tempi * pp);
-        assert_eq!(sc.z1pt58bar, abar * (z158[0] * y[0] + z158[1] * y[1]));
-        assert_eq!(
-            sc.xni,
-            spyres_math::pow(rr * zbar, 1.0 / 3.0),
-            "xni = (rr zbar)^(1/3)"
-        );
-        assert_eq!(sc.ntot, den / (AMU * abar));
-        assert_eq!(sc.log_t, 7.176);
-    }
-
-    struct Unity;
-    impl OtherScreening for Unity {
-        fn other_screening(
-            &self,
-            _sc: &ScreenInfo,
-            _z1: f64,
-            _z2: f64,
-            _a1: f64,
-            _a2: f64,
-        ) -> Result<ScreenEval, RatesError> {
-            Ok(ScreenEval::UNSCREENED)
-        }
-    }
-
-    #[test]
-    fn test_screening_with_hook_is_not_no_screening() {
-        let hook = Unity;
-        let s = Screening::new(ScreeningMode::NoScreening, Some(&hook));
-        assert!(!s.is_no_screening());
-        let plain: Screening<'_> = ScreeningMode::NoScreening.into();
-        assert!(plain.is_no_screening());
     }
 }

@@ -15,10 +15,10 @@ use crate::types::{
     KapConfig, KapError, KapEvalOutput, I_FRAC_COMPTON, I_FRAC_HIGH_T,
     I_FRAC_LOW_T, I_FRAC_TYPE2, NUM_KAP_FRACS,
 };
+use rayon::prelude::*;
 use spyres_autodiff::AutoDiffReal2VarOrder1;
 use spyres_chem::{get_composition_info, NuclideCatalog};
 use spyres_math::{exp10, log10, safe_log10};
-use rayon::prelude::*;
 
 /// Evaluate full radiative, Compton, and electron-conduction opacity at explicit
 /// composition moments (`Get_kap_Results` in `kap/private/kap_eval.f90`).

@@ -5,8 +5,8 @@
 use spyres_const::{AVO, QCONV};
 
 use crate::derivs_support::NetWorkState;
-use spyres_math::Quad;
 use crate::types::{NetGeneralInfo, NUM_RVS};
+use spyres_math::Quad;
 
 fn poly_y_term(c: u8, y: f64) -> (f64, f64) {
     match c {

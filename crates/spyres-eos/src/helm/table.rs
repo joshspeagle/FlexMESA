@@ -3,8 +3,7 @@
 //! and reciprocals), full `2701 x 1001` table loader, and 4-corner cell
 //! stencil extraction (`eos/private/helm_alloc.f90`).
 
-use std::io::{BufRead, BufReader};
-use std::path::Path;
+use std::io::BufRead;
 use std::sync::OnceLock;
 
 use spyres_math::exp10 as helm_exp10;
@@ -278,13 +277,6 @@ impl HelmTable {
                 context: "HelmTable::builtin",
                 detail,
             })
-    }
-
-    /// Loads a full `helm_table.dat` ASCII file from disk.
-    pub fn from_ascii_file(path: impl AsRef<Path>) -> Result<Self, String> {
-        let file =
-            std::fs::File::open(path.as_ref()).map_err(|e| e.to_string())?;
-        Self::from_ascii_reader(BufReader::with_capacity(1024 * 1024, file))
     }
 
     /// Parses the full `helm_table.dat` stream (`helm_alloc.f90` lines 250-325).

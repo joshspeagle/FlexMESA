@@ -102,41 +102,6 @@ impl Default for CmsConfig {
     }
 }
 
-impl CmsConfig {
-    /// Returns a wide active `CMS` validity rectangle spanning the tabulated
-    /// `CMS` table bounds (`logQ in [-100, 100]`, `logRho in [-8, 6]`,
-    /// `logT in [2, 8]`) for standalone unit tests without an `&eos` namelist.
-    #[must_use]
-    pub const fn wide_table_bounds() -> Self {
-        Self {
-            use_fixed_composition: false,
-            fixed_composition_index: -1,
-            cubic_in_x: false,
-            include_radiation: true,
-            max_z_for_any_cms: -1.0,
-            max_z_for_all_cms: -1.0,
-            logq_min_for_any_cms: -100.0,
-            logq_min_for_all_cms: -100.0,
-            logq_max_for_all_cms: 100.0,
-            logq_max_for_any_cms: 100.0,
-            logrho_min_for_any_cms: -8.0,
-            logrho_min_for_all_cms: -7.9,
-            logrho_max_for_all_cms: 5.9,
-            logrho_max_for_any_cms: 6.0,
-            logt_min_for_any_cms: 2.0,
-            logt_min_for_all_cms: 2.1,
-            logt_max_for_all_cms: 7.9,
-            logt_max_for_any_cms: 8.0,
-            logt_max_for_all_cms_pure_he: -1.0,
-            logt_max_for_any_cms_pure_he: -1.0,
-            logt_low_max_for_all_cms: 5.5,
-            logt_low_max_for_any_cms: 5.6,
-            logrho_high_min_for_all_cms: 2.2,
-            logrho_high_min_for_any_cms: 2.1,
-        }
-    }
-}
-
 fn cms_trapezoid(
     x: AutoDiffReal2VarOrder1,
     min_any: f64,

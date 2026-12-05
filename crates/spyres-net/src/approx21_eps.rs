@@ -8,8 +8,8 @@ use spyres_const::{AVO, CLIGHT, QCONV};
 use crate::approx21::Approx21Indices;
 use crate::approx21_special::get_qs_rfe56ec;
 pub use crate::approx21_special::{global_approx21_qs, Approx21ReactionQs};
-use spyres_math::Quad;
 use crate::types::{NetGeneralInfo, NUM_CATEGORIES};
+use spyres_math::Quad;
 
 const CAT_PP: usize = 0;
 const CAT_CNO: usize = 1;
@@ -76,9 +76,8 @@ pub fn approx21_eps_info(
     for i in 0..g.num_isos {
         xx += Quad::from_f64(dydt[i]) * Quad::from_f64(g.mion[i]);
     }
-    let avo_c2 = Quad::from_f64(AVO)
-        * Quad::from_f64(CLIGHT)
-        * Quad::from_f64(CLIGHT);
+    let avo_c2 =
+        Quad::from_f64(AVO) * Quad::from_f64(CLIGHT) * Quad::from_f64(CLIGHT);
     let eps_total = (-avo_c2 * xx).to_f64();
 
     let fe56ec_fake_factor = if temp >= g.min_t_for_fe56ec_fake_factor {

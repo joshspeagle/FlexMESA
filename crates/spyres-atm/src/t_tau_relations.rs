@@ -70,10 +70,7 @@ pub fn eval_t_tau(id: i32, tau: f64, teff: f64) -> Result<f64, AtmError> {
             const B: f64 = 0.114_874_290_276_943_3;
             let x = spyres_math::log10(tau);
             0.75 * teff4
-                * (tau
-                    + C0
-                    + C1 * (x - B)
-                    + V * spyres_math::exp((x - A) / V))
+                * (tau + C0 + C1 * (x - B) + V * spyres_math::exp((x - A) / V))
         }
         _ => {
             return Err(AtmError::UnknownId {

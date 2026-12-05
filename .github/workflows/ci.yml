@@ -276,6 +276,7 @@ jobs:
           python scripts/mesa_reference/extract_testhub.py --check
           python scripts/audit/pgstar_inventory.py --check
           python scripts/docs/render_benchmark_pages.py --check
+          python scripts/docs/brand.py --check
           python scripts/dashboard/build_routine_table.py --check
           if [ "${{ github.event_name }}" = "pull_request" ]; then
             spyres dashboard check --no-outputs --base-ref "origin/${{ github.base_ref }}"
@@ -287,7 +288,7 @@ jobs:
         run: |
           python scripts/docs/figures/build_docs_figures.py
           mkdocs build --strict --site-dir site
-          pytest tests/dashboard_docs/test_docs_snippets.py tests/dashboard_docs/test_mesa_paper_figures.py tests/dashboard_docs/test_dashboard.py -v
+          pytest tests/dashboard_docs/test_docs_brand.py tests/dashboard_docs/test_docs_snippets.py tests/dashboard_docs/test_mesa_paper_figures.py tests/dashboard_docs/test_dashboard.py -v
 
   history-harness-unit:
     name: History Harness Unit Suite

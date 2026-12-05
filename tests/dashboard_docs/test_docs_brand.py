@@ -3,8 +3,10 @@
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import importlib.util
+import io
 import os
 import pathlib
 import re
@@ -12,10 +14,13 @@ import sys
 import xml.etree.ElementTree as ET
 from typing import Any
 
+import matplotlib as mpl
+import matplotlib.colors as mcolors
+import matplotlib.style as mstyle
 import numpy as np
 import pytest
 
-_REPO_ROOT = pathlib.Path(__file__).resolve().parents[1]
+_REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 _BRAND_SCRIPT = _REPO_ROOT / "scripts" / "docs" / "brand.py"
 
 
@@ -226,9 +231,39 @@ def test_css_tokens_self_hosted_fonts_and_brand_doc_hygiene() -> None:
     css_text = brand.CSS_PATH.read_text(encoding="utf-8")
     fonts_css = (brand.FONTS_DIR / "fonts.css").read_text(encoding="utf-8")
 
-    # Zero external CDN links in brand CSS assets.
-    for blob in (tokens_text, css_text, fonts_css):
+    # Zero external CDN links in brand CSS assets and vendored KaTeX CSS.
+    katex_dir = brand.DOCS_DIR / "assets" / "vendor" / "katex"
+    katex_css = (katex_dir / "katex.min.css").read_text(encoding="utf-8")
+    for blob in (tokens_text, css_text, fonts_css, katex_css):
         assert "http://" not in blob and "https://" not in blob
+
+    # Verify vendored KaTeX .woff2 font URLs resolve locally.
+    for url in re.findall(r"url\(([^)]+\.woff2)\)", katex_css):
+        target = katex_dir / url.strip("'\"")
+        assert target.is_file(), f"Missing KaTeX font in katex.min.css: {url}"
+
+    # Zero CDN URLs inside mkdocs.yml extra_css / extra_javascript sections.
+    mkdocs_lines = (
+        (_REPO_ROOT / "mkdocs.yml").read_text(encoding="utf-8").splitlines()
+    )
+    for section in ("extra_css:", "extra_javascript:"):
+        assert section in mkdocs_lines, f"Missing {section} in mkdocs.yml"
+        idx = mkdocs_lines.index(section) + 1
+        entries: list[str] = []
+        while idx < len(mkdocs_lines):
+            ln = mkdocs_lines[idx]
+            stripped = ln.strip()
+            if ln and not ln[0].isspace():
+                break
+            if stripped.startswith("- "):
+                entries.append(stripped[2:].strip().strip("'\""))
+            idx += 1
+        assert entries, f"Empty {section} list in mkdocs.yml"
+        for entry in entries:
+            assert "http://" not in entry and "https://" not in entry
+            assert (brand.DOCS_DIR / entry).is_file(), (
+                f"Missing {section} asset under docs/: {entry}"
+            )
 
     # Every var(--s-*) referenced in spyres.css must be defined in tokens.css
     # (or inside spyres.css itself, e.g. --s-measure).
@@ -244,7 +279,7 @@ def test_css_tokens_self_hosted_fonts_and_brand_doc_hygiene() -> None:
         target = brand.FONTS_DIR / url.strip("'\"")
         assert target.is_file(), f"Missing font referenced in fonts.css: {url}"
 
-    # Basic hygiene check matching tests/test_docs_snippets.py on brand.md.
+    # Basic hygiene check matching tests/dashboard_docs/test_docs_snippets.py.
     md_text = brand.BRAND_MD.read_text(encoding="utf-8")
     assert (
         "Stellar Physics in pYthon and\nRust for Evolution Simulations"
@@ -261,3 +296,39 @@ def test_css_tokens_self_hosted_fonts_and_brand_doc_hygiene() -> None:
         "file" + "://",
     ):
         assert bad not in md_text
+
+
+def test_matplotlib_style_parses_cleanly_without_hash_truncation() -> None:
+    """``spyres.mplstyle`` loads via Matplotlib with zero stderr errors."""
+    brand = _load_brand_module()
+    style_path = brand.BRAND_DIR / "spyres.mplstyle"
+    assert style_path.is_file()
+
+    buf = io.StringIO()
+    with contextlib.redirect_stderr(buf):
+        rc = dict(
+            mpl.rc_params_from_file(str(style_path), use_default_template=False)
+        )
+    assert buf.getvalue() == "", (
+        f"Matplotlib style load warnings:\n{buf.getvalue()}"
+    )
+
+    expected = {
+        "figure.facecolor": "bg",
+        "axes.facecolor": "bg",
+        "savefig.facecolor": "bg",
+        "text.color": "ink",
+        "axes.labelcolor": "ink",
+        "axes.edgecolor": "ink-2",
+        "xtick.color": "ink-2",
+        "ytick.color": "ink-2",
+        "grid.color": "rule",
+    }
+    for rc_key, token_name in expected.items():
+        want = brand.TOKEN_MAP[token_name].light.upper()
+        assert rc_key in rc, f"Missing {rc_key} in parsed spyres.mplstyle"
+        assert str(rc[rc_key]).upper() == want
+
+    with mstyle.context(str(style_path)):
+        bg_hex = mcolors.to_hex(mpl.rcParams["figure.facecolor"]).upper()
+        assert bg_hex == brand.TOKEN_MAP["bg"].light.upper()

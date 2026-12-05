@@ -932,19 +932,21 @@ def tokens_css() -> str:
 
 def matplotlib_style() -> str:
     """Render ``spyres.mplstyle`` aligned with light tokens."""
+    # Matplotlib strips `#...` comments in `.mplstyle` files, so strip `#` here
+    # just as in `axes.prop_cycle` above.
     cycle = ", ".join(f"'{c.lstrip('#')}'" for c in RAMP_MAP["cat"].light)
     lines = {
         "figure.dpi": "144",
-        "figure.facecolor": TOKEN_MAP["bg"].light,
-        "axes.facecolor": TOKEN_MAP["bg"].light,
-        "savefig.facecolor": TOKEN_MAP["bg"].light,
+        "figure.facecolor": TOKEN_MAP["bg"].light.lstrip("#"),
+        "axes.facecolor": TOKEN_MAP["bg"].light.lstrip("#"),
+        "savefig.facecolor": TOKEN_MAP["bg"].light.lstrip("#"),
         "axes.prop_cycle": f"cycler('color', [{cycle}])",
-        "text.color": TOKEN_MAP["ink"].light,
-        "axes.labelcolor": TOKEN_MAP["ink"].light,
-        "axes.edgecolor": TOKEN_MAP["ink-2"].light,
-        "xtick.color": TOKEN_MAP["ink-2"].light,
-        "ytick.color": TOKEN_MAP["ink-2"].light,
-        "grid.color": TOKEN_MAP["rule"].light,
+        "text.color": TOKEN_MAP["ink"].light.lstrip("#"),
+        "axes.labelcolor": TOKEN_MAP["ink"].light.lstrip("#"),
+        "axes.edgecolor": TOKEN_MAP["ink-2"].light.lstrip("#"),
+        "xtick.color": TOKEN_MAP["ink-2"].light.lstrip("#"),
+        "ytick.color": TOKEN_MAP["ink-2"].light.lstrip("#"),
+        "grid.color": TOKEN_MAP["rule"].light.lstrip("#"),
         "axes.spines.top": "False",
         "axes.spines.right": "False",
         "legend.frameon": "False",

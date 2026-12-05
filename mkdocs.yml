@@ -7,8 +7,13 @@ repo_url: https://github.com/joshspeagle/SPYRES
 repo_name: joshspeagle/SPYRES
 edit_uri: edit/main/docs/
 
+exclude_docs: |
+  assets/vendor/katex/README.md
+
 theme:
   name: material
+  logo: assets/brand/mark-mid-dark.svg
+  favicon: assets/brand/favicon.svg
   features:
     - navigation.tabs
     - navigation.sections
@@ -21,15 +26,11 @@ theme:
   palette:
     - media: "(prefers-color-scheme: light)"
       scheme: default
-      primary: indigo
-      accent: deep orange
       toggle:
         icon: material/brightness-7
         name: Switch to dark mode
     - media: "(prefers-color-scheme: dark)"
       scheme: slate
-      primary: indigo
-      accent: deep orange
       toggle:
         icon: material/brightness-4
         name: Switch to light mode
@@ -72,12 +73,13 @@ markdown_extensions:
       permalink: true
 
 extra_javascript:
+  - assets/vendor/katex/katex.min.js
+  - assets/vendor/katex/contrib/auto-render.min.js
   - javascripts/katex.js
-  - https://unpkg.com/katex@0.16.9/dist/katex.min.js
-  - https://unpkg.com/katex@0.16.9/dist/contrib/auto-render.min.js
 
 extra_css:
-  - https://unpkg.com/katex@0.16.9/dist/katex.min.css
+  - assets/vendor/katex/katex.min.css
+  - stylesheets/spyres.css
 
 nav:
   - Getting Started:
@@ -125,3 +127,4 @@ nav:
       - Glossary, Physical Units & Indexing: reference/glossary-and-units.md
       - Bibliography & Primary Literature: reference/references.md
       - FAQ & Troubleshooting: reference/faq.md
+      - Design & Brand: design/brand.md

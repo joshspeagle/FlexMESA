@@ -2174,6 +2174,12 @@ module = "tooling"
 kind = "invariant"
 
 [[tests]]
+path = "tests/dashboard_docs/test_docs_brand.py"
+language = "python"
+module = "tooling"
+kind = "invariant"
+
+[[tests]]
 path = "tests/dashboard_docs/test_docs_snippets.py"
 language = "python"
 module = "tooling"

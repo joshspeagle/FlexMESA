@@ -19,14 +19,14 @@ import pytest
 from spyres import chem, cli, constants, plotting, star
 from spyres.data import fetch
 from spyres.plotting import _roche_orbit
-from spyres.testing.compare import history_compare
-from spyres.testing.harness import case_manifest, harness_runner
+from spyres.testing.compare import history_types
+from spyres.testing.harness import _reference_paths, case_manifest
 
 matplotlib.use("Agg")
 
 
 def _full_ref(suite: str, case: str) -> pathlib.Path:
-    path = harness_runner.resolve_full_reference_history_path(suite, case)
+    path = _reference_paths.resolve_full_reference_history_path(suite, case)
     assert path is not None, f"missing full reference for {suite}/{case}"
     return path
 
@@ -305,7 +305,7 @@ def test_pgbinary_orbit_recovers_keplerian_eccentricity_and_fails_loudly(
         },
     )
     # Direct unit verification of recovered eccentricity to < 1e-12.
-    ecc_tbl = history_compare.load_history_file(ecc_hist)
+    ecc_tbl = history_types.load_history_file(ecc_hist)
     e_rec = _roche_orbit._resolve_eccentricity(
         ecc_tbl,
         1,

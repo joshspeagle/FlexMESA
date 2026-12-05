@@ -9,10 +9,10 @@ import pathlib
 import sys
 from collections.abc import Callable
 
-from spyres.testing.dashboard import _dashboard_render
+from spyres.testing.dashboard import _render
 
 DEFAULT_REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
-REPO_URL = _dashboard_render.REPO_URL
+REPO_URL = _render.REPO_URL
 GH_BLOB = f"{REPO_URL}/blob/main"
 
 
@@ -34,7 +34,7 @@ def issue_link(issue: str) -> str:
     """Format `#N` as a Markdown link to the repository issue tracker."""
     clean = issue.lstrip("#")
     if clean.isdigit():
-        return _dashboard_render._issue_link(clean)
+        return _render._issue_link(clean)
     return f"[{issue}]({REPO_URL}/issues/{clean})"
 
 

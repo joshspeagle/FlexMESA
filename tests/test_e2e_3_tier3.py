@@ -11,7 +11,7 @@ import shutil
 import pytest
 
 from spyres import star
-from spyres.testing.harness import known_gaps_gate
+from spyres.testing.harness import gap_markers
 
 # Each raw copy is strictly valid. `20M_z2m2_high_rotation`
 # (`use_other_alpha_mlt`) and `tzo` (`use_other_cgrav`) set a hook flag; run
@@ -110,7 +110,7 @@ def test_upstream_mesa_tier3_test_suite_case_with_restart_reproducibility(
     tmp_path: pathlib.Path,
 ) -> None:
     """Run raw Tier 3 cases strictly for two steps per stage with restart."""
-    base = known_gaps_gate.require_mesa_test_inputs_dir()
+    base = gap_markers.require_mesa_test_inputs_dir()
     if base is None:
         return
     case_dir = base / "star" / "test_suite" / case_name

@@ -17,13 +17,19 @@ import numpy as np
 import pytest
 
 from spyres.data import fetch
-from spyres.testing.compare import full_history_compare, history_compare
+from spyres.testing.compare import history_types
+from spyres.testing.compare.history import loader as fhc_loader
 from spyres.testing.harness import (
     _case_verdict,
+    _reference_paths,
+    _step_gate,
+    _verdict_types,
     case_manifest,
-    case_report,
-    harness_runner,
-    known_gaps_gate,
+    gap_markers,
+    report_inventory,
+    report_json,
+    report_markdown,
+    runner_paths,
 )
 
 N_ROWS = 10
@@ -130,8 +136,8 @@ def _outcome(
     root: pathlib.Path,
     tracks: tuple[pathlib.Path, ...],
     status: str = "ok",
-) -> harness_runner.TraceRunOutcome:
-    return harness_runner.TraceRunOutcome(
+) -> _verdict_types.TraceRunOutcome:
+    return _verdict_types.TraceRunOutcome(
         suite="astero",
         case="synthetic_search",
         status=status,
@@ -148,11 +154,11 @@ def _outcome(
 
 def _evaluate(
     root: pathlib.Path,
-    outcome: harness_runner.TraceRunOutcome,
+    outcome: _verdict_types.TraceRunOutcome,
     spec: case_manifest.CaseManifestEntry | None = None,
     max_steps: int | None = None,
-) -> harness_runner.CaseHarnessRecord:
-    return harness_runner.evaluate_case_record(
+) -> _verdict_types.CaseHarnessRecord:
+    return _case_verdict.evaluate_case_record(
         spec if spec is not None else _spec(),
         {},
         outcome,
@@ -167,7 +173,7 @@ def test_finished_run_with_matching_tracks_passes(
 ) -> None:
     """Every SPYRES track equal to the same-numbered MESA track passes."""
     monkeypatch.setattr(
-        _case_verdict,
+        _step_gate,
         "_mesa_stage_table",
         lambda: {("astero", "synthetic_search"): (N_ROWS * 3,)},
     )
@@ -280,7 +286,7 @@ def test_stored_track_rows_rebuild_the_same_verdict(
 ) -> None:
     """Records rebuilt from stored JSON rows keep the per-track verdict."""
     monkeypatch.setattr(
-        _case_verdict,
+        _step_gate,
         "_mesa_stage_table",
         lambda: {("astero", "synthetic_search"): (N_ROWS * 3,)},
     )
@@ -292,8 +298,8 @@ def test_stored_track_rows_rebuild_the_same_verdict(
     for n_run, verdict in ((3, "pass"), (2, "fail (undeclared)")):
         tracks = _run_tracks(tmp_path / str(n_run), n_run)
         rec = _evaluate(tmp_path, _outcome(tmp_path / str(n_run), tracks))
-        row = case_report.record_to_dict(rec)
-        (rebuilt,) = case_report.records_from_stored_rows(
+        row = report_json.record_to_dict(rec)
+        (rebuilt,) = report_inventory.records_from_stored_rows(
             manifest, {}, {spec.key: row}, tmp_path
         )
         assert rebuilt.verdict == verdict
@@ -311,7 +317,7 @@ def test_case_table_lists_each_track(tmp_path: pathlib.Path) -> None:
     manifest = case_manifest.HarnessManifest(
         mesa_release="26.4.1", zenodo_record="19722306", cases=(_spec(),)
     )
-    text = case_report.render_case_table_markdown(manifest, [rec])
+    text = report_markdown.render_case_table_markdown(manifest, [rec])
     assert "## Astero Search Track Comparisons (`#430`)" in text
     assert "| `astero` | `synthetic_search` | 1 | full | 10 (10) | 4 |" in text
     assert "| `astero` | `synthetic_search` | 2 | prefix | 4 (4) | - |" in text
@@ -324,9 +330,13 @@ def test_track_references_must_be_numbered_from_one(
     _write_track(tmp_path / "refs" / "track_0001.data", 1)
     _write_track(tmp_path / "refs" / "track_0003.data", 3)
     with pytest.raises(ValueError, match="not numbered"):
-        _case_verdict.resolve_track_reference_paths("refs", root_dir=tmp_path)
+        _reference_paths.resolve_track_reference_paths(
+            "refs", root_dir=tmp_path
+        )
     with pytest.raises(FileNotFoundError):
-        _case_verdict.resolve_track_reference_paths("absent", root_dir=tmp_path)
+        _reference_paths.resolve_track_reference_paths(
+            "absent", root_dir=tmp_path
+        )
 
 
 def test_locate_track_histories_orders_tracks_and_clears_stale_ones(
@@ -337,13 +347,13 @@ def test_locate_track_histories_orders_tracks_and_clears_stale_ones(
     for track in (2, 1, 10, 3, 4, 5, 6, 7, 8, 9):
         _write_track(out / "outputs" / f"sample_{track:04d}_history.data", 1)
     (out / "outputs" / "sample_0001.data").write_text("summary\n")
-    found = harness_runner.locate_track_histories(out, True)
+    found = runner_paths.locate_track_histories(out, True)
     assert [p.name[:11] for p in found] == [
         f"sample_{n:04d}" for n in range(1, 11)
     ]
-    assert harness_runner.locate_track_histories(out / "LOGS", True) == ()
-    harness_runner._clear_stale_history_outputs(out, True)
-    assert harness_runner.locate_track_histories(out, True) == ()
+    assert runner_paths.locate_track_histories(out / "LOGS", True) == ()
+    runner_paths._clear_stale_history_outputs(out, True)
+    assert runner_paths.locate_track_histories(out, True) == ()
     assert (out / "outputs" / "sample_0001.data").is_file()
 
 
@@ -353,7 +363,7 @@ def test_locate_track_histories_rejects_a_gap(tmp_path: pathlib.Path) -> None:
     _write_track(out / "sample_0001_history.data", 1)
     _write_track(out / "sample_0003_history.data", 3)
     with pytest.raises(ValueError, match="not numbered"):
-        harness_runner.locate_track_histories(tmp_path / "run", True)
+        runner_paths.locate_track_histories(tmp_path / "run", True)
 
 
 def test_manifest_accepts_track_references_only_for_astero(
@@ -377,17 +387,17 @@ def test_manifest_accepts_track_references_only_for_astero(
 
 def test_prefix_reference_keeps_rows_up_to_the_run_end() -> None:
     """The reference prefix ends at the last coordinate the run reached."""
-    tbl = history_compare.HistoryTable(
+    tbl = history_types.HistoryTable(
         columns={
             "star_age": np.array([1.0, 2.0, 3.0]),
             "log_L": np.array([0.1, 0.2, 0.3]),
         },
         num_rows=3,
     )
-    cut = _case_verdict._history_prefix(tbl, "star_age", 2.5)
+    cut = _reference_paths._history_prefix(tbl, "star_age", 2.5)
     assert cut.num_rows == 2
     assert list(cut.columns["log_L"]) == [0.1, 0.2]
-    early = _case_verdict._history_prefix(tbl, "star_age", 0.5)
+    early = _reference_paths._history_prefix(tbl, "star_age", 0.5)
     assert early.num_rows == 1
 
 
@@ -412,7 +422,7 @@ def test_manifest_track_references_resolve_from_the_bundle() -> None:
         / "tracks"
         / "track_0001.data"
     )
-    if not known_gaps_gate.require_upstream_file(
+    if not gap_markers.require_upstream_file(
         sentinel, label="mesa-histories-v4 bundle"
     ):
         return
@@ -424,18 +434,18 @@ def test_manifest_track_references_resolve_from_the_bundle() -> None:
     assert sorted(entries) == sorted(MESA_TRACK_COUNTS)
     for case, entry in entries.items():
         assert entry.track_reference_dir == f"runs/astero/{case}/tracks"
-        paths = _case_verdict.resolve_track_reference_paths(
+        paths = _reference_paths.resolve_track_reference_paths(
             entry.track_reference_dir
         )
         assert len(paths) == MESA_TRACK_COUNTS[case], case
         for path in paths:
-            tbl = history_compare.load_history_file(path)
+            tbl = history_types.load_history_file(path)
             assert tbl.mesa_version_number == "r26.4.1", path.name
             assert entry.independent_var in tbl.columns
             assert "chi2" in tbl.columns
-            # Upstream astero tracks duplicate delta_nu; full_history_compare
+            # Upstream astero tracks duplicate delta_nu; compare.history.diff
             # preserves all 53 columns (delta_nu and delta_nu#2).
-            ftbl = full_history_compare.load_full_history_file(path)
+            ftbl = fhc_loader.load_full_history_file(path)
             assert len(ftbl.column_names) >= 53, path.name
 
 
@@ -445,7 +455,7 @@ def test_v4_runs_astero_tracks_compare_full_53_col_layout(
 ) -> None:
     """Full ``runs/astero/<case>/tracks`` references compare with full kind."""
     monkeypatch.setattr(
-        _case_verdict,
+        _step_gate,
         "_mesa_stage_table",
         lambda: {("astero", "demo_search"): (N_ROWS * 2,)},
     )
@@ -505,7 +515,7 @@ def test_v4_runs_astero_tracks_compare_full_53_col_layout(
             reason="track 2 log_Teff differs",
         )
     }
-    rec_tol = harness_runner.evaluate_case_record(
+    rec_tol = _case_verdict.evaluate_case_record(
         spec,
         gap,
         dataclasses.replace(
@@ -518,7 +528,7 @@ def test_v4_runs_astero_tracks_compare_full_53_col_layout(
     assert rec_tol.verdict == "tolerance pass (#162)"
     assert rec_tol.bit_identical is False
 
-    rec_fail = harness_runner.evaluate_case_record(
+    rec_fail = _case_verdict.evaluate_case_record(
         spec,
         {},
         dataclasses.replace(

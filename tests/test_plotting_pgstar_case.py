@@ -12,15 +12,15 @@ import pytest
 
 from spyres import plotting
 from spyres.plotting import _plot_support, pgstar_case
-from spyres.testing.compare import history_compare
-from spyres.testing.harness import harness_runner
+from spyres.testing.compare import history_types
+from spyres.testing.harness import _reference_paths
 from tests.test_plotting_inc3 import _make_full_history, _make_full_profile
 
 matplotlib.use("Agg")
 
 
 def _full_ref(suite: str, case: str) -> pathlib.Path:
-    path = harness_runner.resolve_full_reference_history_path(suite, case)
+    path = _reference_paths.resolve_full_reference_history_path(suite, case)
     assert path is not None, f"missing full reference for {suite}/{case}"
     return path
 
@@ -45,7 +45,7 @@ _INLIST = """
 
 def history_columns(path: pathlib.Path) -> dict[str, object]:
     """Return the column mapping of a saved history file."""
-    return dict(history_compare.load_history_file(path).columns)
+    return dict(history_types.load_history_file(path).columns)
 
 
 def _write(path: pathlib.Path, text: str) -> pathlib.Path:

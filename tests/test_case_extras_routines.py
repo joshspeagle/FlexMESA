@@ -21,7 +21,7 @@ from typing import Any, ClassVar
 import pytest
 
 import tests.case_extras as case_extras
-from spyres.testing.harness import case_manifest, harness_runner
+from spyres.testing.harness import case_manifest, runner_paths
 from tests.case_extras import routine_diff
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[1]
@@ -45,7 +45,7 @@ def _attached_cases() -> list[tuple[str, str, pathlib.Path, Any]]:
     manifest = case_manifest.load_case_manifest()
     rows: list[tuple[str, str, pathlib.Path, Any]] = []
     for entry in manifest.cases:
-        case_dir = harness_runner.resolve_case_dir(entry.suite, entry.case)
+        case_dir = runner_paths.resolve_case_dir(entry.suite, entry.case)
         handler = case_extras.resolve_case_extras(entry.suite, case_dir)
         if handler is not None:
             rows.append((entry.suite, entry.case, case_dir, handler))

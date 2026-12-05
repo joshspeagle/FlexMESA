@@ -19,7 +19,14 @@ from spyres import cli, plotting
 from spyres.data import fetch
 from spyres.plotting import cli as plot_cli
 from spyres.plotting import compare, pgstar_coverage, stellar_plots
-from spyres.testing.harness import case_manifest, case_report, harness_runner
+from spyres.testing.harness import (
+    _case_verdict,
+    _reference_paths,
+    _verdict_types,
+    case_manifest,
+    harness_runner,
+    report_markdown,
+)
 
 matplotlib.use("Agg")
 
@@ -27,7 +34,7 @@ REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
 
 
 def _full_ref(suite: str, case: str) -> pathlib.Path:
-    path = harness_runner.resolve_full_reference_history_path(suite, case)
+    path = _reference_paths.resolve_full_reference_history_path(suite, case)
     assert path is not None, f"missing full reference for {suite}/{case}"
     return path
 
@@ -583,7 +590,7 @@ def test_case_report_optional_figure_links() -> None:
     manifest = case_manifest.load_case_manifest()
     gaps = case_manifest.load_known_gaps()
     entry = compare.resolve_case_entry("1.3M_ms_high_Z")
-    outcome = harness_runner.TraceRunOutcome(
+    outcome = _verdict_types.TraceRunOutcome(
         suite="star",
         case="1.3M_ms_high_Z",
         status="ok",
@@ -595,15 +602,15 @@ def test_case_report_optional_figure_links() -> None:
         history_path=_full_ref("star", "1.3M_ms_high_Z"),
         numerics_mode="strict",
     )
-    rec = harness_runner.evaluate_case_record(
+    rec = _case_verdict.evaluate_case_record(
         entry, gaps, outcome, root_dir=REPO_ROOT
     )
-    md_plain = case_report.render_case_table_markdown(
+    md_plain = report_markdown.render_case_table_markdown(
         manifest, [rec], known_gaps=gaps
     )
     assert "| Figure |" not in md_plain
 
-    md_linked = case_report.render_case_table_markdown(
+    md_linked = report_markdown.render_case_table_markdown(
         manifest,
         [rec],
         known_gaps=gaps,
@@ -648,14 +655,14 @@ def test_harness_run_figures_dir_renders_and_survives_zero_row_history(
         _case_dir: pathlib.Path,
         out_dir: pathlib.Path,
         **_kwargs: Any,
-    ) -> harness_runner.TraceRunOutcome:
+    ) -> _verdict_types.TraceRunOutcome:
         logs = out_dir / "LOGS"
         logs.mkdir(parents=True, exist_ok=True)
         hist = logs / "history.data"
         star_ref = _full_ref("star", "1.3M_ms_high_Z")
         header_only = star_ref.read_text(encoding="utf-8").splitlines()[:6]
         hist.write_text("\n".join(header_only) + "\n", encoding="utf-8")
-        return harness_runner.TraceRunOutcome(
+        return _verdict_types.TraceRunOutcome(
             suite=suite,
             case="1.3M_ms_high_Z",
             status="error",

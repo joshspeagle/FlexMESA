@@ -14,9 +14,12 @@ import pytest
 from spyres import _rust
 from spyres.testing.harness import (
     _case_verdict,
+    _step_gate,
+    _verdict_types,
     case_manifest,
-    case_report,
-    harness_runner,
+    report_json,
+    report_sections,
+    runner_paths,
     stage_steps,
 )
 
@@ -51,7 +54,7 @@ def _spec(
 
 def _outcome(
     run: pathlib.Path, **kwargs: object
-) -> harness_runner.TraceRunOutcome:
+) -> _verdict_types.TraceRunOutcome:
     base: dict[str, object] = {
         "suite": "star",
         "case": "demo",
@@ -66,7 +69,7 @@ def _outcome(
         "numerics_mode": "strict",
     }
     base.update(kwargs)
-    return harness_runner.TraceRunOutcome(**base)  # type: ignore[arg-type]
+    return _verdict_types.TraceRunOutcome(**base)  # type: ignore[arg-type]
 
 
 @pytest.fixture
@@ -81,7 +84,7 @@ def test_stage_progress_of_a_returned_report_names_the_stages(
 ) -> None:
     """A run that returned stage model numbers ended in the last of them."""
     _fake_stages(monkeypatch, ["a.mod", "b.mod", "c.mod"])
-    progress = harness_runner.stage_progress
+    progress = runner_paths.stage_progress
     assert progress("star", tmp_path, True, 0, (10, 20)) == (3, 2)
     assert progress("star", tmp_path, True, 0, (10, 20, 30)) == (3, 3)
     # An ok run without stage numbers is taken to have run every stage.
@@ -99,7 +102,7 @@ def test_stage_progress_of_a_cut_off_run_reads_fresh_stage_models(
     old.write_text("old", encoding="utf-8")
     stale_ns = started - 10**10
     os.utime(old, ns=(stale_ns, stale_ns))
-    progress = harness_runner.stage_progress
+    progress = runner_paths.stage_progress
     assert progress("star", tmp_path, True, started, None) == (3, 1)
     old.write_text("new", encoding="utf-8")
     assert progress("star", tmp_path, True, started, None) == (3, 2)
@@ -113,7 +116,7 @@ def test_stage_progress_without_a_declared_model_is_not_established(
     """A stage with no output model decides nothing about the stage."""
     _fake_stages(monkeypatch, ["a.mod", "", "c.mod"])
     (tmp_path / "a.mod").write_text("new", encoding="utf-8")
-    assert harness_runner.stage_progress("star", tmp_path, True, 0, None) == (
+    assert runner_paths.stage_progress("star", tmp_path, True, 0, None) == (
         3,
         None,
     )
@@ -124,7 +127,7 @@ def test_run_that_ended_before_the_final_stage_is_not_compared(
 ) -> None:
     """The partial history of stage 4 is not scored against stage 5."""
     run = files / "run.tsv"
-    early = harness_runner.evaluate_case_record(
+    early = _case_verdict.evaluate_case_record(
         _spec(),
         {},
         _outcome(run, stages_total=5, stage_reached=4),
@@ -137,7 +140,7 @@ def test_run_that_ended_before_the_final_stage_is_not_compared(
     assert "not compared" in early.error_message
     assert (early.stages_total, early.stage_reached) == (5, 4)
 
-    unknown = harness_runner.evaluate_case_record(
+    unknown = _case_verdict.evaluate_case_record(
         _spec(),
         {},
         _outcome(run, stages_total=5, stage_reached=None),
@@ -146,7 +149,7 @@ def test_run_that_ended_before_the_final_stage_is_not_compared(
     assert unknown.comparison is None
     assert "stage not established" in unknown.error_message
 
-    final = harness_runner.evaluate_case_record(
+    final = _case_verdict.evaluate_case_record(
         _spec(),
         {},
         _outcome(run, stages_total=5, stage_reached=5),
@@ -155,7 +158,7 @@ def test_run_that_ended_before_the_final_stage_is_not_compared(
     assert final.comparison is not None
     assert "not compared" not in final.error_message
 
-    single = harness_runner.evaluate_case_record(
+    single = _case_verdict.evaluate_case_record(
         _spec(), {}, _outcome(run), root_dir=files
     )
     assert single.comparison is not None
@@ -165,16 +168,16 @@ def test_stage_fields_round_trip_through_the_report_row(
     files: pathlib.Path,
 ) -> None:
     """A stored early row is not compared again when it is re-evaluated."""
-    rec = harness_runner.evaluate_case_record(
+    rec = _case_verdict.evaluate_case_record(
         _spec(),
         {},
         _outcome(files / "run.tsv", stages_total=5, stage_reached=4),
         root_dir=files,
     )
-    row = case_report.record_to_dict(rec)
+    row = report_json.record_to_dict(rec)
     assert row["stages_total"] == 5
     assert row["stage_reached"] == 4
-    legacy = case_report.record_to_dict(
+    legacy = report_json.record_to_dict(
         dataclasses.replace(rec, stages_total=0, stage_reached=None)
     )
     assert "stages_total" not in legacy
@@ -185,43 +188,43 @@ def test_wall_time_per_step_is_reported_but_not_in_a_normalized_baseline(
     files: pathlib.Path,
 ) -> None:
     """The field is null without a step and absent once wall time is zeroed."""
-    rec = harness_runner.evaluate_case_record(
+    rec = _case_verdict.evaluate_case_record(
         _spec(), {}, _outcome(files / "run.tsv", steps=4), root_dir=files
     )
-    assert case_report.record_to_dict(rec)["wall_time_per_step_sec"] == 150.0
+    assert report_json.record_to_dict(rec)["wall_time_per_step_sec"] == 150.0
     no_step = dataclasses.replace(rec, steps=0)
-    assert case_report.record_to_dict(no_step)["wall_time_per_step_sec"] is None
+    assert report_json.record_to_dict(no_step)["wall_time_per_step_sec"] is None
     zeroed = dataclasses.replace(rec, wall_time_sec=0.0)
-    assert "wall_time_per_step_sec" not in case_report.record_to_dict(zeroed)
+    assert "wall_time_per_step_sec" not in report_json.record_to_dict(zeroed)
 
 
 def test_time_budget_section_lists_only_measured_timeouts(
     files: pathlib.Path,
 ) -> None:
     """A slow runner shows as a large wall time per step."""
-    rec = harness_runner.evaluate_case_record(
+    rec = _case_verdict.evaluate_case_record(
         _spec(), {}, _outcome(files / "run.tsv", steps=4), root_dir=files
     )
-    text = "\n".join(case_report._render_time_budget_section([rec]))
+    text = "\n".join(report_sections._render_time_budget_section([rec]))
     assert "Wall per step" in text
     assert "150.00" in text
     zeroed = dataclasses.replace(rec, wall_time_sec=0.0)
-    assert case_report._render_time_budget_section([zeroed]) == []
+    assert report_sections._render_time_budget_section([zeroed]) == []
 
 
 def test_steps_cell_pairs_stage_models_for_a_multi_stage_case(
     files: pathlib.Path,
 ) -> None:
     """A save-and-load case shows both stage lists, not 7266 next to 7216."""
-    rec = harness_runner.evaluate_case_record(
+    rec = _case_verdict.evaluate_case_record(
         _spec(), {}, _outcome(files / "run.tsv", steps=4), root_dir=files
     )
     single = dataclasses.replace(rec, steps=378, mesa_steps=378)
-    assert case_report._fmt_steps_pair(single) == "378 (378)"
+    assert report_sections._fmt_steps_pair(single) == "378 (378)"
     one_stage = dataclasses.replace(
         single, stage_steps=(388,), mesa_stage_steps=(388,)
     )
-    assert case_report._fmt_steps_pair(one_stage) == "378 (378)"
+    assert report_sections._fmt_steps_pair(one_stage) == "378 (378)"
     two = dataclasses.replace(
         rec,
         steps=7266,
@@ -229,9 +232,9 @@ def test_steps_cell_pairs_stage_models_for_a_multi_stage_case(
         stage_steps=(50, 7216),
         mesa_stage_steps=(50, 7216),
     )
-    assert case_report._fmt_steps_pair(two) == "[50, 7216] ([50, 7216])"
+    assert report_sections._fmt_steps_pair(two) == "[50, 7216] ([50, 7216])"
     no_run_stages = dataclasses.replace(two, stage_steps=())
-    assert case_report._fmt_steps_pair(no_run_stages) == "- ([50, 7216])"
+    assert report_sections._fmt_steps_pair(no_run_stages) == "- ([50, 7216])"
 
 
 def test_retries_cell_pairs_all_stage_totals_for_a_multi_stage_case(
@@ -243,11 +246,11 @@ def test_retries_cell_pairs_all_stage_totals_for_a_multi_stage_case(
     0, 0, 50, 2 and 10; its last history row says 10, SPYRES's total 62.
     """
     monkeypatch.setattr(
-        case_report,
+        report_sections,
         "_mesa_stage_retries_table",
         lambda: {("star", "demo"): (0, 0, 50, 2, 10)},
     )
-    rec = harness_runner.evaluate_case_record(
+    rec = _case_verdict.evaluate_case_record(
         _spec(), {}, _outcome(files / "run.tsv", steps=4), root_dir=files
     )
     multi = dataclasses.replace(
@@ -256,11 +259,11 @@ def test_retries_cell_pairs_all_stage_totals_for_a_multi_stage_case(
         mesa_retries=10,
         mesa_stage_steps=(1, 295, 11578, 12129, 12558),
     )
-    assert case_report._fmt_retries_pair(multi) == "62 (62)"
+    assert report_sections._fmt_retries_pair(multi) == "62 (62)"
     single = dataclasses.replace(multi, mesa_stage_steps=(12558,))
-    assert case_report._fmt_retries_pair(single) == "62 (10)"
+    assert report_sections._fmt_retries_pair(single) == "62 (10)"
     unknown = dataclasses.replace(multi, case="other")
-    assert case_report._fmt_retries_pair(unknown) == "62 (-)"
+    assert report_sections._fmt_retries_pair(unknown) == "62 (-)"
 
 
 def test_mesa_stage_retries_skip_cases_without_one_value_per_stage(
@@ -309,7 +312,7 @@ def test_stage_retries_taken_rejects_a_continued_first_stage() -> None:
 @pytest.fixture
 def binary_mesa_stages(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(
-        _case_verdict,
+        _step_gate,
         "_mesa_stage_table",
         lambda: {("binary", "demo"): (1022,)},
     )
@@ -317,8 +320,8 @@ def binary_mesa_stages(monkeypatch: pytest.MonkeyPatch) -> None:
 
 def _binary_record(
     files: pathlib.Path, steps: int = 1022, **kwargs: object
-) -> harness_runner.CaseHarnessRecord:
-    return harness_runner.evaluate_case_record(
+) -> _verdict_types.CaseHarnessRecord:
+    return _case_verdict.evaluate_case_record(
         _spec("binary"),
         {},
         _outcome(
@@ -368,7 +371,7 @@ def test_stored_step_note_is_replaced_when_mesa_table_changes(
     files: pathlib.Path,
 ) -> None:
     """A re-judged stored row keeps only the note for the current table."""
-    rec = harness_runner.evaluate_case_record(
+    rec = _case_verdict.evaluate_case_record(
         _spec("binary"),
         {},
         _outcome(

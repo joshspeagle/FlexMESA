@@ -28,8 +28,8 @@ from spyres.plotting import (
     compare,
     style,
 )
-from spyres.testing.compare import history_compare
-from spyres.testing.harness import harness_runner
+from spyres.testing.compare import history_compare, history_types
+from spyres.testing.harness import _reference_paths, runner_paths
 
 _DEFAULT_SUMMARY_COLS: tuple[tuple[str, str], ...] = (
     ("period_days", r"$P_{\mathrm{orb}}$"),
@@ -93,7 +93,7 @@ def plot_pgbinary_orbit(
         run_tbl, r_idx, eccentricity=eccentricity
     )
 
-    ref_tbl: history_compare.HistoryTable | None = None
+    ref_tbl: history_types.HistoryTable | None = None
     ref_hdr: dict[str, Any] | None = None
     ref_state: dict[str, float] | None = None
     if mesa_binary_history is not None:
@@ -199,7 +199,7 @@ def plot_pgbinary_summary_history(
     standalone = ax is None
     fig, ax = style.init_ax(ax, "single", 0.80)
     run_tbl, _ = _plot_support.load_history_with_header(binary_history)
-    ref_tbl: history_compare.HistoryTable | None = None
+    ref_tbl: history_types.HistoryTable | None = None
     ref_hdr: dict[str, Any] | None = None
     if mesa_binary_history is not None:
         ref_tbl, ref_hdr = _plot_support.load_history_with_header(
@@ -294,7 +294,7 @@ def _discover_component_history(
     return cand if cand.is_file() else None
 
 
-def _role_tag(bin_tbl: history_compare.HistoryTable, star_idx: int) -> str:
+def _role_tag(bin_tbl: history_types.HistoryTable, star_idx: int) -> str:
     """Classify Star ``star_idx`` role (`pgbinary_star.f90:167-178`)."""
     if "lg_mtransfer_rate" in bin_tbl.columns:
         mdot = bin_tbl.columns["lg_mtransfer_rate"]
@@ -309,8 +309,8 @@ def _role_tag(bin_tbl: history_compare.HistoryTable, star_idx: int) -> str:
 
 def _plot_donor_accretor_hr(
     ax: mpl_axes.Axes,
-    run_tbl: history_compare.HistoryTable,
-    ref_tbl: history_compare.HistoryTable | None,
+    run_tbl: history_types.HistoryTable,
+    ref_tbl: history_types.HistoryTable | None,
     *,
     star1_hist: pathlib.Path | None,
     star2_hist: pathlib.Path | None,
@@ -342,7 +342,7 @@ def _plot_donor_accretor_hr(
             notes.append(f"Star {s_idx}: point mass ({m_val:.2f} $M_\\odot$)")
             continue
         if m_path is not None:
-            mt = history_compare.load_history_file(m_path)
+            mt = history_types.load_history_file(m_path)
             if "log_Teff" in mt.columns and "log_L" in mt.columns:
                 drawn |= _compare_panels._plot_series(
                     ax,
@@ -355,7 +355,7 @@ def _plot_donor_accretor_hr(
                     alpha=0.72,
                 )
         if s_path is not None:
-            st = history_compare.load_history_file(s_path)
+            st = history_types.load_history_file(s_path)
             if "log_Teff" in st.columns and "log_L" in st.columns:
                 drawn |= _compare_panels._plot_series(
                     ax,
@@ -429,9 +429,9 @@ def _plot_donor_accretor_hr(
 def _plot_paired_hist(
     ax: mpl_axes.Axes,
     run_x: np.ndarray,
-    run_tbl: history_compare.HistoryTable,
+    run_tbl: history_types.HistoryTable,
     ref_x: np.ndarray | None,
-    ref_tbl: history_compare.HistoryTable | None,
+    ref_tbl: history_types.HistoryTable | None,
     col: str,
     *,
     label: str,
@@ -522,9 +522,7 @@ def plot_pgbinary_panels(
         run_path = pathlib.Path(binary_history)
         base_dir = base_dir or run_path.parent
     elif base_dir is not None:
-        located = harness_runner.locate_written_history(
-            "binary", base_dir, True
-        )
+        located = runner_paths.locate_written_history("binary", base_dir, True)
         if located is None:
             raise FileNotFoundError(
                 f"no binary_history.data found under {base_dir}"
@@ -544,12 +542,12 @@ def plot_pgbinary_panels(
             if manifest_path is not None
             else None
         )
-        ref_path = harness_runner.resolve_reference_history_path(
+        ref_path = _reference_paths.resolve_reference_history_path(
             spec.reference_path, root_dir=m_root
         )
 
     run_tbl, run_hdr = _plot_support.load_history_with_header(run_path)
-    ref_tbl: history_compare.HistoryTable | None = None
+    ref_tbl: history_types.HistoryTable | None = None
     ref_hdr: dict[str, Any] = {}
     if ref_path is not None:
         ref_tbl, ref_hdr = _plot_support.load_history_with_header(ref_path)
@@ -712,7 +710,7 @@ def plot_pgbinary_panels(
     )
 
     # (2, 1) Residuals when comparing a manifest case, else Component Masses
-    comp: history_compare.HistoryComparison | None = None
+    comp: history_types.HistoryComparison | None = None
     if spec is not None and ref_tbl is not None:
         if (
             spec.independent_var in ref_tbl.columns

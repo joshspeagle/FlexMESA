@@ -10,7 +10,7 @@ from typing import Any
 
 import pytest
 
-from spyres.testing.harness import harness_runner
+from spyres.testing.harness import harness_runner, runner_paths
 from tests import case_extras
 
 
@@ -183,7 +183,7 @@ def test_extended_convective_penetration_resolves_and_steps(
     """`star/extended_convective_penetration` resolves to ported extras and
     evolves live steps in strict mode.
     """
-    case_dir = harness_runner.resolve_case_dir(
+    case_dir = runner_paths.resolve_case_dir(
         "star", "extended_convective_penetration"
     )
     attached = case_extras.resolve_case_extras("star", case_dir)

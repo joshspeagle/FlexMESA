@@ -25,10 +25,19 @@ import pytest
 
 from spyres.data import fetch
 from spyres.testing.harness import (
+    _case_verdict,
+    _verdict_types,
     case_manifest,
-    case_report,
-    harness_runner,
-    trace_cli,
+    report_json,
+)
+from spyres.testing.harness.cli import (
+    common as cli_common,
+)
+from spyres.testing.harness.cli import (
+    harness as cli_harness,
+)
+from spyres.testing.harness.cli import (
+    trace as cli_trace,
 )
 
 REPO = pathlib.Path(__file__).resolve().parents[1]
@@ -60,7 +69,7 @@ def manifest() -> case_manifest.HarnessManifest:
 def _list_bundles(argv: list[str]) -> tuple[int, list[str]]:
     out = io.StringIO()
     with contextlib.redirect_stdout(out):
-        rc = trace_cli.harness_main(["run", *argv, "--list-bundles"])
+        rc = cli_harness.harness_main(["run", *argv, "--list-bundles"])
     return rc, out.getvalue().splitlines()
 
 
@@ -161,8 +170,8 @@ def test_case_ceiling_is_the_larger_and_a_raised_case_runs_alone(
     """Under the flag a higher manifest ceiling applies and isolates a case."""
     entry = dataclasses.replace(manifest.by_key()[OP_MONO], max_rss_gb=case_cap)
     ns = argparse.Namespace(max_rss_gb=run_cap, case_rss_ceilings=True)
-    assert trace_cli._case_rss_cap(ns, entry) == expected
-    assert trace_cli._runs_alone(ns, entry) is alone
+    assert cli_harness._case_rss_cap(ns, entry) == expected
+    assert cli_harness._runs_alone(ns, entry) is alone
 
 
 @pytest.mark.parametrize("run_cap", [5.5, None])
@@ -172,8 +181,8 @@ def test_manifest_ceiling_is_ignored_without_the_flag(
     """Without --case-rss-ceilings a case keeps the run's ceiling."""
     entry = manifest.by_key()[LEVITATION]
     ns = argparse.Namespace(max_rss_gb=run_cap, case_rss_ceilings=False)
-    assert trace_cli._case_rss_cap(ns, entry) == run_cap
-    assert not trace_cli._runs_alone(ns, entry)
+    assert cli_harness._case_rss_cap(ns, entry) == run_cap
+    assert not cli_harness._runs_alone(ns, entry)
 
 
 @pytest.mark.parametrize("flag", ["--case-rss-ceilings", None])
@@ -182,8 +191,8 @@ def test_harness_and_trace_parsers_default_the_flag_off(
 ) -> None:
     """Both commands accept the flag, and it is off unless given."""
     extra = [flag] if flag else []
-    run_ns = trace_cli._build_harness_parser().parse_args(["run", *extra])
-    trace_ns = trace_cli._build_trace_parser().parse_args(
+    run_ns = cli_harness._build_harness_parser().parse_args(["run", *extra])
+    trace_ns = cli_trace._build_trace_parser().parse_args(
         ["star", "x", "--out", "o", *extra]
     )
     assert run_ns.case_rss_ceilings is trace_ns.case_rss_ceilings is bool(flag)
@@ -220,7 +229,7 @@ def _run_with_intervals(
     ns: argparse.Namespace,
 ) -> tuple[
     list[case_manifest.CaseManifestEntry],
-    list[harness_runner.CaseHarnessRecord],
+    list[_verdict_types.CaseHarnessRecord],
     dict[tuple[str, str], tuple[float, float]],
     dict[tuple[str, str], float | None],
 ]:
@@ -239,17 +248,19 @@ def _run_with_intervals(
 
     def fake_execute(
         entry: case_manifest.CaseManifestEntry, *args: Any
-    ) -> harness_runner.CaseHarnessRecord:
+    ) -> _verdict_types.CaseHarnessRecord:
         start = time.monotonic()
         time.sleep(0.03)
         end = time.monotonic()
         with lock:
             spans[entry.key] = (start, end)
             caps[entry.key] = args[8]
-        return harness_runner.evaluate_case_record(entry, {}, None)
+        return _case_verdict.evaluate_case_record(entry, {}, None)
 
-    monkeypatch.setattr(trace_cli, "_execute_one_entry", fake_execute)
-    records = trace_cli._run_selected_entries(selected, {}, tmp_path, ns, None)
+    monkeypatch.setattr(cli_harness, "_execute_one_entry", fake_execute)
+    records = cli_harness._run_selected_entries(
+        selected, {}, tmp_path, ns, None
+    )
     return selected, records, spans, caps
 
 
@@ -284,7 +295,7 @@ def test_raised_ceiling_case_never_overlaps_another_case(
     by_case = {(r.suite, r.case): r for r in records}
     assert by_case[OP_MONO].max_rss_gb == 12.0
     assert by_case[rest[0]].max_rss_gb == 5.5
-    row = case_report.record_to_dict(by_case[LEVITATION])
+    row = report_json.record_to_dict(by_case[LEVITATION])
     assert row["max_rss_gb"] == 12.0
     err = capsys.readouterr().err
     assert "star/1.4M_ms_op_mono: memory ceiling raised to 12 GB" in err
@@ -312,9 +323,9 @@ def test_normalized_baseline_omits_the_case_ceiling(
     """The committed baseline stays free of run-dependent ceilings."""
     entry = manifest.by_key()[OP_MONO]
     rec = dataclasses.replace(
-        harness_runner.evaluate_case_record(entry, {}, None), max_rss_gb=12.0
+        _case_verdict.evaluate_case_record(entry, {}, None), max_rss_gb=12.0
     )
-    payload = case_report.build_deterministic_baseline_payload(manifest, [rec])
+    payload = report_json.build_deterministic_baseline_payload(manifest, [rec])
     assert all("max_rss_gb" not in row for row in payload["cases"])
 
 
@@ -338,13 +349,13 @@ def test_list_bundles_follows_the_campaign_shard_plan(
     manifest: case_manifest.HarnessManifest,
 ) -> None:
     """Each shard lists the bundles of exactly the cases it would run."""
-    ns = trace_cli._build_harness_parser().parse_args(
+    ns = cli_harness._build_harness_parser().parse_args(
         ["run", *CAMPAIGN_SELECT, "--shard", "1/16"]
     )
-    selected = trace_cli._select_entries(
+    selected = cli_common._select_entries(
         manifest, "all", None, frozenset(), {}, 600.0
     )
-    plan = trace_cli._shard_plan(ns, selected)
+    plan = cli_common._shard_plan(ns, selected)
     union: set[str] = set()
     for i, part in enumerate(plan, start=1):
         rc, names = _list_bundles([*CAMPAIGN_SELECT, "--shard", f"{i}/16"])

@@ -1260,9 +1260,9 @@ def test_chain_reader_follows_mesa_and_cross_checks_inlist_bundle() -> None:
     import tomllib
 
     from spyres.star import e2e
-    from spyres.testing.harness import known_gaps_gate
+    from spyres.testing.harness import gap_markers
 
-    base = known_gaps_gate.require_mesa_test_inputs_dir()
+    base = gap_markers.require_mesa_test_inputs_dir()
     if base is None:
         return
     manifest = tomllib.loads(

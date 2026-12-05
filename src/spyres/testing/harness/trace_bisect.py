@@ -697,9 +697,9 @@ def _default_stage(suite: str, case: str) -> int:
     if suite != "star":
         return 1
     from spyres import _rust
-    from spyres.testing.harness import harness_runner
+    from spyres.testing.harness import runner_paths
 
-    case_dir = harness_runner.resolve_case_dir(suite, case)
+    case_dir = runner_paths.resolve_case_dir(suite, case)
     rn = _rust.star_parse_rn_stages(str(case_dir), True)
     return max(1, sum(1 for st in rn if st[0] == "do_one"))
 

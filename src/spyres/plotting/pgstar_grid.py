@@ -33,7 +33,7 @@ from spyres.plotting import (
     _plot_support,
     style,
 )
-from spyres.testing.compare import history_compare
+from spyres.testing.compare import history_types
 
 
 @dataclasses.dataclass(frozen=True)
@@ -179,7 +179,7 @@ class GridPanelSpec:
 
 
 def _pick_column(
-    tbl: history_compare.HistoryTable, cands: Sequence[str], role: str
+    tbl: history_types.HistoryTable, cands: Sequence[str], role: str
 ) -> str:
     for col in cands:
         if col in tbl.columns:
@@ -229,8 +229,8 @@ def plot_history_track(
     Returns:
         Tuple ``(fig, ax)``.
     """
-    tbl = history_compare.load_history_file(history_path)
-    ref_tbl: history_compare.HistoryTable | None = None
+    tbl = history_types.load_history_file(history_path)
+    ref_tbl: history_types.HistoryTable | None = None
     ref_hdr: dict[str, Any] | None = None
     if ref_history_path is not None:
         ref_tbl, ref_hdr = _plot_support.load_history_with_header(
@@ -377,8 +377,8 @@ def plot_summary_history(
     """
     standalone = ax is None
     fig, ax = style.init_ax(ax, "single", 0.80)
-    tbl = history_compare.load_history_file(history_path)
-    ref_tbl: history_compare.HistoryTable | None = None
+    tbl = history_types.load_history_file(history_path)
+    ref_tbl: history_types.HistoryTable | None = None
     ref_hdr: dict[str, Any] | None = None
     if ref_history_path is not None:
         ref_tbl, ref_hdr = _plot_support.load_history_with_header(
@@ -476,8 +476,8 @@ def plot_history_panels(
         )
     if not panels:
         raise ValueError("panels must contain at least one history column")
-    tbl = history_compare.load_history_file(history_path)
-    ref_tbl: history_compare.HistoryTable | None = None
+    tbl = history_types.load_history_file(history_path)
+    ref_tbl: history_types.HistoryTable | None = None
     ref_hdr: dict[str, Any] | None = None
     if ref_history_path is not None:
         ref_tbl, ref_hdr = _plot_support.load_history_with_header(

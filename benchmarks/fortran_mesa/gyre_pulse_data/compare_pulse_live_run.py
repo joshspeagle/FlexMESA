@@ -580,12 +580,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = ap.parse_args(argv)
 
     sys.path.insert(0, str(REPO_ROOT))
-    from spyres.testing.harness import harness_runner
+    from spyres.testing.harness import harness_runner, runner_paths
 
     _watchdog(args.timeout_sec, args.max_rss_gb)
-    case_dir = harness_runner.resolve_case_dir(args.suite, args.case)
+    case_dir = runner_paths.resolve_case_dir(args.suite, args.case)
     spec = _manifest_factory(args.suite, args.case)
-    factory = harness_runner.load_extras_factory(spec)
+    factory = runner_paths.load_extras_factory(spec)
     handler = factory(args.suite, case_dir) if factory else None
     if handler is None:
         raise SystemExit("the case resolves to no extras handler")

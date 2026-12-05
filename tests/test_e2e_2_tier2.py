@@ -14,7 +14,7 @@ import numpy as np
 import pytest
 
 from spyres.star import e2e
-from spyres.testing.harness import known_gaps_gate
+from spyres.testing.harness import gap_markers
 
 from . import cleaned_case_gaps
 
@@ -45,7 +45,7 @@ class _NovaWindObserver:
 
 def _upstream_one_wd_model() -> pathlib.Path | None:
     """Resolve the upstream MESA `1.1M_lgTc_7.7.mod` ONe white dwarf."""
-    base = known_gaps_gate.require_mesa_test_inputs_dir()
+    base = gap_markers.require_mesa_test_inputs_dir()
     if base is None:
         return None
     wd_mod = (
@@ -323,7 +323,7 @@ def test_upstream_irradiated_planet_runs_unmodified_with_relaxes_ported() -> (
     (`relax_initial_tau_factor` and `relax_initial_irradiation` are ported,
     `#436`) and runs a capped smoke run with a bit-identical photo restart.
     """
-    base = known_gaps_gate.require_mesa_test_inputs_dir()
+    base = gap_markers.require_mesa_test_inputs_dir()
     if base is None:
         return
     case_dir = base / "star" / "test_suite" / "irradiated_planet"
@@ -364,7 +364,7 @@ def _check_tier2_case(
     With `strict_rejects=False` the unmodified case must be accepted, and it
     is run directly in place of the cleaned copy.
     """
-    base = known_gaps_gate.require_mesa_test_inputs_dir()
+    base = gap_markers.require_mesa_test_inputs_dir()
     if base is None:
         return
     case_dir = base / "star" / "test_suite" / case_name

@@ -28,7 +28,7 @@ sys.path.insert(0, str(REPO_ROOT / "src"))
 
 from tests import case_extras  # noqa: E402
 
-from spyres.testing.harness import case_manifest, harness_runner  # noqa: E402
+from spyres.testing.harness import case_manifest, runner_paths  # noqa: E402
 
 LEDGER_REL = "benchmarks/history_harness/extras_status.toml"
 UNPORTED_ISSUE = "#231"
@@ -59,7 +59,7 @@ def render_ledger(mesa_dir: pathlib.Path | None = None) -> str:
     manifest = case_manifest.load_case_manifest()
     lines = [_HEADER]
     for entry in manifest.cases:
-        case_dir = harness_runner.resolve_case_dir(
+        case_dir = runner_paths.resolve_case_dir(
             entry.suite, entry.case, mesa_dir=mesa_dir
         )
         status = case_extras.classify_case_extras(entry.suite, case_dir)

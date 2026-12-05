@@ -8,8 +8,12 @@ import pathlib
 import re
 from typing import Any
 
-from spyres.testing.harness import case_manifest, case_report, known_gaps_gate
-from spyres.testing.inventory import port_manifest, test_taxonomy
+from spyres.testing.harness import case_manifest, gap_markers, report_inventory
+from spyres.testing.inventory import (
+    port_manifest,
+    taxonomy_types,
+    test_taxonomy,
+)
 
 MODULE_CODE_PATHS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "star": (("crates/spyres-star/src",), ("src/spyres/star",)),
@@ -372,9 +376,9 @@ def collect_numerics_and_module_verification(
 
 
 def collect_harness_summary(repo_root: pathlib.Path) -> dict[str, Any]:
-    """Summarize the 106-case history-harness output via `case_report`."""
+    """Summarize the 106-case history harness via ``report_inventory``."""
     hh_dir = repo_root / "benchmarks" / "history_harness"
-    _, gaps_by_key, records = case_report.build_manifest_inventory_records(
+    _, gaps_by_key, records = report_inventory.build_manifest_inventory_records(
         manifest_path=hh_dir / "case_manifest.toml",
         known_gaps_path=hh_dir / "known_gaps.toml",
         baseline_json_path=hh_dir / "baseline_run_26_4_1.json",
@@ -586,7 +590,7 @@ def extract_rust_ignores_from_text(
             "reason": marker.reason,
             "issues": ", ".join(marker.issues),
         }
-        for marker in known_gaps_gate.extract_rust_test_ignores(raw_text, rel)
+        for marker in gap_markers.extract_rust_test_ignores(raw_text, rel)
     ]
 
 
@@ -600,7 +604,7 @@ def extract_py_decorator_skips_from_text(
             "reason": marker.reason,
             "issues": ", ".join(marker.issues),
         }
-        for marker in known_gaps_gate.extract_python_test_markers(source, rel)
+        for marker in gap_markers.extract_python_test_markers(source, rel)
     ]
 
 
@@ -646,15 +650,15 @@ def collect_test_taxonomy(
     manifest: port_manifest.PortManifest | None = None,
 ) -> dict[str, Any]:
     """Collect W4 file-level taxonomy and listed routine oracle counts."""
-    tax_path = repo_root / test_taxonomy.DEFAULT_TAXONOMY_REL
+    tax_path = repo_root / taxonomy_types.DEFAULT_TAXONOMY_REL
     if not tax_path.is_file():
         return {
             "total_files": 0,
             "total_tests": 0,
-            "by_kind": {k: {"files": 0} for k in test_taxonomy.VALID_KINDS},
+            "by_kind": {k: {"files": 0} for k in taxonomy_types.VALID_KINDS},
             "by_language": {
                 lang: {"files": 0, "tests": 0}
-                for lang in test_taxonomy.VALID_LANGUAGES
+                for lang in taxonomy_types.VALID_LANGUAGES
             },
             "mislabeled_count": 0,
             "mislabeled_files": [],
@@ -664,5 +668,5 @@ def collect_test_taxonomy(
             "listed_oracle_routine_ids": [],
             "by_module": [],
         }
-    taxonomy = test_taxonomy.load_test_taxonomy(tax_path)
+    taxonomy = taxonomy_types.load_test_taxonomy(tax_path)
     return test_taxonomy.summarize_test_taxonomy(repo_root, taxonomy, manifest)

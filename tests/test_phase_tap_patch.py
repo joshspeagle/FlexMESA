@@ -13,7 +13,7 @@ from types import ModuleType
 import pytest
 
 from spyres.data import fetch
-from spyres.testing.harness import known_gaps_gate
+from spyres.testing.harness import gap_markers
 
 REPO = pathlib.Path(__file__).resolve().parents[1]
 STEPDUMPS = REPO / "benchmarks" / "fortran_mesa" / "stepdumps"
@@ -130,7 +130,7 @@ def test_patch_tree_unified_diff_has_no_deleted_lines(
     if explicit_dir:
         mesa_root: pathlib.Path | None = pathlib.Path(explicit_dir)
     else:
-        mesa_root = known_gaps_gate.require_mesa_test_inputs_dir()
+        mesa_root = gap_markers.require_mesa_test_inputs_dir()
     if mesa_root is not None:
         for rel, edits in ptp.FILE_TARGETS:
             target = mesa_root / rel
@@ -138,7 +138,7 @@ def test_patch_tree_unified_diff_has_no_deleted_lines(
                 assert target.is_file(), (
                     f"Missing configured upstream MESA target: {target}"
                 )
-            elif not known_gaps_gate.require_upstream_file(
+            elif not gap_markers.require_upstream_file(
                 target, label=f"MESA Fortran overlay target {rel}"
             ):
                 continue

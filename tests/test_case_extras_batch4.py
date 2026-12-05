@@ -19,7 +19,7 @@ import pytest
 
 from spyres import _rust, astero, binary, constants, star
 from spyres.data import fetch
-from spyres.testing.harness import harness_runner
+from spyres.testing.harness import harness_runner, runner_paths
 from tests import case_extras
 from tests.case_extras import astero_extras, binary_extras, star_extras
 
@@ -342,7 +342,7 @@ def test_all_graduated_star_handlers_execute_on_real_star_model_snapshots(
 
     # Real upstream `.mod` files carrying heavy isotopes (`c13`, `ne20`,
     # `na23`, `na24`, `mg24`).
-    cb_dir = harness_runner.resolve_case_dir("star", "cburn_inward")
+    cb_dir = runner_paths.resolve_case_dir("star", "cburn_inward")
     cb_mod = _rust.RustStarModel.from_mod_str(
         (cb_dir / "standard_end_core_he_burn.mod").read_text(encoding="utf-8")
     )
@@ -354,7 +354,7 @@ def test_all_graduated_star_handlers_execute_on_real_star_model_snapshots(
     cb.extras_after_evolve({**cb_snap, "x_integer_ctrl": [2]})
     assert len(cb.extra_history_columns(cb_snap)) == 4
 
-    c13_dir = harness_runner.resolve_case_dir("star", "c13_pocket")
+    c13_dir = runner_paths.resolve_case_dir("star", "c13_pocket")
     c13_mod = _rust.RustStarModel.from_mod_str(
         (c13_dir / "standard_2M_3DUP.mod").read_text(encoding="utf-8")
     )
@@ -372,7 +372,7 @@ def test_all_graduated_star_handlers_execute_on_real_star_model_snapshots(
         c13.extras_after_evolve(part_snap)
     assert "max_c13" in c13.testhub_extras
 
-    aic_dir = harness_runner.resolve_case_dir("star", "wd_aic")
+    aic_dir = runner_paths.resolve_case_dir("star", "wd_aic")
     aic_txt = (aic_dir / "wd_aic.mod").read_text(encoding="utf-8")
     # The case's own `wd_aic.net` (which has `o20`) is resolved from the case
     # directory, as upstream `read_model` does.
@@ -430,7 +430,7 @@ def test_graduated_cases_run_live_through_pyo3_adapters(
     """Graduated star and binary cases attach their handlers via
     `resolve_case_extras` and step cleanly through the real PyO3 adapters.
     """
-    case_dir = harness_runner.resolve_case_dir(suite, case)
+    case_dir = runner_paths.resolve_case_dir(suite, case)
     assert case_extras.resolve_case_extras(suite, case_dir) is not None
     rep = harness_runner.run_trace_inprocess(
         suite,
@@ -450,7 +450,7 @@ def test_history_column_blocked_graduated_cases_step_live_when_staged(
     """Graduated cases whose raw `history_columns.list` hits `#163` still step
     cleanly through `PyStarExtrasAdapter` once a valid history list is staged.
     """
-    src_dir = harness_runner.resolve_case_dir("star", case)
+    src_dir = runner_paths.resolve_case_dir("star", case)
     assert case_extras.resolve_case_extras("star", src_dir) is not None
     staged = tmp_path / f"staged_{case}"
     shutil.copytree(src_dir, staged)
@@ -481,11 +481,11 @@ def test_core_collapse_and_split_burn_graduate_via_other_alpha_mlt(
         "zams_to_cc_80",
         "split_burn_big_net",
     ):
-        case_dir = harness_runner.resolve_case_dir("star", case)
+        case_dir = runner_paths.resolve_case_dir("star", case)
         assert case_extras.resolve_case_extras("star", case_dir) is not None
         assert case_extras.classify_case_extras("star", case_dir) == "ported"
 
-    cc12_dir = harness_runner.resolve_case_dir(
+    cc12_dir = runner_paths.resolve_case_dir(
         "star", "12M_pre_ms_to_core_collapse"
     )
     rep = harness_runner.run_trace_inprocess(
@@ -516,7 +516,7 @@ def test_unserved_star_handlers_detached_and_binaries_covered() -> None:
         if c["suite"] == "star" and c["status"] == "unported"
     ]
     for case in star_unported:
-        case_dir = harness_runner.resolve_case_dir("star", case)
+        case_dir = runner_paths.resolve_case_dir("star", case)
         assert case_extras.match_case_extras("star", case_dir) is not None
         assert case_extras.resolve_case_extras("star", case_dir) is None
         assert case_extras.classify_case_extras("star", case_dir) == "unported"
@@ -574,7 +574,7 @@ def test_adapter_rejects_non_dict_hook_returns(
     """A hook that returns updates in any form other than a dict stops the run
     with an error instead of having the value ignored.
     """
-    case_dir = harness_runner.resolve_case_dir("star", "semiconvection")
+    case_dir = runner_paths.resolve_case_dir("star", "semiconvection")
     with pytest.raises(Exception, match=match):
         harness_runner.run_trace_inprocess(
             "star",
@@ -590,7 +590,7 @@ def test_astero_adipls_resolves_and_graduated_in_extras_status(
     tmp_path: pathlib.Path,
 ) -> None:
     """`astero_adipls` matches by Fortran source and is `ported` in ledger."""
-    orig = harness_runner.resolve_case_dir("astero", "astero_adipls")
+    orig = runner_paths.resolve_case_dir("astero", "astero_adipls")
     assert isinstance(
         case_extras.match_case_extras("astero", orig),
         astero_extras.AsteroAdiplsExtras,
@@ -620,7 +620,7 @@ def test_astero_adipls_pyo3_binding_and_extras_unit(
     tmp_path: pathlib.Path,
 ) -> None:
     """Exercise `AsteroAdipls` error checks, caching, and extras hook."""
-    orig = harness_runner.resolve_case_dir("astero", "astero_adipls")
+    orig = runner_paths.resolve_case_dir("astero", "astero_adipls")
 
     empty_dir = tmp_path / "missing_adipls"
     empty_dir.mkdir()
@@ -802,7 +802,7 @@ def test_astero_adipls_runs_strict_live_through_pyo3_adapter(
     """`astero/astero_adipls` runs strictly (`controls_ignored=False`) and
     executes `AsteroAdiplsExtras` at model 50 and `extras_after_evolve`.
     """
-    case_dir = harness_runner.resolve_case_dir("astero", "astero_adipls")
+    case_dir = runner_paths.resolve_case_dir("astero", "astero_adipls")
     rep = harness_runner.run_trace_inprocess(
         "astero",
         case_dir,
@@ -857,7 +857,7 @@ def test_surface_effects_resolution_relocation_and_ledger(
     tmp_path: pathlib.Path,
 ) -> None:
     """`surface_effects` resolves regardless of dir name and ledger status."""
-    orig = harness_runner.resolve_case_dir("astero", "surface_effects")
+    orig = runner_paths.resolve_case_dir("astero", "surface_effects")
     matched = case_extras.match_case_extras("astero", orig)
     assert isinstance(matched, astero_extras.SurfaceEffectsExtras)
     resolved = case_extras.resolve_case_extras("astero", orig)
@@ -892,7 +892,7 @@ def test_surface_effects_pyo3_bindings_and_error_guards(
     """Test `astero_parse_search_controls`, `astero_interpolate_l0_inertia`,
     `get_astero_one_el_info`, and `SurfaceEffectsExtras` error guards.
     """
-    orig = harness_runner.resolve_case_dir("astero", "surface_effects")
+    orig = runner_paths.resolve_case_dir("astero", "surface_effects")
     ctrl = _rust.astero_parse_search_controls(str(orig))
     assert ctrl["oscillation_code"] == "adipls"
     assert ctrl["delta_nu"] == pytest.approx(135.54)
@@ -1074,7 +1074,7 @@ def test_surface_effects_live_strict_and_mesa_mode_oracles(
     """Uncapped strict run matches `SurfaceEffectsExtras` checks and MESA 26.4.1
     ADIPLS mode frequency oracles (`c000002`, `c000004`).
     """
-    orig = harness_runner.resolve_case_dir("astero", "surface_effects")
+    orig = runner_paths.resolve_case_dir("astero", "surface_effects")
     work_case = tmp_path / "surface_effects"
     shutil.copytree(orig, work_case)
 
@@ -1198,7 +1198,7 @@ def test_example_astero_relocation_and_other_search_cases(
     tmp_path: pathlib.Path,
 ) -> None:
     """`ExampleAsteroExtras` matches by digest regardless of directory name."""
-    raw_ex = harness_runner.resolve_case_dir("astero", "example_astero")
+    raw_ex = runner_paths.resolve_case_dir("astero", "example_astero")
     relocated = tmp_path / "renamed_astero_copy"
     shutil.copytree(raw_ex, relocated)
 
@@ -1209,7 +1209,7 @@ def test_example_astero_relocation_and_other_search_cases(
     assert matched.unported_routines == ()
     assert case_extras.classify_case_extras("astero", relocated) == "ported"
 
-    newuoa_dir = harness_runner.resolve_case_dir("astero", "fast_newuoa")
+    newuoa_dir = runner_paths.resolve_case_dir("astero", "fast_newuoa")
     newuoa = case_extras.match_case_extras("astero", newuoa_dir)
     assert type(newuoa) is astero_extras.SearchAsteroExtras
     assert case_extras.classify_case_extras("astero", newuoa_dir) == "ported"
@@ -1219,7 +1219,7 @@ def test_example_astero_relocation_and_other_search_cases(
         ("fast_simplex", astero_extras.SampleFilesAsteroExtras),
         ("fast_from_file", astero_extras.FastFromFileAsteroExtras),
     ):
-        cdir = harness_runner.resolve_case_dir("astero", case_name)
+        cdir = runner_paths.resolve_case_dir("astero", case_name)
         handler = case_extras.match_case_extras("astero", cdir)
         assert type(handler) is expected_cls
         assert handler.unported_routines == ()
@@ -1257,7 +1257,7 @@ def test_search_extras_after_evolve_moves_best_model_files(
     skipped and an existing target is replaced.
     """
     handler = case_extras.match_case_extras(
-        "astero", harness_runner.resolve_case_dir("astero", case_name)
+        "astero", runner_paths.resolve_case_dir("astero", case_name)
     )
     assert handler is not None
     out = tmp_path / "outputs"
@@ -1299,7 +1299,7 @@ def test_astero_after_evolve_pyo3_hook_and_validation(
     tmp_path: pathlib.Path,
 ) -> None:
     """PyO3 `extras_after_evolve` passes `best_chi2` and validates returns."""
-    raw_ast = harness_runner.resolve_case_dir("astero", "example_astero")
+    raw_ast = runner_paths.resolve_case_dir("astero", "example_astero")
     clean_ast = tmp_path / "example_astero"
     star.copy_cleaned_case(raw_ast, clean_ast, suite="astero")
 

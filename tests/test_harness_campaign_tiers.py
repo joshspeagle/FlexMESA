@@ -12,25 +12,33 @@ from typing import Any
 
 import pytest
 
-from spyres.testing.compare import full_history_compare, history_compare
+from spyres.testing.compare import history_types
+from spyres.testing.compare.history import types as fhc_types
 from spyres.testing.harness import (
+    _case_verdict,
+    _verdict_types,
     baseline_regression,
     case_budgets,
     case_manifest,
-    case_report,
     harness_budgets,
-    harness_runner,
     harness_shards,
-    trace_cli,
+    report_inventory,
+    report_json,
+)
+from spyres.testing.harness.cli import (
+    common as cli_common,
+)
+from spyres.testing.harness.cli import (
+    harness as cli_harness,
 )
 
-Record = harness_runner.CaseHarnessRecord
+Record = _verdict_types.CaseHarnessRecord
 
 
 def _comparison(
     first_step: int | None, first_x: float | None = None
-) -> history_compare.HistoryComparison:
-    return history_compare.HistoryComparison(
+) -> history_types.HistoryComparison:
+    return history_types.HistoryComparison(
         independent_var="star_age",
         ref_rows=300,
         run_rows=75,
@@ -51,7 +59,7 @@ def _comparison(
 @pytest.fixture(scope="module")
 def baseline_records() -> list[Record]:
     """Records rebuilt from the committed baseline run."""
-    _, _, records = case_report.build_manifest_inventory_records()
+    _, _, records = report_inventory.build_manifest_inventory_records()
     return records
 
 
@@ -189,12 +197,12 @@ def _sample_full_comparison(
     *,
     bit_identical: bool,
     column: str = "envelope_fraction_left",
-) -> full_history_compare.FullHistoryComparison:
+) -> fhc_types.FullHistoryComparison:
     """Build a valid ``FullHistoryComparison`` for regression tests."""
     first_diff = (
         None
         if bit_identical
-        else full_history_compare.FirstDiff(
+        else fhc_types.FirstDiff(
             part="LOGS/history.data",
             kind="value",
             model_number=1,
@@ -208,7 +216,7 @@ def _sample_full_comparison(
             ulp_diff=1000,
         )
     )
-    part = full_history_compare.PartComparison(
+    part = fhc_types.PartComparison(
         part="LOGS/history.data",
         ref_path=None,
         run_path=None,
@@ -232,7 +240,7 @@ def _sample_full_comparison(
         max_ulp_diff_per_col={column: 0 if bit_identical else 1000},
         differing_columns=() if bit_identical else (column,),
     )
-    return full_history_compare.FullHistoryComparison(
+    return fhc_types.FullHistoryComparison(
         suite=suite,
         case=case,
         status=part.status,
@@ -422,7 +430,7 @@ def test_select_canary_keys_accepts_pre_strict_baseline_rows(
     assert harness_budgets.passing_keys(mixed) == frozenset({keys[0]})
 
     # End-to-end CLI canary selection on the committed pre-strict baseline.
-    rc = trace_cli.harness_main(
+    rc = cli_harness.harness_main(
         [
             "run",
             "--preset",
@@ -560,8 +568,8 @@ def test_budget_cut_run_without_a_declared_gap_is_inconclusive(
         reference_path="ref.tsv",
     )
 
-    def outcome(status: str) -> harness_runner.TraceRunOutcome:
-        return harness_runner.TraceRunOutcome(
+    def outcome(status: str) -> _verdict_types.TraceRunOutcome:
+        return _verdict_types.TraceRunOutcome(
             suite="star",
             case="demo",
             status=status,
@@ -576,12 +584,12 @@ def test_budget_cut_run_without_a_declared_gap_is_inconclusive(
         )
 
     for status in ("timeout", "oom_killed"):
-        rec = harness_runner.evaluate_case_record(
+        rec = _case_verdict.evaluate_case_record(
             spec, {}, outcome(status), root_dir=tmp_path
         )
         assert rec.verdict == f"inconclusive ({status})"
         assert rec.is_undeclared_failure is False
-    crashed = harness_runner.evaluate_case_record(
+    crashed = _case_verdict.evaluate_case_record(
         spec, {}, outcome("error"), root_dir=tmp_path
     )
     assert crashed.verdict == "fail (undeclared)"
@@ -613,11 +621,11 @@ def test_short_budget_cases_are_the_baseline_timeouts(
     baseline_records: list[Record],
 ) -> None:
     """``--short-budget-sec`` applies to exactly the baseline timeout rows."""
-    ns = trace_cli._build_harness_parser().parse_args(
+    ns = cli_harness._build_harness_parser().parse_args(
         ["run", "--preset", "all", "--short-budget-sec", "120"]
     )
     manifest = case_manifest.load_case_manifest()
-    keys = trace_cli._short_budget_keys(ns, list(manifest.cases))
+    keys = cli_common._short_budget_keys(ns, list(manifest.cases))
     expected = {
         (r.suite, r.case)
         for r in baseline_records
@@ -627,11 +635,11 @@ def test_short_budget_cases_are_the_baseline_timeouts(
     ns.short_budget_keys = keys
     for entry in manifest.cases:
         want = 120.0 if entry.key in expected else 600.0
-        assert trace_cli._case_timeout(ns, entry) == want
+        assert cli_common._case_timeout(ns, entry) == want
 
-    default_ns = trace_cli._build_harness_parser().parse_args(["run"])
+    default_ns = cli_harness._build_harness_parser().parse_args(["run"])
     assert default_ns.short_budget_sec is None
-    assert trace_cli._short_budget_keys(default_ns, list(manifest.cases)) == (
+    assert cli_common._short_budget_keys(default_ns, list(manifest.cases)) == (
         frozenset()
     )
 
@@ -648,7 +656,7 @@ def test_short_budget_rejects_long_budgets_and_baseline_candidates(
 ) -> None:
     """A short budget must be shorter and cannot write a baseline candidate."""
     argv = ["run", "--timeout-sec", "600", *extra]
-    assert trace_cli.harness_main(argv) == 1
+    assert cli_harness.harness_main(argv) == 1
 
 
 @pytest.mark.parametrize("raw", ["0/4", "5/4", "1", "a/b", "1/2/3", "-1/2"])
@@ -691,7 +699,7 @@ def test_shards_partition_cases_and_spread_costly_ones(count: int) -> None:
 
 
 def _baseline_payload() -> dict[str, Any]:
-    path = case_report.default_baseline_json_path()
+    path = report_json.default_baseline_json_path()
     payload: dict[str, Any] = json.loads(path.read_text(encoding="utf-8"))
     return payload
 
@@ -781,7 +789,7 @@ def test_harness_merge_of_baseline_shards_reproduces_the_baseline(
     tmp_path: pathlib.Path,
 ) -> None:
     """Merging baseline shards is idempotent and preserves verdicts."""
-    base_path = case_report.default_baseline_json_path()
+    base_path = report_json.default_baseline_json_path()
     reports = []
     for i, shard in enumerate(
         _shard_payloads(_baseline_payload(), 4, enforce_step_counts=True)
@@ -791,7 +799,7 @@ def test_harness_merge_of_baseline_shards_reproduces_the_baseline(
         reports.append(str(p))
     candidate = tmp_path / "candidate.json"
     table = tmp_path / "case_table.json"
-    rc = trace_cli.harness_main(
+    rc = cli_harness.harness_main(
         [
             "merge",
             *reports,
@@ -807,8 +815,10 @@ def test_harness_merge_of_baseline_shards_reproduces_the_baseline(
         ]
     )
     assert rc == 0
-    manifest, gaps, records = case_report.build_manifest_inventory_records()
-    expected = case_report.build_deterministic_baseline_payload(
+    manifest, gaps, records = (
+        report_inventory.build_manifest_inventory_records()
+    )
+    expected = report_json.build_deterministic_baseline_payload(
         manifest, records, gaps
     )
     got = json.loads(candidate.read_text(encoding="utf-8"))
@@ -823,7 +833,7 @@ def test_harness_merge_of_baseline_shards_reproduces_the_baseline(
 
     # An incomplete campaign fails the gate.
     assert (
-        trace_cli.harness_main(
+        cli_harness.harness_main(
             ["merge", *reports[:3], "--baseline-json", str(base_path), "--gate"]
         )
         == 1
@@ -839,7 +849,7 @@ def test_canary_preset_is_the_passing_cases_within_the_projected_limit() -> (
     unmeasured pre-strict baseline rows are excluded.
     """
     manifest = case_manifest.load_case_manifest()
-    _, _, base = case_report.build_manifest_inventory_records()
+    _, _, base = report_inventory.build_manifest_inventory_records()
     assert harness_budgets.passing_keys(base) == {
         (r.suite, r.case) for r in base if r.verdict == "pass"
     }
@@ -856,7 +866,7 @@ def test_canary_preset_is_the_passing_cases_within_the_projected_limit() -> (
     passing = harness_budgets.passing_keys(strict_base)
     assert passing == synthetic_pass
     for limit in (300.0, 600.0):
-        selected = trace_cli._select_entries(
+        selected = cli_common._select_entries(
             manifest, "canary", None, passing, projected, limit
         )
         keys = {e.key for e in selected}

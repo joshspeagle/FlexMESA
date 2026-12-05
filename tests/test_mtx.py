@@ -22,7 +22,7 @@ from hypothesis import strategies
 
 from spyres import mtx
 from spyres.data import fetch
-from spyres.testing.harness import known_gaps_gate
+from spyres.testing.harness import gap_markers
 
 
 def _blk_loss(
@@ -455,7 +455,7 @@ def test_upstream_mesa_block_tri_data_and_test_case_data_golden() -> None:
 
     root = fetch.resolve_mesa_test_inputs_dir() / "mtx" / "test"
     out_path = root / "test_output"
-    if known_gaps_gate.require_upstream_file(
+    if gap_markers.require_upstream_file(
         out_path, label="mtx/test/test_output"
     ):
         out_lines = out_path.read_text(encoding="utf-8").splitlines()
@@ -469,7 +469,7 @@ def test_upstream_mesa_block_tri_data_and_test_case_data_golden() -> None:
 
     # 1. Load and verify test_case.data (nvar = 12, nz = 9) when present
     tc_path = root / "test_case.data"
-    if known_gaps_gate.require_upstream_file(
+    if gap_markers.require_upstream_file(
         tc_path, label="mtx/test/test_case.data"
     ):
         tc_lines = tc_path.read_text(encoding="utf-8").splitlines()
@@ -510,7 +510,7 @@ def test_upstream_mesa_block_tri_data_and_test_case_data_golden() -> None:
 
     # 2. Load and verify block_tri.data (nvar = 25, first nz = 20 shells of 979)
     bt_path = root / "block_tri.data"
-    if known_gaps_gate.require_upstream_file(
+    if gap_markers.require_upstream_file(
         bt_path, label="mtx/test/block_tri.data"
     ):
         bt_lines = iter(bt_path.read_text(encoding="utf-8").splitlines())

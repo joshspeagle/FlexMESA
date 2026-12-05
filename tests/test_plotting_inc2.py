@@ -13,13 +13,13 @@ import pytest
 
 from spyres import cli, plotting
 from spyres.plotting import _plot_support, _roche_orbit, pgstar_grid
-from spyres.testing.harness import harness_runner
+from spyres.testing.harness import _reference_paths
 
 matplotlib.use("Agg")
 
 
 def _full_ref(suite: str, case: str) -> pathlib.Path:
-    path = harness_runner.resolve_full_reference_history_path(suite, case)
+    path = _reference_paths.resolve_full_reference_history_path(suite, case)
     assert path is not None, f"missing full reference for {suite}/{case}"
     return path
 

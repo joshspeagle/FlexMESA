@@ -15,12 +15,13 @@ import pathlib
 import re
 import sys
 
-from spyres.testing.dashboard import _dashboard_collect, _dashboard_render
+from spyres.testing.dashboard import _collect, _render
 from spyres.testing.harness import (
+    _verdict_types,
     case_manifest,
-    case_report,
-    harness_runner,
-    known_gaps_gate,
+    gap_markers,
+    report_inventory,
+    report_json,
 )
 
 try:
@@ -63,7 +64,7 @@ def _md_cell(text: str) -> str:
     return cleaned.replace("|", "\\|").replace("\n", " ").strip()
 
 
-def _format_observed(rec: harness_runner.CaseHarnessRecord) -> str:
+def _format_observed(rec: _verdict_types.CaseHarnessRecord) -> str:
     if not rec.executed:
         return "not executed in baseline"
     obs = rec.observed_termination or "error"
@@ -71,7 +72,7 @@ def _format_observed(rec: harness_runner.CaseHarnessRecord) -> str:
 
 
 def _format_within_tol_line(
-    within_tol_non_pass: list[harness_runner.CaseHarnessRecord],
+    within_tol_non_pass: list[_verdict_types.CaseHarnessRecord],
 ) -> str:
     if not within_tol_non_pass:
         return (
@@ -100,16 +101,16 @@ def render_known_gaps_markdown(repo_root: pathlib.Path) -> str:
         Deterministic UTF-8 Markdown document ending with a newline.
     """
     harness_dir = repo_root / "benchmarks" / "history_harness"
-    manifest, gaps, records = case_report.build_manifest_inventory_records(
+    manifest, gaps, records = report_inventory.build_manifest_inventory_records(
         manifest_path=harness_dir / "case_manifest.toml",
         known_gaps_path=harness_dir / "known_gaps.toml",
         baseline_json_path=harness_dir / "baseline_run_26_4_1.json",
     )
-    summary = case_report.summarize_records(manifest, records, gaps)
+    summary = report_json.summarize_records(manifest, records, gaps)
     suites = summary["cases_by_suite"]
-    hh = _dashboard_collect.collect_harness_summary(repo_root)
+    hh = _collect.collect_harness_summary(repo_root)
     hh_by_suite = hh["by_suite"]
-    hh_tot = _dashboard_render._summarize_harness(hh_by_suite)
+    hh_tot = _render._summarize_harness(hh_by_suite)
 
     no_ref_records = [
         r for r in records if r.reference_status == "no_reference_yet"
@@ -286,7 +287,7 @@ def render_known_gaps_markdown(repo_root: pathlib.Path) -> str:
             f"{_md_cell(rec.known_gap_reason)} |"
         )
 
-    test_gaps, _ = known_gaps_gate.load_declared_test_gaps(
+    test_gaps, _ = gap_markers.load_declared_test_gaps(
         harness_dir / "known_gaps.toml"
     )
     if test_gaps:

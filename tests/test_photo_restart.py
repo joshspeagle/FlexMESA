@@ -8,9 +8,10 @@ import pathlib
 
 import pytest
 
+from spyres.testing.harness import _case_verdict, _verdict_types
 from spyres.testing.harness import case_manifest as cm
-from spyres.testing.harness import harness_runner, trace_cli
 from spyres.testing.harness import photo_restart as pr
+from spyres.testing.harness.cli import harness as cli_harness
 
 _DO1 = """\
 # Slow cases
@@ -170,7 +171,7 @@ def test_missing_do1_test_source_raises_instead_of_reporting_no_restart(
         pr.load_restart_directives(tmp_path, "star")
     rec = _executed("ppisn")
     with pytest.raises(FileNotFoundError):
-        trace_cli._with_photo_restart([rec], str(tmp_path))
+        cli_harness._with_photo_restart([rec], str(tmp_path))
 
 
 def test_harness_flag_attaches_each_executed_case_its_restart_status(
@@ -183,7 +184,7 @@ def test_harness_flag_attaches_each_executed_case_its_restart_status(
     )
     rec_ppisn = _executed("ppisn")
     rec_skip = _executed("1.4M_ms_op_mono")
-    got = trace_cli._with_photo_restart([rec_ppisn, rec_skip], str(tmp_path))
+    got = cli_harness._with_photo_restart([rec_ppisn, rec_skip], str(tmp_path))
     assert got[0].photo_restart == pr.check_status(
         pr.RestartDirective("ppisn", "final.mod", "x150")
     )
@@ -191,10 +192,10 @@ def test_harness_flag_attaches_each_executed_case_its_restart_status(
     assert got[1].photo_restart.status == "not restarted upstream"
 
 
-def _executed(case: str) -> harness_runner.CaseHarnessRecord:
+def _executed(case: str) -> _verdict_types.CaseHarnessRecord:
     manifest = cm.load_case_manifest()
     entry = next(e for e in manifest.cases if e.key == ("star", case))
-    outcome = harness_runner.TraceRunOutcome(
+    outcome = _verdict_types.TraceRunOutcome(
         suite="star",
         case=case,
         status="error",
@@ -206,6 +207,6 @@ def _executed(case: str) -> harness_runner.CaseHarnessRecord:
         history_path=None,
         numerics_mode="strict",
     )
-    return harness_runner.evaluate_case_record(
+    return _case_verdict.evaluate_case_record(
         entry, cm.load_known_gaps(), outcome
     )

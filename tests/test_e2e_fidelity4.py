@@ -14,7 +14,7 @@ import shutil
 import pytest
 
 from spyres import star
-from spyres.testing.harness import case_manifest, known_gaps_gate
+from spyres.testing.harness import case_manifest, gap_markers
 from tests.case_extras import resolve_case_extras
 
 
@@ -53,7 +53,7 @@ def test_fidelity4_representative_multi_tier_physical_e2e_execution(
     assert sum(1 for e in entries if e.suite == "astero") == 8
     assert sum(1 for e in entries if e.suite == "binary") == 8
 
-    base = known_gaps_gate.require_mesa_test_inputs_dir()
+    base = gap_markers.require_mesa_test_inputs_dir()
     if base is None:
         return
     star_ts = base / "star" / "test_suite"

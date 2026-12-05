@@ -11,7 +11,7 @@ remains the fallback for any synthetic/unported case sharing those empty hooks.
 
 from __future__ import annotations
 
-from spyres.testing.harness import harness_runner
+from spyres.testing.harness import runner_paths
 from tests.case_extras import (
     classify_case_extras,
     match_case_extras,
@@ -28,7 +28,7 @@ from tests.case_extras.astero_extras import (
 
 def test_surface_effects_resolves_to_full_handler() -> None:
     """`surface_effects` resolves to `SurfaceEffectsExtras` and `ported`."""
-    case_dir = harness_runner.resolve_case_dir("astero", "surface_effects")
+    case_dir = runner_paths.resolve_case_dir("astero", "surface_effects")
     handler = match_case_extras("astero", case_dir)
     assert isinstance(handler, SurfaceEffectsExtras)
     assert classify_case_extras("astero", case_dir) == "ported"

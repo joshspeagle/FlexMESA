@@ -18,7 +18,7 @@ from __future__ import annotations
 import dataclasses
 import re
 
-from spyres.testing.harness import _case_verdict
+from spyres.testing.harness import _verdict_types
 
 __all__ = [
     "EARLY_STOP_STATUS",
@@ -70,11 +70,11 @@ class BaselineRegression:
         return f"{self.suite}/{self.case}: {self.kind} ({self.detail})"
 
 
-def _within_tolerance(rec: _case_verdict.CaseHarnessRecord) -> bool:
+def _within_tolerance(rec: _verdict_types.CaseHarnessRecord) -> bool:
     return rec.is_within_tolerances
 
 
-def _is_bit_identical(rec: _case_verdict.CaseHarnessRecord) -> bool | None:
+def _is_bit_identical(rec: _verdict_types.CaseHarnessRecord) -> bool | None:
     """Return tri-state bit-identity status if measured on ``rec``."""
     raw_prop = getattr(rec, "bit_identical", None)
     if isinstance(raw_prop, bool):
@@ -97,7 +97,7 @@ def _is_bit_identical(rec: _case_verdict.CaseHarnessRecord) -> bool | None:
     return None
 
 
-def _bit_identity_loss_detail(rec: _case_verdict.CaseHarnessRecord) -> str:
+def _bit_identity_loss_detail(rec: _verdict_types.CaseHarnessRecord) -> str:
     """Format first-difference detail when a bit-identical case regresses."""
     diff = getattr(rec, "first_diff", None)
     if diff is None:
@@ -124,7 +124,7 @@ def _bit_identity_loss_detail(rec: _case_verdict.CaseHarnessRecord) -> str:
 
 
 def budget_limited_keys(
-    baseline_records: list[_case_verdict.CaseHarnessRecord],
+    baseline_records: list[_verdict_types.CaseHarnessRecord],
 ) -> frozenset[tuple[str, str]]:
     """Return the cases whose baseline run ended on the time budget.
 
@@ -143,8 +143,8 @@ def budget_limited_keys(
 
 
 def _short_budget_regression(
-    rec: _case_verdict.CaseHarnessRecord,
-    base: _case_verdict.CaseHarnessRecord,
+    rec: _verdict_types.CaseHarnessRecord,
+    base: _verdict_types.CaseHarnessRecord,
 ) -> tuple[str, str]:
     """Compare a short-budget run with a baseline row cut off by its budget.
 
@@ -209,8 +209,8 @@ def _short_budget_regression(
 
 
 def _early_stop_regression(
-    rec: _case_verdict.CaseHarnessRecord,
-    base: _case_verdict.CaseHarnessRecord,
+    rec: _verdict_types.CaseHarnessRecord,
+    base: _verdict_types.CaseHarnessRecord,
 ) -> tuple[str, str]:
     """Compare an early-stopped or step-overrun run with its baseline row.
 
@@ -260,8 +260,8 @@ def _early_stop_regression(
 
 
 def find_baseline_regressions(
-    records: list[_case_verdict.CaseHarnessRecord],
-    baseline_records: list[_case_verdict.CaseHarnessRecord],
+    records: list[_verdict_types.CaseHarnessRecord],
+    baseline_records: list[_verdict_types.CaseHarnessRecord],
     *,
     short_budget: frozenset[tuple[str, str]] = frozenset(),
 ) -> list[BaselineRegression]:
@@ -354,11 +354,11 @@ def find_baseline_regressions(
 
 
 def merge_records_into_baseline(
-    records: list[_case_verdict.CaseHarnessRecord],
-    baseline_records: list[_case_verdict.CaseHarnessRecord],
+    records: list[_verdict_types.CaseHarnessRecord],
+    baseline_records: list[_verdict_types.CaseHarnessRecord],
     *,
     short_budget: frozenset[tuple[str, str]] = frozenset(),
-) -> list[_case_verdict.CaseHarnessRecord]:
+) -> list[_verdict_types.CaseHarnessRecord]:
     """Replace the executed cases of a run inside the full baseline list.
 
     A case run with the short budget that ended on that budget keeps its

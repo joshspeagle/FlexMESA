@@ -20,8 +20,12 @@ import numpy as np
 
 from spyres import _rust
 from spyres.plotting import _compare_panels, _profile_panels, style
-from spyres.testing.compare import history_compare
-from spyres.testing.harness import case_manifest, harness_runner
+from spyres.testing.compare import history_compare, history_types
+from spyres.testing.harness import (
+    _reference_paths,
+    case_manifest,
+    runner_paths,
+)
 
 _PROFILE_ALIASES: dict[str, str] = {
     "x": "x_mass_fraction_H",
@@ -154,7 +158,7 @@ def plot_case_comparison(
     max_steps: int | None = None,
     n_controls_ignored: int = 0,
     case_entry: case_manifest.CaseManifestEntry | None = None,
-    comparison: history_compare.HistoryComparison | None = None,
+    comparison: history_types.HistoryComparison | None = None,
 ) -> tuple[mpl_figure.Figure, np.ndarray]:
     """Overplot a SPYRES run against a stored MESA 26.4.1 reference history.
 
@@ -202,7 +206,7 @@ def plot_case_comparison(
     if spyres_history is not None:
         run_path = pathlib.Path(spyres_history)
     elif spyres_dir is not None:
-        located = harness_runner.locate_written_history(
+        located = runner_paths.locate_written_history(
             spec.suite, pathlib.Path(spyres_dir), True
         )
         if located is None:
@@ -230,12 +234,12 @@ def plot_case_comparison(
             if manifest_path is not None
             else None
         )
-        ref_path = harness_runner.resolve_reference_history_path(
+        ref_path = _reference_paths.resolve_reference_history_path(
             spec.reference_path, root_dir=base_dir
         )
 
-    ref_tbl = history_compare.load_history_file(ref_path)
-    run_tbl = history_compare.load_history_file(run_path)
+    ref_tbl = history_types.load_history_file(ref_path)
+    run_tbl = history_types.load_history_file(run_path)
 
     comp = comparison
     if (

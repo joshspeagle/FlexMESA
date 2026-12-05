@@ -15,7 +15,7 @@ import pytest
 
 from spyres import star
 from spyres.star import e2e
-from spyres.testing.harness import known_gaps_gate
+from spyres.testing.harness import gap_markers
 from tests.case_extras import resolve_case_extras
 
 from . import cleaned_case_gaps
@@ -319,7 +319,7 @@ def test_upstream_tier1_test_suite_case_and_restart_reproducibility(
     copies respect declared stops or capped 2-step execution without in-library
     case overrides.
     """
-    base = known_gaps_gate.require_mesa_test_inputs_dir()
+    base = gap_markers.require_mesa_test_inputs_dir()
     if base is None:
         return
     case_dir = base / "star" / "test_suite" / case_name

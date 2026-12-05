@@ -25,7 +25,7 @@ from spyres import _rust
 from spyres.data import fetch
 from spyres.plotting import _compare_panels, style
 from spyres.schema import namelist
-from spyres.testing.compare import golden, history_compare
+from spyres.testing.compare import golden, history_types
 
 if TYPE_CHECKING:
     from spyres.plotting import compare as _compare_mod
@@ -47,7 +47,7 @@ MIXING_STYLE: dict[int, tuple[str, str, str]] = {
 
 def load_history_with_header(
     path: pathlib.Path | str,
-) -> tuple[history_compare.HistoryTable, dict[str, Any]]:
+) -> tuple[history_types.HistoryTable, dict[str, Any]]:
     """Load a MESA history table together with its 6-line scalar header.
 
     Args:
@@ -60,7 +60,7 @@ def load_history_with_header(
         ``header`` maps header keys to scalar values (empty for TSV inputs).
     """
     fpath = pathlib.Path(path)
-    tbl = history_compare.load_history_file(fpath)
+    tbl = history_types.load_history_file(fpath)
     with fpath.open(encoding="utf-8") as fh:
         first_line = fh.readline()
     if first_line.startswith("#") or "\t" in first_line:
@@ -354,8 +354,8 @@ def set_profile_panel_title(
 
 
 def format_history_provenance(
-    run_tbl: history_compare.HistoryTable,
-    ref_tbl: history_compare.HistoryTable,
+    run_tbl: history_types.HistoryTable,
+    ref_tbl: history_types.HistoryTable,
     *,
     ref_path: pathlib.Path | str | None = None,
     ref_hdr: dict[str, Any] | None = None,
@@ -387,8 +387,8 @@ def format_history_provenance(
 def set_history_panel_title(
     ax: mpl_axes.Axes,
     base_title: str,
-    run_tbl: history_compare.HistoryTable,
-    ref_tbl: history_compare.HistoryTable | None,
+    run_tbl: history_types.HistoryTable,
+    ref_tbl: history_types.HistoryTable | None,
     *,
     ref_path: pathlib.Path | str | None = None,
     ref_hdr: dict[str, Any] | None = None,

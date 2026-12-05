@@ -10,7 +10,7 @@ import pytest
 
 from spyres import _rust, constants
 from spyres.testing.harness import case_manifest
-from spyres.testing.probes import module_hex_gate
+from spyres.testing.probes import _hex_helpers, module_hex_gate
 
 
 def test_live_module_hex_gate_and_summary_match() -> None:
@@ -60,13 +60,13 @@ def test_live_module_hex_gate_and_summary_match() -> None:
 
 def test_ieee754_hex_and_ulp_helpers() -> None:
     """Verify exact big-endian hex conversion and signed-magnitude ULP math."""
-    pi_hex = module_hex_gate.float64_to_raw_hex(constants.PI)
+    pi_hex = _hex_helpers.float64_to_raw_hex(constants.PI)
     assert pi_hex == "0x400921fb54442d18"
-    assert module_hex_gate.raw_hex_to_float64(pi_hex) == constants.PI
-    assert module_hex_gate.ulp_distance(constants.PI, pi_hex) == 0
-    assert module_hex_gate.ulp_distance(-0.0, "0x0000000000000000") == 0
-    assert module_hex_gate.ulp_distance(1.0, "0x3ff0000000000001") == 1
-    assert module_hex_gate.ulp_distance(float("nan"), "0x7ff8000000000000") == 0
+    assert _hex_helpers.raw_hex_to_float64(pi_hex) == constants.PI
+    assert _hex_helpers.ulp_distance(constants.PI, pi_hex) == 0
+    assert _hex_helpers.ulp_distance(-0.0, "0x0000000000000000") == 0
+    assert _hex_helpers.ulp_distance(1.0, "0x3ff0000000000001") == 1
+    assert _hex_helpers.ulp_distance(float("nan"), "0x7ff8000000000000") == 0
 
 
 def test_resolve_hex_root_fails_when_missing(tmp_path: pathlib.Path) -> None:
@@ -85,7 +85,7 @@ def _write_const_tsv(
         h = (
             const_hex_override
             if (idx == 1 and const_hex_override is not None)
-            else module_hex_gate.float64_to_raw_hex(val)
+            else _hex_helpers.float64_to_raw_hex(val)
         )
         lines.append(
             f"{idx}\t1\ttest.f90:{idx}\tc{idx}\tf64\t{val:.17e}\t0x0\t{h}"

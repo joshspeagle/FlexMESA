@@ -350,9 +350,9 @@ def reference_tokens(ref: str) -> tuple[tuple[str, ...], tuple[str, ...]]:
         return (member, pathlib.PurePosixPath(member).name), (
             MESA_ORIGIN_BUNDLES.get(bundle, ())
         )
-    from spyres.testing.inventory import test_taxonomy
+    from spyres.testing.inventory import taxonomy_scan
 
-    return tuple(test_taxonomy._path_tokens_for_code_check(ref)), ()
+    return tuple(taxonomy_scan._path_tokens_for_code_check(ref)), ()
 
 
 def _linked(code: str, ref: str) -> bool:
@@ -595,14 +595,14 @@ def evaluate_test(
         entries: The file's oracle entries.
         targets: ``routine id -> leaf Rust symbols`` from the manifest.
     """
-    from spyres.testing.inventory import test_taxonomy
+    from spyres.testing.inventory import taxonomy_scan
 
     full = ctx.repo_root / test_path
     results: list[ClaimResult] = []
     code = ""
     parsed: tuple[dict[str, str], set[str]] | None = None
     if full.is_file() and full.suffix == ".rs":
-        code = test_taxonomy._read_non_comment_code(
+        code = taxonomy_scan._read_non_comment_code(
             full, strip_strings=False, include_rust_common=True
         )
         parsed = split_rust_functions(code)

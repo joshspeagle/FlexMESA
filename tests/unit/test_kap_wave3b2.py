@@ -9,13 +9,13 @@ import pytest
 import spyres
 from spyres import kap
 from spyres.data import fetch
-from spyres.testing.harness import known_gaps_gate
+from spyres.testing.harness import gap_markers
 
 
 def _parse_mesa_kap_test_output() -> list[dict[str, float]]:
     """Parse upstream MESA `kap/test/test_output` blocks."""
     path = fetch.resolve_mesa_test_inputs_dir() / "kap" / "test" / "test_output"
-    if not known_gaps_gate.require_upstream_file(
+    if not gap_markers.require_upstream_file(
         path, label="kap/test/test_output"
     ):
         return []

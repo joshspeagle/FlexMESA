@@ -10,7 +10,7 @@ from typing import Any
 import pytest
 
 from spyres import _rust
-from spyres.testing.harness import harness_runner
+from spyres.testing.harness import runner_paths
 from tests import case_extras
 from tests.case_extras import rsp_extras, star_extras
 
@@ -25,7 +25,7 @@ def test_gyre_mesa_error_paths(tmp_path: pathlib.Path) -> None:
     with pytest.raises(RuntimeError, match="GYRE:"):
         _rust.GyreMesa(str(bad_in))
 
-    ms_dir = harness_runner.resolve_case_dir("star", "gyre_in_mesa_ms")
+    ms_dir = runner_paths.resolve_case_dir("star", "gyre_in_mesa_ms")
     gyre = _rust.GyreMesa(str(ms_dir / "gyre.in"))
     gyre.set_mesa_constants("mesa")
     with pytest.raises(RuntimeError, match="GYRE:"):
@@ -36,7 +36,7 @@ def test_gyre_mesa_wd_l1_adiabatic_inverse_and_modes(
     tmp_path: pathlib.Path,
 ) -> None:
     """`GyreMesa` solves `l=1` `INVERSE` adiabatic g-modes on a WD handle."""
-    wd_dir = harness_runner.resolve_case_dir("star", "gyre_in_mesa_wd")
+    wd_dir = runner_paths.resolve_case_dir("star", "gyre_in_mesa_wd")
     captured: dict[str, Any] = {}
 
     class _HandleCaptureProbe:
@@ -77,7 +77,7 @@ def test_gyre_in_mesa_ms_live_handler_and_profile_due_flag(
     True on step 1 finish with `profile_interval=100`, `False` on step 2),
     and `GyreInMesaStarExtras` solves `l=0` nonadiabatic modes on step 2.
     """
-    ms_dir = harness_runner.resolve_case_dir("star", "gyre_in_mesa_ms")
+    ms_dir = runner_paths.resolve_case_dir("star", "gyre_in_mesa_ms")
     observed_flags: list[tuple[str, int, bool]] = []
 
     class _RecordingGyreExtras(star_extras.GyreInMesaStarExtras):
@@ -181,7 +181,7 @@ def test_gyre_mesa_get_modes_full_eigenfunctions(
     tmp_path: pathlib.Path,
 ) -> None:
     """`get_modes_full` returns eigenfunctions consistent with `get_modes`."""
-    wd_dir = harness_runner.resolve_case_dir("star", "gyre_in_mesa_wd")
+    wd_dir = runner_paths.resolve_case_dir("star", "gyre_in_mesa_wd")
     captured: dict[str, Any] = {}
 
     class _HandleCaptureProbe:
@@ -234,7 +234,7 @@ def test_rsp_gyre_live_other_rsp_linear_analysis_and_velocities(
     tmp_path: pathlib.Path,
 ) -> None:
     """`RspGyreExtras` resolves `rsp_gyre` and sets period and velocity."""
-    rsp_dir = harness_runner.resolve_case_dir("star", "rsp_gyre")
+    rsp_dir = runner_paths.resolve_case_dir("star", "rsp_gyre")
     resolved = case_extras.resolve_case_extras("star", rsp_dir)
     assert isinstance(resolved, rsp_extras.RspGyreExtras)
     assert resolved.wants_star_model is True

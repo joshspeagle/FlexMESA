@@ -22,7 +22,7 @@ import pytest
 from spyres import cli
 from spyres.data import fetch
 from spyres.kap import tables_jax
-from spyres.testing.harness import known_gaps_gate
+from spyres.testing.harness import gap_markers
 
 _REPO_ROOT = pathlib.Path(__file__).resolve().parents[1]
 
@@ -1027,11 +1027,11 @@ def test_embedded_ion_tables_reproducible_from_mesa_26_4_1_and_matches_rust(
     tmp_path: pathlib.Path,
 ) -> None:
     """Rebuild embedded FMION001 from MESA 26.4.1 and verify Rust parity."""
-    mesa_root = known_gaps_gate.require_mesa_test_inputs_dir()
+    mesa_root = gap_markers.require_mesa_test_inputs_dir()
     if mesa_root is None:
         return
     tarball = mesa_root / "ionization" / "test" / "ionization_data.tar.xz"
-    if not known_gaps_gate.require_upstream_file(
+    if not gap_markers.require_upstream_file(
         tarball, label="MESA 26.4.1 ionization_data.tar.xz"
     ):
         return

@@ -15,7 +15,7 @@ import re
 import sys
 from typing import Any
 
-from spyres.testing.dashboard import _dashboard_collect, _dashboard_render
+from spyres.testing.dashboard import _collect, _render
 from spyres.testing.inventory import port_manifest
 
 try:
@@ -100,18 +100,16 @@ def render_coverage_map_markdown(repo_root: pathlib.Path) -> str:
     manifest = port_manifest.load_port_manifest(
         repo_root / "benchmarks" / "dashboard" / "port_manifest.toml"
     )
-    mod_cov = _dashboard_collect.collect_module_coverage(manifest, repo_root)
+    mod_cov = _collect.collect_module_coverage(manifest, repo_root)
     modules: list[dict[str, Any]] = mod_cov["rows"]
-    totals = _dashboard_render._sum_rows(modules)
-    core = _dashboard_render._sum_rows(
+    totals = _render._sum_rows(modules)
+    core = _render._sum_rows(
         [r for r in modules if r["module"] in port_manifest.CORE_ENGINE_MODULES]
     )
 
-    hh = _dashboard_collect.collect_harness_summary(repo_root)
-    hh_tot = _dashboard_render._summarize_harness(hh["by_suite"])
-    numerics = _dashboard_collect.collect_numerics_and_module_verification(
-        repo_root
-    )
+    hh = _collect.collect_harness_summary(repo_root)
+    hh_tot = _render._summarize_harness(hh["by_suite"])
+    numerics = _collect.collect_numerics_and_module_verification(repo_root)
     math_vector_count = _count_math_vectors(repo_root)
     other_suites_total = sum(
         1 for item in numerics["modules"] if item["module"] != "math"
@@ -123,7 +121,7 @@ def render_coverage_map_markdown(repo_root: pathlib.Path) -> str:
         and str(item["exact_strict_compared"]) not in {"0", "not yet measured"}
     )
 
-    controls = _dashboard_collect.collect_controls_summary(repo_root, None)
+    controls = _collect.collect_controls_summary(repo_root, None)
     star_ctrl = next(c for c in controls if c["namelist"] == "star &controls")
     job_ctrl = next(c for c in controls if c["namelist"] == "star &star_job")
     star_pct_unimp = (

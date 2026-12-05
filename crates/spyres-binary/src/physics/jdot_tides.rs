@@ -13,7 +13,7 @@ use spyres_const::{
 use spyres_math::{exp, pow, pow2, pow3, pow4, pow5, pow6, pow8};
 use spyres_star::StarModel;
 
-use crate::inlist::inlist::BinaryInlistControls;
+use crate::inlist::controls::BinaryInlistControls;
 
 /// Evaluates gravitational wave orbital angular momentum loss $\dot{J}_{\mathrm{gr}}$
 /// ($\mathrm{g\,cm^2\,s^{-2}}$) in `default_jdot_gr` (`binary/private/binary_jdot.f90:95-111`):

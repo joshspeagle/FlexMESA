@@ -1,0 +1,458 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! Pulsation degree scanning, mode-to-target matching, and surface-effect
+//! scheme dispatch (`astero/private/astero_support.f90:108-292,690-775`,
+//! `astero/private/extras_support.f90:910-912`).
+
+use std::path::Path;
+
+use spyres_star::controls::StarError;
+use spyres_star::pulse::modes::scan_bounds_from_targets;
+use spyres_star::state::model::StarModel;
+
+use crate::eval::sample::eval_model_delta_nu_and_nu_max;
+use crate::eval::surface_corr::{
+    eval_combined_corr, eval_cubic_corr, eval_kjeldsen_corr_with_solar,
+    eval_power_law_corr, eval_sonoi_corr, eval_surf_coefs,
+};
+use crate::inlist::controls::AsteroSearchControls;
+use crate::pulse::adipls_support::AsteroAdipls;
+use crate::pulse::gyre_support::{AsteroGyre, OscResult};
+
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn eval_alt_surface_corr(
+    ctrl: &AsteroSearchControls,
+    model_freqs: &[Vec<f64>; 4],
+    model_inertias: &[Vec<f64>; 4],
+    alt_freqs: &[Vec<f64>; 4],
+    alt_inertias: &[Vec<f64>; 4],
+    all_obs: &[f64],
+    all_sig: &[f64],
+    dnu_obs: f64,
+    numax_obs: f64,
+    nu_max_uhz: f64,
+    model_nu_max_sun: f64,
+) -> Result<[Vec<f64>; 4], StarError> {
+    let mut alt_mod = Vec::new();
+    let mut alt_in = Vec::new();
+    for l in 0..4 {
+        for i in 0..model_freqs[l].len() {
+            let af = alt_freqs[l].get(i).copied().unwrap_or(0.0);
+            let ai = alt_inertias[l].get(i).copied().unwrap_or(0.0);
+            if l > 0 && af > 0.0 && ai > 0.0 {
+                alt_mod.push(af);
+                alt_in.push(ai);
+            } else {
+                alt_mod.push(model_freqs[l][i]);
+                alt_in.push(model_inertias[l][i]);
+            }
+        }
+    }
+    let mut dnu_scratch = 0.0;
+    let sc: SurfaceCorrOutput = apply_surface_corr(
+        ctrl,
+        &model_freqs[0],
+        &model_inertias[0],
+        all_obs,
+        all_sig,
+        &alt_mod,
+        &alt_in,
+        dnu_obs,
+        numax_obs,
+        nu_max_uhz,
+        model_nu_max_sun,
+        &mut dnu_scratch,
+    )?;
+    let mut out: [Vec<f64>; 4] = Default::default();
+    let mut offset = 0usize;
+    for l in 0..4 {
+        let n = model_freqs[l].len();
+        out[l] = sc.corrected[offset..offset + n].to_vec();
+        offset += n;
+    }
+    Ok(out)
+}
+
+/// Triggers oscillation mode scanning at `save_mode_model_number` when
+/// `chi2_seismo_fraction <= 0.0` skipped normal frequency evaluation
+/// (`astero/private/extras_support.f90:910-912`).
+pub(crate) fn scan_and_save_mode_at_number(
+    model: &StarModel,
+    ctrl: &AsteroSearchControls,
+    case_dir: &Path,
+    output_root: &Path,
+) -> Result<(), StarError> {
+    if ctrl.save_mode_model_number <= 0
+        || model.model_number.cast_signed() != ctrl.save_mode_model_number
+    {
+        return Ok(());
+    }
+    let (delta_nu_uhz, _) = eval_model_delta_nu_and_nu_max(model)?;
+    let dnu_obs = if ctrl.delta_nu > 0.0 {
+        ctrl.delta_nu
+    } else {
+        delta_nu_uhz
+    };
+    let mut scanner = DegreeScanner::init(model, ctrl, case_dir, output_root)?;
+    for l in 0..4 {
+        if ctrl.nl[l] == 0 {
+            continue;
+        }
+        let _ = scanner.scan_degree(model, ctrl, l, dnu_obs, delta_nu_uhz)?;
+    }
+    Ok(())
+}
+
+pub(crate) struct MatchedDegreeWithAlt {
+    pub(crate) freqs: Vec<f64>,
+    pub(crate) inertias: Vec<f64>,
+    pub(crate) orders: Vec<isize>,
+    pub(crate) freqs_alt_up: Vec<f64>,
+    pub(crate) inertias_alt_up: Vec<f64>,
+    pub(crate) orders_alt_up: Vec<isize>,
+    pub(crate) freqs_alt_down: Vec<f64>,
+    pub(crate) inertias_alt_down: Vec<f64>,
+    pub(crate) orders_alt_down: Vec<isize>,
+}
+
+pub(crate) enum DegreeScanner {
+    Adipls(Box<AsteroAdipls>),
+    Gyre(Box<AsteroGyre>),
+}
+
+impl DegreeScanner {
+    pub(crate) fn init(
+        model: &StarModel,
+        ctrl: &AsteroSearchControls,
+        case_dir: &Path,
+        output_root: &Path,
+    ) -> Result<Self, StarError> {
+        let osc_trimmed = ctrl.oscillation_code.trim();
+        if osc_trimmed.eq_ignore_ascii_case("adipls") {
+            let mut drv = AsteroAdipls::init_with_redistribute(
+                case_dir,
+                ctrl,
+                ctrl.do_redistribute_mesh,
+            )?;
+            drv.set_output_root(output_root, &ctrl.astero_results_directory);
+            Ok(Self::Adipls(Box::new(drv)))
+        } else if osc_trimmed.eq_ignore_ascii_case("gyre") {
+            // Upstream declares `gyre_non_ad` (`astero_def.f90:256,394`,
+            // `astero_search.defaults:1342`) without reading it in
+            // `astero_support.f90` or `gyre_support.f90`, so accept and ignore
+            // it here rather than inventing a rejection.
+            if ctrl.gyre_input_file.trim().is_empty() {
+                return Err(StarError::InvalidInput(String::from(
+                    "oscillation_code = 'gyre' requires a non-empty \
+                     gyre_input_file",
+                )));
+            }
+            let mesa_dir = std::env::var("MESA_DIR")
+                .ok()
+                .filter(|s| !s.trim().is_empty())
+                .unwrap_or_else(|| String::from("."));
+            let mut drv = AsteroGyre::init(case_dir, ctrl, &mesa_dir)?;
+            drv.set_output_root(output_root, &ctrl.astero_results_directory);
+            drv.store_model(model)?;
+            Ok(Self::Gyre(Box::new(drv)))
+        } else {
+            Err(StarError::InvalidInput(format!(
+                "unrecognized oscillation_code '{}'",
+                ctrl.oscillation_code
+            )))
+        }
+    }
+
+    #[allow(clippy::cast_possible_truncation, clippy::cast_precision_loss)]
+    pub(crate) fn scan_degree(
+        &mut self,
+        model: &StarModel,
+        ctrl: &AsteroSearchControls,
+        l: usize,
+        dnu_obs: f64,
+        delta_nu_model: f64,
+    ) -> Result<Option<MatchedDegreeWithAlt>, StarError> {
+        match self {
+            Self::Adipls(driver) => {
+                let (nu_lo, nu_hi) = scan_bounds_from_targets(
+                    &ctrl.freq_target[l],
+                    ctrl.nu_lower_factor,
+                    ctrl.nu_upper_factor,
+                    dnu_obs,
+                );
+                let raw_iscan =
+                    (ctrl.iscan_factor[l] * (ctrl.nl[l] as f64)) as i32;
+                let iscan = raw_iscan.max(1);
+                let store_now = driver.stored_model().is_none();
+                let raw_modes = driver.get_one_el_info(
+                    model,
+                    l,
+                    nu_lo,
+                    nu_hi,
+                    iscan,
+                    delta_nu_model,
+                    store_now,
+                )?;
+                if ctrl.trace_time_in_oscillation_code {
+                    if let Some(dt) = driver.last_oscillation_elapsed_sec() {
+                        println!(
+                            "adipls time_in_oscillation_code l={l} elapsed_s={dt:.6}"
+                        );
+                    }
+                }
+                Ok(match_osc_results_with_alt(
+                    &ctrl.freq_target[l],
+                    &raw_modes,
+                    l,
+                ))
+            }
+            Self::Gyre(driver) => {
+                let el = i32::try_from(l).map_err(|_| {
+                    StarError::InvalidInput(format!(
+                        "degree l={l} overflows i32"
+                    ))
+                })?;
+                let store_now = driver.gyre.model().is_none();
+                let raw_modes = driver.get_modes(model, el, store_now)?;
+                if ctrl.trace_time_in_oscillation_code {
+                    if let Some(dt) = driver.last_oscillation_elapsed_sec() {
+                        println!(
+                            "gyre time_in_oscillation_code l={l} elapsed_s={dt:.6}"
+                        );
+                    }
+                }
+                Ok(match_osc_results_with_alt(
+                    &ctrl.freq_target[l],
+                    &raw_modes,
+                    l,
+                ))
+            }
+        }
+    }
+}
+
+pub(crate) fn match_osc_results_with_alt(
+    targets: &[f64],
+    modes: &[OscResult],
+    l: usize,
+) -> Option<MatchedDegreeWithAlt> {
+    let mut out = MatchedDegreeWithAlt {
+        freqs: Vec::with_capacity(targets.len()),
+        inertias: Vec::with_capacity(targets.len()),
+        orders: Vec::with_capacity(targets.len()),
+        freqs_alt_up: vec![0.0; targets.len()],
+        inertias_alt_up: vec![0.0; targets.len()],
+        orders_alt_up: vec![0; targets.len()],
+        freqs_alt_down: vec![0.0; targets.len()],
+        inertias_alt_down: vec![0.0; targets.len()],
+        orders_alt_down: vec![0; targets.len()],
+    };
+    let mut jprev: Option<usize> = None;
+
+    for (idx, &target_nu) in targets.iter().enumerate() {
+        let start = jprev.map_or(0, |jp| jp + 1);
+        if start >= modes.len() {
+            return None;
+        }
+        let mut best_j = start;
+        let mut best_d = (modes[start].cyclic_freq - target_nu).abs();
+        for (j, m) in modes.iter().enumerate().skip(start) {
+            let d = (m.cyclic_freq - target_nu).abs();
+            if d < best_d {
+                best_d = d;
+                best_j = j;
+            }
+            if m.cyclic_freq > target_nu {
+                break;
+            }
+        }
+        out.freqs.push(modes[best_j].cyclic_freq);
+        out.inertias.push(modes[best_j].inertia.max(1.0e-30));
+        out.orders
+            .push(isize::try_from(modes[best_j].order).unwrap_or(0));
+        if l > 0 {
+            if best_j > 0 {
+                let md = &modes[best_j - 1];
+                out.freqs_alt_down[idx] = md.cyclic_freq;
+                out.inertias_alt_down[idx] = md.inertia.max(1.0e-30);
+                out.orders_alt_down[idx] =
+                    isize::try_from(md.order).unwrap_or(0);
+            }
+            if best_j + 1 < modes.len() {
+                let mu = &modes[best_j + 1];
+                out.freqs_alt_up[idx] = mu.cyclic_freq;
+                out.inertias_alt_up[idx] = mu.inertia.max(1.0e-30);
+                out.orders_alt_up[idx] = isize::try_from(mu.order).unwrap_or(0);
+            }
+        }
+        jprev = Some(best_j);
+    }
+    Some(out)
+}
+
+pub(crate) fn eval_radial_chi2(
+    ctrl: &AsteroSearchControls,
+    corr_l0: &[f64],
+) -> f64 {
+    let mut sum = 0.0_f64;
+    let mut n = 0usize;
+    for ((&obs, &sig), &mc) in ctrl.freq_target[0]
+        .iter()
+        .zip(ctrl.freq_sigma[0].iter())
+        .zip(corr_l0.iter())
+    {
+        if obs > 0.0 && sig > 0.0 {
+            let d = (mc - obs) / sig;
+            sum += d * d;
+            n += 1;
+        }
+    }
+    if ctrl.weights.normalize_chi2_seismo_frequencies && n > 0 {
+        sum / (n as f64)
+    } else {
+        sum
+    }
+}
+
+pub(crate) struct SurfaceCorrOutput {
+    pub corrected: Vec<f64>,
+    pub a_div_r: f64,
+    pub correction_r: f64,
+    pub surf_coef1: f64,
+    pub surf_coef2: f64,
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn apply_surface_corr(
+    ctrl: &AsteroSearchControls,
+    mod_l0: &[f64],
+    in_l0: &[f64],
+    all_obs: &[f64],
+    all_sig: &[f64],
+    all_mod: &[f64],
+    all_in: &[f64],
+    dnu_obs: f64,
+    numax_obs: f64,
+    nu_max_model: f64,
+    nu_max_sun: f64,
+    delta_nu_uhz: &mut f64,
+) -> Result<SurfaceCorrOutput, StarError> {
+    let scheme = ctrl.correction_scheme.trim().to_ascii_lowercase();
+    match scheme.as_str() {
+        "" | "none" => Ok(SurfaceCorrOutput {
+            corrected: all_mod.to_vec(),
+            a_div_r: -1.0,
+            correction_r: -1.0,
+            surf_coef1: 0.0,
+            surf_coef2: 0.0,
+        }),
+        "kjeldsen" => {
+            let (c, dnu_mod, adr, cr) = eval_kjeldsen_corr_with_solar(
+                &ctrl.freq_target[0],
+                mod_l0,
+                in_l0,
+                &ctrl.l0_n_obs,
+                dnu_obs,
+                all_mod,
+                all_in,
+                numax_obs,
+                ctrl.correction_b,
+                ctrl.correction_factor,
+                ctrl.solar_delta_nu,
+                ctrl.solar_nu_max,
+            )?;
+            if let Some(dnu_m) = dnu_mod {
+                *delta_nu_uhz = dnu_m;
+            }
+            let (sc1, sc2) =
+                eval_surf_coefs(&scheme, adr, cr, nu_max_model, nu_max_sun);
+            Ok(SurfaceCorrOutput {
+                corrected: c,
+                a_div_r: adr,
+                correction_r: cr,
+                surf_coef1: sc1,
+                surf_coef2: sc2,
+            })
+        }
+        "cubic" => {
+            let (c, a3) = eval_cubic_corr(
+                all_obs,
+                all_sig,
+                all_mod,
+                all_in,
+                ctrl.correction_factor,
+            );
+            let (sc1, sc2) =
+                eval_surf_coefs(&scheme, a3, 0.0, nu_max_model, nu_max_sun);
+            Ok(SurfaceCorrOutput {
+                corrected: c,
+                a_div_r: -1.0,
+                correction_r: -1.0,
+                surf_coef1: sc1,
+                surf_coef2: sc2,
+            })
+        }
+        "combined" => {
+            let (c, a3, a_neg1) = eval_combined_corr(
+                all_obs,
+                all_sig,
+                all_mod,
+                all_in,
+                ctrl.correction_factor,
+            );
+            let (sc1, sc2) =
+                eval_surf_coefs(&scheme, a3, a_neg1, nu_max_model, nu_max_sun);
+            Ok(SurfaceCorrOutput {
+                corrected: c,
+                a_div_r: -1.0,
+                correction_r: -1.0,
+                surf_coef1: sc1,
+                surf_coef2: sc2,
+            })
+        }
+        "power_law" => {
+            let (c, a, b) = eval_power_law_corr(
+                all_obs,
+                all_sig,
+                all_mod,
+                all_in,
+                mod_l0,
+                in_l0,
+                nu_max_model,
+                ctrl.correction_factor,
+            );
+            let (sc1, sc2) =
+                eval_surf_coefs(&scheme, a, b, nu_max_model, nu_max_sun);
+            Ok(SurfaceCorrOutput {
+                corrected: c,
+                a_div_r: -1.0,
+                correction_r: -1.0,
+                surf_coef1: sc1,
+                surf_coef2: sc2,
+            })
+        }
+        "sonoi" => {
+            let (c, a, b) = eval_sonoi_corr(
+                all_obs,
+                all_sig,
+                all_mod,
+                all_in,
+                mod_l0,
+                in_l0,
+                nu_max_model,
+                ctrl.correction_factor,
+            );
+            let (sc1, sc2) =
+                eval_surf_coefs(&scheme, a, b, nu_max_model, nu_max_sun);
+            Ok(SurfaceCorrOutput {
+                corrected: c,
+                a_div_r: -1.0,
+                correction_r: -1.0,
+                surf_coef1: sc1,
+                surf_coef2: sc2,
+            })
+        }
+        other => Err(StarError::InvalidInput(format!(
+            "unrecognized astero correction_scheme '{other}'"
+        ))),
+    }
+}

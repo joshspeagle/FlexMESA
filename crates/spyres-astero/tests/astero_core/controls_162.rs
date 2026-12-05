@@ -20,9 +20,9 @@ use spyres_star::state::star_lib::star_write_model;
 use spyres_star::{load_zams_model, set_hydro_vars};
 
 use spyres_astero::eval::sample::eval_spectro_and_delta_nu_chi2;
-use spyres_astero::inlist::astero::{
-    AsteroSearchControls, ASTERO_SEARCH_CONTROLS_SUPPORTED,
-    ASTERO_SEARCH_CONTROLS_UNUSED, MAX_CONSTRAINTS,
+use spyres_astero::inlist::controls::{AsteroSearchControls, MAX_CONSTRAINTS};
+use spyres_astero::inlist::inventory::{
+    ASTERO_SEARCH_CONTROLS_SUPPORTED, ASTERO_SEARCH_CONTROLS_UNUSED,
 };
 use spyres_astero::pulse::adipls_support::AsteroAdipls;
 use spyres_astero::pulse::gyre_support::AsteroGyre;

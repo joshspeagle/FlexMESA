@@ -24,7 +24,7 @@ use spyres_star::{
 };
 
 use spyres_astero::eval::sample::eval_model_astero_sample;
-use spyres_astero::inlist::astero::{AsteroParamSet, AsteroSearchControls};
+use spyres_astero::inlist::controls::{AsteroParamSet, AsteroSearchControls};
 use spyres_astero::inlist::parser::parse_astero_search_controls_with_options;
 use spyres_astero::pulse::adipls_support::AsteroAdipls;
 

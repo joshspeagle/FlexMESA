@@ -15,15 +15,15 @@ use spyres_gyre::mesa::GyreMesa;
 use spyres_gyre::mode::Mode;
 use spyres_gyre::GyreError;
 use spyres_star::controls::StarError;
-use spyres_star::state::model::StarModel;
-use spyres_star::pulse::pulse::default_fgong_header;
 use spyres_star::pulse::fgong::{get_fgong_data, PulseDataInput};
 use spyres_star::pulse::gyre_data::star_get_pulse_data_gyre;
+use spyres_star::pulse::pulse::default_fgong_header;
 use spyres_star::pulse::write::{
     fortran_1pe, write_fgong_data, write_gyre_data,
 };
+use spyres_star::state::model::StarModel;
 
-use crate::inlist::astero::AsteroSearchControls;
+use crate::inlist::controls::AsteroSearchControls;
 
 /// One stored oscillation result (`astero_def.f90:673-716`).
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -242,7 +242,7 @@ impl AsteroGyre {
                 model.controls.gyre_data_schema,
             )
             .map_err(|e| gyre_err(&e))?;
-        crate::pulse::adipls_support::pulse_tap_begin_eval();
+        crate::pulse::tap::pulse_tap_begin_eval();
         if self.write_gyre_for_each_model {
             fs::create_dir_all(&self.astero_results_dir).map_err(|e| {
                 StarError::IoError(format!(
@@ -375,7 +375,7 @@ impl AsteroGyre {
         if let Some(err) = save_err {
             return Err(err);
         }
-        crate::pulse::adipls_support::pulse_tap_write(
+        crate::pulse::tap::pulse_tap_write(
             "gyre",
             model.model_number,
             false,

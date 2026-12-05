@@ -5,7 +5,7 @@
 #![forbid(unsafe_code)]
 
 use spyres_astero::eval::sample::eval_spectro_and_delta_nu_chi2;
-use spyres_astero::inlist::astero::{AsteroSearchControls, MAX_CONSTRAINTS};
+use spyres_astero::inlist::controls::{AsteroSearchControls, MAX_CONSTRAINTS};
 use spyres_star::{load_zams_model, StarControls, StarJobControls};
 
 #[test]

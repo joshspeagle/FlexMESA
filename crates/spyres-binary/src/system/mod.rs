@@ -2,8 +2,15 @@
 //! Coupled `BinarySystem` state container, initialization, RLOF, and
 //! angular-momentum drivers.
 
+pub mod checkpoint;
+pub mod edot;
 pub mod init;
 pub mod jdot;
+pub mod mutators;
 pub mod rlof;
+pub mod snapshot;
+pub mod star_attempt;
 #[allow(clippy::module_inception)]
 pub mod system;
+pub mod tides;
+pub mod wind;

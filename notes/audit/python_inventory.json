@@ -1179,9 +1179,9 @@
       "python_path_line": "src/spyres/astero/drivers.py:263",
       "python_name": "nelder_mead_minimize",
       "python_type": "function",
-      "rust_path": "crates/spyres-astero/src/search/optimize.rs",
-      "rust_line": 88,
-      "rust_path_line": "crates/spyres-astero/src/search/optimize.rs:88",
+      "rust_path": "crates/spyres-astero/src/search/simplex.rs",
+      "rust_line": 86,
+      "rust_path_line": "crates/spyres-astero/src/search/simplex.rs:86",
       "rust_name": "try_simplex_minimize_with_options",
       "rust_crate": "spyres-astero",
       "match_source": "pyo3-call",
@@ -1203,9 +1203,9 @@
       "python_path_line": "src/spyres/astero/drivers.py:304",
       "python_name": "powell_quadratic_minimize",
       "python_type": "function",
-      "rust_path": "crates/spyres-astero/src/search/optimize.rs",
-      "rust_line": 747,
-      "rust_path_line": "crates/spyres-astero/src/search/optimize.rs:747",
+      "rust_path": "crates/spyres-astero/src/search/powell_grid.rs",
+      "rust_line": 191,
+      "rust_path_line": "crates/spyres-astero/src/search/powell_grid.rs:191",
       "rust_name": "try_bobyqa_minimize",
       "rust_crate": "spyres-astero",
       "match_source": "pyo3-call",
@@ -1214,9 +1214,9 @@
       "py_last_ts": 1794166469,
       "py_last_date": "2026-11-08T19:34Z",
       "py_last_sha": "a3501af1",
-      "rs_last_ts": 1796364929,
-      "rs_last_date": "2026-12-04T06:15Z",
-      "rs_last_sha": "98da2863",
+      "rs_last_ts": 1796445733,
+      "rs_last_date": "2026-12-05T04:42Z",
+      "rs_last_sha": "3df14039",
       "xfail_295": []
     },
     {
@@ -1227,9 +1227,9 @@
       "python_path_line": "src/spyres/astero/drivers.py:339",
       "python_name": "scan_cartesian_grid",
       "python_type": "function",
-      "rust_path": "crates/spyres-astero/src/search/optimize.rs",
-      "rust_line": 862,
-      "rust_path_line": "crates/spyres-astero/src/search/optimize.rs:862",
+      "rust_path": "crates/spyres-astero/src/search/powell_grid.rs",
+      "rust_line": 306,
+      "rust_path_line": "crates/spyres-astero/src/search/powell_grid.rs:306",
       "rust_name": "scan_cartesian_grid",
       "rust_crate": "spyres-astero",
       "match_source": "pyo3-call",
@@ -1238,9 +1238,9 @@
       "py_last_ts": 1794166469,
       "py_last_date": "2026-11-08T19:34Z",
       "py_last_sha": "a3501af1",
-      "rs_last_ts": 1794166469,
-      "rs_last_date": "2026-11-08T19:34Z",
-      "rs_last_sha": "a3501af1",
+      "rs_last_ts": 1796445733,
+      "rs_last_date": "2026-12-05T04:42Z",
+      "rs_last_sha": "3df14039",
       "xfail_295": []
     },
     {
@@ -1252,8 +1252,8 @@
       "python_name": "run_astero_test_suite_case",
       "python_type": "function",
       "rust_path": "crates/spyres-astero/src/search/driver.rs",
-      "rust_line": 840,
-      "rust_path_line": "crates/spyres-astero/src/search/driver.rs:840",
+      "rust_line": 70,
+      "rust_path_line": "crates/spyres-astero/src/search/driver.rs:70",
       "rust_name": "AsteroCaseHooks",
       "rust_crate": "spyres-astero",
       "match_source": "pyo3-call",
@@ -5036,8 +5036,8 @@
       "python_name": "BinarySystem",
       "python_type": "class",
       "rust_path": "crates/spyres-binary/src/system/system.rs",
-      "rust_line": 121,
-      "rust_path_line": "crates/spyres-binary/src/system/system.rs:121",
+      "rust_line": 106,
+      "rust_path_line": "crates/spyres-binary/src/system/system.rs:106",
       "rust_name": "BinarySystem",
       "rust_crate": "spyres-binary",
       "match_source": "pyo3-call",
@@ -5046,9 +5046,9 @@
       "py_last_ts": 1795018341,
       "py_last_date": "2026-11-18T16:12Z",
       "py_last_sha": "3f7fa734",
-      "rs_last_ts": 1796256614,
-      "rs_last_date": "2026-12-03T00:10Z",
-      "rs_last_sha": "e70e4acb",
+      "rs_last_ts": 1796445733,
+      "rs_last_date": "2026-12-05T04:42Z",
+      "rs_last_sha": "3df14039",
       "xfail_295": []
     },
     {
@@ -5060,8 +5060,8 @@
       "python_name": "run_binary_test_suite_case",
       "python_type": "function",
       "rust_path": "crates/spyres-binary/src/step/e2e.rs",
-      "rust_line": 151,
-      "rust_path_line": "crates/spyres-binary/src/step/e2e.rs:151",
+      "rust_line": 153,
+      "rust_path_line": "crates/spyres-binary/src/step/e2e.rs:153",
       "rust_name": "BinaryCaseRunReport",
       "rust_crate": "spyres-binary",
       "match_source": "pyo3-call",
@@ -19108,8 +19108,8 @@
       "group": "astero",
       "crate": "spyres-astero",
       "rust_path": "crates/spyres-astero/src/eval/sample.rs",
-      "rust_line": 34,
-      "rust_path_line": "crates/spyres-astero/src/eval/sample.rs:34",
+      "rust_line": 30,
+      "rust_path_line": "crates/spyres-astero/src/eval/sample.rs:30",
       "item_kind": "struct",
       "rust_name": "AsteroSampleResult",
       "state": "rust-only"
@@ -19118,8 +19118,8 @@
       "group": "astero",
       "crate": "spyres-astero",
       "rust_path": "crates/spyres-astero/src/eval/sample.rs",
-      "rust_line": 201,
-      "rust_path_line": "crates/spyres-astero/src/eval/sample.rs:201",
+      "rust_line": 197,
+      "rust_path_line": "crates/spyres-astero/src/eval/sample.rs:197",
       "item_kind": "fn",
       "rust_name": "eval_spectro_and_delta_nu_chi2",
       "state": "rust-only"
@@ -19128,8 +19128,8 @@
       "group": "astero",
       "crate": "spyres-astero",
       "rust_path": "crates/spyres-astero/src/eval/sample.rs",
-      "rust_line": 342,
-      "rust_path_line": "crates/spyres-astero/src/eval/sample.rs:342",
+      "rust_line": 336,
+      "rust_path_line": "crates/spyres-astero/src/eval/sample.rs:336",
       "item_kind": "fn",
       "rust_name": "eval_model_astero_sample",
       "state": "rust-only"
@@ -19197,9 +19197,9 @@
     {
       "group": "astero",
       "crate": "spyres-astero",
-      "rust_path": "crates/spyres-astero/src/inlist/astero.rs",
-      "rust_line": 22,
-      "rust_path_line": "crates/spyres-astero/src/inlist/astero.rs:22",
+      "rust_path": "crates/spyres-astero/src/inlist/controls.rs",
+      "rust_line": 10,
+      "rust_path_line": "crates/spyres-astero/src/inlist/controls.rs:10",
       "item_kind": "struct",
       "rust_name": "AsteroSearchParam",
       "state": "rust-only"
@@ -19207,9 +19207,9 @@
     {
       "group": "astero",
       "crate": "spyres-astero",
-      "rust_path": "crates/spyres-astero/src/inlist/astero.rs",
-      "rust_line": 56,
-      "rust_path_line": "crates/spyres-astero/src/inlist/astero.rs:56",
+      "rust_path": "crates/spyres-astero/src/inlist/controls.rs",
+      "rust_line": 44,
+      "rust_path_line": "crates/spyres-astero/src/inlist/controls.rs:44",
       "item_kind": "struct",
       "rust_name": "SpectroConstraint",
       "state": "rust-only"
@@ -19217,9 +19217,9 @@
     {
       "group": "astero",
       "crate": "spyres-astero",
-      "rust_path": "crates/spyres-astero/src/inlist/astero.rs",
-      "rust_line": 69,
-      "rust_path_line": "crates/spyres-astero/src/inlist/astero.rs:69",
+      "rust_path": "crates/spyres-astero/src/inlist/controls.rs",
+      "rust_line": 57,
+      "rust_path_line": "crates/spyres-astero/src/inlist/controls.rs:57",
       "item_kind": "struct",
       "rust_name": "AsteroParamSet",
       "state": "rust-only"
@@ -19227,9 +19227,9 @@
     {
       "group": "astero",
       "crate": "spyres-astero",
-      "rust_path": "crates/spyres-astero/src/inlist/parser.rs",
-      "rust_line": 186,
-      "rust_path_line": "crates/spyres-astero/src/inlist/parser.rs:186",
+      "rust_path": "crates/spyres-astero/src/inlist/inventory.rs",
+      "rust_line": 177,
+      "rust_path_line": "crates/spyres-astero/src/inlist/inventory.rs:177",
       "item_kind": "struct",
       "rust_name": "AsteroControlInventory",
       "state": "rust-only"
@@ -19237,9 +19237,9 @@
     {
       "group": "astero",
       "crate": "spyres-astero",
-      "rust_path": "crates/spyres-astero/src/inlist/parser.rs",
-      "rust_line": 197,
-      "rust_path_line": "crates/spyres-astero/src/inlist/parser.rs:197",
+      "rust_path": "crates/spyres-astero/src/inlist/inventory.rs",
+      "rust_line": 188,
+      "rust_path_line": "crates/spyres-astero/src/inlist/inventory.rs:188",
       "item_kind": "fn",
       "rust_name": "supported_astero_control_inventory",
       "state": "rust-only"
@@ -19247,9 +19247,9 @@
     {
       "group": "astero",
       "crate": "spyres-astero",
-      "rust_path": "crates/spyres-astero/src/inlist/parser.rs",
-      "rust_line": 208,
-      "rust_path_line": "crates/spyres-astero/src/inlist/parser.rs:208",
+      "rust_path": "crates/spyres-astero/src/inlist/inventory.rs",
+      "rust_line": 199,
+      "rust_path_line": "crates/spyres-astero/src/inlist/inventory.rs:199",
       "item_kind": "fn",
       "rust_name": "validate_astero_sections_with_pgstar",
       "state": "rust-only"
@@ -19257,9 +19257,9 @@
     {
       "group": "astero",
       "crate": "spyres-astero",
-      "rust_path": "crates/spyres-astero/src/inlist/parser.rs",
-      "rust_line": 253,
-      "rust_path_line": "crates/spyres-astero/src/inlist/parser.rs:253",
+      "rust_path": "crates/spyres-astero/src/inlist/inventory.rs",
+      "rust_line": 244,
+      "rust_path_line": "crates/spyres-astero/src/inlist/inventory.rs:244",
       "item_kind": "fn",
       "rust_name": "validate_astero_sections",
       "state": "rust-only"
@@ -19268,8 +19268,8 @@
       "group": "astero",
       "crate": "spyres-astero",
       "rust_path": "crates/spyres-astero/src/search/driver.rs",
-      "rust_line": 46,
-      "rust_path_line": "crates/spyres-astero/src/search/driver.rs:46",
+      "rust_line": 40,
+      "rust_path_line": "crates/spyres-astero/src/search/driver.rs:40",
       "item_kind": "struct",
       "rust_name": "AsteroSearchReport",
       "state": "rust-only"
@@ -19278,8 +19278,8 @@
       "group": "astero",
       "crate": "spyres-astero",
       "rust_path": "crates/spyres-astero/src/search/driver.rs",
-      "rust_line": 964,
-      "rust_path_line": "crates/spyres-astero/src/search/driver.rs:964",
+      "rust_line": 194,
+      "rust_path_line": "crates/spyres-astero/src/search/driver.rs:194",
       "item_kind": "fn",
       "rust_name": "run_single_astero_track",
       "state": "rust-only"
@@ -19288,8 +19288,8 @@
       "group": "astero",
       "crate": "spyres-astero",
       "rust_path": "crates/spyres-astero/src/search/driver.rs",
-      "rust_line": 1044,
-      "rust_path_line": "crates/spyres-astero/src/search/driver.rs:1044",
+      "rust_line": 274,
+      "rust_path_line": "crates/spyres-astero/src/search/driver.rs:274",
       "item_kind": "fn",
       "rust_name": "run_single_astero_track_with_logs",
       "state": "rust-only"
@@ -19298,8 +19298,8 @@
       "group": "astero",
       "crate": "spyres-astero",
       "rust_path": "crates/spyres-astero/src/search/driver.rs",
-      "rust_line": 1072,
-      "rust_path_line": "crates/spyres-astero/src/search/driver.rs:1072",
+      "rust_line": 302,
+      "rust_path_line": "crates/spyres-astero/src/search/driver.rs:302",
       "item_kind": "fn",
       "rust_name": "run_single_astero_track_with_case_hooks",
       "state": "rust-only"
@@ -19308,8 +19308,8 @@
       "group": "astero",
       "crate": "spyres-astero",
       "rust_path": "crates/spyres-astero/src/search/driver.rs",
-      "rust_line": 1220,
-      "rust_path_line": "crates/spyres-astero/src/search/driver.rs:1220",
+      "rust_line": 450,
+      "rust_path_line": "crates/spyres-astero/src/search/driver.rs:450",
       "item_kind": "fn",
       "rust_name": "run_star_astero",
       "state": "rust-only"
@@ -19318,8 +19318,8 @@
       "group": "astero",
       "crate": "spyres-astero",
       "rust_path": "crates/spyres-astero/src/search/driver.rs",
-      "rust_line": 1237,
-      "rust_path_line": "crates/spyres-astero/src/search/driver.rs:1237",
+      "rust_line": 467,
+      "rust_path_line": "crates/spyres-astero/src/search/driver.rs:467",
       "item_kind": "fn",
       "rust_name": "run_star_astero_with_logs",
       "state": "rust-only"
@@ -19328,8 +19328,8 @@
       "group": "astero",
       "crate": "spyres-astero",
       "rust_path": "crates/spyres-astero/src/search/driver.rs",
-      "rust_line": 1255,
-      "rust_path_line": "crates/spyres-astero/src/search/driver.rs:1255",
+      "rust_line": 485,
+      "rust_path_line": "crates/spyres-astero/src/search/driver.rs:485",
       "item_kind": "fn",
       "rust_name": "run_star_astero_with_options",
       "state": "rust-only"
@@ -19338,8 +19338,8 @@
       "group": "astero",
       "crate": "spyres-astero",
       "rust_path": "crates/spyres-astero/src/search/driver.rs",
-      "rust_line": 1280,
-      "rust_path_line": "crates/spyres-astero/src/search/driver.rs:1280",
+      "rust_line": 510,
+      "rust_path_line": "crates/spyres-astero/src/search/driver.rs:510",
       "item_kind": "fn",
       "rust_name": "run_star_astero_with_case_hooks",
       "state": "rust-only"
@@ -19387,29 +19387,9 @@
     {
       "group": "astero",
       "crate": "spyres-astero",
-      "rust_path": "crates/spyres-astero/src/search/optimize.rs",
-      "rust_line": 19,
-      "rust_path_line": "crates/spyres-astero/src/search/optimize.rs:19",
-      "item_kind": "fn",
-      "rust_name": "nelder_mead_minimize",
-      "state": "rust-only"
-    },
-    {
-      "group": "astero",
-      "crate": "spyres-astero",
-      "rust_path": "crates/spyres-astero/src/search/optimize.rs",
-      "rust_line": 52,
-      "rust_path_line": "crates/spyres-astero/src/search/optimize.rs:52",
-      "item_kind": "fn",
-      "rust_name": "simplex_minimize_with_options",
-      "state": "rust-only"
-    },
-    {
-      "group": "astero",
-      "crate": "spyres-astero",
-      "rust_path": "crates/spyres-astero/src/search/optimize.rs",
-      "rust_line": 570,
-      "rust_path_line": "crates/spyres-astero/src/search/optimize.rs:570",
+      "rust_path": "crates/spyres-astero/src/search/powell_grid.rs",
+      "rust_line": 14,
+      "rust_path_line": "crates/spyres-astero/src/search/powell_grid.rs:14",
       "item_kind": "fn",
       "rust_name": "map_bobyqa_param",
       "state": "rust-only"
@@ -19417,9 +19397,9 @@
     {
       "group": "astero",
       "crate": "spyres-astero",
-      "rust_path": "crates/spyres-astero/src/search/optimize.rs",
-      "rust_line": 588,
-      "rust_path_line": "crates/spyres-astero/src/search/optimize.rs:588",
+      "rust_path": "crates/spyres-astero/src/search/powell_grid.rs",
+      "rust_line": 32,
+      "rust_path_line": "crates/spyres-astero/src/search/powell_grid.rs:32",
       "item_kind": "fn",
       "rust_name": "unmap_bobyqa_param",
       "state": "rust-only"
@@ -19427,9 +19407,9 @@
     {
       "group": "astero",
       "crate": "spyres-astero",
-      "rust_path": "crates/spyres-astero/src/search/optimize.rs",
-      "rust_line": 605,
-      "rust_path_line": "crates/spyres-astero/src/search/optimize.rs:605",
+      "rust_path": "crates/spyres-astero/src/search/powell_grid.rs",
+      "rust_line": 49,
+      "rust_path_line": "crates/spyres-astero/src/search/powell_grid.rs:49",
       "item_kind": "fn",
       "rust_name": "newuoa_minimize",
       "state": "rust-only"
@@ -19437,9 +19417,9 @@
     {
       "group": "astero",
       "crate": "spyres-astero",
-      "rust_path": "crates/spyres-astero/src/search/optimize.rs",
-      "rust_line": 630,
-      "rust_path_line": "crates/spyres-astero/src/search/optimize.rs:630",
+      "rust_path": "crates/spyres-astero/src/search/powell_grid.rs",
+      "rust_line": 74,
+      "rust_path_line": "crates/spyres-astero/src/search/powell_grid.rs:74",
       "item_kind": "fn",
       "rust_name": "try_newuoa_minimize",
       "state": "rust-only"
@@ -19447,9 +19427,9 @@
     {
       "group": "astero",
       "crate": "spyres-astero",
-      "rust_path": "crates/spyres-astero/src/search/optimize.rs",
-      "rust_line": 722,
-      "rust_path_line": "crates/spyres-astero/src/search/optimize.rs:722",
+      "rust_path": "crates/spyres-astero/src/search/powell_grid.rs",
+      "rust_line": 166,
+      "rust_path_line": "crates/spyres-astero/src/search/powell_grid.rs:166",
       "item_kind": "fn",
       "rust_name": "bobyqa_minimize",
       "state": "rust-only"
@@ -19457,11 +19437,31 @@
     {
       "group": "astero",
       "crate": "spyres-astero",
-      "rust_path": "crates/spyres-astero/src/search/optimize.rs",
-      "rust_line": 841,
-      "rust_path_line": "crates/spyres-astero/src/search/optimize.rs:841",
+      "rust_path": "crates/spyres-astero/src/search/powell_grid.rs",
+      "rust_line": 285,
+      "rust_path_line": "crates/spyres-astero/src/search/powell_grid.rs:285",
       "item_kind": "fn",
       "rust_name": "powell_quadratic_minimize",
+      "state": "rust-only"
+    },
+    {
+      "group": "astero",
+      "crate": "spyres-astero",
+      "rust_path": "crates/spyres-astero/src/search/simplex.rs",
+      "rust_line": 17,
+      "rust_path_line": "crates/spyres-astero/src/search/simplex.rs:17",
+      "item_kind": "fn",
+      "rust_name": "nelder_mead_minimize",
+      "state": "rust-only"
+    },
+    {
+      "group": "astero",
+      "crate": "spyres-astero",
+      "rust_path": "crates/spyres-astero/src/search/simplex.rs",
+      "rust_line": 50,
+      "rust_path_line": "crates/spyres-astero/src/search/simplex.rs:50",
+      "item_kind": "fn",
+      "rust_name": "simplex_minimize_with_options",
       "state": "rust-only"
     },
     {
@@ -20277,9 +20277,9 @@
     {
       "group": "binary",
       "crate": "spyres-binary",
-      "rust_path": "crates/spyres-binary/src/history/binary_history.rs",
-      "rust_line": 139,
-      "rust_path_line": "crates/spyres-binary/src/history/binary_history.rs:139",
+      "rust_path": "crates/spyres-binary/src/history/columns.rs",
+      "rust_line": 126,
+      "rust_path_line": "crates/spyres-binary/src/history/columns.rs:126",
       "item_kind": "struct",
       "rust_name": "BinaryHistoryColumnSpec",
       "state": "rust-only"
@@ -20287,9 +20287,9 @@
     {
       "group": "binary",
       "crate": "spyres-binary",
-      "rust_path": "crates/spyres-binary/src/history/binary_history.rs",
-      "rust_line": 154,
-      "rust_path_line": "crates/spyres-binary/src/history/binary_history.rs:154",
+      "rust_path": "crates/spyres-binary/src/history/columns.rs",
+      "rust_line": 141,
+      "rust_path_line": "crates/spyres-binary/src/history/columns.rs:141",
       "item_kind": "fn",
       "rust_name": "default_binary_history_specs",
       "state": "rust-only"
@@ -20297,9 +20297,9 @@
     {
       "group": "binary",
       "crate": "spyres-binary",
-      "rust_path": "crates/spyres-binary/src/history/binary_history.rs",
-      "rust_line": 166,
-      "rust_path_line": "crates/spyres-binary/src/history/binary_history.rs:166",
+      "rust_path": "crates/spyres-binary/src/history/columns.rs",
+      "rust_line": 153,
+      "rust_path_line": "crates/spyres-binary/src/history/columns.rs:153",
       "item_kind": "fn",
       "rust_name": "parse_binary_history_columns",
       "state": "rust-only"
@@ -20307,9 +20307,9 @@
     {
       "group": "binary",
       "crate": "spyres-binary",
-      "rust_path": "crates/spyres-binary/src/history/binary_history.rs",
-      "rust_line": 183,
-      "rust_path_line": "crates/spyres-binary/src/history/binary_history.rs:183",
+      "rust_path": "crates/spyres-binary/src/history/columns.rs",
+      "rust_line": 170,
+      "rust_path_line": "crates/spyres-binary/src/history/columns.rs:170",
       "item_kind": "fn",
       "rust_name": "resolve_binary_history_columns",
       "state": "rust-only"
@@ -20317,9 +20317,9 @@
     {
       "group": "binary",
       "crate": "spyres-binary",
-      "rust_path": "crates/spyres-binary/src/history/binary_history.rs",
-      "rust_line": 349,
-      "rust_path_line": "crates/spyres-binary/src/history/binary_history.rs:349",
+      "rust_path": "crates/spyres-binary/src/history/eval.rs",
+      "rust_line": 28,
+      "rust_path_line": "crates/spyres-binary/src/history/eval.rs:28",
       "item_kind": "fn",
       "rust_name": "evaluate_binary_history_row",
       "state": "rust-only"
@@ -20327,9 +20327,9 @@
     {
       "group": "binary",
       "crate": "spyres-binary",
-      "rust_path": "crates/spyres-binary/src/history/binary_history.rs",
-      "rust_line": 637,
-      "rust_path_line": "crates/spyres-binary/src/history/binary_history.rs:637",
+      "rust_path": "crates/spyres-binary/src/history/eval.rs",
+      "rust_line": 316,
+      "rust_path_line": "crates/spyres-binary/src/history/eval.rs:316",
       "item_kind": "fn",
       "rust_name": "binary_history_row_as_f64_pairs",
       "state": "rust-only"
@@ -20337,9 +20337,9 @@
     {
       "group": "binary",
       "crate": "spyres-binary",
-      "rust_path": "crates/spyres-binary/src/history/binary_history.rs",
-      "rust_line": 655,
-      "rust_path_line": "crates/spyres-binary/src/history/binary_history.rs:655",
+      "rust_path": "crates/spyres-binary/src/history/writer.rs",
+      "rust_line": 31,
+      "rust_path_line": "crates/spyres-binary/src/history/writer.rs:31",
       "item_kind": "fn",
       "rust_name": "format_binary_history_file_header",
       "state": "rust-only"
@@ -20347,9 +20347,9 @@
     {
       "group": "binary",
       "crate": "spyres-binary",
-      "rust_path": "crates/spyres-binary/src/history/binary_history.rs",
-      "rust_line": 711,
-      "rust_path_line": "crates/spyres-binary/src/history/binary_history.rs:711",
+      "rust_path": "crates/spyres-binary/src/history/writer.rs",
+      "rust_line": 87,
+      "rust_path_line": "crates/spyres-binary/src/history/writer.rs:87",
       "item_kind": "fn",
       "rust_name": "format_binary_history_data_line",
       "state": "rust-only"
@@ -20357,9 +20357,9 @@
     {
       "group": "binary",
       "crate": "spyres-binary",
-      "rust_path": "crates/spyres-binary/src/history/binary_history.rs",
-      "rust_line": 728,
-      "rust_path_line": "crates/spyres-binary/src/history/binary_history.rs:728",
+      "rust_path": "crates/spyres-binary/src/history/writer.rs",
+      "rust_line": 104,
+      "rust_path_line": "crates/spyres-binary/src/history/writer.rs:104",
       "item_kind": "struct",
       "rust_name": "IncrementalBinaryHistoryWriter",
       "state": "rust-only"
@@ -20367,9 +20367,9 @@
     {
       "group": "binary",
       "crate": "spyres-binary",
-      "rust_path": "crates/spyres-binary/src/history/binary_history.rs",
-      "rust_line": 857,
-      "rust_path_line": "crates/spyres-binary/src/history/binary_history.rs:857",
+      "rust_path": "crates/spyres-binary/src/history/writer.rs",
+      "rust_line": 233,
+      "rust_path_line": "crates/spyres-binary/src/history/writer.rs:233",
       "item_kind": "struct",
       "rust_name": "BinaryLogsWriter",
       "state": "rust-only"
@@ -20377,9 +20377,9 @@
     {
       "group": "binary",
       "crate": "spyres-binary",
-      "rust_path": "crates/spyres-binary/src/inlist/inlist.rs",
-      "rust_line": 26,
-      "rust_path_line": "crates/spyres-binary/src/inlist/inlist.rs:26",
+      "rust_path": "crates/spyres-binary/src/inlist/controls.rs",
+      "rust_line": 10,
+      "rust_path_line": "crates/spyres-binary/src/inlist/controls.rs:10",
       "item_kind": "struct",
       "rust_name": "BinaryInlistControls",
       "state": "rust-only"
@@ -20387,9 +20387,9 @@
     {
       "group": "binary",
       "crate": "spyres-binary",
-      "rust_path": "crates/spyres-binary/src/inlist/inlist.rs",
-      "rust_line": 541,
-      "rust_path_line": "crates/spyres-binary/src/inlist/inlist.rs:541",
+      "rust_path": "crates/spyres-binary/src/inlist/controls.rs",
+      "rust_line": 525,
+      "rust_path_line": "crates/spyres-binary/src/inlist/controls.rs:525",
       "item_kind": "fn",
       "rust_name": "ensure_no_unported_binary_driver_controls",
       "state": "rust-only"
@@ -20698,8 +20698,8 @@
       "group": "binary",
       "crate": "spyres-binary",
       "rust_path": "crates/spyres-binary/src/step/e2e.rs",
-      "rust_line": 210,
-      "rust_path_line": "crates/spyres-binary/src/step/e2e.rs:210",
+      "rust_line": 212,
+      "rust_path_line": "crates/spyres-binary/src/step/e2e.rs:212",
       "item_kind": "fn",
       "rust_name": "run_binary_test_suite_case",
       "state": "rust-only"
@@ -20708,8 +20708,8 @@
       "group": "binary",
       "crate": "spyres-binary",
       "rust_path": "crates/spyres-binary/src/step/e2e.rs",
-      "rust_line": 224,
-      "rust_path_line": "crates/spyres-binary/src/step/e2e.rs:224",
+      "rust_line": 226,
+      "rust_path_line": "crates/spyres-binary/src/step/e2e.rs:226",
       "item_kind": "fn",
       "rust_name": "run_binary_test_suite_case_with_logs",
       "state": "rust-only"
@@ -20718,8 +20718,8 @@
       "group": "binary",
       "crate": "spyres-binary",
       "rust_path": "crates/spyres-binary/src/step/e2e.rs",
-      "rust_line": 272,
-      "rust_path_line": "crates/spyres-binary/src/step/e2e.rs:272",
+      "rust_line": 274,
+      "rust_path_line": "crates/spyres-binary/src/step/e2e.rs:274",
       "item_kind": "fn",
       "rust_name": "run_binary_test_suite_case_with_options",
       "state": "rust-only"
@@ -20757,9 +20757,39 @@
     {
       "group": "binary",
       "crate": "spyres-binary",
+      "rust_path": "crates/spyres-binary/src/system/edot.rs",
+      "rust_line": 26,
+      "rust_path_line": "crates/spyres-binary/src/system/edot.rs:26",
+      "item_kind": "struct",
+      "rust_name": "EdotBreakdown",
+      "state": "rust-only"
+    },
+    {
+      "group": "binary",
+      "crate": "spyres-binary",
+      "rust_path": "crates/spyres-binary/src/system/edot.rs",
+      "rust_line": 40,
+      "rust_path_line": "crates/spyres-binary/src/system/edot.rs:40",
+      "item_kind": "fn",
+      "rust_name": "eval_coupled_edot",
+      "state": "rust-only"
+    },
+    {
+      "group": "binary",
+      "crate": "spyres-binary",
+      "rust_path": "crates/spyres-binary/src/system/edot.rs",
+      "rust_line": 68,
+      "rust_path_line": "crates/spyres-binary/src/system/edot.rs:68",
+      "item_kind": "fn",
+      "rust_name": "eval_coupled_edot_breakdown",
+      "state": "rust-only"
+    },
+    {
+      "group": "binary",
+      "crate": "spyres-binary",
       "rust_path": "crates/spyres-binary/src/system/jdot.rs",
-      "rust_line": 42,
-      "rust_path_line": "crates/spyres-binary/src/system/jdot.rs:42",
+      "rust_line": 26,
+      "rust_path_line": "crates/spyres-binary/src/system/jdot.rs:26",
       "item_kind": "struct",
       "rust_name": "JdotBreakdown",
       "state": "rust-only"
@@ -20768,8 +20798,8 @@
       "group": "binary",
       "crate": "spyres-binary",
       "rust_path": "crates/spyres-binary/src/system/jdot.rs",
-      "rust_line": 62,
-      "rust_path_line": "crates/spyres-binary/src/system/jdot.rs:62",
+      "rust_line": 46,
+      "rust_path_line": "crates/spyres-binary/src/system/jdot.rs:46",
       "item_kind": "fn",
       "rust_name": "eval_star_spin_j",
       "state": "rust-only"
@@ -20778,58 +20808,8 @@
       "group": "binary",
       "crate": "spyres-binary",
       "rust_path": "crates/spyres-binary/src/system/jdot.rs",
-      "rust_line": 131,
-      "rust_path_line": "crates/spyres-binary/src/system/jdot.rs:131",
-      "item_kind": "fn",
-      "rust_name": "eval_star_r_gyr_sq",
-      "state": "rust-only"
-    },
-    {
-      "group": "binary",
-      "crate": "spyres-binary",
-      "rust_path": "crates/spyres-binary/src/system/jdot.rs",
-      "rust_line": 177,
-      "rust_path_line": "crates/spyres-binary/src/system/jdot.rs:177",
-      "item_kind": "fn",
-      "rust_name": "eval_convective_envelope_mass_and_size",
-      "state": "rust-only"
-    },
-    {
-      "group": "binary",
-      "crate": "spyres-binary",
-      "rust_path": "crates/spyres-binary/src/system/jdot.rs",
-      "rust_line": 193,
-      "rust_path_line": "crates/spyres-binary/src/system/jdot.rs:193",
-      "item_kind": "fn",
-      "rust_name": "apply_initial_orbit_sync",
-      "state": "rust-only"
-    },
-    {
-      "group": "binary",
-      "crate": "spyres-binary",
-      "rust_path": "crates/spyres-binary/src/system/jdot.rs",
-      "rust_line": 220,
-      "rust_path_line": "crates/spyres-binary/src/system/jdot.rs:220",
-      "item_kind": "fn",
-      "rust_name": "restore_smooth_omega_after_remesh",
-      "state": "rust-only"
-    },
-    {
-      "group": "binary",
-      "crate": "spyres-binary",
-      "rust_path": "crates/spyres-binary/src/system/jdot.rs",
-      "rust_line": 337,
-      "rust_path_line": "crates/spyres-binary/src/system/jdot.rs:337",
-      "item_kind": "fn",
-      "rust_name": "apply_tidal_spin_sync",
-      "state": "rust-only"
-    },
-    {
-      "group": "binary",
-      "crate": "spyres-binary",
-      "rust_path": "crates/spyres-binary/src/system/jdot.rs",
-      "rust_line": 792,
-      "rust_path_line": "crates/spyres-binary/src/system/jdot.rs:792",
+      "rust_line": 90,
+      "rust_path_line": "crates/spyres-binary/src/system/jdot.rs:90",
       "item_kind": "fn",
       "rust_name": "eval_gated_jdot",
       "state": "rust-only"
@@ -20837,39 +20817,9 @@
     {
       "group": "binary",
       "crate": "spyres-binary",
-      "rust_path": "crates/spyres-binary/src/system/jdot.rs",
-      "rust_line": 1054,
-      "rust_path_line": "crates/spyres-binary/src/system/jdot.rs:1054",
-      "item_kind": "struct",
-      "rust_name": "EdotBreakdown",
-      "state": "rust-only"
-    },
-    {
-      "group": "binary",
-      "crate": "spyres-binary",
-      "rust_path": "crates/spyres-binary/src/system/jdot.rs",
-      "rust_line": 1068,
-      "rust_path_line": "crates/spyres-binary/src/system/jdot.rs:1068",
-      "item_kind": "fn",
-      "rust_name": "eval_coupled_edot",
-      "state": "rust-only"
-    },
-    {
-      "group": "binary",
-      "crate": "spyres-binary",
-      "rust_path": "crates/spyres-binary/src/system/jdot.rs",
-      "rust_line": 1096,
-      "rust_path_line": "crates/spyres-binary/src/system/jdot.rs:1096",
-      "item_kind": "fn",
-      "rust_name": "eval_coupled_edot_breakdown",
-      "state": "rust-only"
-    },
-    {
-      "group": "binary",
-      "crate": "spyres-binary",
       "rust_path": "crates/spyres-binary/src/system/rlof.rs",
-      "rust_line": 42,
-      "rust_path_line": "crates/spyres-binary/src/system/rlof.rs:42",
+      "rust_line": 28,
+      "rust_path_line": "crates/spyres-binary/src/system/rlof.rs:28",
       "item_kind": "struct",
       "rust_name": "CoupledMdotAccounting",
       "state": "rust-only"
@@ -20878,58 +20828,8 @@
       "group": "binary",
       "crate": "spyres-binary",
       "rust_path": "crates/spyres-binary/src/system/rlof.rs",
-      "rust_line": 74,
-      "rust_path_line": "crates/spyres-binary/src/system/rlof.rs:74",
-      "item_kind": "struct",
-      "rust_name": "BinaryStepSnapshot",
-      "state": "rust-only"
-    },
-    {
-      "group": "binary",
-      "crate": "spyres-binary",
-      "rust_path": "crates/spyres-binary/src/system/rlof.rs",
-      "rust_line": 147,
-      "rust_path_line": "crates/spyres-binary/src/system/rlof.rs:147",
-      "item_kind": "struct",
-      "rust_name": "BinaryStepScalars",
-      "state": "rust-only"
-    },
-    {
-      "group": "binary",
-      "crate": "spyres-binary",
-      "rust_path": "crates/spyres-binary/src/system/rlof.rs",
-      "rust_line": 367,
-      "rust_path_line": "crates/spyres-binary/src/system/rlof.rs:367",
-      "item_kind": "fn",
-      "rust_name": "eval_star_intrinsic_wind_cgs",
-      "state": "rust-only"
-    },
-    {
-      "group": "binary",
-      "crate": "spyres-binary",
-      "rust_path": "crates/spyres-binary/src/system/rlof.rs",
-      "rust_line": 391,
-      "rust_path_line": "crates/spyres-binary/src/system/rlof.rs:391",
-      "item_kind": "fn",
-      "rust_name": "eval_star_intrinsic_wind_cgs_with_extras",
-      "state": "rust-only"
-    },
-    {
-      "group": "binary",
-      "crate": "spyres-binary",
-      "rust_path": "crates/spyres-binary/src/system/rlof.rs",
-      "rust_line": 418,
-      "rust_path_line": "crates/spyres-binary/src/system/rlof.rs:418",
-      "item_kind": "fn",
-      "rust_name": "eval_star_intrinsic_wind_cgs_eccentric",
-      "state": "rust-only"
-    },
-    {
-      "group": "binary",
-      "crate": "spyres-binary",
-      "rust_path": "crates/spyres-binary/src/system/rlof.rs",
-      "rust_line": 513,
-      "rust_path_line": "crates/spyres-binary/src/system/rlof.rs:513",
+      "rust_line": 69,
+      "rust_path_line": "crates/spyres-binary/src/system/rlof.rs:69",
       "item_kind": "fn",
       "rust_name": "set_accretion_composition",
       "state": "rust-only"
@@ -20938,8 +20838,8 @@
       "group": "binary",
       "crate": "spyres-binary",
       "rust_path": "crates/spyres-binary/src/system/rlof.rs",
-      "rust_line": 555,
-      "rust_path_line": "crates/spyres-binary/src/system/rlof.rs:555",
+      "rust_line": 111,
+      "rust_path_line": "crates/spyres-binary/src/system/rlof.rs:111",
       "item_kind": "fn",
       "rust_name": "prepare_coupled_mdots",
       "state": "rust-only"
@@ -20948,8 +20848,8 @@
       "group": "binary",
       "crate": "spyres-binary",
       "rust_path": "crates/spyres-binary/src/system/rlof.rs",
-      "rust_line": 587,
-      "rust_path_line": "crates/spyres-binary/src/system/rlof.rs:587",
+      "rust_line": 143,
+      "rust_path_line": "crates/spyres-binary/src/system/rlof.rs:143",
       "item_kind": "fn",
       "rust_name": "prepare_coupled_mdots_with_extras",
       "state": "rust-only"
@@ -20958,8 +20858,8 @@
       "group": "binary",
       "crate": "spyres-binary",
       "rust_path": "crates/spyres-binary/src/system/rlof.rs",
-      "rust_line": 849,
-      "rust_path_line": "crates/spyres-binary/src/system/rlof.rs:849",
+      "rust_line": 405,
+      "rust_path_line": "crates/spyres-binary/src/system/rlof.rs:405",
       "item_kind": "fn",
       "rust_name": "eval_scheme_explicit_mdot",
       "state": "rust-only"
@@ -20968,8 +20868,8 @@
       "group": "binary",
       "crate": "spyres-binary",
       "rust_path": "crates/spyres-binary/src/system/rlof.rs",
-      "rust_line": 872,
-      "rust_path_line": "crates/spyres-binary/src/system/rlof.rs:872",
+      "rust_line": 428,
+      "rust_path_line": "crates/spyres-binary/src/system/rlof.rs:428",
       "item_kind": "fn",
       "rust_name": "eval_scheme_explicit_mdot_with_steps",
       "state": "rust-only"
@@ -20978,8 +20878,8 @@
       "group": "binary",
       "crate": "spyres-binary",
       "rust_path": "crates/spyres-binary/src/system/rlof.rs",
-      "rust_line": 964,
-      "rust_path_line": "crates/spyres-binary/src/system/rlof.rs:964",
+      "rust_line": 520,
+      "rust_path_line": "crates/spyres-binary/src/system/rlof.rs:520",
       "item_kind": "fn",
       "rust_name": "blend_explicit_mdot",
       "state": "rust-only"
@@ -20988,8 +20888,8 @@
       "group": "binary",
       "crate": "spyres-binary",
       "rust_path": "crates/spyres-binary/src/system/rlof.rs",
-      "rust_line": 984,
-      "rust_path_line": "crates/spyres-binary/src/system/rlof.rs:984",
+      "rust_line": 540,
+      "rust_path_line": "crates/spyres-binary/src/system/rlof.rs:540",
       "item_kind": "fn",
       "rust_name": "star_skips_hard_limits",
       "state": "rust-only"
@@ -20998,8 +20898,8 @@
       "group": "binary",
       "crate": "spyres-binary",
       "rust_path": "crates/spyres-binary/src/system/rlof.rs",
-      "rust_line": 998,
-      "rust_path_line": "crates/spyres-binary/src/system/rlof.rs:998",
+      "rust_line": 554,
+      "rust_path_line": "crates/spyres-binary/src/system/rlof.rs:554",
       "item_kind": "fn",
       "rust_name": "star_exceeds_delta_mdot_hard_limit",
       "state": "rust-only"
@@ -21007,9 +20907,29 @@
     {
       "group": "binary",
       "crate": "spyres-binary",
-      "rust_path": "crates/spyres-binary/src/system/rlof.rs",
-      "rust_line": 1283,
-      "rust_path_line": "crates/spyres-binary/src/system/rlof.rs:1283",
+      "rust_path": "crates/spyres-binary/src/system/snapshot.rs",
+      "rust_line": 14,
+      "rust_path_line": "crates/spyres-binary/src/system/snapshot.rs:14",
+      "item_kind": "struct",
+      "rust_name": "BinaryStepSnapshot",
+      "state": "rust-only"
+    },
+    {
+      "group": "binary",
+      "crate": "spyres-binary",
+      "rust_path": "crates/spyres-binary/src/system/snapshot.rs",
+      "rust_line": 87,
+      "rust_path_line": "crates/spyres-binary/src/system/snapshot.rs:87",
+      "item_kind": "struct",
+      "rust_name": "BinaryStepScalars",
+      "state": "rust-only"
+    },
+    {
+      "group": "binary",
+      "crate": "spyres-binary",
+      "rust_path": "crates/spyres-binary/src/system/star_attempt.rs",
+      "rust_line": 224,
+      "rust_path_line": "crates/spyres-binary/src/system/star_attempt.rs:224",
       "item_kind": "fn",
       "rust_name": "evolve_single_star_attempt",
       "state": "rust-only"
@@ -21017,9 +20937,9 @@
     {
       "group": "binary",
       "crate": "spyres-binary",
-      "rust_path": "crates/spyres-binary/src/system/rlof.rs",
-      "rust_line": 1305,
-      "rust_path_line": "crates/spyres-binary/src/system/rlof.rs:1305",
+      "rust_path": "crates/spyres-binary/src/system/star_attempt.rs",
+      "rust_line": 246,
+      "rust_path_line": "crates/spyres-binary/src/system/star_attempt.rs:246",
       "item_kind": "fn",
       "rust_name": "evolve_single_star_without_term_rewind",
       "state": "rust-only"
@@ -21028,10 +20948,90 @@
       "group": "binary",
       "crate": "spyres-binary",
       "rust_path": "crates/spyres-binary/src/system/system.rs",
-      "rust_line": 79,
-      "rust_path_line": "crates/spyres-binary/src/system/system.rs:79",
+      "rust_line": 64,
+      "rust_path_line": "crates/spyres-binary/src/system/system.rs:64",
       "item_kind": "struct",
       "rust_name": "BinaryStepCounters",
+      "state": "rust-only"
+    },
+    {
+      "group": "binary",
+      "crate": "spyres-binary",
+      "rust_path": "crates/spyres-binary/src/system/tides.rs",
+      "rust_line": 54,
+      "rust_path_line": "crates/spyres-binary/src/system/tides.rs:54",
+      "item_kind": "fn",
+      "rust_name": "eval_star_r_gyr_sq",
+      "state": "rust-only"
+    },
+    {
+      "group": "binary",
+      "crate": "spyres-binary",
+      "rust_path": "crates/spyres-binary/src/system/tides.rs",
+      "rust_line": 100,
+      "rust_path_line": "crates/spyres-binary/src/system/tides.rs:100",
+      "item_kind": "fn",
+      "rust_name": "eval_convective_envelope_mass_and_size",
+      "state": "rust-only"
+    },
+    {
+      "group": "binary",
+      "crate": "spyres-binary",
+      "rust_path": "crates/spyres-binary/src/system/tides.rs",
+      "rust_line": 116,
+      "rust_path_line": "crates/spyres-binary/src/system/tides.rs:116",
+      "item_kind": "fn",
+      "rust_name": "apply_initial_orbit_sync",
+      "state": "rust-only"
+    },
+    {
+      "group": "binary",
+      "crate": "spyres-binary",
+      "rust_path": "crates/spyres-binary/src/system/tides.rs",
+      "rust_line": 143,
+      "rust_path_line": "crates/spyres-binary/src/system/tides.rs:143",
+      "item_kind": "fn",
+      "rust_name": "restore_smooth_omega_after_remesh",
+      "state": "rust-only"
+    },
+    {
+      "group": "binary",
+      "crate": "spyres-binary",
+      "rust_path": "crates/spyres-binary/src/system/tides.rs",
+      "rust_line": 260,
+      "rust_path_line": "crates/spyres-binary/src/system/tides.rs:260",
+      "item_kind": "fn",
+      "rust_name": "apply_tidal_spin_sync",
+      "state": "rust-only"
+    },
+    {
+      "group": "binary",
+      "crate": "spyres-binary",
+      "rust_path": "crates/spyres-binary/src/system/wind.rs",
+      "rust_line": 51,
+      "rust_path_line": "crates/spyres-binary/src/system/wind.rs:51",
+      "item_kind": "fn",
+      "rust_name": "eval_star_intrinsic_wind_cgs",
+      "state": "rust-only"
+    },
+    {
+      "group": "binary",
+      "crate": "spyres-binary",
+      "rust_path": "crates/spyres-binary/src/system/wind.rs",
+      "rust_line": 75,
+      "rust_path_line": "crates/spyres-binary/src/system/wind.rs:75",
+      "item_kind": "fn",
+      "rust_name": "eval_star_intrinsic_wind_cgs_with_extras",
+      "state": "rust-only"
+    },
+    {
+      "group": "binary",
+      "crate": "spyres-binary",
+      "rust_path": "crates/spyres-binary/src/system/wind.rs",
+      "rust_line": 102,
+      "rust_path_line": "crates/spyres-binary/src/system/wind.rs:102",
+      "item_kind": "fn",
+      "rust_name": "eval_star_intrinsic_wind_cgs_eccentric",
       "state": "rust-only"
     },
     {

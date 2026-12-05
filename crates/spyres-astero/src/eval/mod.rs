@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Seismic scaling relations, surface corrections, separation ratios, and
-//! sample evaluation.
+//! Seismic scaling relations, surface corrections, separation ratios,
+//! mode scanning, and sample evaluation.
 
+pub mod mode_scan;
 pub mod ratios_chi2;
 pub mod sample;
 pub mod scaling;

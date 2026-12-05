@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Per-sample spectroscopic and asteroseismic observable evaluation, pulsation
-//! mode matching, surface-effect correction, and composite $\chi^2$ scoring
-//! (`astero/private/extras_support.f90:155-485`, `astero_support.f90:223-760`).
+//! Per-sample spectroscopic and asteroseismic observable evaluation and
+//! composite $\chi^2$ scoring (`astero/private/extras_support.f90:155-485,671-695`).
 
 use std::path::Path;
 
@@ -9,25 +8,22 @@ use spyres_num::SimplexOp;
 use spyres_star::cached_photosphere_info;
 use spyres_star::controls::StarError;
 use spyres_star::io::history_cols_legacy::extract_history_row;
-use spyres_star::state::model::StarModel;
-use spyres_star::pulse::modes::scan_bounds_from_targets;
-use spyres_star::pulse::write::fortran_1pe;
 use spyres_star::io::report::eval_astero_report_scalars;
+use spyres_star::pulse::write::fortran_1pe;
+use spyres_star::state::model::StarModel;
 
-use crate::pulse::adipls_support::AsteroAdipls;
-use crate::pulse::gyre_support::{AsteroGyre, OscResult};
-use crate::inlist::astero::{
-    AsteroParamSet, AsteroSearchControls, MAX_CONSTRAINTS,
+use crate::eval::mode_scan::{
+    apply_surface_corr, eval_alt_surface_corr, eval_radial_chi2, DegreeScanner,
 };
 use crate::eval::ratios_chi2::{
     eval_astero_chi2, eval_frequency_ratios_with_trimming,
     eval_r02_model_with_indices, eval_r02_obs_with_indices,
     interpolate_ratio_r010, interpolate_ratio_r02,
 };
-use crate::search::methods::{
-    apply_surface_corr, eval_radial_chi2, SurfaceCorrOutput,
-};
 use crate::eval::surface_corr::eval_kjeldsen_params_with_solar;
+use crate::inlist::controls::{
+    AsteroParamSet, AsteroSearchControls, MAX_CONSTRAINTS,
+};
 
 /// Best-fitting stellar model summary for a single evolutionary track sample.
 #[derive(Debug, Clone)]
@@ -179,7 +175,7 @@ fn eval_spectro_obs(
     Ok((obs, sig, mval, names, teff, hr.log_g, hr.log_l, hr.log_r))
 }
 
-fn eval_model_delta_nu_and_nu_max(
+pub(crate) fn eval_model_delta_nu_and_nu_max(
     model: &StarModel,
 ) -> Result<(f64, f64), StarError> {
     // Match `star/private/report.f90:329-354` -> `s% delta_nu` / `s% nu_max`
@@ -220,9 +216,7 @@ pub fn eval_spectro_and_delta_nu_chi2(
     // delta_nu_model)/delta_nu_sigma)`, else 0
     // (`astero/private/extras_support.f90:236-241`).
     let chi2_delta_nu = if ctrl.delta_nu_sigma > 0.0 {
-        spyres_math::pow2(
-            (ctrl.delta_nu - delta_nu_uhz) / ctrl.delta_nu_sigma,
-        )
+        spyres_math::pow2((ctrl.delta_nu - delta_nu_uhz) / ctrl.delta_nu_sigma)
     } else {
         0.0
     };
@@ -973,277 +967,6 @@ pub(crate) fn eval_model_astero_sample_with_output_root(
     })
 }
 
-#[allow(clippy::too_many_arguments)]
-fn eval_alt_surface_corr(
-    ctrl: &AsteroSearchControls,
-    model_freqs: &[Vec<f64>; 4],
-    model_inertias: &[Vec<f64>; 4],
-    alt_freqs: &[Vec<f64>; 4],
-    alt_inertias: &[Vec<f64>; 4],
-    all_obs: &[f64],
-    all_sig: &[f64],
-    dnu_obs: f64,
-    numax_obs: f64,
-    nu_max_uhz: f64,
-    model_nu_max_sun: f64,
-) -> Result<[Vec<f64>; 4], StarError> {
-    let mut alt_mod = Vec::new();
-    let mut alt_in = Vec::new();
-    for l in 0..4 {
-        for i in 0..model_freqs[l].len() {
-            let af = alt_freqs[l].get(i).copied().unwrap_or(0.0);
-            let ai = alt_inertias[l].get(i).copied().unwrap_or(0.0);
-            if l > 0 && af > 0.0 && ai > 0.0 {
-                alt_mod.push(af);
-                alt_in.push(ai);
-            } else {
-                alt_mod.push(model_freqs[l][i]);
-                alt_in.push(model_inertias[l][i]);
-            }
-        }
-    }
-    let mut dnu_scratch = 0.0;
-    let sc: SurfaceCorrOutput = apply_surface_corr(
-        ctrl,
-        &model_freqs[0],
-        &model_inertias[0],
-        all_obs,
-        all_sig,
-        &alt_mod,
-        &alt_in,
-        dnu_obs,
-        numax_obs,
-        nu_max_uhz,
-        model_nu_max_sun,
-        &mut dnu_scratch,
-    )?;
-    let mut out: [Vec<f64>; 4] = Default::default();
-    let mut offset = 0usize;
-    for l in 0..4 {
-        let n = model_freqs[l].len();
-        out[l] = sc.corrected[offset..offset + n].to_vec();
-        offset += n;
-    }
-    Ok(out)
-}
-
-/// Triggers oscillation mode scanning at `save_mode_model_number` when
-/// `chi2_seismo_fraction <= 0.0` skipped normal frequency evaluation
-/// (`astero/private/extras_support.f90:910-912`).
-pub(crate) fn scan_and_save_mode_at_number(
-    model: &StarModel,
-    ctrl: &AsteroSearchControls,
-    case_dir: &Path,
-    output_root: &Path,
-) -> Result<(), StarError> {
-    if ctrl.save_mode_model_number <= 0
-        || model.model_number.cast_signed() != ctrl.save_mode_model_number
-    {
-        return Ok(());
-    }
-    let (delta_nu_uhz, _) = eval_model_delta_nu_and_nu_max(model)?;
-    let dnu_obs = if ctrl.delta_nu > 0.0 {
-        ctrl.delta_nu
-    } else {
-        delta_nu_uhz
-    };
-    let mut scanner = DegreeScanner::init(model, ctrl, case_dir, output_root)?;
-    for l in 0..4 {
-        if ctrl.nl[l] == 0 {
-            continue;
-        }
-        let _ = scanner.scan_degree(model, ctrl, l, dnu_obs, delta_nu_uhz)?;
-    }
-    Ok(())
-}
-
-struct MatchedDegreeWithAlt {
-    freqs: Vec<f64>,
-    inertias: Vec<f64>,
-    orders: Vec<isize>,
-    freqs_alt_up: Vec<f64>,
-    inertias_alt_up: Vec<f64>,
-    orders_alt_up: Vec<isize>,
-    freqs_alt_down: Vec<f64>,
-    inertias_alt_down: Vec<f64>,
-    orders_alt_down: Vec<isize>,
-}
-
-enum DegreeScanner {
-    Adipls(Box<AsteroAdipls>),
-    Gyre(Box<AsteroGyre>),
-}
-
-impl DegreeScanner {
-    fn init(
-        model: &StarModel,
-        ctrl: &AsteroSearchControls,
-        case_dir: &Path,
-        output_root: &Path,
-    ) -> Result<Self, StarError> {
-        let osc_trimmed = ctrl.oscillation_code.trim();
-        if osc_trimmed.eq_ignore_ascii_case("adipls") {
-            let mut drv = AsteroAdipls::init_with_redistribute(
-                case_dir,
-                ctrl,
-                ctrl.do_redistribute_mesh,
-            )?;
-            drv.set_output_root(output_root, &ctrl.astero_results_directory);
-            Ok(Self::Adipls(Box::new(drv)))
-        } else if osc_trimmed.eq_ignore_ascii_case("gyre") {
-            // Upstream declares `gyre_non_ad` (`astero_def.f90:256,394`,
-            // `astero_search.defaults:1342`) without reading it in
-            // `astero_support.f90` or `gyre_support.f90`, so accept and ignore
-            // it here rather than inventing a rejection.
-            if ctrl.gyre_input_file.trim().is_empty() {
-                return Err(StarError::InvalidInput(String::from(
-                    "oscillation_code = 'gyre' requires a non-empty \
-                     gyre_input_file",
-                )));
-            }
-            let mesa_dir = std::env::var("MESA_DIR")
-                .ok()
-                .filter(|s| !s.trim().is_empty())
-                .unwrap_or_else(|| String::from("."));
-            let mut drv = AsteroGyre::init(case_dir, ctrl, &mesa_dir)?;
-            drv.set_output_root(output_root, &ctrl.astero_results_directory);
-            drv.store_model(model)?;
-            Ok(Self::Gyre(Box::new(drv)))
-        } else {
-            Err(StarError::InvalidInput(format!(
-                "unrecognized oscillation_code '{}'",
-                ctrl.oscillation_code
-            )))
-        }
-    }
-
-    #[allow(clippy::cast_possible_truncation, clippy::cast_precision_loss)]
-    fn scan_degree(
-        &mut self,
-        model: &StarModel,
-        ctrl: &AsteroSearchControls,
-        l: usize,
-        dnu_obs: f64,
-        delta_nu_model: f64,
-    ) -> Result<Option<MatchedDegreeWithAlt>, StarError> {
-        match self {
-            Self::Adipls(driver) => {
-                let (nu_lo, nu_hi) = scan_bounds_from_targets(
-                    &ctrl.freq_target[l],
-                    ctrl.nu_lower_factor,
-                    ctrl.nu_upper_factor,
-                    dnu_obs,
-                );
-                let raw_iscan =
-                    (ctrl.iscan_factor[l] * (ctrl.nl[l] as f64)) as i32;
-                let iscan = raw_iscan.max(1);
-                let store_now = driver.stored_model().is_none();
-                let raw_modes = driver.get_one_el_info(
-                    model,
-                    l,
-                    nu_lo,
-                    nu_hi,
-                    iscan,
-                    delta_nu_model,
-                    store_now,
-                )?;
-                if ctrl.trace_time_in_oscillation_code {
-                    if let Some(dt) = driver.last_oscillation_elapsed_sec() {
-                        println!(
-                            "adipls time_in_oscillation_code l={l} elapsed_s={dt:.6}"
-                        );
-                    }
-                }
-                Ok(match_osc_results_with_alt(
-                    &ctrl.freq_target[l],
-                    &raw_modes,
-                    l,
-                ))
-            }
-            Self::Gyre(driver) => {
-                let el = i32::try_from(l).map_err(|_| {
-                    StarError::InvalidInput(format!(
-                        "degree l={l} overflows i32"
-                    ))
-                })?;
-                let store_now = driver.gyre.model().is_none();
-                let raw_modes = driver.get_modes(model, el, store_now)?;
-                if ctrl.trace_time_in_oscillation_code {
-                    if let Some(dt) = driver.last_oscillation_elapsed_sec() {
-                        println!(
-                            "gyre time_in_oscillation_code l={l} elapsed_s={dt:.6}"
-                        );
-                    }
-                }
-                Ok(match_osc_results_with_alt(
-                    &ctrl.freq_target[l],
-                    &raw_modes,
-                    l,
-                ))
-            }
-        }
-    }
-}
-
-fn match_osc_results_with_alt(
-    targets: &[f64],
-    modes: &[OscResult],
-    l: usize,
-) -> Option<MatchedDegreeWithAlt> {
-    let mut out = MatchedDegreeWithAlt {
-        freqs: Vec::with_capacity(targets.len()),
-        inertias: Vec::with_capacity(targets.len()),
-        orders: Vec::with_capacity(targets.len()),
-        freqs_alt_up: vec![0.0; targets.len()],
-        inertias_alt_up: vec![0.0; targets.len()],
-        orders_alt_up: vec![0; targets.len()],
-        freqs_alt_down: vec![0.0; targets.len()],
-        inertias_alt_down: vec![0.0; targets.len()],
-        orders_alt_down: vec![0; targets.len()],
-    };
-    let mut jprev: Option<usize> = None;
-
-    for (idx, &target_nu) in targets.iter().enumerate() {
-        let start = jprev.map_or(0, |jp| jp + 1);
-        if start >= modes.len() {
-            return None;
-        }
-        let mut best_j = start;
-        let mut best_d = (modes[start].cyclic_freq - target_nu).abs();
-        for (j, m) in modes.iter().enumerate().skip(start) {
-            let d = (m.cyclic_freq - target_nu).abs();
-            if d < best_d {
-                best_d = d;
-                best_j = j;
-            }
-            if m.cyclic_freq > target_nu {
-                break;
-            }
-        }
-        out.freqs.push(modes[best_j].cyclic_freq);
-        out.inertias.push(modes[best_j].inertia.max(1.0e-30));
-        out.orders
-            .push(isize::try_from(modes[best_j].order).unwrap_or(0));
-        if l > 0 {
-            if best_j > 0 {
-                let md = &modes[best_j - 1];
-                out.freqs_alt_down[idx] = md.cyclic_freq;
-                out.inertias_alt_down[idx] = md.inertia.max(1.0e-30);
-                out.orders_alt_down[idx] =
-                    isize::try_from(md.order).unwrap_or(0);
-            }
-            if best_j + 1 < modes.len() {
-                let mu = &modes[best_j + 1];
-                out.freqs_alt_up[idx] = mu.cyclic_freq;
-                out.inertias_alt_up[idx] = mu.inertia.max(1.0e-30);
-                out.orders_alt_up[idx] = isize::try_from(mu.order).unwrap_or(0);
-            }
-        }
-        jprev = Some(best_j);
-    }
-    Some(out)
-}
-
 #[cfg(test)]
 mod tests {
     use std::fs;
@@ -1257,11 +980,9 @@ mod tests {
     use spyres_star::state::model::StarModel;
     use spyres_star::{load_zams_model, set_hydro_vars};
 
-    use super::{
-        eval_model_astero_sample, eval_spectro_and_delta_nu_chi2,
-        scan_and_save_mode_at_number,
-    };
-    use crate::inlist::astero::{AsteroSearchControls, MAX_CONSTRAINTS};
+    use super::{eval_model_astero_sample, eval_spectro_and_delta_nu_chi2};
+    use crate::eval::mode_scan::scan_and_save_mode_at_number;
+    use crate::inlist::controls::{AsteroSearchControls, MAX_CONSTRAINTS};
 
     static TEST_DIR_SEQ: AtomicUsize = AtomicUsize::new(1);
 
@@ -1743,9 +1464,8 @@ mod tests {
         ));
 
         spyres_star::io::report::set_phot_info(&mut model);
-        let cached =
-            spyres_star::io::report::cached_photosphere_info(&model)
-                .expect("cached");
+        let cached = spyres_star::io::report::cached_photosphere_info(&model)
+            .expect("cached");
         let expected_dnu =
             super::eval_model_delta_nu_and_nu_max(&model).expect("cached dnu");
         let (_, chi2_before, dnu_before) =

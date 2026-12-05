@@ -6,7 +6,7 @@
 use std::fs;
 use std::path::PathBuf;
 
-use spyres_astero::inlist::astero::{
+use spyres_astero::inlist::parser::{
     parse_astero_search_controls, parse_astero_search_controls_with_options,
 };
 use spyres_star::{InlistLoadOptions, StarError};

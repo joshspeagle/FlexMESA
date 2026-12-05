@@ -1,0 +1,938 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! Single coupled binary evolution trial, overflow termination, and redo
+//! rotation handling (`binary/private/binary_evolve.f90:257-620`).
+
+use spyres_const::{MSUN, SECYER};
+use spyres_star::{
+    compute_core_masses_msun, StarError, StarModel, StarStepAttemptOutcome,
+    StarStepConverged,
+};
+
+use crate::physics::mdot_implicit::update_change_factor_after_step;
+use crate::physics::orbit::{
+    eval_l2_overflow_limit, period_from_separation, separation_from_j_orb,
+};
+use crate::step::extras::{BinaryExtras, BinaryExtrasAction};
+use crate::step::irradiation::refresh_star_irradiation_heat;
+use crate::step::timestep::{BinaryTimestepControls, B_TLIM_COMP};
+use crate::system::edot::{eval_coupled_edot_breakdown, EdotBreakdown};
+use crate::system::jdot::{
+    eval_gated_jdot_step, eval_star_spin_j, star_photosphere_radius_cm,
+    total_angular_momentum_old,
+};
+use crate::system::rlof::{
+    prepare_coupled_mdots_for_trial, set_accretion_composition,
+};
+use crate::system::star_attempt::{
+    begin_single_star_attempt_with_extras,
+    finish_single_star_attempt_with_extras,
+};
+use crate::system::system::{
+    compute_rl_and_gaps, BinaryCompanion, BinarySystem,
+};
+use crate::system::tides::eval_star_am_removed_post_step;
+
+#[allow(clippy::large_enum_variant)]
+pub(crate) enum SingleTrialOutcome {
+    Completed {
+        dt_used: f64,
+        ts_ctrl: BinaryTimestepControls,
+        donor_conv: StarStepConverged,
+        acc_conv: Option<StarStepConverged>,
+        saved_acc: Option<SavedAccretorTrial>,
+    },
+    CutDt(f64),
+    /// Upstream `run_binary_support.f90:467-476`: both stars accreting or
+    /// point-mass donor accreting triggers immediate termination.
+    TerminateEarly(String),
+    /// Single-attempt stellar solver failure (`star_evolve_step_part2 = retry`).
+    StarSolverRetry {
+        dt_used: f64,
+        cause: Option<Box<StarError>>,
+    },
+    /// Upstream `retry` raised inside `binary_evolve_step`: the next `dt` is
+    /// the carried value times `timestep_factor_for_retries`, and also times
+    /// `dt_reduction_factor_for_j` in `set_star_timesteps` when
+    /// `have_to_reduce_timestep_due_to_j` is set.
+    RetryStep(f64),
+}
+
+pub(crate) struct SavedAccretorTrial {
+    pub(crate) conv: StarStepConverged,
+    m_a_old: f64,
+    s_pre_a: f64,
+    am_rem_a: f64,
+    mdot_wind_intrinsic_a: f64,
+    accreted_material_j: f64,
+    component_mdot_a: f64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum TrialDecision {
+    KeepGoing,
+    Redo,
+    Retry,
+    Terminate(String),
+}
+
+/// Precedence combiner matching `worst_result` in `run_binary_support.f90:836-857`
+/// (`Terminate > Retry > Redo > KeepGoing`).
+pub(crate) fn combine_worst_result(
+    a: TrialDecision,
+    b: TrialDecision,
+) -> TrialDecision {
+    match (a, b) {
+        (TrialDecision::Terminate(r), _) | (_, TrialDecision::Terminate(r)) => {
+            TrialDecision::Terminate(r)
+        }
+        (TrialDecision::Retry, _) | (_, TrialDecision::Retry) => {
+            TrialDecision::Retry
+        }
+        (TrialDecision::Redo, _) | (_, TrialDecision::Redo) => {
+            TrialDecision::Redo
+        }
+        (TrialDecision::KeepGoing, TrialDecision::KeepGoing) => {
+            TrialDecision::KeepGoing
+        }
+    }
+}
+
+impl BinarySystem {
+    /// Checks `accretor_overflow_terminate`, `terminate_if_initial_overflow`,
+    /// and `terminate_if_L2_overflow` (`binary/private/binary_evolve.f90:455-489`).
+    pub(crate) fn eval_binary_overflow_termination(&self) -> Option<String> {
+        if self.point_mass_i == 0
+            && self.rl_relative_gap[1] >= 0.0
+            && self.rl_relative_gap[1]
+                >= self.controls.accretor_overflow_terminate
+        {
+            return Some(String::from("accretor_overflow_terminate"));
+        }
+        if self.doing_first_model_of_run
+            && self.controls.terminate_if_initial_overflow
+            && !self.ignore_rlof_flag
+            && (self.rl_relative_gap[0] >= 0.0
+                || (self.point_mass_i == 0 && self.rl_relative_gap[1] >= 0.0))
+        {
+            return Some(String::from("terminate_if_initial_overflow"));
+        }
+        if self.point_mass_i == 0 && self.controls.terminate_if_l2_overflow {
+            let m_all = self.star_masses_g();
+            let gaps = self.rl_relative_gap_by_star();
+            let (l2_lim, gap_sec) = if m_all[0] > m_all[1] {
+                (eval_l2_overflow_limit(m_all[0], m_all[1]), gaps[1])
+            } else {
+                (eval_l2_overflow_limit(m_all[1], m_all[0]), gaps[0])
+            };
+            if gap_sec > l2_lim {
+                return Some(String::from("terminate_if_L2_overflow"));
+            }
+        }
+        None
+    }
+
+    pub(crate) fn run_single_trial(
+        &mut self,
+        trial_mdot: f64,
+        dt_try: f64,
+        first_try: bool,
+        extras: &mut dyn BinaryExtras,
+        skip_acc: Option<&SavedAccretorTrial>,
+    ) -> Result<SingleTrialOutcome, StarError> {
+        let doing_first_model_of_run = self.doing_first_model_of_run;
+        let skip_accretor = skip_acc.is_some();
+        self.t_sync = [0.0; 2];
+        self.tide_sync_scratch.reset();
+        self.refresh_tidal_deformation_hooks(false)?;
+        let m_d_old = self.donor.mstar;
+        let m_a_old =
+            skip_acc.map_or_else(|| self.accretor_mass_g(), |s| s.m_a_old);
+        let (j_old, a_old, p_old, e_old) = (
+            self.angular_momentum_j,
+            self.separation,
+            self.period,
+            self.eccentricity,
+        );
+        // `b% env_old(b% d_i)`: the donor's `env` as the last accepted step's
+        // `binary_pick_next_timestep` set it (`binary_timestep.f90:123-126`)
+        // and `binary_finish_step` stored it (`binary_evolve.f90:530-531`),
+        // also when that star was the accretor then. Zero before the first
+        // step: `binarydata_init` stores `env_old` before `env` is ever set
+        // (`binary_evolve.f90:185, 529-534`).
+        let env_d_old = self.env_old_by_star[self.donor_i - 1];
+        let gap_old = self.rl_relative_gap_old_at_step_start();
+
+        let donor_id = self.donor_i;
+        let ignore_rlof = self.ignore_rlof_flag;
+        let donor_part1 =
+            spyres_star::io::stepdump::with_star_id(donor_id, || {
+                begin_single_star_attempt_with_extras(
+                    &mut self.donor,
+                    dt_try,
+                    first_try,
+                    false,
+                    donor_id,
+                    ignore_rlof,
+                    extras,
+                )
+            })?;
+        let dt_star_try = self.donor.dt;
+        let mut acc_part1 = if skip_accretor {
+            None
+        } else {
+            match &mut self.companion {
+                BinaryCompanion::PointMass { .. } => None,
+                BinaryCompanion::Star(s2) => {
+                    match spyres_star::io::stepdump::with_star_id(
+                        3 - donor_id,
+                        || {
+                            begin_single_star_attempt_with_extras(
+                                s2,
+                                dt_star_try,
+                                first_try,
+                                false,
+                                3 - donor_id,
+                                ignore_rlof,
+                                extras,
+                            )
+                        },
+                    ) {
+                        Ok(p1) => Some(p1),
+                        Err(e) => {
+                            donor_part1.restore_guards(&mut self.donor);
+                            return Err(e);
+                        }
+                    }
+                }
+            }
+        };
+
+        // `default_jdot_ls` takes the change in spin angular momentum from
+        // `total_angular_momentum_old` (`binary/private/binary_jdot.f90:152-163`),
+        // which `new_generation` stores (`star/private/evolve_support.f90:93`)
+        // from the `set_start_of_step_info(s, 'before do_mesh')` value, on the
+        // mesh before `do_mesh` (`star/private/evolve.f90:1773, 1884`). Part 1
+        // has run for both stars here, so it is the value of this step.
+        let s_pre = total_angular_momentum_old(&self.donor).and_then(|s_d| {
+            let s_a = match (skip_acc, &self.companion) {
+                (Some(saved), _) => saved.s_pre_a,
+                (None, BinaryCompanion::PointMass { .. }) => 0.0,
+                (None, BinaryCompanion::Star(s2)) => {
+                    total_angular_momentum_old(s2)?
+                }
+            };
+            Ok((s_d, s_a))
+        });
+        let (s_pre_d, s_pre_a) = match s_pre {
+            Ok(pair) => pair,
+            Err(e) => {
+                donor_part1.restore_guards(&mut self.donor);
+                if let (Some(p1_a), BinaryCompanion::Star(s2)) =
+                    (acc_part1.take(), &mut self.companion)
+                {
+                    p1_a.restore_guards(s2);
+                }
+                return Err(e);
+            }
+        };
+
+        let pm_state = match &self.companion {
+            BinaryCompanion::PointMass {
+                mass_g,
+                m_bh_zero_eq_g,
+                ..
+            } => {
+                let eq_m = if self.eq_initial_bh_mass > 0.0 {
+                    self.eq_initial_bh_mass
+                } else {
+                    *m_bh_zero_eq_g
+                };
+                Some((*mass_g, eq_m))
+            }
+            BinaryCompanion::Star(_) => None,
+        };
+        let star_b_r = self.star_b_r_cm();
+        let acc_opt = match &mut self.companion {
+            BinaryCompanion::PointMass { .. } => None,
+            BinaryCompanion::Star(s2) => Some(&mut **s2),
+        };
+        let mut acct = match prepare_coupled_mdots_for_trial(
+            &self.controls,
+            &mut self.donor,
+            acc_opt,
+            pm_state,
+            self.donor_i,
+            self.rl,
+            Some(star_b_r),
+            self.separation,
+            self.eccentricity,
+            trial_mdot,
+            self.ignore_rlof_flag,
+            extras,
+            skip_accretor,
+        ) {
+            Ok(acct) => acct,
+            Err(e) => {
+                donor_part1.restore_guards(&mut self.donor);
+                if let (Some(p1_a), BinaryCompanion::Star(s2)) =
+                    (acc_part1.take(), &mut self.companion)
+                {
+                    p1_a.restore_guards(s2);
+                }
+                return Err(e);
+            }
+        };
+
+        let mtr = if ignore_rlof {
+            0.0
+        } else {
+            trial_mdot.min(0.0)
+        };
+        if let Some(saved) = skip_acc {
+            acct.mdot_wind_intrinsic[1] = saved.mdot_wind_intrinsic_a;
+            acct.accreted_material_j = saved.accreted_material_j;
+            acct.component_mdot[1] = saved.component_mdot_a;
+            if let BinaryCompanion::Star(ref s2) = self.companion {
+                let fixed_xfer = 1.0
+                    - self.controls.mass_transfer_alpha
+                    - self.controls.mass_transfer_beta
+                    - self.controls.mass_transfer_delta;
+                acct.mdot_system_wind[1] = s2.mstar_dot
+                    + mtr * fixed_xfer
+                    + acct.mdot_wind_transfer[0]
+                    - acct.mdot_wind_transfer[1];
+            }
+        }
+
+        // `run_binary_support.f90:465-477`: terminate if donor gains mass in a
+        // point-mass binary or if both stars gain mass; swap evolution order
+        // when donor gains mass from companion wind while companion loses mass.
+        let mut evolve_accretor_first = false;
+        if self.point_mass_i == 0 && self.donor.mstar_dot > 0.0 {
+            let acc_gaining = matches!(
+                &self.companion,
+                BinaryCompanion::Star(s2) if s2.mstar_dot > 0.0
+            );
+            if acc_gaining {
+                donor_part1.restore_guards(&mut self.donor);
+                if let (Some(p1_a), BinaryCompanion::Star(s2)) =
+                    (acc_part1.take(), &mut self.companion)
+                {
+                    p1_a.restore_guards(s2);
+                }
+                return Ok(SingleTrialOutcome::TerminateEarly(String::from(
+                    "both_stars_accreting",
+                )));
+            }
+            evolve_accretor_first = true;
+        } else if self.point_mass_i != 0 && self.donor.mstar_dot > 0.0 {
+            donor_part1.restore_guards(&mut self.donor);
+            return Ok(SingleTrialOutcome::TerminateEarly(String::from(
+                "donor_accreting",
+            )));
+        }
+
+        refresh_star_irradiation_heat(&mut self.donor);
+        // Step dumps label each star with MESA's `s% id`: the donor is star
+        // `donor_i` and the accretor `3 - donor_i` (#372).
+        let (donor_conv, acc_conv): (
+            StarStepConverged,
+            Option<StarStepConverged>,
+        ) = if evolve_accretor_first {
+            let conv_a = if let Some(saved) = skip_acc {
+                saved.conv
+            } else if let (Some(p1_a), BinaryCompanion::Star(ref mut s2)) =
+                (acc_part1.take(), &mut self.companion)
+            {
+                let res_a = spyres_star::io::stepdump::with_star_id(
+                    3 - donor_id,
+                    || {
+                        finish_single_star_attempt_with_extras(
+                            s2,
+                            p1_a,
+                            first_try,
+                            3 - donor_id,
+                            ignore_rlof,
+                            extras,
+                        )
+                    },
+                );
+                match res_a {
+                    Ok(StarStepAttemptOutcome::Converged(conv)) => {
+                        if conv.dt < 0.999_999 * dt_star_try {
+                            donor_part1.restore_guards(&mut self.donor);
+                            return Ok(SingleTrialOutcome::CutDt(conv.dt));
+                        }
+                        conv
+                    }
+                    Ok(StarStepAttemptOutcome::Retry { cause, .. }) => {
+                        donor_part1.restore_guards(&mut self.donor);
+                        return Ok(SingleTrialOutcome::StarSolverRetry {
+                            dt_used: dt_star_try,
+                            cause,
+                        });
+                    }
+                    Err(e) => {
+                        donor_part1.restore_guards(&mut self.donor);
+                        return Err(e);
+                    }
+                }
+            } else {
+                donor_part1.restore_guards(&mut self.donor);
+                return Err(StarError::InvalidInput(String::from(
+                    "missing companion star during accretor-first step",
+                )));
+            };
+            if let BinaryCompanion::Star(ref mut s2) = self.companion {
+                if let Err(e) =
+                    set_accretion_composition(&mut self.donor, s2, false)
+                {
+                    donor_part1.restore_guards(&mut self.donor);
+                    return Err(e);
+                }
+            }
+            let conv_d =
+                match spyres_star::io::stepdump::with_star_id(donor_id, || {
+                    finish_single_star_attempt_with_extras(
+                        &mut self.donor,
+                        donor_part1,
+                        first_try,
+                        donor_id,
+                        ignore_rlof,
+                        extras,
+                    )
+                })? {
+                    StarStepAttemptOutcome::Converged(conv) => conv,
+                    StarStepAttemptOutcome::Retry { cause, .. } => {
+                        return Ok(SingleTrialOutcome::StarSolverRetry {
+                            dt_used: conv_a.dt,
+                            cause,
+                        });
+                    }
+                };
+            if conv_d.dt < 0.999_999 * conv_a.dt {
+                return Ok(SingleTrialOutcome::CutDt(conv_d.dt));
+            }
+            (conv_d, Some(conv_a))
+        } else {
+            let conv_d =
+                match spyres_star::io::stepdump::with_star_id(donor_id, || {
+                    finish_single_star_attempt_with_extras(
+                        &mut self.donor,
+                        donor_part1,
+                        first_try,
+                        donor_id,
+                        ignore_rlof,
+                        extras,
+                    )
+                }) {
+                    Ok(StarStepAttemptOutcome::Converged(conv)) => conv,
+                    Ok(StarStepAttemptOutcome::Retry { cause, .. }) => {
+                        if let (Some(p1_a), BinaryCompanion::Star(s2)) =
+                            (acc_part1.take(), &mut self.companion)
+                        {
+                            p1_a.restore_guards(s2);
+                        }
+                        return Ok(SingleTrialOutcome::StarSolverRetry {
+                            dt_used: dt_star_try,
+                            cause,
+                        });
+                    }
+                    Err(e) => {
+                        if let (Some(p1_a), BinaryCompanion::Star(s2)) =
+                            (acc_part1.take(), &mut self.companion)
+                        {
+                            p1_a.restore_guards(s2);
+                        }
+                        return Err(e);
+                    }
+                };
+            let opt_acc = if let Some(saved) = skip_acc {
+                Some(saved.conv)
+            } else if let (Some(p1_a), BinaryCompanion::Star(ref mut s2)) =
+                (acc_part1.take(), &mut self.companion)
+            {
+                if let Err(e) =
+                    set_accretion_composition(&mut self.donor, s2, true)
+                {
+                    p1_a.restore_guards(s2);
+                    return Err(e);
+                }
+                match spyres_star::io::stepdump::with_star_id(
+                    3 - donor_id,
+                    || {
+                        finish_single_star_attempt_with_extras(
+                            s2,
+                            p1_a,
+                            first_try,
+                            3 - donor_id,
+                            ignore_rlof,
+                            extras,
+                        )
+                    },
+                )? {
+                    StarStepAttemptOutcome::Converged(conv) => {
+                        if conv.dt < 0.999_999 * conv_d.dt {
+                            return Ok(SingleTrialOutcome::CutDt(conv.dt));
+                        }
+                        Some(conv)
+                    }
+                    StarStepAttemptOutcome::Retry { cause, .. } => {
+                        return Ok(SingleTrialOutcome::StarSolverRetry {
+                            dt_used: conv_d.dt,
+                            cause,
+                        });
+                    }
+                }
+            } else {
+                None
+            };
+            (conv_d, opt_acc)
+        };
+        let dt_used = donor_conv.dt;
+        // `binary/private/binary_evolve.f90:266-270`: sync each star's
+        // `component_mdot` and intrinsic wind when `part2` (`iwind` /
+        // `mdot_redo`) revised `mstar_dot`, leaving point-mass accretor
+        // accounting from `adjust_mdots` untouched.
+        if self.donor.mstar_dot.to_bits() != acct.component_mdot[0].to_bits() {
+            let delta_d = self.donor.mstar_dot - acct.component_mdot[0];
+            acct.mdot_wind_intrinsic[0] += delta_d;
+            acct.component_mdot[0] = self.donor.mstar_dot;
+        }
+        if !skip_accretor {
+            if let BinaryCompanion::Star(ref s2) = self.companion {
+                if s2.mstar_dot.to_bits() != acct.component_mdot[1].to_bits() {
+                    let delta_a = s2.mstar_dot - acct.component_mdot[1];
+                    acct.mdot_wind_intrinsic[1] += delta_a;
+                    acct.component_mdot[1] = s2.mstar_dot;
+                }
+            }
+        }
+        // `binary/private/binary_evolve.f90:305-310` recovers the system
+        // winds from the stars' net `mstar_dot` on every step, not only when
+        // `part2` revised them: the round trip through `mtransfer_rate`
+        // rounds differently from the intrinsic wind minus its transferred
+        // part that `adjust_mdots` started from.
+        acct.mdot_system_wind[0] = self.donor.mstar_dot - mtr
+            + acct.mdot_wind_transfer[1]
+            - acct.mdot_wind_transfer[0];
+        if !skip_accretor {
+            if let BinaryCompanion::Star(ref s2) = self.companion {
+                let fixed_xfer = 1.0
+                    - self.controls.mass_transfer_alpha
+                    - self.controls.mass_transfer_beta
+                    - self.controls.mass_transfer_delta;
+                acct.mdot_system_wind[1] = s2.mstar_dot
+                    + mtr * fixed_xfer
+                    + acct.mdot_wind_transfer[0]
+                    - acct.mdot_wind_transfer[1];
+            }
+        }
+
+        let am_rem_d = eval_star_am_removed_post_step(&self.donor);
+        let am_rem_a = if let Some(saved) = skip_acc {
+            saved.am_rem_a
+        } else {
+            match &self.companion {
+                BinaryCompanion::Star(s2) => eval_star_am_removed_post_step(s2),
+                BinaryCompanion::PointMass { .. } => 0.0,
+            }
+        };
+
+        if self.controls.do_tidal_sync {
+            self.t_sync = self.tide_sync_scratch.load();
+        }
+
+        if let BinaryCompanion::PointMass { ref mut mass_g, .. } =
+            self.companion
+        {
+            *mass_g =
+                (m_a_old + acct.retained_accretion_rate * dt_used).max(1.0e20);
+        }
+
+        let (m_d_new, m_a_new) = (self.donor.mstar, self.accretor_mass_g());
+        let s_post_d = eval_star_spin_j(&self.donor);
+        let s_post_a = match &self.companion {
+            BinaryCompanion::PointMass { .. } => 0.0,
+            BinaryCompanion::Star(s2) => eval_star_spin_j(s2),
+        };
+
+        let acc_ref = match &self.companion {
+            BinaryCompanion::PointMass { .. } => None,
+            BinaryCompanion::Star(s2) => Some(&**s2),
+        };
+        let mtr_eff = if self.ignore_rlof_flag {
+            0.0
+        } else {
+            trial_mdot.min(0.0)
+        };
+        let old_mb = self.using_jdot_mb;
+        let last_jb = eval_gated_jdot_step(
+            &self.controls,
+            doing_first_model_of_run,
+            &self.donor,
+            acc_ref,
+            self.donor_i,
+            m_d_new,
+            m_a_new,
+            self.rl[0],
+            self.rl[1],
+            a_old,
+            p_old,
+            e_old,
+            j_old,
+            mtr_eff,
+            acct.mdot_system_transfer[0],
+            acct.mdot_system_wind[0],
+            acct.mdot_system_transfer[1],
+            acct.mdot_system_wind[1],
+            acct.mdot_system_cct,
+            s_pre_d,
+            s_post_d,
+            am_rem_d,
+            s_pre_a,
+            s_post_a,
+            am_rem_a,
+            dt_used,
+            0.0,
+            old_mb,
+            &mut self.using_jdot_mb,
+            &mut self.change_factor,
+        )?;
+
+        // `#175` (`binary/private/binary_evolve.f90:320-328`): upstream uses a
+        // single explicit first-order Euler orbital update (`DECISIONS #36`) and
+        // sets `have_to_reduce_timestep_due_to_j = .true.` + returns `retry`
+        // (multiplying `timestep_factor_for_retries * dt_reduction_factor_for_j`)
+        // when `J_orb <= 0`.
+        // `binary_evolve.f90:321`: `jdot*time_step*secyer` with
+        // `time_step = dt/secyer` (`binary_evolve.f90:276`,
+        // `star/private/evolve.f90:1931`).
+        let time_step_yr = dt_used / SECYER;
+        let j_cur = j_old + last_jb.jdot_total * time_step_yr * SECYER;
+        if j_cur <= 0.0 || !j_cur.is_finite() {
+            self.have_to_reduce_timestep_due_to_j = true;
+            return Ok(SingleTrialOutcome::RetryStep(dt_used));
+        }
+
+        // `binary/private/binary_evolve.f90:330-340`: eccentricity is held
+        // fixed during `doing_first_model_of_run` with zeroed `edot` terms.
+        let (e_cur, last_eb) = if doing_first_model_of_run {
+            (e_old, EdotBreakdown::default())
+        } else {
+            let eb = eval_coupled_edot_breakdown(
+                &self.controls,
+                &self.donor,
+                acc_ref,
+                self.donor_i,
+                m_d_new,
+                m_a_new,
+                a_old,
+                p_old,
+                e_old,
+            )?;
+            // `binary_evolve.f90:332-334`: same `time_step*secyer` product,
+            // then two separate limit tests (not a clamp).
+            let mut e_next = e_old + eb.edot_total * time_step_yr * SECYER;
+            if e_next < self.controls.min_eccentricity {
+                e_next = self.controls.min_eccentricity;
+            }
+            if e_next > self.controls.max_eccentricity {
+                e_next = self.controls.max_eccentricity;
+            }
+            (e_next, eb)
+        };
+        let dj_non_ls_accum = (last_jb.jdot_total - last_jb.jdot_ls) * dt_used;
+
+        self.angular_momentum_j = j_cur;
+        self.eccentricity = e_cur;
+        self.jdot = last_jb.jdot_total;
+        self.separation = separation_from_j_orb(m_d_new, m_a_new, j_cur, e_cur);
+        self.period = period_from_separation(m_d_new, m_a_new, self.separation);
+        let (rl_new, gap_new) = compute_rl_and_gaps(
+            m_d_new,
+            m_a_new,
+            star_photosphere_radius_cm(&self.donor)?,
+            self.accretor_radius_cm()?,
+            self.separation,
+            self.eccentricity,
+        );
+        if !gap_new[0].is_finite() || !gap_new[1].is_finite() {
+            // `binary_evolve.f90:372-381` returns `retry`, so the star's
+            // `timestep_factor_for_retries` applies (no J reduction flag).
+            return Ok(SingleTrialOutcome::RetryStep(dt_used));
+        }
+        self.rl = rl_new;
+        self.rl_relative_gap = gap_new;
+        self.step_mtransfer_rate = mtr_eff;
+        self.last_mdot = acct;
+        self.last_jdot = last_jb;
+        self.last_edot = last_eb;
+
+        // `binary_evolve.f90:385-386`: increment `model_number` and `binary_age`
+        // inside `binary_evolve_step` before `binary_check_model` and
+        // `extras_binary_check_model` run (`restore_snapshot` rewinds on redo/retry).
+        self.model_number += 1;
+        self.binary_age_yr += dt_used / SECYER;
+        self.refresh_binary_star_baselines()?;
+        self.refresh_tidal_deformation_hooks(false)?;
+
+        let am_wind_d = if self.donor.mstar_dot < 0.0 {
+            am_rem_d * (acct.mdot_system_wind[0] / self.donor.mstar_dot).abs()
+        } else {
+            0.0
+        };
+        let am_wind_a = match &self.companion {
+            BinaryCompanion::Star(s2) if s2.mstar_dot < 0.0 => am_rem_a,
+            _ => 0.0,
+        };
+        let ext_spin_delta =
+            if self.controls.do_jdot_ls && !doing_first_model_of_run {
+                -(am_wind_d + am_wind_a)
+            } else {
+                (s_post_d - s_pre_d) + (s_post_a - s_pre_a)
+            };
+        self.cumulative_j_ext += dj_non_ls_accum + ext_spin_delta;
+
+        // `binary/private/binary_timestep.f90:123-126`, with no clamp.
+        let env_d_new =
+            m_d_new / MSUN - compute_core_masses_msun(&self.donor).0;
+        self.env_by_star[self.donor_i - 1] = env_d_new;
+        if let BinaryCompanion::Star(ref s2) = self.companion {
+            self.env_by_star[2 - self.donor_i] =
+                s2.mstar / MSUN - compute_core_masses_msun(s2).0;
+        }
+        let c = &self.controls;
+        let ts_ctrl = BinaryTimestepControls {
+            donor_time_step_yr: dt_used / SECYER,
+            donor_dt_sec: dt_used,
+            max_timestep_sec: self.max_timestep_sec,
+            time_delta_coeff: c.time_delta_coeff,
+            dt_softening_factor: c.dt_softening_factor,
+            rl_relative_gap: self.rl_relative_gap,
+            rl_relative_gap_old: gap_old,
+            angular_momentum_j: self.angular_momentum_j,
+            angular_momentum_j_old: j_old,
+            separation: self.separation,
+            separation_old: a_old,
+            eccentricity: self.eccentricity,
+            eccentricity_old: e_old,
+            env_donor: env_d_new,
+            env_donor_old: env_d_old,
+            m: [m_d_new, m_a_new],
+            m_old: [m_d_old, m_a_old],
+            is_point_mass_companion: self.point_mass_i != 0,
+            doing_first_model_of_run,
+            ignore_hard_limits_this_step: self.ignore_hard_limits_this_step,
+            fm: c.fm,
+            fm_limit: c.fm_limit,
+            fr: c.fr,
+            fr_limit: c.fr_limit,
+            fr_dt_limit: c.fr_dt_limit,
+            fj: c.fj,
+            fa: c.fa,
+            fe: c.fe,
+            fe_limit: c.fe_limit,
+            fdm: c.fdm,
+        };
+        let saved_acc = if skip_accretor {
+            None
+        } else {
+            acc_conv.as_ref().map(|conv_a| SavedAccretorTrial {
+                conv: *conv_a,
+                m_a_old,
+                s_pre_a,
+                am_rem_a,
+                mdot_wind_intrinsic_a: self.last_mdot.mdot_wind_intrinsic[1],
+                accreted_material_j: self.last_mdot.accreted_material_j,
+                component_mdot_a: self.last_mdot.component_mdot[1],
+            })
+        };
+        Ok(SingleTrialOutcome::Completed {
+            dt_used,
+            ts_ctrl,
+            donor_conv,
+            acc_conv,
+            saved_acc,
+        })
+    }
+
+    pub(crate) fn finish_accepted_step(
+        &mut self,
+        mtransfer_rate_old: f64,
+        extras: &mut dyn BinaryExtras,
+    ) -> Result<(f64, i32), StarError> {
+        // `run_binary_support.f90:654-657`: `extras_binary_finish_step` runs
+        // before `binary_finish_step` (so any `set_period_eccentricity` or
+        // `set_point_mass_i` called by `finish_step` sets
+        // `ignore_hard_limits_this_step = true` for the next step).
+        match extras.finish_step(self) {
+            BinaryExtrasAction::KeepGoing
+            | BinaryExtrasAction::Redo
+            | BinaryExtrasAction::Retry => {}
+            BinaryExtrasAction::Terminate(reason_str) => {
+                self.last_termination_reason = Some(reason_str);
+            }
+            BinaryExtrasAction::Error(msg) => {
+                return Err(StarError::ConvergenceFailure(msg));
+            }
+        }
+
+        if self.last_termination_reason.is_none() {
+            // `binary_finish_step` (`binary/private/binary_evolve.f90:506, 530-531`)
+            // runs only when the step result is keep_going
+            // (`run_binary_support.f90:657`).
+            self.env_old_by_star = self.env_by_star;
+            self.change_factor = update_change_factor_after_step(
+                self.doing_first_model_of_run,
+                self.change_factor,
+                mtransfer_rate_old,
+                self.mtransfer_rate,
+                &self.controls,
+            );
+        }
+        // `binary/private/run_binary_support.f90:781`: cleared at the end of
+        // the first accepted binary evolutionary step.
+        self.doing_first_model_of_run = false;
+
+        // Next suggested timestep matches the next step's `set_star_timesteps`
+        // (`binary_timestep.f90:54-62`) after `extras.finish_step` may have
+        // updated `max_timestep_sec` or a star's `dt_next`.
+        let star_next = match &self.companion {
+            BinaryCompanion::PointMass { .. } => self.donor.dt_next,
+            BinaryCompanion::Star(s2) => self.donor.dt_next.min(s2.dt_next),
+        };
+        let (next_dt, reason) = if self.max_timestep_sec <= star_next {
+            (self.max_timestep_sec, self.dt_why_reason)
+        } else {
+            (star_next, B_TLIM_COMP)
+        };
+        Ok((next_dt, reason))
+    }
+
+    pub(crate) fn record_retry_holds(
+        &self,
+        holds: &mut [(Option<usize>, usize); 2],
+    ) {
+        let upd = |slot: &mut (Option<usize>, usize), s: &StarModel| {
+            let sh = &s.aux.step_hist;
+            slot.0 = slot.0.max(sh.model_number_for_last_retry);
+            slot.1 = slot.1.max(sh.timestep_hold);
+        };
+        let d_idx = (self.donor_i - 1).min(1);
+        upd(&mut holds[d_idx], &self.donor);
+        if let BinaryCompanion::Star(ref s2) = self.companion {
+            upd(&mut holds[1 - d_idx], s2);
+        }
+    }
+
+    pub(crate) fn apply_retry_holds(
+        &mut self,
+        holds: &[(Option<usize>, usize); 2],
+    ) {
+        let app = |s: &mut StarModel, slot: (Option<usize>, usize)| {
+            let sh = &mut s.aux.step_hist;
+            sh.model_number_for_last_retry =
+                sh.model_number_for_last_retry.max(slot.0);
+            sh.timestep_hold = sh.timestep_hold.max(slot.1);
+        };
+        let d_idx = (self.donor_i - 1).min(1);
+        app(&mut self.donor, holds[d_idx]);
+        if let BinaryCompanion::Star(ref mut s2) = self.companion {
+            app(s2, holds[1 - d_idx]);
+        }
+    }
+}
+
+/// The state a try leaves for the rotation part of upstream's redo: each star's
+/// `omega` and the binary quantities the Roche hooks read.
+pub(crate) struct RedoRotationEnd {
+    omega_donor: Vec<f64>,
+    omega_accretor: Option<Vec<f64>>,
+    m_donor: f64,
+    m_accretor: f64,
+    separation: f64,
+    rl: [f64; 2],
+    period: f64,
+}
+
+impl BinarySystem {
+    pub(crate) fn capture_redo_rotation_end(&self) -> RedoRotationEnd {
+        RedoRotationEnd {
+            omega_donor: self.donor.omega.clone(),
+            omega_accretor: match &self.companion {
+                BinaryCompanion::Star(s2) => Some(s2.omega.clone()),
+                BinaryCompanion::PointMass { .. } => None,
+            },
+            m_donor: self.donor.mstar,
+            m_accretor: self.accretor_mass_g(),
+            separation: self.separation,
+            rl: self.rl,
+            period: self.period,
+        }
+    }
+
+    /// The rotation part of upstream's implicit-loop redo. `star_prepare_to_redo`
+    /// runs before `binary_prepare_to_redo` (`binary/private/run_binary_support.f90:584-597`),
+    /// so in its `set_current_to_old` (`star/private/evolve.f90:2171`,
+    /// `star/private/evolve_support.f90:205-219`) the Roche hooks still see the
+    /// binary as the try left it and `use_xh_to_update_i_rot` blends with the
+    /// try's final `omega`, then `omega = j_rot/i_rot`. The restored snapshot
+    /// supplies `xh` and `j_rot = j_rot_old`.
+    pub(crate) fn apply_redo_rotation(
+        &mut self,
+        end: &RedoRotationEnd,
+        skip_accretor: bool,
+    ) -> Result<(), StarError> {
+        let c = &self.controls;
+        if c.use_tidal_deformation {
+            self.donor.aux.tidal_deformation =
+                Some(crate::physics::roche_deformation::BinaryTidalDeformationHook::new_handle(
+                    end.m_donor,
+                    end.m_accretor,
+                    end.separation,
+                    end.rl[0],
+                    end.period,
+                    c.f_sync_switch_from_rot_defor,
+                    c.f_sync_switch_width,
+                    c.f_sync_switch_lim,
+                )?);
+            if let BinaryCompanion::Star(ref mut s2) = self.companion {
+                s2.aux.tidal_deformation =
+                    Some(crate::physics::roche_deformation::BinaryTidalDeformationHook::new_handle(
+                        end.m_accretor,
+                        end.m_donor,
+                        end.separation,
+                        end.rl[1],
+                        end.period,
+                        c.f_sync_switch_from_rot_defor,
+                        c.f_sync_switch_width,
+                        c.f_sync_switch_lim,
+                    )?);
+            }
+        }
+        let redo = |s: &mut spyres_star::StarModel, om_end: &[f64]| {
+            if s.controls.rotation_flag && om_end.len() >= s.nz {
+                s.omega[..s.nz].copy_from_slice(&om_end[..s.nz]);
+                spyres_star::hydro::rotation::use_xh_to_update_i_rot(s);
+                for k in 0..s.nz {
+                    s.omega[k] = s.j_rot[k] / s.aux.i_rot[k];
+                }
+                // `total_angular_momentum` (`evolve_support.f90:219`) is not
+                // stored here: `set_start_of_step_info` sets it again before
+                // it is read (`star/private/evolve.f90:1773`), and storing it
+                // would reach `total_angular_momentum_old` on a retry (see
+                // `spyres_star::evolve::evolve::do_step_part1_rotation`).
+            }
+        };
+        redo(&mut self.donor, &end.omega_donor);
+        if !skip_accretor {
+            if let (BinaryCompanion::Star(ref mut s2), Some(om)) =
+                (&mut self.companion, end.omega_accretor.as_deref())
+            {
+                redo(s2, om);
+            }
+        }
+        self.refresh_tidal_deformation_hooks(false)
+    }
+}

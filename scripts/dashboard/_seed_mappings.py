@@ -190,11 +190,11 @@ ROUTINE_COUNTERPART_HINTS: dict[str, dict[str, str]] = {
         ),
     },
     "binary/private/binary_edot.f90": {
-        "get_edot": (
-            "crates/spyres-binary/src/system/jdot.rs::eval_coupled_edot"
-        ),
         "edot_tidal": (
-            "crates/spyres-binary/src/system/jdot.rs::eval_coupled_edot"
+            "crates/spyres-binary/src/system/edot.rs::eval_coupled_edot"
+        ),
+        "get_edot": (
+            "crates/spyres-binary/src/system/edot.rs::eval_coupled_edot"
         ),
         "edot_tidal_Hut": (
             "crates/spyres-binary/src/physics/jdot_tides.rs::hut_f2+hut_f3"
@@ -362,14 +362,17 @@ POST_AUDIT_PARTIALS: dict[str, tuple[list[str], str]] = {
         "updated for #163: profile column evaluator (partial; #161)",
     ),
     "binary/private/binary_history.f90": (
-        ["crates/spyres-binary/src/history/binary_history.rs"],
+        [
+            "crates/spyres-binary/src/history/eval.rs",
+            "crates/spyres-binary/src/history/writer.rs",
+        ],
         (
             "updated for #163: binary_history.data writer "
             "(partial; CE columns under #160)"
         ),
     ),
     "binary/private/binary_history_specs.f90": (
-        ["crates/spyres-binary/src/history/binary_history.rs"],
+        ["crates/spyres-binary/src/history/columns.rs"],
         (
             "updated for #163: binary_history_columns.list parser "
             "(partial; #160)"
@@ -524,7 +527,7 @@ def classify_non_coverage_map_file(
     }:
         return (
             p.PARTIAL,
-            ["crates/spyres-binary/src/inlist/inlist.rs"],
+            ["crates/spyres-binary/src/inlist/controls.rs"],
             "seeded from coverage-map.md aggregate: binary controls subset",
         )
     if relpath == "binary/public/binary_data.inc":

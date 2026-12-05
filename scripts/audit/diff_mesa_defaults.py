@@ -155,7 +155,7 @@ NAMELIST_SPECS: tuple[tuple[str, tuple[str, ...], tuple[str, ...]], ...] = (
             "binary/defaults/binary_job.defaults",
         ),
         (
-            "crates/spyres-binary/src/inlist/inlist.rs",
+            "crates/spyres-binary/src/inlist/controls.rs",
             "crates/spyres-binary/src/step/timestep.rs",
             "crates/spyres-binary/src/physics/mdot_implicit.rs",
         ),
@@ -164,7 +164,7 @@ NAMELIST_SPECS: tuple[tuple[str, tuple[str, ...], tuple[str, ...]], ...] = (
         "astero &astero_search_controls",
         ("astero/defaults/astero_search.defaults",),
         (
-            "crates/spyres-astero/src/inlist/astero.rs",
+            "crates/spyres-astero/src/inlist/controls.rs",
             "crates/spyres-astero/src/eval/ratios_chi2.rs",
         ),
     ),
@@ -368,9 +368,12 @@ def _parse_rust_expr(expr: str) -> tuple[bool | float | str | None, bool]:
     arr_rep_m = re.match(r"^\[([^;\[\]]+);\s*[^;\[\]]+\]$", tok)
     if arr_rep_m is not None:
         return _parse_rust_expr(arr_rep_m.group(1))
-    from_fn_m = re.match(r"^std::array::from_fn\(\|_\|(.+)\)$", tok)
+    from_fn_m = re.match(r"^std::array::from_fn\(\|_\|(.+)\)$", tok, re.DOTALL)
     if from_fn_m is not None:
-        return _parse_rust_expr(from_fn_m.group(1))
+        inner = from_fn_m.group(1).strip()
+        if inner.startswith("{") and inner.endswith("}"):
+            inner = inner[1:-1].strip()
+        return _parse_rust_expr(inner)
     if tok in ("true", "false"):
         return (tok == "true"), False
     if tok == "String::new()":

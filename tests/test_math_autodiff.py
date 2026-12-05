@@ -24,7 +24,8 @@ from spyres import auto_diff as ad
 from spyres import constants
 from spyres import math as fmath
 from spyres.data import fetch
-from spyres.testing import golden, known_gaps_gate
+from spyres.testing.compare import golden
+from spyres.testing.harness import known_gaps_gate
 
 # Standard evaluation grid used in upstream MESA's math/test.
 XS: jax.Array = jnp.asarray([0.1, 0.2, 0.4], dtype=jnp.float64)

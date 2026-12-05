@@ -74,8 +74,8 @@
   ```
 - **Known-Gaps, Module-Hex & Strict-Determinism Gates (`#144`, `#165`)**:
   ```bash
-  python -m spyres.testing.known_gaps_gate --fail-on-imperative-skips
-  python -m spyres.testing.module_hex_gate --check-summary
+  python -m spyres.testing.harness.known_gaps_gate --fail-on-imperative-skips
+  python -m spyres.testing.probes.module_hex_gate --check-summary
   python scripts/check_strict_determinism.py
   ```
 - **Rust Workspace Tests, Docs & Clippy Gate**:

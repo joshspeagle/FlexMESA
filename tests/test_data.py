@@ -802,7 +802,7 @@ def test_worker_env_exports_bundle_variables_unless_already_set(
     """Harness workers get the installed bundles' variables; a non-blank
     value the caller set is kept, as upstream reads the caller's environment.
     """
-    from spyres.testing import harness_runner
+    from spyres.testing.harness import harness_runner
 
     monkeypatch.setattr(
         fetch,

@@ -533,7 +533,7 @@ def _resolve_star_reference_history(
 ) -> pathlib.Path | None:
     if ref_hist_dir is not None:
         return ref_hist_dir / f"{case}.data"
-    from spyres.testing import _case_verdict
+    from spyres.testing.harness import _case_verdict
 
     full = _case_verdict.resolve_full_reference_history_path("star", case)
     if full is not None and full.is_file():

@@ -34,7 +34,7 @@ import spyres
 from spyres import _rust, neu
 from spyres import constants as _const
 from spyres.data import fetch
-from spyres.testing import known_gaps_gate
+from spyres.testing.harness import known_gaps_gate
 
 
 def _exp10(x: float) -> float:

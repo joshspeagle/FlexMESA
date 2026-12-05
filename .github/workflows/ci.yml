@@ -257,8 +257,8 @@ jobs:
 
       - name: Verify bijective known-gaps, Level-2 module hex, and T0 window manifest gates
         run: |
-          python -m spyres.testing.known_gaps_gate --fail-on-imperative-skips
-          python -m spyres.testing.module_hex_gate --check-summary
+          python -m spyres.testing.harness.known_gaps_gate --fail-on-imperative-skips
+          python -m spyres.testing.probes.module_hex_gate --check-summary
           python scripts/audit/diff_mesa_defaults.py --check --enforce
           python scripts/windows/plan_windows.py --check
 
@@ -340,7 +340,7 @@ jobs:
             --markdown-out "$OUT_DIR/case_table.md" \
             --json-out "$OUT_DIR/case_table.json" \
             --gate || pr_rc=$?
-          python -m spyres.testing.known_gaps_gate \
+          python -m spyres.testing.harness.known_gaps_gate \
             --fail-on-imperative-skips \
             --require-bit-identical-evidence \
             --harness-json "$OUT_DIR/case_table.json" \
@@ -495,7 +495,7 @@ jobs:
       - name: Verify canary selection is non-empty
         run: |
           python3 - <<'PY'
-          from spyres.testing import (
+          from spyres.testing.harness import (
               case_budgets,
               case_manifest,
               case_report,
@@ -603,7 +603,7 @@ jobs:
             --markdown-out "$OUT_DIR/case_table.md" \
             --json-out "$OUT_DIR/case_table.json" \
             --gate || merge_rc=$?
-          python -m spyres.testing.known_gaps_gate \
+          python -m spyres.testing.harness.known_gaps_gate \
             --fail-on-imperative-skips \
             --require-bit-identical-evidence \
             --require-non-empty-harness \

@@ -8,9 +8,9 @@ import pathlib
 
 import pytest
 
-from spyres.testing import case_manifest as cm
-from spyres.testing import harness_runner, trace_cli
-from spyres.testing import photo_restart as pr
+from spyres.testing.harness import case_manifest as cm
+from spyres.testing.harness import harness_runner, trace_cli
+from spyres.testing.harness import photo_restart as pr
 
 _DO1 = """\
 # Slow cases

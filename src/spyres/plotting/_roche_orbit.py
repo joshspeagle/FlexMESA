@@ -15,7 +15,7 @@ import numpy as np
 
 from spyres import constants
 from spyres.plotting import style
-from spyres.testing import history_compare
+from spyres.testing.compare import history_compare
 
 
 def xl1_fit(q_ratio: float) -> float:

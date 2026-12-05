@@ -21,7 +21,7 @@ from typing import Any
 
 import pytest
 
-from spyres.testing import (
+from spyres.testing.harness import (
     baseline_regression,
     case_manifest,
     case_report,

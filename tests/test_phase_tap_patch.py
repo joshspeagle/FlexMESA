@@ -13,7 +13,7 @@ from types import ModuleType
 import pytest
 
 from spyres.data import fetch
-from spyres.testing import known_gaps_gate
+from spyres.testing.harness import known_gaps_gate
 
 REPO = pathlib.Path(__file__).resolve().parents[1]
 STEPDUMPS = REPO / "benchmarks" / "fortran_mesa" / "stepdumps"

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Unit and repository-gate tests for `spyres.testing.known_gaps_gate`."""
+"""Unit and gate tests for `spyres.testing.harness.known_gaps_gate`."""
 
 from __future__ import annotations
 
@@ -9,13 +9,9 @@ import pathlib
 
 import pytest
 
-from spyres.testing import (
-    _dashboard_github,
-    case_manifest,
-    case_report,
-    full_history_compare,
-    known_gaps_gate,
-)
+from spyres.testing.compare import full_history_compare
+from spyres.testing.dashboard import _dashboard_github
+from spyres.testing.harness import case_manifest, case_report, known_gaps_gate
 
 
 def _write_fake_repo(

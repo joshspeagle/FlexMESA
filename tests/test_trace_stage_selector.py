@@ -7,7 +7,7 @@ import pathlib
 
 import pytest
 
-from spyres.testing import trace_cli
+from spyres.testing.harness import trace_cli
 
 
 def _dump(tmp_path: pathlib.Path, header: str) -> pathlib.Path:

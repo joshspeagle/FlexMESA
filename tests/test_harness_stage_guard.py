@@ -12,7 +12,7 @@ from typing import Literal
 import pytest
 
 from spyres import _rust
-from spyres.testing import (
+from spyres.testing.harness import (
     _case_verdict,
     case_manifest,
     case_report,

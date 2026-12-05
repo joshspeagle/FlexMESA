@@ -24,7 +24,7 @@ from typing import Any
 import pytest
 
 from spyres.data import fetch
-from spyres.testing import (
+from spyres.testing.harness import (
     case_manifest,
     case_report,
     harness_runner,

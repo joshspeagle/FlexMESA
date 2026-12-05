@@ -19,7 +19,8 @@ import pytest
 from spyres import chem, cli, constants, plotting, star
 from spyres.data import fetch
 from spyres.plotting import _roche_orbit
-from spyres.testing import case_manifest, harness_runner, history_compare
+from spyres.testing.compare import history_compare
+from spyres.testing.harness import case_manifest, harness_runner
 
 matplotlib.use("Agg")
 

@@ -16,7 +16,7 @@ import pytest
 
 import spyres
 from spyres.data import fetch
-from spyres.testing import known_gaps_gate
+from spyres.testing.harness import known_gaps_gate
 
 # Enforce strict zero-skip verification by default unless explicitly opted out.
 os.environ.setdefault("SPYRES_REQUIRE_ZERO_SKIPS", "1")

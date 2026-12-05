@@ -32,7 +32,7 @@ for _p in (str(REPO_ROOT / "src"), str(SCRIPT_DIR)):
 
 import _seed_mappings  # noqa: E402
 
-from spyres.testing import _port_parsers, port_manifest  # noqa: E402
+from spyres.testing.inventory import _port_parsers, port_manifest  # noqa: E402
 
 
 def _md5_file(path: pathlib.Path) -> str:

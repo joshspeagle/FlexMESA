@@ -12,7 +12,7 @@ from typing import Any, ClassVar
 import pytest
 
 from spyres import _rust, constants
-from spyres.testing import harness_runner
+from spyres.testing.harness import harness_runner
 from tests import case_extras
 from tests.case_extras import (
     star_burn_flame,

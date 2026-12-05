@@ -12,7 +12,8 @@ import pytest
 
 from spyres import plotting
 from spyres.plotting import _plot_support, pgstar_case
-from spyres.testing import harness_runner, history_compare
+from spyres.testing.compare import history_compare
+from spyres.testing.harness import harness_runner
 from tests.test_plotting_inc3 import _make_full_history, _make_full_profile
 
 matplotlib.use("Agg")

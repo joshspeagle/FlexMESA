@@ -21,7 +21,7 @@ import matplotlib.figure as mpl_figure
 import matplotlib.patches as mpl_patches
 
 from spyres.plotting import _compare_panels, _plot_support, style
-from spyres.testing import history_compare
+from spyres.testing.compare import history_compare
 
 # Default star Text_Summary1 layout (8 rows x 4 cols) from
 # star/defaults/pgstar.defaults:6401-6447.

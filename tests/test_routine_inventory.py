@@ -10,7 +10,7 @@ from typing import Any
 
 import pytest
 
-from spyres.testing import (
+from spyres.testing.inventory import (
     _fortran_routines,
     port_manifest,
     routine_gate,
@@ -456,7 +456,7 @@ def test_gate_rejects_bare_name_defined_more_than_once(
 
 def test_split_target_symbols_and_call_gate_leaf_symbols_agree() -> None:
     """The call-site gate reads ``Type::fn`` as a method, not a module path."""
-    from spyres.testing import _port_parsers, _routine_call_gate
+    from spyres.testing.inventory import _port_parsers, _routine_call_gate
 
     syms = "AdBvp::new+AdMatch::new+free_fn"
     assert _port_parsers.split_target_symbols(syms) == [

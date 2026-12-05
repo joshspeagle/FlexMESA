@@ -28,7 +28,8 @@ from spyres.plotting import (
     compare,
     style,
 )
-from spyres.testing import harness_runner, history_compare
+from spyres.testing.compare import history_compare
+from spyres.testing.harness import harness_runner
 
 _DEFAULT_SUMMARY_COLS: tuple[tuple[str, str], ...] = (
     ("period_days", r"$P_{\mathrm{orb}}$"),

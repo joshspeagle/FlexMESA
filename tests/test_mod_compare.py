@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Unit, fixture, and CLI tests for ``spyres.testing.mod_compare``."""
+"""Unit, fixture, and CLI tests for ``spyres.testing.compare.mod_compare``."""
 
 from __future__ import annotations
 
@@ -16,7 +16,8 @@ import pytest
 
 from spyres import cli
 from spyres.data import fetch
-from spyres.testing import known_gaps_gate, mod_compare
+from spyres.testing.compare import mod_compare
+from spyres.testing.harness import known_gaps_gate
 
 pytestmark = pytest.mark.invariant
 
@@ -802,7 +803,7 @@ def test_real_mesa_bundle_mod_fixtures_and_perturbations(
 def test_module_entrypoint_runs_without_runtime_warning(
     tmp_path: pathlib.Path,
 ) -> None:
-    """Verify ``python -m spyres.testing.mod_compare`` raises no warnings."""
+    """Check ``python -m spyres.testing.compare.mod_compare`` runs cleanly."""
     a_path = tmp_path / "a.mod"
     a_path.write_text(_make_mod_text(), encoding="utf-8")
     env = os.environ.copy()
@@ -819,7 +820,7 @@ def test_module_entrypoint_runs_without_runtime_warning(
             "-W",
             "error",
             "-m",
-            "spyres.testing.mod_compare",
+            "spyres.testing.compare.mod_compare",
             str(a_path),
             str(a_path),
         ],

@@ -29,7 +29,7 @@ import matplotlib.figure as mpl_figure
 import matplotlib.pyplot as plt
 
 from spyres.plotting import pgstar_grid
-from spyres.testing import history_compare
+from spyres.testing.compare import history_compare
 
 _PROFILE_FILE_RE = re.compile(r"^profile(\d+)\.data$")
 

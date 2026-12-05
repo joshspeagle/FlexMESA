@@ -6,7 +6,7 @@ from __future__ import annotations
 import pathlib
 import textwrap
 
-from spyres.testing import _port_parsers, routine_gate
+from spyres.testing.inventory import _port_parsers, routine_gate
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
 

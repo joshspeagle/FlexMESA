@@ -11,7 +11,7 @@ import sys
 
 import pytest
 
-from spyres.testing import phase_tap_compare as ptc
+from spyres.testing.compare import phase_tap_compare as ptc
 
 
 def _hex(n: int) -> str:
@@ -173,7 +173,7 @@ def test_module_entrypoint_has_no_runpy_warning(
             "-W",
             "error",
             "-m",
-            "spyres.testing.phase_tap_compare",
+            "spyres.testing.compare.phase_tap_compare",
             "--help",
         ],
         capture_output=True,

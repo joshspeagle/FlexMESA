@@ -18,9 +18,9 @@ solver changes.
 | `xtra_patch.py` | Opt-in `XTRA` diagnostics (`--xtra star`, `--xtra binary-rlo`), see below. |
 | `snapshot_patch.py` | Opt-in `#684` W1 window `.mod` snapshots and per-step wall-clock logging on `star/job/run_star_support.f90`. |
 | `phase_tap_patch.py` | Opt-in multi-stage phase taps (`RELAX_*`, `REMESH_*`, `AMR_*`) gated by `SPYRES_PHASE_TAP`. |
-| `spyres.testing.stepdump_compare` | The comparison (reads any dump described here). |
-| `spyres.testing.phase_tap_compare` | Bitwise sequence comparator for `SPYRES_PHASE_TAP` outputs. |
-| `spyres.testing.trace_bisect` | `spyres trace bisect`: the first model whose dump differs, below the harness's first diverging row (see below). |
+| `spyres.testing.compare.stepdump_compare` | The comparison (reads any dump described here). |
+| `spyres.testing.compare.phase_tap_compare` | Bitwise sequence comparator for `SPYRES_PHASE_TAP` outputs. |
+| `spyres.testing.harness.trace_bisect` | `spyres trace bisect`: the first model whose dump differs, below the harness's first diverging row (see below). |
 
 The bundle builder is `scripts/data/build_mesa_stepdump_windows.py`.
 
@@ -466,7 +466,7 @@ SPYRES_PHASE_TAP=/path/to/spyres.phasetap \
 
 # Compare event by event (exit 0 full bit-identical, 3 prefix_identical with
 # --prefix-only, 2 diverged, 1 parse/usage error):
-python -m spyres.testing.phase_tap_compare \
+python -m spyres.testing.compare.phase_tap_compare \
     /path/to/out/star/wd_stable_h_burn.phasetap \
     /path/to/spyres.phasetap
 ```

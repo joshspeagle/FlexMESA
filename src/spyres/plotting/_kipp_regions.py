@@ -19,7 +19,7 @@ import matplotlib.patches as mpl_patches
 import numpy as np
 
 from spyres.plotting import _compare_panels, _plot_support
-from spyres.testing import history_compare
+from spyres.testing.compare import history_compare
 
 
 def step_edges(x_vals: np.ndarray) -> np.ndarray:

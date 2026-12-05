@@ -12,7 +12,7 @@ from types import ModuleType
 
 import pytest
 
-from spyres.testing import case_status_history as csh
+from spyres.testing.harness import case_status_history as csh
 
 REPO = pathlib.Path(__file__).resolve().parents[1]
 SCRIPT = REPO / "scripts" / "docs" / "render_case_status_history.py"

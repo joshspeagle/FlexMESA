@@ -23,7 +23,8 @@ from hypothesis import strategies as st
 
 from spyres import constants, utils
 from spyres.data import fetch
-from spyres.testing import golden, known_gaps_gate
+from spyres.testing.compare import golden
+from spyres.testing.harness import known_gaps_gate
 
 _EXPECTED_CONST_VALUES: tuple[float, ...] = (
     3.1415926535897931,

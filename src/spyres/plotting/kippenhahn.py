@@ -27,7 +27,7 @@ from spyres.plotting import (
     compare,
     style,
 )
-from spyres.testing import history_compare
+from spyres.testing.compare import history_compare
 
 _CORE_BOUNDARY_SPECS: tuple[tuple[str, str, str, str], ...] = (
     ("he_core_mass", r"$M_{\mathrm{He}}$", style.OKABE_ITO["vermilion"], "-"),

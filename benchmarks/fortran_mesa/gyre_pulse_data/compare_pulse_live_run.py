@@ -533,7 +533,7 @@ def make_recorder(handler: Any, tap_dir: pathlib.Path) -> tuple[Any, str, Any]:
 
 
 def _manifest_factory(suite: str, case: str) -> str | None:
-    from spyres.testing import case_manifest
+    from spyres.testing.harness import case_manifest
 
     entry = case_manifest.load_case_manifest().by_key().get((suite, case))
     if entry is None:
@@ -580,7 +580,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = ap.parse_args(argv)
 
     sys.path.insert(0, str(REPO_ROOT))
-    from spyres.testing import harness_runner
+    from spyres.testing.harness import harness_runner
 
     _watchdog(args.timeout_sec, args.max_rss_gb)
     case_dir = harness_runner.resolve_case_dir(args.suite, args.case)

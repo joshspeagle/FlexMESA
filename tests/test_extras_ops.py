@@ -13,7 +13,7 @@ from typing import Any, ClassVar
 
 import pytest
 
-from spyres.testing import harness_runner
+from spyres.testing.harness import harness_runner
 
 _PREFIX = "tests.test_extras_ops:"
 # The case's own controls inlist.

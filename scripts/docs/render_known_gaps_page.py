@@ -15,9 +15,8 @@ import pathlib
 import re
 import sys
 
-from spyres.testing import (
-    _dashboard_collect,
-    _dashboard_render,
+from spyres.testing.dashboard import _dashboard_collect, _dashboard_render
+from spyres.testing.harness import (
     case_manifest,
     case_report,
     harness_runner,
@@ -359,7 +358,7 @@ def render_known_gaps_markdown(repo_root: pathlib.Path) -> str:
             "## Inspecting Known Gaps Programmatically",
             "",
             "```python",
-            "from spyres.testing import case_manifest",
+            "from spyres.testing.harness import case_manifest",
             "",
             "manifest = case_manifest.load_case_manifest()",
             "gaps = case_manifest.load_known_gaps()",

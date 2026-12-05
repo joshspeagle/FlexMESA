@@ -9,7 +9,7 @@ import pathlib
 import sys
 from collections.abc import Callable
 
-from spyres.testing import _dashboard_render
+from spyres.testing.dashboard import _dashboard_render
 
 DEFAULT_REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 REPO_URL = _dashboard_render.REPO_URL

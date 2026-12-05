@@ -10,7 +10,7 @@ from typing import Any
 
 import pytest
 
-from spyres.testing import harness_runner
+from spyres.testing.harness import harness_runner
 from tests import case_extras
 
 

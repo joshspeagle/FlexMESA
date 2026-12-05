@@ -24,7 +24,7 @@ Each review is two committed files in this directory:
 
 ## What the gate checks
 
-When a pull request raises an entry from `absent` to `partial` without changing any of its `spyres_files`, `src/spyres/testing/_port_manifest_verify.py` requires all of the following:
+When a pull request raises an entry from `absent` to `partial` without changing any of its `spyres_files`, `src/spyres/testing/inventory/_port_manifest_verify.py` requires all of the following:
 
 - The entry has a non-empty `routine_map`.
 - Every entry of that `routine_map` passes `routine_gate` (`routine_key` and `fn_item`) outright, with no allow-list credit.

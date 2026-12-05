@@ -9,7 +9,7 @@ import pytest
 import spyres
 from spyres import kap
 from spyres.data import fetch
-from spyres.testing import known_gaps_gate
+from spyres.testing.harness import known_gaps_gate
 
 
 def _parse_mesa_kap_test_output() -> list[dict[str, float]]:

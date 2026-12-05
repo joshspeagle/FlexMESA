@@ -9,7 +9,11 @@ import tempfile
 
 import pytest
 
-from spyres.testing import case_manifest, harness_runner, regenerated_inputs
+from spyres.testing.harness import (
+    case_manifest,
+    harness_runner,
+    regenerated_inputs,
+)
 
 _SHA_A = "a" * 64
 

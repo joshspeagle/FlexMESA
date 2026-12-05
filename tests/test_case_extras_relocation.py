@@ -13,7 +13,8 @@ from typing import Any
 import pytest
 
 from spyres import _rust
-from spyres.testing import artifact_compare, case_manifest, harness_runner
+from spyres.testing.compare import artifact_compare
+from spyres.testing.harness import case_manifest, harness_runner
 from tests.case_extras import resolve_case_extras
 from tests.case_extras.astero_extras import SurfaceEffectsExtras
 from tests.case_extras.binary_extras import JdotGrCheckBinaryExtras

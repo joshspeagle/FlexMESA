@@ -12,7 +12,7 @@ table in `../case_manifest.toml`: the case file it replaces, the committed
 model, the model's SHA-256 and the issue recording why. The harness copies the
 upstream case directory, puts the model in place of the shipped file, and
 fails if the model is missing or its SHA-256 differs
-(`src/spyres/testing/regenerated_inputs.py`). Nothing else about the case
+(`src/spyres/testing/harness/regenerated_inputs.py`). Nothing else about the case
 changes.
 
 | Case | Replaced file | Model | Issue |

@@ -12,7 +12,7 @@ import tempfile
 import pytest
 
 from spyres import star
-from spyres.testing import known_gaps_gate
+from spyres.testing.harness import known_gaps_gate
 
 
 def test_parse_inlist_bundle_recursively_resolves_extra_inlists() -> None:

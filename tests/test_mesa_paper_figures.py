@@ -26,11 +26,8 @@ from typing import Protocol, cast
 
 import pytest
 
-from spyres.testing import (
-    _case_verdict,
-    full_history_compare,
-    history_compare,
-)
+from spyres.testing.compare import full_history_compare, history_compare
+from spyres.testing.harness import _case_verdict
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 

@@ -14,7 +14,7 @@ from typing import Any
 import pytest
 
 from spyres import _rust, constants
-from spyres.testing import harness_runner
+from spyres.testing.harness import harness_runner
 from tests import case_extras
 from tests.case_extras import astero_extras, star_extras
 

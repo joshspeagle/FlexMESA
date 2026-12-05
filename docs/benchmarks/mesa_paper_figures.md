@@ -25,10 +25,11 @@ Candidate MESA I-VI overplot figures await completion of the diagnostic figure b
 
 ## Inspecting Real MESA `26.4.1` Reference Histories for Overplots
 
-Future validation builders under `#173` compare Rust `"strict"` logs directly against committed MESA `26.4.1` histories using `spyres.testing.history_compare` rather than hard-coded arrays:
+Future validation builders under `#173` compare Rust `"strict"` logs directly against committed MESA `26.4.1` histories using `spyres.testing.compare.history_compare` rather than hard-coded arrays:
 
 ```python
-from spyres.testing import case_manifest, history_compare
+from spyres.testing.compare import history_compare
+from spyres.testing.harness import case_manifest
 
 hist_path = (
     case_manifest.repo_root()

@@ -11,7 +11,7 @@ import shutil
 import pytest
 
 from spyres import astero, star
-from spyres.testing import case_manifest, known_gaps_gate
+from spyres.testing.harness import case_manifest, known_gaps_gate
 from tests.case_extras import resolve_case_extras
 
 

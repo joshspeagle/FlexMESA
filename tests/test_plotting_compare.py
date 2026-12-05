@@ -19,11 +19,7 @@ from spyres import cli, plotting
 from spyres.data import fetch
 from spyres.plotting import cli as plot_cli
 from spyres.plotting import compare, pgstar_coverage, stellar_plots
-from spyres.testing import (
-    case_manifest,
-    case_report,
-    harness_runner,
-)
+from spyres.testing.harness import case_manifest, case_report, harness_runner
 
 matplotlib.use("Agg")
 

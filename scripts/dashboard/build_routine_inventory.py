@@ -18,7 +18,10 @@ import sys
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "src"))
 
-from spyres.testing import port_manifest, routine_inventory  # noqa: E402
+from spyres.testing.inventory import (  # noqa: E402
+    port_manifest,
+    routine_inventory,
+)
 
 
 def main(argv: list[str] | None = None) -> int:

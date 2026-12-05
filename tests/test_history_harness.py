@@ -15,14 +15,13 @@ import numpy as np
 import pytest
 
 from spyres import _rust, cli
-from spyres.testing import (
+from spyres.testing.compare import full_history_compare, history_compare
+from spyres.testing.harness import (
     _case_verdict,
     baseline_regression,
     case_manifest,
     case_report,
-    full_history_compare,
     harness_runner,
-    history_compare,
     trace_cli,
 )
 

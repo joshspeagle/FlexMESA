@@ -18,7 +18,7 @@ import pytest
 from spyres import _rust, constants
 from spyres import math as fm_math
 from spyres.data import fetch as fm_fetch
-from spyres.testing import case_manifest, harness_runner
+from spyres.testing.harness import case_manifest, harness_runner
 from tests import case_extras
 from tests.case_extras import (
     binary_extras,

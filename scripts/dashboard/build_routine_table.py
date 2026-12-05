@@ -18,7 +18,7 @@ import sys
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "src"))
 
-from spyres.testing import routine_table  # noqa: E402
+from spyres.testing.inventory import routine_table  # noqa: E402
 
 
 def main(argv: list[str] | None = None) -> int:

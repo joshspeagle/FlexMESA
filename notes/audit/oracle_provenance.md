@@ -2,7 +2,7 @@
 
 <!-- GENERATED VIA scripts/dashboard/build_routine_table.py (DECISIONS #80). Do not edit by hand. -->
 
-Each `[[tests.oracles]]` entry of `benchmarks/dashboard/test_taxonomy.toml` is checked by `spyres.testing._oracle_provenance`: the reference is a committed MESA 26.4.1 artifact with a recipe, the test reads it, embedded values appear in it, a `#[test]` function reaches both the routine and the data, and exact entries compare at 0 ULP. A routine counts at the routine table's oracle levels only through a verified claim.
+Each `[[tests.oracles]]` entry of `benchmarks/dashboard/test_taxonomy.toml` is checked by `spyres.testing.inventory._oracle_provenance`: the reference is a committed MESA 26.4.1 artifact with a recipe, the test reads it, embedded values appear in it, a `#[test]` function reaches both the routine and the data, and exact entries compare at 0 ULP. A routine counts at the routine table's oracle levels only through a verified claim.
 
 | Measure | Value |
 | :--- | ---: |

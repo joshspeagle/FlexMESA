@@ -11,7 +11,7 @@ import tempfile
 import pytest
 
 from spyres import astero, binary, star
-from spyres.testing import harness_runner, known_gaps_gate, trace_cli
+from spyres.testing.harness import harness_runner, known_gaps_gate, trace_cli
 
 
 def test_cli_allow_unsupported_controls_defaults_false_and_forwards(

@@ -20,11 +20,8 @@ import numpy as np
 
 from spyres import _rust
 from spyres.plotting import _compare_panels, _profile_panels, style
-from spyres.testing import (
-    case_manifest,
-    harness_runner,
-    history_compare,
-)
+from spyres.testing.compare import history_compare
+from spyres.testing.harness import case_manifest, harness_runner
 
 _PROFILE_ALIASES: dict[str, str] = {
     "x": "x_mass_fraction_H",
@@ -162,8 +159,8 @@ def plot_case_comparison(
     """Overplot a SPYRES run against a stored MESA 26.4.1 reference history.
 
     Reads solely from stored ASCII tables on disk and evaluates residuals with
-    :func:`spyres.testing.history_compare.compare_histories`. Never computes
-    or synthesizes physics values inside plotting code.
+    :func:`spyres.testing.compare.history_compare.compare_histories`. Never
+    computes or synthesizes physics values inside plotting code.
 
     Args:
         case: Manifest case name or ``"<suite>/<case>"`` identifier.

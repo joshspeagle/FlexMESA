@@ -12,7 +12,8 @@ import matplotlib.figure as mpl_figure
 import numpy as np
 
 from spyres.plotting import style
-from spyres.testing import case_manifest, history_compare
+from spyres.testing.compare import history_compare
+from spyres.testing.harness import case_manifest
 
 _RESID_COLORS: tuple[str, ...] = (
     style.OKABE_ITO["blue"],

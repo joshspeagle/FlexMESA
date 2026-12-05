@@ -22,7 +22,7 @@ from __future__ import annotations
 import pathlib
 import sys
 
-from spyres.testing import case_status_history as csh
+from spyres.testing.harness import case_status_history as csh
 
 try:
     import _common

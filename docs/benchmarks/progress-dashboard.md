@@ -43,13 +43,13 @@ Progress is measured by **upstream MESA `26.4.1` source lines by status**, never
 | `auto_diff` | 14,353 | 1,715 | 0 | 12,638 | 0 | 0 | 0 | 5,834 | 1,234 | 0.0% | 0.0% |
 | `math` | 936 | 368 | 0 | 568 | 0 | 0 | 0 | 4,125 | 577 | 0.0% | 0.0% |
 | `const` | 256 | 0 | 0 | 0 | 256 | 0 | 0 | 368 | 329 | 100.0% | 0.0% |
-| `utils` | 3,633 | 1,555 | 0 | 2,078 | 0 | 0 | 0 | 5,221 | 2,862 | 0.0% | 0.0% |
+| `utils` | 3,633 | 1,555 | 0 | 2,078 | 0 | 0 | 0 | 5,221 | 2,965 | 0.0% | 0.0% |
 | `gyre` | 55,708 | 29,427 | 0 | 26,281 | 0 | 0 | 0 | 0 | 0 | 0.0% | 0.0% |
 | `adipls` | 30,923 | 20,829 | 0 | 10,094 | 0 | 0 | 0 | 0 | 0 | 0.0% | 0.0% |
 | `stella` | 62,117 | 62,117 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0.0% | 0.0% |
-| `plotting` | 35,732 | 35,732 | 0 | 0 | 0 | 0 | 0 | 0 | 12,491 | 0.0% | 0.0% |
+| `plotting` | 35,732 | 35,732 | 0 | 0 | 0 | 0 | 0 | 0 | 12,579 | 0.0% | 0.0% |
 | **Subtotal: star + star_data + binary + astero** | 144,952 | 22,205 | 6,378 | 71,242 | 39,487 | 5,640 | 0 | 165,879 | 6,548 | 31.1% | 3.9% |
-| **Total (all 26 modules)** | 497,703 | 210,855 | 6,378 | 231,783 | 43,047 | 5,640 | 0 | 278,919 | 57,531 | 9.8% | 1.1% |
+| **Total (all 26 modules)** | 497,703 | 210,855 | 6,378 | 231,783 | 43,047 | 5,640 | 0 | 278,919 | 57,722 | 9.8% | 1.1% |
 
 *Notes*: `star_data` state structs reside in `crates/spyres-star`. Bridge, testing, and benchmark infrastructure account for an additional `25,374` Rust lines (`spyres-py`, `spyres-testing`, `spyres-bench`) and `39,263` Python lines (`spyres.testing`, `spyres.bench`). For plotting ([#173](https://github.com/joshspeagle/SPYRES/issues/173)), `spyres.plotting` currently provides `34` `plot_*` builders against `46` upstream `pgstar`/`pgbinary` panel modules.
 
@@ -465,4 +465,5 @@ Full scalar diff: [`notes/audit/defaults_diff_26_4_1.md`](https://github.com/jos
 | `2026-12-05` | `0938d869` | main merge | 31.1% | 1.1% | 106/106 | 82.8% | 88.3% | 36/69 | 140 |
 | `2026-12-05` | `1675688d` | main merge | 31.1% | 1.1% | 106/106 | 82.8% | 88.3% | 36/69 | 140 |
 | `2026-12-05` | `816efe1c` | main merge | 31.1% | 1.1% | 106/106 | 82.8% | 88.3% | 36/69 | 140 |
+| `2026-12-05` | `f8c16e13` | main merge | 31.1% | 1.1% | 106/106 | 82.8% | 88.3% | 36/69 | 140 |
 <!-- END GENERATED DASHBOARD -->

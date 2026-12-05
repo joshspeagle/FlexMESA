@@ -379,7 +379,7 @@
         "pct_ported": 0.0,
         "pct_verified": 0.0,
         "rust_lines": 5221,
-        "python_jax_lines": 2862
+        "python_jax_lines": 2965
       },
       {
         "module": "gyre",
@@ -447,7 +447,7 @@
         "pct_ported": 0.0,
         "pct_verified": 0.0,
         "rust_lines": 0,
-        "python_jax_lines": 12491
+        "python_jax_lines": 12579
       }
     ],
     "plotting_panels": {
@@ -7498,6 +7498,19 @@
     {
       "date_utc": "2026-12-05",
       "commit": "816efe1c",
+      "event": "main merge",
+      "engine_ported_pct": "31.1",
+      "all_verified_pct": "1.1",
+      "cases_passing": "106",
+      "rust_cov_pct": "82.8",
+      "python_cov_pct": "88.3",
+      "closed_140": "36",
+      "total_140": "69",
+      "deferred_169": "140"
+    },
+    {
+      "date_utc": "2026-12-05",
+      "commit": "f8c16e13",
       "event": "main merge",
       "engine_ported_pct": "31.1",
       "all_verified_pct": "1.1",

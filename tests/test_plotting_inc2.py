@@ -12,7 +12,9 @@ import numpy as np
 import pytest
 
 from spyres import cli, plotting
-from spyres.plotting import _plot_support, _roche_orbit, pgstar_grid
+from spyres.plotting import _plot_support
+from spyres.plotting.pgbinary import _roche_orbit
+from spyres.plotting.pgstar import grid as pgstar_grid
 from spyres.testing.harness import _reference_paths
 
 matplotlib.use("Agg")

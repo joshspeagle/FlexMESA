@@ -11,18 +11,14 @@ import tempfile
 import matplotlib.pyplot as plt
 
 from spyres import _dispatch
-from spyres.plotting import (
-    compare,
-    kippenhahn,
-    live,
-    pgbinary_panels,
-    pgstar_extra,
-    pgstar_grid,
-    pgstar_nucleosyn,
-    pgstar_panels,
-    pgstar_summary,
-    pgstar_text,
-)
+from spyres.plotting import compare, kippenhahn, live
+from spyres.plotting.pgbinary import panels as pgbinary_panels
+from spyres.plotting.pgstar import extra as pgstar_extra
+from spyres.plotting.pgstar import grid as pgstar_grid
+from spyres.plotting.pgstar import nucleosyn as pgstar_nucleosyn
+from spyres.plotting.pgstar import panels as pgstar_panels
+from spyres.plotting.pgstar import summary as pgstar_summary
+from spyres.plotting.pgstar import text as pgstar_text
 from spyres.testing.harness import case_manifest, harness_runner, runner_paths
 
 _PROFILE_MODES: tuple[str, ...] = (

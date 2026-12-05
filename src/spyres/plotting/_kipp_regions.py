@@ -18,7 +18,8 @@ import matplotlib.figure as mpl_figure
 import matplotlib.patches as mpl_patches
 import numpy as np
 
-from spyres.plotting import _compare_panels, _plot_support
+from spyres.plotting import _plot_support
+from spyres.plotting.compare import _panels as _compare_panels
 from spyres.testing.compare import history_types
 
 

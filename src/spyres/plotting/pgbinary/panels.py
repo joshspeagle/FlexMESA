@@ -21,13 +21,9 @@ import matplotlib.figure as mpl_figure
 import matplotlib.pyplot as plt
 import numpy as np
 
-from spyres.plotting import (
-    _compare_panels,
-    _plot_support,
-    _roche_orbit,
-    compare,
-    style,
-)
+from spyres.plotting import _plot_support, compare, style
+from spyres.plotting.compare import _panels as _compare_panels
+from spyres.plotting.pgbinary import _roche_orbit
 from spyres.testing.compare import history_compare, history_types
 from spyres.testing.harness import _reference_paths, runner_paths
 
@@ -820,7 +816,7 @@ def plot_pgbinary_star(
     Returns:
         Tuple ``(fig, axes)`` where ``axes`` lists the rendered ``Axes``.
     """
-    from spyres.plotting import _grid_dispatch
+    from spyres.plotting.pgstar import _grid_dispatch
 
     if star_number not in (1, 2):
         raise ValueError(f"star_number must be 1 or 2, got {star_number!r}")

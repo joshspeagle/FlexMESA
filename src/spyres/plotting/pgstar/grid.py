@@ -27,12 +27,9 @@ import matplotlib.gridspec as mpl_gridspec
 import matplotlib.pyplot as plt
 import numpy as np
 
-from spyres.plotting import (
-    _compare_panels,
-    _grid_dispatch,
-    _plot_support,
-    style,
-)
+from spyres.plotting import _plot_support, style
+from spyres.plotting.compare import _panels as _compare_panels
+from spyres.plotting.pgstar import _grid_dispatch
 from spyres.testing.compare import history_types
 
 

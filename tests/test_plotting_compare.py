@@ -18,7 +18,8 @@ import pytest
 from spyres import cli, plotting
 from spyres.data import fetch
 from spyres.plotting import cli as plot_cli
-from spyres.plotting import compare, pgstar_coverage, stellar_plots
+from spyres.plotting import compare, stellar_plots
+from spyres.plotting.pgstar import coverage as pgstar_coverage
 from spyres.testing.harness import (
     _case_verdict,
     _reference_paths,
@@ -745,7 +746,7 @@ def test_pgstar_coverage_and_rendered_doc_match(
 def test_plotting_modules_contain_no_large_hardcoded_data_arrays() -> None:
     """Ensure spyres.plotting modules hold zero hardcoded trajectory lists."""
     plot_dir = REPO_ROOT / "src" / "spyres" / "plotting"
-    for py_file in sorted(plot_dir.glob("*.py")):
+    for py_file in sorted(plot_dir.rglob("*.py")):
         tree = ast.parse(
             py_file.read_text(encoding="utf-8"), filename=str(py_file)
         )

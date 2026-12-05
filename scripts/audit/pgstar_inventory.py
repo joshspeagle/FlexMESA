@@ -37,7 +37,7 @@ REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "src"))
 
 from spyres.data import fetch  # noqa: E402
-from spyres.plotting import pgstar_coverage  # noqa: E402
+from spyres.plotting.pgstar import coverage as pgstar_coverage  # noqa: E402
 from spyres.schema import namelist  # noqa: E402
 
 DEFAULT_OUT = REPO_ROOT / "notes" / "audit" / "pgstar_inventory_26_4_1.md"
@@ -265,7 +265,7 @@ def render(mesa_dir: pathlib.Path) -> str:
         "`<Panel>_win_flag` or `<Panel>_file_flag` is `.true.` in any of the "
         "case's inlists (last assignment wins within a file). `pgstar_flag` "
         "gates all windows upstream and is reported separately. The "
-        "status column comes from `spyres.plotting.pgstar_coverage`.",
+        "status column comes from `spyres.plotting.pgstar.coverage`.",
         "",
         "## Cases scanned",
         "",

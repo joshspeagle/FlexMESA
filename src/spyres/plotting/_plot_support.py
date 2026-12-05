@@ -23,7 +23,8 @@ import numpy as np
 
 from spyres import _rust
 from spyres.data import fetch
-from spyres.plotting import _compare_panels, style
+from spyres.plotting import style
+from spyres.plotting.compare import _panels as _compare_panels
 from spyres.schema import namelist
 from spyres.testing.compare import golden, history_types
 

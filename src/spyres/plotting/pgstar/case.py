@@ -28,7 +28,9 @@ import matplotlib.axes as mpl_axes
 import matplotlib.figure as mpl_figure
 import matplotlib.pyplot as plt
 
-from spyres.plotting import _grid_dispatch, pgstar_grid, style
+from spyres.plotting import style
+from spyres.plotting.pgstar import _grid_dispatch
+from spyres.plotting.pgstar import grid as pgstar_grid
 from spyres.schema import namelist
 
 _FLAG_RE = re.compile(r"^(?P<stem>.+)_(?P<kind>win|file)_flag$")

@@ -19,7 +19,9 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 from spyres import _rust
-from spyres.plotting import _compare_panels, _profile_panels, style
+from spyres.plotting import style
+from spyres.plotting.compare import _panels as _compare_panels
+from spyres.plotting.compare import _profiles as _profile_panels
 from spyres.testing.compare import history_compare, history_types
 from spyres.testing.harness import (
     _reference_paths,

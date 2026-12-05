@@ -28,7 +28,7 @@ from typing import Any
 import matplotlib.figure as mpl_figure
 import matplotlib.pyplot as plt
 
-from spyres.plotting import pgstar_grid
+from spyres.plotting.pgstar import grid as pgstar_grid
 from spyres.testing.compare import history_types
 
 _PROFILE_FILE_RE = re.compile(r"^profile(\d+)\.data$")

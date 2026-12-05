@@ -14,18 +14,13 @@ import matplotlib.gridspec as mpl_gridspec
 import numpy as np
 
 from spyres import constants
-from spyres.plotting import (
-    _plot_support,
-    compare,
-    kippenhahn,
-    pgbinary_panels,
-    pgstar_extra,
-    pgstar_nucleosyn,
-    pgstar_panels,
-    pgstar_summary,
-    pgstar_text,
-    stellar_plots,
-)
+from spyres.plotting import _plot_support, compare, kippenhahn, stellar_plots
+from spyres.plotting.pgbinary import panels as pgbinary_panels
+from spyres.plotting.pgstar import extra as pgstar_extra
+from spyres.plotting.pgstar import nucleosyn as pgstar_nucleosyn
+from spyres.plotting.pgstar import panels as pgstar_panels
+from spyres.plotting.pgstar import summary as pgstar_summary
+from spyres.plotting.pgstar import text as pgstar_text
 
 _NUMBERED_PANEL_RE = re.compile(r"^([a-z_]+)([1-9])$")
 
@@ -390,7 +385,7 @@ def dispatch_grid_cell(
     _depth: int = 0,
 ) -> list[mpl_axes.Axes]:
     """Render one named ``pgstar``/``pgbinary`` panel into ``ax``."""
-    from spyres.plotting import pgstar_grid as _pg_grid
+    from spyres.plotting.pgstar import grid as _pg_grid
 
     raw = panel_name.strip()
     low = raw.lower()

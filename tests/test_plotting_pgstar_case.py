@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Tests for inlist-driven panel rendering (`spyres.plotting.pgstar_case`)."""
+"""Tests for inlist-driven panel rendering (`spyres.plotting.pgstar.case`)."""
 
 from __future__ import annotations
 
@@ -11,7 +11,8 @@ import matplotlib.pyplot as plt
 import pytest
 
 from spyres import plotting
-from spyres.plotting import _plot_support, pgstar_case
+from spyres.plotting import _plot_support
+from spyres.plotting.pgstar import case as pgstar_case
 from spyres.testing.compare import history_types
 from spyres.testing.harness import _reference_paths
 from tests.test_plotting_inc3 import _make_full_history, _make_full_profile

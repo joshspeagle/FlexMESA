@@ -11,7 +11,8 @@ import matplotlib.figure as mpl_figure
 import matplotlib.pyplot as plt
 import numpy as np
 
-from spyres.plotting import _compare_panels, stellar_plots, style
+from spyres.plotting import stellar_plots, style
+from spyres.plotting.compare import _panels as _compare_panels
 
 if typing.TYPE_CHECKING:
     from spyres.plotting import compare as _compare_mod

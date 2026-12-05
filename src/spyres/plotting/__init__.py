@@ -17,18 +17,19 @@ from spyres.plotting import (
     compare,
     kippenhahn,
     live,
-    pgbinary_panels,
-    pgstar_case,
-    pgstar_coverage,
-    pgstar_extra,
-    pgstar_grid,
-    pgstar_nucleosyn,
-    pgstar_panels,
-    pgstar_summary,
-    pgstar_text,
+    pgbinary,
+    pgstar,
     stellar_plots,
     style,
 )
+from spyres.plotting.pgbinary import panels as pgbinary_panels
+from spyres.plotting.pgstar import case as pgstar_case
+from spyres.plotting.pgstar import extra as pgstar_extra
+from spyres.plotting.pgstar import grid as pgstar_grid
+from spyres.plotting.pgstar import nucleosyn as pgstar_nucleosyn
+from spyres.plotting.pgstar import panels as pgstar_panels
+from spyres.plotting.pgstar import summary as pgstar_summary
+from spyres.plotting.pgstar import text as pgstar_text
 
 AASTEX_COLUMN_WIDTH_IN = style.AASTEX_COLUMN_WIDTH_IN
 AASTEX_TEXT_WIDTH_IN = style.AASTEX_TEXT_WIDTH_IN
@@ -114,15 +115,8 @@ __all__ = [
     "parse_inlist_cmd_spec",
     "parse_inlist_grid_spec",
     "parse_inlist_text_summary_spec",
-    "pgbinary_panels",
-    "pgstar_case",
-    "pgstar_coverage",
-    "pgstar_extra",
-    "pgstar_grid",
-    "pgstar_nucleosyn",
-    "pgstar_panels",
-    "pgstar_summary",
-    "pgstar_text",
+    "pgbinary",
+    "pgstar",
     "plot_abundance_profile",
     "plot_binary_evolution",
     "plot_case_comparison",

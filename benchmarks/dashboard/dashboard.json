@@ -378,7 +378,7 @@
         "verified_total": 0,
         "pct_ported": 0.0,
         "pct_verified": 0.0,
-        "rust_lines": 5352,
+        "rust_lines": 5221,
         "python_jax_lines": 2862
       },
       {
@@ -447,7 +447,7 @@
         "pct_ported": 0.0,
         "pct_verified": 0.0,
         "rust_lines": 0,
-        "python_jax_lines": 12490
+        "python_jax_lines": 12489
       }
     ],
     "plotting_panels": {
@@ -455,8 +455,8 @@
       "upstream_panel_modules": 46
     },
     "infrastructure_lines": {
-      "rust_bridge_testing_bench": 25351,
-      "python_testing_bench": 38694
+      "rust_bridge_testing_bench": 25373,
+      "python_testing_bench": 38677
     }
   },
   "numerics": {
@@ -1315,14 +1315,14 @@
     "unlinked_locations": []
   },
   "test_taxonomy": {
-    "total_files": 393,
-    "total_tests": 2572,
+    "total_files": 394,
+    "total_tests": 2575,
     "by_kind": {
       "oracle": {
         "files": 146
       },
       "invariant": {
-        "files": 245
+        "files": 246
       },
       "regression": {
         "files": 2
@@ -1330,8 +1330,8 @@
     },
     "by_language": {
       "rust": {
-        "files": 268,
-        "tests": 1387
+        "files": 269,
+        "tests": 1390
       },
       "python": {
         "files": 125,
@@ -1669,10 +1669,10 @@
       {
         "module": "utils",
         "oracle_files": 0,
-        "invariant_files": 7,
+        "invariant_files": 8,
         "regression_files": 0,
-        "total_files": 7,
-        "total_tests": 52,
+        "total_files": 8,
+        "total_tests": 55,
         "mislabeled_files": 0,
         "mapped_routines": 0,
         "listed_oracle_routines": 0,
@@ -2135,8 +2135,8 @@
     ],
     "open_pull_requests": [
       {
-        "number": 1078,
-        "title": "refactor(S3-C5a-a): organize spyres.testing into 5 domain subpackages without shims",
+        "number": 1081,
+        "title": "refactor(neu): delete uncalled pure-Python channel mirrors (S6-2)",
         "draft": false
       }
     ],
@@ -7387,6 +7387,19 @@
     {
       "date_utc": "2026-12-05",
       "commit": "27e3f36e",
+      "event": "main merge",
+      "engine_ported_pct": "31.1",
+      "all_verified_pct": "1.1",
+      "cases_passing": "106",
+      "rust_cov_pct": "82.8",
+      "python_cov_pct": "88.3",
+      "closed_140": "36",
+      "total_140": "69",
+      "deferred_169": "140"
+    },
+    {
+      "date_utc": "2026-12-05",
+      "commit": "924668b7",
       "event": "main merge",
       "engine_ported_pct": "31.1",
       "all_verified_pct": "1.1",

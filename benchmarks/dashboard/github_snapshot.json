@@ -405,8 +405,8 @@
   ],
   "open_pull_requests": [
     {
-      "number": 1078,
-      "title": "refactor(S3-C5a-a): organize spyres.testing into 5 domain subpackages without shims",
+      "number": 1081,
+      "title": "refactor(neu): delete uncalled pure-Python channel mirrors (S6-2)",
       "draft": false
     }
   ],

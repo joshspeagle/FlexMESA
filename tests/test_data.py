@@ -858,7 +858,7 @@ def test_fetch_bundles_empty_data_url_falls_back_to_bundles_toml(
         dst.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(src_dir / "grid.txt.xz", dst)
 
-    monkeypatch.setattr(fetch, "_download_archive", _fake_download)
+    monkeypatch.setattr(_archive, "_download_archive", _fake_download)
 
     expected_default = (
         "https://github.com/joshspeagle/SPYRES/"

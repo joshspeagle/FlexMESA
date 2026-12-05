@@ -51,7 +51,7 @@ Progress is measured by **upstream MESA `26.4.1` source lines by status**, never
 | **Subtotal: star + star_data + binary + astero** | 144,952 | 22,205 | 6,378 | 71,242 | 39,487 | 5,640 | 0 | 166,098 | 6,548 | 31.1% | 3.9% |
 | **Total (all 26 modules)** | 497,703 | 210,855 | 6,378 | 231,783 | 43,047 | 5,640 | 0 | 279,138 | 57,531 | 9.8% | 1.1% |
 
-*Notes*: `star_data` state structs reside in `crates/spyres-star`. Bridge, testing, and benchmark infrastructure account for an additional `25,374` Rust lines (`spyres-py`, `spyres-testing`, `spyres-bench`) and `39,261` Python lines (`spyres.testing`, `spyres.bench`). For plotting ([#173](https://github.com/joshspeagle/SPYRES/issues/173)), `spyres.plotting` currently provides `34` `plot_*` builders against `46` upstream `pgstar`/`pgbinary` panel modules.
+*Notes*: `star_data` state structs reside in `crates/spyres-star`. Bridge, testing, and benchmark infrastructure account for an additional `25,374` Rust lines (`spyres-py`, `spyres-testing`, `spyres-bench`) and `39,263` Python lines (`spyres.testing`, `spyres.bench`). For plotting ([#173](https://github.com/joshspeagle/SPYRES/issues/173)), `spyres.plotting` currently provides `34` `plot_*` builders against `46` upstream `pgstar`/`pgbinary` panel modules.
 
 ### 2. Verification & Numerics Status
 
@@ -232,7 +232,7 @@ Full scalar diff: [`notes/audit/defaults_diff_26_4_1.md`](https://github.com/jos
 | Phase E | 1 | 1 | [#173](https://github.com/joshspeagle/SPYRES/issues/173) |
 | Deferred scope | 0 | 13 | [#477](https://github.com/joshspeagle/SPYRES/issues/477), [#706](https://github.com/joshspeagle/SPYRES/issues/706), [#707](https://github.com/joshspeagle/SPYRES/issues/707), [#708](https://github.com/joshspeagle/SPYRES/issues/708), [#709](https://github.com/joshspeagle/SPYRES/issues/709), [#710](https://github.com/joshspeagle/SPYRES/issues/710), [#711](https://github.com/joshspeagle/SPYRES/issues/711), [#712](https://github.com/joshspeagle/SPYRES/issues/712), [#713](https://github.com/joshspeagle/SPYRES/issues/713), [#714](https://github.com/joshspeagle/SPYRES/issues/714), [#715](https://github.com/joshspeagle/SPYRES/issues/715), [#716](https://github.com/joshspeagle/SPYRES/issues/716), [#721](https://github.com/joshspeagle/SPYRES/issues/721) |
 
-- **Open pull requests (1)**: [#1085](https://github.com/joshspeagle/SPYRES/pull/1085).
+- **Open pull requests (1)**: [#1086](https://github.com/joshspeagle/SPYRES/pull/1086).
 - **Deferred upstream-divergence backlog ([#169](https://github.com/joshspeagle/SPYRES/issues/169))**: `140` open issues (`133` `upstream-bug`, `7` `enhancement`; `10` marked `parity-pending` for upstream restoration before `v0.1.0`).
 
 ### 7. Headline History Across Merges
@@ -462,4 +462,5 @@ Full scalar diff: [`notes/audit/defaults_diff_26_4_1.md`](https://github.com/jos
 | `2026-12-05` | `1d459c19` | main merge | 31.1% | 1.1% | 106/106 | 82.8% | 88.3% | 36/69 | 140 |
 | `2026-12-05` | `c9fa8dbc` | main merge | 31.1% | 1.1% | 106/106 | 82.8% | 88.3% | 36/69 | 140 |
 | `2026-12-05` | `5cba9302` | main merge | 31.1% | 1.1% | 106/106 | 82.8% | 88.3% | 36/69 | 140 |
+| `2026-12-05` | `0938d869` | main merge | 31.1% | 1.1% | 106/106 | 82.8% | 88.3% | 36/69 | 140 |
 <!-- END GENERATED DASHBOARD -->

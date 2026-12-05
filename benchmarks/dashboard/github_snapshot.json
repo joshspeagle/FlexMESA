@@ -405,8 +405,8 @@
   ],
   "open_pull_requests": [
     {
-      "number": 1085,
-      "title": "refactor(plotting): group plotting modules into domain subpackages (S3-C5b-a)",
+      "number": 1086,
+      "title": "refactor(binary,astero): group src modules into domain subdirs (S3-C3a)",
       "draft": false
     }
   ],

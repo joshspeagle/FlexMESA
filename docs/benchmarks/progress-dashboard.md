@@ -13,7 +13,7 @@ Generated mechanically by `spyres dashboard render` from [`port_manifest.toml`](
 | Strict mode bit-identical across machines (`#165`) | gated in CI by scripts/check_strict_determinism.py (x86_64 vs aarch64, 1 vs 4 threads; 474,062 math vectors + uncapped star/1.3M_ms_high_Z + binary/jdot_gr_check run with unsupported controls ignored; a bit-identity check, not a comparison with MESA) | [#165](https://github.com/joshspeagle/SPYRES/issues/165) |
 | Strict-mode kernels bit-identical to MESA `26.4.1` (`#165`) | math: 403,258/403,258 CRMATH 0 ULP (70,804 libm <= 1 ULP); 305,967/305,967 probed module hex 0 ULP (12 with every probed value at 0 ULP, 16 non-math probed) | [#165](https://github.com/joshspeagle/SPYRES/issues/165) |
 | Test line coverage (Rust `llvm-cov` / Python `pytest --cov`) | 82.8% (153,146/184,904) / 88.3% (28,364/32,140) | [`coverage_summary.json`](https://github.com/joshspeagle/SPYRES/blob/main/benchmarks/dashboard/coverage_summary.json) |
-| Road-to-`v0.1.0` packages ([#140](https://github.com/joshspeagle/SPYRES/issues/140)) & open PRs | 36 closed, 33 open; 1 open PR(s) | [`github_snapshot.json`](https://github.com/joshspeagle/SPYRES/blob/main/benchmarks/dashboard/github_snapshot.json) |
+| Road-to-`v0.1.0` packages ([#140](https://github.com/joshspeagle/SPYRES/issues/140)) & open PRs | 36 closed, 33 open; 0 open PR(s) | [`github_snapshot.json`](https://github.com/joshspeagle/SPYRES/blob/main/benchmarks/dashboard/github_snapshot.json) |
 | Deferred upstream-divergence backlog ([#169](https://github.com/joshspeagle/SPYRES/issues/169)) | 140 open (133 upstream bugs, 7 enhancements, 10 `parity-pending`) | [`github_snapshot.json`](https://github.com/joshspeagle/SPYRES/blob/main/benchmarks/dashboard/github_snapshot.json) |
 
 ### 1. Port Coverage by Module (MESA `26.4.1`)
@@ -24,8 +24,8 @@ Progress is measured by **upstream MESA `26.4.1` source lines by status**, never
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | `star` | 120,509 | 17,101 | 6,378 | 54,084 | 37,306 | 5,640 | 0 | 134,887 | 4,009 | 35.6% | 4.7% |
 | `star_data` | 4,870 | 34 | 0 | 4,836 | 0 | 0 | 0 | 0 | 0 | 0.0% | 0.0% |
-| `binary` | 11,638 | 2,885 | 0 | 6,572 | 2,181 | 0 | 0 | 17,024 | 1,244 | 18.7% | 0.0% |
-| `astero` | 7,935 | 2,185 | 0 | 5,750 | 0 | 0 | 0 | 14,299 | 1,295 | 0.0% | 0.0% |
+| `binary` | 11,638 | 2,885 | 0 | 6,572 | 2,181 | 0 | 0 | 16,710 | 1,244 | 18.7% | 0.0% |
+| `astero` | 7,935 | 2,185 | 0 | 5,750 | 0 | 0 | 0 | 14,245 | 1,295 | 0.0% | 0.0% |
 | `eos` | 28,666 | 7,656 | 0 | 21,010 | 0 | 0 | 0 | 16,078 | 9,911 | 0.0% | 0.0% |
 | `kap` | 22,430 | 13,652 | 0 | 8,778 | 0 | 0 | 0 | 13,713 | 3,359 | 0.0% | 0.0% |
 | `net` | 13,452 | 0 | 0 | 13,452 | 0 | 0 | 0 | 13,319 | 728 | 0.0% | 0.0% |
@@ -48,8 +48,8 @@ Progress is measured by **upstream MESA `26.4.1` source lines by status**, never
 | `adipls` | 30,923 | 20,829 | 0 | 10,094 | 0 | 0 | 0 | 0 | 0 | 0.0% | 0.0% |
 | `stella` | 62,117 | 62,117 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0.0% | 0.0% |
 | `plotting` | 35,732 | 35,732 | 0 | 0 | 0 | 0 | 0 | 0 | 12,579 | 0.0% | 0.0% |
-| **Subtotal: star + star_data + binary + astero** | 144,952 | 22,205 | 6,378 | 71,242 | 39,487 | 5,640 | 0 | 166,210 | 6,548 | 31.1% | 3.9% |
-| **Total (all 26 modules)** | 497,703 | 210,855 | 6,378 | 231,783 | 43,047 | 5,640 | 0 | 279,287 | 57,722 | 9.8% | 1.1% |
+| **Subtotal: star + star_data + binary + astero** | 144,952 | 22,205 | 6,378 | 71,242 | 39,487 | 5,640 | 0 | 165,842 | 6,548 | 31.1% | 3.9% |
+| **Total (all 26 modules)** | 497,703 | 210,855 | 6,378 | 231,783 | 43,047 | 5,640 | 0 | 278,919 | 57,722 | 9.8% | 1.1% |
 
 *Notes*: `star_data` state structs reside in `crates/spyres-star`. Bridge, testing, and benchmark infrastructure account for an additional `25,374` Rust lines (`spyres-py`, `spyres-testing`, `spyres-bench`) and `39,263` Python lines (`spyres.testing`, `spyres.bench`). For plotting ([#173](https://github.com/joshspeagle/SPYRES/issues/173)), `spyres.plotting` currently provides `34` `plot_*` builders against `46` upstream `pgstar`/`pgbinary` panel modules.
 
@@ -232,7 +232,7 @@ Full scalar diff: [`notes/audit/defaults_diff_26_4_1.md`](https://github.com/jos
 | Phase E | 1 | 1 | [#173](https://github.com/joshspeagle/SPYRES/issues/173) |
 | Deferred scope | 0 | 13 | [#477](https://github.com/joshspeagle/SPYRES/issues/477), [#706](https://github.com/joshspeagle/SPYRES/issues/706), [#707](https://github.com/joshspeagle/SPYRES/issues/707), [#708](https://github.com/joshspeagle/SPYRES/issues/708), [#709](https://github.com/joshspeagle/SPYRES/issues/709), [#710](https://github.com/joshspeagle/SPYRES/issues/710), [#711](https://github.com/joshspeagle/SPYRES/issues/711), [#712](https://github.com/joshspeagle/SPYRES/issues/712), [#713](https://github.com/joshspeagle/SPYRES/issues/713), [#714](https://github.com/joshspeagle/SPYRES/issues/714), [#715](https://github.com/joshspeagle/SPYRES/issues/715), [#716](https://github.com/joshspeagle/SPYRES/issues/716), [#721](https://github.com/joshspeagle/SPYRES/issues/721) |
 
-- **Open pull requests (1)**: [#1091](https://github.com/joshspeagle/SPYRES/pull/1091).
+- **Open pull requests (0)**: none.
 - **Deferred upstream-divergence backlog ([#169](https://github.com/joshspeagle/SPYRES/issues/169))**: `140` open issues (`133` `upstream-bug`, `7` `enhancement`; `10` marked `parity-pending` for upstream restoration before `v0.1.0`).
 
 ### 7. Headline History Across Merges
@@ -468,4 +468,5 @@ Full scalar diff: [`notes/audit/defaults_diff_26_4_1.md`](https://github.com/jos
 | `2026-12-05` | `f8c16e13` | main merge | 31.1% | 1.1% | 106/106 | 82.8% | 88.3% | 36/69 | 140 |
 | `2026-12-05` | `de4dfb8c` | main merge | 31.1% | 1.1% | 106/106 | 82.8% | 88.3% | 36/69 | 140 |
 | `2026-12-05` | `58e59cdf` | main merge | 31.1% | 1.1% | 106/106 | 82.8% | 88.3% | 36/69 | 140 |
+| `2026-12-05` | `c5dbcaaf` | main merge | 31.1% | 1.1% | 106/106 | 82.8% | 88.3% | 36/69 | 140 |
 <!-- END GENERATED DASHBOARD -->

@@ -403,13 +403,7 @@
       ]
     }
   ],
-  "open_pull_requests": [
-    {
-      "number": 1091,
-      "title": "refactor(binary,astero): extract unit tests, S6-3 audit, and rustfmt (S3-C3c)",
-      "draft": false
-    }
-  ],
+  "open_pull_requests": [],
   "deferred_169": [
     {
       "number": 175,

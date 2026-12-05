@@ -5,15 +5,15 @@ pub mod bvp;
 pub mod bvp_recon;
 pub mod cafein;
 pub mod exporters;
+pub mod fgong;
 pub mod gr1d;
 pub mod gsm;
-pub mod saio;
-pub mod fgong;
 pub mod gyre_data;
 pub mod modes;
 pub mod osc;
 #[allow(clippy::module_inception)]
 pub mod pulse;
+pub mod saio;
 pub mod stella;
 pub mod utils;
 pub mod write;

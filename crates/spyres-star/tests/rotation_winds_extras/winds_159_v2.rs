@@ -308,7 +308,8 @@ fn winds_159_v2_dutch_guards_and_set_mdot_cross_check() {
     // Cross-check `set_mdot` direct helper vs `eval_reimers_wind`.
     let mut m = zams_model(1.0);
     let got_mdot =
-        set_mdot(&mut m, WindScheme::Reimers, DutchLowTScheme::DeJager, 0.5);
+        set_mdot(&mut m, WindScheme::Reimers, DutchLowTScheme::DeJager, 0.5)
+            .expect("set_mdot requires finite positive teff");
     let l0 = m.lum[0].max(1.0);
     let m0 = m.m_grav[0].max(1.0);
     let r0 = m.r[0].max(1.0);

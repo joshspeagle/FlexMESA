@@ -8,45 +8,49 @@ use spyres_const::{
 };
 
 use crate::controls::StarError;
-use crate::state::core_boundaries::compute_core_masses;
 use crate::inlist::runner::{DefaultStarExtras, StarExtras};
-use crate::state::model::StarModel;
 use crate::io::report::{
     cached_photosphere_info, eval_ledd_erg_s, eval_photosphere_info,
     eval_surf_avg_rotation_info,
 };
+use crate::state::core_boundaries::compute_core_masses;
+use crate::state::model::StarModel;
 use crate::winds::winds::{eval_scheme_rate, DutchLowTScheme, WindScheme};
 
-#[inline]
-fn surface_teff(model: &StarModel, l_surf: f64, r_surf: f64) -> f64 {
-    if model.teff > 0.0 {
-        model.teff
-    } else {
-        spyres_math::pow(
-            l_surf / (PI * r_surf * r_surf * CRAD * CLIGHT),
-            0.25,
-        )
-    }
-}
-
-/// Evaluates a single wind scheme and writes `model.mstar_dot` (`g s^-1`).
+/// Evaluates a single wind scheme as a standalone helper (distinct from
+/// [`do_set_mdot`], which implements full `star/private/winds.f90:54-476`
+/// dispatch) and writes `model.mstar_dot` (`g s^-1`).
+///
+/// Requires finite positive `model.teff` (`K`), matching `star/private/winds.f90:81-84`
+/// (`T1 = T_phot` without a blackbody fallback).
+///
+/// # Errors
+/// Returns [`StarError::InvalidInput`] if an active wind scheme runs with
+/// non-finite or non-positive `model.teff`.
 pub fn set_mdot(
     model: &mut StarModel,
     scheme: WindScheme,
     dutch_low_t: DutchLowTScheme,
     eta: f64,
-) -> f64 {
+) -> Result<f64, StarError> {
     if model.nz == 0
         || matches!(scheme, WindScheme::None | WindScheme::Other)
         || eta <= 0.0
     {
         model.mstar_dot = 0.0;
-        return 0.0;
+        return Ok(0.0);
+    }
+    if !model.teff.is_finite() || model.teff <= 0.0 {
+        return Err(StarError::InvalidInput(format!(
+            "set_mdot requires finite positive model.teff (got {}); \
+             call set_phot_info first (star/private/winds.f90:81-84)",
+            model.teff
+        )));
     }
     let l_surf = model.lum[0].max(1.0);
     let m_surf = model.m_grav[0].max(1.0);
     let r_surf = model.r[0].max(1.0);
-    let t_surf = surface_teff(model, l_surf, r_surf);
+    let t_surf = model.teff;
     let cgrav = model.cgrav.first().copied().unwrap_or(STANDARD_CGRAV);
     let x_surf = model.xh_mass.first().copied().unwrap_or(0.70);
     let y_surf = model.yhe_mass.first().copied().unwrap_or(0.28);
@@ -67,7 +71,7 @@ pub fn set_mdot(
     );
     let mdot_cgs = -w_msun_yr * M_SUN / SECYER;
     model.mstar_dot = mdot_cgs;
-    mdot_cgs
+    Ok(mdot_cgs)
 }
 
 fn scheme_eta(model: &StarModel, scheme: WindScheme) -> f64 {

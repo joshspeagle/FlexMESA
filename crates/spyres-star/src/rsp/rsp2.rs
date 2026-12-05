@@ -189,8 +189,7 @@ pub(crate) fn rsp2_rate_coeffs(
         0.0
     };
     let pom = if cfg.alfa > 0.0 && cfg.gammar != 0.0 {
-        4.0 * BOLTZ_SIGMA
-            * spyres_math::pow2(X_GAMMAR * cfg.gammar / cfg.alfa)
+        4.0 * BOLTZ_SIGMA * spyres_math::pow2(X_GAMMAR * cfg.gammar / cfg.alfa)
     } else {
         0.0
     };
@@ -260,8 +259,7 @@ pub fn eval_rsp2_zone(
         t, rho_s, p, cp, grad_ad, delta, kappa, hp_s, grad_t, cfg,
     );
     let source_s = c_s * w_pos;
-    let sink_d =
-        c_d * (w2 * w_pos - spyres_math::pow3(cfg.w_min_for_damping));
+    let sink_d = c_d * (w2 * w_pos - spyres_math::pow3(cfg.w_min_for_damping));
     let sink_dr = c_dr * w2;
 
     let pdv_turb = p_turb * dlnd_dt / rho_s;

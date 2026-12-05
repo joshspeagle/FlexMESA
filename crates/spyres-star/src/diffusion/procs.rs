@@ -6,8 +6,8 @@
 use spyres_const::{LN10, PI4};
 use spyres_ionization::get_typical_charge;
 
-use crate::diffusion::support::TINY_MASS;
 use crate::controls::error_layout::StarError;
+use crate::diffusion::support::TINY_MASS;
 
 /// Diagnostic details returned when [`fixup`] rejects a diffusion substep
 /// (`diffusion_procs.f90:58-59`).
@@ -1169,9 +1169,9 @@ pub fn setup_struct_info(
     // #286) or `calc_g_rad_hu`. An unknown `op_mono_method` is rejected when
     // the inlist is read.
     match op_mono.op_mono_method {
-        crate::controls::op_mono::OpMonoMethod::Mombarg => {
-            Err(crate::micro::op_mono::calc_g_rad_not_ported(op_mono, kmax + 1))
-        }
+        crate::controls::op_mono::OpMonoMethod::Mombarg => Err(
+            crate::micro::op_mono::calc_g_rad_not_ported(op_mono, kmax + 1),
+        ),
         crate::controls::op_mono::OpMonoMethod::Hu => {
             let rad = rad_hu.ok_or_else(|| {
                 StarError::InvalidInput(String::from(

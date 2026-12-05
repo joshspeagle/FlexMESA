@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! `SAIO` 20-column pulsation exporter (`star/private/pulse_saio.f90`).
 
-#![allow(missing_docs)]
-
 use std::fmt::Write as _;
 
 use spyres_const::{CLIGHT, CRAD, L_SUN, PI, R_SUN};

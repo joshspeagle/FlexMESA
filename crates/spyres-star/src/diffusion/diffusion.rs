@@ -5,9 +5,10 @@
 //! Rosenbrock integrator (`solve_with_isolve`, matching
 //! `num/private/mod_rosenbrock.f`).
 
-use spyres_const::{AMU, BOLTZM, CLIGHT, HBAR, KERG, ME, PI, QE};
+use spyres_const::{AMU, BOLTZM, CLIGHT, KERG, ME, PI, QE};
 use spyres_mtx::solve_block_tridiag_bcyclic;
 
+use crate::controls::error_layout::StarError;
 use crate::diffusion::procs::{
     fixup, get_limit_coeffs, set_new_xa, setup_struct_info,
     update_rad_accel_face,
@@ -17,7 +18,6 @@ use crate::diffusion::support::{
     get_dstar_ocp, get_matrix_coeffs, MatrixCoeffsInput, MatrixCoeffsOutput,
     SMALL_X, TINY_X,
 };
-use crate::controls::error_layout::StarError;
 
 pub use crate::diffusion::element::do_element_diffusion;
 
@@ -2309,19 +2309,6 @@ pub fn adjust_timestep(
 // ---------------------------------------------------------------------------
 // Public Physics Helpers (backed by exact MESA 26.4.1 routines)
 // ---------------------------------------------------------------------------
-
-/// Evaluates the degenerate-corrected effective electron thermal energy
-/// $k_{\mathrm{B}} T_{\mathrm{eff}} =
-/// \sqrt{(k_{\mathrm{B}} T)^2 + (\tfrac{2}{3} E_{\mathrm{F}})^2}$ in erg.
-///
-/// Retained for [`crate::rotation::rotation`] thermal-diffusion screening.
-#[must_use]
-#[inline]
-pub fn eval_effective_kt(n_e: f64, kt: f64) -> f64 {
-    let kf = spyres_math::pow(3.0 * PI * PI * n_e.max(1.0e-10), 1.0 / 3.0);
-    let ef = spyres_math::pow2(HBAR * kf) / (2.0 * ME);
-    spyres_math::hypot(kt, (2.0 / 3.0) * ef)
-}
 
 /// Evaluates the Caplan, Bauer, & Freeman (2022) strong-coupling one-component
 /// plasma (OCP) dimensionless self-diffusion coefficient $D^*(\Gamma, \kappa)$

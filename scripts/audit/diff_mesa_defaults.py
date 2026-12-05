@@ -473,15 +473,21 @@ def scan_rust_defaults(
                                     .strip()
                                     .rstrip(",")
                                 )
-                            # rustfmt wraps a long call over several lines,
-                            # e.g. `String::from(\n "...",\n )`: join them.
+                            # rustfmt wraps a long call or vec! over several
+                            # lines, e.g. `String::from(\n "...",\n )` or
+                            # `vec![\n ...,\n ]`: join them.
                             nxt = lno
-                            while expr.count("(") > expr.count(
-                                ")"
+                            while (
+                                expr.count("(") > expr.count(")")
+                                or expr.count("[") > expr.count("]")
                             ) and nxt < len(lines):
                                 expr += lines[nxt].split("//", 1)[0].strip()
                                 nxt += 1
-                            expr = expr.rstrip(",").replace(",)", ")")
+                            expr = (
+                                expr.rstrip(",")
+                                .replace(",)", ")")
+                                .replace(",]", "]")
+                            )
                         elif m_sh is not None:
                             fname = m_sh.group(1)
                             expr = f"<local:{fname}>"

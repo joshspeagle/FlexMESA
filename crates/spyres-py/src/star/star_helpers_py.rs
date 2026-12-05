@@ -311,7 +311,8 @@ impl PyStarModel {
         dt: f64,
     ) -> PyResult<f64> {
         let ws = parse_wind_scheme(scheme)?;
-        let mdot = set_mdot(&mut self.inner, ws, DutchLowTScheme::DeJager, eta);
+        let mdot = set_mdot(&mut self.inner, ws, DutchLowTScheme::DeJager, eta)
+            .map_err(to_py_err)?;
         if dt > 0.0 && mdot != 0.0 {
             do_adjust_mass(&mut self.inner, mdot * dt, None, 0.99, 0.95)
                 .map_err(to_py_err)?;

@@ -819,10 +819,10 @@ fn test_rsp_13_controls_strict_parsing_and_validation() {
 
 #[test]
 fn test_rsp_profile_scalars_uq_photo_and_qvisc_invariance() {
+    use spyres_star::io::photo_io::{load_photo_bytes, write_photo_bytes};
     use spyres_star::io::profile::{
         format_star_profile_text, parse_star_profile_columns,
     };
-    use spyres_star::io::photo_io::{load_photo_bytes, write_photo_bytes};
     use spyres_star::rsp::driver::rsp_total_energy_integrals;
 
     let mod_text =

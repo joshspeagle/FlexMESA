@@ -18,8 +18,8 @@ use crate::hydro::eqns::HenyeySystem;
 use spyres_utils::is_bad;
 
 use crate::controls::error_layout::StarError;
-use crate::state::model::StarModel;
 use crate::io::report::{csound_face_at, eval_shock_info};
+use crate::state::model::StarModel;
 
 /// Sentinel `reset_starting_vectors` stores in `dPdr_dRhodr_info(k)`
 /// (`star/private/star_utils.f90:1578`), marking it unset for this step.

@@ -3,6 +3,7 @@
 //! corresponding to `star/private/net.f90:62-436` and
 //! `star/job/run_star_support.f90:1493-1524`.
 
+use rayon::prelude::*;
 use spyres_chem::{NuclideCatalog, NUM_CATEGORIES};
 use spyres_const::{LN10, QCONV};
 use spyres_eos::I_ETA;
@@ -12,7 +13,6 @@ use spyres_net::derivs::{eval_net_with_work, with_thread_local_work};
 use spyres_net::types::NUM_RVS;
 use spyres_net::{NetGeneralInfo, NetWorkOutputs};
 use spyres_utils::is_bad;
-use rayon::prelude::*;
 
 use crate::controls::{StarError, StarJobControls};
 use crate::state::model::StarModel;
@@ -538,9 +538,8 @@ fn do_net_inner(
                         false,
                     );
                     for i in 0..species {
-                        let mut dxdt_i = (Quad::from_f64(aion[i])
-                            * dydt[i][0])
-                            .to_f64();
+                        let mut dxdt_i =
+                            (Quad::from_f64(aion[i]) * dydt[i][0]).to_f64();
                         if dxdt_fac != 1.0 {
                             dxdt_i *= dxdt_fac;
                         }
@@ -557,16 +556,14 @@ fn do_net_inner(
                             deps_x_k[i] = if clamped_eps {
                                 0.0
                             } else {
-                                let mut val =
-                                    QCONV * d_eps_nuc_dy[i] / a_i;
+                                let mut val = QCONV * d_eps_nuc_dy[i] / a_i;
                                 if eps_fac != 1.0 {
                                     val *= eps_fac;
                                 }
                                 val
                             };
-                            let mut d_rho = (Quad::from_f64(a_i)
-                                * dydt[i][2])
-                                .to_f64();
+                            let mut d_rho =
+                                (Quad::from_f64(a_i) * dydt[i][2]).to_f64();
                             if dxdt_fac != 1.0 {
                                 d_rho *= dxdt_fac;
                             }
@@ -574,9 +571,8 @@ fn do_net_inner(
                             ddxdt_t_k[i] = if clipped_t {
                                 0.0
                             } else {
-                                let mut d_t = (Quad::from_f64(a_i)
-                                    * dydt[i][1])
-                                    .to_f64();
+                                let mut d_t =
+                                    (Quad::from_f64(a_i) * dydt[i][1]).to_f64();
                                 if dxdt_fac != 1.0 {
                                     d_t *= dxdt_fac;
                                 }
@@ -584,9 +580,8 @@ fn do_net_inner(
                             };
                             let row_off = i * species;
                             for j in 0..species {
-                                let mut jac = d_dydt_dy[row_off + j]
-                                    * a_i
-                                    / aion[j];
+                                let mut jac =
+                                    d_dydt_dy[row_off + j] * a_i / aion[j];
                                 if dxdt_fac != 1.0 {
                                     jac *= dxdt_fac;
                                 }
@@ -603,7 +598,10 @@ fn do_net_inner(
     // A screening hook that must not be called concurrently
     // (`parallel_safe`) is evaluated cell by cell on this thread; cells are
     // independent, so the results are the same.
-    if other_screening.as_ref().is_some_and(|h| !h.0.parallel_safe()) {
+    if other_screening
+        .as_ref()
+        .is_some_and(|h| !h.0.parallel_safe())
+    {
         let s2 = species * species;
         for k in 0..nz {
             cell(

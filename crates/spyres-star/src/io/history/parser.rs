@@ -497,12 +497,3 @@ pub fn default_star_history_specs() -> Vec<HistoryColumnSpec> {
     parse_star_history_columns(DEFAULT_STAR_HISTORY_COLUMNS_TEXT, None, &dummy)
         .expect("embedded default star history_columns.list is valid")
 }
-
-/// Returns the 60 canonical column names of `star/defaults/history_columns.list`.
-#[must_use]
-pub fn default_star_history_column_names() -> Vec<String> {
-    default_star_history_specs()
-        .iter()
-        .map(HistoryColumnSpec::column_name)
-        .collect()
-}

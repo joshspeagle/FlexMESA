@@ -99,7 +99,6 @@ impl Cpx {
         }
     }
 
-
     pub fn conj_mul_imag(self, rhs: Self) -> f64 {
         self.re * rhs.im - self.im * rhs.re
     }

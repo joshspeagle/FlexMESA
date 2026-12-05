@@ -4,12 +4,10 @@
 
 use spyres_const::MixingType;
 
-use crate::mesh::support::{
-    fortran_maxloc_0based, fortran_minloc_0based,
-};
-use crate::controls::StarError;
 use crate::controls::mix_wind::MixWindControls;
+use crate::controls::StarError;
 use crate::mesh::functions::MeshFunctionData;
+use crate::mesh::support::{fortran_maxloc_0based, fortran_minloc_0based};
 use crate::state::model::StarModel;
 
 /// Output of [`do_mesh_plan`] (`star/private/mesh_plan.f90:37-45`).

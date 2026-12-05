@@ -25,13 +25,13 @@
 //! - **Composition term (`include_composition_in_eps_grav`, `eps_grav.f90:262-399`)**
 //!   and multiplicative `eps_grav_factor` applied once at the end (`eps_grav.f90:67`).
 
+use rayon::prelude::*;
 use spyres_const::LN10;
 use spyres_eos::{
     I_CHI_RHO, I_CHI_T, I_CP, I_GRAD_AD, I_LATENT_DDLNRHO, I_LATENT_DDLNT,
     I_LN_E, I_LN_S,
 };
 use spyres_utils::is_bad;
-use rayon::prelude::*;
 
 use crate::controls::StarError;
 use crate::micro::micro::EosZoneContext;

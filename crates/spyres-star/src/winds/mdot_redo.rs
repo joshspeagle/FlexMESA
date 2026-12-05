@@ -137,12 +137,6 @@ impl MdotRedoState {
         }
     }
 
-    /// Returns the most recently evaluated surface-averaged $\Omega / \Omega_{\mathrm{crit}}$.
-    #[must_use]
-    pub fn last_w_div_w_crit(&self) -> f64 {
-        self.w_div_w_crit
-    }
-
     /// Evaluates `select_mdot_action` (`evolve.f90:788-1057`) on a converged
     /// post-Henyey trial at `dt` (s) using [`crate::inlist::runner::DefaultStarExtras`].
     pub fn select_action(
@@ -180,8 +174,9 @@ impl MdotRedoState {
             // end-of-step star without saving/restoring `s% rotational_mdot_boost`;
             // `set_current_to_old` (`evolve_support.f90:147-240`) leaves it
             // untouched across redos, and any retry resets it in `do_step_part1`.
-            match crate::winds::winds::do_set_mdot_live_phot_with_extras(model, extras)
-            {
+            match crate::winds::winds::do_set_mdot_live_phot_with_extras(
+                model, extras,
+            ) {
                 Ok(_) => {}
                 Err(e) if !e.is_retriable() => {
                     model.mstar_dot = saved_mdot;
@@ -230,10 +225,9 @@ impl MdotRedoState {
                     0.25,
                 )
             };
-            let r_phot = (l1
-                / (PI * CRAD * CLIGHT * spyres_math::pow4(teff)))
-            .sqrt()
-            .max(1.0);
+            let r_phot = (l1 / (PI * CRAD * CLIGHT * spyres_math::pow4(teff)))
+                .sqrt()
+                .max(1.0);
             let cgrav = model.cgrav.first().copied().unwrap_or(STANDARD_CGRAV);
             let kh_timescale = (0.75 * cgrav * model.mstar * model.mstar
                 / (r_phot * l1))

@@ -16,9 +16,8 @@ pub use self::eval::{
     star_get_history_output,
 };
 pub use self::parser::{
-    default_star_history_column_names, default_star_history_specs,
-    load_star_colors_context, parse_star_history_columns,
-    resolve_star_history_columns,
+    default_star_history_specs, load_star_colors_context,
+    parse_star_history_columns, resolve_star_history_columns,
 };
 pub use self::specs::{
     HistoryColumnSpec, HistoryIsoQuery, MesaCellValue,

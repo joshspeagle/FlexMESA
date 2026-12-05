@@ -10,8 +10,8 @@ use spyres_const::FOUR_PI;
 
 use crate::hydro::eqns::HenyeySystem;
 use crate::hydro::momentum::{eval_p_theta, get_area_info_opt_time_center};
-use crate::state::model::StarModel;
 use crate::hydro::riemann_ad::calc_ptot_cell_ad;
+use crate::state::model::StarModel;
 use crate::state::star_ad::{StarAdExt, StarAdOrder1, I_V_00, I_V_M1, I_V_P1};
 
 /// Evaluates the cell-centered Lagrangian momentum residual `do1_dudt_eqn`
@@ -117,7 +117,8 @@ pub fn do1_riemann_momentum_eqn(
     if model.controls.mlt_option == spyres_turb::MltOption::Tdc
         && model.controls.tdc_alpha_m > 0.0
     {
-        sum_ad = sum_ad + crate::hydro::tdc_hydro::compute_tdc_uq_dm_cell(model, k);
+        sum_ad =
+            sum_ad + crate::hydro::tdc_hydro::compute_tdc_uq_dm_cell(model, k);
     }
     let dudt_expected = sum_ad / dm_k;
 
@@ -169,10 +170,7 @@ pub(crate) fn eval1_work_u_flag_ad(
         // `star/private/hydro_energy.f90:643`:
         // `pi4*pow2(s% r_center)*s% Peos_start(nz)*s% v_center`.
         return StarAdOrder1::constant(
-            FOUR_PI
-                * spyres_math::pow2(model.r_center)
-                * p_in
-                * model.v_center,
+            FOUR_PI * spyres_math::pow2(model.r_center) * p_in * model.v_center,
         );
     }
     let using_v_tc =

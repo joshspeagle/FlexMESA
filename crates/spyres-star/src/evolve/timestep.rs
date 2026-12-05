@@ -356,9 +356,10 @@ pub fn pick_next_timestep(
         .copied()
         .fold(f64::NEG_INFINITY, f64::max)
         / spyres_const::LN10;
-    let ratio_burn =
-        crate::evolve::timestep_checks::check_dx_nuc_drop_full(model, true, log_max_t)
-            .expect("hard limit is skipped, so the check cannot fail");
+    let ratio_burn = crate::evolve::timestep_checks::check_dx_nuc_drop_full(
+        model, true, log_max_t,
+    )
+    .expect("hard limit is skipped, so the check cannot fail");
 
     let (dt_limit_ratio, base_reason) = if ratio_burn > ratio_vc {
         (ratio_burn, TimestepLimitReason::NuclearBurn)

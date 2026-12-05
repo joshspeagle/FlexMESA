@@ -4,8 +4,9 @@
 //! quasi-non-adiabatic work integral $\mathrm{d}W/\mathrm{d}x$, Eckart-Scuflaire-Osaki-Takata
 //! phase-plane classifier, and `GYRE`/`FGONG` BVP model parsers (`gyre/src/mode/wave_m.fypp`,
 //! `gyre/src/mode/mode_m.fypp`, `adipls/adipack.c/adipls/takata.d.f`, resolving Issue #4).
-
-#![allow(missing_docs)]
+//!
+//! Post-`v0.1.0` in-house scaffolding (retained unconditionally without a
+//! Cargo feature flag alongside the BVP solver pipeline).
 
 use spyres_const::{CLIGHT, CRAD, L_SUN, M_SUN, PI, R_SUN, STANDARD_CGRAV};
 
@@ -195,9 +196,7 @@ pub fn reconstruct_and_analyze_mode(
         let dl_r_rel = -c_kap_ad * lag_p + 4.0 * lag_t_ad;
         let phase_lag = 1.0
             / (1.0
-                + spyres_math::pow2(
-                    omega * pt.c_thk / pt.c_rad.max(1.0e-30),
-                ));
+                + spyres_math::pow2(omega * pt.c_thk / pt.c_rad.max(1.0e-30)));
         let im_lag_s =
             -phase_lag * v * pt.nabla * dl_r_rel / omega.max(1.0e-12);
         dw_dx[i] = PI * lag_t_ad * im_lag_s * pt.c_thk * pt.x * pt.x * tdyn_tkh;
@@ -418,22 +417,15 @@ pub(crate) fn make_bvp_point_from_cgs(
             3.0 * (m_star / spyres_math::pow3(r_star)) / (4.0 * PI * rho),
         )
     };
-    let c_rad = 16.0
-        * PI
-        * CRAD
-        * CLIGHT
-        * spyres_math::pow4(t)
-        * r_star
-        * nabla
-        * v_2
-        / (3.0 * kap * rho * l_star.max(1.0e-30)).max(1.0e-30);
+    let c_rad =
+        16.0 * PI * CRAD * CLIGHT * spyres_math::pow4(t) * r_star * nabla * v_2
+            / (3.0 * kap * rho * l_star.max(1.0e-30)).max(1.0e-30);
     let c_thn = cp * omega_dyn
         / (CRAD * CLIGHT * kap * spyres_math::pow3(t)).max(1.0e-30);
-    let c_thk =
-        4.0 * PI * rho * t * cp * omega_dyn * spyres_math::pow3(r_star)
-            / l_star.max(1.0e-30);
-    let c_eps = 4.0 * PI * rho * eps * spyres_math::pow3(r_star)
+    let c_thk = 4.0 * PI * rho * t * cp * omega_dyn * spyres_math::pow3(r_star)
         / l_star.max(1.0e-30);
+    let c_eps =
+        4.0 * PI * rho * eps * spyres_math::pow3(r_star) / l_star.max(1.0e-30);
     BvpPoint {
         x,
         v_2,

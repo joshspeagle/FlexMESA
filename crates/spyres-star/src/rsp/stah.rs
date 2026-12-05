@@ -6,10 +6,10 @@ use spyres_const::{CRAD, PI};
 use spyres_num::{brent_safe_zero, NumError};
 
 use crate::controls::StarError;
-use crate::state::model::StarModel;
 use crate::rsp::def::RspDerivedConsts;
 use crate::rsp::eos_kap::{get_surf_p_t_kap, RspChemCache};
 use crate::rsp::grid::{eop, mesa_eos_kap, RspEnvGrid};
+use crate::state::model::StarModel;
 
 /// Initial outer zone mass $\Delta m_N$ and growth ratio $H$ (`ZNVAR` in `rsp_build.f90:839-919`).
 pub fn znvar(
@@ -145,11 +145,9 @@ impl StahStepVars {
         (self.e_0, self.cp_0, self.qq_0, self.op_0) =
             (out.e, out.cp, out.qq, out.op);
         self.cflux(dc, n);
-        let tt = 4.0
-            * dc.sig
-            * (dc.p4 * dc.p4)
-            * spyres_math::powi_f90(self.r_1, 4)
-            / (3.0 * self.dm_bar_0 * l);
+        let tt =
+            4.0 * dc.sig * (dc.p4 * dc.p4) * spyres_math::powi_f90(self.r_1, 4)
+                / (3.0 * self.dm_bar_0 * l);
         self.t4_0 = spyres_math::powi_f90(self.t_0, 4);
         // `star/private/rsp_build.f90:639` calls `dlog` (#198).
         let dlnt4 = spyres_math::libm_log(self.t4_0 / self.t4_1);

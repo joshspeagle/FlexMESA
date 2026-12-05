@@ -7,11 +7,11 @@
 
 use spyres_const::{BOLTZ_SIGMA, PI4};
 
-use crate::state::model::StarModel;
 use crate::rsp::rsp2::{X_CEDE, X_GAMMAR};
 use crate::rsp::rsp2_ad::{
     build_rsp2_ad_work, eval_rsp2_hp_face_ad, eval_rsp2_ptrb_cell_ad,
 };
+use crate::state::model::StarModel;
 
 /// Residuals of the three `RSP2` equations across all zones `0..nz`:
 /// `equ_l` (`do1_rsp2_L_eqn`), `equ_hp` (`do1_rsp2_Hp_eqn`), and `equ_etrb`

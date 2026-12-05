@@ -27,14 +27,16 @@ use spyres_eos::{
 };
 use spyres_kap::{get_kap_results, KapConfig};
 
+use crate::controls::error_layout::{
+    AtmOption, AtmTTauOpacity, AtmTTauRelation,
+};
 use crate::controls::StarControls;
-use crate::controls::error_layout::{AtmOption, AtmTTauOpacity, AtmTTauRelation};
-use crate::state::model::StarModel;
 use crate::pulse::gyre_data::{
     eval_center, eval_center_rho, eval_face, eval_face_a_ast, eval_face_rho,
     set_segment_indices, GyreDataError, GyreDataInput,
 };
 use crate::pulse::write::{FGONG_ICONST, FGONG_IVAR};
+use crate::state::model::StarModel;
 
 /// The star state the FGONG and OSC producers read beyond
 /// [`GyreDataInput`], as MESA's `star_info` fields. Cell and face arrays
@@ -172,23 +174,38 @@ impl<'a> PulseAtmInput<'a> {
 
 /// 0-based species indices of the `net_iso` entries FGONG and OSC read.
 #[derive(Debug, Clone, Copy, Default)]
-#[allow(missing_docs)]
 pub struct PulseIsoIndices {
+    /// 0-based index for $^1\mathrm{H}$.
     pub h1: Option<usize>,
+    /// 0-based index for $^2\mathrm{H}$.
     pub h2: Option<usize>,
+    /// 0-based index for $^3\mathrm{He}$.
     pub he3: Option<usize>,
+    /// 0-based index for $^4\mathrm{He}$.
     pub he4: Option<usize>,
+    /// 0-based index for $^7\mathrm{Li}$.
     pub li7: Option<usize>,
+    /// 0-based index for $^7\mathrm{Be}$.
     pub be7: Option<usize>,
+    /// 0-based index for $^9\mathrm{Be}$.
     pub be9: Option<usize>,
+    /// 0-based index for $^{12}\mathrm{C}$.
     pub c12: Option<usize>,
+    /// 0-based index for $^{13}\mathrm{C}$.
     pub c13: Option<usize>,
+    /// 0-based index for $^{14}\mathrm{N}$.
     pub n14: Option<usize>,
+    /// 0-based index for $^{15}\mathrm{N}$.
     pub n15: Option<usize>,
+    /// 0-based index for $^{16}\mathrm{O}$.
     pub o16: Option<usize>,
+    /// 0-based index for $^{17}\mathrm{O}$.
     pub o17: Option<usize>,
+    /// 0-based index for $^{18}\mathrm{O}$.
     pub o18: Option<usize>,
+    /// 0-based index for $^{20}\mathrm{Ne}$.
     pub ne20: Option<usize>,
+    /// 0-based index for $^{28}\mathrm{Si}$.
     pub si28: Option<usize>,
 }
 

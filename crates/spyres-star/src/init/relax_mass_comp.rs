@@ -15,13 +15,6 @@ use std::path::Path;
 use spyres_const::{FOUR_THIRDS_PI, M_SUN, ONE_THIRD, SECYER};
 
 use crate::controls::StarError;
-use crate::state::core_boundaries::k_for_q_1based;
-use crate::state::aux_hooks::{
-    OtherAdjustMltGradtFractionHandle, OtherOvershootingSchemeHandle,
-};
-use crate::inlist::parser::InlistBundle;
-use crate::inlist::runner::{ExtrasDirective, RspBuildOutcome, StarExtras};
-use crate::state::model::StarModel;
 use crate::init::relax_comp::{
     eval_current_y, eval_current_z, set_y, set_z, CompositionProfile,
     RelaxCompositionInterpolants, RelaxScalarInterpolant,
@@ -30,7 +23,14 @@ use crate::init::relax_driver::{
     do_internal_evolve, setup_before_relax, turn_off_winds, RelaxHookResult,
     RelaxHooks, RELAX_FINISHED_OKAY,
 };
+use crate::inlist::parser::InlistBundle;
+use crate::inlist::runner::{ExtrasDirective, RspBuildOutcome, StarExtras};
 use crate::rsp::eos_kap::RspChemCache;
+use crate::state::aux_hooks::{
+    OtherAdjustMltGradtFractionHandle, OtherOvershootingSchemeHandle,
+};
+use crate::state::core_boundaries::k_for_q_1based;
+use crate::state::model::StarModel;
 
 /// `min_z` (`star/private/relax.f90:58`).
 const MIN_Z: f64 = 1.0e-12;
@@ -129,10 +129,8 @@ impl RelaxHooks for RelaxMass {
 
         let ramp = 12_usize;
         if model.model_number < ramp {
-            mdot *= spyres_math::pow(
-                1.1,
-                model.model_number as f64 - ramp as f64,
-            );
+            mdot *=
+                spyres_math::pow(1.1, model.model_number as f64 - ramp as f64);
         }
 
         if mdot.abs() * model.dt > 0.05 * model.mstar {
@@ -247,18 +245,16 @@ impl RelaxHooks for RelaxMassScale {
         }
 
         let next = if new_mass < sm {
-            let next = spyres_math::exp10(
-                spyres_math::safe_log10(sm) - dlgm_per_step,
-            );
+            let next =
+                spyres_math::exp10(spyres_math::safe_log10(sm) - dlgm_per_step);
             if next < new_mass {
                 new_mass
             } else {
                 next
             }
         } else {
-            let next = spyres_math::exp10(
-                spyres_math::safe_log10(sm) + dlgm_per_step,
-            );
+            let next =
+                spyres_math::exp10(spyres_math::safe_log10(sm) + dlgm_per_step);
             if next > new_mass {
                 new_mass
             } else {

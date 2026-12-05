@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! `CAFEIN` 35-column dimensionless pulsation exporter (`star/private/pulse_cafein.f90`).
 
-#![allow(missing_docs)]
-
 use spyres_const::{CGAS, CLIGHT, CRAD, M_SUN, PI, PI4, R_SUN};
 
 use super::exporters::{at1, fortran_e_no_1p, gyre_err};

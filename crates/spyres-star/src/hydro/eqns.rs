@@ -13,8 +13,8 @@ use spyres_const::PI;
 use spyres_utils::is_bad;
 
 use crate::controls::{StarError, VarLayout};
-use crate::hydro::eps_grav::eval_eps_grav;
 pub use crate::hydro::energy::do1_energy_eqn;
+use crate::hydro::eps_grav::eval_eps_grav;
 pub use crate::hydro::momentum::{
     do1_momentum_eqn, do1_radius_eqn, eval_surf_momentum_bc_pressure_ad,
     has_surf_momentum_bc,
@@ -157,17 +157,6 @@ impl HenyeySystem {
                 );
             }
         }
-    }
-    /// Copies `other` into `self`, reusing allocated capacities across Newton
-    /// backtracking evaluations.
-    pub fn copy_from(&mut self, other: &Self) {
-        self.nvar = other.nvar;
-        self.nz = other.nz;
-        self.x_scale.clone_from(&other.x_scale);
-        self.equ.clone_from(&other.equ);
-        self.lblk.clone_from(&other.lblk);
-        self.dblk.clone_from(&other.dblk);
-        self.ublk.clone_from(&other.ublk);
     }
 }
 
@@ -966,7 +955,8 @@ pub fn assemble_henyey_system(
             model.aux.dedt_rti[k] =
                 crate::hydro::energy::setup_rti_diffusion(model, k).val;
             if model.controls.u_flag {
-                model.aux.dudt_rti[k] = crate::hydro::riemann_eqns::rti_dudt(model, k);
+                model.aux.dudt_rti[k] =
+                    crate::hydro::riemann_eqns::rti_dudt(model, k);
             }
         }
         if model.layout.i_dlnr_dt.is_some() {

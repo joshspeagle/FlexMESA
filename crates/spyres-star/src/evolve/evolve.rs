@@ -6,8 +6,10 @@
 
 use spyres_const::{CLIGHT, R_SUN, SECDAY, SECYER};
 
-use crate::mesh::adjust_mass::do_adjust_mass_step;
 use crate::controls::{StarError, StepFailureInfo};
+use crate::evolve::struct_burn_mix::{
+    do_struct_burn_mix, refresh_mixing_state,
+};
 pub use crate::evolve::support::snapshot_step_old_extras;
 use crate::evolve::support::{
     apply_step_pre_physics_with_extras, record_start_of_step_energy_integrals,
@@ -16,18 +18,18 @@ use crate::evolve::support::{
     update_rsp_step_energy_conservation, update_step_energy_conservation,
     StartOfStepCall,
 };
-use crate::hydro::vars::set_hydro_vars;
-use crate::inlist::runner::{DefaultStarExtras, ExtrasDirective, StarExtras};
-use crate::state::model::StarModel;
-use crate::init::relax_driver::{RelaxHookResult, RelaxHooks};
-use crate::solver::henyey::HenyeySolverReport;
-use crate::state::star_utils::set_rho_to_dm_div_dv_for_new_step;
-use crate::evolve::struct_burn_mix::{do_struct_burn_mix, refresh_mixing_state};
 use crate::evolve::termination::{do_check_limits, LimitCheckOutcome};
 use crate::evolve::timestep::TimestepAction;
 use crate::evolve::timestep_limits::{
     timestep_controller, timestep_controller_with_extras,
 };
+use crate::hydro::vars::set_hydro_vars;
+use crate::init::relax_driver::{RelaxHookResult, RelaxHooks};
+use crate::inlist::runner::{DefaultStarExtras, ExtrasDirective, StarExtras};
+use crate::mesh::adjust_mass::do_adjust_mass_step;
+use crate::solver::henyey::HenyeySolverReport;
+use crate::state::model::StarModel;
+use crate::state::star_utils::set_rho_to_dm_div_dv_for_new_step;
 use crate::winds::winds::do_set_mdot_with_extras;
 
 /// Diagnostic report returned by a single evolutionary step.
@@ -668,10 +670,11 @@ pub fn star_evolve_step_part2(
             reason: String::from("dt_is_zero"),
         });
     }
-    let mut mdot_redo = crate::winds::mdot_redo::MdotRedoState::setup_with_generation(
-        model,
-        state.has_prev_generation,
-    );
+    let mut mdot_redo =
+        crate::winds::mdot_redo::MdotRedoState::setup_with_generation(
+            model,
+            state.has_prev_generation,
+        );
     let mut force_outer_retry = false;
     let mut attempt_first_try = first_try;
     let reset_for_mdot_redo =
@@ -739,13 +742,17 @@ pub fn star_evolve_step_part2(
                     Ok(crate::winds::mdot_redo::SelectMdotAction::Accept) => {
                         break Ok(rep);
                     }
-                    Ok(crate::winds::mdot_redo::SelectMdotAction::RedoWithMdot(
-                        new_mdot,
-                    )) => {
+                    Ok(
+                        crate::winds::mdot_redo::SelectMdotAction::RedoWithMdot(
+                            new_mdot,
+                        ),
+                    ) => {
                         reset_for_mdot_redo(model, new_mdot)?;
                         attempt_first_try = false;
                     }
-                    Ok(crate::winds::mdot_redo::SelectMdotAction::ForceRetry) => {
+                    Ok(
+                        crate::winds::mdot_redo::SelectMdotAction::ForceRetry,
+                    ) => {
                         force_outer_retry = true;
                         break Ok(rep);
                     }
@@ -1464,7 +1471,8 @@ pub(crate) fn star_evolve_step_outcome_checked(
             }
             // `star/private/evolve.f90:715`: update persisted end-of-step
             // burning powers after convergence (`set_power_info`).
-            if let Err(e) = crate::state::core_boundaries::set_power_info(model) {
+            if let Err(e) = crate::state::core_boundaries::set_power_info(model)
+            {
                 abandon_step(model, pre_remesh_model.take(), saved, dt_prev)?;
                 return Err(e);
             }

@@ -7,12 +7,12 @@ use spyres_atm::atm_teff;
 use spyres_const::{CRAD, PI};
 
 use crate::controls::StarError;
-use crate::state::model::StarModel;
 use crate::rsp::def::{RspDerivedConsts, F_EDD_ISOTROPIC};
 use crate::rsp::eos_kap::{get_surf_p_t_kap, RspChemCache};
 use crate::rsp::eqns::{eval_eqns, solve_for_corrections, RspHydBand, NV};
 use crate::rsp::hyd_vars::eval_vars;
 use crate::rsp::hyd_work::RspHydWork;
+use crate::state::model::StarModel;
 
 /// Initializes `HYD` start-of-step quantities and residuals on a freshly built
 /// or loaded `RSP` model (`init_HYD` in `rsp_step.f90:580-595`).

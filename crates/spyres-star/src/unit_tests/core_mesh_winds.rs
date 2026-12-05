@@ -46,8 +46,23 @@ fn test_convective_boundaries_overshoot_diffusion_and_winds_conserve_mass() {
     }
 
     let mdot =
-        set_mdot(&mut model, WindScheme::Dutch, DutchLowTScheme::DeJager, 1.0);
+        set_mdot(&mut model, WindScheme::Dutch, DutchLowTScheme::DeJager, 1.0)
+            .expect("set_mdot requires finite positive teff");
     assert!(mdot < 0.0);
+    for bad_teff in [0.0, -100.0, f64::NAN] {
+        model.teff = bad_teff;
+        let err = set_mdot(
+            &mut model,
+            WindScheme::Dutch,
+            DutchLowTScheme::DeJager,
+            1.0,
+        )
+        .unwrap_err();
+        assert!(
+            matches!(err, StarError::InvalidInput(_)),
+            "expected InvalidInput for teff={bad_teff}, got {err}"
+        );
+    }
     let delta_m = -1.0e-6 * M_SUN;
     do_adjust_mass(&mut model, delta_m, None, 0.99, 0.95)
         .expect("do_adjust_mass");

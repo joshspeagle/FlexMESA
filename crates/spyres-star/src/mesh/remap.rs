@@ -11,12 +11,10 @@ use spyres_eos::{eos_dt_get_t, I_LN_E};
 use spyres_interp1d::interpolate_vector_pm;
 use spyres_utils::is_bad;
 
-use crate::mesh::support::{
-    fortran_maxloc_0based, fortran_minloc_0based,
-};
 use crate::controls::StarError;
 use crate::hydro::vars::set_hydro_vars;
 use crate::mesh::adjust::PlannedMeshOutcome;
+use crate::mesh::support::{fortran_maxloc_0based, fortran_minloc_0based};
 use crate::state::model::StarModel;
 
 /// Electron degeneracy threshold above which `do1_lnT` skips EOS temperature
@@ -1967,7 +1965,12 @@ pub(crate) fn execute_adjust_mesh_from_plan_with(
             "mesh_adjust IE conservation error {ie_err} > 1e-8"
         )));
     }
-    crate::io::phase_tap::remesh_sub("post_lnt", model, Some(&energy_new), true);
+    crate::io::phase_tap::remesh_sub(
+        "post_lnt",
+        model,
+        Some(&energy_new),
+        true,
+    );
 
     // `check_species_conservation` (`mesh_adjust.f90:469-498`).
     for j in 0..species {
@@ -2040,8 +2043,7 @@ pub fn remap_onto_dq(
             PlannedMeshOutcome::SplitMergeAmr { raw_dq_old }
                 if f64_slices_bit_eq(&raw_dq_old, &model.dq) =>
             {
-                let _ =
-                    crate::mesh::split_merge::remesh_split_merge(model)?;
+                let _ = crate::mesh::split_merge::remesh_split_merge(model)?;
                 return Ok(());
             }
             PlannedMeshOutcome::Standard(plan)

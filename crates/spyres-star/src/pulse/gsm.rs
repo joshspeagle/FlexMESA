@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! `GSM` (GYRE Stellar Model, `star/private/pulse_gsm.f90`) exporter.
 
-#![allow(missing_docs)]
-
 use std::fmt::Write as _;
 
 use super::exporters::gyre_err;

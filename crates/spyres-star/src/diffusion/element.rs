@@ -7,11 +7,11 @@ use spyres_const::{MixingType, AMU, PI4, QE};
 use spyres_eos::I_PHASE;
 
 use crate::controls::diffusion::MAX_NUM_DIFFUSION_CLASSES;
+use crate::controls::error_layout::StarError;
 use crate::diffusion::diffusion::{
     do_solve_diffusion, set_diffusion_classes, DiffusionScheme,
     SolveDiffusionInput, SolveDiffusionOutput,
 };
-use crate::controls::error_layout::StarError;
 use crate::state::model::StarModel;
 
 /// Returns the first 0-based species index achieving the maximum mass fraction

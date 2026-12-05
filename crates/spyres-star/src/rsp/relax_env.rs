@@ -6,7 +6,6 @@ use spyres_const::{CRAD, PI};
 use spyres_mtx::{dgbtrf, dgbtrs};
 
 use crate::controls::StarError;
-use crate::state::model::StarModel;
 use crate::rsp::def::RspDerivedConsts;
 use crate::rsp::eos_kap::RspChemCache;
 use crate::rsp::grid::{
@@ -14,6 +13,7 @@ use crate::rsp::grid::{
 };
 use crate::rsp::turb_partials::RspTurbPartials;
 use crate::rsp::zone_micro::{LcFilterMode, RspZoneMicro};
+use crate::state::model::StarModel;
 
 /// Relaxes the static `RSP` envelope via damped $3N \times 3N$ banded Newton
 /// iteration, `ALFAP`/`ALFAT` 20-step continuation, outer-mass `dmN` secant
@@ -347,15 +347,13 @@ pub fn relax_env(
                         * (mc.dp_dr_in[i + 1] - mc.dp_dr_00[i]
                             + tb.dptrb_dr_in[i + 1]
                             - tb.dptrb_dr_00[i])
-                        + 4.0 * dc.g * grid.m[i]
-                            / spyres_math::pow3(grid.r[i]);
+                        + 4.0 * dc.g * grid.m[i] / spyres_math::pow3(grid.r[i]);
                     hd[ir][7] = t1_m * mc.dp_dt_00[i + 1];
                     hd[ir][9] =
                         t1_m * (mc.dp_dr_00[i + 1] + tb.dptrb_dr_00[i + 1]);
                 } else {
                     hd[ir][6] = t1_m * (-mc.dp_dr_00[i])
-                        + 4.0 * dc.g * grid.m[i]
-                            / spyres_math::pow3(grid.r[i]);
+                        + 4.0 * dc.g * grid.m[i] / spyres_math::pow3(grid.r[i]);
                 }
 
                 if i <= dc.ibotom || i == nzn || alfa == 0.0 {

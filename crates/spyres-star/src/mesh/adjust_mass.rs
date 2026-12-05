@@ -10,13 +10,13 @@ pub use crate::mesh::accretion_xa::{build_accreted_xa, get_xa_for_accretion};
 use spyres_math::Quad;
 
 use crate::controls::StarError;
-use crate::state::core_boundaries::dominant_species_index;
-use crate::mesh::eps_mdot::{calculate_eps_mdot, AdjustMassRecord};
 use crate::hydro::rotation::{
     eval_i_rot, w_div_w_roche_jrot, w_div_w_roche_omega,
 };
 use crate::hydro::vars::set_hydro_vars;
+use crate::mesh::eps_mdot::{calculate_eps_mdot, AdjustMassRecord};
 use crate::micro::micro::set_basic_vars;
+use crate::state::core_boundaries::dominant_species_index;
 use crate::state::model::StarModel;
 use spyres_num::search::binary_search_1based;
 

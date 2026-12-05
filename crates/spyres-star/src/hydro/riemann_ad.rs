@@ -19,11 +19,11 @@ use crate::hydro::momentum::{
     eval_cell_peos_time_centered_ad, wrap_d_00, wrap_d_m1, wrap_peos_00,
     wrap_r_00,
 };
-use crate::state::model::StarModel;
 pub use crate::hydro::riemann_eqns::{
     do1_riemann_momentum_eqn, eval_u_flag_total_energy_rates_ad,
 };
 use crate::rsp::rsp2_ad::eval_rsp2_ptrb_cell_ad;
+use crate::state::model::StarModel;
 use crate::state::star_ad::{
     StarAdExt, StarAdOrder1, I_LND_00, I_LND_M1, I_LNR_00, I_V_00, I_V_M1,
 };

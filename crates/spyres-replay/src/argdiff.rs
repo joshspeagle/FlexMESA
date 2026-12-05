@@ -435,19 +435,21 @@ pub fn compare_captures<A: BufRead, B: BufRead>(
         };
         for (name, ty) in &ms.fields {
             match fs.fields.iter().find(|(n, _)| n == name) {
-                None => s.one_sided_fields.push(format!("{family}.{name} (MESA)")),
+                None => {
+                    s.one_sided_fields.push(format!("{family}.{name} (MESA)"));
+                }
                 Some((_, t)) if t != ty => {
                     return Err(FormatError(format!(
-                        "{family}.{name} has type {ty:?} in MESA, {t:?} in SPYRES"
-                    )))
+                        "{family}.{name} has type {ty:?} in MESA, \
+                         {t:?} in SPYRES"
+                    )));
                 }
                 Some(_) => {}
             }
         }
         for (name, _) in &fs.fields {
             if !ms.fields.iter().any(|(n, _)| n == name) {
-                s.one_sided_fields
-                    .push(format!("{family}.{name} (SPYRES)"));
+                s.one_sided_fields.push(format!("{family}.{name} (SPYRES)"));
             }
         }
     }

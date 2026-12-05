@@ -5,12 +5,10 @@
 
 use spyres_const::{FOUR_PI, FOUR_THIRDS_PI, LN10};
 
-use crate::mesh::support::{
-    fortran_maxloc_0based, fortran_minloc_0based,
-};
 use crate::controls::StarError;
 use crate::hydro::vars::set_hydro_vars;
 use crate::mesh::remap::{solve_cell_lnt_for_energy, total_angular_momentum};
+use crate::mesh::support::{fortran_maxloc_0based, fortran_minloc_0based};
 use crate::state::model::StarModel;
 
 /// Three-argument slope limiter (`minmod` in
@@ -1278,7 +1276,9 @@ pub(crate) fn remesh_split_merge_with(
         let nz_before = model.nz;
         do_merge(model, i_small, &mut has_undergone)?;
         num_merge += 1;
-        crate::io::phase_tap::amr_merge(model, "emerg", iter, i_small, nz_before);
+        crate::io::phase_tap::amr_merge(
+            model, "emerg", iter, i_small, nz_before,
+        );
     }
 
     for iter in 1..=100 {
@@ -1344,7 +1344,10 @@ pub(crate) fn remesh_split_merge_with(
         }
         // The star has written `omega(1:nz)` of the new mesh into its own
         // storage; faces past it keep what was there.
-        model.aux.remesh_omega_storage.sync_active(&model.omega[..nz]);
+        model
+            .aux
+            .remesh_omega_storage
+            .sync_active(&model.omega[..nz]);
         let new_j = total_angular_momentum(model);
         if (old_j == 0.0 && new_j != 0.0)
             || (old_j != 0.0 && ((old_j - new_j) / old_j).abs() > 1.0e-14)

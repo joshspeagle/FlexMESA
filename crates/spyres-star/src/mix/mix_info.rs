@@ -7,8 +7,8 @@
 use spyres_chem::NuclideCatalog;
 use spyres_const::{MixingType, CRAD, FOUR_PI, LN10, M_SUN, SQRT_2_DIV_3};
 
-use crate::controls::StarError;
 use crate::controls::mix_wind::MixWindControls;
+use crate::controls::StarError;
 use crate::mix::mixing_state::MAX_NUM_MIXING_REGIONS;
 use crate::state::model::StarModel;
 
@@ -757,14 +757,13 @@ pub fn set_cz_boundary_info(model: &mut StarModel) -> Result<(), StarError> {
         if dg0 * dg1 >= 0.0 {
             continue;
         }
-        let x0 = spyres_num::find0(0.0, dg0, model.dq[k - 1], dg1).map_err(
-            |e| {
+        let x0 =
+            spyres_num::find0(0.0, dg0, model.dq[k - 1], dg1).map_err(|e| {
                 StarError::InvalidInput(format!(
                     "set_cz_boundary_info find0 failed at cell {}: {e}",
                     k - 1
                 ))
-            },
-        )?;
+            })?;
         if x0 < 0.0 || x0 > model.dq[k - 1] {
             return Err(StarError::InvalidInput(format!(
                 "bad cz_bdy_dq at cell {}: cz_bdy_dq={x0}, dq={}",

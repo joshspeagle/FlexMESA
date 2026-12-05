@@ -5,62 +5,6 @@
 use crate::rsp::def::{RspState, F_EDD_ISOTROPIC};
 
 impl RspState {
-    /// Returns immutable references to all `49` zone-indexed `RSP` vectors.
-    #[must_use]
-    pub fn zone_vecs(&self) -> [&[f64]; 49] {
-        [
-            &self.et_rsp,
-            &self.erad_rsp,
-            &self.fr_rsp,
-            &self.lc_rsp,
-            &self.lt_rsp,
-            &self.ptrb_rsp,
-            &self.pvsc_rsp,
-            &self.egas_rsp,
-            &self.hp_face,
-            &self.vol_rsp,
-            &self.f_edd_rsp,
-            &self.y_face_rsp,
-            &self.pii_rsp,
-            &self.chi_rsp,
-            &self.coupl_rsp,
-            &self.eq_rsp,
-            &self.uq_rsp,
-            &self.qq_rsp,
-            &self.source_rsp,
-            &self.damp_rsp,
-            &self.dampr_rsp,
-            &self.vol_start,
-            &self.w_start,
-            &self.fr_start,
-            &self.erad_start,
-            &self.egas_start,
-            &self.pgas_start,
-            &self.prad_start,
-            &self.opacity_start,
-            &self.qq_start,
-            &self.lc_start,
-            &self.lt_start,
-            &self.t_start_rsp,
-            &self.r_start_rsp,
-            &self.v_start_rsp,
-            &self.csound_start_rsp,
-            &self.pvsc_start,
-            &self.ptrb_start,
-            &self.chi_start,
-            &self.coupl_start,
-            &self.ppp0,
-            &self.ppq0,
-            &self.ppt0,
-            &self.ppc0,
-            &self.vv0,
-            &self.work,
-            &self.workq,
-            &self.workt,
-            &self.workc,
-        ]
-    }
-
     /// Returns mutable references to all `49` zone-indexed `RSP` vectors.
     pub fn zone_vecs_mut(&mut self) -> [&mut Vec<f64>; 49] {
         [

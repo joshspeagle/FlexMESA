@@ -11,13 +11,13 @@ use spyres_kap::{KapCoOption, KapConfig, KapLowTOption, KapOption};
 
 use crate::controls::{StarControls, StarError, StarJobControls};
 use crate::micro::micro::get_or_load_net;
-use crate::state::model::StarModel;
 use crate::rsp::def::{RspDerivedConsts, MAX_RSP_NZN};
 use crate::rsp::eos_kap::RspChemCache;
 use crate::rsp::grid::{cleanup_for_lina, finish_build_rsp_model, MesaRanmar};
 use crate::rsp::lina::{do_lina, RspLinaOutput};
 use crate::rsp::relax_env::relax_env;
 use crate::rsp::stah::stah;
+use crate::state::model::StarModel;
 
 /// Linear non-adiabatic (`LINA`) radial pulsation eigenmode returned by
 /// [`eval_rsp_lina_modes`] (`star/private/rsp_lina.f90`).
@@ -290,79 +290,6 @@ pub fn eval_rsp_lina_modes(
         });
     }
     Ok(modes)
-}
-
-/// Evaluates `LINA` radial pulsation modes and optional nonlinear target period
-/// (`x_ctrl(1)`) from `model` without passing any target period into `LINA`.
-#[must_use]
-pub fn eval_model_rsp_lina_modes(
-    model: &StarModel,
-    n_modes: usize,
-) -> (Vec<RspLinaMode>, Option<f64>) {
-    let target_p = model.controls.x_ctrl.first().copied().filter(|&p| p > 0.0);
-    let count = n_modes.clamp(1, 10);
-    if count <= model.aux.rsp.lina_periods.len()
-        && model.aux.rsp.lina_periods[0] > 0.0
-    {
-        let mut cached = Vec::with_capacity(count);
-        for idx in 0..count {
-            if model.aux.rsp.lina_periods[idx] > 0.0 {
-                cached.push(RspLinaMode {
-                    mode_index: idx,
-                    period_days: model.aux.rsp.lina_periods[idx] / 86_400.0,
-                    growth_rate: model.aux.rsp.lina_growth_rates[idx],
-                });
-            }
-        }
-        if cached.len() == count {
-            return (cached, target_p);
-        }
-    }
-
-    let mut ctrl = model.controls.clone();
-    if ctrl.rsp_mass <= 0.0 {
-        ctrl.rsp_mass = model.mstar / spyres_const::M_SUN;
-    }
-    if ctrl.rsp_l <= 0.0 {
-        ctrl.rsp_l = model.l_center / spyres_const::L_SUN;
-    }
-    if ctrl.rsp_teff <= 0.0 {
-        ctrl.rsp_teff = model.teff;
-    }
-    ctrl.rsp.nmodes = count;
-    ctrl.rsp.use_other_rsp_build_model = false;
-    ctrl.rsp.use_other_rsp_linear_analysis = false;
-    ctrl.rsp.use_rsp_new_start_scheme = false;
-    let mut job = model.job.clone();
-    job.create_rsp_model = true;
-
-    // No modes are reported when the build fails or returns no linear
-    // analysis. Earlier code substituted modes of an envelope built from
-    // floored parameters, which reported periods the model does not have.
-    match do_rsp_build_model(
-        ctrl,
-        job,
-        model.eos_config,
-        model.kap_config.clone(),
-        None,
-    ) {
-        Ok((_built, Some(lina))) => {
-            let mut out = Vec::with_capacity(count);
-            for idx in 0..count {
-                out.push(RspLinaMode {
-                    mode_index: idx,
-                    period_days: lina.periods_sec[idx] / 86_400.0,
-                    growth_rate: lina.growth_rates[idx],
-                });
-            }
-            (out, target_p)
-        }
-        Ok((_built, None)) => (Vec::new(), target_p),
-        Err(e) => {
-            eprintln!("warning: RSP model build for LINA modes failed: {e}");
-            (Vec::new(), target_p)
-        }
-    }
 }
 
 /// Builds a static `RSP` envelope [`StarModel`] from `controls` and `job`

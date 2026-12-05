@@ -17,8 +17,8 @@
 //! hydrostatic equilibrium ($u_{\mathrm{face},k} = 0$ and
 //! $P_{\mathrm{face},k} = P_L^*$).
 
-use spyres_const::PI4;
 use rayon::prelude::*;
+use spyres_const::PI4;
 
 use crate::state::model::StarModel;
 

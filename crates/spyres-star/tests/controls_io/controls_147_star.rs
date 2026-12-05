@@ -12,10 +12,10 @@ use spyres_const::{LN10, L_SUN, M_SUN, SECDAY, SECYER};
 use spyres_net::{
     NetError, NetGeneralInfo, MAX_SAFE_LOGT_FOR_RATES, RATTAB_THI,
 };
+use spyres_star::controls::output::OutputControls;
 use spyres_star::controls::{
     AtmOption, StarControls, StarError, StarJobControls, VarLayout,
 };
-use spyres_star::controls::output::OutputControls;
 use spyres_star::hydro::eqns::HenyeySystem;
 use spyres_star::hydro::momentum::do1_radius_eqn;
 use spyres_star::init::job_init::init_or_update_model_from_bundle;

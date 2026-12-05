@@ -7,8 +7,8 @@ use std::fmt::Write as _;
 use std::path::Path;
 
 use crate::controls::StarError;
-use crate::state::model::StarModel;
 use crate::rsp::def::RspDerivedConsts;
+use crate::state::model::StarModel;
 
 pub(crate) fn gather_pulse_statistics(
     model: &mut StarModel,

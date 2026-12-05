@@ -122,13 +122,16 @@ pub fn eval_cell_pressure_for_work_ad(
     k: usize,
 ) -> (StarAdOrder1, f64) {
     let (mut p_ad, p_theta) =
-        crate::hydro::momentum::eval_cell_peos_time_centered_ad(model, k, false);
+        crate::hydro::momentum::eval_cell_peos_time_centered_ad(
+            model, k, false,
+        );
 
     if model.controls.use_pvsc_art_visc && model.controls.v_flag {
         p_ad = p_ad + eval_pvsc_cell_ad(model, k);
     }
     if model.controls.rsp2_flag && model.controls.rsp2.alfap != 0.0 {
-        p_ad = p_ad + crate::rsp::rsp2_ad::eval_rsp2_ptrb_cell_ad(model, k, false);
+        p_ad =
+            p_ad + crate::rsp::rsp2_ad::eval_rsp2_ptrb_cell_ad(model, k, false);
     }
     p_ad =
         p_ad + crate::hydro::momentum::eval_mlt_pturb_cell_ad(model, k, false);
@@ -361,8 +364,12 @@ pub fn setup_d_turbulent_energy_dt(
         // `(wrap_etrb_00 - get_etrb_start)/dt` with `etrb = pow2(w)` and
         // `get_etrb_start = pow2(w_start(k))` (`hydro_energy.f90:358-359`,
         // `auto_diff_support.f90:396-400,434-439`).
-        let etrb_ad =
-            crate::rsp::rsp2_ad::wrap_w(model, k, crate::state::star_ad::I_W_00).pow2();
+        let etrb_ad = crate::rsp::rsp2_ad::wrap_w(
+            model,
+            k,
+            crate::state::star_ad::I_W_00,
+        )
+        .pow2();
         let etrb_s = spyres_math::pow2(
             model.aux.rsp.w_start.get(k).copied().unwrap_or(0.0),
         );
@@ -484,9 +491,10 @@ pub fn eval_surface_and_center_work(model: &StarModel) -> (f64, f64) {
     let work_outward_at_surface = if u_flag_only {
         crate::hydro::riemann_eqns::eval1_work_u_flag_ad(model, 0).val
     } else if simple_pdv {
-        let av_00 =
-            crate::hydro::work::eval1_a_times_v_face_v_flag_ad(model, 0, vel_tc)
-                .val;
+        let av_00 = crate::hydro::work::eval1_a_times_v_face_v_flag_ad(
+            model, 0, vel_tc,
+        )
+        .val;
         let (p_tot_ad, _) =
             crate::hydro::work::eval_simple_pdv_p_tot_ad(model, 0, skip_peos);
         p_tot_ad.val * av_00
@@ -664,9 +672,11 @@ pub(crate) fn do1_energy_eqn_with_ergs_error(
         // `esum_ad` terms in upstream order (`hydro_energy.f90:107-108`):
         // `dwork_dm` from `eval_dwork` divided by `dm`, then `dke_dt`,
         // `dpe_dt` and `de_dt` (`setup_de_dt_and_friends`).
-        let work_00 = crate::hydro::riemann_eqns::eval1_work_u_flag_ad(model, k);
+        let work_00 =
+            crate::hydro::riemann_eqns::eval1_work_u_flag_ad(model, k);
         let work_p1 = if k + 1 < model.nz {
-            crate::hydro::riemann_eqns::eval1_work_u_flag_ad(model, k + 1).shift_p1()
+            crate::hydro::riemann_eqns::eval1_work_u_flag_ad(model, k + 1)
+                .shift_p1()
         } else {
             crate::hydro::riemann_eqns::eval1_work_u_flag_ad(model, model.nz)
         };

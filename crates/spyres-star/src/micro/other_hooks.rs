@@ -81,21 +81,32 @@ pub fn screening(
 /// $\log_{10}(\rho/\mathrm{g\,cm^{-3}})$ and temperatures in
 /// $\log_{10}(T/\mathrm{K})$.
 #[derive(Debug, Clone, Copy)]
-#[allow(missing_docs)]
 pub struct OtherKapGetArgs<'a> {
+    /// Current stellar model passed to the hook.
     pub model: &'a StarModel,
+    /// Zero-based zone index (`0` is the surface cell).
     pub k: usize,
     /// The opacity handle (`s% kap_handle`): the settings `kap_get` uses.
     pub kap_config: &'a KapConfig,
+    /// Nuclide IDs matching `xa` (length `species`).
     pub chem_id: &'a [usize],
+    /// Cell mass fractions (length `species`).
     pub xa: &'a [f64],
+    /// $\log_{10}(\rho / \mathrm{g\,cm^{-3}})$.
     pub log10_rho: f64,
+    /// $\log_{10}(T / \mathrm{K})$.
     pub log10_t: f64,
+    /// Natural log of free-electron number density per baryon.
     pub lnfree_e: f64,
+    /// Partial $\partial\ln f_e / \partial\ln\rho|_T$.
     pub d_lnfree_e_dlnrho: f64,
+    /// Partial $\partial\ln f_e / \partial\ln T|_\rho$.
     pub d_lnfree_e_dlnt: f64,
+    /// Dimensionless electron degeneracy parameter $\eta$.
     pub eta: f64,
+    /// Partial $\partial\eta / \partial\ln\rho|_T$.
     pub d_eta_dlnrho: f64,
+    /// Partial $\partial\eta / \partial\ln T|_\rho$.
     pub d_eta_dlnt: f64,
 }
 
@@ -140,12 +151,16 @@ impl OtherKapGetArgs<'_> {
 /// `[frac_lowT, frac_highT, frac_Type2, frac_Compton]`, opacity in
 /// $\mathrm{cm^2\,g^{-1}}$ and its logarithmic partials.
 #[derive(Debug, Clone, PartialEq)]
-#[allow(missing_docs)]
 pub struct OtherKapGetResult {
+    /// Blend fractions `[frac_lowT, frac_highT, frac_Type2, frac_Compton]`.
     pub kap_fracs: [f64; spyres_kap::NUM_KAP_FRACS],
+    /// Rosseland mean opacity $\kappa$ ($\mathrm{cm^2\,g^{-1}}$).
     pub kap: f64,
+    /// Partial $\partial\ln\kappa / \partial\ln\rho|_T$.
     pub dlnkap_dlnrho: f64,
+    /// Partial $\partial\ln\kappa / \partial\ln T|_\rho$.
     pub dlnkap_dlnt: f64,
+    /// Composition derivatives $\partial\ln\kappa / \partial X_i$ (length `species`).
     pub dlnkap_dxa: Vec<f64>,
 }
 

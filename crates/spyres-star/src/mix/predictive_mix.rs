@@ -17,7 +17,9 @@ use spyres_num::find0;
 use crate::controls::StarError;
 use crate::hydro::vars::do1_mlt_2;
 use crate::micro::micro::eval_kap_for_range;
-use crate::mix::mixing_micro::{eval_uniform_xa_eos_kap_range, CellRangeSnapshot};
+use crate::mix::mixing_micro::{
+    eval_uniform_xa_eos_kap_range, CellRangeSnapshot,
+};
 use crate::state::model::StarModel;
 
 /// Applies MESA `26.4.1` predictive mixing across all located convective

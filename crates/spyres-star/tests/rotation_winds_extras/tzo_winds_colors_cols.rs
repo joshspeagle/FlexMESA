@@ -201,7 +201,8 @@ fn test_winds_driver_lazy_dutch_lowt_validation_tracks_active_branch() {
             .expect("valid Dutch_wind_lowT_scheme must evaluate");
         assert!(mdot.is_finite() && mdot <= 0.0);
         let direct =
-            set_mdot(&mut model, WindScheme::Dutch, expected_variant, 1.0);
+            set_mdot(&mut model, WindScheme::Dutch, expected_variant, 1.0)
+                .expect("set_mdot requires finite positive teff");
         assert!(direct.is_finite() && direct <= 0.0);
     }
 }

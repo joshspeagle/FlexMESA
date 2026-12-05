@@ -9,14 +9,8 @@ use std::sync::Mutex;
 use spyres_chem::NuclideCatalog;
 use spyres_const::LN10;
 
-use crate::mesh::split_merge::{
-    preview_split_merge_amr, remesh_split_merge_with,
-};
-use crate::mesh::support::{
-    check_validity, get_gval_info_with_controls_and_xa,
-};
-use crate::controls::{StarControls, StarError};
 use crate::controls::mix_wind::{MixWindControls, NUM_XA_FUNCTION};
+use crate::controls::{StarControls, StarError};
 use crate::mesh::functions::{
     get_net_iso_0based, num_mesh_functions_with_controls,
 };
@@ -28,6 +22,12 @@ pub use crate::mesh::remap::{
 use crate::mesh::remap::{
     clean_up_fractions_remesh, compute_xqs, count_plan_splits_and_merges,
     execute_adjust_mesh_from_plan_with, fix_tail_dq,
+};
+use crate::mesh::split_merge::{
+    preview_split_merge_amr, remesh_split_merge_with,
+};
+use crate::mesh::support::{
+    check_validity, get_gval_info_with_controls_and_xa,
 };
 use crate::state::model::StarModel;
 

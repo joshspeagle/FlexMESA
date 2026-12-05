@@ -10,9 +10,9 @@ use spyres_const::{L_SUN, R_SUN};
 use spyres_math::{exp10, log10};
 
 use crate::controls::StarError;
+use crate::init::relax_driver::{do_relax_uniform_omega, RelaxOmegaKind};
 use crate::inlist::runner::StarExtras;
 use crate::state::model::StarModel;
-use crate::init::relax_driver::{do_relax_uniform_omega, RelaxOmegaKind};
 
 /// The rotation and `tau_factor` tail of `after_step_loop`
 /// (`star/job/run_star_support.f90:752-763`).
@@ -28,7 +28,8 @@ pub(crate) fn after_step_rotation_and_tau(
     // `s% L_nuc_burn_total = s% power_nuc_burn` (`report.f90:112`) and
     // `s% L_phot = s% L(1)/Lsun` (`hydro_vars.f90:711`).
     let l_nuc_burn_total =
-        crate::state::core_boundaries::compute_power_categories(model)?.power_nuc_burn;
+        crate::state::core_boundaries::compute_power_categories(model)?
+            .power_nuc_burn;
     let l_phot = model.lum[0] / L_SUN;
     if l_nuc_burn_total / l_phot >= model.controls.lnuc_div_l_zams_limit
         && !model.controls.rotation_flag

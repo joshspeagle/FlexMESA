@@ -131,10 +131,8 @@ pub fn eval1_work_v_flag_ad(
         let p_in = model.peos_start.last().copied().unwrap_or(0.0);
         // `star/private/hydro_energy.f90:643`:
         // `pi4*pow2(s% r_center)*s% Peos_start(nz)*s% v_center`.
-        let work_center = FOUR_PI
-            * spyres_math::pow2(model.r_center)
-            * p_in
-            * model.v_center;
+        let work_center =
+            FOUR_PI * spyres_math::pow2(model.r_center) * p_in * model.v_center;
         return (
             StarAdOrder1::constant(work_center),
             vec![0.0; sp],
@@ -167,7 +165,8 @@ pub fn eval1_work_v_flag_ad(
         // `PL_ad = P_theta*wrap_Peos_00(s,k) + (1d0-P_theta)*s% Peos_start(k)`
         // and `PR_ad` with `wrap_Peos_m1` (`star/private/hydro_energy.f90:685-691`):
         // value `Peos`, partials `Peos*chi*_for_partials`.
-        let pl_ad = crate::hydro::momentum::wrap_peos_00(model, f_idx) * p_theta
+        let pl_ad = crate::hydro::momentum::wrap_peos_00(model, f_idx)
+            * p_theta
             + p_s_l * (1.0 - p_theta);
         let pr_ad = if f_idx > 0 {
             let p_s_r = model
@@ -233,19 +232,20 @@ pub fn eval1_work_v_flag_ad(
         StarAdOrder1::ZERO
     };
 
-    let ptrb_ad =
-        if model.controls.rsp2_flag && model.controls.rsp2.alfap != 0.0 {
-            let ptrb_l =
-                crate::rsp::rsp2_ad::eval_rsp2_ptrb_cell_ad(model, f_idx, false);
-            let ptrb_r = if f_idx > 0 {
-                crate::rsp::rsp2_ad::eval_rsp2_ptrb_cell_ad(model, f_idx - 1, true)
-            } else {
-                StarAdOrder1::ZERO
-            };
-            ptrb_l * alfa + ptrb_r * beta
+    let ptrb_ad = if model.controls.rsp2_flag
+        && model.controls.rsp2.alfap != 0.0
+    {
+        let ptrb_l =
+            crate::rsp::rsp2_ad::eval_rsp2_ptrb_cell_ad(model, f_idx, false);
+        let ptrb_r = if f_idx > 0 {
+            crate::rsp::rsp2_ad::eval_rsp2_ptrb_cell_ad(model, f_idx - 1, true)
         } else {
             StarAdOrder1::ZERO
         };
+        ptrb_l * alfa + ptrb_r * beta
+    } else {
+        StarAdOrder1::ZERO
+    };
 
     let mlt_pturb_ad = if model.controls.mlt_pturb_factor > 0.0 {
         let vc_old = model.aux.mlt_vc_old[f_idx];
@@ -263,8 +263,7 @@ pub fn eval1_work_v_flag_ad(
             // `mlt_Pturb_factor*pow2(mlt_vc_old(k))*get_rho_face(s,k)/3d0`
             // (`star/private/hydro_energy.f90:760`).
             rho_face
-                * (model.controls.mlt_pturb_factor
-                    * spyres_math::pow2(vc_old))
+                * (model.controls.mlt_pturb_factor * spyres_math::pow2(vc_old))
                 / 3.0
         } else {
             StarAdOrder1::ZERO
@@ -349,8 +348,8 @@ pub(crate) fn eval_simple_pdv_p_tot_ad(
         p_tot_ad = p_tot_ad + eval_pvsc_cell_ad(model, k);
     }
     if model.controls.rsp2_flag && model.controls.rsp2.alfap != 0.0 {
-        p_tot_ad =
-            p_tot_ad + crate::rsp::rsp2_ad::eval_rsp2_ptrb_cell_ad(model, k, false);
+        p_tot_ad = p_tot_ad
+            + crate::rsp::rsp2_ad::eval_rsp2_ptrb_cell_ad(model, k, false);
     }
     if k > 0 && model.controls.mlt_pturb_factor > 0.0 {
         p_tot_ad = p_tot_ad + eval_simple_pdv_mlt_pturb_ad(model, k);

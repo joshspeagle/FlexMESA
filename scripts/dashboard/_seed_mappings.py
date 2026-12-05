@@ -466,7 +466,11 @@ _CRATE_DEFAULT_FILES: dict[str, list[str]] = {
     "auto_diff": ["crates/spyres-autodiff/src/lib.rs"],
     "math": ["crates/spyres-math/src/lib.rs"],
     "const": ["crates/spyres-const/src/lib.rs"],
-    "utils": ["crates/spyres-utils/src/lib.rs"],
+    "utils": [
+        "crates/spyres-utils/src/array_utils.rs",
+        "crates/spyres-utils/src/dict.rs",
+        "crates/spyres-utils/src/tokenize.rs",
+    ],
 }
 
 

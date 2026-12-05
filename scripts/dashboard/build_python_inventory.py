@@ -173,11 +173,11 @@ EXPLICIT_PY_TO_RUST: dict[tuple[str, str], tuple[str, str]] = {
         "SedCube",
     ),
     ("src/spyres/data/fetch.py", "resolve_cache_dir"): (
-        "crates/spyres-utils/src/lib.rs",
+        "crates/spyres-utils/src/paths.rs",
         "resolve_spyres_cache_dir",
     ),
     ("src/spyres/data/fetch.py", "resolve_data_dir"): (
-        "crates/spyres-utils/src/lib.rs",
+        "crates/spyres-utils/src/paths.rs",
         "resolve_spyres_data_dir",
     ),
     ("src/spyres/data/loader.py", "LoadedTableBundle"): (
@@ -335,7 +335,7 @@ EXPLICIT_PY_TO_RUST: dict[tuple[str, str], tuple[str, str]] = {
         "eval_reaclib_handle",
     ),
     ("src/spyres/schema/defaults.py", "parse_assignment_clause"): (
-        "crates/spyres-schema/src/lib.rs",
+        "crates/spyres-schema/src/defaults.rs",
         "split_assignment",
     ),
     ("src/spyres/star/jax_evolve.py", "eval_h211_timestep_jax"): (
@@ -460,7 +460,7 @@ EXPLICIT_PY_TO_RUST: dict[tuple[str, str], tuple[str, str]] = {
         "TurbScalar::atan",
     ),
     ("src/spyres/utils/__init__.py", "TokenKind"): (
-        "crates/spyres-utils/src/lib.rs",
+        "crates/spyres-utils/src/tokenize.rs",
         "Token",
     ),
 }

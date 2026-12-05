@@ -21,7 +21,7 @@
         "verified_total": 5640,
         "pct_ported": 35.6,
         "pct_verified": 4.7,
-        "rust_lines": 135150,
+        "rust_lines": 134887,
         "python_jax_lines": 4009
       },
       {
@@ -2133,13 +2133,7 @@
         ]
       }
     ],
-    "open_pull_requests": [
-      {
-        "number": 1087,
-        "title": "refactor(star): prune 11 uncalled non-MESA pub fns (S6-3)",
-        "draft": false
-      }
-    ],
+    "open_pull_requests": [],
     "deferred_169": [
       {
         "number": 175,
@@ -7491,6 +7485,19 @@
     {
       "date_utc": "2026-12-05",
       "commit": "1675688d",
+      "event": "main merge",
+      "engine_ported_pct": "31.1",
+      "all_verified_pct": "1.1",
+      "cases_passing": "106",
+      "rust_cov_pct": "82.8",
+      "python_cov_pct": "88.3",
+      "closed_140": "36",
+      "total_140": "69",
+      "deferred_169": "140"
+    },
+    {
+      "date_utc": "2026-12-05",
+      "commit": "816efe1c",
       "event": "main merge",
       "engine_ported_pct": "31.1",
       "all_verified_pct": "1.1",

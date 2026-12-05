@@ -403,13 +403,7 @@
       ]
     }
   ],
-  "open_pull_requests": [
-    {
-      "number": 1087,
-      "title": "refactor(star): prune 11 uncalled non-MESA pub fns (S6-3)",
-      "draft": false
-    }
-  ],
+  "open_pull_requests": [],
   "deferred_169": [
     {
       "number": 175,

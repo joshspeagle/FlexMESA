@@ -270,10 +270,7 @@ impl ControlValidationReport {
     /// Unsupported upstream/unwired controls and sections produce an error when
     /// `allow_unsupported_controls` is `false`.
     #[must_use]
-    pub fn format_error(
-        &self,
-        allow_unsupported_controls: bool,
-    ) -> Option<String> {
+    fn format_error(&self, allow_unsupported_controls: bool) -> Option<String> {
         let mut parts: Vec<String> = Vec::new();
 
         let unknown_secs: BTreeSet<&str> =
@@ -388,7 +385,7 @@ fn format_key_sample(label: &str, items: &BTreeSet<String>) -> String {
 
 /// Formats a [`ControlValue`] as a Fortran namelist literal.
 #[must_use]
-pub fn format_fortran_value(v: &ControlValue) -> String {
+fn format_fortran_value(v: &ControlValue) -> String {
     match v {
         ControlValue::Logical(b) => {
             String::from(if *b { ".true." } else { ".false." })

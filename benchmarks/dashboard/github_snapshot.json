@@ -403,7 +403,13 @@
       ]
     }
   ],
-  "open_pull_requests": [],
+  "open_pull_requests": [
+    {
+      "number": 1085,
+      "title": "refactor(plotting): group plotting modules into domain subpackages (S3-C5b-a)",
+      "draft": false
+    }
+  ],
   "deferred_169": [
     {
       "number": 175,

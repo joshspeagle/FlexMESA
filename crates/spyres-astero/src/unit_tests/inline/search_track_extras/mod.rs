@@ -1,0 +1,354 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! Inline unit tests for `search/track_extras.rs` (part 1: averages, age decay, constraints).
+
+mod lifecycle;
+
+use std::path::Path;
+
+use spyres_const::SECYER;
+use spyres_star::controls::{
+    AtmOption, AtmTTauOpacity, AtmTTauRelation, StarControls, StarError,
+    StarJobControls,
+};
+use spyres_star::inlist::parser::InlistBundle;
+use spyres_star::inlist::runner::{ExtrasDirective, StarExtras};
+use spyres_star::state::model::StarModel;
+use spyres_star::{load_zams_model, set_hydro_vars};
+
+use super::{AsteroTrackExtras, SampleAverages, FAILED_TRACK_CHI2};
+use crate::eval::sample::AsteroSampleResult;
+use crate::inlist::controls::{
+    AsteroSearchControls, SpectroConstraint, MAX_CONSTRAINTS,
+};
+use crate::search::driver::AsteroCaseHooks;
+
+struct ScriptedHooks {
+    rcz_result: Result<f64, &'static str>,
+    calls: usize,
+}
+
+impl AsteroCaseHooks for ScriptedHooks {
+    fn set_param(
+        &mut self,
+        _bundle: &mut InlistBundle,
+        _ctrl: &AsteroSearchControls,
+        _name: &str,
+        _val: f64,
+    ) -> Result<(), StarError> {
+        Ok(())
+    }
+
+    fn set_constraint_value(
+        &mut self,
+        model: &StarModel,
+        _ctrl: &AsteroSearchControls,
+        name: &str,
+    ) -> Result<f64, StarError> {
+        self.calls += 1;
+        match name {
+            "Teff" => Ok(model.teff),
+            "Rcz" => self
+                .rcz_result
+                .map_err(|msg| StarError::InvalidInput(String::from(msg))),
+            other => Err(StarError::InvalidInput(format!(
+                "unknown history column '{other}'"
+            ))),
+        }
+    }
+}
+
+pub(super) fn zams_model() -> StarModel {
+    let controls = StarControls {
+        zbase: 0.02,
+        calculate_brunt_n2: true,
+        atm_option: AtmOption::TTau,
+        atm_t_tau_relation: AtmTTauRelation::Eddington,
+        atm_t_tau_opacity: AtmTTauOpacity::Fixed,
+        ..StarControls::default()
+    };
+    let mut model =
+        load_zams_model(controls, StarJobControls::default()).expect("zams");
+    set_hydro_vars(&mut model, false, true).expect("set_hydro_vars");
+    spyres_star::io::report::set_phot_info(&mut model);
+    model
+}
+
+fn make_extras<'a, 'h>(
+    ctrl: &'a AsteroSearchControls,
+    hooks: &'h mut ScriptedHooks,
+    root: &'a Path,
+) -> AsteroTrackExtras<'a, 'h> {
+    AsteroTrackExtras {
+        ctrl,
+        hooks: Some(hooks),
+        after_evolve_termination: None,
+        params: ctrl.first_params(),
+        sample_number: 1,
+        case_dir: root,
+        output_root: root,
+        best_sample: None,
+        best_model: None,
+        averages: SampleAverages::NONE,
+        bad_count: 0,
+        astero_using_revised_max_yr_dt: false,
+        astero_revised_max_yr_dt: 1.0e8,
+        astero_max_dt_next: 1.0e99,
+        constraint_values: [0.0; MAX_CONSTRAINTS],
+        checked_model_number: None,
+        eval_error: None,
+        just_call_my_extras: false,
+        current_chi2: 0.0,
+        current_delta_nu_model: 0.0,
+        current_surf_coef1: 0.0,
+        current_surf_coef2: 0.0,
+        module_ratios: None,
+    }
+}
+
+pub(super) fn sample(
+    chi2: f64,
+    age_yr: f64,
+    model_number: usize,
+) -> AsteroSampleResult {
+    AsteroSampleResult {
+        sample_number: 1,
+        params: AsteroSearchControls::default().first_params(),
+        model_number,
+        age_yr,
+        teff: 5777.0,
+        logg: 4.44,
+        log_l: 0.0,
+        log_r: 0.0,
+        constraint_values: [f64::NAN; MAX_CONSTRAINTS],
+        delta_nu_uhz: 0.0,
+        nu_max_uhz: 0.0,
+        a_div_r: 0.0,
+        correction_r: 0.0,
+        chi2,
+        chi2_seismo: FAILED_TRACK_CHI2,
+        chi2_spectro: FAILED_TRACK_CHI2,
+        chi2_radial: FAILED_TRACK_CHI2,
+        chi2_r010: 0.0,
+        chi2_r02: 0.0,
+        model_freqs: Default::default(),
+        model_freqs_corr: Default::default(),
+        model_inertias: Default::default(),
+        model_orders: Default::default(),
+        surf_coef1: 0.0,
+        surf_coef2: 0.0,
+        ratios_n: 0,
+        ratios_l0_first: 0,
+        ratios_l1_first: 0,
+        obs_r01: Vec::new(),
+        obs_r01_sigmas: Vec::new(),
+        model_r01: Vec::new(),
+        obs_r10: Vec::new(),
+        obs_r10_sigmas: Vec::new(),
+        model_r10: Vec::new(),
+        obs_r02: Vec::new(),
+        obs_r02_sigmas: Vec::new(),
+        model_r02: Vec::new(),
+        model_freqs_alt_up: Default::default(),
+        model_freqs_corr_alt_up: Default::default(),
+        model_inertias_alt_up: Default::default(),
+        model_orders_alt_up: Default::default(),
+        model_freqs_alt_down: Default::default(),
+        model_freqs_corr_alt_down: Default::default(),
+        model_inertias_alt_down: Default::default(),
+        model_orders_alt_down: Default::default(),
+        op_code: None,
+        freq_corr_applied: false,
+    }
+}
+
+/// Averages over the 3 best of 4 samples by chi^2; sigma is the sample
+/// standard deviation (`astero_run_support.f90:1045-1102`).
+#[test]
+fn sample_averages_use_the_best_samples_by_chi2() {
+    let ctrl = AsteroSearchControls {
+        min_num_samples_for_avg: 2,
+        max_num_samples_for_avg: 3,
+        ..AsteroSearchControls::default()
+    };
+    let rows = [
+        (4.0, 100.0, 10),
+        (1.0, 200.0, 20),
+        (2.0, 400.0, 40),
+        (3.0, 600.0, 60),
+    ];
+    let samples: Vec<_> =
+        rows.iter().map(|&(c, a, m)| sample(c, a, m)).collect();
+    let avg = SampleAverages::from_samples(&samples, &ctrl);
+    // Best three: ages 200, 400, 600 (model numbers 20, 40, 60).
+    assert_eq!(avg.age, 400.0);
+    assert_eq!(avg.age_sigma, 200.0);
+    assert_eq!(avg.model_number, 40.0);
+    assert_eq!(avg.model_number_sigma, 20.0);
+    let few = SampleAverages::from_samples(&samples[..1], &ctrl);
+    assert_eq!(few.age, 1.0e99);
+    assert_eq!(few.model_number_sigma, 1.0e99);
+}
+
+/// Verifies `checking_age` runs in `extras_check_model`, never clamps sub-
+/// 1-yr `remaining_years` to `1.0`, leaves `model.dt` untouched, and lets
+/// `extras_finish_step` enforce `astero_max_dt_next` (`extras_support.f90:90-102,935`).
+#[test]
+fn checking_age_subyear_remaining_not_clamped_and_finish_caps_dt_next() {
+    let ctrl = AsteroSearchControls {
+        eval_chi2_at_target_age_only: true,
+        age_target: 100.25,
+        num_smaller_steps_before_age_target: 50,
+        dt_for_smaller_steps_before_age_target: 1.0,
+        ..AsteroSearchControls::default()
+    };
+
+    let mut model = zams_model();
+    model.model_number = 5;
+    model.star_age = 100.0;
+    model.controls.max_years_for_timestep = 10.0;
+    model.dt = 10.0 * SECYER;
+    model.dt_next = 10.0 * SECYER;
+
+    let root = std::env::temp_dir();
+    let mut hooks = ScriptedHooks {
+        rcz_result: Ok(0.71),
+        calls: 0,
+    };
+    let mut extras = make_extras(&ctrl, &mut hooks, &root);
+
+    assert!(matches!(
+        extras.extras_start_step(&mut model),
+        ExtrasDirective::KeepGoing
+    ));
+    assert!(matches!(
+        extras.extras_check_model(&mut model),
+        ExtrasDirective::KeepGoing
+    ));
+    assert!((model.controls.max_years_for_timestep - 0.25).abs() <= 1.0e-12);
+    assert!((model.dt - 10.0 * SECYER).abs() <= 1.0);
+    assert!((extras.astero_max_dt_next - 0.25 * SECYER).abs() <= 1.0);
+    assert_eq!(extras.checked_model_number, Some(5));
+
+    assert!(matches!(
+        extras.extras_finish_step(&mut model),
+        ExtrasDirective::KeepGoing
+    ));
+    assert!((model.dt_next - 0.25 * SECYER).abs() <= 1.0);
+}
+
+/// Verifies `checking_age` smooth step decay (`n <= j`) and `extras_after_evolve`
+/// scoring when `do_check_limits` preempts `extras_check_model`
+/// (`extras_support.f90:103-134,1109-1115`).
+#[test]
+fn checking_age_decay_and_after_evolve_when_check_model_bypassed() {
+    let mut ctrl = AsteroSearchControls {
+        eval_chi2_at_target_age_only: true,
+        age_target: 1000.0,
+        num_smaller_steps_before_age_target: 50,
+        dt_for_smaller_steps_before_age_target: 2.0,
+        min_age_limit: 0.0,
+        lnuc_div_l_limit: 0.0,
+        ..AsteroSearchControls::default()
+    };
+    ctrl.weights.chi2_seismo_fraction = 0.0;
+    ctrl.constraint_names[0] = String::from("Teff");
+    ctrl.indexed_constraints[0] = SpectroConstraint {
+        include: true,
+        target: 5777.0,
+        sigma: 65.0,
+        sigmas_coeff: 0.0,
+    };
+
+    let mut model = zams_model();
+    model.model_number = 6;
+    model.star_age = 900.0;
+    model.controls.max_years_for_timestep = 10.0;
+    model.controls.ts_stop.reduction_factor_for_max_timestep = 0.98;
+    model.dt_next = 10.0 * SECYER;
+
+    let root = std::env::temp_dir();
+    let mut hooks = ScriptedHooks {
+        rcz_result: Ok(0.71),
+        calls: 0,
+    };
+    let mut extras = make_extras(&ctrl, &mut hooks, &root);
+
+    assert!(matches!(
+        extras.extras_check_model(&mut model),
+        ExtrasDirective::KeepGoing
+    ));
+    assert!((model.controls.max_years_for_timestep - 9.8).abs() <= 1.0e-12);
+    assert!((extras.astero_max_dt_next - 9.8 * SECYER).abs() <= 1.0);
+    assert!(extras.best_sample.is_none());
+
+    // Simulate `max_age` termination on model 7 bypassing `extras_check_model`.
+    model.model_number = 7;
+    model.star_age = 1000.0;
+    extras
+        .extras_after_evolve(&mut model)
+        .expect("extras_after_evolve scores final target-age model");
+    let best = extras.best_sample.as_ref().expect("best_sample saved");
+    assert_eq!(best.model_number, 7);
+    assert!((best.age_yr - 1000.0).abs() <= 1.0e-12);
+    assert_eq!(extras.checked_model_number, Some(7));
+
+    // Re-invoking `extras_after_evolve` on an already checked model is a no-op.
+    extras
+        .extras_after_evolve(&mut model)
+        .expect("idempotent extras_after_evolve");
+    assert_eq!(hooks.calls, 1);
+}
+
+/// Verifies `eval_constraint_values` preserves prior buffer entries only
+/// when an inactive `'Rcz'` slot leaves `val` unset, while active slots
+/// and unknown columns always abort (`astero_run_support.f90:165`,
+/// `extras_support.f90:204-209`).
+#[test]
+fn eval_constraint_values_preserves_prior_only_on_unused_unset_rcz() {
+    let mut ctrl = AsteroSearchControls::default();
+    ctrl.constraint_names[5] = String::from("Rcz");
+    let model = zams_model();
+    let root = std::env::temp_dir();
+
+    {
+        let mut hooks = ScriptedHooks {
+            rcz_result: Err(
+                "set_constraint_value('Rcz'): no convective-zone base \
+                 between 0.25 and 0.9 Rsun, so upstream leaves val unset",
+            ),
+            calls: 0,
+        };
+        let mut extras = make_extras(&ctrl, &mut hooks, &root);
+        let vals = extras
+            .eval_constraint_values(&model)
+            .expect("inactive unset Rcz retains 0.0");
+        assert!((vals[5] - 0.0).abs() <= 1.0e-15);
+
+        extras.constraint_values[5] = 0.712;
+        let vals2 = extras
+            .eval_constraint_values(&model)
+            .expect("inactive unset Rcz retains prior 0.712");
+        assert!((vals2[5] - 0.712).abs() <= 1.0e-15);
+    }
+
+    // Making the slot read (include or limit) must reject the same unset error.
+    ctrl.indexed_constraints[5].include = true;
+    {
+        let mut hooks = ScriptedHooks {
+            rcz_result: Err("set_constraint_value('Rcz'): val left unset"),
+            calls: 0,
+        };
+        let mut extras = make_extras(&ctrl, &mut hooks, &root);
+        assert!(extras.eval_constraint_values(&model).is_err());
+    }
+
+    // Unknown column name must fail even when slot is inactive.
+    ctrl.indexed_constraints[5].include = false;
+    ctrl.constraint_names[5] = String::from("bogus_col");
+    let mut hooks = ScriptedHooks {
+        rcz_result: Ok(0.71),
+        calls: 0,
+    };
+    let mut extras = make_extras(&ctrl, &mut hooks, &root);
+    assert!(extras.eval_constraint_values(&model).is_err());
+}

@@ -145,13 +145,12 @@ pub fn build_anomaly_grid(
     for i in 0..n {
         let theta = 2.0 * PI * (i as f64) / (n as f64);
         theta_co.push(theta);
-        let mut t_norm =
-            (2.0 * spyres_math::atan(
-                sqrt_factor * spyres_math::tan(0.5 * theta),
-            ) - e_sqrt_1me2 * spyres_math::sin(theta)
+        let mut t_norm = (2.0
+            * spyres_math::atan(sqrt_factor * spyres_math::tan(0.5 * theta))
+            - e_sqrt_1me2 * spyres_math::sin(theta)
                 / (1.0 + e * spyres_math::cos(theta)))
-                / 2.0
-                / PI;
+            / 2.0
+            / PI;
         // For theta in (pi, 2*pi), atan(sqrt_factor * tan(theta/2)) < 0
         // (and at theta = pi, tan(pi/2) -> -inf in IEEE-754 float64), so
         // adding 1.0 whenever `t_norm < 0.0` (or `i > n / 2` in 1-based even-n

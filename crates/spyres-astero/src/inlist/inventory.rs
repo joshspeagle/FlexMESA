@@ -238,15 +238,6 @@ pub fn validate_astero_sections_with_pgstar<S: ::std::hash::BuildHasher>(
     report
 }
 
-/// Validates parsed asteroseismic namelist sections against MESA `26.4.1`
-/// defaults (`pgstar_flag = false`).
-#[must_use]
-pub fn validate_astero_sections<S: ::std::hash::BuildHasher>(
-    sections: &HashMap<String, Vec<String>, S>,
-) -> ControlValidationReport {
-    validate_astero_sections_with_pgstar(sections, false)
-}
-
 /// Copies an asteroseismic test case directory `src_case` to `dst_case` and
 /// strips unsupported sections/keys so strict `#147` loading passes cleanly.
 ///
@@ -301,31 +292,4 @@ pub fn copy_cleaned_astero_case(
         },
     )
     .map_err(|e| StarError::IoError(e.to_string()))
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn test_astero_inventory_keys_exist_upstream_and_are_disjoint() {
-        let upstream = upstream_section_keys("astero_search_controls")
-            .expect("upstream astero_search_controls keys must exist");
-        for key in ASTERO_SEARCH_CONTROLS_SUPPORTED {
-            assert!(
-                upstream.contains(key),
-                "supported key '{key}' missing from MESA 26.4.1 astero_search.defaults"
-            );
-            assert!(
-                !ASTERO_SEARCH_CONTROLS_UNUSED.contains(key),
-                "key '{key}' appears in both SUPPORTED and UNUSED"
-            );
-        }
-        for key in ASTERO_SEARCH_CONTROLS_UNUSED {
-            assert!(
-                upstream.contains(key),
-                "unused key '{key}' missing from MESA 26.4.1 astero_search.defaults"
-            );
-        }
-    }
 }

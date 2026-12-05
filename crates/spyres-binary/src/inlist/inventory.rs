@@ -8,11 +8,11 @@ use std::path::Path;
 use std::sync::OnceLock;
 
 use spyres_schema::{
-    ControlValidationReport, copy_cleaned_case_dir, is_include_key,
-    upstream_section_keys,
+    copy_cleaned_case_dir, is_include_key, upstream_section_keys,
+    ControlValidationReport,
 };
 use spyres_star::{
-    SectionControls, StarError, supported_star_control_inventory,
+    supported_star_control_inventory, SectionControls, StarError,
 };
 
 /// Supported `&binary_job` keys.

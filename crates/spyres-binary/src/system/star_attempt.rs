@@ -4,11 +4,10 @@
 
 use std::cell::RefCell;
 
-use spyres_star::inlist::runner::{DefaultStarExtras, StarExtras};
+use spyres_star::inlist::runner::StarExtras;
 use spyres_star::{
-    star_evolve_step, star_evolve_step_part1, star_evolve_step_part2,
-    EvolveStepReport, StarError, StarModel, StarStepAttemptOutcome,
-    StarStepPart1State,
+    star_evolve_step_part1, star_evolve_step_part2, StarError, StarModel,
+    StarStepAttemptOutcome, StarStepPart1State,
 };
 
 use crate::step::extras::BinaryExtras;
@@ -208,140 +207,4 @@ pub(crate) fn finish_single_star_attempt_with_extras(
         ignore_rlof,
     };
     finish_single_star_attempt_core(star, state, first_try, &mut adapter)
-}
-
-/// Advances a single [`StarModel`] through ONE non-looping
-/// `star_evolve_step_part1` + `star_evolve_step_part2` attempt at trial
-/// timestep `dt_try` (s) (`binary/private/run_binary_support.f90:456, 503`,
-/// `star/private/evolve.f90:282-730`), returning
-/// [`StarStepAttemptOutcome::Retry`] directly to the coupled binary outer
-/// loop on solver failure rather than swallowing retries internally.
-///
-/// With `allow_remesh = true`, part 1 prepares the step itself (the
-/// `rho = dm/dV` reset on the first try and, when the remesh conditions
-/// hold, the remesh). With `allow_remesh = false` the caller must already
-/// have done both, as the binary step loop does (`DECISIONS #55`).
-pub fn evolve_single_star_attempt(
-    star: &mut StarModel,
-    dt_try: f64,
-    first_try: bool,
-    allow_remesh: bool,
-) -> Result<StarStepAttemptOutcome, StarError> {
-    let mut extras = DefaultStarExtras;
-    let state = begin_single_star_attempt_core(
-        star,
-        dt_try,
-        first_try,
-        allow_remesh,
-        &mut extras,
-        true,
-    )?;
-    finish_single_star_attempt_core(star, state, first_try, &mut extras)
-}
-
-/// Advances a single [`StarModel`] through `star_evolve_step` at trial timestep
-/// `dt_try` (s), deferring `StarControls` stopping checks and binary-coupled
-/// `delta_mdot_hard_limit` retries (`run_binary_support.f90:546-558`) to the
-/// outer coupled binary step.
-pub fn evolve_single_star_without_term_rewind(
-    star: &mut StarModel,
-    dt_try: f64,
-    allow_remesh: bool,
-) -> Result<EvolveStepReport, StarError> {
-    let saved_limits = (
-        star.controls.max_model_number.take(),
-        std::mem::replace(&mut star.controls.max_age, 1.0e36),
-        star.controls.max_age_in_seconds.take(),
-        std::mem::replace(&mut star.controls.ts_stop.max_age_in_days, -1.0),
-        std::mem::replace(&mut star.controls.ts_stop.when_to_stop_rtol, 1.0e99),
-        std::mem::replace(&mut star.controls.ts_stop.when_to_stop_atol, 1.0e99),
-        std::mem::take(&mut star.controls.xa_central_lower_limit),
-        std::mem::take(&mut star.controls.xa_central_upper_limit),
-        std::mem::replace(&mut star.controls.stop_near_zams, false),
-        std::mem::replace(
-            &mut star.controls.mix_wind.delta_mdot_hard_limit,
-            -1.0,
-        ),
-    );
-
-    let saved_other_wind =
-        std::mem::replace(&mut star.controls.use_other_wind, false);
-    star.dt = dt_try;
-    star.dt_next = dt_try;
-    let do_remesh = allow_remesh
-        && star.controls.okay_to_remesh
-        && star.controls.mesh_delta_coeff > 0.0
-        && dt_try >= star.controls.mix_wind.remesh_dt_limit;
-    let op_split = star.controls.op_split_burn;
-    let res = match star_evolve_step(star, do_remesh, op_split, true) {
-        Err(StarError::Terminated { ref reason, .. })
-            if reason == "min_timestep_limit"
-                && dt_try > star.controls.min_timestep_limit =>
-        {
-            Err(StarError::ConvergenceFailure(format!(
-                "component trial reached min_timestep_limit ({:.3e} s) at binary trial dt={dt_try:.3e} s",
-                star.controls.min_timestep_limit
-            )))
-        }
-        other => other,
-    };
-
-    star.controls.use_other_wind = saved_other_wind;
-
-    (
-        star.controls.max_model_number,
-        star.controls.max_age,
-        star.controls.max_age_in_seconds,
-        star.controls.ts_stop.max_age_in_days,
-        star.controls.ts_stop.when_to_stop_rtol,
-        star.controls.ts_stop.when_to_stop_atol,
-        star.controls.xa_central_lower_limit,
-        star.controls.xa_central_upper_limit,
-        star.controls.stop_near_zams,
-        star.controls.mix_wind.delta_mdot_hard_limit,
-    ) = saved_limits;
-    res
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use spyres_star::{load_zams_model, StarControls, StarJobControls};
-
-    #[test]
-    fn sync_vars_for_new_step_star_refreshes_rho_only_when_flagged() {
-        let ctrl = StarControls {
-            initial_mass: 5.0,
-            zbase: 0.02,
-            ..StarControls::default()
-        };
-        let mut star =
-            load_zams_model(ctrl, StarJobControls::default()).expect("5 Msun");
-        let lnd0 = star.lnd[0];
-        let orig_rho0 = star.rho[0];
-        star.lnd[0] = lnd0 + 0.05;
-        star.aux.need_to_setvars = false;
-        sync_vars_for_new_step_star(&mut star, true)
-            .expect("no-op when unflagged");
-        assert!(
-            (star.rho[0] - orig_rho0).abs() == 0.0,
-            "rho should stay untouched when need_to_setvars=false"
-        );
-        assert!(star.photosphere.is_none());
-
-        star.aux.need_to_setvars = true;
-        sync_vars_for_new_step_star(&mut star, false)
-            .expect("set_vars without photosphere on retry path");
-        assert!(star.aux.need_to_setvars);
-        let exp_rho = spyres_math::exp(lnd0 + 0.05);
-        assert!(
-            (star.rho[0] - exp_rho).abs() / exp_rho < 1.0e-12,
-            "rho must track updated lnd after sync_vars_for_new_step_star"
-        );
-        assert!(star.photosphere.is_none());
-
-        sync_vars_for_new_step_star(&mut star, true)
-            .expect("set_vars with photosphere on post-remesh path");
-        assert!(star.photosphere.is_some());
-    }
 }

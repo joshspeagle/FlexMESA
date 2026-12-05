@@ -29,10 +29,15 @@ pub mod block_io;
 pub mod block_tridiag;
 pub mod dense;
 mod dense_ops;
+pub mod dgbsvx;
+pub mod equil;
 pub mod lapack;
 pub mod precond;
 pub mod sparse;
 mod sparse_band;
+
+#[cfg(test)]
+mod unit_tests;
 
 pub use band::{
     band_multiply_xa, band_to_dense, dense_to_band, dgbtrf, dgbtrs,
@@ -59,12 +64,17 @@ pub use dense_ops::{
     lu_factored_square_mm, lu_factored_square_mv, multiply_xa,
     multiply_xa_plus_c,
 };
+pub use dgbsvx::{
+    dgbsvx_banded, dgbsvx_banded_from_bands, dgbsvx_block_tridiagonal,
+    PreconditionedSolve,
+};
+pub use equil::{
+    dgbequ, dgeequ, dlaqgb, dlaqge, solve_banded_equilibrated,
+    solve_dense_equilibrated, Equilibration, EquilibrationFactors,
+};
 pub use precond::{
     compute_band_preconditioner, compute_block_left_preconditioner,
-    compute_block_preconditioner, dgbequ, dgbsvx_banded,
-    dgbsvx_banded_from_bands, dgbsvx_block_tridiagonal, dgeequ, dlaqgb, dlaqge,
-    solve_banded_equilibrated, solve_dense_equilibrated, Equilibration,
-    EquilibrationFactors, PreconditionedSolve,
+    compute_block_preconditioner,
 };
 pub use sparse::{
     col_sparse_0_based_to_dense, column_sparse_to_dense, dense_to_col_0_based,

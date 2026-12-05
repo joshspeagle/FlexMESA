@@ -6,11 +6,6 @@
 //! first, second, and third partial derivatives of the specific Helmholtz free
 //! energy $F(T, \rho)$ in a single forward pass.
 
-
-#[allow(clippy::wildcard_imports)]
-use crate::order1::DualOrder1;
-use crate::order2::AutoDiffReal2VarOrder2;
-
 /// Two-variable third-order forward-mode hyperdual number.
 ///
 /// Stores the primal value `val`, first partial derivatives (`d1val1`,
@@ -140,7 +135,10 @@ impl AutoDiffReal2VarOrder3 {
         z_d1x_d2y: f64,
         z_d3y: f64,
     ) -> Self {
-        crate::order3_gen::make_binary_operator(self, other, z_val, z_d1x, z_d1y, z_d2x, z_d1x_d1y, z_d2y, z_d3x, z_d2x_d1y, z_d1x_d2y, z_d3y)
+        crate::order3_gen::make_binary_operator(
+            self, other, z_val, z_d1x, z_d1y, z_d2x, z_d1x_d1y, z_d2y, z_d3x,
+            z_d2x_d1y, z_d1x_d2y, z_d3y,
+        )
     }
 
     /// Substitute `(x, y)` into the bivariate Taylor jet `self` (`make_binop`).
@@ -209,44 +207,25 @@ impl AutoDiffReal2VarOrder3 {
         )
     }
 
-    /// Project onto the second-order hyperdual [`AutoDiffReal2VarOrder2`].
-    #[must_use]
-    #[inline]
-    pub const fn to_order2(self) -> AutoDiffReal2VarOrder2 {
-        AutoDiffReal2VarOrder2::new(
-            self.val,
-            self.d1val1,
-            self.d1val2,
-            self.d2val1,
-            self.d1val1_d1val2,
-            self.d2val2,
-        )
-    }
-
-    /// Project onto the first-order dual [`DualOrder1<2>`].
-    #[must_use]
-    #[inline]
-    pub const fn to_order1(self) -> DualOrder1<2> {
-        DualOrder1::new(self.val, [self.d1val1, self.d1val2])
-    }
-
     unary3_method!(sign, sign_self, "Compute $\\operatorname{sgn}(x)$.");
     unary3_method!(abs, abs_self, "Compute $|x|$.");
     unary3_method!(sqrt, sqrt_self, "Compute $\\sqrt{x}$.");
-    unary3_method!(safe_sqrt, safe_sqrt_self,
-        "Compute $\\sqrt{\\max(x, 0)}$."
-    );
+    unary3_method!(safe_sqrt, safe_sqrt_self, "Compute $\\sqrt{\\max(x, 0)}$.");
     unary3_method!(exp, exp_self, "Compute $\\exp(x)$.");
     unary3_method!(expm1, expm1_self, "Compute $e^{x} - 1$.");
     unary3_method!(exp10, exp10_self, "Compute $10^{x}$.");
     unary3_method!(powm1, powm1_self, "Compute $x^{-1}$.");
     unary3_method!(log, log_self, "Compute $\\ln(x)$.");
-    unary3_method!(safe_log, safe_log_self,
+    unary3_method!(
+        safe_log,
+        safe_log_self,
         "Compute $\\operatorname{safe\\_log}(x)$."
     );
     unary3_method!(log1p, log1p_self, "Compute $\\ln(1 + x)$.");
     unary3_method!(log10, log10_self, "Compute $\\log_{10}(x)$.");
-    unary3_method!(safe_log10, safe_log10_self,
+    unary3_method!(
+        safe_log10,
+        safe_log10_self,
         "Compute $\\operatorname{safe\\_log10}(x)$."
     );
     unary3_method!(log2, log2_self, "Compute $\\log_{2}(x)$.");

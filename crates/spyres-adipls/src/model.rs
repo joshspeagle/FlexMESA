@@ -105,26 +105,6 @@ impl FgongModel {
             var,
         })
     }
-
-    /// Return the 1-based variable `row_1based` at 0-based zone `zone`.
-    ///
-    /// # Errors
-    /// Returns [`AdiplsError::InvalidModel`] if either index is out of range.
-    pub fn var_at(
-        &self,
-        row_1based: usize,
-        zone: usize,
-    ) -> Result<f64, AdiplsError> {
-        if row_1based == 0 || row_1based > self.ivar || zone >= self.nn {
-            return Err(AdiplsError::InvalidModel {
-                message: format!(
-                    "FGONG var index ({row_1based}, {zone}) out of bounds (ivar={}, nn={})",
-                    self.ivar, self.nn
-                ),
-            });
-        }
-        Ok(self.var[zone * self.ivar + (row_1based - 1)])
-    }
 }
 
 /// Ten-row AMDL structure matrix `aa(1:10, 1:nn)` with explicit tracking of

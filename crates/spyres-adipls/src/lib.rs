@@ -47,6 +47,7 @@ pub mod parser;
 pub mod postproc;
 pub mod rhs;
 pub mod solve;
+pub mod tap;
 
 pub use controls::{
     dfsig_from_delta_nu, resolve_store_model_flags, set_adipls_controls,
@@ -91,6 +92,8 @@ pub use rhs::{
 pub use solve::{
     mchcf1, mchcff, mchsol, order, rsnfit, setlog, shtint, sigint, sigitc,
     sigitr, signew, signw_pg, sigscn, sigsol, stevft, takata,
+};
+pub use tap::{
     AdiStatusLogEntry, AdiplsTapEvent, AdiplsTapObserver, NoopSigoutHandler,
     NoopTapObserver, SignwPgState, SigoutArgs, SigoutHandler, SolverContext,
     TapRecorder,

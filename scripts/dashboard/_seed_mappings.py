@@ -475,7 +475,7 @@ _CRATE_DEFAULT_FILES: dict[str, list[str]] = {
     "interp_1d": ["crates/spyres-interp1d/src/lib.rs"],
     "interp_2d": ["crates/spyres-interp2d/src/lib.rs"],
     "auto_diff": ["crates/spyres-autodiff/src/lib.rs"],
-    "math": ["crates/spyres-math/src/lib.rs"],
+    "math": ["crates/spyres-math/src/scalar_ops.rs"],
     "const": ["crates/spyres-const/src/lib.rs"],
     "utils": [
         "crates/spyres-utils/src/array_utils.rs",

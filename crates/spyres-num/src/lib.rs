@@ -25,8 +25,9 @@
 //!   differentiation (`safe_root_dual`).
 //! - [`simplex`]: Nelder-Mead (`1965`) downhill simplex optimization
 //!   (`nm_simplex`) and Park-Miller `ran1_zah` uniform PRNG.
-//! - [`rk`] and `rk_tableau`: Explicit Runge-Kutta integrators (`rk2`, `rk4`,
-//!   `dopri5`, `dop853`) with Shampine 4th-order dense output (`dense_eval`).
+//! - [`rk`], [`dop853`](mod@dop853), and `rk_tableau`: Explicit Runge-Kutta
+//!   integrators (`rk2`, `rk4`, `dopri5`, `dop853`) with Shampine 4th-order
+//!   dense output (`dense_eval`).
 //! - [`rosenbrock`] and `rosenbrock_coeffs`: L-stable Rosenbrock-Wanner stiff
 //!   ODE integrators across all 7 MESA stage families (`Ros2`, `Rose2`,
 //!   `Ros3p`, `Ros3pl`, `Rodas3`, `Rodas4`, `Rodasp`).
@@ -53,6 +54,7 @@
 pub mod accurate_sum;
 pub mod bobyqa;
 pub mod brent;
+pub mod dop853;
 pub mod newton;
 pub mod newuoa;
 pub mod quadrature;
@@ -64,12 +66,16 @@ mod rosenbrock_coeffs;
 pub mod search;
 pub mod simplex;
 
+#[cfg(test)]
+mod unit_tests;
+
 pub use accurate_sum::{neumaier_sum_qp, AccurateReal};
 pub use bobyqa::{bobyqa, BobyqaResult};
 pub use brent::{
     brent_global_min, brent_local_min, brent_safe_zero, eval_brent_safe_zero,
     glomin, local_min,
 };
+pub use dop853::dop853;
 pub use newton::{
     newton_solve_banded, newton_solve_block_tridiagonal, newton_solve_dense,
     NewtonConfig, NewtonResult,
@@ -78,7 +84,7 @@ pub use newuoa::{
     newuoa, newuoa_with_workspace, newuoa_workspace_len, NewuoaResult,
 };
 pub use quadrature::{dfridr, integrate};
-pub use rk::{dop853, dopri5, rk2, rk4, DopriResult};
+pub use rk::{dopri5, rk2, rk4, DopriResult};
 pub use root::{
     look_for_brackets, safe_root_dual, safe_root_with_brackets,
     safe_root_with_guess, safe_root_without_brackets,

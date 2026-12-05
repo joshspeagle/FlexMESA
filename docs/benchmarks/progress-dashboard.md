@@ -122,7 +122,7 @@ Full scalar diff: [`notes/audit/defaults_diff_26_4_1.md`](https://github.com/jos
 - **Python package statement coverage (`pytest --cov`)**: **88.3%** (`28,364` / `32,140` statements across `27` subpackages).
 - **Ignored / skipped tests**: `21` Rust `#[ignore]` ([#143](https://github.com/joshspeagle/SPYRES/issues/143), [#154](https://github.com/joshspeagle/SPYRES/issues/154), [#160](https://github.com/joshspeagle/SPYRES/issues/160), [#162](https://github.com/joshspeagle/SPYRES/issues/162), [#286](https://github.com/joshspeagle/SPYRES/issues/286)) and `24` Python `xfail`/`skip` ([#43](https://github.com/joshspeagle/SPYRES/issues/43), [#154](https://github.com/joshspeagle/SPYRES/issues/154), [#156](https://github.com/joshspeagle/SPYRES/issues/156), [#161](https://github.com/joshspeagle/SPYRES/issues/161), [#291](https://github.com/joshspeagle/SPYRES/issues/291), [#295](https://github.com/joshspeagle/SPYRES/issues/295), [#340](https://github.com/joshspeagle/SPYRES/issues/340), [#349](https://github.com/joshspeagle/SPYRES/issues/349), [#358](https://github.com/joshspeagle/SPYRES/issues/358), [#402](https://github.com/joshspeagle/SPYRES/issues/402), [#413](https://github.com/joshspeagle/SPYRES/issues/413), [#420](https://github.com/joshspeagle/SPYRES/issues/420), [#433](https://github.com/joshspeagle/SPYRES/issues/433), [#672](https://github.com/joshspeagle/SPYRES/issues/672), [#680](https://github.com/joshspeagle/SPYRES/issues/680); `0` unlinked).
 - **Static & documentation gates**: `cargo clippy --all-targets -- -D warnings`, `RUSTDOCFLAGS='-D warnings' cargo doc`, `ruff check`, `ruff format --check`, `mypy --strict`, `mkdocs build --strict`, and MESA `26.4.1` `file:line` citation resolution enforced in CI.
-- **Test classification & listed routine oracles (`W4`, `#563`)**: `146` oracle files, `248` invariant files, `2` regression files (out of `396` test files totaling `2,597` test functions); `2` tracked mislabeled files; `67` / `2297` mapped MESA routines (`2.9%`) have a listed oracle test.
+- **Test classification & listed routine oracles (`W4`, `#563`)**: `146` oracle files, `249` invariant files, `2` regression files (out of `397` test files totaling `2,605` test functions); `2` tracked mislabeled files; `67` / `2297` mapped MESA routines (`2.9%`) have a listed oracle test.
 
 #### Test Classification & Routines with a Listed Oracle Test (W4)
 
@@ -152,7 +152,7 @@ Full scalar diff: [`notes/audit/defaults_diff_26_4_1.md`](https://github.com/jos
 | `gyre` | `8` | `3` | `0` | `0` | `0/283` (`0.0%`) |
 | `adipls` | `3` | `4` | `0` | `0` | `0/46` (`0.0%`) |
 | `plotting` | `0` | `4` | `0` | `0` | `-` |
-| `tooling` | `2` | `62` | `1` | `0` | `-` |
+| `tooling` | `2` | `63` | `1` | `0` | `-` |
 
 #### Rust Line Coverage by Crate (`cargo llvm-cov`)
 
@@ -473,4 +473,5 @@ Full scalar diff: [`notes/audit/defaults_diff_26_4_1.md`](https://github.com/jos
 | `2026-12-05` | `2621c7be` | main merge | 31.1% | 1.1% | 106/106 | 82.8% | 88.3% | 36/69 | 140 |
 | `2026-12-05` | `b1635bee` | main merge | 31.1% | 1.1% | 106/106 | 82.8% | 88.3% | 36/69 | 140 |
 | `2026-12-05` | `bb70ca44` | main merge | 31.1% | 1.1% | 106/106 | 82.8% | 88.3% | 36/69 | 140 |
+| `2026-12-05` | `0e147728` | main merge | 31.1% | 1.1% | 106/106 | 82.8% | 88.3% | 36/69 | 140 |
 <!-- END GENERATED DASHBOARD -->
